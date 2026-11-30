@@ -824,6 +824,8 @@ def cmd_constitution(a) -> int:
             die("this repository is governed: the baseline (gate G0) must be approved and committed before the "
                 "constitution.\n" + problem)
     prompt = (
+        "Work only inside the current folder, using relative paths: it is a complete checkout, and the "
+        "main checkout above it is out of bounds.\n"
         "Create the project constitution.\n"
         f"MISSION (why this project exists):\n{proj.get('mission', '').strip()}\n\n"
         f"TECH STACK (for the engineering team):\n{proj.get('tech_stack', '').strip()}\n\n"
