@@ -260,6 +260,13 @@ def check_gates_end_to_end(py, repo, specs):
     approve("G2", feature, [f"specs/{feature}/spec.md"])
     record(group, "G2 passes once a person approves the spec", run(gate + ["--feature", "001", "--gate", "G2"], cwd=repo)[0] == 0)
 
+    # --- the agent runs this check with whatever python3 it finds, which may have no PyYAML
+    bare = [sys.executable, "-S", "-c",
+            "import sys; sys.modules['yaml'] = None; sys.argv = ['check_gate.py'] + sys.argv[1:]; "
+            "exec(open('governance/scripts/check_gate.py').read())"]
+    record(group, "Gate check passes without PyYAML", run(bare + ["--feature", "001", "--gate", "G2"], cwd=repo)[0] == 0)
+    record(group, "Gate check still fails a missing record without PyYAML", run(bare + ["--feature", "001", "--gate", "G3"], cwd=repo)[0] == 1)
+
     # --- one person in every role: only a current waiver lets the author approve their own work
     own_work = gate + ["--feature", "001", "--gate", "G2", "--pr-author", "jane-architect"]
     waiver = os.path.join(repo, "governance/decisions/single-approver-waiver.yaml")

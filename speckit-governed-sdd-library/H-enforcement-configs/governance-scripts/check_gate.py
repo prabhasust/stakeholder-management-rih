@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Gate checker for governed SDD (v2.8.0).
+"""Gate checker for governed SDD (v2.8.1).
 
 Copy to governance/scripts/check_gate.py in the product repo.
 
 Checks that a human approval record exists for a gate, is not from a bot or the
 PR author, and that every approved file still has the SHA-256 recorded at
-approval time (stale approvals fail). Requires PyYAML.
+approval time (stale approvals fail). Uses PyYAML when it is installed and a small
+built-in reader when it is not, so the check runs on any python3.
 
 For tasks.md the hash ignores whether a task box is ticked: `- [x] T001` and
 `- [ ] T001` hash the same, so ticking completed tasks during implement does not
@@ -28,8 +29,8 @@ import argparse, datetime, glob, hashlib, json, os, re, subprocess, sys
 
 try:
     import yaml
-except ImportError:
-    sys.exit("PyYAML is required: pip install pyyaml")
+except ImportError:   # optional: approval records and waivers are simple enough to read without it
+    yaml = None
 
 ROOT = os.getcwd()
 APPROVALS = "governance/approvals"
@@ -52,8 +53,8 @@ def single_approver_waiver():
     if not os.path.exists(path):
         return None
     try:
-        waiver = yaml.safe_load(open(path)) or {}
-    except yaml.YAMLError:
+        waiver = read_record(path)
+    except Exception:
         return None
     expires = str(waiver.get("expires") or "")
     if not waiver.get("approver_github") or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", expires):
@@ -66,6 +67,45 @@ def single_approver_waiver():
 def may_approve_own_work(who):
     waiver = single_approver_waiver()
     return bool(waiver) and str(waiver["approver_github"]).lower() == who.lower()
+
+
+def _scalar(value):
+    """Turn the text after `key:` into a value: drop a trailing comment and the quotes."""
+    value = value.strip()
+    if value.startswith('"'):
+        try:
+            return json.loads(value)
+        except ValueError:
+            return value.strip('"')
+    value = value.split(" #")[0].strip()
+    return value.strip("'")
+
+
+def read_record(path):
+    """Read an approval record or a waiver. Without PyYAML this understands only what those
+    files use: top-level `key: value` lines and the `artifacts:` list of path and sha256 pairs."""
+    if yaml:
+        return yaml.safe_load(open(path)) or {}
+    record, artifacts, in_artifacts = {}, [], False
+    for raw in open(path):
+        line = raw.rstrip("\n")
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        text = line.strip()
+        if line[0] not in " \t":                      # a top-level key
+            key, _, value = text.partition(":")
+            in_artifacts = key.strip() == "artifacts"
+            if not in_artifacts:
+                record[key.strip()] = _scalar(value)
+        elif in_artifacts:                            # an entry in the artifacts list
+            if text.startswith("- "):
+                artifacts.append({})
+                text = text[2:]
+            key, _, value = text.partition(":")
+            if artifacts:
+                artifacts[-1][key.strip()] = _scalar(value)
+    record["artifacts"] = artifacts
+    return record
 
 
 def sha256(path):
@@ -107,8 +147,8 @@ def check_record(gate, feature, pr_author=None):
     if not os.path.exists(p):
         return [f"{gate}: no approval record at {rel}"]
     try:
-        rec = yaml.safe_load(open(p)) or {}
-    except yaml.YAMLError as e:
+        rec = read_record(p)
+    except Exception as e:   # any parse failure means the record cannot be trusted
         return [f"{gate}: approval record is not valid YAML ({e})"]
     if rec.get("gate") != gate:
         problems.append(f"{gate}: record says gate={rec.get('gate')!r}")

@@ -1,4 +1,8 @@
 # Changelog
+## 2.8.1 — 30 Nov 2026 — fixes from the first real pilot run
+- `check_gate.py` no longer needs PyYAML: it reads approval records and waivers with a small built-in reader when PyYAML is absent. The pilot agent's python3 had none, so every governed command stopped at its gate check. Two regression checks added (54 in all).
+- The shell guard also blocks an agent from resetting a run through the driver.
+- No file added or removed.
 ## 2.8.0 — 30 Nov 2026 — one person in every role, under a waiver
 - Charter: one person may hold every role and approve every gate, but only under a recorded single-approver waiver with compensating controls and an expiry date. The release gate (G7) is not covered.
 - `check_gate.py`: the rule that a pull request's author cannot approve it is lifted only while `governance/decisions/single-approver-waiver.yaml` names that person and has not expired. Four regression checks added (52 in all).
