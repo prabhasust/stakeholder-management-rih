@@ -1,4 +1,7 @@
 # Changelog
+## 2.8.6 — 1 Dec 2026 — implementer's shell rules filled in
+- Tool policy: the implementer's allowed commands no longer contain unfilled `<build cmd>` style placeholders. It may run the build, test, lint, type-check and scan commands the approved plan or tasks name, and install the packages the plan names. A package the plan does not name is not installed in an unattended run; it is recorded in the implementation notes.
+- No file added or removed.
 ## 2.8.5 — 30 Nov 2026 — gate check accepts the driver's feature id
 The plan stage stopped because the agent ran the gate check with the driver's id (`--feature F-001`), and the check looked for an approval folder of that name instead of `001-...`.
 - `check_gate.py`: `--feature` accepts Spec Kit's number, the folder name or a backlog id such as `F-001`, and falls back to the feature Spec Kit says is active. One regression check added (55 in all).
