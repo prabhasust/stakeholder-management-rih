@@ -153,3 +153,4 @@ Both source folders have since been removed from the repo; this table is the rec
 | 30 Nov 2026 | 2.8.1 | No files added or removed. Gate check works without PyYAML; shell guard covers the driver's reset | Pending — tech lead, security lead |
 | 30 Nov 2026 | 2.8.2 | No files added or removed. Tool policy edit paths for roadmap, reviews and notes; baseline status rule | Pending — tech lead, security lead |
 | 30 Nov 2026 | 2.8.3 | No files added or removed. Worktree rule for agents; three review findings fixed in the constitution draft | Pending — tech lead, architect |
+| 30 Nov 2026 | 2.8.4 | No files added or removed. Tool policy matched to what each Spec Kit stage has to do | Pending — security lead, tech lead |

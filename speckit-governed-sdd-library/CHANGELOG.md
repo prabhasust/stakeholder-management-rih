@@ -1,4 +1,9 @@
 # Changelog
+## 2.8.4 — 30 Nov 2026 — tool policy matched to what each stage has to do
+The specify stage stopped because its role could not write Spec Kit's active-feature pointer. Fixed, with a pass over every role so the same kind of gap does not surface one run at a time.
+- Tool policy: `shell: none` replaced by a named `stage_shell` list (gate and other read-only checks, Spec Kit's own scripts, read-only git). The spec author may write `.specify/feature.json`. The implementer may write `pipeline/**`, `docs/**` and the root build files the approved plan names.
+- Agent rules: agent context files and `.github/` are never an agent's to write; skip Spec Kit's context-update step, and propose CI workflows under `pipeline/proposed/` for a person to install.
+- No file added or removed.
 ## 2.8.3 — 30 Nov 2026 — fixes from the third pilot run
 - Agent rules: under the driver the worktree is a complete checkout; read and write only inside it. The agent had left it to read the same files from the main checkout and was refused.
 - Constitution draft: the three blocking findings of the first real independent review fixed. P3 names its checks, P17 has a source and its checks and sits in order, and Article 9.3 names an owner and where thresholds are recorded.
