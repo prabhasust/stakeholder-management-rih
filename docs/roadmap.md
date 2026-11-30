@@ -6,7 +6,8 @@
 **Goal (Source: current task):** A running skeleton with sign-in, the access model, the record and document stores, and the connector and mock frameworks.
 
 ### Foundation
-- [ ] F-001 Repository skeleton and delivery pipeline: Establish the repository skeleton and delivery pipeline.
+- [x] F-001 Repository skeleton and delivery pipeline: Establish the repository skeleton and delivery pipeline. Deliberately leaves runnable placeholders and the installed delivery workflow/branch protection for later hand-off.
+- [ ] Install and verify the delivery pipeline and branch protection (proposed): Apply the proposed CI workflow and required checks, then verify the branch rule as a person.
 - [ ] F-002 Connector framework and mock framework: Provide the connector and mock frameworks.
 - [ ] F-003 Synthetic data pack and seed loader: Provide the synthetic data pack and seed loader.
 
@@ -83,3 +84,8 @@
 |---|---|---|
 | `prompts/roadmap.md` | Repository prompt; no version stated | Not recorded |
 | User-provided wave goals and feature sequence in the current request | Current request | N/A (not a repository file) |
+| `specs/001-repository-skeleton-and-delivery/spec.md` | Feature F-001 specification | `785aaa6040ab` |
+| `specs/001-repository-skeleton-and-delivery/plan.md` | Feature F-001 plan | `d529b20de018` |
+| `specs/001-repository-skeleton-and-delivery/tasks.md` | Feature F-001 tasks | `464e62ba82e2` |
+| `specs/001-repository-skeleton-and-delivery/analysis.md` | Feature F-001 analysis | `2f05722ccdbf` |
+| `specs/001-repository-skeleton-and-delivery/implementation-notes.md` | Feature F-001 implementation hand-off | `01dce79e20a8` |
