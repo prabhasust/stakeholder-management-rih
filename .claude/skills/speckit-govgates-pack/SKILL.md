@@ -1,0 +1,1 @@
+../../../.specify/extensions/govgates/.specify-dev/agent-commands/claude/speckit-govgates-pack/SKILL.md

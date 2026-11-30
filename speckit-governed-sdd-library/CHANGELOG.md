@@ -1,4 +1,8 @@
 # Changelog
+## 2.7.1 — 30 Nov 2026 — works with the speckit-orchestrator driver
+- The shell guard blocks an agent from recording a gate decision through the driver (its approve, reject, merge, mark-merged, wave-check and constitution-skip commands). Hook tests: 31.
+- The driver's own files are human-owned paths when it is installed: `features.yml`, `agent.env`, `tools/sdd.py`, `tools/sdd_governed.py`, `workflows/**`, `prompts/**`.
+- No file added or removed. The bridge itself lives in the orchestrator repository (`tools/sdd_governed.py`, 36 checks in `tests/e2e-governed.sh`).
 ## 2.7.0 — 30 Nov 2026 — end-to-end test and alignment fixes
 Result of a full regression and three independent audits against the overarching requirement. The record is `00-governance/readiness-test-report.md`.
 - New: `tools/run_regression.py` (48 checks: library, install, gates end to end, Spec Kit, specifications, tools); `azure-hosting-standard.md` (AZ-01 to AZ-18); skill `mock-service-development` with a test case; template D15 (mock service specification); `protected_paths.py`, one list of human-owned paths shared by the hooks and the CI job.

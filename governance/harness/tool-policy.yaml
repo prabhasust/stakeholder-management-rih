@@ -1,0 +1,35 @@
+# Tool permissions by role. Owner: security lead. THE source of truth for tool access.
+# Change here first, then update the copies in the same pull request:
+# .claude/settings.json, .claude/agents/*.md, .github/agents/*.agent.md, governance/prompts/A5-*.md
+version: 2.7.0
+default: deny
+roles:
+  intake-curator:       {stages: [intake], tools: [read, search, edit], edit_paths: ["governance/packs/baseline/**"], shell: none, network: none}
+  constitution-steward: {stages: [constitution], tools: [read, search, edit], edit_paths: ["governance/packs/constitution/**"], shell: none, network: none}
+  spec-author:          {stages: [specify, clarify], tools: [read, search, edit], edit_paths: ["specs/{feature}/**", "governance/packs/**"], shell: none, network: none}
+  architect-planner:    {stages: [plan, checklist], tools: [read, search, edit, web], edit_paths: ["specs/{feature}/**", "docs/adr/**", "docs/architecture/**", "governance/packs/**"], shell: none, network: allowlist}
+  task-planner:         {stages: [tasks], tools: [read, search, edit], edit_paths: ["specs/{feature}/tasks.md", "governance/packs/**"], shell: none, network: none}
+  reviewer:             {stages: [analyze, review], tools: [read, search], edit_paths: [], shell: none, network: none}
+  implementer:
+    stages: [implement]
+    tools: [read, search, edit, execute]
+    # Proposed folders (governance/standards/README.md); confirm at G3.
+    edit_paths: ["apps/**", "services/**", "connectors/**", "packages/**", "contracts/**", "solutions/**", "reporting/**", "warehouse/**", "infra/**", "mocks/**", "data/synthetic/**", "scenarios/**", "proxy/**", "tests/**", "docs/architecture/**"]
+    shell_allow: ["<build cmd>", "<test cmd>", "<lint cmd>", "<scan cmd>", "git add", "git commit", "git diff", "git status"]
+    shell_ask: ["git push", "<package install>"]
+    shell_deny: ["git push --force", "git push to main", "history rewrite", "gh pr merge", "gh release", "gh api -X DELETE", "terraform apply or destroy", "kubectl apply or delete", "az deployment", "az create, update or delete", "azd up, deploy or provision", "pac solution import", "sign-in to any tenant (az login, pac auth, m365 login, Connect-MgGraph)", "pipe to shell", "recursive delete of a whole tree", "reading .env files", "--no-verify", "<deploy cmd>"]   # guard_bash.py and settings.json
+    content_deny: ["secrets in any file", "secrets or token storage in apps/web", "Azure regions outside Australia in infrastructure code", "a connector set to live mode"]   # .claude/hooks/guard_content.py
+    connector_modes: [simulated]        # sandbox needs a person; live is never available to an agent
+    tenants: []                         # agents hold no tenant credential; a person runs sandbox mode in the UST tenant
+    network: allowlist
+  convergence-assessor: {stages: [converge], tools: [read, search, edit, execute], edit_paths: ["specs/{feature}/tasks.md (append Convergence phase only)", "specs/{feature}/uat.md", "governance/packs/**"], shell_allow: ["<test cmd>"], network: none}
+  release-handover:     {stages: [release], tools: [read, search, edit], edit_paths: ["governance/packs/**"], shell: none, network: none}
+  defect-triage:        {stages: [defect], tools: [read, search, edit], edit_paths: ["governance/defects/**"], shell: none, network: none}
+authority_matrix_ref: governance/agentic/agent-authority-matrix.md   # the same rules, by subject
+agent_inventory_ref: governance/agentic/agent-inventory.yaml          # approved agents, models and servers
+mcp_servers_ref: governance/mcp-allowlist.yaml   # the only list of allowed MCP servers
+limits:
+  max_session_tokens: "<e.g. 2000000>"
+  max_session_cost: "<amount and currency>"
+  max_retries_same_failure: 3
+network_allowlist: ["<package registry>", "<approved docs domains>"]

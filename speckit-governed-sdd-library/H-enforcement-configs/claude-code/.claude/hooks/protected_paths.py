@@ -25,6 +25,8 @@ PROTECTED = [
     "governance/**",                  # standards, registers, prompts, templates, approvals, baseline, scripts (see ALLOWED)
     "environments/**",                # settings per environment, including each connector's mode
     "policy/**", ".gitleaks.toml", ".spectral.yaml", ".dependency-cruiser.cjs",
+    # The sdd driver, when it is installed: the backlog, the pipeline and the agent's permissions.
+    "features.yml", "agent.env", "tools/sdd.py", "tools/sdd_governed.py", "workflows/**", "prompts/**",
 ]
 
 # The working folders inside governance/ that agents write to.

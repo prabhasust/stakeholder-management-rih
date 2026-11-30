@@ -1,0 +1,452 @@
+# SRIH backlog for the sdd driver (tools/sdd.py). One entry per feature; keep ids stable.
+#
+# Status: DRAFT for the product owner and tech lead to review. It was derived from the draft
+# specifications in specs/ (FS v1.5, NFR v1.5, SIM v1.5, SYN v1.3). Section numbers below refer
+# to those documents; the agent reads the approved copies in governance/baseline/.
+#
+# This repository is governed (governance/scripts/check_gate.py exists), so:
+#   - every gate is approved by a person, whatever `gate_policy` says;
+#   - an approval also writes the library's record (G1 to G5) bound to the approved files;
+#   - the baseline (G0) must be approved before `sdd constitution` will start.
+#
+# Waves
+#   W1  Foundation (Release F): the platform every feature stands on
+#   W2  MVP / Pilot: FS section 6, with the wave 1 connectors each feature needs
+#   W3  Remaining connectors: built and tested against mocks only; none goes live (NFR-INT-02)
+
+project:
+  mission: |
+    The Stakeholder Relationship Intelligence Hub (SRIH) gives a regulated utility one trusted
+    record of its stakeholders: who they are, what was said, what was promised, and what is at
+    risk. It is a client-neutral UST product; the first client is an electricity distributor.
+    Success for the pilot is defined in the Functional Specification, section 11.
+    Fixed limits: all data and AI processing stay in Australia; records live in Dataverse and
+    documents in SharePoint; the hub acts as the signed-in user; AI uses only what that user may
+    see and links to its sources; a person approves before anything is used; nothing leaves the
+    business on its own.
+  tech_stack: |
+    Web app: React and TypeScript single-page app in apps/web/, CRM style with light social
+    features. Backend: a backend-for-frontend in services/bff/ and a background service, hosted
+    on Azure in an Australian region inside the client's Entra ID tenant. Integration: direct
+    calls from the web app where the plan lists one, otherwise through a connector in
+    connectors/ (one per backend, modes simulated, sandbox and live). Mock services in mocks/.
+    Identity: Microsoft Entra ID. Infrastructure as code: Bicep in infra/.
+    Versions and anything not named here: governance/standards/technology-radar.yaml.
+  standards: |
+    The standards in governance/standards/ are the rules; cite them, do not restate them.
+    Above all: code is written to be read by the human developer on the pair. Small functions,
+    plain names, comments that say why, no cleverness (code-readability-standard.md).
+    Tests first. Every connector is built against its mock and its contract file. Synthetic
+    data only. No secret in code or configuration. No resource outside Australia.
+
+waves:
+  - id: W1
+    name: Foundation (Release F)
+    goal: "A running skeleton with sign-in, the access model, the record and document stores, and the connector and mock frameworks."
+    foundation: [F-001, F-002, F-003]
+    # entry_check: set once F-001 defines the commands, e.g. "npm run check && npm run mocks:smoke"
+  - id: W2
+    name: MVP / Pilot
+    goal: "The MVP functions of FS section 6, usable end to end in simulated mode and ready for sandbox testing."
+    foundation: [F-013]
+  - id: W3
+    name: Remaining connectors
+    goal: "A real connector and a mock for every wave 2 and wave 3 backend, proven in simulated mode. None is switched to live."
+    foundation: []
+
+defaults:
+  integration: auto
+  replan: true
+  test_cmd: ""              # set once F-001 has merged and the repository has a test command
+  gate_policy:              # a governed repository makes every gate manual; kept explicit here
+    low:    [spec, plan, tasks, pr]
+    medium: [spec, plan, tasks, pr]
+    high:   [spec, plan, tasks, pr]
+
+features:
+  # ------------------------------------------------------------------ W1 Foundation
+  - id: F-001
+    title: Repository skeleton and delivery pipeline
+    wave: W1
+    risk: high
+    depends_on: []
+    description: |
+      The empty but working structure every later feature fills: apps/web, services/bff,
+      services/background, connectors, mocks, contracts, infra, data and tests, each with a
+      placeholder that builds. One command each to lint, type-check, test and start everything
+      locally. A pipeline that runs those checks on every change.
+    out_of_scope: Any business behaviour, any real connector, any Azure resource.
+    tech_approach: Follow the layout in SIM section 10.1 and the layering rules in .dependency-cruiser.cjs.
+
+  - id: F-002
+    title: Connector framework and mock framework
+    wave: W1
+    risk: high
+    depends_on: [F-001]
+    description: |
+      The shared parts every connector and every mock use (SIM sections 3 to 5.1; connector
+      standard CF-01 to CF-22). For connectors: one shape for calls, errors, retries, request
+      identifiers and logging, and the three modes simulated, sandbox and live, where live is off
+      and cannot be switched on by code. For mocks: reading a contract file, holding state for a
+      run, loading a seed, resetting, logging requests, mock tokens, and the five fault modes.
+      One command starts every mock with no tenant and no internet.
+    out_of_scope: Any specific backend.
+
+  - id: F-003
+    title: Synthetic data pack and seed loader
+    wave: W1
+    risk: medium
+    depends_on: [F-001]
+    description: |
+      The synthetic organisations, people, interactions and documents described in the Synthetic
+      Data Specification, generated repeatably, checked against its safety rules, and loadable
+      as seeds by the mock services. Everything it produces is marked as simulated data.
+    out_of_scope: Real names, real mail domains or any production data.
+
+  - id: F-004
+    title: Sign-in with Entra ID
+    wave: W1
+    risk: high
+    depends_on: [F-002]
+    description: |
+      A user signs in to the web app with their organisation account and the backend accepts
+      only that user's valid token (NFR-SEC-A01 onward). Includes the directory connector CON-01
+      and the identity mock, so sign-in works in simulated mode with seeded users.
+    out_of_scope: Role and scope checks (F-006). Joiner, mover and leaver handling (F-009).
+    clarify_focus: security
+
+  - id: F-005
+    title: Record store connector and data model
+    wave: W1
+    risk: high
+    depends_on: [F-002, F-003]
+    description: |
+      The hub's records are created, read, changed and searched in Dataverse as the signed-in
+      user (CON-08). Covers the data model in FS section 5 and the Dataverse mock seeded from
+      the synthetic data pack.
+    out_of_scope: Screens. Access rules beyond what the store itself enforces (F-006).
+
+  - id: F-006
+    title: Access model
+    wave: W1
+    risk: high
+    depends_on: [F-004, F-005]
+    description: |
+      Access is controlled by role, action, scope, sensitivity and field, and every restricted
+      read, export and change is logged (FS section 4: FS-ACC-01 to FS-ACC-05, FS-ACC-08,
+      FS-ACC-11). The same rules apply in the app, documents, reports and AI.
+    out_of_scope: AI context rules (F-019). Document rules (F-007).
+    clarify_focus: security
+
+  - id: F-007
+    title: Document store connector
+    wave: W1
+    risk: high
+    depends_on: [F-005]
+    description: |
+      Documents are stored in SharePoint and carry the same scope and sensitivity as their
+      parent record (CON-05, FS-ACC-07). Includes the SharePoint mock.
+    out_of_scope: The documents and correspondence screens (F-024).
+
+  - id: F-008
+    title: Audit, labels, security monitoring and privileged access
+    wave: W1
+    risk: high
+    depends_on: [F-002]
+    description: |
+      The hub reads audit events and applies sensitivity and retention labels (CON-12), sends
+      security events to the client's monitoring tool (CON-13), and gives UST support access only
+      through a requested, time-limited elevation (CON-14, FS-ACC-10). Includes a mock for each.
+    clarify_focus: security
+
+  - id: F-009
+    title: Joiners, movers and leavers
+    wave: W1
+    risk: medium
+    depends_on: [F-004, F-006]
+    description: |
+      Access changes automatically when a person joins, moves or leaves, from their Entra ID
+      group membership (FS-ACC-09).
+
+  - id: F-010
+    title: Web app shell
+    wave: W1
+    risk: medium
+    depends_on: [F-004]
+    description: |
+      The frame every screen sits in (FS section 9): navigation, layout, the signed-in user's
+      identity and role lens, error and empty states, and a visible "SIMULATED DATA" marker
+      outside live mode. Meets the accessibility baseline from the first screen.
+    out_of_scope: Any business screen.
+
+  - id: F-011
+    title: Azure hosting as code
+    wave: W1
+    risk: high
+    depends_on: [F-001]
+    description: |
+      The Azure resources for the web app, the backend-for-frontend and the background service,
+      described as code and never applied by an agent (Azure hosting standard AZ-01 to AZ-18):
+      Australian regions only, managed identities, one published entry point, tagging and
+      budgets per environment.
+    out_of_scope: Applying anything to a subscription. Client environments.
+    clarify_focus: security
+
+  - id: F-012
+    title: Background service and scheduled work
+    wave: W1
+    risk: medium
+    depends_on: [F-002]
+    description: |
+      A background service runs scheduled work through connectors (FS decision D18), with the
+      flow connector CON-09 and its mock. It sends nothing outside the business on its own
+      (NFR-INT-13).
+
+  # ------------------------------------------------------------------ W2 MVP / Pilot
+  - id: F-013
+    title: Record screens framework
+    wave: W2
+    risk: medium
+    depends_on: []
+    description: |
+      The shared building blocks the MVP screens use: list, record page, timeline, form, filter
+      and search components in the web app, and the matching conventions for the backend's
+      record interfaces (paging, errors, idempotent writes), so each MVP feature adds content
+      rather than plumbing.
+    out_of_scope: Any specific record type.
+
+  - id: F-014
+    title: Stakeholder register and organisation structure
+    wave: W2
+    risk: medium
+    depends_on: []
+    description: FS section 6.1.
+
+  - id: F-015
+    title: Role lens
+    wave: W2
+    risk: medium
+    depends_on: [F-014]
+    description: FS section 6.2.
+
+  - id: F-016
+    title: Interaction history
+    wave: W2
+    risk: medium
+    depends_on: [F-014]
+    description: FS section 6.3.
+
+  - id: F-017
+    title: Outlook mail and calendar connectors
+    wave: W2
+    risk: high
+    depends_on: []
+    description: |
+      The hub reads an email the user chose to save, with attachments, and the user's own
+      calendar events, as that user (CON-02, CON-03, FS-CAP-03). Includes both mocks, which copy
+      the documented interface for the operations used, throttling and retry time included.
+    out_of_scope: Sending anything to a person outside the hub's users.
+    clarify_focus: security
+
+  - id: F-018
+    title: Capture
+    wave: W2
+    risk: medium
+    depends_on: [F-016, F-017]
+    description: FS section 6.4.
+
+  - id: F-019
+    title: Assistant connector and AI controls
+    wave: W2
+    risk: high
+    depends_on: []
+    description: |
+      The hub sends a question to the assistant as the user and gets an answer with its sources
+      (CON-11), under the AI controls of FS section 6.15 and the context rule FS-ACC-06: the
+      assistant answers only from what that user may see. Includes the assistant mock.
+    clarify_focus: security
+
+  - id: F-020
+    title: AI capture (inbound)
+    wave: W2
+    risk: high
+    depends_on: [F-018, F-019]
+    description: FS section 6.5. A person approves every AI suggestion before it is used.
+
+  - id: F-021
+    title: Commitments and obligations
+    wave: W2
+    risk: medium
+    depends_on: [F-016]
+    description: FS section 6.6.
+
+  - id: F-022
+    title: Issues, positions and message library
+    wave: W2
+    risk: medium
+    depends_on: [F-014]
+    description: FS section 6.7.
+
+  - id: F-023
+    title: Risk and escalation register
+    wave: W2
+    risk: medium
+    depends_on: [F-014]
+    description: FS section 6.8.
+
+  - id: F-024
+    title: Documents and correspondence
+    wave: W2
+    risk: medium
+    depends_on: [F-016]
+    description: FS section 6.9.
+
+  - id: F-025
+    title: Priority, relationship status and heat map
+    wave: W2
+    risk: medium
+    depends_on: [F-014, F-016]
+    description: FS section 6.10.
+
+  - id: F-026
+    title: Accountability view
+    wave: W2
+    risk: medium
+    depends_on: [F-021]
+    description: FS section 6.11.
+
+  - id: F-027
+    title: Dashboards and role-based reporting
+    wave: W2
+    risk: high
+    depends_on: [F-014, F-016]
+    description: |
+      FS section 6.12, with the report connector CON-10 and its mock. A viewer sees in a report
+      only what they may see in the app.
+    clarify_focus: security
+
+  - id: F-028
+    title: Ask in plain English and Copilot assistant
+    wave: W2
+    risk: high
+    depends_on: [F-019]
+    description: FS section 6.13.
+
+  - id: F-029
+    title: Assistant interface for other assistants
+    wave: W2
+    risk: high
+    depends_on: [F-028]
+    description: |
+      Microsoft 365 Copilot, or an approved local agent, can ask the hub's assistant on the
+      user's behalf, with the same permissions as that user, and cannot create or change a
+      record (CON-18, FS-ASK-05, FS-ASK-06). Includes its mock client.
+    clarify_focus: security
+
+  - id: F-030
+    title: One-click briefing pack
+    wave: W2
+    risk: medium
+    depends_on: [F-028]
+    description: FS section 6.14.
+
+  - id: F-031
+    title: Data quality, stewardship and weekly digest
+    wave: W2
+    risk: medium
+    depends_on: [F-014]
+    description: FS section 6.16.
+
+  - id: F-032
+    title: Notifications
+    wave: W2
+    risk: medium
+    depends_on: [F-017]
+    description: |
+      FS section 6.17, with the Teams connector CON-04 and its mock. Notifications go to hub
+      users only.
+
+  - id: F-033
+    title: Migration, import and knowledge capture
+    wave: W2
+    risk: medium
+    depends_on: [F-014, F-016]
+    description: |
+      FS section 6.18, with the OneNote and Excel connectors and their mocks (CON-06, CON-07,
+      FS-MIG-05, FS-MIG-06).
+
+  - id: F-034
+    title: Administration
+    wave: W2
+    risk: medium
+    depends_on: []
+    description: FS section 6.19.
+
+  - id: F-035
+    title: Activity feed and light social features
+    wave: W2
+    risk: low
+    depends_on: [F-016]
+    description: FS section 6.20 (FS-SOC-01 to FS-SOC-06) and screen S21.
+
+  - id: F-036
+    title: Pilot readiness
+    wave: W2
+    risk: high
+    depends_on: [F-018, F-020, F-027, F-028, F-032]
+    description: |
+      The simulated end-to-end suite of the Integration Simulation Specification runs clean,
+      including "nothing leaves on its own" (IT-127); the sandbox suite is ready for a person to
+      run; and the evidence for the pilot success measures (FS section 11) and the go-live gates
+      in the Non-Functional Specification is collected in one place.
+    out_of_scope: Running anything against a client tenant.
+
+  # ------------------------------------------------------------------ W3 Remaining connectors
+  - id: F-037
+    title: Public feeds and consultation portal connectors
+    wave: W3
+    risk: medium
+    depends_on: []
+    description: Connectors CON-15 and CON-16 with their mocks (SIM sections 5.4 and 5.5). Read only.
+    out_of_scope: Live use.
+
+  - id: F-038
+    title: Approved enterprise system connector
+    wave: W3
+    risk: medium
+    depends_on: []
+    description: Connector CON-17 with its mock (SIM section 5.7).
+    out_of_scope: Live use.
+
+  - id: F-039
+    title: Dynamics 365, Power Apps and Power Pages connectors
+    wave: W3
+    risk: medium
+    depends_on: []
+    description: Connectors CON-19, CON-20 and CON-21 with their mocks (SIM sections 5.13 and 5.17).
+    out_of_scope: Live use. The customer CRM itself is out of scope for the hub.
+
+  - id: F-040
+    title: Azure integration services connector
+    wave: W3
+    risk: medium
+    depends_on: []
+    description: Connector CON-22 with its messaging mock (SIM section 5.17).
+    out_of_scope: Live use.
+
+  - id: F-041
+    title: SaaS product connector
+    wave: W3
+    risk: high
+    depends_on: []
+    description: Connector CON-23 with its mock, including signed webhooks (SIM section 5.9).
+    out_of_scope: Live use.
+    clarify_focus: security
+
+  - id: F-042
+    title: Data warehouse, database and reporting tool connectors
+    wave: W3
+    risk: medium
+    depends_on: []
+    description: Connectors CON-24, CON-25 and CON-26 with their mocks (SIM sections 5.10 to 5.12).
+    out_of_scope: Live use.

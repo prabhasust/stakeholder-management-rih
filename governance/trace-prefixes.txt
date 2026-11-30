@@ -1,0 +1,5 @@
+# Extra requirement-ID prefixes for check_traceability.py, one per line.
+# FR, FS, NFR and AC are built in. The SRIH baseline also uses these two:
+SIM
+SYN
+BRU

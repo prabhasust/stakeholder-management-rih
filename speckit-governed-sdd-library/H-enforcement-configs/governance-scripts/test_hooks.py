@@ -113,6 +113,12 @@ class GuardBashTests(HookTestCase):
                         "git commit --no-verify -m x"]:
             self.check(command, BLOCKED)
 
+    def test_an_agent_cannot_record_a_gate_decision(self):
+        for command in ["uv run tools/sdd.py approve F-001 spec --by jane", "python3 tools/sdd.py merge F-001",
+                        "sdd wave-check W1 --accept", "uv run tools/sdd.py constitution --skip"]:
+            self.check(command, BLOCKED)
+        self.check("uv run tools/sdd.py status", ALLOWED)
+
     def test_signing_in_to_a_tenant_is_blocked(self):
         for command in ["az login --tenant contoso.onmicrosoft.com", "pac auth create --url https://org.crm6.dynamics.com",
                         "m365 login", "pwsh -c 'Connect-MgGraph -Scopes Mail.Read'"]:
