@@ -178,6 +178,7 @@ features:
       identity and role lens, error and empty states, and a visible "SIMULATED DATA" marker
       outside live mode. Meets the accessibility baseline from the first screen.
     out_of_scope: Any business screen.
+    tech_approach: Follow governance/baseline/design-reference.md.
 
   - id: F-011
     title: Azure hosting as code
@@ -214,6 +215,7 @@ features:
       record interfaces (paging, errors, idempotent writes), so each MVP feature adds content
       rather than plumbing.
     out_of_scope: Any specific record type.
+    tech_approach: Follow governance/baseline/design-reference.md.
 
   - id: F-014
     title: Stakeholder register and organisation structure
