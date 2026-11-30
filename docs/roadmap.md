@@ -1,0 +1,85 @@
+# Product roadmap
+
+**Source (current task):** Wave names, goals, feature IDs and titles are from the current request; each one-line outcome restates the supplied title without adding scope.
+
+## Wave W1: Foundation (Release F)
+**Goal (Source: current task):** A running skeleton with sign-in, the access model, the record and document stores, and the connector and mock frameworks.
+
+### Foundation
+- [ ] F-001 Repository skeleton and delivery pipeline: Establish the repository skeleton and delivery pipeline.
+- [ ] F-002 Connector framework and mock framework: Provide the connector and mock frameworks.
+- [ ] F-003 Synthetic data pack and seed loader: Provide the synthetic data pack and seed loader.
+
+### Features
+- [ ] F-004 Sign-in with Entra ID: Provide sign-in with Entra ID.
+- [ ] F-005 Record store connector and data model: Provide the record store connector and data model.
+- [ ] F-006 Access model: Provide the access model.
+- [ ] F-007 Document store connector: Provide the document store connector.
+- [ ] F-008 Audit, labels, security monitoring and privileged access: Provide audit, labels, security monitoring and privileged access.
+- [ ] F-009 Joiners, movers and leavers: Provide joiner, mover and leaver capabilities.
+- [ ] F-010 Web app shell: Provide the web app shell.
+- [ ] F-011 Azure hosting as code: Provide Azure hosting as code.
+- [ ] F-012 Background service and scheduled work: Provide background service and scheduled work.
+
+## Wave W2: MVP / Pilot
+**Goal (Source: current task):** The MVP functions of FS section 6, usable end to end in simulated mode and ready for sandbox testing.
+
+### Foundation
+- [ ] F-013 Record screens framework: Provide the record screens framework.
+
+### Features
+- [ ] F-014 Stakeholder register and organisation structure: Provide the stakeholder register and organisation structure.
+- [ ] F-015 Role lens: Provide the role lens.
+- [ ] F-016 Interaction history: Provide interaction history.
+- [ ] F-017 Outlook mail and calendar connectors: Provide Outlook mail and calendar connectors.
+- [ ] F-018 Capture: Provide capture capability.
+- [ ] F-019 Assistant connector and AI controls: Provide the assistant connector and AI controls.
+- [ ] F-020 AI capture (inbound): Provide inbound AI capture.
+- [ ] F-021 Commitments and obligations: Provide commitments and obligations capabilities.
+- [ ] F-022 Issues, positions and message library: Provide issues, positions and a message library.
+- [ ] F-023 Risk and escalation register: Provide the risk and escalation register.
+- [ ] F-024 Documents and correspondence: Provide documents and correspondence capabilities.
+- [ ] F-025 Priority, relationship status and heat map: Provide priority, relationship status and a heat map.
+- [ ] F-026 Accountability view: Provide the accountability view.
+- [ ] F-027 Dashboards and role-based reporting: Provide dashboards and role-based reporting.
+- [ ] F-028 Ask in plain English and Copilot assistant: Provide plain-English questions and a Copilot assistant.
+- [ ] F-029 Assistant interface for other assistants: Provide an assistant interface for other assistants.
+- [ ] F-030 One-click briefing pack: Provide a one-click briefing pack.
+- [ ] F-031 Data quality, stewardship and weekly digest: Provide data quality, stewardship and a weekly digest.
+- [ ] F-032 Notifications: Provide notifications.
+- [ ] F-033 Migration, import and knowledge capture: Provide migration, import and knowledge capture capabilities.
+- [ ] F-034 Administration: Provide administration capabilities.
+- [ ] F-035 Activity feed and light social features: Provide an activity feed and light social features.
+- [ ] F-036 Pilot readiness: Provide pilot readiness.
+
+## Wave W3: Remaining connectors
+**Goal (Source: current task):** A real connector and a mock for every wave 2 and wave 3 backend, proven in simulated mode. None is switched to live.
+
+### Foundation
+- None.
+
+### Features
+- [ ] F-037 Public feeds and consultation portal connectors: Provide public feeds and consultation portal connectors.
+- [ ] F-038 Approved enterprise system connector: Provide the approved enterprise system connector.
+- [ ] F-039 Dynamics 365, Power Apps and Power Pages connectors: Provide Dynamics 365, Power Apps and Power Pages connectors.
+- [ ] F-040 Azure integration services connector: Provide the Azure integration services connector.
+- [ ] F-041 SaaS product connector: Provide the SaaS product connector.
+- [ ] F-042 Data warehouse, database and reporting tool connectors: Provide data warehouse, database and reporting tool connectors.
+
+## Sequencing notes
+**Source (current task):** W1 establishes the running skeleton and shared identity, access, storage, connector and mock foundations before the remaining W1 capabilities. W2 follows with the MVP/Pilot functions, with F-013 as its prerequisite foundation for the record screens. W3 follows the MVP/Pilot wave to deliver the remaining connectors; its goal requires simulated-mode proof and excludes live mode. No separate foundation is listed for W3.
+
+## Terms used
+| Term | Status |
+|---|---|
+| Stakeholder | Source-provided feature label; retained verbatim, not treated as a glossary approval. |
+| Organisation | Source-provided feature label; retained verbatim, not treated as a glossary approval. |
+| Interaction | Source-provided feature label; retained verbatim, not treated as a glossary approval. |
+| Commitments | Source-provided feature label; retained verbatim, not treated as a glossary approval. |
+| Risk | Source-provided feature label; retained verbatim, not treated as a glossary approval. |
+
+## Sources used
+| Path / source | Version | SHA-256 (first 12) |
+|---|---|---|
+| `prompts/roadmap.md` | Repository prompt; no version stated | Not recorded |
+| User-provided wave goals and feature sequence in the current request | Current request | N/A (not a repository file) |
