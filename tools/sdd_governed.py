@@ -127,6 +127,32 @@ def artifacts(gate: str, wt: Path, fd: Path | None) -> list[Path]:
     return found
 
 
+def spec_changed_since_approval(wt: Path, fd: Path | None) -> bool:
+    """True when spec.md is no longer the file the G2 approval is bound to."""
+    if fd is None or not (fd / "spec.md").is_file():
+        return False
+    record = record_path(wt, "G2", fd.name)
+    if not record.is_file():
+        return False
+    found = re.search(r'spec\.md\n\s+sha256: "([0-9a-f]{64})"', record.read_text())
+    return bool(found) and found.group(1) != sha256(fd / "spec.md")
+
+
+def spec_changes(approved_copy: Path, fd: Path) -> list[str]:
+    """What changed in spec.md since it was approved: the agent's own list if it wrote one, then a diff
+    against the copy kept at approval."""
+    lines = []
+    listed = fd / "checklists" / "spec-changes.md"
+    if listed.is_file():
+        lines += listed.read_text(errors="replace").splitlines()[:40] + [""]
+    if approved_copy.is_file():
+        diff = difflib.unified_diff(approved_copy.read_text(errors="replace").splitlines(),
+                                    (fd / "spec.md").read_text(errors="replace").splitlines(),
+                                    "spec.md (as approved)", "spec.md (now)", lineterm="")
+        lines += ["```diff", *list(diff)[:120], "```"]
+    return lines or ["(no record of the approved version was kept; read spec.md again before approving)"]
+
+
 def record_path(wt: Path, gate: str, feature: str | None) -> Path:
     return Path(wt) / APPROVALS / ("project" if gate in ("G0", "G1") else feature or "") / f"{gate}.yaml"
 
@@ -162,6 +188,10 @@ def record_approval(sdd_gate: str, wt: Path, fd: Path | None, by: str | None, na
         return write_record(wt, "G1", None, login, full, role, notes)
     if sdd_gate not in LIBRARY_GATE:
         return None
+    if sdd_gate == "plan" and spec_changed_since_approval(wt, fd):
+        # The checklist step refined the spec after G2. The plan pack showed the change, so approving the
+        # plan gate is also the person re-approving the spec as it now stands.
+        write_record(wt, "G2", fd, login, full, None, "Spec refined by the checklist step; re-approved at the plan gate.")
     return write_record(wt, LIBRARY_GATE[sdd_gate], fd, login, full, role, notes)
 
 

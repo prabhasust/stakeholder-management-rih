@@ -31,6 +31,7 @@ The current feature's folder is named in `.specify/feature.json`.
 - A valid approval record stands for its gate. Do not ask for the pack of an earlier gate (for example a G0 pack) when `check_gate.py` passes for that gate; note that you relied on the record.
 - The baseline manifest may record decisions for this build (for example, that an option is switched off for the pilot). Such a decision settles an open item for this build: check the work against the decision, and do not raise the open item again.
 - Placeholders that a person fills when approving (a ratification date, an approver name) are not findings.
+- At the plan gate the gate check may report G2 as STALE because the checklist step refined `spec.md` after the spec was approved. That is expected and is not a reason to stop: the person re-approves the spec at this gate. Review the plan against `spec.md` as it now stands, and list what changed in the spec as your first item.
 
 ## Where to write it
 - Constitution gate: `governance/packs/constitution/constitution-review.md`

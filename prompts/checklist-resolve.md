@@ -21,3 +21,11 @@ it pass. Do not edit anything outside this feature's directory.
 
 Finish with one line: `ticked=<n> open=<n>`. The plan gate lists open items for the
 reviewer and will not auto-approve while any remain.
+
+## Governed repositories
+
+If `governance/scripts/check_gate.py` exists in this repository, the spec was approved by a person
+before this step. Change `spec.md` only where a checklist item cannot be settled any other way, and
+list every change you make to it, with the checklist item that caused it, in
+`checklists/spec-changes.md`. The person sees that list at the plan gate and re-approves the spec there.
+A question only a person can decide goes in `checklists/open-items.md`, not into the spec as an assumption.

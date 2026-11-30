@@ -436,6 +436,10 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
             elif gate == "plan":
                 if not plan:
                     blocking.append("plan.md is missing")
+                if governed.enabled(wt) and governed.spec_changed_since_approval(wt, fd):
+                    blocking.append("spec.md changed after you approved it; approving this gate re-approves the spec as it now stands")
+                    out += ["## spec.md changed since the spec gate", "",
+                            *governed.spec_changes(SDD / "approvals" / fid / "spec.approved.md", fd), ""]
                 if MARK.search(plan):
                     blocking.append("open [NEEDS CLARIFICATION] marker(s) in plan.md")
                 n = checklist_open(fd)
@@ -949,6 +953,11 @@ def cmd_approve(a) -> int:
         if record:
             print(f"recorded {record.relative_to(wt)} (bound to the approved files by SHA-256)")
             audit("library_record", a.id, gate=gate, record=str(record.relative_to(wt)))
+        fd = feature_dir(wt, s.get("number"))
+        if gate == "spec" and fd:   # keep the approved spec, so a later change can be shown as a diff
+            kept = SDD / "approvals" / a.id / "spec.approved.md"
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            kept.write_text(read(fd / "spec.md"))
         a.by = a.by or os.environ.get("SDD_APPROVER_GITHUB")
     jwrite(SDD / "approvals" / a.id / f"{gate}.json",
            {"decision": "approved", "by": a.by or os.environ.get("USER", "reviewer"), "at": now(),
