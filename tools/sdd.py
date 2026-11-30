@@ -310,6 +310,10 @@ def agent_env() -> dict:
 def child_env(fid, s) -> dict:
     env = {**os.environ, **agent_env()}
     env.update(SDD_HOME=str(ROOT), SDD_BASE_REF=s.get("base_ref", ""), SDD_FEATURE_ID=fid)
+    try:
+        env["SDD_BASE_BRANCH"] = base_branch()   # the branch this run will be merged into; not always `main`
+    except RuntimeError:
+        pass
     env.pop("VIRTUAL_ENV", None)
     return env
 

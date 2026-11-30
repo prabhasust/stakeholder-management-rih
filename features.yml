@@ -57,7 +57,7 @@ waves:
 defaults:
   integration: auto
   replan: true
-  test_cmd: ""              # set once F-001 has merged and the repository has a test command
+  test_cmd: "npm ci --silent && npm run lint && npm run type-check && npm test"
   gate_policy:              # a governed repository makes every gate manual; kept explicit here
     low:    [spec, plan, tasks, pr]
     medium: [spec, plan, tasks, pr]

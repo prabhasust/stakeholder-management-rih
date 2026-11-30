@@ -29,7 +29,7 @@ The current feature's folder is named in `.specify/feature.json`.
   standard or a guardrail, or would leave something a person must decide undecided.
 - If you find nothing, say so plainly. Do not invent findings.
 - The approval record for the gate you are reviewing does not exist yet: a person writes it by approving after reading your review. Its absence is never a finding.
-- Human-owned files (`AGENTS.md`, `governance/**`, `prompts/**`, `.github/**`) may differ from the branch's starting point because a person updated them during the run. Raise them only if they differ from the same files on the base branch as it is now (`git diff <base branch> -- <file>`), which would mean the run itself changed them.
+- Human-owned files (`AGENTS.md`, `governance/**`, `prompts/**`, `.github/**`) may differ from the branch's starting point because a person updated them during the run. Raise them only if they differ from the same files on the base branch as it is now, which would mean the run itself changed them. The base branch is named in the environment variable `SDD_BASE_BRANCH` and is not always `main`: check with `git diff "$SDD_BASE_BRANCH" -- <file>`.
 - A valid approval record stands for its gate. Do not ask for the pack of an earlier gate (for example a G0 pack) when `check_gate.py` passes for that gate; note that you relied on the record.
 - The baseline manifest may record decisions for this build (for example, that an option is switched off for the pilot). Such a decision settles an open item for this build: check the work against the decision, and do not raise the open item again.
 - Placeholders that a person fills when approving (a ratification date, an approver name) are not findings.
