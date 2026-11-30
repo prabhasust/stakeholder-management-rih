@@ -396,6 +396,12 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
                 blocking.append(f"the constitution was edited directly; in a governed repository the agent must write {governed.DRAFT} instead")
             const_text = governed.draft_text(wt) or const_text
             const_changed = governed.draft_differs(wt)
+            if gate == "replan" and const_changed and not changed(wt, base, governed.DRAFT):
+                # The draft differs from the constitution in force, but this run did not touch it.
+                # That is not a proposal; applying it would overwrite the approved constitution.
+                const_changed = False
+                out += ["> The constitution draft file differs from the constitution in force, but this run did not",
+                        "> change it, so it is NOT treated as a proposed amendment and will not be applied.", ""]
         if gate == "constitution":
             if not const_text or PLACEHOLDER.search(const_text):
                 blocking.append("constitution is missing or still has unfilled template placeholders")
@@ -956,9 +962,10 @@ def cmd_approve(a) -> int:
             die(f"not approved: {len(blocking)} blocking check(s) remain:\n  " + "\n  ".join(blocking) +
                 f"\nReject with feedback (sdd reject {a.id} {gate} -m ...), or approve deliberately with --accept-blocking.")
     if governed.enabled(wt):
+        proposed_here = gate != "replan" or changed(wt, s.get("base_ref") or "HEAD", governed.DRAFT)
         try:
             record = governed.record_approval(gate, wt, feature_dir(wt, s.get("number")), a.by, getattr(a, "name", None),
-                                              getattr(a, "role", None), a.comment or "")
+                                              getattr(a, "role", None), a.comment or "") if proposed_here else None
         except governed.Problem as e:
             die(str(e))
         if record:
