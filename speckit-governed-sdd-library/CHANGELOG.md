@@ -1,4 +1,9 @@
 # Changelog
+## 2.8.2 — 30 Nov 2026 — fixes from the second pilot run
+The gate checks now pass for the real agent; it stopped on two gaps in the rules instead.
+- Tool policy: the constitution steward may write `docs/roadmap.md` (constitution, roadmap and replan stages); the reviewer may write its own report files and nothing else; the implementer may tick tasks and write implementation notes. Before this no role was allowed to write the roadmap, the reviews or the analysis report.
+- Agent rules and the manifest template: the manifest and G0 decide what the approved baseline is. A document that calls itself a draft awaiting client approval is still the baseline to build from; client approval matters at release (G7).
+- No file added or removed.
 ## 2.8.1 — 30 Nov 2026 — fixes from the first real pilot run
 - `check_gate.py` no longer needs PyYAML: it reads approval records and waivers with a small built-in reader when PyYAML is absent. The pilot agent's python3 had none, so every governed command stopped at its gate check. Two regression checks added (54 in all).
 - The shell guard also blocks an agent from resetting a run through the driver.

@@ -11,10 +11,13 @@ It changes human-owned files, which agents are not allowed to edit:
   3. updates the build driver from the orchestrator
   4. puts the single-approver waiver in force (copies the reviewed draft into governance/decisions/)
   5. names you as the owner of every path in .github/CODEOWNERS
+  6. adds a "Status of these inputs" paragraph to the baseline manifest and re-binds your G0
+     approval to the changed manifest. Running this script is you re-approving the baseline.
 
 Read the waiver draft first: governance/packs/decisions/single-approver-waiver.draft.yaml
 Safe to run twice. It commits nothing.
 """
+import hashlib
 import re
 import shutil
 import subprocess
@@ -34,7 +37,16 @@ LIBRARY_FILES = [
     (LIBRARY / "K-standards-and-semantics/governance/charter.md", Path("governance/charter.md")),
     (LIBRARY / "A-foundation-instructions/A2-AGENTS.md", Path("AGENTS.md")),
     (LIBRARY / "H-enforcement-configs/claude-code/.claude/hooks/guard_bash.py", Path(".claude/hooks/guard_bash.py")),
+    (LIBRARY / "J-agentic-harness/governance/harness/tool-policy.yaml", Path("governance/harness/tool-policy.yaml")),
 ]
+MANIFEST = Path("governance/baseline/BASELINE-MANIFEST.md")
+G0 = Path("governance/approvals/project/G0.yaml")
+STATUS = """
+## Status of these inputs
+These documents are the working baseline for building and testing the product in simulated mode,
+approved by the product owner. Where a document calls itself a draft or says it awaits the client's
+approval, that approval is needed before a client release (gate G7), not before building.
+"""
 DRIVER_FILES = ["tools/sdd.py", "tools/sdd_governed.py"]
 DRIVER_FOLDERS = ["workflows", "prompts"]
 
@@ -76,6 +88,18 @@ def main():
     text = re.sub(r"@<org>/<[^>]+>(\s+@<org>/<[^>]+>)*", OWNER, text)
     owners.write_text(text)
     print(f"5. {owners}: every path is owned by {OWNER}")
+
+    # 6. The agent stopped because the specifications call themselves drafts while the manifest lists
+    #    them as approved. The manifest now says what your approval means. That changes the manifest,
+    #    so your G0 record is re-bound to the new content: running this script is you re-approving G0.
+    if "## Status of these inputs" not in MANIFEST.read_text():
+        MANIFEST.write_text(MANIFEST.read_text().rstrip("\n") + "\n" + STATUS)
+        digest = hashlib.sha256(MANIFEST.read_bytes()).hexdigest()
+        record = re.sub(r'(BASELINE-MANIFEST\.md\n\s+sha256: )"[0-9a-f]{64}"', rf'\g<1>"{digest}"', G0.read_text())
+        G0.write_text(record)
+        print(f"6. manifest states the status of the inputs; G0 re-bound to it (sha256 {digest[:12]}...)")
+    else:
+        print("6. manifest already states the status of the inputs")
 
     print("\nDone. Check with `git diff --stat`, then commit.")
     print("On GitHub, do NOT turn on required approving reviews while the waiver is in force.")
