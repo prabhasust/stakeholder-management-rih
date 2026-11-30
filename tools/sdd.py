@@ -465,6 +465,13 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
                 out += ["Approving re-records gate G4 for the changed tasks.md; one more implement round then runs.", "",
                         "## Tasks appended by converge", "```", *added.splitlines()[:60], "```", ""]
             elif gate == "pr":
+                if governed.enabled(wt):
+                    for earlier, label in (("G2", "spec"), ("G3", "plan")):
+                        changed_files = governed.stale_artifacts(wt, earlier, fd)
+                        if changed_files:
+                            blocking.append(f"{len(changed_files)} approved {label} document(s) changed during implementation; "
+                                            "approving this gate re-approves them")
+                            out += [f"## Approved {label} documents changed since {earlier}", *[f"- `{p}`" for p in changed_files], ""]
                 done, total = task_counts(tasks)
                 rounds = len(re.findall(r"^##\s+Phase\s+\d+:\s+Convergence", tasks, re.M | re.I))
                 if total == 0 or done < total:
@@ -1096,6 +1103,37 @@ def cmd_reset(a) -> int:
     return 0
 
 
+REBIND = {"spec": "G2", "plan": "G3", "tasks": "G4"}
+
+
+def cmd_rebind(a) -> int:
+    """Governed repository: re-approve an earlier gate for files that changed after you approved it,
+    without re-running the stage. Shows what changed and asks first."""
+    load_manifest()
+    s = load_state(a.id)
+    wt = Path(s.get("worktree", ""))
+    if not governed.enabled(wt):
+        die("rebind is only for a governed repository")
+    fd = feature_dir(wt, s.get("number"))
+    gate = REBIND[a.gate]
+    stale = governed.stale_artifacts(wt, gate, fd)
+    if not stale:
+        print(f"{a.id}: {gate} is not stale; nothing to do")
+        return 0
+    print(f"{a.id}: these files changed after you approved the {a.gate} gate ({gate}):")
+    for path in stale:
+        print(f"  {path}")
+    if not a.yes and not (sys.stdin.isatty() and input("Re-approve them as they now stand? [y/N] ").strip().lower().startswith("y")):
+        die("not re-approved")
+    try:
+        record = governed.rebind(wt, gate, fd, a.by, getattr(a, "name", None), a.comment or "Re-approved after a later stage changed these files.")
+    except governed.Problem as e:
+        die(str(e))
+    audit("rebind", a.id, gate=a.gate, files=stale)
+    print(f"recorded {record.relative_to(wt)}")
+    return 0
+
+
 def cmd_merge(a) -> int:
     load_manifest()
     if is_pseudo(a.id):
@@ -1366,6 +1404,10 @@ def main() -> int:
     p.add_argument("--loop", type=int, metavar="SECONDS", help="keep polling")
     p = add("retry", cmd_retry, "resume a run that failed at a normal step")
     p.add_argument("id")
+    p = add("rebind", cmd_rebind, "governed: re-approve an earlier gate for files that changed after approval")
+    p.add_argument("id"); p.add_argument("gate", choices=sorted(REBIND))
+    p.add_argument("--by"); p.add_argument("--name"); p.add_argument("-m", "--comment")
+    p.add_argument("--yes", action="store_true", help="do not ask for confirmation")
     p = add("reset", cmd_reset, "discard a run that has not been merged, so it can start again")
     p.add_argument("id")
     p = add("expect", cmd_expect, "[workflow] fail the run if an agent stage wrote nothing")

@@ -1,4 +1,8 @@
 # Changelog
+## 2.8.7 — 1 Dec 2026 — plan documents updated during implementation
+- Agent rules: a G3 reported stale only for plan documents the approved tasks told the implementer to update is expected during implement and converge; a person re-approves them at the code gate.
+- The shell guard also blocks an agent from re-approving a gate through the driver's rebind command.
+- No file added or removed.
 ## 2.8.6 — 1 Dec 2026 — implementer's shell rules filled in
 - Tool policy: the implementer's allowed commands no longer contain unfilled `<build cmd>` style placeholders. It may run the build, test, lint, type-check and scan commands the approved plan or tasks name, and install the packages the plan names. A package the plan does not name is not installed in an unattended run; it is recorded in the implementation notes.
 - No file added or removed.

@@ -16,4 +16,5 @@ You are implementing exactly the tasks in this feature's `tasks.md`.
 - Do **not** commit, push, create branches or open pull requests. The workflow
   commits after human approval.
 - Do not add dependencies the plan does not name.
+- If a task tells you to update a document that was approved with the plan (a quickstart, the threat model), update it and list it in `implementation-notes.md` under "Plan documents updated". The gate check will then report G3 as STALE for that file. That is expected and is not a reason to stop: a person re-approves it at the code gate.
 - Finish with a short summary: tasks done, tasks not done and why.

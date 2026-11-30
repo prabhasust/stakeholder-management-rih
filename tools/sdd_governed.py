@@ -138,6 +138,25 @@ def spec_changed_since_approval(wt: Path, fd: Path | None) -> bool:
     return bool(found) and found.group(1) != sha256(fd / "spec.md")
 
 
+def stale_artifacts(wt: Path, gate: str, fd: Path | None) -> list[str]:
+    """Files an approval record is bound to that have changed (or gone) since the approval."""
+    record = record_path(wt, gate, fd.name if fd else None)
+    if not record.is_file():
+        return []
+    stale = []
+    for path, digest in re.findall(r'- path: (\S+)\n\s+sha256: "([0-9a-f]{64})"', record.read_text()):
+        file = Path(wt) / path
+        if not file.is_file() or sha256(file) != digest:
+            stale.append(path)
+    return stale
+
+
+def rebind(wt: Path, gate: str, fd: Path | None, by: str | None, name: str | None, why: str) -> Path:
+    """A person re-approves a gate for files that changed after it was approved."""
+    login, full = approver(by, name, wt)
+    return write_record(wt, gate, fd, login, full, None, why)
+
+
 def spec_changes(approved_copy: Path, fd: Path) -> list[str]:
     """What changed in spec.md since it was approved: the agent's own list if it wrote one, then a diff
     against the copy kept at approval."""
@@ -188,6 +207,12 @@ def record_approval(sdd_gate: str, wt: Path, fd: Path | None, by: str | None, na
         return write_record(wt, "G1", None, login, full, role, notes)
     if sdd_gate not in LIBRARY_GATE:
         return None
+    if sdd_gate == "pr":
+        # Tasks may tell the implementer to update a plan document (a quickstart, the threat model). The code
+        # pack listed every such file, so approving the code is also re-approving those documents.
+        for earlier in ("G2", "G3"):
+            if stale_artifacts(wt, earlier, fd):
+                write_record(wt, earlier, fd, login, full, None, "Updated during implementation; re-approved at the code gate.")
     if sdd_gate == "plan" and spec_changed_since_approval(wt, fd):
         # The checklist step refined the spec after G2. The plan pack showed the change, so approving the
         # plan gate is also the person re-approving the spec as it now stands.

@@ -156,3 +156,4 @@ Both source folders have since been removed from the repo; this table is the rec
 | 30 Nov 2026 | 2.8.4 | No files added or removed. Tool policy matched to what each Spec Kit stage has to do | Pending — security lead, tech lead |
 | 30 Nov 2026 | 2.8.5 | No files added or removed. Gate check accepts the driver's feature id | Pending — tech lead |
 | 1 Dec 2026 | 2.8.6 | No files added or removed. Implementer's shell rules filled in | Pending — security lead, tech lead |
+| 1 Dec 2026 | 2.8.7 | No files added or removed. Rule for plan documents updated during implementation; guard covers rebind | Pending — tech lead, security lead |
