@@ -58,6 +58,7 @@ A human developer builds this with you and must be able to read, explain and cha
 - Follow `governance/prompts/A1-system-baseline.md`.
 - Stack: see `governance/standards/technology-radar.yaml`. Commands (confirm at G3): build `<cmd>`; test `<cmd>`; lint `<cmd>`; type check `<cmd>`; security scan `<cmd>`. Run all five before saying a task is done.
 - Branches: one feature branch per spec folder. Never commit to `main`.
+- **What is approved:** `governance/baseline/BASELINE-MANIFEST.md` and a valid G0 decide which inputs are the approved baseline. A document listed there is the baseline to build from even if its own text calls it a draft or says it awaits a client's approval; the manifest states that status. Do not stop for this. Client approval matters only at release (G7).
 - **When the sdd driver runs you** (the folder is under `.sdd/worktrees/`): the branch `sdd/<id>` it checked out is the correct branch (`sdd/F-…` a feature, `sdd/C-0` the constitution, `sdd/R-…` replanning). The constitution, roadmap and replanning stages have no active feature; that is expected. A person started or retried this run, and that is their decision to restart: a stop note left by an earlier run is history, so read it, and stop again only if what it describes is still true now.
 - Commits: one task per commit, message `T### [FR-###] short summary`.
 - Tests first for any task that changes behaviour; a test must fail before the code makes it pass.

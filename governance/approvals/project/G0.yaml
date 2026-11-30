@@ -8,5 +8,5 @@ date: "2026-11-30"
 conditions: []
 artifacts:
   - path: governance/baseline/BASELINE-MANIFEST.md
-    sha256: "a150f892151a7ba639d4b4176f69f43b7d310d8c167a4531bc0782c7fac7d38c"
+    sha256: "4c102d5e89afbeff50b897b1365b0c803397ffa9259f493a708c8cfa2a7148d6"
 notes: "Baseline of draft specifications approved for the build pilot. One person holds the product owner and tech lead roles."
