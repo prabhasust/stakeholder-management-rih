@@ -1,4 +1,8 @@
 # Changelog
+## 2.8.3 — 30 Nov 2026 — fixes from the third pilot run
+- Agent rules: under the driver the worktree is a complete checkout; read and write only inside it. The agent had left it to read the same files from the main checkout and was refused.
+- Constitution draft: the three blocking findings of the first real independent review fixed. P3 names its checks, P17 has a source and its checks and sits in order, and Article 9.3 names an owner and where thresholds are recorded.
+- No file added or removed.
 ## 2.8.2 — 30 Nov 2026 — fixes from the second pilot run
 The gate checks now pass for the real agent; it stopped on two gaps in the rules instead.
 - Tool policy: the constitution steward may write `docs/roadmap.md` (constitution, roadmap and replan stages); the reviewer may write its own report files and nothing else; the implementer may tick tasks and write implementation notes. Before this no role was allowed to write the roadmap, the reviews or the analysis report.

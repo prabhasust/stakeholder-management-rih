@@ -38,6 +38,8 @@ LIBRARY_FILES = [
     (LIBRARY / "A-foundation-instructions/A2-AGENTS.md", Path("AGENTS.md")),
     (LIBRARY / "H-enforcement-configs/claude-code/.claude/hooks/guard_bash.py", Path(".claude/hooks/guard_bash.py")),
     (LIBRARY / "J-agentic-harness/governance/harness/tool-policy.yaml", Path("governance/harness/tool-policy.yaml")),
+    # The starting draft the constitution stage refines; the copy in force changes only when you approve G1.
+    (LIBRARY / "J-agentic-harness/.specify/memory/constitution.md", Path("governance/packs/constitution/constitution.draft.md")),
 ]
 MANIFEST = Path("governance/baseline/BASELINE-MANIFEST.md")
 G0 = Path("governance/approvals/project/G0.yaml")
