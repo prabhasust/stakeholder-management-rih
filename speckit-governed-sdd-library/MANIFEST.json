@@ -1,10 +1,10 @@
 {
  "library": "speckit-governed-sdd-library",
- "version": "2.7.1",
+ "version": "2.8.0",
  "inventory_status": "frozen",
  "file_count": 337,
  "files": {
-  "00-governance/FROZEN-INVENTORY.md": "2e84c46480b8a2cb5c8f4140ea88fa7563e0bdcc5218698467f81be8ec9db923",
+  "00-governance/FROZEN-INVENTORY.md": "c9714f01ff8a3e91a9423cb7943f05ef1b4233d1b5abc141280969730d643256",
   "00-governance/PROMPT-REGISTRY.yaml": "8f07c640f0274dc5da985857d8d02f9bf5d358a2931d5d41ba7506fc919046af",
   "00-governance/gate-model.md": "c994f88b37c85a5b740ffdfedc403edb76ea8fd60657c505f5b8a9c67ec01177",
   "00-governance/pack-alignment-review.md": "e44a0202bfe11291d0c1d0c2c3c96e41ce4128de4407c5230ba450ad3a8ce478",
@@ -64,7 +64,7 @@
   "C-speckit-preset-governed-sdd/templates/plan-template-governance.md": "623b16a9509b3def47a5404425a9562ef8355fb57f57f7c747f00d7990f2b9b3",
   "C-speckit-preset-governed-sdd/templates/spec-template-governance.md": "b68c85187c063a57cddb869da8ef8b1f3e4a8857227dbbda85efcabee23dced8",
   "C-speckit-preset-governed-sdd/templates/tasks-template-governance.md": "c7ec6070066743e87158364d24435a17d1dc988e2a704f9fedf5882a279ecda2",
-  "CHANGELOG.md": "c3b6b78b1180a6c29e0f0bd12e407dff657ec95b6ce8c30459fe053d06a46dfe",
+  "CHANGELOG.md": "80631acff2b61b84dd48f9b115ae7ae7cc7e87ddb5435a810fdb34b04e601702",
   "D-supplementary-artifact-templates/D01-baseline-manifest.md": "4b5dd8e16188f8a9395cc9e1c98434ac7a93e8f44cb6661c60f5f0219fd0c52b",
   "D-supplementary-artifact-templates/D02-traceability-matrix.md": "c4c92b7bb55926c6c1934a6ab5aab6d1b7c1ec575c430e4a38109d091f7a7ae0",
   "D-supplementary-artifact-templates/D03-adr.md": "1a7a66a140bd9563811b6e2cfc55418c1629c61aaba8d3616173baf7fd3e3238",
@@ -136,9 +136,9 @@
   "H-enforcement-configs/github/.github/pull_request_template.md": "bd1163fd64ec13dfc2ee10217aefa8a9edb2e0108e85701c7f16bb508e24f6b1",
   "H-enforcement-configs/github/.github/workflows/harness-quality.yml": "c48d250d809a2c5701a4dd612843b8fee851e15fd01740cdadd2b41628a4dc2b",
   "H-enforcement-configs/github/.github/workflows/sdd-gates.yml": "5cbb4f73155981368f54d60796b6b95b49d905e7d56ef6bc6cb917e156191468",
-  "H-enforcement-configs/github/rulesets-checklist.md": "3b5f2b2ea29d587361b873ae1742d6fc24e71b572e3a7927281454fef93bf4f5",
+  "H-enforcement-configs/github/rulesets-checklist.md": "2f7e9ae62c6532e2910862c91ce3e5bb2d3f96c6bb5a933bf84e49ae95869ef0",
   "H-enforcement-configs/governance-scripts/README.md": "f2b8095cd36f8166d03fb4bc398c93c967c60f5959a0b0e028812177b8529e9c",
-  "H-enforcement-configs/governance-scripts/check_gate.py": "0795d0a2d74cdacee54d5b9c88fa8dade2fb6cb2c05e98e89b940c98b396171b",
+  "H-enforcement-configs/governance-scripts/check_gate.py": "bf8496c8616397b5b28aa4dab7bb8cd2ce2e4af108b55be95ec4769001c7f7d6",
   "H-enforcement-configs/governance-scripts/check_graph_scopes.py": "025639a2d9dab41db2244c77d2ad2182ca1ab03789af23b533768dcdc534c5d4",
   "H-enforcement-configs/governance-scripts/check_registers.py": "71cb1e55f0f8aed58794c5d3909f5afd4c5c460374f30beef2c67d4f02e3e875",
   "H-enforcement-configs/governance-scripts/check_residency.py": "fa376728b677d79a2865e6a9aa4b1d02b865f507593042148466aaf8535127b4",
@@ -302,7 +302,7 @@
   "K-standards-and-semantics/governance/agentic/ai-assisted-development-policy.md": "685bf08a7982c6757b4f65fdbe33578ec9d035933ba4111d4ebdafac9bd169f0",
   "K-standards-and-semantics/governance/agentic/component-vetting-policy.md": "90fd6fb1b8a2ce745cf97ceef3abaf1e5fc7d29e38105bb28fc526fcc92b21a4",
   "K-standards-and-semantics/governance/agentic/harness-tooling-matrix.yaml": "570a67965f91aafcd8cde67e9056b642dd9ce7a01041a9476e04d3750b34a1dd",
-  "K-standards-and-semantics/governance/charter.md": "f71a70d4ad1faf309eaa0f626c41f68699d22169f4cbb1bdcf5069ada2d64df6",
+  "K-standards-and-semantics/governance/charter.md": "aa436357e2037e02b08ff53c528f820c5d7addb7e65b481e968f5e9e3c2e0a86",
   "K-standards-and-semantics/governance/gates/gate-catalogue.yaml": "06b04dc70974238f0f537bf2a3716223fdfaefe36197da87f37948d23b1821cb",
   "K-standards-and-semantics/governance/regulatory/domain-overlay-applicability.md": "fd8752be20b0fcb2727cb127dcd43dc4a84915ea66b200dceb27de457c874f48",
   "K-standards-and-semantics/governance/regulatory/obligations-register.yaml": "57fa401f20fb3703e6735ac077e572c8187fc8011efdf2e77a6ca1726d7c182c",
@@ -337,9 +337,9 @@
   "K-standards-and-semantics/governance/standards/security-standard.md": "4b287bcff04c350eacdfd18d55ebc2202c2ae3747eb94380d5db65aad8481407",
   "K-standards-and-semantics/governance/standards/technology-radar.yaml": "9f509be5d13a3d4a190b7716c5308e1b8f3f1949c64bd9c1f2dd09ce3e8d30f7",
   "README.md": "ffe0b66511a702843fc55ebe92554e4ad3ff313fe905ca93da1dc8cea11cf584",
-  "tools/build_inventory.py": "ee701d2de3d90b685eae9eeedb00b16bbba5f1cf8fd4419058647821f3f3e7d4",
+  "tools/build_inventory.py": "dfd8ba923e55a1c50bed7649b600166d6fab767441b04583a3fb6aa44d9df0d9",
   "tools/install_into_repo.py": "86942cab7114488a2512b8eaffa38841988fce441dce6bcfac5ccbf335eeaf14",
   "tools/review_library.py": "99ae8af6ed7c7f6f2724addb7d292d9ecdf146f57f8d296c9c20eba4995fd79d",
-  "tools/run_regression.py": "ff6bd503ef515e15ea29cc423268adaa2ec24f176fde229847f719a0924d44d3"
+  "tools/run_regression.py": "4eb7c017dfc58044aca148c90c8800cb0ed9d809ccdcf0dfcd8228733608e3e1"
  }
 }

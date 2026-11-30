@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gate checker for governed SDD (v2.7.0).
+"""Gate checker for governed SDD (v2.8.0).
 
 Copy to governance/scripts/check_gate.py in the product repo.
 
@@ -12,6 +12,11 @@ For tasks.md the hash ignores whether a task box is ticked: `- [x] T001` and
 make G4 stale. Any other change to tasks.md (wording, added or removed tasks,
 an appended Convergence phase) still does.
 
+Single approver. Normally the author of a pull request cannot approve the gates in it.
+A project with one person in every role records a waiver in
+governance/decisions/single-approver-waiver.yaml. While that waiver names the approver
+and has not expired, that one person may approve their own pull request.
+
 Examples
   check_gate.py --hash specs/001-x/spec.md
   check_gate.py --gate G0 --gate G1
@@ -19,7 +24,7 @@ Examples
   check_gate.py --baseline                       # verify baseline manifest hashes
   check_gate.py --ci --base origin/main --pr-author alice
 """
-import argparse, glob, hashlib, json, os, re, subprocess, sys
+import argparse, datetime, glob, hashlib, json, os, re, subprocess, sys
 
 try:
     import yaml
@@ -37,6 +42,30 @@ BOT_PAT = re.compile(r"(\[bot\]$|^bot$|copilot|claude|agent|github-actions)", re
 
 
 TICK = re.compile(rb"^(\s*[-*]\s*\[)[xX](\])", re.M)
+WAIVER = "governance/decisions/single-approver-waiver.yaml"
+
+
+def single_approver_waiver():
+    """Return the waiver that lets one named person approve their own work, or None.
+    A waiver counts only while it names an approver and its expiry date has not passed."""
+    path = os.path.join(ROOT, WAIVER)
+    if not os.path.exists(path):
+        return None
+    try:
+        waiver = yaml.safe_load(open(path)) or {}
+    except yaml.YAMLError:
+        return None
+    expires = str(waiver.get("expires") or "")
+    if not waiver.get("approver_github") or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", expires):
+        return None
+    if expires < datetime.date.today().isoformat():
+        return None
+    return waiver
+
+
+def may_approve_own_work(who):
+    waiver = single_approver_waiver()
+    return bool(waiver) and str(waiver["approver_github"]).lower() == who.lower()
 
 
 def sha256(path):
@@ -90,8 +119,9 @@ def check_record(gate, feature, pr_author=None):
         problems.append(f"{gate}: approver name and approver_github are required")
     elif BOT_PAT.search(who):
         problems.append(f"{gate}: approver '{who}' looks like a bot or agent account")
-    if pr_author and who and who.lower() == pr_author.lower():
-        problems.append(f"{gate}: approver '{who}' is the PR author (builder cannot approve)")
+    if pr_author and who and who.lower() == pr_author.lower() and not may_approve_own_work(who):
+        problems.append(f"{gate}: approver '{who}' is the PR author (builder cannot approve; "
+                        f"a one-person project needs {WAIVER})")
     arts = rec.get("artifacts") or []
     if not arts:
         problems.append(f"{gate}: no artifacts listed; approval is not bound to content")
@@ -260,6 +290,10 @@ def main():
             print(f"  ✘ {p}")
         print("Agents: stop and report (G01). Humans: approve, re-approve, or raise a change request.")
         return 1
+    waiver = single_approver_waiver()
+    if waiver:
+        print(f"NOTE: single-approver waiver {waiver.get('id', '')} is in force for "
+              f"{waiver['approver_github']} until {waiver['expires']}.")
     print("GATE CHECK PASSED")
     return 0
 

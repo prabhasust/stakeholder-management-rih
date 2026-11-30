@@ -26,6 +26,12 @@ A = approves (accountable), C = must be consulted. Names and stand-ins go in `go
 
 Two roles on one gate means two different people.
 
+**One person in every role.** A project with a single person may let that person hold every role and approve every gate, but only under a recorded waiver: `governance/decisions/single-approver-waiver.yaml` (template F13), naming the person, the compensating controls and an expiry date. While it is in force:
+- an independent review agent, which did not build the work, reviews each stage before the person approves it, and its findings are in the gate pack;
+- every approval is still bound to the exact files by hash, and nothing is auto-approved;
+- the release gate (G7) is not covered: a client release needs the client representative.
+The waiver ends when a second person joins or on its expiry date, whichever is first.
+
 ## Review boards
 
 | Board | Members | Meets | Decides |
@@ -71,4 +77,4 @@ A board is a named group of people. An agent can prepare its pack; it is never a
 - No new dependency, permission, region, connector or cost was added without its approval record.
 
 ## Stop conditions
-A decision in the table has no named approver, or two people named for one gate are the same person.
+A decision in the table has no named approver; or two people named for one gate are the same person and no single-approver waiver is in force.

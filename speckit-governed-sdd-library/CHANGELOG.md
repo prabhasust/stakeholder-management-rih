@@ -1,4 +1,9 @@
 # Changelog
+## 2.8.0 — 30 Nov 2026 — one person in every role, under a waiver
+- Charter: one person may hold every role and approve every gate, but only under a recorded single-approver waiver with compensating controls and an expiry date. The release gate (G7) is not covered.
+- `check_gate.py`: the rule that a pull request's author cannot approve it is lifted only while `governance/decisions/single-approver-waiver.yaml` names that person and has not expired. Four regression checks added (52 in all).
+- Branch-rules checklist: which review rules to leave off while the waiver is in force.
+- No file added or removed.
 ## 2.7.1 — 30 Nov 2026 — works with the speckit-orchestrator driver
 - The shell guard blocks an agent from recording a gate decision through the driver (its approve, reject, merge, mark-merged, wave-check and constitution-skip commands). Hook tests: 31.
 - The driver's own files are human-owned paths when it is installed: `features.yml`, `agent.env`, `tools/sdd.py`, `tools/sdd_governed.py`, `workflows/**`, `prompts/**`.
