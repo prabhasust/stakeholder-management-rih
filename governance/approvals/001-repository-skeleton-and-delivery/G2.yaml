@@ -1,0 +1,12 @@
+gate: G2
+feature: 001-repository-skeleton-and-delivery
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/001-repository-skeleton-and-delivery/spec.md
+    sha256: "785aaa6040abec0a856faa5f53fa11c2470b9e4d258693ec39ba54441a747ae3"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

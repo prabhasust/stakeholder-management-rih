@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gate checker for governed SDD (v2.8.1).
+"""Gate checker for governed SDD (v2.8.5).
 
 Copy to governance/scripts/check_gate.py in the product repo.
 
@@ -116,21 +116,32 @@ def sha256(path):
     return hashlib.sha256(data).hexdigest()
 
 
+def active_feature():
+    """The feature Spec Kit is working on, from its own pointer, or None."""
+    env = os.environ.get("SPECIFY_FEATURE_DIRECTORY")
+    if env:
+        return os.path.basename(env.rstrip("/"))
+    fj = os.path.join(ROOT, ".specify", "feature.json")
+    if os.path.exists(fj):
+        data = json.load(open(fj))
+        for k in ("feature_directory", "featureDirectory", "directory", "path", "feature"):
+            if isinstance(data.get(k), str):
+                return os.path.basename(data[k].rstrip("/"))
+    return None
+
+
 def resolve_feature(feature):
-    """Return feature folder name like '001-name' from '001', a name, or .specify/feature.json."""
+    """Return the feature folder name, like '001-name'. Accepts Spec Kit's number ('001'), the
+    folder name, or a backlog id such as 'F-001' or 'F-1'. With nothing given, or nothing that
+    matches a folder, it falls back to the feature Spec Kit says is active."""
     if not feature:
-        env = os.environ.get("SPECIFY_FEATURE_DIRECTORY")
-        if env:
-            return os.path.basename(env.rstrip("/"))
-        fj = os.path.join(ROOT, ".specify", "feature.json")
-        if os.path.exists(fj):
-            data = json.load(open(fj))
-            for k in ("feature_directory", "featureDirectory", "directory", "path", "feature"):
-                if isinstance(data.get(k), str):
-                    return os.path.basename(data[k].rstrip("/"))
-        return None
-    matches = sorted(glob.glob(os.path.join(ROOT, "specs", f"{feature}*")))
-    return os.path.basename(matches[0]) if matches else feature
+        return active_feature()
+    backlog_id = re.fullmatch(r"[A-Za-z]+-?(\d+)", feature)       # F-001 -> 001
+    wanted = f"{int(backlog_id.group(1)):03d}" if backlog_id else feature
+    matches = sorted(glob.glob(os.path.join(ROOT, "specs", f"{wanted}*")))
+    if matches:
+        return os.path.basename(matches[0])
+    return active_feature() or feature
 
 
 def record_path(gate, feature):

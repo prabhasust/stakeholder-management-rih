@@ -28,9 +28,13 @@ The current feature's folder is named in `.specify/feature.json`.
 - A finding is **blocking** when approving the work as it stands would break a requirement, a
   standard or a guardrail, or would leave something a person must decide undecided.
 - If you find nothing, say so plainly. Do not invent findings.
+- The approval record for the gate you are reviewing does not exist yet: a person writes it by approving after reading your review. Its absence is never a finding.
+- Human-owned files (`AGENTS.md`, `governance/**`, `prompts/**`, `.github/**`) may differ from the branch's starting point because a person updated them during the run. Raise them only if they differ from the same files on the base branch as it is now (`git diff <base branch> -- <file>`), which would mean the run itself changed them.
 - A valid approval record stands for its gate. Do not ask for the pack of an earlier gate (for example a G0 pack) when `check_gate.py` passes for that gate; note that you relied on the record.
 - The baseline manifest may record decisions for this build (for example, that an option is switched off for the pilot). Such a decision settles an open item for this build: check the work against the decision, and do not raise the open item again.
 - Placeholders that a person fills when approving (a ratification date, an approver name) are not findings.
+- At the pr gate the gate check may report G3 as STALE for plan documents the approved tasks told the implementer to update. That is expected and is not a reason to stop: list those files as your first item and review the code.
+- At the plan gate the gate check may report G2 as STALE because the checklist step refined `spec.md` after the spec was approved. That is expected and is not a reason to stop: the person re-approves the spec at this gate. Review the plan against `spec.md` as it now stands, and list what changed in the spec as your first item.
 
 ## Where to write it
 - Constitution gate: `governance/packs/constitution/constitution-review.md`

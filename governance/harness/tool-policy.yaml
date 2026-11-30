@@ -1,7 +1,7 @@
 # Tool permissions by role. Owner: security lead. THE source of truth for tool access.
 # Change here first, then update the copies in the same pull request:
 # .claude/settings.json, .claude/agents/*.md, .github/agents/*.agent.md, governance/prompts/A5-*.md
-version: 2.8.4
+version: 2.8.6
 default: deny
 # What "shell: stage_shell" allows. Every stage needs these; nothing else may be run by those roles.
 stage_shell:
@@ -24,8 +24,8 @@ roles:
     tools: [read, search, edit, execute]
     # Proposed folders (governance/standards/README.md); confirm at G3.
     edit_paths: ["apps/**", "services/**", "connectors/**", "packages/**", "contracts/**", "solutions/**", "reporting/**", "warehouse/**", "infra/**", "mocks/**", "data/synthetic/**", "scenarios/**", "proxy/**", "tests/**", "docs/architecture/**", "specs/{feature}/tasks.md (tick boxes only)", "specs/{feature}/implementation-notes.md", "pipeline/**", "docs/**", "root build and configuration files the approved plan names (for example package.json, tsconfig.json, .editorconfig, README.md)"]
-    shell_allow: ["<build cmd>", "<test cmd>", "<lint cmd>", "<scan cmd>", "git add", "git commit", "git diff", "git status"]
-    shell_ask: ["git push", "<package install>"]
+    shell_allow: ["the build, test, lint, type-check and scan commands the approved plan or tasks name (for example npm run lint, npm test)", "installing the packages the approved plan names, from the public npm registry (npm install, npm ci)", "python3 governance/scripts/check_*.py", ".specify/scripts/**", "git add", "git commit", "git diff", "git status", "git log", "git rev-parse"]
+    shell_ask: ["git push", "installing a package the approved plan does not name"]   # in an unattended run nobody can answer: do not do it, record it in implementation-notes.md
     shell_deny: ["git push --force", "git push to main", "history rewrite", "gh pr merge", "gh release", "gh api -X DELETE", "terraform apply or destroy", "kubectl apply or delete", "az deployment", "az create, update or delete", "azd up, deploy or provision", "pac solution import", "sign-in to any tenant (az login, pac auth, m365 login, Connect-MgGraph)", "pipe to shell", "recursive delete of a whole tree", "reading .env files", "--no-verify", "<deploy cmd>"]   # guard_bash.py and settings.json
     content_deny: ["secrets in any file", "secrets or token storage in apps/web", "Azure regions outside Australia in infrastructure code", "a connector set to live mode"]   # .claude/hooks/guard_content.py
     connector_modes: [simulated]        # sandbox needs a person; live is never available to an agent
