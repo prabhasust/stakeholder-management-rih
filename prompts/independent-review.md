@@ -28,6 +28,9 @@ The current feature's folder is named in `.specify/feature.json`.
 - A finding is **blocking** when approving the work as it stands would break a requirement, a
   standard or a guardrail, or would leave something a person must decide undecided.
 - If you find nothing, say so plainly. Do not invent findings.
+- A valid approval record stands for its gate. Do not ask for the pack of an earlier gate (for example a G0 pack) when `check_gate.py` passes for that gate; note that you relied on the record.
+- The baseline manifest may record decisions for this build (for example, that an option is switched off for the pilot). Such a decision settles an open item for this build: check the work against the decision, and do not raise the open item again.
+- Placeholders that a person fills when approving (a ratification date, an approver name) are not findings.
 
 ## Where to write it
 - Constitution gate: `governance/packs/constitution/constitution-review.md`

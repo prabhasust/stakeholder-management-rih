@@ -77,7 +77,16 @@ def apply_draft(wt: Path) -> None:
     """Copy the approved draft into place. Called only from a human's approve command."""
     target = Path(wt) / CONSTITUTION
     target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(Path(wt) / DRAFT, target)
+    today = dt.date.today().isoformat()
+    lines = (Path(wt) / DRAFT).read_text().splitlines()
+    for i, line in enumerate(lines):
+        if "**Ratified:**" in line or "**Last amended:**" in line:
+            # A date still written as <YYYY-MM-DD> or TODO(...) becomes today: the day a person approved it.
+            lines[i] = re.sub(r"(<YYYY-MM-DD>|TODO\([A-Z_]+\))", today, line)
+            break
+    stamped = "\n".join(lines) + "\n"
+    (Path(wt) / DRAFT).write_text(stamped)   # keep draft and copy identical, so no amendment is left pending
+    target.write_text(stamped)
 
 
 # --------------------------------------------------------------------------- approval records

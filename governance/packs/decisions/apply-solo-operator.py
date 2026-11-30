@@ -11,8 +11,11 @@ It changes human-owned files, which agents are not allowed to edit:
   3. updates the build driver from the orchestrator
   4. puts the single-approver waiver in force (copies the reviewed draft into governance/decisions/)
   5. names you as the owner of every path in .github/CODEOWNERS
-  6. adds a "Status of these inputs" paragraph to the baseline manifest and re-binds your G0
-     approval to the changed manifest. Running this script is you re-approving the baseline.
+  6. adds a "Status of these inputs" paragraph to the baseline manifest
+  7. adds the business intent (governance/packs/baseline/business-intent.draft.md) as a baseline input
+  8. records your decision for this build that Auto mode for AI output is off (open item O21)
+     and re-binds your G0 approval to the changed manifest.
+     Running this script is you re-approving the baseline with these three changes. Read 7 and 8 first.
 
 Read the waiver draft first: governance/packs/decisions/single-approver-waiver.draft.yaml
 Safe to run twice. It commits nothing.
@@ -43,6 +46,17 @@ LIBRARY_FILES = [
 ]
 MANIFEST = Path("governance/baseline/BASELINE-MANIFEST.md")
 G0 = Path("governance/approvals/project/G0.yaml")
+INTENT_DRAFT = Path("governance/packs/baseline/business-intent.draft.md")
+INTENT = Path("governance/baseline/business-intent.md")
+DECISIONS = """
+## Decisions for this build
+Made by the product owner for the Foundation and MVP/Pilot build. They settle these points for
+this build; the open items stay open with the client for later releases.
+
+| # | Point | Decision |
+|---|---|---|
+| 1 | Auto mode for AI output (FS-AIG-02, open item O21) against "a person approves before anything is used" (BI-18) | Auto mode is not built and not enabled in this build. A person reviews every AI output before it is saved or used |
+"""
 STATUS = """
 ## Status of these inputs
 These documents are the working baseline for building and testing the product in simulated mode,
@@ -94,14 +108,34 @@ def main():
     # 6. The agent stopped because the specifications call themselves drafts while the manifest lists
     #    them as approved. The manifest now says what your approval means. That changes the manifest,
     #    so your G0 record is re-bound to the new content: running this script is you re-approving G0.
-    if "## Status of these inputs" not in MANIFEST.read_text():
-        MANIFEST.write_text(MANIFEST.read_text().rstrip("\n") + "\n" + STATUS)
-        digest = hashlib.sha256(MANIFEST.read_bytes()).hexdigest()
-        record = re.sub(r'(BASELINE-MANIFEST\.md\n\s+sha256: )"[0-9a-f]{64}"', rf'\g<1>"{digest}"', G0.read_text())
-        G0.write_text(record)
-        print(f"6. manifest states the status of the inputs; G0 re-bound to it (sha256 {digest[:12]}...)")
-    else:
-        print("6. manifest already states the status of the inputs")
+    manifest = MANIFEST.read_text()
+    if "## Status of these inputs" not in manifest:
+        manifest = manifest.rstrip("\n") + "\n" + STATUS
+
+    # 7. The business intent becomes a baseline input, so the constitution's mission has an approved source.
+    shutil.copyfile(INTENT_DRAFT, INTENT)
+    intent_hash = hashlib.sha256(INTENT.read_bytes()).hexdigest()
+    row = f"| Business intent | {INTENT} | 1.0, 30 Nov 2026 | Prabha Periasamy (product owner) | 2026-11-30 | {intent_hash} |"
+    lines = [line for line in manifest.splitlines()
+             if str(INTENT) not in line and not line.startswith("Add the business intent document")]
+    header = next(i for i, line in enumerate(lines) if line.startswith("|---"))
+    lines.insert(header + 1, row)
+    manifest = "\n".join(lines) + "\n"
+
+    # 8. Your decision for this build on the one open item that conflicts with "a person approves first".
+    if "## Decisions for this build" not in manifest:
+        manifest = manifest.rstrip("\n") + "\n" + DECISIONS
+    MANIFEST.write_text(manifest)
+
+    digest = hashlib.sha256(MANIFEST.read_bytes()).hexdigest()
+    G0.write_text(re.sub(r'(BASELINE-MANIFEST\.md\n\s+sha256: )"[0-9a-f]{64}"', rf'\g<1>"{digest}"', G0.read_text()))
+    prefixes = Path("governance/trace-prefixes.txt")   # so traceability recognises BI-01 style IDs
+    if "BI" not in prefixes.read_text().split():
+        prefixes.write_text(prefixes.read_text().rstrip("\n") + "\nBI\n")
+    print("6. manifest states the status of the inputs")
+    print(f"7. business intent is a baseline input: {INTENT}")
+    print("8. manifest records the decision on Auto mode for this build")
+    print(f"   G0 re-bound to the manifest (sha256 {digest[:12]}...)")
 
     print("\nDone. Check with `git diff --stat`, then commit.")
     print("On GitHub, do NOT turn on required approving reviews while the waiver is in force.")
