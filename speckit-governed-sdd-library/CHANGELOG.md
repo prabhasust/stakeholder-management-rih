@@ -1,4 +1,8 @@
 # Changelog
+## 2.8.5 — 30 Nov 2026 — gate check accepts the driver's feature id
+The plan stage stopped because the agent ran the gate check with the driver's id (`--feature F-001`), and the check looked for an approval folder of that name instead of `001-...`.
+- `check_gate.py`: `--feature` accepts Spec Kit's number, the folder name or a backlog id such as `F-001`, and falls back to the feature Spec Kit says is active. One regression check added (55 in all).
+- No file added or removed.
 ## 2.8.4 — 30 Nov 2026 — tool policy matched to what each stage has to do
 The specify stage stopped because its role could not write Spec Kit's active-feature pointer. Fixed, with a pass over every role so the same kind of gap does not surface one run at a time.
 - Tool policy: `shell: none` replaced by a named `stage_shell` list (gate and other read-only checks, Spec Kit's own scripts, read-only git). The spec author may write `.specify/feature.json`. The implementer may write `pipeline/**`, `docs/**` and the root build files the approved plan names.

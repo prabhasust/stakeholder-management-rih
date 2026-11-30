@@ -1,10 +1,10 @@
 {
  "library": "speckit-governed-sdd-library",
- "version": "2.8.4",
+ "version": "2.8.5",
  "inventory_status": "frozen",
  "file_count": 337,
  "files": {
-  "00-governance/FROZEN-INVENTORY.md": "497fc12265ea13689a462a5cddc6a6216551076af70e659791e6f8b0c44df033",
+  "00-governance/FROZEN-INVENTORY.md": "be19f5465560b3580d5c161e1a0a8e278c118463db9cb5081afbaa67ea76bcd1",
   "00-governance/PROMPT-REGISTRY.yaml": "8f07c640f0274dc5da985857d8d02f9bf5d358a2931d5d41ba7506fc919046af",
   "00-governance/gate-model.md": "c994f88b37c85a5b740ffdfedc403edb76ea8fd60657c505f5b8a9c67ec01177",
   "00-governance/pack-alignment-review.md": "e44a0202bfe11291d0c1d0c2c3c96e41ce4128de4407c5230ba450ad3a8ce478",
@@ -64,7 +64,7 @@
   "C-speckit-preset-governed-sdd/templates/plan-template-governance.md": "623b16a9509b3def47a5404425a9562ef8355fb57f57f7c747f00d7990f2b9b3",
   "C-speckit-preset-governed-sdd/templates/spec-template-governance.md": "b68c85187c063a57cddb869da8ef8b1f3e4a8857227dbbda85efcabee23dced8",
   "C-speckit-preset-governed-sdd/templates/tasks-template-governance.md": "c7ec6070066743e87158364d24435a17d1dc988e2a704f9fedf5882a279ecda2",
-  "CHANGELOG.md": "b85f9d225971dd9599fd4cebddf93f5a397d3f5f03c043148dca677ead8dea26",
+  "CHANGELOG.md": "ce74e3b5edd9c8f7816de951354985ba96ae9fcb7cf14e1d1967ea974ed9aeea",
   "D-supplementary-artifact-templates/D01-baseline-manifest.md": "2175272367b6a7920df46af2203201f759551cee0759059c63fdb1bfd44136aa",
   "D-supplementary-artifact-templates/D02-traceability-matrix.md": "c4c92b7bb55926c6c1934a6ab5aab6d1b7c1ec575c430e4a38109d091f7a7ae0",
   "D-supplementary-artifact-templates/D03-adr.md": "1a7a66a140bd9563811b6e2cfc55418c1629c61aaba8d3616173baf7fd3e3238",
@@ -138,7 +138,7 @@
   "H-enforcement-configs/github/.github/workflows/sdd-gates.yml": "5cbb4f73155981368f54d60796b6b95b49d905e7d56ef6bc6cb917e156191468",
   "H-enforcement-configs/github/rulesets-checklist.md": "2f7e9ae62c6532e2910862c91ce3e5bb2d3f96c6bb5a933bf84e49ae95869ef0",
   "H-enforcement-configs/governance-scripts/README.md": "f2b8095cd36f8166d03fb4bc398c93c967c60f5959a0b0e028812177b8529e9c",
-  "H-enforcement-configs/governance-scripts/check_gate.py": "2b1ef77a8f1f9be73f30c19d2e0b6e2c92f32bd15b4b55d1032170dc4c252f2c",
+  "H-enforcement-configs/governance-scripts/check_gate.py": "2b114ea1ecc2a70a948f8a9ec10da38c17353b802dbb4174fe90e6208f922103",
   "H-enforcement-configs/governance-scripts/check_graph_scopes.py": "025639a2d9dab41db2244c77d2ad2182ca1ab03789af23b533768dcdc534c5d4",
   "H-enforcement-configs/governance-scripts/check_registers.py": "71cb1e55f0f8aed58794c5d3909f5afd4c5c460374f30beef2c67d4f02e3e875",
   "H-enforcement-configs/governance-scripts/check_residency.py": "fa376728b677d79a2865e6a9aa4b1d02b865f507593042148466aaf8535127b4",
@@ -337,9 +337,9 @@
   "K-standards-and-semantics/governance/standards/security-standard.md": "4b287bcff04c350eacdfd18d55ebc2202c2ae3747eb94380d5db65aad8481407",
   "K-standards-and-semantics/governance/standards/technology-radar.yaml": "9f509be5d13a3d4a190b7716c5308e1b8f3f1949c64bd9c1f2dd09ce3e8d30f7",
   "README.md": "ffe0b66511a702843fc55ebe92554e4ad3ff313fe905ca93da1dc8cea11cf584",
-  "tools/build_inventory.py": "cbc33b8c031b66a8d53b3e1476a7f4503cd123609ab7dd661fe50c5551790f68",
+  "tools/build_inventory.py": "7413f171e13a7f9ae2b5d1194ba480e391ceec66df44202f517f86149e0e4d2b",
   "tools/install_into_repo.py": "86942cab7114488a2512b8eaffa38841988fce441dce6bcfac5ccbf335eeaf14",
   "tools/review_library.py": "99ae8af6ed7c7f6f2724addb7d292d9ecdf146f57f8d296c9c20eba4995fd79d",
-  "tools/run_regression.py": "41ba2b88330bfb231b202cfe2b989734918803a6c2dae1c836ac6da74849c706"
+  "tools/run_regression.py": "1e398643bc2858a478af73ffbfa085c00eb281a05196e5d56b33b7702e40030e"
  }
 }
