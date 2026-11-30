@@ -1,0 +1,3 @@
+# tasks gate feedback #2
+
+Fix the critical finding C1: reword T033 to T036 and T043 to produce pipeline/proposed/ci.yml, and state that this run must not create or edit anything under .github/. Add a hand-off file under pipeline/proposed/ listing the exact required check names, the owner who applies the branch rule (the product owner), and a step for a person to verify it. Also: in T008 and T021 define the report fields and the non-zero exit for a missing area or layout violation; and classify lint, type-check, test and start:local as the public developer commands, with build as a pipeline primitive. Then update analysis.md so the critical count reflects the corrected tasks.

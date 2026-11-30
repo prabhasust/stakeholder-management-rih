@@ -1,0 +1,22 @@
+gate: G3
+feature: 001-repository-skeleton-and-delivery
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/001-repository-skeleton-and-delivery/cost-model.md
+    sha256: "28575ae5f36b83e1e02ddf643ed26e802298e80276146f7101222622e8ceb380"
+  - path: specs/001-repository-skeleton-and-delivery/data-model.md
+    sha256: "0da8a9181c0663d47ecf1f8c71579d075b6a9f421c7d0197146fa739eaa18993"
+  - path: specs/001-repository-skeleton-and-delivery/plan.md
+    sha256: "d529b20de0186ef3d88ca8bbc9d0839d8643455d1f1d0a16b9a46e3914c9f051"
+  - path: specs/001-repository-skeleton-and-delivery/quickstart.md
+    sha256: "36bcc4b280342f9658e4fbd4d53da5d268f217d4f7921bcc7ebdf751f0f837c5"
+  - path: specs/001-repository-skeleton-and-delivery/research.md
+    sha256: "e86bea5c70c6842b6515a29c53cc7e13ad3955bee5fd3246e2d40d6ea378111f"
+  - path: specs/001-repository-skeleton-and-delivery/threat-model.md
+    sha256: "b54296f3ea165b916e0845d85b054bab30e27f95ca17294266eddbd3c801f708"
+notes: "Re-approved after a later stage changed these files."
