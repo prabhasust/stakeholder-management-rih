@@ -112,6 +112,7 @@ features:
       A user signs in to the web app with their organisation account and the backend accepts
       only that user's valid token (NFR-SEC-A01 onward). Includes the directory connector CON-01
       and the identity mock, so sign-in works in simulated mode with seeded users.
+      Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06).
     out_of_scope: Role and scope checks (F-006). Joiner, mover and leaver handling (F-009).
     clarify_focus: security
 
@@ -124,6 +125,7 @@ features:
       The hub's records are created, read, changed and searched in Dataverse as the signed-in
       user (CON-08). Covers the data model in FS section 5 and the Dataverse mock seeded from
       the synthetic data pack.
+      Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06).
     out_of_scope: Screens. Access rules beyond what the store itself enforces (F-006).
 
   - id: F-006
@@ -135,6 +137,7 @@ features:
       Access is controlled by role, action, scope, sensitivity and field, and every restricted
       read, export and change is logged (FS section 4: FS-ACC-01 to FS-ACC-05, FS-ACC-08,
       FS-ACC-11). The same rules apply in the app, documents, reports and AI.
+      Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
     out_of_scope: AI context rules (F-019). Document rules (F-007).
     clarify_focus: security
 
@@ -146,6 +149,7 @@ features:
     description: |
       Documents are stored in SharePoint and carry the same scope and sensitivity as their
       parent record (CON-05, FS-ACC-07). Includes the SharePoint mock.
+      Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06).
     out_of_scope: The documents and correspondence screens (F-024).
 
   - id: F-008
@@ -157,6 +161,7 @@ features:
       The hub reads audit events and applies sensitivity and retention labels (CON-12), sends
       security events to the client's monitoring tool (CON-13), and gives UST support access only
       through a requested, time-limited elevation (CON-14, FS-ACC-10). Includes a mock for each.
+      Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06).
     clarify_focus: security
 
   - id: F-009
@@ -167,6 +172,7 @@ features:
     description: |
       Access changes automatically when a person joins, moves or leaves, from their Entra ID
       group membership (FS-ACC-09).
+      Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-010
     title: Web app shell
@@ -177,6 +183,7 @@ features:
       The frame every screen sits in (FS section 9): navigation, layout, the signed-in user's
       identity and role lens, error and empty states, and a visible "SIMULATED DATA" marker
       outside live mode. Meets the accessibility baseline from the first screen.
+      Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
     out_of_scope: Any business screen.
     tech_approach: Follow governance/baseline/design-reference.md.
 
@@ -202,6 +209,7 @@ features:
       A background service runs scheduled work through connectors (FS decision D18), with the
       flow connector CON-09 and its mock. It sends nothing outside the business on its own
       (NFR-INT-13).
+      Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06).
 
   # ------------------------------------------------------------------ W2 MVP / Pilot
   - id: F-013
@@ -214,6 +222,7 @@ features:
       and search components in the web app, and the matching conventions for the backend's
       record interfaces (paging, errors, idempotent writes), so each MVP feature adds content
       rather than plumbing.
+      Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
     out_of_scope: Any specific record type.
     tech_approach: Follow governance/baseline/design-reference.md.
 
@@ -222,21 +231,21 @@ features:
     wave: W2
     risk: medium
     depends_on: []
-    description: FS section 6.1.
+    description: FS section 6.1. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-015
     title: Role lens
     wave: W2
     risk: medium
     depends_on: [F-014]
-    description: FS section 6.2.
+    description: FS section 6.2. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-016
     title: Interaction history
     wave: W2
     risk: medium
     depends_on: [F-014]
-    description: FS section 6.3.
+    description: FS section 6.3. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-017
     title: Outlook mail and calendar connectors
@@ -247,6 +256,7 @@ features:
       The hub reads an email the user chose to save, with attachments, and the user's own
       calendar events, as that user (CON-02, CON-03, FS-CAP-03). Includes both mocks, which copy
       the documented interface for the operations used, throttling and retry time included.
+      Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06).
     out_of_scope: Sending anything to a person outside the hub's users.
     clarify_focus: security
 
@@ -255,7 +265,7 @@ features:
     wave: W2
     risk: medium
     depends_on: [F-016, F-017]
-    description: FS section 6.4.
+    description: FS section 6.4. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-019
     title: Assistant connector and AI controls
@@ -266,6 +276,7 @@ features:
       The hub sends a question to the assistant as the user and gets an answer with its sources
       (CON-11), under the AI controls of FS section 6.15 and the context rule FS-ACC-06: the
       assistant answers only from what that user may see. Includes the assistant mock.
+      Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06).
     clarify_focus: security
 
   - id: F-020
@@ -273,49 +284,49 @@ features:
     wave: W2
     risk: high
     depends_on: [F-018, F-019]
-    description: FS section 6.5. A person approves every AI suggestion before it is used.
+    description: FS section 6.5. A person approves every AI suggestion before it is used. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-021
     title: Commitments and obligations
     wave: W2
     risk: medium
     depends_on: [F-016]
-    description: FS section 6.6.
+    description: FS section 6.6. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-022
     title: Issues, positions and message library
     wave: W2
     risk: medium
     depends_on: [F-014]
-    description: FS section 6.7.
+    description: FS section 6.7. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-023
     title: Risk and escalation register
     wave: W2
     risk: medium
     depends_on: [F-014]
-    description: FS section 6.8.
+    description: FS section 6.8. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-024
     title: Documents and correspondence
     wave: W2
     risk: medium
     depends_on: [F-016]
-    description: FS section 6.9.
+    description: FS section 6.9. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-025
     title: Priority, relationship status and heat map
     wave: W2
     risk: medium
     depends_on: [F-014, F-016]
-    description: FS section 6.10.
+    description: FS section 6.10. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-026
     title: Accountability view
     wave: W2
     risk: medium
     depends_on: [F-021]
-    description: FS section 6.11.
+    description: FS section 6.11. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-027
     title: Dashboards and role-based reporting
@@ -325,6 +336,7 @@ features:
     description: |
       FS section 6.12, with the report connector CON-10 and its mock. A viewer sees in a report
       only what they may see in the app.
+      Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06).
     clarify_focus: security
 
   - id: F-028
@@ -332,7 +344,7 @@ features:
     wave: W2
     risk: high
     depends_on: [F-019]
-    description: FS section 6.13.
+    description: FS section 6.13. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-029
     title: Assistant interface for other assistants
@@ -343,6 +355,7 @@ features:
       Microsoft 365 Copilot, or an approved local agent, can ask the hub's assistant on the
       user's behalf, with the same permissions as that user, and cannot create or change a
       record (CON-18, FS-ASK-05, FS-ASK-06). Includes its mock client.
+      Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06).
     clarify_focus: security
 
   - id: F-030
@@ -350,14 +363,14 @@ features:
     wave: W2
     risk: medium
     depends_on: [F-028]
-    description: FS section 6.14.
+    description: FS section 6.14. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-031
     title: Data quality, stewardship and weekly digest
     wave: W2
     risk: medium
     depends_on: [F-014]
-    description: FS section 6.16.
+    description: FS section 6.16. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-032
     title: Notifications
@@ -367,6 +380,7 @@ features:
     description: |
       FS section 6.17, with the Teams connector CON-04 and its mock. Notifications go to hub
       users only.
+      Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06).
 
   - id: F-033
     title: Migration, import and knowledge capture
@@ -376,20 +390,21 @@ features:
     description: |
       FS section 6.18, with the OneNote and Excel connectors and their mocks (CON-06, CON-07,
       FS-MIG-05, FS-MIG-06).
+      Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06).
 
   - id: F-034
     title: Administration
     wave: W2
     risk: medium
     depends_on: []
-    description: FS section 6.19.
+    description: FS section 6.19. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-035
     title: Activity feed and light social features
     wave: W2
     risk: low
     depends_on: [F-016]
-    description: FS section 6.20 (FS-SOC-01 to FS-SOC-06) and screen S21.
+    description: FS section 6.20 (FS-SOC-01 to FS-SOC-06) and screen S21. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-036
     title: Pilot readiness
@@ -401,6 +416,7 @@ features:
       including "nothing leaves on its own" (IT-127); the sandbox suite is ready for a person to
       run; and the evidence for the pilot success measures (FS section 11) and the go-live gates
       in the Non-Functional Specification is collected in one place.
+      Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
     out_of_scope: Running anything against a client tenant.
 
   # ------------------------------------------------------------------ W3 Remaining connectors
@@ -409,7 +425,7 @@ features:
     wave: W3
     risk: medium
     depends_on: []
-    description: Connectors CON-15 and CON-16 with their mocks (SIM sections 5.4 and 5.5). Read only.
+    description: Connectors CON-15 and CON-16 with their mocks (SIM sections 5.4 and 5.5). Read only. Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06).
     out_of_scope: Live use.
 
   - id: F-038
@@ -417,7 +433,7 @@ features:
     wave: W3
     risk: medium
     depends_on: []
-    description: Connector CON-17 with its mock (SIM section 5.7).
+    description: Connector CON-17 with its mock (SIM section 5.7). Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06).
     out_of_scope: Live use.
 
   - id: F-039
@@ -425,7 +441,7 @@ features:
     wave: W3
     risk: medium
     depends_on: []
-    description: Connectors CON-19, CON-20 and CON-21 with their mocks (SIM sections 5.13 and 5.17).
+    description: Connectors CON-19, CON-20 and CON-21 with their mocks (SIM sections 5.13 and 5.17). Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06).
     out_of_scope: Live use. The customer CRM itself is out of scope for the hub.
 
   - id: F-040
@@ -433,7 +449,7 @@ features:
     wave: W3
     risk: medium
     depends_on: []
-    description: Connector CON-22 with its messaging mock (SIM section 5.17).
+    description: Connector CON-22 with its messaging mock (SIM section 5.17). Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06).
     out_of_scope: Live use.
 
   - id: F-041
@@ -441,7 +457,7 @@ features:
     wave: W3
     risk: high
     depends_on: []
-    description: Connector CON-23 with its mock, including signed webhooks (SIM section 5.9).
+    description: Connector CON-23 with its mock, including signed webhooks (SIM section 5.9). Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06).
     out_of_scope: Live use.
     clarify_focus: security
 
@@ -450,5 +466,22 @@ features:
     wave: W3
     risk: medium
     depends_on: []
-    description: Connectors CON-24, CON-25 and CON-26 with their mocks (SIM sections 5.10 to 5.12).
+    description: Connectors CON-24, CON-25 and CON-26 with their mocks (SIM sections 5.10 to 5.12). Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06).
     out_of_scope: Live use.
+
+  # ------------------------------------------------------------------ added 1 Dec 2026: simulation support
+  - id: F-043
+    title: Scenario engine and simulation support
+    wave: W1
+    risk: high
+    depends_on: [F-002, F-003]
+    description: |
+      The parts of the simulation that are not one backend's mock (Integration Simulation
+      Specification sections 5.5, 5.6, 5.14 and the run-time rules from SIM-RT-01). A scenario
+      engine that plays timed events into the mocks: emails arriving, invites, meetings ending,
+      feed changes, user actions, joiner, mover and leaver changes, and faults. The government
+      apps mock. The mock part of the ring-fenced environment simulation, which proves the
+      separation the hub must respect. The fault-injection proxy for direct calls from the web
+      app. All of it runs in the no-tenant local environment from the one start command, on
+      synthetic data only.
+    out_of_scope: Sandbox tenant scripts, and anything that needs a real tenant.
