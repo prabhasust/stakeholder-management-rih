@@ -9,7 +9,7 @@ any difference means the frozen inventory has drifted and needs change control.
 """
 import argparse, hashlib, json, os, re, sys
 
-VERSION = "2.7.0"
+VERSION = "2.7.1"
 SKIP_DIRS = {".git", "__pycache__"}
 SKIP_FILES = {".DS_Store", "MANIFEST.json", "INVENTORY.md"}
 # Purpose for files that carry no Purpose section, description or heading of their own.

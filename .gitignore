@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# sdd driver: run state, worktrees and logs
+.sdd/worktrees/
+.sdd/logs/
+.sdd/state/
+.sdd/review/
+.sdd-verify/
+.specify/feature.json
+.specify/workflows/runs/

@@ -1,0 +1,1 @@
+../../.specify/extensions/govgates/.specify-dev/agent-commands/copilot/speckit.govgates.trace.agent.md
