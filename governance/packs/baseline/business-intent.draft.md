@@ -21,6 +21,7 @@ and binds it into the G0 approval. Requirement IDs here use the prefix `BI-`.
 | BI-07 | The web app reaches backends by direct API call where the plan allows it, and otherwise through connectors. |
 | BI-08 | A real connector is built for every backend, used both for integration simulation and testing and for live integration. For development and integration testing of the MVP and pilot, a mock service stands in for each backend, Microsoft 365 included. |
 | BI-09 | Hosted on Azure. Identity is Microsoft Entra ID; roles are managed through the client's licensed Microsoft 365 (E5 or E7) products. |
+| BI-21 | An administrator can see every connector on one screen, the integration console: its mode (simulated, sandbox or live), whether its mock or backend is reachable, and its last call. In simulated mode the administrator can run a sample call. It changes no setting and can never switch a connector to live. |
 
 ## 3. How it must be built
 | ID | Intent |
