@@ -1,0 +1,12 @@
+gate: G0
+feature: project
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-11-30"
+conditions: []
+artifacts:
+  - path: governance/baseline/BASELINE-MANIFEST.md
+    sha256: "a150f892151a7ba639d4b4176f69f43b7d310d8c167a4531bc0782c7fac7d38c"
+notes: "Baseline of draft specifications approved for the build pilot. One person holds the product owner and tech lead roles."
