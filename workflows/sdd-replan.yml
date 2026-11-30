@@ -25,14 +25,14 @@ steps:
     input:
       args: >-
         Replanning after feature {{ inputs.feature_id }} ({{ inputs.title }}) was built.
-        Follow prompts/replan.md. Amend the constitution ONLY if the finished feature
+        Follow prompts/replan.md (in the repository root, not under governance/). Amend the constitution ONLY if the finished feature
         justifies it; otherwise leave the file unchanged.
 
   - id: update-roadmap
     type: prompt
     integration: "{{ inputs.integration }}"
     prompt: >-
-      Follow prompts/roadmap.md in UPDATE mode. Feature {{ inputs.feature_id }}
+      Follow prompts/roadmap.md (in the repository root, not under governance/) in UPDATE mode. Feature {{ inputs.feature_id }}
       ({{ inputs.title }}) is merged. Its artifacts are in {{ inputs.spec_dir }}.
 
   - id: gate-replan

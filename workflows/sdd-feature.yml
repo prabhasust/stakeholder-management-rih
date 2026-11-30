@@ -49,7 +49,7 @@ steps:
     input:
       args: >-
         Non-interactive run for feature {{ inputs.feature_id }}: nobody can answer
-        questions. Follow prompts/clarify-headless.md exactly.
+        questions. Follow prompts/clarify-headless.md (in the repository root, not under governance/) exactly.
         Focus: {{ inputs.clarify_focus | default('none; use your judgment') }}
 
   - id: gate-spec
@@ -62,7 +62,7 @@ steps:
     integration: "{{ inputs.integration }}"
     input:
       args: >-
-        Feature {{ inputs.feature_id }}. Follow prompts/plan-context.md.
+        Feature {{ inputs.feature_id }}. Follow prompts/plan-context.md (in the repository root, not under governance/).
         Depends on: {{ inputs.depends_on | default('none') }}.
         Technical approach: {{ inputs.tech_approach | default('follow the constitution tech stack') }}
 
@@ -79,7 +79,7 @@ steps:
   - id: resolve-checklist
     type: prompt
     integration: "{{ inputs.integration }}"
-    prompt: "Feature {{ inputs.feature_id }}. Follow prompts/checklist-resolve.md."
+    prompt: "Feature {{ inputs.feature_id }}. Follow prompts/checklist-resolve.md (in the repository root, not under governance/)."
 
   - id: gate-plan
     type: shell
@@ -96,7 +96,7 @@ steps:
     command: speckit.analyze
     integration: "{{ inputs.integration }}"
     input:
-      args: "Feature {{ inputs.feature_id }}. Follow prompts/analyze-report.md."
+      args: "Feature {{ inputs.feature_id }}. Follow prompts/analyze-report.md (in the repository root, not under governance/)."
 
   - id: gate-tasks
     type: shell
@@ -116,7 +116,7 @@ steps:
         integration: "{{ inputs.integration }}"
         input:
           args: >-
-            Feature {{ inputs.feature_id }}. Follow prompts/implement-guardrails.md.
+            Feature {{ inputs.feature_id }}. Follow prompts/implement-guardrails.md (in the repository root, not under governance/).
             If asked whether to proceed with incomplete checklists, answer yes: any
             open items were reviewed and accepted at the human gate.
 
@@ -135,7 +135,7 @@ steps:
           - id: fix
             type: prompt
             integration: "{{ inputs.integration }}"
-            prompt: "Feature {{ inputs.feature_id }}. Verification failed. Follow prompts/fix-failures.md."
+            prompt: "Feature {{ inputs.feature_id }}. Verification failed. Follow prompts/fix-failures.md (in the repository root, not under governance/)."
           - id: reverify
             type: shell
             continue_on_error: true

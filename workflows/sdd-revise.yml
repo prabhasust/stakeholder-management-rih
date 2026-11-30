@@ -24,4 +24,10 @@ steps:
     prompt: >-
       Feature {{ inputs.feature_id }}. Gate under review: {{ inputs.gate }}.
       Reviewer feedback is in {{ inputs.feedback_file }}.
-      Follow prompts/apply-feedback.md.
+      Follow prompts/apply-feedback.md (in the repository root, not under governance/).
+
+  # The artifacts just changed, so the earlier independent review no longer describes them.
+  - id: review-again
+    type: prompt
+    integration: "{{ inputs.integration }}"
+    prompt: "Independent review for the {{ inputs.gate }} gate of feature {{ inputs.feature_id }}. Follow prompts/independent-review.md (in the repository root, not under governance/)."

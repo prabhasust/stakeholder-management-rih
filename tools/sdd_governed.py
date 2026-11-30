@@ -156,6 +156,45 @@ def record_approval(sdd_gate: str, wt: Path, fd: Path | None, by: str | None, na
     return write_record(wt, LIBRARY_GATE[sdd_gate], fd, login, full, role, notes)
 
 
+# --------------------------------------------------------------------------- independent review
+REVIEWED_GATES = ("constitution", "spec", "plan", "tasks", "pr")
+
+
+def review_path(gate: str, wt: Path, fd: Path | None) -> Path | None:
+    """Where the independent reviewer writes its findings for this gate (see prompts/independent-review.md)."""
+    if gate == "constitution":
+        return Path(wt) / "governance/packs/constitution/constitution-review.md"
+    return fd / "reviews" / f"{gate}-review.md" if fd else None
+
+
+def review_summary(gate: str, wt: Path, fd: Path | None) -> tuple[list[str], list[str]]:
+    """(lines for the review pack, blocking checks) from the independent review of this gate."""
+    if gate not in REVIEWED_GATES:
+        return [], []
+    path = review_path(gate, wt, fd)
+    text = path.read_text(errors="replace") if path and path.is_file() else ""
+    if not text:
+        return (["## Independent review: MISSING", ""],
+                ["the independent review is missing; nobody but the author has looked at this"])
+    found = re.search(r"^Blocking findings:\s*(\d+)", text, re.M | re.I)
+    blocking = []
+    if not found:
+        blocking.append("the independent review does not state its number of blocking findings")
+    elif int(found.group(1)):
+        blocking.append(f"the independent review raised {found.group(1)} blocking finding(s)")
+    return [f"## Independent review (`{path.relative_to(wt)}`)", "", *text.splitlines()[:80], ""], blocking
+
+
+def preflight_problem(repo: Path, env: dict) -> str:
+    """Run the gate check exactly as an agent will (plain `python3` from its PATH). Empty when it works."""
+    try:
+        p = subprocess.run(["python3", "governance/scripts/check_gate.py", "--gate", "G0", "--gate", "G1"],
+                           cwd=repo, env=env, capture_output=True, text=True)
+    except OSError as e:
+        return f"python3 could not be run: {e}"
+    return "" if p.returncode == 0 else (p.stdout + p.stderr).strip()
+
+
 def baseline_problem(repo: Path, python: str) -> str:
     """Empty when the baseline is approved (G0) and unchanged; otherwise what check_gate.py said."""
     p = subprocess.run([python, "governance/scripts/check_gate.py", "--gate", "G0", "--baseline"],
