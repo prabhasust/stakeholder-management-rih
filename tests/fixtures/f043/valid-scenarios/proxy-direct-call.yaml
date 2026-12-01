@@ -1,0 +1,12 @@
+scenario: A user makes a direct call through the proxy with no fault set
+mode: fast
+steps:
+  - id: call-identity
+    at: Mon 09:00
+    event: user.action
+    action: direct-call
+    user: sim.engager01@evo-sim.example
+    service: identity
+expect:
+  - direct_call_reply: { step: call-identity, status: 207 }
+trace: [FR-009, FR-026]

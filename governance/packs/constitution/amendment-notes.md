@@ -1,69 +1,73 @@
-# Constitution Amendment Notes — F-048 Replanning
+# Constitution Amendment Notes — F-043 Replanning
 
 **Ready for review.** **Decision:** No constitution amendment. The constitution stays at 1.1.0.
 
 ## Evidence reviewed
 
-- `specs/048-local-data-pack-at/spec.md`
-- `specs/048-local-data-pack-at/plan.md`
-- `specs/048-local-data-pack-at/tasks.md` (has `## Phase 8: Convergence`, T085 to T087)
-- `specs/048-local-data-pack-at/analysis.md`
-- `specs/048-local-data-pack-at/implementation-notes.md`
-- The F-012 notes this file replaces (git history, commit `a08a099`), for consistency of reasoning
+- `specs/043-scenario-engine-and-simulation/spec.md`
+- `specs/043-scenario-engine-and-simulation/plan.md`
+- `specs/043-scenario-engine-and-simulation/tasks.md` (has `## Phase 9: Convergence`, T132 to T136)
+- `specs/043-scenario-engine-and-simulation/analysis.md` (§"Constitution alignment": "No principle is breached")
+- `specs/043-scenario-engine-and-simulation/change-requests.md` (CR-F043-03 to 07)
+- `implementation-notes.md` (repository root; it is F-043's notes)
+- The F-011 notes this file replaces (git history), for consistency of reasoning
 
 ## Tests against `prompts/replan.md`
 
-| Reason to amend | Found in F-048? | Evidence |
+| Reason to amend | Found in F-043? | Evidence |
 |---|---|---|
-| A recurring failure the principles did not prevent | No | The convergence tasks are about checks that could not run in the session, not about a gap in the product rules. See "Why convergence was needed" |
-| A decision every later feature must follow | Not at constitution level | See candidate 2 below |
-| A principle that proved wrong or unworkable | No | `analysis.md` §Constitution alignment: no conflict with P1 to P20 or Part B. P10 and P18 were applied as written |
+| A recurring failure the principles did not prevent | Recurring, but not a principle gap | T135 (checks `not run`) and T136 (fail-first runs not recorded) recur from F-048 and F-011. Existing rules already forbid both outcomes and the process caught them. See "Why convergence was needed" |
+| A decision every later feature must follow | Not at constitution level | See candidates 3 and 4 below |
+| A principle that proved wrong or unworkable | No | `analysis.md` §"Constitution alignment": no breach. P7 and P19 held: the probe is reported as early warning only |
 
 ## Why convergence was needed
 
-Phase 8 has three tasks. Each one exists because a command could not run in the session, not
-because the build broke a rule (**Source:** `implementation-notes.md` §Evidence):
+Phase 9 has five tasks. **Source:** `tasks.md` Phase 9 and `implementation-notes.md` §"Pr gate feedback 1".
 
-- **T085:** lint and type-check were "not run" in the implement session because `node_modules`
-  was empty. In the converge session both pass (**Observed** there). T085 is ticked.
-- **T086:** quickstart steps 2 and 3 use `npx tsx …`, which the shell refused without approval
-  in a non-interactive session. The same behaviour is proved by `reconciliation.test.ts`,
-  `supplied-list-refusals.test.ts` and `supplied-list-build.test.ts`, which pass. T086 and T078
-  stay unticked.
-- **T087:** the CPU count for NV-01 needs `sysctl -n hw.ncpu`, which was refused the same way.
-
-The F-003 convergence (T061 residency locations, T062 injection assertions) had different causes,
-so this is not the same kind of gap seen again. The constitution already says what to do when a
-check cannot run (Part B and A6: report "not run", never ✔), and the implementer did that.
+- **T132 (HIGH, ticked):** the first build ran an approved-source conflict through code (reading
+  R-1: a passing `probe_result` expectation hid the probe's own `fail` or `incomplete`), against
+  the `data-model.md` "Result rule". A4 rule 4 already says "do not choose; raise G02". The rule
+  exists and convergence enforced it: CR-F043-03 was decided by the product owner and the code now
+  follows the data-model. This was a lapse in applying a rule, not a missing rule.
+- **T133 (ticked):** the plan's path `mocks/environments/` is denied by the agent's permission
+  rules. The implementer did not work around the denial (correct under A1 rule 9 and the
+  permission rules); CR-F043-05 settled the path. Tool permission, not a principle.
+- **T134 (ticked):** package scripts drifted from the plan's commands (simulated today). Settled
+  by CR-F043-06. The existing change-request route handled it.
+- **T135 (open):** `depcruise`, `gitleaks` and Spectral are `not run` because the
+  non-interactive session refuses them. **Third time** (F-048 T086/T087, F-011 T081, F-043 T135).
+  The constitution and A6 already say what to do (report `not run`, never ✔), and the implementer
+  did. The fix is a permission or environment change, which the constitution does not own.
+- **T136 (open):** test groups for US2, US4, US5 and T119 were not run before their code; their
+  fail-first evidence is **Inferred**. **Second time** (F-011 candidate 4: infra tests never seen
+  red). P10 already makes this a MUST ("write a test that fails before implementation"), AGENTS.md
+  repeats it, the tasks template asks for the "First failing run" record, and E06 reviews it at G5.
+  The gap was found by those existing controls. Re-stating P10 would not make it more binding.
 
 ## Candidates looked at and why each is not an amendment
 
-1. **Commands refused in non-interactive sessions.** The fix is a tool-permission or environment
-   change (`.claude/settings.json` and `governance/harness/tool-policy.yaml`, both owned by a
-   person), not a principle. **PROPOSAL** for a person: allow `npx tsx data/synthetic/*` and
-   `sysctl -n hw.ncpu` for the implementer, or write quickstarts through `npm run` scripts that
-   are already allowed; and make sure `npm ci` has run before an implement session starts.
-2. **Shared modules named for later features** (`plan.md` lines 145 to 148:
-   `name-screening.ts`, `office-holder-list.ts`, `seeded-random.ts`, `test-plants.ts`,
-   `reconcile-local-pack.ts` and `local-required-values.json`). The rule is "the Pilot pack
-   feature extends these, not builds parallel ones". It binds one later feature, not every
-   feature, and P3 (no speculative layers) already covers it. The approved plan records it, so the
-   Pilot pack feature's plan review will see it. The F-012 notes treated their shared conventions
-   the same way.
-3. **Name screening and the reconciliation check.** F-048 closes the F-003 gap where a pack that
-   drifted from the Synthetic Data Specification still passed its own tests. The reconciliation
-   now runs inside `npm test`, and screening checks every invented person against a test list of
-   invented office-holders. These are controls that put P1 and P10 (synthetic data only) and the
-   AGENTS.md "no real people" rule into effect. The principles were right; F-003 lacked a
-   control. Nothing in the constitution is missing.
-4. **Test-first evidence that is Inferred, not Observed.** The implementation notes say many test
-   files were written while the module did not exist (import error) but were not each run red on
-   their own. P10 already requires a failing test first, and E06 reviews the evidence at G5. This
-   is a G5 review point, not a reason to change P10. P10 must not be loosened to accept import
-   errors as red. **PROPOSAL** for the G5 reviewer: decide whether this evidence is enough for
-   F-048.
-5. **Real lists supplied by a person run only on an Australian machine (DEC-05).** This is a
-   review-only control for F-048 and F-036. P9 already covers it.
+1. **Commands refused in non-interactive sessions (third time).** **PROPOSAL** for a person, in
+   `.claude/settings.json` and `governance/harness/tool-policy.yaml` (both human-owned): allow the
+   exact commands `npx depcruise --config .dependency-cruiser.cjs <paths>`,
+   `gitleaks detect --source . --config .gitleaks.toml --no-banner` and
+   `npx spectral lint --ruleset .spectral.yaml <contract files>` for the implementer, or wrap each
+   in an `npm run` script that is already allowed. A principle would not make them runnable.
+2. **Fail-first evidence missing (second time).** No change now; P10 must not be loosened and is
+   already a MUST. **PROPOSAL** for the tech lead: (a) at G5, E06 should reject a pack whose
+   "First failing run" section has **Inferred** entries without a reason a person accepts;
+   (b) consider a check (human-owned, under `governance/scripts/`) that compares, per task pair,
+   the first commit of a test file with the first commit of the code it exercises. **If a third
+   feature shows the same gap after those controls, a PATCH clarification to P10 ("record the
+   observed failing run before writing the code") would then be earned.**
+3. **One YAML library, `mocks/shared/parse-yaml.ts` on `yaml` 2.8.0 (CR-F043-04, ADR-001
+   change).** Later features reading YAML should reuse it. P3 (no speculative layers), the
+   technology radar and the new-dependency rule (ADR plus G3 change request) already cover this;
+   the ADR records it, so plan reviews will see it.
+4. **Mock control extension, simulated clock and the scenario engine** (`mocks/shared/`,
+   `mocks/scenario-engine/`). Later features add scenario checkers and door adapters to it. P5
+   (contracts first), P7 (mock is early warning, never proof) and AGENTS.md "Connectors and mock
+   services" already govern this. The ring-fence probe stays early warning; G5 and F-036 hold the
+   evidence (P19 UNRESOLVED unchanged).
 
 ## Outcome
 
@@ -80,8 +84,10 @@ approve.
 | `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
 | `.specify/memory/constitution.md` | 1.1.0 | `9d434b4e4a81` |
 | `governance/packs/constitution/constitution.draft.md` | 1.1.0 | `9d434b4e4a81` |
-| `specs/048-local-data-pack-at/spec.md` | Plan feedback 1 | `f53cef76efd6` |
-| `specs/048-local-data-pack-at/plan.md` | G3, T078 edits | `9a78cbfcd119` |
-| `specs/048-local-data-pack-at/tasks.md` | after converge (ticks) | `676a30bb0408` |
-| `specs/048-local-data-pack-at/analysis.md` | G4 | `0e0682c3e150` |
-| `specs/048-local-data-pack-at/implementation-notes.md` | after converge | `ce81762cb589` |
+| `specs/043-scenario-engine-and-simulation/spec.md` | As merged | `cd55dda472ea` |
+| `specs/043-scenario-engine-and-simulation/plan.md` | As merged (re-approval at G5) | `4e2a34329364` |
+| `specs/043-scenario-engine-and-simulation/tasks.md` | After converge (ticks) | `430dbacf97cc` |
+| `specs/043-scenario-engine-and-simulation/analysis.md` | G4 | `51b594033cca` |
+| `specs/043-scenario-engine-and-simulation/change-requests.md` | As merged | `720b4da00f1b` |
+| `implementation-notes.md` | F-043, after pr gate feedback 1 | `e2b73e119b91` |
+| `specs/011-azure-hosting-as-code/implementation-notes.md` | After converge | `395baa11b432` |

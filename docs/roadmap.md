@@ -26,10 +26,16 @@
 - [ ] F-005 Record store connector and data model: Provide the record store connector and data model.
 - [ ] F-006 Access model: Provide the access model. (review: replaces F-012's test role check for hub administrator.)
 - [ ] F-007 Document store connector: Provide the document store connector.
-- [ ] F-008 Audit, labels, security monitoring and privileged access: Provide audit, labels, security monitoring and privileged access. (review: replaces F-012's audit log, elevation and CON-13 support-alert doubles; must set audit class `security` and refuse targets with no Australian location.)
+- [ ] F-008 Audit, labels, security monitoring and privileged access: Provide audit, labels, security monitoring and privileged access. (review: replaces F-012's audit log, elevation and CON-13 support-alert doubles; must set audit class `security` and refuse targets with no Australian location; also sends the hub's security events to CON-13, using the workspace F-011 provides via `SECURITY_EVENT_DESTINATION` (D-23).)
 - [ ] F-009 Joiners, movers and leavers: Provide joiner, mover and leaver capabilities.
 - [ ] F-010 Web app shell: Provide the web app shell.
-- [ ] F-011 Azure hosting as code: Provide Azure hosting as code. (review: F-002 revealed that the shared Australian mock host, its residency approval and release evidence belong to this feature; F-012 adds durable run history and held-aside stores (DEC-F012-02), recovery time and region (NFR-AVL-04), and `/health/ready` reachable only from the private network.)
+- [x] F-011 Azure hosting as code: Environment profile schema, profile check, Bicep templates (SIM-DEV, SIM-INT, SIM-DEMO and the shared mock hub) and a proposed UST profile; nothing applied, no sign-in. Deliberately leaves out any deployment pipeline (D-03), client environments, drift handling, tenant-side just-in-time elevation (D-09) and the installed `infra` CI job. Not run: gitleaks, the YAML parse of `pipeline/proposed/infra.yml`, sandbox checks S-01 to S-10; T068, T071, T075 and T081 stay unticked. (F-002's mock-host and F-012's durable-store and `/health/ready` notes were planned into this feature.)
+- [ ] Add a deployment feature (proposed): Carries AZ-12, the pipeline part of AZ-13 and NFR-ARC-05 (D-03), plus drift, failed-deployment handling and certificate-expiry alerting; F-011 only describes hosting.
+- [ ] Run F-011 checks left for a person (proposed): Run gitleaks and a YAML parse of `pipeline/proposed/infra.yml`, install it as `.github/workflows/infra.yml` with `infra` as a required check, settle T075's wording, then tick T068, T071, T075 and T081.
+- [ ] Run F-011 sandbox checks S-01 to S-10 (proposed): A person runs the preview, TLS, entry-point, mock-hub, budget (AUD) and recovery checks in the UST tenant, and confirms the tag exemption list and the six built-in role ids.
+- [ ] Mock package container image, `/health` and mock-key read (proposed): F-002 has none of the three that the mock hub needs (F-011 A-01); assign them to a feature.
+- [ ] Tenant-side set-up for the UST profile (proposed): A person makes the just-in-time eligible assignments (D-09, P-06) and supplies the named-reference values from a store outside the repository.
+- [ ] F-011 contract and wording fixes (proposed): G3 change request to add property descriptions to the profile schemas or relax TS-18; correct the quickstart file name; tell the standard's owner about the extra tag-exempt types.
 - [x] F-012 Background service and scheduled work: Provide background service and scheduled work. Simulated mode only: one synthetic test job, in-memory stores, test stand-ins for sign-in, roles, elevation, audit log and support alerts; sandbox runs, real CON-09 limits, durable restart and the live-ready Power Automate interface check deliberately left out.
 - [ ] Hold-aside condition for business jobs (proposed): No business job may use hold-aside until DEC-F012-02 (durable stores) closes at F-011 G3, because held-aside items keep content with no time limit (constitution P20).
 - [ ] Person-run F-012 sandbox evidence (proposed): Run CON-09 contract tests against Evo-Sim, set the real request and time limits (DEC-F012-01), run the request usage report (SC-005) and the IT-77 sandbox leg, and run Spectral on the four contract files.
@@ -45,7 +51,7 @@
 - [ ] F-014 Stakeholder register and organisation structure: Provide the stakeholder register and organisation structure.
 - [ ] F-015 Role lens: Provide the role lens.
 - [ ] F-016 Interaction history: Provide interaction history.
-- [ ] F-017 Outlook mail and calendar connectors: Provide Outlook mail and calendar connectors.
+- [ ] F-017 Outlook mail and calendar connectors: Provide Outlook mail and calendar connectors. (review: F-043 clarification S1, data classes for government mail and calendar, must be settled before its G3.)
 - [ ] F-018 Capture: Provide capture capability.
 - [ ] F-019 Assistant connector and AI controls: Provide the assistant connector and AI controls.
 - [ ] F-020 AI capture (inbound): Provide inbound AI capture.
@@ -64,7 +70,7 @@
 - [ ] F-033 Migration, import and knowledge capture: Provide migration, import and knowledge capture capabilities.
 - [ ] F-034 Administration: Provide administration capabilities.
 - [ ] F-035 Activity feed and light social features: Provide an activity feed and light social features.
-- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval and the deferred Local pack scale revealed by F-002 and F-003, now closed by F-048 except real-list office-holder screening, its clearance flag, OI-01 (rejected candidates inferred by comparing builds) and A-03; also confirm the copied Power Automate interface (plan OI-02) and run the full IT-127 outside-recipient check from F-012.)
+- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval and the deferred Local pack scale revealed by F-002 and F-003, now closed by F-048 except real-list office-holder screening, its clearance flag, OI-01 (rejected candidates inferred by comparing builds) and A-03; also include the F-011 sandbox checks S-01 to S-10; also confirm the copied Power Automate interface (plan OI-02) and run the full IT-127 outside-recipient check from F-012; also decide F-043's open O3, who builds sandbox play for the scenario engine, before its G3.)
 
 ## Wave W3: Remaining connectors
 **Goal (Source: current task):** A real connector and a mock for every wave 2 and wave 3 backend, proven in simulated mode. None is switched to live.
@@ -79,7 +85,12 @@
 - [ ] F-040 Azure integration services connector: Provide the Azure integration services connector.
 - [ ] F-041 SaaS product connector: Provide the SaaS product connector.
 - [ ] F-042 Data warehouse, database and reporting tool connectors: Provide data warehouse, database and reporting tool connectors.
-- [ ] F-043 Scenario engine time control (proposed): Carry SIM-RT-08, which F-012 deferred to F-043; F-043 is not on this roadmap yet.
+- [x] F-043 Scenario engine and simulation support: Scenario engine with fast and step timing, plus SIM-RT-08 time control carried from F-012. Simulated mode only: deliberately leaves out sandbox play through Microsoft Graph (O3) and the direct-call list (SIM Q13, N21). The SC-004 canary part was "not run" pending F-048; `depcruise`, gitleaks, Spectral, `npm ci` (T135) and the missing fail-first evidence (T136) are still open; glossary terms (I3) and the SC-008 analyst are for a person.
+- [ ] Run F-043 checks left for a person (proposed): Run T135 (`depcruise`, gitleaks, Spectral on the six contract files, `npm ci`), record T136 fail-first evidence, and run the SC-004 canary now that F-048 is merged.
+- [ ] Add F-043 terms to the glossary (proposed): Add the terms the F-043 code names use to the human-owned `governance/harness/glossary.yaml` (analysis I3, CHK011); pick the SC-008 analyst.
+- [ ] Sandbox play for the scenario engine (proposed): Decide who builds play of the same scenario file in sandbox mode through Graph and the mock hub's control endpoints (SIM-RT-05, SIM-RT-08; clarification O3); decide before F-036 reaches G3. (Also review F-036.)
+- [ ] Data classes for government mail, calendar and Teams (proposed): The catalogue owner confirms the SYS-002 and SYS-003 entries (clarification S1) before F-017 reaches G3. (Also review F-017.)
+- [ ] Confirm the direct-call list (proposed): Settle SIM Q13 / NFR N21 with UST architecture and the client's cyber team; F-043 reads the list as a setting and fronts nothing while it is empty.
 
 ## Sequencing notes
 **Source (current task):** W1 establishes the running skeleton and shared identity, access, storage, connector and mock foundations before the remaining W1 capabilities. W2 follows with the MVP/Pilot functions, with F-013 as its prerequisite foundation for the record screens. W3 follows the MVP/Pilot wave to deliver the remaining connectors; its goal requires simulated-mode proof and excludes live mode. F-003 also adds one conditional W3 foundation for redesign when a generic wider backend receives an approved real product.
@@ -116,3 +127,9 @@
 | `specs/012-background-service-and-scheduled/implementation-notes.md` | Feature F-012 implementation hand-off | Not recorded |
 | `specs/048-local-data-pack-at/analysis.md` | Feature F-048 analysis | Not recorded |
 | `specs/048-local-data-pack-at/implementation-notes.md` | Feature F-048 implementation hand-off | Not recorded |
+| `specs/011-azure-hosting-as-code/analysis.md` | Feature F-011 analysis | Not recorded |
+| `specs/011-azure-hosting-as-code/implementation-notes.md` | Feature F-011 implementation hand-off | Not recorded |
+| `specs/011-azure-hosting-as-code/clarifications-pending.md` | Feature F-011 decisions D-01 to D-11 | Not recorded |
+| `specs/043-scenario-engine-and-simulation/analysis.md` | Feature F-043 analysis | Not recorded |
+| `specs/043-scenario-engine-and-simulation/tasks.md` | Feature F-043 tasks (T135, T136 open) | Not recorded |
+| `specs/043-scenario-engine-and-simulation/clarifications-pending.md` | Feature F-043 open items O3 and S1 | Not recorded |

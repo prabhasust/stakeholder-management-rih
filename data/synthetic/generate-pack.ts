@@ -19,6 +19,8 @@ import { buildScreeningRecord, renderNameScreenReport } from "./screening-record
 import { placePlants } from "./test-plants";
 import type { PlantsFile, PlacedPlants } from "./test-plants";
 import type { AnswerKeyRecord, OrganisationReference, PackItem, SyntheticDataPack, WorldFact, WritingAuditRecord } from "./types";
+import { buildSimulationCast } from "./simulation-cast";
+import type { SimulationCastBuild } from "./simulation-cast";
 import { validatePackSafety } from "./validate-safety";
 
 export interface SuppliedList {
@@ -47,6 +49,8 @@ export interface BuiltPack {
   questionSet: Array<Record<string, unknown>>;
   writingAudit: WritingAuditRecord[];
   report: string;
+  /** F-043's simulation cast: the probe identity, its users and the sample scenario items (FR-032). */
+  simulation: SimulationCastBuild;
 }
 
 interface PackConfig {
@@ -145,6 +149,18 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const answerKey = createAnswerKey(pack, placed);
   // The question set asks about the written items only; the flow runs are structured data (F-012).
   const questionSet = createQuestionSet(answerKey.filter((entry) => !entry.itemId.startsWith("FLOW-RUN-")));
+  const simulation = buildSimulationCast({
+    packId: config.packId,
+    packVersion: config.packVersion,
+    names: {
+      fixedSeed: options.fixedSeed,
+      pools: readJson(inputs.namePools),
+      resources: loadScreeningResources(inputs.screeningFixtures),
+      list: list.entries,
+      castPersons: cast.persons,
+      listKind: options.suppliedList ? "supplied list" : "test list",
+    },
+  });
   const canaryItemIds = new Set(placed.plants.canaries.map((canary) => canary.itemId));
   const derivedSeeds = targets.map((target) => attachQuestionSet(
     deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds),
@@ -160,7 +176,13 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const report = renderNameScreenReport(pack, screening, cast.rejections);
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: [JSON.stringify(placed.plants), report, JSON.stringify(seeds)] });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
-  return { pack, plants: placed.plants, seeds, directory: { answerKey: directory.answerKey, log: generation.log }, answerKey, questionSet, writingAudit: createWritingAudit(pack.items), report };
+  // The simulation items join the answer key after the question set is made, so every played and probe item has an
+  // agreed answer (FR-032) without changing the questions F-048 asks.
+  return {
+    pack, plants: placed.plants, seeds, directory: { answerKey: directory.answerKey, log: generation.log },
+    answerKey: [...answerKey, ...simulation.answerKey], questionSet,
+    writingAudit: createWritingAudit(pack.items), report, simulation,
+  };
 }
 
 /** The files a build produces, as text, for the tests that compare two builds byte for byte (F-012). */
@@ -313,6 +335,11 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(places.answerKeyPath, "answer-key.json"), built.answerKey);
   file(join(places.answerKeyPath, "question-set.json"), built.questionSet);
   file(join(places.answerKeyPath, "writing-audit.json"), built.writingAudit);
+  // The F-043 simulation files sit beside the pack; the `sim-` seeds are loaded from here (FR-032).
+  const simulationFolder = join(places.outputPath, "simulation");
+  mkdirSync(simulationFolder, { recursive: true });
+  file(join(simulationFolder, "simulation-cast.json"), built.simulation.cast);
+  file(join(simulationFolder, "sim-test-only-target.json"), built.simulation.testOnlyTarget);
   file(join(places.answerKeyPath, "identity-answer-key.json"), built.directory.answerKey);
   file(places.directoryLogPath, built.directory.log);
 }

@@ -1,0 +1,11 @@
+# One tick for a job the test-only target registers.
+scenario: A scheduled job is triggered once
+mode: fast
+steps:
+  - id: run-job
+    at: Mon 09:00
+    event: tick
+    job: sample-job
+expect:
+  - target_received: { step: run-job, event: tick }
+trace: [FR-006, FR-033]

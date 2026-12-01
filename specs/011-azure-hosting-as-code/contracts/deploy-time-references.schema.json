@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih/contracts/deploy-time-references/1.0.0",
+  "title": "SRIH deploy-time references",
+  "description": "Kept by a person in a store outside the repository and never committed (F-011 D-04). Read only by npm run hosting:describe. The values are real identifiers, so the file is the person's to protect; the describe step never prints them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["values"],
+  "properties": {
+    "values": {
+      "description": "One entry per named reference used by the profile, keyed by the name without the ref: prefix.",
+      "type": "object",
+      "maxProperties": 200,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]{2,62}$" },
+      "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 253 }
+    },
+    "componentPrincipals": {
+      "description": "Only to describe the mock hub: principal identifier of each served component identity, keyed by its resource name in the profile (D-10; G2 approval note).",
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]{1,62}[a-z0-9]$" },
+      "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
+    },
+    "mockHubConnections": {
+      "description": "Only to describe the mock hub: for each served environment name, the names of its pending private endpoint connections on the hub's Container Apps environment and key vault, read by a person after the environment is deployed (ADR-006).",
+      "type": "object",
+      "maxProperties": 8,
+      "propertyNames": { "pattern": "^[A-Z][A-Z0-9-]{1,15}$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["containerAppsEnvironment", "keyVault"],
+        "properties": {
+          "containerAppsEnvironment": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$" },
+          "keyVault": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$" }
+        }
+      }
+    },
+    "importedCertificates": {
+      "description": "Only to describe an environment: the names of environments whose entry point certificate a person has imported into the environment's key vault. An environment not listed is described without its entry point, which is the first pass of the two-pass flow (plan PD-10).",
+      "type": "array",
+      "maxItems": 8,
+      "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9-]{1,15}$" }
+    },
+    "mockHubLink": {
+      "description": "Only to describe an environment of a ust-internal profile: resource identifiers of the mock hub's Container Apps environment and key vault, after the hub is deployed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["containerAppsEnvironmentId", "keyVaultId"],
+      "properties": {
+        "containerAppsEnvironmentId": { "type": "string", "maxLength": 400, "pattern": "^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\\.App/managedEnvironments/[^/]+$" },
+        "keyVaultId": { "type": "string", "maxLength": 400, "pattern": "^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\\.KeyVault/vaults/[^/]+$" }
+      }
+    }
+  }
+}

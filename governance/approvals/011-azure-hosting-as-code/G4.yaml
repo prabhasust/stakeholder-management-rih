@@ -1,0 +1,12 @@
+gate: G4
+feature: 011-azure-hosting-as-code
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/011-azure-hosting-as-code/tasks.md
+    sha256: "62adb1a0e4ec31222d4cd72006f3ec706612aa535d571b410098c15402ae684c"
+notes: "Approved; restart decision (G10) by the product owner, also holding the tech lead role under WVR-001. The pinned Bicep CLI is now installed on this machine. Build the remaining tasks: run npm run test:infra, fix the templates until bicep lint and the 68 structural tests pass, and record each result as Observed. Lint and type check exit 0 and 439 tests pass, run by the coordinator. The four deviations in implementation-notes.md are accepted: TS-18 checks what the approved schemas allow; the infra job lives in pipeline/proposed/infra.yml for a person to install; the budget currency is confirmed at sandbox step S-07; the tag-exempt list is confirmed at S-01. Retire the one-line infra/main.bicep placeholder if nothing uses it."

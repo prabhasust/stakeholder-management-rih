@@ -47,11 +47,41 @@ export function assertSeedPackVersion(seedName: string, seedVersion: string | un
   }
 }
 
+const SIMULATION_SEED_FOLDER = "data/synthetic/generated/simulation";
+
+interface SimulationSeedFile {
+  packId: string;
+  packVersion: string;
+  marker: string;
+  items: Array<{
+    itemId: string; scope: string; sensitivity: string; dataClass: string;
+    realInterfaceForm: unknown; mockSeedForm: unknown; simulatedMarking: boolean; rebasingRuleId: string;
+  }>;
+}
+
+/** A `sim-` seed is a simulation-cast file; each item becomes a seed record (F-043 FR-032). */
+function loadSimulationSeed(seedName: string): MockSeed {
+  const seedPath = `${SIMULATION_SEED_FOLDER}/${seedName}.json`;
+  if (!existsSync(seedPath)) throw new Error(`Synthetic seed not found: ${seedName}`);
+  const file = JSON.parse(readFileSync(seedPath, "utf8")) as SimulationSeedFile;
+  if (file.marker !== "SIMULATED DATA") throw new Error("Synthetic seed marker is missing");
+  if (!Array.isArray(file.items) || file.items.length === 0) throw new Error("Synthetic seed records are invalid");
+  return {
+    seedName,
+    marker: "SIMULATED DATA",
+    packId: file.packId,
+    packVersion: file.packVersion,
+    // A one-element scope list is the form persona filtering reads.
+    records: file.items.map((item) => ({ ...item, scope: [item.scope] })),
+  };
+}
+
 /** Loads only a fixed approved synthetic seed. */
 export function loadMockSeed(seedName: string, options: LoadSeedOptions = {}): MockSeed {
   if (!/^[-A-Za-z0-9]+$/.test(seedName) || seedName.length > 128) {
     throw new Error("Synthetic seed name is invalid");
   }
+  if (seedName.startsWith("sim-")) return loadSimulationSeed(seedName);
   const seedsFolder = options.seedsFolder ?? DEFAULT_SEEDS_FOLDER;
   const inSeedsFolder = existsSync(join(seedsFolder, `${seedName}.json`));
   const seedPath = inSeedsFolder ? join(seedsFolder, `${seedName}.json`) : `data/synthetic/${seedName}.json`;

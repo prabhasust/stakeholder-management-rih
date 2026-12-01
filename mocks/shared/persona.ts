@@ -1,5 +1,6 @@
 // Fixed mock persona and credential behavior for FR-010 and FR-011.
 import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 
 export interface MockPersona {
   personaId: string;
@@ -40,9 +41,34 @@ const FIXED_PERSONAS: readonly MockPersona[] = [
   },
 ];
 
-/** Returns a fixed persona from the approved synthetic set. */
+const SIMULATION_CAST_PATH = "data/synthetic/generated/simulation/simulation-cast.json";
+
+interface SimulationCastPersonas {
+  people: Array<{ personaId: string; scope: string }>;
+  probe: { serviceIdentity: { personaId: string; scope: string } };
+}
+
+let simulationPersonas: readonly MockPersona[] | undefined;
+
+/** Personas of the simulation cast: each invented person and the retail-side probe identity (FR-009, FR-023). */
+function loadSimulationPersonas(): readonly MockPersona[] {
+  if (simulationPersonas) return simulationPersonas;
+  if (!existsSync(SIMULATION_CAST_PATH)) return [];
+  const cast = JSON.parse(readFileSync(SIMULATION_CAST_PATH, "utf8")) as SimulationCastPersonas;
+  const entries = [...cast.people, cast.probe.serviceIdentity];
+  simulationPersonas = entries.map((entry) => ({
+    personaId: entry.personaId,
+    scope: [entry.scope],
+    sensitivity: "synthetic" as const,
+    displayName: "SIMULATED DATA" as const,
+  }));
+  return simulationPersonas;
+}
+
+/** Returns a fixed persona from the approved synthetic set, or from the simulation cast. */
 export function findFixedPersona(personaId: string): MockPersona | undefined {
-  return FIXED_PERSONAS.find((persona) => persona.personaId === personaId);
+  return FIXED_PERSONAS.find((persona) => persona.personaId === personaId)
+    ?? loadSimulationPersonas().find((persona) => persona.personaId === personaId);
 }
 
 /** Issues an opaque credential that only works for one run and mock service. */

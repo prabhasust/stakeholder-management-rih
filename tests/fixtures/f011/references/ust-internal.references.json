@@ -1,0 +1,52 @@
+{
+  "values": {
+    "ust-tenant": "00000000-0000-0000-0000-000000000001",
+    "sim-dev-subscription": "00000000-0000-0000-0000-000000000011",
+    "sim-dev-host-name": "sim-dev.example.invalid",
+    "sim-dev-budget-alerts": "sim-dev-ops@example.invalid",
+    "sim-dev-readers": "00000000-0000-0000-0000-000000000012",
+    "sim-dev-security-readers": "00000000-0000-0000-0000-000000000013",
+    "sim-dev-elevation": "00000000-0000-0000-0000-000000000014",
+    "sim-dev-deployer": "00000000-0000-0000-0000-000000000015",
+    "sim-int-subscription": "00000000-0000-0000-0000-000000000021",
+    "sim-int-host-name": "sim-int.example.invalid",
+    "sim-int-budget-alerts": "sim-int-ops@example.invalid",
+    "sim-int-readers": "00000000-0000-0000-0000-000000000022",
+    "sim-int-security-readers": "00000000-0000-0000-0000-000000000023",
+    "sim-int-elevation": "00000000-0000-0000-0000-000000000024",
+    "sim-int-deployer": "00000000-0000-0000-0000-000000000025",
+    "sim-demo-subscription": "00000000-0000-0000-0000-000000000031",
+    "sim-demo-host-name": "sim-demo.example.invalid",
+    "sim-demo-budget-alerts": "sim-demo-ops@example.invalid",
+    "sim-demo-readers": "00000000-0000-0000-0000-000000000032",
+    "sim-demo-security-readers": "00000000-0000-0000-0000-000000000033",
+    "sim-demo-elevation": "00000000-0000-0000-0000-000000000034",
+    "sim-demo-deployer": "00000000-0000-0000-0000-000000000035",
+    "mock-hub-subscription": "00000000-0000-0000-0000-000000000041",
+    "mock-hub-budget-alerts": "mock-hub-ops@example.invalid",
+    "mock-hub-readers": "00000000-0000-0000-0000-000000000042",
+    "mock-hub-security-readers": "00000000-0000-0000-0000-000000000043",
+    "mock-hub-elevation": "00000000-0000-0000-0000-000000000044",
+    "mock-hub-deployer": "00000000-0000-0000-0000-000000000045"
+  },
+  "componentPrincipals": {
+    "id-web-srih-sim-dev": "00000000-0000-0000-0000-000000000101",
+    "id-bff-srih-sim-dev": "00000000-0000-0000-0000-000000000102",
+    "id-bgs-srih-sim-dev": "00000000-0000-0000-0000-000000000103",
+    "id-web-srih-sim-int": "00000000-0000-0000-0000-000000000111",
+    "id-bff-srih-sim-int": "00000000-0000-0000-0000-000000000112",
+    "id-bgs-srih-sim-int": "00000000-0000-0000-0000-000000000113",
+    "id-web-srih-sim-demo": "00000000-0000-0000-0000-000000000121",
+    "id-bff-srih-sim-demo": "00000000-0000-0000-0000-000000000122",
+    "id-bgs-srih-sim-demo": "00000000-0000-0000-0000-000000000123"
+  },
+  "mockHubConnections": {
+    "SIM-DEV": { "containerAppsEnvironment": "cae-hub-link-sim-dev", "keyVault": "kv-hub-link-sim-dev" },
+    "SIM-INT": { "containerAppsEnvironment": "cae-hub-link-sim-int", "keyVault": "kv-hub-link-sim-int" },
+    "SIM-DEMO": { "containerAppsEnvironment": "cae-hub-link-sim-demo", "keyVault": "kv-hub-link-sim-demo" }
+  },
+  "mockHubLink": {
+    "containerAppsEnvironmentId": "/subscriptions/00000000-0000-0000-0000-000000000041/resourceGroups/rg-srih-mock-hub/providers/Microsoft.App/managedEnvironments/cae-srih-mock-hub",
+    "keyVaultId": "/subscriptions/00000000-0000-0000-0000-000000000041/resourceGroups/rg-srih-mock-hub/providers/Microsoft.KeyVault/vaults/kv-srih-mock-hub"
+  }
+}

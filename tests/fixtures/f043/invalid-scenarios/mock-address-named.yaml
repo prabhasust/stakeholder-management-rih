@@ -1,0 +1,8 @@
+scenario: Refused, a step names a mock address
+mode: fast
+steps:
+  - id: run-job
+    at: Mon 09:00
+    event: tick
+    job: "http://127.0.0.1:3000"
+trace: [FR-003]

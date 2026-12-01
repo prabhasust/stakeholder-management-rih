@@ -8,6 +8,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadMockSeed } from "../../mocks/shared/seed-loader";
+import { PACK_VERSION } from "../helpers/pack-config";
 
 const repository = resolve(".");
 
@@ -121,7 +122,7 @@ describe("NFR-001 smoke start", () => {
     expect(output).toContain("sys-006");
     expect(output).toContain("9.9.9");
     // The pack's own version, read from its configuration, so a later pack version needs no edit here.
-    expect(output).toContain((JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")) as { packVersion: string }).packVersion);
+    expect(output).toContain(PACK_VERSION);
     expect(output).toMatch(/result=failure/);
   });
 });

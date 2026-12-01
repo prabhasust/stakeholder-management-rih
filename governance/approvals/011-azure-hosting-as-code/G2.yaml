@@ -1,0 +1,12 @@
+gate: G2
+feature: 011-azure-hosting-as-code
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/011-azure-hosting-as-code/spec.md
+    sha256: "9847645c67e248e027eb99531abf740817320fa87b35928605c2e04df020d8b6"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

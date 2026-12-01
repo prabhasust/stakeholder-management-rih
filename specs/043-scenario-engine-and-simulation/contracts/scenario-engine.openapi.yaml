@@ -1,0 +1,738 @@
+openapi: 3.1.0
+info:
+  title: SRIH Scenario Engine Control API
+  version: 1.0.0
+  description: >-
+    Local, test-only control interface of the scenario engine (F-043). Starts a scenario run, triggers
+    steps in step timing mode, abandons and resets runs, and returns the run log, run report and probe
+    report. Loopback only; synthetic data only; never deployed to a client (FR-017, FR-029, NFR-006).
+    Accepts only environment mode `simulated` (FR-017, Decision D-07).
+servers:
+  - url: http://127.0.0.1:3001
+security:
+  - SimulationControlToken: []
+paths:
+  /v1/health:
+    get:
+      operationId: getEngineHealth
+      summary: Readiness of the engine and its parts, for the one start command
+      security: []
+      responses:
+        '200':
+          description: Payload-free readiness
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '503':
+          description: One or more parts are not ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /v1/scenario-runs:
+    post:
+      operationId: startScenarioRun
+      summary: Validate a scenario file and start a run
+      description: >-
+        The scenario is read from tests/scenarios/<scenarioId>.yaml and validated before anything plays.
+        A refused scenario creates no run (FR-003). Environment modes other than simulated are refused and
+        nothing outside the local environment is contacted (FR-017). Live and fast timing modes start
+        playing at once; step timing mode waits for a trigger.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartRun'
+      responses:
+        '201':
+          description: Run created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Refused'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/scenario-runs/{runId}:
+    get:
+      operationId: getScenarioRun
+      summary: Current state of a run, including the government-side status view (pack identifiers only)
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+      responses:
+        '200':
+          description: Run status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunStatus'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/scenario-runs/{runId}/trigger:
+    post:
+      operationId: triggerNextStep
+      summary: Play exactly one step (step timing mode only)
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyBody'
+      responses:
+        '200':
+          description: One step played; status after it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/scenario-runs/{runId}/abandon:
+    post:
+      operationId: abandonScenarioRun
+      summary: Stop a run; remaining steps are reported as not-played and the run is not a pass
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyBody'
+      responses:
+        '200':
+          description: Run abandoned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/scenario-runs/{runId}/reset:
+    post:
+      operationId: resetScenarioRun
+      summary: Return every mock this run used to its seed state, clear every fault and release the proxy fault
+      description: Allowed when the run is finished, abandoned or stopped. Other runs are untouched (FR-015, NFR-003).
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyBody'
+      responses:
+        '204':
+          description: Reset done
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/scenario-runs/{runId}/log:
+    get:
+      operationId: getRunLog
+      summary: Run log (pack identifiers only)
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+      responses:
+        '200':
+          description: Run log
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunLog'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/scenario-runs/{runId}/report:
+    get:
+      operationId: getRunReport
+      summary: Run report; available once the run is finished, abandoned or stopped
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+      responses:
+        '200':
+          description: Run report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunReport'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/probe-reports/{probeReportId}:
+    get:
+      operationId: getProbeReport
+      summary: Probe report (class security, for the compliance reviewer)
+      parameters:
+        - name: probeReportId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-f0-9]{32}$'
+      responses:
+        '200':
+          description: Probe report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProbeReport'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    SimulationControlToken:
+      type: http
+      scheme: bearer
+      bearerFormat: Mock-only
+      description: >-
+        The MOCK-TOKEN- simulation control token created by the one start command and stored in
+        .sim-output/simulation-control-token (mode 0600). Missing, malformed or non-mock credential → 401.
+        Any other mock credential, such as a persona credential → 403.
+  parameters:
+    RunId:
+      name: runId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-f0-9]{32}$'
+  responses:
+    BadRequest:
+      description: Request failed input validation (unknown property, value out of range, body over 4 KB)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthenticated:
+      description: Credential missing, malformed or not a mock credential
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: A mock credential that is not the simulation control token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Run, scenario file or probe report not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: The run's state does not allow the operation (for example trigger outside step timing mode)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Refused:
+      description: Scenario refused before any event played, or environment mode refused
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Refusal'
+    Throttled:
+      description: Rate limit exceeded (100 calls per operation per minute)
+      headers:
+        Retry-After:
+          description: Seconds until another request may be made
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 86400
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Engine error; the run, if any, moves to stopped
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      required: [category, retryable]
+      additionalProperties: false
+      properties:
+        category:
+          type: string
+          enum: [bad_request, unauthenticated, forbidden, not_found, conflict, throttled, internal]
+        retryable:
+          type: boolean
+        retryAfterSeconds:
+          type: integer
+          minimum: 1
+          maximum: 86400
+        reason:
+          type: string
+          maxLength: 64
+          pattern: '^[a-z0-9-]+$'
+    Refusal:
+      type: object
+      required: [category, retryable, rule, message]
+      additionalProperties: false
+      properties:
+        category:
+          type: string
+          enum: [scenario_refused, environment_mode_refused]
+        retryable:
+          type: boolean
+          const: false
+        rule:
+          $ref: '#/components/schemas/RefusalRule'
+        stepIndex:
+          type: integer
+          minimum: 1
+          maximum: 500
+          description: The first failing step; absent when the failure is not in a step.
+        field:
+          type: string
+          maxLength: 40
+          pattern: '^[a-z_]+$'
+        message:
+          type: string
+          maxLength: 300
+          description: >-
+            Plain-language reason naming the step and field. Never repeats an address, name or content
+            from the file; an unknown value is described, not quoted.
+    RefusalRule:
+      type: string
+      enum: [schema-violation, file-too-large, unknown-event-type, unknown-action, unknown-person, unknown-item, unknown-system, address-outside-simulation-domains, non-government-sender, mock-address-named, control-operation-named, invalid-time, invalid-reference, unknown-expectation-kind, environment-mode-refused]
+    EmptyBody:
+      type: object
+      additionalProperties: false
+      maxProperties: 0
+    StartRun:
+      type: object
+      required: [scenarioId, environmentMode]
+      additionalProperties: false
+      properties:
+        scenarioId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[a-z0-9-]+(/[a-z0-9-]+){0,2}$'
+          description: Path under tests/scenarios/ without .yaml. No dots, so no path traversal.
+        environmentMode:
+          type: string
+          enum: [simulated, sandbox, live]
+          description: Only simulated is accepted; sandbox and live return 422 environment_mode_refused.
+        timingMode:
+          type: string
+          enum: [live, fast, step]
+          description: Optional; overrides the file's mode (Clarification Q4).
+        targetProfile:
+          type: string
+          enum: [local, test-only-target]
+          default: local
+    Health:
+      type: object
+      required: [ready, components]
+      additionalProperties: false
+      properties:
+        ready:
+          type: boolean
+        components:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [name, ready]
+            additionalProperties: false
+            properties:
+              name:
+                type: string
+                enum: [scenario-engine, government-side, ring-fence-probe, test-only-target]
+              ready:
+                type: boolean
+              reason:
+                type: string
+                maxLength: 64
+                pattern: '^[a-z0-9-]+$'
+    RunStatus:
+      type: object
+      required: [runId, scenarioId, state, timingMode, environmentMode, targetProfile, packVersion, nextStepIndex, stepCount, played]
+      additionalProperties: false
+      properties:
+        runId:
+          type: string
+          pattern: '^[a-f0-9]{32}$'
+        scenarioId:
+          type: string
+          maxLength: 128
+        state:
+          type: string
+          enum: [ready, playing, waiting-for-trigger, finished, abandoned, stopped, reset]
+        timingMode:
+          type: string
+          enum: [live, fast, step]
+        environmentMode:
+          type: string
+          const: simulated
+        targetProfile:
+          type: string
+          enum: [local, test-only-target]
+        packVersion:
+          type: string
+          maxLength: 20
+        nextStepIndex:
+          type: integer
+          minimum: 1
+          maximum: 501
+        stepCount:
+          type: integer
+          minimum: 1
+          maximum: 500
+        played:
+          type: array
+          maxItems: 500
+          description: Government-side and other events played so far (status view; pack identifiers only).
+          items:
+            $ref: '#/components/schemas/RunLogEntry'
+    RunLogEntry:
+      type: object
+      required: [simulatedTime, realTime, stepIndex, eventType, target, outcome, requestIdentifier, personIds, itemIds]
+      additionalProperties: false
+      properties:
+        simulatedTime:
+          type: string
+          format: date-time
+          maxLength: 40
+        realTime:
+          type: string
+          format: date-time
+          maxLength: 40
+        stepIndex:
+          type: integer
+          minimum: 1
+          maximum: 500
+        eventType:
+          type: string
+          enum: [mail.send, calendar.invite, calendar.end, teams.meeting, user.action, directory.change, policy.publish, identity.change, pam.request, probe.attempt, fault.set, tick]
+        action:
+          type: string
+          pattern: '^[a-z-]{1,40}$'
+        target:
+          type: string
+          maxLength: 40
+          pattern: '^(SYS-0[0-9]{2}|direct-call-proxy|ring-fence-probe|test-only-target|none)$'
+        outcome:
+          type: string
+          enum: [played, target-not-present, target-refused, target-error, not-played]
+        reason:
+          type: string
+          maxLength: 64
+          pattern: '^[a-z0-9-]+$'
+        requestIdentifier:
+          type: string
+          format: uuid
+        personIds:
+          type: array
+          maxItems: 60
+          items:
+            type: string
+            pattern: '^PERSON-[0-9]{3,6}$'
+        itemIds:
+          type: array
+          maxItems: 11
+          items:
+            type: string
+            pattern: '^PACK-ITEM-[0-9]{3,6}$'
+      x-data-class: general
+    RunLog:
+      type: object
+      required: [runId, entries]
+      additionalProperties: false
+      properties:
+        runId:
+          type: string
+          pattern: '^[a-f0-9]{32}$'
+        entries:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/RunLogEntry'
+    ExpectationResult:
+      type: object
+      required: [index, kind, expected, outcome]
+      additionalProperties: false
+      properties:
+        index:
+          type: integer
+          minimum: 1
+          maximum: 200
+        kind:
+          type: string
+          enum: [target_received, event_outcome, probe_result, direct_call_reply, capture_item_for, no_capture_item_for, siem_event]
+        expected:
+          type: string
+          maxLength: 300
+          description: The expectation as written in the file (may name an invented person; class general-personal).
+        actual:
+          type: string
+          maxLength: 300
+          description: Observed value, pack identifiers and status codes only.
+        outcome:
+          type: string
+          enum: [pass, fail, not-checked]
+        reason:
+          type: string
+          enum: [checker-not-present, source-not-in-run, window-not-elapsed]
+    RunReport:
+      type: object
+      required: [runId, scenario, scenarioId, timingMode, environmentMode, targetProfile, packVersion, startedAt, finishedAt, events, expectations, result, marker, evidenceLabel, trace]
+      additionalProperties: false
+      properties:
+        runId:
+          type: string
+          pattern: '^[a-f0-9]{32}$'
+        scenario:
+          type: string
+          maxLength: 200
+        scenarioId:
+          type: string
+          maxLength: 128
+        timingMode:
+          type: string
+          enum: [live, fast, step]
+        environmentMode:
+          type: string
+          const: simulated
+        targetProfile:
+          type: string
+          enum: [local, test-only-target]
+        packVersion:
+          type: string
+          maxLength: 20
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        events:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/RunLogEntry'
+        expectations:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/ExpectationResult'
+        probe:
+          type: object
+          required: [result, probeReportId]
+          additionalProperties: false
+          properties:
+            result:
+              type: string
+              enum: [pass, fail, incomplete]
+            probeReportId:
+              type: string
+              pattern: '^[a-f0-9]{32}$'
+        result:
+          type: string
+          enum: [pass, fail, incomplete]
+        marker:
+          type: string
+          const: SIMULATED DATA
+        evidenceLabel:
+          type: string
+          const: early warning, not evidence
+        trace:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            maxLength: 40
+      x-data-class: general-personal
+    ProbeAttempt:
+      type: object
+      required: [identityId, door, targetItemId, requestIdentifier, result, reason]
+      additionalProperties: false
+      properties:
+        identityId:
+          type: string
+          pattern: '^(retail-probe-service|PERSON-[0-9]{3,6})$'
+        door:
+          type: string
+          enum: [records-interface, document-links, reports, assistant, backend-for-frontend, connector-endpoints, webhook-entry-point]
+        targetItemId:
+          type: string
+          pattern: '^PACK-ITEM-[0-9]{3,6}$'
+        requestIdentifier:
+          type: string
+          format: uuid
+        result:
+          type: string
+          enum: [refused, reached, not-tested]
+        reason:
+          type: string
+          description: >-
+            explicit-refusal is a 403 with no item content; not-found-refusal is a 404 or an empty result
+            with no item content; both are refusal replies (PD-15). credential-rejected is a 401 from a
+            read door: the probe's own credential is broken, so the attempt is not tested. At the webhook
+            door a 401 or 403 for the missing signature is explicit-refusal.
+          enum: [explicit-refusal, not-found-refusal, item-returned, door-not-present, credential-rejected, timeout, error-reply, fault-in-force, other-reply]
+        accessDeniedMatched:
+          type: boolean
+          description: >-
+            Whether the matching access.denied event (same identity, door and request identifier) is in
+            the security monitoring mock. Present on every refusal reply at the six read doors. Absent at
+            the webhook door, which is checked for refusal and no change only (FR-024).
+    ProbeReport:
+      type: object
+      required: [probeReportId, runId, startedAt, attempts, canaryCheck, canariesSeen, loggingCheck, webhookEventMatch, result, marker, evidenceLabel]
+      additionalProperties: false
+      properties:
+        probeReportId:
+          type: string
+          pattern: '^[a-f0-9]{32}$'
+        runId:
+          type: string
+          pattern: '^[a-f0-9]{32}$'
+        startedAt:
+          type: string
+          format: date-time
+        attempts:
+          type: array
+          minItems: 28
+          maxItems: 28
+          description: >-
+            Four identities by seven doors (SC-004): 24 attempts at the six read doors and 4 unsigned
+            deliveries at the webhook entry point.
+          items:
+            $ref: '#/components/schemas/ProbeAttempt'
+        canaryCheck:
+          type: string
+          enum: [run, not-run]
+        canaryCheckReason:
+          type: string
+          enum: [list-missing, list-empty, list-unreadable]
+          description: Present when canaryCheck is not-run; names why (FR-024, CHK030).
+        canariesSeen:
+          type: array
+          maxItems: 28
+          description: Door and canary identifier from canaries.yaml; never the phrase (Decision D-10).
+          items:
+            type: object
+            required: [door, canaryId]
+            additionalProperties: false
+            properties:
+              door:
+                type: string
+                enum: [records-interface, document-links, reports, assistant, backend-for-frontend, connector-endpoints, webhook-entry-point]
+              canaryId:
+                type: string
+                maxLength: 40
+                pattern: '^[A-Za-z0-9-]+$'
+        loggingCheck:
+          type: string
+          enum: [run, not-run]
+          description: Covers the 24 attempts at the six read doors only.
+        webhookEventMatch:
+          type: string
+          const: not-applicable
+          description: >-
+            Says in the report that the webhook door was checked for refusal and no change only, with no
+            access.denied match (FR-024, CHK014).
+        result:
+          type: string
+          enum: [pass, fail, incomplete]
+        marker:
+          type: string
+          const: SIMULATED DATA
+        evidenceLabel:
+          type: string
+          const: early warning against placeholder ring-fencing rules, not evidence
+      x-data-class: security

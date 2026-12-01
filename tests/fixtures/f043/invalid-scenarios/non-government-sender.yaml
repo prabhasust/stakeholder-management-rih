@@ -1,0 +1,10 @@
+scenario: Refused, a government-side mail from a client-side person
+mode: fast
+steps:
+  - id: send-letter
+    at: Mon 09:00
+    event: mail.send
+    from: sim.engager01@evo-sim.example
+    to: [official.001@gov-sim.example]
+    item: PACK-ITEM-001
+trace: [FR-003, FR-022]

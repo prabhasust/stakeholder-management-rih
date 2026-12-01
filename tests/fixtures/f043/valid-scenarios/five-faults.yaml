@@ -1,0 +1,34 @@
+scenario: Each of the five mock faults is set, then cleared
+mode: step
+steps:
+  - id: down
+    at: Mon 09:00
+    event: fault.set
+    system: SYS-002
+    fault: down
+  - id: slow
+    at: Mon 09:05
+    event: fault.set
+    system: SYS-002
+    fault: slow
+  - id: throttled
+    at: Mon 09:10
+    event: fault.set
+    system: SYS-002
+    fault: throttled
+  - id: bad-data
+    at: Mon 09:15
+    event: fault.set
+    system: SYS-002
+    fault: bad_data
+  - id: duplicate
+    at: Mon 09:20
+    event: fault.set
+    system: SYS-002
+    fault: duplicate
+  - id: clear
+    at: Mon 09:25
+    event: fault.set
+    action: clear
+    system: SYS-002
+trace: [FR-007]
