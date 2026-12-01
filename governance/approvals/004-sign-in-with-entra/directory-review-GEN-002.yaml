@@ -1,0 +1,9 @@
+generationId: GEN-002
+outcome: approved
+seedSha256: 4811379b210c9e16db8e6c512fcf15a923160267dd93eec6550fd411a9ccdc4f
+feature: 004-sign-in-with-entra
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the directory seed (FR-033), under WVR-001"
+date: "2026-12-01"
+checked: "Every account and group name in the seed was read and is invented; none is a real person. Screening against a real office-holder list has not been done; the pack stays not cleared for a client (manifest decision 5)."

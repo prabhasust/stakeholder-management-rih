@@ -24,6 +24,14 @@ module.exports = {
       to: { path: "^apps/web/src/(features/[^/]+|shared)/api/" },
     },
     {
+      // F-008 ADR-005: the shared security rules package is domain code, so it also imports nothing outward.
+      name: "security-domain-imports-nothing-outward",
+      comment: "packages/security-domain must not import a connector, a mock, a service or an HTTP or vendor module.",
+      severity: "error",
+      from: { path: "^packages/security-domain/", pathNot: "\\.(test|spec)\\.[jt]sx?$|/__tests__/|/tests?/" },
+      to: { path: "^(connectors|mocks|services)/|^(node:)?https?$|node_modules/(@microsoft/microsoft-graph-client|@azure/(?!identity)|axios|pg|mssql)" },
+    },
+    {
       // BE-03, BE-04: imports point inward. Domain code knows nothing about HTTP, vendors or stores.
       name: "domain-imports-nothing-outward",
       comment: "Domain code must not import the api layer, a connector or a vendor SDK.",

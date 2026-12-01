@@ -1,0 +1,13 @@
+# INVENTED TEST DATA - NOT REAL OFFICE-HOLDERS. Every name is invented. Used only by the F-048 screening tests.
+# Each entry below is the target of a planned probe in screening-probes.json.
+# The collision kind duplicate-full-name needs no entry: it is two accepted names of the pack that are equal.
+name,organisation
+Quinn Marlow,Hallowmere Invented Advisory Panel (test only)
+Odette Varga,Hallowmere Invented Advisory Panel (test only)
+Tobias Renner,Hallowmere Invented Advisory Panel (test only)
+William Ashgrove,Hallowmere Invented Advisory Panel (test only)
+Marisol Teague,Hallowmere Invented Advisory Panel (test only)
+Lucian Pryce,Hallowmere Invented Advisory Panel (test only)
+Perrin Quill,Hallowmere Invented Advisory Panel (test only)
+Ottoline Vance,Hallowmere Invented Advisory Panel (test only)
+Cassius Dermott,Hallowmere Invented Advisory Panel (test only)

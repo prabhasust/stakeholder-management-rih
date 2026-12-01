@@ -41,6 +41,18 @@ export interface RequestLogEntry {
   errorCode?: number;
 }
 
+export interface AccountDates {
+  joinedAt: string | null;
+  leftAt: string | null;
+}
+
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** The start time moved by a whole number of days, or null when the seed has no offset. */
+function rebase(start: Date, offsetDays: number | null): string | null {
+  return offsetDays === null ? null : new Date(start.getTime() + offsetDays * MILLISECONDS_PER_DAY).toISOString();
+}
+
 export class IdentityRunState {
   public users: SeedUser[] = [];
   public groups: SeedGroup[] = [];
@@ -51,7 +63,9 @@ export class IdentityRunState {
   private readonly sessions = new Map<string, { userId: string; tenantKey: TenantKey }>();
   private readonly requestLog: RequestLogEntry[] = [];
 
-  public constructor(private readonly seed: IdentitySeed) {
+  private dates = new Map<string, AccountDates>();
+
+  public constructor(private readonly seed: IdentitySeed, private readonly now: () => Date = () => new Date()) {
     this.loadFromSeed();
   }
 
@@ -60,6 +74,17 @@ export class IdentityRunState {
     this.users = this.seed.users.map((user) => ({ ...user }));
     this.groups = this.seed.groups.map((group) => ({ ...group }));
     this.memberships = this.seed.memberships.map((membership) => ({ ...membership }));
+    // The seed holds days from T; T is the simulation time now (FR-027, SYN-TIM-01).
+    const start = this.now();
+    this.dates = new Map(this.users.map((user) => [user.id, {
+      joinedAt: rebase(start, user.joinedOffsetDays),
+      leftAt: rebase(start, user.leftOffsetDays),
+    }]));
+  }
+
+  /** When an account joined and left, as dates counted from the simulation time at start. `null` when it did not. */
+  public accountDates(userId: string): AccountDates {
+    return this.dates.get(userId) ?? { joinedAt: null, leftAt: null };
   }
 
   /** Back to the seed: data restored, codes, sessions and log emptied, new keys (old tokens fail). */

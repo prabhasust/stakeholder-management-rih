@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { MockRunManager } from "../../mocks/shared/run-manager";
 
-const DEFAULT_RUN = { personaId: "MOCK-TEST-PERSONA", seedName: "sys-001" };
+// sys-002, not the identity seed: that one is refused until a person has recorded its review (FR-033).
+const DEFAULT_RUN = { personaId: "MOCK-TEST-PERSONA", seedName: "sys-002" };
 
 describe("run manager default run", () => {
   it("has a run named default as soon as it is started with one", () => {
@@ -56,7 +57,7 @@ describe("run manager default run", () => {
   it("reloads the run's seed on reset", () => {
     const manager = new MockRunManager(100, { defaultRun: DEFAULT_RUN });
     const before = manager.getRun("default")!;
-    before.seed = { seedName: "sys-001", records: [] };
+    before.seed = { seedName: "sys-002", records: [] };
     manager.reset("default", DEFAULT_RUN.personaId);
     expect(manager.getRun("default")!.seed.records?.length).toBeGreaterThan(0);
   });

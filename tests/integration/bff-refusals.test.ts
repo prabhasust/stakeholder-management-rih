@@ -1,4 +1,4 @@
-// FR-003, FR-005, FR-010, FR-034, FR-037, NFR-SEC-A12, SIM-TEN-02 (SC-002, SC-008, SC-012; threats T-02, T-03, T-04, T-06, T-07, T-29):
+// FR-003, FR-005, FR-010, FR-034, FR-037, FS-ACC-01, NFR-SEC-A12, SIM-TEN-02 (SC-002, SC-008, SC-012; threats T-02, T-03, T-04, T-06, T-07, T-29):
 // the backend against the running identity mock. Every refused kind gets its answer, and no hub data.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { JoseTokenVerifier } from "../../services/bff/src/auth/jose-token-verifier";

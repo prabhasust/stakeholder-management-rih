@@ -75,3 +75,29 @@ Outside this feature (for a person, at the next replanning): `features.yml` list
 **Stale approvals expected at G4**: G3 for `plan.md` and `quickstart.md` (changed by this feedback). Re-approved with G4.
 
 **For F-048**: T104 needs F-048 merged and its name lists readable by T141. If their shape differs from "given names and family names as two lists", T141 stops with a stop note instead of guessing.
+
+## pr feedback #2
+
+**Observed**: the code, tests and notes changed. The plan documents were **not** edited (they are G3-approved); these now read differently from what was built, and a person decides whether to edit them or to accept the notes as the record (`implementation-notes.md`, "pr feedback #2: what was done").
+
+| Plan document | What it says now, and what was built instead |
+|---|---|
+| `data-model.md` "IdentitySeed" (`packVersion`), `research.md` line 213, `quickstart.md` step 2, `tasks.md` T120, `plan.md` "Rollback" | Pack `1.1.0`. Built: `2.1.0`, the next minor above what the pack configuration held (2.0.0), as the feedback says. `docs/runbook-f004.md` (not a plan document) was corrected to roll back to 2.0.0 |
+| `data-model.md` "IdentitySeed" counts, `plan.md` "Seed and answer-key generation" step 4, `tasks.md` T119 | The fault fixtures are in `data/synthetic/faults/sys-001/faults.yaml` and not in `records`. Built: inside `records`, as pack rule R9 puts them in every seed; no `faults.yaml` is written |
+| `data-model.md` "Access metadata for directory items" (P-02) | Viewers are the CON-01 identity and the user. Built: the two personas, as F-048's access-plant rule requires of an ordinary item |
+| `data-model.md` `DirectoryGenerationLog` | Lists the log's fields. Built: one more, `seedSha256` |
+| `data-model.md` `DirectoryUser` `jobTitle`, `tasks.md` T105 | A job title is a baseline cell. True for the 45 Evo-Sim accounts; a Gov-Sim account's title is a position from F-048's cast plan, because no baseline table names one |
+| `plan.md` row for F-003, `tasks.md` T120 | The directory step is "called from the pack generator". Built that way, and the items are pack items of a new kind `directory` |
+| `contracts/identity-seed.schema.json` | **Edited** (records may be the access plant and the fault fixtures) |
+| `specs/048-local-data-pack-at/contracts/local-pack.schema.json` (F-048's) | **Edited**, additive: the kind `directory`, two scopes, an optional `directory` object |
+| `specs/048-local-data-pack-at/` tests and plan | F-048's tests that assert the pack's items and viewers were not changed except `local-pack.test.ts` and `seed-routing.test.ts` (see the notes). F-048's owner should know a new item kind now exists in its pack |
+
+**Stale approvals expected at this gate**: G3 for `identity-seed.schema.json` (contracts changed by this feedback) and F-048's G3 for its pack schema. Re-approved with the code gate.
+
+## pr feedback #3
+
+**Observed**: the header comment of `mocks/shared/seed-review-check.ts` changed (no code). `data-model.md`, `research.md`, `quickstart.md` and `plan.md` were edited in place to match the build (the table under "pr feedback #2" above is now resolved for them). `tasks.md` has T125 ticked and nothing else; T105, T119 and T120 keep their wording and `implementation-notes.md` ("pr feedback #3") is their record. Contracts, spec, threat model and the seed were not changed. The seed hash is still `4811379b210c`.
+
+**Still open for a person**: `nameScreening.status` reads `not_screened`; the reasons and the option to change it are in the notes. Changing it means a new generation and a new review record.
+
+**Stale approvals expected at this gate**: G3 for `data-model.md`, `research.md`, `quickstart.md` and `plan.md` (edited by this feedback); G4 for `tasks.md` (tick). Re-approved with the code gate.

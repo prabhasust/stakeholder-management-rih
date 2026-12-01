@@ -59,5 +59,6 @@ pages, skipped members, duplicates, omitted fields, request identifier) with no 
 ## Rollback
 
 Revert the merge commit. The web app and backend return to placeholders; CON-01, the identity mock and the shared-module
-extensions are removed; `npm run generate` rebuilds the pack at 1.0.0. Nothing stored and no cloud resource needs undoing.
+extensions are removed; `npm run generate` rebuilds the pack at 2.0.0, the version F-048 left (this feature moves it to 2.1.0).
+Nothing stored and no cloud resource needs undoing.
 App registrations or register entries a person made in the UST sandbox tenant stay or go by that person's decision.

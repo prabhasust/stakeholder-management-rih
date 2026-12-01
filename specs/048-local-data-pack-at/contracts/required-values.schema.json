@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "required-values.schema.json",
+  "title": "SRIH Local pack table of required values",
+  "description": "The single table the reconciliation reads its targets from (F-048 FR-005, SYN-CHK-08). Each value names its specification section and row. File: data/synthetic/reconciliation/local-required-values.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tableId", "packKind", "specification", "values"],
+  "properties": {
+    "tableId": {"type": "string", "const": "local-required-values"},
+    "packKind": {"type": "string", "enum": ["local"]},
+    "specification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["document", "version", "sha256Prefix"],
+      "properties": {
+        "document": {"type": "string", "const": "Synthetic Data Specification"},
+        "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+$"},
+        "sha256Prefix": {"type": "string", "pattern": "^[0-9a-f]{12}$"}
+      }
+    },
+    "values": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {"$ref": "#/$defs/requiredValue"}
+    }
+  },
+  "$defs": {
+    "requiredValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["valueId", "kind", "population", "category", "target", "tolerance", "source", "status"],
+      "properties": {
+        "valueId": {"type": "string", "pattern": "^(V|S|SH|P|PL|R)-[A-Z0-9-]{2,40}$"},
+        "kind": {"type": "string", "enum": ["volume", "share", "shape", "plant", "placement", "report"]},
+        "population": {"type": "string", "enum": ["organisations", "government-people", "evoenergy-accounts", "interactions", "links", "commitments", "engagers", "plants", "seeds"]},
+        "category": {"type": "string", "minLength": 1, "maxLength": 80},
+        "target": {
+          "description": "volume and plant: a count; share: a percentage 0 to 100; shape and placement: a rule object; report: null.",
+          "oneOf": [
+            {"type": "integer", "minimum": 0},
+            {"type": "number", "minimum": 0, "maximum": 100},
+            {"type": "null"},
+            {"$ref": "#/$defs/shapeRule"},
+            {"$ref": "#/$defs/placementRule"}
+          ]
+        },
+        "tolerance": {"type": "string", "enum": ["relative-5-percent", "5-percentage-points-floor-one", "exact", "threshold", "none"]},
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["section", "row"],
+          "properties": {
+            "section": {"type": "string", "enum": ["8.4", "9.1", "9.2", "9.3", "9.6"]},
+            "row": {"type": "string", "minLength": 1, "maxLength": 120},
+            "decision": {"type": "string", "maxLength": 120}
+          }
+        },
+        "status": {"type": "string", "enum": ["baseline", "proposed-for-g3", "approved-at-g3"]}
+      }
+    },
+    "shapeRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule"],
+      "properties": {
+        "rule": {"type": "string", "enum": ["top-quarter-share-at-least", "count-at-or-below-share-at-least", "minority-holds-half", "count-with-none-at-least", "later-year-above-earlier-year", "latest-half-year-busiest", "year-end-rate-at-most"]},
+        "percent": {"type": "number", "minimum": 0, "maximum": 100},
+        "atOrBelowPercent": {"type": "number", "minimum": 0, "maximum": 100},
+        "minimumCount": {"type": "integer", "minimum": 0},
+        "windowStartMonthDay": {"type": "string", "pattern": "^[0-1][0-9]-[0-3][0-9]$"},
+        "windowEndMonthDay": {"type": "string", "pattern": "^[0-1][0-9]-[0-3][0-9]$"}
+      }
+    },
+    "placementRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule"],
+      "properties": {
+        "rule": {"type": "string", "enum": ["only-in-items", "only-in-seeds", "at-least-one-per-connector"]},
+        "itemKinds": {"type": "array", "items": {"type": "string"}},
+        "sensitivityOrScope": {"type": "array", "items": {"type": "string", "enum": ["restricted", "retail-facing"]}},
+        "connectorIds": {"type": "array", "items": {"type": "string", "pattern": "^CON-[0-9]{2}$"}}
+      }
+    }
+  }
+}

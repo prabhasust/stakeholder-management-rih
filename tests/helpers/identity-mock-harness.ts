@@ -47,11 +47,13 @@ export interface IdentityMockHarness {
 
 /** `{ certificate }` is read once; the certificate is the repository's local one under .local/tls. */
 export async function startIdentityMockForTest(
-  overrides: { seedPath?: string; slowDelayMilliseconds?: number; throttleRetryAfterSeconds?: number } = {},
+  overrides: { seedPath?: string; slowDelayMilliseconds?: number; throttleRetryAfterSeconds?: number; now?: () => Date } = {},
 ): Promise<IdentityMockHarness> {
   const { certificatePath, keyPath } = createLocalCertificate();
   const certificate = readFileSync(certificatePath);
-  const manager = new MockRunManager(100, { defaultRun: { personaId: "MOCK-TEST-PERSONA", seedName: "sys-001" } });
+  // The default run's seed is only a label here: the identity data comes from `seedPath`. The real sys-001 is refused
+  // until a person has recorded the review (FR-033), so the run is made on a seed that has no review.
+  const manager = new MockRunManager(100, { defaultRun: { personaId: "MOCK-TEST-PERSONA", seedName: "sys-002" } });
   const mock = createIdentityMockServer({
     manager,
     tls: { cert: certificate, key: readFileSync(keyPath) },
@@ -67,6 +69,7 @@ export async function startIdentityMockForTest(
     secrets: new LocalVaultStandIn({ [CONNECTOR_CREDENTIAL_NAME]: CONNECTOR_CREDENTIAL_VALUE }),
     slowDelayMilliseconds: overrides.slowDelayMilliseconds,
     throttleRetryAfterSeconds: overrides.throttleRetryAfterSeconds,
+    now: overrides.now,
   });
   await new Promise<void>((resolve) => mock.server.listen(0, "127.0.0.1", resolve));
   const port = (mock.server.address() as AddressInfo).port;

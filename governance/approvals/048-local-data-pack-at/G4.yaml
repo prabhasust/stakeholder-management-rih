@@ -1,0 +1,12 @@
+gate: G4
+feature: 048-local-data-pack-at
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/048-local-data-pack-at/tasks.md
+    sha256: "9de2b8d1f69a2d228b0e4c4d9b562d86c002417e2f229284a0d6bf5aafeac592"
+notes: "Approved. Build T085 to T087 and close T078 and T084. Lint, type check and 295 tests were run by the coordinator and pass."

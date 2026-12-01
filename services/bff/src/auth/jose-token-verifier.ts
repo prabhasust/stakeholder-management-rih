@@ -122,6 +122,11 @@ export class JoseTokenVerifier implements TokenVerifier {
     if (metadata.issuer !== this.profile.identity.trustedIssuer || typeof metadata.jwks_uri !== "string") {
       throw new Error("The discovery document is not the trusted issuer's.");
     }
+    // The key address must be on the same host as the discovery address in the profile, so a changed discovery
+    // document cannot send the backend to call somewhere else.
+    if (new URL(metadata.jwks_uri).origin !== new URL(this.profile.identity.metadataUrl).origin) {
+      throw new Error("The discovery document names a key address on another host.");
+    }
     return metadata.jwks_uri;
   }
 

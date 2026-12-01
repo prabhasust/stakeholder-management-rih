@@ -1,0 +1,36 @@
+gate: G3
+feature: 048-local-data-pack-at
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/048-local-data-pack-at/cost-model.md
+    sha256: "cb4c7b154fdbe7d4e3b4f9e296258a07ba81abc484e516c9a6add40fc882b509"
+  - path: specs/048-local-data-pack-at/data-model.md
+    sha256: "c1361599b77ee0e85e73f3adb4c8e42189c0dcb9bb9587082d212c3182e965eb"
+  - path: specs/048-local-data-pack-at/plan.md
+    sha256: "9a78cbfcd119339b83a6ae2a4998e88b949659d9d0579ec46ff2b2d123c6b816"
+  - path: specs/048-local-data-pack-at/quickstart.md
+    sha256: "49bd06038e9f5de27629c98a081e13bd65abc86c75677bb4693c127daafc1a0c"
+  - path: specs/048-local-data-pack-at/research.md
+    sha256: "821e9951fb94782bbbe4198ae4014a20a41f92fcdd3c006f9084e790a49cfac0"
+  - path: specs/048-local-data-pack-at/threat-model.md
+    sha256: "555a8f953f7d30e408376dcf7f1f95c135828723c163ee26f7c4c41dde4fa43b"
+  - path: specs/048-local-data-pack-at/contracts/generator-cli.md
+    sha256: "79300174355fd2866aed48e025194797ade693b22d55984c4323530acf8c764d"
+  - path: specs/048-local-data-pack-at/contracts/local-pack.schema.json
+    sha256: "85d39e09b3ea6898bad59d9c462de0c1fbfdcc9dda606e82c17ad1240d539adf"
+  - path: specs/048-local-data-pack-at/contracts/name-screen-report.md
+    sha256: "f5a22f1c85c5a088b5b92fba944ea3db9c5a4bf584c60215cc463b9ac45516cc"
+  - path: specs/048-local-data-pack-at/contracts/office-holder-list-format.md
+    sha256: "a8969654bb08c259f1d63770260fff34f4e2d7b904f23cf9893bb30cd09d0eae"
+  - path: specs/048-local-data-pack-at/contracts/plants.schema.json
+    sha256: "8a5aa59c99718b38ce570930c72a5cd7e6c624bae6a1e7b128f72d9b777247c3"
+  - path: specs/048-local-data-pack-at/contracts/reconciliation-result.schema.json
+    sha256: "db7311c744ad4327eb830e3e748fec95a3026d34d1f9d0e654728fb72a7d6197"
+  - path: specs/048-local-data-pack-at/contracts/required-values.schema.json
+    sha256: "5673f57dae7cb3f92df6f0d2831060e9b1fa25b8f09f530d7f79ac07439278b9"
+notes: "Updated during implementation; re-approved at the code gate."

@@ -2,18 +2,15 @@
 
 Notes the implementer keeps instead of editing `tasks.md` (which changes only by ticks).
 
-## Progress (partial)
+## Progress
 
-Ticked: 55 of 141. Phases 1 and 2 are complete; Phase 3 (User Story 2, the backend) is complete except T044; Phase 4 (T054 to T056, the one-command start) is complete.
+Ticked: 141 of 141. **T125 was ticked in pr feedback #3**, after the named reviewer wrote the record for `GEN-002` (H5); see "pr feedback #3: what was done" below. The earlier text of this section, about T125 waiting for the record, is history.
 
-- **T044 is not ticked on purpose.** Its backend half is done (`tests/integration/tls-bff.test.ts`). Its web dev server half (`tests/integration/tls-web-dev-server.test.ts`) needs the Vite config from T070 to pass, and a test that cannot pass yet would break `npm test` until then. It is written with T070.
-- **Next task in order: T057** (Phase 5, User Story 1, the web app), then T058 onward. T104 and T125 are the two stops the feedback names; neither has been reached.
-- **Why the build stops here:** this session's run budget was used up. See `governance/stops/2026-12-01-004-sign-in-with-entra-pr-feedback-1-budget.md`. All seven pr-review findings are fixed; the remaining work is the unfinished task list, not a rejected design.
-- **What works now (Observed this session):** `startLocalSuite` starts mock-control, the identity mock and the backend over TLS; a fixture hub user is issued a token by the mock and accepted by the backend (`GET /api/me`, 200); every refused kind is refused. The web app, CON-01, the real seed, the fault modes other than `throttled`, and the G5 pack are not built.
+- **What works now (Observed, this session):** one command starts mock-control, the identity mock, the backend and the flows mock on one run manager; the identity seed is generated through the pack generator and its seed routing (45 Evo-Sim and 25 Gov-Sim accounts, 12 groups, 97 memberships); every seed is at pack version 2.1.0; the real seed is refused, in every path that loads it, until its review record is approved.
 
 ## How to read this change
 
-Written in full at T138. For now, read in this order:
+Written in full at T138. Read in this order (the first ten steps are the work before pr feedback #2; steps 11 to 17 are new):
 
 1. `package.json`, `vitest.config.ts`, `apps/web/tsconfig.json`, `scripts/run-quality-checks.ts`: commands and test setup (T002 to T004). `tests/integration/root-quality-commands.test.ts` proves Vitest skips `tests/e2e/` and that a type error under `apps/web/src/` fails `type-check`.
 2. `tests/fixtures/environment-profiles/` and `tests/helpers/` (T007, T008, contract helper): synthetic inputs for later tests.
@@ -25,12 +22,57 @@ Written in full at T138. For now, read in this order:
 8. `mocks/identity/`, starting at `identity-mock-server.ts` (the routes and the order of checks), then `sign-in-page.ts`, `oidc-routes.ts`, `graph-routes.ts`; tests in `tests/contract/identity-mock-contract.test.ts` and `tests/integration/identity-mock-*.test.ts`, with `tests/helpers/identity-mock-harness.ts` (T019 to T035).
 9. `services/bff/src/server.ts` (the five steps in order), then `auth/auth-decision.ts` (the order of the token checks), `auth/jose-token-verifier.ts` (keys, cache, cooldown); tests `tests/unit/auth-decision.test.ts`, `tests/integration/bff-refusals.test.ts`, with `tests/helpers/backend-harness.ts` (T036 to T053).
 10. `scripts/start-local.ts` `startLocalSuite` and `tests/integration/local-start.test.ts` (T054 to T056).
+11. The web app, `apps/web/src/` (T057 to T080), then CON-01, `connectors/entra-directory/` (T088 to T103), then the polish tasks (T126 to T137): see the sections "Session 4" below, which list their files and what each proves.
+12. **pr feedback #2, the merge.** `tests/integration/nothing-leaves.test.ts` (the outbound-call rule now covers `services/background/` only, with the reason in a comment) and `tests/integration/bff-outbound-calls.test.ts` (the backend's only outbound calls go to the identity addresses in the profile). The one code change: `services/bff/src/auth/jose-token-verifier.ts` refuses a key address on a different host from the discovery address.
+13. **One run manager.** `mocks/flows/server.ts` (the flows mock takes the shared manager's `default` run and builds its flow state on first use) and `scripts/start-local.ts` (`startLocalSuite` makes it first and shares it). Proved by the new test in `tests/integration/local-start.test.ts`: a fault and a reset sent to mock-control reach the flows mock.
+14. **The name list (T140, T141).** `data/synthetic/directory/derive-invented-names.ts` and `tests/unit/derive-invented-names.test.ts`: the list is derived from F-048's name lists, byte-identical on repeat, at least 70 of each kind or it stops and writes nothing, and it never writes under `governance/`.
+15. **The directory step (T105 to T110, T116 to T120).** Read `data/synthetic/config/directory.json` (keys, counts, rows, offsets; no display text), then `directory/directory-labels.ts` (reads the baseline tables), `directory/directory-checks.ts` (ten checks, `DIR-CHK-01` to `DIR-CHK-10`), `directory/generate-directory.ts` (builds the items, the answer key and the log), then its three edits to F-048's code: `types.ts`, `derive-seeds.ts` and `generate-pack.ts`. Tests: `directory-labels`, `generate-directory`, `directory-safety`, `generation-log`, `identity-answer-key`, `derive-invented-names` (all `tests/unit/`), with `tests/helpers/directory-build.ts`.
+16. **The mock side (T108, T111, T112, T121 to T123).** `mocks/shared/seed-review-check.ts` (the control), `mocks/shared/seed-loader.ts` (pack-version check, review check), `mocks/identity/identity-seed.ts` (both checks for the identity mock, and the offsets), `identity-run-state.ts` (re-basing). Tests: `tests/integration/identity-seed-review.test.ts`, `identity-seed-version.test.ts`, `tests/unit/all-seeds-pack-version.test.ts`, `identity-seed-rebasing.test.ts`, `directory-generator-load.test.ts`.
+17. **The real-seed acceptance tests (T113 to T115)**: `tests/integration/all-hub-users-sign-in.test.ts`, `gov-sim-refused.test.ts`, `account-kinds.test.ts`, with `tests/helpers/real-identity-seed.ts`. They run now that the review record exists (H5; pr feedback #3).
+18. **pr feedback #3**: see "pr feedback #3: what was done", which has its own reading order.
 
-The final note (a task-by-task reading guide that matches the diff) is written at T138, after the last task.
+### What each new test proves
+
+| Test | What a person can observe |
+|---|---|
+| `bff-outbound-calls` | Only one file in `services/bff` can call out; it reads the discovery address from the profile; a discovery document that names a key address on another host is not followed; a real sign-in reads only the discovery document and the signing keys |
+| `local-start` (new test) | A fault and a reset set through mock-control on a flows run reach the flows mock (503, then 200) |
+| `derive-invented-names` | Same file on every run; passes its schema; only names from F-048's lists; fewer than 70 stops with a plain message and no file; nothing is written under `governance/` |
+| `directory-labels` | Group names are `SIM ` plus the baseline cell, job titles are baseline cells, the log holds the two baseline hashes, unreadable tables stop generation |
+| `generate-directory` | Same build twice; 45 and 25 users; one leaver, at least one account with no hub group; every persona can sign in; six storyline accounts; offsets -45 and -30; access metadata complete; only the two fault fixtures are outside the pack; names, addresses and identifiers unique; a wrong count stops with `DIR-CHK-01` |
+| `directory-safety` | Only the two simulation domains; no identifier shapes; everything marked simulated; only the two simulated tenant identifiers; `not_screened`; every name from the list |
+| `generation-log` | An entry for the first generation and for each regeneration, none for a repeat; review `pending` with no hash until a record exists; the record's path, hash and outcome are read and no name is kept; a failed check leaves the log alone |
+| `identity-answer-key` | Passes its schema; 70 accounts with kind and expected outcome; all 17 test identifiers used; each list test has its items |
+| `identity-seed-rebasing` | The seed holds whole-number offsets and no date; the mock turns them into dates counted from the simulation time, again after a reset |
+| `identity-seed-version`, `all-seeds-pack-version` | A seed of another pack version is refused and the mock never starts; every seed is at the pack's version |
+| `identity-seed-review` | No record, a pending or rejected record, a changed record, or a seed edited after review is refused with a plain message; an approved record with matching hashes loads; no file other than the generator's own test turns the check off |
+| `all-hub-users-sign-in`, `gov-sim-refused`, `account-kinds` | (After H5.) Every hub account signs in through the real flow and gets its own groups; the leaver gets no token; Gov-Sim tokens get 401; all 70 outcomes equal the answer key |
+| `carried-requirements` | Every requirement T137 hands to another feature has a named owner |
+
+### User-facing messages as built (for the reading-level check at G5, NFR-001, DG-24)
+
+These are the hub's own words, in `apps/web/src/features/sign-in/sign-in-messages.ts`, and they match the plan's "Draft messages" table. The identity mock's sign-in page is test support and is not listed.
+
+| Situation | Message |
+|---|---|
+| Cancelled, or refused by the identity service | "You could not be signed in. You are not signed in. Please try again or contact your administrator." |
+| `not_signed_in` | "We could not confirm your sign-in. Please sign in again." |
+| `not_allowed`, `guest_account` | "Your account does not have access to the hub. Ask your administrator if you need access." |
+| `down`, `identity_unavailable` | "The sign-in service is not available right now. Please try again later." |
+| `throttled`, with a wait time | "The sign-in service is busy. Please try again in {seconds} seconds." |
+| `throttled`, no wait time | "The sign-in service is busy. Please try again in a little while." |
+| `bad_data`, `duplicate` | "Something went wrong while signing in. Please try again." |
+| Slow (notice) | "Signing in is taking longer than usual." |
+| Time limit | "We could not sign you in in time. Please try again." |
+| Session time-out | "Your session has ended. Please sign in again." |
 
 ## Plan documents updated
 
-- `docs/architecture/architecture.md` (153 lines added): produced by the **plan stage** (its text says "F-004 plan, proposed for G3"), not by an implement task. No implement task has touched it. T133 owns the update that turns "proposed" into "built" and is not done.
+- `docs/architecture/architecture.md`: the merge conflict in it was resolved by a person before this run; T133 (done earlier) turned "proposed" into "built". Not edited in this run.
+- `specs/048-local-data-pack-at/contracts/local-pack.schema.json` (F-048's contract): additive only, as F-012 did for flow runs and as ADR-F048-01 allows. Adds the item kind `directory`, the scopes `directory:evo-sim` and `directory:gov-sim`, and an optional `directory` object, required when the kind is `directory`. A person should re-approve it with F-048's owner in mind.
+- `specs/004-sign-in-with-entra/contracts/identity-seed.schema.json`: records may now also be the access plant (`PLANT-ACCESS-nnn`) and the two fault fixtures (`FAULT-SYS-001-DUPLICATE`, `FAULT-SYS-001-MALFORMED`), marked `access_plant` and `fault_fixture`, because the pack's rules put them inside each seed's records. `tenantKey` and `dataClass` are required only for directory records. The identity answer key schema already allowed the fixture identifiers.
+- `specs/004-sign-in-with-entra/review/impact.md`: a new section lists every plan document that now reads differently from what was built.
+- **pr feedback #3:** `data-model.md`, `research.md`, `quickstart.md` and `plan.md` were edited in place to match the build (see "pr feedback #3: what was done"). `tasks.md` cannot change except by ticks, so T105, T119 and T120 keep their original wording; this file is the record for them.
 
 ## Files changed by task (pr feedback #1 fixes included)
 
@@ -107,17 +149,116 @@ The T017 task text has two halves. The first half (a fixed `default` run exists;
 - **T024 reaches into F-002.** The task asks for TLS on mock-control, which was plain HTTP. `createMockControlServer` now takes an optional `tls` setting and serves HTTPS with TLS 1.2 or higher when it is given; with no `tls` it behaves as before (its existing tests pass unchanged). The local start (T055) must pass the certificate.
 - **Certificate race and `globalSetup`.** Vitest runs test files in parallel workers and each that serves HTTPS called `createLocalCertificate()` on a fresh `.local/tls`, so one read a half-written key (`DECODER routines::unsupported`). `tests/helpers/global-setup.ts` now makes the certificate once before any worker starts. A person starting two `start:local` runs at once on a fresh clone could meet the same race; T055 should create it before starting servers (it does, per the task).
 - **Early `throttled` fault.** T019's task text asks for a throttled reply with `Retry-After`, but the fault tasks are T081 to T084. `mocks/identity/faults.ts` handles `throttled` now (so T019 passes) and T084 adds `down`, `slow`, `bad_data` and `duplicate` after T081 is written and red.
-- **Seed `packVersion`.** `readIdentitySeed` checks the schema only; the pack-version check is T119 and the review-record check is T125, as the task text says.
+- **Seed `packVersion`.** (Superseded in pr feedback #2.) `readIdentitySeed` now also checks the pack version and, for a seed in the seeds folder, the review record (T121 to T123).
 - **Secret scan and names.** `tests/security/foundation-scan.test.ts` flags any `...token:`, `...token =`, `...secret =` or `...password:`. The new code uses `jwt` and `pageMarker` for local names, quotes protocol property names (`"access_token":`, `"client_secret":`), and builds the Graph paging parameter from two parts (`"$skip" + "token"`) with a comment saying why.
 - **Tests-first slip for T037 to T044 (be aware).** T036's test was run red before `auth-decision.ts` existed. For T037 to T044 I wrote the backend code (T045 to T053) before those tests, so those tests were never seen red against a missing implementation. To show they can fail, I broke the code on purpose and ran the matching test, then restored it. Observed this session: (1) rate limit bypassed → `bff-request-pipeline` "request number 6 … 429" failed; (2) mock-token guard disabled → 8 tests failed in `auth-decision` and `mock-token-modes`; (3) key-refetch cooldown bypassed → `key-refetch` failed with 50 key reads; (4) log allow-list bypassed → the `auth-log` adapter test failed. **Not** mutation-checked: `bff-refusals` (per-reason answers; the reasons are also covered by `auth-decision`), `request-id`, `bff-auth-contract`, `tls-bff`. A reviewer who wants red runs for those should ask for them.
 - **`decideAuthOutcome` is async.** The plan calls it pure. It takes the verifier port, because step 3 (signature, issuer, audience, times) is the port and the test must prove the port is never reached for a missing token or a mock token outside simulated mode. The steps around the port are plain functions (`looksLikeMockToken`, `decideAfterVerification`, `checkHubGroups`) with no network.
 - **Issuer keys.** `JoseTokenVerifier` keeps its own key cache and cooldown instead of `jose`'s `createRemoteJWKSet`, so the 10-minute cache, the one-refetch-per-cooldown rule and the "stale keys still check the tokens they signed" rule are explicit and testable. With no keys held it tries to read them on each request (one read at a time, bounded by `keyFetchTimeLimitSeconds`), so a recovered identity service is noticed at once; the cooldown applies only to unknown key names.
 - **`services/bff/index.ts` only re-exports.** The F-001 placeholder test refuses words such as "profile" in that file, so the code that reads the settings file is in `services/bff/src/start-backend.ts`.
-- **`startLocalSuite` (T055).** It starts nothing if any step fails (a started service is stopped and the error is rethrown). Assumptions, none in an approved source: (a) the placed UST profile is `environments/ust-profile.json` (H2 names no file); (b) the web app's address is `https://127.0.0.1:5173` for sign-in return addresses (T070 must use that port); (c) the CON-01 credential is a random value made at each start and held only in the in-memory stand-in. `npm run start:local` without `--identity-seed` reads `data/synthetic/seeds/sys-001.json`, which is still the F-003 shape and fails the identity seed schema, so it stops with a plain message until the regenerated seed lands (T120 to T125). This is intended: the mock must not serve an unreviewed seed.
+- **`startLocalSuite` (T055).** It starts nothing if any step fails (a started service is stopped and the error is rethrown). Assumptions, none in an approved source: (a) the placed UST profile is `environments/ust-profile.json` (H2 names no file); (b) the web app's address is `https://127.0.0.1:5173` for sign-in return addresses (T070 must use that port); (c) the CON-01 credential is a random value made at each start and held only in the in-memory stand-in. `npm run start:local` without `--identity-seed` reads `data/synthetic/seeds/sys-001.json`. (pr feedback #2: that file is now the generated identity seed, and the start stops with a plain message, "The seed GEN-002 has no review record yet…", until the review record exists. This is intended: the mock must not serve an unreviewed seed.)
 - **T056 observed.** Through `tests/integration/local-start.test.ts` on darwin 25.6.0, 10 processors, 32 GB: all three services ready in 0.06 to 0.14 seconds, with no connection to a non-loopback address; a fixture hub user was issued a token by the mock and the backend returned 200. I did not run the literal `npm run start:local` command, because it needs the test-only `--identity-seed` option, which is refused outside the test harness by design.
 - **Checks run this session (Observed, last run).** `npm run build` passed; `npm run type-check` passed (root and web projects); `npm run lint` passed; `npm test` 66 files, 282 tests passed; `check_residency.py` passed (0 problems, 12 unrecorded locations: the catalogue placeholder, O-02); `check_graph_scopes.py` passed. There is no separate security scan command yet (the G3 commands list is unconfirmed); the F-001 foundation scan inside `npm test` passed.
 - **Duplicated TLS helper.** `tests/integration/tls.test.ts` (T024) keeps its own `handshake` function; `tests/helpers/tls-probe.ts` (T044) has the same. A later task can make the first use the second.
 - **Tools.** `npm ci --ignore-scripts` worked this session; `node -e`, `sed`, direct `./node_modules/.bin/...`, pipes and `&&` were refused, so checks ran through `npm test`, `npm run ...` and `python3 governance/scripts/...`.
+
+## pr feedback #2: what was done
+
+Source: `specs/004-sign-in-with-entra/review/pr-feedback-2.md` (the restart decision and code-gate feedback). The merge of the base branch was left uncommitted by a person with its conflicts resolved; it was not aborted and nothing was committed.
+
+**1. The one remaining conflict.** The test in `tests/integration/nothing-leaves.test.ts` that allows no HTTP module now covers `services/background/` only, with a comment saying why. A new test, `tests/integration/bff-outbound-calls.test.ts`, holds the backend-for-frontend to its identity-service addresses. It first failed on a real gap: a discovery document could name a key address on any host, and the backend would call it. The verifier now refuses a key address that is not on the discovery address's host (Observed: the test failed, then passed after the one change).
+
+**2. One run manager.** `createFlowsMock` takes a `defaultRun` option and `startLocalSuite` makes the flows mock first and shares its manager with mock-control and the identity mock. The flows mock builds a run's flow state on first use instead of when the run is made, because most runs on a shared manager belong to another mock. The new test in `local-start.test.ts` failed first (401: the flows mock did not know a run made through mock-control), then passed. The flows mock's own tests pass unchanged.
+
+**3. The seed tasks.** Built through F-048's generator and seed routing, with no second generator path: directory items are pack items of the new kind `directory`, routed to SYS-001 like F-012's flow runs are routed to SYS-007, so reconciliation, the canonical hashes and the safety scan cover them.
+
+**Decisions I made where the plan and the feedback disagreed or were silent (each is a reviewer's to overturn):**
+
+- **Pack version 2.1.0, not 1.1.0.** The feedback says the next minor above what the configuration holds (2.0.0). Tests read the version from `data/synthetic/config/pack.json`. Tests that wrote `2.0.0` were changed to read it (`local-pack`, `local-smoke-start`).
+- **Fault fixtures sit inside the seed's records** (pack rule R9), so no `faults/sys-001/faults.yaml` is written. T119 and data-model FR-029 say otherwise.
+- **The access plant for CON-01 (`PLANT-ACCESS-001`) is in the identity seed**, because the pack defines one for CON-01 (`accessPlantSpread`). The identity seed schema now allows it.
+- **Viewers.** Every directory item has the two personas as viewers, as F-048's `access-plants.test.ts` requires of an ordinary item. Data-model P-02 also named the user themselves; that is dropped.
+- **Gov-Sim job titles** are the positions of the first 25 government entries in F-048's cast plan. No baseline table gives a title for a Gov-Sim account, so T105's "each job title is a verbatim SIM 6.2 or SYN 5.3 cell" holds for the 45 Evo-Sim accounts only. Names come from the invented list, not from those cast entries, and avoid every name the pack uses.
+- **The generation log has one more field, `seedSha256`.** It is how a build knows it is a repeat: the same seed hash as the latest entry adds no entry, anything else adds one that names the one before. This run made two entries, `GEN-001` and `GEN-002`, because a rule changed (the viewers) after the first generation; `GEN-001` was never reviewed and is superseded. `generatedOn` is the pack's fixed date, so repeats are byte-identical.
+- **The default run on `sys-002` in test harnesses.** The default run's seed is only a label (the identity mock reads its own seed file). The real `sys-001` is refused until reviewed, so the harness and `startLocalSuite` with a test seed make the default run on `sys-002`. `startLocalSuite` without `--identity-seed` still uses `sys-001`.
+- **`runSmokeStart` names a refused seed and goes on** with the others (it stopped at the first refusal before). Until H5 it reports 23 started and the identity seed refused for want of a review, and exits 1; the test says so.
+- **The pack-version check reads the generated pack's version** (the file the flows mock and the smoke start already read).
+- **Identifiers.** User and group identifiers are `0e5a1000-0000-5000-8000-` plus 12 hex digits of the SHA-256 of the fixed seed and the item key. The two tenant identifiers are in `directory.json` and equal the profile fixture's.
+- **The fixture profile lists the 11 hub groups** of the generated seed (13 in all with the two test-seed groups), so a real start admits a hub user. A test checks that every hub group of the generated seed is listed and the non-hub group is not.
+
+**Existing tests changed, and why:** `local-pack` and `local-smoke-start` (version read from configuration); `seed-routing` (SYS-001 is validated against the identity seed contract, as SYS-007 is against the flows one); `mock-seed-loader` (the identity seed may be refused, for the review reason only); `environment-profile` (13 hub groups); `answer-key-isolation` (extended to the identity key, T110); `run-manager-default-run`, `identity-mock-contract`, `identity-mock-test-token` and the identity harness (`sys-002` as the run's seed); `bff-refusals` (header cites FS-ACC-01, so traceability sees its test).
+
+**Tests-first record (Observed unless stated).**
+- Red before green: the `nothing-leaves` split and `bff-outbound-calls` (the foreign key address test failed), the one-run-manager test (401), and the schema gaps the review tests exposed.
+- **Not observed red:** T140 and T141 (the script and its test were written together; the first run had one failure, a message wording, fixed). T105 to T110 and T108, T111, T112 were written before their code and could not have passed, since the modules did not exist, but I did not run them before writing the code. T113 to T115 cannot fail or pass until H5; I ran them once against an unreviewed copy of the real seed placed outside the seeds folder, with the helper pointed at it, and all 8 passed; the helper was then restored.
+- A reviewer who wants a red run for any of these can ask for one.
+
+**Checks run (T139), Observed in this session, on this working tree:**
+
+| Check | Result |
+|---|---|
+| `npm run build` | passed |
+| `npm test` | passed: 872 tests, 0 failed, 7 skipped (the real-seed tests below) |
+| `npm run lint` | passed |
+| `npm run type-check` | passed |
+| `python3 governance/scripts/check_graph_scopes.py` | passed, 0 problems |
+| `python3 governance/scripts/check_residency.py` | passed, 0 region problems, 12 unrecorded locations (H6 below) |
+| `npm run test:e2e` | passed, 22 of 22, on the e2e test seed, not the real one |
+| `check_traceability.py --feature 004 --stage implement` | passed; it first failed on 11 ids with no test: `bff-refusals` now cites FS-ACC-01, and `carried-requirements.test.ts` proves the 10 carried ids each have an owner |
+| `npm run validate`, `npm run reconcile` | passed (64 reconciliation rows) |
+| Security scan | the foundation scan inside `npm test` passed; there is still no separate scan command. gitleaks: not run |
+
+**A test race, and its fix.** Three full runs showed `supplied-list-leak` and `supplied-list-refusals` failing (they passed alone). They compare `git status` before and after a build, and `root-quality-commands.test.ts` creates `__probe` folders in the checkout for a moment while other files run in parallel. That race is in code from before this run; I added `**/__probe/` to `.gitignore` so those tests no longer see the folders. Observed: after that, one full run passed. One run is not proof the race is gone; if it shows again, the next step is to run `root-quality-commands` outside the parallel set.
+
+### H5: what a person must write
+
+| Item | Value |
+|---|---|
+| `generationId` | `GEN-002` |
+| Seed | `data/synthetic/seeds/sys-001.json` |
+| Seed hash (SHA-256) | `4811379b210c9e16db8e6c512fcf15a923160267dd93eec6550fd411a9ccdc4f` |
+| Review record to write | `governance/approvals/004-sign-in-with-entra/directory-review-GEN-002.yaml` |
+
+The record needs these lines (the generator and the loader read only these three; the reviewer's name and date go in it too, and are never copied to the log):
+
+```
+generationId: GEN-002
+outcome: approved
+seedSha256: 4811379b210c9e16db8e6c512fcf15a923160267dd93eec6550fd411a9ccdc4f
+```
+
+What the reviewer reads: the 70 accounts, 12 groups and 97 memberships in the seed, and `data/synthetic/answer-key/identity-answer-key.json`. If the seed changes before the record is written (any rerun of `npm run generate` after an input change), the id and the hash change and the record must name the new ones.
+
+**After the record exists (this is T125):** run `npm run generate` once more and confirm the log shows `approved` for `GEN-002` and `git diff --stat data/synthetic` shows the seed unchanged; then run `npm test` (the 7 skipped tests then run: `all-hub-users-sign-in`, `gov-sim-refused`, `account-kinds`; the `smoke start` test then expects 24 seeds), `npm run test:e2e`, and start with `npm run start:local` and no `--identity-seed`.
+
+**Skipped until then, by name (7 tests in 3 files):** `tests/integration/all-hub-users-sign-in.test.ts` (3), `gov-sim-refused.test.ts` (2), `account-kinds.test.ts` (2). Their results are `not run`, not passed.
+
+**H6 (SYS-001 residency in the catalogue): not decided.** `check_residency.py` still prints "SYS-001 Microsoft Entra ID: processing location not recorded". The location check stays the profile value only, the known limit decided at DG-10 (CHK042).
+
+## pr feedback #3: what was done
+
+Source: `specs/004-sign-in-with-entra/review/pr-feedback-3.md`. The named reviewer wrote `governance/approvals/004-sign-in-with-entra/directory-review-GEN-002.yaml` (H5). I did not touch it.
+
+**T125 results (Observed, this session):**
+
+| Step | Result |
+|---|---|
+| `npm run generate` (once more) | ran; `generation-log.json` shows `GEN-002` `review.outcome: "approved"` with `recordSha256` `9fb3fbe528541fc365da7131b305d4f5435bbf93bfd3c9f669607d9cb3bb1cc6`. `GEN-001` stays `pending` (superseded, needs no record) |
+| Seed unchanged | `data/synthetic/seeds/sys-001.json` hashes to `4811379b210c9e16db8e6c512fcf15a923160267dd93eec6550fd411a9ccdc4f`, the hash in the record |
+| `npm test` | 187 files, 872 tests passed, 0 failed, 0 skipped: the 7 tests that were skipped (`all-hub-users-sign-in` 3, `gov-sim-refused` 2, `account-kinds` 2) ran on the real seed |
+| `npm run test:e2e` | 22 of 22 passed (these use the e2e test seed, not the real seed) |
+| `npm run start:local` with no `--identity-seed` | **not run** in this session (I cannot run a server detached here); the three real-seed test files load the real seed through the same review check |
+| H6 (SYS-001 residency in the catalogue) | still not decided; the location check compares the profile value only, the known limit (DG-10, CHK042) |
+
+**1. Header of `mocks/shared/seed-review-check.ts`.** It no longer says "test code only". It says a person writes the record and the check refuses the seed without it, and that it runs wherever a generated seed is loaded.
+
+**2. Plan documents.** Edited in place to match the build: `data-model.md` (pack version 2.1.0; fault fixtures and access plant inside `records`; viewers are the two personas; `seedSha256` in the log; Gov-Sim job titles; screening status), `research.md` (2.1.0), `quickstart.md` step 2 (2.1.0), `plan.md` (2.0.0 → 2.1.0, rollback to 2.0.0, no `faults.yaml`, directory step called from the pack generator, screening status). **`tasks.md` is not edited** (ticks only): T105 (job title is a baseline cell only for the 45 Evo-Sim accounts), T119 (fault fixtures are in `records`) and T120 (directory step called from the pack generator; pack 2.1.0, not 1.1.0) keep their wording, and this file is the record for them. F-048's schema edit is recorded in "Plan documents updated". Reviewer note: contract `identity-seed.schema.json` was changed in pr feedback #2 and is listed in `impact.md`.
+
+**3. `nameScreening.status` stays `not_screened`. Reviewer note:** the names come from F-048's lists, which are screened against a test list only, but the directory step builds its own given-name and family-name pairs and does not screen them against that list. The pack's status for a screened-against-a-test-list case is `test_list_only` (listKind `invented_test_list`), which would be true only if those pairs were screened. Setting it now would also change the seed's hash and so void the approved review record, which only a person can rewrite, and the reviewer's record says screening against a real list has not been done. **Decision for the reviewer:** either accept `not_screened` as built, or ask for a run of the name screen over the directory's pairs and then `test_list_only`, followed by a fresh `GEN-003` and a new review record.
+
+### How to read this change (pr feedback #3)
+1. `mocks/shared/seed-review-check.ts`: the header only; no code changed.
+2. `specs/004-sign-in-with-entra/tasks.md`: T125 ticked.
+3. This section, then `data-model.md` lines on pack version, screening, fault fixtures, viewers and the log, and `plan.md` "Seed and answer-key generation" steps 4 and 5.
 
 ## T001: packages installed and licences
 
@@ -261,8 +402,8 @@ Findings for the reviewer:
 | T-25 | `tests/integration/local-certificate.test.ts`, `tests/security/local-tls-ignored.test.ts`, `foundation-scan.test.ts` | Passing |
 | T-27 | `tests/e2e/sign-in.spec.ts`, `route-guard.spec.ts` | Passing |
 | T-28 | `tests/integration/key-refetch.test.ts` | Passing |
-| T-26, PV-05 | `tests/unit/directory-safety.test.ts` (T107) | **Open**: not written |
-| T-30 | `tests/integration/identity-seed-review.test.ts` (T112) | **Open**: not written |
+| T-26, PV-05 | `tests/unit/directory-safety.test.ts` (T107) | Passing (written in pr feedback #2) |
+| T-30 | `tests/integration/identity-seed-review.test.ts` (T112) | Passing against a temporary copy of the seed; the real seed's own review is H5 |
 | PV-02, PV-07 | Architecture review and F-008 (no store, no cache) | Carried: no code to test |
 
 **T137 carried to other features or to a person, so no requirement is silently dropped.**

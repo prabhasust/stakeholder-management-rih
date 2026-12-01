@@ -210,7 +210,7 @@ the app is hosted (F-011).
   SIM 6.2 persona table and the SYN 5.3 storyline roles held in the seed configuration
   (`data/synthetic/config/directory.json`), and the invented name list
   (`data/synthetic/config/invented-names.json`) supplied by a person (Q10 option A). Names are combined
-  deterministically from the fixed seed (no random source). The pack version moves from 1.0.0 to 1.1.0 and
+  deterministically from the fixed seed (no random source). The pack version moves to 2.1.0 (the next minor above the 2.0.0 the pack held; first written as 1.1.0) and
   every seed is regenerated, because FR-028 refuses a seed from another pack version.
 - **Display text (Decided, review fix 4)**: group display names and job titles are not written by the
   coding agent. `directory-labels.ts` reads them at generation time from the baseline tables: `SIM ` plus

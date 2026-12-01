@@ -1,0 +1,7 @@
+{
+  "note": "Test fixture for TS-09: SYS-011 lists general. Differs from the other fixture only in dataClasses.",
+  "systemId": "SYS-011",
+  "connectorId": "CON-13",
+  "actsAs": "service",
+  "dataClasses": ["general", "security"]
+}

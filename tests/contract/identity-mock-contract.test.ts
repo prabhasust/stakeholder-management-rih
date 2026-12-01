@@ -240,7 +240,7 @@ describe("identity mock contract: throttled reply and status page", () => {
     const none = await harness.request("/runs/default/status");
     expect(none.status).toBe(401);
     expect(schema("ControlError")(none.json())).toBe(true);
-    const other = harness.manager.create("MOCK-TEST-PERSONA", "sys-001");
+    const other = harness.manager.create("MOCK-TEST-PERSONA", "sys-002");
     const wrong = await harness.request("/runs/default/status", { headers: { authorization: `Bearer ${other.credential.credential}` } });
     expect(wrong.status).toBe(403);
     expect(schema("ControlError")(wrong.json())).toBe(true);

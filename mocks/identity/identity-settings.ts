@@ -8,6 +8,10 @@ export interface IdentityMockSettings {
   /** Certificate and key for HTTPS. The server refuses TLS older than 1.2 (NFR-002). */
   tls: { cert: string | Buffer; key: string | Buffer };
   seedPath: string;
+  /** Tests point the review check at a temporary seeds folder and log. */
+  seedChecks?: { seedsFolder?: string; logPath?: string };
+  /** The simulation time. Seed offsets in days are counted from it at start and at reset (FR-027). Default: the clock. */
+  now?: () => Date;
   /** The one client that may sign users in, and the addresses it may return to. */
   webClientId: string;
   redirectUris: string[];

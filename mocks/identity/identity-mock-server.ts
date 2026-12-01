@@ -55,7 +55,7 @@ const ROUTES: readonly Route[] = [
 /** Starts nothing: returns the server for the caller to listen on. Throws IdentitySeedError for a seed that fails its checks. */
 export function createIdentityMockServer(settings: IdentityMockSettings): IdentityMockServer {
   // Read once, here, so a bad seed stops the start and the mock never reports ready (FR-024).
-  const seed: IdentitySeed = readIdentitySeed(settings.seedPath);
+  const seed: IdentitySeed = readIdentitySeed(settings.seedPath, settings.seedChecks);
   const { manager } = settings;
   const states = new Map<string, IdentityRunState>();
   let explicitBaseUrl: string | undefined;
@@ -67,7 +67,7 @@ export function createIdentityMockServer(settings: IdentityMockSettings): Identi
     }
     let state = states.get(runId);
     if (!state) {
-      state = new IdentityRunState(seed);
+      state = new IdentityRunState(seed, settings.now);
       states.set(runId, state);
     }
     return state;

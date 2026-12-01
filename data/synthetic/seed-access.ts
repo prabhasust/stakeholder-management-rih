@@ -3,11 +3,25 @@ import type { Sensitivity } from "./types";
 
 export interface MockSeedItem {
   itemId: string;
+  /** Present on flow-run items (content type 26) only. */
+  kind?: "flow-run";
   scope: string;
   sensitivity: Sensitivity;
   responsiblePersonId: string;
   permittedViewers: string[];
-  dateOffset: number;
+  /** Absent on flow-run items, which carry start and end offsets instead. */
+  dateOffset?: number;
+  startOffsetMinutes?: number;
+  endOffsetMinutes?: number;
+  accessPlant?: boolean;
+  /** Directory items (content type 24) only; the identity seed schema names them. */
+  itemKind?: "user" | "group" | "membership" | "access_plant" | "fault_fixture";
+  tenantKey?: "evo-sim" | "gov-sim";
+  accountKind?: string;
+  personaKey?: string | null;
+  storylineRole?: string | null;
+  joinedOffsetDays?: number | null;
+  leftOffsetDays?: number | null;
   realInterfaceForm: Record<string, unknown>;
   mockSeedForm: Record<string, unknown>;
   sentiment?: string | null;
@@ -25,6 +39,12 @@ export interface MockSeed {
   targetConId: string;
   records: MockSeedItem[];
   questionSet?: unknown[];
+  /** The flows seed (SYS-007) only: the flows the mock knows. Its fault fixtures sit in records like every seed's. */
+  flows?: Array<{ flowName: string; manualTriggerName: string; recurrenceTriggerName: string }>;
+  /** The identity seed (SYS-001) only; contracts/identity-seed.schema.json names them. */
+  generationId?: string;
+  tenants?: Array<{ tenantKey: "evo-sim" | "gov-sim"; tenantId: string; mailDomain: string }>;
+  nameScreening?: { status: "not_screened"; listKind: null; checkedOn: null };
 }
 
 /** Creates access metadata for one seed item. */

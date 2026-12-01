@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "reconciliation-result.schema.json",
+  "title": "SRIH Local pack reconciliation result",
+  "description": "Printed by `npm run reconcile -- --json` (F-048 FR-006, SYN-CHK-08). Not committed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packId", "packVersion", "tableId", "specificationVersion", "outcome", "values"],
+  "properties": {
+    "packId": {"type": "string", "minLength": 1, "maxLength": 64},
+    "packVersion": {"type": "string", "pattern": "^2\\.[0-9]+\\.[0-9]+$"},
+    "tableId": {"type": "string", "const": "local-required-values"},
+    "specificationVersion": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+$"},
+    "outcome": {"type": "string", "enum": ["pass", "fail"]},
+    "values": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["valueId", "kind", "required", "found", "outcome", "reason"],
+        "properties": {
+          "valueId": {"type": "string", "minLength": 1, "maxLength": 48},
+          "kind": {"type": "string", "enum": ["volume", "share", "shape", "plant", "placement", "report"]},
+          "required": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["target"],
+            "properties": {
+              "target": {"type": ["number", "object", "null"], "description": "Copied unchanged from the required-values table row"},
+              "lowest": {"type": ["number", "null"]},
+              "highest": {"type": ["number", "null"]}
+            }
+          },
+          "found": {"type": ["number", "string", "null"]},
+          "outcome": {"type": "string", "enum": ["pass", "fail", "reported"]},
+          "reason": {"type": ["string", "null"], "maxLength": 300}
+        }
+      }
+    }
+  }
+}

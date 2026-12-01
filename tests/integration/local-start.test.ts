@@ -7,7 +7,7 @@ import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { startLocalPlaceholders, startLocalSuite, type RunningSuite } from "../../scripts/start-local";
+import { startLocalMockSuite, startLocalPlaceholders, startLocalSuite, stopLocalMockSuite, type RunningSuite } from "../../scripts/start-local";
 import { bearer, simulatedProfileJson } from "../helpers/backend-harness";
 import { sendRequest } from "../helpers/identity-mock-harness";
 import { writeMiniIdentitySeed } from "../helpers/mini-identity-seed";
@@ -77,7 +77,7 @@ describe("F-004 local start", () => {
     suite = await startLocalSuite({
       profilePath: writeProfileForPort(identityPort),
       identitySeedPath: writeMiniIdentitySeed(),
-      ports: { control: await freePort(), backend: await freePort() },
+      ports: { control: await freePort(), backend: await freePort(), flows: await freePort() },
     });
     return { elapsedSeconds: (Date.now() - startedAt) / 1000, connections };
   }
@@ -141,6 +141,35 @@ describe("F-004 local start", () => {
     expect(written.join("")).not.toMatch(/result=ready/);
   });
 
+  // One run manager for every mock (pr feedback #2): mock-control reaches the flows mock as well as the identity mock.
+  it("a mock-control fault and reset on a flows run reach the flows mock of the full start", async () => {
+    await start();
+    const certificate = readFileSync(".local/tls/cert.pem");
+    const created = await sendRequest(certificate, `${suite?.controlUrl}/v1/mock-runs`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${suite?.controlCredential}`, "content-type": "application/json" },
+      body: JSON.stringify({ personaId: "MOCK-BACKGROUND-SERVICE-PERSONA", seedName: "sys-007" }),
+    });
+    expect(created.status).toBe(201);
+    const { runId, credential } = created.json() as { runId: string; credential: string };
+
+    const listRuns = () => fetch(
+      `${suite?.flowsUrl}/providers/Microsoft.ProcessSimple/environments/Default-synthetic/flows/synthetic-reminder-flow/runs?api-version=2016-11-01`,
+      { headers: { authorization: `Bearer ${credential}`, "x-ms-client-request-id": "00000000-0000-4000-8000-000000000001" } },
+    );
+    const control = (method: string, operation: string, body?: object) => sendRequest(certificate, `${suite?.controlUrl}/v1/mock-runs/${runId}/${operation}`, {
+      method,
+      headers: { authorization: `Bearer ${credential}`, "content-type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+
+    expect((await listRuns()).status).toBe(200);
+    expect((await control("PUT", "fault", { mode: "down" })).status).toBe(204);
+    expect((await listRuns()).status).toBe(503);
+    expect((await control("POST", "reset")).status).toBe(204);
+    expect((await listRuns()).status).toBe(200);
+  });
+
   it("only files under tests/ set the harness variable", () => {
     const sources: string[] = [];
     const walk = (folder: string) => {
@@ -155,5 +184,44 @@ describe("F-004 local start", () => {
       try { walk(folder); } catch { /* the folder does not exist yet */ }
     }
     for (const path of sources) expect(readFileSync(path, "utf8"), path).not.toMatch(/SRIH_TEST_HARNESS\s*=/);
+  });
+});
+
+// F-012 T047 (FR-016, SIM-MCK-13, SIM-MCK-14, SIM-CON-10, SC-006, TS-32): the flows mock starts with the
+// other mocks, offline, within the 300 second budget. This is the one place the start time is timed.
+describe("F-012 local start with the flows mock", () => {
+  it("reports the flows mock ready within 300 seconds with the network blocked", async () => {
+    const reported: string[] = [];
+    const writeStderr = process.stderr.write;
+    const realFetch = globalThis.fetch;
+    process.stderr.write = ((text: string) => {
+      reported.push(text);
+      return true;
+    }) as typeof process.stderr.write;
+    // "Network blocked": any request that leaves the loopback address fails.
+    globalThis.fetch = ((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+      if (!String(input).startsWith("http://127.0.0.1")) return Promise.reject(new Error("network blocked"));
+      return realFetch(input, init);
+    }) as typeof fetch;
+
+    const startedAt = performance.now();
+    try {
+      const succeeded = await startLocalMockSuite(undefined, 0, 0);
+      const elapsedSeconds = (performance.now() - startedAt) / 1000;
+
+      expect(succeeded).toBe(true);
+      expect(elapsedSeconds).toBeLessThan(300);
+      const readyLine = reported.find((line) => line.startsWith("local-start: flows-mock url=") && line.includes("result=ready"));
+      expect(readyLine).toBeDefined();
+      expect(reported.some((line) => line.startsWith("local-start: mock-control url=") && line.includes("result=ready"))).toBe(true);
+
+      const flowsUrl = /url=(http:\/\/127\.0\.0\.1:\d+)/.exec(readyLine as string)?.[1] as string;
+      const unauthenticated = await fetch(`${flowsUrl}/providers/Microsoft.ProcessSimple/environments/Default-synthetic/flows/synthetic-reminder-flow/runs?api-version=2016-11-01`);
+      expect(unauthenticated.status).toBe(401);
+    } finally {
+      await stopLocalMockSuite();
+      process.stderr.write = writeStderr;
+      globalThis.fetch = realFetch;
+    }
   });
 });

@@ -61,7 +61,7 @@ describe("identity mock test tokens", () => {
   });
 
   it("a call with another run's credential gets 403", async () => {
-    const other = harness.manager.create("MOCK-TEST-PERSONA", "sys-001");
+    const other = harness.manager.create("MOCK-TEST-PERSONA", "sys-002");
     const reply = await issue(hubUser, other.credential.credential);
     expect(reply.status).toBe(403);
     expect(reply.json()).toEqual({ category: "forbidden", retryable: false });

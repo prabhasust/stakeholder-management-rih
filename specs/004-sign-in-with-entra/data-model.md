@@ -102,7 +102,7 @@ Canonical form used by CON-01 and the seed's `mockSeedForm`; `realInterfaceForm`
 | `mail` | `mail` | general-personal | Same as UPN; simulation domains only |
 | `displayName` | `displayName` | general-personal | From the invented name list |
 | `givenName`, `surname` | `givenName`, `surname` | general-personal | From the invented name list |
-| `jobTitle` | `jobTitle` | general-personal | The verbatim SIM 6.2 persona cell, or the verbatim SYN 5.3 character cell for a storyline account; read from the baseline tables by `directory-labels.ts`, never written by the coding agent (FR-033) |
+| `jobTitle` | `jobTitle` | general-personal | The verbatim SIM 6.2 persona cell, or the verbatim SYN 5.3 character cell for a storyline account (the 45 Evo-Sim accounts; a Gov-Sim account's title is a position from F-048's cast plan, because no baseline table names one); read from the baseline tables by `directory-labels.ts`, never written by the coding agent (FR-033) |
 | `accountEnabled` | `accountEnabled` | general-personal | `false` only for the `disabled_leaver` |
 | `accountKind` | (none; seed and answer key only) | general | One of the four account kinds |
 | `personaKey` | (none) | general | SIM 6.2 persona, or `null` for the six storyline accounts |
@@ -137,21 +137,21 @@ Product owner confirms with P-05 at G3 (DG-06).
 | Field | Rule | Source |
 |---|---|---|
 | `seedName` | `sys-001` | F-002 loader |
-| `packId`, `packVersion` | Pack version `1.1.0` after this feature; mock refuses another version | FR-028 |
+| `packId`, `packVersion` | Pack version `2.1.0` after this feature (the next minor above the 2.0.0 the pack held; built so, pr feedback #2); mock refuses another version | FR-028 |
 | `generationId` | Identifies the generation-log entry that made this seed; the seed loader finds the review record through it | FR-033 |
 | `targetSysId`, `targetConId` | `SYS-001`, `CON-01` | FR-031 |
 | `marker` | `SIMULATED DATA` | FR-032 |
 | `tenants` | The two simulated tenants (no keys) | FR-005 |
-| `nameScreening` | `{status, listKind, checkedOn}`; `not_screened` until F-048 | FR-032, decision 5 |
+| `nameScreening` | `{status, listKind, checkedOn}`; `not_screened`: the seed's names come from F-048's lists, screened against a test list only, but the directory step does not screen its own combined names (pr feedback #3, implementation-notes.md) | FR-032, decision 5 |
 | `records` | Users, groups, memberships, each with the F-003 access metadata | FR-026 |
 
 Counts (SC-004): 45 `user` records in `evo-sim` (`no_hub_group` at least 1 and proposed as exactly 1,
 the connections manager, P-08; exactly 1 `disabled_leaver`; every other account `hub_user_active`, which is
 43 when there is exactly one `no_hub_group` account) and 25 in `gov-sim` (`gov_sim_mailbox`). The fault fixtures (one duplicate,
-one malformed item) are in `data/synthetic/faults/sys-001/faults.yaml` and not in `records` (FR-029).
+one malformed item) are inside `records`, marked `itemKind: fault_fixture`, because the pack's rule R9 puts them in every seed; the access plant is there too, marked `access_plant`. No `faults.yaml` is written (FR-029; pr feedback #2).
 
-**Access metadata for directory items (Proposal P-02 from the spec)**: `permittedViewers` holds the CON-01
-service identity and, for a user record, that user; `scope` is `directory:evo-sim` or `directory:gov-sim`;
+**Access metadata for directory items (Proposal P-02 from the spec)**: `permittedViewers` holds the two personas the
+F-048 access-plant rule requires for an ordinary item (built so; the CON-01 identity and the user are not listed, pr feedback #2); `scope` is `directory:evo-sim` or `directory:gov-sim`;
 `sensitivity` is `general`; `responsiblePersonId` is the synthetic-data maintainer persona.
 
 ### AccessToken (claims; issued by Entra ID or the identity mock)
@@ -207,7 +207,7 @@ Test identifiers (FR-031): `IT-102-sign-in`, `FR-005-not-signed-in`, `FR-034-not
 ### DirectoryGenerationLog (file `data/synthetic/directory/generation-log.json`)
 
 One entry per generation and regeneration (FR-033): `generationId` (`GEN-` and a number), `generatedOn`, `packVersion`,
-`configHash`, `nameListHash`, `recordCount`, `checksFailed` (check identifiers), `regenerationOf`
+`configHash`, `nameListHash`, `recordCount`, `seedSha256` (the hash of the seed file, added in pr feedback #2), `checksFailed` (check identifiers), `regenerationOf`
 (previous `generationId` or `null`), `baselineHashes` (the hashes of the two baseline files the labels were
 read from), `review` (`{recordPath, recordSha256, outcome}`). No name is ever written to the log (CHK005).
 `recordPath` is `governance/approvals/004-sign-in-with-entra/directory-review-<generationId>.yaml`. While

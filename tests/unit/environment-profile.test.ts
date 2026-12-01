@@ -19,7 +19,9 @@ describe("environment profile loader", () => {
   it("loads the simulated fixture and returns its settings", () => {
     const profile = loadEnvironmentProfile("tests/fixtures/environment-profiles/simulated.json");
     expect(profile.mode).toBe("simulated");
-    expect(profile.identity.hubGroupIds).toHaveLength(2);
+    // The two test-seed hub groups and the 11 hub groups of the generated identity seed (one for each SIM 6.2 persona line).
+    expect(profile.identity.hubGroupIds).toHaveLength(13);
+    expect(profile.identity.hubGroupIds).toEqual(expect.arrayContaining(["0e5a1000-0000-5000-8000-0000000000c1", "0e5a1000-0000-5000-8000-0000000000c2"]));
     expect(profile.signIn).toEqual({ slowNoticeSeconds: 3, timeLimitSeconds: 8 });
   });
 

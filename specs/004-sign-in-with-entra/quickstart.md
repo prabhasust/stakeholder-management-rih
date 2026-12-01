@@ -25,7 +25,7 @@ pass criteria in [test-strategy.md](./test-strategy.md).
 | # | Command | Expected outcome |
 |---|---|---|
 | 1 | `npm ci` | Installs the pinned packages from the lock file |
-| 2 | `npm run generate` | Pack 1.1.0; `data/synthetic/seeds/sys-001.json` with 45 Evo-Sim and 25 Gov-Sim accounts; `identity-answer-key.json`; a new entry in `directory/generation-log.json` with `review.outcome: "pending"` and `recordSha256: null` (no name is written) |
+| 2 | `npm run generate` | Pack 2.1.0; `data/synthetic/seeds/sys-001.json` with 45 Evo-Sim and 25 Gov-Sim accounts; `identity-answer-key.json`; a new entry in `directory/generation-log.json` with `review.outcome: "pending"` and `recordSha256: null` (no name is written) |
 | 3 | Run step 2 again, then `git diff --stat data/synthetic` | No change (two builds identical, SC-004) |
 | 3a | A person writes the review record named in the log, then run `npm run generate` once more | The log entry holds the record's hash and `review.outcome: "approved"`; the seed is unchanged. The seed loader refuses the seed until this step is done |
 | 4 | `npm run validate` | Pack valid |

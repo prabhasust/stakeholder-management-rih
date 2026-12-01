@@ -118,7 +118,7 @@ SYS-001 residency, DG-10); each has an owner and a gate in "Decisions for G3". N
 |---|---|---|
 | F-001 Repository skeleton (dependency of F-002) | Root commands, `apps/web/`, `services/bff/`, `connectors/`, `mocks/`, `tests/` layout; CI proposal `pipeline/proposed/ci.yml`; dependency-cruiser rules | CI must run `npm run test:e2e` and the two governance checks: proposed change written under `pipeline/proposed/` for a person to install (AGENTS.md) |
 | **F-002 Connector and mock framework (declared dependency)** | `connectors/shared/` types (`SharedErrorCategory`, `ConnectorMode`, `ConnectorEnvironment`, `TargetLimits`, `TargetRateLimiter`), `result`, `errors` (`mapTargetStatusToErrorCategory`), `retry`, `circuit-breaker`, `request-context`, `data-class-filter`, `mode` (`selectConnectorMode`); `mocks/shared/` run manager, seed loader, fault modes, request log, status, mock-control server and contract; `scripts/start-local.ts` | (1) A named, fixed `default` run and a reset listener in `mocks/shared/run-manager.ts`; (2) a pack-version check and a review-record check in `mocks/shared/seed-loader.ts` (FR-028, FR-033); (3) a verifier for signed mock tokens. F-004 adds these as **extensions of the shared modules** (1, 2) and **new shared modules** `mocks/shared/mock-token-verifier.ts` (3) and `mocks/shared/seed-review-check.ts` (the review-record check, called by the loader). No F-002 spec artefact is edited |
-| F-003 Synthetic data pack (via F-002 seeds) | `data/synthetic/generate-pack.ts`, `derive-seeds.ts`, `seed-access.ts`, `seed-rebasing.ts`, `canonical-json.ts`, `simulated-markings.ts`, `answer-key/`, `persons/cast.json`; the seed record shape in `mock-seed.schema.json` | Directory records (content type 24) and an invented name list do not exist (A-03). F-004 adds a directory step to the generator; the name list is derived by script from the name lists F-048 adds (DG-07). The pack version moves 1.0.0 → 1.1.0 and all seeds are regenerated (FR-028). The pack-version check is added to the shared F-002 seed loader, so it applies to every mock's seed, not only the identity mock's: every seed under `data/synthetic/seeds/` is regenerated at 1.1.0 in the same change, and a test loads each one and fails on any other pack version |
+| F-003 Synthetic data pack (via F-002 seeds) | `data/synthetic/generate-pack.ts`, `derive-seeds.ts`, `seed-access.ts`, `seed-rebasing.ts`, `canonical-json.ts`, `simulated-markings.ts`, `answer-key/`, `persons/cast.json`; the seed record shape in `mock-seed.schema.json` | Directory records (content type 24) and an invented name list do not exist (A-03). F-004 adds a directory step to the generator, called from the pack generator, and its items are pack items of the kind `directory` (built so, pr feedback #2); the name list is derived by script from the name lists F-048 adds (DG-07). The pack version moves 2.0.0 → 2.1.0 and all seeds are regenerated (FR-028). The pack-version check is added to the shared F-002 seed loader, so it applies to every mock's seed, not only the identity mock's: every seed under `data/synthetic/seeds/` is regenerated at 1.1.0 in the same change, and a test loads each one and fails on any other pack version |
 
 **New shared modules, named for later features**: `connectors/shared/secret-store.ts` (secret-store port and
 the local vault stand-in, FR-013); `mocks/shared/mock-token-verifier.ts` (any mock that accepts an
@@ -220,7 +220,7 @@ data/synthetic/
 │                                         # directory-labels.ts reads group and job-title text from the baseline tables
 ├── config/directory.json                 # persona keys, counts, group membership rules, offsets (P-05, P-08); no display text
 ├── config/invented-names.json            # derived by script from F-048's name lists (DG-07, T140, T141)
-├── faults/sys-001/faults.yaml            # one duplicate, one malformed item
+├── (no faults.yaml: the fixtures sit inside seeds/sys-001.json records, pack rule R9)
 ├── answer-key/identity-answer-key.json
 └── seeds/sys-001.json                    # regenerated identity seed
 
@@ -465,9 +465,9 @@ over how long the target has been failing.
    `userPrincipalName` and `mail` unique across both tenants and every given-and-family-name pair used once
    (Entra ID refuses two accounts with one address; FR-030 real-interface form). A failure
    stops generation; it is fixed in the generator or configuration and run again (FR-033).
-4. Write `seeds/sys-001.json` (carrying its `generationId`), `faults/sys-001/faults.yaml`,
+4. Write `seeds/sys-001.json` (carrying its `generationId`), the fault fixtures inside its `records`,
    `answer-key/identity-answer-key.json`; append to `directory/generation-log.json`.
-5. Record `nameScreening.status: "not_screened"` (F-048 builds screening; decision 5).
+5. Record `nameScreening.status: "not_screened"`: the names come from F-048's test-list-screened lists, but this step does not screen them; `test_list_only` would change the seed hash and void the review record (decision 5; pr feedback #3).
 
 **Review before use (decided, CHK005 option A; FR-033)**: the named person's review is an approval record
 at `governance/approvals/004-sign-in-with-entra/directory-review-<generationId>.yaml`, written by that person
@@ -572,7 +572,7 @@ Raised by the tasks and approved by the product owner (who holds the tech lead, 
 
 Revert the feature's merge commit. Effects: the web app and backend return to F-001 placeholders; CON-01, the
 identity mock and the shared-module extensions are removed; `npm run generate` regenerates the pack at
-1.0.0 without directory records. No tenant, Azure resource, store or data migration exists to undo. If a
+2.0.0 without directory records. No tenant, Azure resource, store or data migration exists to undo. If a
 person registered the app in the UST sandbox tenant or approved register entries, they remove or keep those
 by decision; nothing in code depends on them after the revert. Cost of rollback: one revert and one
 regeneration run.

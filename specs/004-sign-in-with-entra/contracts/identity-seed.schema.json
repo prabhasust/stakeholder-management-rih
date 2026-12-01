@@ -41,22 +41,24 @@
     },
     "records": {
       "type": "array",
+      "description": "Directory records (user, group, membership) and, as in every seed under the F-048 pack rules, the access plant and the two fault fixtures (FAULT-SYS-001-DUPLICATE, FAULT-SYS-001-MALFORMED), which sit inside the records and are marked itemKind access_plant or fault_fixture (pr feedback #2).",
       "minItems": 1,
       "maxItems": 2000,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["itemId", "itemKind", "tenantKey", "scope", "sensitivity", "responsiblePersonId", "permittedViewers", "dateOffset", "realInterfaceForm", "mockSeedForm", "rebasingRuleId", "simulatedMarking", "dataClass"],
+        "required": ["itemId", "itemKind", "scope", "sensitivity", "responsiblePersonId", "permittedViewers", "dateOffset", "realInterfaceForm", "mockSeedForm", "rebasingRuleId", "simulatedMarking"],
         "properties": {
-          "itemId": {"type": "string", "pattern": "^DIR-(USER|GROUP|MEMBER)-[0-9]{3,4}$"},
-          "itemKind": {"type": "string", "enum": ["user", "group", "membership"]},
+          "itemId": {"type": "string", "pattern": "^(DIR-(USER|GROUP|MEMBER)-[0-9]{3,4}|PLANT-ACCESS-[0-9]{3}|FAULT-SYS-001-(DUPLICATE|MALFORMED))$"},
+          "itemKind": {"type": "string", "enum": ["user", "group", "membership", "access_plant", "fault_fixture"]},
+          "sentiment": {"type": ["string", "null"]},
           "tenantKey": {"type": "string", "enum": ["evo-sim", "gov-sim"]},
           "accountKind": {"type": "string", "enum": ["hub_user_active", "no_hub_group", "disabled_leaver", "gov_sim_mailbox"]},
           "personaKey": {"type": ["string", "null"], "maxLength": 64},
           "storylineRole": {"type": ["string", "null"], "maxLength": 64},
           "joinedOffsetDays": {"type": ["integer", "null"], "maximum": 0},
           "leftOffsetDays": {"type": ["integer", "null"], "maximum": 0},
-          "scope": {"type": "string", "enum": ["directory:evo-sim", "directory:gov-sim"]},
+          "scope": {"type": "string", "minLength": 1, "maxLength": 64},
           "sensitivity": {"type": "string", "enum": ["general", "sensitive", "restricted"]},
           "responsiblePersonId": {"type": "string", "minLength": 1, "maxLength": 64},
           "permittedViewers": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"type": "string", "minLength": 1, "maxLength": 64}},
@@ -65,9 +67,10 @@
           "mockSeedForm": {"type": "object"},
           "rebasingRuleId": {"type": "string", "minLength": 1, "maxLength": 64},
           "simulatedMarking": {"type": "boolean", "const": true},
-          "dataClass": {"type": "string", "enum": ["general", "general-personal"]}
+          "dataClass": {"type": "string", "enum": ["public", "general", "general-personal", "opinion", "sensitive", "restricted", "security"]}
         },
         "allOf": [
+          {"if": {"properties": {"itemKind": {"enum": ["user", "group", "membership"]}}, "required": ["itemKind"]}, "then": {"required": ["tenantKey", "dataClass"], "properties": {"scope": {"enum": ["directory:evo-sim", "directory:gov-sim"]}, "dataClass": {"enum": ["general", "general-personal"]}}}},
           {"if": {"properties": {"itemKind": {"const": "user"}}}, "then": {"required": ["accountKind", "personaKey", "storylineRole", "joinedOffsetDays", "leftOffsetDays"], "properties": {"realInterfaceForm": {"$ref": "#/$defs/graphUser"}, "mockSeedForm": {"$ref": "#/$defs/graphUser"}}}},
           {"if": {"properties": {"itemKind": {"const": "group"}}}, "then": {"properties": {"realInterfaceForm": {"$ref": "#/$defs/graphGroup"}, "mockSeedForm": {"$ref": "#/$defs/graphGroup"}}}},
           {"if": {"properties": {"itemKind": {"const": "membership"}}}, "then": {"properties": {"realInterfaceForm": {"$ref": "#/$defs/membership"}, "mockSeedForm": {"$ref": "#/$defs/membership"}}}}

@@ -1,0 +1,12 @@
+gate: G4
+feature: 012-background-service-and-scheduled
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/012-background-service-and-scheduled/tasks.md
+    sha256: "c0d211e3b59c6a0f09153c75db96088246fe6ba358e34f9bc76d7895e53ffe7d"
+notes: "Approved, including plan.md, data-model.md and test-strategy.md as changed by tasks feedback 1. The refusal reason by caller kind is confirmed as in T050. Condition: no business job uses hold-aside until DEC-F012-02 closes."
