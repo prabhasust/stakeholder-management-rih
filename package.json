@@ -12,20 +12,42 @@
     "test": "vitest run",
     "generate": "tsx data/synthetic/generate-pack.ts --fixed-seed 2026-12-01 --config data/synthetic/config/pack.json --output data/synthetic/generated",
     "validate": "tsx data/synthetic/validate-pack.ts --pack data/synthetic/generated --catalogue governance/semantics/integration-catalogue.yaml",
+    "reconcile": "tsx data/synthetic/reconcile-local-pack.ts --pack data/synthetic/generated --seeds data/synthetic/seeds --required-values data/synthetic/reconciliation/local-required-values.json",
     "start:local": "tsx scripts/start-local.ts",
+    "start:background": "tsx scripts/start-background-simulated.ts",
     "check:profile": "tsx scripts/check-profile.ts",
     "hosting:describe": "tsx scripts/hosting/describe-hosting.ts",
     "test:infra": "bicep lint infra/environment.bicep && bicep lint infra/mock-hub.bicep && vitest run --dir tests/infra"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.1",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
     "@types/node": "24.10.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "@typescript-eslint/eslint-plugin": "8.48.0",
     "@typescript-eslint/parser": "8.48.0",
+    "@vitejs/plugin-react": "5.2.0",
     "dependency-cruiser": "18.9.0",
     "eslint": "9.39.1",
+    "jsdom": "31.0.1",
+    "openapi-typescript": "7.13.0",
     "prettier": "3.7.4",
     "tsx": "4.20.6",
     "typescript": "5.9.3",
+    "vite": "7.3.8",
     "vitest": "4.0.15"
+  },
+  "dependencies": {
+    "@azure/msal-browser": "5.30.0",
+    "@azure/msal-react": "5.8.3",
+    "ajv": "8.17.1",
+    "ajv-formats": "3.0.1",
+    "jose": "6.2.19",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "yaml": "2.8.0"
   }
 }

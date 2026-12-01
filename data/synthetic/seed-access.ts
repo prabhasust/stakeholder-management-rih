@@ -3,11 +3,17 @@ import type { Sensitivity } from "./types";
 
 export interface MockSeedItem {
   itemId: string;
+  /** Present on flow-run items (content type 26) only. */
+  kind?: "flow-run";
   scope: string;
   sensitivity: Sensitivity;
   responsiblePersonId: string;
   permittedViewers: string[];
-  dateOffset: number;
+  /** Absent on flow-run items, which carry start and end offsets instead. */
+  dateOffset?: number;
+  startOffsetMinutes?: number;
+  endOffsetMinutes?: number;
+  accessPlant?: boolean;
   realInterfaceForm: Record<string, unknown>;
   mockSeedForm: Record<string, unknown>;
   sentiment?: string | null;
@@ -25,6 +31,8 @@ export interface MockSeed {
   targetConId: string;
   records: MockSeedItem[];
   questionSet?: unknown[];
+  /** The flows seed (SYS-007) only: the flows the mock knows. Its fault fixtures sit in records like every seed's. */
+  flows?: Array<{ flowName: string; manualTriggerName: string; recurrenceTriggerName: string }>;
 }
 
 /** Creates access metadata for one seed item. */

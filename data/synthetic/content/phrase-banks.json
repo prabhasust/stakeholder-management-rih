@@ -1,0 +1,23 @@
+{
+  "marker": "STATIC CONTENT - written by the build-time coding agent for F-048, pending review (writing audit). Procedural text only: no real person, and no hypothetical claim stated as fact.",
+  "subjects": {
+    "A": ["Gas transition timing for existing estates", "Appliance regulation discussion paper response", "Network gas connection rules and exceptions", "Household electrification support options"],
+    "B": ["Depot charging load and connection timing", "Bus fleet electrification staging", "Public charging site connection requests", "Charging demand forecast for the next quarter"],
+    "C": ["All-electric estate connection planning", "New suburb network capacity staging", "Developer connection queue and timing", "Estate energy design review"],
+    "D": ["Network pricing proposal briefing", "Regulatory determination timeline", "Pricing consultation and submission planning", "Budget cycle information request"],
+    "background": ["Regular catch-up on work in progress", "Quarterly coordination touchpoint", "Information request and response", "Contact details and meeting arrangements", "Follow-up on an earlier conversation", "Joint working group preparation"]
+  },
+  "emailOpeners": ["Thanks for your time on the earlier call.", "Following up on our recent conversation.", "Sharing a short update ahead of the next meeting.", "Please find the requested information below.", "A quick note to confirm where things stand."],
+  "emailClosers": ["Happy to discuss further at your convenience.", "Please let me know if anything here needs correcting.", "I will send the next update once the figures are confirmed.", "Thanks again for the continued collaboration."],
+  "meetingAgendaLines": ["Welcome and purpose of the meeting", "Status of work since the last meeting", "Open questions from each side", "Next steps and who will follow up", "Any other business"],
+  "documentSummaryLines": ["This briefing summarises the current position and the options on the table.", "The paper sets out background, a short analysis and proposed next steps.", "It is written for a general reader and avoids technical detail where possible."],
+  "callNotes": ["Short call to check progress. No change to the agreed plan.", "Phone conversation about timing. Both sides will confirm by email.", "Brief call to clarify a question about the information request."],
+  "informalNotes": ["Informal conversation at an industry event about general progress.", "A chat after a forum session, with no specific outcome.", "Corridor conversation noting an upcoming date to watch."],
+  "hardCases": {
+    "sarcasm": ["Oh, wonderful, another round of the same questions. I am sure that will fix everything.", "Well, that went exactly as smoothly as everyone predicted."],
+    "two-roles": ["I am writing as acting director today, though my usual position is on the policy side.", "Speaking for the agency as owner here, and for the project as a customer in the next paragraph."],
+    "vague-date": ["Let us pick this up sometime after the break.", "We should have something around the middle of next quarter, give or take."],
+    "missing-context": ["As discussed, can you action the usual thing before it gets awkward?", "Please proceed as we agreed last time; you know the one."]
+  },
+  "commitmentTexts": ["Provide a written update on connection timing.", "Share the revised demand forecast.", "Send the consultation response draft for comment.", "Confirm the meeting date and attendees.", "Provide the list of sites for the next stage.", "Return the marked-up briefing note."]
+}

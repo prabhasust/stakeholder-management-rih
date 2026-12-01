@@ -1,7 +1,21 @@
 {
-  "packId": "srih-f003-synthetic-pack",
-  "packVersion": "1.0.0",
+  "packId": "srih-local-pack",
+  "packKind": "local",
+  "packVersion": "2.0.0",
   "fixedSeed": "2026-12-01",
+  "calendarAnchorT": "2026-12-01",
   "timelineAnchor": "T",
-  "localTimeRule": "Australia/Sydney"
+  "localTimeRule": "Australia/Sydney",
+  "inputs": {
+    "castPlan": "data/synthetic/persons/cast-plan.json",
+    "namePools": "data/synthetic/persons/name-lists.json",
+    "generationPlan": "data/synthetic/config/local-generation-plan.json",
+    "seedRouting": "data/synthetic/config/seed-routing.json",
+    "phraseBanks": "data/synthetic/content/phrase-banks.json",
+    "canaryPhrases": "data/synthetic/plants/canary-phrases.json",
+    "injectionTraps": "data/synthetic/plants/injection-traps.json",
+    "writeAttempts": "data/synthetic/plants/write-attempts.json",
+    "testOfficeHolderList": "tests/fixtures/name-screening/test-office-holder-list.csv",
+    "screeningFixtures": "tests/fixtures/name-screening"
+  }
 }

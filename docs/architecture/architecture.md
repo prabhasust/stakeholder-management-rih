@@ -4,7 +4,7 @@
 
 ## 1. Goals and scope
 
-F-001 establishes a repository foundation. F-002 adds shared connector behavior and a test-only local mock suite. It creates no product business record, external integration, cloud resource or shared mock host.
+F-001 establishes a repository foundation. F-002 adds shared connector behavior and a test-only local mock suite. F-003 adds a build-time synthetic pack generator and mock seeds. **Proposal (F-048, G3):** F-048 grows the pack to the SDS §9.1 Local size, adds name screening against an office-holder list, and adds a reconciliation against one table of required values. **Proposal (F-012, plan gate):** F-012 adds the background service, its job-control interface, the flow connector CON-09 and the flows mock, run locally in simulated mode only (section "F-012 background service"). None of these creates a product business record, external integration, cloud resource or shared mock host.
 
 **Proposal (F-011, plan stage):** F-011 adds the description of the Azure hosting as code: per environment, one published entry point, the web app, the backend-for-frontend and the background service in Container Apps, a key vault, a registry and a log store; for the UST internal profile, the shared mock hub. Where the product runs is an environment profile; a person deploys. See section 7.
 
@@ -32,14 +32,17 @@ This layout separates future browser, backend, connector, mock, contract, infras
 |---|---|---|
 | `apps/web` | Developer workstation | Placeholder |
 | `services/bff` | Developer workstation | Placeholder |
-| `services/background` | Developer workstation | Placeholder |
+| `services/background` | Developer workstation or CI runner, loopback (F-012); hosted Australian region decided at F-011 | F-012 background service, in-memory stores |
 | `connectors` | N/A | Placeholder, not running |
+| `connectors/power-automate` | Inside the background service | F-012 CON-09; simulated mode only in this build |
+| `mocks/flows` | Loopback on developer workstation or CI runner | F-012 flows mock (SYS-007); test-only |
 | `connectors/shared` | Developer workstation or CI runner | F-002 framework; no vendor SDK or mock import |
 | `mocks/shared` | Developer workstation or CI runner | F-002 test-only processes and isolated in-memory runs |
 | `mock-control` | Loopback on developer workstation or CI runner | Local test trust boundary; synthetic metadata only |
 | `contracts` | Repository only | Declarative |
 | `infra` | Repository only | Declarative |
 | `data` | Repository or local test execution | Synthetic data only |
+| `data/synthetic` generator with a supplied office-holder list (F-048, proposed) | The data designer's own machine only; list in memory only | Never in the pipeline or a shared or hosted environment; location rule is decision DEC-05, option A (an Australian machine only, review-only), 2026-12-01 |
 | `tests` | Developer workstation or CI runner | Test code |
 
 **Proposal:** No component is deployed and no Azure region is used by F-001 to F-003. From F-011, the same components can be deployed by a person to Azure in the region the environment profile names, one of `australiaeast`, `australiasoutheast`, `australiacentral` or `australiacentral2` (section 7.3).
@@ -196,9 +199,307 @@ Fictional-range checker --> Pack generator: no approved range
 Pack generator --> Maintainer: omit phone and mark incomplete
 ```
 
+## F-048 Local pack, name screening and reconciliation (proposal for G3)
+
+**Source:** F-048 spec (G2-approved) and plan. F-048 extends the F-003 generator in place and adds no deployable
+container, runtime call, package or loader. It changes three things: the pack contract becomes v2.0.0
+(ADR-F048-01); each seed holds only the items routed to its mock, plus 2 fault fixtures (ADR-F048-02); and
+names are screened against an office-holder list (ADR-F048-04).
+
+```text
+                         repository (committed inputs)
++-------------------+   config, cast plan, name lists,    +--------------------------+
+| Synthetic-data    | -- phrase banks, plant content ----> | Pack generator           |
+| maintainer / CI   |                                      | data/synthetic           |
++-------------------+   test list + probes (tests/        |  +--------------------+  |
+                        fixtures/name-screening) -------> |  | Name screening     |  |
+                                                           |  +--------------------+  |
++-------------------+   supplied list, IN MEMORY ONLY      |                          |
+| Data designer's   | ===================================> | (refused in pipeline and |
+| own machine       |   (file outside any git checkout)    |  inside any checkout)    |
++-------------------+                                      +-----+--------------+-----+
+        ^                                                        |              |
+        | supplied-list outputs (counts, date, identifier)       | test list    |
+        +--------------- outside any checkout <------------------+ outputs      |
+                                                                 v              |
+                                      +---------------------------------+      |
+                                      | data/synthetic/generated        |      |
+                                      | pack.json, plants.json,         |      |
+                                      | name-screen-report.md           |      |
+                                      | data/synthetic/seeds (24)       |      |
+                                      +----------+----------------------+      |
+                                                 |                             |
+        table of required values --------------> | Reconciliation              |
+        (data/synthetic/reconciliation)          v                             |
+                                      +---------------------------------+      |
+                                      | pass / fail per value           |      |
+                                      +---------------------------------+      |
+                                                 seeds                         |
+                                                   v                           |
+                                      +---------------------------------+      |
+                                      | F-002 mock suite, loopback,     | <----+
+                                      | one isolated run per seed       |  start-local --smoke
+                                      +---------------------------------+
+```
+
+**Trust boundaries:**
+
+- B1: repository → generator.
+- B2: the person's machine → generator. This boundary carries real names, which stay in memory and are never written or printed.
+- B3: generator → repository, test list only.
+- B4: generator → supplied-list output folder, outside any checkout.
+- B5: seeds → F-002 mock suite on loopback.
+- B6: build-time writer (WVR-002) → static content files.
+
+**F-048 data flows**
+
+1. The generator reads the committed inputs. It reads the test list, or a supplied list held only in memory.
+2. Each person's candidates (probes first, then a seeded random stream) are screened. Matching is exact, then
+   partial forms 1 to 4, then collision, against every list entry whatever its organisation. Rejected
+   candidates are regenerated, and look-alike pairs are regenerated together.
+3. Interactions, links, commitments, source items and plants are built from the generation plan. Every item carries its scope, sensitivity, viewers and `seedTargets`.
+4. Seeds are derived per mock from `seedTargets`, with 2 fault fixtures each.
+5. Everything is checked in memory. Only then are the pack, plants, name-screen report and seeds written. The committed build (`--output data/synthetic/generated`) writes seeds and the answer key to their usual folders; any other build, including every supplied-list build, keeps all its files under its own output folder (for a supplied list, outside any checkout), and the supplied-list report holds counts only.
+6. The reconciliation reads only the table of required values and the built pack and seeds. It prints pass or fail per value.
+7. `start-local --smoke` loads every seed through the F-002 run manager, on loopback only.
+
+**F-048 text sequence 1: normal build with the test list**
+
+```text
+Maintainer -> Generator: npm run generate
+Generator -> List reader: read test list (marker line required)
+List reader --> Generator: entries (organisation ignored for matching)
+loop each person in cast plan
+  Generator -> Screening: candidate (probe or seeded draw)
+  Screening --> Generator: rejected (exact | partial n | collision) or accepted
+  Generator -> Generator: record rejection; next candidate; pair-regenerate look-alikes
+end
+Generator -> Generator: build interactions, links, commitments, plants; route seeds
+Generator -> Generator: pack checks in memory (placement, screening coverage, structure)
+Generator --> Repository: pack.json, plants.json, name-screen-report.md, 24 seeds
+Generator --> Maintainer: exit 0; "list: test list; not cleared for a client showcase"
+```
+
+**F-048 text sequence 2: screening failure path**
+
+```text
+Generator -> Screening: candidate 25 for GOV-0nn
+Screening --> Generator: rejected
+Generator --> Maintainer: exit 1 "person-could-not-be-named GOV-0nn"
+Generator -X Repository: nothing written; previous outputs unchanged
+```
+
+**F-048 text sequence 3: supplied list and its refusals**
+
+```text
+Data designer -> Generator: --office-holder-list <file> --list-date <date> --output <folder>
+Generator -> Guard: pipeline variables set?
+Guard --> Generator: yes -> exit 1 "supplied-list-in-pipeline" (file never opened)
+Generator -> Guard: file or output inside a git checkout? (symbolic links resolved to the real path first)
+Guard --> Generator: yes -> exit 1 "supplied-list-inside-checkout" / "output-inside-checkout"
+Generator -> List reader: read once into memory
+List reader --> Generator: missing | unreadable | empty | bad line n -> exit 1 code (+ line n), no content, no fallback
+List reader --> Generator: entries
+Generator -> Screening: as sequence 1 (rejections kept in memory only)
+Generator --> Output folder: pack (listKind "supplied list", date, identifier), counts-only report with one total of rejections, seeds
+Generator --> Data designer: exit 0; no name printed
+Alternative: list date older than the age the designer sets -> warning "supplied-list-old <date> age-days <n>" (date and age, no name); the build goes on
+Alternative: any unexpected error -> "unexpected-error" with no message or stack; nothing written
+```
+
+**F-048 text sequence 4: reconciliation and its failure path**
+
+```text
+Test lead / CI -> Reconciliation: npm run reconcile
+Reconciliation -> Table: read required values (only source of targets)
+Reconciliation -> Pack and seeds: count volumes, shares, shapes, plants; place plants; compare seed versions
+Reconciliation --> CI: every value pass -> exit 0
+Alternative failure:
+Reconciliation --> CI: "<valueId> fail required <target or range> found <n> - <reason>" for each failing value; exit 1
+Alternative seed mismatch:
+Reconciliation --> CI: "CHECK-SEED-VERSION fail ... - sys-0nn has <version>" (seed packVersion differs from pack); exit 1
+```
+
+**F-048 text sequence 5: local smoke start and its failure path**
+
+```text
+Developer / CI -> start-local --smoke: one command, no tenant
+start-local -> Mock-control API: listen on a free loopback port
+start-local -> Run manager: create one run per seed (24)
+Run manager -> Seed loader: load seed; start-local checks seed packVersion equals pack
+Run manager --> start-local: ready
+start-local --> Developer / CI: "smoke seeds=24 elapsedMs=<n> result=success"; exit 0
+Alternative failure:
+Run manager --> start-local: seed refused, contract mismatch or version mismatch
+start-local --> Developer / CI: "result=failure" naming the seed; exit 1
+```
+
 ## 6. Rollback
 
-Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, data migration or shared-host impact. Generated files are repository artifacts and mock run state is discarded with the process.
+Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, data migration or shared-host impact. Generated files are repository artifacts and mock run state is discarded with the process. Reverting F-048 restores the F-003 1.0.0 pack, its seeds and the screening stub. A supplied-list build leaves nothing in the repository.
+
+## F-012 background service
+
+**Source:** F-012 spec (G2 approved) and plan (`specs/012-background-service-and-scheduled/plan.md`). **Status:** Built in simulated mode (F-012 implement; checked against the code at T091). ADRs 001 to 004 stay as proposed for a person to accept.
+
+**F-012 containers and trust boundaries**
+
+```text
+ Trust boundary A: callers -> job-control interface (loopback in simulation; private network from the BFF in a client environment)
++--------------------------+   bearer token    +------------------------------------------------------+
+| Scenario engine / tests  | ----------------> | Background service (services/background)             |
+| BFF (client env, later)  | <---------------- |  api: job-control (contracts/job-control.openapi)    |
++--------------------------+   problem details |  domain: scheduler, job runner, trigger policy,      |
+                                               |          held-aside, recipient guard, run history    |
+                                               |  ports -> adapters (in-memory stores; mock tokens)   |
+                                               +----+-------------+--------------+------------------+--+
+                                                    |             |              |                  |
+       Trust boundary B: service -> Power Automate  |             | C            | D                | E
+                                                    v             v              v                  v
+                                     +----------------------+ +---------------+ +----------------+ +------------------+
+                                     | CON-09               | | CON-13        | | Audit log      | | Hub-user list    |
+                                     | connectors/          | | (F-008; test  | | (F-008; test   | | (SYS-001, F-004; |
+                                     | power-automate       | | double now)   | | double now)    | | test list now)   |
+                                     +----------+-----------+ +-------+-------+ +--------+-------+ +------------------+
+                                                |                     |                  |
+                         simulated: loopback    |                     v                  v
+                         sandbox/live: SYS-007  v              SYS-011 security monitoring (inside the
+                                     +----------------------+  environment that runs the hub; `general`
+                                     | Flows mock (SIM 5.16)|  alerts only once its catalogue entry lists it)
+                                     | or Power Automate    |
+                                     +----------------------+
+```
+
+Boundaries: **A** caller to service (token verified, role and rule checked on every request, refusals audited); **B** service to Power Automate (service identity, data-class filter `general` only, Australia only, headroom 50%); **C** service to security monitoring (support alert, five fields, `general`); **D** service to audit log (`security`, the only place a person's identifier is kept); **E** service reading the hub-user list (`general-personal`, never logged). No component sends to a person or organisation outside the client; there is no port for it.
+
+**F-012 data flows**
+
+1. The scheduler (or a manual trigger through the job-control interface) starts a run of a job; at most one run per job is active.
+2. The job runner claims each work item by its idempotency key and calls a connector port; CON-09 adds the request identifier and client tracking identifier, filters fields by data class and keeps to 50% of the platform limit.
+3. Results are recorded once per item; the run history entry records counts, categories and references only.
+4. An item that keeps failing is held aside with its scope and sensitivity, and one support alert goes to the CON-13 port.
+5. A person's action (manual trigger in a client environment, send-back, discard, elevated content read) and every refusal writes an audit record; the run history holds only its reference.
+6. A notifying job's recipients pass the recipient guard; only hub users receive; refusals are counts.
+
+**S1 — scheduled and manual start**
+
+```text
+Clock -> Scheduler: wake
+Scheduler -> Scheduler: due times since last scheduled time (missed count)
+Scheduler -> Job runner: start run (startedBy schedule, late + firstMissedTime + missedCount if missed)
+Job runner -> Run history store: entry outcome running
+Scenario engine -> Job-control API: POST /v1/jobs/{jobId}/runs (mock token, Idempotency-Key)
+Process start -> main.ts: verifier passed in (required); profile and rule read (no profile = client)
+main.ts -> Process start: client profile with mock-token verifier or rule simulation -> refuse to start (explicit error)
+Job-control API -> Caller verifier: token -> callerKind
+Job-control API -> Trigger policy: JOB_TRIGGER_RULE allows callerKind?
+Trigger policy --> Job-control API: allowed
+Job-control API -> Job runner: start run (startedBy manual)
+Job-control API --> Scenario engine: 202 run history entry
+
+Failure paths:
+Job-control API -> Trigger policy: client rule, callerKind scenario-engine
+Trigger policy -> Audit log: job.manual-trigger.refused (callerKind, reasonCategory, userId if token valid)
+Trigger policy -> Run history store: entry outcome refused, auditRecordRef
+Job-control API --> Caller: 403 problem details (caller-kind-not-allowed); nothing runs
+Caller with no or real token --> Job-control API --> Caller: 401; audit record callerKind unauthenticated, no userId
+Start while a run is active --> Caller: 409 run-active, activeRunRef; entry skipped-overlap
+Audit log unavailable --> Caller: 503 dependency-unavailable; nothing runs
+```
+
+**S2 — flow start and status through CON-09 (IT-110)**
+
+```text
+Job runner -> CON-09: startFlow(flowName, clientTrackingId = itemRef)
+CON-09 -> Data-class filter: drop fields SYS-007 may not receive (log names)
+CON-09 -> Headroom: wait if 50% of the period's limit is used
+CON-09 -> Flows mock / Power Automate: POST .../triggers/{manual}/run (x-ms-client-request-id, x-ms-client-tracking-id)
+Flows mock --> CON-09: 202 FlowRun
+CON-09 -> Mapping: copied FlowRun -> canonical flow run
+CON-09 --> Job runner: success (the canonical run: run name and status from the 202 reply)
+Job runner -> Work item store: record result once under itemRef
+(getFlowRun is a CON-09 operation; the synthetic test job does not poll it, because the reply to the start already carries the status)
+
+Failure paths:
+Flows mock --> CON-09: 429 Retry-After 30 -> CON-09 waits >= 30 s, retries; still 429 after the retry limit -> item held aside, one alert
+Flows mock --> CON-09: 503 (down) -> retry with back-off -> circuit opens -> item stays pending, later items wait without a call, run partial (itemsWaiting), a later run finishes them
+Flows mock (slow 10 s) -> CON-09 time limit (< 10 s) -> timeout -> retry -> circuit opens -> item waits (as for 503)
+Reply does not match contract -> bad_data -> item held aside, no retry
+Page nextLink on another origin than CON09_BASE_URL -> bad_data; no request made, credential not sent
+Time-out or lost connection, then the start is re-sent -> CON-09 lists runs first, finds clientTrackingId -> returns the existing run (one run). A reply with an error status is not looked up: the target refused the call
+CON09_MODE=live in simulation -> factory refuses
+```
+
+**S3 — manual tick of a scheduled flow**
+
+```text
+Scenario engine -> Job-control API: start job now
+Job runner -> CON-09: sendTick(flowName)
+CON-09 -> Flows mock: POST .../triggers/{recurrence}/run
+Flows mock --> CON-09: 202 new run
+Failure path: flow name unknown -> 404 -> not_found -> run history failureCategory not_found
+```
+
+**S4 — held aside and support alert**
+
+```text
+Job runner -> Work item store: item held-aside (scope, sensitivity, failureCategory)
+Job runner -> Support alert sink: SupportAlert (alertId, jobId, runId, occurredAt, failureCategory)
+Support alert sink -> CON-13: send (F-012: CON-13 test double)
+CON-13 -> Data-class filter: is `general` approved for SYS-011 in the catalogue?
+Data-class filter --> CON-13: approved -> sent to SYS-011 inside the hub's environment (the sink dedupes on alertId)
+Failure paths:
+Catalogue in this branch lacks `general` for SYS-011 -> refused, alert kept for resend, logged by name
+CON-13 down -> alert kept for resend; readiness shows circuit-open for CON-13
+```
+
+**S5 — held-aside send-back, discard and content read**
+
+```text
+Hub administrator (via BFF later) -> Job-control API: POST /v1/held-aside-items/{itemRef}/send-back
+Job-control API -> Caller verifier: token -> callerKind hub-administrator? (the role comes from the verifier, F-006 later; a test role check now)
+Job-control API -> Audit log: held-aside.send-back (userId), written before anything changes
+Job-control API -> Work item store: held-aside -> pending
+Job-control API -> Job runner: send-back run
+Job-control API --> Administrator: 202; run history action holds auditRecordRef only
+Failure paths:
+Discard with no reason category -> 400 reason-required; nothing changes
+Discard with category (+ optional free text) -> audit record holds category and text; run history holds the category only
+Caller not hub administrator -> 403; audit held-aside.action-refused
+GET .../content without approved elevation (administrator or UST support) -> 403 elevation-required; audit held-aside.content-refused
+Audit log down -> 503; nothing changes
+```
+
+**S6 — notification recipient check**
+
+```text
+Synthetic test job -> Recipient guard: NotificationIntent(recipients)
+Recipient guard -> Hub-user directory: is each recipient a hub user? (F-012: test hub-user list)
+Recipient guard -> Notification sink: hub users only
+Recipient guard -> Run history: refusedRecipientCount, recipientRefusalReason not-a-hub-user (no recipient, no list)
+Failure path: hub-user directory unavailable -> all recipients refused (fails closed), count recorded, nothing sent
+```
+
+**S7 — start-up recovery and missed times**
+
+```text
+Process start -> Job runner: recover()
+Job runner -> Run history store: runs still `running`?
+Job runner -> Run history store: mark each `interrupted`
+Job runner -> Work item store: items `in-progress` -> `pending` (content unchanged)
+Job runner -> Job runner: start one run (startedBy recovery) for each job with pending items
+Process start -> Scheduler: tick at start-up
+Scheduler -> Run history store: latest scheduled start for each job
+Scheduler -> Job runner: one run (startedBy schedule, late, firstMissedTime, missedCount) however many times were missed
+Failure path: a run of the job is already active (the recovery run) -> the missed time is recorded as skipped-overlap
+Evidence note: the stores outlive the service object in the tests; a real restart needs the durable adapters (DEC-F012-02)
+```
+
+**Stand-ins (D-Q7)**: test double for CON-13 and the audit log, test hub-user list, test role check, test elevation and the mock-token caller verifier live in `tests/stand-ins/` and are never in a deployable package. `main.ts` takes the caller verifier as a required argument; only the simulated start script passes the mock-token one.
+
+## 6. Rollback
+
+Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, data migration or shared-host impact. Generated files are repository artifacts and mock run state is discarded with the process. Rolling back F-012 also needs `npm run generate` to rebuild the previous seeds; F-012 adds no cloud resource and its stores are in memory.
 
 ## Sources used
 
@@ -211,6 +512,10 @@ Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, da
 | `specs/003-synthetic-data-pack-and/plan.md` | F-003 G3 draft | `33bc95aae696` |
 | `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
 | `governance/standards/README.md` | 2.7.0 | `c5791a4bd9b4` |
+| `specs/048-local-data-pack-at/spec.md` | Plan feedback 1 | `f53cef76efd6` |
+| `specs/048-local-data-pack-at/plan.md` | G3 draft, after plan feedback 1 | `b6d74cde11a7` |
+| `specs/012-background-service-and-scheduled/spec.md` | G2-approved | `c5c7fc6d6cfa` |
+| `specs/012-background-service-and-scheduled/plan.md` | G3 draft | see G3 pack |
 
 ## 7. Implemented F-001 structure
 

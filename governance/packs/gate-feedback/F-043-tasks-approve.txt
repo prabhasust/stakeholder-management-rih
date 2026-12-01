@@ -1,0 +1,1 @@
+Approved, including plan.md with PD-16 recorded as decided. Checks for G5: T031 and T118 change only the version string and the new output lines of existing tests; the glossary terms are added by a person before G5.

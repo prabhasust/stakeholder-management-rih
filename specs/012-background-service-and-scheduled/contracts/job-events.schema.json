@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:srih:f012:job-events:1.0.0",
+  "title": "F-012 records the background service hands to other parts of the hub",
+  "description": "SupportAlert goes through the SupportAlertSink port to CON-13 / SYS-011 (D-Q1; sent to SYS-011 only once its catalogue entry in this branch lists general, OI-01; in F-012 to the CON-13 test double). AuditRecord goes through the AuditLog port (F-012: audit-log test double; F-008: the audit log). NotificationIntent goes from a job to RecipientGuard and is never logged. Every field carries x-data-class (DC-03).",
+  "$defs": {
+    "FailureCategory": {
+      "type": "string",
+      "x-data-class": "general",
+      "enum": ["unauthorised", "forbidden", "not_found", "conflict", "throttled", "unavailable", "timeout", "bad_data", "duplicate"]
+    },
+    "SupportAlert": {
+      "type": "object",
+      "additionalProperties": false,
+      "x-data-class": "general",
+      "required": ["alertId", "jobId", "runId", "occurredAt", "failureCategory"],
+      "properties": {
+        "alertId": { "type": "string", "format": "uuid", "x-data-class": "general" },
+        "jobId": { "type": "string", "pattern": "^[a-z0-9-]{3,64}$", "x-data-class": "general" },
+        "runId": { "type": "string", "format": "uuid", "x-data-class": "general" },
+        "occurredAt": { "type": "string", "format": "date-time", "x-data-class": "general" },
+        "failureCategory": { "$ref": "#/$defs/FailureCategory" }
+      }
+    },
+    "AuditRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "x-data-class": "security",
+      "required": ["auditRecordId", "occurredAt", "action", "jobId", "triggerRule", "callerKind"],
+      "properties": {
+        "auditRecordId": { "type": "string", "format": "uuid", "x-data-class": "security" },
+        "occurredAt": { "type": "string", "format": "date-time", "x-data-class": "security" },
+        "action": {
+          "type": "string",
+          "x-data-class": "security",
+          "enum": ["job.manual-trigger.used", "job.manual-trigger.refused", "held-aside.send-back", "held-aside.discard", "held-aside.action-refused", "held-aside.content-read", "held-aside.content-refused"]
+        },
+        "jobId": { "type": "string", "pattern": "^[a-z0-9-]{3,64}$", "x-data-class": "security" },
+        "runId": { "type": "string", "format": "uuid", "x-data-class": "security" },
+        "itemRef": { "type": "string", "pattern": "^[A-Za-z0-9:-]{1,128}$", "x-data-class": "security" },
+        "triggerRule": { "type": "string", "enum": ["simulation", "client"], "x-data-class": "security" },
+        "callerKind": {
+          "type": "string",
+          "x-data-class": "security",
+          "enum": ["scenario-engine", "test-runner", "hub-administrator", "hub-user", "ust-support", "unauthenticated"]
+        },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "x-data-class": "security" },
+        "reasonCategory": {
+          "type": "string",
+          "x-data-class": "security",
+          "enum": ["unauthenticated", "caller-kind-not-allowed", "not-hub-administrator", "elevation-required"]
+        },
+        "discardReasonCategory": {
+          "type": "string",
+          "x-data-class": "security",
+          "enum": ["duplicate-of-another-item", "source-record-withdrawn", "source-data-unusable", "no-longer-needed", "other"]
+        },
+        "discardReason": { "type": "string", "minLength": 1, "maxLength": 500, "x-data-class": "security", "description": "Optional free text. Kept only here, never in the run history (DEC-F012-05)." },
+        "elevationRef": { "type": "string", "minLength": 1, "maxLength": 128, "x-data-class": "security" }
+      },
+      "allOf": [
+        { "if": { "properties": { "callerKind": { "const": "unauthenticated" } } }, "then": { "not": { "required": ["userId"] } } },
+        { "if": { "properties": { "action": { "const": "held-aside.discard" } } }, "then": { "required": ["discardReasonCategory", "itemRef", "userId"] } },
+        { "if": { "properties": { "action": { "const": "job.manual-trigger.refused" } } }, "then": { "required": ["reasonCategory"] } }
+      ]
+    },
+    "NotificationIntent": {
+      "type": "object",
+      "additionalProperties": false,
+      "x-data-class": "general-personal",
+      "required": ["jobId", "runId", "recipients", "message"],
+      "properties": {
+        "jobId": { "type": "string", "x-data-class": "general" },
+        "runId": { "type": "string", "format": "uuid", "x-data-class": "general" },
+        "recipients": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": { "type": "string", "minLength": 1, "maxLength": 254, "x-data-class": "general-personal" }
+        },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500, "x-data-class": "general" }
+      }
+    }
+  }
+}

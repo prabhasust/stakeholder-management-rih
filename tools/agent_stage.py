@@ -18,6 +18,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 
 # Prompt steps written by the driver, recognised by the prompt file they cite.
@@ -45,6 +46,15 @@ def stage_of(prompt: str) -> str:
     return "other"
 
 
+def feature_folder() -> str:
+    """The active feature's folder (for example `specs/004-sign-in`), or "" when there is none."""
+    try:
+        with open(os.path.join(".specify", "feature.json")) as handle:
+            return json.load(handle).get("feature_directory", "")
+    except (OSError, ValueError):
+        return ""
+
+
 def later_pass(stage: str) -> str:
     """Rename a review to `rereview:<gate>` when this gate was reviewed before.
 
@@ -54,13 +64,51 @@ def later_pass(stage: str) -> str:
     if not stage.startswith("review:"):
         return stage
     gate = stage.split(":", 1)[1]
-    try:
-        with open(os.path.join(".specify", "feature.json")) as handle:
-            folder = json.load(handle).get("feature_directory", "")
-    except (OSError, ValueError):
-        return stage
+    folder = feature_folder()
     earlier = os.path.join(folder, "reviews", f"{gate}-review.md")
     return f"rereview:{gate}" if folder and os.path.isfile(earlier) else stage
+
+
+# Stages that build the task list. One agent run often does part of a long list and stops to report,
+# so these stages are run again until the list is done or a run makes no progress.
+BUILD_STAGES = ("implement", "revise:pr")
+CONTINUE_NOTE = (" This is a continuation run: earlier tasks are already ticked in tasks.md. Start at the first"
+                 " unticked task and keep going in order. Do not stop to ask whether to continue or to offer to"
+                 " split the work; stop only when every task is ticked or a task is truly blocked.")
+
+
+def task_progress():
+    """(ticked, total) task boxes in the active feature's tasks.md, or None when there is no task list."""
+    try:
+        with open(os.path.join(feature_folder(), "tasks.md")) as handle:
+            boxes = re.findall(r"(?m)^\s*[-*]\s*\[([ xX])\]\s*T\d+", handle.read())
+    except OSError:
+        return None
+    return (sum(1 for box in boxes if box != " "), len(boxes)) if boxes else None
+
+
+def build_until_done(real: str, args: list, prompt: str) -> int:
+    """Run the agent again and again while each run ticks more tasks. Returns the last run's exit code.
+
+    It stops when every task is ticked, when a run ticks nothing (a real blocker, which a person must
+    see), when a run fails, or after SDD_BUILD_MAX_RUNS runs (default 12).
+    """
+    limit = int(os.environ.get("SDD_BUILD_MAX_RUNS", "12") or "12")
+    run = 1
+    while True:
+        before = task_progress()
+        code = subprocess.call([real, *args])
+        after = task_progress()
+        if code != 0 or not before or not after:
+            return code
+        ticked, total = after
+        if ticked >= total or ticked <= before[0] or run >= limit:
+            return code
+        run += 1
+        print(f"[agent_stage] {ticked} of {total} tasks done; starting build run {run}", file=sys.stderr, flush=True)
+        if "-p" in args:      # tell the next run where to pick up, once
+            position = args.index("-p") + 1
+            args = args[:position] + [prompt + CONTINUE_NOTE] + args[position + 1:]
 
 
 def table() -> dict:
@@ -123,6 +171,8 @@ def main() -> int:
     if not real:
         print("[agent_stage] the agent executable was not found (set SDD_AGENT_EXECUTABLE)", file=sys.stderr)
         return 127
+    if stage in BUILD_STAGES and task_progress():
+        return build_until_done(real, args, prompt)
     os.execv(real, [real, *args])
 
 
