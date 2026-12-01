@@ -1,0 +1,24 @@
+gate: G3
+feature: 002-connector-framework-and-mock
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/002-connector-framework-and-mock/cost-model.md
+    sha256: "a327177bb5fc760a4ab79dffe23d8bead64489a9c55d4f0c3905ca089feaea22"
+  - path: specs/002-connector-framework-and-mock/data-model.md
+    sha256: "9a238cc8e872549ecf071da1a0ead276702281579207f7c70658695b258dd0e7"
+  - path: specs/002-connector-framework-and-mock/plan.md
+    sha256: "03b84aa6cf4fb45506d9dfc3cbe1853008b7bc1500c85c4689e2863818407dda"
+  - path: specs/002-connector-framework-and-mock/quickstart.md
+    sha256: "2c8d95def78f955a59db99607d261afd2c3d625145e5f9b92f50824a76542a00"
+  - path: specs/002-connector-framework-and-mock/research.md
+    sha256: "6f67f7e79d07e33204a35a0a6ac2274748bf6909c67b8bb5a6f109e319b36aee"
+  - path: specs/002-connector-framework-and-mock/threat-model.md
+    sha256: "36bc472ad0c0428af8a3cc2f538d0c20fb6226f7c10c34f910259f93a42c1bc3"
+  - path: specs/002-connector-framework-and-mock/contracts/mock-control.openapi.yaml
+    sha256: "1f87cc543ed06738218fd5c98c61b0378acd7510057e141e6981042d06bee04c"
+notes: "Updated during implementation; re-approved at the code gate."
