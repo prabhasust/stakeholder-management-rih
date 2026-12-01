@@ -1,5 +1,7 @@
 // Catalogue and seed reconciliation for FR-008 and FR-014.
 import { readFileSync } from "node:fs";
+import { itemsForTarget } from "./derive-seeds";
+import type { PackItem } from "./types";
 
 /** Reads catalogue system and connector identifiers from the repository catalogue. */
 export function reconcileCatalogueSeeds(cataloguePath: string, seedPaths: readonly string[]): {
@@ -53,9 +55,11 @@ export function reconcileCatalogueSeeds(cataloguePath: string, seedPaths: readon
       if (seed.seedName !== seedName.toLowerCase()) mismatchedTargets.push(seedName);
       if (seed.packId !== pack.packId || seed.packVersion !== pack.packVersion) mismatchedTargets.push(seedName);
       if (seed.targetSysId !== target.systemId || seed.targetConId !== target.connectorId) mismatchedTargets.push(seedName);
-      if (!Array.isArray(seed.records) || seed.records.length !== pack.items.length) mismatchedTargets.push(seedName);
+      // A seed holds only the pack items for its own target (flow runs for SYS-007, the rest for the others).
+      const targetItems = itemsForTarget(target.systemId, pack.items as PackItem[]);
+      if (!Array.isArray(seed.records) || seed.records.length !== targetItems.length) mismatchedTargets.push(seedName);
       if (Array.isArray(seed.records)) {
-        const packIds = new Set(pack.items.map((item) => item.itemId));
+        const packIds = new Set(targetItems.map((item) => item.itemId));
         if (seed.records.some((record) => !record || typeof record.itemId !== "string" || !packIds.has(record.itemId))) {
           mismatchedTargets.push(seedName);
         }

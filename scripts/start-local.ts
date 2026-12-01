@@ -1,4 +1,7 @@
 // Tenant-free local start for FR-012 and SC-003.
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { createFlowsMock } from "../mocks/flows/server";
 import { loadMockControlContract } from "../mocks/shared/contract-loader";
 import { createMockControlServer } from "../mocks/shared/mock-control-server";
 export interface PlaceholderResult {
@@ -36,10 +39,26 @@ export function startLocalPlaceholders(placeholders: Array<{ name: string; run: 
   return allSucceeded;
 }
 
-/** Starts the self-contained loopback mock-control service. */
+const runningServers: Server[] = [];
+
+async function listenOnLoopback(server: Server, port: number): Promise<number> {
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", resolve);
+  });
+  runningServers.push(server);
+  return (server.address() as AddressInfo).port;
+}
+
+/**
+ * Starts the self-contained loopback mocks: the mock-control service and the flows mock (F-012, SIM-MCK-14).
+ * The two share one run manager, so the control API resets and sets faults on flows mock runs.
+ * Port 0 picks a free port, which tests use.
+ */
 export async function startLocalMockSuite(
   contractPath = "specs/002-connector-framework-and-mock/contracts/mock-control.openapi.yaml",
   port = 3000,
+  flowsPort = Number(process.env.FLOWS_MOCK_PORT ?? 3007),
 ): Promise<boolean> {
   try {
     loadMockControlContract(contractPath);
@@ -47,13 +66,26 @@ export async function startLocalMockSuite(
     process.stderr.write("local-start: contract-mismatch result=failure\n");
     return false;
   }
-  const server = createMockControlServer({ port });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(port, "127.0.0.1", resolve);
-  });
-  process.stderr.write(`local-start: mock-control url=http://127.0.0.1:${port} result=ready\n`);
+  try {
+    const flows = createFlowsMock();
+    const controlPort = await listenOnLoopback(createMockControlServer({ port, manager: flows.manager }), port);
+    process.stderr.write(`local-start: mock-control url=http://127.0.0.1:${controlPort} result=ready\n`);
+    const flowsMockPort = await listenOnLoopback(flows.server, flowsPort);
+    process.stderr.write(`local-start: flows-mock url=http://127.0.0.1:${flowsMockPort} result=ready\n`);
+  } catch (error) {
+    process.stderr.write(`local-start: flows-mock result=failure reason=${(error as Error).message}\n`);
+    await stopLocalMockSuite();
+    return false;
+  }
   return true;
+}
+
+/** Closes every mock the last start opened. Tests call it; the start command runs until it is stopped. */
+export async function stopLocalMockSuite(): Promise<void> {
+  for (const server of runningServers.splice(0)) {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
 }
 
 if (process.argv[1]?.endsWith("start-local.ts")) {

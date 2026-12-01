@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:srih:f012:flows-seed:1.0.0",
+  "title": "Flows mock seed (sys-007.json), built by script from content type 26",
+  "description": "Extends the F-003 mock seed shape (specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json). SYN-SEED-01 to SYN-SEED-05, SYN-CHK-15, SYN-CHK-19, section 9.6. faultFixtures are kept out of records so volume counts exclude them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["seedName", "marker", "packId", "packVersion", "targetSysId", "targetConId", "flows", "records", "faultFixtures"],
+  "properties": {
+    "seedName": { "const": "sys-007", "x-data-class": "general" },
+    "marker": { "const": "SIMULATED DATA", "x-data-class": "general" },
+    "packId": { "type": "string", "maxLength": 128, "x-data-class": "general" },
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "x-data-class": "general" },
+    "targetSysId": { "const": "SYS-007", "x-data-class": "general" },
+    "targetConId": { "const": "CON-09", "x-data-class": "general" },
+    "flows": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["flowName", "manualTriggerName", "recurrenceTriggerName"],
+        "properties": {
+          "flowName": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,64}$", "x-data-class": "general" },
+          "manualTriggerName": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$", "x-data-class": "general" },
+          "recurrenceTriggerName": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$", "x-data-class": "general" }
+        }
+      }
+    },
+    "records": {
+      "type": "array",
+      "minItems": 3,
+      "items": { "$ref": "#/$defs/FlowRunItem" }
+    },
+    "faultFixtures": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fixtureId", "faultKind", "mockSeedForm"],
+        "properties": {
+          "fixtureId": { "type": "string", "enum": ["FAULT-SYS-007-DUPLICATE", "FAULT-SYS-007-MALFORMED"], "x-data-class": "general" },
+          "faultKind": { "type": "string", "enum": ["duplicate", "malformed"], "x-data-class": "general" },
+          "duplicateOf": { "type": "string", "pattern": "^FLOW-RUN-[0-9]{3}$", "x-data-class": "general" },
+          "mockSeedForm": { "type": "object", "x-data-class": "general" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "FlowRunForm": {
+      "description": "The copied FlowRun shape of contracts/power-automate-flows.openapi.yaml, with times replaced by offsets from T.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["flowName", "name", "status", "triggerName", "clientTrackingId"],
+      "properties": {
+        "flowName": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,64}$", "x-data-class": "general" },
+        "name": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,64}$", "x-data-class": "general" },
+        "status": { "type": "string", "enum": ["Running", "Succeeded", "Failed", "Cancelled"], "x-data-class": "general" },
+        "triggerName": { "type": "string", "maxLength": 64, "x-data-class": "general" },
+        "clientTrackingId": { "type": "string", "maxLength": 128, "x-data-class": "general" },
+        "attemptCount": { "type": "integer", "minimum": 1, "maximum": 5, "x-data-class": "general" }
+      }
+    },
+    "FlowRunItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "kind", "scope", "sensitivity", "responsiblePersonId", "permittedViewers", "accessPlant", "dataClass", "startOffsetMinutes", "realInterfaceForm", "mockSeedForm", "rebasingRuleId", "simulatedMarking"],
+      "properties": {
+        "itemId": { "type": "string", "pattern": "^FLOW-RUN-[0-9]{3}$", "x-data-class": "general" },
+        "kind": { "const": "flow-run", "x-data-class": "general" },
+        "scope": { "const": "flows:general", "x-data-class": "security" },
+        "sensitivity": { "const": "general", "x-data-class": "security" },
+        "responsiblePersonId": { "type": "string", "pattern": "^MOCK-[A-Z-]+-PERSONA$", "x-data-class": "security" },
+        "permittedViewers": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^MOCK-[A-Z-]+-PERSONA$", "x-data-class": "security" }
+        },
+        "accessPlant": { "type": "boolean", "x-data-class": "security" },
+        "dataClass": { "const": "general", "x-data-class": "general" },
+        "startOffsetMinutes": { "type": "integer", "minimum": -43200, "maximum": 43200, "x-data-class": "general" },
+        "endOffsetMinutes": { "type": "integer", "minimum": -43200, "maximum": 43200, "x-data-class": "general" },
+        "realInterfaceForm": { "$ref": "#/$defs/FlowRunForm" },
+        "mockSeedForm": { "$ref": "#/$defs/FlowRunForm" },
+        "rebasingRuleId": { "type": "string", "maxLength": 64, "x-data-class": "general" },
+        "simulatedMarking": { "const": true, "x-data-class": "general" }
+      }
+    }
+  }
+}
