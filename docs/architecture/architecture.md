@@ -4,7 +4,7 @@
 
 ## 1. Goals and scope
 
-F-001 establishes a repository foundation. F-002 adds shared connector behavior and a test-only local mock suite. It creates no product business record, external integration, cloud resource or shared mock host. F-003 adds the synthetic pack and seeds. **Proposal (F-012, plan gate):** F-012 adds the background service, its job-control interface, the flow connector CON-09 and the flows mock, run locally in simulated mode only (section "F-012 background service").
+F-001 establishes a repository foundation. F-002 adds shared connector behavior and a test-only local mock suite. F-003 adds a build-time synthetic pack generator and mock seeds. **Proposal (F-048, G3):** F-048 grows the pack to the SDS §9.1 Local size, adds name screening against an office-holder list, and adds a reconciliation against one table of required values. **Proposal (F-012, plan gate):** F-012 adds the background service, its job-control interface, the flow connector CON-09 and the flows mock, run locally in simulated mode only (section "F-012 background service"). None of these creates a product business record, external integration, cloud resource or shared mock host.
 
 ## 2. Repository layout
 
@@ -40,6 +40,7 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `contracts` | Repository only | Declarative |
 | `infra` | Repository only | Declarative |
 | `data` | Repository or local test execution | Synthetic data only |
+| `data/synthetic` generator with a supplied office-holder list (F-048, proposed) | The data designer's own machine only; list in memory only | Never in the pipeline or a shared or hosted environment; location rule is decision DEC-05, option A (an Australian machine only, review-only), 2026-12-01 |
 | `tests` | Developer workstation or CI runner | Test code |
 
 **Proposal:** No component is deployed and no Azure region is used.
@@ -195,6 +196,145 @@ Pack generator -> Fictional-range checker: find recorded ACMA range
 Fictional-range checker --> Pack generator: no approved range
 Pack generator --> Maintainer: omit phone and mark incomplete
 ```
+
+## F-048 Local pack, name screening and reconciliation (proposal for G3)
+
+**Source:** F-048 spec (G2-approved) and plan. F-048 extends the F-003 generator in place and adds no deployable
+container, runtime call, package or loader. It changes three things: the pack contract becomes v2.0.0
+(ADR-F048-01); each seed holds only the items routed to its mock, plus 2 fault fixtures (ADR-F048-02); and
+names are screened against an office-holder list (ADR-F048-04).
+
+```text
+                         repository (committed inputs)
++-------------------+   config, cast plan, name lists,    +--------------------------+
+| Synthetic-data    | -- phrase banks, plant content ----> | Pack generator           |
+| maintainer / CI   |                                      | data/synthetic           |
++-------------------+   test list + probes (tests/        |  +--------------------+  |
+                        fixtures/name-screening) -------> |  | Name screening     |  |
+                                                           |  +--------------------+  |
++-------------------+   supplied list, IN MEMORY ONLY      |                          |
+| Data designer's   | ===================================> | (refused in pipeline and |
+| own machine       |   (file outside any git checkout)    |  inside any checkout)    |
++-------------------+                                      +-----+--------------+-----+
+        ^                                                        |              |
+        | supplied-list outputs (counts, date, identifier)       | test list    |
+        +--------------- outside any checkout <------------------+ outputs      |
+                                                                 v              |
+                                      +---------------------------------+      |
+                                      | data/synthetic/generated        |      |
+                                      | pack.json, plants.json,         |      |
+                                      | name-screen-report.md           |      |
+                                      | data/synthetic/seeds (24)       |      |
+                                      +----------+----------------------+      |
+                                                 |                             |
+        table of required values --------------> | Reconciliation              |
+        (data/synthetic/reconciliation)          v                             |
+                                      +---------------------------------+      |
+                                      | pass / fail per value           |      |
+                                      +---------------------------------+      |
+                                                 seeds                         |
+                                                   v                           |
+                                      +---------------------------------+      |
+                                      | F-002 mock suite, loopback,     | <----+
+                                      | one isolated run per seed       |  start-local --smoke
+                                      +---------------------------------+
+```
+
+**Trust boundaries:**
+
+- B1: repository → generator.
+- B2: the person's machine → generator. This boundary carries real names, which stay in memory and are never written or printed.
+- B3: generator → repository, test list only.
+- B4: generator → supplied-list output folder, outside any checkout.
+- B5: seeds → F-002 mock suite on loopback.
+- B6: build-time writer (WVR-002) → static content files.
+
+**F-048 data flows**
+
+1. The generator reads the committed inputs. It reads the test list, or a supplied list held only in memory.
+2. Each person's candidates (probes first, then a seeded random stream) are screened. Matching is exact, then
+   partial forms 1 to 4, then collision, against every list entry whatever its organisation. Rejected
+   candidates are regenerated, and look-alike pairs are regenerated together.
+3. Interactions, links, commitments, source items and plants are built from the generation plan. Every item carries its scope, sensitivity, viewers and `seedTargets`.
+4. Seeds are derived per mock from `seedTargets`, with 2 fault fixtures each.
+5. Everything is checked in memory. Only then are the pack, plants, name-screen report and seeds written. The committed build (`--output data/synthetic/generated`) writes seeds and the answer key to their usual folders; any other build, including every supplied-list build, keeps all its files under its own output folder (for a supplied list, outside any checkout), and the supplied-list report holds counts only.
+6. The reconciliation reads only the table of required values and the built pack and seeds. It prints pass or fail per value.
+7. `start-local --smoke` loads every seed through the F-002 run manager, on loopback only.
+
+**F-048 text sequence 1: normal build with the test list**
+
+```text
+Maintainer -> Generator: npm run generate
+Generator -> List reader: read test list (marker line required)
+List reader --> Generator: entries (organisation ignored for matching)
+loop each person in cast plan
+  Generator -> Screening: candidate (probe or seeded draw)
+  Screening --> Generator: rejected (exact | partial n | collision) or accepted
+  Generator -> Generator: record rejection; next candidate; pair-regenerate look-alikes
+end
+Generator -> Generator: build interactions, links, commitments, plants; route seeds
+Generator -> Generator: pack checks in memory (placement, screening coverage, structure)
+Generator --> Repository: pack.json, plants.json, name-screen-report.md, 24 seeds
+Generator --> Maintainer: exit 0; "list: test list; not cleared for a client showcase"
+```
+
+**F-048 text sequence 2: screening failure path**
+
+```text
+Generator -> Screening: candidate 25 for GOV-0nn
+Screening --> Generator: rejected
+Generator --> Maintainer: exit 1 "person-could-not-be-named GOV-0nn"
+Generator -X Repository: nothing written; previous outputs unchanged
+```
+
+**F-048 text sequence 3: supplied list and its refusals**
+
+```text
+Data designer -> Generator: --office-holder-list <file> --list-date <date> --output <folder>
+Generator -> Guard: pipeline variables set?
+Guard --> Generator: yes -> exit 1 "supplied-list-in-pipeline" (file never opened)
+Generator -> Guard: file or output inside a git checkout? (symbolic links resolved to the real path first)
+Guard --> Generator: yes -> exit 1 "supplied-list-inside-checkout" / "output-inside-checkout"
+Generator -> List reader: read once into memory
+List reader --> Generator: missing | unreadable | empty | bad line n -> exit 1 code (+ line n), no content, no fallback
+List reader --> Generator: entries
+Generator -> Screening: as sequence 1 (rejections kept in memory only)
+Generator --> Output folder: pack (listKind "supplied list", date, identifier), counts-only report with one total of rejections, seeds
+Generator --> Data designer: exit 0; no name printed
+Alternative: list date older than the age the designer sets -> warning "supplied-list-old <date> age-days <n>" (date and age, no name); the build goes on
+Alternative: any unexpected error -> "unexpected-error" with no message or stack; nothing written
+```
+
+**F-048 text sequence 4: reconciliation and its failure path**
+
+```text
+Test lead / CI -> Reconciliation: npm run reconcile
+Reconciliation -> Table: read required values (only source of targets)
+Reconciliation -> Pack and seeds: count volumes, shares, shapes, plants; place plants; compare seed versions
+Reconciliation --> CI: every value pass -> exit 0
+Alternative failure:
+Reconciliation --> CI: "<valueId> fail required <target or range> found <n> - <reason>" for each failing value; exit 1
+Alternative seed mismatch:
+Reconciliation --> CI: "CHECK-SEED-VERSION fail ... - sys-0nn has <version>" (seed packVersion differs from pack); exit 1
+```
+
+**F-048 text sequence 5: local smoke start and its failure path**
+
+```text
+Developer / CI -> start-local --smoke: one command, no tenant
+start-local -> Mock-control API: listen on a free loopback port
+start-local -> Run manager: create one run per seed (24)
+Run manager -> Seed loader: load seed; start-local checks seed packVersion equals pack
+Run manager --> start-local: ready
+start-local --> Developer / CI: "smoke seeds=24 elapsedMs=<n> result=success"; exit 0
+Alternative failure:
+Run manager --> start-local: seed refused, contract mismatch or version mismatch
+start-local --> Developer / CI: "result=failure" naming the seed; exit 1
+```
+
+## 6. Rollback
+
+Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, data migration or shared-host impact. Generated files are repository artifacts and mock run state is discarded with the process. Reverting F-048 restores the F-003 1.0.0 pack, its seeds and the screening stub. A supplied-list build leaves nothing in the repository.
 
 ## F-012 background service
 
@@ -370,6 +510,8 @@ Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, da
 | `specs/003-synthetic-data-pack-and/plan.md` | F-003 G3 draft | `33bc95aae696` |
 | `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
 | `governance/standards/README.md` | 2.7.0 | `c5791a4bd9b4` |
+| `specs/048-local-data-pack-at/spec.md` | Plan feedback 1 | `f53cef76efd6` |
+| `specs/048-local-data-pack-at/plan.md` | G3 draft, after plan feedback 1 | `b6d74cde11a7` |
 | `specs/012-background-service-and-scheduled/spec.md` | G2-approved | `c5c7fc6d6cfa` |
 | `specs/012-background-service-and-scheduled/plan.md` | G3 draft | see G3 pack |
 

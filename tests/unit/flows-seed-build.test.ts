@@ -17,7 +17,9 @@ describe("flows seed build", () => {
     expect(seedText).toBeDefined();
     const seed = JSON.parse(seedText as string) as MockSeed;
     expect(seed.packVersion).toBe(built.pack.packVersion);
-    expect(seed.packVersion).toBe("1.1.0");
+    // The version the pack configuration names, not a number fixed here.
+    const config = JSON.parse(readFileSync(options.configPath, "utf8")) as { packVersion: string };
+    expect(seed.packVersion).toBe(config.packVersion);
   });
 
   it("matches the committed seed exactly, so a hand edit has a different hash from a rebuild", () => {

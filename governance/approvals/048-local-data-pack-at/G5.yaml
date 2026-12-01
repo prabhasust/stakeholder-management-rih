@@ -1,0 +1,14 @@
+gate: G5
+feature: 048-local-data-pack-at
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: code-owner
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/048-local-data-pack-at/tasks.md
+    sha256: "9de2b8d1f69a2d228b0e4c4d9b562d86c002417e2f229284a0d6bf5aafeac592"
+  - path: governance/packs/048-local-data-pack-at/G5-pack.md
+    sha256: "f97884603569faf5ceeb580756be6e1351eed52d1abf3c70f150a014ee4dfc96"
+notes: "Approved, including plan.md, quickstart.md and contracts/generator-cli.md as updated by T078. Lint and type check exit 0 and 295 tests pass, run by the coordinator. Decided: interactionType is a fact of an interaction, not answer-key data, so the narrowed isolation test stands; a year-end rate of zero is accepted as meeting the dip rule. T078, T086 and T087 stay unticked: the quickstart commands as typed were not run by the build agent; their behaviour is covered by passing tests; the machine has 10 CPUs. Follow-ups for F-036: the name-screen report prints the replacement for a regenerated pair member and says that regenerated includes pair partners; the honorific and short-name lists move out of tests/fixtures; the oneOf in required-values.schema.json is corrected by change request; a person reads the invented names and the pending writing-audit entries before any client sees the pack."

@@ -3,6 +3,8 @@
 export interface SafetyValidationInput {
   items?: readonly unknown[];
   syntheticPersons?: readonly unknown[];
+  // Other output text, such as plants.json, the name-screen report and the fault fixtures (F-048).
+  texts?: readonly string[];
 }
 
 export interface SafetyValidationResult {

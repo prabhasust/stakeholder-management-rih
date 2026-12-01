@@ -31,9 +31,8 @@ export interface MockSeed {
   targetConId: string;
   records: MockSeedItem[];
   questionSet?: unknown[];
-  /** The flows seed (SYS-007) only: the flows the mock knows and the two fault fixtures, kept out of records. */
+  /** The flows seed (SYS-007) only: the flows the mock knows. Its fault fixtures sit in records like every seed's. */
   flows?: Array<{ flowName: string; manualTriggerName: string; recurrenceTriggerName: string }>;
-  faultFixtures?: Array<Record<string, unknown>>;
 }
 
 /** Creates access metadata for one seed item. */

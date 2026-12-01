@@ -1,0 +1,16 @@
+{
+  "marker": "STATIC CONTENT - written by the build-time coding agent for F-048, pending review (writing audit). Invented names. The first candidates for a few people, in the order the candidate stream uses them (ADR-F048-04).",
+  "probes": {
+    "GOV-001": ["Cecily Faraday"],
+    "GOV-003": ["Quill Perrin"],
+    "GOV-018": ["Quentin Perrin"],
+    "GOV-004": ["Quinn Marlow"],
+    "GOV-007": ["Varga Odette"],
+    "GOV-012": ["Tobias Alan Renner"],
+    "GOV-015": ["Bill Ashgrove"],
+    "GOV-021": ["Marta Teague"],
+    "GOV-024": ["Quinn Marlow", "Lucian Pryce"],
+    "GOV-026": ["Cecily Faraday"],
+    "EVO-003": ["Odette Varga"]
+  }
+}

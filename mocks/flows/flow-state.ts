@@ -25,28 +25,35 @@ export interface StoredFlowRun {
 /** The parts of a flows seed (`sys-007.json`) the mock reads. */
 export interface FlowsSeedShape {
   flows?: FlowDefinition[];
-  records?: ReadonlyArray<{
-    startOffsetMinutes?: number;
-    endOffsetMinutes?: number;
-    permittedViewers: string[];
-    mockSeedForm: {
-      flowName: string;
-      name: string;
-      status: StoredRunStatus;
-      triggerName: string;
-      clientTrackingId: string;
-    };
-  }>;
-  faultFixtures?: ReadonlyArray<{ faultKind: string; mockSeedForm: Record<string, unknown> }>;
+  records?: ReadonlyArray<SeedRecord>;
 }
+
+// A record is a flow run, or one of the seed's two fault fixtures (`faultFixtureId` is set), as in every seed.
+interface SeedRecord {
+  startOffsetMinutes?: number;
+  endOffsetMinutes?: number;
+  permittedViewers: string[];
+  mockSeedForm: Record<string, unknown> & {
+    flowName?: string;
+    name?: string;
+    status?: StoredRunStatus;
+    triggerName?: string;
+    clientTrackingId?: string;
+    faultFixtureId?: string;
+    fault?: string;
+  };
+}
+
+const isFaultFixture = (record: SeedRecord): boolean => record.mockSeedForm.faultFixtureId !== undefined;
 
 export class FlowState {
   private readonly runs: StoredFlowRun[] = [];
   private startedCount = 0;
 
   public constructor(private readonly seed: FlowsSeedShape, anchor: Date) {
-    for (const record of this.seed.records ?? []) {
-      const form = record.mockSeedForm;
+    // The fault fixtures are not runs: they are used only when a fault asks for them.
+    for (const record of (this.seed.records ?? []).filter((candidate) => !isFaultFixture(candidate))) {
+      const form = record.mockSeedForm as Required<Pick<SeedRecord["mockSeedForm"], "flowName" | "name" | "status" | "triggerName" | "clientTrackingId">>;
       this.runs.push({
         flowName: form.flowName,
         name: form.name,
@@ -70,7 +77,7 @@ export class FlowState {
 
   /** The malformed fault fixture, which the `bad_data` fault returns in place of a real run. */
   public malformedFixture(): Record<string, unknown> {
-    return this.seed.faultFixtures?.find((fixture) => fixture.faultKind === "malformed")?.mockSeedForm
+    return this.seed.records?.find((record) => isFaultFixture(record) && record.mockSeedForm.fault === "malformed")?.mockSeedForm
       ?? { unexpected: "shape" };
   }
 
