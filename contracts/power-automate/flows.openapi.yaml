@@ -1,0 +1,229 @@
+openapi: 3.1.0
+info:
+  title: Power Automate flow runs - the part CON-09 uses (copied interface)
+  version: 1.0.0
+  x-copies-real-interface: "Power Automate management interface, api-version 2016-11-01"
+  description: >
+    F-012, FR-011, FR-015. The one contract file read by both the CON-09 connector and the flows
+    mock (SIM-MCK-01, API-03). ASSUMPTION (named decision DEC-F012-03): the addresses, field names,
+    paging (nextLink) and error body below are written from the agent's knowledge of the
+    documented Power Automate management interface and must be confirmed by the architect against
+    current Microsoft documentation before G3 approval (SIM-M365-01, CF-19). What the mock leaves
+    out is listed in mock-specifications/flows-mock.md (SIM-M365-05).
+    Only class general may be sent or returned (SYS-007 data_classes). The mock records every
+    field name it receives (SIM-MCK-10) and refuses any field this contract does not declare.
+    Rate limit: the platform request limit is DEC-F012-01 (A-07); CON-09 keeps to 50% of it
+    (NFR-PERF-10). Above the limit the target replies 429 with Retry-After; the flows mock's
+    throttled fault does the same with Retry-After 30 (F-002 fault modes).
+servers:
+  - url: https://api.flow.microsoft.com
+    description: Sandbox (Evo-Sim) and live. Address is the setting CON09_BASE_URL.
+  - url: http://127.0.0.1:3007
+    description: Flows mock, simulated mode (setting FLOWS_MOCK_PORT).
+security:
+  - bearer: []
+paths:
+  /providers/Microsoft.ProcessSimple/environments/{environmentName}/flows/{flowName}/triggers/{triggerName}/run:
+    parameters:
+      - $ref: "#/components/parameters/EnvironmentName"
+      - $ref: "#/components/parameters/FlowName"
+      - $ref: "#/components/parameters/TriggerName"
+      - $ref: "#/components/parameters/ApiVersion"
+      - $ref: "#/components/parameters/ClientRequestId"
+      - $ref: "#/components/parameters/ClientTrackingId"
+    post:
+      operationId: runFlowTrigger
+      summary: Start a flow by name (manual trigger), or send a manual tick (Recurrence trigger)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TriggerRunRequest" }
+      responses:
+        "202":
+          description: Run accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FlowRun" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "502": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /providers/Microsoft.ProcessSimple/environments/{environmentName}/flows/{flowName}/runs:
+    parameters:
+      - $ref: "#/components/parameters/EnvironmentName"
+      - $ref: "#/components/parameters/FlowName"
+      - $ref: "#/components/parameters/ApiVersion"
+      - $ref: "#/components/parameters/ClientRequestId"
+    get:
+      operationId: listFlowRuns
+      summary: List a flow's runs, newest first
+      parameters:
+        - name: $top
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 50, default: 50, x-data-class: general }
+        - name: $skiptoken
+          in: query
+          required: false
+          schema: { type: string, maxLength: 512, x-data-class: general }
+      responses:
+        "200":
+          description: One page of runs
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FlowRunPage" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "502": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /providers/Microsoft.ProcessSimple/environments/{environmentName}/flows/{flowName}/runs/{runName}:
+    parameters:
+      - $ref: "#/components/parameters/EnvironmentName"
+      - $ref: "#/components/parameters/FlowName"
+      - $ref: "#/components/parameters/ApiVersion"
+      - $ref: "#/components/parameters/ClientRequestId"
+      - name: runName
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9-]{1,64}$", x-data-class: general }
+    get:
+      operationId: getFlowRun
+      summary: Read one run's status
+      responses:
+        "200":
+          description: The run
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FlowRun" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "502": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: >
+        Sandbox and live: token for the background service's managed identity (acts as the
+        service, SYS-007). Simulated: mock token (MOCK-TOKEN- prefix) for persona
+        MOCK-BACKGROUND-SERVICE-PERSONA, read from the local secret store that stands in for the
+        key vault (SIM-MCK-04). The flows mock refuses any other token with 401 (SIM-M365-04).
+  parameters:
+    EnvironmentName:
+      name: environmentName
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[A-Za-z0-9-]{1,64}$", x-data-class: general }
+    FlowName:
+      name: flowName
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[A-Za-z0-9-]{1,64}$", x-data-class: general }
+    TriggerName:
+      name: triggerName
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$", x-data-class: general }
+    ApiVersion:
+      name: api-version
+      in: query
+      required: true
+      schema: { type: string, enum: ["2016-11-01"], x-data-class: general }
+    ClientRequestId:
+      name: x-ms-client-request-id
+      in: header
+      required: true
+      description: The job's request identifier (UUID v4); the mock records it in its request log (SIM-MCK-12, IT-47).
+      schema: { type: string, format: uuid, x-data-class: general }
+    ClientTrackingId:
+      name: x-ms-client-tracking-id
+      in: header
+      required: true
+      description: The work item's idempotency key; used to find an earlier run before re-sending a start (research R-10).
+      schema: { type: string, minLength: 1, maxLength: 128, x-data-class: general }
+  responses:
+    Error:
+      description: Error body of the copied interface
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorBody" }
+    Throttled:
+      description: Too many requests
+      headers:
+        Retry-After:
+          required: true
+          schema: { type: integer, minimum: 1, x-data-class: general }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorBody" }
+  schemas:
+    TriggerRunRequest:
+      type: object
+      additionalProperties: false
+      description: CON-09 sends no business content to a flow in F-012. Any field not declared here is dropped by the connector and refused by the mock.
+      properties: {}
+    FlowRun:
+      type: object
+      additionalProperties: false
+      required: [name, properties]
+      properties:
+        name: { type: string, pattern: "^[A-Za-z0-9-]{1,64}$", x-data-class: general }
+        properties:
+          type: object
+          additionalProperties: false
+          required: [status, startTime, trigger, correlation]
+          properties:
+            status: { type: string, enum: [Running, Succeeded, Failed, Cancelled], x-data-class: general }
+            startTime: { type: string, format: date-time, x-data-class: general }
+            endTime: { type: string, format: date-time, x-data-class: general }
+            trigger:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 64, x-data-class: general }
+            correlation:
+              type: object
+              additionalProperties: false
+              required: [clientTrackingId]
+              properties:
+                clientTrackingId: { type: string, maxLength: 128, x-data-class: general }
+    FlowRunPage:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        value:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/FlowRun" }
+        nextLink:
+          type: string
+          format: uri
+          maxLength: 1024
+          x-data-class: general
+          description: >
+            CON-09 follows it only when its origin (scheme, host and port) equals CON09_BASE_URL;
+            any other origin is treated as bad_data and the credential is not sent (threat T-20).
+    ErrorBody:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code: { type: string, maxLength: 128, x-data-class: general }
+            message: { type: string, maxLength: 512, x-data-class: general }
