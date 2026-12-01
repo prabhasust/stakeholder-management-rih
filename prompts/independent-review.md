@@ -53,6 +53,10 @@ fail if the behaviour were missing; a test of one or two trivial assertions does
   break a requirement, weaken a control or guardrail, or leave undecided something a person must
   decide. A gap in documentation that does not change what gets built is **worth fixing**, not
   blocking. Say which is which; the person decides whether another round is worth it.
+- A question answered with its recommended default and marked `(assumed - pending review)` is not
+  blocking just because a person has not confirmed it yet: the person confirms it by approving the
+  gate. List the assumed defaults in one short table for the approver. Raise one as blocking only
+  if the default contradicts an approved source, weakens a control or guardrail, or adds scope.
 - If you find nothing, say so plainly. Do not invent findings.
 - The approval record for the gate you are reviewing does not exist yet: a person writes it by approving after reading your review. Its absence is never a finding and never a reason to stop. Do not run the gate check for the gate under review (spec = G2, plan = G3, tasks = G4, pr = G5, constitution = G1); check only the gates before it.
 - Human-owned files (`AGENTS.md`, `governance/**`, `prompts/**`, `.github/**`) may differ from the branch's starting point because a person updated them during the run. Raise one only if the run itself changed it, which means it differs from BOTH the commit the run started from (`git diff "$SDD_BASE_REF" -- <file>`) AND the base branch as it is now (`git diff "$SDD_BASE_BRANCH" -- <file>`; the base branch is not always `main`). A file that differs only from the base branch has not been touched by the run: the base branch moved on after the run started, and the merge will take the base branch's version. That is not a finding.

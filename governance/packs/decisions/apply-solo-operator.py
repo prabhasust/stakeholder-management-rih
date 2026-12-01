@@ -71,12 +71,17 @@ DRIVER_FOLDERS = ["workflows", "prompts"]
 # Which model and effort each stage runs on (read by tools/agent_stage.py). A stage that is not
 # named uses `default`. Change these before running if you want a different split.
 STAGE_MODELS = ",".join([
-    "default=claude-opus-5-5:medium",      # constitution, specify, clarify, plan, checklist, analyze, converge, reviews
-    "tasks=claude-sonnet-5-5:medium",
-    "implement=claude-sonnet-5-5:medium",
-    "fix=claude-sonnet-5-5:medium",        # repairing a failed test run is implementation work
-    "revise:pr=claude-sonnet-5-5:medium",  # so is applying your feedback at the code gate
+    "default=claude-sonnet-5-5:medium",    # everything not named below: clarify, checklist, tasks, implement,
+                                           # converge, test fixes, every review and every revision
+    "specify=claude-opus-5-5:medium",      # the three stages that decide what gets built stay on Opus
+    "plan=claude-opus-5-5:medium",
+    "analyze=claude-opus-5-5:medium",
+    "constitution=claude-opus-5-5:medium",
 ])
+# Stages a lower-risk feature does not run, and the risk levels (from features.yml) that counts for.
+# A high-risk feature runs every stage. Set SKIP_STAGES to "" to run every stage for every feature.
+SKIP_STAGES = "clarify,checklist,checklist-resolve"
+SKIP_FOR_RISK = "low,medium"
 AGENT_ENV = Path("agent.env")
 
 
@@ -107,9 +112,14 @@ def main():
         shutil.copytree(ORCHESTRATOR / folder, folder, dirs_exist_ok=True)
     print("3. updated the build driver (tools/, workflows/, prompts/)")
 
-    kept = [line for line in AGENT_ENV.read_text().splitlines() if not line.startswith("SDD_STAGE_MODELS=")]
-    AGENT_ENV.write_text("\n".join(kept).rstrip("\n") + "\nSDD_STAGE_MODELS=" + STAGE_MODELS + "\n")
+    ours = ("SDD_STAGE_MODELS=", "SDD_SKIP_STAGES=", "SDD_SKIP_FOR_RISK=")
+    kept = [line for line in AGENT_ENV.read_text().splitlines() if not line.startswith(ours)]
+    kept.append("SDD_STAGE_MODELS=" + STAGE_MODELS)
+    if SKIP_STAGES:
+        kept += ["SDD_SKIP_STAGES=" + SKIP_STAGES, "SDD_SKIP_FOR_RISK=" + SKIP_FOR_RISK]
+    AGENT_ENV.write_text("\n".join(kept).rstrip("\n") + "\n")
     print("   agent.env: model and effort per stage set (SDD_STAGE_MODELS)")
+    print(f"   agent.env: {SKIP_STAGES or 'no stage'} skipped for {SKIP_FOR_RISK} risk features")
 
     WAIVER.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(WAIVER_DRAFT, WAIVER)

@@ -22,8 +22,12 @@ Do not report that you ran the check. Just make the work pass it.
   AI, the AI flag is Yes and names the assessment it triggers.
 - **Facts and assumptions are separate.** A baseline rule is a requirement with its source. An
   assumption is only something no approved source decides.
-- **Open questions are questions.** Each one a person must decide is in `clarifications-pending.md`
-  with options and a recommended default. None is written into the spec as if decided.
+- **Open questions carry a default.** Each one is in `clarifications-pending.md` with options and
+  a recommended default. Apply the default and mark it `(assumed - pending review)`, as step 3 of
+  `prompts/clarify-headless.md` describes. Leave a `[NEEDS CLARIFICATION]` marker only in the
+  cases that step lists. An assumed default is never presented as a person's decision.
+- **The pack matches the files.** The gate pack's hashes, marker counts and question list are
+  those of the files as you leave them.
 - **Decisions already made are applied.** Check the baseline manifest's "Decisions for this build".
 
 ## Plan and checklist

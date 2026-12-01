@@ -81,6 +81,12 @@ def main() -> int:
     args = sys.argv[1:]
     prompt = args[args.index("-p") + 1] if "-p" in args and args.index("-p") + 1 < len(args) else ""
     stage = stage_of(prompt)
+    # The driver sets SDD_SKIP_STAGES for a lower-risk feature (see child_env in sdd.py). A skipped
+    # stage ends at once and successfully, so the workflow moves on without an agent run.
+    skipped = [name.strip() for name in os.environ.get("SDD_SKIP_STAGES", "").split(",") if name.strip()]
+    if stage in skipped:
+        print(f"[agent_stage] stage={stage} skipped (not run for this feature's risk level)", file=sys.stderr, flush=True)
+        return 0
     choice = choose(stage, table())
     if choice:
         model, effort = choice

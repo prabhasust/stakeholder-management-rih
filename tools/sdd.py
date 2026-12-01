@@ -322,7 +322,26 @@ def child_env(fid, s) -> dict:
         if not env["SDD_AGENT_EXECUTABLE"]:
             env.pop("SDD_AGENT_EXECUTABLE")
         env["SPECKIT_INTEGRATION_CLAUDE_EXECUTABLE"] = str(ROOT / "tools" / "agent_stage.py")
+    # agent.env may name stages that lower-risk features do not run (SDD_SKIP_STAGES) and the risk
+    # levels that counts for (SDD_SKIP_FOR_RISK). The wrapper skips a stage only when the variable
+    # reaches it, so it is removed here for every feature whose risk is not on the list.
+    if env.get("SDD_SKIP_STAGES") and feature_risk(fid) not in csv_list(env.get("SDD_SKIP_FOR_RISK", "")):
+        env.pop("SDD_SKIP_STAGES")
     return env
+
+
+def csv_list(text: str) -> list:
+    return [item.strip() for item in text.split(",") if item.strip()]
+
+
+def feature_risk(fid) -> str:
+    """The risk level of a feature in the backlog; empty for the constitution and replanning runs."""
+    if is_pseudo(fid):
+        return ""
+    try:
+        return load_manifest()[1].get(fid, {}).get("risk", "")
+    except (Exception, SystemExit):
+        return ""      # if the backlog cannot be read, skip nothing
 
 
 # --------------------------------------------------------------------------- review packs
