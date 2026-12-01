@@ -1,0 +1,1 @@
+Approved, including plan.md, data-model.md and test-strategy.md as changed by tasks feedback 1. The refusal reason by caller kind is confirmed as in T050. Condition: no business job uses hold-aside until DEC-F012-02 closes.

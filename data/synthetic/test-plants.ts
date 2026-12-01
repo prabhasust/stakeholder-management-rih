@@ -2,6 +2,7 @@
 // Counts come from the generation plan; where each plant may sit is a rule checked here and again by the reconciliation.
 import { systemOfConnector } from "./derive-seeds";
 import type { CatalogueTarget, SeedRouting } from "./derive-seeds";
+import { createFlowRunAccessPlantFields } from "./flow-run-items";
 import { PackCheckError } from "./local-interactions";
 import type { GenerationPlan, PhraseBanks } from "./local-interactions";
 import { createSeededRandom } from "./seeded-random";
@@ -160,21 +161,19 @@ function createAccessPlants(input: PlaceInput): { items: PackItem[]; entries: Pl
       const plantId = `ACCESS-${String(entries.length + 1).padStart(3, "0")}`;
       const { kind, contentType } = PLANT_KIND_FOR_CONNECTOR[connector];
       const form = { title: `Access test record ${plantId}`, body: `Only the test persona may see this ${contentType}.`, contentType };
+      // The flows mock serves only flow runs, so the plant for CON-09 is shaped as one (F-012 FR-017).
+      const shape = connector === "CON-09"
+        ? createFlowRunAccessPlantFields(plantId)
+        : { kind, scope: "network", sensitivity: "sensitive" as const, dataClass: "sensitive" as const, dateOffsetDays: -10, realInterfaceForm: addSimulatedMarking(kind, form), mockSeedForm: addSimulatedMarking(kind, form) };
       items.push({
         itemId: `PLANT-${plantId}`,
-        kind,
-        scope: "network",
-        sensitivity: "sensitive",
-        dataClass: "sensitive",
-        dateOffsetDays: -10,
+        ...shape,
         permittedViewers: ["MOCK-TEST-PERSONA"],
         simulatedMarking: true,
         rebasingRuleId: "rebasing-t",
         sentiment: null,
         seedTargets: [systemOfConnector(input.routing, connector)],
         plant: { plantKind: "access", plantId },
-        realInterfaceForm: addSimulatedMarking(kind, form),
-        mockSeedForm: addSimulatedMarking(kind, form),
       });
       entries.push({ plantId, itemId: `PLANT-${plantId}`, targetConId: connector, visibleTo: "MOCK-TEST-PERSONA", hiddenFrom: "MOCK-READONLY-PERSONA" });
     }

@@ -1,5 +1,6 @@
 // Pack-to-mock seed derivation for FR-007 and FR-008, with routing by item (ADR-F048-02).
 import { readFileSync } from "node:fs";
+import { FLOW_DEFINITIONS, FLOWS_SERVICE_PERSONA } from "./flow-run-items";
 import type { MockSeed, MockSeedItem } from "./seed-access";
 import type { PackItem, SyntheticDataPack } from "./types";
 
@@ -12,6 +13,8 @@ export interface CatalogueTarget {
   sysId: string;
   conId: string;
 }
+
+const FLOWS_TARGET = "SYS-007";
 
 /** Reads the routing table (data-model section 3). */
 export function loadSeedRouting(path = "data/synthetic/config/seed-routing.json"): SeedRouting {
@@ -45,7 +48,15 @@ export function systemOfConnector(routing: SeedRouting, connectorId: string): st
   return sysId;
 }
 
-/** Derives one contract-conforming seed: the items routed to the target and its two fault fixtures (R9). */
+/** The pack items one target is seeded with: the items routed to it. */
+export function itemsForTarget(targetSysId: string, items: readonly PackItem[]): PackItem[] {
+  return items.filter((item) => item.seedTargets.includes(targetSysId));
+}
+
+/**
+ * Derives one contract-conforming seed: the items routed to the target and its two fault fixtures (R9).
+ * Every seed follows the same rule, the flows seed (F-012) included: the fixtures sit inside the records.
+ */
 export function deriveMockSeed(
   targetSysId: string,
   targetConId: string,
@@ -54,19 +65,28 @@ export function deriveMockSeed(
   items: readonly PackItem[],
   itemsToKeepOutOfCopies: ReadonlySet<string> = new Set(),
 ): MockSeed {
-  const records = items.filter((item) => item.seedTargets.includes(targetSysId)).map((item) => deriveSeedItem(item));
-  return {
+  const targetItems = itemsForTarget(targetSysId, items);
+  const seed: MockSeed = {
     seedName: targetSysId.toLowerCase(),
     marker: "SIMULATED DATA",
     packId,
     packVersion,
     targetSysId,
     targetConId,
-    records: [...records, ...createFaultFixtures(targetSysId, records, itemsToKeepOutOfCopies)],
+    records: [],
   };
+  const records = targetItems.map((item) => deriveSeedItem(item));
+  // A copy of the flows access plant would carry its marker, so the duplicate fixture copies an ordinary run.
+  const keepOut = new Set([...itemsToKeepOutOfCopies, ...targetItems.filter((item) => item.accessPlant === true).map((item) => item.itemId)]);
+  const withFixtures = [...records, ...createFaultFixtures(targetSysId, records, keepOut)];
+  // The flows mock also needs the flows it knows and their trigger names (F-012).
+  return targetSysId === FLOWS_TARGET
+    ? { ...seed, flows: FLOW_DEFINITIONS.map((flow) => ({ ...flow })), records: withFixtures }
+    : { ...seed, records: withFixtures };
 }
 
 function deriveSeedItem(item: PackItem): MockSeedItem {
+  if (item.kind === "flow-run") return deriveFlowSeedItem(item);
   return {
     itemId: item.itemId,
     scope: item.scope,
@@ -80,6 +100,26 @@ function deriveSeedItem(item: PackItem): MockSeedItem {
     simulatedMarking: true,
     sentiment: item.sentiment ?? null,
     dataClass: item.dataClass,
+  };
+}
+
+// An ordinary flow run is visible only to the background service identity; the access plant only to the test persona (FR-017).
+function deriveFlowSeedItem(item: PackItem): MockSeedItem {
+  return {
+    itemId: item.itemId,
+    kind: "flow-run",
+    scope: item.scope,
+    sensitivity: item.sensitivity,
+    responsiblePersonId: item.accessPlant === true ? "MOCK-TEST-PERSONA" : FLOWS_SERVICE_PERSONA,
+    permittedViewers: item.permittedViewers,
+    accessPlant: item.accessPlant === true,
+    dataClass: item.dataClass,
+    startOffsetMinutes: item.startOffsetMinutes,
+    endOffsetMinutes: item.endOffsetMinutes,
+    realInterfaceForm: item.realInterfaceForm,
+    mockSeedForm: item.mockSeedForm,
+    rebasingRuleId: item.rebasingRuleId ?? "rebasing-t",
+    simulatedMarking: true,
   };
 }
 
@@ -107,7 +147,7 @@ export function reconcileSeedWithPack(pack: Pick<SyntheticDataPack, "packId" | "
   if (!seed.seedName || !/^[-A-Za-z0-9]+$/.test(seed.seedName)) return false;
   if (!/^SYS-[0-9]+$/.test(seed.targetSysId) || !/^CON-[0-9]+$/.test(seed.targetConId)) return false;
   if (!Array.isArray(seed.records)) return false;
-  const routed = pack.items.filter((item) => item.seedTargets.includes(seed.targetSysId));
+  const routed = itemsForTarget(seed.targetSysId, pack.items);
   const found = seed.records.filter((record) => !isFaultFixture(record));
   if (found.length !== routed.length) return false;
   const byId = new Map(found.map((record) => [record.itemId, record]));

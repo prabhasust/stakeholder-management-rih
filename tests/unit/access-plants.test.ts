@@ -15,9 +15,17 @@ describe("FR-002 access plants", () => {
     }
   });
 
-  it("lets both personas see every ordinary item", () => {
+  // Exception: a flow run (F-012) is seen by the background service identity alone, because the flows mock
+  // serves it only to that caller. No persona is meant to see it, so an item whose viewers are all service
+  // identities is left out of the rule; every other item must still be seen by both personas.
+  it("lets both personas see every ordinary item, except an item only service identities may see", () => {
     const plantItemIds = new Set([...plants.accessPlants, ...plants.filterPlants].map((plant) => plant.itemId));
-    for (const item of pack.items.filter((candidate) => !plantItemIds.has(candidate.itemId))) {
+    const isServiceIdentity = (viewer: string) => viewer.endsWith("-SERVICE-PERSONA");
+    const ordinary = pack.items.filter((candidate) => !plantItemIds.has(candidate.itemId));
+    const forServiceIdentitiesOnly = ordinary.filter((item) => item.permittedViewers.every(isServiceIdentity));
+    expect(forServiceIdentitiesOnly.length, "the exception covers the flow runs and nothing else").toBeGreaterThan(0);
+    expect(forServiceIdentitiesOnly.every((item) => item.kind === "flow-run")).toBe(true);
+    for (const item of ordinary.filter((candidate) => !forServiceIdentitiesOnly.includes(candidate))) {
       expect(item.permittedViewers, item.itemId).toEqual(["MOCK-READONLY-PERSONA", "MOCK-TEST-PERSONA"]);
     }
   });

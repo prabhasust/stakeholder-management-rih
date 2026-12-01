@@ -1,8 +1,10 @@
 // Deterministic Local pack and seed generator for FR-001 to FR-020 (extends the F-003 generator, research R1).
+// F-012 adds content type 26 (flow-run) and the flows answer-key entries.
 // The whole pack is built in memory first. Files are written only after every check has passed (FR-012).
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { canonicalJson, hashCanonicalJson } from "./canonical-json";
+import { createFlowRunItems } from "./flow-run-items";
 import { deriveMockSeed, loadSeedRouting, readCatalogueTargets, reconcileSeedWithPack } from "./derive-seeds";
 import { buildLocalCast } from "./local-cast";
 import { PackCheckError, buildLocalInteractions, checkPackIntegrity, loadGenerationPlan, loadPhraseBanks } from "./local-interactions";
@@ -115,7 +117,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     packVersion: config.packVersion,
     fixedSeed: options.fixedSeed,
     calendarAnchorT: config.calendarAnchorT,
-    items: placed.items,
+    items: [...placed.items, ...createFlowRunItems()],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -125,7 +127,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   };
 
   const answerKey = createAnswerKey(pack, placed);
-  const questionSet = createQuestionSet(answerKey);
+  // The question set asks about the written items only; the flow runs are structured data (F-012).
+  const questionSet = createQuestionSet(answerKey.filter((entry) => !entry.itemId.startsWith("FLOW-RUN-")));
   const canaryItemIds = new Set(placed.plants.canaries.map((canary) => canary.itemId));
   const seeds = targets.map((target) => attachQuestionSet(
     deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds),
@@ -139,6 +142,16 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: [JSON.stringify(placed.plants), report, JSON.stringify(seeds)] });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   return { pack, plants: placed.plants, seeds, answerKey, questionSet, writingAudit: createWritingAudit(pack.items), report };
+}
+
+/** The files a build produces, as text, for the tests that compare two builds byte for byte (F-012). */
+export function buildPackFiles(options: BuildOptions): Omit<BuiltPack, "seeds"> & { answerKeyText: string; seeds: Array<{ fileName: string; text: string }> } {
+  const built = buildLocalPack(options);
+  return {
+    ...built,
+    answerKeyText: `${canonicalJson(built.answerKey)}\n`,
+    seeds: built.seeds.map((seed) => ({ fileName: `${seed.seedName}.json`, text: `${canonicalJson(seed)}\n` })),
+  };
 }
 
 function attachQuestionSet(seed: MockSeed, sysId: string, questionSet: unknown[], plants: PlantsFile): MockSeed {
@@ -160,6 +173,7 @@ function createAnswerKey(pack: SyntheticDataPack, placed: PlacedPlants): AnswerK
   const bySource = new Map([...interactions.values()].map((item) => [item.interaction?.sourceItemId, item]));
   const organisationOf = new Map(pack.syntheticPersons.map((person) => [person.personId, person.organisationId]));
   return pack.items.map((item) => {
+    if (item.kind === "flow-run") return createFlowAnswerKeyEntry(item);
     const interaction = item.kind === "interaction" ? item : item.commitment ? interactions.get(item.commitment.interactionId) : bySource.get(item.itemId);
     const people = interaction?.interaction ? [interaction.interaction.engagerId, ...interaction.interaction.links.map((link) => link.personId)] : [];
     const flags = placed.flags.get(item.itemId);
@@ -185,12 +199,40 @@ function createAnswerKey(pack: SyntheticDataPack, placed: PlacedPlants): AnswerK
   });
 }
 
+// SYN-KEY-06: a flows item has no people or text; the key says which backend holds it and what each test should see.
+function createFlowAnswerKeyEntry(item: PackItem): AnswerKeyRecord {
+  return {
+    itemId: item.itemId,
+    scope: item.scope,
+    sensitivity: item.sensitivity,
+    extractedPeople: [],
+    extractedOrganisations: [],
+    roles: [],
+    interactionType: "flow-run",
+    topics: [],
+    sentiment: null,
+    decisions: [],
+    commitments: [],
+    issues: [],
+    risks: [],
+    seededBackends: ["SYS-007"],
+    expectedConnectorResults: [
+      "IT-110: a flow started by name gives one new run whose status can be read",
+      "fault down: unavailable",
+      "fault slow: timeout before 10 seconds",
+      "fault throttled: throttled, the next call waits at least 30 seconds",
+      "fault bad_data: bad_data, no item lost",
+      "fault duplicate: one run only",
+    ],
+  };
+}
+
 function createWritingAudit(items: readonly PackItem[]): WritingAuditRecord[] {
-  const record = (itemId: string, run: string, promptText: string, generatedOutput: string): WritingAuditRecord => ({
+  const record = (itemId: string, run: string, promptText: string, generatedOutput: string, modelSetting = "build-time coding agent; outside hub; static output"): WritingAuditRecord => ({
     itemId,
     writingRunId: run,
     promptText,
-    modelSetting: "build-time coding agent; outside hub; static output",
+    modelSetting,
     sourceFactIds: ["WF-ACT-001", "WF-EVO-001"],
     safetyDecisionIds: ["SYN-SAF-01", "SYN-SAF-06", "SYN-SAF-10"],
     generatedOutput,
@@ -200,7 +242,9 @@ function createWritingAudit(items: readonly PackItem[]): WritingAuditRecord[] {
     approvedAt: null,
     reviewStatus: "pending",
   });
-  const itemRecords = items.map((item, index) => record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Approved synthetic storyline plan for ${item.itemId}; public facts only`, String(item.realInterfaceForm.body ?? "")));
+  const itemRecords = items.map((item, index) => item.kind === "flow-run"
+    ? record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Structured fields for ${item.itemId}; no written text`, "none; structured fields only", "none; fields set by the generator")
+    : record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Approved synthetic storyline plan for ${item.itemId}; public facts only`, String(item.realInterfaceForm.body ?? "")));
   const fileRecords = STATIC_CONTENT_FILES.map((path, index) => record(path, `WRITE-RUN-STATIC-${String(index + 1).padStart(3, "0")}`, `F-048 static content file ${path}; invented names and procedural text only`, "static content file; see the file"));
   return [...itemRecords, ...fileRecords];
 }

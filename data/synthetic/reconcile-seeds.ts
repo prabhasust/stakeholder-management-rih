@@ -58,6 +58,7 @@ export function reconcileCatalogueSeeds(cataloguePath: string, seedPaths: readon
       if (seed.seedName !== seedName.toLowerCase()) mismatchedTargets.push(seedName);
       if (seed.packId !== pack.packId || seed.packVersion !== pack.packVersion) mismatchedTargets.push(seedName);
       if (seed.targetSysId !== target.systemId || seed.targetConId !== target.connectorId) mismatchedTargets.push(seedName);
+      // A seed holds exactly the items routed to its target; flow runs are routed to SYS-007 (F-012).
       if (!Array.isArray(seed.records) || !hasExactlyTheRoutedItems(seed, pack)) mismatchedTargets.push(seedName);
     } catch {
       mismatchedTargets.push(seedName);

@@ -5,7 +5,7 @@ export type PackOutcome = "approved" | "rejected" | "pending";
 
 export interface PackItem {
   itemId: string;
-  kind: "email" | "document" | "transcript" | "meeting" | "interaction" | "commitment" | "risk" | "issue" | "export";
+  kind: "email" | "document" | "transcript" | "meeting" | "interaction" | "commitment" | "risk" | "issue" | "export" | "flow-run";
   scope: string;
   sensitivity: Sensitivity;
   realInterfaceForm: Record<string, unknown>;
@@ -21,6 +21,11 @@ export interface PackItem {
   interaction?: InteractionDetail;
   commitment?: CommitmentDetail;
   plant?: { plantKind: "access" | "filter"; plantId: string };
+  /** Content type 26 (flow-run) only: minutes from T, re-based when a mock run is created (SYN-SEED-03). */
+  startOffsetMinutes?: number;
+  endOffsetMinutes?: number;
+  /** Content type 26 only: exactly one item is the access plant (FR-017). */
+  accessPlant?: boolean;
 }
 
 export type InteractionType = "meeting" | "email" | "call" | "briefing" | "workshop" | "informal";

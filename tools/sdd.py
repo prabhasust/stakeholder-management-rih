@@ -497,6 +497,15 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
                     blocking.append("analysis.md missing (analyze step produced no report)")
                 elif critical_count(analysis):
                     blocking.append(f"{critical_count(analysis)} CRITICAL finding(s) in analysis.md")
+                if governed.enabled(wt):
+                    # Tell the approver which earlier documents the tasks stage changed: approving re-approves them.
+                    for earlier, label in (("G2", "spec"), ("G3", "plan")):
+                        changed_files = governed.stale_artifacts(wt, earlier, fd)
+                        if changed_files:
+                            blocking.append(f"{len(changed_files)} approved {label} document(s) changed since you approved them; "
+                                            "approving this gate re-approves them as they now stand")
+                            out += [f"## Approved {label} documents changed since their gate", "",
+                                    *[f"- `{path}`" for path in changed_files], ""]
                 out += [f"## Tasks: {total} defined", ""]
             elif gate == "convergence":
                 done, total = task_counts(tasks)
