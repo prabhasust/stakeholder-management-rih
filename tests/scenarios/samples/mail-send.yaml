@@ -1,0 +1,23 @@
+# A government official sends a letter with an attachment, then replies in the same thread.
+scenario: A letter with an attachment, then a reply in the same thread
+mode: fast
+steps:
+  - id: send-letter
+    at: Mon 09:00
+    event: mail.send
+    from: official.001@gov-sim.example
+    to: [sim.engager01@evo-sim.example]
+    item: PACK-ITEM-001
+    attachments: [PACK-ITEM-002]
+  - id: reply-letter
+    at: Mon 11:00
+    event: mail.send
+    action: reply
+    from: official.001@gov-sim.example
+    to: [sim.engager01@evo-sim.example]
+    item: PACK-ITEM-010
+    thread: send-letter
+expect:
+  - target_received: { step: send-letter, event: mail.send }
+  - target_received: { step: reply-letter, event: mail.send }
+trace: [FR-019, FR-033, FR-035]

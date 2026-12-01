@@ -238,3 +238,6 @@ build/
 coverage/
 *.log
 .env*
+
+# F-043 scenario engine: run logs, reports and the simulation control token stay local
+.sim-output/

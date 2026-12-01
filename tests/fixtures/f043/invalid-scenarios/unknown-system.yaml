@@ -1,0 +1,9 @@
+scenario: Refused, SYS-099 is not in the integration catalogue
+mode: fast
+steps:
+  - id: break-it
+    at: Mon 09:00
+    event: fault.set
+    system: SYS-099
+    fault: down
+trace: [FR-003]

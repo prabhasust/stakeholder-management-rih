@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://srih.example/contracts/f043/simulation-settings.schema.json",
+  "title": "SRIH local simulation settings (mocks/environments/sim-local.json)",
+  "description": "Addresses and lists the engine, probe and proxy read at start. Every address is loopback; any other value makes the part refuse to start and the one start command report failure (FR-017, FR-029, FR-030). The direct-call list is a setting, empty by default (FR-026, Clarification Q3). Holds no credential (SIM-ENV-05). Version 1.0.0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mockControlUrl", "scenarioEnginePort", "proxyPort", "identityServiceMockUrl", "directCallList", "doors", "siemReadUrl", "canaryListPath", "outputFolder"],
+  "properties": {
+    "mockControlUrl": { "$ref": "#/$defs/LoopbackUrl" },
+    "scenarioEnginePort": { "$ref": "#/$defs/Port" },
+    "proxyPort": { "$ref": "#/$defs/Port" },
+    "identityServiceMockUrl": {
+      "description": "Identity service mock (F-004). null until it exists; the proxy then answers 502 upstream_unreachable on the identity route.",
+      "oneOf": [{ "$ref": "#/$defs/LoopbackUrl" }, { "type": "null" }]
+    },
+    "directCallList": {
+      "type": "array",
+      "maxItems": 49,
+      "description": "Each direct call the design allows (SIM-DIR-01, open as SIM Q13). A service may not be identity and may not be a system in the integration catalogue.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["service", "targetUrl", "reason"],
+        "properties": {
+          "service": { "type": "string", "pattern": "^[a-z0-9-]{1,64}$", "not": { "const": "identity" } },
+          "targetUrl": { "$ref": "#/$defs/LoopbackUrl" },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Why it meets NFR-INT-06, with the plan that lists it." }
+        }
+      }
+    },
+    "doors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["records-interface", "document-links", "reports", "assistant", "backend-for-frontend", "connector-endpoints", "webhook-entry-point"],
+      "properties": {
+        "records-interface": { "$ref": "#/$defs/OptionalLoopbackUrl" },
+        "document-links": { "$ref": "#/$defs/OptionalLoopbackUrl" },
+        "reports": { "$ref": "#/$defs/OptionalLoopbackUrl" },
+        "assistant": { "$ref": "#/$defs/OptionalLoopbackUrl" },
+        "backend-for-frontend": { "$ref": "#/$defs/OptionalLoopbackUrl" },
+        "connector-endpoints": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "array", "minItems": 1, "maxItems": 30, "items": { "$ref": "#/$defs/LoopbackUrl" } }
+          ]
+        },
+        "webhook-entry-point": { "$ref": "#/$defs/OptionalLoopbackUrl" }
+      }
+    },
+    "siemReadUrl": { "$ref": "#/$defs/OptionalLoopbackUrl" },
+    "canaryListPath": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string", "pattern": "^data/synthetic/[a-z0-9/_-]+\\.yaml$", "maxLength": 200 }
+      ],
+      "description": "canaries.yaml from F-048. null until it exists; the probe's canary check is then not-run."
+    },
+    "outputFolder": { "type": "string", "const": ".sim-output" }
+  },
+  "$defs": {
+    "Port": { "type": "integer", "minimum": 1024, "maximum": 65535 },
+    "LoopbackUrl": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^http://(127\\.0\\.0\\.1|\\[::1\\]):[0-9]{4,5}(/[A-Za-z0-9/_.-]*)?$"
+    },
+    "OptionalLoopbackUrl": { "oneOf": [{ "$ref": "#/$defs/LoopbackUrl" }, { "type": "null" }] }
+  }
+}

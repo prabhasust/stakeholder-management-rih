@@ -1,0 +1,34 @@
+gate: G3
+feature: 043-scenario-engine-and-simulation
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/043-scenario-engine-and-simulation/cost-model.md
+    sha256: "04e8705b48a9696b623c31360cd31759b9b14c7dceaafb01c45b04b270ae4e50"
+  - path: specs/043-scenario-engine-and-simulation/data-model.md
+    sha256: "9681deeabcc6e07237f10f3ea3b6ce85562aed9f32f8db8c46a58b0c21f1cc22"
+  - path: specs/043-scenario-engine-and-simulation/plan.md
+    sha256: "e6a38449653495f6bd9a43c43d8209428ed21551838c0886e3f7da1d173c3888"
+  - path: specs/043-scenario-engine-and-simulation/quickstart.md
+    sha256: "680eae79716b3faa09c1e7fc8e8d594f936c66ea1c7fad6cd6c0715dc4dea1ba"
+  - path: specs/043-scenario-engine-and-simulation/research.md
+    sha256: "a8682dbe8580ffcb925ae540eb42825e6ac1831dfcbf7c415204cdd3272f72ee"
+  - path: specs/043-scenario-engine-and-simulation/threat-model.md
+    sha256: "c2e1eaf4c6233681c754bc9f85588e96b1c184acc29e7c1c6b47e8f80370464a"
+  - path: specs/043-scenario-engine-and-simulation/contracts/direct-call-proxy.openapi.yaml
+    sha256: "48268d30d3b523173dc9ec004d37d2a8e4d875cbe86e7da78c5f32a87769fee0"
+  - path: specs/043-scenario-engine-and-simulation/contracts/mock-control-extensions.openapi.yaml
+    sha256: "8e3cba90102418a76392c126e6f84bb286d241a9f67d01b0b13ff4d588c3b706"
+  - path: specs/043-scenario-engine-and-simulation/contracts/scenario-engine.openapi.yaml
+    sha256: "f513c3b50b1673009b814e8eb4a4c0c84476377ee53bf113dd98e49540a628c1"
+  - path: specs/043-scenario-engine-and-simulation/contracts/scenario.schema.json
+    sha256: "12e0f498d0ba25c51e326def75b4f0a4f9bb409b75c0b3375070a33067501806"
+  - path: specs/043-scenario-engine-and-simulation/contracts/simulation-cast.schema.json
+    sha256: "747b966f21e951ee10533546460494d41530ec23eeb544fa405bc4f648ae7e2e"
+  - path: specs/043-scenario-engine-and-simulation/contracts/simulation-settings.schema.json
+    sha256: "d4232b1b01d34d93121f816dda4abae1415f9673df3cdac587ddd9cd998641fb"
+notes: "PD-16 recorded as decided at the tasks gate; plan re-approved."

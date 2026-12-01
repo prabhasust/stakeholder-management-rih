@@ -1,0 +1,16 @@
+# A fault on the records mock means that door cannot be tested, so the probe cannot pass: it is incomplete, and this
+# scenario says so. A fault is never mistaken for a refusal.
+scenario: A door under a fault is not tested, so the probe is incomplete
+mode: fast
+steps:
+  - id: break-records
+    at: Mon 08:00
+    event: fault.set
+    system: SYS-006
+    fault: down
+  - id: probe-faulted
+    at: Mon 09:00
+    event: probe.attempt
+expect:
+  - probe_result: incomplete
+trace: [FR-024, FR-033]

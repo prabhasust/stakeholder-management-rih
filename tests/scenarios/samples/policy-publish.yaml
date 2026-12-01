@@ -1,0 +1,12 @@
+# A consultation opens and closes on the Friday three weeks after the week that contains T, at 17:00.
+scenario: A consultation opens and closes three weeks later
+mode: fast
+steps:
+  - id: open-consultation
+    at: Mon 09:00
+    event: policy.publish
+    item: PACK-ITEM-023
+    closes_at: Fri 17:00 +3w
+expect:
+  - target_received: { step: open-consultation, event: policy.publish }
+trace: [FR-005, FR-020, FR-033]

@@ -12,7 +12,11 @@
     "test": "vitest run",
     "generate": "tsx data/synthetic/generate-pack.ts --fixed-seed 2026-12-01 --config data/synthetic/config/pack.json --output data/synthetic/generated",
     "validate": "tsx data/synthetic/validate-pack.ts --pack data/synthetic/generated --catalogue governance/semantics/integration-catalogue.yaml",
-    "start:local": "tsx scripts/start-local.ts"
+    "start:local": "tsx scripts/start-local.ts",
+    "scenario": "tsx mocks/scenario-engine/cli.ts",
+    "scenario:samples": "tsx mocks/scenario-engine/cli.ts --samples",
+    "scenario:reference-week": "tsx mocks/scenario-engine/cli.ts --reference-week",
+    "probe": "tsx mocks/ring-fence-probe/probe.ts"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
@@ -20,6 +24,7 @@
     "@typescript-eslint/parser": "8.48.0",
     "dependency-cruiser": "18.9.0",
     "eslint": "9.39.1",
+    "js-yaml": "4.3.2",
     "prettier": "3.7.4",
     "tsx": "4.20.6",
     "typescript": "5.9.3",

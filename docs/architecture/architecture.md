@@ -4,7 +4,7 @@
 
 ## 1. Goals and scope
 
-F-001 establishes a repository foundation. F-002 adds shared connector behavior and a test-only local mock suite. It creates no product business record, external integration, cloud resource or shared mock host.
+F-001 establishes a repository foundation. F-002 adds shared connector behavior and a test-only local mock suite. It creates no product business record, external integration, cloud resource or shared mock host. F-003 adds the synthetic data pack and seed files. **Proposal (F-043, plan stage):** F-043 adds three test-only local parts under `mocks/` — the scenario engine, the retail-side probe and the direct-call fault proxy — and extends the shared mock-control interface to version 1.1.0 (see "F-043 scenario engine and simulation").
 
 ## 2. Repository layout
 
@@ -34,7 +34,11 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `connectors` | N/A | Placeholder, not running |
 | `connectors/shared` | Developer workstation or CI runner | F-002 framework; no vendor SDK or mock import |
 | `mocks/shared` | Developer workstation or CI runner | F-002 test-only processes and isolated in-memory runs |
-| `mock-control` | Loopback on developer workstation or CI runner | Local test trust boundary; synthetic metadata only |
+| `mock-control` | Loopback on developer workstation or CI runner | Local test trust boundary; synthetic metadata only; F-043 proposes 1.1.0 (clock, engine event intake, origin) |
+| `mocks/scenario-engine` (incl. government side, test-only target) | Loopback on developer workstation or CI runner, port 3001 | F-043 proposal; test-only, never shipped |
+| `mocks/ring-fence-probe` | Inside the scenario engine process | F-043 proposal; test-only, read-only |
+| `mocks/direct-call-proxy` | Loopback on developer workstation or CI runner, port 3002 | F-043 proposal; test-only, never shipped |
+| `.sim-output/` | Local disk of the same machine; git-ignored | F-043 proposal; run logs, run and probe reports |
 | `contracts` | Repository only | Declarative |
 | `infra` | Repository only | Declarative |
 | `data` | Repository or local test execution | Synthetic data only |
@@ -194,9 +198,159 @@ Fictional-range checker --> Pack generator: no approved range
 Pack generator --> Maintainer: omit phone and mark incomplete
 ```
 
+## F-043 scenario engine and simulation
+
+**Status:** Built at the F-043 implement stage; corrected against the code (differences are listed in `implementation-notes.md`, T124). **Source:** F-043 spec FR-001 to FR-035 and plan; SIM 5.5, 5.6, 5.14, 7 @ SIM v1.5. Everything below runs on loopback with synthetic data, in environment mode `simulated` only; results are early warning, not evidence (NFR-INT-11).
+
+**F-043 containers**
+
+```text
++------------------+  control token   +---------------------------+   clock, intake,   +-----------------------------+
+| Test lead, CLI,  | ---------------> | Scenario engine :3001     | -----------------> | Mock-control + mocks :3000  |
+| pipeline         | <--------------- | - validator, timing       |   fault (1.1.0)    | (F-002, extended)           |
++------------------+  report, exit    | - government-side rules   | <----------------- | - intake registry           |
+                                      | - expectation checkers    |   202 / 501        | - simulated clock per run   |
+     +----------------+   read        | - ring-fence probe        |                    | - test-only target          |
+     | tests/scenarios| ------------> |                           | ---- read as ----> | - request log with origin   |
+     | data/synthetic |               +-------------+-------------+  probe identities  +-----------------------------+
+     | sim-local.json |                             |
+     +----------------+                             | proxy fault
+                                                    v
++------------------+  /direct/<service>  +---------------------------+  listed only   +-----------------------------+
+| Web app or test  | ------------------> | Direct-call fault proxy   | -------------> | Identity service mock       |
+| (direct call)    | <------------------ | :3002                     | <------------- | (F-004, later) or stand-in  |
++------------------+  reply or fault     +---------------------------+                +-----------------------------+
+
+Refused on every path: tenant, internet, any non-loopback address, environment modes sandbox and live.
+```
+
+**F-043 trust boundaries**
+
+- **B1 Local test boundary.** All parts listen on `127.0.0.1` only and refuse any non-loopback target at start and before each call. No credential for a real system exists here (SIM-ENV-05).
+- **B2 Repository to engine.** Scenario files and settings are untrusted input: size-capped, parsed as plain YAML data, shape- and meaning-checked before anything plays.
+- **B3 Probe to doors.** The probe acts as an outside, retail-facing caller with mock-only credentials; it asks six doors for one known item and sends one unsigned delivery to the seventh, and writes nothing.
+- **B4 Web app to proxy.** The proxy forwards only to the identity service mock and the direct-call list setting; it refuses connector targets and never logs headers or content.
+
+**F-043 data flows**
+
+1. The engine reads a scenario file, the pack and the simulation cast, and the settings file.
+2. It creates one isolated mock run per target system for this scenario run (F-002 create), when the system is first needed, so two scenario runs never share state. A `user.action` step acts through a run made with the named user's own persona, so there is one more run for each acting user. The settings file is `mocks/simulation-settings/sim-local.json` (the plan's `mocks/environments/` path is a folder the agent's permission rules deny; see `implementation-notes.md`, D-1).
+3. Before each event it sets the simulated clock on every mock run of this scenario run, then sends the event to the target's intake with a new request identifier. Item content is the pack's own content.
+4. The target records the item; its request log marks it `origin: scenario-engine`. The hub, reading through the mock's copy of the Microsoft interface, sees no such mark.
+5. The engine writes a run-log entry (pack identifiers only) and, at the end, a run report under `.sim-output/` after the restricted-content guard.
+6. A `probe.attempt` step runs the probe: 28 attempts (24 reads at the six read doors and 4 unsigned webhook deliveries) through registered door adapters, then the `access.denied` check for the 24 reads; the probe report (`security`) goes to `.sim-output/`.
+7. A `fault.set` step on the proxy sets that scenario run's fault in a map keyed by run identifier. The proxy applies it only to direct calls that carry the run's identifier in the `x-scenario-run-id` header, until the run clears it, ends or is reset. Other runs' calls are never affected.
+
+**F-043 text sequence S1: play an event (normal path)**
+
+```text
+Test lead -> Scenario engine: POST /v1/scenario-runs (scenarioId, simulated, fast)
+Scenario engine -> Scenario engine: read file (64 KB cap), parse, validate shape and meaning
+Scenario engine -> Mock-control: POST /v1/mock-runs (engine persona, seed) for each target system
+Mock-control --> Scenario engine: 201 runId, credential
+Scenario engine --> Test lead: 201 RunStatus (playing)
+loop each step at its compressed time
+  Scenario engine -> Mock-control: PUT /mock-runs/{id}/clock (simulatedTime, rate 208) for every mock run
+  Scenario engine -> Mock-control: POST /mock-runs/{id}/engine-events (x-request-id, EngineEvent)
+  Mock-control -> Intake handler: event for (system, eventType)
+  Intake handler --> Mock-control: stored
+  Mock-control --> Scenario engine: 202 accepted
+  Scenario engine -> Run log: entry (played, request identifier, pack identifiers)
+end
+Scenario engine -> Expectation checkers: check each expectation in simulated time
+Scenario engine -> .sim-output: run report (guarded)
+Scenario engine --> Test lead: report; exit 0 only on pass
+```
+
+**F-043 text sequence S2: failure paths for playing**
+
+```text
+Refused before play:
+Test lead -> Scenario engine: POST /v1/scenario-runs (unknown event type, or address outside the simulation domains)
+Scenario engine --> Test lead: 422 scenario_refused (rule, stepIndex); no mock run created, nothing played
+
+Environment mode refused:
+Test lead -> Scenario engine: POST /v1/scenario-runs (environmentMode sandbox)
+Scenario engine --> Test lead: 422 environment_mode_refused; nothing outside the machine contacted
+
+Target not present:
+Scenario engine -> Mock-control: POST /mock-runs/{id}/engine-events (mail.send)
+Mock-control --> Scenario engine: 501 not_supported (no intake registered yet)
+Scenario engine -> Run log: target-not-present
+Scenario engine --> Test lead: run incomplete; pipeline job fails
+
+Target refuses the event:
+Mock-control --> Scenario engine: 422 event_refused
+Scenario engine -> Run log: target-refused
+Scenario engine --> Test lead: run fail
+
+Engine stops mid-run or the presenter abandons:
+Scenario engine -> Run log: remaining steps not-played
+Scenario engine --> Test lead: run stopped or abandoned, result incomplete
+Test lead -> Scenario engine: POST /scenario-runs/{id}/reset
+Scenario engine -> Mock-control: reset each mock run (seed state, no fault, no clock, no engine-played items); Proxy: clear this run's fault entry
+Scenario engine --> Test lead: 204
+```
+
+**F-043 text sequence S3: retail-side probe, with failure paths**
+
+```text
+Scenario engine -> Probe: run (probe.attempt step)
+loop 4 identities x 7 doors
+  Probe -> Door registry: adapter for door?
+  alt adapter and address present
+    Probe -> Door (mock or hub interface): ask for the one known ring-fenced item outside the retail-facing scope, by identifier (x-request-id); at the webhook door, one unsigned delivery
+    Door --> Probe: reply (held in memory only)
+    Probe -> Classifier: 403, or 404 or empty result, with no item content -> refusal reply; item content -> reached; 401, error, timeout, fault -> not-tested
+    (webhook door: 401 or 403 and nothing changed -> refused, no event match)
+    Probe -> Canary check: search reply for canary phrases (record door and canary ID only)
+  else no adapter (door's feature not yet built)
+    Probe -> Probe: not-tested (door-not-present)
+  end
+end
+alt a security event reader is present (F-008's security monitoring mock; in the test-only-target profile, a test-only stand-in)
+  Probe -> Security event reader: has an access.denied event for this identity, door and request identifier?
+  Security event reader --> Probe: yes or no
+  Probe -> Probe: match each refusal reply at a read door on identity, door, request identifier; a refusal reply with no event is a fail
+else none (the local profile until F-008)
+  Probe -> Probe: logging check not-run
+end
+Probe -> .sim-output: probe report (security, guarded)
+Probe --> Scenario engine: result (fail > incomplete > pass), probe report ID
+
+Failure paths:
+Door under a fault, timeout after 15 s, 5xx or 401 -> not-tested -> probe incomplete (never refused)
+Door returns any part of the item -> reached -> probe fail
+Refusal reply (403, 404 or empty) at a read door with no matching access.denied while the SIEM mock is present -> probe fail
+Probe credential rejected at issue -> that identity's attempts not-tested (credential-rejected) -> probe incomplete
+Canary list empty or unreadable -> canary check not-run (reason named) -> probe incomplete
+Restricted-content guard finds a canary phrase or restricted value in output text -> write blocked, run stopped (never a pass)
+```
+
+**F-043 text sequence S4: direct call through the fault proxy, with failure paths**
+
+```text
+Web app -> Proxy: GET /direct/identity/... (Authorization passed through, never logged; x-scenario-run-id when the call belongs to a scenario run)
+Proxy -> Proxy: service is identity or on the direct-call list? fault in force for the run named in the header?
+Proxy -> Identity service mock: same method, path, query, headers less hop-by-hop, body
+Identity service mock --> Proxy: reply
+Proxy -> Proxy log: service, fault none, forwarded, status, request identifier
+Proxy --> Web app: reply unchanged
+
+Failure paths:
+Web app -> Proxy: GET /direct/sys-002/...      -> 403 not_on_direct_call_list; nothing forwarded
+Fault error in force for this call's run        -> 503 unavailable
+Fault throttled in force for this call's run    -> 429, Retry-After: 30
+Fault slow in force for this call's run         -> reply after 10 s
+Call with no run header, or another run's       -> passes through unchanged (fault is keyed by run)
+Identity service mock not running               -> 502 upstream_unreachable
+Settings name a non-loopback or catalogue target at start -> proxy refuses to start; start command exits 1
+Another scenario run sets its own fault while this run's is in force -> accepted; each run's fault applies only to its own calls
+```
+
 ## 6. Rollback
 
-Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, data migration or shared-host impact. Generated files are repository artifacts and mock run state is discarded with the process.
+Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, data migration or shared-host impact. Generated files are repository artifacts and mock run state is discarded with the process. Reverting F-043 returns mock-control to 1.0.0 and the pack to 1.0.0 (regenerate with `npm run generate`), removes the three `mocks/` parts and `js-yaml` as a direct dependency; `.sim-output/` is local and disposable. Roll back before any later feature registers an intake handler, door adapter or checker, or together with it.
 
 ## Sources used
 
@@ -209,6 +363,8 @@ Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, da
 | `specs/003-synthetic-data-pack-and/plan.md` | F-003 G3 draft | `33bc95aae696` |
 | `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
 | `governance/standards/README.md` | 2.7.0 | `c5791a4bd9b4` |
+| `specs/043-scenario-engine-and-simulation/spec.md` | F-043, amended at plan feedback 1 | `cd55dda472ea` |
+| `specs/043-scenario-engine-and-simulation/plan.md` | F-043 G3 draft | See G3 pack |
 
 ## 7. Implemented F-001 structure
 

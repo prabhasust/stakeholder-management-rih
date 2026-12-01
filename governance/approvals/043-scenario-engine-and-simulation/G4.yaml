@@ -1,0 +1,12 @@
+gate: G4
+feature: 043-scenario-engine-and-simulation
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/043-scenario-engine-and-simulation/tasks.md
+    sha256: "883dd702472976ca24a18347780cb8a2f762e8cc98f3a09b3ec9a880c01c9ffb"
+notes: "Restart decision (G10) by the product owner, also holding the architect and tech lead roles under WVR-001. The plan was re-approved at hash e6a384496534 with PD-16 recorded as decided. Nothing was built in the first implement round, which stopped correctly on the stale approval. The two stop notes of 2026-12-01 are closed. Run implement for the approved task list as it stands; converge appended no tasks."

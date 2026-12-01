@@ -1,0 +1,24 @@
+# Throttle the mail mock, play a letter, then clear the fault.
+scenario: A fault is set on a mock, an event plays, the fault is cleared
+mode: fast
+steps:
+  - id: throttle-mail
+    at: Mon 09:00
+    event: fault.set
+    system: SYS-002
+    fault: throttled
+  - id: send-letter
+    at: Mon 09:05
+    event: mail.send
+    from: official.001@gov-sim.example
+    to: [sim.engager01@evo-sim.example]
+    item: PACK-ITEM-001
+  - id: clear-mail
+    at: Mon 09:10
+    event: fault.set
+    action: clear
+    system: SYS-002
+expect:
+  - event_outcome: { step: throttle-mail, outcome: played }
+  - event_outcome: { step: clear-mail, outcome: played }
+trace: [FR-007, FR-033, FR-035]

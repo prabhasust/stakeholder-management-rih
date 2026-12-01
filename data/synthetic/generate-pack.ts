@@ -6,6 +6,7 @@ import { deriveMockSeed } from "./derive-seeds";
 import { createPendingPackReview } from "./pack-review";
 import { createMessCases } from "./mess-cases";
 import { addSimulatedMarking, SIMULATED_FOOTER } from "./simulated-markings";
+import { buildSimulationCast, type SimulationCastBuild } from "./simulation-cast";
 import type {
   AnswerKeyRecord,
   OrganisationReference,
@@ -32,7 +33,9 @@ export function generatePack(options: GeneratePackOptions): SyntheticDataPack {
   const organisations = JSON.parse(readFileSync("data/synthetic/organisations/organisations.json", "utf8")) as OrganisationReference[];
   const syntheticPersons = JSON.parse(readFileSync("data/synthetic/persons/cast.json", "utf8")) as SyntheticPerson[];
   const items = createPackItems();
-  const answerKey = createAnswerKey(items);
+  const simulation = buildSimulationCast({ packId: config.packId, packVersion: config.packVersion, syntheticPersons });
+  // The simulation items join the answer key so every played and probe item has an agreed answer (FR-032).
+  const answerKey = [...createAnswerKey(items), ...simulation.answerKey];
   const writingAuditTrail = createWritingAudit(items);
   const pack: SyntheticDataPack = {
     packId: config.packId,
@@ -51,7 +54,16 @@ export function generatePack(options: GeneratePackOptions): SyntheticDataPack {
     review: createPendingPackReview(),
   };
   writeGeneratedPack(pack, answerKey, writingAuditTrail, options.outputPath);
+  writeSimulationCast(simulation, options.outputPath);
   return pack;
+}
+
+/** Writes the F-043 simulation files next to the pack (FR-032); the `sim-` seeds are loaded from here. */
+function writeSimulationCast(simulation: SimulationCastBuild, outputPath: string): void {
+  const folder = join(outputPath, "simulation");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "simulation-cast.json"), `${canonicalJson(simulation.cast)}\n`, "utf8");
+  writeFileSync(join(folder, "sim-test-only-target.json"), `${canonicalJson(simulation.testOnlyTarget)}\n`, "utf8");
 }
 
 function createPackItems(): PackItem[] {

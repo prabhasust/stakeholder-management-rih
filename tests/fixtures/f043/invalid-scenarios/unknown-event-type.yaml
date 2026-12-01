@@ -1,0 +1,10 @@
+scenario: Refused, the event type is not one of the twelve
+mode: fast
+steps:
+  - id: send-letter
+    at: Mon 09:00
+    event: mail.forward
+    from: official.001@gov-sim.example
+    to: [sim.engager01@evo-sim.example]
+    item: PACK-ITEM-001
+trace: [FR-003]

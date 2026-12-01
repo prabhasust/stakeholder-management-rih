@@ -1,0 +1,10 @@
+scenario: Refused, the sender is outside the two simulation domains
+mode: fast
+steps:
+  - id: send-letter
+    at: Mon 09:00
+    event: mail.send
+    from: outsider.one@outside.example
+    to: [sim.engager01@evo-sim.example]
+    item: PACK-ITEM-001
+trace: [FR-003, FR-022]

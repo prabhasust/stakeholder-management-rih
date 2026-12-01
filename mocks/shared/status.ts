@@ -8,6 +8,7 @@ export interface MockRunStatus {
   state: MockRunState;
   faultMode: FaultMode;
   ready: boolean;
+  simulatedClock?: { simulatedTime: string; rate: number };
   requestLog?: MockRequestLogEntry[];
 }
 
@@ -16,6 +17,7 @@ export function createMockRunStatus(input: {
   runId: string;
   state: MockRunState;
   faultMode: FaultMode;
+  simulatedClock?: { simulatedTime: string; rate: number };
   requestLog?: MockRequestLogEntry[];
 }): MockRunStatus {
   return {
@@ -23,6 +25,7 @@ export function createMockRunStatus(input: {
     state: input.state,
     faultMode: input.faultMode,
     ready: input.state === "ready" || input.state === "reset" || input.state === "fault-active",
+    simulatedClock: input.simulatedClock,
     requestLog: input.requestLog,
   };
 }

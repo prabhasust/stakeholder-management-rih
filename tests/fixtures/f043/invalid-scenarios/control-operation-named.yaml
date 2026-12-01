@@ -1,0 +1,8 @@
+scenario: Refused, a step names a mock-control operation
+mode: fast
+steps:
+  - id: run-job
+    at: Mon 09:00
+    event: tick
+    job: "/v1/mock-runs/abc/reset"
+trace: [FR-003]
