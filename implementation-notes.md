@@ -102,7 +102,7 @@ behaviour is covered by `local-start-simulation.test.ts`), step 5 (needs Enter a
 | NV | Evidence |
 |---|---|
 | NV-01 (a) offsets ÷ 208 within 1 ms | **Observed**: `timing.test.ts`, `scenario-time.test.ts` pass |
-| NV-01 (b) reference week 27 to 33 minutes | see "Reference week" below |
+| NV-01 (b) reference week 27 to 33 minutes | **Observed**: 30.0 minutes, `pass` (see "Reference week (T125)") |
 | NV-02 start time reported | **Observed**: `local-start-simulation.test.ts` prints `elapsed-seconds`; never fails on time (PD-01 B) |
 | NV-03 reset under 60 minutes | **Observed**: `scenario-engine-reset.test.ts` (milliseconds) |
 | NV-04 repeatable | **Observed**: `scenario-engine-repeat.test.ts`, every sample twice in fast and twice in step |
@@ -122,7 +122,7 @@ passed (report: `specs/043-scenario-engine-and-simulation/traceability.md`).
 
 ## Reference week (T125)
 
-REFERENCE_WEEK_RESULT
+**Observed:** `npm run scenario:reference-week` (60 events, test-only-target profile, real clock, today = Monday 09:00) finished with `result=pass`, `elapsed-minutes=30.0`. Target: 27 to 33. **Pass** (NFR-001, SC-002, NV-01(b)). Run on a developer machine while other tests ran.
 
 ## Run book (start, play, reset, stop)
 
