@@ -196,6 +196,17 @@ features:
       described as code and never applied by an agent (Azure hosting standard AZ-01 to AZ-18):
       Australian regions only, managed identities, one published entry point, tagging and
       budgets per environment.
+      Where the product runs is a setting, not code. One set of infrastructure code reads an environment profile: tenant,
+      subscription, region, resource names and sizes. Nothing about a particular environment is
+      written into the code. For the pilot and MVP the only profile is a UST internal Azure
+      environment (baseline manifest, decision 6), holding synthetic data only. Deploying at a client
+      site later means a person adds that client's profile and deploys from it, with no code change.
+      Every profile must name an Australian region, and a profile that does not is refused. The
+      feature delivers the profile schema, a check that validates a profile, and a proposed UST
+      profile with placeholders for the identifiers a person supplies; profiles under environments/
+      are human-owned, so the proposed one is written under infra/ for a person to place. The same
+      UST profile includes the shared mock service host that F-002 deferred to this feature
+      (SIM-MCK-02, SIM-TEN-08, NFR-ARC-02), with its cost estimate and owner in the plan.
     out_of_scope: Applying anything to a subscription. Client environments.
     clarify_focus: security
 
@@ -547,11 +558,14 @@ features:
       data pack at the size the Synthetic Data Specification section 9.1 sets (10 organisations,
       40 people, 150 interactions and the rest of that row), with the distributions of section
       9.3, deterministically. A reconciliation test reads the required counts from one table taken
-      from the specification and fails beyond 5 percent (SYN-CHK-08). Screen every invented name
-      against published office-holder lists for the organisations in section 4 (SYN-SAF-02). The
-      office-holder list is supplied by a person as a local file that is never committed; the
-      repository records only its sources, the date checked and its hash. The generator refuses to
-      build a pack marked as screened when no list is configured. The Pilot pack of section 9.2 is
-      not part of this feature; it grows as later features add the data their requirements need.
+      from the specification and fails beyond 5 percent (SYN-CHK-08). Name screening (SYN-SAF-02):
+      no real office-holder list is available for this build (baseline manifest, decision 5), so
+      the feature builds the screening and proves it against a test list of invented office-holder
+      names kept with the tests: exact matches, partial matches and collisions are rejected and
+      regenerated. The generator also accepts a real list supplied by a person as a local file that
+      is never committed. The pack records which kind of list it was screened against. A pack
+      screened only against the test list is marked "screened against a test list only" and reports
+      itself as not cleared for a client showcase. The Pilot pack of section 9.2 is not part of
+      this feature; it grows as later features add the data their requirements need.
     out_of_scope: The Pilot pack at section 9.2 volumes. Committing any real person's name. Any production data.
     clarify_focus: security
