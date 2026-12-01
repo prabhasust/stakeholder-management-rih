@@ -16,15 +16,18 @@
 - [ ] Shared Australian mock-host decision (proposed): Approve residency and provision the shared host only after F-002's local suite is complete.
 
 ### Features
-- [ ] F-004 Sign-in with Entra ID: Provide sign-in with Entra ID.
+- [ ] F-004 Sign-in with Entra ID: Provide sign-in with Entra ID. (review: replaces F-012's mock-token caller verifier and test hub-user list; the job-control interface needs a verifier that reports its kind.)
 - [ ] F-005 Record store connector and data model: Provide the record store connector and data model.
-- [ ] F-006 Access model: Provide the access model.
+- [ ] F-006 Access model: Provide the access model. (review: replaces F-012's test role check for hub administrator.)
 - [ ] F-007 Document store connector: Provide the document store connector.
-- [ ] F-008 Audit, labels, security monitoring and privileged access: Provide audit, labels, security monitoring and privileged access.
+- [ ] F-008 Audit, labels, security monitoring and privileged access: Provide audit, labels, security monitoring and privileged access. (review: replaces F-012's audit log, elevation and CON-13 support-alert doubles; must set audit class `security` and refuse targets with no Australian location.)
 - [ ] F-009 Joiners, movers and leavers: Provide joiner, mover and leaver capabilities.
 - [ ] F-010 Web app shell: Provide the web app shell.
-- [ ] F-011 Azure hosting as code: Provide Azure hosting as code. (review: F-002 revealed that the shared Australian mock host, its residency approval and release evidence belong to this feature.)
-- [ ] F-012 Background service and scheduled work: Provide background service and scheduled work.
+- [ ] F-011 Azure hosting as code: Provide Azure hosting as code. (review: F-002 revealed that the shared Australian mock host, its residency approval and release evidence belong to this feature; F-012 adds durable run history and held-aside stores (DEC-F012-02), recovery time and region (NFR-AVL-04), and `/health/ready` reachable only from the private network.)
+- [x] F-012 Background service and scheduled work: Provide background service and scheduled work. Simulated mode only: one synthetic test job, in-memory stores, test stand-ins for sign-in, roles, elevation, audit log and support alerts; sandbox runs, real CON-09 limits, durable restart and the live-ready Power Automate interface check deliberately left out.
+- [ ] Hold-aside condition for business jobs (proposed): No business job may use hold-aside until DEC-F012-02 (durable stores) closes at F-011 G3, because held-aside items keep content with no time limit (constitution P20).
+- [ ] Person-run F-012 sandbox evidence (proposed): Run CON-09 contract tests against Evo-Sim, set the real request and time limits (DEC-F012-01), run the request usage report (SC-005) and the IT-77 sandbox leg, and run Spectral on the four contract files.
+- [ ] Human-owned file changes from F-012 (proposed): Add the `product-code-never-imports-stand-ins` rule to `.dependency-cruiser.cjs`, and decide with an ADR whether `js-yaml` is declared as a dev dependency (used by `tests/support/contract-shape.ts`).
 
 ## Wave W2: MVP / Pilot
 **Goal (Source: current task):** The MVP functions of FS section 6, usable end to end in simulated mode and ready for sandbox testing.
@@ -55,7 +58,7 @@
 - [ ] F-033 Migration, import and knowledge capture: Provide migration, import and knowledge capture capabilities.
 - [ ] F-034 Administration: Provide administration capabilities.
 - [ ] F-035 Activity feed and light social features: Provide an activity feed and light social features.
-- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval and the deferred Local pack scale revealed by F-002 and F-003.)
+- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval and the deferred Local pack scale revealed by F-002 and F-003; also confirm the copied Power Automate interface (plan OI-02) and run the full IT-127 outside-recipient check from F-012.)
 
 ## Wave W3: Remaining connectors
 **Goal (Source: current task):** A real connector and a mock for every wave 2 and wave 3 backend, proven in simulated mode. None is switched to live.
@@ -70,6 +73,7 @@
 - [ ] F-040 Azure integration services connector: Provide the Azure integration services connector.
 - [ ] F-041 SaaS product connector: Provide the SaaS product connector.
 - [ ] F-042 Data warehouse, database and reporting tool connectors: Provide data warehouse, database and reporting tool connectors.
+- [ ] F-043 Scenario engine time control (proposed): Carry SIM-RT-08, which F-012 deferred to F-043; F-043 is not on this roadmap yet.
 
 ## Sequencing notes
 **Source (current task):** W1 establishes the running skeleton and shared identity, access, storage, connector and mock foundations before the remaining W1 capabilities. W2 follows with the MVP/Pilot functions, with F-013 as its prerequisite foundation for the record screens. W3 follows the MVP/Pilot wave to deliver the remaining connectors; its goal requires simulated-mode proof and excludes live mode. F-003 also adds one conditional W3 foundation for redesign when a generic wider backend receives an approved real product.
@@ -102,3 +106,5 @@
 | `specs/003-synthetic-data-pack-and/tasks.md` | Feature F-003 tasks | `7a7fb9fe2d40` |
 | `specs/003-synthetic-data-pack-and/analysis.md` | Feature F-003 analysis | `cd2f0800c8b9` |
 | `specs/003-synthetic-data-pack-and/implementation-notes.md` | Feature F-003 implementation hand-off | `8a50537217a8` |
+| `specs/012-background-service-and-scheduled/analysis.md` | Feature F-012 analysis | Not recorded |
+| `specs/012-background-service-and-scheduled/implementation-notes.md` | Feature F-012 implementation hand-off | Not recorded |
