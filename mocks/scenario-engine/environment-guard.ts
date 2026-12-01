@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { assertMatchesContract } from "../shared/contract-loader";
 
 export const SETTINGS_SCHEMA = "specs/043-scenario-engine-and-simulation/contracts/simulation-settings.schema.json";
-// The plan names mocks/environments/sim-local.json; the agent's permission rules deny any `environments/` folder,
-// so the file lives here. Moving it is one `git mv` and this one line (implementation-notes.md, deviation D-1).
+// The settings file lives here, not under an `environments/` folder, which the agent's permission rules deny.
+// The plan names this path (change request CR-F043-05).
 export const DEFAULT_SETTINGS_PATH = "mocks/simulation-settings/sim-local.json";
 
 const LOOPBACK_URL = /^http:\/\/(127\.0\.0\.1|\[::1\]):[0-9]{4,5}(\/[A-Za-z0-9/_.-]*)?$/;

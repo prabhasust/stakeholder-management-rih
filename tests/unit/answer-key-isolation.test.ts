@@ -1,4 +1,5 @@
-// Answer-key isolation and audit completeness for FR-009 and FR-023.
+// Answer-key isolation and audit completeness for FR-009 and FR-023 (F-003), and for F-048 NFR-AI-11 and NFR-AI-12:
+// every item and every static content file written by the build-time agent is audited and stays pending review.
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -51,9 +52,16 @@ describe("FR-023 answer-key audit completeness", () => {
       .filter((name) => name.endsWith(".json") && name !== "sys-009.json")
       .map((name) => `data/synthetic/seeds/${name}`);
 
+    // F-048 exemptions, each fixed by an approved contract: the pack contract names `interactionType` in each
+    // interaction (local-pack.schema.json), and SYS-018 holds the write attempts in a question set (IT-119).
+    const allowedFieldsIn = (path: string): string[] => {
+      if (path.endsWith("pack.json")) return ["interactionType"];
+      if (path.endsWith("sys-018.json")) return ["agreedAnswer", "sourceReferences"];
+      return [];
+    };
     for (const runtimeFile of [...runtimeFiles, ...seedFiles]) {
       const runtimePayload = readFileSync(runtimeFile, "utf8");
-      for (const field of prohibitedFields) {
+      for (const field of prohibitedFields.filter((name) => !allowedFieldsIn(runtimeFile).includes(name))) {
         expect(runtimePayload, `${field} must be absent from ${runtimeFile}`).not.toContain(field);
       }
     }
@@ -74,7 +82,10 @@ describe("FR-023 answer-key audit completeness", () => {
       "reviewStatus",
     ];
 
-    expect(audit).toHaveLength(pack.items.length);
+    // F-048 also audits each static content file it wrote (NFR-AI-11), so the audit holds more records than items.
+    const auditedIds = new Set(audit.map((record) => record.itemId));
+    for (const item of pack.items) expect(auditedIds.has(item.itemId), item.itemId).toBe(true);
+    expect(audit.length).toBeGreaterThanOrEqual(pack.items.length);
     for (const record of audit) {
       for (const field of requiredFields) {
         expect(record[field]).not.toBeNull();

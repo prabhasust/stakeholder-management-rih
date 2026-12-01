@@ -17,13 +17,11 @@ export interface ResultInput {
 /**
  * fail over incomplete over pass. A refused event, a failed expectation or a failed probe is a fail. Anything not
  * played, not present, errored, not checked or cut short means the run proved less than it set out to, so it is
- * incomplete and never a pass (FR-011, FR-013, SIM-PRN-09).
+ * incomplete and never a pass (FR-011, FR-013, SIM-PRN-09). A probe result of fail or incomplete always stops the
+ * run passing, whatever any expectation says: a breach is never a green run (pr gate decision 1).
  */
 export function computeRunResult(input: ResultInput): RunResult {
-  const { events, expectations, state } = input;
-  // A scenario that states what the probe should find (and is right) has accounted for it: a scenario about a faulted
-  // door expects "incomplete", and that expectation passing is the proof. (Proposal; implementation-notes.md.)
-  const probe = expectations.some((entry) => entry.kind === "probe_result" && entry.outcome === "pass") ? undefined : input.probe;
+  const { events, expectations, state, probe } = input;
   if (expectations.some((entry) => entry.outcome === "fail")) return "fail";
   if (events.some((entry) => entry.outcome === "target-refused")) return "fail";
   if (probe?.result === "fail") return "fail";

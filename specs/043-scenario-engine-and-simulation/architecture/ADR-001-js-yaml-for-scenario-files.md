@@ -2,6 +2,14 @@
 
 **Status**: Approved by the product owner (tech lead role) on 2026-12-01 at plan feedback 1; change request CR-F043-01 raised in `../change-requests.md`; in force when G3 is approved | **Date**: 2026-12-01 | **Feature**: F-043 | **Decision ID in plan**: PD-09 | **Licence**: MIT
 
+## Change at pr gate feedback 1 (2026-12-01): use the declared `yaml` package, not `js-yaml`
+
+**Decision (product owner, tech lead role, pr feedback 1, decision 2)**: scenario files, the contract files and the canary list are read with the `yaml` package (2.8.0), which the base branch now declares as a dependency. `js-yaml` is removed from `devDependencies` and is no longer a direct dependency. One YAML library is used across the repository.
+
+- What changed in code: one helper, `mocks/shared/parse-yaml.ts`, reads YAML with the `core` schema; aliases are refused when the document is turned into values (`maxAliasCount: 0`) and any warning, such as an unknown tag, is an error. `mocks/scenario-engine/js-yaml.d.ts` is deleted because `yaml` ships its own types. The 64 KB cap, the shared-node check and the validator are unchanged (threat TM-01).
+- Why the "Alternatives" row for `yaml` below no longer holds: it was rejected only because it was not in the lock file. It is now declared, so no new code is added by using it.
+- Everything below this section is the original decision, kept as the record of why `js-yaml` was first chosen. Where it says `js-yaml`, read `yaml`; the rollback line becomes "revert `mocks/shared/parse-yaml.ts` and its three callers".
+
 ## Context
 
 SIM-RT-02 and F-043 FR-002 require scenarios as plain-text YAML files a business analyst can read. Node.js 24.18.0 has no YAML reader. AGENTS.md requires an ADR and a G3 change request for a new dependency, and constitution P15 requires radar approval or an approved ADR. The technology radar v2.7.0 lists no YAML library.

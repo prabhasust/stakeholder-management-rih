@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://srih.example/contracts/f043/simulation-settings.schema.json",
-  "title": "SRIH local simulation settings (mocks/environments/sim-local.json)",
+  "title": "SRIH local simulation settings (mocks/simulation-settings/sim-local.json)",
   "description": "Addresses and lists the engine, probe and proxy read at start. Every address is loopback; any other value makes the part refuse to start and the one start command report failure (FR-017, FR-029, FR-030). The direct-call list is a setting, empty by default (FR-026, Clarification Q3). Holds no credential (SIM-ENV-05). Version 1.0.0.",
   "type": "object",
   "additionalProperties": false,

@@ -3,7 +3,7 @@ import { readFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { JSON_SCHEMA, load } from "js-yaml";
+import { parseYaml } from "../../mocks/shared/parse-yaml";
 import { assertMatchesContract, validateAgainstContract } from "../../mocks/shared/contract-loader";
 import { runProbe } from "../../mocks/ring-fence-probe/probe";
 import { probeOptions } from "../helpers/probe-harness";
@@ -29,7 +29,7 @@ describe("F-043 probe report contract", () => {
   });
 
   it("NFR-INT-11 the contract classes the probe report as security", () => {
-    const contract = load(readFileSync(CONTRACT, "utf8"), { schema: JSON_SCHEMA }) as { components: { schemas: { ProbeReport: Record<string, unknown> } } };
+    const contract = parseYaml(readFileSync(CONTRACT, "utf8")) as { components: { schemas: { ProbeReport: Record<string, unknown> } } };
     expect(contract.components.schemas.ProbeReport["x-data-class"]).toBe("security");
   });
 

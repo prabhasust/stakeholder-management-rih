@@ -5,7 +5,7 @@ export const SIMULATED_WATERMARK = "SIMULATED DATA";
 
 /** Adds the specified footer or watermark to a plain output form. */
 export function addSimulatedMarking(
-  kind: "email" | "document" | "transcript" | "meeting" | "interaction" | "commitment" | "risk" | "issue" | "export" | "letter" | "pdf",
+  kind: "email" | "document" | "transcript" | "meeting" | "interaction" | "commitment" | "risk" | "issue" | "export" | "flow-run" | "letter" | "pdf",
   form: Record<string, unknown>,
 ): Record<string, unknown> {
   if (kind === "letter" || kind === "pdf") {

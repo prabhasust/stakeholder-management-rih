@@ -4,14 +4,14 @@ import type { FaultMode } from "./fault-modes";
 import { isFaultMode } from "./fault-modes";
 import { findFixedPersona, issueMockCredential, type MockCredential } from "./persona";
 import { isMockCredentialAccepted } from "./persona";
-import { createMockRunStatus, type MockRunStatus } from "./status";
+import { createMockRunStatus, type MockRunState, type MockRunStatus } from "./status";
 import { loadMockSeed, type MockSeed } from "./seed-loader";
 import { MockRequestLog, type MockRequestLogEntry, type RequestOrigin } from "./request-log";
 import { SimulatedClock, type ClockSetResult } from "./simulated-clock";
 import { sharedIntakeRegistry, type EngineIntakeRegistry } from "./engine-intake-registry";
 import type { EngineEventReceipt } from "./engine-event";
 
-export type MockRunState = "created" | "ready" | "fault-active" | "reset" | "failed" | "ended";
+export type { MockRunState } from "./status";
 
 export interface MockRun {
   runId: string;

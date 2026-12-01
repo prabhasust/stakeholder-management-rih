@@ -3,22 +3,30 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
+import { loadScreeningResources, normalFullName } from "../../data/synthetic/name-screening";
+import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
 import { buildSimulationCast } from "../../data/synthetic/simulation-cast";
-import type { AnswerKeyRecord, SyntheticPerson } from "../../data/synthetic/types";
+import type { AnswerKeyRecord, SyntheticDataPack } from "../../data/synthetic/types";
+import { PACK_ID, PACK_VERSION } from "../helpers/pack-config";
 
-const syntheticPersons = JSON.parse(readFileSync("data/synthetic/persons/cast.json", "utf8")) as SyntheticPerson[];
-const build = () => buildSimulationCast({ packId: "srih-f003-synthetic-pack", packVersion: "1.1.0", syntheticPersons });
+const pack = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as SyntheticDataPack;
+const pools = JSON.parse(readFileSync("data/synthetic/persons/name-lists.json", "utf8"));
+const resources = loadScreeningResources();
+const list = parseOfficeHolderList(readFileSync("tests/fixtures/name-screening/test-office-holder-list.csv"), "test list").entries;
+const build = () => buildSimulationCast({
+  packId: PACK_ID, packVersion: PACK_VERSION,
+  names: { fixedSeed: pack.fixedSeed, pools, resources, list, castPersons: pack.syntheticPersons, listKind: "test list" },
+});
 const { cast, testOnlyTarget, answerKey } = build();
 
-const castNames = syntheticPersons.map((person) => person.inventedName.split(" "));
-const givenNames = new Set(castNames.map(([given]) => given));
-const familyNames = new Set(castNames.map(([, family]) => family));
+const poolNames = Object.values(pools.groups as Record<string, { givenNames: string[]; familyNames: string[] }>);
+const givenNames = new Set(poolNames.flatMap((group) => group.givenNames));
+const familyNames = new Set(poolNames.flatMap((group) => group.familyNames));
 
 describe("F-043 simulation cast", () => {
-  it("FR-032 produces the minimum cast of nine people: 3 existing and 6 new", () => {
+  it("FR-032 produces the minimum cast of nine people with the roles the scenarios need", () => {
     expect(cast.people).toHaveLength(9);
-    const existing = cast.people.filter((person) => syntheticPersons.some((original) => original.personId === person.personId));
-    expect(existing.map((person) => person.personId)).toEqual(["PERSON-001", "PERSON-002", "PERSON-003"]);
+    expect(cast.people.map((person) => person.personId)).toEqual(Array.from({ length: 9 }, (_, index) => `PERSON-00${index + 1}`));
     const count = (role: string) => cast.people.filter((person) => person.role === role).length;
     expect(count("official")).toBe(2);
     expect(count("engager")).toBe(2);
@@ -33,20 +41,22 @@ describe("F-043 simulation cast", () => {
     }
   });
 
-  it("PD-06 every new name pairs a cast given name with a cast family name, and no name repeats", () => {
+  it("PD-06 every name comes from F-048's name lists, none repeats and none is a name in the Local cast", () => {
     const names = cast.people.map((person) => person.inventedName);
     expect(new Set(names).size).toBe(9);
+    const castFullNames = new Set(pack.syntheticPersons.map((person) => normalFullName(person.inventedName, resources)));
     for (const name of names) {
       const [given, family] = name.split(" ");
       expect(givenNames.has(given)).toBe(true);
       expect(familyNames.has(family)).toBe(true);
+      expect(castFullNames.has(normalFullName(name, resources))).toBe(false);
     }
   });
 
-  it("PD-06 the file says the names are not screened", () => {
-    expect(cast.screening).toBe("not-screened");
+  it("PD-06 the file says the names were screened against the test list, and carries the pack version", () => {
+    expect(cast.screening).toBe("screened against a test list only");
     expect(cast.marker).toBe("SIMULATED DATA");
-    expect(cast.packVersion).toBe("1.1.0");
+    expect(cast.packVersion).toBe(PACK_VERSION);
   });
 
   it("PD-07 the three probe users hold the retail-facing scope, on the client side", () => {

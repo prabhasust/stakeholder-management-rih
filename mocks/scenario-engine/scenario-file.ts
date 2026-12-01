@@ -1,8 +1,8 @@
 // Reading a scenario file (FR-002, NFR-007, TM-01, TM-12): confined to one folder, size-capped before parsing,
-// parsed with js-yaml's JSON schema only (no custom tags), and refused if it shares nodes between places.
+// parsed with the yaml package (core schema, no custom tags), and refused if it shares nodes between places.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
-import { JSON_SCHEMA, load } from "js-yaml";
+import { parseYaml } from "../shared/parse-yaml";
 import { ScenarioRefusal } from "./types";
 
 export const SCENARIO_ROOT = "tests/scenarios";
@@ -41,7 +41,7 @@ export function parseScenarioText(text: string): unknown {
   if (Buffer.byteLength(text, "utf8") > MAX_SCENARIO_BYTES) throw tooLarge();
   let value: unknown;
   try {
-    value = load(text, { schema: JSON_SCHEMA });
+    value = parseYaml(text);
   } catch {
     throw new ScenarioRefusal("schema-violation", undefined, undefined, "The scenario file is not valid YAML, or uses a feature scenario files do not allow.");
   }

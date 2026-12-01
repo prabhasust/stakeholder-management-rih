@@ -40,7 +40,7 @@ describe("F-043 event content", () => {
     expect(event.people.map((person) => [person.role, person.personId])).toEqual([["from", "PERSON-001"], ["to", "PERSON-002"]]);
   });
 
-  it("FR-010 attachments are sent after the item and a pack item of the existing 18 is found too", () => {
+  it("FR-010 attachments are sent after the item and a working item of the cast is found too", () => {
     const event = buildEngineEvent({
       step: { ...letterStep, item: "PACK-ITEM-001", attachments: ["PACK-ITEM-002"] }, stepIndex: 1, scenarioRunId: "a".repeat(32),
       simulatedTime: "2026-12-07T09:00:00+11:00", requestIdentifier: "0b9a3f0e-5f5c-4a3e-9d0e-3f5f1f0a7a11",

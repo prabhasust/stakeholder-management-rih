@@ -1,0 +1,229 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "local-pack.schema.json",
+  "title": "SRIH Synthetic Data Pack, contract v2.0.0 (Local pack)",
+  "description": "Successor to specs/003-synthetic-data-pack-and/contracts/synthetic-pack.schema.json for packs with packVersion 2.x. Every F-003 field is kept with the same name and meaning; fields are only added (ADR-F048-01). F-048 FR-001 to FR-019.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packId", "packKind", "packVersion", "fixedSeed", "calendarAnchorT", "items", "worldFacts", "organisations", "syntheticPersons", "rebasingRules", "review", "screening"],
+  "properties": {
+    "packId": {"type": "string", "minLength": 1, "maxLength": 64},
+    "packKind": {"type": "string", "enum": ["local"]},
+    "packVersion": {"type": "string", "pattern": "^2\\.[0-9]+\\.[0-9]+$"},
+    "fixedSeed": {"type": "string", "minLength": 1, "maxLength": 64},
+    "calendarAnchorT": {"type": "string", "format": "date"},
+    "items": {"type": "array", "maxItems": 2000, "items": {"$ref": "#/$defs/packItem"}},
+    "worldFacts": {"type": "array", "items": {"$ref": "#/$defs/worldFact"}},
+    "organisations": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/organisation"}},
+    "syntheticPersons": {"type": "array", "maxItems": 500, "items": {"$ref": "#/$defs/syntheticPerson"}},
+    "rebasingRules": {"type": "array", "items": {"$ref": "#/$defs/rebasingRule"}},
+    "review": {"$ref": "#/$defs/reviewRecord"},
+    "screening": {"$ref": "#/$defs/screeningRecord"}
+  },
+  "$defs": {
+    "systemId": {"type": "string", "pattern": "^SYS-[0-9]{3}$"},
+    "connectorId": {"type": "string", "pattern": "^CON-[0-9]{2}$"},
+    "personaId": {"type": "string", "enum": ["MOCK-READONLY-PERSONA", "MOCK-TEST-PERSONA"]},
+    "serviceIdentityId": {"type": "string", "enum": ["MOCK-BACKGROUND-SERVICE-PERSONA"]},
+    "viewerId": {"description": "A persona, or a service identity (flow runs seeded for the flows mock, F-012).", "oneOf": [{"$ref": "#/$defs/personaId"}, {"$ref": "#/$defs/serviceIdentityId"}]},
+    "packItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "kind", "scope", "sensitivity", "realInterfaceForm", "mockSeedForm", "simulatedMarking", "dateOffsetDays", "seedTargets", "permittedViewers"],
+      "properties": {
+        "itemId": {"type": "string", "minLength": 1, "maxLength": 64},
+        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "risk", "issue", "export", "flow-run"]},
+        "scope": {"type": "string", "enum": ["network", "retail-facing", "flows:general"]},
+        "sensitivity": {"type": "string", "enum": ["general", "sensitive", "restricted"]},
+        "simulatedMarking": {"type": "boolean", "const": true},
+        "realInterfaceForm": {"type": "object", "additionalProperties": true},
+        "mockSeedForm": {"type": "object", "additionalProperties": true},
+        "sentiment": {"type": ["string", "null"], "enum": ["positive", "neutral", "negative", "mixed", null]},
+        "rebasingRuleId": {"type": ["string", "null"]},
+        "dataClass": {"type": "string", "enum": ["public", "general", "general-personal", "opinion", "sensitive", "restricted", "security"]},
+        "dateOffsetDays": {"type": "integer", "minimum": -730, "maximum": 0},
+        "seedTargets": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/systemId"}},
+        "permittedViewers": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/viewerId"}},
+        "startOffsetMinutes": {"type": "integer", "minimum": -43200, "maximum": 43200, "description": "Flow-run items only: minutes from T."},
+        "endOffsetMinutes": {"type": "integer", "minimum": -43200, "maximum": 43200, "description": "Flow-run items only: minutes from T."},
+        "accessPlant": {"type": "boolean", "description": "Flow-run items only: true for the access plant of the flows connector."},
+        "interaction": {"$ref": "#/$defs/interactionDetail"},
+        "commitment": {"$ref": "#/$defs/commitmentDetail"},
+        "plant": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["plantKind", "plantId"],
+          "properties": {
+            "plantKind": {"type": "string", "enum": ["access", "filter"]},
+            "plantId": {"type": "string", "pattern": "^(ACCESS|FILTER)-[0-9]{3}$"}
+          }
+        }
+      },
+      "allOf": [
+        {"if": {"properties": {"kind": {"const": "interaction"}}}, "then": {"required": ["interaction"]}, "else": {"not": {"required": ["interaction"]}}},
+        {"if": {"properties": {"kind": {"const": "commitment"}}}, "then": {"required": ["commitment"]}, "else": {"not": {"required": ["commitment"]}}}
+      ]
+    },
+    "interactionDetail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["storyline", "interactionType", "engagerId", "links", "sourceItemId"],
+      "properties": {
+        "storyline": {"type": "string", "enum": ["A", "B", "C", "D", "background"]},
+        "interactionType": {"type": "string", "enum": ["meeting", "email", "call", "briefing", "workshop", "informal"]},
+        "engagerId": {"type": "string", "pattern": "^EVO-[0-9]{3}$"},
+        "links": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["personId", "role"],
+            "properties": {
+              "personId": {"type": "string", "pattern": "^GOV-[0-9]{3}$"},
+              "role": {"type": "string", "enum": ["policy-setter", "customer-developer", "owner", "regulator"]}
+            }
+          }
+        },
+        "sourceItemId": {"type": ["string", "null"], "maxLength": 64}
+      }
+    },
+    "commitmentDetail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["interactionId", "status", "madeBy", "dueOffsetDays"],
+      "properties": {
+        "interactionId": {"type": "string", "minLength": 1, "maxLength": 64},
+        "status": {"type": "string", "enum": ["done", "open", "in-progress", "overdue"]},
+        "madeBy": {"type": "string", "enum": ["evoenergy", "stakeholder"]},
+        "dueOffsetDays": {"type": "integer", "minimum": -730, "maximum": 365}
+      }
+    },
+    "worldFact": {
+      "type": "object",
+      "required": ["fact", "organisationId", "source", "checkedDate"],
+      "additionalProperties": false,
+      "properties": {
+        "fact": {"type": "string", "minLength": 1},
+        "organisationId": {"type": "string", "minLength": 1},
+        "source": {"type": "string", "minLength": 1},
+        "checkedDate": {"type": "string", "format": "date"},
+        "status": {"type": "string", "enum": ["confirmed", "hypothetical"]}
+      }
+    },
+    "organisation": {
+      "type": "object",
+      "required": ["organisationId", "officialName", "shortName", "type", "parent", "stakeholderGroup", "lastCheckDate", "isStakeholderOrganisation"],
+      "additionalProperties": false,
+      "properties": {
+        "organisationId": {"type": "string", "pattern": "^ORG-[A-Z0-9-]{2,24}$"},
+        "officialName": {"type": "string", "minLength": 1, "maxLength": 200},
+        "shortName": {"type": "string", "minLength": 1, "maxLength": 64},
+        "type": {"type": "string", "minLength": 1},
+        "parent": {"type": ["string", "null"]},
+        "stakeholderGroup": {"type": "array", "items": {"type": "string"}},
+        "lastCheckDate": {"type": "string", "format": "date"},
+        "inventedUnits": {"type": "array", "items": {"type": "string"}},
+        "history": {"type": "array", "items": {"type": "object"}},
+        "isStakeholderOrganisation": {"type": "boolean"}
+      }
+    },
+    "syntheticPerson": {
+      "type": "object",
+      "required": ["personId", "personKind", "organisationId", "unit", "inventedName", "shortName", "lookAlikeGroup", "isEngager", "position", "scope", "sensitivity", "actingRole", "voiceProfile"],
+      "additionalProperties": false,
+      "properties": {
+        "personId": {"type": "string", "pattern": "^(GOV|EVO)-[0-9]{3}$"},
+        "personKind": {"type": "string", "enum": ["government", "evoenergy"]},
+        "organisationId": {"type": "string", "pattern": "^ORG-[A-Z0-9-]{2,24}$"},
+        "unit": {"type": "string", "minLength": 1, "maxLength": 120},
+        "inventedName": {"type": "string", "minLength": 1, "maxLength": 120},
+        "shortName": {"type": ["string", "null"], "maxLength": 60},
+        "lookAlikeGroup": {"type": ["string", "null"], "pattern": "^LOOKALIKE-[0-9]{2}$"},
+        "isEngager": {"type": "boolean"},
+        "position": {"type": "string", "minLength": 1},
+        "scope": {"type": "string", "enum": ["network", "retail-facing"]},
+        "sensitivity": {"type": "string", "enum": ["general", "sensitive", "restricted"]},
+        "actingRole": {"type": "boolean"},
+        "voiceProfile": {"type": "object", "additionalProperties": true}
+      }
+    },
+    "rebasingRule": {
+      "type": "object",
+      "required": ["rebasingRuleId", "timelineAnchor", "relativeOffset", "localTimeRule"],
+      "additionalProperties": false,
+      "properties": {
+        "rebasingRuleId": {"type": "string", "minLength": 1},
+        "timelineAnchor": {"type": "string", "minLength": 1},
+        "relativeOffset": {"type": "integer"},
+        "localTimeRule": {"type": "string", "enum": ["Australia/Sydney"]}
+      }
+    },
+    "reviewRecord": {
+      "description": "Unchanged from the F-003 contract.",
+      "type": "object",
+      "required": ["tier", "status", "organisationNamesConfirmed", "storylineConfirmed", "tier1SourceFactsAccepted", "tier1NameChangesAccepted"],
+      "additionalProperties": false,
+      "properties": {
+        "tier": {"type": "integer", "const": 1},
+        "status": {"type": "string", "enum": ["pending", "approved"]},
+        "reviewer": {"type": ["string", "null"]},
+        "outcome": {"type": ["string", "null"], "enum": ["approved", "rejected", "pending", null]},
+        "organisationNamesConfirmed": {"type": "boolean"},
+        "storylineConfirmed": {"type": "boolean"},
+        "tier1SourceFactsAccepted": {"type": "array", "items": {"type": "string"}},
+        "tier1NameChangesAccepted": {"type": "array", "items": {"type": "string"}},
+        "checkedDate": {"type": ["string", "null"], "format": "date"},
+        "approvalReference": {"type": ["string", "null"], "minLength": 1}
+      }
+    },
+    "screeningRecord": {
+      "description": "FR-016 to FR-019. clearedForClientShowcase can only be false (decision D-CLR).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["listKind", "mark", "clearedForClientShowcase", "clearanceStatus", "clearanceCheckedAt", "suppliedList", "counts", "result"],
+      "properties": {
+        "listKind": {"type": "string", "enum": ["test list", "supplied list"]},
+        "mark": {"type": ["string", "null"], "enum": ["screened against a test list only", null]},
+        "clearedForClientShowcase": {"type": "boolean", "const": false},
+        "clearanceStatus": {"type": "string", "const": "not cleared for a client showcase"},
+        "clearanceCheckedAt": {"type": "string", "const": "F-036"},
+        "suppliedList": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["listDate", "listIdentifier"],
+              "properties": {
+                "listDate": {"type": "string", "format": "date"},
+                "listIdentifier": {"type": "string", "pattern": "^[0-9a-f]{16}$"}
+              }
+            }
+          ]
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "rejectedTotal is always present. The three per-reason counts are integers for a test list and null for a supplied list (decision D-G3-5): a supplied-list record never shows a count for each reason or form.",
+          "required": ["namesScreened", "rejectedTotal", "rejectedExact", "rejectedPartial", "rejectedCollision", "regenerated", "entriesWithNoOrganisation"],
+          "properties": {
+            "namesScreened": {"type": "integer", "minimum": 0},
+            "rejectedTotal": {"type": "integer", "minimum": 0},
+            "rejectedExact": {"type": ["integer", "null"], "minimum": 0},
+            "rejectedPartial": {"type": ["integer", "null"], "minimum": 0},
+            "rejectedCollision": {"type": ["integer", "null"], "minimum": 0},
+            "regenerated": {"type": "integer", "minimum": 0},
+            "entriesWithNoOrganisation": {"type": "integer", "minimum": 0}
+          }
+        },
+        "result": {"type": "string", "const": "passed"}
+      },
+      "allOf": [
+        {"if": {"properties": {"listKind": {"const": "test list"}}}, "then": {"properties": {"mark": {"const": "screened against a test list only"}, "suppliedList": {"type": "null"}, "counts": {"properties": {"rejectedExact": {"type": "integer"}, "rejectedPartial": {"type": "integer"}, "rejectedCollision": {"type": "integer"}}}}}},
+        {"if": {"properties": {"listKind": {"const": "supplied list"}}}, "then": {"properties": {"mark": {"type": "null"}, "suppliedList": {"type": "object"}, "counts": {"properties": {"rejectedExact": {"type": "null"}, "rejectedPartial": {"type": "null"}, "rejectedCollision": {"type": "null"}}}}}}
+      ]
+    }
+  }
+}

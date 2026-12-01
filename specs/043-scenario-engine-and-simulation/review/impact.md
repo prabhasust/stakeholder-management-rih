@@ -2,6 +2,24 @@
 
 This file keeps the impact of each rejected gate. The first section is the spec gate; the second is the plan gate.
 
+## Pr feedback 1 (F-043, pr gate, 2026-12-01)
+
+**Needs input**: re-approve G3 and G4 with this gate (stale by the edits below), and run T135 and T136.
+
+| Artifact | State | Effect |
+|---|---|---|
+| `plan.md` | Changed | Amendment paragraph (yaml, path, pack, probe rule); settings path in the layout and diagram |
+| `data-model.md` | Changed | Settings file path only. The "Result rule" is unchanged and is now followed in code |
+| `quickstart.md` | Changed | Path, pack version, simulated-today scripts, the 14 of 14 scope and the probe rule |
+| `tasks.md` | Changed | T013 and T028 path text (decision 3); T132 to T134 ticked |
+| `change-requests.md` | Changed | CR-F043-03 to 07 added |
+| `architecture/ADR-001-js-yaml-for-scenario-files.md` | Changed | Change record: `yaml` replaces `js-yaml` |
+| `contracts/simulation-settings.schema.json` | Changed | Title names the path |
+| `contracts/simulation-cast.schema.json` | Changed | `packId` is `srih-local-pack` (F-048's pack) |
+| `research.md`, `cost-model.md`, `threat-model.md` | Not edited | They still say `js-yaml` (research R4 and cost line 3, TM-01); the ADR-001 change record and the plan amendment say to read `yaml`. A person may want them reworded at the next plan revision. The TM-01 control (size cap, no custom tags, no aliases) is unchanged and tested |
+| `docs/architecture/architecture.md` | Changed | Merge of F-012, F-043 and F-048 sections; F-043 rollback no longer mentions `js-yaml` |
+| `governance/packs/043-scenario-engine-and-simulation/G5-pack.md` | Updated | Checks, open items and the probe wording |
+
 ## Plan feedback 1 (F-043, plan gate, 2026-12-01)
 
 **Needs input**: re-approve the spec, and four edits outside this feature for a person.

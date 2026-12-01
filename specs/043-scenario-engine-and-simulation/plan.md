@@ -4,6 +4,8 @@
 
 **Input**: Feature specification from `specs/043-scenario-engine-and-simulation/spec.md` (G2 approved at hash `d7433a01…`; amended by the plan-gate decisions listed in `checklists/spec-changes.md`, so the spec is re-approved at this gate; current hash in "Sources used"). WVR-001 in force.
 
+**Amended at pr gate feedback 1 (2026-12-01), by `change-requests.md` CR-F043-03 to 07**: the YAML library is the declared `yaml` package, not `js-yaml` (every `js-yaml` line below reads `yaml`; `js-yaml.d.ts` is gone and `mocks/shared/parse-yaml.ts` replaces its role; ADR-001 records the change); the settings file is `mocks/simulation-settings/sim-local.json`; the pack is `srih-local-pack` 2.1.0 on F-048's generator; and a probe `fail` or `incomplete` always stops a run passing.
+
 ## Summary
 
 **Source**: F-043 FR-001 to FR-035, NFR-001 to NFR-006; SIM 5.5, 5.6, 5.14, 7 @ SIM v1.5.
@@ -197,8 +199,8 @@ mocks/
 │   ├── proxy-settings.ts                loopback and no-connector-target checks
 │   ├── proxy-faults.ts                  error, throttled, slow; one per run, keyed by x-scenario-run-id
 │   └── proxy-log.ts
-└── environments/
-    └── sim-local.json                   settings (simulation-settings.schema.json)
+└── simulation-settings/
+    └── sim-local.json                   settings (simulation-settings.schema.json); path set by CR-F043-05
 
 data/synthetic/
 ├── simulation-cast.ts                   NEW step in the F-003 generator (FR-032)
@@ -231,7 +233,7 @@ flowchart LR
     PRX["Direct-call fault proxy\n:3002"]
     WEB["Web app or test\n(direct call)"]
     IDM["Identity service mock\n(F-004, later)"]
-    FILES[("tests/scenarios/*.yaml\ndata/synthetic pack\nmocks/environments")]
+    FILES[("tests/scenarios/*.yaml\ndata/synthetic pack\nmocks/simulation-settings")]
     OUT[(".sim-output/\nlogs and reports")]
   end
   CLI -->|control token| ENG

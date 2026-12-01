@@ -3,17 +3,48 @@
 Branch `sdd/F-043`. Nothing was committed, pushed or opened as a pull request (implement-guardrails). Evidence below is **Observed**
 (run in this session) unless marked **Inferred** or **not run**.
 
+## Pr gate feedback 1: what changed (read this first)
+
+Source: `specs/043-scenario-engine-and-simulation/review/pr-feedback-1.md`. Evidence is **Observed** in this session unless marked.
+
+**Merge with the base branch (F-012 and F-048).** The merge was left uncommitted with conflicts; it is resolved, not aborted.
+- `data/synthetic/generate-pack.ts` and `config/pack.json` are F-048's. F-043's additions are re-fitted on it: `buildLocalPack` also calls `buildSimulationCast` (`data/synthetic/simulation-cast.ts`) after the question set is made, adds its answer-key entries to the key, and `writeLocalPack` writes `generated/simulation/simulation-cast.json` and `sim-test-only-target.json`. The pack is `srih-local-pack` **2.1.0** (F-048's configuration held 2.0.0; tests read the version from `data/synthetic/config/pack.json` through `tests/helpers/pack-config.ts`).
+- The nine simulation people keep ids `PERSON-001` to `009`, roles, addresses and scopes; their **names now come from F-048's name lists by script** and pass the same screening as the Local cast (`chooseName`, against the test list, none equal to a Local cast name). The cast file says `screening: "screened against a test list only"` (it was `not-screened`).
+- The 18 working items `PACK-ITEM-001` to `018` (what most samples send) no longer exist in F-048's pack, and the scenario and engine contracts name items as `PACK-ITEM-nnn`, so the simulation cast now generates them beside the six sample items and seven probe targets (31 items). No contract pattern changed. `contracts/simulation-cast.schema.json` pins `packId` to `srih-local-pack`.
+- **Generated files** (`generated/`, `seeds/`, `answer-key/`) were regenerated with `npm run generate`, not merged by hand. `package-lock.json` is the base branch's, regenerated state confirmed by `npm ci` (passed); `js-yaml` is not in `package.json`.
+- `package.json` keeps both sides' scripts (`reconcile`, `start:background`, `scenario`, `scenario:samples`, `scenario:reference-week`, `probe`) and both sides' dependencies. `scripts/start-local.ts` keeps both: `startLocalMockSuite`, `runSmokeStart` and `--smoke` (F-012) and `startLocalSimulation` (F-043); the plain start runs the simulation, then the flows mock on its own port (`FLOWS_MOCK_PORT`, default 3007). `docs/architecture/architecture.md` keeps the F-043, F-048 and F-012 sections.
+- No test was deleted or weakened. F-012's and F-048's tests pass. The only edits to their tests read the pack version from the configuration instead of a literal (`tests/contract/local-pack.test.ts`, `tests/integration/local-smoke-start.test.ts`).
+
+**Decision 1, probe result (CR-F043-03).** `computeRunResult` no longer lets a passing `probe_result` expectation hide the probe: a probe `fail` makes the run `fail`, `incomplete` makes it `incomplete`, always. The validator refuses a scenario that expects `probe_result: fail`. Tests: `tests/unit/run-result.test.ts` (a passing expectation does not rescue a failed or incomplete probe), `tests/unit/scenario-validator.test.ts`, `tests/integration/probe-step.test.ts` (faulted door: expectation met, run `incomplete`). The probe's detection of a breach is proved in its own tests (`tests/unit/probe-result-rule.test.ts`, `tests/integration/probe.test.ts`). `probe-ring-fence.yaml` now clears its fault before the probe, so the **14 of 14 sample result holds on the test-only target**; **the probe attempt does not pass on the local profile until the door features build their refusals** (doors without an adapter are `not-tested`, so the probe is `incomplete`). Reading R-1 below is withdrawn.
+
+**Decision 2, one YAML library (CR-F043-04).** `js-yaml` is removed; `mocks/shared/parse-yaml.ts` reads YAML with the declared `yaml` 2.8.0 (core schema, aliases refused, warnings are errors) for `scenario-file.ts`, `contract-loader.ts`, `canary-check.ts` and one contract test. `mocks/scenario-engine/js-yaml.d.ts` is deleted. Recorded as a change to ADR-001.
+
+**Decision 3, settings path (CR-F043-05).** `mocks/simulation-settings/sim-local.json` stays; `plan.md`, `data-model.md`, `quickstart.md`, the settings schema title and tasks T013 and T028 now name it. Deviation D-1 is closed.
+
+**Decision 4, simulated-today scripts (CR-F043-06).** Accepted; `quickstart.md` says so. Reading R-3 is closed.
+
+**Decision 5.** T132, T133 and T134 are ticked (closed by decisions 1, 3 and 4). **T135 and T136 stay open for a person.** Their state after this run:
+- Import-rule check: **not run** as `npx depcruise` (needs approval here). **Observed:** `tests/security/mock-boundary.test.ts` T-13 runs dependency-cruiser over the repository and passed with zero violations.
+- Secret scan (`gitleaks`): **not run**.
+- Contract check (Spectral lint of the contract files with `.spectral.yaml`): **not run**.
+- `npm ci`: **Observed, passed** (so the part of T135 about the lock file is answered).
+- Fail-first evidence for US2 (T072 to T078), US4 (T103 to T108), US5 (T115 to T117) and T119: still **Inferred**; nothing new was run for it.
+
+**Checks in this session (Observed):** `npm ci` passed; `npm run build` passed; `npm run lint` passed; `npm run type-check` passed; `npm test` passed (178 files, 851 tests); `npm run generate`, `npm run validate` and `npm run reconcile` passed; `check_residency.py` passed (0 region problems, 12 unrecorded locations, as at baseline); `check_graph_scopes.py` passed (0 problems).
+
+**Plan documents updated at this gate:** `plan.md`, `data-model.md`, `quickstart.md`, `tasks.md` (T013 and T028 path text, T132 to T134 ticked), `change-requests.md` (CR-F043-03 to 07), `architecture/ADR-001-js-yaml-for-scenario-files.md`, `contracts/simulation-settings.schema.json` (title), `contracts/simulation-cast.schema.json` (`packId`). A person re-approves G3 and G4 with this gate.
+
 ## How to read this change
 
 1. **`mocks/shared/`** first: the additive 1.1.0 extension of F-002's mock control (`simulated-clock.ts`, `engine-intake-registry.ts`,
    `engine-event.ts`, origin and request identifier in `request-log.ts`, the three new routes in `mock-control-server.ts`, and
    `schema-validator.ts` + `contract-loader.ts`, which check every response against the contract files with undeclared properties refused).
-2. **`data/synthetic/simulation-cast.ts`**: the nine invented people, the probe identity, the 13 items, the seven probe targets.
+2. **`data/synthetic/simulation-cast.ts`**: the nine invented people (named from F-048's name lists), the probe identity, the 31 items (18 working, 6 sample, 7 probe targets). `data/synthetic/generate-pack.ts` calls it.
 3. **`mocks/scenario-engine/`**: read `run-controller.ts` (the run lifecycle), then `scenario-validator.ts` (the refusal rules),
    `event-player.ts`, `timing.ts`, `scenario-time.ts`. `engine-server.ts` and `cli.ts` are thin.
 4. **`mocks/ring-fence-probe/`** (`probe.ts`, `attempt-classifier.ts`), **`mocks/direct-call-proxy/`** (`proxy-server.ts`).
 5. **`tests/`**: every test names the requirement and test id it covers. `tests/scenarios/samples/` holds the 14 samples.
-6. Decisions worth a second look: the probe-accounted-for reading, the control-credential naming, deviation D-1 (settings path).
+6. Decisions worth a second look: the control-credential naming and the re-fit of the cast onto F-048 (above). The probe-accounted-for reading and deviation D-1 were settled at pr gate feedback 1.
 
 ## Rules and decisions applied (from tasks.md, tasks feedback 1)
 
@@ -25,17 +56,17 @@ Branch `sdd/F-043`. Nothing was committed, pushed or opened as a pull request (i
 
 ## Deviations, readings and proposals (for the human reviewer)
 
-- **D-1 (needs a person): settings file path.** The plan and T028 name `mocks/environments/sim-local.json`. The agent's permission rules deny writes to any
+- **D-1 (closed at pr gate feedback 1, CR-F043-05; the text below is the history): settings file path.** The plan and T028 name `mocks/environments/sim-local.json`. The agent's permission rules deny writes to any
   `environments/` folder, and I did not work around that with a shell write. The file is `mocks/simulation-settings/sim-local.json`; the path is one constant
   (`DEFAULT_SETTINGS_PATH` in `mocks/scenario-engine/environment-guard.ts`). To follow the plan: `git mv` the file and change that constant.
   Documents that name the old path (`quickstart.md`, `plan.md`, `data-model.md`, the settings schema description) are approved files I did not edit.
-- **Reading R-1 (Proposal): a probe expectation accounts for the probe.** If a scenario holds a `probe_result` expectation that passes, the probe's own
+- **Reading R-1 (withdrawn at pr gate feedback 1, CR-F043-03; the text below is the history): a probe expectation accounts for the probe.** If a scenario holds a `probe_result` expectation that passes, the probe's own
   `incomplete` or `fail` no longer makes the run `incomplete` or `fail` (`run-report.ts`). Without it, `probe-ring-fence.yaml` (expects `incomplete`) could never pass,
   yet T051 needs every sample to pass. Without such an expectation the data-model rule applies unchanged.
 - **Reading R-2 (Proposal): expectation outcomes.** `target_received` is `fail` only when the target refused the event; a not-present, errored or not-played
   step is `not-checked` (`source-not-in-run`). `within_minutes` counts from `after_step`, else the last step by simulated time (PD-14); the step may be earlier than the
   reference (it then counts as within).
-- **Reading R-3 (Proposal): `T` for the command.** `npm run scenario:samples` sets today to Sunday 23:59, so every step is "before T" and plays at once
+- **Reading R-3 (accepted at pr gate feedback 1, CR-F043-06): `T` for the command.** `npm run scenario:samples` sets today to Sunday 23:59, so every step is "before T" and plays at once
   (PD-02); otherwise each sample waits real minutes (found in the quickstart walk). `npm run scenario:reference-week` sets today to Monday 09:00.
   `--simulated-today "<Day HH:MM>"` overrides either.
 - **Reading R-4 (Proposal): the clock "time-backwards" rule** compares with the time last *set*, not the time the clock has since run on to.
@@ -49,7 +80,7 @@ Branch `sdd/F-043`. Nothing was committed, pushed or opened as a pull request (i
 - **Guard failure:** if the restricted-content guard refuses a write, the run is `stopped` (never a pass). The architecture section said "run fail"; corrected to match.
 - **`depcruise` was not run** (the command needs approval here). T002 is answered by reading `.dependency-cruiser.cjs`: rule `product-code-never-imports-mocks` matches
   `from ^(apps|services|connectors|packages)/ to ^mocks/`, which covers all three new folders. I also traced the new imports by hand and found no cycle.
-- **`npm install` was not permitted**, so T003 was done by hand: `js-yaml` 4.3.2 added to `devDependencies` and to the lock file's root entry. The package
+- **(Superseded at pr gate feedback 1: `js-yaml` is gone and `npm ci` passed.) `npm install` was not permitted**, so T003 was done by hand: `js-yaml` 4.3.2 added to `devDependencies` and to the lock file's root entry. The package
   entry for `js-yaml` 4.3.2 was already in the lock file, so no package was added. A person should run `npm ci` once to confirm the lock file is accepted.
 
 ## Baseline (T001, before any F-043 change)
@@ -117,7 +148,7 @@ All `tests/security/` tests pass (TM-01 to TM-15, PT-01 to PT-05 as mapped in th
 
 ## Quality gate (T128)
 
-`npm run build` passed. `npm test` passed: 97 files. `npm run lint` passed. `npm run type-check` passed. `check_traceability.py --feature 043 --stage implement`
+(Earlier implement run; this gate's run is at the top of this file.) `npm run build` passed. `npm test` passed: 97 files. `npm run lint` passed. `npm run type-check` passed. `check_traceability.py --feature 043 --stage implement`
 passed (report: `specs/043-scenario-engine-and-simulation/traceability.md`).
 
 ## Reference week (T125)
@@ -132,13 +163,13 @@ passed (report: `specs/043-scenario-engine-and-simulation/traceability.md`).
 
 ## Monitoring and rollback
 
-Monitoring: none; nothing is deployed. Rollback: revert the merge commit (mock control returns to 1.0.0, the pack to 1.0.0 with `npm run generate`, `js-yaml` becomes transitive only).
+Monitoring: none; nothing is deployed. Rollback: revert the merge commit (mock control returns to 1.0.0, the pack to F-048's 2.0.0 with `npm run generate`; no dependency was added, so none is removed).
 Roll back before any later feature registers an intake handler, door adapter or checker, or together with it.
 
 ## Release notes (draft)
 
 Adds a test-only scenario engine (12 event types, three timing modes, 14 sample scenarios), a government-side event set, a retail-side ring-fence probe, a direct-call fault proxy,
-a simulation cast in the synthetic pack (version 1.1.0), mock-control 1.1.0 (clock, engine intake, origin) and one command that starts it all offline. Results are early warning, not evidence.
+a simulation cast in the synthetic pack (`srih-local-pack` 2.1.0), mock-control 1.1.0 (clock, engine intake, origin) and one command that starts it all offline. Results are early warning, not evidence.
 
 ## G5 hand-off
 

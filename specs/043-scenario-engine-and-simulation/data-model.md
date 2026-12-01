@@ -264,7 +264,7 @@ A `refused` attempt at a read door is only a pass-eligible refusal when the matc
 
 ### SimulationSettings — `contracts/simulation-settings.schema.json`
 
-File `mocks/environments/sim-local.json`. `mockControlUrl`, `scenarioEnginePort`, `proxyPort`, `identityServiceMockUrl` (or `null`), `directCallList` (list of `{service, targetUrl, reason}`, empty by default, Q3), `doors` (map `DoorId` → loopback URL or `null`), `siemReadUrl` (or `null`), `canaryListPath` (or `null`), `outputFolder` (`.sim-output`). Every URL must be `http://127.0.0.1:<port>` or `http://[::1]:<port>` (FR-017, FR-029).
+File `mocks/simulation-settings/sim-local.json` (CR-F043-05). `mockControlUrl`, `scenarioEnginePort`, `proxyPort`, `identityServiceMockUrl` (or `null`), `directCallList` (list of `{service, targetUrl, reason}`, empty by default, Q3), `doors` (map `DoorId` → loopback URL or `null`), `siemReadUrl` (or `null`), `canaryListPath` (or `null`), `outputFolder` (`.sim-output`). Every URL must be `http://127.0.0.1:<port>` or `http://[::1]:<port>` (FR-017, FR-029).
 
 ### ProxyLogEntry — `contracts/direct-call-proxy.openapi.yaml#/components/schemas/ProxyLogEntry`
 

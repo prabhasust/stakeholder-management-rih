@@ -134,6 +134,12 @@ describe("F-043 scenario validator: what is accepted", () => {
     expect(refusalOf({ ...scenarioWith(BASE_STEP), expect: expectations }).rule).toBe("schema-violation");
   });
 
+  it("FR-024 refuses a scenario that expects a probe fail, while expecting pass or incomplete is accepted", () => {
+    const withExpectation = (probeResult: string) => ({ ...scenarioWith(BASE_STEP), expect: [{ probe_result: probeResult }] });
+    expect(refusalOf(withExpectation("fail"))).toMatchObject({ rule: "schema-violation", field: "expect" });
+    expect(() => validateScenario(withExpectation("incomplete"))).not.toThrow();
+  });
+
   it("SIM-DAT-02 refuses a government event whose sender is on the client side even when every other field is valid", () => {
     const refusal = refusalOf(scenarioWith({ ...BASE_STEP, from: "sim.engager01@evo-sim.example" }));
     expect(refusal.rule).toBe("non-government-sender");

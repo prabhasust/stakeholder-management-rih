@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["packId", "packVersion", "marker", "screening", "people", "probe", "items"],
   "properties": {
-    "packId": { "type": "string", "const": "srih-f003-synthetic-pack" },
+    "packId": { "type": "string", "const": "srih-local-pack" },
     "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
     "marker": { "type": "string", "const": "SIMULATED DATA" },
     "screening": {

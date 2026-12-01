@@ -34,10 +34,52 @@
 | Decision | PD-12, product owner (tech lead role), 2026-12-01: approve |
 | Gate | G3 |
 
+## Changes decided at pr gate feedback 1 (2026-12-01)
+
+Decided by the product owner (also tech lead, security lead and test lead under WVR-001) in `review/pr-feedback-1.md`. Each takes effect when the person approves G5.
+
+### CR-F043-03: probe result rule, not accepted as an exemption
+
+| Field | Value |
+|---|---|
+| Question | Whether a scenario that holds a passing `probe_result` expectation may hide the probe's own `fail` or `incomplete` from the run result |
+| Decision | **No.** The data-model "Result rule" stands with no exemption: a probe result of `fail` or `incomplete` always stops the run passing, whatever an expectation says. A breach is never a green run |
+| Code | `computeRunResult` in `mocks/scenario-engine/run-report.ts` uses the probe result directly. The scenario validator refuses `probe_result: fail` (a scenario may not expect a probe fail) |
+| Scenarios | `tests/scenarios/samples/probe-ring-fence.yaml` now clears its fault before the probe runs and expects `pass`; the faulted-door case is proved in `tests/integration/probe-step.test.ts` (expectation met, run `incomplete`) |
+| Report wording | The 14 of 14 sample result holds on the test-only target. The probe attempt does not pass on the local profile until the door features build their refusals (doors without an adapter are `not-tested`, so the probe is `incomplete`) |
+
+### CR-F043-04: one YAML library
+
+| Field | Value |
+|---|---|
+| Change | `js-yaml` is removed from `package.json`; the declared `yaml` 2.8.0 package reads every YAML file the mocks read, through `mocks/shared/parse-yaml.ts` |
+| ADR | Recorded as a change to `architecture/ADR-001-js-yaml-for-scenario-files.md` |
+| Supersedes | The dependency part of CR-F043-01 |
+
+### CR-F043-05: settings file path
+
+| Field | Value |
+|---|---|
+| Change | The simulation settings file stays at `mocks/simulation-settings/sim-local.json` (the `environments/` folder is denied to the agent's permission rules). `plan.md`, `data-model.md`, `quickstart.md` and tasks T013 and T028 now name that path |
+
+### CR-F043-06: the two scripts that set a simulated today
+
+| Field | Value |
+|---|---|
+| Change | `npm run scenario:samples` and `npm run scenario:reference-week` set a simulated today (Sunday 23:59 and Monday 09:00). Accepted as built. `quickstart.md` now says so |
+
+### CR-F043-07: merge with F-048 and F-012 (pack identity, items, scenario schema)
+
+| Field | Value |
+|---|---|
+| Change | F-048's generator and Local pack win. The pack is `srih-local-pack`, version 2.1.0 (the minor above F-048's 2.0.0, as `data/synthetic/config/pack.json` holds it). F-043's additions are re-fitted onto it in `data/synthetic/simulation-cast.ts`: the nine simulation people take their names from F-048's name lists by script and are screened as the Local cast is; the 18 working items `PACK-ITEM-001` to `018`, the six sample items and the seven probe targets are generated beside the pack |
+| Contract | `contracts/simulation-cast.schema.json` pins `packId` to `srih-local-pack` (was `srih-f003-synthetic-pack`) and `screening` already allowed the screened values. Item ids stay `PACK-ITEM-nnn`, so no scenario or engine contract changes |
+
 ## Sources used
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
+| `specs/043-scenario-engine-and-simulation/review/pr-feedback-1.md` | Pr feedback 1, 2026-12-01 | see G5 pack |
 | `specs/043-scenario-engine-and-simulation/review/plan-feedback-1.md` | Plan feedback 1, 2026-12-01 | `0a0337458382` |
 | `specs/043-scenario-engine-and-simulation/architecture/ADR-001-js-yaml-for-scenario-files.md` | F-043 | `f3069079c7ea` |
 | `specs/043-scenario-engine-and-simulation/architecture/ADR-002-extend-shared-mock-control.md` | F-043 | `e4e80f7aa38e` |

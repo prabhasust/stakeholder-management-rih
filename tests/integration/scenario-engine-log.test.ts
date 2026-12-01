@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runCli } from "../../mocks/scenario-engine/cli";
 import { bearer } from "../helpers/mock-control-harness";
+import { PACK_ID, PACK_VERSION } from "../helpers/pack-config";
 import { TODAY, instantClock, play, startSimulation, type Simulation } from "../helpers/simulation-harness";
 
 let simulation: Simulation;
@@ -74,7 +75,7 @@ describe("F-043 run log", () => {
     }, { environment: simulation.env, clock: instantClock(), today: TODAY });
     expect(exit).toBe(0);
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/^result=pass report=\S+run-report\.json pack=srih-f003-synthetic-pack@1\.1\.0$/);
+    expect(lines[0]).toMatch(new RegExp(`^result=pass report=\\S+run-report\\.json pack=${PACK_ID}@${PACK_VERSION.replaceAll(".", "\\.")}$`));
     expect(lines.join("\n")).not.toMatch(/@evo-sim|@gov-sim|PERSON-|Procedural simulated|RESTRICTED-LETTER/);
   });
 

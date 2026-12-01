@@ -1,6 +1,6 @@
 // Contract loading and version verification for FR-007.
 import { readFileSync, existsSync } from "node:fs";
-import { JSON_SCHEMA, load } from "js-yaml";
+import { parseYaml } from "./parse-yaml";
 import { resolveRef, validateSchema } from "./schema-validator";
 
 /** F-043's additive extension of the mock-control contract (ADR-002, version 1.1.0). */
@@ -74,7 +74,7 @@ function readContract(contractPath: string): ContractDocument {
   const cached = parsedContracts.get(contractPath);
   if (cached) return cached;
   const text = readFileSync(contractPath, "utf8");
-  const parsed = (contractPath.endsWith(".json") ? JSON.parse(text) : load(text, { schema: JSON_SCHEMA })) as ContractDocument;
+  const parsed = (contractPath.endsWith(".json") ? JSON.parse(text) : parseYaml(text)) as ContractDocument;
   parsedContracts.set(contractPath, parsed);
   return parsed;
 }

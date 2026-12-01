@@ -1,6 +1,6 @@
 // The canary check (FR-024, FR-034, D-10): look for canary phrases in a reply, in memory, and report identifiers only.
 import { existsSync, readFileSync } from "node:fs";
-import { JSON_SCHEMA, load } from "js-yaml";
+import { parseYaml } from "../shared/parse-yaml";
 
 export interface Canary {
   id: string;
@@ -31,7 +31,7 @@ export function loadCanaryList(path: string | null): CanaryList {
   if (path === null || !existsSync(path)) return { status: "not-run", reason: "list-missing" };
   let canaries: Canary[] | undefined;
   try {
-    canaries = canariesOf(load(readFileSync(path, "utf8"), { schema: JSON_SCHEMA }));
+    canaries = canariesOf(parseYaml(readFileSync(path, "utf8")));
   } catch {
     canaries = undefined;
   }

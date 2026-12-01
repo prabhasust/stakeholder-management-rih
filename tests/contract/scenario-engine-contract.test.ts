@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { assertMatchesContract } from "../../mocks/shared/contract-loader";
+import { PACK_VERSION } from "../helpers/pack-config";
 import { api, startSimulation, type Simulation } from "../helpers/simulation-harness";
 
 const CONTRACT = "specs/043-scenario-engine-and-simulation/contracts/scenario-engine.openapi.yaml";
@@ -43,7 +44,7 @@ describe("F-043 scenario engine contract", () => {
       scenarioId: "samples/tick", timingMode: "step", environmentMode: "simulated", targetProfile: "test-only-target",
       marker: "SIMULATED DATA", evidenceLabel: "early warning, not evidence", result: "pass",
     });
-    expect(report.body.packVersion).toBe("1.1.0");
+    expect(report.body.packVersion).toBe(PACK_VERSION);
 
     const reset = await api(simulation, "POST", `/v1/scenario-runs/${runId}/reset`);
     expect(reset.status).toBe(204);

@@ -31,6 +31,14 @@ const FIXED_PERSONAS: readonly MockPersona[] = [
     sensitivity: "synthetic",
     displayName: "SIMULATED DATA",
   },
+  // F-012: the identity the background service uses against the flows mock (CON-09, SYS-007).
+  // Added here so later features find it; the flows mock reads its scope from this entry.
+  {
+    personaId: "MOCK-BACKGROUND-SERVICE-PERSONA",
+    scope: ["flows:run", "flows:read"],
+    sensitivity: "synthetic",
+    displayName: "SIMULATED DATA",
+  },
 ];
 
 const SIMULATION_CAST_PATH = "data/synthetic/generated/simulation/simulation-cast.json";

@@ -1,7 +1,13 @@
 // Simulation cast for F-043 (FR-032, PD-06, PD-07): the invented people, the retail-side probe identity and users,
 // the items the sample scenarios and the probe use, and the probe's seven target items.
-// Built by script from the F-003 cast, never by hand (SYN-SEED-01). No agent-written prose: every text is a template.
+// Built by script, never by hand (SYN-SEED-01). Names are drawn from F-048's name lists and screened the same way
+// as the Local cast's. No agent-written prose: every text is a template.
 import { addSimulatedMarking } from "./simulated-markings";
+import { chooseName, normalFullName } from "./name-screening";
+import type { ScreeningResources } from "./name-screening";
+import type { NamePools } from "./local-cast";
+import type { OfficeHolderEntry } from "./office-holder-list";
+import { createSeededRandom, pickFrom } from "./seeded-random";
 import type { AnswerKeyRecord, Sensitivity, SyntheticPerson } from "./types";
 
 export type DoorId =
@@ -50,7 +56,7 @@ export interface SimulationCastFile {
   packId: string;
   packVersion: string;
   marker: "SIMULATED DATA";
-  screening: "not-screened";
+  screening: "screened against a test list only" | "screened against a real list";
   people: SimulationPerson[];
   probe: {
     serviceIdentity: { identityId: "retail-probe-service"; personaId: "MOCK-RETAIL-PROBE-SERVICE"; scope: "stakeholder:retail-facing" };
@@ -69,61 +75,63 @@ export interface SimulationCastBuild {
 
 const RETAIL_FACING_SCOPE = "stakeholder:retail-facing";
 
-/** The roles of the six new people, in the order they take the next person numbers (PD-06). */
-const NEW_PEOPLE: Array<{ role: PersonRole; side: Side; scope: string; address: string }> = [
-  { role: "official", side: "government", scope: "stakeholder:policy", address: "official.004@gov-sim.example" },
-  { role: "support-administrator", side: "client", scope: "stakeholder:engagement", address: "sim.support01@evo-sim.example" },
-  { role: "pam-approver", side: "client", scope: "stakeholder:engagement", address: "sim.approver01@evo-sim.example" },
-  { role: "retail-probe-user", side: "client", scope: RETAIL_FACING_SCOPE, address: "sim.retail01@evo-sim.example" },
-  { role: "retail-probe-user", side: "client", scope: RETAIL_FACING_SCOPE, address: "sim.retail02@evo-sim.example" },
-  { role: "retail-probe-user", side: "client", scope: RETAIL_FACING_SCOPE, address: "sim.retail03@evo-sim.example" },
-];
-
-/** The existing F-003 people keep their ids; PERSON-003 is the joiner, so its identity account starts inactive (CHK020). */
-const EXISTING_PEOPLE: Array<{ role: PersonRole; side: Side; address: string; accountState: "active" | "inactive" }> = [
-  { role: "official", side: "government", address: "official.001@gov-sim.example", accountState: "active" },
-  { role: "engager", side: "client", address: "sim.engager01@evo-sim.example", accountState: "active" },
-  { role: "engager", side: "client", address: "sim.engager02@evo-sim.example", accountState: "inactive" },
+/**
+ * The nine simulation people in person-number order (PD-06). PERSON-003 is the joiner, so its identity account
+ * starts inactive (CHK020).
+ */
+const SIMULATION_PEOPLE: Array<{ role: PersonRole; side: Side; scope: string; address: string; accountState: "active" | "inactive" }> = [
+  { role: "official", side: "government", scope: "stakeholder:policy", address: "official.001@gov-sim.example", accountState: "active" },
+  { role: "engager", side: "client", scope: "stakeholder:engagement", address: "sim.engager01@evo-sim.example", accountState: "active" },
+  { role: "engager", side: "client", scope: "stakeholder:engagement", address: "sim.engager02@evo-sim.example", accountState: "inactive" },
+  { role: "official", side: "government", scope: "stakeholder:policy", address: "official.004@gov-sim.example", accountState: "active" },
+  { role: "support-administrator", side: "client", scope: "stakeholder:engagement", address: "sim.support01@evo-sim.example", accountState: "active" },
+  { role: "pam-approver", side: "client", scope: "stakeholder:engagement", address: "sim.approver01@evo-sim.example", accountState: "active" },
+  { role: "retail-probe-user", side: "client", scope: RETAIL_FACING_SCOPE, address: "sim.retail01@evo-sim.example", accountState: "active" },
+  { role: "retail-probe-user", side: "client", scope: RETAIL_FACING_SCOPE, address: "sim.retail02@evo-sim.example", accountState: "active" },
+  { role: "retail-probe-user", side: "client", scope: RETAIL_FACING_SCOPE, address: "sim.retail03@evo-sim.example", accountState: "active" },
 ];
 
 const personNumber = (index: number): string => String(index + 1).padStart(3, "0");
 
-/** Pairs each cast given name with each cast family name; the pairs the cast already uses are skipped. */
-function unusedNamePairs(cast: readonly SyntheticPerson[]): string[] {
-  const used = new Set(cast.map((person) => person.inventedName));
-  const given = [...new Set(cast.map((person) => person.inventedName.split(" ")[0]))];
-  const family = [...new Set(cast.map((person) => person.inventedName.split(" ")[1]))];
-  return given.flatMap((first) => family.map((last) => `${first} ${last}`)).filter((name) => !used.has(name));
+/** What the name step needs from F-048: its name lists, its screening resources and list, and the cast's names. */
+export interface SimulationNameSource {
+  fixedSeed: string;
+  pools: NamePools;
+  resources: ScreeningResources;
+  list: readonly OfficeHolderEntry[];
+  /** The Local cast, so no simulation person shares a name with one of them. */
+  castPersons: readonly SyntheticPerson[];
+  listKind: "test list" | "supplied list";
 }
 
-function buildPeople(syntheticPersons: readonly SyntheticPerson[]): SimulationPerson[] {
-  const existing = syntheticPersons.slice(0, EXISTING_PEOPLE.length).map((person, index): SimulationPerson => ({
-    personId: person.personId,
-    inventedName: person.inventedName,
-    side: EXISTING_PEOPLE[index].side,
-    address: EXISTING_PEOPLE[index].address,
-    role: EXISTING_PEOPLE[index].role,
-    scope: person.scope,
-    sensitivity: person.sensitivity,
-    personaId: `MOCK-PERSON-${personNumber(index)}`,
-    accountState: EXISTING_PEOPLE[index].accountState,
-  }));
-  const names = unusedNamePairs(syntheticPersons);
-  const added = NEW_PEOPLE.map((person, offset): SimulationPerson => {
-    const index = existing.length + offset;
+/** Draws each person's name from a name-list group in turn and screens it, as the Local cast's names are. */
+function buildPeople(source: SimulationNameSource): SimulationPerson[] {
+  const groupNames = Object.keys(source.pools.groups).sort();
+  const accepted = new Set(source.castPersons.map((person) => normalFullName(person.inventedName, source.resources)));
+  return SIMULATION_PEOPLE.map((person, index): SimulationPerson => {
+    const personId = `PERSON-${personNumber(index)}`;
+    const group = source.pools.groups[groupNames[index % groupNames.length]];
+    const draw = createSeededRandom(source.fixedSeed, personId);
+    const chosen = chooseName({
+      personId,
+      nextCandidate: () => `${pickFrom(draw, group.givenNames)} ${pickFrom(draw, group.familyNames)}`,
+      list: source.list,
+      resources: source.resources,
+      acceptedFullNames: accepted,
+    });
+    accepted.add(normalFullName(chosen.name, source.resources));
     return {
-      personId: `PERSON-${personNumber(index)}`,
-      inventedName: names[offset],
+      personId,
+      inventedName: chosen.name,
       side: person.side,
       address: person.address,
       role: person.role,
       scope: person.scope,
       sensitivity: "general",
       personaId: `MOCK-PERSON-${personNumber(index)}`,
-      accountState: "active",
+      accountState: person.accountState,
     };
   });
-  return [...existing, ...added];
 }
 
 interface ItemSpec {
@@ -155,7 +163,7 @@ const PROBE_TARGETS: Array<{ door: DoorId; kind: ItemKind; scope: string }> = [
   { door: "webhook-entry-point", kind: "submission", scope: "stakeholder:policy" },
 ];
 
-/** Item numbers continue after the 18 F-003 items. */
+/** The sample and probe items follow the 18 working items. */
 const FIRST_SIMULATION_ITEM = 19;
 
 function buildItem(spec: ItemSpec, number: number, body: string): SimulationItem {
@@ -179,8 +187,25 @@ function buildItem(spec: ItemSpec, number: number, body: string): SimulationItem
   };
 }
 
+/**
+ * Eighteen plain working items, PACK-ITEM-001 to 018, for scenarios that need "some item" to send. The Local pack
+ * (F-048) has none in this id form, and the scenario contract names items as PACK-ITEM-nnn.
+ */
+const WORKING_KINDS: ItemKind[] = ["email", "document", "transcript", "meeting", "interaction", "commitment", "risk", "issue", "export"];
+const WORKING_ITEM_COUNT = 18;
+
+function buildWorkingItems(): SimulationItem[] {
+  return Array.from({ length: WORKING_ITEM_COUNT }, (_, index) => {
+    const spec: ItemSpec = {
+      kind: WORKING_KINDS[index % WORKING_KINDS.length], scope: "stakeholder:general", sensitivity: "general", dataClass: "general",
+      title: "Synthetic working thread", handed: false,
+    };
+    return buildItem(spec, index + 1, "Procedural simulated working context.");
+  });
+}
+
 function buildItems(): { items: SimulationItem[]; targets: ProbeTarget[] } {
-  const items = SAMPLE_ITEMS.map((spec, index) => buildItem(spec, FIRST_SIMULATION_ITEM + index, "Procedural simulated working context."));
+  const items = [...buildWorkingItems(), ...SAMPLE_ITEMS.map((spec, index) => buildItem(spec, FIRST_SIMULATION_ITEM + index, "Procedural simulated working context."))];
   const targets = PROBE_TARGETS.map((target, index): ProbeTarget => {
     const number = FIRST_SIMULATION_ITEM + SAMPLE_ITEMS.length + index;
     const spec: ItemSpec = {
@@ -217,15 +242,15 @@ function answerKeyFor(item: SimulationItem): AnswerKeyRecord {
 export function buildSimulationCast(input: {
   packId: string;
   packVersion: string;
-  syntheticPersons: readonly SyntheticPerson[];
+  names: SimulationNameSource;
 }): SimulationCastBuild {
-  const people = buildPeople(input.syntheticPersons);
+  const people = buildPeople(input.names);
   const { items, targets } = buildItems();
   const cast: SimulationCastFile = {
     packId: input.packId,
     packVersion: input.packVersion,
     marker: "SIMULATED DATA",
-    screening: "not-screened",
+    screening: input.names.listKind === "test list" ? "screened against a test list only" : "screened against a real list",
     people,
     probe: {
       serviceIdentity: { identityId: "retail-probe-service", personaId: "MOCK-RETAIL-PROBE-SERVICE", scope: RETAIL_FACING_SCOPE },

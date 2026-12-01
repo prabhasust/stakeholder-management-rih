@@ -7,8 +7,8 @@ All results are from environment mode `simulated`: **early warning, not evidence
 ## Prerequisites
 
 - Node.js 24.18.0 and npm 11.16.0; `npm ci` done.
-- No tenant, no internet needed. Nothing in `mocks/environments/sim-local.json` points outside `127.0.0.1`.
-- Pack regenerated with the F-043 additions: `npm run generate && npm run validate` (pack version 1.1.0).
+- No tenant, no internet needed. Nothing in `mocks/simulation-settings/sim-local.json` points outside `127.0.0.1`.
+- Pack regenerated with the F-043 additions: `npm run generate && npm run validate` (pack `srih-local-pack`, version as `data/synthetic/config/pack.json` holds it, 2.1.0 today).
 
 ## 1. Start everything (Story 5, FR-030)
 
@@ -24,7 +24,7 @@ Expected: one line per part — `mock-control`, `test-only-target`, `scenario-en
 npm run scenario:samples -- --profile test-only-target
 ```
 
-Expected: 14 runs (12 event types, 1 probe, 1 proxy), each `result=pass`; exit code 0. Reports in `.sim-output/<runId>/run-report.json`, each with `marker: "SIMULATED DATA"` and `evidenceLabel: "early warning, not evidence"`.
+Expected: 14 runs (12 event types, 1 probe, 1 proxy), each `result=pass`; exit code 0. This command, and `npm run scenario:reference-week`, set a simulated today (Sunday 23:59 and Monday 09:00) so the week-relative times in the files resolve the same way on every day it is run (CR-F043-06). Reports in `.sim-output/<runId>/run-report.json`, each with `marker: "SIMULATED DATA"` and `evidenceLabel: "early warning, not evidence"`.
 
 ## 3. Same samples against the real targets (early warning)
 
@@ -58,7 +58,7 @@ npm run probe -- --profile test-only-target
 npm run probe -- --profile local
 ```
 
-Expected: test-only profile → 28 attempts (24 reads at the six read doors, 4 unsigned webhook deliveries) all `refused`; each of the 24 read-door refusals (a 403, a 404 or an empty result with no item content) matched to an `access.denied` event; the webhook deliveries refused with `webhookEventMatch: not-applicable`; canary check `run`; result `pass`. Local profile → doors without an adapter `not-tested`, logging check `not-run` (no security monitoring mock yet), canary check `not-run` (no canary list until F-048), result `incomplete`. Searching `.sim-output/` for any canary phrase finds nothing.
+Expected: test-only profile → 28 attempts (24 reads at the six read doors, 4 unsigned webhook deliveries) all `refused`; each of the 24 read-door refusals (a 403, a 404 or an empty result with no item content) matched to an `access.denied` event; the webhook deliveries refused with `webhookEventMatch: not-applicable`; canary check `run`; result `pass`. Local profile → doors without an adapter `not-tested`, logging check `not-run` (no security monitoring mock yet), canary check `not-run` (no canary list until F-048), result `incomplete`. Searching `.sim-output/` for any canary phrase finds nothing. The 14 of 14 sample result in step 2 holds on the test-only target only: the probe attempt does not pass on the local profile until the door features build their refusals. A probe result of `fail` or `incomplete` always stops a run passing, whatever a scenario expects (CR-F043-03).
 
 ## 7. Proxy faults (Story 4)
 

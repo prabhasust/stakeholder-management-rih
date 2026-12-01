@@ -209,6 +209,8 @@ function validateExpectation(raw: unknown, position: number, stepIds: Set<string
   if (kinds.length !== 1) throw refusal("schema-violation", undefined, "expect", `${label} must have exactly one kind.`);
   if (!EXPECTATION_KINDS.includes(kinds[0])) throw refusal("unknown-expectation-kind", undefined, "expect", `${label} has a kind that is not one of the seven.`);
   assertSimulationDomains(raw, undefined, ["capture_item_for", "no_capture_item_for"]);
+  // A breach is never expected: the probe's detection is proved in the probe's own tests, not in a scenario.
+  if (raw.probe_result === "fail") throw refusal("schema-violation", undefined, "expect", `${label} expects a probe fail, which a scenario may not do.`);
   if (validateAgainstContract(SCENARIO_SCHEMA, "#/$defs/Expectation", raw).length > 0) {
     throw refusal("schema-violation", undefined, "expect", `${label} is not in the form the schema allows.`);
   }

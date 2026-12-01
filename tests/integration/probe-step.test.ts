@@ -37,12 +37,12 @@ describe("F-043 probe step", () => {
     expect(JSON.stringify(report)).not.toMatch(/records-interface|webhook-entry-point|explicit-refusal|attempts/);
   });
 
-  it("FR-024 a door-side fault makes the probe incomplete, and an expectation of incomplete is then met", async () => {
+  it("FR-024 a door-side fault makes the probe incomplete; the expectation is met but the run is still not a pass", async () => {
     const root = scenarioRoot(FAULT_STEP + PROBE_STEP, "expect:\n  - probe_result: incomplete\n");
     const { report } = await play(simulation.env, "samples/probe", { scenarioRoot: root });
     expect(report.probe?.result).toBe("incomplete");
     expect(report.expectations[0].outcome).toBe("pass");
-    expect(report.result).toBe("pass");
+    expect(report.result).toBe("incomplete");
   });
 
   it("FR-024 without the expectation, an incomplete probe makes the run incomplete", async () => {

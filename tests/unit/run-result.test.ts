@@ -32,6 +32,15 @@ describe("F-043 run result rule", () => {
     expect(computeRunResult({ events: [event(1, "played")], expectations: [], probe: { result: "incomplete", probeReportId: "a".repeat(32) }, state: "finished" })).toBe("incomplete");
   });
 
+  it("FR-024 a probe fail or incomplete stops the run passing, whatever a probe_result expectation says", () => {
+    const matching = { index: 1, kind: "probe_result" as const, expected: "x", outcome: "pass" as const };
+    const probeOf = (result: "fail" | "incomplete") => ({ result, probeReportId: "a".repeat(32) });
+    const base = { events: [event(1, "played")], expectations: [matching], state: "finished" as const };
+    expect(computeRunResult({ ...base, probe: probeOf("fail") })).toBe("fail");
+    expect(computeRunResult({ ...base, probe: probeOf("incomplete") })).toBe("incomplete");
+    expect(computeRunResult({ ...base, probe: { result: "pass", probeReportId: "a".repeat(32) } })).toBe("pass");
+  });
+
   it("SIM-RT-07 any not-checked expectation prevents pass", () => {
     expect(computeRunResult({ events: [event(1, "played")], expectations: [expectation("not-checked")], state: "finished" })).toBe("incomplete");
   });
