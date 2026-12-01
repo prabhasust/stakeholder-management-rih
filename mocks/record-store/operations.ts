@@ -1,0 +1,183 @@
+// The record operations of the records mock: list (and track changes), read, create or change,
+// delete and associate (FR-002, FR-028, FR-029, FR-030, FR-034, SIM-MCK-07). Each returns a Reply;
+// the HTTP layer sends it. RS-09 and RS-10 apply to every route here; RS-11 and RS-12 to writes.
+import { canSeeRow, isColumnHiddenFrom } from "./access-rules";
+import { columnNamesOf, idColumnOf } from "./columns";
+import { malformedPage, withDuplicateRow } from "./faults";
+import {
+  paginate, parseCounterToken, parseFilter, parsePrefer, parseSelect, QueryError,
+  withQueryParameter, withoutQueryParameters, type PreferOptions, type RowPredicate,
+} from "./odata-query";
+import {
+  API_BASE, etagOf, findVisibleRow, headerText, recordAddress, type OperationContext,
+} from "./operation-context";
+import { badRequestReply, ERROR_CODES, errorReply, notFoundReply, type Reply } from "./reply";
+import { accessOf, ARCHIVED_STATE, type ColumnValues, type StoredRow } from "./store";
+
+const ASSOCIATION_TARGET = /^(?:https:\/\/[^/]+)?\/[a-z_]+\([0-9a-f-]{36}\)$/;
+const NAVIGATIONS = ["srih_interaction_topic", "srih_commitment_consulted", "srih_commitment_informed"];
+
+function preconditionFailedReply(message: string): Reply {
+  return errorReply(412, ERROR_CODES.preconditionFailed, message);
+}
+
+// RS-10: a column the caller may not read reads as null, in a filter as in a reply, so a filter on a
+// hidden column cannot be used to find out its value.
+function viewOf(row: StoredRow, context: OperationContext): ColumnValues {
+  const view: ColumnValues = {};
+  for (const [column, value] of Object.entries(row.columns)) {
+    view[column] = isColumnHiddenFrom(context.user, row.entitySet, column) ? null : value;
+  }
+  return view;
+}
+
+function shapeRow(row: StoredRow, selected: string[], context: OperationContext): ColumnValues {
+  const shaped: ColumnValues = { "@odata.etag": etagOf(row) };
+  for (const column of selected.filter((name) => !name.startsWith("@"))) {
+    if (isColumnHiddenFrom(context.user, row.entitySet, column)) shaped[column] = null;
+    else if (column in row.columns) shaped[column] = row.columns[column];
+  }
+  return shaped;
+}
+
+function selectedColumns(context: OperationContext, entitySet: string): string[] {
+  const selected = parseSelect(context.query.get("$select"));
+  const declared = columnNamesOf(entitySet);
+  const unknown = selected.find((column) => !column.startsWith("@") && !declared.includes(column));
+  if (unknown) throw new QueryError(`Could not find a property named '${unknown}'.`);
+  return selected;
+}
+
+// The caller's rows that the filter keeps. A filter is read before any row is looked at.
+function matchingRows(context: OperationContext, entitySet: string, includeArchived: boolean): StoredRow[] {
+  const filterText = context.query.get("$filter");
+  const predicate: RowPredicate | undefined = filterText === null ? undefined : parseFilter(filterText);
+  // Archived records are left out unless the filter itself asks about the state (RS-12).
+  const keepsArchived = includeArchived || (filterText?.includes("statecode") ?? false);
+  const idColumn = idColumnOf(entitySet);
+  const filterContext = {
+    linksOf: (row: ColumnValues) => context.store.linksOfArtefact(row[idColumn] as string)
+      .filter((link) => canSeeRow(context.user, accessOf(link)))
+      .map((link) => viewOf(link, context)),
+  };
+  return context.store.rowsOf(entitySet)
+    .filter((row) => canSeeRow(context.user, accessOf(row)))
+    .filter((row) => keepsArchived || row.columns.statecode !== ARCHIVED_STATE)
+    .filter((row) => predicate === undefined || predicate(viewOf(row, context), filterContext));
+}
+
+function deletedEntity(context: OperationContext, entitySet: string, id: string, reason: "deleted" | "changed"): ColumnValues {
+  return { "@odata.context": `${context.origin}${API_BASE}/$metadata#${entitySet}/$deletedEntity`, id, reason };
+}
+
+// Changes since a delta token. A record that left the default view by archive shows as "changed"; one
+// deleted shows as "deleted". A change to a record the caller may not see is left out (RS-09).
+function changeEntries(context: OperationContext, entitySet: string, selected: string[], token: number): ColumnValues[] {
+  const { deleted } = context.store.changesSince(entitySet, token);
+  const saved = matchingRows(context, entitySet, true).filter((row) => row.version > token);
+  const savedEntries = saved.map((row) => (row.columns.statecode === ARCHIVED_STATE
+    ? deletedEntity(context, entitySet, row.id, "changed")
+    : shapeRow(row, selected, context)));
+  const deletedEntries = deleted
+    .filter((notice) => canSeeRow(context.user, notice.access))
+    .map((notice) => deletedEntity(context, entitySet, notice.id, "deleted"));
+  return [...savedEntries, ...deletedEntries];
+}
+
+function pageReply(context: OperationContext, entitySet: string, entries: ColumnValues[], prefer: PreferOptions): Reply {
+  const page = paginate(entries, parseCounterToken(context.query.get("$skiptoken")), prefer.pageSize);
+  const linkTo = (query: string): string => `${context.origin}${context.pathname}?${query}`;
+  const withoutSkip = withoutQueryParameters(context.rawQuery, ["$skiptoken"]);
+  const body: Record<string, unknown> = {
+    "@odata.context": `${context.origin}${API_BASE}/$metadata#${entitySet}`,
+    value: context.faultMode === "duplicate" ? withDuplicateRow(page.items) : page.items,
+  };
+  if (page.nextSkip !== undefined) {
+    body["@odata.nextLink"] = linkTo(withQueryParameter(withoutSkip, "$skiptoken", String(page.nextSkip)));
+  } else if (prefer.trackChanges || context.query.has("$deltatoken")) {
+    // The last page carries the point to ask from next time.
+    const withoutDelta = withoutQueryParameters(withoutSkip, ["$deltatoken"]);
+    body["@odata.deltaLink"] = linkTo(withQueryParameter(withoutDelta, "$deltatoken", String(context.store.currentSequence())));
+  }
+  return { status: 200, body, headers: prefer.trackChanges ? { "Preference-Applied": "odata.track-changes" } : undefined };
+}
+
+/** listRecords and listChangesSince: one page of rows the caller may see, or the changes since a delta token. */
+export function listRecords(context: OperationContext, entitySet: string): Reply {
+  if (context.faultMode === "bad_data") return malformedPage(context.store.malformedFixture());
+  try {
+    const selected = selectedColumns(context, entitySet);
+    const prefer = parsePrefer(headerText(context.headers.prefer));
+    const deltaToken = context.query.get("$deltatoken");
+    const entries = deltaToken === null
+      ? matchingRows(context, entitySet, false).map((row) => shapeRow(row, selected, context))
+      : changeEntries(context, entitySet, selected, parseCounterToken(deltaToken));
+    return pageReply(context, entitySet, entries, prefer);
+  } catch (error) {
+    if (error instanceof QueryError) return badRequestReply(error.message);
+    throw error;
+  }
+}
+
+/** readRecord: one row by id. A hidden record and a missing one get the same 404 (RS-09). */
+export function readRecord(context: OperationContext, entitySet: string, id: string): Reply {
+  if (context.faultMode === "bad_data") return { status: 200, body: context.store.malformedFixture() };
+  try {
+    const selected = selectedColumns(context, entitySet);
+    const row = findVisibleRow(context, entitySet, id);
+    if (!row) return notFoundReply();
+    return { status: 200, body: shapeRow(row, selected, context), headers: { ETag: etagOf(row) } };
+  } catch (error) {
+    if (error instanceof QueryError) return badRequestReply(error.message);
+    throw error;
+  }
+}
+
+function savedReply(context: OperationContext, entitySet: string, id: string): Reply {
+  return { status: 204, headers: { "OData-EntityId": recordAddress(context, entitySet, id) } };
+}
+
+function createRecord(context: OperationContext, entitySet: string, id: string, body: ColumnValues): Reply {
+  // The caller picked the id, so a retried create must not make a second record (412 = it exists).
+  if (context.store.find(entitySet, id)) return preconditionFailedReply("A record with this id already exists.");
+  context.store.insert(entitySet, id, body, context.userId);
+  return savedReply(context, entitySet, id);
+}
+
+function changeRecord(context: OperationContext, row: StoredRow, body: ColumnValues): Reply {
+  // RS-11: a change that carries an out-of-date version is refused and the earlier change stays.
+  const sentVersion = headerText(context.headers["if-match"]);
+  if (sentVersion !== undefined && sentVersion !== etagOf(row)) {
+    return preconditionFailedReply("The version of the record has changed.");
+  }
+  context.store.change(row, body, context.userId);
+  return savedReply(context, row.entitySet, row.id);
+}
+
+/** writeRecord: create (`If-None-Match: *`), change (`If-Match`) or archive (`statecode` 1). */
+export function writeRecord(context: OperationContext, entitySet: string, id: string, body: ColumnValues): Reply {
+  if (headerText(context.headers["if-none-match"]) === "*") return createRecord(context, entitySet, id, body);
+  const row = findVisibleRow(context, entitySet, id);
+  return row ? changeRecord(context, row, body) : notFoundReply();
+}
+
+/** deleteRecord: kept because the real interface has it; CON-08 never calls it. Audited (FR-028). */
+export function deleteRecord(context: OperationContext, entitySet: string, id: string): Reply {
+  const row = findVisibleRow(context, entitySet, id);
+  if (!row) return notFoundReply();
+  const sentVersion = headerText(context.headers["if-match"]);
+  if (sentVersion !== undefined && sentVersion !== etagOf(row)) return preconditionFailedReply("The version of the record has changed.");
+  context.store.remove(row, context.userId);
+  return { status: 204 };
+}
+
+/** associateRecords: links two records on a many-to-many relationship. */
+export function associateRecords(context: OperationContext, entitySet: string, id: string, navigation: string, body: ColumnValues): Reply {
+  if (!NAVIGATIONS.includes(navigation)) return notFoundReply();
+  const row = findVisibleRow(context, entitySet, id);
+  if (!row) return notFoundReply();
+  const target = body["@odata.id"];
+  if (typeof target !== "string" || !ASSOCIATION_TARGET.test(target)) return badRequestReply("@odata.id must name the record to associate.");
+  context.store.associate(row, navigation, target);
+  return { status: 204 };
+}

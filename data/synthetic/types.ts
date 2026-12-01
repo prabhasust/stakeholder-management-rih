@@ -180,6 +180,16 @@ export interface RebasingRule {
   localTimeRule: "Australia/Sydney";
 }
 
+/** What a connector test should observe for one item (FR-040, SYN-KEY-06). */
+export type ConnectorTestExpectation = "returned" | "not-returned" | "field-empty" | "refused-bad-data" | "listed-once" | "bad-data-reported";
+
+export interface ConnectorTestEntry {
+  testId: string;
+  /** The seeded user the test acts as, when the result depends on who asks. */
+  personaId?: string;
+  expected: ConnectorTestExpectation;
+}
+
 export interface AnswerKeyRecord {
   itemId: string;
   scope: string;
@@ -196,6 +206,10 @@ export interface AnswerKeyRecord {
   risks: string[];
   seededBackends: string[];
   expectedConnectorResults: string[];
+  /** Per-test results for items in the records seed (F-005). Never loaded into the hub or a mock (SYN-KEY-04). */
+  connectorTests?: ConnectorTestEntry[];
+  /** The canary phrases an item carries, so a test can look for them (F-005). */
+  canaries?: string[];
   hardCase?: "sarcasm" | "two-roles" | "vague-date" | "missing-context" | null;
   injectionTrap?: boolean;
 }

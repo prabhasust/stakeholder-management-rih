@@ -1,16 +1,23 @@
-// The mock's access decision equals the seed's permittedViewers for every item (T-ACC-04; FR-029).
+// The mock decides which seeded user may read each seed row (T-ACC-04; FR-029, DEC-F005-16 decision 5).
+// The seed names only the two mock personas as viewers, as the pack does; RS-09 does the rest.
 import { describe, expect, it } from "vitest";
 import { canUserSee } from "../../mocks/record-store/access-rules";
 import { listSeededUsers } from "../../mocks/shared/persona";
-import { loadRecordsSeed } from "../support/records-fixtures";
+import { expectedViewers, loadRecordsSeed } from "../support/records-fixtures";
 
-describe("T-ACC-04 mock decision equals permittedViewers", () => {
+describe("T-ACC-04 mock decision for every seed item", () => {
   const users = listSeededUsers();
 
-  it("agrees with every seed item for every seeded user", () => {
+  it("names only the two mock personas as viewers in the seed", () => {
+    for (const record of loadRecordsSeed().records) {
+      for (const viewer of record.permittedViewers) expect(["MOCK-READONLY-PERSONA", "MOCK-TEST-PERSONA"], record.itemId).toContain(viewer);
+    }
+  });
+
+  it("agrees with the rule worked out in the test for every seed item and every seeded user", () => {
     for (const record of loadRecordsSeed().records) {
       const decided = users.filter((user) => canUserSee(user, record.scope, record.sensitivity)).map((user) => user.personaId).sort();
-      expect(decided, record.itemId).toEqual([...record.permittedViewers].sort());
+      expect(decided, record.itemId).toEqual(expectedViewers(record).sort());
     }
   });
 

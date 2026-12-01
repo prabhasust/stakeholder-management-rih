@@ -69,7 +69,7 @@
 | T-DM-13 | integration | FR-027, Story 2 sc 13 | Reads settings in a fresh run | The nine FS §5.4 values exactly; no client roles | Any difference |
 | T-CLS-01 | contract | FR-024 | Lint: every contract and canonical field has `x-data-class`; the nine R-11 fields carry the classes of data-model §4 | All classed; `AiSuggestion.srih_suggestedvalue` is the only `by-target-field` | Any unclassed field, a wrong R-11 class, or a second `by-target-field` |
 | T-CLS-02 | integration | FR-024, FR-029, DEC-F005-03 | Reads an AI suggestion whose target field is an opinion field, as a user with and without the column profile; the same for a suggestion whose target field is `general` | Without the profile the opinion-target value is `null`; the `general`-target value is returned to both | Opinion-target value returned without the profile, or `general`-target value hidden |
-| T-ACC-01 | integration | FR-029, Story 1 sc 2, SC-001 | For each of 20 access plants, may-see and may-not users read, list, search, read by id | First gets it; second gets no field by any route | Any leak or any miss |
+| T-ACC-01 | integration | FR-029, Story 1 sc 2, SC-001 | For each of the pack's CON-08 access plants (DEC-F005-16), may-see and may-not users read, list, search, read by id | First gets it; second gets no field by any route | Any leak or any miss |
 | T-ACC-02 | integration | FR-029, Story 1 sc 7 | User without clearance reads a restricted record by id | 404, same body as a missing id | Any field, or a different reply |
 | T-ACC-03 | integration | FR-024, FR-029, Story 1 sc 3, SC-003 | User without the column profile reads and searches opinion text | Opinion fields `null`; search for opinion-only text finds nothing | Value returned or matched |
 | T-ACC-04 | unit | FR-029 | For every seed item, compare the mock's access decision per seeded user with `permittedViewers` | Equal for every pair | Any mismatch |
@@ -88,7 +88,7 @@
 | T-SEED-02 | unit | FR-037, Story 3 sc 3, SC-006 | Inspects every seed item | Scope, sensitivity, responsible person, viewers, pack version on 100% | Any missing |
 | T-SEED-03 | integration | FR-037, Story 3 sc 4 | Starts the mock with a seed of another pack version | Refused | Accepted |
 | T-SEED-04 | integration | FR-037, Story 3 sc 15, SC-011 | After generation, inspects all 24 seeds and starts all mocks | All on the new version; all start | Any old version or failure |
-| T-SEED-05 | unit | FR-038, Story 3 sc 7 | Counts plants and fixtures | 20 access plants (each may also be counted among the 54 minimum records, CHK007); 2 fault fixtures, outside counts | Other numbers |
+| T-SEED-05 | unit | FR-038, Story 3 sc 7 | Counts plants and fixtures | The pack's CON-08 access plants, none added by F-005 (DEC-F005-16; each may also be counted among the 54 minimum records, CHK007); 2 fault fixtures, outside counts | Other numbers |
 | T-SEED-06 | unit | FR-039, Story 3 sc 11 | Compares real-interface and mock-seed forms | Same content and expected result | Any difference |
 | T-SEED-07 | unit | FR-041, Story 3 sc 12 | Counts per kind, scope and sensitivity | ≥ 1 in each of 54 combinations | Any short |
 | T-SEED-08 | unit | FR-042, Story 3 sc 3 | Checks markings | Every item marked simulated | Any unmarked |

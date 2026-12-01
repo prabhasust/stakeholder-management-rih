@@ -8,6 +8,7 @@ import { createFlowRunItems } from "./flow-run-items";
 import { deriveMockSeed, loadSeedRouting, readCatalogueTargets, reconcileSeedWithPack, routeItem } from "./derive-seeds";
 import { createHubRecordItems } from "./hub-records";
 import { buildLocalCast } from "./local-cast";
+import { isRecordsItem, recordsConnectorTests, recordsFaultFixtureEntries } from "./records-answer-key";
 import { PackCheckError, buildLocalInteractions, checkPackIntegrity, loadGenerationPlan, loadPhraseBanks } from "./local-interactions";
 import { NameScreeningError, loadScreeningResources } from "./name-screening";
 import { DEFAULT_MAX_LIST_AGE_DAYS, OfficeHolderListError, checkListDate, parseOfficeHolderList, readSuppliedListFile } from "./office-holder-list";
@@ -131,7 +132,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
 
   const answerKey = createAnswerKey(pack, placed);
   // The question set asks about the written items only; the flow runs are structured data (F-012).
-  const questionSet = createQuestionSet(answerKey.filter((entry) => !entry.itemId.startsWith("FLOW-RUN-")));
+  const questionSet = createQuestionSet(answerKey.filter((entry) => !entry.itemId.startsWith("FLOW-RUN-") && !entry.itemId.startsWith("FAULT-")));
   const canaryItemIds = new Set(placed.plants.canaries.map((canary) => canary.itemId));
   const seeds = targets.map((target) => attachQuestionSet(
     deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds),
@@ -175,7 +176,7 @@ function createAnswerKey(pack: SyntheticDataPack, placed: PlacedPlants): AnswerK
   const interactions = new Map(pack.items.filter((item) => item.kind === "interaction").map((item) => [item.itemId, item]));
   const bySource = new Map([...interactions.values()].map((item) => [item.interaction?.sourceItemId, item]));
   const organisationOf = new Map(pack.syntheticPersons.map((person) => [person.personId, person.organisationId]));
-  return pack.items.map((item) => {
+  const entries = pack.items.map((item): AnswerKeyRecord => {
     if (item.kind === "flow-run") return createFlowAnswerKeyEntry(item);
     const interaction = item.kind === "interaction" ? item : item.commitment ? interactions.get(item.commitment.interactionId) : bySource.get(item.itemId);
     const people = interaction?.interaction ? [interaction.interaction.engagerId, ...interaction.interaction.links.map((link) => link.personId)] : [];
@@ -198,8 +199,11 @@ function createAnswerKey(pack: SyntheticDataPack, placed: PlacedPlants): AnswerK
       expectedConnectorResults: ["content and answer key match"],
       hardCase: flags?.hardCase ?? null,
       injectionTrap: flags?.injectionTrap ?? false,
+      // F-005: what each connector test should see for an item the records seed holds.
+      ...(isRecordsItem(item) ? recordsConnectorTests(item) : {}),
     };
   });
+  return [...entries, ...recordsFaultFixtureEntries()];
 }
 
 // SYN-KEY-06: a flows item has no people or text; the key says which backend holds it and what each test should see.

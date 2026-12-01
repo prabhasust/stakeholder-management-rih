@@ -32,3 +32,19 @@ export const SEEDED_USERS: readonly SeededUser[] = [
   // UST support administrator with no scope
   { personaId: "SEED-USER-006", hubUserId: hubUserId(6), scopes: [], clearance: "general", hasOpinionColumnProfile: true },
 ];
+
+const CLEARANCE_RANK: Record<Sensitivity, number> = { general: 0, sensitive: 1, restricted: 2 };
+
+/**
+ * The seeded users who may see a record of this scope and sensitivity (the rule of data-model.md, RS-09).
+ * The answer key is written from this; the mock keeps its own copy of the rule, so a test can compare the two.
+ */
+export function seededUsersWhoMaySee(scope: string, sensitivity: Sensitivity): SeededUser[] {
+  return SEEDED_USERS.filter((user) => {
+    if (CLEARANCE_RANK[user.clearance] < CLEARANCE_RANK[sensitivity]) return false;
+    if (scope === "hub-wide") return true;
+    // A link that spans both scopes is seen only by a user who holds both (decision Q8).
+    if (scope === "network-and-retail-facing") return user.scopes.includes("network") && user.scopes.includes("retail-facing");
+    return (user.scopes as string[]).includes(scope);
+  });
+}

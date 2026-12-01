@@ -1,5 +1,6 @@
 // Shared readers for the F-005 records tests: the generated pack and the records seed (SYS-006).
 import { readFileSync } from "node:fs";
+import { SEEDED_USERS } from "../../data/synthetic/seeded-users";
 
 export interface SeedRecord {
   itemId: string;
@@ -83,6 +84,24 @@ export function entitySetOfPackItem(item: PackItemWithHubRecord): string | undef
   if (!(item.seedTargets as string[]).includes("SYS-006")) return undefined;
   if (item.hubRecord) return item.hubRecord.entitySet;
   return { interaction: "srih_interactions", commitment: "srih_commitments", issue: "srih_issues" }[item.kind];
+}
+
+const CLEARANCE_RANK = { general: 0, sensitive: 1, restricted: 2 } as const;
+
+/**
+ * The seeded users who may see a row, worked out here from the rule in data-model.md (RS-09) and not by the mock's
+ * own code, so a test can catch the mock getting it wrong. The seed's `permittedViewers` names only the two mock
+ * personas (DEC-F005-16 decision 5); which seeded user may read a row is the mock's rule, not a seed field.
+ */
+export function expectedViewers(row: { scope: string; sensitivity: keyof typeof CLEARANCE_RANK }): string[] {
+  return SEEDED_USERS
+    .filter((user) => CLEARANCE_RANK[user.clearance] >= CLEARANCE_RANK[row.sensitivity])
+    .filter((user) => {
+      if (row.scope === "hub-wide") return true;
+      if (row.scope === "network-and-retail-facing") return user.scopes.includes("network") && user.scopes.includes("retail-facing");
+      return (user.scopes as string[]).includes(row.scope);
+    })
+    .map((user) => user.personaId);
 }
 
 /** The Web API entity set a seed row belongs to. */

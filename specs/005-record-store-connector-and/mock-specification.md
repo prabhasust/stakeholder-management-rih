@@ -37,6 +37,10 @@
 
 The mock refuses a seed whose `packVersion` differs from the current pack (SYN-SEED-04). It never reads the answer key (SYN-KEY-04).
 
+**Viewers** (**Decision** DEC-F005-16, decision 5, product owner, pr gate feedback #1, 2026-12-01): a seed row names the two mock personas (`MOCK-READONLY-PERSONA`, `MOCK-TEST-PERSONA`) in `permittedViewers`, as the pack does. Which seeded user (`SEED-USER-001` to `006`) may read a row is decided by RS-09 in the mock, not by a seed field; the tests work out the expected viewers independently of the mock (`expectedViewers` in `tests/support/records-fixtures.ts`).
+
+**Real-interface form** (**Decision** DEC-F005-16, decision 6): for the pack's own items (interactions, commitments, issues and the access plants), the seed keeps the pack's real-interface form, and the row the mock holds is the mock-seed form of the same item. The equality check of SIM-DAT-10 (real-interface form against mock-seed form) therefore covers the hub-only records (organisations, people, links, positions, risks, assessments and reference rows); for the pack's own items the pack's form is the one a person loads into the sandbox.
+
 ## 4. Access copy
 
 | Rule copied | How |

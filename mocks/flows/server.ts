@@ -14,6 +14,7 @@ import { FlowState, type FlowsSeedShape, type StoredFlowRun } from "./flow-state
 export const FLOWS_CONTRACT_PATH = "contracts/power-automate/flows.openapi.yaml";
 export const FLOWS_API_VERSION = "2016-11-01";
 const BACKGROUND_SERVICE_PERSONA = "MOCK-BACKGROUND-SERVICE-PERSONA";
+const FLOWS_SEED_NAME = "sys-007";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FLOWS_BASE = "/providers/Microsoft.ProcessSimple/environments/([A-Za-z0-9-]{1,64})/flows/([A-Za-z0-9-]{1,64})";
 
@@ -51,7 +52,8 @@ export class FlowsRunManager extends MockRunManager {
       throw new Error(`Seed ${seedName} has pack version ${seed.packVersion}, but the generated pack version is ${this.expectedPackVersion}`);
     }
     const run = super.create(personaId, seedName);
-    this.states.set(run.runId, new FlowState(run.seed as FlowsSeedShape, this.now()));
+    // The manager is shared with the other mocks (F-005); only flows runs hold flow state.
+    if (seedName === FLOWS_SEED_NAME) this.states.set(run.runId, new FlowState(run.seed as FlowsSeedShape, this.now()));
     this.runByCredential.set(run.credential.credential, run.runId);
     return run;
   }
@@ -59,7 +61,7 @@ export class FlowsRunManager extends MockRunManager {
   public override reset(runId: string, personaId: string): boolean {
     const wasReset = super.reset(runId, personaId);
     const run = this.getRun(runId);
-    if (wasReset && run) this.states.set(runId, new FlowState(run.seed as FlowsSeedShape, this.now()));
+    if (wasReset && run && this.states.has(runId)) this.states.set(runId, new FlowState(run.seed as FlowsSeedShape, this.now()));
     return wasReset;
   }
 
@@ -106,7 +108,7 @@ export function createFlowsMock(options: FlowsMockOptions = {}): FlowsMock {
     manager,
     server,
     createRun(personaId = BACKGROUND_SERVICE_PERSONA) {
-      const run = manager.create(personaId, "sys-007");
+      const run = manager.create(personaId, FLOWS_SEED_NAME);
       return { runId: run.runId, credential: run.credential.credential };
     },
     setNextLink(url) {

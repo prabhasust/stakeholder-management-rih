@@ -50,3 +50,11 @@ So far I avoided it in my own code with plain renames. T052 to T054 will not be 
 ## To restart (G10)
 
 Record a written decision on Option 1, 2 or 3 and on the `foundation-scan` regex, then re-run `/speckit-implement` for F-005. The next task is T029, then T030, then T031 onwards.
+
+## Closed on 1 December 2026 (G10 restart decision)
+
+**Closed.** Decided by the product owner, who also holds the tech lead role under WVR-001, and already done in this branch:
+- Option 1 is chosen: `tests/unit/answer-key-isolation.test.ts` compares JSON keys, not raw text.
+- `tests/security/foundation-scan.test.ts` flags only a string literal assigned to a secret-like name.
+- The base branch is merged in. The generator is F-048's, and the pack is `srih-local-pack` 2.1.0, not 1.1.0.
+What this note describes is no longer true. Do not stop for it again; continue from T029.

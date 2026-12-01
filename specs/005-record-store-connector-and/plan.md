@@ -36,7 +36,7 @@ The real Dataverse solution (tables, security, the plug-in that enforces cross-r
 
 **Constraints**: synthetic data only; delegated user identity only; no live mode; TLS 1.2 or higher to the mock and the store; no field of a record a user may not see reaches them; no hard delete.
 
-**Scale/Scope**: 25 tables; the seed minimum of data-model.md §6 (at least 54 records, 20 access plants that may also count among the 54, 2 fault fixtures, the N2 canaries); 24 seeds re-derived.
+**Scale/Scope**: 25 tables; the seed minimum of data-model.md §6 (at least 54 records, the pack's CON-08 access plants (DEC-F005-16) that may also count among the 54, 2 fault fixtures, the N2 canaries); 24 seeds re-derived.
 
 **Commands** (all existing, **Observed** in `package.json`; F-005 adds none):
 

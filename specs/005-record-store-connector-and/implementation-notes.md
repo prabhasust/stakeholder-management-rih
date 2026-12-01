@@ -43,3 +43,9 @@ Written at T098.
   - `records-mock-start` (2 tests) needs the same mock started from `scripts/start-local.ts` (T036).
   - `answer-key-isolation` (`roles` found in `data/synthetic/generated/pack.json`) and `record-store-boundary` ("expected 0 to be greater than 0", no files under `mocks/record-store`) are the open stop in `governance/stops/2026-12-01-005-seed-names-vs-isolation-test.md` and T031 to T036.
 - No test was deleted, skipped or weakened. Nothing committed.
+
+## Verification fix attempt (second run)
+
+- `.sdd-verify/verify.log` fails at type-check with the same six errors: `mocks/record-store/{server,access-rules,description}` do not exist and `startLocalSuite` is not exported from `scripts/start-local.ts`. **Observed** in the log.
+- Cause: tests T020 to T025 were written first and stay red until T031 to T036 are built. Building them is implementation work, not a minimal fix, and T029 and T030 are blocked by the open stop `governance/stops/2026-12-01-005-seed-names-vs-isolation-test.md`. Nothing was changed. No test was deleted, skipped or weakened. Nothing committed.
+- Next human action: decide the stop note, then rerun implement from T029.

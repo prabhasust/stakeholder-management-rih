@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { loadContract } from "../../connectors/record-store/contract";
 import { RECORD_STORE_MOCK_ROUTES } from "../../mocks/record-store/server";
-import { loadRecordsSeed } from "../support/records-fixtures";
+import { expectedViewers, loadRecordsSeed } from "../support/records-fixtures";
 import { API, SEARCH, startRecordsMock, type RunningRecordsMock } from "../support/records-mock-client";
 
 const EXECUTIVE = "SEED-USER-004";
@@ -103,8 +103,13 @@ describe("T-MCK-01 create, read, change, delete and list", () => {
   });
 
   it("lists changes since a point: the change token comes back as a delta link", async () => {
-    const start = await running.call(NETWORK_USER, "GET", `${API}/srih_interactions?$select=srih_subject`, { headers: { prefer: "odata.track-changes" } });
-    const deltaLink = start.body["@odata.deltaLink"] as string;
+    // Only the last page carries the delta link, so follow the pages to the end.
+    let page = await running.call(NETWORK_USER, "GET", `${API}/srih_interactions?$select=srih_subject`, { headers: { prefer: "odata.track-changes" } });
+    while (page.body["@odata.nextLink"]) {
+      expect(page.body["@odata.deltaLink"]).toBeUndefined();
+      page = await running.call(NETWORK_USER, "GET", page.body["@odata.nextLink"].replace(running.baseUrl, ""), { headers: { prefer: "odata.track-changes" } });
+    }
+    const deltaLink = page.body["@odata.deltaLink"] as string;
     expect(deltaLink).toContain("$deltatoken");
 
     const id = randomUUID();
@@ -117,7 +122,7 @@ describe("T-MCK-01 create, read, change, delete and list", () => {
 
 describe("T-MCK-05 reset returns the seed state", () => {
   it("removes a record made in the run and restores one deleted from the seed", async () => {
-    const seededId = loadRecordsSeed().records.find((record) => record.mockSeedForm["@srih.entitySet"] === "srih_interactions" && record.permittedViewers.includes(EXECUTIVE))!.mockSeedForm.srih_interactionid as string;
+    const seededId = loadRecordsSeed().records.find((record) => record.mockSeedForm["@srih.entitySet"] === "srih_interactions" && expectedViewers(record).includes(EXECUTIVE))!.mockSeedForm.srih_interactionid as string;
     const id = randomUUID();
     await running.call(EXECUTIVE, "PATCH", `${API}/srih_interactions(${id})`, { body: create(id), headers: { "if-none-match": "*" } });
     await running.call(EXECUTIVE, "DELETE", `${API}/srih_interactions(${seededId})`);

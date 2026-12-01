@@ -32,3 +32,11 @@ Appending a Convergence phase now would only restate 70 tasks already in `tasks.
 ## To restart (G10)
 
 Written human decision on the earlier stop, then `/speckit-implement` for F-005, then G5 review and merge, then `/speckit-converge`.
+
+## Closed on 1 December 2026 (G10 restart decision)
+
+**Closed.** Decided by the product owner, who also holds the tech lead role under WVR-001, and already done in this branch:
+- Option 1 is chosen: `tests/unit/answer-key-isolation.test.ts` compares JSON keys, not raw text.
+- `tests/security/foundation-scan.test.ts` flags only a string literal assigned to a secret-like name.
+- The base branch is merged in. The generator is F-048's, and the pack is `srih-local-pack` 2.1.0, not 1.1.0.
+What this note describes is no longer true. Do not stop for it again; continue from T029.

@@ -26,6 +26,8 @@ export interface RunningRecordsMock {
   manager: MockRunManager;
   run: RecordStoreRun;
   baseUrl: string;
+  /** The throw-away certificate, so a connector under test can trust this one server. */
+  certificatePem: string;
   call(userId: string | undefined, method: string, path: string, options?: CallOptions): Promise<MockReply>;
   setFault(mode: FaultMode): void;
   close(): Promise<void>;
@@ -52,6 +54,7 @@ export async function startRecordsMock(options: StartOptions = {}): Promise<Runn
     manager,
     run,
     baseUrl: listening.url,
+    certificatePem: listening.certificatePem,
     setFault: (mode) => { manager.setFault(run.runId, mode); },
     close: () => listening.close(),
     call(userId, method, path, callOptions = {}) {

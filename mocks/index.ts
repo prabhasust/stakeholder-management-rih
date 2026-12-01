@@ -6,3 +6,5 @@ export * from "./shared/persona";
 export * from "./shared/fault-modes";
 export * from "./shared/request-log";
 export * from "./shared/status";
+export { createRecordStoreMock, RECORD_STORE_MOCK_ROUTES } from "./record-store/server";
+export type { RecordStoreMock, RecordStoreRun } from "./record-store/server";
