@@ -75,7 +75,10 @@ def main():
     ap.add_argument("--include-ac", action="store_true", help="also require AC IDs in tasks")
     a = ap.parse_args()
 
-    folders = sorted(glob.glob(os.path.join("specs", f"{a.feature}*")))
+    # Accept Spec Kit's number ("002"), the folder name, or a backlog id such as "F-002".
+    backlog_id = re.fullmatch(r"[A-Za-z]+-?(\d+)", a.feature)
+    wanted = f"{int(backlog_id.group(1)):03d}" if backlog_id else a.feature
+    folders = sorted(glob.glob(os.path.join("specs", f"{wanted}*")))
     if not folders:
         sys.exit(f"No specs folder for feature {a.feature}")
     fd = folders[0]

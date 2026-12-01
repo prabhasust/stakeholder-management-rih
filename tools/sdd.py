@@ -476,7 +476,7 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
                         "## Tasks appended by converge", "```", *added.splitlines()[:60], "```", ""]
             elif gate == "pr":
                 if governed.enabled(wt):
-                    for earlier, label in (("G2", "spec"), ("G3", "plan")):
+                    for earlier, label in (("G2", "spec"), ("G3", "plan"), ("G4", "tasks")):
                         changed_files = governed.stale_artifacts(wt, earlier, fd)
                         if changed_files:
                             blocking.append(f"{len(changed_files)} approved {label} document(s) changed during implementation; "

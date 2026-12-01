@@ -210,7 +210,7 @@ def record_approval(sdd_gate: str, wt: Path, fd: Path | None, by: str | None, na
     if sdd_gate == "pr":
         # Tasks may tell the implementer to update a plan document (a quickstart, the threat model). The code
         # pack listed every such file, so approving the code is also re-approving those documents.
-        for earlier in ("G2", "G3"):
+        for earlier in ("G2", "G3", "G4"):   # G4: the task list changed by more than ticked boxes
             if stale_artifacts(wt, earlier, fd):
                 write_record(wt, earlier, fd, login, full, None, "Updated during implementation; re-approved at the code gate.")
     if sdd_gate == "plan" and spec_changed_since_approval(wt, fd):

@@ -37,6 +37,7 @@ WAIVER = Path("governance/decisions/single-approver-waiver.yaml")
 # (source in the library, installed copy in this repository)
 LIBRARY_FILES = [
     (LIBRARY / "H-enforcement-configs/governance-scripts/check_gate.py", Path("governance/scripts/check_gate.py")),
+    (LIBRARY / "H-enforcement-configs/governance-scripts/check_traceability.py", Path("governance/scripts/check_traceability.py")),
     (LIBRARY / "K-standards-and-semantics/governance/charter.md", Path("governance/charter.md")),
     (LIBRARY / "A-foundation-instructions/A2-AGENTS.md", Path("AGENTS.md")),
     (LIBRARY / "H-enforcement-configs/claude-code/.claude/hooks/guard_bash.py", Path(".claude/hooks/guard_bash.py")),

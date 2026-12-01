@@ -1,4 +1,7 @@
 # Changelog
+## 2.8.8 — 1 Dec 2026 — traceability check accepts the driver's feature id
+- `check_traceability.py`: `--feature` accepts Spec Kit's number, the folder name or a backlog id such as `F-002`, as the gate check already does. One regression check added (56 in all).
+- No file added or removed.
 ## 2.8.7 — 1 Dec 2026 — plan documents updated during implementation
 - Agent rules: a G3 reported stale only for plan documents the approved tasks told the implementer to update is expected during implement and converge; a person re-approves them at the code gate.
 - The shell guard also blocks an agent from re-approving a gate through the driver's rebind command.

@@ -261,6 +261,8 @@ def check_gates_end_to_end(py, repo, specs):
     record(group, "G2 passes once a person approves the spec", run(gate + ["--feature", "001", "--gate", "G2"], cwd=repo)[0] == 0)
 
     # --- the driver calls a feature F-001; Spec Kit calls it 001. Both must find the same record.
+    record(group, "Traceability check accepts the driver's feature id (F-001)",
+           "No specs folder" not in run(trace + ["--feature", "F-001", "--stage", "tasks"], cwd=repo)[1])
     record(group, "Gate check accepts the driver's feature id (F-001)", run(gate + ["--feature", "F-001", "--gate", "G2"], cwd=repo)[0] == 0)
 
     # --- the agent runs this check with whatever python3 it finds, which may have no PyYAML

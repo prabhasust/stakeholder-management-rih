@@ -1,10 +1,10 @@
 {
  "library": "speckit-governed-sdd-library",
- "version": "2.8.7",
+ "version": "2.8.8",
  "inventory_status": "frozen",
  "file_count": 337,
  "files": {
-  "00-governance/FROZEN-INVENTORY.md": "d3151341bffaadec8c67d859fd60ca7158f14a6462545fe6e2948b7ce6064614",
+  "00-governance/FROZEN-INVENTORY.md": "c79ba65c7abacefeeb90e5901ddec1945b6562b7c7dda73a0a2d174faed99a4f",
   "00-governance/PROMPT-REGISTRY.yaml": "8f07c640f0274dc5da985857d8d02f9bf5d358a2931d5d41ba7506fc919046af",
   "00-governance/gate-model.md": "c994f88b37c85a5b740ffdfedc403edb76ea8fd60657c505f5b8a9c67ec01177",
   "00-governance/pack-alignment-review.md": "e44a0202bfe11291d0c1d0c2c3c96e41ce4128de4407c5230ba450ad3a8ce478",
@@ -64,7 +64,7 @@
   "C-speckit-preset-governed-sdd/templates/plan-template-governance.md": "623b16a9509b3def47a5404425a9562ef8355fb57f57f7c747f00d7990f2b9b3",
   "C-speckit-preset-governed-sdd/templates/spec-template-governance.md": "b68c85187c063a57cddb869da8ef8b1f3e4a8857227dbbda85efcabee23dced8",
   "C-speckit-preset-governed-sdd/templates/tasks-template-governance.md": "c7ec6070066743e87158364d24435a17d1dc988e2a704f9fedf5882a279ecda2",
-  "CHANGELOG.md": "c393887d3a7ccdc5a743255a38e7801de920087c650398b9820740ede95841a2",
+  "CHANGELOG.md": "336f1c4863bbb53e4e9e2276ba4a9eb4ef9db9bc184683194cb7e0942c36926b",
   "D-supplementary-artifact-templates/D01-baseline-manifest.md": "2175272367b6a7920df46af2203201f759551cee0759059c63fdb1bfd44136aa",
   "D-supplementary-artifact-templates/D02-traceability-matrix.md": "c4c92b7bb55926c6c1934a6ab5aab6d1b7c1ec575c430e4a38109d091f7a7ae0",
   "D-supplementary-artifact-templates/D03-adr.md": "1a7a66a140bd9563811b6e2cfc55418c1629c61aaba8d3616173baf7fd3e3238",
@@ -143,7 +143,7 @@
   "H-enforcement-configs/governance-scripts/check_registers.py": "71cb1e55f0f8aed58794c5d3909f5afd4c5c460374f30beef2c67d4f02e3e875",
   "H-enforcement-configs/governance-scripts/check_residency.py": "fa376728b677d79a2865e6a9aa4b1d02b865f507593042148466aaf8535127b4",
   "H-enforcement-configs/governance-scripts/check_skills.py": "44ad82c0cd4c0e9cca40b007ea1b9958bcbb9436798ee4ccfe1101ab8516da66",
-  "H-enforcement-configs/governance-scripts/check_traceability.py": "0c0caf47b1706254ffe08a8f14cdf9a9d31aa9f96226646cf6b54715dab40cbd",
+  "H-enforcement-configs/governance-scripts/check_traceability.py": "bd24828c1c12545b2900cbc1e0a5e2745b75626a7d0d779d166b46ab428b5693",
   "H-enforcement-configs/governance-scripts/test_hooks.py": "77f12ab3973df2f6bbc5b2945d9c53d03454f53d7cd66dcb85e3e71fd7413290",
   "H-enforcement-configs/mcp-allowlist.yaml": "5c01253c1b785ad7f0d964b9066faa3efa5de1def6284e0309df6a13fb85a4a1",
   "H-enforcement-configs/policy-as-code/.dependency-cruiser.cjs": "665149f088197c1307e0ecc75ec4e385484b6b6e79c26152e6d74b52b063a031",
@@ -337,9 +337,9 @@
   "K-standards-and-semantics/governance/standards/security-standard.md": "4b287bcff04c350eacdfd18d55ebc2202c2ae3747eb94380d5db65aad8481407",
   "K-standards-and-semantics/governance/standards/technology-radar.yaml": "9f509be5d13a3d4a190b7716c5308e1b8f3f1949c64bd9c1f2dd09ce3e8d30f7",
   "README.md": "ffe0b66511a702843fc55ebe92554e4ad3ff313fe905ca93da1dc8cea11cf584",
-  "tools/build_inventory.py": "8b1db90ba24375a5541f2fb833f6214fc83c245503ebc37ce3211413407116c6",
+  "tools/build_inventory.py": "b2dd6745fcf71018bc75afddd120c7ec57b9ff701dc0ec2f64356b6e0e52346c",
   "tools/install_into_repo.py": "86942cab7114488a2512b8eaffa38841988fce441dce6bcfac5ccbf335eeaf14",
   "tools/review_library.py": "99ae8af6ed7c7f6f2724addb7d292d9ecdf146f57f8d296c9c20eba4995fd79d",
-  "tools/run_regression.py": "1e398643bc2858a478af73ffbfa085c00eb281a05196e5d56b33b7702e40030e"
+  "tools/run_regression.py": "2280ca7a9a573e063ffdcb1bf38e4e15381aa4249d882dc38217066d6ac602da"
  }
 }
