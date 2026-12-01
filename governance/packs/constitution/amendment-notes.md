@@ -1,69 +1,68 @@
-# Constitution Amendment Notes — F-048 Replanning
+# Constitution Amendment Notes — F-011 Replanning
 
 **Ready for review.** **Decision:** No constitution amendment. The constitution stays at 1.1.0.
 
 ## Evidence reviewed
 
-- `specs/048-local-data-pack-at/spec.md`
-- `specs/048-local-data-pack-at/plan.md`
-- `specs/048-local-data-pack-at/tasks.md` (has `## Phase 8: Convergence`, T085 to T087)
-- `specs/048-local-data-pack-at/analysis.md`
-- `specs/048-local-data-pack-at/implementation-notes.md`
-- The F-012 notes this file replaces (git history, commit `a08a099`), for consistency of reasoning
+- `specs/011-azure-hosting-as-code/spec.md`
+- `specs/011-azure-hosting-as-code/plan.md`
+- `specs/011-azure-hosting-as-code/tasks.md` (has `## Phase 8: Convergence`, T080 and T081)
+- `specs/011-azure-hosting-as-code/analysis.md`
+- `specs/011-azure-hosting-as-code/implementation-notes.md`
+- The F-048 notes this file replaces (git history, commit `8a79389`), for consistency of reasoning
 
 ## Tests against `prompts/replan.md`
 
-| Reason to amend | Found in F-048? | Evidence |
+| Reason to amend | Found in F-011? | Evidence |
 |---|---|---|
-| A recurring failure the principles did not prevent | No | The convergence tasks are about checks that could not run in the session, not about a gap in the product rules. See "Why convergence was needed" |
-| A decision every later feature must follow | Not at constitution level | See candidate 2 below |
-| A principle that proved wrong or unworkable | No | `analysis.md` §Constitution alignment: no conflict with P1 to P20 or Part B. P10 and P18 were applied as written |
+| A recurring failure the principles did not prevent | Not a principle gap | The convergence tasks are about checks that could not run in the session. This recurs (F-048 too), but the cause is tool permission, not a missing rule. See "Why convergence was needed" |
+| A decision every later feature must follow | Not at constitution level | See candidates 2 and 3 below |
+| A principle that proved wrong or unworkable | No | `analysis.md` §Constitution Alignment Issues: "None". P4 already places infrastructure code in `infra/` with Bicep per the radar; Part B rule 3 already forbids agents applying infrastructure, and F-011 kept to it |
 
 ## Why convergence was needed
 
-Phase 8 has three tasks. Each one exists because a command could not run in the session, not
-because the build broke a rule (**Source:** `implementation-notes.md` §Evidence):
+Phase 8 has two tasks (**Source:** `implementation-notes.md` §"Tasks not ticked, and why"):
 
-- **T085:** lint and type-check were "not run" in the implement session because `node_modules`
-  was empty. In the converge session both pass (**Observed** there). T085 is ticked.
-- **T086:** quickstart steps 2 and 3 use `npx tsx …`, which the shell refused without approval
-  in a non-interactive session. The same behaviour is proved by `reconciliation.test.ts`,
-  `supplied-list-refusals.test.ts` and `supplied-list-build.test.ts`, which pass. T086 and T078
-  stay unticked.
-- **T087:** the CPU count for NV-01 needs `sysctl -n hw.ncpu`, which was refused the same way.
+- **T080:** lint and type-check were `not run` in the first pass. In the convergence pass both
+  exit 0 (**Observed** there). T080 is ticked.
+- **T081:** the YAML parse of `pipeline/proposed/infra.yml` needed a tool (`node -e`,
+  `ruby -ryaml`, `python3 -c "import yaml"`) that the non-interactive session refused without
+  approval; `js-yaml` is not a declared dependency. T081, T068 and T071 (gitleaks, refused the
+  same way) stay unticked for a person.
 
-The F-003 convergence (T061 residency locations, T062 injection assertions) had different causes,
-so this is not the same kind of gap seen again. The constitution already says what to do when a
-check cannot run (Part B and A6: report "not run", never ✔), and the implementer did that.
+The first pass also had no Bicep CLI, so 68 infra tests were skipped; the convergence pass ran
+them (71 passed, **Observed** there). This is the same kind of cause as F-048's T086 and T087:
+a command refused in a non-interactive session. It is now seen twice, so it is recurring. But the
+constitution already says what to do (Part B and A6: report `not run`, never ✔), the implementer
+did that, and no product rule was broken. The fix is a permission or environment change, which
+the constitution does not own.
 
 ## Candidates looked at and why each is not an amendment
 
-1. **Commands refused in non-interactive sessions.** The fix is a tool-permission or environment
-   change (`.claude/settings.json` and `governance/harness/tool-policy.yaml`, both owned by a
-   person), not a principle. **PROPOSAL** for a person: allow `npx tsx data/synthetic/*` and
-   `sysctl -n hw.ncpu` for the implementer, or write quickstarts through `npm run` scripts that
-   are already allowed; and make sure `npm ci` has run before an implement session starts.
-2. **Shared modules named for later features** (`plan.md` lines 145 to 148:
-   `name-screening.ts`, `office-holder-list.ts`, `seeded-random.ts`, `test-plants.ts`,
-   `reconcile-local-pack.ts` and `local-required-values.json`). The rule is "the Pilot pack
-   feature extends these, not builds parallel ones". It binds one later feature, not every
-   feature, and P3 (no speculative layers) already covers it. The approved plan records it, so the
-   Pilot pack feature's plan review will see it. The F-012 notes treated their shared conventions
-   the same way.
-3. **Name screening and the reconciliation check.** F-048 closes the F-003 gap where a pack that
-   drifted from the Synthetic Data Specification still passed its own tests. The reconciliation
-   now runs inside `npm test`, and screening checks every invented person against a test list of
-   invented office-holders. These are controls that put P1 and P10 (synthetic data only) and the
-   AGENTS.md "no real people" rule into effect. The principles were right; F-003 lacked a
-   control. Nothing in the constitution is missing.
-4. **Test-first evidence that is Inferred, not Observed.** The implementation notes say many test
-   files were written while the module did not exist (import error) but were not each run red on
-   their own. P10 already requires a failing test first, and E06 reviews the evidence at G5. This
-   is a G5 review point, not a reason to change P10. P10 must not be loosened to accept import
-   errors as red. **PROPOSAL** for the G5 reviewer: decide whether this evidence is enough for
-   F-048.
-5. **Real lists supplied by a person run only on an Australian machine (DEC-05).** This is a
-   review-only control for F-048 and F-036. P9 already covers it.
+1. **Commands refused in non-interactive sessions (second time).** **PROPOSAL** for a person,
+   in `.claude/settings.json` and `governance/harness/tool-policy.yaml` (both human-owned):
+   allow `gitleaks detect --source . --config .gitleaks.toml --no-banner` and `gitleaks version`
+   for the implementer, or add a `npm run` script for the secret scan and a YAML-parse check that
+   uses a declared dependency (that is a new dependency: ADR and G3 change request); make sure the
+   pinned Bicep CLI from `infra/tooling.json` is installed before an implement session starts. A
+   principle would not make these commands runnable.
+2. **The environment profile and the profile check** (`contracts/environment-profile/`,
+   `scripts/profile-check/`). Later features that add a hosted component will extend the profile
+   and `infra/modules/`. P3 (no speculative layers), P4 (boundaries, `infra/`) and P5 (contracts
+   first) already cover this, and the approved plan and architecture record it, so later plan
+   reviews will see it.
+3. **The separate `pipeline/proposed/infra.yml`** (deviation 2): F-001's `pipeline-security`
+   test forbids "azure" and "deploy" in `ci.yml`. This is a conflict between two feature tests,
+   not between a feature and a principle; Part B rule 3 (no deploy) is kept. **PROPOSAL** for the
+   tech lead: decide at install time whether `infra.yml` stays separate or the F-001 test is
+   reworded by a change request.
+4. **Infra tests never seen red** (`implementation-notes.md` §"Not verified in this run"). P10
+   already requires a failing test first, and E06 reviews the evidence at G5. P10 must not be
+   loosened. **PROPOSAL** for the G5 reviewer: mutate one template (for example drop a tag) and
+   see a test fail, as the notes suggest.
+5. **Facts a template cannot assert** (budget currency AUD, built-in role ids, tag exemptions,
+   private DNS counts). These are sandbox checks S-01 and S-07, which AGENTS.md already places
+   with a person ("a mock is early warning, never proof").
 
 ## Outcome
 
@@ -80,8 +79,8 @@ approve.
 | `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
 | `.specify/memory/constitution.md` | 1.1.0 | `9d434b4e4a81` |
 | `governance/packs/constitution/constitution.draft.md` | 1.1.0 | `9d434b4e4a81` |
-| `specs/048-local-data-pack-at/spec.md` | Plan feedback 1 | `f53cef76efd6` |
-| `specs/048-local-data-pack-at/plan.md` | G3, T078 edits | `9a78cbfcd119` |
-| `specs/048-local-data-pack-at/tasks.md` | after converge (ticks) | `676a30bb0408` |
-| `specs/048-local-data-pack-at/analysis.md` | G4 | `0e0682c3e150` |
-| `specs/048-local-data-pack-at/implementation-notes.md` | after converge | `ce81762cb589` |
+| `specs/011-azure-hosting-as-code/spec.md` | As merged | `9847645c67e2` |
+| `specs/011-azure-hosting-as-code/plan.md` | G3, 2026-12-01 | `8aff682d212a` |
+| `specs/011-azure-hosting-as-code/tasks.md` | After converge (ticks) | `2156a8da6391` |
+| `specs/011-azure-hosting-as-code/analysis.md` | G4 | `4fcc6ba907af` |
+| `specs/011-azure-hosting-as-code/implementation-notes.md` | After converge | `395baa11b432` |
