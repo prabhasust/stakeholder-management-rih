@@ -88,15 +88,19 @@ features:
     out_of_scope: Any specific backend.
 
   - id: F-003
-    title: Synthetic data pack and seed loader
+    title: Synthetic data pack and seed files
     wave: W1
     risk: medium
     depends_on: [F-001]
     description: |
-      The synthetic organisations, people, interactions and documents described in the Synthetic
-      Data Specification, generated repeatably, checked against its safety rules, and loadable
-      as seeds by the mock services. Everything it produces is marked as simulated data.
-    out_of_scope: Real names, real mail domains or any production data.
+      The synthetic data pack described in the Synthetic Data Specification. Organisations, places,
+      published policies and public processes are real; people and events are invented
+      (SYN-PRN-01). The pack is generated repeatably by script, passes the safety rules for using
+      real organisation names (Synthetic Data Specification section 3), and is built into a seed
+      file for each mock service that holds data (SYN-SEED-01 to SYN-SEED-06). Everything it
+      produces is marked as simulated data. F-002 already provides how a mock loads a seed: this
+      feature builds the pack and the seed files, and does not build a second loader.
+    out_of_scope: Names of real people, real mail domains, and any production data. A second seed loader.
 
   - id: F-004
     title: Sign-in with Entra ID
