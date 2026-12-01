@@ -51,7 +51,7 @@
 - [ ] F-014 Stakeholder register and organisation structure: Provide the stakeholder register and organisation structure.
 - [ ] F-015 Role lens: Provide the role lens.
 - [ ] F-016 Interaction history: Provide interaction history.
-- [ ] F-017 Outlook mail and calendar connectors: Provide Outlook mail and calendar connectors.
+- [ ] F-017 Outlook mail and calendar connectors: Provide Outlook mail and calendar connectors. (review: F-043 clarification S1, data classes for government mail and calendar, must be settled before its G3.)
 - [ ] F-018 Capture: Provide capture capability.
 - [ ] F-019 Assistant connector and AI controls: Provide the assistant connector and AI controls.
 - [ ] F-020 AI capture (inbound): Provide inbound AI capture.
@@ -70,7 +70,7 @@
 - [ ] F-033 Migration, import and knowledge capture: Provide migration, import and knowledge capture capabilities.
 - [ ] F-034 Administration: Provide administration capabilities.
 - [ ] F-035 Activity feed and light social features: Provide an activity feed and light social features.
-- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval and the deferred Local pack scale revealed by F-002 and F-003, now closed by F-048 except real-list office-holder screening, its clearance flag, OI-01 (rejected candidates inferred by comparing builds) and A-03; also include the F-011 sandbox checks S-01 to S-10; also confirm the copied Power Automate interface (plan OI-02) and run the full IT-127 outside-recipient check from F-012.)
+- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval and the deferred Local pack scale revealed by F-002 and F-003, now closed by F-048 except real-list office-holder screening, its clearance flag, OI-01 (rejected candidates inferred by comparing builds) and A-03; also include the F-011 sandbox checks S-01 to S-10; also confirm the copied Power Automate interface (plan OI-02) and run the full IT-127 outside-recipient check from F-012; also decide F-043's open O3, who builds sandbox play for the scenario engine, before its G3.)
 
 ## Wave W3: Remaining connectors
 **Goal (Source: current task):** A real connector and a mock for every wave 2 and wave 3 backend, proven in simulated mode. None is switched to live.
@@ -85,7 +85,12 @@
 - [ ] F-040 Azure integration services connector: Provide the Azure integration services connector.
 - [ ] F-041 SaaS product connector: Provide the SaaS product connector.
 - [ ] F-042 Data warehouse, database and reporting tool connectors: Provide data warehouse, database and reporting tool connectors.
-- [ ] F-043 Scenario engine time control (proposed): Carry SIM-RT-08, which F-012 deferred to F-043; F-043 is not on this roadmap yet.
+- [x] F-043 Scenario engine and simulation support: Scenario engine with fast and step timing, plus SIM-RT-08 time control carried from F-012. Simulated mode only: deliberately leaves out sandbox play through Microsoft Graph (O3) and the direct-call list (SIM Q13, N21). The SC-004 canary part was "not run" pending F-048; `depcruise`, gitleaks, Spectral, `npm ci` (T135) and the missing fail-first evidence (T136) are still open; glossary terms (I3) and the SC-008 analyst are for a person.
+- [ ] Run F-043 checks left for a person (proposed): Run T135 (`depcruise`, gitleaks, Spectral on the six contract files, `npm ci`), record T136 fail-first evidence, and run the SC-004 canary now that F-048 is merged.
+- [ ] Add F-043 terms to the glossary (proposed): Add the terms the F-043 code names use to the human-owned `governance/harness/glossary.yaml` (analysis I3, CHK011); pick the SC-008 analyst.
+- [ ] Sandbox play for the scenario engine (proposed): Decide who builds play of the same scenario file in sandbox mode through Graph and the mock hub's control endpoints (SIM-RT-05, SIM-RT-08; clarification O3); decide before F-036 reaches G3. (Also review F-036.)
+- [ ] Data classes for government mail, calendar and Teams (proposed): The catalogue owner confirms the SYS-002 and SYS-003 entries (clarification S1) before F-017 reaches G3. (Also review F-017.)
+- [ ] Confirm the direct-call list (proposed): Settle SIM Q13 / NFR N21 with UST architecture and the client's cyber team; F-043 reads the list as a setting and fronts nothing while it is empty.
 
 ## Sequencing notes
 **Source (current task):** W1 establishes the running skeleton and shared identity, access, storage, connector and mock foundations before the remaining W1 capabilities. W2 follows with the MVP/Pilot functions, with F-013 as its prerequisite foundation for the record screens. W3 follows the MVP/Pilot wave to deliver the remaining connectors; its goal requires simulated-mode proof and excludes live mode. F-003 also adds one conditional W3 foundation for redesign when a generic wider backend receives an approved real product.
@@ -125,3 +130,6 @@
 | `specs/011-azure-hosting-as-code/analysis.md` | Feature F-011 analysis | Not recorded |
 | `specs/011-azure-hosting-as-code/implementation-notes.md` | Feature F-011 implementation hand-off | Not recorded |
 | `specs/011-azure-hosting-as-code/clarifications-pending.md` | Feature F-011 decisions D-01 to D-11 | Not recorded |
+| `specs/043-scenario-engine-and-simulation/analysis.md` | Feature F-043 analysis | Not recorded |
+| `specs/043-scenario-engine-and-simulation/tasks.md` | Feature F-043 tasks (T135, T136 open) | Not recorded |
+| `specs/043-scenario-engine-and-simulation/clarifications-pending.md` | Feature F-043 open items O3 and S1 | Not recorded |
