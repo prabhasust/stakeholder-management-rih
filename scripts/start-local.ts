@@ -1,9 +1,21 @@
 // Tenant-free local start for FR-012 and SC-003.
+// F-004 adds `startLocalSuite`: one command starts mock-control, the identity mock, the backend and the flows mock,
+// with no tenant and no internet (FR-023, FR-033, NFR-004, SIM-MCK-14, SIM-PRN-12).
+import { randomBytes } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { Server } from "node:http";
+import type { Server as SecureServer } from "node:https";
 import type { AddressInfo } from "node:net";
+import { cpus, platform, release, totalmem } from "node:os";
+import { LocalVaultStandIn, type SecretStore } from "../connectors/shared/secret-store";
 import { createFlowsMock } from "../mocks/flows/server";
+import { createIdentityMockServer, type IdentityMockServer } from "../mocks/identity/identity-mock-server";
 import { loadMockControlContract } from "../mocks/shared/contract-loader";
 import { createMockControlServer } from "../mocks/shared/mock-control-server";
+import { MockRunManager } from "../mocks/shared/run-manager";
+import { loadEnvironmentProfile } from "../services/bff/src/config/environment-profile";
+import { startBackend } from "../services/bff/src/start-backend";
+import { createLocalCertificate } from "./create-local-certificate";
 export interface PlaceholderResult {
   name: string;
   success: boolean;
@@ -88,8 +100,212 @@ export async function stopLocalMockSuite(): Promise<void> {
   }
 }
 
-if (process.argv[1]?.endsWith("start-local.ts")) {
-  void startLocalMockSuite().then((succeeded) => {
-    if (!succeeded) process.exit(1);
+/**
+ * Smoke start for NFR-001: the mock-control service on a free loopback port, one isolated run for each seed,
+ * every run ready, then stop. It reaches no host outside this machine.
+ */
+export async function runSmokeStart(
+  contractPath = "specs/002-connector-framework-and-mock/contracts/mock-control.openapi.yaml",
+  seedFolder = "data/synthetic/seeds",
+  packPath = "data/synthetic/generated/pack.json",
+): Promise<{ seeds: number; elapsedMs: number; success: boolean; problems: string[] }> {
+  const started = performance.now();
+  const problems: string[] = [];
+  startLocalPlaceholders([]);
+  const manager = new MockRunManager();
+  const server = createMockControlServer({ port: 0, manager });
+  let seeds = 0;
+  try {
+    loadMockControlContract(contractPath);
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    const packVersion = (JSON.parse(readFileSync(packPath, "utf8")) as { packVersion: string }).packVersion;
+    for (const fileName of readdirSync(seedFolder).filter((name) => name.endsWith(".json")).sort()) {
+      const seedName = fileName.replace(/\.json$/, "");
+      const seedVersion = (JSON.parse(readFileSync(`${seedFolder}/${fileName}`, "utf8")) as { packVersion?: string }).packVersion;
+      if (seedVersion !== packVersion) {
+        problems.push(`seed ${seedName} has packVersion ${seedVersion} but the pack is ${packVersion}`);
+        continue;
+      }
+      // Each run is isolated in memory; a seed that cannot be loaded or is not ready is a failure. A refusal, such as an
+      // identity seed with no approved review, is named and the other seeds are still tried.
+      try {
+        if (manager.create("MOCK-TEST-PERSONA", seedName).state === "ready") seeds += 1;
+        else problems.push(`seed ${seedName} is not ready`);
+      } catch (error) {
+        problems.push(`seed ${seedName} was refused: ${error instanceof Error ? error.message : "unexpected error"}`);
+      }
+    }
+  } catch (error) {
+    problems.push(error instanceof Error ? error.message : "unexpected error");
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+  return { seeds, elapsedMs: Math.round(performance.now() - started), success: problems.length === 0 && seeds > 0, problems };
+}
+
+// --- F-004: mock-control, the identity mock, the backend and the flows mock, started together ---
+
+export interface LocalSuiteOptions {
+  /** Default: the profile in environments/ once a person places it (H2); until then the fixture profile. */
+  profilePath?: string;
+  /** For tests only: a seed other than the generated one (see `assertSeedOptionAllowed`). */
+  identitySeedPath?: string;
+  ports?: { control?: number; backend?: number; flows?: number };
+}
+
+export interface RunningSuite {
+  controlUrl: string;
+  identityUrl: string;
+  backendUrl: string;
+  flowsUrl: string;
+  /** The F-002 mock-control credential of the `default` run. */
+  controlCredential: string;
+  /** The local stand-in for the key vault; holds the CON-01 service credential made at this start. */
+  secrets: SecretStore;
+  readySeconds: number;
+  stop: () => Promise<void>;
+}
+
+const FIXTURE_PROFILE = "tests/fixtures/environment-profiles/simulated.json";
+// The profile a person places for the pilot (H2). The file name is an assumption: no approved source names it.
+const PLACED_PROFILE = "environments/ust-profile.json";
+const GENERATED_SEED = "data/synthetic/seeds/sys-001.json";
+const DEFAULT_CONTROL_PORT = 3000;
+const DEFAULT_BACKEND_PORT = 4443;
+const DEFAULT_FLOWS_PORT = 3007;
+// Where the web dev server runs (T070). The identity mock may send a browser back only to these addresses.
+const WEB_ORIGIN = "https://127.0.0.1:5173";
+
+export class LocalStartRefused extends Error {}
+
+/**
+ * `--identity-seed` is for the test harness only. It skips none of the checks the seed loader applies to the
+ * generated seed, but a person starting the hub by hand must never be able to point the mock at some other file.
+ * The harness is recognised by an environment variable that only files under tests/ set.
+ */
+function assertSeedOptionAllowed(identitySeedPath: string | undefined): void {
+  if (identitySeedPath !== undefined && process.env.SRIH_TEST_HARNESS !== "1") {
+    throw new LocalStartRefused("The --identity-seed option is only for tests. Nothing was started.");
+  }
+}
+
+function listen(server: { listen: (port: number, host: string, done: () => void) => unknown; once: (event: "error", handler: (error: Error) => void) => unknown }, port: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", resolve);
   });
+}
+
+const closeServer = (server: { close: (done: () => void) => unknown; closeAllConnections?: () => void }) =>
+  new Promise<void>((resolve) => { server.close(() => resolve()); server.closeAllConnections?.(); });
+
+/** Starts every local service, or none: a failure stops what was started and rejects with a plain message. */
+export async function startLocalSuite(options: LocalSuiteOptions = {}): Promise<RunningSuite> {
+  const startedAt = Date.now();
+  assertSeedOptionAllowed(options.identitySeedPath);
+
+  const profilePath = options.profilePath ?? (existsSync(PLACED_PROFILE) ? PLACED_PROFILE : FIXTURE_PROFILE);
+  const profile = loadEnvironmentProfile(profilePath);
+  const { certificatePath, keyPath } = createLocalCertificate();
+  const tls = { cert: readFileSync(certificatePath), key: readFileSync(keyPath) };
+  const started: Array<{ close: (done: () => void) => unknown; closeAllConnections?: () => void }> = [];
+  const stop = async () => { for (const server of started.reverse()) await closeServer(server); };
+
+  try {
+    // One run manager for every mock, the flows mock included, so a mock-control reset or fault reaches them all.
+    // The flows mock is made here but only starts listening after the backend.
+    // The default run is on the identity seed. A test that gives its own identity seed (test harness only) is not
+    // using the generated one, which is refused until a person has reviewed it (FR-033), so its run is on sys-002.
+    const defaultSeedName = options.identitySeedPath === undefined ? "sys-001" : "sys-002";
+    const flows = createFlowsMock({ defaultRun: { personaId: "MOCK-TEST-PERSONA", seedName: defaultSeedName } });
+    const manager = flows.manager;
+    const controlServer = createMockControlServer({ manager, tls });
+    started.push(controlServer);
+    await listen(controlServer, options.ports?.control ?? DEFAULT_CONTROL_PORT);
+    const controlUrl = `https://127.0.0.1:${(controlServer.address() as AddressInfo).port}`;
+    process.stderr.write(`local-start: mock-control url=${controlUrl} result=ready\n`);
+
+    // The CON-01 credential is made here, each start, and lives only in memory (FR-013, NFR-SEC-A06).
+    const secrets = new LocalVaultStandIn({ [profile.directoryConnector.credentialName]: randomBytes(24).toString("hex") });
+    let identity: IdentityMockServer;
+    try {
+      identity = createIdentityMockServer({
+        manager, tls, secrets,
+        seedPath: options.identitySeedPath ?? GENERATED_SEED,
+        webClientId: profile.identity.webClientId,
+        redirectUris: [`${WEB_ORIGIN}/`],
+        postLogoutRedirectUris: [`${WEB_ORIGIN}/signed-out`, `${WEB_ORIGIN}/`],
+        backendAudience: profile.identity.backendAudience,
+        backendScope: profile.identity.backendScope,
+        sessionTimeoutMinutes: profile.session.timeoutMinutes,
+        connectorClientId: profile.directoryConnector.clientId,
+        connectorCredentialName: profile.directoryConnector.credentialName,
+      });
+    } catch (error) {
+      process.stderr.write(`local-start: identity-mock result=failure ${(error as Error).message}\n`);
+      throw error;
+    }
+    started.push(identity.server);
+    await listen(identity.server, Number(new URL(profile.identity.trustedIssuer).port));
+    const identityUrl = `https://127.0.0.1:${(identity.server.address() as AddressInfo).port}`;
+    identity.setBaseUrl(identityUrl);
+    process.stderr.write(`local-start: identity-mock url=${identityUrl} result=ready\n`);
+
+    const backend: SecureServer = await startBackend({
+      profilePath, port: options.ports?.backend ?? DEFAULT_BACKEND_PORT, certificatePath, keyPath,
+    });
+    started.push(backend);
+    const backendUrl = `https://127.0.0.1:${(backend.address() as AddressInfo).port}`;
+    process.stderr.write(`local-start: backend url=${backendUrl} result=ready\n`);
+
+    started.push(flows.server);
+    await listen(flows.server, options.ports?.flows ?? Number(process.env.FLOWS_MOCK_PORT ?? DEFAULT_FLOWS_PORT));
+    const flowsUrl = `http://127.0.0.1:${(flows.server.address() as AddressInfo).port}`;
+    process.stderr.write(`local-start: flows-mock url=${flowsUrl} result=ready\n`);
+
+    const readySeconds = Math.round((Date.now() - startedAt) / 10) / 100;
+    // The time is written next to the machine it was measured on, so SC-006 can be read honestly.
+    process.stderr.write(
+      `local-start: ready-in-seconds=${readySeconds} os=${platform()} ${release()} cpus=${cpus().length} memory-gb=${Math.round(totalmem() / 1024 ** 3)}\n`,
+    );
+    return { controlUrl, identityUrl, backendUrl, flowsUrl, controlCredential: manager.getRun("default")?.credential.credential ?? "", secrets, readySeconds, stop };
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}
+
+/** Reads `--profile <path>` and `--identity-seed <path>` from the command line. */
+function readCommandLine(argv: string[]): LocalSuiteOptions {
+  const valueOf = (flag: string) => {
+    const at = argv.indexOf(flag);
+    return at >= 0 ? argv[at + 1] : undefined;
+  };
+  return { profilePath: valueOf("--profile"), identitySeedPath: valueOf("--identity-seed") };
+}
+
+/** `--smoke` runs the NFR-001 smoke start and exits; otherwise one command starts everything and runs until stopped. */
+async function main(): Promise<void> {
+  if (process.argv.includes("--smoke")) {
+    const result = await runSmokeStart();
+    for (const problem of result.problems) process.stderr.write(`local-start: ${problem}\n`);
+    process.stdout.write(`local-start: smoke seeds=${result.seeds} elapsedMs=${result.elapsedMs} result=${result.success ? "success" : "failure"}\n`);
+    process.exit(result.success ? 0 : 1);
+  }
+  try {
+    const suite = await startLocalSuite(readCommandLine(process.argv.slice(2)));
+    const shutdown = () => { void suite.stop().then(() => process.exit(0)); };
+    process.once("SIGINT", shutdown);
+    process.once("SIGTERM", shutdown);
+  } catch (error) {
+    process.stderr.write(`local-start: failed. ${(error as Error).message}\n`);
+    process.exit(1);
+  }
+}
+
+if (process.argv[1]?.endsWith("start-local.ts")) {
+  void main();
 }

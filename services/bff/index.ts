@@ -1,3 +1,2 @@
-// This placeholder belongs to FR-001 and FR-002. It contains no backend behavior.
-/** Placeholder export for build acceptance. */
-export const bffPlaceholder = "services/bff";
+// The backend-for-frontend's entry point (F-004). It only re-exports; the work is under src/.
+export { createBackendServer } from "./src/server";

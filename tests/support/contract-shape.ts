@@ -1,7 +1,7 @@
 // Contract-shape validator for tests (F-012 T004).
 // Checks a reply against a schema from a contract file and refuses any property the schema does not
 // declare, the same rule as F-002 validateMockControlResponse. Covers only the JSON Schema keywords
-// the F-012 contracts use. Test code: no product package imports it.
+// the F-012 contracts use (including anyOf). Test code: no product package imports it.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
@@ -35,6 +35,11 @@ export function validateAgainstSchema(schema: Schema, value: unknown, document: 
   const resolved = resolveReference(schema, document);
   const errors: string[] = [];
 
+  // anyOf is used by the flows seed, whose records are flow runs or one of the two fault fixtures.
+  if (Array.isArray(resolved.anyOf)) {
+    const alternatives = (resolved.anyOf as Schema[]).map((option) => validateAgainstSchema(option, value, document, path));
+    if (!alternatives.some((found) => found.length === 0)) errors.push(`${path} matches none of the allowed shapes: ${alternatives.map((found) => found[0]).join("; ")}`);
+  }
   if ("const" in resolved && value !== resolved.const) errors.push(`${path} is not the constant value`);
   if (Array.isArray(resolved.enum) && !resolved.enum.includes(value)) errors.push(`${path} is not one of the allowed values`);
 

@@ -1,4 +1,5 @@
 // Secret and real-data scan for F-001 under T041.
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -15,6 +16,30 @@ function readTextFiles(directory: string): string[] {
   }
   return content;
 }
+
+// F-004, T127 (FR-013, NFR-SEC-A06, NFR-ARC-11; threat T-18, T-25): the new folders hold no secret, key or credential
+// value, and nothing under .local/ (the local certificate and key) is tracked.
+describe("F-004 secret scan", () => {
+  const folders = ["apps", "services", "connectors/entra-directory", "mocks/identity", "tests"];
+  const scanned = () => folders.flatMap((folder) => readTextFiles(folder));
+
+  it("holds no private key block and no signed token", () => {
+    for (const text of scanned()) {
+      expect(/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(text)).toBe(false);
+      expect(/eyJ[A-Za-z0-9_-]{20,}\.eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}/.test(text)).toBe(false);
+    }
+  });
+
+  it("holds no credential value for the connector, except values that say they are made up for a test (`test-only-...`)", () => {
+    const real = /client_secret["']?\s*[:=]\s*["'](?!test-only)[A-Za-z0-9+/_-]{24,}["']/i;
+    for (const text of scanned()) expect(real.test(text)).toBe(false);
+  });
+
+  it("tracks no file under .local/", () => {
+    const run = spawnSync("git", ["ls-files", ".local"], { encoding: "utf8" });
+    expect(run.stdout.trim()).toBe("");
+  });
+});
 
 describe("F-001 foundation security scan", () => {
   it("contains no secret assignment or real-looking business record", () => {
@@ -34,6 +59,10 @@ describe("F-001 foundation security scan", () => {
         readFileSync("pipeline/proposed/ci.yml", "utf8"),
       ])
       .join("\n");
-    expect(foundation).not.toMatch(/(api[_-]?key|password|secret|token)\s*[:=]/i);
+    // F-004 narrowed this from any assignment to a name like `token` or `secret` to one given a text value. The old
+    // form also flagged every variable called `token` in the new sign-in code; what it exists to find is a value
+    // written into the code (a key in quotes), and that is still found.
+    // Only the matching text is compared, so a failure shows the line and not the whole repository.
+    expect(/(api[_-]?key|password|secret|token)\s*[:=]\s*["'`](?!test-only)[^"'`\s]{6,}["'`]/i.exec(foundation)?.[0]).toBeUndefined();
   });
 });

@@ -1,0 +1,15 @@
+# ADR-001 — Backend runtime and token validation
+
+- **Status:** proposed (accepted only by the architect at G3)
+- **Requirements driving it:** FR-003, FR-005, FR-007, FR-034; NFR-SEC-A12; BE-01, BE-08, SC-04, SC-17; technology radar "Service language and runtime: choose by ADR".
+- **Context:** F-004 creates the first real backend code in `services/bff/`. The radar asks for one service language chosen by ADR. The backend must check issuer, audience, expiry and signature on every request (BE-08) without custom token handling (SC-04). The repository already pins Node.js 24.18.0, npm 11.16.0 and TypeScript 5.9.3, and F-002 runs its mock-control server on `node:http`.
+- **Options considered:**
+  1. **TypeScript on Node.js 24.18.0, `node:https`, `jose` for token checks.** One language with the web app and the F-002/F-003 code; no web framework; `jose` has no runtime dependencies, supports remote key sets with caching and time-outs. Risk: one new package. Cost: none beyond build effort.
+  2. C# on .NET with Microsoft.Identity.Web. Strong Entra support; a second language and toolchain for the pair (against BE-23 and the radar note). Cost: more build effort.
+  3. TypeScript with a web framework (Express or Fastify) and its auth plug-ins. More features than three routes need; not on the radar.
+  4. Validate tokens in Azure API Management. Needs hosting (F-011); still needs a check in the service for hub groups (FR-034).
+  5. Hand-written JWT checks with `node:crypto`. No new package, but custom token handling (SC-04).
+- **Decision:** Option 1. Backend runtime TypeScript on Node.js 24.18.0; token validation with `jose` behind the port `services/bff/src/auth/token-verifier.ts`, adapter `jose-token-verifier.ts` (the only file that imports `jose`). Proposed new packages for the backend and tooling: `jose`, `ajv`, `ajv-formats`, `yaml` (contract and schema checks in tests and the profile loader). Exact versions pinned at install with `--save-exact`, lock file reviewed at G5 (DG-01, decided 2026-12-01); licences are listed in the plan's "New packages and licences" (`jose` MIT, `ajv` and `ajv-formats` MIT, `yaml` ISC; an Assumption checked at G5). The mock-token guard runs before signature verification, on the unverified header and claim, using `jose`'s `decodeProtectedHeader` and `decodeJwt` (review fix 1).
+- **Consequences:** Security — token checks done by a maintained library, not hand-written; the key set is cached 10 minutes and refetched on an unknown key identifier at most once per `identity.keyRefetchCooldownSeconds` (default 30, `jose` `cooldownDuration`), so forged key identifiers cannot make the backend refetch on every request (T-28). Data — none stored. Cost — none. Run and support — the pair reads one language. Lock-in — low; the port allows another adapter.
+- **Reversal:** Replace the adapter behind the port; the domain function `decideAuthOutcome` and its tests stay. Cost: one adapter file and its tests.
+- **Sources:** technology-radar.yaml 2.7.0 (`9f509be5d13a`); backend-service-standard.md 2.7.0 (`b96caee32b67`); security-standard.md 2.7.0 (`4b287bcff04c`); research.md R-01, R-02.

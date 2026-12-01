@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "invented-names.schema.json",
+  "title": "SRIH Invented Name List (generator input)",
+  "description": "Supplied by a person (Q10 option A, O-03), never by the coding agent (FR-033, WVR-002 not extended). File data/synthetic/config/invented-names.json. The directory generator combines given and family names deterministically from the fixed seed. At least 70 of each so 70 distinct full names exist without reuse.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["listVersion", "suppliedByRole", "suppliedOn", "givenNames", "familyNames"],
+  "properties": {
+    "listVersion": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "suppliedByRole": {"type": "string", "enum": ["product-owner", "synthetic-data-maintainer"]},
+    "suppliedOn": {"type": "string", "format": "date"},
+    "givenNames": {"type": "array", "minItems": 70, "maxItems": 500, "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Z][a-z]{1,23}$"}},
+    "familyNames": {"type": "array", "minItems": 70, "maxItems": 500, "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Z][a-z]{1,23}$"}}
+  }
+}

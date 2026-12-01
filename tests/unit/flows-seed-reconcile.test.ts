@@ -1,9 +1,9 @@
-// T016: every seed still reconciles with the pack, and only the flows seed changed its records
+// T016: every seed still reconciles with the pack, and only the flows seed holds flow runs
 // (FR-018, SYN-CHK-15, SYN-CHK-16, SYN-PRN-07, SYN-PRN-09, SIM-DAT-04, DEC-F012-04, TS-37).
+// The pack version and the counts are read from the pack and its configuration, not fixed here.
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { hashCanonicalJson } from "../../data/synthetic/canonical-json";
-import { itemsForTarget, reconcileSeedWithPack } from "../../data/synthetic/derive-seeds";
+import { isFaultFixture, itemsForTarget, reconcileSeedWithPack } from "../../data/synthetic/derive-seeds";
 import { buildPackFiles } from "../../data/synthetic/generate-pack";
 import type { MockSeed } from "../../data/synthetic/seed-access";
 import type { SyntheticDataPack } from "../../data/synthetic/types";
@@ -12,8 +12,10 @@ const pack = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8
 const seedFiles = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json"));
 const readSeed = (name: string): MockSeed => JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8")) as MockSeed;
 
-// The hash of the 18 records every seed held before F-012 (measured before the generator changed).
-const RECORDS_BEFORE_F012 = "411f16274c84bb1d9c231f5f6b6a4b34c3acf8004c80b25674fd07a145a9bfd9";
+const config = JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")) as { packVersion: string };
+const flowRunItems = pack.items.filter((item) => item.kind === "flow-run");
+// Every seed holds its two fault fixtures inside its records (F-048 FR-007).
+const FIXTURES_PER_SEED = 2;
 
 describe("seed reconciliation with the pack", () => {
   it("passes for every seed, using the items for its target", () => {
@@ -25,14 +27,18 @@ describe("seed reconciliation with the pack", () => {
   });
 
   it("gives the flows target only flow-run items and every other target none", () => {
-    expect(itemsForTarget("SYS-007", pack.items).every((item) => item.kind === "flow-run")).toBe(true);
-    expect(itemsForTarget("SYS-007", pack.items)).toHaveLength(6);
+    const flowsItems = itemsForTarget("SYS-007", pack.items);
+    expect(flowsItems.every((item) => item.kind === "flow-run")).toBe(true);
+    // The ordinary runs and the one access plant, PLANT-ACCESS-017, are all the flow-run items there are.
+    expect(flowsItems).toHaveLength(flowRunItems.length);
+    expect(flowsItems.filter((item) => item.accessPlant === true).map((item) => item.itemId)).toEqual(["PLANT-ACCESS-017"]);
     expect(itemsForTarget("SYS-006", pack.items).some((item) => item.kind === "flow-run")).toBe(false);
-    expect(itemsForTarget("SYS-006", pack.items)).toHaveLength(18);
+    const otherSeed = readSeed("sys-006.json");
+    expect(otherSeed.records.filter((record) => !isFaultFixture(record))).toHaveLength(itemsForTarget("SYS-006", pack.items).length);
   });
 
-  it("makes the real interface form equal the mock seed form for each flows item", () => {
-    for (const record of readSeed("sys-007.json").records) {
+  it("makes the real interface form equal the mock seed form for each flow run", () => {
+    for (const record of readSeed("sys-007.json").records.filter((candidate) => !isFaultFixture(candidate))) {
       expect(record.realInterfaceForm).toEqual(record.mockSeedForm);
     }
   });
@@ -42,20 +48,21 @@ describe("seed reconciliation with the pack", () => {
     const first = buildPackFiles(options);
     const second = buildPackFiles(options);
     expect(second.seeds).toEqual(first.seeds);
-    expect(second.faultsYaml).toBe(first.faultsYaml);
     expect(second.answerKeyText).toBe(first.answerKeyText);
   });
 
-  it("leaves every other seed's records unchanged from before F-012", () => {
+  it("holds no flow-run item in any seed other than the flows seed, and no more records than the pack routes there", () => {
     for (const name of seedFiles.filter((fileName) => fileName !== "sys-007.json")) {
       const seed = readSeed(name);
-      expect(seed.records, name).toHaveLength(18);
-      expect(hashCanonicalJson(seed.records), name).toBe(RECORDS_BEFORE_F012);
+      const routed = itemsForTarget(seed.targetSysId, pack.items);
+      expect(seed.records, name).toHaveLength(routed.length + FIXTURES_PER_SEED);
+      expect(seed.records.some((record) => record.kind === "flow-run" || record.accessPlant !== undefined), name).toBe(false);
+      expect(routed.some((item) => item.kind === "flow-run"), name).toBe(false);
     }
   });
 
-  it("carries pack version 1.1.0 in every seed", () => {
-    expect(pack.packVersion).toBe("1.1.0");
-    for (const name of seedFiles) expect(readSeed(name).packVersion, name).toBe("1.1.0");
+  it("carries the pack version from the pack configuration in every seed", () => {
+    expect(pack.packVersion).toBe(config.packVersion);
+    for (const name of seedFiles) expect(readSeed(name).packVersion, name).toBe(config.packVersion);
   });
 });

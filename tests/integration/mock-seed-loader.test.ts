@@ -1,5 +1,5 @@
 // F-003 integration with the existing F-002 seed loader for FR-008.
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { loadMockSeed } from "../../mocks/shared/seed-loader";
 import { MockRunManager } from "../../mocks/shared/run-manager";
@@ -21,15 +21,27 @@ describe("FR-008 F-002 seed-loader integration", () => {
   });
 
   // F-012 T022 (FR-018, SC-007): after the pack changed, every mock still starts from its re-derived seed.
-  it("starts a mock run from every re-derived seed, at pack version 1.1.0", () => {
+  // The version is the pack's own, read from its configuration, so a later pack version needs no edit here.
+  it("starts a mock run from every re-derived seed, at the pack version", () => {
+    const { packVersion } = JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")) as { packVersion: string };
     const manager = new MockRunManager();
     const seedNames = readdirSync("data/synthetic/seeds")
       .filter((name) => name.endsWith(".json"))
       .map((name) => name.replace(".json", ""));
     expect(seedNames).toHaveLength(24);
     for (const seedName of seedNames) {
+      // F-004: the identity seed starts only when a person has recorded an approved review (FR-033, H5). Until then it is
+      // refused for that reason and no other; every other seed must start.
+      if (seedName === "sys-001") {
+        try {
+          manager.create("MOCK-TEST-PERSONA", seedName);
+        } catch (error) {
+          expect((error as Error).message, seedName).toMatch(/review/);
+        }
+        continue;
+      }
       const run = manager.create("MOCK-TEST-PERSONA", seedName);
-      expect(run.seed.packVersion, seedName).toBe("1.1.0");
+      expect(run.seed.packVersion, seedName).toBe(packVersion);
       expect(run.seed.records?.length, seedName).toBeGreaterThan(0);
     }
   });

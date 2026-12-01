@@ -10,10 +10,15 @@
     "lint": "tsx scripts/run-quality-checks.ts lint",
     "type-check": "tsx scripts/run-quality-checks.ts type-check",
     "test": "vitest run",
-    "generate": "tsx data/synthetic/generate-pack.ts --fixed-seed 2026-12-01 --config data/synthetic/config/pack.json --output data/synthetic/generated",
+    "generate:names": "tsx data/synthetic/directory/derive-invented-names.ts",
+    "generate": "npm run generate:names && tsx data/synthetic/generate-pack.ts --fixed-seed 2026-12-01 --config data/synthetic/config/pack.json --output data/synthetic/generated",
     "validate": "tsx data/synthetic/validate-pack.ts --pack data/synthetic/generated --catalogue governance/semantics/integration-catalogue.yaml",
+    "reconcile": "tsx data/synthetic/reconcile-local-pack.ts --pack data/synthetic/generated --seeds data/synthetic/seeds --required-values data/synthetic/reconciliation/local-required-values.json",
     "start:local": "tsx scripts/start-local.ts",
-    "start:background": "tsx scripts/start-background-simulated.ts"
+    "start:background": "tsx scripts/start-background-simulated.ts",
+    "dev:web": "vite --config apps/web/vite.config.ts",
+    "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
+    "generate:api-types": "openapi-typescript specs/004-sign-in-with-entra/contracts/bff-auth.openapi.yaml -o apps/web/src/shared/api/bff-types.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

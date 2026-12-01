@@ -4,6 +4,7 @@ import type { PackItem } from "./types";
 
 export const FLOW_SCOPE = "flows:general";
 export const FLOWS_SERVICE_PERSONA = "MOCK-BACKGROUND-SERVICE-PERSONA";
+const FLOWS_TARGET = "SYS-007";
 
 /** The two synthetic flows and their trigger names, as the copied interface names them. */
 export const FLOW_DEFINITIONS = [
@@ -17,7 +18,6 @@ interface FlowRunSketch {
   triggerName: "manual" | "Recurrence";
   startOffsetMinutes: number;
   attemptCount?: number;
-  accessPlant?: true;
 }
 
 // Four succeeded, one succeeded on a second attempt (005), one failed (006). Offsets are minutes before T.
@@ -25,7 +25,7 @@ const FLOW_RUNS: readonly FlowRunSketch[] = [
   { flowName: "synthetic-reminder-flow", status: "Succeeded", triggerName: "manual", startOffsetMinutes: -300 },
   { flowName: "synthetic-reminder-flow", status: "Succeeded", triggerName: "Recurrence", startOffsetMinutes: -240 },
   { flowName: "synthetic-reminder-flow", status: "Succeeded", triggerName: "manual", startOffsetMinutes: -180 },
-  { flowName: "synthetic-digest-flow", status: "Succeeded", triggerName: "Recurrence", startOffsetMinutes: -120, accessPlant: true },
+  { flowName: "synthetic-digest-flow", status: "Succeeded", triggerName: "Recurrence", startOffsetMinutes: -120 },
   { flowName: "synthetic-digest-flow", status: "Succeeded", triggerName: "manual", startOffsetMinutes: -90, attemptCount: 2 },
   { flowName: "synthetic-digest-flow", status: "Failed", triggerName: "Recurrence", startOffsetMinutes: -60 },
 ];
@@ -54,42 +54,41 @@ export function createFlowRunItems(): PackItem[] {
       dataClass: "general",
       startOffsetMinutes: sketch.startOffsetMinutes,
       endOffsetMinutes: sketch.startOffsetMinutes + 2,
-      accessPlant: sketch.accessPlant === true,
+      // An ordinary run: the one flows access plant is PLANT-ACCESS-017 (createFlowRunAccessPlantFields).
+      accessPlant: false,
+      // Routed to the flows seed alone; the access rule on the seed lets only the service identity see a run.
+      dateOffsetDays: 0,
+      seedTargets: [FLOWS_TARGET],
+      permittedViewers: [FLOWS_SERVICE_PERSONA],
     };
   });
 }
 
-/** The two fault fixtures (SYN-CHK-19): one duplicate of a seeded run, one malformed run. Never part of the records. */
-export function createFlowFaultFixtures(items: readonly PackItem[]): Array<Record<string, unknown>> {
-  const first = items[0];
-  return [
-    {
-      fixtureId: "FAULT-SYS-007-DUPLICATE",
-      faultKind: "duplicate",
-      duplicateOf: first.itemId,
-      mockSeedForm: { ...first.mockSeedForm },
-    },
-    {
-      fixtureId: "FAULT-SYS-007-MALFORMED",
-      faultKind: "malformed",
-      mockSeedForm: { name: "synthetic-run-malformed", status: "Unknown" },
-    },
-  ];
-}
-
-/** Renders faults.yaml. The mock forms are written as inline JSON, which is valid YAML. */
-export function renderFaultsYaml(fixtures: ReadonlyArray<Record<string, unknown>>, toJson: (value: unknown) => string): string {
-  const lines = [
-    "# Fault fixtures for the flows seed (SYS-007), SYN-CHK-19.",
-    "# Written by data/synthetic/generate-pack.ts. Do not edit by hand: run `npm run generate`.",
-    "# They are kept out of the seed records, so volume counts leave them out.",
-    "faultFixtures:",
-  ];
-  for (const fixture of fixtures) {
-    lines.push(`  - fixtureId: ${fixture.fixtureId}`);
-    lines.push(`    faultKind: ${fixture.faultKind}`);
-    if (fixture.duplicateOf !== undefined) lines.push(`    duplicateOf: ${fixture.duplicateOf}`);
-    lines.push(`    mockSeedForm: ${toJson(fixture.mockSeedForm)}`);
-  }
-  return `${lines.join("\n")}\n`;
+/**
+ * The flow-run fields of the access plant for the flows connector (CON-09), so the flows mock can serve it
+ * like any run (FR-017). One access plant per connector is the F-048 rule (PLANT-ACCESS-017 for CON-09).
+ * Unlike an ordinary run, only the test persona may see it; the caller sets that.
+ */
+export function createFlowRunAccessPlantFields(plantId: string): Pick<PackItem, "kind" | "scope" | "sensitivity" | "dataClass" | "realInterfaceForm" | "mockSeedForm" | "startOffsetMinutes" | "endOffsetMinutes" | "accessPlant" | "dateOffsetDays"> {
+  const flowName = "synthetic-digest-flow";
+  const form = (): Record<string, unknown> => ({
+    flowName,
+    name: `synthetic-run-${plantId.toLowerCase()}`,
+    status: "Succeeded",
+    triggerName: "manual",
+    clientTrackingId: `${flowName}:seed-${plantId.toLowerCase()}`,
+  });
+  return {
+    kind: "flow-run",
+    // CON-09 holds general data only, so the plant is general like every other run; access rests on the viewer list.
+    scope: FLOW_SCOPE,
+    sensitivity: "general",
+    dataClass: "general",
+    realInterfaceForm: form(),
+    mockSeedForm: form(),
+    startOffsetMinutes: -30,
+    endOffsetMinutes: -28,
+    accessPlant: true,
+    dateOffsetDays: 0,
+  };
 }

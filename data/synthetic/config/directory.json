@@ -1,0 +1,33 @@
+{
+  "source": "Identity seed configuration, plan.md 'Seed and answer-key generation' and data-model.md P-08 (FR-025, FR-027, FR-034, FR-036). It holds keys, counts, rows and offsets only. Display text comes from the baseline tables at generation time (FR-033).",
+  "configVersion": "1.0.0",
+  "responsiblePersonId": "MOCK-READONLY-PERSONA",
+  "permittedViewers": ["MOCK-READONLY-PERSONA", "MOCK-TEST-PERSONA"],
+  "tenants": [
+    {"tenantKey": "evo-sim", "tenantId": "0e5a1000-0000-5000-8000-000000000001", "mailDomain": "evo-sim.example"},
+    {"tenantKey": "gov-sim", "tenantId": "0e5a1000-0000-5000-8000-000000000002", "mailDomain": "gov-sim.example"}
+  ],
+  "personas": [
+    {"personaKey": "engager", "simRow": 1, "accounts": 20},
+    {"personaKey": "relationship-owner", "simRow": 2, "accounts": 0, "alsoHeldByAccountsOf": "engager", "alsoHeldByCount": 8},
+    {"personaKey": "strategy-and-engagement-lead", "simRow": 3, "accounts": 2},
+    {"personaKey": "approver", "simRow": 4, "accounts": 2},
+    {"personaKey": "data-steward", "simRow": 5, "accounts": 2},
+    {"personaKey": "executive", "simRow": 6, "accounts": 4},
+    {"personaKey": "board-report-reader", "simRow": 7, "accounts": 2},
+    {"personaKey": "hub-administrator", "simRow": 8, "accounts": 1},
+    {"personaKey": "compliance-reviewer", "simRow": 9, "accounts": 1},
+    {"personaKey": "ust-support-administrator", "simRow": 10, "accounts": 2},
+    {"personaKey": "retail-side-probe-user", "simRow": 11, "accounts": 3}
+  ],
+  "storylineAccounts": [
+    {"roleKey": "regulatory-manager", "characterRow": 2, "accountKind": "hub_user_active", "hubGroupPersonaKeys": ["engager"], "joinedOffsetDays": null, "leftOffsetDays": null},
+    {"roleKey": "gas-transition-lead", "characterRow": 3, "accountKind": "hub_user_active", "hubGroupPersonaKeys": ["engager"], "joinedOffsetDays": null, "leftOffsetDays": null},
+    {"roleKey": "connections-manager", "characterRow": 4, "accountKind": "no_hub_group", "hubGroupPersonaKeys": [], "joinedOffsetDays": null, "leftOffsetDays": null},
+    {"roleKey": "network-planning-engineer", "characterRow": 5, "accountKind": "hub_user_active", "hubGroupPersonaKeys": ["engager"], "joinedOffsetDays": null, "leftOffsetDays": null},
+    {"roleKey": "major-projects-lead", "characterRow": 6, "accountKind": "disabled_leaver", "hubGroupPersonaKeys": ["engager"], "joinedOffsetDays": null, "leftOffsetDays": -45},
+    {"roleKey": "new-starter", "characterRow": 7, "accountKind": "hub_user_active", "hubGroupPersonaKeys": ["engager"], "joinedOffsetDays": -30, "leftOffsetDays": null}
+  ],
+  "nonHubGroup": {"groupKey": "others", "characterRow": 10},
+  "govSimMailboxAccounts": 25
+}

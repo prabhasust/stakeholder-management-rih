@@ -4,7 +4,9 @@
 
 ## 1. Goals and scope
 
-F-001 establishes a repository foundation. F-002 adds shared connector behavior and a test-only local mock suite. It creates no product business record, external integration, cloud resource or shared mock host. F-003 adds the synthetic pack and seeds. **Proposal (F-012, plan gate):** F-012 adds the background service, its job-control interface, the flow connector CON-09 and the flows mock, run locally in simulated mode only (section "F-012 background service").
+F-001 establishes a repository foundation. F-002 adds shared connector behavior and a test-only local mock suite. F-003 adds a build-time synthetic pack generator and mock seeds. **Proposal (F-048, G3):** F-048 grows the pack to the SDS §9.1 Local size, adds name screening against an office-holder list, and adds a reconciliation against one table of required values. **Proposal (F-012, plan gate):** F-012 adds the background service, its job-control interface, the flow connector CON-09 and the flows mock, run locally in simulated mode only (section "F-012 background service"). None of these creates a product business record, external integration, cloud resource or shared mock host.
+
+**Proposal (F-004, plan stage):** F-004 adds the first running product components: the web app's sign-in, the backend-for-frontend's token check (`GET /api/me`), the directory connector CON-01 for SYS-001, and the identity mock with its generated seed. It still creates no business record, store or cloud resource. See "F-004 sign-in and directory boundary" below.
 
 ## 2. Repository layout
 
@@ -28,8 +30,11 @@ This layout separates future browser, backend, connector, mock, contract, infras
 
 | Container or area | Processing location | Status |
 |---|---|---|
-| `apps/web` | Developer workstation | Placeholder |
-| `services/bff` | Developer workstation | Placeholder |
+| `apps/web` | Developer workstation (loopback HTTPS); UST Azure, Australian region, when F-011 hosts it | F-004: sign-in (built) |
+| `services/bff` | Developer workstation (loopback HTTPS); UST Azure, Australian region, when F-011 hosts it | F-004: token check, `/api/me` (built) |
+| `connectors/entra-directory` (CON-01) | Developer workstation or CI runner | F-004: read-only directory connector (built) |
+| `mocks/identity` | Developer workstation or CI runner, loopback HTTPS | F-004: identity mock, test only (built; F-048 seed merged) |
+| Entra ID tenants Evo-Sim, Gov-Sim (SYS-001) | Microsoft; location to record (catalogue placeholder, O-02) | Sandbox only, run by a person |
 | `services/background` | Developer workstation or CI runner, loopback (F-012); hosted Australian region decided at F-011 | F-012 background service, in-memory stores |
 | `connectors` | N/A | Placeholder, not running |
 | `connectors/power-automate` | Inside the background service | F-012 CON-09; simulated mode only in this build |
@@ -40,6 +45,7 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `contracts` | Repository only | Declarative |
 | `infra` | Repository only | Declarative |
 | `data` | Repository or local test execution | Synthetic data only |
+| `data/synthetic` generator with a supplied office-holder list (F-048, proposed) | The data designer's own machine only; list in memory only | Never in the pipeline or a shared or hosted environment; location rule is decision DEC-05, option A (an Australian machine only, review-only), 2026-12-01 |
 | `tests` | Developer workstation or CI runner | Test code |
 
 **Proposal:** No component is deployed and no Azure region is used.
@@ -195,6 +201,294 @@ Pack generator -> Fictional-range checker: find recorded ACMA range
 Fictional-range checker --> Pack generator: no approved range
 Pack generator --> Maintainer: omit phone and mark incomplete
 ```
+
+## F-004 sign-in and directory boundary
+
+**Source:** F-004 spec (revised at G3 feedback #1, pending re-approval at G3) and plan (proposed for G3). Design detail: `specs/004-sign-in-with-entra/plan.md`.
+
+**As built (T133, implement stage, 2026-12-01).** The sequences below are as built, with these differences from the plan, each proved by a test and listed in `specs/004-sign-in-with-entra/implementation-notes.md`:
+
+- TB1 also carries the browser's reads of the identity service's discovery, keys and token endpoints across origins. The identity mock allows the registered redirect addresses' origin on those sign-in paths only, and exposes `Retry-After`; it gives no such allowance on the directory or control paths (`tests/integration/identity-mock-cors.test.ts`, `direct-graph-refused.test.ts`).
+- Web app failure handling: a sign-in is an attempt with a 3-second notice and an 8-second end; after the end, the page does not leave for the identity service and no later reply is acted on. A failure of the identity service is classified from how it last answered (nothing or 503: down; 429: busy with the `Retry-After` seconds; 502 or an unusable 200: bad data).
+- Backend failure path: a token that names a signing key the backend does not hold, while the keys cannot be read, is 503 `identity_unavailable`, not 401.
+- CON-01 failure path: a listing makes no call while its circuit is open (`failurePeriodSeconds`); the circuit opens only for `unavailable` and `timeout`; a next link to another address is `bad_data`; a group identifier is not sent to a target not approved for `general-personal` (it is `forbidden` with the omitted field named).
+- The end-to-end tests (`tests/e2e/`) start the mocks and the backend in the test process, with the same function `npm run start:local` calls, because they need the mock-control credential made at each start.
+- The seed-generation sequence (TB6) is not yet built: it waits for F-048's name lists (task T104).
+
+**F-004 containers (simulated mode)**
+
+```text
+                           TB1 direct call (OIDC, PKCE)
++-------------------+  ------------------------------------->  +---------------------------+
+| Web app           |                                          | Identity mock             |
+| apps/web          |  <-------------------------------------  | mocks/identity            |
+| MSAL, session     |        code, tokens (MOCK-KEY- signed)   | evo-sim | gov-sim |       |
+| storage only      |                                          | (two tenants only)        |
++---------+---------+                                          | /runs/{runId}/...         |
+          | TB2  GET /api/me, bearer token, X-Request-Id       +----+-------------+--------+
+          v                                                         ^             ^
++-------------------+   TB3 issuer metadata + public keys           |             |
+| Backend-for-      |  ---------------------------------------------+             |
+| frontend          |                                                             |
+| services/bff      |   (no CON-01 call on a user request: FR-006)                |
+| token check,      |                                                             |
+| hub-group check   |                                                             |
++-------------------+                                                             |
+                                                                                  |
++-------------------+   TB4 service token + Graph list reads (client-request-id)  |
+| CON-01            |  -----------------------------------------------------------+
+| connectors/       |   read-only, as the service; caller: tests now, F-009 later
+| entra-directory   |
++-------------------+
+          ^ shared F-002 framework (retry, circuit, filter, mode, request context)
+
+TB5 test runner -> F-002 mock-control (runs, faults, reset) and identity test-token operation (loopback)
+TB6 person-supplied invented name list -> directory generator -> seeds/sys-001.json, identity answer key
+```
+
+In sandbox and live mode the identity mock is replaced by Entra ID (SYS-001) at addresses held in the environment profile; the code does not change. The web app's only direct call is sign-in (SIM-DIR-01).
+
+**Trust boundaries:** TB1 browser ↔ identity service; TB2 browser ↔ backend; TB3 backend ↔ identity service (public keys); TB4 CON-01 ↔ directory; TB5 test control (loopback, test only); TB6 generator input. Threats per boundary: `specs/004-sign-in-with-entra/threat-model.md`.
+
+**F-004 text sequence: sign-in (happy path)**
+
+```text
+User -> Web app: open any page
+Web app --> User: sign-in page only (no hub content)
+User -> Web app: Sign in
+Web app -> Identity service: GET openid-configuration (slow notice at 3 s, time limit 8 s)
+Web app -> Identity service: redirect to authorize (PKCE challenge)
+User -> Identity service: account (mock: account name only)
+Identity service --> Web app: redirect with code
+Web app -> Identity service: POST token (code + verifier)
+Identity service --> Web app: access token (aud = backend, groups) and ID token
+Web app -> Backend: GET /api/me, Bearer token, X-Request-Id
+Backend -> Backend: request ID, rate limit, token form, mock-token guard (unverified, refuses only), signature/issuer/audience/expiry, scope, guest check, hub-group check
+Backend --> Web app: 200 SignedInUser; log sign_in.succeeded (oid, request ID)
+Web app --> User: signed-in page with own identity
+```
+
+**F-004 text sequence: sign-in failure paths**
+
+```text
+Cancel, disabled account (major projects lead) or account of another tenant (Gov-Sim):
+Identity service --> Web app: redirect with error=access_denied; no code, no token
+Identity service -> Identity service: sign-in log entry (outcome, error code, request ID; the mock's request log in simulated mode); the backend never sees it
+Web app --> User: "You could not be signed in..." ; no session
+
+Identity service down, throttled or bad data:
+Web app -> Identity service: GET openid-configuration
+Identity service --> Web app: 503 / 429 Retry-After / malformed
+Web app --> User: plain-English message for that fault; no session
+
+Identity service slow:
+Web app --> User: "taking longer than usual" at 3 s; time-limit message at 8 s; later reply ignored
+
+Token refused by the backend:
+Web app -> Backend: GET /api/me
+Backend --> Web app: 401 not_signed_in (expired, altered, wrong audience, wrong issuer e.g. Gov-Sim, mock token outside simulated,
+                     refused before any key fetch)
+                     or 403 not_allowed (guest account, no hub group, no groups claim); log request.refused with reason
+                     (429 with Retry-After when over the rate limit; the web app shows the "busy" message)
+Web app -> Web app: clear MSAL cache
+Web app --> User: message for not_signed_in or not_allowed
+```
+
+**F-004 text sequence: backend key fetch failure**
+
+```text
+Backend -> Identity service: GET signing keys (time limit 5 s)
+Identity service --> Backend: no reply / 503 / malformed
+Backend -> Backend: use cached keys if held
+Backend --> Web app: (no cached keys) 503 identity_unavailable; no hub data
+```
+
+**F-004 text sequence: CON-01 directory read, throttling, retry and failure**
+
+```text
+Caller (test; F-009 scheduler later) -> CON-01: listUsers(request context)
+CON-01 -> CON-01: selectConnectorMode, validateTargetLimits, circuit closed?
+CON-01 -> SecretStore: read credential by name
+CON-01 -> Identity service: POST token (client_credentials)
+Identity service --> CON-01: application token
+CON-01 -> Graph: GET /users?$select=...&$top=100, client-request-id
+Graph --> CON-01: 200 page + @odata.nextLink
+CON-01 -> Graph: GET next page
+Graph --> CON-01: 429 Retry-After 30
+CON-01 -> CON-01: wait max(Retry-After, back-off); retry (limit 3)
+Graph --> CON-01: 200 last page
+CON-01 -> CON-01: map Graph -> canonical, drop duplicate ids
+CON-01 --> Caller: ConnectorResult ok (all items once)
+
+Failure path:
+Graph --> CON-01: 503 / timeout on every attempt
+CON-01 -> CON-01: call failed all 3 retries; circuit opens and stays open for 60 s (no call is made meanwhile)
+CON-01 --> Caller: unavailable (no partial list), diagnostics with request ID only
+Caller -> CON-01: next call within 60 s
+CON-01 --> Caller: unavailable without calling Graph
+Malformed page: CON-01 --> Caller: bad_data; no partial list
+```
+
+**F-004 text sequence: identity seed generation and failure**
+
+```text
+Maintainer -> Generator: npm run generate
+Generator -> Directory step: config/directory.json + config/invented-names.json
+Directory step -> Directory checks: counts 45/25, personas, domains, metadata, identifiers
+Directory checks --> Directory step: pass
+Directory step --> Generator: users, groups, memberships, answer-key entries
+Generator --> Maintainer: pack 1.1.0, seeds/sys-001.json, generation-log entry (review pending, no name)
+Reviewer -> governance/approvals/004-sign-in-with-entra/: review record (written by a person)
+Maintainer -> Generator: npm run generate (writes the record's hash and outcome to the log)
+Identity mock -> Seed loader: load seeds/sys-001.json
+Seed loader -> Review check: record exists, hash matches, outcome approved, seed hash matches
+Review check --> Seed loader: pass (mock ready)
+
+Failure path:
+Review check --> Seed loader: record missing, pending, rejected or hashes differ -> refuse; mock not ready
+Directory step -> Directory step: name list missing or invalid -> stop, plain message, no output
+Directory checks --> Directory step: a check fails -> stop, no partial seed; fix generator or config and run again (no hand edits)
+Identity mock -> Seed: packVersion differs from the current pack -> refuse; mock not ready
+```
+
+## F-048 Local pack, name screening and reconciliation (proposal for G3)
+
+**Source:** F-048 spec (G2-approved) and plan. F-048 extends the F-003 generator in place and adds no deployable
+container, runtime call, package or loader. It changes three things: the pack contract becomes v2.0.0
+(ADR-F048-01); each seed holds only the items routed to its mock, plus 2 fault fixtures (ADR-F048-02); and
+names are screened against an office-holder list (ADR-F048-04).
+
+```text
+                         repository (committed inputs)
++-------------------+   config, cast plan, name lists,    +--------------------------+
+| Synthetic-data    | -- phrase banks, plant content ----> | Pack generator           |
+| maintainer / CI   |                                      | data/synthetic           |
++-------------------+   test list + probes (tests/        |  +--------------------+  |
+                        fixtures/name-screening) -------> |  | Name screening     |  |
+                                                           |  +--------------------+  |
++-------------------+   supplied list, IN MEMORY ONLY      |                          |
+| Data designer's   | ===================================> | (refused in pipeline and |
+| own machine       |   (file outside any git checkout)    |  inside any checkout)    |
++-------------------+                                      +-----+--------------+-----+
+        ^                                                        |              |
+        | supplied-list outputs (counts, date, identifier)       | test list    |
+        +--------------- outside any checkout <------------------+ outputs      |
+                                                                 v              |
+                                      +---------------------------------+      |
+                                      | data/synthetic/generated        |      |
+                                      | pack.json, plants.json,         |      |
+                                      | name-screen-report.md           |      |
+                                      | data/synthetic/seeds (24)       |      |
+                                      +----------+----------------------+      |
+                                                 |                             |
+        table of required values --------------> | Reconciliation              |
+        (data/synthetic/reconciliation)          v                             |
+                                      +---------------------------------+      |
+                                      | pass / fail per value           |      |
+                                      +---------------------------------+      |
+                                                 seeds                         |
+                                                   v                           |
+                                      +---------------------------------+      |
+                                      | F-002 mock suite, loopback,     | <----+
+                                      | one isolated run per seed       |  start-local --smoke
+                                      +---------------------------------+
+```
+
+**Trust boundaries:**
+
+- B1: repository → generator.
+- B2: the person's machine → generator. This boundary carries real names, which stay in memory and are never written or printed.
+- B3: generator → repository, test list only.
+- B4: generator → supplied-list output folder, outside any checkout.
+- B5: seeds → F-002 mock suite on loopback.
+- B6: build-time writer (WVR-002) → static content files.
+
+**F-048 data flows**
+
+1. The generator reads the committed inputs. It reads the test list, or a supplied list held only in memory.
+2. Each person's candidates (probes first, then a seeded random stream) are screened. Matching is exact, then
+   partial forms 1 to 4, then collision, against every list entry whatever its organisation. Rejected
+   candidates are regenerated, and look-alike pairs are regenerated together.
+3. Interactions, links, commitments, source items and plants are built from the generation plan. Every item carries its scope, sensitivity, viewers and `seedTargets`.
+4. Seeds are derived per mock from `seedTargets`, with 2 fault fixtures each.
+5. Everything is checked in memory. Only then are the pack, plants, name-screen report and seeds written. The committed build (`--output data/synthetic/generated`) writes seeds and the answer key to their usual folders; any other build, including every supplied-list build, keeps all its files under its own output folder (for a supplied list, outside any checkout), and the supplied-list report holds counts only.
+6. The reconciliation reads only the table of required values and the built pack and seeds. It prints pass or fail per value.
+7. `start-local --smoke` loads every seed through the F-002 run manager, on loopback only.
+
+**F-048 text sequence 1: normal build with the test list**
+
+```text
+Maintainer -> Generator: npm run generate
+Generator -> List reader: read test list (marker line required)
+List reader --> Generator: entries (organisation ignored for matching)
+loop each person in cast plan
+  Generator -> Screening: candidate (probe or seeded draw)
+  Screening --> Generator: rejected (exact | partial n | collision) or accepted
+  Generator -> Generator: record rejection; next candidate; pair-regenerate look-alikes
+end
+Generator -> Generator: build interactions, links, commitments, plants; route seeds
+Generator -> Generator: pack checks in memory (placement, screening coverage, structure)
+Generator --> Repository: pack.json, plants.json, name-screen-report.md, 24 seeds
+Generator --> Maintainer: exit 0; "list: test list; not cleared for a client showcase"
+```
+
+**F-048 text sequence 2: screening failure path**
+
+```text
+Generator -> Screening: candidate 25 for GOV-0nn
+Screening --> Generator: rejected
+Generator --> Maintainer: exit 1 "person-could-not-be-named GOV-0nn"
+Generator -X Repository: nothing written; previous outputs unchanged
+```
+
+**F-048 text sequence 3: supplied list and its refusals**
+
+```text
+Data designer -> Generator: --office-holder-list <file> --list-date <date> --output <folder>
+Generator -> Guard: pipeline variables set?
+Guard --> Generator: yes -> exit 1 "supplied-list-in-pipeline" (file never opened)
+Generator -> Guard: file or output inside a git checkout? (symbolic links resolved to the real path first)
+Guard --> Generator: yes -> exit 1 "supplied-list-inside-checkout" / "output-inside-checkout"
+Generator -> List reader: read once into memory
+List reader --> Generator: missing | unreadable | empty | bad line n -> exit 1 code (+ line n), no content, no fallback
+List reader --> Generator: entries
+Generator -> Screening: as sequence 1 (rejections kept in memory only)
+Generator --> Output folder: pack (listKind "supplied list", date, identifier), counts-only report with one total of rejections, seeds
+Generator --> Data designer: exit 0; no name printed
+Alternative: list date older than the age the designer sets -> warning "supplied-list-old <date> age-days <n>" (date and age, no name); the build goes on
+Alternative: any unexpected error -> "unexpected-error" with no message or stack; nothing written
+```
+
+**F-048 text sequence 4: reconciliation and its failure path**
+
+```text
+Test lead / CI -> Reconciliation: npm run reconcile
+Reconciliation -> Table: read required values (only source of targets)
+Reconciliation -> Pack and seeds: count volumes, shares, shapes, plants; place plants; compare seed versions
+Reconciliation --> CI: every value pass -> exit 0
+Alternative failure:
+Reconciliation --> CI: "<valueId> fail required <target or range> found <n> - <reason>" for each failing value; exit 1
+Alternative seed mismatch:
+Reconciliation --> CI: "CHECK-SEED-VERSION fail ... - sys-0nn has <version>" (seed packVersion differs from pack); exit 1
+```
+
+**F-048 text sequence 5: local smoke start and its failure path**
+
+```text
+Developer / CI -> start-local --smoke: one command, no tenant
+start-local -> Mock-control API: listen on a free loopback port
+start-local -> Run manager: create one run per seed (24)
+Run manager -> Seed loader: load seed; start-local checks seed packVersion equals pack
+Run manager --> start-local: ready
+start-local --> Developer / CI: "smoke seeds=24 elapsedMs=<n> result=success"; exit 0
+Alternative failure:
+Run manager --> start-local: seed refused, contract mismatch or version mismatch
+start-local --> Developer / CI: "result=failure" naming the seed; exit 1
+```
+
+## 6. Rollback
+
+Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, data migration or shared-host impact. Generated files are repository artifacts and mock run state is discarded with the process. Reverting F-048 restores the F-003 1.0.0 pack, its seeds and the screening stub. A supplied-list build leaves nothing in the repository.
 
 ## F-012 background service
 
@@ -359,6 +653,8 @@ Evidence note: the stores outlive the service object in the tests; a real restar
 
 Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, data migration or shared-host impact. Generated files are repository artifacts and mock run state is discarded with the process. Rolling back F-012 also needs `npm run generate` to rebuild the previous seeds; F-012 adds no cloud resource and its stores are in memory.
 
+**Proposal (F-004):** Reverting F-004's merge commit returns the web app and backend to placeholders and removes CON-01, the identity mock and the shared-module extensions; `npm run generate` then rebuilds pack 1.0.0. No tenant, Azure resource or store exists to undo. App registrations or register entries a person made in the UST sandbox tenant stay or go by that person's decision.
+
 ## Sources used
 
 | Path | Version | SHA-256 (first 12) |
@@ -370,6 +666,10 @@ Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, da
 | `specs/003-synthetic-data-pack-and/plan.md` | F-003 G3 draft | `33bc95aae696` |
 | `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
 | `governance/standards/README.md` | 2.7.0 | `c5791a4bd9b4` |
+| `specs/004-sign-in-with-entra/spec.md` | Revised at G3 feedback #1; pending re-approval at G3 | `e47ecd0ebdc5` |
+| `specs/004-sign-in-with-entra/plan.md` | F-004 G3, after feedback #1 | `dba33ee824d6` |
+| `specs/048-local-data-pack-at/spec.md` | Plan feedback 1 | `f53cef76efd6` |
+| `specs/048-local-data-pack-at/plan.md` | G3 draft, after plan feedback 1 | `b6d74cde11a7` |
 | `specs/012-background-service-and-scheduled/spec.md` | G2-approved | `c5c7fc6d6cfa` |
 | `specs/012-background-service-and-scheduled/plan.md` | G3 draft | see G3 pack |
 

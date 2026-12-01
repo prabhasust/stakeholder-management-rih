@@ -1,0 +1,39 @@
+// Vite configuration for the web app (FR-002, NFR-002, NFR-ARC-11).
+// - Serves HTTPS with the local certificate, TLS 1.2 or higher.
+// - Copies only the allow-listed public settings out of the environment profile into the build.
+// - Proxies /api to the backend over HTTPS, so the browser only ever talks to this origin and the issuer.
+import react from "@vitejs/plugin-react";
+import { readFileSync } from "node:fs";
+import { Agent } from "node:https";
+import { resolve } from "node:path";
+import { defineConfig } from "vite";
+import { pickWebSettings } from "./src/shared/config/web-settings";
+
+const repositoryRoot = resolve(import.meta.dirname, "../..");
+const certificate = readFileSync(resolve(repositoryRoot, ".local/tls/cert.pem"));
+const key = readFileSync(resolve(repositoryRoot, ".local/tls/key.pem"));
+
+const profilePath = resolve(repositoryRoot, process.env.SRIH_PROFILE ?? "tests/fixtures/environment-profiles/simulated.json");
+const settings = pickWebSettings(JSON.parse(readFileSync(profilePath, "utf8")));
+const backendUrl = process.env.SRIH_WEB_BACKEND_URL ?? "https://127.0.0.1:4443";
+
+export default defineConfig({
+  root: import.meta.dirname,
+  plugins: [react()],
+  define: { __SRIH_WEB_SETTINGS__: JSON.stringify(settings) },
+  server: {
+    host: "127.0.0.1",
+    // The identity mock has this address registered as the app's redirect address.
+    port: 5173,
+    strictPort: true,
+    https: { key, cert: certificate, minVersion: "TLSv1.2" },
+    proxy: {
+      "/api": {
+        target: backendUrl,
+        secure: true,
+        // Trust only the local certificate on this leg.
+        agent: new Agent({ ca: certificate }),
+      },
+    },
+  },
+});
