@@ -228,6 +228,13 @@ def record_approval(sdd_gate: str, wt: Path, fd: Path | None, by: str | None, na
         # The checklist step refined the spec after G2. The plan pack showed the change, so approving the
         # plan gate is also the person re-approving the spec as it now stands.
         write_record(wt, "G2", fd, login, full, None, "Spec refined by the checklist step; re-approved at the plan gate.")
+    if sdd_gate == "tasks":
+        # Feedback at the tasks gate can tell the author to correct the spec or a plan document (record a
+        # decision, fix a test strategy row). The tasks pack listed every such file, so approving the task
+        # list is also re-approving them. Without this the implementer finds G2 or G3 stale and stops.
+        for earlier in ("G2", "G3"):
+            if stale_artifacts(wt, earlier, fd):
+                write_record(wt, earlier, fd, login, full, None, "Changed while the task list was revised; re-approved at the tasks gate.")
     return write_record(wt, LIBRARY_GATE[sdd_gate], fd, login, full, role, notes)
 
 

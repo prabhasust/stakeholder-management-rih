@@ -1,0 +1,1 @@
+Approved. Notes for implement, to record in implementation-notes.md: the T005 test covers the callers of readToday only once T070 exists; the three arguments in T058 are the pack folder, the seeds folder and the required-values table. T078 updates the plan and the generator contract, which are re-approved at G5.

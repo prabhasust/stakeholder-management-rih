@@ -69,6 +69,17 @@ permissions:
     reason: "The only scope the browser normally requests (FE-08)"
     requirement_ids: [NFR-SEC-A01]
     data_classes: []
-    approver: "<security lead>"
+    approver: "Prabha Periasamy (security lead under WVR-001), 2026-12-01"
     consent_record: "<...>"
-    status: proposed
+    status: approved
+
+  - scope: Directory.Read.All
+    type: application
+    used_by: "connectors (CON-01 directory connector, feature F-004)"
+    reason: "Read users, groups and group membership for the hub's role and scope checks; read only"
+    requirement_ids: [FR-012, NFR-SEC-A01]
+    data_classes: [general-personal]
+    approver: "Prabha Periasamy (security lead under WVR-001), 2026-12-01"
+    consent_record: "UST internal environment only; admin consent recorded when the tenant is set up"
+    status: approved
+    note: "Approved for the UST internal pilot environment only (F-004 ADR-003). Client approval is required before any client deployment; replace with User.Read.All + GroupMember.Read.All before then"

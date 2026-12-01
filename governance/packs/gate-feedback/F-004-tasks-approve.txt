@@ -1,0 +1,1 @@
+Approved, including plan.md and quickstart.md as changed by tasks feedback 1. The stops at T104 (until F-048 is merged and this branch has taken the base branch) and at T125 (until the named reviewer records the directory review) are accepted. Note for implement, to record in implementation-notes.md: name the environment variable of T055 so T054 and T112 test the same thing.
