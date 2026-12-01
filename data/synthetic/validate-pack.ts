@@ -1,8 +1,93 @@
-// F-003 pack validation entry point for FR-004, FR-006 and FR-010.
+// F-003 pack validation entry point for FR-004, FR-006 and FR-010, with the F-008 additions checks (FR-036, FR-037).
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import Ajv2020 from "ajv/dist/2020";
+import addFormats from "ajv-formats";
+import { parse } from "yaml";
+import type { ConnectorAnswerKeyEntry, FaultFixture, PackAdditions } from "./pack-additions-types";
 import { reconcileCatalogueSeeds } from "./reconcile-seeds";
 import { validatePackSafety } from "./validate-safety";
 import type { SyntheticDataPack } from "./types";
+
+const ADDITIONS_SCHEMA_PATH = "specs/008-audit-labels-security-monitoring/contracts/pack-additions.schema.json";
+const SECURITY_MONITORING_CONTRACT_PATH = "specs/008-audit-labels-security-monitoring/contracts/security-monitoring-mock.openapi.yaml";
+// The schema points at the contract by a relative address, so the contract is registered under the address it resolves to.
+const SECURITY_MONITORING_CONTRACT_ADDRESS = "https://srih.invalid/contracts/f008/security-monitoring-mock.openapi.yaml";
+const ADDITION_ITEM_PREFIXES = /^(AUDIT|DOC-LABEL|SEC-IN|ELEV-IN)-/;
+
+const EXPECTED_AUDIT_EVENTS = 31;
+const EXPECTED_STAFF_ACCOUNTS = 8;
+const EXPECTED_SUPPORT_ADMINS_WITHOUT_SCOPE = 2;
+const EXPECTED_ACCESS_PLANTS = 20;
+const EXPECTED_FIXTURES_PER_MOCK = 2;
+const MOCKS = ["sys-010", "sys-011", "sys-012"] as const;
+
+function readJson<T>(path: string): T {
+  return JSON.parse(readFileSync(path, "utf8")) as T;
+}
+
+/** Puts the F-008 additions back together from the files the generator wrote (the shape of pack-additions.schema.json). */
+export function readPackAdditions(packDirectory: string): PackAdditions {
+  const packSide = readJson<Pick<PackAdditions, "packId" | "packVersion" | "staffAccounts" | "auditEventItems" | "documentLabelItems">>(
+    join(packDirectory, "pack-additions.json"),
+  );
+  const securityFile = readJson<Pick<PackAdditions, "securityEventInputs">>("data/synthetic/inputs/sys-011-events.json");
+  const requestFile = readJson<Pick<PackAdditions, "elevationScenarioInputs">>("data/synthetic/inputs/sys-012-requests.json");
+  const answerKey = readJson<Array<{ itemId: string }>>("data/synthetic/answer-key/answer-key.json");
+  return {
+    ...packSide,
+    securityEventInputs: securityFile.securityEventInputs,
+    elevationScenarioInputs: requestFile.elevationScenarioInputs,
+    faultFixtures: readJson<FaultFixture[]>("data/synthetic/answer-key/faults.json"),
+    answerKeyEntries: answerKey.filter((entry) => ADDITION_ITEM_PREFIXES.test(entry.itemId)) as ConnectorAnswerKeyEntry[],
+  };
+}
+
+function schemaProblems(additions: PackAdditions): string[] {
+  const ajv = new Ajv2020({ strict: false, allErrors: true });
+  addFormats(ajv);
+  ajv.addSchema(parse(readFileSync(SECURITY_MONITORING_CONTRACT_PATH, "utf8")), SECURITY_MONITORING_CONTRACT_ADDRESS);
+  const validate = ajv.compile(readJson<object>(ADDITIONS_SCHEMA_PATH));
+  if (validate(additions)) return [];
+  return (validate.errors ?? []).slice(0, 5).map((error) => `pack additions schema: ${error.instancePath} ${error.message}`);
+}
+
+function countProblems(additions: PackAdditions): string[] {
+  const problems: string[] = [];
+  const expectCount = (found: number, expected: number, what: string): void => {
+    if (found !== expected) problems.push(`expected ${expected} ${what}, found ${found}`);
+  };
+  expectCount(additions.auditEventItems.length, EXPECTED_AUDIT_EVENTS, "audit events");
+  expectCount(additions.staffAccounts.length, EXPECTED_STAFF_ACCOUNTS, "staff accounts");
+  const supportAdminsWithoutScope = additions.staffAccounts.filter(
+    (account) => account.persona === "ust_support_admin" && account.scope === "none",
+  );
+  expectCount(supportAdminsWithoutScope.length, EXPECTED_SUPPORT_ADMINS_WITHOUT_SCOPE, "UST support administrators with no scope");
+  const seedItems = [...additions.auditEventItems, ...additions.documentLabelItems];
+  expectCount(seedItems.filter((item) => item.accessPlant).length, EXPECTED_ACCESS_PLANTS, "access plants");
+  for (const mock of MOCKS) {
+    const fixtures = additions.faultFixtures.filter((fixture) => fixture.mock === mock);
+    expectCount(fixtures.length, EXPECTED_FIXTURES_PER_MOCK, `fault fixtures for ${mock}`);
+  }
+  return problems;
+}
+
+function markingProblems(additions: PackAdditions): string[] {
+  const marked = [...additions.staffAccounts, ...additions.auditEventItems, ...additions.documentLabelItems];
+  const unmarked = marked.filter((item) => item.simulatedMarking !== true);
+  return unmarked.length > 0 ? [`${unmarked.length} added items are not marked as simulated data`] : [];
+}
+
+/** Checks the F-008 additions: counts, simulated markings, the safety rules and the pack-additions schema. */
+export function validatePackAdditions(additions: PackAdditions): string[] {
+  const safety = validatePackSafety({ items: [...additions.auditEventItems, ...additions.documentLabelItems] });
+  return [
+    ...countProblems(additions),
+    ...markingProblems(additions),
+    ...safety.reasons,
+    ...schemaProblems(additions),
+  ];
+}
 
 /** Validates a generated pack and catalogue reconciliation. */
 export function validatePack(packPath: string, cataloguePath: string): { isValid: boolean; reasons: string[] } {
@@ -19,6 +104,12 @@ export function validatePack(packPath: string, cataloguePath: string): { isValid
     reasons.push(`mismatched seeds: ${reconciliation.mismatchedTargets.join(", ")}`);
   }
   if (pack.review.status !== "pending" && pack.review.status !== "approved") reasons.push("invalid pack review status");
+  const additionsFolder = packPath.slice(0, packPath.lastIndexOf("/"));
+  if (existsSync(join(additionsFolder, "pack-additions.json"))) {
+    reasons.push(...validatePackAdditions(readPackAdditions(additionsFolder)));
+  } else {
+    reasons.push("pack additions are missing");
+  }
   return { isValid: reasons.length === 0, reasons };
 }
 

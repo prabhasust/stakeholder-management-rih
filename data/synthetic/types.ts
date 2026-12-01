@@ -5,7 +5,7 @@ export type PackOutcome = "approved" | "rejected" | "pending";
 
 export interface PackItem {
   itemId: string;
-  kind: "email" | "document" | "transcript" | "meeting" | "interaction" | "commitment" | "risk" | "issue" | "export";
+  kind: "email" | "document" | "transcript" | "meeting" | "interaction" | "commitment" | "risk" | "issue" | "export" | "audit-event" | "document-labels";
   scope: string;
   sensitivity: Sensitivity;
   realInterfaceForm: Record<string, unknown>;

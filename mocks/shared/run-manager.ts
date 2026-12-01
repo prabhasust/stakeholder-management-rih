@@ -18,6 +18,23 @@ export interface MockRun {
   state: MockRunState;
   credential: MockCredential;
   seed: MockSeed;
+  /** The time source for everything this run's mocks stamp or expire (SIM-RT-08). */
+  clock: RunClock;
+}
+
+/** What a run needs from a clock. The security-domain `Clock` port fits it, so a test can pass a fake one. */
+export interface RunClock {
+  now(): Date;
+}
+
+const systemClock: RunClock = { now: () => new Date() };
+
+/** The backends with no seed (Synthetic Data Specification §8.3): the monitoring and privileged access mocks. */
+export const SEEDLESS_BACKENDS = ["sys-011", "sys-012"] as const;
+export type SeedlessBackend = typeof SEEDLESS_BACKENDS[number];
+
+export function isSeedlessBackend(value: string): value is SeedlessBackend {
+  return (SEEDLESS_BACKENDS as readonly string[]).includes(value);
 }
 
 /** Holds all mock state only in memory and isolates runs. */
@@ -25,7 +42,11 @@ export class MockRunManager {
   private readonly runs = new Map<string, MockRun>();
   private readonly requestLog = new MockRequestLog();
 
-  public constructor(private readonly maxRuns = 100) {}
+  /** Every run takes its time from `clock`; the default is the real clock. */
+  public constructor(
+    private readonly maxRuns = 100,
+    private readonly clock: RunClock = systemClock,
+  ) {}
 
   /** Returns one in-memory run for payload-free control operations. */
   public getRun(runId: string): MockRun | undefined {
@@ -41,6 +62,7 @@ export class MockRunManager {
       run.personaId,
       run.runId,
       run.credential,
+      run.clock.now().getTime(),
     );
   }
 
@@ -53,6 +75,20 @@ export class MockRunManager {
     }
     const seed = loadMockSeed(seedName);
     if (!seed.records) throw new Error("Synthetic seed records are invalid");
+    return this.addRun(personaId, seedName, seed);
+  }
+
+  /** A run for a backend that has no seed: it starts empty and fills only from what the hub sends it (FR-034). */
+  public createSeedless(personaId: string, backend: SeedlessBackend): MockRun {
+    if (!findFixedPersona(personaId)) {
+      throw new Error("Unknown synthetic persona");
+    }
+    if (!isSeedlessBackend(backend)) throw new Error("This backend has a seed; use create");
+    const seedName = `seedless-${backend}`;
+    return this.addRun(personaId, seedName, { seedName, records: [] });
+  }
+
+  private addRun(personaId: string, seedName: string, seed: MockSeed): MockRun {
     if (this.runs.size >= this.maxRuns) {
       const oldestRunId = this.runs.keys().next().value as string | undefined;
       if (oldestRunId) this.end(oldestRunId);
@@ -64,8 +100,9 @@ export class MockRunManager {
       seedName,
       faultMode: "none",
       state: "ready",
-      credential: issueMockCredential(personaId, runId),
+      credential: issueMockCredential(personaId, runId, this.clock.now().getTime()),
       seed,
+      clock: this.clock,
     };
     this.runs.set(runId, run);
     return run;

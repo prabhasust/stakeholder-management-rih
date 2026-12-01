@@ -38,14 +38,14 @@ export function findFixedPersona(personaId: string): MockPersona | undefined {
 }
 
 /** Issues an opaque credential that only works for one run and mock service. */
-export function issueMockCredential(personaId: string, runId: string): MockCredential {
+export function issueMockCredential(personaId: string, runId: string, nowMilliseconds = Date.now()): MockCredential {
   const persona = findFixedPersona(personaId);
   if (!persona) throw new Error("Unknown synthetic persona");
   return {
     credential: `MOCK-TOKEN-${randomUUID()}`,
     personaId,
     runId,
-    expiresAt: Date.now() + 60 * 60 * 1000,
+    expiresAt: nowMilliseconds + 60 * 60 * 1000,
     scope: [...persona.scope],
     sensitivity: persona.sensitivity,
   };
@@ -57,19 +57,33 @@ export function isMockCredentialAccepted(
   personaId: string,
   runId: string,
   issuedCredential?: MockCredential,
+  nowMilliseconds = Date.now(),
 ): boolean {
   if (!credential?.startsWith("MOCK-TOKEN-")) return false;
   if (!issuedCredential) return false;
   return issuedCredential.credential === credential
     && issuedCredential.personaId === personaId
     && issuedCredential.runId === runId
-    && issuedCredential.expiresAt >= Date.now();
+    && issuedCredential.expiresAt >= nowMilliseconds;
 }
 
 export interface SyntheticMockRecord {
   scope?: string[];
   sensitivity?: "synthetic";
   [key: string]: unknown;
+}
+
+export interface ItemWithViewers {
+  permittedViewers?: readonly string[];
+  [key: string]: unknown;
+}
+
+/**
+ * Access copy for the audit mock (SIM-MCK-16): an item goes only to a persona it names.
+ * An item that names nobody goes to nobody, so a missing list fails closed.
+ */
+export function filterByPermittedViewers<T extends ItemWithViewers>(items: readonly T[], personaId: string): T[] {
+  return items.filter((item) => item.permittedViewers?.includes(personaId) === true);
 }
 
 /** Filters records by the synthetic persona scope and sensitivity carried in the credential. */

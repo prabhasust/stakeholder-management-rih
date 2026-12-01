@@ -6,15 +6,29 @@ export function isEligibleRetryCategory(category: SharedErrorCategory): boolean 
   return category === "timeout" || category === "unavailable" || category === "throttled";
 }
 
-/** Calculates bounded exponential back-off. */
-export function calculateRetryDelay(baseMilliseconds: number, attempt: number): number {
+/**
+ * Calculates bounded exponential back-off. With `jitterRatio` (0 to 1) the delay moves by up to that share
+ * either way, so many callers do not retry at the same moment (IA-09). Without it the delay is exact.
+ */
+export function calculateRetryDelay(
+  baseMilliseconds: number,
+  attempt: number,
+  jitterRatio?: number,
+  random: () => number = Math.random,
+): number {
   if (!Number.isFinite(baseMilliseconds) || baseMilliseconds <= 0) {
     throw new Error("Back-off must be greater than zero");
   }
   if (!Number.isInteger(attempt) || attempt < 1) {
     throw new Error("Retry attempt must be a positive integer");
   }
-  return baseMilliseconds * 2 ** attempt;
+  const exact = baseMilliseconds * 2 ** attempt;
+  if (jitterRatio === undefined) return exact;
+  if (!Number.isFinite(jitterRatio) || jitterRatio < 0 || jitterRatio > 1) {
+    throw new Error("Jitter ratio must be between 0 and 1");
+  }
+  // random() is 0 to 1; map it to -ratio to +ratio around the exact delay.
+  return Math.round(exact * (1 + jitterRatio * (random() * 2 - 1)));
 }
 
 /** Parses Retry-After seconds or HTTP-date against the bounded back-off. */
@@ -36,6 +50,8 @@ export interface RetryOptions {
   timeoutMilliseconds: number;
   isEligible?: (category: SharedErrorCategory) => boolean;
   retryAfterMilliseconds?: number;
+  /** Optional random spread on the back-off, 0 to 1 (FR-023, SIM-CON-05). */
+  jitterRatio?: number;
 }
 
 /** Runs one operation repeatedly only for eligible shared failures. */
@@ -66,7 +82,7 @@ export async function retryConnectorCall<T>(
         throw category === "timeout" ? createTimeoutFailure() : createOperationTimeoutFailure(error);
       }
       const delay = Math.min(
-        Math.max(calculateRetryDelay(options.backOffMilliseconds, attempt), retryAfter),
+        Math.max(calculateRetryDelay(options.backOffMilliseconds, attempt, options.jitterRatio), retryAfter),
         remaining,
       );
       await new Promise((resolve) => setTimeout(resolve, delay));

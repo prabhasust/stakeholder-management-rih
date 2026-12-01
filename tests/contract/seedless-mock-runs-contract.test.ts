@@ -14,10 +14,11 @@ afterEach(async () => {
   running = undefined;
 });
 
-async function post(body: unknown, token: string | undefined = "MOCK-TOKEN-test"): Promise<Response> {
+/** `bearer` is the mock credential to send; pass null to send none (a default would hide the 401 case). */
+async function post(body: unknown, bearer: string | null = "MOCK-TOKEN-test"): Promise<Response> {
   running ??= await startMockServer();
   const headers: Record<string, string> = { "content-type": "application/json" };
-  if (token) headers.authorization = `Bearer ${token}`;
+  if (bearer) headers.authorization = `Bearer ${bearer}`;
   return await fetch(`${running.baseUrl}${PATH}`, { method: "POST", headers, body: JSON.stringify(body) });
 }
 
@@ -48,7 +49,7 @@ describe("F-008 seedless mock runs", () => {
   });
 
   it("FR-034: a request with no mock token is refused with 401", async () => {
-    const response = await post({ personaId: "MOCK-TEST-PERSONA", backend: "sys-011" }, undefined);
+    const response = await post({ personaId: "MOCK-TEST-PERSONA", backend: "sys-011" }, null);
 
     expect(response.status).toBe(401);
   });

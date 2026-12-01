@@ -1,10 +1,17 @@
 // Deterministic F-003 pack and seed generator for FR-001 to FR-024.
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createAuditItems } from "./audit-items";
 import { canonicalJson, hashCanonicalJson } from "./canonical-json";
-import { deriveMockSeed } from "./derive-seeds";
+import { createDocumentLabelItems } from "./document-labels";
+import { createElevationInputs, createGroupSetup } from "./elevation-inputs";
+import { createFaultFixtures } from "./fault-fixtures";
+import { createSecurityEventInputs } from "./security-event-inputs";
+import { createStaffAccounts } from "./staff-accounts";
+import { createSys010Items, deriveConnectorAnswerKeyEntries, deriveMockSeed, deriveSys010Seed } from "./derive-seeds";
 import { createPendingPackReview } from "./pack-review";
 import { createMessCases } from "./mess-cases";
+import type { PackAdditions } from "./pack-additions-types";
 import { addSimulatedMarking, SIMULATED_FOOTER } from "./simulated-markings";
 import type {
   AnswerKeyRecord,
@@ -54,8 +61,54 @@ export function generatePack(options: GeneratePackOptions): SyntheticDataPack {
   return pack;
 }
 
-function createPackItems(): PackItem[] {
-  const kinds: PackItem["kind"][] = ["email", "document", "transcript", "meeting", "interaction", "commitment", "risk", "issue", "export"];
+/**
+ * Builds everything F-008 adds to the pack from the existing pack items and fixed values only (FR-037).
+ * It reads no clock and no random value, so the same pack always gives the same additions (NFR-005).
+ */
+export function createPackAdditions(
+  pack: Pick<SyntheticDataPack, "packId" | "packVersion" | "fixedSeed" | "items">,
+): PackAdditions {
+  const staffAccounts = createStaffAccounts();
+  const auditEventItems = createAuditItems(pack.items, staffAccounts);
+  const documentLabelItems = createDocumentLabelItems(pack.items);
+  const securityEventInputs = createSecurityEventInputs(staffAccounts, pack.fixedSeed);
+  const elevationScenarioInputs = createElevationInputs();
+  return {
+    packId: pack.packId,
+    packVersion: pack.packVersion,
+    staffAccounts,
+    auditEventItems,
+    documentLabelItems,
+    securityEventInputs,
+    elevationScenarioInputs,
+    faultFixtures: createFaultFixtures(staffAccounts, pack.fixedSeed),
+    answerKeyEntries: deriveConnectorAnswerKeyEntries(auditEventItems, documentLabelItems, securityEventInputs, elevationScenarioInputs),
+  };
+}
+
+/** The files the additions are written to: the pack side, the two mock inputs and the fault fixtures. */
+export function packAdditionFiles(additions: PackAdditions, outputPath: string): Array<{ path: string; value: unknown }> {
+  const { packId, packVersion } = additions;
+  const marker = "SIMULATED DATA";
+  return [
+    {
+      path: join(outputPath, "pack-additions.json"),
+      value: { packId, packVersion, staffAccounts: additions.staffAccounts, auditEventItems: additions.auditEventItems, documentLabelItems: additions.documentLabelItems },
+    },
+    {
+      path: "data/synthetic/inputs/sys-011-events.json",
+      value: { marker, packId, packVersion, securityEventInputs: additions.securityEventInputs },
+    },
+    {
+      path: "data/synthetic/inputs/sys-012-requests.json",
+      value: { marker, packId, packVersion, groupSetup: createGroupSetup(additions.staffAccounts), elevationScenarioInputs: additions.elevationScenarioInputs },
+    },
+    { path: "data/synthetic/answer-key/faults.json", value: additions.faultFixtures },
+  ];
+}
+
+export function createPackItems(): PackItem[] {
+  const kinds: Array<Exclude<PackItem["kind"], "audit-event" | "document-labels">> = ["email", "document", "transcript", "meeting", "interaction", "commitment", "risk", "issue", "export"];
   return Array.from({ length: 18 }, (_, index) => {
     const kind = kinds[index % kinds.length];
     const itemId = `PACK-ITEM-${String(index + 1).padStart(3, "0")}`;
@@ -76,7 +129,7 @@ function createPackItems(): PackItem[] {
   });
 }
 
-function createAnswerKey(items: readonly PackItem[]): AnswerKeyRecord[] {
+export function createAnswerKey(items: readonly PackItem[]): AnswerKeyRecord[] {
   return items.map((item, index) => ({
     itemId: item.itemId,
     scope: item.scope,
@@ -121,13 +174,19 @@ function writeGeneratedPack(
 ): void {
   mkdirSync(outputPath, { recursive: true });
   mkdirSync("data/synthetic/seeds", { recursive: true });
+  mkdirSync("data/synthetic/inputs", { recursive: true });
   mkdirSync("data/synthetic/answer-key", { recursive: true });
+  const additions = createPackAdditions(pack);
+  for (const file of packAdditionFiles(additions, outputPath)) {
+    writeFileSync(file.path, `${canonicalJson(file.value)}\n`, "utf8");
+  }
   writeFileSync(join(outputPath, "pack.json"), `${canonicalJson(pack)}\n`, "utf8");
   writeFileSync(join(outputPath, "canonical-hashes.json"), `${canonicalJson({
     packHash: hashCanonicalJson(pack),
     itemHashes: pack.items.map((item) => ({ itemId: item.itemId, hash: hashCanonicalJson(item) })),
   })}\n`, "utf8");
-  writeFileSync("data/synthetic/answer-key/answer-key.json", `${canonicalJson(answerKey)}\n`, "utf8");
+  // The F-008 entries follow the F-003 records in the same file; the question set stays built from the F-003 records.
+  writeFileSync("data/synthetic/answer-key/answer-key.json", `${canonicalJson([...answerKey, ...additions.answerKeyEntries])}\n`, "utf8");
   writeFileSync("data/synthetic/answer-key/question-set.json", `${canonicalJson(createQuestionSet(answerKey))}\n`, "utf8");
   writeFileSync("data/synthetic/answer-key/writing-audit.json", `${canonicalJson(writingAuditTrail)}\n`, "utf8");
   generateCatalogueSeeds(pack);
@@ -155,6 +214,12 @@ function generateCatalogueSeeds(pack: SyntheticDataPack): void {
     if (!targetSysId || targetSysId === "SYS-011" || targetSysId === "SYS-012") continue;
     const connectorId = block.match(/connector: "(CON-[0-9]+)"/)?.[1];
     if (!connectorId) continue;
+    if (targetSysId === "SYS-010") {
+      // F-008 replaces the generic items with the audit events and document labels (FR-033).
+      const sys010Seed = deriveSys010Seed(pack.packId, pack.packVersion, createSys010Items(pack.items));
+      writeFileSync("data/synthetic/seeds/sys-010.json", `${canonicalJson(sys010Seed)}\n`, "utf8");
+      continue;
+    }
     const seed = deriveMockSeed(targetSysId, connectorId, pack.packVersion, pack.packId, pack.items);
     if (targetSysId === "SYS-009") {
       const questionSet = JSON.parse(readFileSync("data/synthetic/answer-key/question-set.json", "utf8")) as unknown[];

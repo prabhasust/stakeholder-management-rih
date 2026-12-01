@@ -1,5 +1,20 @@
-// Catalogue and seed reconciliation for FR-008 and FR-014.
+// Catalogue and seed reconciliation for FR-008 and FR-014, and the SYS-010 check of FR-033 (SYN-CHK-15, SYN-CHK-16).
 import { readFileSync } from "node:fs";
+import { canonicalJson } from "./canonical-json";
+import { createSys010Items, reconcileSeedWithPack } from "./derive-seeds";
+import type { MockSeed } from "./seed-access";
+import type { PackItem, SyntheticDataPack } from "./types";
+
+type PackForReconciliation = Pick<SyntheticDataPack, "packId" | "packVersion" | "items">;
+
+/**
+ * The SYS-010 seed holds the audit events and document labels, not the generic pack items, so it is checked
+ * against that item set. The set is rebuilt and put into canonical key order, as the seed file is written.
+ */
+function isSys010SeedReconciled(pack: PackForReconciliation, seed: MockSeed): boolean {
+  const expectedItems = JSON.parse(canonicalJson(createSys010Items(pack.items))) as PackItem[];
+  return reconcileSeedWithPack({ packId: pack.packId, packVersion: pack.packVersion, items: expectedItems }, seed);
+}
 
 /** Reads catalogue system and connector identifiers from the repository catalogue. */
 export function reconcileCatalogueSeeds(cataloguePath: string, seedPaths: readonly string[]): {
@@ -12,13 +27,9 @@ export function reconcileCatalogueSeeds(cataloguePath: string, seedPaths: readon
   const catalogueTargets = [...catalogue.matchAll(/^\s+- id: (SYS-[0-9]+)[\s\S]*?^\s+connector: "(CON-[0-9]+)"/gm)]
     .map((match) => ({ systemId: match[1], connectorId: match[2] }))
     .filter((target) => target.systemId !== "SYS-011" && target.systemId !== "SYS-012");
-  let pack: { packId: string; packVersion: string; items: Array<{ itemId: string }> } | undefined;
+  let pack: PackForReconciliation | undefined;
   try {
-    pack = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as {
-      packId: string;
-      packVersion: string;
-      items: Array<{ itemId: string }>;
-    };
+    pack = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as PackForReconciliation;
   } catch {
     pack = undefined;
   }
@@ -53,6 +64,10 @@ export function reconcileCatalogueSeeds(cataloguePath: string, seedPaths: readon
       if (seed.seedName !== seedName.toLowerCase()) mismatchedTargets.push(seedName);
       if (seed.packId !== pack.packId || seed.packVersion !== pack.packVersion) mismatchedTargets.push(seedName);
       if (seed.targetSysId !== target.systemId || seed.targetConId !== target.connectorId) mismatchedTargets.push(seedName);
+      if (target.systemId === "SYS-010") {
+        if (!isSys010SeedReconciled(pack, seed as MockSeed)) mismatchedTargets.push(seedName);
+        continue;
+      }
       if (!Array.isArray(seed.records) || seed.records.length !== pack.items.length) mismatchedTargets.push(seedName);
       if (Array.isArray(seed.records)) {
         const packIds = new Set(pack.items.map((item) => item.itemId));
