@@ -409,7 +409,7 @@ features:
     title: Pilot readiness
     wave: W2
     risk: high
-    depends_on: [F-018, F-020, F-027, F-028, F-032, F-037, F-038, F-039, F-040, F-041, F-042, F-044, F-045, F-046, F-047]
+    depends_on: [F-018, F-020, F-027, F-028, F-032, F-037, F-038, F-039, F-040, F-041, F-042, F-044, F-045, F-046, F-047, F-048]
     description: |
       The simulated end-to-end suite of the Integration Simulation Specification runs clean,
       including "nothing leaves on its own" (IT-127); the sandbox suite is ready for a person to
@@ -534,4 +534,24 @@ features:
       screen changes no setting and can never switch a connector to live.
       Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
     out_of_scope: Changing a connector's mode. Any call to a real backend.
+    clarify_focus: security
+
+  # ------------------------------------------------------------------ added 1 Dec 2026: carried from F-003
+  - id: F-048
+    title: Local data pack at full size and name screening
+    wave: W1
+    risk: high
+    depends_on: [F-003]
+    description: |
+      Carried from F-003, which delivered the generator and a starter seed only. Build the Local
+      data pack at the size the Synthetic Data Specification section 9.1 sets (10 organisations,
+      40 people, 150 interactions and the rest of that row), with the distributions of section
+      9.3, deterministically. A reconciliation test reads the required counts from one table taken
+      from the specification and fails beyond 5 percent (SYN-CHK-08). Screen every invented name
+      against published office-holder lists for the organisations in section 4 (SYN-SAF-02). The
+      office-holder list is supplied by a person as a local file that is never committed; the
+      repository records only its sources, the date checked and its hash. The generator refuses to
+      build a pack marked as screened when no list is configured. The Pilot pack of section 9.2 is
+      not part of this feature; it grows as later features add the data their requirements need.
+    out_of_scope: The Pilot pack at section 9.2 volumes. Committing any real person's name. Any production data.
     clarify_focus: security
