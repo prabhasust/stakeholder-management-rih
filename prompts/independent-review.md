@@ -20,6 +20,8 @@ Use the review prompt named here; it lists the checks. They are in `governance/p
 
 The current feature's folder is named in `.specify/feature.json`.
 
+If the gate you are asked about is not in this table (for example `convergence` or `replan`), there is nothing to review: write no file and stop.
+
 ## One thorough pass, then verification
 
 **First pass** (no review file for this gate exists yet). Be exhaustive. Work through every check in
