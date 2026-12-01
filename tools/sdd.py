@@ -315,6 +315,10 @@ def child_env(fid, s) -> dict:
     except RuntimeError:
         pass
     env.pop("VIRTUAL_ENV", None)
+    # A trial: the features named in SDD_TRIAL_FEATURES use the extra entries in SDD_TRIAL_STAGE_MODELS
+    # on top of the normal table (a later entry for the same stage wins). Other features are unchanged.
+    if env.get("SDD_TRIAL_STAGE_MODELS") and fid in csv_list(env.get("SDD_TRIAL_FEATURES", "")):
+        env["SDD_STAGE_MODELS"] = ",".join(filter(None, [env.get("SDD_STAGE_MODELS", ""), env["SDD_TRIAL_STAGE_MODELS"]]))
     if env.get("SDD_STAGE_MODELS"):
         # A model and effort per stage is set (agent.env). Spec Kit then runs our wrapper, which adds
         # them and hands over to the real agent. Only the Claude Code integration is wired this way.

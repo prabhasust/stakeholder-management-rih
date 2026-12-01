@@ -82,6 +82,16 @@ STAGE_MODELS = ",".join([
 # A high-risk feature runs every stage. Set SKIP_STAGES to "" to run every stage for every feature.
 SKIP_STAGES = "clarify,checklist,checklist-resolve"
 SKIP_FOR_RISK = "low,medium"
+# A trial of a cheaper model on the mechanical stages, for the named features only. `rereview` is a
+# second or later review of the same gate, which only checks that the named fixes landed.
+# Set TRIAL_FEATURES to "" to end the trial.
+TRIAL_FEATURES = "F-008"
+TRIAL_STAGE_MODELS = ",".join([
+    "clarify=claude-haiku-5-5:medium",
+    "checklist=claude-haiku-5-5:medium",
+    "checklist-resolve=claude-haiku-5-5:medium",
+    "rereview=claude-haiku-5-5:medium",
+])
 AGENT_ENV = Path("agent.env")
 
 
@@ -112,11 +122,14 @@ def main():
         shutil.copytree(ORCHESTRATOR / folder, folder, dirs_exist_ok=True)
     print("3. updated the build driver (tools/, workflows/, prompts/)")
 
-    ours = ("SDD_STAGE_MODELS=", "SDD_SKIP_STAGES=", "SDD_SKIP_FOR_RISK=")
+    ours = ("SDD_STAGE_MODELS=", "SDD_SKIP_STAGES=", "SDD_SKIP_FOR_RISK=", "SDD_TRIAL_FEATURES=", "SDD_TRIAL_STAGE_MODELS=")
     kept = [line for line in AGENT_ENV.read_text().splitlines() if not line.startswith(ours)]
     kept.append("SDD_STAGE_MODELS=" + STAGE_MODELS)
     if SKIP_STAGES:
         kept += ["SDD_SKIP_STAGES=" + SKIP_STAGES, "SDD_SKIP_FOR_RISK=" + SKIP_FOR_RISK]
+    if TRIAL_FEATURES:
+        kept += ["SDD_TRIAL_FEATURES=" + TRIAL_FEATURES, "SDD_TRIAL_STAGE_MODELS=" + TRIAL_STAGE_MODELS]
+        print(f"   agent.env: trial of a cheaper model on mechanical stages for {TRIAL_FEATURES}")
     AGENT_ENV.write_text("\n".join(kept).rstrip("\n") + "\n")
     print("   agent.env: model and effort per stage set (SDD_STAGE_MODELS)")
     print(f"   agent.env: {SKIP_STAGES or 'no stage'} skipped for {SKIP_FOR_RISK} risk features")

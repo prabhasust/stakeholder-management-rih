@@ -14,6 +14,7 @@ SDD_STAGE_MODELS is set in agent.env, as `stage=model:effort` pairs separated by
 A stage that is not listed uses `default`. With no `default`, an unlisted stage is run as it came.
 Standard library only.
 """
+import json
 import os
 import re
 import shutil
@@ -44,6 +45,24 @@ def stage_of(prompt: str) -> str:
     return "other"
 
 
+def later_pass(stage: str) -> str:
+    """Rename a review to `rereview:<gate>` when this gate was reviewed before.
+
+    A first review reads everything; a later one only checks that the named fixes landed, so it can
+    run on a cheaper model. The earlier review file in the feature's own folder is the evidence.
+    """
+    if not stage.startswith("review:"):
+        return stage
+    gate = stage.split(":", 1)[1]
+    try:
+        with open(os.path.join(".specify", "feature.json")) as handle:
+            folder = json.load(handle).get("feature_directory", "")
+    except (OSError, ValueError):
+        return stage
+    earlier = os.path.join(folder, "reviews", f"{gate}-review.md")
+    return f"rereview:{gate}" if folder and os.path.isfile(earlier) else stage
+
+
 def table() -> dict:
     """Read SDD_STAGE_MODELS into {stage: (model, effort)}."""
     pairs = {}
@@ -57,8 +76,14 @@ def table() -> dict:
 
 
 def choose(stage: str, pairs: dict):
-    """The (model, effort) for a stage: an exact entry, then its family (`revise:pr` -> `revise`), then the default."""
-    for key in (stage, stage.split(":")[0], "default"):
+    """The (model, effort) for a stage: an exact entry, then its family (`revise:pr` -> `revise`), then the default.
+
+    A later-pass review with no entry of its own is treated as an ordinary review.
+    """
+    keys = [stage, stage.split(":")[0]]
+    if stage.startswith("rereview"):
+        keys += [stage.replace("rereview", "review", 1), "review"]
+    for key in (*keys, "default"):
         if key in pairs:
             return pairs[key]
     return None
@@ -80,7 +105,7 @@ def without(args: list, flags: tuple) -> list:
 def main() -> int:
     args = sys.argv[1:]
     prompt = args[args.index("-p") + 1] if "-p" in args and args.index("-p") + 1 < len(args) else ""
-    stage = stage_of(prompt)
+    stage = later_pass(stage_of(prompt))
     # The driver sets SDD_SKIP_STAGES for a lower-risk feature (see child_env in sdd.py). A skipped
     # stage ends at once and successfully, so the workflow moves on without an agent run.
     skipped = [name.strip() for name in os.environ.get("SDD_SKIP_STAGES", "").split(",") if name.strip()]
