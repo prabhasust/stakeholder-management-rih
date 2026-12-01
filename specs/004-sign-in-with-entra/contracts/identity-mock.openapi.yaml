@@ -1,0 +1,776 @@
+openapi: 3.1.0
+info:
+  title: SRIH Identity Mock (stands in for SYS-001 Microsoft Entra ID)
+  version: 1.0.0
+  description: >-
+    Test-only mock of the Entra ID sign-in endpoints (OpenID Connect, authorization code flow with PKCE)
+    and of the Microsoft Graph v1.0 directory reads CON-01 uses. Simulated mode only; never deployed to a
+    client (FR-023, NFR-INT-10). Copies the Microsoft identity platform v2.0 endpoints and Microsoft Graph
+    v1.0 user, group and member list operations; the version and date of the copied interface are recorded
+    in mock-specification-identity.md and returned by getIdentityMockStatus. All data is synthetic
+    (SIMULATED DATA). Every route is under /runs/{runId}/ (research R-08); the run named "default" is
+    created at start. Fault modes are set per run through the F-002 mock-control API
+    (specs/002-connector-framework-and-mock/contracts/mock-control.openapi.yaml, setMockFault) and apply
+    to every operation below except getIdentityMockStatus. Rate limit: the mock applies no limit of its
+    own; the "throttled" fault mode returns 429 with Retry-After on every operation below except
+    getIdentityMockStatus. Authentication: the sign-in operations are public, as in Entra ID, and return
+    tokens only to the account that signs in; directory operations need an application token (401 when
+    missing or not this run's, 403 without the read role Directory.Read.All, the one permission CON-01
+    uses, ADR-003); test-control operations need the F-002 mock-control credential (401 when missing, 403
+    for another run). Access tokens live session.timeoutMinutes of the environment profile and no refresh
+    token is issued. Every user token carries acct 0 (member) unless a test asks for a guest. The request
+    log (getIdentityMockStatus) is the record of sign-ins the mock refuses (FR-011): operation, outcome,
+    error code and request identifier, and never the account name. Parity: the Graph list operations and
+    their User, Group and Member shapes below are the contract CON-01 is also run against in sandbox mode
+    (IT-115), so they are written to the real Microsoft Graph shapes; the mock-only patterns (the
+    evo-sim.example and gov-sim.example domains, the SIM group prefix, MOCK-KEY- key identifiers) are
+    asserted in the mock's own tests, not here. Requirements: FR-004, FR-007, FR-020 to FR-023, SIM-MCK-01, SIM-MCK-04 to
+    SIM-MCK-07, SIM-MCK-17, SIM-M365-01, SIM-M365-02, SIM-M365-04, SIM-M365-05.
+servers:
+  - url: https://127.0.0.1:4011
+    description: Loopback only (TLS 1.2 or higher, research R-06)
+tags:
+  - name: sign-in
+    description: OpenID Connect endpoints copied from the Microsoft identity platform v2.0
+  - name: directory
+    description: Microsoft Graph v1.0 list operations copied for CON-01
+  - name: test-control
+    description: Test-only operations with no Entra counterpart; need the F-002 mock-control credential
+paths:
+  /runs/{runId}/{tenantKey}/v2.0/.well-known/openid-configuration:
+    get:
+      tags: [sign-in]
+      operationId: getOpenIdConfiguration
+      summary: OpenID Connect discovery document for one simulated tenant
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/TenantKey'
+      responses:
+        '200':
+          description: Discovery document
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenIdConfiguration'
+        '404':
+          $ref: '#/components/responses/OAuthNotFound'
+        '429':
+          $ref: '#/components/responses/OAuthThrottled'
+        '502':
+          $ref: '#/components/responses/BadData'
+        '503':
+          $ref: '#/components/responses/OAuthUnavailable'
+  /runs/{runId}/{tenantKey}/discovery/v2.0/keys:
+    get:
+      tags: [sign-in]
+      operationId: getSigningKeys
+      summary: Public signing keys (JWKS) of one simulated tenant; key identifiers start MOCK-KEY-
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/TenantKey'
+      responses:
+        '200':
+          description: Public keys only; private keys never leave memory
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonWebKeySet'
+        '404':
+          $ref: '#/components/responses/OAuthNotFound'
+        '429':
+          $ref: '#/components/responses/OAuthThrottled'
+        '502':
+          $ref: '#/components/responses/BadData'
+        '503':
+          $ref: '#/components/responses/OAuthUnavailable'
+  /runs/{runId}/{tenantKey}/oauth2/v2.0/authorize:
+    get:
+      tags: [sign-in]
+      operationId: showSignInPage
+      summary: Test-only sign-in page (account name field, Sign in and Cancel); no password
+      description: >-
+        Validates the request as Entra does for the parameters below, then returns an HTML page marked
+        SIMULATED DATA. Invalid client_id or redirect_uri returns 400 and never redirects.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/TenantKey'
+        - {name: client_id, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 64}}
+        - {name: response_type, in: query, required: true, schema: {type: string, const: code}}
+        - {name: redirect_uri, in: query, required: true, schema: {type: string, format: uri, maxLength: 512}}
+        - {name: scope, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 1024}}
+        - {name: state, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 1024}}
+        - {name: nonce, in: query, required: false, schema: {type: string, maxLength: 256}}
+        - {name: code_challenge, in: query, required: true, schema: {type: string, minLength: 43, maxLength: 128}}
+        - {name: code_challenge_method, in: query, required: true, schema: {type: string, const: S256}}
+        - {name: response_mode, in: query, required: false, schema: {type: string, enum: [query, fragment]}}
+        - {name: prompt, in: query, required: false, schema: {type: string, enum: [login, select_account, none]}}
+        - {name: client-request-id, in: query, required: false, schema: {$ref: '#/components/schemas/RequestIdentifier'}}
+      responses:
+        '200':
+          description: Sign-in page
+          content:
+            text/html:
+              schema: {type: string, maxLength: 65536}
+        '400':
+          $ref: '#/components/responses/OAuthBadRequest'
+        '404':
+          $ref: '#/components/responses/OAuthNotFound'
+        '429':
+          $ref: '#/components/responses/OAuthThrottled'
+        '502':
+          $ref: '#/components/responses/BadData'
+        '503':
+          $ref: '#/components/responses/OAuthUnavailable'
+    post:
+      tags: [sign-in]
+      operationId: submitSignIn
+      summary: Completes or cancels sign-in and redirects back to the web app
+      description: >-
+        Signs in an enabled seeded account of this tenant and redirects to redirect_uri with code and
+        state. Redirects with error=access_denied when the user cancels, the account is disabled
+        (disabled_leaver, error_codes [50057]) or the account is not in this tenant (gov_sim_mailbox at the
+        evo-sim authority, error_codes [50020]); no code or token is issued in those cases (FR-036,
+        SC-009). Unknown accounts redirect with error=access_denied and error_codes [50034]. Each refusal
+        is written to the request log with its outcome, error code and request identifier and never the
+        account name (FR-011).
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/TenantKey'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action, signInRequest]
+              properties:
+                action: {type: string, enum: [sign_in, cancel]}
+                userPrincipalName: {type: string, maxLength: 128, pattern: '^[a-z0-9.]+@(evo-sim|gov-sim)\.example$'}
+                signInRequest: {type: string, minLength: 1, maxLength: 4096, description: Opaque handle to the validated authorize request}
+      responses:
+        '302':
+          description: Redirect to redirect_uri with code and state, or with error and error_description
+          headers:
+            Location: {schema: {type: string, format: uri, maxLength: 2048}}
+        '400':
+          $ref: '#/components/responses/OAuthBadRequest'
+        '429':
+          $ref: '#/components/responses/OAuthThrottled'
+        '503':
+          $ref: '#/components/responses/OAuthUnavailable'
+  /runs/{runId}/{tenantKey}/oauth2/v2.0/token:
+    post:
+      tags: [sign-in]
+      operationId: redeemToken
+      summary: Token endpoint (authorization_code with PKCE for the web app; client_credentials for CON-01)
+      description: >-
+        authorization_code: checks code, redirect_uri and code_verifier; returns an access token for the
+        backend audience and an ID token, both signed RS256 with a MOCK-KEY- key and carrying
+        "simulated": true, oid, tid, groups, name, preferred_username. client_credentials: authenticates
+        the CON-01 service identity with the client credential held in the local vault stand-in and
+        returns an application token with the role Directory.Read.All. refresh_token is
+        not supported (returns invalid_grant), so MSAL asks the user to sign in again (listed in
+        mock-specification-identity.md).
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/TenantKey'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [grant_type, client_id]
+              properties:
+                grant_type: {type: string, enum: [authorization_code, client_credentials, refresh_token]}
+                client_id: {type: string, minLength: 1, maxLength: 64}
+                code: {type: string, maxLength: 2048}
+                redirect_uri: {type: string, format: uri, maxLength: 512}
+                code_verifier: {type: string, minLength: 43, maxLength: 128}
+                scope: {type: string, maxLength: 1024}
+                client_secret: {type: string, maxLength: 256}
+                refresh_token: {type: string, maxLength: 4096}
+                client_info: {type: string, maxLength: 8}
+      responses:
+        '200':
+          description: Token response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/OAuthBadRequest'
+        '401':
+          $ref: '#/components/responses/OAuthUnauthorised'
+        '429':
+          $ref: '#/components/responses/OAuthThrottled'
+        '502':
+          $ref: '#/components/responses/BadData'
+        '503':
+          $ref: '#/components/responses/OAuthUnavailable'
+  /runs/{runId}/{tenantKey}/oauth2/v2.0/logout:
+    get:
+      tags: [sign-in]
+      operationId: signOut
+      summary: Ends the mock session and redirects to post_logout_redirect_uri
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/TenantKey'
+        - {name: post_logout_redirect_uri, in: query, required: false, schema: {type: string, format: uri, maxLength: 512}}
+        - {name: client-request-id, in: query, required: false, schema: {$ref: '#/components/schemas/RequestIdentifier'}}
+      responses:
+        '302':
+          description: Redirect to the registered post-logout address
+          headers:
+            Location: {schema: {type: string, format: uri, maxLength: 2048}}
+        '400':
+          $ref: '#/components/responses/OAuthBadRequest'
+        '429':
+          $ref: '#/components/responses/OAuthThrottled'
+        '503':
+          $ref: '#/components/responses/OAuthUnavailable'
+  /runs/{runId}/graph/v1.0/users:
+    get:
+      tags: [directory]
+      operationId: listUsers
+      summary: Lists users of the evo-sim tenant (Graph GET /users), paged
+      security:
+        - MockApplicationToken: []
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/Top'
+        - $ref: '#/components/parameters/SkipToken'
+        - $ref: '#/components/parameters/UserSelect'
+        - $ref: '#/components/parameters/ClientRequestId'
+      responses:
+        '200':
+          description: One page of users
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '400':
+          $ref: '#/components/responses/GraphBadRequest'
+        '401':
+          $ref: '#/components/responses/GraphUnauthorised'
+        '403':
+          $ref: '#/components/responses/GraphForbidden'
+        '429':
+          $ref: '#/components/responses/GraphThrottled'
+        '502':
+          $ref: '#/components/responses/BadData'
+        '503':
+          $ref: '#/components/responses/GraphUnavailable'
+  /runs/{runId}/graph/v1.0/groups:
+    get:
+      tags: [directory]
+      operationId: listGroups
+      summary: Lists groups of the evo-sim tenant (Graph GET /groups), paged
+      security:
+        - MockApplicationToken: []
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/Top'
+        - $ref: '#/components/parameters/SkipToken'
+        - $ref: '#/components/parameters/GroupSelect'
+        - $ref: '#/components/parameters/ClientRequestId'
+      responses:
+        '200':
+          description: One page of groups
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupPage'
+        '400':
+          $ref: '#/components/responses/GraphBadRequest'
+        '401':
+          $ref: '#/components/responses/GraphUnauthorised'
+        '403':
+          $ref: '#/components/responses/GraphForbidden'
+        '429':
+          $ref: '#/components/responses/GraphThrottled'
+        '502':
+          $ref: '#/components/responses/BadData'
+        '503':
+          $ref: '#/components/responses/GraphUnavailable'
+  /runs/{runId}/graph/v1.0/groups/{groupId}/members:
+    get:
+      tags: [directory]
+      operationId: listGroupMembers
+      summary: Lists direct members of one group (Graph GET /groups/{id}/members), paged
+      security:
+        - MockApplicationToken: []
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - {name: groupId, in: path, required: true, schema: {$ref: '#/components/schemas/ObjectId'}}
+        - $ref: '#/components/parameters/Top'
+        - $ref: '#/components/parameters/SkipToken'
+        - $ref: '#/components/parameters/MemberSelect'
+        - $ref: '#/components/parameters/ClientRequestId'
+      responses:
+        '200':
+          description: One page of members
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberPage'
+        '400':
+          $ref: '#/components/responses/GraphBadRequest'
+        '401':
+          $ref: '#/components/responses/GraphUnauthorised'
+        '403':
+          $ref: '#/components/responses/GraphForbidden'
+        '404':
+          $ref: '#/components/responses/GraphNotFound'
+        '429':
+          $ref: '#/components/responses/GraphThrottled'
+        '502':
+          $ref: '#/components/responses/BadData'
+        '503':
+          $ref: '#/components/responses/GraphUnavailable'
+  /runs/{runId}/test-tokens:
+    post:
+      tags: [test-control]
+      operationId: issueTestToken
+      summary: Issues an access token for a seeded account, with optional overrides, for backend tests
+      description: >-
+        No Entra counterpart. Needs the F-002 mock-control credential of this run. Refuses a disabled
+        account with 409 (as sign-in does). Overrides make the invalid kinds SC-002 and the backend
+        refusal tests need: lifetimeSeconds below zero (expired), audience (another service), tenantKey
+        gov-sim for an Evo-Sim account (wrong issuer), omitScope (no scp claim), omitGroupsClaim (no groups
+        claim, as group overage), guestAccount (acct 1, a guest, FR-037). An altered token is made by the
+        test itself. Tests never sign their own tokens (research R-09).
+      security:
+        - MockControlCredential: []
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TestTokenRequest'
+      responses:
+        '201':
+          description: Token issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestTokenIssued'
+        '400':
+          $ref: '#/components/responses/ControlBadRequest'
+        '401':
+          $ref: '#/components/responses/ControlUnauthenticated'
+        '403':
+          $ref: '#/components/responses/ControlForbidden'
+        '404':
+          $ref: '#/components/responses/ControlNotFound'
+        '409':
+          $ref: '#/components/responses/ControlConflict'
+        '429':
+          $ref: '#/components/responses/ControlThrottled'
+  /runs/{runId}/status:
+    get:
+      tags: [test-control]
+      operationId: getIdentityMockStatus
+      summary: Status page - mock version, copied interface version, left-out list, seed and request log
+      security:
+        - MockControlCredential: []
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+      responses:
+        '200':
+          description: Payload-free status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityMockStatus'
+        '401':
+          $ref: '#/components/responses/ControlUnauthenticated'
+        '403':
+          $ref: '#/components/responses/ControlForbidden'
+        '404':
+          $ref: '#/components/responses/ControlNotFound'
+components:
+  securitySchemes:
+    MockApplicationToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        Application token from redeemToken (client_credentials) of this run's evo-sim tenant. Verified by
+        mocks/shared/mock-token-verifier.ts. A token from a real tenant, another run or another tenant is
+        refused with 401 (SIM-M365-04). A token without the role Directory.Read.All gets 403 (a user's
+        token, which carries no application role, is refused this way).
+    MockControlCredential:
+      type: http
+      scheme: bearer
+      description: F-002 run-bound opaque credential, pattern ^MOCK-TOKEN-[A-Za-z0-9-]+$
+  parameters:
+    RunId:
+      name: runId
+      in: path
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[-A-Za-z0-9]+$'}
+    TenantKey:
+      name: tenantKey
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/TenantKey'}
+    Top:
+      name: $top
+      in: query
+      required: false
+      schema: {type: integer, minimum: 1, maximum: 999, default: 100}
+    SkipToken:
+      name: $skiptoken
+      in: query
+      required: false
+      schema: {type: string, minLength: 1, maxLength: 256, pattern: '^[A-Za-z0-9_-]+$'}
+    UserSelect:
+      name: $select
+      in: query
+      required: false
+      schema: {type: string, maxLength: 256, pattern: '^(id|displayName|givenName|surname|userPrincipalName|mail|jobTitle|accountEnabled)(,(id|displayName|givenName|surname|userPrincipalName|mail|jobTitle|accountEnabled))*$'}
+    GroupSelect:
+      name: $select
+      in: query
+      required: false
+      schema: {type: string, maxLength: 64, pattern: '^(id|displayName)(,(id|displayName))*$'}
+    MemberSelect:
+      name: $select
+      in: query
+      required: false
+      schema: {type: string, maxLength: 64, pattern: '^(id|displayName)(,(id|displayName))*$'}
+    ClientRequestId:
+      name: client-request-id
+      in: header
+      required: false
+      description: Request identifier carried from the caller and written to the mock request log (FR-017)
+      schema: {$ref: '#/components/schemas/RequestIdentifier'}
+  headers:
+    RetryAfter:
+      description: Seconds to wait (SIM-M365-02)
+      schema: {type: integer, minimum: 1, maximum: 86400}
+  responses:
+    OAuthBadRequest:
+      description: Invalid request (invalid_request, invalid_client, invalid_grant, unsupported_grant_type)
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/OAuthError'}
+    OAuthUnauthorised:
+      description: Client authentication failed (invalid_client)
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/OAuthError'}
+    OAuthNotFound:
+      description: Unknown run or tenant key
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/OAuthError'}
+    OAuthThrottled:
+      description: Fault mode "throttled"
+      headers:
+        Retry-After: {$ref: '#/components/headers/RetryAfter'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/OAuthError'}
+    OAuthUnavailable:
+      description: Fault mode "down"
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/OAuthError'}
+    BadData:
+      description: Fault mode "bad_data" - a malformed body that does not match the 200 schema
+      content:
+        text/plain:
+          schema: {type: string, maxLength: 64}
+    GraphBadRequest:
+      description: Invalid query option
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/GraphError'}
+    GraphUnauthorised:
+      description: Missing, invalid, expired, real-tenant or other-run token (InvalidAuthenticationToken)
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/GraphError'}
+    GraphForbidden:
+      description: Token lacks the role Directory.Read.All (Authorization_RequestDenied)
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/GraphError'}
+    GraphNotFound:
+      description: Unknown group (Request_ResourceNotFound)
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/GraphError'}
+    GraphThrottled:
+      description: Fault mode "throttled" (TooManyRequests)
+      headers:
+        Retry-After: {$ref: '#/components/headers/RetryAfter'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/GraphError'}
+    GraphUnavailable:
+      description: Fault mode "down" (ServiceUnavailable)
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/GraphError'}
+    ControlBadRequest:
+      description: Body fails the schema or holds an unknown property
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ControlError'}
+    ControlUnauthenticated:
+      description: Missing or non-mock credential
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ControlError'}
+    ControlForbidden:
+      description: Credential belongs to another run
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ControlError'}
+    ControlNotFound:
+      description: Unknown run or seeded account
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ControlError'}
+    ControlConflict:
+      description: Account is disabled; no token is issued
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ControlError'}
+    ControlThrottled:
+      description: Fault mode "throttled"
+      headers:
+        Retry-After: {$ref: '#/components/headers/RetryAfter'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ControlError'}
+  schemas:
+    TenantKey:
+      type: string
+      enum: [evo-sim, gov-sim]
+      x-data-class: general
+    ObjectId:
+      type: string
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+      x-data-class: general-personal
+    RequestIdentifier:
+      type: string
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+      x-data-class: security
+    OpenIdConfiguration:
+      type: object
+      additionalProperties: false
+      required: [issuer, authorization_endpoint, token_endpoint, end_session_endpoint, jwks_uri, response_types_supported, subject_types_supported, id_token_signing_alg_values_supported, code_challenge_methods_supported]
+      properties:
+        issuer: {type: string, format: uri, maxLength: 512}
+        authorization_endpoint: {type: string, format: uri, maxLength: 512}
+        token_endpoint: {type: string, format: uri, maxLength: 512}
+        end_session_endpoint: {type: string, format: uri, maxLength: 512}
+        jwks_uri: {type: string, format: uri, maxLength: 512}
+        response_types_supported: {type: array, maxItems: 4, items: {type: string, maxLength: 32}}
+        subject_types_supported: {type: array, maxItems: 2, items: {type: string, maxLength: 32}}
+        id_token_signing_alg_values_supported: {type: array, maxItems: 2, items: {type: string, const: RS256}}
+        code_challenge_methods_supported: {type: array, maxItems: 1, items: {type: string, const: S256}}
+        scopes_supported: {type: array, maxItems: 8, items: {type: string, maxLength: 64}}
+    JsonWebKeySet:
+      type: object
+      additionalProperties: false
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [kty, use, kid, n, e, alg]
+            properties:
+              kty: {type: string, const: RSA}
+              use: {type: string, const: sig}
+              kid: {type: string, pattern: '^MOCK-KEY-(evo-sim|gov-sim)-[0-9]+$'}
+              n: {type: string, maxLength: 1024}
+              e: {type: string, maxLength: 16}
+              alg: {type: string, const: RS256}
+    TokenResponse:
+      type: object
+      additionalProperties: false
+      required: [token_type, access_token, expires_in]
+      properties:
+        token_type: {type: string, const: Bearer}
+        access_token: {type: string, maxLength: 8192, x-data-class: security}
+        id_token: {type: string, maxLength: 8192, x-data-class: security}
+        expires_in: {type: integer, minimum: 1, maximum: 86400}
+        ext_expires_in: {type: integer, minimum: 1, maximum: 86400}
+        scope: {type: string, maxLength: 1024}
+        client_info: {type: string, maxLength: 1024}
+    OAuthError:
+      type: object
+      additionalProperties: false
+      required: [error, error_description, timestamp, trace_id, correlation_id]
+      properties:
+        error: {type: string, enum: [invalid_request, invalid_client, invalid_grant, unauthorized_client, unsupported_grant_type, access_denied, temporarily_unavailable, server_error]}
+        error_description: {type: string, maxLength: 512}
+        error_codes: {type: array, maxItems: 4, items: {type: integer, enum: [50020, 50034, 50057, 70008, 7000215, 90002]}}
+        timestamp: {type: string, format: date-time}
+        trace_id: {type: string, maxLength: 64}
+        correlation_id: {type: string, maxLength: 64}
+    GraphError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, innerError]
+          properties:
+            code: {type: string, enum: [InvalidAuthenticationToken, Authorization_RequestDenied, Request_ResourceNotFound, BadRequest, TooManyRequests, ServiceUnavailable]}
+            message: {type: string, maxLength: 512}
+            innerError:
+              type: object
+              additionalProperties: false
+              required: [date, request-id]
+              properties:
+                date: {type: string, format: date-time}
+                request-id: {type: string, maxLength: 64}
+                client-request-id: {$ref: '#/components/schemas/RequestIdentifier'}
+    User:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: {$ref: '#/components/schemas/ObjectId'}
+        displayName: {type: string, maxLength: 128, x-data-class: general-personal}
+        givenName: {type: string, maxLength: 64, x-data-class: general-personal}
+        surname: {type: string, maxLength: 64, x-data-class: general-personal}
+        userPrincipalName: {type: string, minLength: 3, maxLength: 128, pattern: '^[^@\s]+@[^@\s]+$', x-data-class: general-personal}
+        mail: {type: [string, 'null'], maxLength: 128, x-data-class: general-personal}
+        jobTitle: {type: [string, 'null'], maxLength: 128, x-data-class: general-personal}
+        accountEnabled: {type: boolean, x-data-class: general-personal}
+    Group:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: {$ref: '#/components/schemas/ObjectId'}
+        displayName: {type: string, maxLength: 128, x-data-class: general}
+    Member:
+      type: object
+      additionalProperties: false
+      description: >-
+        A direct member of a group. Real Graph can return users, nested groups and service principals in
+        one page, so all three types are valid here; CON-01 keeps the users and skips and counts the rest
+        (plan.md "CON-01 design"). The mock's own seed holds users only (asserted in the mock's tests).
+      required: ['@odata.type', id]
+      properties:
+        '@odata.type': {type: string, enum: ['#microsoft.graph.user', '#microsoft.graph.group', '#microsoft.graph.servicePrincipal']}
+        id: {$ref: '#/components/schemas/ObjectId'}
+        displayName: {type: string, maxLength: 128, x-data-class: general-personal}
+    UserPage:
+      type: object
+      additionalProperties: false
+      required: ['@odata.context', value]
+      properties:
+        '@odata.context': {type: string, maxLength: 512}
+        '@odata.nextLink': {type: string, format: uri, maxLength: 1024}
+        value: {type: array, maxItems: 999, items: {$ref: '#/components/schemas/User'}}
+    GroupPage:
+      type: object
+      additionalProperties: false
+      required: ['@odata.context', value]
+      properties:
+        '@odata.context': {type: string, maxLength: 512}
+        '@odata.nextLink': {type: string, format: uri, maxLength: 1024}
+        value: {type: array, maxItems: 999, items: {$ref: '#/components/schemas/Group'}}
+    MemberPage:
+      type: object
+      additionalProperties: false
+      required: ['@odata.context', value]
+      properties:
+        '@odata.context': {type: string, maxLength: 512}
+        '@odata.nextLink': {type: string, format: uri, maxLength: 1024}
+        value: {type: array, maxItems: 999, items: {$ref: '#/components/schemas/Member'}}
+    TestTokenRequest:
+      type: object
+      additionalProperties: false
+      required: [userPrincipalName]
+      properties:
+        userPrincipalName: {type: string, maxLength: 128, pattern: '^[a-z0-9.]+@(evo-sim|gov-sim)\.example$'}
+        tenantKey: {$ref: '#/components/schemas/TenantKey'}
+        audience: {type: string, minLength: 1, maxLength: 256}
+        lifetimeSeconds: {type: integer, minimum: -86400, maximum: 3600, default: 3600}
+        omitScope: {type: boolean, default: false, description: Issue a token with no scp claim (refusal step 6, plan.md "Backend design")}
+        omitGroupsClaim: {type: boolean, default: false, description: Issue a token with no groups claim, as Entra ID does on group overage (group_claim_missing)}
+        guestAccount: {type: boolean, default: false, description: Issue a token with acct 1, the marking of a guest account (guest_account, FR-037)}
+    TestTokenIssued:
+      type: object
+      additionalProperties: false
+      required: [accessToken, expiresAt, tenantKey]
+      properties:
+        accessToken: {type: string, maxLength: 8192, x-data-class: security}
+        expiresAt: {type: string, format: date-time}
+        tenantKey: {$ref: '#/components/schemas/TenantKey'}
+    ControlError:
+      type: object
+      additionalProperties: false
+      required: [category, retryable]
+      properties:
+        category: {type: string, enum: [bad_request, unauthorised, forbidden, not_found, conflict, throttled, unavailable]}
+        retryable: {type: boolean}
+        retryAfterSeconds: {type: integer, minimum: 1, maximum: 86400}
+    IdentityMockStatus:
+      type: object
+      additionalProperties: false
+      required: [mockVersion, copiesInterface, leftOut, seed, faultMode, requestLog]
+      properties:
+        mockVersion: {type: string, const: 1.0.0}
+        copiesInterface:
+          type: object
+          additionalProperties: false
+          required: [identityPlatform, graph, copiedOn]
+          properties:
+            identityPlatform: {type: string, const: 'Microsoft identity platform v2.0 endpoints'}
+            graph: {type: string, const: 'Microsoft Graph v1.0'}
+            copiedOn: {type: string, format: date}
+        leftOut:
+          type: array
+          maxItems: 50
+          items: {type: string, maxLength: 256}
+        seed:
+          type: object
+          additionalProperties: false
+          required: [seedName, packVersion, nameScreeningStatus, userCount, groupCount, membershipCount]
+          properties:
+            seedName: {type: string, const: sys-001}
+            packVersion: {type: string, maxLength: 16}
+            nameScreeningStatus: {type: string, enum: [not_screened, test_list_only, real_list]}
+            userCount: {type: integer, minimum: 0, maximum: 1000}
+            groupCount: {type: integer, minimum: 0, maximum: 1000}
+            membershipCount: {type: integer, minimum: 0, maximum: 10000}
+        faultMode: {type: string, enum: [none, down, slow, throttled, bad_data, duplicate]}
+        requestLog:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [requestIdentifier, operationId, outcome]
+            properties:
+              requestIdentifier: {type: string, maxLength: 128}
+              operationId: {type: string, maxLength: 64}
+              outcome: {type: string, maxLength: 64}
+              errorCode: {type: integer, enum: [50020, 50034, 50057, 70008, 7000215, 90002], description: Present on a refused sign-in (FR-011); never the account name or email}

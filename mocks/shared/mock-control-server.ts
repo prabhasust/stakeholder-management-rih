@@ -1,5 +1,7 @@
 // Loopback mock-control HTTP service for FR-007 and FR-015.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { createServer as createSecureServer, type Server as SecureServer } from "node:https";
+import { randomUUID } from "node:crypto";
 import { filterMockRecords, findFixedPersona, type SyntheticMockRecord } from "./persona";
 import { applyMockFaultToResponse, isFaultMode, type FaultMode } from "./fault-modes";
 import { MockRunManager, systemIdForSeed } from "./run-manager";
@@ -19,6 +21,8 @@ export interface MockControlServerOptions {
   operationLimit?: number;
   maxBodyBytes?: number;
   runRetentionLimit?: number;
+  /** F-004: when given, the service speaks HTTPS with TLS 1.2 or higher and refuses plain HTTP (NFR-002). */
+  tls?: { cert: string | Buffer; key: string | Buffer };
 }
 
 function sendJson(response: ServerResponse, status: number, value: unknown): void {
@@ -101,13 +105,14 @@ function isRateLimited(
 }
 
 /** Creates the OpenAPI-compatible loopback mock-control HTTP server. */
-export function createMockControlServer(options: MockControlServerOptions = {}): Server {
+export function createMockControlServer(options: MockControlServerOptions = {}): Server | SecureServer {
   const manager = options.manager ?? new MockRunManager(options.runRetentionLimit ?? 100);
   const operationLimits = new Map<string, { count: number; resetAt: number }>();
-  const server = createServer((request, response) => {
+  const onRequest = (request: IncomingMessage, response: ServerResponse) => {
     void handleRequest(request, response, manager, options, operationLimits);
-  });
-  return server;
+  };
+  if (options.tls) return createSecureServer({ ...options.tls, minVersion: "TLSv1.2" }, onRequest);
+  return createServer(onRequest);
 }
 
 async function handleRequest(

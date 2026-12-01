@@ -67,6 +67,24 @@ describe("FR-023 answer-key audit completeness", () => {
     }
   });
 
+  // F-004, T110 (FR-031, SYN-KEY-04): the identity answer key is test-only, like the F-003 one.
+  it("keeps the identity answer key out of every runtime payload and every shipped source", () => {
+    expect(existsSync("data/synthetic/answer-key/identity-answer-key.json")).toBe(true);
+    const payloads = ["data/synthetic/generated/pack.json", ...readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json")).map((name) => `data/synthetic/seeds/${name}`)];
+    for (const path of payloads) {
+      const text = readFileSync(path, "utf8");
+      for (const marker of ["expectedOutcome", "connectorTests", "identity-answer-key"]) expect(text, `${marker} must be absent from ${path}`).not.toContain(marker);
+    }
+    const sources = (folder: string): string[] => readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+      const path = `${folder}/${entry.name}`;
+      if (entry.isDirectory()) return entry.name === "node_modules" ? [] : sources(path);
+      return /\.(ts|tsx)$/.test(entry.name) ? [path] : [];
+    });
+    for (const folder of ["apps", "services", "connectors", "mocks"]) {
+      for (const path of sources(folder)) expect(readFileSync(path, "utf8"), `${path} names the identity answer key`).not.toMatch(/identity-answer-key|identity-answer-key\.json/);
+    }
+  });
+
   it("FR-023 requires every writing audit record to complete source and approval trace", () => {
     const audit = JSON.parse(readFileSync("data/synthetic/answer-key/writing-audit.json", "utf8")) as Array<Record<string, unknown>>;
     const pack = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { items: Array<{ itemId: string }> };

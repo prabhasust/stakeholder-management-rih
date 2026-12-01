@@ -32,8 +32,8 @@
       "required": ["itemId", "kind", "scope", "sensitivity", "realInterfaceForm", "mockSeedForm", "simulatedMarking", "dateOffsetDays", "seedTargets", "permittedViewers"],
       "properties": {
         "itemId": {"type": "string", "minLength": 1, "maxLength": 64},
-        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "risk", "issue", "export", "flow-run"]},
-        "scope": {"type": "string", "enum": ["network", "retail-facing", "flows:general"]},
+        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "risk", "issue", "export", "flow-run", "directory"]},
+        "scope": {"type": "string", "enum": ["network", "retail-facing", "flows:general", "directory:evo-sim", "directory:gov-sim"]},
         "sensitivity": {"type": "string", "enum": ["general", "sensitive", "restricted"]},
         "simulatedMarking": {"type": "boolean", "const": true},
         "realInterfaceForm": {"type": "object", "additionalProperties": true},
@@ -49,6 +49,23 @@
         "accessPlant": {"type": "boolean", "description": "Flow-run items only: true for the access plant of the flows connector."},
         "interaction": {"$ref": "#/$defs/interactionDetail"},
         "commitment": {"$ref": "#/$defs/commitmentDetail"},
+        "directory": {
+          "description": "Directory items only (content type 24, added by F-004): the identity fields of a user, group or membership. Fields that apply only to a user are absent on the others.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["itemKind", "tenantKey", "responsiblePersonId"],
+          "properties": {
+            "itemKind": {"type": "string", "enum": ["user", "group", "membership"]},
+            "tenantKey": {"type": "string", "enum": ["evo-sim", "gov-sim"]},
+            "responsiblePersonId": {"type": "string", "minLength": 1, "maxLength": 64},
+            "hubGroup": {"type": "boolean"},
+            "accountKind": {"type": "string", "enum": ["hub_user_active", "no_hub_group", "disabled_leaver", "gov_sim_mailbox"]},
+            "personaKey": {"type": ["string", "null"], "maxLength": 64},
+            "storylineRole": {"type": ["string", "null"], "maxLength": 64},
+            "joinedOffsetDays": {"type": ["integer", "null"], "maximum": 0},
+            "leftOffsetDays": {"type": ["integer", "null"], "maximum": 0}
+          }
+        },
         "plant": {
           "type": "object",
           "additionalProperties": false,
@@ -61,7 +78,8 @@
       },
       "allOf": [
         {"if": {"properties": {"kind": {"const": "interaction"}}}, "then": {"required": ["interaction"]}, "else": {"not": {"required": ["interaction"]}}},
-        {"if": {"properties": {"kind": {"const": "commitment"}}}, "then": {"required": ["commitment"]}, "else": {"not": {"required": ["commitment"]}}}
+        {"if": {"properties": {"kind": {"const": "commitment"}}}, "then": {"required": ["commitment"]}, "else": {"not": {"required": ["commitment"]}}},
+        {"if": {"properties": {"kind": {"const": "directory"}}}, "then": {"required": ["directory"]}, "else": {"not": {"required": ["directory"]}}}
       ]
     },
     "interactionDetail": {

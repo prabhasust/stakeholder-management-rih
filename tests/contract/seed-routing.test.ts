@@ -8,6 +8,8 @@ import { loadContractFile, validateAgainstSchema } from "../support/contract-sha
 const seedSchema = JSON.parse(readFileSync("specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json", "utf8")) as Record<string, unknown>;
 // The flows seed (SYS-007) adds the flows list and the flow-run fields, so its contract extends F-003's (F-012).
 const flowsSeedSchema = loadContractFile("specs/012-background-service-and-scheduled/contracts/flows-seed.schema.json");
+// The identity seed (SYS-001) adds the identity fields of the directory records, so its contract extends F-003's (F-004).
+const identitySeedSchema = loadContractFile("specs/004-sign-in-with-entra/contracts/identity-seed.schema.json");
 const { pack, plants, seeds } = builtLocalPack();
 const isFixture = (record: { mockSeedForm: Record<string, unknown> }) => typeof record.mockSeedForm.faultFixtureId === "string";
 
@@ -18,12 +20,14 @@ describe("SYN-SEED-01 24 seeds from the catalogue", () => {
     expect(seeds.map((seed) => seed.targetSysId)).not.toContain("SYS-012");
   });
 
-  it("passes its seed contract (the unchanged F-003 one; for SYS-007, the flows seed contract that extends it) and names the pack and its version", () => {
+  it("passes its seed contract (the unchanged F-003 one; for SYS-007 and SYS-001, the contracts that extend it) and names the pack and its version", () => {
     for (const seed of seeds) {
       const written = JSON.parse(JSON.stringify(seed)) as unknown;
       const errors = seed.targetSysId === "SYS-007"
         ? validateAgainstSchema(flowsSeedSchema, written, flowsSeedSchema)
-        : checkStructure(seedSchema, written);
+        : seed.targetSysId === "SYS-001"
+          ? validateAgainstSchema(identitySeedSchema, written, identitySeedSchema)
+          : checkStructure(seedSchema, written);
       expect(errors, seed.seedName).toEqual([]);
       expect(seed).toMatchObject({ packId: pack.packId, packVersion: pack.packVersion });
     }

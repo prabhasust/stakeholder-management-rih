@@ -15,8 +15,11 @@ describe("TS-23 FR-022 local start does not depend on the hosting feature", () =
     expect(Date.now() - started).toBeLessThan(5 * 60 * 1000);
   });
 
-  it("scripts/start-local.ts reads no profile, no references file and nothing under infra or environments", () => {
+  // The local start may load the sign-in environment profile (F-004), which falls back to a fixture when a
+  // person has placed none. What it must never need is the hosting feature: a hosting profile file, the
+  // references file, or anything under infra/. The word "profile" alone is therefore no longer forbidden.
+  it("scripts/start-local.ts reads no hosting profile, no references file and nothing under infra", () => {
     const text = readFileSync("scripts/start-local.ts", "utf8");
-    expect(text).not.toMatch(/profile|environments\/|infra\/|references/i);
+    expect(text).not.toMatch(/\.profile\.json|infra\/|references|hosting/i);
   });
 });

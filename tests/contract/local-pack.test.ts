@@ -19,6 +19,7 @@ describe("FR-007 the Local pack contract", () => {
   });
 
   it("carries the Local pack identity and version", () => {
+    // The version is the pack's own, read from its configuration, so a later pack version needs no edit here.
     expect(pack).toMatchObject({ packId: "srih-local-pack", packKind: "local", packVersion: PACK_VERSION });
   });
 

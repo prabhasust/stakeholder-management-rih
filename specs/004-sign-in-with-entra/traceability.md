@@ -1,0 +1,153 @@
+# Traceability — 004-sign-in-with-entra (stage: tasks)
+
+| ID | Tasks | Tests |
+|---|---|---|
+| BI-009 | T060, T073 | n/a |
+| FR-001 | T060, T061, T066, T073, T076, T078, T080, T135, T138, T139 | n/a |
+| FR-002 | T001, T002, T003, T004, T060, T062, T063, T064, T065, T066, T070, T073, T095, T130, T133 | n/a |
+| FR-003 | T038, T059, T061, T067, T072, T076, T078, T079 | n/a |
+| FR-004 | T008, T021, T030, T031, T061, T066, T076, T080, T113 | n/a |
+| FR-005 | T007, T010, T011, T012, T036, T037, T038, T040, T042, T046, T047, T048, T050, T051, T052, T053, T059, T072, T076, T082, T085, T114, T129, T133, T135 | n/a |
+| FR-006 | T042, T052, T053, T088, T089, T092, T096, T098, T100, T101 | n/a |
+| FR-007 | T007, T011, T012, T015, T016, T020, T028, T036, T039, T046, T126, T129 | n/a |
+| FR-008 | T057, T074, T081, T082, T083, T084, T085, T086, T087, T093, T101, T132, T133 | n/a |
+| FR-009 | T007, T011, T012, T021, T030, T057, T058, T068, T071, T073, T077, T079, T080 | n/a |
+| FR-010 | T038, T066, T131 | n/a |
+| FR-011 | T034, T037, T041, T049, T050, T129, T134 | n/a |
+| FR-012 | T009, T060, T062, T073, T097, T130, T137 | n/a |
+| FR-013 | T013, T014, T092, T100, T127 | n/a |
+| FR-014 | T088, T093, T098, T101, T133 | n/a |
+| FR-015 | T011, T012, T090, T101, T131 | n/a |
+| FR-016 | T011, T090, T091, T101, T125, T128 | n/a |
+| FR-017 | T037, T043, T050, T059, T071, T072, T094, T101, T103 | n/a |
+| FR-018 | T088, T096, T098, T099, T102 | n/a |
+| FR-019 | T088, T091, T093, T094, T096, T101 | n/a |
+| FR-020 | T010, T019, T023, T030, T032, T033, T035 | n/a |
+| FR-021 | T010, T019, T034, T035, T081, T084 | n/a |
+| FR-022 | T015, T016, T017, T018, T019, T022, T028, T029, T032, T035 | n/a |
+| FR-023 | T002, T054, T055, T056, T126, T132, T134 | n/a |
+| FR-024 | T010, T027, T140, T141, T106, T114, T119, T120, T124, T135 | n/a |
+| FR-025 | T104, T106, T113, T116, T118 | n/a |
+| FR-026 | T027, T106, T112, T119 | n/a |
+| FR-027 | T108, T116, T119, T123 | n/a |
+| FR-028 | T111, T120, T122, T123, T124 | n/a |
+| FR-029 | T106, T118, T119 | n/a |
+| FR-030 | T106, T118 | n/a |
+| FR-031 | T010, T110, T119 | n/a |
+| FR-032 | T005, T008, T020, T025, T031, T075, T107, T118, T119, T137 | n/a |
+| FR-033 | T010, T054, T055, T104, T140, T141, T105, T109, T112, T117, T119, T121, T122, T124, T125 | n/a |
+| FR-034 | T007, T011, T012, T036, T038, T045, T046, T106, T115, T116 | n/a |
+| FR-035 | T110, T115, T119, T125, T131 | n/a |
+| FR-036 | T021, T029, T106, T113, T115, T116, T119 | n/a |
+| FR-037 | T023, T033, T036, T038, T046, T129, T138, T139 | n/a |
+| FS-ACC-01 | T045 | n/a |
+| FS-ACC-03 | T137 | n/a |
+| FS-ACC-04 | T137 | n/a |
+| FS-ACC-09 | T137 | n/a |
+| FS-ACC-10 | T137 | n/a |
+| NFR-001 | T003, T004, T031, T057, T065, T069, T074, T078, T080, T136, T138, T139 | n/a |
+| NFR-002 | T005, T006, T024, T025, T026, T035, T044, T053, T070, T136 | n/a |
+| NFR-003 | T008, T107, T136 | n/a |
+| NFR-004 | T054, T055, T134, T136, T139 | n/a |
+| NFR-ARC-10 | T007, T011, T012, T045 | n/a |
+| NFR-ARC-11 | T001, T062, T070, T127, T130 | n/a |
+| NFR-ARC-13 | T011, T090 | n/a |
+| NFR-INT-03 | T082, T085, T093, T136 | n/a |
+| NFR-INT-05 | T011, T090 | n/a |
+| NFR-INT-06 | T064, T066, T095 | n/a |
+| NFR-INT-08 | T090, T091, T128 | n/a |
+| NFR-INT-09 | T001 | n/a |
+| NFR-INT-10 | T015, T036, T039, T046, T126 | n/a |
+| NFR-INT-11 | T131 | n/a |
+| NFR-INT-12 | T137 | n/a |
+| NFR-INT-13 | T091 | n/a |
+| NFR-LIC-02 | T137 | n/a |
+| NFR-SEC-A01 | T060, T061, T066 | n/a |
+| NFR-SEC-A02 | T066, T131, T136 | n/a |
+| NFR-SEC-A03 | T137 | n/a |
+| NFR-SEC-A04 | T137 | n/a |
+| NFR-SEC-A05 | T137 | n/a |
+| NFR-SEC-A06 | T013, T014, T092, T127 | n/a |
+| NFR-SEC-A07 | T009, T097 | n/a |
+| NFR-SEC-A08 | T137 | n/a |
+| NFR-SEC-A09 | T058, T068, T077, T131, T136 | n/a |
+| NFR-SEC-A10 | T137 | n/a |
+| NFR-SEC-A11 | T009, T042, T052, T066, T089, T113, T129 | n/a |
+| NFR-SEC-A12 | T036, T038, T040, T046, T048, T052, T061, T063, T067, T079, T129, T136 | n/a |
+| NFR-SEC-A13 | T137 | n/a |
+| NFR-SEC-D01 | T024, T044 | n/a |
+| NFR-SEC-D07 | T107 | n/a |
+| NFR-SEC-L01 | T041, T049, T129 | n/a |
+| NFR-UX-01 | T069 | n/a |
+| NFR-UX-09 | T057, T067, T074, T083, T086 | n/a |
+| SIM-CON-01 | T093 | n/a |
+| SIM-CON-02 | T096, T102 | n/a |
+| SIM-CON-03 | T010, T088 | n/a |
+| SIM-CON-04 | T036, T093 | n/a |
+| SIM-CON-05 | T093 | n/a |
+| SIM-CON-06 | T089, T096, T102 | n/a |
+| SIM-CON-07 | T088, T096, T099 | n/a |
+| SIM-CON-08 | T091 | n/a |
+| SIM-CON-09 | T137 | n/a |
+| SIM-CON-10 | T096 | n/a |
+| SIM-DAT-01 | T105, T107 | n/a |
+| SIM-DAT-02 | T020, T107 | n/a |
+| SIM-DAT-03 | T020, T107 | n/a |
+| SIM-DAT-04 | T106 | n/a |
+| SIM-DAT-09 | T075, T107 | n/a |
+| SIM-DAT-10 | T115, T131 | n/a |
+| SIM-DAT-11 | T106 | n/a |
+| SIM-DIR-01 | T064, T066, T095 | n/a |
+| SIM-DIR-03 | T095 | n/a |
+| SIM-DIR-05 | T062 | n/a |
+| SIM-M365-01 | T019, T021, T030, T032 | n/a |
+| SIM-M365-02 | T019, T032, T081 | n/a |
+| SIM-M365-04 | T015, T016, T039 | n/a |
+| SIM-M365-05 | T019, T034 | n/a |
+| SIM-MCK-01 | T010, T019 | n/a |
+| SIM-MCK-02 | T137 | n/a |
+| SIM-MCK-03 | T090 | n/a |
+| SIM-MCK-04 | T019, T023 | n/a |
+| SIM-MCK-05 | T081, T084, T093 | n/a |
+| SIM-MCK-06 | T017, T018, T022 | n/a |
+| SIM-MCK-07 | T019, T034 | n/a |
+| SIM-MCK-08 | T090 | n/a |
+| SIM-MCK-09 | T090 | n/a |
+| SIM-MCK-10 | T091 | n/a |
+| SIM-MCK-11 | T090, T128 | n/a |
+| SIM-MCK-12 | T034, T043, T094, T103 | n/a |
+| SIM-MCK-13 | T010, T019 | n/a |
+| SIM-MCK-14 | T054, T055, T132 | n/a |
+| SIM-MCK-15 | T017, T018, T022 | n/a |
+| SIM-MCK-16 | T019, T027 | n/a |
+| SIM-MCK-17 | T019, T034 | n/a |
+| SIM-MCK-18 | T015, T016, T039, T126 | n/a |
+| SIM-PRN-01 | T020, T107 | n/a |
+| SIM-PRN-12 | T054, T055 | n/a |
+| SIM-TEN-01 | T113, T114 | n/a |
+| SIM-TEN-02 | T038, T114 | n/a |
+| SYN-CHK-15 | T106, T116, T118 | n/a |
+| SYN-CHK-16 | T106, T118 | n/a |
+| SYN-CHK-19 | T106 | n/a |
+| SYN-GEN-01 | T137 | n/a |
+| SYN-GEN-05 | T137 | n/a |
+| SYN-GEN-06 | T109 | n/a |
+| SYN-GEN-07 | T137 | n/a |
+| SYN-KEY-04 | T110 | n/a |
+| SYN-KEY-06 | T110, T115, T119 | n/a |
+| SYN-PRN-07 | T106, T120 | n/a |
+| SYN-SAF-01 | T107 | n/a |
+| SYN-SAF-02 | T107 | n/a |
+| SYN-SAF-09 | T107 | n/a |
+| SYN-SAF-10 | T107 | n/a |
+| SYN-SEED-01 | T105, T106, T119, T124 | n/a |
+| SYN-SEED-02 | T106, T119 | n/a |
+| SYN-SEED-03 | T108, T123 | n/a |
+| SYN-SEED-04 | T111, T122, T123 | n/a |
+| SYN-SEED-05 | T106 | n/a |
+| SYN-SEED-06 | T137 | n/a |
+| SYN-TIM-01 | T108, T123 | n/a |
+
+Requirements without tasks: none
+Tasks without trace IDs: none
+IDs in tasks not in spec: none

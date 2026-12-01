@@ -1,0 +1,88 @@
+// The order of the backend's checks, in one place (FR-005, FR-007, FR-034, FR-037, NFR-SEC-A12, NFR-INT-10).
+// The first failure ends the request, so a request is only ever judged by the earliest rule it breaks:
+//   1 token present and well formed
+//   2 mock-token guard, on the UNVERIFIED header and claim; it only ever refuses
+//   3 signature, issuer and tenant, audience, times        (the verifier)
+//   4 scope access_as_user
+//   5 guest account
+//   6 hub group
+// The plan calls this function pure. It is async because step 3 is the verifier port, passed in; the steps
+// around it are plain functions with no network, which is what the unit tests rely on.
+import type { EnvironmentProfile } from "../config/environment-profile";
+import { checkHubGroups } from "./hub-groups";
+import {
+  IdentityUnavailable,
+  TokenRefused,
+  type RefusalReason,
+  type TokenVerifier,
+  type UnverifiedToken,
+  type VerifiedClaims,
+} from "./token-verifier";
+
+export type AuthOutcome =
+  | { kind: "allowed"; claims: VerifiedClaims }
+  | { kind: "refused"; reason: RefusalReason; status: 401 | 403 }
+  | { kind: "unavailable" };
+
+const REQUIRED_SCOPE = "access_as_user";
+const MOCK_KEY_PREFIX = "MOCK-KEY-";
+
+const refuse = (reason: RefusalReason, status: 401 | 403): AuthOutcome => ({ kind: "refused", reason, status });
+
+/** Reads the token from `Authorization: Bearer <token>`. Undefined when there is none. */
+function bearerToken(authorization: string | undefined): string | undefined {
+  if (!authorization?.startsWith("Bearer ")) return undefined;
+  const jwt = authorization.slice("Bearer ".length).trim();
+  return jwt === "" ? undefined : jwt;
+}
+
+/**
+ * Outside simulated mode a token that says it is a mock token is refused, whatever else is true of it.
+ * It reads only what the token claims about itself, so it needs no key and gives the same answer whether
+ * or not the issuer is reachable. It never accepts anything: a token it does not refuse is checked in full.
+ */
+export function looksLikeMockToken(unverified: UnverifiedToken): boolean {
+  return (typeof unverified.header.kid === "string" && unverified.header.kid.startsWith(MOCK_KEY_PREFIX))
+    || unverified.claims.simulated === true;
+}
+
+/** Steps 4 to 6, for a token the verifier has already accepted. */
+export function decideAfterVerification(claims: VerifiedClaims, profile: EnvironmentProfile): AuthOutcome {
+  // A token for a different service has the wrong audience, or the wrong scope for this one.
+  if (!(claims.scp ?? "").split(" ").includes(REQUIRED_SCOPE)) return refuse("token_wrong_audience", 401);
+  // A guest is refused before groups are read, so a guest is never judged by its groups (FR-037).
+  if (claims.acct === 1) return refuse("guest_account", 403);
+  const hubGroups = checkHubGroups(claims.groups, profile.identity.hubGroupIds);
+  if (hubGroups === "group_claim_missing") return refuse("group_claim_missing", 403);
+  if (hubGroups === "no_hub_group") return refuse("no_hub_group", 403);
+  return { kind: "allowed", claims };
+}
+
+/** Decides one request from its Authorization header. */
+export async function decideAuthOutcome(
+  authorization: string | undefined,
+  verifier: TokenVerifier,
+  profile: EnvironmentProfile,
+): Promise<AuthOutcome> {
+  const jwt = bearerToken(authorization);
+  if (!jwt) return refuse("token_missing", 401);
+  if (jwt.split(".").length !== 3) return refuse("token_malformed", 401);
+
+  let unverified: UnverifiedToken;
+  try {
+    unverified = verifier.inspect(jwt);
+  } catch {
+    return refuse("token_malformed", 401);
+  }
+  if (profile.mode !== "simulated" && looksLikeMockToken(unverified)) return refuse("mock_token_refused", 401);
+
+  let claims: VerifiedClaims;
+  try {
+    claims = await verifier.verify(jwt);
+  } catch (error) {
+    if (error instanceof TokenRefused) return refuse(error.reason, 401);
+    if (error instanceof IdentityUnavailable) return { kind: "unavailable" };
+    throw error;
+  }
+  return decideAfterVerification(claims, profile);
+}

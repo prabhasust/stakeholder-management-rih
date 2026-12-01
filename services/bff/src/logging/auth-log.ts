@@ -1,0 +1,23 @@
+// The sign-in log's shape and port (FR-011, NFR-SEC-L01). One entry per request that reaches the backend.
+// The entry has no field for a token, a display name or a user principal name, so none can be logged by mistake.
+import type { ConnectorMode } from "../../../../connectors/shared/types";
+import type { RefusalReason } from "../auth/token-verifier";
+
+export type AuthEventType = "sign_in.succeeded" | "request.refused";
+/** Refusals that are not about the token have their own reasons. */
+export type LogReason = RefusalReason | "bad_request" | "throttled" | "identity_unavailable";
+
+export interface AuthLogEntry {
+  eventType: AuthEventType;
+  outcome: "succeeded" | "refused";
+  /** Only on a refusal. */
+  reason?: LogReason;
+  requestId: string;
+  /** Only when a validated token supplied it; never for a refused request. */
+  objectId?: string;
+  mode: ConnectorMode;
+}
+
+export interface AuthLog {
+  write(entry: AuthLogEntry): void;
+}

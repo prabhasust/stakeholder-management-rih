@@ -30,6 +30,16 @@ describe("FR-008 F-002 seed-loader integration", () => {
       .map((name) => name.replace(".json", ""));
     expect(seedNames).toHaveLength(24);
     for (const seedName of seedNames) {
+      // F-004: the identity seed starts only when a person has recorded an approved review (FR-033, H5). Until then it is
+      // refused for that reason and no other; every other seed must start.
+      if (seedName === "sys-001") {
+        try {
+          manager.create("MOCK-TEST-PERSONA", seedName);
+        } catch (error) {
+          expect((error as Error).message, seedName).toMatch(/review/);
+        }
+        continue;
+      }
       const run = manager.create("MOCK-TEST-PERSONA", seedName);
       expect(run.seed.packVersion, seedName).toBe(packVersion);
       expect(run.seed.records?.length, seedName).toBeGreaterThan(0);

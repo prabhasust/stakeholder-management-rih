@@ -54,7 +54,10 @@ describe("nothing leaves on its own", () => {
     for (const path of sources) {
       const text = readFileSync(path, "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
       expect(text, `${path} reaches a mail or message sender`).not.toMatch(/nodemailer|\bsmtp\b|sendMail|twilio|sendgrid|mailto:|graph\.microsoft\.com/i);
-      if (path.startsWith("services/")) {
+      // Only the background service must make no outbound call of its own. The backend-for-frontend reads the identity
+      // service's keys in services/bff/src/auth/fetch-json.ts; tests/integration/bff-outbound-calls.test.ts holds that to
+      // the identity addresses in the environment profile.
+      if (path.startsWith("services/background/")) {
         expect(text, `${path} makes its own outbound call`).not.toMatch(/\bfetch\(|node:https|http\.request|net\.connect|node:dns/);
       }
     }

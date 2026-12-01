@@ -5,7 +5,7 @@ export type PackOutcome = "approved" | "rejected" | "pending";
 
 export interface PackItem {
   itemId: string;
-  kind: "email" | "document" | "transcript" | "meeting" | "interaction" | "commitment" | "risk" | "issue" | "export" | "flow-run";
+  kind: "email" | "document" | "transcript" | "meeting" | "interaction" | "commitment" | "risk" | "issue" | "export" | "flow-run" | "directory";
   scope: string;
   sensitivity: Sensitivity;
   realInterfaceForm: Record<string, unknown>;
@@ -26,6 +26,24 @@ export interface PackItem {
   endOffsetMinutes?: number;
   /** Content type 26 only: exactly one item is the access plant (FR-017). */
   accessPlant?: boolean;
+  /** Content type 24 (directory) only: the identity fields F-004 adds to a user, group or membership (FR-024). */
+  directory?: DirectoryDetail;
+}
+
+export type DirectoryAccountKind = "hub_user_active" | "no_hub_group" | "disabled_leaver" | "gov_sim_mailbox";
+
+/** What a directory item carries beyond a normal pack item. Fields that apply only to a user are absent on the others. */
+export interface DirectoryDetail {
+  itemKind: "user" | "group" | "membership";
+  tenantKey: "evo-sim" | "gov-sim";
+  responsiblePersonId: string;
+  /** Groups only: true for a hub group, false for the one group that gives no access to the hub (FR-034). */
+  hubGroup?: boolean;
+  accountKind?: DirectoryAccountKind;
+  personaKey?: string | null;
+  storylineRole?: string | null;
+  joinedOffsetDays?: number | null;
+  leftOffsetDays?: number | null;
 }
 
 export type InteractionType = "meeting" | "email" | "call" | "briefing" | "workshop" | "informal";

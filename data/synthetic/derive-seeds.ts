@@ -87,6 +87,7 @@ export function deriveMockSeed(
 
 function deriveSeedItem(item: PackItem): MockSeedItem {
   if (item.kind === "flow-run") return deriveFlowSeedItem(item);
+  if (item.kind === "directory") return deriveDirectorySeedItem(item);
   return {
     itemId: item.itemId,
     scope: item.scope,
@@ -99,6 +100,35 @@ function deriveSeedItem(item: PackItem): MockSeedItem {
     rebasingRuleId: item.rebasingRuleId ?? "rebasing-t",
     simulatedMarking: true,
     sentiment: item.sentiment ?? null,
+    dataClass: item.dataClass,
+  };
+}
+
+// A directory item (F-004, content type 24) carries the identity fields the identity seed schema names. The fields that
+// apply only to a user are left out of a group and a membership.
+function deriveDirectorySeedItem(item: PackItem): MockSeedItem {
+  const detail = item.directory as NonNullable<PackItem["directory"]>;
+  const isUser = detail.itemKind === "user";
+  return {
+    itemId: item.itemId,
+    itemKind: detail.itemKind,
+    tenantKey: detail.tenantKey,
+    ...(isUser ? {
+      accountKind: detail.accountKind,
+      personaKey: detail.personaKey ?? null,
+      storylineRole: detail.storylineRole ?? null,
+      joinedOffsetDays: detail.joinedOffsetDays ?? null,
+      leftOffsetDays: detail.leftOffsetDays ?? null,
+    } : {}),
+    scope: item.scope,
+    sensitivity: item.sensitivity,
+    responsiblePersonId: detail.responsiblePersonId,
+    permittedViewers: item.permittedViewers,
+    dateOffset: item.dateOffsetDays,
+    realInterfaceForm: item.realInterfaceForm,
+    mockSeedForm: item.mockSeedForm,
+    rebasingRuleId: item.rebasingRuleId ?? "rebasing-t",
+    simulatedMarking: true,
     dataClass: item.dataClass,
   };
 }
