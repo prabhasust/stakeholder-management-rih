@@ -1,0 +1,34 @@
+gate: G3
+feature: 008-audit-labels-security-monitoring
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/008-audit-labels-security-monitoring/cost-model.md
+    sha256: "e5cd05e50700e01cf7cfd4aa35e221cdfbf96746a642a6f9decde0192d5e18d3"
+  - path: specs/008-audit-labels-security-monitoring/data-model.md
+    sha256: "7cace2a3252439cc3c1bc6f686cad6eb49f2a6ad7417b748c49ad1843d44cb8e"
+  - path: specs/008-audit-labels-security-monitoring/plan.md
+    sha256: "10c7df73c9848b6ef9ecc42c8e6c7c6b98e7cdda12a6243640bb15266d001627"
+  - path: specs/008-audit-labels-security-monitoring/quickstart.md
+    sha256: "35787acb1c3d2e57b391d08e84b97642f50ee37c4decab4c555e67df557f183a"
+  - path: specs/008-audit-labels-security-monitoring/research.md
+    sha256: "8fe89f59d483b96ec35c3c29adf812532b30c384bf48900bb84d9169267e6dda"
+  - path: specs/008-audit-labels-security-monitoring/threat-model.md
+    sha256: "9cedbd2b5731643de60b3d445441257d338e23aa264fde628933822d03cf2bab"
+  - path: specs/008-audit-labels-security-monitoring/contracts/audit-labels-mock.openapi.yaml
+    sha256: "504e79b55eba4fe1b163d8fbc92ab161ff9e53b663260223adecc3f922d23561"
+  - path: specs/008-audit-labels-security-monitoring/contracts/elevation-api.openapi.yaml
+    sha256: "34505d18690684dd11b23373c41f30f97c4f2c3c51bbc314ccbfb77d6dc0e23a"
+  - path: specs/008-audit-labels-security-monitoring/contracts/pack-additions.schema.json
+    sha256: "19b5fe6bf04e14deafa7707cadb8b363af2aa0fff0e37988d716791604674001"
+  - path: specs/008-audit-labels-security-monitoring/contracts/privileged-access-mock.openapi.yaml
+    sha256: "65ed9dd5bd231de79c6519114835d1e2ea1a5bb94ea2ae4c7803060ae19d7621"
+  - path: specs/008-audit-labels-security-monitoring/contracts/security-monitoring-mock.openapi.yaml
+    sha256: "480b71efde72d3a55397d866c97cd82eb0bb18b37510b7f43d6c079be1d831c5"
+  - path: specs/008-audit-labels-security-monitoring/contracts/seedless-mock-runs.openapi.yaml
+    sha256: "e1b4ab2db2ead78c9b7a7f4b93c68002d5691c80b4ab83dae95fc18b344c0163"
+notes: "Changed while the task list was revised; re-approved at the tasks gate."

@@ -8,5 +8,5 @@
     "types": ["node", "vitest/globals"],
     "skipLibCheck": true
   },
-  "include": ["apps/**/*.ts", "services/**/*.ts", "connectors/**/*.ts", "mocks/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts", "data/synthetic/**/*.ts"]
+  "include": ["apps/**/*.ts", "packages/**/*.ts","services/**/*.ts", "connectors/**/*.ts", "mocks/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts", "data/synthetic/**/*.ts"]
 }
