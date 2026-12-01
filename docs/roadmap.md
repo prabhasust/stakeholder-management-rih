@@ -10,13 +10,19 @@
 - [ ] Install and verify the delivery pipeline and branch protection (proposed): Apply the proposed CI workflow and required checks, then verify the branch rule as a person.
 - [x] F-002 Connector framework and mock framework: Provide the shared connector and mock frameworks. Deliberately leaves backend-specific connectors and mocks, live or sandbox certification, and a shared Australian mock host out of scope.
 - [x] F-003 Synthetic data pack and seed loader: Provide the synthetic data pack and seed loader. Deliberately leaves the Local pack scale, office-holder screening, the ACMA phone-range decision and the client showcase reviewer for later work.
-- [ ] Complete deferred Local pack scale and checks (proposed): Add the 10-organisation, 40-person, 150-interaction Local pack, source-volume reconciliation and real office-holder screening.
+- [ ] Complete deferred Local pack scale and checks (proposed): Add the 10-organisation, 40-person, 150-interaction Local pack, source-volume reconciliation and real office-holder screening. (review: F-048 delivered the scale, reconciliation and screening against a test list; only real-list screening remains, see the F-048 items below.)
+- [x] F-048 Local data pack at full size and name screening: Full-size Local pack (10 organisations, 40 people, 150 interactions, 24 seeds), `npm run reconcile`, and name screening against an invented test list. Deliberately leaves out the Pilot pack, real office-holder list screening and the client-showcase clearance (pack is marked "screened against a test list only"). Quickstart steps 2 and 3, the CPU count (T086, T087, T078) and gitleaks were not run; no independent review yet.
+- [ ] Run F-048 checks left for a person (proposed): Run quickstart steps 2 and 3 as typed, record the CPU count and run gitleaks, then tick T078, T086 and T087.
+- [ ] Fix F-048 contract defects (proposed): G3 change request for the `required-values.schema.json` `oneOf` that no whole number can pass, and decide whether `interactionType` stays in `pack.json` (contract) or F-003's isolation rule wins (rename the field).
+- [ ] Add F-048 terms to the glossary (proposed): Add the DEC-11 terms to the human-owned `governance/harness/glossary.yaml` (OPEN-01).
+- [ ] Correct the SYS-009 agreed answer (proposed): The last answer ("38 ACT Government meetings and the 11 named attendees…") is F-003 text and is untrue of the new pack.
+- [ ] Seed loader version check and persona filter (proposed): A mock refuses a seed of another pack version (SYN-SEED-04); apply `permittedViewers` for IT-109, which the F-002 filter cannot do.
 - [ ] Record synthetic-backend processing locations (proposed): Resolve the 12 SYS catalogue processing locations in the human-owned integration catalogue and rerun strict residency evidence.
 - [ ] Person-run sandbox parity and live-certification evidence (proposed): Rerun the connector and mock contract, fault and mode-equivalence cases in sandbox; live remains unavailable until later D11 certification and approval.
 - [ ] Shared Australian mock-host decision (proposed): Approve residency and provision the shared host only after F-002's local suite is complete.
 
 ### Features
-- [ ] F-004 Sign-in with Entra ID: Provide sign-in with Entra ID. (review: replaces F-012's mock-token caller verifier and test hub-user list; the job-control interface needs a verifier that reports its kind.)
+- [ ] F-004 Sign-in with Entra ID: Provide sign-in with Entra ID. (review: replaces F-012's mock-token caller verifier and test hub-user list; the job-control interface needs a verifier that reports its kind; its seed tasks read F-048's routed 2.0.0 seeds, so F-048 must be merged first, and it is.)
 - [ ] F-005 Record store connector and data model: Provide the record store connector and data model.
 - [ ] F-006 Access model: Provide the access model. (review: replaces F-012's test role check for hub administrator.)
 - [ ] F-007 Document store connector: Provide the document store connector.
@@ -58,7 +64,7 @@
 - [ ] F-033 Migration, import and knowledge capture: Provide migration, import and knowledge capture capabilities.
 - [ ] F-034 Administration: Provide administration capabilities.
 - [ ] F-035 Activity feed and light social features: Provide an activity feed and light social features.
-- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval and the deferred Local pack scale revealed by F-002 and F-003; also confirm the copied Power Automate interface (plan OI-02) and run the full IT-127 outside-recipient check from F-012.)
+- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval and the deferred Local pack scale revealed by F-002 and F-003, now closed by F-048 except real-list office-holder screening, its clearance flag, OI-01 (rejected candidates inferred by comparing builds) and A-03; also confirm the copied Power Automate interface (plan OI-02) and run the full IT-127 outside-recipient check from F-012.)
 
 ## Wave W3: Remaining connectors
 **Goal (Source: current task):** A real connector and a mock for every wave 2 and wave 3 backend, proven in simulated mode. None is switched to live.
@@ -108,3 +114,5 @@
 | `specs/003-synthetic-data-pack-and/implementation-notes.md` | Feature F-003 implementation hand-off | `8a50537217a8` |
 | `specs/012-background-service-and-scheduled/analysis.md` | Feature F-012 analysis | Not recorded |
 | `specs/012-background-service-and-scheduled/implementation-notes.md` | Feature F-012 implementation hand-off | Not recorded |
+| `specs/048-local-data-pack-at/analysis.md` | Feature F-048 analysis | Not recorded |
+| `specs/048-local-data-pack-at/implementation-notes.md` | Feature F-048 implementation hand-off | Not recorded |
