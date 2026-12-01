@@ -1,0 +1,34 @@
+gate: G3
+feature: 004-sign-in-with-entra
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/004-sign-in-with-entra/cost-model.md
+    sha256: "62311d8a3054e3f2595ec8d11403e596066e2ba082d101854ecfb2ca11d27c54"
+  - path: specs/004-sign-in-with-entra/data-model.md
+    sha256: "98b979e98d495c3c37bf58b528d0b247a0d5be8311d799c58d85281f962c2d10"
+  - path: specs/004-sign-in-with-entra/plan.md
+    sha256: "89c29797fd7704071d3db2fd615a60ddcfbb3b0affa82ef012064949ac500831"
+  - path: specs/004-sign-in-with-entra/quickstart.md
+    sha256: "028e1777030c23961604bf369d54c656dc857a34b1b97c7f5093fa6183eecb67"
+  - path: specs/004-sign-in-with-entra/research.md
+    sha256: "d91e6c313e02c3800a1a9ee7ddae4043d6321468da029cfac0b1e51b70b0b541"
+  - path: specs/004-sign-in-with-entra/threat-model.md
+    sha256: "bfc4ec6dd53b01ee7f4d6b19ea2746ea4a5336f828f1efeff8cc2a7f17c8b35e"
+  - path: specs/004-sign-in-with-entra/contracts/bff-auth.openapi.yaml
+    sha256: "2a506a7c8a3e6d464cde7110ea2852844fd412f50a96dc3bc673e9dd05b6195c"
+  - path: specs/004-sign-in-with-entra/contracts/environment-profile.schema.json
+    sha256: "e6deb7bba32cb6ad034e4fcbeb7375fd62c751c700e9ec4e3bd77ea65875f0f0"
+  - path: specs/004-sign-in-with-entra/contracts/identity-answer-key.schema.json
+    sha256: "0f33615b874199be106fac44eff0f7b54cba4814e00326e85eea261173795626"
+  - path: specs/004-sign-in-with-entra/contracts/identity-mock.openapi.yaml
+    sha256: "370943485cfcfcb64ae567f2a4b3f309c99ac9215a0947a81b78c69824258329"
+  - path: specs/004-sign-in-with-entra/contracts/identity-seed.schema.json
+    sha256: "f923ceb2f635fadcf5058e6bb32cc7c6b516905ae24c4369fc49602443586627"
+  - path: specs/004-sign-in-with-entra/contracts/invented-names.schema.json
+    sha256: "c20b3dd81da1a0b2f4b999cf41752bf0691e70500b238466e04ca8a5062f4dc0"
+notes: "Changed while the task list was revised; re-approved at the tasks gate."

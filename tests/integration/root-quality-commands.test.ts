@@ -1,5 +1,6 @@
 // Tests the root lint, type-check and test commands for FR-003 and SC-002.
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
 describe("F-001 root quality commands", () => {
@@ -11,4 +12,49 @@ describe("F-001 root quality commands", () => {
     expect(packageJson.scripts["type-check"]).toBeDefined();
     expect(packageJson.scripts.test).toBeDefined();
   });
+});
+
+describe("F-004 root quality commands (NFR-001, FR-002)", () => {
+  it("npm test collects no Playwright spec from tests/e2e", () => {
+    // A Playwright spec run by Vitest would fail on import; the probe proves the exclusion works.
+    const probeFolder = "tests/e2e/__probe";
+    mkdirSync(probeFolder, { recursive: true });
+    writeFileSync(`${probeFolder}/probe.spec.ts`, "export {};\n");
+    try {
+      const listing = spawnSync("./node_modules/.bin/vitest", ["list", "--filesOnly"], { encoding: "utf8" });
+      expect(listing.status).toBe(0);
+      expect(listing.stdout).not.toContain("tests/e2e/");
+    } finally {
+      rmSync(probeFolder, { recursive: true, force: true });
+    }
+  });
+
+  it("npm test collects no test file from .sdd, where feature worktrees live", () => {
+    // A run in the main folder would otherwise pick up the tests of every feature worktree.
+    const probeFolder = ".sdd/__probe";
+    mkdirSync(probeFolder, { recursive: true });
+    writeFileSync(`${probeFolder}/probe.test.ts`, "export {};\n");
+    try {
+      const listing = spawnSync("./node_modules/.bin/vitest", ["list", "--filesOnly"], { encoding: "utf8" });
+      expect(listing.status).toBe(0);
+      expect(listing.stdout).not.toContain(".sdd/");
+    } finally {
+      rmSync(probeFolder, { recursive: true, force: true });
+    }
+  });
+
+  it("npm run type-check fails on a deliberate type error in apps/web/src", () => {
+    const probeFolder = "apps/web/src/__probe";
+    mkdirSync(probeFolder, { recursive: true });
+    writeFileSync(`${probeFolder}/type-error.tsx`, "export const probe: number = 'not a number';\n");
+    try {
+      const result = spawnSync("./node_modules/.bin/tsx", ["scripts/run-quality-checks.ts", "type-check"], {
+        encoding: "utf8",
+      });
+      expect(result.status).not.toBe(0);
+      expect(`${result.stdout}${result.stderr}`).toContain("apps/web/src/__probe/type-error.tsx");
+    } finally {
+      rmSync(probeFolder, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

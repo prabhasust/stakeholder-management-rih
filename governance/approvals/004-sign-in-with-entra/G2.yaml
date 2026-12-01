@@ -1,0 +1,12 @@
+gate: G2
+feature: 004-sign-in-with-entra
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/004-sign-in-with-entra/spec.md
+    sha256: "e47ecd0ebdc5fa943cd2ca9518f1b0ca99b0d0c8a83be48820588dcd5d5ba189"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

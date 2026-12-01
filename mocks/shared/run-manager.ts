@@ -20,12 +20,32 @@ export interface MockRun {
   seed: MockSeed;
 }
 
+/** The fixed run every mock that asks for one starts with (FR-022). */
+export const DEFAULT_RUN_ID = "default";
+
+export interface MockRunManagerOptions {
+  /** When set, a run named `default` exists as soon as the manager is made. */
+  defaultRun?: { personaId: string; seedName: string };
+}
+
+export type ResetListener = (runId: string) => void;
+
 /** Holds all mock state only in memory and isolates runs. */
 export class MockRunManager {
   private readonly runs = new Map<string, MockRun>();
   private readonly requestLog = new MockRequestLog();
+  private readonly resetListeners: ResetListener[] = [];
 
-  public constructor(private readonly maxRuns = 100) {}
+  public constructor(private readonly maxRuns = 100, options: MockRunManagerOptions = {}) {
+    if (options.defaultRun) {
+      this.createRun(DEFAULT_RUN_ID, options.defaultRun.personaId, options.defaultRun.seedName);
+    }
+  }
+
+  /** Lets a mock rebuild its own state (keys, sessions) when a run goes back to its seed (SIM-MCK-06). */
+  public onReset(listener: ResetListener): void {
+    this.resetListeners.push(listener);
+  }
 
   /** Returns one in-memory run for payload-free control operations. */
   public getRun(runId: string): MockRun | undefined {
@@ -45,6 +65,10 @@ export class MockRunManager {
   }
 
   public create(personaId: string, seedName: string): MockRun {
+    return this.createRun(randomUUID().replaceAll("-", ""), personaId, seedName);
+  }
+
+  private createRun(runId: string, personaId: string, seedName: string): MockRun {
     if (!findFixedPersona(personaId)) {
       throw new Error("Unknown synthetic persona");
     }
@@ -54,10 +78,12 @@ export class MockRunManager {
     const seed = loadMockSeed(seedName);
     if (!seed.records) throw new Error("Synthetic seed records are invalid");
     if (this.runs.size >= this.maxRuns) {
-      const oldestRunId = this.runs.keys().next().value as string | undefined;
-      if (oldestRunId) this.end(oldestRunId);
+      // The default run is never the one dropped to make room.
+      const oldestRunId = [...this.runs.keys()].find((id) => id !== DEFAULT_RUN_ID);
+      // Only the default run is left: refuse rather than go over the limit.
+      if (!oldestRunId) throw new Error(`The run limit of ${this.maxRuns} is reached and only the default run is held.`);
+      this.end(oldestRunId);
     }
-    const runId = randomUUID().replaceAll("-", "");
     const run: MockRun = {
       runId,
       personaId,
@@ -77,6 +103,8 @@ export class MockRunManager {
     if (run.state !== "ready" && run.state !== "fault-active" && run.state !== "reset") return false;
     run.faultMode = "none";
     run.state = "ready";
+    run.seed = loadMockSeed(run.seedName);
+    for (const listener of this.resetListeners) listener(runId);
     return true;
   }
 

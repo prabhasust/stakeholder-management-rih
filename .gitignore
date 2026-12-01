@@ -238,3 +238,6 @@ build/
 coverage/
 *.log
 .env*
+
+# F-004 local TLS certificate and key (never committed)
+.local/

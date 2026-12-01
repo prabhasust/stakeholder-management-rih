@@ -10,7 +10,7 @@ export default [
     files: ["**/*.ts", "**/*.tsx"],
     languageOptions: {
       parser: typescriptParser,
-      parserOptions: { project: "./tsconfig.json", sourceType: "module" },
+      parserOptions: { project: ["./tsconfig.json", "./apps/web/tsconfig.json"], sourceType: "module" },
     },
     plugins: { "@typescript-eslint": typescriptEslint },
     rules: {

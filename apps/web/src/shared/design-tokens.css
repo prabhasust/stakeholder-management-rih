@@ -1,0 +1,41 @@
+/* Starter design tokens (NFR-001). Colours chosen for contrast of at least 4.5:1 on white (WCAG 2.1 AA). */
+:root {
+  --colour-text: #1a1a1a;
+  --colour-background: #ffffff;
+  --colour-primary: #0b5cad;
+  --colour-primary-text: #ffffff;
+  --colour-warning-background: #fff3cd;
+  --colour-warning-text: #5c4400;
+  --space-1: 0.5rem;
+  --space-2: 1rem;
+  --font-body: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  padding: var(--space-2);
+  color: var(--colour-text);
+  background: var(--colour-background);
+  font-family: var(--font-body);
+}
+
+button {
+  padding: var(--space-1) var(--space-2);
+  color: var(--colour-primary-text);
+  background: var(--colour-primary);
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+}
+
+button:disabled {
+  opacity: 0.7;
+}
+
+.simulated-data-marker {
+  padding: var(--space-1);
+  margin-bottom: var(--space-2);
+  color: var(--colour-warning-text);
+  background: var(--colour-warning-background);
+  font-weight: bold;
+}
