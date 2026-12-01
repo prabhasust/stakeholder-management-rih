@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { FaultMode } from "./fault-modes";
 import { isFaultMode } from "./fault-modes";
-import { findFixedPersona, issueMockCredential, type MockCredential } from "./persona";
+import { findFixedPersona, findSeededUser, issueMockCredential, type MockCredential } from "./persona";
 import { isMockCredentialAccepted } from "./persona";
 import { createMockRunStatus, type MockRunStatus } from "./status";
 import { loadMockSeed, type MockSeed } from "./seed-loader";
@@ -18,14 +18,54 @@ export interface MockRun {
   state: MockRunState;
   credential: MockCredential;
   seed: MockSeed;
+  /** The time the seed's day offsets are re-based to (SYN-TIM-01). */
+  simulationNow: Date;
+  /** Credentials issued for other seeded users on this run, by credential value. */
+  userCredentials: Map<string, MockCredential>;
+  /** State a backend mock keeps for this run, built from the seed; reset builds it again. */
+  backendState?: unknown;
 }
+
+/** Builds a backend mock's per-run state from the seed. */
+export type BackendStateFactory = (seed: MockSeed, simulationNow: Date) => unknown;
 
 /** Holds all mock state only in memory and isolates runs. */
 export class MockRunManager {
   private readonly runs = new Map<string, MockRun>();
   private readonly requestLog = new MockRequestLog();
+  private readonly stateFactories = new Map<string, BackendStateFactory>();
 
   public constructor(private readonly maxRuns = 100) {}
+
+  /** A backend mock registers how its per-run state is made from a seed. */
+  public registerStateFactory(seedName: string, factory: BackendStateFactory): void {
+    this.stateFactories.set(seedName, factory);
+  }
+
+  /** Returns the backend state of one run, or nothing when no factory is registered. */
+  public getBackendState<T>(runId: string): T | undefined {
+    return this.runs.get(runId)?.backendState as T | undefined;
+  }
+
+  /** Issues a credential for one seeded user on an existing run. */
+  public issueCredential(runId: string, personaId: string): MockCredential | undefined {
+    const run = this.runs.get(runId);
+    if (!run || !findSeededUser(personaId)) return undefined;
+    const credential = issueMockCredential(personaId, runId);
+    run.userCredentials.set(credential.credential, credential);
+    return credential;
+  }
+
+  /** Finds the run and the seeded user a credential was issued for. */
+  public findRunByCredential(credential: string): { run: MockRun; personaId: string } | undefined {
+    for (const run of this.runs.values()) {
+      const issued = run.userCredentials.get(credential);
+      if (issued && isMockCredentialAccepted(credential, issued.personaId, run.runId, issued)) {
+        return { run, personaId: issued.personaId };
+      }
+    }
+    return undefined;
+  }
 
   /** Returns one in-memory run for payload-free control operations. */
   public getRun(runId: string): MockRun | undefined {
@@ -44,8 +84,8 @@ export class MockRunManager {
     );
   }
 
-  public create(personaId: string, seedName: string): MockRun {
-    if (!findFixedPersona(personaId)) {
+  public create(personaId: string, seedName: string, simulationNow: Date = new Date()): MockRun {
+    if (!findFixedPersona(personaId) && !findSeededUser(personaId)) {
       throw new Error("Unknown synthetic persona");
     }
     if (!seedName || seedName.length > 128) {
@@ -66,7 +106,10 @@ export class MockRunManager {
       state: "ready",
       credential: issueMockCredential(personaId, runId),
       seed,
+      simulationNow,
+      userCredentials: new Map(),
     };
+    run.backendState = this.stateFactories.get(seedName)?.(seed, simulationNow);
     this.runs.set(runId, run);
     return run;
   }
@@ -77,6 +120,8 @@ export class MockRunManager {
     if (run.state !== "ready" && run.state !== "fault-active" && run.state !== "reset") return false;
     run.faultMode = "none";
     run.state = "ready";
+    run.backendState = this.stateFactories.get(run.seedName)?.(run.seed, run.simulationNow);
+    this.requestLog.destroy(runId);
     return true;
   }
 

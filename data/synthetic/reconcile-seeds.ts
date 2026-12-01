@@ -1,5 +1,7 @@
 // Catalogue and seed reconciliation for FR-008 and FR-014.
 import { readFileSync } from "node:fs";
+import { selectItemsForTarget } from "./derive-seeds";
+import type { PackItem } from "./types";
 
 /** Reads catalogue system and connector identifiers from the repository catalogue. */
 export function reconcileCatalogueSeeds(cataloguePath: string, seedPaths: readonly string[]): {
@@ -12,12 +14,12 @@ export function reconcileCatalogueSeeds(cataloguePath: string, seedPaths: readon
   const catalogueTargets = [...catalogue.matchAll(/^\s+- id: (SYS-[0-9]+)[\s\S]*?^\s+connector: "(CON-[0-9]+)"/gm)]
     .map((match) => ({ systemId: match[1], connectorId: match[2] }))
     .filter((target) => target.systemId !== "SYS-011" && target.systemId !== "SYS-012");
-  let pack: { packId: string; packVersion: string; items: Array<{ itemId: string }> } | undefined;
+  let pack: { packId: string; packVersion: string; items: PackItem[] } | undefined;
   try {
     pack = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as {
       packId: string;
       packVersion: string;
-      items: Array<{ itemId: string }>;
+      items: PackItem[];
     };
   } catch {
     pack = undefined;
@@ -53,10 +55,16 @@ export function reconcileCatalogueSeeds(cataloguePath: string, seedPaths: readon
       if (seed.seedName !== seedName.toLowerCase()) mismatchedTargets.push(seedName);
       if (seed.packId !== pack.packId || seed.packVersion !== pack.packVersion) mismatchedTargets.push(seedName);
       if (seed.targetSysId !== target.systemId || seed.targetConId !== target.connectorId) mismatchedTargets.push(seedName);
-      if (!Array.isArray(seed.records) || seed.records.length !== pack.items.length) mismatchedTargets.push(seedName);
+      // A target holds the pack items chosen for it (ADR-004), plus the fault fixtures SYS-006 alone has.
+      const selected = selectItemsForTarget(target.systemId, pack.items);
+      const faultFixtureCount = Array.isArray(seed.records)
+        ? seed.records.filter((record) => record?.itemId?.startsWith("FAULT-SYS006-")).length
+        : 0;
+      if (!Array.isArray(seed.records) || seed.records.length - faultFixtureCount !== selected.length) mismatchedTargets.push(seedName);
       if (Array.isArray(seed.records)) {
-        const packIds = new Set(pack.items.map((item) => item.itemId));
-        if (seed.records.some((record) => !record || typeof record.itemId !== "string" || !packIds.has(record.itemId))) {
+        const packIds = new Set(selected.map((item) => item.itemId));
+        if (seed.records.some((record) => !record || typeof record.itemId !== "string"
+          || (!packIds.has(record.itemId) && !record.itemId.startsWith("FAULT-SYS006-")))) {
           mismatchedTargets.push(seedName);
         }
       }

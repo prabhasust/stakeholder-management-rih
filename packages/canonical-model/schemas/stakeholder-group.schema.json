@@ -1,0 +1,17 @@
+{
+  "$id": "srih:canonical/stakeholder-group",
+  "title": "Stakeholder Group",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_stakeholdergroup",
+  "x-scope-rule": "reference",
+  "x-includes": ["common"],
+  "x-required-on-create": ["name"],
+  "properties": {
+    "name": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+    "description": { "type": "string", "maxLength": 4000, "x-data-class": "general" },
+    "parentGroup": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "liveFromRelease": { "type": "string", "enum": ["F", "MVP", "R2", "R3"], "x-data-class": "general" },
+    "active": { "type": "boolean", "x-data-class": "general" }
+  }
+}

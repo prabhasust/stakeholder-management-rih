@@ -1,0 +1,18 @@
+{
+  "$id": "srih:canonical/document",
+  "title": "Document (a pointer to a file held elsewhere)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_document",
+  "x-scope-rule": "no-parent",
+  "x-includes": ["common", "responsible"],
+  "x-required-on-create": ["title", "url", "scope", "sensitivity", "responsiblePerson"],
+  "properties": {
+    "title": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+    "url": { "type": "string", "maxLength": 2000, "x-data-class": "general" },
+    "driveItemId": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+    "documentType": { "type": "string", "maxLength": 100, "x-data-class": "general" },
+    "sensitivityLabel": { "type": "string", "maxLength": 100, "x-data-class": "general" },
+    "documentDate": { "type": "string", "format": "date", "x-data-class": "general" }
+  }
+}

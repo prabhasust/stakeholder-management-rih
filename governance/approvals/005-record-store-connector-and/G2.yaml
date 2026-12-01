@@ -1,0 +1,12 @@
+gate: G2
+feature: 005-record-store-connector-and
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/005-record-store-connector-and/spec.md
+    sha256: "14451bb4a028bee7e1a4684eaab0689ed1488d62cfd5e7914800a272e25fc75e"
+notes: "Changed while the task list was revised; re-approved at the tasks gate."

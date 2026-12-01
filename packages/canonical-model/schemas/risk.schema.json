@@ -1,0 +1,23 @@
+{
+  "$id": "srih:canonical/risk",
+  "title": "Risk (rating is calculated by F-023; this build holds the read-only column)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_risk",
+  "x-scope-rule": "no-parent",
+  "x-includes": ["common", "responsible"],
+  "x-required-on-create": ["title", "scope", "sensitivity", "responsiblePerson"],
+  "properties": {
+    "title": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+    "category": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "description": { "type": "string", "maxLength": 4000, "x-data-class": "sensitive" },
+    "actions": { "type": "string", "maxLength": 4000, "x-data-class": "sensitive" },
+    "likelihood": { "type": "integer", "minimum": 1, "maximum": 5, "x-data-class": "general" },
+    "consequence": { "type": "integer", "minimum": 1, "maximum": 5, "x-data-class": "general" },
+    "rating": { "type": ["integer", "null"], "minimum": 1, "maximum": 25, "readOnly": true, "x-data-class": "general" },
+    "status": { "type": "string", "maxLength": 50, "x-data-class": "general" },
+    "escalated": { "type": "boolean", "x-data-class": "general" },
+    "escalatedTo": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "escalatedOn": { "type": "string", "format": "date-time", "x-data-class": "general" }
+  }
+}

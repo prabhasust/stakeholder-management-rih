@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { canonicalJson, hashCanonicalJson } from "./canonical-json";
 import { deriveMockSeed } from "./derive-seeds";
+import { createHubRecordItems } from "./hub-records";
 import { createPendingPackReview } from "./pack-review";
 import { createMessCases } from "./mess-cases";
 import { addSimulatedMarking, SIMULATED_FOOTER } from "./simulated-markings";
@@ -31,7 +32,7 @@ export function generatePack(options: GeneratePackOptions): SyntheticDataPack {
   const worldFacts = JSON.parse(readFileSync("data/synthetic/world-facts/world-facts.json", "utf8")) as WorldFact[];
   const organisations = JSON.parse(readFileSync("data/synthetic/organisations/organisations.json", "utf8")) as OrganisationReference[];
   const syntheticPersons = JSON.parse(readFileSync("data/synthetic/persons/cast.json", "utf8")) as SyntheticPerson[];
-  const items = createPackItems();
+  const items = [...createPackItems(), ...createHubRecordItems()];
   const answerKey = createAnswerKey(items);
   const writingAuditTrail = createWritingAudit(items);
   const pack: SyntheticDataPack = {
@@ -96,6 +97,16 @@ function createAnswerKey(items: readonly PackItem[]): AnswerKeyRecord[] {
   }));
 }
 
+/** The text a hub record holds, for the writing audit: every string value, never the entity-set marker. */
+function hubRecordText(item: PackItem): string {
+  return Object.entries(item.realInterfaceForm)
+    .filter(([column, value]) => !column.startsWith("@") && typeof value === "string")
+    .map(([, value]) => value as string)
+    .join(" | ");
+}
+
+// The hub-record text is written at build time by the coding agent under WVR-002. No AI service
+// is added to the hub, the connector or the mock (NFR-AI-11, NFR-AI-12).
 function createWritingAudit(items: readonly PackItem[]): WritingAuditRecord[] {
   return items.map((item, index) => ({
     itemId: item.itemId,
@@ -104,7 +115,7 @@ function createWritingAudit(items: readonly PackItem[]): WritingAuditRecord[] {
     modelSetting: "build-time coding agent; outside hub; static output",
     sourceFactIds: ["WF-ACT-001", "WF-EVO-001"],
     safetyDecisionIds: ["SYN-SAF-01", "SYN-SAF-06", "SYN-SAF-10"],
-    generatedOutput: item.realInterfaceForm.body as string,
+    generatedOutput: item.hubRecord ? hubRecordText(item) : item.realInterfaceForm.body as string,
     handEdit: "none",
     actorId: null,
     approvedBy: null,

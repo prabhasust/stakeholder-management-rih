@@ -3,9 +3,26 @@
 export type Sensitivity = "general" | "sensitive" | "restricted";
 export type PackOutcome = "approved" | "rejected" | "pending";
 
+/** Marks a pack item as a hub record of the records seed (SYS-006): the table it belongs to and whether it is an access plant. */
+export interface HubRecordMeta {
+  /** Canonical table name, for example `person` (packages/canonical-model). */
+  table: string;
+  /** The Web API entity set of the table, for example `contacts`. */
+  entitySet: string;
+  /** One of the 20 access plants of FR-041: an ordinary record a test reads with one user who may and one who may not. */
+  accessPlant?: boolean;
+}
+
 export interface PackItem {
   itemId: string;
-  kind: "email" | "document" | "transcript" | "meeting" | "interaction" | "commitment" | "risk" | "issue" | "export";
+  kind: "email" | "document" | "transcript" | "meeting" | "interaction" | "commitment" | "risk" | "issue" | "export"
+    | "organisation" | "person" | "link" | "position" | "position-version" | "assessment" | "role" | "setting" | "stakeholder-group";
+  /** Present only on the hub records F-005 adds; the other seeds never receive these items (ADR-004). */
+  hubRecord?: HubRecordMeta;
+  /** The day offset of the record from the simulation time T; re-based at run start (SYN-TIM-01). */
+  dateOffset?: number;
+  /** The seeded hub user accountable for the record (FR-021). */
+  responsiblePersonId?: string;
   scope: string;
   sensitivity: Sensitivity;
   realInterfaceForm: Record<string, unknown>;

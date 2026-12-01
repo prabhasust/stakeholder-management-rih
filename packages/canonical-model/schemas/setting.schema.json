@@ -1,0 +1,15 @@
+{
+  "$id": "srih:canonical/setting",
+  "title": "Setting",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_setting",
+  "x-scope-rule": "reference",
+  "x-includes": ["common"],
+  "x-required-on-create": ["key", "value"],
+  "properties": {
+    "key": { "type": "string", "maxLength": 100, "pattern": "^[a-z][a-zA-Z0-9.]*$", "x-data-class": "general" },
+    "value": { "type": "string", "maxLength": 4000, "x-data-class": "general" },
+    "description": { "type": "string", "maxLength": 4000, "x-data-class": "general" }
+  }
+}

@@ -1,0 +1,12 @@
+gate: G4
+feature: 005-record-store-connector-and
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/005-record-store-connector-and/tasks.md
+    sha256: "1b7dc64818c1a2ae2b842b74ac5b7103d041a470537b2555648c518baff20794"
+notes: "Approved, including spec.md and the five plan documents changed by tasks feedback 1. The feature folder is committed by the driver when the feature is merged; that is not a task for the build agent."

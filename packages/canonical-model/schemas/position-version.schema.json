@@ -1,0 +1,21 @@
+{
+  "$id": "srih:canonical/position-version",
+  "title": "Position Version",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_positionversion",
+  "x-scope-rule": "child-of:srih_position",
+  "x-includes": ["common"],
+  "x-required-on-create": ["position", "versionNumber", "body"],
+  "properties": {
+    "position": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "versionNumber": { "type": "integer", "minimum": 1, "maximum": 10000, "x-data-class": "general" },
+    "body": { "type": "string", "maxLength": 20000, "x-data-class": "sensitive" },
+    "status": { "type": "string", "maxLength": 50, "x-data-class": "general" },
+    "locked": { "type": "boolean", "x-data-class": "general" },
+    "submittedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "submittedOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "approvedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "approvedOn": { "type": "string", "format": "date-time", "x-data-class": "general" }
+  }
+}

@@ -1,5 +1,15 @@
 // Contract loading and version verification for FR-007.
 import { readFileSync, existsSync } from "node:fs";
+import { loadOpenApiContract, type OpenApiContract } from "../../connectors/shared/openapi-contract";
+
+// The same file the record store connector reads (F-005, SIM-MCK-01): one contract, two readers.
+const RECORD_STORE_CONTRACT_PATH =
+  "specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml";
+
+/** Loads the record store contract for the records mock. */
+export function loadRecordStoreContract(path: string = RECORD_STORE_CONTRACT_PATH): OpenApiContract {
+  return loadOpenApiContract(path);
+}
 
 /** Loads the mock-control contract only when it is a supported version. */
 export function loadMockControlContract(contractPath: string): string {

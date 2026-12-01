@@ -1,0 +1,27 @@
+// The records mock describes itself (T-MCK-02; FR-031, SIM-M365-05, SIM-MCK-17).
+import { describe, expect, it } from "vitest";
+import { describeRecordStoreMock } from "../../mocks/record-store/description";
+
+describe("T-MCK-02 the mock states what it is", () => {
+  const description = describeRecordStoreMock();
+
+  it("states its own version and the version of the real interface it copies", () => {
+    expect(description.mockVersion).toBe("1.0.0");
+    expect(description.copies).toContain("Dataverse Web API v9.2");
+    expect(description.contractVersion).toBe("1.0.0");
+  });
+
+  it("lists the rules it applies, each with an identifier", () => {
+    expect(description.rules.length).toBeGreaterThan(0);
+    for (const rule of description.rules) expect(rule.ruleId).toMatch(/^RS-[0-9]{2}$/);
+  });
+
+  it("lists what the real service does that the mock leaves out", () => {
+    expect(description.leftOut.length).toBeGreaterThanOrEqual(5);
+    for (const entry of description.leftOut) expect(entry.trim().length).toBeGreaterThan(10);
+  });
+
+  it("states that it is simulated data and never holds real credentials", () => {
+    expect(description.simulated).toBe(true);
+  });
+});

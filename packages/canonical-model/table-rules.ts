@@ -1,0 +1,44 @@
+// Which scope and sensitivity rule each table follows (FR-014, data-model.md section 2).
+// The records mock applies these rules (RS-01 to RS-03); the real store enforces them as ADR-001 decides.
+import type { TableName } from "./types";
+
+export type ScopeRule =
+  /** scope and sensitivity are required on create (RS-01). */
+  | { kind: "no-parent" }
+  /** The record takes its parent's scope and sensitivity; a different value is refused (RS-02). */
+  | { kind: "child-of"; parentField: string; parentTables: readonly TableName[] }
+  /** The link takes the stricter of its artefact and its person (RS-03). */
+  | { kind: "link-stricter"; artefactField: string; personField: string }
+  /** A reference row is hub-wide and general; only an administrator writes it. */
+  | { kind: "reference" };
+
+const STAKEHOLDER_TABLES = ["organisation", "person"] as const;
+
+export const TABLE_RULES: Record<TableName, ScopeRule> = {
+  "stakeholder-group": { kind: "reference" },
+  organisation: { kind: "no-parent" },
+  person: { kind: "no-parent" },
+  role: { kind: "reference" },
+  interaction: { kind: "no-parent" },
+  link: { kind: "link-stricter", artefactField: "artefact", personField: "person" },
+  issue: { kind: "no-parent" },
+  position: { kind: "no-parent" },
+  "position-version": { kind: "child-of", parentField: "position", parentTables: ["position"] },
+  commitment: { kind: "no-parent" },
+  risk: { kind: "no-parent" },
+  document: { kind: "no-parent" },
+  "relationship-assignment": { kind: "child-of", parentField: "stakeholder", parentTables: STAKEHOLDER_TABLES },
+  assessment: { kind: "child-of", parentField: "stakeholder", parentTables: STAKEHOLDER_TABLES },
+  "capture-item": { kind: "no-parent" },
+  "briefing-pack": { kind: "no-parent" },
+  "briefing-source": { kind: "child-of", parentField: "briefingPack", parentTables: ["briefing-pack"] },
+  // The target of a suggestion can be a record of any table, so the parent field names it.
+  "ai-suggestion": { kind: "child-of", parentField: "targetRecord", parentTables: [] },
+  "knowledge-session": { kind: "no-parent" },
+  "migration-batch": { kind: "no-parent" },
+  "migration-row": { kind: "child-of", parentField: "migrationBatch", parentTables: ["migration-batch"] },
+  topic: { kind: "reference" },
+  category: { kind: "reference" },
+  setting: { kind: "reference" },
+  "ai-field-mode": { kind: "reference" },
+};

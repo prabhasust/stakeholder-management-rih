@@ -1,0 +1,17 @@
+{
+  "$id": "srih:canonical/role",
+  "title": "Role",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_role",
+  "x-scope-rule": "reference",
+  "x-includes": ["common"],
+  "x-required-on-create": ["name", "side"],
+  "properties": {
+    "name": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+    "side": { "type": "string", "enum": ["stakeholder", "client"], "x-data-class": "general" },
+    "description": { "type": "string", "maxLength": 4000, "x-data-class": "general" },
+    "active": { "type": "boolean", "x-data-class": "general" },
+    "order": { "type": "integer", "minimum": 0, "maximum": 1000, "x-data-class": "general" }
+  }
+}
