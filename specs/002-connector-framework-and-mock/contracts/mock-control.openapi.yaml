@@ -1,0 +1,349 @@
+openapi: 3.1.0
+info:
+  title: SRIH Shared Mock Control API
+  version: 1.0.0
+  description: Internal synthetic test interface for controlling isolated mock runs.
+servers:
+  - url: http://127.0.0.1
+security:
+  - MockPersonaToken: []
+paths:
+  /v1/mock-runs:
+    post:
+      operationId: createMockRun
+      summary: Create an isolated in-memory mock run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMockRun'
+      responses:
+        '201':
+          description: Mock run created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MockRunCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/mock-runs/{runId}/reset:
+    post:
+      operationId: resetMockRun
+      summary: Reset one mock run to its synthetic seed
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+      responses:
+        '204':
+          description: Selected mock run reset
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/mock-runs/{runId}/fault:
+    put:
+      operationId: setMockFault
+      summary: Apply a fault mode to one mock run
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FaultMode'
+      responses:
+        '204':
+          description: Fault mode applied
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/mock-runs/{runId}/status:
+    get:
+      operationId: getMockStatus
+      summary: Read payload-free status for one mock run
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+      responses:
+        '200':
+          description: Payload-free mock status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MockRunStatus'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/mock-runs/{runId}/operation:
+    post:
+      operationId: executeMockOperation
+      summary: Observe the selected fault behavior through the mock operation response
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              maxProperties: 0
+      responses:
+        '200':
+          description: Synthetic operation response
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                  - type: array
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '502':
+          $ref: '#/components/responses/BadData'
+        '503':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    MockPersonaToken:
+      type: http
+      scheme: bearer
+      bearerFormat: Mock-only
+      description: Fixed test persona credential accepted only by the local mock service.
+  parameters:
+    RunId:
+      name: runId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: '^[-A-Za-z0-9]+$'
+  responses:
+    BadRequest:
+      description: Request failed input validation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthenticated:
+      description: Authentication is missing or the credential is not a valid mock credential
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: The mock persona is not authorized for this run or operation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Mock run was not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Request conflicts with the mock run lifecycle state
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Throttled:
+      description: Mock-control rate limit exceeded
+      headers:
+        Retry-After:
+          description: Seconds until another request may be made
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 86400
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Mock-control operation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    BadData:
+      description: Mock operation returned malformed synthetic data
+      content:
+        application/json:
+          schema:
+            type: string
+  schemas:
+    Error:
+      type: object
+      required: [category, retryable]
+      additionalProperties: false
+      properties:
+        category:
+          type: string
+          enum: [bad_request, not_found, conflict, throttled, unavailable]
+          x-data-class: security
+        retryable:
+          type: boolean
+          x-data-class: security
+        retryAfterSeconds:
+          type: integer
+          minimum: 1
+          maximum: 86400
+          x-data-class: security
+    CreateMockRun:
+      type: object
+      required: [personaId, seedName]
+      additionalProperties: false
+      properties:
+        personaId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^MOCK-[A-Z0-9-]+$'
+          x-data-class: security
+        seedName:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[-A-Za-z0-9]+$'
+          x-data-class: general
+    MockRunStatus:
+      type: object
+      required: [runId, state, faultMode, ready]
+      additionalProperties: false
+      properties:
+        runId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[-A-Za-z0-9]+$'
+          x-data-class: security
+        state:
+          type: string
+          enum: [created, ready, fault-active, reset, failed, ended]
+          x-data-class: security
+        faultMode:
+          type: string
+          enum: [none, down, slow, throttled, bad_data, duplicate]
+          x-data-class: security
+        ready:
+          type: boolean
+          x-data-class: security
+        requestLog:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/MockRequestLogEntry'
+    MockRunCreated:
+      type: object
+      required: [runId, state, faultMode, ready, credential]
+      additionalProperties: false
+      properties:
+        runId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[-A-Za-z0-9]+$'
+          x-data-class: security
+        state:
+          type: string
+          enum: [created, ready, fault-active, reset, failed, ended]
+          x-data-class: security
+        faultMode:
+          type: string
+          enum: [none, down, slow, throttled, bad_data, duplicate]
+          x-data-class: security
+        ready:
+          type: boolean
+          x-data-class: security
+        credential:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: '^MOCK-TOKEN-[A-Za-z0-9-]+$'
+          x-data-class: security
+    MockRequestLogEntry:
+      type: object
+      required: [requestIdentifier, fieldNames, dataClasses, outcome, runId]
+      additionalProperties: false
+      properties:
+        requestIdentifier:
+          type: string
+          minLength: 1
+          maxLength: 128
+          x-data-class: security
+        fieldNames:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 128
+            x-data-class: security
+        dataClasses:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 64
+            x-data-class: security
+        outcome:
+          type: string
+          maxLength: 64
+          x-data-class: security
+        runId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[-A-Za-z0-9]+$'
+          x-data-class: security
+    FaultMode:
+      type: object
+      required: [mode]
+      additionalProperties: false
+      properties:
+        mode:
+          type: string
+          enum: [none, down, slow, throttled, bad_data, duplicate]
+          x-data-class: security

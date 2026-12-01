@@ -77,7 +77,16 @@ def apply_draft(wt: Path) -> None:
     """Copy the approved draft into place. Called only from a human's approve command."""
     target = Path(wt) / CONSTITUTION
     target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(Path(wt) / DRAFT, target)
+    today = dt.date.today().isoformat()
+    lines = (Path(wt) / DRAFT).read_text().splitlines()
+    for i, line in enumerate(lines):
+        if "**Ratified:**" in line or "**Last amended:**" in line:
+            # A date still written as <YYYY-MM-DD> or TODO(...) becomes today: the day a person approved it.
+            lines[i] = re.sub(r"(<YYYY-MM-DD>|TODO\([A-Z_]+\))", today, line)
+            break
+    stamped = "\n".join(lines) + "\n"
+    (Path(wt) / DRAFT).write_text(stamped)   # keep draft and copy identical, so no amendment is left pending
+    target.write_text(stamped)
 
 
 # --------------------------------------------------------------------------- approval records
@@ -118,6 +127,62 @@ def artifacts(gate: str, wt: Path, fd: Path | None) -> list[Path]:
     return found
 
 
+def spec_changed_since_approval(wt: Path, fd: Path | None) -> bool:
+    """True when spec.md is no longer the file the G2 approval is bound to."""
+    if fd is None or not (fd / "spec.md").is_file():
+        return False
+    record = record_path(wt, "G2", fd.name)
+    if not record.is_file():
+        return False
+    found = re.search(r'spec\.md\n\s+sha256: "([0-9a-f]{64})"', record.read_text())
+    return bool(found) and found.group(1) != sha256(fd / "spec.md")
+
+
+def stale_artifacts(wt: Path, gate: str, fd: Path | None) -> list[str]:
+    """Files an approval record is bound to that have changed (or gone) since the approval."""
+    record = record_path(wt, gate, fd.name if fd else None)
+    if not record.is_file():
+        return []
+    stale = []
+    for path, digest in re.findall(r'- path: (\S+)\n\s+sha256: "([0-9a-f]{64})"', record.read_text()):
+        file = Path(wt) / path
+        if not file.is_file() or sha256(file) != digest:
+            stale.append(path)
+    return stale
+
+
+def rebind(wt: Path, gate: str, fd: Path | None, by: str | None, name: str | None, why: str) -> Path:
+    """A person re-approves a gate for files that changed after it was approved."""
+    login, full = approver(by, name, wt)
+    return write_record(wt, gate, fd, login, full, None, why)
+
+
+def spec_changes(approved_copy: Path, fd: Path) -> list[str]:
+    """What changed in spec.md since it was approved: the agent's own list if it wrote one, then a diff
+    against the copy kept at approval."""
+    lines = []
+    listed = fd / "checklists" / "spec-changes.md"
+    if listed.is_file():
+        lines += listed.read_text(errors="replace").splitlines()[:40] + [""]
+    if approved_copy.is_file():
+        diff = difflib.unified_diff(approved_copy.read_text(errors="replace").splitlines(),
+                                    (fd / "spec.md").read_text(errors="replace").splitlines(),
+                                    "spec.md (as approved)", "spec.md (now)", lineterm="")
+        lines += ["```diff", *list(diff)[:120], "```"]
+    return lines or ["(no record of the approved version was kept; read spec.md again before approving)"]
+
+
+def task_changes(approved_copy: Path, fd: Path) -> list[str]:
+    """What changed in tasks.md since it was approved, ignoring boxes that were only ticked."""
+    if not approved_copy.is_file():
+        return ["(no copy of the approved task list was kept; read tasks.md again before approving)"]
+    untick = lambda text: re.sub(r"(?m)^(\s*[-*]\s*\[)[xX](\])", r"\1 \2", text).splitlines()
+    diff = difflib.unified_diff(untick(approved_copy.read_text(errors="replace")),
+                                untick((fd / "tasks.md").read_text(errors="replace")),
+                                "tasks.md (as approved)", "tasks.md (now)", lineterm="")
+    return ["Changes other than ticked boxes:", "```diff", *list(diff)[:120], "```"]
+
+
 def record_path(wt: Path, gate: str, feature: str | None) -> Path:
     return Path(wt) / APPROVALS / ("project" if gate in ("G0", "G1") else feature or "") / f"{gate}.yaml"
 
@@ -153,7 +218,63 @@ def record_approval(sdd_gate: str, wt: Path, fd: Path | None, by: str | None, na
         return write_record(wt, "G1", None, login, full, role, notes)
     if sdd_gate not in LIBRARY_GATE:
         return None
+    if sdd_gate == "pr":
+        # Tasks may tell the implementer to update a plan document (a quickstart, the threat model). The code
+        # pack listed every such file, so approving the code is also re-approving those documents.
+        for earlier in ("G2", "G3", "G4"):   # G4: the task list changed by more than ticked boxes
+            if stale_artifacts(wt, earlier, fd):
+                write_record(wt, earlier, fd, login, full, None, "Updated during implementation; re-approved at the code gate.")
+    if sdd_gate == "plan" and spec_changed_since_approval(wt, fd):
+        # The checklist step refined the spec after G2. The plan pack showed the change, so approving the
+        # plan gate is also the person re-approving the spec as it now stands.
+        write_record(wt, "G2", fd, login, full, None, "Spec refined by the checklist step; re-approved at the plan gate.")
+    if sdd_gate == "tasks":
+        # Feedback at the tasks gate can tell the author to correct the spec or a plan document (record a
+        # decision, fix a test strategy row). The tasks pack listed every such file, so approving the task
+        # list is also re-approving them. Without this the implementer finds G2 or G3 stale and stops.
+        for earlier in ("G2", "G3"):
+            if stale_artifacts(wt, earlier, fd):
+                write_record(wt, earlier, fd, login, full, None, "Changed while the task list was revised; re-approved at the tasks gate.")
     return write_record(wt, LIBRARY_GATE[sdd_gate], fd, login, full, role, notes)
+
+
+# --------------------------------------------------------------------------- independent review
+REVIEWED_GATES = ("constitution", "spec", "plan", "tasks", "pr")
+
+
+def review_path(gate: str, wt: Path, fd: Path | None) -> Path | None:
+    """Where the independent reviewer writes its findings for this gate (see prompts/independent-review.md)."""
+    if gate == "constitution":
+        return Path(wt) / "governance/packs/constitution/constitution-review.md"
+    return fd / "reviews" / f"{gate}-review.md" if fd else None
+
+
+def review_summary(gate: str, wt: Path, fd: Path | None) -> tuple[list[str], list[str]]:
+    """(lines for the review pack, blocking checks) from the independent review of this gate."""
+    if gate not in REVIEWED_GATES:
+        return [], []
+    path = review_path(gate, wt, fd)
+    text = path.read_text(errors="replace") if path and path.is_file() else ""
+    if not text:
+        return (["## Independent review: MISSING", ""],
+                ["the independent review is missing; nobody but the author has looked at this"])
+    found = re.search(r"^Blocking findings:\s*(\d+)", text, re.M | re.I)
+    blocking = []
+    if not found:
+        blocking.append("the independent review does not state its number of blocking findings")
+    elif int(found.group(1)):
+        blocking.append(f"the independent review raised {found.group(1)} blocking finding(s)")
+    return [f"## Independent review (`{path.relative_to(wt)}`)", "", *text.splitlines()[:80], ""], blocking
+
+
+def preflight_problem(repo: Path, env: dict) -> str:
+    """Run the gate check exactly as an agent will (plain `python3` from its PATH). Empty when it works."""
+    try:
+        p = subprocess.run(["python3", "governance/scripts/check_gate.py", "--gate", "G0", "--gate", "G1"],
+                           cwd=repo, env=env, capture_output=True, text=True)
+    except OSError as e:
+        return f"python3 could not be run: {e}"
+    return "" if p.returncode == 0 else (p.stdout + p.stderr).strip()
 
 
 def baseline_problem(repo: Path, python: str) -> str:

@@ -1,0 +1,26 @@
+gate: G3
+feature: 003-synthetic-data-pack-and
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/003-synthetic-data-pack-and/cost-model.md
+    sha256: "fe9f452e988c5f5778041f0e364156968f35001324bc22690418f07f148ff2b4"
+  - path: specs/003-synthetic-data-pack-and/data-model.md
+    sha256: "c730af6cf84c0e28bd1e07ce3227b28715e605da87be0052cc168b8efba53147"
+  - path: specs/003-synthetic-data-pack-and/plan.md
+    sha256: "6b43422e2c4f7c8b5ce637a3e0dcbd6e71e33df87c2b460ded177d6545929e51"
+  - path: specs/003-synthetic-data-pack-and/quickstart.md
+    sha256: "a7e8dbdbb203158df164d84ba91043f9213f9c4f8b43943dab1ec66b57684011"
+  - path: specs/003-synthetic-data-pack-and/research.md
+    sha256: "2b8ebdcbeb2a74ca8266b078cf669c4c0eb9c94557f58ac7d2bf3c30de903f4a"
+  - path: specs/003-synthetic-data-pack-and/threat-model.md
+    sha256: "d0ddf71d3dfb11f04623b0318d906499abac7ed41a82b6bc8e343b69a7914248"
+  - path: specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json
+    sha256: "db5734ae0c5ab726624acde6438f6d9ab45be6be1e0898ae04ea24f18aefadd2"
+  - path: specs/003-synthetic-data-pack-and/contracts/synthetic-pack.schema.json
+    sha256: "36674717e98090cb8ac389598c41b63146296603b5edf25a74c45d293f24994d"
+notes: "Updated during implementation; re-approved at the code gate."

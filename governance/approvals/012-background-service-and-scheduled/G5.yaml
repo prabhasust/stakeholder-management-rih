@@ -1,0 +1,14 @@
+gate: G5
+feature: 012-background-service-and-scheduled
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: code-owner
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/012-background-service-and-scheduled/tasks.md
+    sha256: "c0d211e3b59c6a0f09153c75db96088246fe6ba358e34f9bc76d7895e53ffe7d"
+  - path: governance/packs/012-background-service-and-scheduled/G5-pack.md
+    sha256: "2b65fcb516ed4ff6f335d3ee04cb0b48232e478f0c97274f4a4ee889588573c7"
+notes: "Approved, including plan.md and data-model.md as changed at the tasks gate. Lint, type check, build and 256 tests were run by the coordinator and pass. Conditions carried forward: no business job uses hold-aside until DEC-F012-02 closes; restart and recovery are proved only when a durable store exists; the copied Power Automate interface and the real limits are confirmed in sandbox mode. Follow-ups before the pilot: the contract tests read YAML through an undeclared package and move to the declared yaml package when the one-YAML-library decision is made; the pipeline runs the contract check and the secret scan; a person adds the rule that product code never imports tests/stand-ins. Commits are made by the driver at the code gate, not per task."

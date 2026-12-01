@@ -1,0 +1,12 @@
+gate: G5
+feature: 001-repository-skeleton-and-delivery
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: code-owner
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/001-repository-skeleton-and-delivery/tasks.md
+    sha256: "3b7e73fb540288b157fcae92e9a1abffc1c89459181d36cd7f9379e24aafb075"
+notes: "Recorded by sdd approve."

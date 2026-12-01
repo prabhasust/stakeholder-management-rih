@@ -1,4 +1,51 @@
 # Changelog
+## 2.8.11 — 1 Dec 2026 — the per-stage model wrapper is a human-owned file
+- Protected paths: `tools/agent_stage.py`, the driver's wrapper that sets the model and effort for each stage, is added. An agent must not be able to change which model reviews or builds its own work.
+- No file added or removed.
+## 2.8.10 — 1 Dec 2026 — first run under Claude Code
+- `.claude/settings.json`: the 41 deny rules written as `Write(path)` are removed. Claude Code applies only `Edit(path)` rules to file writes and warned about each one on every run. Each had an `Edit` twin already, so no protection changes; the protected-path hook is unchanged.
+- No file added or removed.
+## 2.8.9 — 1 Dec 2026 — convergence runs when only expected approvals are stale
+- The converge command and the agent rules: a G3 stale for plan documents the tasks told the implementer to update, or a G4 stale because the implementer changed `tasks.md`, is expected at that stage. The agent lists the files and carries on; a person re-approves them at the code gate. On two features running the convergence stage had stopped here and never run.
+- The implementer changes `tasks.md` only to tick boxes.
+- No file added or removed.
+## 2.8.8 — 1 Dec 2026 — traceability check accepts the driver's feature id
+- `check_traceability.py`: `--feature` accepts Spec Kit's number, the folder name or a backlog id such as `F-002`, as the gate check already does. One regression check added (56 in all).
+- No file added or removed.
+## 2.8.7 — 1 Dec 2026 — plan documents updated during implementation
+- Agent rules: a G3 reported stale only for plan documents the approved tasks told the implementer to update is expected during implement and converge; a person re-approves them at the code gate.
+- The shell guard also blocks an agent from re-approving a gate through the driver's rebind command.
+- No file added or removed.
+## 2.8.6 — 1 Dec 2026 — implementer's shell rules filled in
+- Tool policy: the implementer's allowed commands no longer contain unfilled `<build cmd>` style placeholders. It may run the build, test, lint, type-check and scan commands the approved plan or tasks name, and install the packages the plan names. A package the plan does not name is not installed in an unattended run; it is recorded in the implementation notes.
+- No file added or removed.
+## 2.8.5 — 30 Nov 2026 — gate check accepts the driver's feature id
+The plan stage stopped because the agent ran the gate check with the driver's id (`--feature F-001`), and the check looked for an approval folder of that name instead of `001-...`.
+- `check_gate.py`: `--feature` accepts Spec Kit's number, the folder name or a backlog id such as `F-001`, and falls back to the feature Spec Kit says is active. One regression check added (55 in all).
+- No file added or removed.
+## 2.8.4 — 30 Nov 2026 — tool policy matched to what each stage has to do
+The specify stage stopped because its role could not write Spec Kit's active-feature pointer. Fixed, with a pass over every role so the same kind of gap does not surface one run at a time.
+- Tool policy: `shell: none` replaced by a named `stage_shell` list (gate and other read-only checks, Spec Kit's own scripts, read-only git). The spec author may write `.specify/feature.json`. The implementer may write `pipeline/**`, `docs/**` and the root build files the approved plan names.
+- Agent rules: agent context files and `.github/` are never an agent's to write; skip Spec Kit's context-update step, and propose CI workflows under `pipeline/proposed/` for a person to install.
+- No file added or removed.
+## 2.8.3 — 30 Nov 2026 — fixes from the third pilot run
+- Agent rules: under the driver the worktree is a complete checkout; read and write only inside it. The agent had left it to read the same files from the main checkout and was refused.
+- Constitution draft: the three blocking findings of the first real independent review fixed. P3 names its checks, P17 has a source and its checks and sits in order, and Article 9.3 names an owner and where thresholds are recorded.
+- No file added or removed.
+## 2.8.2 — 30 Nov 2026 — fixes from the second pilot run
+The gate checks now pass for the real agent; it stopped on two gaps in the rules instead.
+- Tool policy: the constitution steward may write `docs/roadmap.md` (constitution, roadmap and replan stages); the reviewer may write its own report files and nothing else; the implementer may tick tasks and write implementation notes. Before this no role was allowed to write the roadmap, the reviews or the analysis report.
+- Agent rules and the manifest template: the manifest and G0 decide what the approved baseline is. A document that calls itself a draft awaiting client approval is still the baseline to build from; client approval matters at release (G7).
+- No file added or removed.
+## 2.8.1 — 30 Nov 2026 — fixes from the first real pilot run
+- `check_gate.py` no longer needs PyYAML: it reads approval records and waivers with a small built-in reader when PyYAML is absent. The pilot agent's python3 had none, so every governed command stopped at its gate check. Two regression checks added (54 in all).
+- The shell guard also blocks an agent from resetting a run through the driver.
+- No file added or removed.
+## 2.8.0 — 30 Nov 2026 — one person in every role, under a waiver
+- Charter: one person may hold every role and approve every gate, but only under a recorded single-approver waiver with compensating controls and an expiry date. The release gate (G7) is not covered.
+- `check_gate.py`: the rule that a pull request's author cannot approve it is lifted only while `governance/decisions/single-approver-waiver.yaml` names that person and has not expired. Four regression checks added (52 in all).
+- Branch-rules checklist: which review rules to leave off while the waiver is in force.
+- No file added or removed.
 ## 2.7.1 — 30 Nov 2026 — works with the speckit-orchestrator driver
 - The shell guard blocks an agent from recording a gate decision through the driver (its approve, reject, merge, mark-merged, wave-check and constitution-skip commands). Hook tests: 31.
 - The driver's own files are human-owned paths when it is installed: `features.yml`, `agent.env`, `tools/sdd.py`, `tools/sdd_governed.py`, `workflows/**`, `prompts/**`.

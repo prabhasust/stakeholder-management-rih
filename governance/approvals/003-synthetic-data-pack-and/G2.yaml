@@ -1,0 +1,12 @@
+gate: G2
+feature: 003-synthetic-data-pack-and
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/003-synthetic-data-pack-and/spec.md
+    sha256: "ac05ea7b8117b358244dcd7a44b4431b17a51e76672b2603b2107435b0489779"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "synthetic-pack.schema.json",
+  "title": "SRIH Synthetic Data Pack",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packId", "packVersion", "fixedSeed", "items", "worldFacts", "organisations", "syntheticPersons", "rebasingRules", "review"],
+  "properties": {
+    "packId": {"type": "string", "minLength": 1},
+    "packVersion": {"type": "string", "pattern": "^v?[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "fixedSeed": {"type": "string", "minLength": 1},
+    "items": {"type": "array", "items": {"$ref": "#/$defs/packItem"}},
+    "worldFacts": {"type": "array", "items": {"$ref": "#/$defs/worldFact"}},
+    "organisations": {"type": "array", "items": {"$ref": "#/$defs/organisation"}},
+    "syntheticPersons": {"type": "array", "items": {"$ref": "#/$defs/syntheticPerson"}},
+    "rebasingRules": {"type": "array", "items": {"$ref": "#/$defs/rebasingRule"}},
+    "review": {"$ref": "#/$defs/reviewRecord"}
+  },
+  "$defs": {
+    "packItem": {
+      "type": "object",
+      "required": ["itemId", "kind", "scope", "sensitivity", "realInterfaceForm", "mockSeedForm", "simulatedMarking"],
+      "additionalProperties": false,
+      "properties": {
+        "itemId": {"type": "string", "minLength": 1},
+        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "risk", "issue", "export"]},
+        "scope": {"type": "string", "minLength": 1},
+        "sensitivity": {"type": "string", "enum": ["general", "sensitive", "restricted"]},
+        "simulatedMarking": {"type": "boolean", "const": true},
+        "realInterfaceForm": {"type": "object", "additionalProperties": true},
+        "mockSeedForm": {"type": "object", "additionalProperties": true},
+        "sentiment": {"type": ["string", "null"]},
+        "rebasingRuleId": {"type": ["string", "null"]},
+        "dataClass": {"type": "string", "enum": ["public", "general", "general-personal", "opinion", "sensitive", "restricted", "security"]}
+      }
+    },
+    "worldFact": {
+      "type": "object",
+      "required": ["fact", "organisationId", "source", "checkedDate"],
+      "additionalProperties": false,
+      "properties": {
+        "fact": {"type": "string", "minLength": 1},
+        "organisationId": {"type": "string", "minLength": 1},
+        "source": {"type": "string", "minLength": 1},
+        "checkedDate": {"type": "string", "format": "date"}
+      }
+    },
+    "organisation": {
+      "type": "object",
+      "required": ["organisationId", "officialName", "shortName", "type", "parent", "stakeholderGroup", "lastCheckDate"],
+      "additionalProperties": false,
+      "properties": {
+        "organisationId": {"type": "string", "minLength": 1},
+        "officialName": {"type": "string", "minLength": 1},
+        "shortName": {"type": "string", "minLength": 1},
+        "type": {"type": "string", "minLength": 1},
+        "parent": {"type": ["string", "null"]},
+        "stakeholderGroup": {"type": "array", "items": {"type": "string"}},
+        "lastCheckDate": {"type": "string", "format": "date"}
+      }
+    },
+    "syntheticPerson": {
+      "type": "object",
+      "required": ["personId", "inventedName", "position", "scope", "sensitivity", "actingRole", "voiceProfile"],
+      "additionalProperties": false,
+      "properties": {
+        "personId": {"type": "string", "minLength": 1},
+        "inventedName": {"type": "string", "minLength": 1},
+        "position": {"type": "string", "minLength": 1},
+        "scope": {"type": "string", "minLength": 1},
+        "sensitivity": {"type": "string", "enum": ["general", "sensitive", "restricted"]},
+        "actingRole": {"type": "boolean"},
+        "voiceProfile": {"type": "object", "additionalProperties": true}
+      }
+    },
+    "rebasingRule": {
+      "type": "object",
+      "required": ["rebasingRuleId", "timelineAnchor", "relativeOffset", "localTimeRule"],
+      "additionalProperties": false,
+      "properties": {
+        "rebasingRuleId": {"type": "string", "minLength": 1},
+        "timelineAnchor": {"type": "string", "minLength": 1},
+        "relativeOffset": {"type": "integer"},
+        "localTimeRule": {"type": "string", "enum": ["Australia/Sydney"]}
+      }
+    },
+    "reviewRecord": {
+      "type": "object",
+      "required": ["tier", "status", "organisationNamesConfirmed", "storylineConfirmed", "tier1SourceFactsAccepted", "tier1NameChangesAccepted"],
+      "additionalProperties": false,
+      "properties": {
+        "tier": {"type": "integer", "const": 1},
+        "status": {"type": "string", "enum": ["pending", "approved"]},
+        "reviewer": {"type": ["string", "null"]},
+        "outcome": {"type": ["string", "null"], "enum": ["approved", "rejected", "pending", null]},
+        "organisationNamesConfirmed": {"type": "boolean"},
+        "storylineConfirmed": {"type": "boolean"},
+        "tier1SourceFactsAccepted": {"type": "array", "items": {"type": "string"}},
+        "tier1NameChangesAccepted": {"type": "array", "items": {"type": "string"}},
+        "checkedDate": {"type": ["string", "null"], "format": "date"},
+        "approvalReference": {"type": ["string", "null"], "minLength": 1}
+      }
+    }
+  }
+}

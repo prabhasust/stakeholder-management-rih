@@ -27,14 +27,14 @@ steps:
     input:
       args: >-
         Replanning at the end of wave {{ inputs.wave_id }} ({{ inputs.wave_name }}).
-        Follow prompts/wave-replan.md. Amend the constitution ONLY for lessons that recurred
+        Follow prompts/wave-replan.md (in the repository root, not under governance/). Amend the constitution ONLY for lessons that recurred
         across the wave; otherwise leave the file unchanged.
 
   - id: update-roadmap
     type: prompt
     integration: "{{ inputs.integration }}"
     prompt: >-
-      Follow prompts/wave-replan.md and prompts/roadmap.md in UPDATE mode for the END OF WAVE
+      Follow prompts/wave-replan.md (in the repository root, not under governance/) and prompts/roadmap.md (in the repository root, not under governance/) in UPDATE mode for the END OF WAVE
       {{ inputs.wave_id }}. Features in this wave: {{ inputs.features }}.
       Next wave: {{ inputs.next_wave }}.
 

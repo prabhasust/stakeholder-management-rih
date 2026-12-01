@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
-"""Gate checker for governed SDD (v2.7.0).
+"""Gate checker for governed SDD (v2.8.5).
 
 Copy to governance/scripts/check_gate.py in the product repo.
 
 Checks that a human approval record exists for a gate, is not from a bot or the
 PR author, and that every approved file still has the SHA-256 recorded at
-approval time (stale approvals fail). Requires PyYAML.
+approval time (stale approvals fail). Uses PyYAML when it is installed and a small
+built-in reader when it is not, so the check runs on any python3.
 
 For tasks.md the hash ignores whether a task box is ticked: `- [x] T001` and
 `- [ ] T001` hash the same, so ticking completed tasks during implement does not
 make G4 stale. Any other change to tasks.md (wording, added or removed tasks,
 an appended Convergence phase) still does.
+
+Single approver. Normally the author of a pull request cannot approve the gates in it.
+A project with one person in every role records a waiver in
+governance/decisions/single-approver-waiver.yaml. While that waiver names the approver
+and has not expired, that one person may approve their own pull request.
 
 Examples
   check_gate.py --hash specs/001-x/spec.md
@@ -19,12 +25,12 @@ Examples
   check_gate.py --baseline                       # verify baseline manifest hashes
   check_gate.py --ci --base origin/main --pr-author alice
 """
-import argparse, glob, hashlib, json, os, re, subprocess, sys
+import argparse, datetime, glob, hashlib, json, os, re, subprocess, sys
 
 try:
     import yaml
-except ImportError:
-    sys.exit("PyYAML is required: pip install pyyaml")
+except ImportError:   # optional: approval records and waivers are simple enough to read without it
+    yaml = None
 
 ROOT = os.getcwd()
 APPROVALS = "governance/approvals"
@@ -37,6 +43,69 @@ BOT_PAT = re.compile(r"(\[bot\]$|^bot$|copilot|claude|agent|github-actions)", re
 
 
 TICK = re.compile(rb"^(\s*[-*]\s*\[)[xX](\])", re.M)
+WAIVER = "governance/decisions/single-approver-waiver.yaml"
+
+
+def single_approver_waiver():
+    """Return the waiver that lets one named person approve their own work, or None.
+    A waiver counts only while it names an approver and its expiry date has not passed."""
+    path = os.path.join(ROOT, WAIVER)
+    if not os.path.exists(path):
+        return None
+    try:
+        waiver = read_record(path)
+    except Exception:
+        return None
+    expires = str(waiver.get("expires") or "")
+    if not waiver.get("approver_github") or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", expires):
+        return None
+    if expires < datetime.date.today().isoformat():
+        return None
+    return waiver
+
+
+def may_approve_own_work(who):
+    waiver = single_approver_waiver()
+    return bool(waiver) and str(waiver["approver_github"]).lower() == who.lower()
+
+
+def _scalar(value):
+    """Turn the text after `key:` into a value: drop a trailing comment and the quotes."""
+    value = value.strip()
+    if value.startswith('"'):
+        try:
+            return json.loads(value)
+        except ValueError:
+            return value.strip('"')
+    value = value.split(" #")[0].strip()
+    return value.strip("'")
+
+
+def read_record(path):
+    """Read an approval record or a waiver. Without PyYAML this understands only what those
+    files use: top-level `key: value` lines and the `artifacts:` list of path and sha256 pairs."""
+    if yaml:
+        return yaml.safe_load(open(path)) or {}
+    record, artifacts, in_artifacts = {}, [], False
+    for raw in open(path):
+        line = raw.rstrip("\n")
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        text = line.strip()
+        if line[0] not in " \t":                      # a top-level key
+            key, _, value = text.partition(":")
+            in_artifacts = key.strip() == "artifacts"
+            if not in_artifacts:
+                record[key.strip()] = _scalar(value)
+        elif in_artifacts:                            # an entry in the artifacts list
+            if text.startswith("- "):
+                artifacts.append({})
+                text = text[2:]
+            key, _, value = text.partition(":")
+            if artifacts:
+                artifacts[-1][key.strip()] = _scalar(value)
+    record["artifacts"] = artifacts
+    return record
 
 
 def sha256(path):
@@ -47,21 +116,32 @@ def sha256(path):
     return hashlib.sha256(data).hexdigest()
 
 
+def active_feature():
+    """The feature Spec Kit is working on, from its own pointer, or None."""
+    env = os.environ.get("SPECIFY_FEATURE_DIRECTORY")
+    if env:
+        return os.path.basename(env.rstrip("/"))
+    fj = os.path.join(ROOT, ".specify", "feature.json")
+    if os.path.exists(fj):
+        data = json.load(open(fj))
+        for k in ("feature_directory", "featureDirectory", "directory", "path", "feature"):
+            if isinstance(data.get(k), str):
+                return os.path.basename(data[k].rstrip("/"))
+    return None
+
+
 def resolve_feature(feature):
-    """Return feature folder name like '001-name' from '001', a name, or .specify/feature.json."""
+    """Return the feature folder name, like '001-name'. Accepts Spec Kit's number ('001'), the
+    folder name, or a backlog id such as 'F-001' or 'F-1'. With nothing given, or nothing that
+    matches a folder, it falls back to the feature Spec Kit says is active."""
     if not feature:
-        env = os.environ.get("SPECIFY_FEATURE_DIRECTORY")
-        if env:
-            return os.path.basename(env.rstrip("/"))
-        fj = os.path.join(ROOT, ".specify", "feature.json")
-        if os.path.exists(fj):
-            data = json.load(open(fj))
-            for k in ("feature_directory", "featureDirectory", "directory", "path", "feature"):
-                if isinstance(data.get(k), str):
-                    return os.path.basename(data[k].rstrip("/"))
-        return None
-    matches = sorted(glob.glob(os.path.join(ROOT, "specs", f"{feature}*")))
-    return os.path.basename(matches[0]) if matches else feature
+        return active_feature()
+    backlog_id = re.fullmatch(r"[A-Za-z]+-?(\d+)", feature)       # F-001 -> 001
+    wanted = f"{int(backlog_id.group(1)):03d}" if backlog_id else feature
+    matches = sorted(glob.glob(os.path.join(ROOT, "specs", f"{wanted}*")))
+    if matches:
+        return os.path.basename(matches[0])
+    return active_feature() or feature
 
 
 def record_path(gate, feature):
@@ -78,8 +158,8 @@ def check_record(gate, feature, pr_author=None):
     if not os.path.exists(p):
         return [f"{gate}: no approval record at {rel}"]
     try:
-        rec = yaml.safe_load(open(p)) or {}
-    except yaml.YAMLError as e:
+        rec = read_record(p)
+    except Exception as e:   # any parse failure means the record cannot be trusted
         return [f"{gate}: approval record is not valid YAML ({e})"]
     if rec.get("gate") != gate:
         problems.append(f"{gate}: record says gate={rec.get('gate')!r}")
@@ -90,8 +170,9 @@ def check_record(gate, feature, pr_author=None):
         problems.append(f"{gate}: approver name and approver_github are required")
     elif BOT_PAT.search(who):
         problems.append(f"{gate}: approver '{who}' looks like a bot or agent account")
-    if pr_author and who and who.lower() == pr_author.lower():
-        problems.append(f"{gate}: approver '{who}' is the PR author (builder cannot approve)")
+    if pr_author and who and who.lower() == pr_author.lower() and not may_approve_own_work(who):
+        problems.append(f"{gate}: approver '{who}' is the PR author (builder cannot approve; "
+                        f"a one-person project needs {WAIVER})")
     arts = rec.get("artifacts") or []
     if not arts:
         problems.append(f"{gate}: no artifacts listed; approval is not bound to content")
@@ -260,6 +341,10 @@ def main():
             print(f"  ✘ {p}")
         print("Agents: stop and report (G01). Humans: approve, re-approve, or raise a change request.")
         return 1
+    waiver = single_approver_waiver()
+    if waiver:
+        print(f"NOTE: single-approver waiver {waiver.get('id', '')} is in force for "
+              f"{waiver['approver_github']} until {waiver['expires']}.")
     print("GATE CHECK PASSED")
     return 0
 

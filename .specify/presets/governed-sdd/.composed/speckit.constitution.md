@@ -6,7 +6,7 @@ description: 'Governed constitution: G0 check, core step, G1 pack, stop.'
 ## Governance — before the core step
 Act in role **B01** (see `governance/prompts/` or `.github/agents/`). Follow A1, A4, A6.
 1. Confirm G0 baseline approval is valid: `python3 governance/scripts/check_gate.py --gate G0`. If it fails, stop.
-2. Work in a branch named `governance/constitution-<date>`; do not edit on main.
+2. Work in a branch, never on main. Under the sdd driver the branch is `sdd/C-0` and is already checked out; otherwise name it `governance/constitution-<date>`. This is a project-level stage: there is no active feature, and a missing `.specify/feature.json` is expected.
 3. `.specify/memory/constitution.md` is human-owned and edits to it are blocked. Read it as the current version. Wherever the core step below says to write the constitution, write the full new text to `governance/packs/constitution/constitution.draft.md` instead.
 
 If any check fails: stop, write a stop note using G01, and do not run the core step.

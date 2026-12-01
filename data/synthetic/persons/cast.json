@@ -1,0 +1,29 @@
+[
+  {
+    "personId": "PERSON-001",
+    "inventedName": "Mara Linton",
+    "position": "Senior Policy Officer",
+    "scope": "stakeholder:policy",
+    "sensitivity": "general",
+    "actingRole": false,
+    "voiceProfile": { "readingLevel": "plain", "length": "medium", "habits": ["concise"] }
+  },
+  {
+    "personId": "PERSON-002",
+    "inventedName": "Alex Rowan",
+    "position": "a/g Engagement Lead",
+    "scope": "stakeholder:engagement",
+    "sensitivity": "general",
+    "actingRole": true,
+    "voiceProfile": { "readingLevel": "plain", "length": "short", "habits": ["direct"] }
+  },
+  {
+    "personId": "PERSON-003",
+    "inventedName": "Nora Vale",
+    "position": "Senior Director",
+    "scope": "stakeholder:network",
+    "sensitivity": "sensitive",
+    "actingRole": false,
+    "voiceProfile": { "readingLevel": "plain", "length": "long", "habits": ["formal"] }
+  }
+]

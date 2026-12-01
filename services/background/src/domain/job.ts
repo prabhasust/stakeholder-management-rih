@@ -1,0 +1,99 @@
+// The words the background service uses, and the Job interface every business feature implements.
+// Spelled as in specs/012-background-service-and-scheduled/data-model.md and the job-control contract.
+// Domain code: no HTTP, connector or vendor import (BE-03, BE-04).
+
+export type StartedBy = "schedule" | "manual" | "recovery" | "send-back";
+export type RunOutcome = "running" | "succeeded" | "partial" | "failed" | "interrupted" | "refused" | "skipped-overlap";
+export type ItemState = "pending" | "in-progress" | "done" | "held-aside" | "discarded";
+
+/** The shared connector error categories (CF-08), spelled the same way as connectors/shared. */
+export type FailureCategory =
+  | "unauthorised" | "forbidden" | "not_found" | "conflict" | "throttled"
+  | "unavailable" | "timeout" | "bad_data" | "duplicate";
+
+export type TriggerRule = "simulation" | "client";
+export type CallerKind = "scenario-engine" | "test-runner" | "hub-administrator" | "hub-user" | "ust-support" | "unauthenticated";
+export type VerifierKind = "mock-token" | "real";
+export type TriggerRefusalReason = "unauthenticated" | "caller-kind-not-allowed" | "not-hub-administrator";
+export type DiscardReasonCategory =
+  | "duplicate-of-another-item" | "source-record-withdrawn" | "source-data-unusable" | "no-longer-needed" | "other";
+export type DataClass = "public" | "general" | "general-personal" | "opinion" | "sensitive" | "restricted" | "security";
+export type Sensitivity = "general" | "sensitive" | "restricted";
+
+export type AuditAction =
+  | "job.manual-trigger.used" | "job.manual-trigger.refused"
+  | "held-aside.send-back" | "held-aside.discard" | "held-aside.action-refused"
+  | "held-aside.content-read" | "held-aside.content-refused";
+
+export interface Schedule {
+  /** First scheduled time, ISO 8601 with zone. */
+  anchor: string;
+  /** Minutes between scheduled times, 1 to 10080. */
+  everyMinutes: number;
+}
+
+export interface WorkItem {
+  /** `<jobId>:<itemKey>`; also the idempotency key (R-04, BE-13). */
+  itemRef: string;
+  jobId: string;
+  state: ItemState;
+  /** Carried unchanged through every state (DC-01, FR-005). */
+  scope: string;
+  sensitivity: Sensitivity;
+  dataClass: DataClass;
+  attempts: number;
+  lastFailureCategory?: FailureCategory;
+  /** Recorded once; a second delivery of the same itemRef returns it (FR-006). */
+  result?: unknown;
+  /** A copy of a source record. Synthetic and in memory only in F-012 (DEC-F012-02, P20). */
+  content?: Record<string, unknown>;
+  /** Set when the item is held aside. */
+  heldAsideAt?: string;
+  heldAsideRunId?: string;
+  discarded?: boolean;
+}
+
+/** The result of handling one item, as the job reports it to the runner. */
+export type ItemOutcome =
+  | { status: "done"; result: unknown; retries: number; omittedFieldNames: string[]; refusedRecipientCount: number }
+  | { status: "failed"; category: FailureCategory; retries: number; omittedFieldNames: string[]; refusedRecipientCount: number }
+  /** The circuit of a connector is open: the item waits and nothing is dropped. */
+  | { status: "waiting"; retries: number; omittedFieldNames: string[]; refusedRecipientCount: number };
+
+export interface JobRunContext {
+  /** One request identifier for the whole run, sent on every connector call (FR-004, BE-19). */
+  requestIdentifier: string;
+  triggeringEventTime?: string;
+}
+
+export interface Job {
+  jobId: string;
+  schedule: Schedule;
+  /** `CON-…` ids the job may call; each is checked against FR-003 at start-up. */
+  connectors: string[];
+  /** Only connectors whose catalogue row says the service acts (FR-003). */
+  identityByConnector: Record<string, "service">;
+  /** The items this job has to handle when it runs. */
+  collectItems(context: JobRunContext): Promise<WorkItem[]>;
+  /** Handles one item. Must be safe to repeat: the runner sends the same item again after a failure. */
+  handleItem(item: WorkItem, context: JobRunContext): Promise<ItemOutcome>;
+  /** True when this job accepts `triggeringEventTime` (the synthetic test job only in F-012). */
+  acceptsTriggeringEventTime?: boolean;
+}
+
+/** What the catalogue says about who a connector acts as, passed in at start-up. */
+export type ActsAsLookup = (connectorId: string) => string | undefined;
+
+/** Returns an explicit refusal for each connector a job may not use with the service identity (FR-003). */
+export function findIdentityProblems(job: Job, actsAs: ActsAsLookup): string[] {
+  const problems: string[] = [];
+  for (const connectorId of job.connectors) {
+    const catalogueRow = actsAs(connectorId);
+    if (catalogueRow === undefined) {
+      problems.push(`${connectorId} is not in the catalogue`);
+    } else if (!catalogueRow.startsWith("service") || job.identityByConnector[connectorId] !== "service") {
+      problems.push(`${connectorId} cannot be used with the service identity (catalogue: ${catalogueRow})`);
+    }
+  }
+  return problems;
+}

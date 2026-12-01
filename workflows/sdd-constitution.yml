@@ -27,8 +27,13 @@ steps:
     type: prompt
     integration: "{{ inputs.integration }}"
     prompt: >-
-      Follow prompts/roadmap.md in CREATE mode.
+      Follow prompts/roadmap.md (in the repository root, not under governance/) in CREATE mode.
       Phases and the features planned for each: {{ inputs.roadmap_seed }}
+
+  - id: review-constitution
+    type: prompt
+    integration: "{{ inputs.integration }}"
+    prompt: "Independent review for the constitution gate. Follow prompts/independent-review.md (in the repository root, not under governance/)."
 
   - id: gate-constitution
     type: shell

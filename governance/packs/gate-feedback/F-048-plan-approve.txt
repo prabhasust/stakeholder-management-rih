@@ -1,0 +1,1 @@
+Approved, including the spec edits listed in checklists/spec-changes.md. DEC-18: the default list age is 365 days. OPEN-02 is done on the base branch: WVR-002 names F-048. Carry to tasks: static-content tasks come after the feature branch takes the base branch; tasks for TS-23 and TS-24; the note that the seed tasks of F-004 need this feature merged first.

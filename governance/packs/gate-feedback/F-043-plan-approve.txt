@@ -1,0 +1,1 @@
+Approved, including the 33 spec edits listed in checklists/spec-changes.md. CHK009 and CHK038 stay open by decision and do not stop implement. Carry to tasks: write 24 of 28 wherever 24 attempts appears; a read-door pass is proven against the test-only reader until F-008 adds the door and request identifier to access.denied events.

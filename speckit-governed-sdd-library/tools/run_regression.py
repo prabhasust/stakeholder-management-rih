@@ -189,7 +189,8 @@ def _unresolved_paths(repo):
     created_later = ("governance/baseline/", "governance/approvals/", "governance/packs/", "governance/handoffs/",
                      "governance/stops/", "governance/defects/", "governance/evals/results", "governance/prompts/reviews/E",
                      "/NAME/", "<", "G#", "governance/scripts/check_gate.py.", ".github/workflows/sdd-gates.yml.",
-                     ".claude/settings.local.json")   # a developer's own file; named only in a hook test
+                     ".claude/settings.local.json",
+                     "governance/decisions/single-approver-waiver.yaml")   # written by a person, only on a one-person project   # a developer's own file; named only in a hook test
     missing = sorted(path for path in cited
                      if not os.path.exists(os.path.join(repo, path)) and not any(mark in path for mark in created_later))
     return missing
@@ -258,6 +259,30 @@ def check_gates_end_to_end(py, repo, specs):
     record(group, "G2 fails before the spec is approved", run(gate + ["--feature", "001", "--gate", "G2"], cwd=repo)[0] == 1)
     approve("G2", feature, [f"specs/{feature}/spec.md"])
     record(group, "G2 passes once a person approves the spec", run(gate + ["--feature", "001", "--gate", "G2"], cwd=repo)[0] == 0)
+
+    # --- the driver calls a feature F-001; Spec Kit calls it 001. Both must find the same record.
+    record(group, "Traceability check accepts the driver's feature id (F-001)",
+           "No specs folder" not in run(trace + ["--feature", "F-001", "--stage", "tasks"], cwd=repo)[1])
+    record(group, "Gate check accepts the driver's feature id (F-001)", run(gate + ["--feature", "F-001", "--gate", "G2"], cwd=repo)[0] == 0)
+
+    # --- the agent runs this check with whatever python3 it finds, which may have no PyYAML
+    bare = [sys.executable, "-S", "-c",
+            "import sys; sys.modules['yaml'] = None; sys.argv = ['check_gate.py'] + sys.argv[1:]; "
+            "exec(open('governance/scripts/check_gate.py').read())"]
+    record(group, "Gate check passes without PyYAML", run(bare + ["--feature", "001", "--gate", "G2"], cwd=repo)[0] == 0)
+    record(group, "Gate check still fails a missing record without PyYAML", run(bare + ["--feature", "001", "--gate", "G3"], cwd=repo)[0] == 1)
+
+    # --- one person in every role: only a current waiver lets the author approve their own work
+    own_work = gate + ["--feature", "001", "--gate", "G2", "--pr-author", "jane-architect"]
+    waiver = os.path.join(repo, "governance/decisions/single-approver-waiver.yaml")
+    record(group, "The author of a pull request cannot approve it", run(own_work, cwd=repo)[0] == 1)
+    open(waiver, "w").write('id: WVR-001\napprover_github: "jane-architect"\nexpires: "2999-12-31"\n')
+    record(group, "A current single-approver waiver allows it", run(own_work, cwd=repo)[0] == 0)
+    open(waiver, "w").write('id: WVR-001\napprover_github: "jane-architect"\nexpires: "2020-01-01"\n')
+    record(group, "An expired waiver does not", run(own_work, cwd=repo)[0] == 1)
+    open(waiver, "w").write('id: WVR-001\napprover_github: "someone-else"\nexpires: "2999-12-31"\n')
+    record(group, "A waiver for another person does not", run(own_work, cwd=repo)[0] == 1)
+    os.remove(waiver)
 
     with open(os.path.join(folder, "spec.md"), "a") as handle:
         handle.write("- FS-CAP-02 Scope added after approval\n")

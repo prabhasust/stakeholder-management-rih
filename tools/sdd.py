@@ -310,8 +310,42 @@ def agent_env() -> dict:
 def child_env(fid, s) -> dict:
     env = {**os.environ, **agent_env()}
     env.update(SDD_HOME=str(ROOT), SDD_BASE_REF=s.get("base_ref", ""), SDD_FEATURE_ID=fid)
+    try:
+        env["SDD_BASE_BRANCH"] = base_branch()   # the branch this run will be merged into; not always `main`
+    except RuntimeError:
+        pass
     env.pop("VIRTUAL_ENV", None)
+    # A trial: the features named in SDD_TRIAL_FEATURES use the extra entries in SDD_TRIAL_STAGE_MODELS
+    # on top of the normal table (a later entry for the same stage wins). Other features are unchanged.
+    if env.get("SDD_TRIAL_STAGE_MODELS") and fid in csv_list(env.get("SDD_TRIAL_FEATURES", "")):
+        env["SDD_STAGE_MODELS"] = ",".join(filter(None, [env.get("SDD_STAGE_MODELS", ""), env["SDD_TRIAL_STAGE_MODELS"]]))
+    if env.get("SDD_STAGE_MODELS"):
+        # A model and effort per stage is set (agent.env). Spec Kit then runs our wrapper, which adds
+        # them and hands over to the real agent. Only the Claude Code integration is wired this way.
+        env.setdefault("SDD_AGENT_EXECUTABLE", env.get("SPECKIT_INTEGRATION_CLAUDE_EXECUTABLE", "") or "")
+        if not env["SDD_AGENT_EXECUTABLE"]:
+            env.pop("SDD_AGENT_EXECUTABLE")
+        env["SPECKIT_INTEGRATION_CLAUDE_EXECUTABLE"] = str(ROOT / "tools" / "agent_stage.py")
+    # agent.env may name stages that lower-risk features do not run (SDD_SKIP_STAGES) and the risk
+    # levels that counts for (SDD_SKIP_FOR_RISK). The wrapper skips a stage only when the variable
+    # reaches it, so it is removed here for every feature whose risk is not on the list.
+    if env.get("SDD_SKIP_STAGES") and feature_risk(fid) not in csv_list(env.get("SDD_SKIP_FOR_RISK", "")):
+        env.pop("SDD_SKIP_STAGES")
     return env
+
+
+def csv_list(text: str) -> list:
+    return [item.strip() for item in text.split(",") if item.strip()]
+
+
+def feature_risk(fid) -> str:
+    """The risk level of a feature in the backlog; empty for the constitution and replanning runs."""
+    if is_pseudo(fid):
+        return ""
+    try:
+        return load_manifest()[1].get(fid, {}).get("risk", "")
+    except (Exception, SystemExit):
+        return ""      # if the backlog cannot be read, skip nothing
 
 
 # --------------------------------------------------------------------------- review packs
@@ -392,6 +426,12 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
                 blocking.append(f"the constitution was edited directly; in a governed repository the agent must write {governed.DRAFT} instead")
             const_text = governed.draft_text(wt) or const_text
             const_changed = governed.draft_differs(wt)
+            if gate == "replan" and const_changed and not changed(wt, base, governed.DRAFT):
+                # The draft differs from the constitution in force, but this run did not touch it.
+                # That is not a proposal; applying it would overwrite the approved constitution.
+                const_changed = False
+                out += ["> The constitution draft file differs from the constitution in force, but this run did not",
+                        "> change it, so it is NOT treated as a proposed amendment and will not be applied.", ""]
         if gate == "constitution":
             if not const_text or PLACEHOLDER.search(const_text):
                 blocking.append("constitution is missing or still has unfilled template placeholders")
@@ -436,6 +476,10 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
             elif gate == "plan":
                 if not plan:
                     blocking.append("plan.md is missing")
+                if governed.enabled(wt) and governed.spec_changed_since_approval(wt, fd):
+                    blocking.append("spec.md changed after you approved it; approving this gate re-approves the spec as it now stands")
+                    out += ["## spec.md changed since the spec gate", "",
+                            *governed.spec_changes(SDD / "approvals" / fid / "spec.approved.md", fd), ""]
                 if MARK.search(plan):
                     blocking.append("open [NEEDS CLARIFICATION] marker(s) in plan.md")
                 n = checklist_open(fd)
@@ -453,6 +497,15 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
                     blocking.append("analysis.md missing (analyze step produced no report)")
                 elif critical_count(analysis):
                     blocking.append(f"{critical_count(analysis)} CRITICAL finding(s) in analysis.md")
+                if governed.enabled(wt):
+                    # Tell the approver which earlier documents the tasks stage changed: approving re-approves them.
+                    for earlier, label in (("G2", "spec"), ("G3", "plan")):
+                        changed_files = governed.stale_artifacts(wt, earlier, fd)
+                        if changed_files:
+                            blocking.append(f"{len(changed_files)} approved {label} document(s) changed since you approved them; "
+                                            "approving this gate re-approves them as they now stand")
+                            out += [f"## Approved {label} documents changed since their gate", "",
+                                    *[f"- `{path}`" for path in changed_files], ""]
                 out += [f"## Tasks: {total} defined", ""]
             elif gate == "convergence":
                 done, total = task_counts(tasks)
@@ -461,6 +514,15 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
                 out += ["Approving re-records gate G4 for the changed tasks.md; one more implement round then runs.", "",
                         "## Tasks appended by converge", "```", *added.splitlines()[:60], "```", ""]
             elif gate == "pr":
+                if governed.enabled(wt):
+                    for earlier, label in (("G2", "spec"), ("G3", "plan"), ("G4", "tasks")):
+                        changed_files = governed.stale_artifacts(wt, earlier, fd)
+                        if changed_files:
+                            blocking.append(f"{len(changed_files)} approved {label} document(s) changed during implementation; "
+                                            "approving this gate re-approves them")
+                            out += [f"## Approved {label} documents changed since {earlier}", *[f"- `{p}`" for p in changed_files], ""]
+                            if earlier == "G4":
+                                out += governed.task_changes(SDD / "approvals" / fid / "tasks.approved.md", fd) + [""]
                 done, total = task_counts(tasks)
                 rounds = len(re.findall(r"^##\s+Phase\s+\d+:\s+Convergence", tasks, re.M | re.I))
                 if total == 0 or done < total:
@@ -474,6 +536,11 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
                     *read(wt / ".sdd-verify" / "verify.log").splitlines()[-25:], "```", "",
                     "## Changes since base", "```", git("diff", "--stat", base, cwd=wt, check=False) or "(none tracked)",
                     git("status", "--short", cwd=wt, check=False), "```", ""]
+
+    if governed.enabled(wt):   # what the independent reviewer found goes in front of the approver
+        lines, found = governed.review_summary(gate, wt, feature_dir(wt, s.get("number")))
+        out += lines
+        blocking += found
 
     out.append("## Blocking checks" if blocking else "## Blocking checks: none")
     out += [f"- {b}" for b in blocking]
@@ -537,6 +604,34 @@ def cmd_finish(a) -> int:
     return 0
 
 
+EXPECTED = {"specify": "spec.md", "plan": "plan.md", "tasks": "tasks.md"}
+
+
+def cmd_expect(a) -> int:
+    """Fail the run when an agent stage finished without writing its file. An agent that stops
+    itself (a failed gate check, a missing input) still exits cleanly, so the engine cannot tell."""
+    wt = Path.cwd()
+    fd = feature_dir(wt, load_state(a.id).get("number"))
+    name = EXPECTED[a.stage]
+    if fd and read(fd / name).strip():
+        print(f"{a.stage}: {name} written")
+        return 0
+    lines = [f"STAGE PRODUCED NOTHING: /speckit.{a.stage} finished without writing {name}."]
+    notes = sorted((wt / "governance" / "stops").glob("*.md"), key=lambda p: p.stat().st_mtime)
+    if notes:
+        lines.append(f"The agent left a stop note, {notes[-1].relative_to(wt)}:")
+        lines += ["  " + line for line in read(notes[-1]).splitlines()[:25]]
+    lines.append(f"Fix the cause, then: sdd retry {a.id}")
+    print("\n".join(lines))
+    # The engine keeps a shell step's output in its own run state, so also put it where people look.
+    log = SDD / "logs" / f"{a.id}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with open(log, "a") as handle:
+        handle.write("\n" + "\n".join(lines) + "\n")
+    audit("stage_produced_nothing", a.id, stage=a.stage)
+    return 1
+
+
 def cmd_open_tasks(a) -> int:
     """Exit 0 when every task is ticked (converged), 1 when work remains. Loop condition for build."""
     s = load_state(a.id)
@@ -580,6 +675,11 @@ def start_one(fid: str, defaults: dict, feats: dict) -> str:
     status, detail = status_of(fid, f)
     if status != "ready":
         return f"{fid}: skipped ({status} {detail})".strip()
+    if governed.enabled(ROOT):
+        problem = governed.preflight_problem(ROOT, child_env(fid, {}))
+        if problem:
+            return (f"{fid}: NOT started. The gate check that every governed command runs first fails "
+                    f"in the agent's environment:\n{problem}")
     flat = lambda t: " ".join(str(t or "").split())
     # A governed repository uses the variant with a human gate on tasks that converge appends.
     launch(fid, "sdd-feature-governed.yml" if governed.enabled(ROOT) else "sdd-feature.yml", {
@@ -786,6 +886,8 @@ def cmd_constitution(a) -> int:
             die("this repository is governed: the baseline (gate G0) must be approved and committed before the "
                 "constitution.\n" + problem)
     prompt = (
+        "Work only inside the current folder, using relative paths: it is a complete checkout, and the "
+        "main checkout above it is out of bounds.\n"
         "Create the project constitution.\n"
         f"MISSION (why this project exists):\n{proj.get('mission', '').strip()}\n\n"
         f"TECH STACK (for the engineering team):\n{proj.get('tech_stack', '').strip()}\n\n"
@@ -840,6 +942,12 @@ def cmd_wave_check(a) -> int:
     return 0
 
 
+def reviewer() -> str | None:
+    """Who is deciding at an interactive prompt. In a governed repository the approval record needs a
+    GitHub login, which comes from --by or SDD_APPROVER_GITHUB, never from the machine's user name."""
+    return None if governed.enabled(ROOT) else os.environ.get("USER", "reviewer")
+
+
 def awaiting_gate(fid) -> str:
     st, gate = status_of(fid, fdef(fid))
     if st != "awaiting":
@@ -865,10 +973,10 @@ def cmd_review(a) -> int:
                 print("Not approved. Re-run and choose [r]eject to send feedback.")
                 return 0
             allow = True
-        a.gate, a.by, a.comment, a.allow_open = gate, os.environ.get("USER", "reviewer"), None, allow
+        a.gate, a.by, a.comment, a.allow_open = gate, reviewer(), None, allow
         return cmd_approve(a)
     if ans.startswith("r"):
-        a.gate, a.by = gate, os.environ.get("USER", "reviewer")
+        a.gate, a.by = gate, reviewer()
         a.message = input("feedback for the agent > ").strip()
         return cmd_reject(a)
     return 0
@@ -888,15 +996,27 @@ def cmd_approve(a) -> int:
             f"`sdd reject {a.id} spec -m ...`, or accept them explicitly with --allow-open.")
     s = load_state(a.id)
     wt = Path(s.get("worktree", ""))
+    if governed.enabled(wt) and gate in governed.REVIEWED_GATES and not getattr(a, "accept_blocking", False):
+        blocking = build_pack(a.id, gate, wt, s)[1]
+        if blocking and not (sys.stdin.isatty() and input(
+                "Blocking checks:\n  " + "\n  ".join(blocking) + "\nApprove anyway? [y/N] ").strip().lower().startswith("y")):
+            die(f"not approved: {len(blocking)} blocking check(s) remain:\n  " + "\n  ".join(blocking) +
+                f"\nReject with feedback (sdd reject {a.id} {gate} -m ...), or approve deliberately with --accept-blocking.")
     if governed.enabled(wt):
+        proposed_here = gate != "replan" or changed(wt, s.get("base_ref") or "HEAD", governed.DRAFT)
         try:
             record = governed.record_approval(gate, wt, feature_dir(wt, s.get("number")), a.by, getattr(a, "name", None),
-                                              getattr(a, "role", None), a.comment or "")
+                                              getattr(a, "role", None), a.comment or "") if proposed_here else None
         except governed.Problem as e:
             die(str(e))
         if record:
             print(f"recorded {record.relative_to(wt)} (bound to the approved files by SHA-256)")
             audit("library_record", a.id, gate=gate, record=str(record.relative_to(wt)))
+        fd = feature_dir(wt, s.get("number"))
+        if gate in ("spec", "tasks") and fd:   # keep what was approved, so a later change can be shown as a diff
+            kept = SDD / "approvals" / a.id / f"{gate}.approved.md"
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            kept.write_text(read(fd / f"{gate}.md"))
         a.by = a.by or os.environ.get("SDD_APPROVER_GITHUB")
     jwrite(SDD / "approvals" / a.id / f"{gate}.json",
            {"decision": "approved", "by": a.by or os.environ.get("USER", "reviewer"), "at": now(),
@@ -1007,6 +1127,62 @@ def cmd_retry(a) -> int:
     for m in reconcile():
         print(m)
     print(f"{a.id}: {' '.join(status_of(a.id, fdef(a.id))).strip()}")
+    return 0
+
+
+def cmd_reset(a) -> int:
+    """Throw away a run that has not been merged (its worktree, branch, decisions and review packs)
+    so that it can be started again from nothing."""
+    import shutil
+    load_manifest()
+    s = load_state(a.id)
+    if not s:
+        die(f"{a.id} has no run to reset")
+    built = [k for k in _CTX["feats"] if load_state(k).get("merged")]
+    redo_constitution = a.id == CONST_ID and not built
+    if (s.get("merged") or s.get("closed")) and not redo_constitution:
+        die(f"{a.id} is already merged; it cannot be reset")
+    if redo_constitution and s.get("closed"):
+        print("The constitution will be drafted again. Files already merged stay as they are until you approve the new draft.")
+    if s.get("worktree"):
+        git("worktree", "remove", "--force", s["worktree"], check=False)
+    git("branch", "-D", f"sdd/{a.id}", check=False)
+    state_path(a.id).unlink(missing_ok=True)
+    for folder in (SDD / "approvals" / a.id, SDD / "review" / a.id):
+        shutil.rmtree(folder, ignore_errors=True)
+    audit("reset", a.id)
+    print(f"{a.id}: run discarded. Start it again with `sdd start {a.id}`.")
+    return 0
+
+
+REBIND = {"spec": "G2", "plan": "G3", "tasks": "G4"}
+
+
+def cmd_rebind(a) -> int:
+    """Governed repository: re-approve an earlier gate for files that changed after you approved it,
+    without re-running the stage. Shows what changed and asks first."""
+    load_manifest()
+    s = load_state(a.id)
+    wt = Path(s.get("worktree", ""))
+    if not governed.enabled(wt):
+        die("rebind is only for a governed repository")
+    fd = feature_dir(wt, s.get("number"))
+    gate = REBIND[a.gate]
+    stale = governed.stale_artifacts(wt, gate, fd)
+    if not stale:
+        print(f"{a.id}: {gate} is not stale; nothing to do")
+        return 0
+    print(f"{a.id}: these files changed after you approved the {a.gate} gate ({gate}):")
+    for path in stale:
+        print(f"  {path}")
+    if not a.yes and not (sys.stdin.isatty() and input("Re-approve them as they now stand? [y/N] ").strip().lower().startswith("y")):
+        die("not re-approved")
+    try:
+        record = governed.rebind(wt, gate, fd, a.by, getattr(a, "name", None), a.comment or "Re-approved after a later stage changed these files.")
+    except governed.Problem as e:
+        die(str(e))
+    audit("rebind", a.id, gate=a.gate, files=stale)
+    print(f"recorded {record.relative_to(wt)}")
     return 0
 
 
@@ -1269,6 +1445,8 @@ def main() -> int:
     p.add_argument("--role", help="your role, for the approval record (default: the role the gate expects)")
     p.add_argument("-m", "--comment")
     p.add_argument("--allow-open", action="store_true", help="accept open clarification markers")
+    p.add_argument("--accept-blocking", action="store_true",
+                   help="governed repository: approve although the review pack lists blocking checks")
     p = add("reject", cmd_reject, "reject a pending gate with feedback for the agent")
     p.add_argument("id"); p.add_argument("gate", nargs="?")
     p.add_argument("--by"); p.add_argument("-m", "--message", required=True)
@@ -1278,6 +1456,14 @@ def main() -> int:
     p.add_argument("--loop", type=int, metavar="SECONDS", help="keep polling")
     p = add("retry", cmd_retry, "resume a run that failed at a normal step")
     p.add_argument("id")
+    p = add("rebind", cmd_rebind, "governed: re-approve an earlier gate for files that changed after approval")
+    p.add_argument("id"); p.add_argument("gate", choices=sorted(REBIND))
+    p.add_argument("--by"); p.add_argument("--name"); p.add_argument("-m", "--comment")
+    p.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    p = add("reset", cmd_reset, "discard a run that has not been merged, so it can start again")
+    p.add_argument("id")
+    p = add("expect", cmd_expect, "[workflow] fail the run if an agent stage wrote nothing")
+    p.add_argument("id"); p.add_argument("stage", choices=sorted(EXPECTED))
     p = add("merge", cmd_merge, "merge a finished feature into base, then start replanning (step 3)")
     p.add_argument("id")
     p = add("mark-merged", lambda a: mark_merged(a.id), "record a feature as merged (PR flow), then replan")

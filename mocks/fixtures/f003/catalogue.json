@@ -1,0 +1,6 @@
+{
+  "marker": "SIMULATED DATA",
+  "packName": "srih-f003-synthetic-pack",
+  "seedDirectory": "data/synthetic/seeds",
+  "excludedTargets": ["SYS-011", "SYS-012"]
+}

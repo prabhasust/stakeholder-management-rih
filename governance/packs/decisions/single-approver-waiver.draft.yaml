@@ -1,0 +1,28 @@
+# Waiver WVR-001: one person in every role. DRAFT prepared by the assistant for review.
+# It takes effect only when a person copies it to governance/decisions/single-approver-waiver.yaml
+# (the apply script does that). check_gate.py reads `approver_github` and `expires`.
+id: WVR-001
+rule_waived: >-
+  Governance charter, decision rights: "Two roles on one gate means two different people",
+  and the gate check rule that the author of a pull request cannot approve the gates in it.
+why_it_cannot_be_met: >-
+  The project has one person, who acts as product owner, tech lead, architect, security lead
+  and code owner. There is nobody else to approve.
+risk_and_who_carries_it: >-
+  A mistake by the one approver is not caught by a second person. The approver carries this risk.
+compensating_controls:
+  - An independent review agent, which did not build the work, reviews each stage before approval.
+    Its findings and its count of blocking findings appear in every gate pack.
+  - Every approval is bound to the exact files by SHA-256; a later edit makes the approval stale.
+  - No gate is auto-approved. Agents cannot record a gate decision or edit human-owned files.
+  - Every decision is kept in the audit trail (.sdd/audit.jsonl) and in governance/approvals/.
+not_covered:
+  - Gate G7 (release). A client release needs the client representative's approval.
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+approved_on: "2026-11-30"
+expires: "2027-03-31"
+exit_plan: >-
+  Ends when a second person joins the project or on the expiry date, whichever is first.
+  Then delete this file and turn the GitHub review rules back on (rulesets checklist).
+  To extend it, change `expires` in a reviewed commit and say why in the decision log.

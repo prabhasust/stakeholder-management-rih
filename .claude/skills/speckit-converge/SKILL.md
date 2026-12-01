@@ -4,13 +4,17 @@ description: 'Governed converge: G4 check, core step, G6 pack, stop.'
 compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: github-spec-kit
-  source: governed-sdd:.composed/speckit.converge.md
+  source: preset:governed-sdd
+user-invocable: true
+disable-model-invocation: false
 ---
+
+# Speckit Converge Skill
 
 <!-- id: C-converge | version: 2.7.0 | owner: tech-lead | stage: converge | status: draft -->
 ## Governance — before the core step
 Act in role **B09** (see `governance/prompts/` or `.github/agents/`). Follow A1, A4, A6.
-1. Confirm G4 is valid: `python3 governance/scripts/check_gate.py --feature <NNN> --gate G4`. If not, stop.
+1. Check G4: `python3 governance/scripts/check_gate.py --feature <NNN> --gate G4`. If the check fails only because G3 is STALE for plan documents that the approved tasks told the implementer to update, or because G4 is STALE after the implementer changed `tasks.md`, that is expected at this stage: list those files in your report and carry on with the convergence assessment. A person re-approves them at the code gate. For any other failure, stop.
 2. Confirm all G5 PRs for the feature are merged by humans.
 
 If any check fails: stop, write a stop note using G01, and do not run the core step.
@@ -35,6 +39,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 - For each remaining hook, do **not** attempt to interpret or evaluate hook `condition` expressions:
   - If the hook has no `condition` field, or it is null/empty, treat the hook as executable
   - If the hook defines a non-empty `condition`, skip the hook and leave condition evaluation to the HookExecutor implementation
+- When constructing slash commands from hook command names, replace dots (`.`) with hyphens (`-`). For example, `speckit.git.commit` → `/speckit-git-commit`.
 - For each executable hook, output the following based on its `optional` flag:
   - **Optional hook** (`optional: true`):
 
@@ -255,6 +260,7 @@ After producing the result, check if `.specify/extensions.yml` exists in the pro
   - If the hook defines a non-empty `condition`, skip the hook and leave condition evaluation to the HookExecutor implementation
 - Report the convergence outcome (`converged` or `tasks_appended`) in-session before listing
   any hooks, so users can decide whether to run optional follow-up commands.
+- When constructing slash commands from hook command names, replace dots (`.`) with hyphens (`-`). For example, `speckit.git.commit` → `/speckit-git-commit`.
 - For each executable hook, output the following based on its `optional` flag:
   - **Optional hook** (`optional: true`):
 

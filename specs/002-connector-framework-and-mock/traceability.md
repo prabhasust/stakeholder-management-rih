@@ -1,0 +1,70 @@
+# Traceability — 002-connector-framework-and-mock (stage: implement)
+
+| ID | Tasks | Tests |
+|---|---|---|
+| FR-001 | T002, T004, T006, T011, T012, T019, T033, T081, T082, T083, T084, T086, T087, T089 | 2 |
+| FR-002 | T002, T020, T021, T022, T023, T025, T026, T027, T028, T031, T032, T079, T082, T084 | 3 |
+| FR-003 | T007, T011, T033 | 1 |
+| FR-004 | T008, T014, T028, T029 | 3 |
+| FR-005 | T007, T013, T024, T030, T073, T082 | 5 |
+| FR-006 | T009, T015, T035, T036, T037, T038, T039, T040, T041, T082, T084, T088 | 3 |
+| FR-007 | T003, T004, T005, T042, T043, T044, T049, T058, T069, T083, T084, T085, T089 | 3 |
+| FR-008 | T003, T016, T017, T018, T046, T050, T051, T053, T055, T062, T071, T074, T084 | 2 |
+| FR-009 | T023, T031, T047, T055, T056, T063, T064, T065, T066, T067, T082, T083, T084, T085, T089 | 1 |
+| FR-010 | T045, T052, T070, T074, T082, T084 | 2 |
+| FR-011 | T010, T016, T048, T050, T054, T057 | 2 |
+| FR-012 | T001, T059, T060, T068, T069, T072, T080, T083, T084, T085, T089 | 1 |
+| FR-013 | T034, T061, T070, T075, T081, T084, T088 | 3 |
+| FR-014 | T041, T048, T054, T076 | 1 |
+| FR-015 | T017, T042, T047, T048, T054, T058, T076, T082, T084 | 2 |
+| FR-016 | T028, T032, T041, T079 | 4 |
+| FR-017 | T061, T077 | 3 |
+| FR-018 | T036, T039, T086 | 3 |
+| NFR-ARC-02 | T077 | 1 |
+| NFR-INT-03 | T021 | 1 |
+| NFR-INT-05 | T035 | 1 |
+| NFR-INT-08 | T029 | 1 |
+| NFR-INT-09 | T068 | 1 |
+| NFR-INT-10 | T034, T078 | 3 |
+| NFR-INT-11 | T075, T077 | 2 |
+| NFR-INT-12 | T041 | 1 |
+| NFR-SEC-D03 | T048 | 1 |
+| SIM-CON-01 | T011 | 1 |
+| SIM-CON-02 | T028 | 1 |
+| SIM-CON-04 | T019 | 1 |
+| SIM-CON-05 | T020 | 1 |
+| SIM-CON-06 | T012 | 1 |
+| SIM-CON-08 | T023 | 1 |
+| SIM-CON-09 | T038 | 1 |
+| SIM-CON-10 | T033 | 1 |
+| SIM-MCK-01 | T042, T062 | 2 |
+| SIM-MCK-02 | T061 | 1 |
+| SIM-MCK-03 | T059 | 1 |
+| SIM-MCK-04 | T045 | 1 |
+| SIM-MCK-05 | T063, T064, T065, T066, T067 | 1 |
+| SIM-MCK-06 | T050, T062 | 1 |
+| SIM-MCK-07 | T041, T054 | 1 |
+| SIM-MCK-08 | T035 | 1 |
+| SIM-MCK-09 | T041, T082 | 1 |
+| SIM-MCK-10 | T029 | 1 |
+| SIM-MCK-12 | T030, T082 | 1 |
+| SIM-MCK-13 | T075, T082 | 1 |
+| SIM-MCK-14 | T068 | 1 |
+| SIM-MCK-15 | T050, T062 | 1 |
+| SIM-MCK-16 | T054 | 2 |
+| SIM-MCK-17 | T042 | 1 |
+| SIM-MCK-18 | T045, T075 | 2 |
+| SIM-PRN-01 | T075 | 2 |
+| SIM-PRN-04 | T080 | 1 |
+| SIM-PRN-07 | T050 | 1 |
+| SIM-PRN-09 | T082 | 1 |
+| SIM-PRN-10 | T035 | 1 |
+| SIM-PRN-12 | T061 | 2 |
+| SIM-PRN-13 | T061, T075 | 1 |
+| SIM-TEN-08 | T068 | 1 |
+| SYN-SAF-09 | T074 | 2 |
+
+Requirements without tasks: none
+Tasks without trace IDs: none
+IDs in tasks not in spec: none
+Requirements without tests: none

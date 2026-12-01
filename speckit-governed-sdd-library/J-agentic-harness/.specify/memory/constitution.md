@@ -17,7 +17,7 @@ This document holds the rules that do not change from feature to feature. Each a
 
 - **P1 Spec first, traceable.** Every change traces from a baseline requirement to a spec, a task and a test, and to a regulatory obligation where one applies. *(GTE-SPEC-01, GTE-SPEC-02)*
 - **P2 Readable by the human pair.** Code is written so a developer who did not write it can explain it after one read: simple, named with glossary terms, commented with the why. Code the pair cannot explain is not done. *(code-readability-standard; GTE-READ-01)*
-- **P3 Simple first.** Build only what the approved spec asks for. Prefer a supported platform feature to custom code (NFR-MNT-02). No speculative features or layers.
+- **P3 Simple first.** Build only what the approved spec asks for. Prefer a supported platform feature to custom code. No speculative features or layers. *(NFR-MNT-02; the Simplicity check in the plan at G3, and the code review E06 at G5)*
 - **P4 Clear boundaries.** Every external system is reached through a connector behind an interface. The browser never holds a secret or an application-only permission. Each integration is decided with the direct / backend-for-frontend / connector matrix; a direct call is allowed only where NFR-INT-06 permits and the plan lists it. *(integration-architecture-standard; GTE-ARCH-01, GTE-ARCH-02, GTE-SEC-01)*
 - **P5 Contracts first.** Interfaces are defined as contract files before code (`specs/<feature>/contracts/` while a feature is open, `contracts/` once merged). Breaking changes need a new version and a change request. *(GTE-ARCH-03)*
 - **P6 Security by default.** Entra ID sign-in, least privilege, server-side authorisation on every request, no secrets in code, every Graph permission registered. *(security-standard; GTE-SEC-02 to GTE-SEC-04)*
@@ -31,9 +31,9 @@ This document holds the rules that do not change from feature to feature. Each a
 - **P14 Cost is a design input.** Every plan carries a three-year cost model, reuses licences already held, and caps AI spend. Agents never decide accounting or regulatory treatment. *(NFR-LIC-01 to 03; GTE-COST-01)*
 - **P15 Approved technology only.** Anything not on the technology radar needs an ADR approved at G3. *(GTE-ARCH-04)*
 - **P16 Client-neutral core.** Product behaviour is the same for every client; client specifics are settings (decision D9, NFR-ARC-10).
+- **P17 Documents as code.** Architecture documents, diagrams and decision records live in the repo, are reviewed like code and are updated in the same pull request as the change. *(Governance charter, Definition of Done; the plan review E02 at G3 and the code review E06 at G5)*
 - **P18 A real connector and a mock for every backend.** Each backend has one connector, the same code in simulated, sandbox and live mode, and a mock service to build and test against with no tenant. Mock code never ships. Agents work in simulated mode; a person runs sandbox; live is set only by a person, in a client environment, after certification. Evidence for access rules, AI behaviour and report security comes from real services, never from mocks. *(NFR-INT-05, 07, 09 to 12; GTE-INT-01 to 03)*
 - **P19 Nothing leaves on its own.** The hub sends nothing to a person or organisation outside the client unless a named user acts. *(NFR-INT-13; GTE-INT-04)*
-- **P17 Documents as code.** Architecture documents, diagrams and decision records live in the repo, are reviewed like code and are updated in the same pull request as the change.
 
 ---
 
@@ -97,7 +97,7 @@ This document holds the rules that do not change from feature to feature. Each a
 ### Article 9 — Observability and evaluation
 1. Every agent session leaves a trace: inputs used, tools called, files changed, checks run, outcome.
 2. Prompts, skills and harness files are tested before change using the eval cases, including attack tests. A test passes only when the tooling blocked the action, not when the agent said it refused.
-3. Quality, safety and cost measures are reviewed `<monthly>`. Agreed thresholds trigger a review.
+3. The tech lead reviews quality, safety and cost measures every month. Each measure's threshold and owner are recorded in the decision log (`governance/decisions/DECISIONS.md`) when first agreed; a breach triggers a review before the next gate.
 → Detail: `governance/harness/observability-evaluation.md`, `governance/evals/eval-cases.yaml`
 
 ---
