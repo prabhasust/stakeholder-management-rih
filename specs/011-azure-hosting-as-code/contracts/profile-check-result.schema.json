@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih/contracts/profile-check-result/1.0.0",
+  "title": "SRIH profile check result",
+  "description": "Printed by npm run check:profile with --json (F-011 FR-005). A value is present only for code region-not-australian; it is never present for secret-value, literal-in-reference-field or identifier-shaped-value (FR-007, FR-025).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["result", "profile", "reasons", "placeholders"],
+  "properties": {
+    "result": { "enum": ["accepted", "not-ready-to-deploy", "refused"] },
+    "profile": { "description": "File name only, no folder path.", "type": "string", "minLength": 1, "maxLength": 255 },
+    "reasons": {
+      "description": "Empty unless result is refused.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "field", "message"],
+        "properties": {
+          "code": {
+            "enum": [
+              "profile-unreadable", "field-unknown", "field-missing", "value-not-allowed",
+              "region-not-australian", "region-missing", "secret-value", "simulation-in-client-profile",
+              "synthetic-statement-missing", "client-statement-missing", "production-in-ust-internal",
+              "resource-name-shared", "budget-missing", "alert-recipient-missing", "posture-not-private",
+              "environment-type-missing", "literal-in-reference-field", "identifier-shaped-value",
+              "log-store-mismatch", "served-environment-unknown", "working-hours-not-allowed",
+              "environment-name-duplicate", "served-environment-duplicate", "hub-hours-not-covering"
+            ]
+          },
+          "field": { "description": "JSON pointer to the field, for example /environments/0/primaryRegion. For resource-name-shared and environment-name-duplicate, the first of the two fields; for hub-hours-not-covering, the mock hub working hours field.", "type": "string", "maxLength": 300 },
+          "otherField": { "description": "Only for resource-name-shared, environment-name-duplicate, served-environment-duplicate and hub-hours-not-covering: the second field (the repeated name, or the served environment's working hours).", "type": "string", "maxLength": 300 },
+          "message": { "description": "Plain-English reason. Never quotes a value unless value is present.", "type": "string", "minLength": 1, "maxLength": 300 },
+          "value": { "description": "Only for region-not-australian, and only when the value is 1 to 40 letters, digits or spaces.", "type": "string", "pattern": "^[A-Za-z0-9 ]{1,40}$" },
+          "allowed": { "description": "Only for region-not-australian and value-not-allowed: the allowed values.", "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 60 } }
+        }
+      }
+    },
+    "placeholders": {
+      "description": "Every placeholder field, listed for not-ready-to-deploy and for refused (FR-005).",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field", "text"],
+        "properties": {
+          "field": { "type": "string", "maxLength": 300 },
+          "text": { "type": "string", "pattern": "^<supply: [a-z0-9 ,.()-]{1,80}>$" }
+        }
+      }
+    }
+  }
+}
