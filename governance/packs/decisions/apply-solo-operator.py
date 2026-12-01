@@ -71,11 +71,11 @@ DRIVER_FOLDERS = ["workflows", "prompts"]
 # Which model and effort each stage runs on (read by tools/agent_stage.py). A stage that is not
 # named uses `default`. Change these before running if you want a different split.
 STAGE_MODELS = ",".join([
-    "default=claude-opus-5-5:high",        # constitution, specify, clarify, plan, checklist, analyze, converge, reviews
-    "tasks=claude-opus-5-5:medium",
-    "implement=claude-sonnet-5-5:high",
-    "fix=claude-sonnet-5-5:high",          # repairing a failed test run is implementation work
-    "revise:pr=claude-sonnet-5-5:high",    # so is applying your feedback at the code gate
+    "default=claude-opus-5-5:medium",      # constitution, specify, clarify, plan, checklist, analyze, converge, reviews
+    "tasks=claude-sonnet-5-5:medium",
+    "implement=claude-sonnet-5-5:medium",
+    "fix=claude-sonnet-5-5:medium",        # repairing a failed test run is implementation work
+    "revise:pr=claude-sonnet-5-5:medium",  # so is applying your feedback at the code gate
 ])
 AGENT_ENV = Path("agent.env")
 
