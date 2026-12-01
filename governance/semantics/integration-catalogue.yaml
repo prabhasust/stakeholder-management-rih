@@ -140,7 +140,7 @@ systems:
     purpose: "System of record for hub records"
     pattern: "bff + connector"
     acts_as: "signed-in user, so row and column security apply (MS-18)"
-    data_classes: ["general", "general-personal", "opinion", "sensitive", "restricted", "security"]
+    data_classes: ["public", "general", "general-personal", "opinion", "sensitive", "restricted", "security"]
     residency: "Australia geography (NFR-ARC-02)"
     mock: "SIM 5.16 records mock"
     sandbox: "Evo-Sim"
@@ -203,7 +203,7 @@ systems:
     purpose: "Reads audit events; reads and applies sensitivity and retention labels"
     pattern: "bff + connector"
     acts_as: "service"
-    data_classes: ["security"]
+    data_classes: ["general", "security"]
     residency: "<confirm tenant location; must be Australia>"
     mock: "SIM 5.16 audit and labels mock"
     sandbox: "Evo-Sim"
@@ -218,7 +218,7 @@ systems:
     purpose: "Receives hub security events and alerts"
     pattern: "bff + connector"
     acts_as: "service"
-    data_classes: ["security"]
+    data_classes: ["general", "security"]
     residency: "<client to confirm>"
     mock: "SIM 5.2"
     sandbox: "none"
