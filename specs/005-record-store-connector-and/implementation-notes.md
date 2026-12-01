@@ -34,3 +34,12 @@ None yet.
 ## How to read this change
 
 Written at T098.
+
+## Verification fix attempt (lint and test)
+
+- Lint **Observed** green: the one error in `tests/support/records-mock-client.ts` (`any`) already carries its `eslint-disable-next-line` comment with a reason; `npm run lint` passes.
+- `npm test` **Observed** still red: 9 files, 4 tests. Not fixed here, because it needs the unbuilt work, not a small change:
+  - 7 files fail on `Cannot find module` for `mocks/record-store/{server,description,access-rules}`, and `startLocalSuite` is missing from `scripts/start-local.ts`. These are tasks T031 to T036, which are not ticked. `mocks/record-store/` does not exist.
+  - `records-mock-start` (2 tests) needs the same mock started from `scripts/start-local.ts` (T036).
+  - `answer-key-isolation` (`roles` found in `data/synthetic/generated/pack.json`) and `record-store-boundary` ("expected 0 to be greater than 0", no files under `mocks/record-store`) are the open stop in `governance/stops/2026-12-01-005-seed-names-vs-isolation-test.md` and T031 to T036.
+- No test was deleted, skipped or weakened. Nothing committed.
