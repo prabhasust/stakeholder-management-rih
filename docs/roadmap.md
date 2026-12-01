@@ -9,7 +9,9 @@
 - [x] F-001 Repository skeleton and delivery pipeline: Establish the repository skeleton and delivery pipeline. Deliberately leaves runnable placeholders and the installed delivery workflow/branch protection for later hand-off.
 - [ ] Install and verify the delivery pipeline and branch protection (proposed): Apply the proposed CI workflow and required checks, then verify the branch rule as a person.
 - [x] F-002 Connector framework and mock framework: Provide the shared connector and mock frameworks. Deliberately leaves backend-specific connectors and mocks, live or sandbox certification, and a shared Australian mock host out of scope.
-- [ ] F-003 Synthetic data pack and seed loader: Provide the synthetic data pack and seed loader.
+- [x] F-003 Synthetic data pack and seed loader: Provide the synthetic data pack and seed loader. Deliberately leaves the Local pack scale, office-holder screening, the ACMA phone-range decision and the client showcase reviewer for later work.
+- [ ] Complete deferred Local pack scale and checks (proposed): Add the 10-organisation, 40-person, 150-interaction Local pack, source-volume reconciliation and real office-holder screening.
+- [ ] Record synthetic-backend processing locations (proposed): Resolve the 12 SYS catalogue processing locations in the human-owned integration catalogue and rerun strict residency evidence.
 - [ ] Person-run sandbox parity and live-certification evidence (proposed): Rerun the connector and mock contract, fault and mode-equivalence cases in sandbox; live remains unavailable until later D11 certification and approval.
 - [ ] Shared Australian mock-host decision (proposed): Approve residency and provision the shared host only after F-002's local suite is complete.
 
@@ -53,13 +55,13 @@
 - [ ] F-033 Migration, import and knowledge capture: Provide migration, import and knowledge capture capabilities.
 - [ ] F-034 Administration: Provide administration capabilities.
 - [ ] F-035 Activity feed and light social features: Provide an activity feed and light social features.
-- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: include the person-run sandbox parity and deferred live-certification boundaries revealed by F-002.)
+- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval and the deferred Local pack scale revealed by F-002 and F-003.)
 
 ## Wave W3: Remaining connectors
 **Goal (Source: current task):** A real connector and a mock for every wave 2 and wave 3 backend, proven in simulated mode. None is switched to live.
 
 ### Foundation
-- None.
+- [ ] Redesign generic wider-backend synthetic data for an approved real product (proposed): Trigger at the G3 gate of the feature assigning a real product to a generic backend; redesign objects, fields, operations and answer keys without inventing them beforehand.
 
 ### Features
 - [ ] F-037 Public feeds and consultation portal connectors: Provide public feeds and consultation portal connectors.
@@ -70,7 +72,7 @@
 - [ ] F-042 Data warehouse, database and reporting tool connectors: Provide data warehouse, database and reporting tool connectors.
 
 ## Sequencing notes
-**Source (current task):** W1 establishes the running skeleton and shared identity, access, storage, connector and mock foundations before the remaining W1 capabilities. W2 follows with the MVP/Pilot functions, with F-013 as its prerequisite foundation for the record screens. W3 follows the MVP/Pilot wave to deliver the remaining connectors; its goal requires simulated-mode proof and excludes live mode. No separate foundation is listed for W3.
+**Source (current task):** W1 establishes the running skeleton and shared identity, access, storage, connector and mock foundations before the remaining W1 capabilities. W2 follows with the MVP/Pilot functions, with F-013 as its prerequisite foundation for the record screens. W3 follows the MVP/Pilot wave to deliver the remaining connectors; its goal requires simulated-mode proof and excludes live mode. F-003 also adds one conditional W3 foundation for redesign when a generic wider backend receives an approved real product.
 
 ## Terms used
 | Term | Status |
@@ -95,3 +97,8 @@
 | `specs/002-connector-framework-and-mock/plan.md` | Feature F-002 plan | `03b84aa6cf4f` |
 | `specs/002-connector-framework-and-mock/tasks.md` | Feature F-002 tasks | `4f4842812d99` |
 | `specs/002-connector-framework-and-mock/analysis.md` | Feature F-002 analysis | `fc34c154729f` |
+| `specs/003-synthetic-data-pack-and/spec.md` | Feature F-003 specification | `ac05ea7b8117` |
+| `specs/003-synthetic-data-pack-and/plan.md` | Feature F-003 plan | `6b43422e2c4f` |
+| `specs/003-synthetic-data-pack-and/tasks.md` | Feature F-003 tasks | `7a7fb9fe2d40` |
+| `specs/003-synthetic-data-pack-and/analysis.md` | Feature F-003 analysis | `cd2f0800c8b9` |
+| `specs/003-synthetic-data-pack-and/implementation-notes.md` | Feature F-003 implementation hand-off | `8a50537217a8` |
