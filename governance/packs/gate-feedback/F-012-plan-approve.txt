@@ -1,0 +1,1 @@
+Approved, including the three spec edits for DEC-F012-05. The five discard reason categories are accepted as proposed. Carry to tasks: an unset environment profile is treated as a client environment for the start-up refusal, and the verifier identifies itself by a kind field on the port, both as cases in TS-39; the contract check runs as the first task.

@@ -1,0 +1,1 @@
+Approved, including the 15 spec edits listed in checklists/spec-changes.md. Carry to tasks: the seed tasks for FR-024 to FR-033 are ordered last and need the name lists of F-048 merged first; package versions and licences are checked from the lock file at G5.
