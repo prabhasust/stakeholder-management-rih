@@ -1,4 +1,7 @@
 # Changelog
+## 2.8.10 — 1 Dec 2026 — first run under Claude Code
+- `.claude/settings.json`: the 41 deny rules written as `Write(path)` are removed. Claude Code applies only `Edit(path)` rules to file writes and warned about each one on every run. Each had an `Edit` twin already, so no protection changes; the protected-path hook is unchanged.
+- No file added or removed.
 ## 2.8.9 — 1 Dec 2026 — convergence runs when only expected approvals are stale
 - The converge command and the agent rules: a G3 stale for plan documents the tasks told the implementer to update, or a G4 stale because the implementer changed `tasks.md`, is expected at that stage. The agent lists the files and carries on; a person re-approves them at the code gate. On two features running the convergence stage had stopped here and never run.
 - The implementer changes `tasks.md` only to tick boxes.

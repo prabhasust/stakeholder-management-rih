@@ -41,6 +41,7 @@ LIBRARY_FILES = [
     (LIBRARY / "K-standards-and-semantics/governance/charter.md", Path("governance/charter.md")),
     (LIBRARY / "A-foundation-instructions/A2-AGENTS.md", Path("AGENTS.md")),
     (LIBRARY / "H-enforcement-configs/claude-code/.claude/hooks/guard_bash.py", Path(".claude/hooks/guard_bash.py")),
+    (LIBRARY / "H-enforcement-configs/claude-code/.claude/settings.json", Path(".claude/settings.json")),
     (LIBRARY / "J-agentic-harness/governance/harness/tool-policy.yaml", Path("governance/harness/tool-policy.yaml")),
 ]
 # The constitution draft is NOT copied from the library. Once G1 is approved the draft must stay identical

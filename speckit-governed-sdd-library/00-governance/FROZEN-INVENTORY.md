@@ -159,3 +159,4 @@ Both source folders have since been removed from the repo; this table is the rec
 | 1 Dec 2026 | 2.8.7 | No files added or removed. Rule for plan documents updated during implementation; guard covers rebind | Pending — tech lead, security lead |
 | 1 Dec 2026 | 2.8.8 | No files added or removed. Traceability check accepts the driver's feature id | Pending — tech lead |
 | 1 Dec 2026 | 2.8.9 | No files added or removed. Convergence runs when only expected approvals are stale | Pending — tech lead |
+| 1 Dec 2026 | 2.8.10 | No files added or removed. Inert Write deny rules removed from the Claude Code settings | Pending — security lead |
