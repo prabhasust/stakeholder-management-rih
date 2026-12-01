@@ -26,10 +26,16 @@
 - [ ] F-005 Record store connector and data model: Provide the record store connector and data model.
 - [ ] F-006 Access model: Provide the access model. (review: replaces F-012's test role check for hub administrator.)
 - [ ] F-007 Document store connector: Provide the document store connector.
-- [ ] F-008 Audit, labels, security monitoring and privileged access: Provide audit, labels, security monitoring and privileged access. (review: replaces F-012's audit log, elevation and CON-13 support-alert doubles; must set audit class `security` and refuse targets with no Australian location.)
+- [ ] F-008 Audit, labels, security monitoring and privileged access: Provide audit, labels, security monitoring and privileged access. (review: replaces F-012's audit log, elevation and CON-13 support-alert doubles; must set audit class `security` and refuse targets with no Australian location; also sends the hub's security events to CON-13, using the workspace F-011 provides via `SECURITY_EVENT_DESTINATION` (D-23).)
 - [ ] F-009 Joiners, movers and leavers: Provide joiner, mover and leaver capabilities.
 - [ ] F-010 Web app shell: Provide the web app shell.
-- [ ] F-011 Azure hosting as code: Provide Azure hosting as code. (review: F-002 revealed that the shared Australian mock host, its residency approval and release evidence belong to this feature; F-012 adds durable run history and held-aside stores (DEC-F012-02), recovery time and region (NFR-AVL-04), and `/health/ready` reachable only from the private network.)
+- [x] F-011 Azure hosting as code: Environment profile schema, profile check, Bicep templates (SIM-DEV, SIM-INT, SIM-DEMO and the shared mock hub) and a proposed UST profile; nothing applied, no sign-in. Deliberately leaves out any deployment pipeline (D-03), client environments, drift handling, tenant-side just-in-time elevation (D-09) and the installed `infra` CI job. Not run: gitleaks, the YAML parse of `pipeline/proposed/infra.yml`, sandbox checks S-01 to S-10; T068, T071, T075 and T081 stay unticked. (F-002's mock-host and F-012's durable-store and `/health/ready` notes were planned into this feature.)
+- [ ] Add a deployment feature (proposed): Carries AZ-12, the pipeline part of AZ-13 and NFR-ARC-05 (D-03), plus drift, failed-deployment handling and certificate-expiry alerting; F-011 only describes hosting.
+- [ ] Run F-011 checks left for a person (proposed): Run gitleaks and a YAML parse of `pipeline/proposed/infra.yml`, install it as `.github/workflows/infra.yml` with `infra` as a required check, settle T075's wording, then tick T068, T071, T075 and T081.
+- [ ] Run F-011 sandbox checks S-01 to S-10 (proposed): A person runs the preview, TLS, entry-point, mock-hub, budget (AUD) and recovery checks in the UST tenant, and confirms the tag exemption list and the six built-in role ids.
+- [ ] Mock package container image, `/health` and mock-key read (proposed): F-002 has none of the three that the mock hub needs (F-011 A-01); assign them to a feature.
+- [ ] Tenant-side set-up for the UST profile (proposed): A person makes the just-in-time eligible assignments (D-09, P-06) and supplies the named-reference values from a store outside the repository.
+- [ ] F-011 contract and wording fixes (proposed): G3 change request to add property descriptions to the profile schemas or relax TS-18; correct the quickstart file name; tell the standard's owner about the extra tag-exempt types.
 - [x] F-012 Background service and scheduled work: Provide background service and scheduled work. Simulated mode only: one synthetic test job, in-memory stores, test stand-ins for sign-in, roles, elevation, audit log and support alerts; sandbox runs, real CON-09 limits, durable restart and the live-ready Power Automate interface check deliberately left out.
 - [ ] Hold-aside condition for business jobs (proposed): No business job may use hold-aside until DEC-F012-02 (durable stores) closes at F-011 G3, because held-aside items keep content with no time limit (constitution P20).
 - [ ] Person-run F-012 sandbox evidence (proposed): Run CON-09 contract tests against Evo-Sim, set the real request and time limits (DEC-F012-01), run the request usage report (SC-005) and the IT-77 sandbox leg, and run Spectral on the four contract files.
@@ -64,7 +70,7 @@
 - [ ] F-033 Migration, import and knowledge capture: Provide migration, import and knowledge capture capabilities.
 - [ ] F-034 Administration: Provide administration capabilities.
 - [ ] F-035 Activity feed and light social features: Provide an activity feed and light social features.
-- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval and the deferred Local pack scale revealed by F-002 and F-003, now closed by F-048 except real-list office-holder screening, its clearance flag, OI-01 (rejected candidates inferred by comparing builds) and A-03; also confirm the copied Power Automate interface (plan OI-02) and run the full IT-127 outside-recipient check from F-012.)
+- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval and the deferred Local pack scale revealed by F-002 and F-003, now closed by F-048 except real-list office-holder screening, its clearance flag, OI-01 (rejected candidates inferred by comparing builds) and A-03; also include the F-011 sandbox checks S-01 to S-10; also confirm the copied Power Automate interface (plan OI-02) and run the full IT-127 outside-recipient check from F-012.)
 
 ## Wave W3: Remaining connectors
 **Goal (Source: current task):** A real connector and a mock for every wave 2 and wave 3 backend, proven in simulated mode. None is switched to live.
@@ -116,3 +122,6 @@
 | `specs/012-background-service-and-scheduled/implementation-notes.md` | Feature F-012 implementation hand-off | Not recorded |
 | `specs/048-local-data-pack-at/analysis.md` | Feature F-048 analysis | Not recorded |
 | `specs/048-local-data-pack-at/implementation-notes.md` | Feature F-048 implementation hand-off | Not recorded |
+| `specs/011-azure-hosting-as-code/analysis.md` | Feature F-011 analysis | Not recorded |
+| `specs/011-azure-hosting-as-code/implementation-notes.md` | Feature F-011 implementation hand-off | Not recorded |
+| `specs/011-azure-hosting-as-code/clarifications-pending.md` | Feature F-011 decisions D-01 to D-11 | Not recorded |

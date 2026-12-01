@@ -1,0 +1,5 @@
+{
+  "webApp": "crsrihsimdev.azurecr.io/srih/web:0.0.1",
+  "bff": "crsrihsimdev.azurecr.io/srih/bff:0.0.1",
+  "backgroundService": "crsrihsimdev.azurecr.io/srih/background:0.0.1"
+}

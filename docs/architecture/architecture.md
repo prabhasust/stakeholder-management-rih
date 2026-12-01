@@ -6,6 +6,8 @@
 
 F-001 establishes a repository foundation. F-002 adds shared connector behavior and a test-only local mock suite. F-003 adds a build-time synthetic pack generator and mock seeds. **Proposal (F-048, G3):** F-048 grows the pack to the SDS §9.1 Local size, adds name screening against an office-holder list, and adds a reconciliation against one table of required values. **Proposal (F-012, plan gate):** F-012 adds the background service, its job-control interface, the flow connector CON-09 and the flows mock, run locally in simulated mode only (section "F-012 background service"). **Proposal (F-043, plan stage):** F-043 adds three test-only local parts under `mocks/` — the scenario engine, the retail-side probe and the direct-call fault proxy — and extends the shared mock-control interface to version 1.1.0 (see "F-043 scenario engine and simulation"). None of these creates a product business record, external integration, cloud resource or shared mock host.
 
+**Proposal (F-011, plan stage):** F-011 adds the description of the Azure hosting as code: per environment, one published entry point, the web app, the backend-for-frontend and the background service in Container Apps, a key vault, a registry and a log store; for the UST internal profile, the shared mock hub. Where the product runs is an environment profile; a person deploys. See section 7.
+
 ## 2. Repository layout
 
 **Proposal:** The repository uses the following work areas:
@@ -47,7 +49,7 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `data/synthetic` generator with a supplied office-holder list (F-048, proposed) | The data designer's own machine only; list in memory only | Never in the pipeline or a shared or hosted environment; location rule is decision DEC-05, option A (an Australian machine only, review-only), 2026-12-01 |
 | `tests` | Developer workstation or CI runner | Test code |
 
-**Proposal:** No component is deployed and no Azure region is used.
+**Proposal:** No component is deployed and no Azure region is used by F-001 to F-003. From F-011, the same components can be deployed by a person to Azure in the region the environment profile names, one of `australiaeast`, `australiasoutheast`, `australiacentral` or `australiacentral2` (section 7.3).
 
 ## 4. Delivery boundaries
 
@@ -138,7 +140,7 @@ Root command --> Test runner: unsuccessful exit; no ready result
 
 **Shared-host boundary**
 
-The shared Australian mock host is out of scope for F-002. F-011 delivers that deployment, carries `SIM-MCK-02`, `SIM-TEN-08` and `NFR-ARC-02`, and owns the Australian-region approval and release evidence. F-002 defines a deployable one-service shape but provisions no host.
+The shared Australian mock host is out of scope for F-002. F-011 delivers that deployment, carries `SIM-MCK-02`, `SIM-TEN-08` and `NFR-ARC-02`, and owns the Australian-region approval and release evidence. F-002 defines a deployable one-service shape but provisions no host. The F-011 design of the host (the **mock hub**) is in section 7.
 
 ## F-003 synthetic pack boundary
 
@@ -674,3 +676,198 @@ Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, da
 ## 7. Implemented F-001 structure
 
 The repository now contains build-accepted placeholders in all nine approved work areas. Root commands and the proposed workflow are implemented in `package.json` and `pipeline/proposed/ci.yml`. No component is runnable and no infrastructure resource is created.
+
+## 8. F-011 Azure hosting as code (Proposal, plan stage)
+
+**Source:** `specs/011-azure-hosting-as-code/plan.md` and ADR-001 to ADR-006 in that folder. Nothing in this section is deployed by an agent. A person places a profile, previews and deploys.
+
+### 8.1 Context
+
+```text
+                 +--------------------+        reads         +----------------------------+
+ Platform owner  | environment profile| <------------------- | profile check (npm run     |
+ (a person) ---> | infra/profiles/ ,  |                      | check:profile), offline    |
+                 | environments/      | -------------------> | describe step (npm run     |
+                 +--------------------+   accepted only      | hosting:describe), offline |
+                          ^                                  +-------------+--------------+
+                          | references file (outside repo)                 | template.json + parameters.json
+                          |                                                v
+ Platform owner ----------+------------------- what-if / deploy (person, JIT) ----> Azure subscriptions
+                                                                                    (Australian regions only)
+ Hub users -- HTTPS --> one entry point per environment --> web app, BFF (background service internal)
+```
+
+### 8.2 Containers per environment and the mock hub
+
+```text
+ Internet
+    |  B1: TCP 443 only (RT-01)
+    v
++------------------- Environment resource group (own subscription) ----------------------------+
+| [Public IP] -> [Application Gateway v2, TLS >= 1.2, identity]                                 |
+|                    |  B2: /     -> web app (internal ingress)       RT-03                       |
+|                    |      /api/* -> backend-for-frontend (internal)                            |
+|  [Private DNS zone: environment default domain -> internal IP; entry point resolves names]    |
+|  [Container Apps environment, internal]                                                        |
+|     web app (MI)   backend-for-frontend (MI) --RT-04--> background service (MI, no ingress)   |
+|        |  B3: key vault (RT-05), registry (RT-06), Azure Monitor (RT-07), Entra ID (RT-08)     |
+|  [Key vault]  [Container registry]  [Log Analytics + Application Insights]  [Budget 70/90]    |
+|  [Private endpoints: mock hub environment, mock hub key vault]  (UST internal only, RT-10/11)  |
++------------------------------------------------|-----------------------------------------------+
+                                                 | B4: private endpoint, approved by the hub
+                                                 v
++------------------- Mock hub resource group (own subscription; UST internal only) ------------+
+|  [Container Apps environment, internal, public network access disabled]                       |
+|     mock hub app (MI) runs the F-002 mock package                                             |
+|  [Key vault: the mock key]  [Container registry]  [Log Analytics]  [Budget 70/90]             |
+|  No public IP, no entry point (D-01)                                                          |
++-----------------------------------------------------------------------------------------------+
+```
+
+Trust boundaries: B1 internet ↔ entry point; B2 entry point ↔ components; B3 components ↔ Azure services; B4 simulation environment ↔ mock hub; B5 repository ↔ the person's references store; B6 person ↔ subscription (just-in-time elevation).
+
+As built (checked against `infra/` when the templates were written): the virtual network, its three subnets and security groups are created in the first pass, so the entry point subnet exists before the gateway does; the mock hub link and the vault and registry endpoints share one helper module, `infra/modules/private-endpoint.bicep`. Every resource type of the plan table "New resource types" is declared in `infra/`; none is left unbuilt. The compiled-template counts of zones and endpoints are confirmed by the deployment preview (S-01), because the Bicep CLI was not available when this section was checked.
+
+### 8.3 Processing locations added by F-011
+
+| Container or store | Processing location | Status |
+|---|---|---|
+| Profile check, describe step | Developer workstation or CI runner | Proposed; offline, no sign-in |
+| Entry point, container apps, key vault, registry, log store | The profile's region, one of the four Australian regions | Proposed; deployed by a person |
+| Mock hub | The mock hub's region in the UST subscription, Australian | Proposed; UST internal profile only |
+| Private DNS zones (per environment: default domain, plus hub-link and private-posture zones; counts by kind in the plan) | `global` metadata, DNS records only | Accepted 2026-12-01 (PD-02, FR-006) |
+| Azure Monitor ingestion endpoint | Public endpoint, Entra ID sign-in; the workspace is in the profile's region | Accepted 2026-12-01 (PD-03, FR-013) |
+
+### 8.4 Flows
+
+1. **F-1 Check a profile:** the person or CI runs the check; it reads one file and the schema and prints a result. No network.
+2. **F-2 Describe and deploy:** the describe step runs the check, refuses anything but *accepted*, writes the parameters file outside the repository and compiles the template; a person previews and deploys.
+3. **F-3 Serve a user request:** browser to the entry point over TLS 1.2 or higher; `/` to the web app, `/api/*` to the BFF; components read secrets from the key vault through their own identity.
+4. **F-4 Call a mock from a simulation environment:** a component calls the mock hub through the private endpoint in its own environment, after reading the mock key from the hub's vault.
+5. **F-5 Budget alert:** Azure Cost Management sends the 70% (forecast) and 90% (actual) alerts to the resolved recipients. An Azure budget has no currency property, so the amount is in the billing account's currency; AUD is confirmed at sandbox check S-07 (found when the templates were written).
+6. **F-6 Entry point certificate, two passes:** the first description omits the entry point; a person imports the certificate into the environment's key vault; the second description holds the entry point. The UST platform owner renews the certificate.
+
+**F-1 text sequence: check a profile, with failure path**
+
+```text
+Person -> Profile check: check <profile>
+Profile check -> Profile file: read (refuse over 256 KiB)
+Profile check -> Value shapes: secret, GUID, mailbox, domain
+Value shapes --> Profile check: none found
+Profile check -> Schema subset: validate
+Profile check -> Rules: FR-006 to FR-010, FR-013, FR-015, FR-016, FR-021, FR-025, FR-027
+Rules --> Profile check: no reasons; 12 placeholders
+Profile check --> Person: not-ready-to-deploy, 12 placeholders, exit 2
+
+Failure path:
+Value shapes --> Profile check: secret-value at /environments/0/tags/owner
+Profile check --> Person: refused, code and field only, value not printed, exit 1
+```
+
+**F-2 text sequence: describe and deploy, with failure path**
+
+```text
+Person -> Describe step: --profile --target SIM-DEV --references --artefacts
+Describe step -> Profile check: check
+Profile check --> Describe step: accepted
+Describe step -> References file: resolve every ref: name
+Describe step -> Bicep CLI: build infra/environment.bicep (offline)
+Bicep CLI --> Describe step: template.json
+Describe step --> Person: HOSTING DESCRIPTION WRITTEN: <folder outside repository>
+Person -> Azure Resource Manager: what-if, then deploy (signed in through JIT elevation)
+Azure Resource Manager --> Person: resources in the profile's Australian region
+
+Failure paths:
+Profile check --> Describe step: refused or not-ready-to-deploy
+Describe step --> Person: check output, exit 1, nothing written
+Describe step -> References file: resolve ref:sim-dev-subscription
+References file --> Describe step: missing
+Describe step --> Person: names the reference (never a value), exit 1, nothing written
+Azure Resource Manager --> Person: allowed-locations policy refuses a region (last layer, AZ-02)
+```
+
+**F-3 text sequence: serve a user request, with failure path**
+
+```text
+Browser -> Entry point: HTTPS (TLS 1.2+), GET /
+Entry point -> Web app: HTTPS, internal ingress
+Web app --> Entry point: page with the web app's content security policy header
+Entry point --> Browser: page, header passed through
+Browser -> Entry point: HTTPS, /api/...
+Entry point -> BFF: HTTPS, internal ingress
+BFF -> Key vault: read secret with its managed identity
+Key vault --> BFF: secret
+BFF --> Browser: response through the entry point
+
+Failure paths:
+Browser -> Entry point: TLS 1.1 handshake
+Entry point --> Browser: handshake refused
+Internet -> BFF: direct request
+BFF: no public address, no route (NSG deny-all); request never arrives
+Entry point -> BFF: health probe fails
+Entry point --> Browser: 502; the web app shell tells the user (F-010)
+```
+
+**F-4 text sequence: call a mock from SIM-DEV, with failure path**
+
+```text
+BFF (simulated mode) -> Mock hub key vault (private endpoint RT-11): read mock key with own identity
+Mock hub key vault --> BFF: mock key (grant G-07, that one secret only)
+BFF -> Mock hub (private endpoint RT-10): mock call with the mock key
+Mock hub -> Mock hub key vault: check the key with its own identity
+Mock hub --> BFF: synthetic result
+
+Failure paths:
+Mock hub: down or scaled to zero outside working hours
+BFF <-- connector framework: unavailable (F-002 outcome), item not lost
+Internet or an environment not in servedEnvironments -> Mock hub
+Mock hub: no public route, no approved private endpoint; nothing arrives
+BFF -> Mock hub key vault: read another secret
+Mock hub key vault --> BFF: 403, grant covers the mock key only
+```
+
+**F-5 text sequence: budget alert, with failure path**
+
+```text
+Cost Management -> Budget: forecast cost reaches 70% of the monthly amount (AUD)
+Budget -> Recipients: alert to the resolved role mailboxes
+Cost Management -> Budget: actual cost reaches 90%
+Budget -> Recipients: second alert
+
+Failure path:
+Describe step -> References file: alert recipient reference has no value
+Describe step --> Person: refused, nothing written (no budget without recipients, FR-010)
+```
+
+**F-6 text sequence: entry point certificate, two passes, with failure path**
+
+```text
+Person -> Describe step: --target SIM-DEV (references file has no importedCertificates entry for SIM-DEV)
+Describe step --> Person: description without the entry point; CERTIFICATE PENDING: SIM-DEV
+Person -> Azure Resource Manager: what-if, then deploy (vault, apps, network; no gateway, no public IP)
+Person -> Key vault: import the certificate (signed in through JIT elevation)
+Person -> References file: add SIM-DEV to importedCertificates
+Person -> Describe step: --target SIM-DEV again
+Describe step --> Person: description with the entry point (gateway, public IP, grant to read the certificate)
+Person -> Azure Resource Manager: what-if, then deploy
+Entry point -> Key vault: read the certificate with its own identity
+Azure Resource Manager --> Person: one published entry point
+
+Failure paths:
+Person -> Azure Resource Manager: deploy the second description, certificate not in the vault
+Azure Resource Manager --> Person: gateway deployment fails; nothing else changes; import the certificate and redeploy
+Certificate expires
+Entry point --> Browser: handshake refused until the UST platform owner renews the certificate in the vault
+```
+
+### 8.5 Rollback
+
+Code: revert the merge commit. Deployed resources (by a person only): delete the environment's and the mock hub's resource groups; key vaults stay soft-deleted for their retention period. No business record is held in any F-011 resource. Recovery into the recovery region assumes the primary's resources are gone: the profile names the recovery resource group, key vault and registry, and a person re-supplies the secrets and the certificate.
+
+### 8.6 Sources
+
+| Path | Version | SHA-256 (first 12) |
+|---|---|---|
+| `specs/011-azure-hosting-as-code/spec.md` | Edited after G2 by G3 feedback 1, 2026-12-01 | `9847645c67e2` |
+| `specs/011-azure-hosting-as-code/plan.md` | G3 draft, revised after feedback 1 | Same change |
+| `governance/standards/azure-hosting-standard.md` | 2.7.0 | `956cd05f974a` |

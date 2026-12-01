@@ -1,0 +1,30 @@
+gate: G3
+feature: 011-azure-hosting-as-code
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/011-azure-hosting-as-code/cost-model.md
+    sha256: "4010939e4bd8f92ca4b01b841c8aa2895ac8d676cc250e0629c588494ae41245"
+  - path: specs/011-azure-hosting-as-code/data-model.md
+    sha256: "a02a6b88ef1d9b264c35d7ada20084d7abb087f69d0708c33f59840511122891"
+  - path: specs/011-azure-hosting-as-code/plan.md
+    sha256: "8aff682d212a9ef62d4a7f0eac8df96ec4efee98e48a94e9eca72d463ddfffe6"
+  - path: specs/011-azure-hosting-as-code/quickstart.md
+    sha256: "7b4c435c205419f927fb8656e9523b86615f6d640919bc3fad07f53a66585e93"
+  - path: specs/011-azure-hosting-as-code/research.md
+    sha256: "44ef86f88de0add3404b2ee92ad9e9fb76e74b5eefb0b38a58c61f64b093aaa8"
+  - path: specs/011-azure-hosting-as-code/threat-model.md
+    sha256: "c9c4fdddeffab86f4dbe6dc0be2657535f51902e106378825f9a695294e3e634"
+  - path: specs/011-azure-hosting-as-code/contracts/commands.md
+    sha256: "f3b2230153a5472f6453db6eacfa06b81fee2456d17cf332736209f4fa34820f"
+  - path: specs/011-azure-hosting-as-code/contracts/deploy-time-references.schema.json
+    sha256: "bce1a52dbddf46f6f9d78a7132ab313993b893f24534750ebcb4de88238663f7"
+  - path: specs/011-azure-hosting-as-code/contracts/environment-profile.schema.json
+    sha256: "83b70a1ab2c23b32bb228f4f5980b7eb60e08357e1ec5251915261e7aacb4b44"
+  - path: specs/011-azure-hosting-as-code/contracts/profile-check-result.schema.json
+    sha256: "3a4aba1de3b94f54bfc1fbd2fefc651cca1188f6631d7ae10428d4870c532a4e"
+notes: "Approved, including the 19 spec edits listed in checklists/spec-changes.md. PD-08 is accepted: the deploying identity is a service principal with a standing grant limited to its own resource group. CHK037 stays open for the approval tooling and does not stop implement. Carry to tasks: the tag exemption list is confirmed by sandbox step S-01; certificate-expiry alerting is listed for the deployment feature at the next replanning; unit prices are supplied before the deployment feature reaches its plan gate."
