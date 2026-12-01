@@ -47,6 +47,7 @@ steps:
             Describe WHAT is wanted and why, never how it is built.
             Brief: {{ inputs.description }}
             Out of scope: {{ inputs.out_of_scope | default('nothing stated') }}
+            Before you finish, run the specify list in prompts/author-self-check.md (in the repository root, not under governance/) and fix what it finds.
       - id: expect-specify
         type: shell
         run: 'python3 "$SDD_HOME/tools/sdd.py" expect {{ inputs.feature_id }} specify'
@@ -83,6 +84,7 @@ steps:
             Feature {{ inputs.feature_id }}. Follow prompts/plan-context.md (in the repository root, not under governance/).
             Depends on: {{ inputs.depends_on | default('none') }}.
             Technical approach: {{ inputs.tech_approach | default('follow the constitution tech stack') }}
+            Before you finish, run the plan list in prompts/author-self-check.md (in the repository root, not under governance/) and fix what it finds.
       - id: expect-plan
         type: shell
         run: 'python3 "$SDD_HOME/tools/sdd.py" expect {{ inputs.feature_id }} plan'
@@ -121,7 +123,7 @@ steps:
         command: speckit.tasks
         integration: "{{ inputs.integration }}"
         input:
-          args: "Generate the task list for feature {{ inputs.feature_id }}."
+          args: "Generate the task list for feature {{ inputs.feature_id }}. Before you finish, run the tasks list in prompts/author-self-check.md (in the repository root, not under governance/) and fix what it finds."
       - id: expect-tasks
         type: shell
         run: 'python3 "$SDD_HOME/tools/sdd.py" expect {{ inputs.feature_id }} tasks'
@@ -154,6 +156,7 @@ steps:
         Feature {{ inputs.feature_id }}. Follow prompts/implement-guardrails.md (in the repository root, not under governance/).
         If asked whether to proceed with incomplete checklists, answer yes: any
         open items were reviewed and accepted at the human gate.
+        Before you finish, run the implement list in prompts/author-self-check.md (in the repository root, not under governance/) and fix what it finds.
 
   - id: verify
     type: shell
@@ -206,6 +209,7 @@ steps:
             Feature {{ inputs.feature_id }}. Follow prompts/implement-guardrails.md (in the repository root, not under governance/).
             If asked whether to proceed with incomplete checklists, answer yes: any
             open items were reviewed and accepted at the human gate.
+            Before you finish, run the implement list in prompts/author-self-check.md (in the repository root, not under governance/) and fix what it finds.
 
       - id: verify-2
         type: shell
