@@ -1,0 +1,12 @@
+gate: G2
+feature: 002-connector-framework-and-mock
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/002-connector-framework-and-mock/spec.md
+    sha256: "2f74236774eff7f421863c2c6c2ddc3cc742d4ac4e4f2697e36574dbd83edfc6"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

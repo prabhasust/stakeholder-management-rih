@@ -1,0 +1,12 @@
+gate: G4
+feature: 002-connector-framework-and-mock
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/002-connector-framework-and-mock/tasks.md
+    sha256: "5f294214e0877a26512e0d76e92d6e7a758875b1947a47df6f3fb40e13025591"
+notes: "Updated during implementation; re-approved at the code gate."

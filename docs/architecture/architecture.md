@@ -4,7 +4,7 @@
 
 ## 1. Goals and scope
 
-F-001 establishes a repository foundation. It creates no product business behaviour, external integration or cloud resource.
+F-001 establishes a repository foundation. F-002 adds shared connector behavior and a test-only local mock suite. It creates no product business record, external integration, cloud resource or shared mock host.
 
 ## 2. Repository layout
 
@@ -32,7 +32,9 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `services/bff` | Developer workstation | Placeholder |
 | `services/background` | Developer workstation | Placeholder |
 | `connectors` | N/A | Placeholder, not running |
-| `mocks` | Developer workstation or CI runner | Placeholder |
+| `connectors/shared` | Developer workstation or CI runner | F-002 framework; no vendor SDK or mock import |
+| `mocks/shared` | Developer workstation or CI runner | F-002 test-only processes and isolated in-memory runs |
+| `mock-control` | Loopback on developer workstation or CI runner | Local test trust boundary; synthetic metadata only |
 | `contracts` | Repository only | Declarative |
 | `infra` | Repository only | Declarative |
 | `data` | Repository or local test execution | Synthetic data only |
@@ -48,17 +50,100 @@ GitHub-hosted runners execute build, lint, type-check and test for branch pushes
 
 ## 5. Data and integration boundary
 
-F-001 has no business record, external system, `SYS-*` entry or `CON-*` entry. No real connector or live integration is included.
+F-001 has no business record, external system, `SYS-*` entry or `CON-*` entry. F-002 adds no specific backend, `SYS-*` entry or `CON-*` entry. No real connector or live integration is included.
+
+**F-002 containers**
+
+```text
++------------------------+       loopback       +---------------------------+
+| Connector framework    | --------------------> | Mock suite                |
+| connectors/shared      | <-------------------- | mocks/shared              |
++------------------------+                      +-------------+-------------+
+                                                           |
+                                                           | isolated
+                                                           v
+                                                +----------------------+
+                                                | Run state and logs   |
+                                                | in memory only       |
+                                                +----------------------+
+                                                           ^
+                                                           |
++------------------------+       loopback       +-------------+-------------+
+| Mock-control caller    | --------------------> | Mock-control API         |
+| test runner / developer| <-------------------- | OpenAPI 3.1 contract     |
++------------------------+                      +---------------------------+
+```
+
+**Mock-control trust boundary**
+
+The mock-control API is a test-only loopback boundary. It accepts only run-bound mock persona credentials, applies run ownership and persona scope, validates every input, and returns payload-free status. No browser code, product build, real credential or outbound network route crosses this boundary.
+
+**Data flows**
+
+1. A connector call carries operation, caller reference, request identifier and allowed data classes to `connectors/shared`.
+2. In simulated mode, the caller reaches `mocks/shared` on loopback through the approved mock-control contract.
+3. The mock loads a synthetic seed, creates isolated run state and returns payload-free outcome metadata or synthetic mock data.
+4. The mock-control API changes only the selected run: reset, fault, status or end.
+5. The mock request log receives field names, classifications and outcomes only. Payload values and credentials are excluded.
+6. Reverting F-002 removes these containers and flows; no business record or infrastructure state is migrated.
+
+**Text sequence: normal mock run**
+
+```text
+Test runner -> Mock-control API: create run (personaId, seedName)
+Mock-control API -> Run manager: authenticate persona and create isolated run
+Run manager -> Seed loader: load synthetic seed
+Seed loader --> Run manager: approved synthetic seed
+Run manager --> Mock-control API: created status
+Mock-control API --> Test runner: 201, runId, ready=true
+
+Test runner -> Connector framework: simulated call
+Connector framework -> Selected mock: synthetic operation
+Selected mock -> Run state: apply scope and data class
+Selected mock --> Connector framework: synthetic result
+Connector framework --> Test runner: shared outcome
+```
+
+**Text sequence: fault run and failure path**
+
+```text
+Test runner -> Mock-control API: PUT fault mode bad_data
+Mock-control API -> Run manager: validate ownership and persona
+Run manager -> Selected mock: activate bad_data only for selected run
+Selected mock --> Run manager: fault-active
+Run manager --> Mock-control API: 204
+
+Test runner -> Connector framework: simulated call
+Connector framework -> Selected mock: operation
+Selected mock --> Connector framework: malformed reply
+Connector framework -> Connector framework: map to bad_data, do not lose item
+Connector framework --> Test runner: shared bad_data failure
+
+Alternative failure path:
+Test runner -> Mock-control API: unauthenticated or wrong-run request
+Mock-control API --> Test runner: 401 or 403; no state change
+
+Alternative startup failure path:
+Root command -> Mock suite: load contracts and health-check processes
+Mock suite --> Root command: contract mismatch or timeout
+Root command --> Test runner: unsuccessful exit; no ready result
+```
+
+**Shared-host boundary**
+
+The shared Australian mock host is out of scope for F-002. F-011 delivers that deployment, carries `SIM-MCK-02`, `SIM-TEN-08` and `NFR-ARC-02`, and owns the Australian-region approval and release evidence. F-002 defines a deployable one-service shape but provisions no host.
 
 ## 6. Rollback
 
-Rollback is reverting the merge commit. It has no data or tenant impact.
+Rollback is reverting the merge commit. It has no cloud resource, tenant, data migration or shared-host impact. F-002 local process state is discarded with the process.
 
 ## Sources used
 
 | Path | Version | SHA-256 (first 12) |
 |---|---|---|
 | `specs/001-repository-skeleton-and-delivery/plan.md` | Working draft | `d529b20de018` |
+| `specs/002-connector-framework-and-mock/spec.md` | Feedback-applied draft | `2f74236774ef` |
+| `specs/002-connector-framework-and-mock/plan.md` | Feedback-applied draft | `5a29775fda58` |
 | `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
 | `governance/standards/README.md` | 2.7.0 | `c5791a4bd9b4` |
 

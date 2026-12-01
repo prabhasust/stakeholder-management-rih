@@ -1,4 +1,6 @@
-// Tenant-free local start for FR-004 and SC-004.
+// Tenant-free local start for FR-012 and SC-003.
+import { loadMockControlContract } from "../mocks/shared/contract-loader";
+import { createMockControlServer } from "../mocks/shared/mock-control-server";
 export interface PlaceholderResult {
   name: string;
   success: boolean;
@@ -34,7 +36,28 @@ export function startLocalPlaceholders(placeholders: Array<{ name: string; run: 
   return allSucceeded;
 }
 
+/** Starts the self-contained loopback mock-control service. */
+export async function startLocalMockSuite(
+  contractPath = "specs/002-connector-framework-and-mock/contracts/mock-control.openapi.yaml",
+  port = 3000,
+): Promise<boolean> {
+  try {
+    loadMockControlContract(contractPath);
+  } catch {
+    process.stderr.write("local-start: contract-mismatch result=failure\n");
+    return false;
+  }
+  const server = createMockControlServer({ port });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", resolve);
+  });
+  process.stderr.write(`local-start: mock-control url=http://127.0.0.1:${port} result=ready\n`);
+  return true;
+}
+
 if (process.argv[1]?.endsWith("start-local.ts")) {
-  const succeeded = startLocalPlaceholders([]);
-  process.exit(succeeded ? 0 : 1);
+  void startLocalMockSuite().then((succeeded) => {
+    if (!succeeded) process.exit(1);
+  });
 }

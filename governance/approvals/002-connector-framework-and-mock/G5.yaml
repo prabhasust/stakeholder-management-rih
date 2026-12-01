@@ -1,0 +1,14 @@
+gate: G5
+feature: 002-connector-framework-and-mock
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: code-owner
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/002-connector-framework-and-mock/tasks.md
+    sha256: "5f294214e0877a26512e0d76e92d6e7a758875b1947a47df6f3fb40e13025591"
+  - path: governance/packs/002-connector-framework-and-mock/G5-pack.md
+    sha256: "9849a024b8be20858dbdbdf2ae725bd3fb3469f06c3741905052151227131845"
+notes: "Recorded by sdd approve."
