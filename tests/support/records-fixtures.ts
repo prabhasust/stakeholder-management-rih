@@ -28,7 +28,6 @@ export interface RecordsSeed {
 export interface PackHubRecord {
   table: string;
   entitySet: string;
-  accessPlant?: boolean;
 }
 
 export interface PackItemWithHubRecord {
@@ -53,6 +52,11 @@ export const HUB_KIND_ENTITY_SETS = [
 export const SCOPES = ["network", "retail-facing"] as const;
 export const SENSITIVITIES = ["general", "sensitive", "restricted"] as const;
 
+/** The pack version the generator is configured to build; tests read it here, never as a fixed string. */
+export function configuredPackVersion(): string {
+  return (JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")) as { packVersion: string }).packVersion;
+}
+
 export function loadPack(): GeneratedPack {
   return JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as GeneratedPack;
 }
@@ -61,8 +65,24 @@ export function loadRecordsSeed(): RecordsSeed {
   return JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as RecordsSeed;
 }
 
+/** The two fault fixtures of every seed come from F-048's generator and are named for the system (FR-041). */
 export function isFaultFixture(record: { itemId: string }): boolean {
-  return record.itemId.startsWith("FAULT-SYS006-");
+  return record.itemId.startsWith("FAULT-SYS-006-");
+}
+
+/** The access plants the pack lists for the records connector (CON-08); F-005 adds none of its own. */
+export function recordsAccessPlants(): Array<{ plantId: string; itemId: string; targetConId: string }> {
+  const plants = JSON.parse(readFileSync("data/synthetic/generated/plants.json", "utf8")) as {
+    accessPlants: Array<{ plantId: string; itemId: string; targetConId: string }>;
+  };
+  return plants.accessPlants.filter((plant) => plant.targetConId === "CON-08");
+}
+
+/** The Web API entity set a pack item is held in for the records seed (SYS-006), or undefined if SYS-006 does not hold it. */
+export function entitySetOfPackItem(item: PackItemWithHubRecord): string | undefined {
+  if (!(item.seedTargets as string[]).includes("SYS-006")) return undefined;
+  if (item.hubRecord) return item.hubRecord.entitySet;
+  return { interaction: "srih_interactions", commitment: "srih_commitments", issue: "srih_issues" }[item.kind];
 }
 
 /** The Web API entity set a seed row belongs to. */

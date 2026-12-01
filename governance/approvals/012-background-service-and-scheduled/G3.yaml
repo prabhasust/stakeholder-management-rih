@@ -1,0 +1,30 @@
+gate: G3
+feature: 012-background-service-and-scheduled
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/012-background-service-and-scheduled/cost-model.md
+    sha256: "17cb9b99e1d875928c4dfa9a9bbadd97f279122b1b1e6b1b8b11609b5275c490"
+  - path: specs/012-background-service-and-scheduled/data-model.md
+    sha256: "f840c876b701ef2ffa2bce2d1f83002e3b422d7a0b96da1d165c24ba9379c8a7"
+  - path: specs/012-background-service-and-scheduled/plan.md
+    sha256: "886534b096d6084801dde2f181fbc03d51012c5dd676289f6b74e042dcc570ce"
+  - path: specs/012-background-service-and-scheduled/quickstart.md
+    sha256: "506be157544ec0607e0b85993fe290f7c8d4076e88320937ef6bed2775c04f81"
+  - path: specs/012-background-service-and-scheduled/research.md
+    sha256: "be80dcb04abf9ec678607799cdf83f80ea4bd036e5935dc8640b5298b05030be"
+  - path: specs/012-background-service-and-scheduled/threat-model.md
+    sha256: "3bf7e65960e95641c30c26ea400f9d937d9e8300d8d0a74c71301ec40df0af44"
+  - path: specs/012-background-service-and-scheduled/contracts/flows-seed.schema.json
+    sha256: "9f9c456dba45860336cad690d84e951fc26702e21dc32b901673ba48c2752102"
+  - path: specs/012-background-service-and-scheduled/contracts/job-control.openapi.yaml
+    sha256: "22db4c831cae58fe334be897e3cc6614c968795f2ceebd1a2d0e1c94e51a9fd9"
+  - path: specs/012-background-service-and-scheduled/contracts/job-events.schema.json
+    sha256: "8041027d0f5675dd875c8c0526a7dbcc915de9eae1f0bcb32b0e9aa5c9024265"
+  - path: specs/012-background-service-and-scheduled/contracts/power-automate-flows.openapi.yaml
+    sha256: "2751e623ae5d83c19ace0f825505ff8da22d63420a36a9de14d7b0e13ac435de"
+notes: "Updated during implementation; re-approved at the code gate."

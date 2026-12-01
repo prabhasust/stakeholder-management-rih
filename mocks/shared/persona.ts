@@ -31,6 +31,14 @@ const FIXED_PERSONAS: readonly MockPersona[] = [
     sensitivity: "synthetic",
     displayName: "SIMULATED DATA",
   },
+  // F-012: the identity the background service uses against the flows mock (CON-09, SYS-007).
+  // Added here so later features find it; the flows mock reads its scope from this entry.
+  {
+    personaId: "MOCK-BACKGROUND-SERVICE-PERSONA",
+    scope: ["flows:run", "flows:read"],
+    sensitivity: "synthetic",
+    displayName: "SIMULATED DATA",
+  },
 ];
 
 /** A synthetic hub user the records mock judges access for (data-model §6). Test configuration, not a product decision (F-006). */

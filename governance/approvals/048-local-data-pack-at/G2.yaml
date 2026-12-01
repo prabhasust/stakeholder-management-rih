@@ -1,0 +1,12 @@
+gate: G2
+feature: 048-local-data-pack-at
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/048-local-data-pack-at/spec.md
+    sha256: "f53cef76efd62d52251c49e5bb1ab665470cf7af28857c8d0b4ec42eb0f22533"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

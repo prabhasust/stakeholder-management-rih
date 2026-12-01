@@ -1,0 +1,1 @@
+Approved. ADR-001 to ADR-006 are accepted, as decided in tasks feedback 1. Note for implement, to record in implementation-notes.md: T033 and T034 need T026 first.

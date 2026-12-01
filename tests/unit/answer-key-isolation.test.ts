@@ -1,6 +1,20 @@
-// Answer-key isolation and audit completeness for FR-009 and FR-023.
+// Answer-key isolation and audit completeness for FR-009 and FR-023 (F-003), and for F-048 NFR-AI-11 and NFR-AI-12:
+// every item and every static content file written by the build-time agent is audited and stays pending review.
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+
+/** Every object key at every depth of a parsed JSON value. */
+function collectObjectKeys(value: unknown, keys = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) {
+    for (const entry of value) collectObjectKeys(entry, keys);
+  } else if (value && typeof value === "object") {
+    for (const [key, entry] of Object.entries(value)) {
+      keys.add(key);
+      collectObjectKeys(entry, keys);
+    }
+  }
+  return keys;
+}
 
 describe("FR-023 answer-key audit completeness", () => {
   it("keeps audit and question sets outside runtime payloads", () => {
@@ -42,21 +56,37 @@ describe("FR-023 answer-key audit completeness", () => {
       "actorId",
       "approvedBy",
       "approvedAt",
-      "writing-audit.json",
-      "answer-key.json",
-      "question-set.json",
     ];
+    // File names are not field names, so they are still looked for as text.
+    const prohibitedFileNames = ["writing-audit.json", "answer-key.json", "question-set.json"];
     const runtimeFiles = ["data/synthetic/generated/pack.json"];
     const seedFiles = readdirSync("data/synthetic/seeds")
       .filter((name) => name.endsWith(".json") && name !== "sys-009.json")
       .map((name) => `data/synthetic/seeds/${name}`);
 
+    // F-048 exemptions, each fixed by an approved contract: the pack contract names `interactionType` in each
+    // interaction (local-pack.schema.json), and SYS-018 holds the write attempts in a question set (IT-119).
+    const allowedFieldsIn = (path: string): string[] => {
+      if (path.endsWith("pack.json")) return ["interactionType"];
+      if (path.endsWith("sys-018.json")) return ["agreedAnswer", "sourceReferences"];
+      return [];
+    };
     for (const runtimeFile of [...runtimeFiles, ...seedFiles]) {
       const runtimePayload = readFileSync(runtimeFile, "utf8");
-      for (const field of prohibitedFields) {
-        expect(runtimePayload, `${field} must be absent from ${runtimeFile}`).not.toContain(field);
+      // Keys only: a table name such as srih_roles, or the word "risks" in free text, is not an answer-key field (F-005 stop note, option 1).
+      const keys = collectObjectKeys(JSON.parse(runtimePayload));
+      for (const field of prohibitedFields.filter((name) => !allowedFieldsIn(runtimeFile).includes(name))) {
+        expect(keys.has(field), `${field} must not be a key in ${runtimeFile}`).toBe(false);
+      }
+      for (const fileName of prohibitedFileNames) {
+        expect(runtimePayload, `${fileName} must be absent from ${runtimeFile}`).not.toContain(fileName);
       }
     }
+  });
+
+  it("FR-023 still fails when an answer-key field name is a key in runtime data", () => {
+    expect(collectObjectKeys({ records: [{ nested: { roles: ["owner"] } }] }).has("roles")).toBe(true);
+    expect(collectObjectKeys({ records: [{ "@srih.entitySet": "srih_roles", srih_summary: "roles and risks" }] }).has("roles")).toBe(false);
   });
 
   it("FR-023 requires every writing audit record to complete source and approval trace", () => {
@@ -74,7 +104,10 @@ describe("FR-023 answer-key audit completeness", () => {
       "reviewStatus",
     ];
 
-    expect(audit).toHaveLength(pack.items.length);
+    // F-048 also audits each static content file it wrote (NFR-AI-11), so the audit holds more records than items.
+    const auditedIds = new Set(audit.map((record) => record.itemId));
+    for (const item of pack.items) expect(auditedIds.has(item.itemId), item.itemId).toBe(true);
+    expect(audit.length).toBeGreaterThanOrEqual(pack.items.length);
     for (const record of audit) {
       for (const field of requiredFields) {
         expect(record[field]).not.toBeNull();

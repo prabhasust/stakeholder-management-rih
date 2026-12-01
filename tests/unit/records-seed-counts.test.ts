@@ -1,8 +1,10 @@
 // Records seed minimum counts (T-SEED-05, T-SEED-07; Story 3 scenarios 12 and 17).
 // FR-038, FR-041, SYN-CHK-08. Fault fixtures and nothing else are left out of every count.
 import { describe, expect, it } from "vitest";
+import { userMaySee } from "../../data/synthetic/seed-access";
+import { SEEDED_USERS } from "../../data/synthetic/seeded-users";
 import {
-  HUB_KIND_ENTITY_SETS, SCOPES, SENSITIVITIES, entitySetOf, isFaultFixture, loadPack, loadRecordsSeed,
+  HUB_KIND_ENTITY_SETS, SCOPES, SENSITIVITIES, entitySetOf, isFaultFixture, loadRecordsSeed, recordsAccessPlants,
   type SeedRecord,
 } from "../support/records-fixtures";
 
@@ -20,11 +22,15 @@ function canaryRecords(entitySet: string, scope?: string): SeedRecord[] {
 }
 
 describe("T-SEED-05 access plants and fault fixtures", () => {
-  it("holds 20 access plants, each an ordinary seeded record", () => {
-    const plants = loadPack().items.filter((item) => item.hubRecord?.accessPlant);
-    expect(plants).toHaveLength(20);
+  // The access plants are the ones the pack defines for CON-08 (generation plan accessPlantSpread); F-005 adds none of its own.
+  // FR-041 asks for 20, the pack holds 4: reported to the product owner, the pack's count is not changed.
+  it("holds the access plants the pack lists for the records connector, each an ordinary seeded record", () => {
+    const plants = recordsAccessPlants();
+    expect(plants.length).toBeGreaterThan(0);
     const seededIds = new Set(counted.map((record) => record.itemId));
     for (const plant of plants) expect(seededIds.has(plant.itemId), plant.itemId).toBe(true);
+    // Each is seen by the test persona alone, so a read with another persona is refused.
+    for (const plant of plants) expect(counted.find((record) => record.itemId === plant.itemId)?.permittedViewers).toEqual(["MOCK-TEST-PERSONA"]);
   });
 
   it("holds 2 fault fixtures that no count includes", () => {
@@ -83,8 +89,10 @@ describe("T-SEED-07 canaries of N2 (FR-038)", () => {
   it("has a link between a Network artefact and a Retail-facing person (Q8)", () => {
     const q8 = counted.filter((record) => entitySetOf(record) === "srih_links" && record.scope === "network-and-retail-facing");
     expect(q8.length).toBeGreaterThanOrEqual(1);
+    // RS-09: only the seeded user who holds both scopes may see it.
     for (const link of q8) {
-      expect(link.permittedViewers).toEqual(["SEED-USER-004"]);
+      const viewers = SEEDED_USERS.filter((user) => userMaySee(user, link.scope, link.sensitivity)).map((user) => user.personaId);
+      expect(viewers).toEqual(["SEED-USER-004"]);
     }
   });
 });

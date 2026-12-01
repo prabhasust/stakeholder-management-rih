@@ -1,11 +1,14 @@
 // The hub's own records for the records seed (SYS-006): the nine kinds of FR-036, their
-// reference rows, the access plants, the N2 canaries and the two fault fixtures (FR-038, FR-041).
+// reference rows and the N2 canaries (FR-038). They are pack items made inside F-048's generator and
+// routed to SYS-006 by the seed routing. The interactions, commitments and access plants F-048 makes
+// are turned into rows of the same tables when the SYS-006 seed is derived (deriveRecordsSeedItem).
 // Every value is invented. Rows are in the shape of the Web API contract (record-store-webapi.openapi.yaml),
 // so the seed's mock form and real-interface form are the same row.
 import type { MockSeedItem } from "./seed-access";
-import { computePermittedViewers } from "./seed-access";
 import { SEEDED_USERS } from "./seeded-users";
 import type { HubRecordMeta, PackItem, Sensitivity } from "./types";
+
+export const RECORDS_TARGET = "SYS-006";
 
 type Scope = "network" | "retail-facing";
 type Row = Record<string, unknown>;
@@ -91,10 +94,9 @@ function text(combination: Combination, kindCode: string, plain: string): string
     : plain;
 }
 
-function responsibleFor(combination: Combination) {
-  // A user who holds the record's scope and is cleared to its sensitivity, so the record has an accountable owner who can see it.
-  const owner = SEEDED_USERS.find((user) => user.scopes.includes(combination.scope) && user.clearance === "restricted")!;
-  return owner;
+/** A user who holds the record's scope and is cleared to restricted, so the record has an accountable owner who can see it. */
+function ownerFor(scope: string) {
+  return SEEDED_USERS.find((user) => user.scopes.some((held) => held === scope) && user.clearance === "restricted") ?? SEEDED_USERS[3];
 }
 
 interface Placement {
@@ -102,7 +104,11 @@ interface Placement {
   sensitivity: Sensitivity;
   responsiblePersonId: string;
   dateOffset: number;
-  accessPlant?: boolean;
+}
+
+// The pack's own interaction and commitment items are counted by kind (SYN-CHK-08), so the hub's extra ones are kept apart.
+function packKindOf(table: HubKind): PackItem["kind"] {
+  return table === "interaction" ? "hub-interaction" : table === "commitment" ? "hub-commitment" : table;
 }
 
 function makeItem(kind: HubKind, number: number, row: Row, placement: Placement, dataClass: PackItem["dataClass"]): PackItem {
@@ -115,15 +121,18 @@ function makeItem(kind: HubKind, number: number, row: Row, placement: Placement,
     ...row,
   };
   const hubRecord: HubRecordMeta = { table: kind, entitySet: ENTITY_SETS[kind] };
-  if (placement.accessPlant) hubRecord.accessPlant = true;
   return {
     itemId: itemId(kind, number),
-    kind,
+    kind: packKindOf(kind),
     hubRecord,
     scope: placement.scope,
     sensitivity: placement.sensitivity,
     responsiblePersonId: placement.responsiblePersonId,
-    dateOffset: placement.dateOffset,
+    dateOffsetDays: placement.dateOffset,
+    // The generator fills this in from the seed routing, which alone says which target holds which kind.
+    seedTargets: [],
+    // An ordinary pack item is visible to both mock personas (FR-002). Which seeded hub user may read a row is decided by RS-09 (userMaySee), not by this list.
+    permittedViewers: ["MOCK-READONLY-PERSONA", "MOCK-TEST-PERSONA"],
     realInterfaceForm: { ...formRow },
     mockSeedForm: formRow,
     simulatedMarking: true,
@@ -190,17 +199,13 @@ function createReferenceItems(): PackItem[] {
 // The nine kinds, one record for each combination of scope and sensitivity
 
 const INTERNAL_PERSON_NUMBER: Record<Scope, number> = { network: 7, "retail-facing": 8 };
-// Access plants (FR-041): an interaction, a commitment and an issue for each combination, plus a restricted
-// Network person and a restricted Retail-facing position. 6 + 6 + 6 + 2 = 20.
-const PLANT_KINDS_PER_COMBINATION: readonly HubKind[] = ["interaction", "commitment", "issue"];
 
-function placementFor(combination: Combination, kind: HubKind, plantExtra = false): Placement {
+function placementFor(combination: Combination): Placement {
   return {
     scope: combination.scope,
     sensitivity: combination.sensitivity,
-    responsiblePersonId: responsibleFor(combination).personaId,
+    responsiblePersonId: ownerFor(combination.scope).personaId,
     dateOffset: -(combination.index * 5 + 1),
-    accessPlant: PLANT_KINDS_PER_COMBINATION.includes(kind) || plantExtra,
   };
 }
 
@@ -210,21 +215,22 @@ function userNumberOf(personaId: string): number {
 
 function createCombinationItems(combination: Combination): PackItem[] {
   const n = combination.index + 1;
-  const owner = userNumberOf(responsibleFor(combination).personaId);
+  const owner = userNumberOf(ownerFor(combination.scope).personaId);
   const code = combination.code;
   const lower = code.toLowerCase();
+  const placement = placementFor(combination);
   const items: PackItem[] = [];
 
   items.push(makeItem("organisation", n, {
     name: `Synthetic Organisation ${code}`, _srih_group_value: STAKEHOLDER_GROUP_ID, srih_organisationtype: "agency", srih_status: "active",
     srih_nextreviewdate: "2027-06-01", ...responsibleColumn(owner),
-  }, placementFor(combination, "organisation"), "general"));
+  }, placement, "general"));
 
   items.push(makeItem("person", n, {
     firstname: "Synth", lastname: `Contact${code.replace("-", "")}`, fullname: `Synth Contact${code.replace("-", "")}`,
     _parentcustomerid_value: rowId("organisation", n), jobtitle: "Policy officer", emailaddress1: `contact-${lower}@example.invalid`,
     srih_persontype: "external", srih_personstatus: "active", srih_source: "synthetic pack", srih_verified: true, ...responsibleColumn(owner),
-  }, placementFor(combination, "person", combination.index === 2), "general-personal"));
+  }, placement, "general-personal"));
 
   items.push(makeItem("interaction", n, {
     srih_subject: `Synthetic meeting ${code}`, srih_interactiontype: "meeting", srih_occurredat: daysBeforeT(combination.index * 5 + 1),
@@ -232,53 +238,53 @@ function createCombinationItems(combination: Combination): PackItem[] {
     srih_summary: text(combination, "INT", `Discussion of a synthetic planning topic ${code}.`),
     srih_decisions: `Synthetic decision ${code}.`, srih_outcomes: `Synthetic outcome ${code}.`,
     srih_notes: `Synthetic private note ${code}.`, srih_sentiment: "neutral", ...responsibleColumn(owner),
-  }, placementFor(combination, "interaction"), "sensitive"));
+  }, placement, "sensitive"));
 
   const linkNumber = n * 2 - 1;
   items.push(makeItem("link", linkNumber, {
     _srih_person_value: rowId("person", n), _srih_artefact_value: rowId("interaction", n), srih_linktype: "attendee",
     _srih_role_value: POLICY_SETTER_ROLE_ID, srih_rolesource: "user", srih_linkdate: daysBeforeT(combination.index * 5 + 1).slice(0, 10),
-  }, placementFor(combination, "link"), "general"));
+  }, placement, "general"));
   items.push(makeItem("link", linkNumber + 1, {
     _srih_person_value: rowId("person", INTERNAL_PERSON_NUMBER[combination.scope]), _srih_artefact_value: rowId("interaction", n),
     srih_linktype: "attendee", _srih_role_value: PLACEHOLDER_CLIENT_ROLE_ID, srih_rolesource: "user",
     srih_linkdate: daysBeforeT(combination.index * 5 + 1).slice(0, 10),
-  }, placementFor(combination, "link"), "general"));
+  }, placement, "general"));
 
   items.push(makeItem("commitment", n, {
     srih_title: `Synthetic commitment ${code}`, srih_madeby: "client", srih_description: text(combination, "COM", `Provide a synthetic briefing note ${code}.`),
     srih_status: "open", srih_duedate: daysBeforeT(-(combination.index * 5 + 14)).slice(0, 10), _srih_sourceinteraction_value: rowId("interaction", n),
     ...responsibleColumn(owner),
-  }, placementFor(combination, "commitment"), "sensitive"));
+  }, placement, "sensitive"));
 
   items.push(makeItem("issue", n, {
     srih_title: `Synthetic issue ${code}`, srih_issuetype: "issue", srih_status: "open",
     srih_stateofplay: `Synthetic state of play ${code}.`, srih_description: text(combination, "ISS", `A synthetic issue to track ${code}.`),
     ...responsibleColumn(owner),
-  }, placementFor(combination, "issue"), "sensitive"));
+  }, placement, "sensitive"));
 
   items.push(makeItem("position", n, {
     srih_title: `Synthetic position ${code}`, srih_positiontype: "policy", srih_status: "draft", srih_nextreviewdate: "2027-03-01",
     ...responsibleColumn(owner),
-  }, placementFor(combination, "position", combination.index === 5), "general"));
+  }, placement, "general"));
 
   items.push(makeItem("position-version", n, {
     _srih_position_value: rowId("position", n), srih_versionnumber: 1, srih_status: "draft", srih_locked: false,
     srih_body: text(combination, "PVR", `Synthetic position wording ${code}.`),
-  }, placementFor(combination, "position-version"), "sensitive"));
+  }, placement, "sensitive"));
 
   items.push(makeItem("risk", n, {
     srih_title: `Synthetic risk ${code}`, srih_description: text(combination, "RSK", `A synthetic risk to watch ${code}.`),
     srih_actions: `Synthetic mitigation ${code}.`, srih_likelihood: 3, srih_consequence: 3, srih_rating: 9, srih_status: "open",
     srih_escalated: false, ...responsibleColumn(owner),
-  }, placementFor(combination, "risk"), "sensitive"));
+  }, placement, "sensitive"));
 
   items.push(makeItem("assessment", n, {
     _srih_stakeholder_value: rowId("person", n), srih_statusrating: "steady", srih_sentiment: "neutral", srih_power: 3, srih_proximity: 3,
     srih_interest: 3, srih_urgency: 2, srih_priorityscore: 3,
     srih_comment: text(combination, "ASM", `Synthetic assessment comment ${code}.`),
     _srih_assessedby_value: SEEDED_USERS[owner - 1].hubUserId, srih_assessedon: daysBeforeT(combination.index * 5 + 1),
-  }, placementFor(combination, "assessment"), "opinion"));
+  }, placement, "opinion"));
 
   return items;
 }
@@ -291,8 +297,8 @@ function createInternalPersonItems(): PackItem[] {
     return makeItem("person", number, {
       firstname: "Synth", lastname: `Internal${SCOPE_CODE[scope]}`, fullname: `Synth Internal${SCOPE_CODE[scope]}`, jobtitle: "Client engagement lead",
       emailaddress1: `internal-${SCOPE_CODE[scope].toLowerCase()}@example.invalid`, srih_persontype: "internal", srih_personstatus: "active",
-      srih_source: "synthetic pack", srih_verified: true, ...responsibleColumn(userNumberOf(responsibleFor(combination).personaId)),
-    }, { ...placementFor(combination, "person"), accessPlant: false }, "general-personal");
+      srih_source: "synthetic pack", srih_verified: true, ...responsibleColumn(userNumberOf(ownerFor(combination.scope).personaId)),
+    }, placementFor(combination), "general-personal");
   });
 }
 
@@ -308,7 +314,7 @@ function createCrossScopeLink(): PackItem {
   }, "general");
 }
 
-/** Every hub record of the pack, in a fixed order. The same call always gives the same items. */
+/** Every hub-only record of the pack, in a fixed order. The same call always gives the same items. */
 export function createHubRecordItems(): PackItem[] {
   return [
     ...createReferenceItems(),
@@ -319,56 +325,80 @@ export function createHubRecordItems(): PackItem[] {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The two fault fixtures: seed items only, never pack items, left out of every count (FR-041)
+// The SYS-006 seed: hub-only items are rows already; the pack's own items become rows of the same tables
 
-/** Builds the seed item for a hub-record pack item, with the viewers worked out by RS-09. */
-export function deriveHubSeedItem(item: PackItem): MockSeedItem {
+/** The number in an item id, for example 7 in `INT-007`. */
+function numberOf(id: string): number {
+  return Number(id.replace(/\D/g, ""));
+}
+
+// The pack's own items take row numbers from 100 up, clear of the hub-only rows above.
+const PACK_ROW_OFFSET = 100;
+
+function placementColumns(item: PackItem): Row {
+  return { srih_scope: SCOPE_OPTION[item.scope], srih_sensitivity: SENSITIVITY_OPTION[item.sensitivity], statecode: 0 };
+}
+
+/** The table row for one of the pack's own items routed to SYS-006 (rules R1 and R5): an interaction, a commitment or the records access plant. */
+function rowForPackItem(item: PackItem): Row | undefined {
+  const owner = responsibleColumn(userNumberOf(ownerFor(item.scope).personaId));
+  const form = item.realInterfaceForm;
+  if (item.kind === "interaction" && item.interaction) {
+    return {
+      "@srih.entitySet": ENTITY_SETS.interaction,
+      [ID_COLUMNS.interaction]: rowId("interaction", PACK_ROW_OFFSET + numberOf(item.itemId)),
+      ...placementColumns(item),
+      srih_subject: form.title, srih_interactiontype: item.interaction.interactionType, srih_occurredat: daysBeforeT(-item.dateOffsetDays),
+      srih_sourcetype: "synthetic", srih_status: "confirmed", srih_summary: form.body,
+      // The table has no "mixed" reading, so a mixed interaction carries none.
+      srih_sentiment: item.sentiment === "mixed" ? null : item.sentiment ?? null,
+      ...owner,
+    };
+  }
+  if (item.kind === "commitment" && item.commitment) {
+    return {
+      "@srih.entitySet": ENTITY_SETS.commitment,
+      [ID_COLUMNS.commitment]: rowId("commitment", PACK_ROW_OFFSET + numberOf(item.itemId)),
+      ...placementColumns(item),
+      srih_title: form.title, srih_madeby: item.commitment.madeBy === "evoenergy" ? "client" : "stakeholder",
+      srih_status: item.commitment.status, srih_duedate: daysBeforeT(-item.commitment.dueOffsetDays).slice(0, 10),
+      _srih_sourceinteraction_value: rowId("interaction", PACK_ROW_OFFSET + numberOf(item.commitment.interactionId)),
+      ...owner,
+    };
+  }
+  if (item.kind === "issue" && item.plant?.plantKind === "access") {
+    return {
+      "@srih.entitySet": ENTITY_SETS.issue,
+      [ID_COLUMNS.issue]: rowId("issue", PACK_ROW_OFFSET + numberOf(item.plant.plantId)),
+      ...placementColumns(item),
+      srih_title: form.title, srih_issuetype: "issue", srih_status: "open", srih_description: form.body,
+      ...owner,
+    };
+  }
+  // Any other item is held as it is; the records seed schema refuses a row that names no table.
+  return undefined;
+}
+
+/**
+ * Builds the SYS-006 seed item for one routed pack item. A viewer list is the pack item's own;
+ * which seeded hub user may read a row is decided by RS-09 (userMaySee) from its scope and sensitivity.
+ */
+export function deriveRecordsSeedItem(item: PackItem): MockSeedItem {
+  const row = item.hubRecord ? item.mockSeedForm : rowForPackItem(item);
   return {
     itemId: item.itemId,
     scope: item.scope,
     sensitivity: item.sensitivity,
-    responsiblePersonId: item.responsiblePersonId!,
-    permittedViewers: computePermittedViewers(item.scope, item.sensitivity),
-    dateOffset: item.dateOffset ?? 0,
-    realInterfaceForm: item.realInterfaceForm,
-    mockSeedForm: item.mockSeedForm,
+    responsiblePersonId: item.responsiblePersonId ?? ownerFor(item.scope).personaId,
+    // The pack item's own viewers, so a seed holds what the pack says (seed-routing contract); the access plant stays test-persona only.
+    permittedViewers: [...item.permittedViewers],
+    dateOffset: item.dateOffsetDays,
+    // A hub-only record is a row in both forms. For the pack's own items the real-interface form stays the pack's (seed-routing contract) and the mock serves the row.
+    realInterfaceForm: item.hubRecord && row ? { ...row } : item.realInterfaceForm,
+    mockSeedForm: row ? { ...row } : item.mockSeedForm,
     rebasingRuleId: item.rebasingRuleId ?? "rebasing-t",
     simulatedMarking: true,
+    sentiment: item.sentiment ?? null,
     dataClass: item.dataClass,
   };
-}
-
-export function createFaultFixtures(): MockSeedItem[] {
-  const combination = COMBINATIONS[0];
-  const duplicateRow: Row = {
-    "@srih.entitySet": "srih_interactions",
-    srih_interactionid: "5eedfa01-0000-4000-8000-000000000001",
-    srih_scope: SCOPE_OPTION.network,
-    srih_sensitivity: SENSITIVITY_OPTION.general,
-    statecode: 0,
-    srih_subject: "Synthetic fault fixture: returned twice in duplicate mode",
-    srih_interactiontype: "meeting",
-    srih_occurredat: daysBeforeT(2),
-    srih_status: "draft",
-    _srih_responsibleperson_value: SEEDED_USERS[1].hubUserId,
-  };
-  // The scope option below is not on the contract's list, so the row fails its table schema in bad-data mode.
-  const malformedRow: Row = { ...duplicateRow, srih_interactionid: "5eedfa02-0000-4000-8000-000000000002", srih_scope: "not-a-scope", srih_subject: "Synthetic fault fixture: malformed on purpose" };
-  const viewers = computePermittedViewers("network", "general");
-  return [
-    ["FAULT-SYS006-DUPLICATE", duplicateRow],
-    ["FAULT-SYS006-MALFORMED", malformedRow],
-  ].map(([id, row]) => ({
-    itemId: id as string,
-    scope: combination.scope,
-    sensitivity: "general" as const,
-    responsiblePersonId: SEEDED_USERS[1].personaId,
-    permittedViewers: viewers,
-    dateOffset: -2,
-    realInterfaceForm: { ...(row as Row) },
-    mockSeedForm: row as Row,
-    rebasingRuleId: "rebasing-t",
-    simulatedMarking: true as const,
-    dataClass: "general" as const,
-  }));
 }

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { createHubRecordItems } from "../../data/synthetic/hub-records";
-import { countBy, entitySetOf, isFaultFixture, loadPack, loadRecordsSeed } from "../support/records-fixtures";
+import { configuredPackVersion, countBy, entitySetOf, entitySetOfPackItem, isFaultFixture, loadPack, loadRecordsSeed } from "../support/records-fixtures";
 
 describe("T-SEED-01 the pack's hub records are the same on every run", () => {
   it("creates byte-identical hub records twice", () => {
@@ -17,7 +17,7 @@ describe("T-SEED-02 every seed item carries its access fields and the pack versi
   const pack = loadPack();
 
   it("names the pack version of the pack file", () => {
-    expect(pack.packVersion).toBe("1.1.0");
+    expect(pack.packVersion).toBe(configuredPackVersion());
     expect(seed.packVersion).toBe(pack.packVersion);
   });
 
@@ -25,7 +25,8 @@ describe("T-SEED-02 every seed item carries its access fields and the pack versi
     for (const record of seed.records) {
       expect(record.scope, record.itemId).toBeTruthy();
       expect(["general", "sensitive", "restricted"], record.itemId).toContain(record.sensitivity);
-      expect(record.responsiblePersonId, record.itemId).toMatch(/^SEED-USER-[0-9]{3}$/);
+      // The fault fixtures are F-048's and name a mock persona; every other row names a seeded hub user.
+      if (!isFaultFixture(record)) expect(record.responsiblePersonId, record.itemId).toMatch(/^SEED-USER-[0-9]{3}$/);
       expect(record.permittedViewers.length, record.itemId).toBeGreaterThan(0);
     }
   });
@@ -39,12 +40,13 @@ describe("T-SEED-02 every seed item carries its access fields and the pack versi
 describe("T-SEED-08 the seed holds the pack's items and nothing else but the 2 fault fixtures", () => {
   const seed = loadRecordsSeed();
   const pack = loadPack();
-  const hubItems = pack.items.filter((item) => item.hubRecord);
+  // Every pack item routed to SYS-006: the hub-only records and the pack's own interactions, commitments and access plants.
+  const hubItems = pack.items.filter((item) => entitySetOfPackItem(item) !== undefined);
   const seedItems = seed.records.filter((record) => !isFaultFixture(record));
 
   it("holds exactly 2 fault fixtures, left out of every count", () => {
     expect(seed.records.filter(isFaultFixture).map((record) => record.itemId).sort())
-      .toEqual(["FAULT-SYS006-DUPLICATE", "FAULT-SYS006-MALFORMED"]);
+      .toEqual(["FAULT-SYS-006-DUPLICATE", "FAULT-SYS-006-MALFORMED"]);
     expect(hubItems.some((item) => item.itemId.startsWith("FAULT-"))).toBe(false);
   });
 
@@ -55,7 +57,7 @@ describe("T-SEED-08 the seed holds the pack's items and nothing else but the 2 f
 
   it("holds the same count per table as the pack, in both directions", () => {
     const seedCounts = countBy(seedItems, entitySetOf);
-    const packCounts = countBy(hubItems, (item) => item.hubRecord!.entitySet);
+    const packCounts = countBy(hubItems, (item) => entitySetOfPackItem(item)!);
     expect(seedCounts).toEqual(packCounts);
   });
 

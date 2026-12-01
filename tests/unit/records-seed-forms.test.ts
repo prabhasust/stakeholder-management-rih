@@ -4,7 +4,7 @@ import Ajv2020 from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 import { describe, expect, it } from "vitest";
 import { loadContract } from "../../connectors/record-store/contract";
-import { entitySetOf, isFaultFixture, loadRecordsSeed } from "../support/records-fixtures";
+import { entitySetOf, isFaultFixture, loadPack, loadRecordsSeed } from "../support/records-fixtures";
 
 const seed = loadRecordsSeed();
 const contract = loadContract();
@@ -17,25 +17,44 @@ function withoutSeedMetadata(form: Record<string, unknown>): Record<string, unkn
 }
 
 describe("T-SEED-06 both forms hold the same content", () => {
-  it("makes the real-interface form equal the mock-seed form for every record", () => {
-    for (const record of seed.records.filter((candidate) => !isFaultFixture(candidate))) {
-      expect(record.realInterfaceForm, record.itemId).toEqual(record.mockSeedForm);
+  // The pack's own interactions, commitments and access plants keep their pack form as the real-interface form (seed-routing contract)
+  // and are served as rows from the mock-seed form, so the two forms are compared for the hub-only records.
+  it("makes the real-interface form equal the mock-seed form for every hub-only record", () => {
+    const hubOnly = new Set(loadPack().items.filter((item) => item.hubRecord).map((item) => item.itemId));
+    const compared = seed.records.filter((candidate) => hubOnly.has(candidate.itemId));
+    expect(compared.length).toBeGreaterThan(0);
+    for (const record of compared) expect(record.realInterfaceForm, record.itemId).toEqual(record.mockSeedForm);
+  });
+
+  it("serves every other record as a row of its table from the mock-seed form", () => {
+    const hubOnly = new Set(loadPack().items.filter((item) => item.hubRecord).map((item) => item.itemId));
+    for (const record of seed.records.filter((candidate) => !isFaultFixture(candidate) && !hubOnly.has(candidate.itemId))) {
+      expect(entitySetOf(record), record.itemId).toBeTruthy();
     }
   });
 });
 
 describe("T-SEED-06 every record fits the contract schema of its table", () => {
-  it("validates each mock-seed form, the malformed fixture excepted", () => {
-    for (const record of seed.records.filter((candidate) => candidate.itemId !== "FAULT-SYS006-MALFORMED")) {
+  // The two fault fixtures follow F-048's rules: a copy of an ordinary row marked as a duplicate, and an unfinished payload.
+  it("validates each mock-seed form, the two fault fixtures excepted", () => {
+    for (const record of seed.records.filter((candidate) => !isFaultFixture(candidate))) {
       const schemaName = schemaByEntitySet[entitySetOf(record)];
       expect(schemaName, record.itemId).toBeTruthy();
       expect(contract.validate(schemaName, withoutSeedMetadata(record.mockSeedForm)), record.itemId).toEqual([]);
     }
   });
 
-  it("makes the malformed fixture fail its table schema, so bad-data mode has something to return", () => {
-    const fixture = seed.records.find((record) => record.itemId === "FAULT-SYS006-MALFORMED")!;
-    expect(contract.validate(schemaByEntitySet[entitySetOf(fixture)], withoutSeedMetadata(fixture.mockSeedForm))).not.toEqual([]);
+  it("makes the malformed fixture an unfinished payload, so bad-data mode has something to return", () => {
+    const fixture = seed.records.find((record) => record.itemId === "FAULT-SYS-006-MALFORMED")!;
+    expect(fixture.mockSeedForm.fault).toBe("malformed");
+    expect(() => JSON.parse(String(fixture.mockSeedForm.payload))).toThrow();
+  });
+
+  it("makes the duplicate fixture a copy of one ordinary record", () => {
+    const fixture = seed.records.find((record) => record.itemId === "FAULT-SYS-006-DUPLICATE")!;
+    const original = seed.records.find((record) => record.itemId === fixture.mockSeedForm.duplicateOf)!;
+    expect(original).toBeDefined();
+    expect(entitySetOf(fixture)).toBe(entitySetOf(original));
   });
 });
 

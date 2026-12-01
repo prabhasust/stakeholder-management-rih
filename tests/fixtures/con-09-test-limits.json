@@ -1,0 +1,10 @@
+{
+  "note": "Test-only target limits for CON-09 (DEC-F012-01). Not the real platform values, which stay open with the catalogue owner until sandbox mode. Never deployed.",
+  "timeoutMilliseconds": 2000,
+  "retryLimit": 2,
+  "backOffMilliseconds": 10,
+  "circuitBreakerOpenMilliseconds": 60000,
+  "processingLocation": "Australia",
+  "approvedDataClasses": ["general"],
+  "rateLimit": { "requests": 20, "unit": "minute" }
+}

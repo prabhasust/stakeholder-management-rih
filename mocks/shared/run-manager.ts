@@ -4,11 +4,11 @@ import type { FaultMode } from "./fault-modes";
 import { isFaultMode } from "./fault-modes";
 import { findFixedPersona, findSeededUser, issueMockCredential, type MockCredential } from "./persona";
 import { isMockCredentialAccepted } from "./persona";
-import { createMockRunStatus, type MockRunStatus } from "./status";
+import { createMockRunStatus, type MockRunState, type MockRunStatus } from "./status";
 import { loadMockSeed, type MockSeed } from "./seed-loader";
 import { MockRequestLog, type MockRequestLogEntry } from "./request-log";
 
-export type MockRunState = "created" | "ready" | "fault-active" | "reset" | "failed" | "ended";
+export type { MockRunState } from "./status";
 
 export interface MockRun {
   runId: string;

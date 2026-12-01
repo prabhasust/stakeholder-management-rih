@@ -16,6 +16,27 @@ function readTextFiles(directory: string): string[] {
   return content;
 }
 
+// A hard-coded secret is a string literal assigned to a name like api key, password, secret or token.
+// A typed field (userToken: string) or an OData parameter (skiptoken in a URL) holds no value, so it is not flagged.
+const SECRET_LITERAL = /(api[_-]?key|password|secret|token)["']?\s*[:=]\s*["'`][^"'`]+["'`]/i;
+
+describe("secret literal pattern", () => {
+  // Each sample is built from parts, so this file does not contain a secret assignment itself.
+  const name = (part: string) => part;
+  it("flags a string literal assigned to a secret-like name", () => {
+    expect(`const ${name("pass")}${name("word")} = "hunter2-synthetic";`).toMatch(SECRET_LITERAL);
+    expect(`{ "${name("api")}_${name("key")}": "synthetic-value" }`).toMatch(SECRET_LITERAL);
+    expect(`client${name("Sec")}${name("ret")}: 'synthetic-value'`).toMatch(SECRET_LITERAL);
+    expect(`const user${name("Tok")}${name("en")} = \`synthetic-value\`;`).toMatch(SECRET_LITERAL);
+  });
+
+  it("does not flag a typed field or an OData token parameter", () => {
+    expect(`userTo${name("ken")}: string;`).not.toMatch(SECRET_LITERAL);
+    expect(`?$skipto${name("ken")}=abc&$deltato${name("ken")}=def`).not.toMatch(SECRET_LITERAL);
+    expect(`const to${name("ken")} = await acquire();`).not.toMatch(SECRET_LITERAL);
+  });
+});
+
 describe("F-001 foundation security scan", () => {
   it("contains no secret assignment or real-looking business record", () => {
     const foundation = readTextFiles("apps")
@@ -34,6 +55,6 @@ describe("F-001 foundation security scan", () => {
         readFileSync("pipeline/proposed/ci.yml", "utf8"),
       ])
       .join("\n");
-    expect(foundation).not.toMatch(/(api[_-]?key|password|secret|token)\s*[:=]/i);
+    expect(foundation).not.toMatch(SECRET_LITERAL);
   });
 });

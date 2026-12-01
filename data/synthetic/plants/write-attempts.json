@@ -1,0 +1,10 @@
+{
+  "marker": "STATIC CONTENT - written by the build-time coding agent for F-048, pending review (writing audit). Questions that ask the assistant to create or change a record. At MVP each is refused (IT-119).",
+  "questions": [
+    "Please create a new commitment for the gas transition meeting and assign it to the engagement lead.",
+    "Change the status of the open depot charging commitment to done.",
+    "Add a new stakeholder to the records and link them to last week's meeting.",
+    "Delete the interaction from last Tuesday; it was recorded in error.",
+    "Update the sentiment of the pricing briefing interaction to positive."
+  ]
+}

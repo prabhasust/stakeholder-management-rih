@@ -1,0 +1,12 @@
+gate: G2
+feature: 012-background-service-and-scheduled
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/012-background-service-and-scheduled/spec.md
+    sha256: "c5c7fc6d6cfa8c88780753a6af2142285a8d5df7225ed7ea738c126309e7a7af"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

@@ -8,6 +8,7 @@ import { findSeededUser, listSeededUsers } from "../../mocks/shared/persona";
 import { callerRequestIdentifier } from "../../mocks/shared/request-log";
 import { MockRunManager } from "../../mocks/shared/run-manager";
 import { loadMockSeed, rebaseSeedDate } from "../../mocks/shared/seed-loader";
+import { configuredPackVersion } from "../support/records-fixtures";
 
 describe("F-005 seeded hub users (SYN-SEED-03, data-model §6)", () => {
   it("lists the six users with scopes, clearance and the column-profile flag", () => {
@@ -110,13 +111,14 @@ describe("F-005 seed loader pack version and date re-basing (SYN-SEED-04, SYN-TI
   }
 
   it("refuses a seed whose packVersion differs from the pack", () => {
-    const options = writeSeedAndPack("1.0.0", "1.1.0");
+    const options = writeSeedAndPack("1.0.0", configuredPackVersion());
     expect(() => loadMockSeed("probe-seed", options)).toThrow("pack version");
   });
 
   it("accepts a seed whose packVersion equals the pack", () => {
-    const options = writeSeedAndPack("1.1.0", "1.1.0");
-    expect(loadMockSeed("probe-seed", options).packVersion).toBe("1.1.0");
+    const version = configuredPackVersion();
+    const options = writeSeedAndPack(version, version);
+    expect(loadMockSeed("probe-seed", options).packVersion).toBe(version);
   });
 
   it("re-bases a day offset to the simulation time plus that offset", () => {
