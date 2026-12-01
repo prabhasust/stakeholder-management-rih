@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { PACK_VERSION } from "../helpers/pack-config";
 
 const repository = resolve(".");
 
@@ -98,7 +99,7 @@ describe("NFR-001 smoke start", () => {
     const output = `${run.stdout}${run.stderr}`;
     expect(output).toContain("sys-006");
     expect(output).toContain("9.9.9");
-    expect(output).toContain("2.0.0");
+    expect(output).toContain(PACK_VERSION);
     expect(output).toMatch(/result=failure/);
   });
 });

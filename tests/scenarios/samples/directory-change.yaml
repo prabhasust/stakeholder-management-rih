@@ -1,0 +1,26 @@
+# The directory shows a role change, a move and a departure of one invented official.
+scenario: A role change, a move and a departure in the government directory
+mode: fast
+steps:
+  - id: role-change
+    at: Mon 09:00
+    event: directory.change
+    action: role-change
+    person: official.004@gov-sim.example
+    item: PACK-ITEM-020
+  - id: move
+    at: Tue 09:00
+    event: directory.change
+    action: move
+    person: official.004@gov-sim.example
+    item: PACK-ITEM-021
+  - id: departure
+    at: Wed 09:00
+    event: directory.change
+    action: departure
+    person: official.004@gov-sim.example
+expect:
+  - target_received: { step: role-change, event: directory.change }
+  - target_received: { step: move, event: directory.change }
+  - target_received: { step: departure, event: directory.change }
+trace: [FR-020, FR-033]

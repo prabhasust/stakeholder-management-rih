@@ -1,0 +1,23 @@
+# Throttle the direct-call proxy, make a direct call as a seeded user and expect 429 with a retry time, then clear.
+scenario: A direct call is throttled, then the proxy fault is cleared
+mode: fast
+steps:
+  - id: throttle-proxy
+    at: Mon 09:00
+    event: fault.set
+    system: direct-call-proxy
+    fault: throttled
+  - id: call-identity
+    at: Mon 09:05
+    event: user.action
+    action: direct-call
+    user: sim.engager01@evo-sim.example
+    service: identity
+  - id: clear-proxy
+    at: Mon 09:10
+    event: fault.set
+    action: clear
+    system: direct-call-proxy
+expect:
+  - direct_call_reply: { step: call-identity, status: 429, retry_after: true }
+trace: [FR-026, FR-033, SIM-DIR-02]

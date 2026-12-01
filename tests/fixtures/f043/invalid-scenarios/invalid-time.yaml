@@ -1,0 +1,9 @@
+scenario: Refused, the consultation closes before it opens
+mode: fast
+steps:
+  - id: open-consultation
+    at: Mon 09:00
+    event: policy.publish
+    item: PACK-ITEM-023
+    closes_at: Mon 08:00
+trace: [FR-003, FR-005]

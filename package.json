@@ -17,7 +17,11 @@
     "start:background": "tsx scripts/start-background-simulated.ts",
     "check:profile": "tsx scripts/check-profile.ts",
     "hosting:describe": "tsx scripts/hosting/describe-hosting.ts",
-    "test:infra": "bicep lint infra/environment.bicep && bicep lint infra/mock-hub.bicep && vitest run --dir tests/infra"
+    "test:infra": "bicep lint infra/environment.bicep && bicep lint infra/mock-hub.bicep && vitest run --dir tests/infra",
+    "scenario": "tsx mocks/scenario-engine/cli.ts",
+    "scenario:samples": "tsx mocks/scenario-engine/cli.ts --samples",
+    "scenario:reference-week": "tsx mocks/scenario-engine/cli.ts --reference-week",
+    "probe": "tsx mocks/ring-fence-probe/probe.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

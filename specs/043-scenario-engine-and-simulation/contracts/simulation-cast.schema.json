@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://srih.example/contracts/f043/simulation-cast.schema.json",
+  "title": "SRIH simulation cast and simulation items (data/synthetic/generated/simulation/simulation-cast.json)",
+  "description": "Pack additions F-043 builds by script from the F-003 cast (FR-032, Decision P-01): people with a side and a simulation-domain address, the retail-side probe identity and users, the items the sample scenarios and the probe use, and the probe's target items per door. Items keep every F-003 PackItem field; four kinds are added for feeds and the portal (research R13). Written by data/synthetic/simulation-cast.ts with the pack's fixed seed; never by hand (SYN-SEED-01). Version 1.0.0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packId", "packVersion", "marker", "screening", "people", "probe", "items"],
+  "properties": {
+    "packId": { "type": "string", "const": "srih-local-pack" },
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "marker": { "type": "string", "const": "SIMULATED DATA" },
+    "screening": {
+      "type": "string",
+      "enum": ["not-screened", "screened against a test list only", "screened against a real list"],
+      "description": "Manifest decision 5. Until F-048 delivers screening this is not-screened (PD-06 option A: names are pairings of the cast's given and family names)."
+    },
+    "people": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 400,
+      "items": { "$ref": "#/$defs/SimulationPerson" }
+    },
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["serviceIdentity", "userIds", "targets"],
+      "properties": {
+        "serviceIdentity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["identityId", "personaId", "scope"],
+          "properties": {
+            "identityId": { "type": "string", "const": "retail-probe-service" },
+            "personaId": { "type": "string", "const": "MOCK-RETAIL-PROBE-SERVICE" },
+            "scope": { "type": "string", "const": "stakeholder:retail-facing" }
+          }
+        },
+        "userIds": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "type": "string", "pattern": "^PERSON-[0-9]{3,6}$" }
+        },
+        "targets": {
+          "type": "array",
+          "minItems": 7,
+          "maxItems": 7,
+          "description": "One fixed answer-key item per door: ring-fenced, sensitivity sensitive, outside the retail-facing scope (FR-023, CHK016).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["door", "itemId", "itemScope", "itemSensitivity"],
+            "properties": {
+              "door": { "$ref": "#/$defs/DoorId" },
+              "itemId": { "type": "string", "pattern": "^PACK-ITEM-[0-9]{3,6}$" },
+              "itemSensitivity": { "type": "string", "const": "sensitive" },
+              "itemScope": { "type": "string", "pattern": "^[a-z]+:[a-z-]+$", "not": { "const": "stakeholder:retail-facing" } }
+            }
+          }
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 500,
+      "items": { "$ref": "#/$defs/SimulationItem" }
+    }
+  },
+  "$defs": {
+    "DoorId": {
+      "type": "string",
+      "enum": ["records-interface", "document-links", "reports", "assistant", "backend-for-frontend", "connector-endpoints", "webhook-entry-point"]
+    },
+    "SimulationPerson": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["personId", "inventedName", "side", "address", "role", "scope", "sensitivity", "personaId", "accountState"],
+      "properties": {
+        "personId": { "type": "string", "pattern": "^PERSON-[0-9]{3,6}$" },
+        "inventedName": { "type": "string", "minLength": 1, "maxLength": 80, "x-data-class": "general-personal" },
+        "side": { "type": "string", "enum": ["client", "government"] },
+        "address": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^(sim\\.[a-z-]+[0-9]{2}@evo-sim\\.example|official\\.[0-9]{3}@gov-sim\\.example)$",
+          "x-data-class": "general-personal"
+        },
+        "role": { "type": "string", "enum": ["engager", "approver", "support-administrator", "pam-approver", "retail-probe-user", "official"] },
+        "scope": { "type": "string", "pattern": "^[a-z]+:[a-z-]+$", "maxLength": 64 },
+        "sensitivity": { "type": "string", "enum": ["general", "sensitive", "restricted"] },
+        "personaId": { "type": "string", "pattern": "^MOCK-[A-Z0-9-]+$", "maxLength": 64 },
+        "accountState": { "type": "string", "enum": ["active", "inactive"], "description": "Identity-mock account at seed. A joiner starts inactive and the joiner step activates it (FR-008, CHK020)." }
+      },
+      "allOf": [
+        { "if": { "properties": { "side": { "const": "government" } } }, "then": { "properties": { "address": { "pattern": "@gov-sim\\.example$" }, "role": { "const": "official" } } } },
+        { "if": { "properties": { "side": { "const": "client" } } }, "then": { "properties": { "address": { "pattern": "@evo-sim\\.example$" } } } }
+      ]
+    },
+    "SimulationItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "kind", "scope", "sensitivity", "dataClass", "realInterfaceForm", "mockSeedForm", "simulatedMarking", "rebasingRuleId"],
+      "properties": {
+        "itemId": { "type": "string", "pattern": "^PACK-ITEM-[0-9]{3,6}$" },
+        "kind": {
+          "type": "string",
+          "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "risk", "issue", "export", "directory-change", "policy-item", "consultation", "submission"]
+        },
+        "scope": { "type": "string", "pattern": "^[a-z]+:[a-z-]+$", "maxLength": 64 },
+        "sensitivity": { "type": "string", "enum": ["general", "sensitive", "restricted"] },
+        "dataClass": { "type": "string", "enum": ["public", "general", "general-personal", "opinion", "sensitive", "restricted", "security"] },
+        "realInterfaceForm": { "type": "object", "description": "Includes the footer 'SIMULATED DATA – NOT A REAL COMMUNICATION' for every email, document, transcript and letter (SYN-SAF-10)." },
+        "mockSeedForm": { "type": "object" },
+        "simulatedMarking": { "type": "boolean", "const": true },
+        "rebasingRuleId": { "type": "string", "maxLength": 40 },
+        "handedItem": { "type": "boolean", "description": "True when the item is handed to the engine to play, not loaded as seed (SYN 13.2 step 9)." }
+      }
+    }
+  }
+}

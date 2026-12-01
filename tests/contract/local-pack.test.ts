@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkStructure } from "../../data/synthetic/check-structure";
 import { builtLocalPack } from "../helpers/built-local-pack";
+import { PACK_VERSION } from "../helpers/pack-config";
 
 const readSchema = (name: string) => JSON.parse(readFileSync(`specs/048-local-data-pack-at/contracts/${name}`, "utf8")) as Record<string, unknown>;
 const packSchema = readSchema("local-pack.schema.json");
@@ -18,7 +19,7 @@ describe("FR-007 the Local pack contract", () => {
   });
 
   it("carries the Local pack identity and version", () => {
-    expect(pack).toMatchObject({ packId: "srih-local-pack", packKind: "local", packVersion: "2.0.0" });
+    expect(pack).toMatchObject({ packId: "srih-local-pack", packKind: "local", packVersion: PACK_VERSION });
   });
 
   it("refuses a copy with one undeclared property", () => {

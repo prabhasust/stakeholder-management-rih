@@ -1,0 +1,17 @@
+# PROPOSAL (implementation-notes.md): a restricted pack letter is sent, and a capture_item_for expectation names a check
+# that has no registered checker. That is how "not checked" is reached while S1 (what capture does with a restricted
+# item) is still open. This file does not decide S1.
+scenario: A restricted letter is sent and its capture is not checked
+mode: fast
+steps:
+  - id: send-restricted-letter
+    at: Mon 09:00
+    event: mail.send
+    from: official.001@gov-sim.example
+    to: [sim.engager01@evo-sim.example]
+    item: PACK-ITEM-019
+expect:
+  - capture_item_for: sim.engager01@evo-sim.example
+    within_minutes: 15
+    after_step: send-restricted-letter
+trace: [FR-010, FR-013]

@@ -1,0 +1,52 @@
+// Where each event goes in each target profile (FR-006, FR-011, research R7). The scenario file never names a target:
+// the profile is chosen when the run starts.
+import { resolveAction, targetFor } from "./event-catalogue";
+import { findUserAction } from "./user-actions";
+import type { ScenarioStep, TargetProfile } from "./types";
+
+export type Route =
+  | { kind: "intake"; systemId: string }
+  | { kind: "tick" }
+  | { kind: "probe" }
+  | { kind: "mock-fault"; systemId: string }
+  | { kind: "proxy-fault" }
+  | { kind: "direct-call" };
+
+export function routeFor(step: ScenarioStep, profile: TargetProfile): Route {
+  const action = resolveAction(step.event, step.action);
+  const systemId = targetFor(step.event, action, profile, { system: step.system });
+  if (step.event === "tick") return { kind: "tick" };
+  if (step.event === "probe.attempt") return { kind: "probe" };
+  if (step.event === "fault.set") return step.system === "direct-call-proxy" ? { kind: "proxy-fault" } : { kind: "mock-fault", systemId };
+  if (step.event === "user.action" && findUserAction(action)?.route === "proxy") return { kind: "direct-call" };
+  return { kind: "intake", systemId };
+}
+
+/** The seed a mock run for this system is created from: `SYS-002` is `sys-002`; the test-only target has its own. */
+export function seedForSystem(systemId: string): string {
+  return systemId === "test-only-target" ? "sim-test-only-target" : systemId.toLowerCase();
+}
+
+/** Scheduled jobs a `tick` can trigger. A feature that owns a job registers it; an unregistered job is "target not present". */
+export class JobTriggerRegistry {
+  private readonly jobs = new Map<string, () => void>();
+
+  public register(job: string, trigger: () => void = () => undefined): void {
+    this.jobs.set(job, trigger);
+  }
+
+  public has(job: string): boolean {
+    return this.jobs.has(job);
+  }
+
+  /** Runs the job; false when nothing registered it. */
+  public trigger(job: string): boolean {
+    const trigger = this.jobs.get(job);
+    if (!trigger) return false;
+    trigger();
+    return true;
+  }
+}
+
+/** The registry the `local` profile uses; F-012 registers the background service's jobs here. */
+export const sharedJobTriggers = new JobTriggerRegistry();

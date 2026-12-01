@@ -1,0 +1,9 @@
+scenario: Refused, the proxy offers error, throttled and slow only
+mode: fast
+steps:
+  - id: break-proxy
+    at: Mon 09:00
+    event: fault.set
+    system: direct-call-proxy
+    fault: down
+trace: [FR-007]

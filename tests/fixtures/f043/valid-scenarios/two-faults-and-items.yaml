@@ -1,0 +1,20 @@
+scenario: Faults on two mocks and an item played, for the reset test
+mode: step
+steps:
+  - id: throttle-mail
+    at: Mon 09:00
+    event: fault.set
+    system: SYS-002
+    fault: throttled
+  - id: slow-calendar
+    at: Mon 09:05
+    event: fault.set
+    system: SYS-021
+    fault: slow
+  - id: send-letter
+    at: Mon 09:10
+    event: mail.send
+    from: official.001@gov-sim.example
+    to: [sim.engager01@evo-sim.example]
+    item: PACK-ITEM-001
+trace: [FR-015]

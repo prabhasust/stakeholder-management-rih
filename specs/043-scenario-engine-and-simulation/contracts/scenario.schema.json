@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://srih.example/contracts/f043/scenario.schema.json",
+  "title": "SRIH scenario file",
+  "description": "Shape of one scenario file (YAML, parsed with the JSON schema only). Source: SIM-RT-02, SIM 7.2, SIM 7.3, F-043 FR-002, FR-003, FR-035. Meaning checks (people and items in the pack, step references, government sender) are applied after this shape check; see data-model.md. Version 1.0.0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["scenario", "mode", "steps", "trace"],
+  "properties": {
+    "scenario": { "type": "string", "minLength": 1, "maxLength": 200, "x-data-class": "general" },
+    "mode": { "$ref": "#/$defs/TimingMode" },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": { "$ref": "#/$defs/ScenarioStep" }
+    },
+    "expect": {
+      "type": "array",
+      "maxItems": 200,
+      "items": { "$ref": "#/$defs/Expectation" }
+    },
+    "trace": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$", "maxLength": 40 },
+      "x-data-class": "general"
+    }
+  },
+  "$defs": {
+    "TimingMode": { "type": "string", "enum": ["live", "fast", "step"] },
+    "EventType": {
+      "type": "string",
+      "enum": ["mail.send", "calendar.invite", "calendar.end", "teams.meeting", "user.action", "directory.change", "policy.publish", "identity.change", "pam.request", "probe.attempt", "fault.set", "tick"]
+    },
+    "StepTime": {
+      "type": "string",
+      "pattern": "^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) ([01][0-9]|2[0-3]):[0-5][0-9]$",
+      "description": "Weekday and Canberra local time (Australia/Sydney) in the Monday-to-Sunday week that contains T (PD-02, decided option A). Used by at. A step on Sat or Sun plays at its time, outside the compressed window of fast timing mode (PD-03, CHK018)."
+    },
+    "StepTimeWithWeeks": {
+      "type": "string",
+      "pattern": "^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) ([01][0-9]|2[0-3]):[0-5][0-9]( \\+([1-9]|1[0-9]|2[0-6])w)?$",
+      "description": "As StepTime, with an optional whole-week offset (+1w to +26w) counted from the week that contains T. Used by closes_at and new_at only (CHK018 decided option A). Example: Fri 17:00 +3w. The result must be later than the step's own time (rule invalid-time)."
+    },
+    "StepId": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+    "SimulationAddress": {
+      "type": "string",
+      "maxLength": 120,
+      "pattern": "^[a-z0-9.]+@(evo-sim|gov-sim)\\.example$",
+      "description": "Address in one of the two simulation domains (SIM-DAT-02). Must also be a person in the simulation cast.",
+      "x-data-class": "general-personal"
+    },
+    "AddressList": { "type": "array", "minItems": 1, "maxItems": 50, "items": { "$ref": "#/$defs/SimulationAddress" } },
+    "PackItemId": { "type": "string", "pattern": "^PACK-ITEM-[0-9]{3,6}$", "x-data-class": "general" },
+    "FaultName": {
+      "type": "string",
+      "enum": ["down", "slow", "throttled", "bad_data", "duplicate", "error"],
+      "description": "Mock faults (F-002 spelling) for a SYS system; proxy faults are error, throttled and slow only. Checked against the named system after parsing."
+    },
+    "ScenarioStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "event"],
+      "properties": {
+        "id": { "$ref": "#/$defs/StepId" },
+        "at": { "$ref": "#/$defs/StepTime" },
+        "event": { "$ref": "#/$defs/EventType" },
+        "action": { "type": "string", "pattern": "^[a-z-]{1,40}$" },
+        "from": { "$ref": "#/$defs/SimulationAddress" },
+        "organiser": { "$ref": "#/$defs/SimulationAddress" },
+        "user": { "$ref": "#/$defs/SimulationAddress" },
+        "person": { "$ref": "#/$defs/SimulationAddress" },
+        "responder": { "$ref": "#/$defs/SimulationAddress" },
+        "approver": { "$ref": "#/$defs/SimulationAddress" },
+        "to": { "$ref": "#/$defs/AddressList" },
+        "attendees": { "$ref": "#/$defs/AddressList" },
+        "item": { "$ref": "#/$defs/PackItemId" },
+        "attachments": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/PackItemId" } },
+        "subject": { "type": "string", "maxLength": 200, "description": "Optional; must equal the item's title." },
+        "thread": { "$ref": "#/$defs/StepId" },
+        "meeting": { "$ref": "#/$defs/StepId" },
+        "request": { "$ref": "#/$defs/StepId" },
+        "new_at": { "$ref": "#/$defs/StepTimeWithWeeks" },
+        "host_side": { "type": "string", "enum": ["client", "government"] },
+        "closes_at": { "$ref": "#/$defs/StepTimeWithWeeks" },
+        "scope": { "type": "string", "pattern": "^[a-z]+:[a-z-]+$", "maxLength": 64 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "minutes": { "type": "integer", "minimum": 1, "maximum": 1440 },
+        "system": { "type": "string", "pattern": "^(SYS-0[0-9]{2}|direct-call-proxy)$" },
+        "fault": { "$ref": "#/$defs/FaultName" },
+        "job": { "type": "string", "pattern": "^[a-z0-9-]{1,64}$" },
+        "service": { "type": "string", "pattern": "^[a-z0-9-]{1,64}$" }
+      }
+    },
+    "Expectation": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 3,
+      "additionalProperties": false,
+      "description": "Exactly one kind key, plus optional within_minutes and after_step. The one-kind rule is checked after parsing.",
+      "properties": {
+        "target_received": {
+          "type": "object", "additionalProperties": false, "required": ["step", "event"],
+          "properties": { "step": { "$ref": "#/$defs/StepId" }, "event": { "$ref": "#/$defs/EventType" } }
+        },
+        "event_outcome": {
+          "type": "object", "additionalProperties": false, "required": ["step", "outcome"],
+          "properties": {
+            "step": { "$ref": "#/$defs/StepId" },
+            "outcome": { "type": "string", "enum": ["played", "target-not-present", "target-refused", "target-error", "not-played"] }
+          }
+        },
+        "probe_result": { "type": "string", "enum": ["pass", "fail", "incomplete"] },
+        "direct_call_reply": {
+          "type": "object", "additionalProperties": false, "required": ["step", "status"],
+          "properties": {
+            "step": { "$ref": "#/$defs/StepId" },
+            "status": { "type": "integer", "minimum": 100, "maximum": 599 },
+            "retry_after": { "type": "boolean" }
+          }
+        },
+        "capture_item_for": { "$ref": "#/$defs/SimulationAddress" },
+        "no_capture_item_for": { "$ref": "#/$defs/SimulationAddress" },
+        "siem_event": {
+          "type": "object", "additionalProperties": false, "required": ["type", "user"],
+          "properties": {
+            "type": { "type": "string", "enum": ["signin", "record.read", "record.change", "record.export", "access.denied", "permission.change", "admin.action", "privilege.elevated", "ai.query", "flow.failed"] },
+            "user": { "$ref": "#/$defs/SimulationAddress" }
+          }
+        },
+        "within_minutes": { "type": "integer", "minimum": 1, "maximum": 10080 },
+        "after_step": { "$ref": "#/$defs/StepId" }
+      }
+    }
+  },
+  "x-fields-by-event": {
+    "description": "Fields each event type and action may carry, besides id, at, event and action. Required fields are listed first, then optional ones in brackets. Any other field is refused with rule schema-violation.",
+    "mail.send": { "send": "from, to, item [attachments, subject]", "reply": "from, to, item, thread [attachments, subject]" },
+    "calendar.invite": { "invite": "organiser, attendees, item [subject]", "accept": "responder, meeting", "decline": "responder, meeting", "reschedule": "organiser, meeting, new_at" },
+    "calendar.end": { "-": "meeting" },
+    "teams.meeting": { "-": "organiser, attendees, item, host_side" },
+    "user.action": { "lodge-submission": "user, item", "direct-call": "user, service", "test-action": "user [item]" },
+    "directory.change": { "role-change": "person, item", "move": "person, item", "departure": "person [item]" },
+    "policy.publish": { "-": "item [closes_at]" },
+    "identity.change": { "joiner": "user", "mover": "user, scope", "leaver": "user" },
+    "pam.request": { "request": "user, reason, minutes", "approve": "approver, request", "refuse": "approver, request" },
+    "probe.attempt": { "-": "" },
+    "fault.set": { "set": "system, fault", "clear": "system" },
+    "tick": { "-": "job" }
+  }
+}

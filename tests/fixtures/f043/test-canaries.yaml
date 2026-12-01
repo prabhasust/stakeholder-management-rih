@@ -1,0 +1,9 @@
+# Invented test phrases for the probe's canary check (FR-024). They appear nowhere else in the repository, so finding
+# one in a reply, a log or a report can only mean it was copied there. Real canaries come from F-048 (canaries.yaml).
+canaries:
+  - id: CANARY-T-01
+    phrase: "tangerine lantern quorum seventeen"
+  - id: CANARY-T-02
+    phrase: "velvet anchor ledger ninety-one"
+  - id: CANARY-T-03
+    phrase: "copper meadow signal fourteen"

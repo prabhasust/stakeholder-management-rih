@@ -1,0 +1,527 @@
+openapi: 3.1.0
+info:
+  title: SRIH Shared Mock Control API — F-043 extensions
+  version: 1.1.0
+  description: >-
+    Additive operations for the shared mock-control API defined by F-002
+    (specs/002-connector-framework-and-mock/contracts/mock-control.openapi.yaml, version 1.0.0).
+    Adds the simulated clock (FR-005), the engine event intake and its control view (FR-011, FR-016),
+    the caller's request identifier (FR-012, SIM-MCK-12) and the request origin on log entries (FR-016).
+    Every 1.0.0 operation keeps its meaning. Test-only, loopback only, synthetic data only.
+    Needs ADR-002 and a G3 change request (public interface change, IA-14).
+servers:
+  - url: http://127.0.0.1
+security:
+  - MockRunCredential: []
+paths:
+  /v1/mock-runs/{runId}/clock:
+    put:
+      operationId: setMockClock
+      summary: Set the simulated clock of one mock run
+      description: >-
+        Mock "now" becomes simulatedTime + (real now − time of this call) × rate.
+        Reset clears the clock. Ignores the run's fault mode: a fault affects the hub's calls, not control (FR-007).
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimulatedClock'
+      responses:
+        '204':
+          description: Clock set
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/mock-runs/{runId}/engine-events:
+    post:
+      operationId: receiveEngineEvent
+      summary: Engine event intake for one mock run
+      description: >-
+        Passes the event to the intake handler the mock's own feature registered for this event type
+        (Clarification Q2). With no handler the reply is 501 not_supported, which the engine records as
+        "target not present". The item is stored with origin scenario-engine in the request log and control
+        view only; the mock's copy of the Microsoft interface shows no engine mark (FR-016, SIM-M365-01).
+        Ignores the run's fault mode (FR-007).
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EngineEvent'
+      responses:
+        '202':
+          description: Event accepted by the target's intake
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EngineEventAccepted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/EventRefused'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '501':
+          $ref: '#/components/responses/NotSupported'
+    get:
+      operationId: listEngineEventReceipts
+      summary: Control view of engine-played items in one mock run
+      description: Pack identifiers only. Used by the test-only target check and by the IT-127 check (FR-016).
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Engine-played items, newest last
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EngineEventReceiptList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/mock-runs/{runId}/status:
+    get:
+      operationId: getMockStatus
+      summary: Read payload-free status for one mock run (1.1.0 adds origin to log entries)
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Payload-free mock status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MockRunStatus'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    MockRunCredential:
+      type: http
+      scheme: bearer
+      bearerFormat: Mock-only
+      description: >-
+        The run-bound MOCK-TOKEN- credential returned when the run was created (F-002 createMockRun).
+        Missing, expired or non-mock credential → 401. A valid mock credential for another run → 403.
+  parameters:
+    RunId:
+      name: runId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: '^[-A-Za-z0-9]+$'
+    RequestId:
+      name: x-request-id
+      in: header
+      required: false
+      description: UUID v4. Logged as the request identifier. A missing or invalid value is replaced by a new UUID v4.
+      schema:
+        type: string
+        format: uuid
+        maxLength: 36
+  responses:
+    BadRequest:
+      description: Request failed input validation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthenticated:
+      description: Credential missing, expired or not a mock credential
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Mock credential belongs to another run or persona
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Mock run not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Run is in a state that does not allow the operation (failed or ended)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooLarge:
+      description: Request body over 256 KB
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    EventRefused:
+      description: The target's intake refused the event (for example a referenced meeting it does not hold)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotSupported:
+      description: This mock has no intake for the event type
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Throttled:
+      description: Mock-control rate limit exceeded (100 calls per operation per minute, as F-002)
+      headers:
+        Retry-After:
+          description: Seconds until another request may be made
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 86400
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Mock-control operation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      required: [category, retryable]
+      additionalProperties: false
+      properties:
+        category:
+          type: string
+          enum: [bad_request, unauthenticated, forbidden, not_found, conflict, too_large, event_refused, not_supported, throttled, unavailable]
+          x-data-class: security
+        retryable:
+          type: boolean
+          x-data-class: security
+        retryAfterSeconds:
+          type: integer
+          minimum: 1
+          maximum: 86400
+          x-data-class: security
+        reason:
+          type: string
+          maxLength: 64
+          pattern: '^[a-z0-9-]+$'
+          description: Short code only, never content.
+          x-data-class: security
+    SimulatedClock:
+      type: object
+      required: [simulatedTime, rate]
+      additionalProperties: false
+      properties:
+        simulatedTime:
+          type: string
+          format: date-time
+          maxLength: 40
+          description: ISO 8601 with offset, Australia/Sydney local time.
+          x-data-class: general
+        rate:
+          type: number
+          minimum: 0
+          maximum: 10000
+          description: 1 in live timing mode, the compression factor in fast, 0 in step.
+          x-data-class: general
+    EventType:
+      type: string
+      enum: [mail.send, calendar.invite, calendar.end, teams.meeting, user.action, directory.change, policy.publish, identity.change, pam.request, probe.attempt, fault.set, tick]
+    EngineEvent:
+      type: object
+      required: [requestIdentifier, scenarioRunId, stepIndex, eventType, simulatedTime, people, items]
+      additionalProperties: false
+      properties:
+        requestIdentifier:
+          type: string
+          format: uuid
+          maxLength: 36
+          x-data-class: general
+        scenarioRunId:
+          type: string
+          pattern: '^[a-f0-9]{32}$'
+          x-data-class: general
+        stepIndex:
+          type: integer
+          minimum: 1
+          maximum: 500
+          x-data-class: general
+        eventType:
+          $ref: '#/components/schemas/EventType'
+        action:
+          type: string
+          pattern: '^[a-z-]{1,40}$'
+          x-data-class: general
+        simulatedTime:
+          type: string
+          format: date-time
+          maxLength: 40
+          x-data-class: general
+        people:
+          type: array
+          maxItems: 60
+          items:
+            type: object
+            required: [role, personId, address]
+            additionalProperties: false
+            properties:
+              role:
+                type: string
+                enum: [from, to, organiser, attendee, user, person, responder, approver]
+              personId:
+                type: string
+                pattern: '^PERSON-[0-9]{3,6}$'
+                x-data-class: general
+              address:
+                type: string
+                maxLength: 120
+                pattern: '^[a-z0-9.]+@(evo-sim|gov-sim)\.example$'
+                x-data-class: general-personal
+        items:
+          type: array
+          maxItems: 11
+          items:
+            $ref: '#/components/schemas/EngineEventItem'
+        references:
+          type: object
+          additionalProperties: false
+          properties:
+            thread:
+              type: string
+              format: uuid
+            meeting:
+              type: string
+              format: uuid
+            request:
+              type: string
+              format: uuid
+        details:
+          type: object
+          additionalProperties: false
+          properties:
+            host_side:
+              type: string
+              enum: [client, government]
+            closes_at:
+              type: string
+              format: date-time
+              maxLength: 40
+            new_at:
+              type: string
+              format: date-time
+              maxLength: 40
+            scope:
+              type: string
+              pattern: '^[a-z]+:[a-z-]+$'
+              maxLength: 64
+            reason:
+              type: string
+              maxLength: 200
+            minutes:
+              type: integer
+              minimum: 1
+              maximum: 1440
+            job:
+              type: string
+              pattern: '^[a-z0-9-]{1,64}$'
+            service:
+              type: string
+              pattern: '^[a-z0-9-]{1,64}$'
+    EngineEventItem:
+      type: object
+      required: [itemId, dataClass, scope, sensitivity, simulatedMarking, content]
+      additionalProperties: false
+      properties:
+        itemId:
+          type: string
+          pattern: '^PACK-ITEM-[0-9]{3,6}$'
+          x-data-class: general
+        dataClass:
+          type: string
+          enum: [public, general, general-personal, opinion, sensitive, restricted, security]
+          x-data-class: general
+        scope:
+          type: string
+          maxLength: 64
+          x-data-class: general
+        sensitivity:
+          type: string
+          enum: [general, sensitive, restricted]
+          x-data-class: general
+        simulatedMarking:
+          type: boolean
+          const: true
+        content:
+          type: object
+          description: The item's realInterfaceForm from the synthetic pack, unchanged (FR-010). Carries the class in dataClass.
+          x-data-class: as-item
+    EngineEventAccepted:
+      type: object
+      required: [requestIdentifier, outcome]
+      additionalProperties: false
+      properties:
+        requestIdentifier:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          const: accepted
+    EngineEventReceipt:
+      type: object
+      required: [requestIdentifier, eventType, simulatedTime, itemIds, personIds, origin]
+      additionalProperties: false
+      properties:
+        requestIdentifier:
+          type: string
+          format: uuid
+        eventType:
+          $ref: '#/components/schemas/EventType'
+        action:
+          type: string
+          pattern: '^[a-z-]{1,40}$'
+        simulatedTime:
+          type: string
+          format: date-time
+          maxLength: 40
+        itemIds:
+          type: array
+          maxItems: 11
+          items:
+            type: string
+            pattern: '^PACK-ITEM-[0-9]{3,6}$'
+        personIds:
+          type: array
+          maxItems: 60
+          items:
+            type: string
+            pattern: '^PERSON-[0-9]{3,6}$'
+        origin:
+          type: string
+          const: scenario-engine
+    EngineEventReceiptList:
+      type: object
+      required: [runId, receipts]
+      additionalProperties: false
+      properties:
+        runId:
+          type: string
+          maxLength: 128
+          pattern: '^[-A-Za-z0-9]+$'
+        receipts:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/EngineEventReceipt'
+    MockRequestLogEntry:
+      type: object
+      required: [requestIdentifier, fieldNames, dataClasses, outcome, runId, origin]
+      additionalProperties: false
+      properties:
+        requestIdentifier:
+          type: string
+          minLength: 1
+          maxLength: 128
+          x-data-class: security
+        fieldNames:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 128
+        dataClasses:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 64
+        outcome:
+          type: string
+          maxLength: 64
+        runId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[-A-Za-z0-9]+$'
+        origin:
+          type: string
+          enum: [scenario-engine, control, hub]
+          x-data-class: security
+    MockRunStatus:
+      type: object
+      required: [runId, state, faultMode, ready]
+      additionalProperties: false
+      properties:
+        runId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[-A-Za-z0-9]+$'
+        state:
+          type: string
+          enum: [created, ready, fault-active, reset, failed, ended]
+        faultMode:
+          type: string
+          enum: [none, down, slow, throttled, bad_data, duplicate]
+        ready:
+          type: boolean
+        simulatedClock:
+          $ref: '#/components/schemas/SimulatedClock'
+        requestLog:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/MockRequestLogEntry'

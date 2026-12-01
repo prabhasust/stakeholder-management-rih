@@ -1,13 +1,21 @@
 // Loopback mock-control HTTP service for FR-007 and FR-015.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { randomUUID } from "node:crypto";
 import { filterMockRecords, findFixedPersona, type SyntheticMockRecord } from "./persona";
 import { applyMockFaultToResponse, isFaultMode, type FaultMode } from "./fault-modes";
-import { MockRunManager } from "./run-manager";
+import { MockRunManager, systemIdForSeed } from "./run-manager";
+import { MOCK_CONTROL_EXTENSIONS_CONTRACT, validateAgainstContract } from "./contract-loader";
+import { handleEngineEvent, type EngineIntakeRegistry } from "./engine-intake-registry";
+import { parseEngineEvent, receiptFor } from "./engine-event";
+import { resolveRequestIdentifier } from "./request-log";
+
+/** Engine events carry whole pack items, so their intake allows more than the 4 KB of the other operations (NFR-007). */
+const ENGINE_EVENT_BODY_LIMIT = 256 * 1024;
 
 export interface MockControlServerOptions {
   port?: number;
   manager?: MockRunManager;
+  /** Where engine events are handed on; defaults to the manager's registry. */
+  intakeRegistry?: EngineIntakeRegistry;
   operationLimit?: number;
   maxBodyBytes?: number;
   runRetentionLimit?: number;
@@ -36,8 +44,9 @@ function readJson(request: IncomingMessage, maxBodyBytes = 4096): Promise<Record
       receivedBytes += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(chunkText, "utf8");
       if (receivedBytes > maxBodyBytes) {
         rejected = true;
-        request.pause();
         request.removeAllListeners("data");
+        // Drained, not paused: the reply can then be sent while a large upload is still arriving.
+        request.resume();
         reject(new Error("Input limit exceeded"));
         return;
       }
@@ -69,6 +78,9 @@ function getOperationName(request: IncomingMessage, pathname: string): string | 
   if (/^\/v1\/mock-runs\/.+\/fault$/.test(pathname) && request.method === "PUT") return "fault";
   if (/^\/v1\/mock-runs\/.+\/status$/.test(pathname) && request.method === "GET") return "status";
   if (/^\/v1\/mock-runs\/.+\/operation$/.test(pathname) && request.method === "POST") return "operation";
+  if (/^\/v1\/mock-runs\/.+\/clock$/.test(pathname) && request.method === "PUT") return "clock";
+  if (/^\/v1\/mock-runs\/.+\/engine-events$/.test(pathname) && request.method === "POST") return "engine-events-post";
+  if (/^\/v1\/mock-runs\/.+\/engine-events$/.test(pathname) && request.method === "GET") return "engine-events-get";
   return undefined;
 }
 
@@ -143,6 +155,11 @@ async function handleRequest(
     await handleRunOperation(request, response, manager, statusMatch[1], "status", options);
     return;
   }
+  const extensionMatch = /^\/v1\/mock-runs\/([A-Za-z0-9-]+)\/(clock|engine-events)$/.exec(url.pathname);
+  if (extensionMatch && operation) {
+    await handleExtensionOperation(request, response, manager, extensionMatch[1], operation, options);
+    return;
+  }
   sendJson(response, 404, { category: "not_found", retryable: false });
 }
 
@@ -173,7 +190,7 @@ async function handleCreate(
     const status = manager.status(run.runId);
     if (!status) throw new Error("Mock run is not ready");
     manager.recordRequest(run.runId, {
-      requestIdentifier: randomUUID(),
+      requestIdentifier: resolveRequestIdentifier(request.headers["x-request-id"]),
       fieldNames: ["personaId", "seedName"],
       dataClasses: ["security", "general"],
       outcome: "created",
@@ -227,7 +244,7 @@ async function handleRunOperation(
   }
   if (operation === "status") {
     manager.recordRequest(runId, {
-      requestIdentifier: randomUUID(),
+      requestIdentifier: resolveRequestIdentifier(request.headers["x-request-id"]),
       fieldNames: [],
       dataClasses: ["security"],
       outcome: "status",
@@ -241,7 +258,7 @@ async function handleRunOperation(
       return;
     }
     manager.recordRequest(runId, {
-      requestIdentifier: randomUUID(),
+      requestIdentifier: resolveRequestIdentifier(request.headers["x-request-id"]),
       fieldNames: ["seedName"],
       dataClasses: ["general"],
       outcome: "reset",
@@ -266,7 +283,7 @@ async function handleRunOperation(
       return;
     }
     manager.recordRequest(runId, {
-      requestIdentifier: randomUUID(),
+      requestIdentifier: resolveRequestIdentifier(request.headers["x-request-id"]),
       fieldNames: ["mode"],
       dataClasses: ["security"],
       outcome: mode,
@@ -317,10 +334,11 @@ async function handleMockOperation(
     },
   );
   manager.recordRequest(runId, {
-    requestIdentifier: randomUUID(),
+    requestIdentifier: resolveRequestIdentifier(request.headers["x-request-id"]),
     fieldNames: ["operation"],
     dataClasses: ["general"],
     outcome: run.faultMode,
+    origin: "hub",
   });
   if (faultResponse.delayMilliseconds > 0) {
     await new Promise((resolve) => setTimeout(resolve, faultResponse.delayMilliseconds));
@@ -329,4 +347,109 @@ async function handleMockOperation(
     response.setHeader("Retry-After", String(faultResponse.retryAfterSeconds));
   }
   sendJson(response, faultResponse.status, faultResponse.body);
+}
+
+type ErrorCategory = "bad_request" | "unauthenticated" | "forbidden" | "not_found" | "conflict" | "too_large";
+
+function sendError(response: ServerResponse, status: number, category: ErrorCategory, reason?: string): void {
+  sendJson(response, status, { category, retryable: false, ...(reason ? { reason } : {}) });
+}
+
+/**
+ * 404 when the run is unknown, 401 for a missing or non-mock credential, and 403 for a mock credential that
+ * belongs to another run (mock-control 1.1.0). Returns true after it has answered.
+ */
+function refusedBeforeExtension(
+  request: IncomingMessage,
+  response: ServerResponse,
+  manager: MockRunManager,
+  runId: string,
+): boolean {
+  if (!manager.getRun(runId)) { sendError(response, 404, "not_found"); return true; }
+  const credential = readBearer(request);
+  if (!credential?.startsWith("MOCK-TOKEN-")) { sendError(response, 401, "unauthenticated"); return true; }
+  if (manager.isCredentialAccepted(runId, credential)) return false;
+  if (manager.isCredentialIssued(credential)) sendError(response, 403, "forbidden");
+  else sendError(response, 401, "unauthenticated");
+  return true;
+}
+
+async function handleExtensionOperation(
+  request: IncomingMessage,
+  response: ServerResponse,
+  manager: MockRunManager,
+  runId: string,
+  operation: string,
+  options: MockControlServerOptions,
+): Promise<void> {
+  if (refusedBeforeExtension(request, response, manager, runId)) return;
+  if (operation === "engine-events-get") {
+    manager.recordRequest(runId, {
+      requestIdentifier: resolveRequestIdentifier(request.headers["x-request-id"]),
+      fieldNames: [], dataClasses: ["general"], outcome: "engine-events-listed",
+    });
+    sendJson(response, 200, { runId, receipts: manager.listEngineReceipts(runId) });
+    return;
+  }
+  let body: Record<string, unknown>;
+  try {
+    body = await readJson(request, operation === "clock" ? options.maxBodyBytes : ENGINE_EVENT_BODY_LIMIT);
+  } catch (error) {
+    if (error instanceof Error && error.message === "Input limit exceeded") sendError(response, 413, "too_large");
+    else sendError(response, 400, "bad_request");
+    return;
+  }
+  if (operation === "clock") handleClock(request, response, manager, runId, body);
+  else await handleEngineEventIntake(request, response, manager, runId, body, options);
+}
+
+function handleClock(
+  request: IncomingMessage,
+  response: ServerResponse,
+  manager: MockRunManager,
+  runId: string,
+  body: Record<string, unknown>,
+): void {
+  if (validateAgainstContract(MOCK_CONTROL_EXTENSIONS_CONTRACT, "SimulatedClock", body).length > 0) {
+    sendError(response, 400, "bad_request");
+    return;
+  }
+  const result = manager.setClock(runId, body.simulatedTime as string, body.rate as number);
+  if (result && !result.ok) {
+    sendError(response, result.reason === "time-backwards" ? 409 : 400, result.reason === "time-backwards" ? "conflict" : "bad_request", result.reason);
+    return;
+  }
+  manager.recordRequest(runId, {
+    requestIdentifier: resolveRequestIdentifier(request.headers["x-request-id"]),
+    fieldNames: ["simulatedTime", "rate"], dataClasses: ["general"], outcome: "clock-set",
+  });
+  response.statusCode = 204;
+  response.end();
+}
+
+async function handleEngineEventIntake(
+  request: IncomingMessage,
+  response: ServerResponse,
+  manager: MockRunManager,
+  runId: string,
+  body: Record<string, unknown>,
+  options: MockControlServerOptions,
+): Promise<void> {
+  const event = parseEngineEvent(body);
+  const run = manager.getRun(runId);
+  if (!event || !run) { sendError(response, 400, "bad_request"); return; }
+  const header = request.headers["x-request-id"];
+  const requestIdentifier = resolveRequestIdentifier(typeof header === "string" ? header : event.requestIdentifier);
+  const reply = await handleEngineEvent(options.intakeRegistry ?? manager.intakeRegistry, {
+    runId, systemId: systemIdForSeed(run.seedName), personaId: run.personaId, event,
+  });
+  manager.recordRequest(runId, {
+    requestIdentifier,
+    fieldNames: ["eventType"],
+    dataClasses: [...new Set(event.items.map((item) => item.dataClass))],
+    outcome: reply.status === 202 ? "accepted" : `status-${reply.status}`,
+    origin: "scenario-engine",
+  });
+  if (reply.status === 202) manager.recordEngineReceipt(runId, receiptFor(event, requestIdentifier));
+  sendJson(response, reply.status, reply.status === 202 ? { requestIdentifier, outcome: "accepted" } : reply.body);
 }

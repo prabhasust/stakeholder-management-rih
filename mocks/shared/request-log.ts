@@ -1,4 +1,8 @@
-// Payload-free mock request logs for FR-008 and CHK030.
+// Payload-free mock request logs for FR-008 and CHK030, with the caller's request identifier and the request origin (F-043 FR-012, FR-016).
+import { randomUUID } from "node:crypto";
+
+/** Who made the request: the scenario engine's intake, a control operation, or the hub's own call (FR-016). */
+export type RequestOrigin = "scenario-engine" | "control" | "hub";
 
 export interface MockRequestLogEntry {
   requestIdentifier: string;
@@ -6,6 +10,14 @@ export interface MockRequestLogEntry {
   dataClasses: string[];
   outcome: string;
   runId: string;
+  origin: RequestOrigin;
+}
+
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** The caller's x-request-id when it is a UUID v4 (SIM-MCK-12), otherwise a new one. */
+export function resolveRequestIdentifier(header: string | string[] | undefined): string {
+  return typeof header === "string" && UUID_V4.test(header) ? header : randomUUID();
 }
 
 /** Stores metadata only and accepts no payload values. */

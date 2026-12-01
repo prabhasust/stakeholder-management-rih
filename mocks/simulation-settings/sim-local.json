@@ -1,0 +1,19 @@
+{
+  "mockControlUrl": "http://127.0.0.1:3000",
+  "scenarioEnginePort": 3001,
+  "proxyPort": 3002,
+  "identityServiceMockUrl": null,
+  "directCallList": [],
+  "doors": {
+    "records-interface": null,
+    "document-links": null,
+    "reports": null,
+    "assistant": null,
+    "backend-for-frontend": null,
+    "connector-endpoints": null,
+    "webhook-entry-point": null
+  },
+  "siemReadUrl": null,
+  "canaryListPath": null,
+  "outputFolder": ".sim-output"
+}

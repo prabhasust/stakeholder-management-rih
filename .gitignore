@@ -239,5 +239,8 @@ coverage/
 *.log
 .env*
 
+# F-043 scenario engine: run logs, reports and the simulation control token stay local
+.sim-output/
+
 # F-011: hosting description output. The describe step writes outside the repository; this is a second guard.
 .hosting/
