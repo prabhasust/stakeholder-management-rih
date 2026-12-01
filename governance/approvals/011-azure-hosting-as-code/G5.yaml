@@ -1,0 +1,14 @@
+gate: G5
+feature: 011-azure-hosting-as-code
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: code-owner
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/011-azure-hosting-as-code/tasks.md
+    sha256: "62adb1a0e4ec31222d4cd72006f3ec706612aa535d571b410098c15402ae684c"
+  - path: governance/packs/011-azure-hosting-as-code/G5-pack.md
+    sha256: "c971d6c4be4807337e5214b980a67fc2c47460023645f117b3673ed624d0d4ab"
+notes: "Approved, including docs/architecture/architecture.md as updated by T069. Lint and type check exit 0, 507 tests and the 71 Bicep template tests pass, run by the coordinator. Accepted: T075 means no agent-written path under environments/, .github/ or .claude/, and the feature's own approval and pack files under governance/ are expected; the TS-18 relaxation stands. T068, T071 and T081 stay open for a person: install pipeline/proposed/infra.yml and run the secret scan before the pilot. Follow-ups before any deployment: verify a checksum for the pinned Bicep download in the proposed pipeline job; confirm the six built-in role ids in a deployment preview (S-01); a person mutates one template and sees the matching test fail; resolve the path check in describe-hosting.ts with a real path comparison. Sandbox steps S-01 to S-10 are not run, so every claim about real Azure behaviour is unproven."

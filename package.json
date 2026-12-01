@@ -14,7 +14,10 @@
     "validate": "tsx data/synthetic/validate-pack.ts --pack data/synthetic/generated --catalogue governance/semantics/integration-catalogue.yaml",
     "reconcile": "tsx data/synthetic/reconcile-local-pack.ts --pack data/synthetic/generated --seeds data/synthetic/seeds --required-values data/synthetic/reconciliation/local-required-values.json",
     "start:local": "tsx scripts/start-local.ts",
-    "start:background": "tsx scripts/start-background-simulated.ts"
+    "start:background": "tsx scripts/start-background-simulated.ts",
+    "check:profile": "tsx scripts/check-profile.ts",
+    "hosting:describe": "tsx scripts/hosting/describe-hosting.ts",
+    "test:infra": "bicep lint infra/environment.bicep && bicep lint infra/mock-hub.bicep && vitest run --dir tests/infra"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

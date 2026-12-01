@@ -238,3 +238,6 @@ build/
 coverage/
 *.log
 .env*
+
+# F-011: hosting description output. The describe step writes outside the repository; this is a second guard.
+.hosting/
