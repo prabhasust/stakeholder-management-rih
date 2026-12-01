@@ -6,7 +6,8 @@
   is Claude Code, an Anthropic product. The client's approval is required before any client sees
   the content (see the condition below).
 - **What is allowed:** the build's approved coding agent writes the invented synthetic content of
-  the synthetic data pack (feature F-003), once, at build time. The result is committed as static
+  the synthetic data pack (feature F-003, and feature F-048, which builds the Local size of
+  the same pack), once per feature, at build time. The result is committed as static
   files. Nothing else is covered: no AI in the hub, no AI in a mock at run time, no client data.
 - **Why the rule cannot be met now:** no Australian-hosted writing tool is approved for the build,
   and realistic invented content is needed for development, integration tests and the AI tests.
