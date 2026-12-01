@@ -12,11 +12,6 @@
           "speckit.govgates.check",
           "speckit.govgates.trace",
           "speckit.govgates.pack"
-        ],
-        "copilot": [
-          "speckit.govgates.check",
-          "speckit.govgates.trace",
-          "speckit.govgates.pack"
         ]
       },
       "registered_skills": [],

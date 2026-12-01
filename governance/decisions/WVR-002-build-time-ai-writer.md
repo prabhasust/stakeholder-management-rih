@@ -2,7 +2,9 @@
 
 - **Rule being waived:** NFR-AI-01 (AI processing stays in Australia) and the constitution's AI
   principle, for one build-time activity only. NFR-AI-02 (no AI vendor other than Microsoft without
-  the client's approval) is noted: the coding agent is a Microsoft product.
+  the client's approval) is waived for the same activity: from 1 December 2026 the coding agent
+  is Claude Code, an Anthropic product. The client's approval is required before any client sees
+  the content (see the condition below).
 - **What is allowed:** the build's approved coding agent writes the invented synthetic content of
   the synthetic data pack (feature F-003), once, at build time. The result is committed as static
   files. Nothing else is covered: no AI in the hub, no AI in a mock at run time, no client data.

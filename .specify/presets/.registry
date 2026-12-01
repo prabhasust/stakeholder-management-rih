@@ -33,8 +33,19 @@
           "speckit.taskstoissues"
         ]
       },
-      "registered_skills": [],
-      "installed_at": "2026-12-01T04:59:02.746654+00:00"
+      "registered_skills": [
+        "speckit-constitution",
+        "speckit-specify",
+        "speckit-clarify",
+        "speckit-plan",
+        "speckit-checklist",
+        "speckit-tasks",
+        "speckit-analyze",
+        "speckit-implement",
+        "speckit-converge",
+        "speckit-taskstoissues"
+      ],
+      "installed_at": "2026-12-01T06:25:19.908836+00:00"
     }
   }
 }
