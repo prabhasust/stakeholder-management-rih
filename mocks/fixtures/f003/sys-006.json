@@ -1,0 +1,9 @@
+{
+  "seedName": "sys-006",
+  "packId": "srih-f003-synthetic-pack",
+  "packVersion": "1.0.0",
+  "targetSysId": "SYS-006",
+  "targetConId": "CON-08",
+  "records": [],
+  "marker": "SIMULATED DATA"
+}

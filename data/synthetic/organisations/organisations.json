@@ -1,0 +1,22 @@
+[
+  {
+    "organisationId": "ORG-ACT",
+    "officialName": "ACT Government",
+    "shortName": "ACT",
+    "type": "government",
+    "parent": null,
+    "stakeholderGroup": ["policy setter"],
+    "lastCheckDate": "2026-12-01",
+    "inventedUnits": ["Community Planning Coordination Branch"]
+  },
+  {
+    "organisationId": "ORG-EVO",
+    "officialName": "Evoenergy",
+    "shortName": "Evoenergy",
+    "type": "network operator",
+    "parent": null,
+    "stakeholderGroup": ["developer", "owner"],
+    "lastCheckDate": "2026-12-01",
+    "inventedUnits": []
+  }
+]

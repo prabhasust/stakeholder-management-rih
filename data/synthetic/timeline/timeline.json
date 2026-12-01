@@ -1,0 +1,8 @@
+{
+  "timelineAnchor": "T",
+  "localTimeRule": "Australia/Sydney",
+  "rebasingRules": [
+    { "rebasingRuleId": "rebasing-t", "timelineAnchor": "T", "relativeOffset": 0, "localTimeRule": "Australia/Sydney" }
+  ],
+  "workingFriction": ["unfinished threads", "rescheduled meetings", "acting roles", "competing priorities"]
+}

@@ -133,9 +133,70 @@ Root command --> Test runner: unsuccessful exit; no ready result
 
 The shared Australian mock host is out of scope for F-002. F-011 delivers that deployment, carries `SIM-MCK-02`, `SIM-TEN-08` and `NFR-ARC-02`, and owns the Australian-region approval and release evidence. F-002 defines a deployable one-service shape but provisions no host.
 
+## F-003 synthetic pack boundary
+
+**Source:** F-003 revised spec and plan. F-003 adds repository build-time data tooling and generated seed files. It does not add a deployable product container or runtime external call.
+
+```text
++----------------------+       fixed config/facts       +----------------------+
+| Synthetic maintainer | -----------------------------> | F-003 pack generator |
++----------------------+                                +----------+-----------+
+                                                                   |
+                                                                   | validated pack + seeds
+                                                                   v
+                                                        +----------+-----------+
+                                                        | data/synthetic       |
+                                                        | JSON seed contracts  |
+                                                        +----------+-----------+
+                                                                   |
+                                                                   | F-002 existing loader
+                                                                   v
+                                                        +----------+-----------+
+                                                        | Isolated mock runs   |
+                                                        | loopback/CI only     |
+                                                        +----------------------+
+```
+
+**F-003 data flows**
+
+1. The generator reads fixed synthetic configuration, world facts and organisation references.
+2. It validates safety, source/check dates, pack version and simulated markings.
+3. It emits one pack and seed files through the JSON schemas in `specs/003-synthetic-data-pack-and/contracts/`.
+4. F-002's existing seed loader loads the seed into isolated mock run state.
+5. The answer key remains outside mock business data and hub runtime data.
+6. A failed reconciliation or prohibited-data check refuses output; it does not produce a partial ready seed.
+
+**F-003 text sequence: normal generation**
+
+```text
+Maintainer -> Pack generator: fixed config and seed
+Pack generator -> Schema validator: validate pack and seed
+Schema validator --> Pack generator: valid
+Pack generator -> Safety checker: names, identifiers, facts and markings
+Safety checker --> Pack generator: accepted
+Pack generator -> Seed reconciler: compare item list and access metadata
+Seed reconciler --> Pack generator: reconciled
+Pack generator --> Maintainer: pack and seed files
+```
+
+**F-003 text sequence: generation failure**
+
+```text
+Maintainer -> Pack generator: fixed config and seed
+Pack generator -> Safety checker: validate source and prohibited identifiers
+Safety checker --> Pack generator: rejected item or missing source
+Pack generator --> Maintainer: no partial output
+Pack generator --> Reviewer: validation report
+
+Alternative phone failure:
+Pack generator -> Fictional-range checker: find recorded ACMA range
+Fictional-range checker --> Pack generator: no approved range
+Pack generator --> Maintainer: omit phone and mark incomplete
+```
+
 ## 6. Rollback
 
-Rollback is reverting the merge commit. It has no cloud resource, tenant, data migration or shared-host impact. F-002 local process state is discarded with the process.
+Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, data migration or shared-host impact. Generated files are repository artifacts and mock run state is discarded with the process.
 
 ## Sources used
 
@@ -144,6 +205,8 @@ Rollback is reverting the merge commit. It has no cloud resource, tenant, data m
 | `specs/001-repository-skeleton-and-delivery/plan.md` | Working draft | `d529b20de018` |
 | `specs/002-connector-framework-and-mock/spec.md` | Feedback-applied draft | `2f74236774ef` |
 | `specs/002-connector-framework-and-mock/plan.md` | Feedback-applied draft | `5a29775fda58` |
+| `specs/003-synthetic-data-pack-and/spec.md` | F-003 revised draft | `694a649f2e71` |
+| `specs/003-synthetic-data-pack-and/plan.md` | F-003 G3 draft | `33bc95aae696` |
 | `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
 | `governance/standards/README.md` | 2.7.0 | `c5791a4bd9b4` |
 

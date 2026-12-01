@@ -1,0 +1,12 @@
+gate: G4
+feature: 003-synthetic-data-pack-and
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/003-synthetic-data-pack-and/tasks.md
+    sha256: "f7fb1c67d72de574e483b7a478266d303a0144f384419d3e9b2bb2f023a50f5d"
+notes: "Recorded by sdd approve."

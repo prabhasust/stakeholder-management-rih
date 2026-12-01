@@ -1,5 +1,12 @@
 {
   "seedName": "fixed-synthetic-seed",
   "marker": "SIMULATED DATA",
-  "records": []
+  "records": [
+    {
+      "itemId": "FIXED-ITEM-001",
+      "scope": ["stakeholder:read"],
+      "sensitivity": "synthetic",
+      "simulatedMarking": true
+    }
+  ]
 }
