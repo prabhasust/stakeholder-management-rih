@@ -1,6 +1,6 @@
 # F-011 Implementation notes: Azure hosting as code
 
-**Status of this run: partial.** The profile check, the describe step, the fixtures, the proposed UST profile, the Bicep templates and the documents are written. The unit suite passes. **The Bicep CLI was not available, so no template was compiled or linted, and the structural suites of `tests/infra/` were skipped (`not run`).** The Bicep modules are therefore **authored but unverified**; see "Not verified in this run".
+**Status of this run: partial.** The profile check, the describe step, the fixtures, the proposed UST profile, the Bicep templates and the documents are written. The unit suite passes, and in the second pass (convergence) the pinned Bicep CLI was reachable from `npm run test:infra`: both entry templates linted clean and the 71 structural tests of `tests/infra/` ran and passed (**Observed**). `npm run lint` and `npm run type-check` also passed. What is still open: the gitleaks run, the YAML parse of the `infra` job, and T075's literal criterion; see "Tasks not ticked, and why".
 
 ## How to read this change
 
@@ -40,10 +40,11 @@
 
 | Item | Why | Who runs it |
 |---|---|---|
-| `bicep lint` on both entry templates (T061) | No Bicep CLI in this environment, and none may be downloaded (ADR-005) | A person: `npm run test:infra` with the pinned CLI |
-| Every suite in `tests/infra/` (T032, T040 to T048) | Skipped by `describe.skipIf` when the pinned CLI is absent; reported `not run`. They were written without seeing compiled output, so expect some assertions to need adjusting on the first run (the structural shape of the compiled template is **Inferred**) | A person, with the CLI |
-| `npm run lint` and `npm run type-check` | The scripts call `./node_modules/.bin/eslint` and `tsc`; this worktree has no `node_modules/.bin`, and `npx` was not permitted. I reviewed the types by hand (one real problem fixed in `rules.ts`) | A person, or CI |
-| `gitleaks detect` (T071) | The command needs approval and was not run | A person, with the version recorded |
+| `bicep lint` on both entry templates (T061) and every suite in `tests/infra/` (T032, T040 to T048) | **Superseded: now run.** In the first pass there was no Bicep CLI. In the convergence pass `npm run test:infra` linted both templates and passed 71 tests, so the pinned CLI (`0.37.4`, which the suites require before they run) was in use. A direct `bicep --version` call needed approval, so the version is **Inferred** from the suites not skipping | Done; a person may re-run |
+| Tests of `tests/infra/` seen to fail first | They were written before the templates but never run against a missing template, so no failing run was observed. They passed on their first run once the CLI was reachable. Their strength is **not** proven by a red run | A person may mutate a template (for example drop a tag) to see a test fail |
+| `npm run lint` and `npm run type-check` | **Superseded: now run**, both exit 0 (see the checks table) | Done |
+| `gitleaks detect` (T071) | The command needs approval and was not run in either pass | A person, with the version recorded |
+| YAML parse of `pipeline/proposed/infra.yml` (T081) | No tool permitted: `node -e` and `js-yaml` needed approval, and `js-yaml` is not a declared dependency, so a test importing it was not added. I read the file: one job `infra`, valid structure (**Inferred**) | A person |
 | Sandbox checks S-01 to S-10 | Need a tenant (below) | A person, G6 |
 
 ## T067 Sandbox checks a person must run (S-01 to S-10)
@@ -72,6 +73,8 @@ The profile check cannot see service availability in a region, subscription quot
 ## T071 Security: threats, controls and what was seen
 
 Result: **Observed** = the test passed in this run; **not run** = depends on the Bicep CLI or a sandbox.
+
+**Convergence-pass update:** every "(infra)" test named in this table, and in T073 and T074 below, was run in the convergence pass and **Observed** passed (`npm run test:infra`, 71 tests). Where a row says "not run" for an infra test, read "Observed, passed"; the sandbox checks (S-01 to S-10) stay not run. The rows are left as first written so the change is visible.
 
 | Threat | Control | Test | Result |
 |---|---|---|---|
@@ -136,6 +139,7 @@ Budget alerts are tested by TS-37 (infra), diagnostic settings by TS-39 (infra) 
 
 - `git diff --name-only main...HEAD` was run: it lists many paths under `.claude/` and `governance/`, because this branch carries earlier commits (the baseline, skills and hooks) that are not in `main`. **That list is not this run's change set**, so it cannot serve as the evidence T075 asks for.
 - **This run's change set** (`git status --short`, **Observed**): modified `.gitignore`, `docs/architecture/architecture.md`, `package.json`; new files under `contracts/environment-profile/`, `docs/`, `infra/`, `pipeline/proposed/`, `scripts/`, `tests/` and `specs/011-azure-hosting-as-code/`. **No path under `environments/`, `.github/` or `.claude/`.** Under `governance/` the only paths are `approvals/011-azure-hosting-as-code/` and `packs/011-azure-hosting-as-code/`, both already untracked when the run started (earlier stages), plus the G5 pack written here as the A6 rules require.
+- **Third pass (Observed):** `git diff --name-only d08acd0 HEAD -- environments .github .claude governance` (`d08acd0` is the last commit before F-011 work; `main...HEAD` is wider because the branch carries earlier features) lists nine paths, all under `governance/approvals/011-azure-hosting-as-code/` (G2 to G4) and `governance/packs/011-azure-hosting-as-code/` (G2 to G6 packs, analysis report). **None under `environments/`, `.github/` or `.claude/`.** These are this feature's own gate records, written by earlier stages and not by this run's code; the literal "no `governance/`" criterion is still not met, so T075 stays unticked for a person to accept or reword.
 - No `az` call: `tests/unit/hosting-no-signin.test.ts` **Observed** passed for every file under `scripts/`. No sign-in: nothing in this run signed in.
 
 ## T078 Checks run in this session
@@ -143,10 +147,10 @@ Budget alerts are tested by TS-37 (infra), diagnostic settings by TS-39 (infra) 
 | Check | Result |
 |---|---|
 | `npm run build` | **Observed** passed (`foundation: all placeholders build-accepted`) |
-| `npm run test` | **Observed** 439 passed, 68 skipped (the `tests/infra/` suites), 0 failed |
-| `npm run lint` | **not run**: no `node_modules/.bin` in this worktree |
-| `npm run type-check` | **not run**: same reason |
-| `npm run test:infra` | **not run**: no Bicep CLI |
+| `npm run test` | **Observed** (convergence pass) 72 files, 507 passed, 0 skipped, 0 failed (first pass: 439 passed, 68 skipped) |
+| `npm run lint` | **Observed** (convergence pass) exit 0 |
+| `npm run type-check` | **Observed** (convergence pass) exit 0 |
+| `npm run test:infra` | **Observed** (convergence pass) `bicep lint` on both entry templates clean, 10 files, 71 tests passed |
 | gitleaks | **not run**: needed approval |
 | `check_residency.py` | **Observed** passed |
 | `check_graph_scopes.py` | **Observed** passed |
@@ -158,12 +162,13 @@ Budget alerts are tested by TS-37 (infra), diagnostic settings by TS-39 (infra) 
 
 ## Tasks not ticked, and why
 
-31 of the 79 tasks are **not ticked**; the rest are ticked because the work was done and its test or record was observed.
+**Third pass:** T068, T071 and T081 are truly blocked, not skipped. `gitleaks version`, `ruby -ryaml` and `python3 -I -c "import yaml"` each returned "This command requires approval" in this non-interactive session, and `js-yaml` is only a transitive package (not declared; `yaml` is absent), so a test importing it would add an undeclared dependency. Re-read `pipeline/proposed/infra.yml` (**Observed**): one job `infra`, steps as described in the T068 hand-off; `tests/integration` (15 files, 25 tests) **Observed** passed, including `pipeline-security.test.ts`. Neither is a YAML parse. A person runs the YAML parse and `gitleaks detect --source . --config .gitleaks.toml --no-banner` (recording the version), then ticks T068, T071 and T081.
+
+After the convergence pass, T032, T035 to T061 and T080 are ticked: their tests ran and passed (see "Not verified in this run"). Four tasks remain **not ticked**; the rest are ticked because the work was done and its test or record was observed.
 
 | Not ticked | Why |
 |---|---|
-| T032, T035 to T061 | The Bicep templates and their structural tests are written. Each is done only when its test passes, and no test of `tests/infra/` could run without the Bicep CLI. T061 is the CLI run itself |
-| T068 | The `infra` job is written (`pipeline/proposed/infra.yml`, deviation 2) but its "YAML parses" check was not run |
+| T068, T081 | The `infra` job is written (`pipeline/proposed/infra.yml`, deviation 2) but its "YAML parses" check was not run by a tool; T081 says to tick T068 only if it parses |
 | T071 | The gitleaks run was not made, so "gitleaks reports no finding" is unmet; the threat table is recorded |
 | T075 | The evidence is recorded, but its criterion ("the listed paths contain none of those folders") is not met literally: the branch's earlier commits and the untracked approval and pack folders sit under `governance/` and `.claude/` |
 
