@@ -36,6 +36,14 @@ costs a whole round. Head the review `Pass: 1`.
    fixing" items about text that has not changed since the earlier pass.
 Head the review `Pass: <n>` and list the earlier findings as fixed or not fixed.
 
+## At the pr gate, look at what was produced
+
+Do not judge the build by its tests alone. Open the output: the generated data, the built file, the
+response. Count it against every count, volume and distribution the specification gives, and say what
+you counted. A requirement ticked as done whose output is a fraction of the specified size is a
+blocking finding, even when every test passes. Check too that each test asserts something that would
+fail if the behaviour were missing; a test of one or two trivial assertions does not prove a requirement.
+
 ## Rules
 - **Read only.** Do not change the work you are reviewing, or any other file except your review.
 - Check the work against the approved inputs in `governance/baseline/` and the standards in

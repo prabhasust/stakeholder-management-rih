@@ -65,6 +65,10 @@ Do not report that you ran the check. Just make the work pass it.
 
 ## Implement
 
+- **The output is the size the specification says.** Where a requirement gives a count, a volume or a
+  distribution (records, people, questions, files, cases), open what you produced and count it. A
+  generator that yields three records where the specification asks for forty is not done, whatever
+  its tests say. A test compares the produced counts with the specified ones.
 - **The behaviour is implemented, not named.** A function that records a setting without acting on
   it is not done. Follow each requirement to the response a caller receives.
 - **Each test failed before the code made it pass,** and asserts what a caller observes.
