@@ -172,6 +172,17 @@ def spec_changes(approved_copy: Path, fd: Path) -> list[str]:
     return lines or ["(no record of the approved version was kept; read spec.md again before approving)"]
 
 
+def task_changes(approved_copy: Path, fd: Path) -> list[str]:
+    """What changed in tasks.md since it was approved, ignoring boxes that were only ticked."""
+    if not approved_copy.is_file():
+        return ["(no copy of the approved task list was kept; read tasks.md again before approving)"]
+    untick = lambda text: re.sub(r"(?m)^(\s*[-*]\s*\[)[xX](\])", r"\1 \2", text).splitlines()
+    diff = difflib.unified_diff(untick(approved_copy.read_text(errors="replace")),
+                                untick((fd / "tasks.md").read_text(errors="replace")),
+                                "tasks.md (as approved)", "tasks.md (now)", lineterm="")
+    return ["Changes other than ticked boxes:", "```diff", *list(diff)[:120], "```"]
+
+
 def record_path(wt: Path, gate: str, feature: str | None) -> Path:
     return Path(wt) / APPROVALS / ("project" if gate in ("G0", "G1") else feature or "") / f"{gate}.yaml"
 

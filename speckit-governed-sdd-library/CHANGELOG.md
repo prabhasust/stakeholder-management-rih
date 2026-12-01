@@ -1,4 +1,8 @@
 # Changelog
+## 2.8.9 — 1 Dec 2026 — convergence runs when only expected approvals are stale
+- The converge command and the agent rules: a G3 stale for plan documents the tasks told the implementer to update, or a G4 stale because the implementer changed `tasks.md`, is expected at that stage. The agent lists the files and carries on; a person re-approves them at the code gate. On two features running the convergence stage had stopped here and never run.
+- The implementer changes `tasks.md` only to tick boxes.
+- No file added or removed.
 ## 2.8.8 — 1 Dec 2026 — traceability check accepts the driver's feature id
 - `check_traceability.py`: `--feature` accepts Spec Kit's number, the folder name or a backlog id such as `F-002`, as the gate check already does. One regression check added (56 in all).
 - No file added or removed.

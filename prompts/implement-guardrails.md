@@ -7,7 +7,7 @@ You are implementing exactly the tasks in this feature's `tasks.md`.
 - Follow `plan.md`, the constitution and existing conventions. If the plan is
   wrong or a task is impossible, stop and record it in `implementation-notes.md`
   rather than improvising a different design.
-- Tick each task's checkbox in `tasks.md` only when it is actually done.
+- Tick each task's checkbox in `tasks.md` only when it is actually done. Change nothing else in `tasks.md`: it was approved by a person, and any other edit makes that approval stale. Notes go in `implementation-notes.md`.
 - `tasks.md` may end with a `## Phase N: Convergence` section appended by
   `/speckit.converge`. Those are real gaps found in your earlier pass; do them like
   any other task. Implement only what is unticked, and do not redo ticked work.

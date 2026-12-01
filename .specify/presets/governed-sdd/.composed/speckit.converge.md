@@ -9,7 +9,7 @@ scripts:
 <!-- id: C-converge | version: 2.7.0 | owner: tech-lead | stage: converge | status: draft -->
 ## Governance — before the core step
 Act in role **B09** (see `governance/prompts/` or `.github/agents/`). Follow A1, A4, A6.
-1. Confirm G4 is valid: `python3 governance/scripts/check_gate.py --feature <NNN> --gate G4`. If not, stop.
+1. Check G4: `python3 governance/scripts/check_gate.py --feature <NNN> --gate G4`. If the check fails only because G3 is STALE for plan documents that the approved tasks told the implementer to update, or because G4 is STALE after the implementer changed `tasks.md`, that is expected at this stage: list those files in your report and carry on with the convergence assessment. A person re-approves them at the code gate. For any other failure, stop.
 2. Confirm all G5 PRs for the feature are merged by humans.
 
 If any check fails: stop, write a stop note using G01, and do not run the core step.

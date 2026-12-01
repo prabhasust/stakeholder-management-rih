@@ -482,6 +482,8 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
                             blocking.append(f"{len(changed_files)} approved {label} document(s) changed during implementation; "
                                             "approving this gate re-approves them")
                             out += [f"## Approved {label} documents changed since {earlier}", *[f"- `{p}`" for p in changed_files], ""]
+                            if earlier == "G4":
+                                out += governed.task_changes(SDD / "approvals" / fid / "tasks.approved.md", fd) + [""]
                 done, total = task_counts(tasks)
                 rounds = len(re.findall(r"^##\s+Phase\s+\d+:\s+Convergence", tasks, re.M | re.I))
                 if total == 0 or done < total:
@@ -972,10 +974,10 @@ def cmd_approve(a) -> int:
             print(f"recorded {record.relative_to(wt)} (bound to the approved files by SHA-256)")
             audit("library_record", a.id, gate=gate, record=str(record.relative_to(wt)))
         fd = feature_dir(wt, s.get("number"))
-        if gate == "spec" and fd:   # keep the approved spec, so a later change can be shown as a diff
-            kept = SDD / "approvals" / a.id / "spec.approved.md"
+        if gate in ("spec", "tasks") and fd:   # keep what was approved, so a later change can be shown as a diff
+            kept = SDD / "approvals" / a.id / f"{gate}.approved.md"
             kept.parent.mkdir(parents=True, exist_ok=True)
-            kept.write_text(read(fd / "spec.md"))
+            kept.write_text(read(fd / f"{gate}.md"))
         a.by = a.by or os.environ.get("SDD_APPROVER_GITHUB")
     jwrite(SDD / "approvals" / a.id / f"{gate}.json",
            {"decision": "approved", "by": a.by or os.environ.get("USER", "reviewer"), "at": now(),
