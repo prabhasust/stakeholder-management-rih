@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 /** Runs one repository quality command and forwards its result. */
 export function runQualityCheck(command: string): number {
   if (command === "lint") {
-    const foundationPaths = ["apps", "services", "connectors", "mocks", "scripts", "tests"];
+    const foundationPaths = ["apps", "services", "connectors", "mocks", "scripts", "tests", "data/synthetic"];
     return spawnSync(
       "./node_modules/.bin/eslint",
       [...foundationPaths, "--ext", ".ts,.tsx,.js,.jsx"],

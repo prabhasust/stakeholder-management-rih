@@ -1,0 +1,89 @@
+// Answer-key isolation and audit completeness for FR-009 and FR-023.
+import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+describe("FR-023 answer-key audit completeness", () => {
+  it("keeps audit and question sets outside runtime payloads", () => {
+    const audit = JSON.parse(readFileSync("data/synthetic/answer-key/writing-audit.json", "utf8")) as Array<Record<string, unknown>>;
+    const questionSet = JSON.parse(readFileSync("data/synthetic/answer-key/question-set.json", "utf8")) as Array<Record<string, unknown>>;
+    const assistantSeed = JSON.parse(readFileSync("data/synthetic/seeds/sys-009.json", "utf8")) as Record<string, unknown>;
+
+    expect(audit.length).toBeGreaterThan(0);
+    expect(questionSet.length).toBeGreaterThanOrEqual(60);
+    expect(Array.isArray(assistantSeed.questionSet)).toBe(true);
+    expect((assistantSeed.questionSet as unknown[]).length).toBeGreaterThanOrEqual(60);
+    expect(existsSync("data/synthetic/generated/pack.json")).toBe(true);
+  });
+
+  it("FR-023 keeps answer-key and source-reference fields out of the runtime payload", () => {
+    const prohibitedFields = [
+      "answerKey",
+      "writingAuditTrail",
+      "agreedAnswer",
+      "sourceReferences",
+      "extractedPeople",
+      "extractedOrganisations",
+      "roles",
+      "interactionType",
+      "topics",
+      "decisions",
+      "commitments",
+      "issues",
+      "risks",
+      "seededBackends",
+      "expectedConnectorResults",
+      "writingRunId",
+      "promptText",
+      "modelSetting",
+      "sourceFactIds",
+      "safetyDecisionIds",
+      "generatedOutput",
+      "handEdit",
+      "actorId",
+      "approvedBy",
+      "approvedAt",
+      "writing-audit.json",
+      "answer-key.json",
+      "question-set.json",
+    ];
+    const runtimeFiles = ["data/synthetic/generated/pack.json"];
+    const seedFiles = readdirSync("data/synthetic/seeds")
+      .filter((name) => name.endsWith(".json") && name !== "sys-009.json")
+      .map((name) => `data/synthetic/seeds/${name}`);
+
+    for (const runtimeFile of [...runtimeFiles, ...seedFiles]) {
+      const runtimePayload = readFileSync(runtimeFile, "utf8");
+      for (const field of prohibitedFields) {
+        expect(runtimePayload, `${field} must be absent from ${runtimeFile}`).not.toContain(field);
+      }
+    }
+  });
+
+  it("FR-023 requires every writing audit record to complete source and approval trace", () => {
+    const audit = JSON.parse(readFileSync("data/synthetic/answer-key/writing-audit.json", "utf8")) as Array<Record<string, unknown>>;
+    const pack = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { items: Array<{ itemId: string }> };
+    const requiredFields = [
+      "writingRunId",
+      "promptText",
+      "modelSetting",
+      "sourceFactIds",
+      "safetyDecisionIds",
+      "generatedOutput",
+      "handEdit",
+      "itemId",
+      "reviewStatus",
+    ];
+
+    expect(audit).toHaveLength(pack.items.length);
+    for (const record of audit) {
+      for (const field of requiredFields) {
+        expect(record[field]).not.toBeNull();
+        expect(record[field]).not.toBeUndefined();
+      }
+      expect(record.reviewStatus).toBe("pending");
+      expect(record.actorId).toBeNull();
+      expect(record.approvedBy).toBeNull();
+      expect(record.approvedAt).toBeNull();
+    }
+  });
+});

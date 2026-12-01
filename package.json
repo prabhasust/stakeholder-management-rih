@@ -10,6 +10,8 @@
     "lint": "tsx scripts/run-quality-checks.ts lint",
     "type-check": "tsx scripts/run-quality-checks.ts type-check",
     "test": "vitest run",
+    "generate": "tsx data/synthetic/generate-pack.ts --fixed-seed 2026-12-01 --config data/synthetic/config/pack.json --output data/synthetic/generated",
+    "validate": "tsx data/synthetic/validate-pack.ts --pack data/synthetic/generated --catalogue governance/semantics/integration-catalogue.yaml",
     "start:local": "tsx scripts/start-local.ts"
   },
   "devDependencies": {

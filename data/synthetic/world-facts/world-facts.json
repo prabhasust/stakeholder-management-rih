@@ -1,0 +1,16 @@
+[
+  {
+    "fact": "ACT Government publishes public directorate and ministerial information.",
+    "organisationId": "ORG-ACT",
+    "source": "ACT Government published website",
+    "checkedDate": "2026-12-01",
+    "status": "confirmed"
+  },
+  {
+    "fact": "Evoenergy publishes public organisational and stakeholder information.",
+    "organisationId": "ORG-EVO",
+    "source": "Evoenergy published website",
+    "checkedDate": "2026-12-01",
+    "status": "confirmed"
+  }
+]
