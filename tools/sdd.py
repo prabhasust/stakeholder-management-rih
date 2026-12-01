@@ -315,6 +315,13 @@ def child_env(fid, s) -> dict:
     except RuntimeError:
         pass
     env.pop("VIRTUAL_ENV", None)
+    if env.get("SDD_STAGE_MODELS"):
+        # A model and effort per stage is set (agent.env). Spec Kit then runs our wrapper, which adds
+        # them and hands over to the real agent. Only the Claude Code integration is wired this way.
+        env.setdefault("SDD_AGENT_EXECUTABLE", env.get("SPECKIT_INTEGRATION_CLAUDE_EXECUTABLE", "") or "")
+        if not env["SDD_AGENT_EXECUTABLE"]:
+            env.pop("SDD_AGENT_EXECUTABLE")
+        env["SPECKIT_INTEGRATION_CLAUDE_EXECUTABLE"] = str(ROOT / "tools" / "agent_stage.py")
     return env
 
 

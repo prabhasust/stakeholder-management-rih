@@ -1,4 +1,7 @@
 # Changelog
+## 2.8.11 — 1 Dec 2026 — the per-stage model wrapper is a human-owned file
+- Protected paths: `tools/agent_stage.py`, the driver's wrapper that sets the model and effort for each stage, is added. An agent must not be able to change which model reviews or builds its own work.
+- No file added or removed.
 ## 2.8.10 — 1 Dec 2026 — first run under Claude Code
 - `.claude/settings.json`: the 41 deny rules written as `Write(path)` are removed. Claude Code applies only `Edit(path)` rules to file writes and warned about each one on every run. Each had an `Edit` twin already, so no protection changes; the protected-path hook is unchanged.
 - No file added or removed.

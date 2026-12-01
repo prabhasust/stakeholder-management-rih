@@ -42,6 +42,7 @@ LIBRARY_FILES = [
     (LIBRARY / "A-foundation-instructions/A2-AGENTS.md", Path("AGENTS.md")),
     (LIBRARY / "H-enforcement-configs/claude-code/.claude/hooks/guard_bash.py", Path(".claude/hooks/guard_bash.py")),
     (LIBRARY / "H-enforcement-configs/claude-code/.claude/settings.json", Path(".claude/settings.json")),
+    (LIBRARY / "H-enforcement-configs/claude-code/.claude/hooks/protected_paths.py", Path(".claude/hooks/protected_paths.py")),
     (LIBRARY / "J-agentic-harness/governance/harness/tool-policy.yaml", Path("governance/harness/tool-policy.yaml")),
 ]
 # The constitution draft is NOT copied from the library. Once G1 is approved the draft must stay identical
@@ -65,8 +66,18 @@ These documents are the working baseline for building and testing the product in
 approved by the product owner. Where a document calls itself a draft or says it awaits the client's
 approval, that approval is needed before a client release (gate G7), not before building.
 """
-DRIVER_FILES = ["tools/sdd.py", "tools/sdd_governed.py"]
+DRIVER_FILES = ["tools/sdd.py", "tools/sdd_governed.py", "tools/agent_stage.py"]
 DRIVER_FOLDERS = ["workflows", "prompts"]
+# Which model and effort each stage runs on (read by tools/agent_stage.py). A stage that is not
+# named uses `default`. Change these before running if you want a different split.
+STAGE_MODELS = ",".join([
+    "default=claude-opus-5-5:high",        # constitution, specify, clarify, plan, checklist, analyze, converge, reviews
+    "tasks=claude-opus-5-5:medium",
+    "implement=claude-sonnet-5-5:high",
+    "fix=claude-sonnet-5-5:high",          # repairing a failed test run is implementation work
+    "revise:pr=claude-sonnet-5-5:high",    # so is applying your feedback at the code gate
+])
+AGENT_ENV = Path("agent.env")
 
 
 def run(cmd):
@@ -91,10 +102,14 @@ def main():
     run(["specify", "preset", "add", "--dev", str(LIBRARY / "C-speckit-preset-governed-sdd"), "--priority", "5"])
 
     for name in DRIVER_FILES:
-        shutil.copyfile(ORCHESTRATOR / name, name)
+        shutil.copy(ORCHESTRATOR / name, name)      # copy, not copyfile: the wrapper must stay executable
     for folder in DRIVER_FOLDERS:
         shutil.copytree(ORCHESTRATOR / folder, folder, dirs_exist_ok=True)
     print("3. updated the build driver (tools/, workflows/, prompts/)")
+
+    kept = [line for line in AGENT_ENV.read_text().splitlines() if not line.startswith("SDD_STAGE_MODELS=")]
+    AGENT_ENV.write_text("\n".join(kept).rstrip("\n") + "\nSDD_STAGE_MODELS=" + STAGE_MODELS + "\n")
+    print("   agent.env: model and effort per stage set (SDD_STAGE_MODELS)")
 
     WAIVER.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(WAIVER_DRAFT, WAIVER)
