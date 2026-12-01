@@ -11,4 +11,4 @@ Run all commands from the repository root:
 - `npm run build`
 - `npm run start:local`
 
-The foundation adds no tenant, secret, external system or deploy requirement. `pipeline/proposed/ci.yml` is a proposed workflow; a person installs it under `.github/workflows/`.
+NOTE: The foundation adds no tenant, secret, external system or deploy requirement. `pipeline/proposed/ci.yml` is a proposed workflow; a person installs it under `.github/workflows/`.
