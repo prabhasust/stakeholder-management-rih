@@ -8,8 +8,10 @@
 ### Foundation
 - [x] F-001 Repository skeleton and delivery pipeline: Establish the repository skeleton and delivery pipeline. Deliberately leaves runnable placeholders and the installed delivery workflow/branch protection for later hand-off.
 - [ ] Install and verify the delivery pipeline and branch protection (proposed): Apply the proposed CI workflow and required checks, then verify the branch rule as a person.
-- [ ] F-002 Connector framework and mock framework: Provide the connector and mock frameworks.
+- [x] F-002 Connector framework and mock framework: Provide the shared connector and mock frameworks. Deliberately leaves backend-specific connectors and mocks, live or sandbox certification, and a shared Australian mock host out of scope.
 - [ ] F-003 Synthetic data pack and seed loader: Provide the synthetic data pack and seed loader.
+- [ ] Person-run sandbox parity and live-certification evidence (proposed): Rerun the connector and mock contract, fault and mode-equivalence cases in sandbox; live remains unavailable until later D11 certification and approval.
+- [ ] Shared Australian mock-host decision (proposed): Approve residency and provision the shared host only after F-002's local suite is complete.
 
 ### Features
 - [ ] F-004 Sign-in with Entra ID: Provide sign-in with Entra ID.
@@ -19,7 +21,7 @@
 - [ ] F-008 Audit, labels, security monitoring and privileged access: Provide audit, labels, security monitoring and privileged access.
 - [ ] F-009 Joiners, movers and leavers: Provide joiner, mover and leaver capabilities.
 - [ ] F-010 Web app shell: Provide the web app shell.
-- [ ] F-011 Azure hosting as code: Provide Azure hosting as code.
+- [ ] F-011 Azure hosting as code: Provide Azure hosting as code. (review: F-002 revealed that the shared Australian mock host, its residency approval and release evidence belong to this feature.)
 - [ ] F-012 Background service and scheduled work: Provide background service and scheduled work.
 
 ## Wave W2: MVP / Pilot
@@ -51,7 +53,7 @@
 - [ ] F-033 Migration, import and knowledge capture: Provide migration, import and knowledge capture capabilities.
 - [ ] F-034 Administration: Provide administration capabilities.
 - [ ] F-035 Activity feed and light social features: Provide an activity feed and light social features.
-- [ ] F-036 Pilot readiness: Provide pilot readiness.
+- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: include the person-run sandbox parity and deferred live-certification boundaries revealed by F-002.)
 
 ## Wave W3: Remaining connectors
 **Goal (Source: current task):** A real connector and a mock for every wave 2 and wave 3 backend, proven in simulated mode. None is switched to live.
@@ -89,3 +91,7 @@
 | `specs/001-repository-skeleton-and-delivery/tasks.md` | Feature F-001 tasks | `464e62ba82e2` |
 | `specs/001-repository-skeleton-and-delivery/analysis.md` | Feature F-001 analysis | `2f05722ccdbf` |
 | `specs/001-repository-skeleton-and-delivery/implementation-notes.md` | Feature F-001 implementation hand-off | `01dce79e20a8` |
+| `specs/002-connector-framework-and-mock/spec.md` | Feature F-002 specification | `2f74236774ef` |
+| `specs/002-connector-framework-and-mock/plan.md` | Feature F-002 plan | `03b84aa6cf4f` |
+| `specs/002-connector-framework-and-mock/tasks.md` | Feature F-002 tasks | `4f4842812d99` |
+| `specs/002-connector-framework-and-mock/analysis.md` | Feature F-002 analysis | `fc34c154729f` |
