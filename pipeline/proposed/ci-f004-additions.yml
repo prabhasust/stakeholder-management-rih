@@ -1,0 +1,45 @@
+# Proposed F-004 additions to the delivery workflow. Install by a person, as jobs in .github/workflows/ci.yml.
+# This build agent does not write under .github/ (AGENTS.md); see F-004-handoff.md.
+name: F-004 additional checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The browser the end-to-end tests drive, downloaded once on the runner.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+  graph-scopes:
+    name: graph-scopes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - run: python3 governance/scripts/check_graph_scopes.py
+  residency:
+    name: residency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - run: python3 governance/scripts/check_residency.py

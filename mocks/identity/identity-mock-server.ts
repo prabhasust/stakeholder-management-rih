@@ -108,6 +108,8 @@ export function createIdentityMockServer(settings: IdentityMockSettings): Identi
     if (!origin || !allowedOrigins.has(origin) || !/^\/runs\/[^/]+\/[^/]+\/(v2\.0|discovery|oauth2)\//.test(url.pathname)) return false;
     response.setHeader("access-control-allow-origin", origin);
     response.setHeader("vary", "Origin");
+    // So the sign-in client can read how long to wait after a 429 (Entra ID sends the header too).
+    response.setHeader("access-control-expose-headers", "Retry-After");
     if (request.method !== "OPTIONS") return false;
     response.setHeader("access-control-allow-methods", "GET, POST");
     response.setHeader("access-control-allow-headers", "content-type");

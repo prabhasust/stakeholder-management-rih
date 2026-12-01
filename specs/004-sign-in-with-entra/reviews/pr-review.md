@@ -1,38 +1,47 @@
 # Independent review: pr gate
 
-Pass: 1
+Pass: 2
 
-Blocking findings: 2
+Blocking findings: 1
 
-Gates before this one: G4 and G3 checked with `check_gate.py`; both passed (WVR-001 waiver noted). I relied on those records.
+Gates before this one: G4 and G3 checked with `check_gate.py --no-chain`; both passed (WVR-001 waiver noted). I relied on those records. `tasks.md` differs from the G4 version only by ticked boxes (Observed: the diff shows no other changed line).
+
+## Earlier findings (pass 1)
+| # | Finding | Status |
+|---|---|---|
+| B1 | Build covers 20 of 141 tasks | **Not fixed, narrowed.** 115 of 141 are ticked (counted: 26 `[ ]`: T104, T105-T125, T138-T141). See the blocking item below. |
+| B2 | Nothing committed, no "How to read" note, no G5 pack | **Settled by decision.** `review/pr-feedback-1.md` says the driver commits and the note and pack are written when the last task is done. Still absent because T138 and T139 are not done; covered by the blocking item. |
+| W1 | `implementation-notes.md` says "None yet" for architecture.md | Fixed (line 33 and the T133 row say which stage and task produced each part). |
+| W2 | T013 test never seen failing | Fixed (line 95 records a missing-module run and a stub run, 3 of 5 failing). |
+| W3 | T017 second half | Fixed (line 89 maps it to T022, T028, T029). |
+| W4 | Ajv `strict: false` | Fixed (`environment-profile.ts:87`, `strict: true`; the two relaxations match the test helper and say why). |
+| W5 | Schema path relative to the working directory | Fixed (I checked for `import.meta` use in the file; not run from another folder). |
+| W6 | Certificate expiry | Fixed (`create-local-certificate.ts:23-25`, `-checkend`). |
+| W7 | `run-manager.ts` cap exceeded | Fixed (`run-manager.ts:80-83` throws when only the default run is left). |
+| W8 | Verifier audience comment | Fixed (`mock-token-verifier.ts:4-5`). |
+| (feedback 7) | `.sdd/**` excluded from tests | Fixed (`vitest.config.ts:8`). |
 
 ## Blocking
-- `specs/004-sign-in-with-entra/tasks.md` (T019 to T141): the branch builds 20 of 141 tasks (counted: 20 `[X]`, 121 `[ ]`). Phase 2 is unfinished (identity mock, T019 to T024 and T027 to T035, not started). None of User Stories 1 to 4 or the later stories exist: no `decideAuthOutcome`, no `GET /api/me`, no web app, no CON-01, no seed. `services/bff/index.ts` and `apps/web/index.ts` are still the F-001 placeholders; the web app has only `apps/web/tsconfig.json` and a `vite-env.d.ts`. Approving this would merge the F-004 pull request without the feature: FR-001 to FR-004, FR-006, FR-008, FR-010, FR-011, FR-017 to FR-024, FR-033 and the SC-001 to SC-012 outcomes have no code and no passing test. Fix: resume `/speckit-implement` from T019 and review at G5 when the tasks are done, or have the tech lead record an explicit decision to split the feature (the implement stop note offers this) and re-scope the tasks and the G5 pack. A person must decide which.
-- Repository state: nothing is committed past `e9d5f50`. All F-004 work is uncommitted (`git status`: `specs/004-sign-in-with-entra/`, `services/bff/src/`, tests, scripts and others untracked), and there is no G5 pack and no pull request. AGENTS.md requires one task per commit with `T### [FR-###]` messages, and the pull request needs a "How to read this change" note that matches the diff (E06 check 7). `implementation-notes.md` says that note is "Written in full at T138", so it does not exist yet. Fix: commit task by task, and write the note and the G5 pack before the gate.
+- `specs/004-sign-in-with-entra/tasks.md` T104 to T125, T138 to T141 (User Story 5, the generated identity seed): not built, and the run stopped at T104 as the task list says (F-048 not merged; the stop note `governance/stops/2026-12-01-004-sign-in-with-entra-t104-f048.md` states this). Approving the pull request now would merge F-004 without FR-024 to FR-033 and the outcomes that depend on them: no directory seed of 45 `evo-sim` and 25 `gov-sim` users (70 accounts), no answer key, no generation log, no review-record check, pack version still 1.0.0 (T120 moves it to 1.1.0), and no acceptance tests on a real seed (T113 to T115). Also absent: the "How to read this change" note (T138, E06 check 7), the recorded five-command run (T139) and the G5 pack. Fix: a person must decide between (a) wait for F-048, restart from T104 under G10, and review at G5 when the list is done; or (b) split the feature as the stop note's option 2 says, with a re-scoped task list and G5 pack for everything except US5. I will not choose.
 
 ## Worth fixing
-- `implementation-notes.md` "Plan documents updated": says "None yet", but `docs/architecture/architecture.md` has 153 added lines in the working tree. T133, which owns it, is not ticked. State which task produced the change, or revert it until T133.
-- `implementation-notes.md` "Deviations": T013 (secret store) had no observed failing run, so `tests/unit/secret-store.test.ts` has not shown it can fail (AGENTS.md: a test must fail before the code makes it pass). Remove the code, watch the test fail, restore.
-- `tests/unit/run-manager-default-run.test.ts`: T017 says "a token issued before the reset fails after it". The test covers only the listener call and the seed reload. That half lands with T028 and T022; say so in the notes.
-- `services/bff/src/config/environment-profile.ts:62`: Ajv is created with `strict: false`, while the implementation notes say the T010 helper keeps strict for unknown keywords and formats. The loader therefore accepts a misspelt schema keyword silently. Use the same setting as the test helper.
-- `services/bff/src/config/environment-profile.ts:15` and `:57`: the schema path is relative to the working directory, so the backend starts only from the repository root. From elsewhere it fails with a raw file-not-found error, not a plain message. Resolve the path from `import.meta.url`, or wrap the read in a `ProfileError`.
-- `scripts/create-local-certificate.ts:25` and `:15`: the certificate lasts 30 days and an existing one is reused without a check. After day 30 every TLS test and `start:local` fails with a certificate error and no hint. Check the expiry (`openssl x509 -checkend`) and recreate it.
-- `mocks/shared/run-manager.ts:80-83`: when the manager is at `maxRuns` and holds only the default run, nothing is dropped and the cap is exceeded. Refuse with an error in that case (unlikely at 100).
-- `mocks/shared/mock-token-verifier.ts`: accepts any `aud`. That is right for a shared check (each caller judges the audience) but say so in the header comment.
+- `tests/security/foundation-scan.test.ts` (last `it` of "F-001 foundation security scan"): the F-001 scan was narrowed from "name followed by `:` or `=`" to "name followed by a quoted value of six or more characters". It now misses an unquoted assignment such as `password = fromSomewhere` and a quoted value under six characters. The run discloses this. Fix: the approver accepts it knowingly, or keeps the old pattern and allows the named sign-in variables explicitly.
+- `.dependency-cruiser.cjs` has no rule limiting `@azure/msal-*` to `apps/web/src/shared/direct/`; the test reads the tool's output instead. The file is human-owned, so this is for a person (stop note, "Things a person should look at").
+- The identity mock's added CORS, `Retry-After` exposure and extra MSAL token-request fields are in neither `mock-specification-identity.md` nor `identity-mock.openapi.yaml`, so the contract and the mock now differ. A person should add them.
+- `implementation-notes.md` and the stop note say the end-to-end tests start the suite in the test process, not by `npm run start:local`. State plainly in the pull request that `start:local` is therefore not exercised by an automated test.
+- The Playwright config uses an installed Google Chrome; another machine needs `npx playwright install chromium` once. Say so in the run book if it is not already there.
+- `check_traceability.py` has not been run (stop note). Run it at T139.
 
 ## Checked and found sound
-- Observed this session: `npm run build`, `npm test` (51 files, 148 tests passed), `npm run lint` and `npm run type-check` (root and web projects) all exited cleanly. I did not run the security scan, residency or graph-scopes checks.
-- Human-owned files: `git diff --stat -- AGENTS.md CLAUDE.md governance .github` is empty, so the run changed none. The new `governance/stops/` and `governance/packs/` files are run output.
-- No secret, key or real data in the code I read. `LocalVaultStandIn` keeps values in a private `#values` field and its errors hold the name, not the value. The certificate and key go under `.local/`, which `.gitignore` now lists.
-- `mock-token-verifier.ts` checks RS256, a `MOCK-KEY-` key identifier, this run's public key, signature, issuer, tenant, `simulated: true`, `exp` and `nbf`; keys stay in memory (FR-007, SIM-MCK-18).
-- `environment-profile.ts` refuses loopback hosts in sandbox and live, simulated with a client environment, and `timeLimitSeconds` not above `slowNoticeSeconds`, and delegates the live-in-simulation refusal to `selectConnectorMode`. Messages name the setting, not its value.
-- `run-quality-checks.ts` fails type-check if either the root or the web project fails; `root-quality-commands.test.ts` proves a type error under `apps/web/src/` fails it.
-- Packages in `implementation-notes.md` match the lock file versions and licences. The tech lead confirms the allow list at G5, as the notes say (`@axe-core/playwright` is MPL-2.0).
-- `package.json` scripts (`dev:web`, `test:e2e`, `generate:api-types`) match T002 and the plan.
-- The diff matches the ticked tasks (T001 to T018, T025, T026); I found nothing extra.
+- Observed this session: `npm run build` passed; `npm run lint` and `npm run type-check` exited cleanly; `npm test` 90 files, 415 tests passed; `check_graph_scopes.py` 0 problems; `check_residency.py` 0 region problems (12 locations unrecorded, a warning that was there before). I did not run `npm run test:e2e` (the stop note reports 22 of 22; **Inferred** for me) or a security scan beyond the vitest security tests.
+- Human-owned files: `git diff HEAD --stat` for `AGENTS.md`, `CLAUDE.md`, `governance`, `.github`, `prompts` and `.dependency-cruiser.cjs` is empty. The new file under `governance/stops/` is run output.
+- No secret, private key or signed token in the code I grepped. The web app keeps its sign-in cache in `sessionStorage` only, has no Graph call and no client secret. The new F-004 secret scan checks for private key blocks, signed tokens and `client_secret` values.
+- The new boundary tests do assert: no import from `mocks/` in `apps`, `services` or `connectors`; the backend's dependency graph reaches no file in `mocks/` (with a floor on modules cruised so an empty graph cannot pass); and the built web bundle holds none of five identity-mock markers.
+- Pass-1 fixes in `run-manager.ts`, `environment-profile.ts`, `create-local-certificate.ts` and `mock-token-verifier.ts` are in the code and match the feedback.
+- No connector set to `live` found in a grep of `connectors/entra-directory` and `services/bff/src` (the grep reached only the web app; the other two folders returned no output through the shell, so this is a partial check).
 
 ## Assumed defaults for the approver
 None raised in the code reviewed.
 
 ## Verdict
-Not ready for approval as a complete F-004: 2 blocking.
+Not ready for approval as a complete F-004: 1 blocking (a person decides: wait for F-048 or split the feature).

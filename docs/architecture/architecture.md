@@ -30,10 +30,10 @@ This layout separates future browser, backend, connector, mock, contract, infras
 
 | Container or area | Processing location | Status |
 |---|---|---|
-| `apps/web` | Developer workstation (loopback HTTPS); UST Azure, Australian region, when F-011 hosts it | F-004: sign-in (proposed) |
-| `services/bff` | Developer workstation (loopback HTTPS); UST Azure, Australian region, when F-011 hosts it | F-004: token check, `/api/me` (proposed) |
-| `connectors/entra-directory` (CON-01) | Developer workstation or CI runner | F-004: read-only directory connector (proposed) |
-| `mocks/identity` | Developer workstation or CI runner, loopback HTTPS | F-004: identity mock, test only (proposed) |
+| `apps/web` | Developer workstation (loopback HTTPS); UST Azure, Australian region, when F-011 hosts it | F-004: sign-in (built) |
+| `services/bff` | Developer workstation (loopback HTTPS); UST Azure, Australian region, when F-011 hosts it | F-004: token check, `/api/me` (built) |
+| `connectors/entra-directory` (CON-01) | Developer workstation or CI runner | F-004: read-only directory connector (built) |
+| `mocks/identity` | Developer workstation or CI runner, loopback HTTPS | F-004: identity mock, test only (built; its real seed waits for F-048) |
 | Entra ID tenants Evo-Sim, Gov-Sim (SYS-001) | Microsoft; location to record (catalogue placeholder, O-02) | Sandbox only, run by a person |
 | `services/background` | Developer workstation | Placeholder |
 | `connectors` | N/A | Placeholder, not running |
@@ -202,6 +202,15 @@ Pack generator --> Maintainer: omit phone and mark incomplete
 ## F-004 sign-in and directory boundary
 
 **Source:** F-004 spec (revised at G3 feedback #1, pending re-approval at G3) and plan (proposed for G3). Design detail: `specs/004-sign-in-with-entra/plan.md`.
+
+**As built (T133, implement stage, 2026-12-01).** The sequences below are as built, with these differences from the plan, each proved by a test and listed in `specs/004-sign-in-with-entra/implementation-notes.md`:
+
+- TB1 also carries the browser's reads of the identity service's discovery, keys and token endpoints across origins. The identity mock allows the registered redirect addresses' origin on those sign-in paths only, and exposes `Retry-After`; it gives no such allowance on the directory or control paths (`tests/integration/identity-mock-cors.test.ts`, `direct-graph-refused.test.ts`).
+- Web app failure handling: a sign-in is an attempt with a 3-second notice and an 8-second end; after the end, the page does not leave for the identity service and no later reply is acted on. A failure of the identity service is classified from how it last answered (nothing or 503: down; 429: busy with the `Retry-After` seconds; 502 or an unusable 200: bad data).
+- Backend failure path: a token that names a signing key the backend does not hold, while the keys cannot be read, is 503 `identity_unavailable`, not 401.
+- CON-01 failure path: a listing makes no call while its circuit is open (`failurePeriodSeconds`); the circuit opens only for `unavailable` and `timeout`; a next link to another address is `bad_data`; a group identifier is not sent to a target not approved for `general-personal` (it is `forbidden` with the omitted field named).
+- The end-to-end tests (`tests/e2e/`) start the mocks and the backend in the test process, with the same function `npm run start:local` calls, because they need the mock-control credential made at each start.
+- The seed-generation sequence (TB6) is not yet built: it waits for F-048's name lists (task T104).
 
 **F-004 containers (simulated mode)**
 

@@ -13,3 +13,13 @@ export type Situation =
   | "slow_notice"
   | "time_limit"
   | "session_timeout";
+
+/** A sign-in that ended in one of the situations above, with the wait time when the identity service gave one. */
+export class SignInError extends Error {
+  public constructor(
+    public readonly situation: Situation,
+    public readonly retryAfterSeconds?: number,
+  ) {
+    super(situation);
+  }
+}

@@ -1,6 +1,6 @@
 // Asks the backend who the signed-in user is and turns any failure into a situation to show (FR-001, FR-003, FR-004).
 import { BffError, type BffClient, type SignedInUser } from "../../../shared/api/bff-client";
-import type { Situation } from "../../../shared/situation";
+import { SignInError, type Situation } from "../../../shared/situation";
 import { getSignedInUser } from "../api/get-signed-in-user";
 
 export type UserResult =
@@ -14,6 +14,7 @@ export async function fetchSignedInUser(bff: BffClient): Promise<UserResult> {
   } catch (error) {
     if (error instanceof BffError) return { kind: "failed", situation: error.situation, retryAfterSeconds: error.retryAfterSeconds };
     // Not a BffError: the sign-in client could not give a token, or the identity service could not be reached.
-    return { kind: "failed", situation: error instanceof Error && error.message === "not_signed_in" ? "not_signed_in" : "down" };
+    if (error instanceof SignInError) return { kind: "failed", situation: error.situation, retryAfterSeconds: error.retryAfterSeconds };
+    return { kind: "failed", situation: "down" };
   }
 }

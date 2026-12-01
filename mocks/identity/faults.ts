@@ -34,10 +34,11 @@ export async function applyFault(context: RequestContext, family: OperationFamil
     return false;
   }
   if (mode === "throttled") {
-    const retryAfter = { "retry-after": String(THROTTLE_RETRY_AFTER_SECONDS) };
+    const seconds = context.settings.throttleRetryAfterSeconds ?? THROTTLE_RETRY_AFTER_SECONDS;
+    const retryAfter = { "retry-after": String(seconds) };
     if (family === "oauth") context.oauthError(429, "temporarily_unavailable", "Too many requests. Try again later.", undefined, retryAfter);
     else if (family === "graph") context.graphError(429, "TooManyRequests", "Too many requests. Try again later.", retryAfter);
-    else context.controlError(429, "throttled", true, THROTTLE_RETRY_AFTER_SECONDS);
+    else context.controlError(429, "throttled", true, seconds);
     return true;
   }
   return false;

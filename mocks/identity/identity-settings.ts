@@ -23,4 +23,6 @@ export interface IdentityMockSettings {
   secrets: SecretStore;
   /** Tests shorten the `slow` fault's delay; the real value is 10 seconds (SIM-MCK-05). */
   slowDelayMilliseconds?: number;
+  /** Tests shorten the `throttled` fault's Retry-After; the real value is 30 seconds (SIM-MCK-05). */
+  throttleRetryAfterSeconds?: number;
 }

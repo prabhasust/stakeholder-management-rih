@@ -32,6 +32,7 @@ export function App({ deps }: { deps: AppDeps }) {
         <SignInPage
           onSignIn={signIn}
           busy={state.status === "signing_in"}
+          slow={state.status === "signing_in" && state.slow === true}
           situation={state.status === "signed_out" ? state.situation : undefined}
           retryAfterSeconds={state.status === "signed_out" ? state.retryAfterSeconds : undefined}
         />

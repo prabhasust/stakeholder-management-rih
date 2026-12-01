@@ -39,6 +39,14 @@ describe("identity mock and the browser's origin", () => {
     expect(reply.headers["access-control-allow-origin"]).toBe(webOrigin);
   });
 
+  it("lets the browser read Retry-After on a throttled reply", async () => {
+    identity.manager.setFault("default", "throttled");
+    const reply = await identity.request(`${issuerPath}/.well-known/openid-configuration`, { headers: { Origin: webOrigin } });
+    identity.manager.setFault("default", "none");
+    expect(reply.status).toBe(429);
+    expect(String(reply.headers["access-control-expose-headers"])).toContain("Retry-After");
+  });
+
   it("gives no allowance to any other origin", async () => {
     const reply = await identity.request(`${issuerPath}/.well-known/openid-configuration`, {
       headers: { Origin: "https://other.example.invalid" },

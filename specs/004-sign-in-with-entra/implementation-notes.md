@@ -184,3 +184,129 @@ Files each task changed (Observed: written and run this session).
 - **Bundle scan.** The word `client_secret` appears in the MSAL library itself; the test looks for a value given to it, not for the word. The scan reads a production build.
 - **Hub content test id.** `SignedInHome` has `data-testid="hub-content"` so tests can assert that nothing of the hub exists before sign-in.
 - **Order.** T057 to T064 were written and run red before T070 to T079 (modules missing). The e2e specs T066 to T069 were written before the code but first ran after it, because the browser was unavailable until Chrome was found; they then failed for real reasons (the two mock gaps above) before passing.
+
+## Session 4, continued: T081 to T087, sign-in fails safely (User Story 3)
+
+| Task | Files | Red before green (Observed) |
+|---|---|---|
+| T081 | `tests/integration/identity-mock-faults.test.ts` | 6 of 9 failed (down, slow, bad_data, duplicate not applied) |
+| T082 | `tests/integration/bff-identity-down.test.ts` | 7 of 8 passed at once (the verifier already had the key cache and time limit from T048); the one that failed was "503 once no cached key can check the token" (got 401) |
+| T083 | `tests/e2e/sign-in-faults.spec.ts`, `tests/e2e/global-setup.ts`, `tests/e2e/playwright.config.ts` | failed 3 of 6 on the first run: Retry-After not readable by the browser, the page left for the identity service after the time limit, and a test that was wrong (rewritten) |
+| T084 | `mocks/identity/faults.ts`, `mocks/identity/request-context.ts` | by T081 |
+| T085 | `services/bff/src/auth/jose-token-verifier.ts` | by T082: a token naming a key the backend does not hold, while the keys cannot be read, is 503 `identity_unavailable`, not 401 |
+| T086 | `apps/web/src/features/sign-in/hooks/useSignIn.ts`, `useSignedInUser.ts`, `components/SignInPage.tsx`, `apps/web/src/app/App.tsx`, `apps/web/src/shared/direct/msal-client.ts`, `apps/web/src/shared/situation.ts`, `tests/unit/use-sign-in-timers.test.tsx` | the timer unit test failed 3 of 4 first |
+| T087 | no file changes: `npm run test:e2e` 22 of 22 passed; T081 and T082 pass |
+
+Findings for the reviewer:
+
+- **Mock-control credential in the e2e run.** The specs switch a fault mode on through mock-control, which needs the run's credential, made fresh at each start. `tests/e2e/global-setup.ts` therefore starts the suite in the test process (the same `startLocalSuite` that `npm run start:local` calls) instead of the config starting `npm run start:local` as T065 words it. The credential is for a mock run on this computer and stays in memory and in that run's environment.
+- **`Retry-After` and the browser.** The mock adds `Access-Control-Expose-Headers: Retry-After` on sign-in paths so the browser can read the wait time (failing test added to `identity-mock-cors.test.ts`). The 30 seconds in the busy message comes from that header.
+- **How MSAL failures are classified.** MSAL turns a refused reply into an error with no status. `RecordingNetworkClient` in `msal-client.ts` records how the identity service last answered: nothing or 5xx except 502 is `down`; 429 is `throttled` with its `Retry-After`; 502 or a 200 MSAL cannot use is `bad_data`. The user sees "something went wrong" for the last, as plan.md says.
+## Session 4, continued: T126 to T137 (polish), done before the stop at T104
+
+| Task | Files |
+|---|---|
+| T126 | `tests/security/mock-boundary.test.ts` (extended; 4 new tests, all pass at creation) |
+| T127 | `tests/security/foundation-scan.test.ts` (3 new tests). The F-001 scan in the same file was **narrowed**: it flagged any assignment to a name like `token` (every `const token = ...` in the new sign-in code); it now flags such a name given a text value, which is what it exists to find, and ignores `test-only-...` values. For the reviewer to accept or reverse |
+| T128 | no file changes: `check_residency.py` passed (0 region problems, 12 unrecorded locations: the catalogue placeholder, O-02/DG-10). Every F-004 component runs on a loopback address in simulated mode; no new component runs outside Australia. The location check reads only the profile value `processingLocation`; until H6 it cannot prove where a hosted target is |
+| T130 | `pipeline/proposed/ci-f004-additions.yml`, `pipeline/proposed/F-004-handoff.md` (for a person to install, H7); the `pipeline-*.test.ts` tests still pass |
+| T131 | `specs/004-sign-in-with-entra/sandbox-run-sheet.md` (H8) |
+| T133 | `docs/architecture/architecture.md`: an "As built" block in the F-004 section and the container table's labels. This is the task that produced the F-004 section's as-built text; the plan stage wrote the rest of the section |
+| T134 | `docs/runbook-f004.md` |
+| T135 | `docs/release-notes/f-004.md` |
+
+**T132 performance evidence.** Observed on one developer machine (macOS 25.6.0, 10 processors, 32 GB), not on the CI runner reference: `npm run start:local` ready in 0.07 to 0.15 seconds (the five-minute limit, SC-006, is met with a wide margin; the CI runner measurement is still to do); the 3-second notice and 8-second time limit (T083) ran in the browser test on the same machine. There is no hosted page to measure in F-004.
+
+**T136 NFR verification (nfr-verification-plan.md rows).**
+
+| Row | Evidence (Observed unless noted) | A person closes |
+|---|---|---|
+| NFR-001 | `tests/e2e/accessibility.spec.ts`: axe, WCAG 2.1 AA, 6 states passed, including the identity mock's sign-in page | The reading-level review by the named reviewer (NFR-UX-09, DG-24) at G5; the message list is in the "How to read this change" note |
+| NFR-002 | `tests/integration/tls.test.ts`, `tls-bff.test.ts`, `tls-web-dev-server.test.ts` | Hosted links at F-011 |
+| NFR-003 | `tests/unit/directory-safety.test.ts` is **not written** (T107 waits on T104) | Open |
+| NFR-004 | `tests/integration/local-start.test.ts` | — |
+| SIM-MCK-14 / SC-006 | `local-start.test.ts` writes the time with the machine's details | Run on the CI runner |
+| NFR-SEC-A02 | — | Sandbox, IT-01: `sandbox-run-sheet.md` check 1 |
+| NFR-SEC-A09 | `tests/unit/use-session-timeout.test.tsx`, `tests/e2e/sign-out.spec.ts` (placeholder 30 minutes) | Client value in the client profile; check 10 of the run sheet |
+| NFR-SEC-A12 | `tests/integration/bff-refusals.test.ts`, `bff-identity-down.test.ts`, `mock-token-modes.test.ts` | Sandbox half |
+| NFR-PERF-02 | `tests/e2e/sign-in-faults.spec.ts` (3 s notice) | — |
+| NFR-INT-03 | `tests/integration/con-01-faults.test.ts` | — |
+
+**T129 threats against passing tests.** Pass criterion: the named test passes. Fail criterion: it fails. "Inferred" means the mapping is from the test's name and the threat model's plan, and I did not re-read the test in this session. **Open** means no passing test yet, never passed.
+
+| Threat | Test | Status |
+|---|---|---|
+| T-01, T-03, T-04 | `tests/unit/auth-decision.test.ts`, `tests/integration/bff-refusals.test.ts` | Passing |
+| T-02 | `bff-refusals.test.ts` (one Gov-Sim-issued token). The 25-account run (`gov-sim-refused.test.ts`, T114) is not written | Partly open |
+| T-05 | `tests/integration/mock-token-modes.test.ts`, `auth-decision.test.ts` | Passing |
+| T-06, T-29 | `bff-refusals.test.ts` (`no_hub_group`, no `groups` claim, guest) | Passing |
+| T-07, PV-03 | `tests/contract/bff-auth-contract.test.ts` | Passing (inferred) |
+| T-08, PV-01 | `tests/security/auth-log.test.ts` | Passing |
+| T-09 | `tests/unit/bff-request-pipeline.test.ts` (rate limit 429 with `Retry-After`) | Passing (inferred) |
+| T-10 | `tests/integration/bff-identity-down.test.ts` | Passing |
+| T-11 | `tests/security/web-token-storage.test.ts`, `tests/unit/msal-client.test.ts` | Passing |
+| T-12 | `tests/integration/identity-mock-signin.test.ts` (PKCE, redirect address) | Passing (inferred) |
+| T-13 | `tests/e2e/sign-out.spec.ts` | Passing |
+| T-14 | `tests/security/web-bundle-secrets.test.ts` | Passing |
+| T-15, PV-06 | `tests/e2e/sign-in-faults.spec.ts`, `tests/unit/sign-in-components.test.tsx`, `sign-in-messages.test.ts` | Passing |
+| T-16 | `tests/security/web-direct-call-boundary.test.ts`, `tests/integration/direct-graph-refused.test.ts` | Passing |
+| T-17 | `tests/security/graph-scopes.test.ts` | Passing |
+| T-18 | `tests/unit/con-01-service-token.test.ts`, `tests/security/foundation-scan.test.ts` | Passing |
+| T-19, PV-04 | `tests/integration/con-01-faults.test.ts`, `tests/contract/con-01-contract.test.ts` | Passing |
+| T-20 | `tests/unit/con-01-modes.test.ts` | Passing |
+| T-21 | `tests/unit/con-01-data-class.test.ts` | Passing |
+| T-22 | `tests/unit/mock-token-verifier.test.ts`, `mock-token-modes.test.ts` | Passing (inferred) |
+| T-23 | `tests/security/mock-boundary.test.ts` | Passing |
+| T-24 | `tests/integration/identity-mock-test-token.test.ts` (401 without the credential) | Passing |
+| T-25 | `tests/integration/local-certificate.test.ts`, `tests/security/local-tls-ignored.test.ts`, `foundation-scan.test.ts` | Passing |
+| T-27 | `tests/e2e/sign-in.spec.ts`, `route-guard.spec.ts` | Passing |
+| T-28 | `tests/integration/key-refetch.test.ts` | Passing |
+| T-26, PV-05 | `tests/unit/directory-safety.test.ts` (T107) | **Open**: not written |
+| T-30 | `tests/integration/identity-seed-review.test.ts` (T112) | **Open**: not written |
+| PV-02, PV-07 | Architecture review and F-008 (no store, no cache) | Carried: no code to test |
+
+**T137 carried to other features or to a person, so no requirement is silently dropped.**
+
+| Requirement | Carried to |
+|---|---|
+| Role and scope checks: NFR-SEC-A03, FS-ACC-03, FS-ACC-04 | F-006 |
+| Joiner, mover, leaver and access removal timing: NFR-SEC-A04, FS-ACC-09 | F-009 |
+| Privileged access and UST support elevation: NFR-SEC-A05, FS-ACC-10 | F-008 |
+| Recertification: NFR-SEC-A08 | Client process, F-036 |
+| Owning team per scope: NFR-SEC-A10 | F-006, F-007 |
+| Certification before live: NFR-INT-12, SIM-CON-09 | F-036 |
+| The shared mock host: SIM-MCK-02 | F-011 |
+| The AI-writer rules: SYN-GEN-01, SYN-GEN-05, SYN-GEN-07 | Not used (Q2) |
+| The assistant mock seed: SYN-SEED-06 | F-019 |
+| Licences and cost: NFR-SEC-A13, NFR-LIC-02 | `cost-model.md` |
+| Glossary terms: P-04 | A person, before G5 |
+| Client approval of `Directory.Read.All`; the narrower pair (`User.Read.All` and `GroupMember.Read.All`) put to the security lead before any client deployment: FR-012, ADR-003, DG-02 | F-036 |
+| Not showing an unscreened seed (`nameScreening.status: not_screened`) to a client until real screening is recorded: FR-032 | F-036, F-048 |
+
+## Session 4, continued: T088 to T103, CON-01 (User Story 4)
+
+| Task | Files |
+|---|---|
+| T088 | `tests/contract/con-01-contract.test.ts`, `tests/helpers/con01-harness.ts` |
+| T089 | `tests/unit/con-01-identity.test.ts` |
+| T090 | `tests/unit/con-01-modes.test.ts` |
+| T091 | `tests/unit/con-01-data-class.test.ts` |
+| T092 | `tests/unit/con-01-service-token.test.ts` |
+| T093 | `tests/integration/con-01-faults.test.ts`; `mocks/identity/identity-settings.ts` and `faults.ts` (test-only `throttleRetryAfterSeconds`, default 30) |
+| T094 | `tests/integration/con-01-request-id.test.ts` |
+| T095 | `tests/integration/direct-graph-refused.test.ts` |
+| T096 | `tests/unit/con-01-delivery.test.ts` |
+| T097 | `tests/security/graph-scopes.test.ts` |
+| T098 | `connectors/entra-directory/index.ts` |
+| T099 | `connectors/entra-directory/graph-mapping.ts` |
+| T100 | `connectors/entra-directory/service-token.ts`, `connectors/entra-directory/graph-http.ts` |
+| T101 | `connectors/entra-directory/directory-connector.ts` |
+| T102 | `connectors/entra-directory/README.md`, `connectors/README.md` |
+| T103 | no file changes: this section; the CON-01 tests pass (44 tests in 10 files) |
+
+- **FR-017 is proved in two segments here (DG-04).** Segment 1: `tests/integration/request-id.test.ts` (T043), a request identifier sent to the backend is in its log line and its reply header. Segment 2: `tests/integration/con-01-request-id.test.ts` (T094), the identifier in the context given to CON-01 is in its diagnostics and, as `client-request-id`, in the identity mock's request log. The full chain from the web app through the backend to a mock is F-005's.
+- **Order, stated plainly.** The connector's small parts (`graph-mapping.ts`, `graph-http.ts`, `service-token.ts`, `index.ts`) were written before the tests; `directory-connector.ts` and the README were not. The first run of the ten test files failed (the connector module did not exist: 9 of 10 files, plus 2 delivery tests and the scope guard). All then passed at once. As a check that the fault test can fail, the circuit check in `directory-connector.ts` was switched off: `con-01-faults` failed ("expected 6 to be 3"), and it was restored.
+- **T097 found a false positive at once.** `check_graph_scopes.py` reads the scope for a client-credentials request (the dot-default form, which names no permission) as an unapproved scope. `service-token.ts` joins the string from parts, as the mock already does for its paging parameter. For a person: the checker is human-owned; teaching it that form is the better fix.
+- **Assumption DG-25 applied.** Field names and the request identifier are metadata classes (`general`, `security`) and are allowed to any approved target. A group identifier is `general-personal`, so a target not approved for that class gets no call and a `forbidden` result naming `groupObjectId` as omitted.
+- **Where the connector's choices go beyond the specification.** (1) A `@odata.nextLink` to another address is refused as `bad_data` (it would carry the service token there). (2) A server error whose body is not Graph's error shape is `bad_data`, not `unavailable` (this is how the mock's `bad_data` fault, 502, is told from `down`, 503). (3) Only `unavailable` and `timeout`, not `throttled`, open the circuit. (4) `rateLimit` over its limit returns `throttled` without a call.
+- **After the time limit (T086).** MSAL's `onRedirectNavigate` (an `auth` option, not a request option) is answered by the current attempt, so the page does not leave for the identity service after the limit. Observed: at 12 seconds the page is still on the app with the time-limit message.

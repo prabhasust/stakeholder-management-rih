@@ -47,7 +47,7 @@ export interface IdentityMockHarness {
 
 /** `{ certificate }` is read once; the certificate is the repository's local one under .local/tls. */
 export async function startIdentityMockForTest(
-  overrides: { seedPath?: string; slowDelayMilliseconds?: number } = {},
+  overrides: { seedPath?: string; slowDelayMilliseconds?: number; throttleRetryAfterSeconds?: number } = {},
 ): Promise<IdentityMockHarness> {
   const { certificatePath, keyPath } = createLocalCertificate();
   const certificate = readFileSync(certificatePath);
@@ -66,6 +66,7 @@ export async function startIdentityMockForTest(
     connectorCredentialName: CONNECTOR_CREDENTIAL_NAME,
     secrets: new LocalVaultStandIn({ [CONNECTOR_CREDENTIAL_NAME]: CONNECTOR_CREDENTIAL_VALUE }),
     slowDelayMilliseconds: overrides.slowDelayMilliseconds,
+    throttleRetryAfterSeconds: overrides.throttleRetryAfterSeconds,
   });
   await new Promise<void>((resolve) => mock.server.listen(0, "127.0.0.1", resolve));
   const port = (mock.server.address() as AddressInfo).port;
