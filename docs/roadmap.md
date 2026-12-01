@@ -22,9 +22,14 @@
 - [ ] Shared Australian mock-host decision (proposed): Approve residency and provision the shared host only after F-002's local suite is complete.
 
 ### Features
-- [ ] F-004 Sign-in with Entra ID: Provide sign-in with Entra ID. (review: replaces F-012's mock-token caller verifier and test hub-user list; the job-control interface needs a verifier that reports its kind; its seed tasks read F-048's routed 2.0.0 seeds, so F-048 must be merged first, and it is.)
+- [x] F-004 Sign-in with Entra ID: Sign-in, backend token checks, identity mock, CON-01 directory connector and a generated identity seed (pack 2.1.0, 70 accounts). Simulated mode only: deliberately leaves out sandbox runs (IT-01), hosted links (F-011), roles and scopes (F-006), joiner/mover/leaver (F-009) and privileged access (F-008). Not run: gitleaks, a separate security scan, literal `npm run start:local` without the test seed, the CI-runner start time (SC-006), the reading-level review (NFR-001). `nameScreening.status` stays `not_screened`. (Replaced F-012's mock-token caller verifier and test hub-user list; the job-control interface still needs a verifier that reports its kind.)
+- [ ] Run F-004 checks left for a person (proposed): Run gitleaks, CI-runner start time (SC-006), the sandbox run sheet (`sandbox-run-sheet.md`, IT-01) and the reading-level review of the sign-in messages; install `pipeline/proposed/ci-f004-additions.yml` (H7).
+- [ ] F-004 human-owned file changes (proposed): Add the rule that only `apps/web/src/shared/direct/` imports `@azure/msal-*` to `.dependency-cruiser.cjs`; teach `check_graph_scopes.py` the client-credentials `.default` form; add CORS and the MSAL token fields to the identity mock contract and spec; re-approve F-048's `local-pack.schema.json` (new `directory` kind) with F-048's owner.
+- [ ] Decide directory name screening and SYS-001 residency (proposed): Either accept `not_screened` or screen the directory's name pairs, then regenerate as GEN-003 with a new review record; record SYS-001's processing location (H6) in the integration catalogue.
+- [ ] Add F-004 terms to the glossary (proposed): Add the glossary terms the F-004 names use to the human-owned `governance/harness/glossary.yaml` (P-04).
+- [ ] Settle the CON-01 Graph permission (proposed): Client approval of `Directory.Read.All`, and the narrower `User.Read.All` plus `GroupMember.Read.All` put to the security lead before any client deployment (FR-012, ADR-003, DG-02); carried to F-036.
 - [ ] F-005 Record store connector and data model: Provide the record store connector and data model.
-- [ ] F-006 Access model: Provide the access model. (review: replaces F-012's test role check for hub administrator.)
+- [ ] F-006 Access model: Provide the access model. (review: replaces F-012's test role check for hub administrator; F-004 carries role and scope checks (NFR-SEC-A03, FS-ACC-03, FS-ACC-04) and owning team per scope (NFR-SEC-A10) here, and F-004 only checks for a hub group.)
 - [ ] F-007 Document store connector: Provide the document store connector.
 - [ ] F-008 Audit, labels, security monitoring and privileged access: Provide audit, labels, security monitoring and privileged access. (review: replaces F-012's audit log, elevation and CON-13 support-alert doubles; must set audit class `security` and refuse targets with no Australian location; also sends the hub's security events to CON-13, using the workspace F-011 provides via `SECURITY_EVENT_DESTINATION` (D-23).)
 - [ ] F-009 Joiners, movers and leavers: Provide joiner, mover and leaver capabilities.
@@ -70,7 +75,7 @@
 - [ ] F-033 Migration, import and knowledge capture: Provide migration, import and knowledge capture capabilities.
 - [ ] F-034 Administration: Provide administration capabilities.
 - [ ] F-035 Activity feed and light social features: Provide an activity feed and light social features.
-- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval and the deferred Local pack scale revealed by F-002 and F-003, now closed by F-048 except real-list office-holder screening, its clearance flag, OI-01 (rejected candidates inferred by comparing builds) and A-03; also include the F-011 sandbox checks S-01 to S-10; also confirm the copied Power Automate interface (plan OI-02) and run the full IT-127 outside-recipient check from F-012; also decide F-043's open O3, who builds sandbox play for the scenario engine, before its G3.)
+- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval; F-004's certification-before-live (NFR-INT-12), `Directory.Read.All` approval and the rule not to show an unscreened identity seed to a client (FR-032); and the deferred Local pack scale revealed by F-002 and F-003, now closed by F-048 except real-list office-holder screening, its clearance flag, OI-01 (rejected candidates inferred by comparing builds) and A-03; also include the F-011 sandbox checks S-01 to S-10; also confirm the copied Power Automate interface (plan OI-02) and run the full IT-127 outside-recipient check from F-012; also decide F-043's open O3, who builds sandbox play for the scenario engine, before its G3.)
 
 ## Wave W3: Remaining connectors
 **Goal (Source: current task):** A real connector and a mock for every wave 2 and wave 3 backend, proven in simulated mode. None is switched to live.
@@ -130,6 +135,8 @@
 | `specs/011-azure-hosting-as-code/analysis.md` | Feature F-011 analysis | Not recorded |
 | `specs/011-azure-hosting-as-code/implementation-notes.md` | Feature F-011 implementation hand-off | Not recorded |
 | `specs/011-azure-hosting-as-code/clarifications-pending.md` | Feature F-011 decisions D-01 to D-11 | Not recorded |
+| `specs/004-sign-in-with-entra/implementation-notes.md` | Feature F-004 implementation hand-off (141 of 141 tasks) | Not recorded |
+| `specs/004-sign-in-with-entra/clarifications-pending.md` | Feature F-004 open items | Not recorded |
 | `specs/043-scenario-engine-and-simulation/analysis.md` | Feature F-043 analysis | Not recorded |
 | `specs/043-scenario-engine-and-simulation/tasks.md` | Feature F-043 tasks (T135, T136 open) | Not recorded |
 | `specs/043-scenario-engine-and-simulation/clarifications-pending.md` | Feature F-043 open items O3 and S1 | Not recorded |
