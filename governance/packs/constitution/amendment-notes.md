@@ -1,114 +1,102 @@
-# Constitution Amendment Notes: F-004 Replanning
+# Constitution Amendment Notes: F-005 Replanning
 
-**Ready for review.** **Decision:** One PATCH amendment, 1.1.0 → 1.1.1. P10 (Test first) is
-clarified. Nothing else changes.
+**Ready for review.** **Decision (proposed): no amendment.** The constitution stays at 1.1.1.
+`constitution.draft.md` is left exactly as it is. It matches `.specify/memory/constitution.md`
+byte for byte (SHA-256 `189269216006…`, **Observed**), and that hash is the one approved in
+`governance/approvals/project/G1.yaml` (**Observed**).
 
 ## Evidence reviewed
 
-- `specs/004-sign-in-with-entra/spec.md`, `plan.md`, `analysis.md`
-- `specs/004-sign-in-with-entra/tasks.md` (no `## Phase N: Convergence` section; 141 of 141 ticked)
-- `specs/004-sign-in-with-entra/implementation-notes.md`
-- `specs/004-sign-in-with-entra/reviews/pr-review.md` and `review/pr-feedback-1.md` to `-3.md`
-- The F-043 amendment notes this file replaces (git history) and
-  `specs/011-azure-hosting-as-code/implementation-notes.md`, so the reasoning stays consistent
+- `specs/005-record-store-connector-and/spec.md`, `plan.md`, `analysis.md`
+- `specs/005-record-store-connector-and/tasks.md`: there is no `## Phase N: Convergence` section
+  and all 98 tasks are ticked (**Observed**)
+- `specs/005-record-store-connector-and/implementation-notes.md`
+- `specs/005-record-store-connector-and/reviews/pr-review.md`, `review/pr-feedback-1.md` to `-4.md`
+  and `review/replanning-items.md`
+- The F-004 amendment notes this file replaces (in git history), so the reasoning stays consistent
 
 ## Tests against `prompts/replan.md`
 
-| Reason to amend | Found in F-004? | Evidence |
+| Reason to amend | Found in F-005? | Evidence |
 |---|---|---|
-| A recurring failure the principles did not prevent | **Yes: fail-first evidence missing, third feature in a row** | See "Why P10 is clarified" |
-| A decision every later feature must follow | Not at constitution level | Candidates 3 to 5 below |
-| A principle that proved wrong or unworkable | No | `analysis.md` §"Constitution alignment" finds no breach at plan time |
+| A recurring failure the principles did not prevent | The gap recurred, but the 1.1.1 principle did what it was written to do | See "P10 after 1.1.1" |
+| A decision every later feature must follow | Not at constitution level | Candidates 2 to 4 |
+| A principle that proved wrong or unworkable | No | `analysis.md` §"Constitution alignment" finds no breach; P7 and P12 are conditions, not breaches |
 
-There was no Convergence phase. The gaps below were found by pr feedback rounds 1 to 3 and the
-pr review.
+## P10 after 1.1.1 (why it is not amended again)
 
-## Why P10 is clarified
+**Source:** `implementation-notes.md` §"Tests written after the code" (lines 57–75) and
+§"Tests added after their code, by name"; `pr-feedback-4.md`; `pr-review.md` item 4.
 
-**Source:** `implementation-notes.md` §"Deviations" and §"pr feedback #2: Tests-first record";
-`reviews/pr-review.md` lines 21 and 28; `pr-feedback-1.md` item 1.
+- T045, T046, T048, T049, T072, T074 and T075, plus `tests/unit/records-handoff-notes.test.ts`,
+  were written after their code. So this is the fourth feature in a row with a fail-first gap
+  (F-011, F-043, F-004, F-005).
+- The 1.1.1 clarification worked as written. The implementer reported each test as a P10 gap
+  rather than as a pass. The coordinator raised it at pr feedback #4, citing "constitution
+  1.1.1". The gap was then handled before G5, with Observed break-and-restore evidence for each
+  test. In F-004, by contrast, the reviewer called the missing red runs "not blocking".
+- Phases 1, 2 and US6 do record Observed red-before-green runs. So the gap is limited to
+  specific tasks; it is not general.
+- Rewording P10 again would not prevent the gap. It is caused by the order the work is done in,
+  not by unclear text. The stronger fix is still the human-owned controls first proposed after
+  F-043, and none of them is installed yet. A grep of `governance/prompts`, `governance/scripts`,
+  `governance/evals`, `governance/gates` and `.specify/templates` for "fail-first", "first
+  failing run" or "red run" finds nothing (**Observed**). `.specify/templates/tasks-template.md`
+  line 182 still says "Tests (if included)".
 
-- **T037 to T044:** "I wrote the backend code (T045 to T053) before those tests, so those tests
-  were never seen red against a missing implementation." Four were mutation-checked afterwards;
-  `bff-refusals`, `request-id`, `bff-auth-contract` and `tls-bff` were not.
-- **T105 to T112:** written before their code but "I did not run them before writing the code".
-- **T140, T141:** "the script and its test were written together".
-- **T013:** the red run had to be asked for at pr feedback #1, then recorded.
-- The pr review listed the missing red runs as "worth fixing… not blocking" and carried them to
-  the approver. So, as written, P10 was treated as advisory at the code gate.
-
-**This is the third time in a row:** F-011 ("Not observed failing first: T027 to T030… every test
-of `tests/infra/`"), F-043 T136, and now F-004, which is worse because some code came before its
-tests. The F-043 notes set the threshold: "If a third feature shows the same gap…, a PATCH
-clarification to P10… would then be earned." That threshold is now met.
-
-The two human-owned controls the F-043 notes proposed have not been installed. A grep of
-`governance/prompts`, `governance/scripts`, `governance/evals` and `governance/gates` for
-"first failing run" or "fail-first" finds nothing (**Observed**). So the gap repeated without
-them. The amendment does not replace those controls. They are still the stronger fix (candidate 2).
-
-**The change.** P10 still says "write a test that fails before implementation". It now also says:
-(a) run the test and see it fail before the code is written, (b) record that run as Observed
-evidence, and (c) a test written after its code, or never seen to fail, is a P10 gap for the code
-gate to decide and is never reported as a pass.
-
-**Why PATCH, not MINOR.** No new obligation is added. AGENTS.md already says "a test must fail
-before the code makes it pass". A6 already requires Observed or Inferred labels, and E06 already
-reviews test-first evidence. The amendment states in the constitution how compliance with the
-existing MUST is shown and reported. If the approvers read the recording duty as a materially new
-rule, it becomes 1.2.0 with the same text. **This is a human decision.**
-
-**What it does not do.** It does not loosen P10. It does not accept a mutation check after the
-code as a substitute for a red run. If a person wants to accept that, it is a waiver under Part C
-rule 5 and not part of the constitution.
+**Threshold for a future amendment (PROPOSAL).** If a feature built after these controls are
+installed still shows code written before its tests, consider a MINOR amendment. That
+amendment would make a missing Observed red run block G5 unless a waiver exists under Part C
+rule 5. Until then, keep the text as it is.
 
 ## Candidates looked at and not amended
 
-1. **Commands refused in non-interactive sessions (fourth time).** gitleaks is `not run` again
-   (`implementation-notes.md` line 208). The implementer reported it correctly. This is a
-   permission matter, not a principle. **PROPOSAL** (repeated from F-043): a person should allow the
-   exact gitleaks, depcruise and Spectral commands in `.claude/settings.json` and `tool-policy.yaml`,
-   or wrap each one in an allowed `npm run` script.
-2. **Controls behind P10.** **PROPOSAL** for the tech lead (human-owned files):
-   (a) E06 rejects a G5 pack that has a test-first task with no Observed failing run, unless a
-   person accepts the stated reason;
-   (b) add a check under `governance/scripts/` that compares the first commit of each test with
-   the first commit of the code it exercises;
-   (c) the tasks template still says tests are "optional" and "if included". This has been pending
-   since 1.1.0.
-3. **Seed review control** (`mocks/shared/seed-review-check.ts`): a generated seed is refused until
-   a person's review record matches its hash. Later seed features should reuse it. It applies the
-   synthetic-data baseline and P10's "synthetic or approved" rule. It is a mechanism, so it belongs
-   in the plan and ADRs, not in the constitution.
-4. **BFF authentication pipeline and outbound-call limit** (`services/bff/src/auth/`,
-   `bff-outbound-calls.test.ts`). P4, P6, P7 and P19 already govern these. They are shared modules
-   for later plans to reuse, not new principles.
-5. **One shared mock run manager** (`startLocalSuite`). This is mock architecture under P18 and
-   the AGENTS.md mock rules. It is not constitutional.
+1. **How the F-005 gap was accepted.** The F-004 notes say a mutation check done after the code
+   "is a waiver under Part C rule 5 and not part of the constitution". At F-005 the product owner
+   directed the break-and-restore check in pr feedback #4, under WVR-001. No separate waiver with
+   an owner, compensating control and expiry is recorded in `implementation-notes.md`.
+   **Needs human decision:** whether the feedback #4 instruction counts as that waiver, or
+   whether a waiver record should be written. This is a matter of applying the rule, not of
+   changing it.
+2. **Shared connector pieces** F-005 added or extended:
+   - `connectors/shared/rate-limiter.ts`
+   - one OpenAPI contract loader shared by the connector and the mock (`openapi-contract.ts`)
+   - `ConnectorError.fieldName` and `.ruleId`
+   - the write-once rule (a timed-out save is never repeated)
+   - vendor column names allowed only in `mapping.ts` (T-MAP-01)
+
+   Later connectors should reuse these. They are mechanisms under P5, P11 and P18, so they belong
+   in ADRs and the connector standard, not in the constitution. **PROPOSAL:** the architect
+   records them in an ADR or in the connector standard (human-owned).
+3. **Real Dataverse solution feature (threat S-16), carrier for NFR-PRV-05 and DC-10, NFR-DAT-10
+   for F-028** (`review/replanning-items.md`). These are backlog items for the product owner in
+   `features.yml`. P7, P8 and P20 already cover them in principle.
+4. **Tools refused or missing (fifth time).** Spectral contract lint is `not run` again
+   (`implementation-notes.md` §"Contract lint"). As before, this is a permission and tooling
+   matter, not a principle. **PROPOSAL** (repeated): allow or install Spectral, gitleaks and
+   depcruise through an approved route.
+5. **One task per commit.** `pr-review.md` noted that nothing was committed. The merge landed as
+   a single `feat(F-005)` commit. This is an AGENTS.md workflow rule enforced by a person at
+   merge, not a constitutional principle.
 
 ## Outcome
 
-- `governance/packs/constitution/constitution.draft.md` is now 1.1.1
-  (SHA-256 `189269216006…`). `.specify/memory/constitution.md` is unchanged at 1.1.0
-  (`9d434b4e4a81…`).
-- The only text changes are in P10, the version and date line, the sync impact report and a new
-  Part C "Amendment log".
+- No text changes. `constitution.draft.md` = `.specify/memory/constitution.md` = 1.1.1
+  (`189269216006…`).
 - No MUST was loosened. The mission and tech stack are unchanged. No file under `specs/` was
   touched.
-- Affected open features: F-005 and F-008 (unmerged `sdd/F-*` branches). The earliest gate to
-  re-check is G5.
+- Affected open features: none, because nothing changed. The gate can auto-approve the
+  unchanged constitution.
 
 ## Sources used
 
 | Path | Version | SHA-256 (first 12) |
 |---|---|---|
 | `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
-| `.specify/memory/constitution.md` | 1.1.0 | `9d434b4e4a81` |
-| `governance/packs/constitution/constitution.draft.md` | 1.1.1 (proposed) | `189269216006` |
-| `specs/004-sign-in-with-entra/spec.md` | As merged | `e47ecd0ebdc5` |
-| `specs/004-sign-in-with-entra/plan.md` | As merged | `bf37ec6834ed` |
-| `specs/004-sign-in-with-entra/tasks.md` | 141 of 141 ticked | `27973baa2ae9` |
-| `specs/004-sign-in-with-entra/analysis.md` | G4 | `ad77ac02654f` |
-| `specs/004-sign-in-with-entra/implementation-notes.md` | After pr feedback #3 | `e72cd2866b6d` |
-| `specs/004-sign-in-with-entra/reviews/pr-review.md` | Final pass | `6dfa2942e462` |
-| `specs/011-azure-hosting-as-code/implementation-notes.md` | After converge | `395baa11b432` |
+| `.specify/memory/constitution.md` | 1.1.1 (approved) | `189269216006` |
+| `governance/packs/constitution/constitution.draft.md` | 1.1.1, unchanged | `189269216006` |
+| `specs/005-record-store-connector-and/tasks.md` | 98 of 98 ticked, as merged | see git `c816c87` |
+| `specs/005-record-store-connector-and/analysis.md` | G4, as merged | see git `c816c87` |
+| `specs/005-record-store-connector-and/implementation-notes.md` | After pr feedback #4 | see git `c816c87` |
+| `specs/005-record-store-connector-and/reviews/pr-review.md` | Pass 4 | see git `c816c87` |
+| `specs/005-record-store-connector-and/review/replanning-items.md` | 2026-12-01 | see git `c816c87` |

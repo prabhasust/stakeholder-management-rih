@@ -28,8 +28,12 @@
 - [ ] Decide directory name screening and SYS-001 residency (proposed): Either accept `not_screened` or screen the directory's name pairs, then regenerate as GEN-003 with a new review record; record SYS-001's processing location (H6) in the integration catalogue.
 - [ ] Add F-004 terms to the glossary (proposed): Add the glossary terms the F-004 names use to the human-owned `governance/harness/glossary.yaml` (P-04).
 - [ ] Settle the CON-01 Graph permission (proposed): Client approval of `Directory.Read.All`, and the narrower `User.Read.All` plus `GroupMember.Read.All` put to the security lead before any client deployment (FR-012, ADR-003, DG-02); carried to F-036.
-- [ ] F-005 Record store connector and data model: Provide the record store connector and data model.
-- [ ] F-006 Access model: Provide the access model. (review: replaces F-012's test role check for hub administrator; F-004 carries role and scope checks (NFR-SEC-A03, FS-ACC-03, FS-ACC-04) and owning team per scope (NFR-SEC-A10) here, and F-004 only checks for a hub group.)
+- [x] F-005 Record store connector and data model: Record store connector (CON-08, SYS-006), records mock, canonical model of 25 tables, pack 2.2.0 seed (82 hub-record items). Simulated mode only: deliberately leaves out sandbox runs, the real Dataverse solution (S-16), the request limit and P-RATE-01 (no catalogue value), NFR-DAT-05 disposal rules, and Spectral on the contract (T091). Not run: `npm ci`, a long-running `start:local`, gitleaks; seven vendor facts and the 204 `ETag` stay [Confirm].
+- [ ] Real Dataverse solution for the record store (proposed): Tables, columns, security roles, owning teams, column security and the plug-in for RS-01 to RS-05, RS-07 and RS-13; place it before the first sandbox run (DEC-F005-02, S-16; `review/replanning-items.md` #1).
+- [ ] Carrier for find, correct and export a person's records (proposed): Name a later MVP feature for NFR-PRV-05 and DC-10 (DEC-F005-12; replanning item #2).
+- [ ] Run F-005 checks left for a person (proposed): Check the seven [Confirm] vendor facts and the `ETag` on a 204, run sandbox suite T-PAR-01 and the access, column-security, retention and encryption checks, run Spectral on the contract (needs an ADR for the dependency), gitleaks and `npm ci`.
+- [ ] Add F-005 terms to the glossary (proposed): Add the terms its names use to the human-owned `governance/harness/glossary.yaml`; fix the "relationship comment" wording in FR-024 (analysis T1).
+- [ ] F-006 Access model: Provide the access model. (review: also design who may change a record's scope or sensitivity and the cascade to children and links (F-005 DEC-F005-06, RS-13), and the reference rows only an administrator writes (FR-014); replaces F-012's test role check for hub administrator; F-004 carries role and scope checks (NFR-SEC-A03, FS-ACC-03, FS-ACC-04) and owning team per scope (NFR-SEC-A10) here, and F-004 only checks for a hub group.)
 - [ ] F-007 Document store connector: Provide the document store connector.
 - [ ] F-008 Audit, labels, security monitoring and privileged access: Provide audit, labels, security monitoring and privileged access. (review: replaces F-012's audit log, elevation and CON-13 support-alert doubles; must set audit class `security` and refuse targets with no Australian location; also sends the hub's security events to CON-13, using the workspace F-011 provides via `SECURITY_EVENT_DESTINATION` (D-23).)
 - [ ] F-009 Joiners, movers and leavers: Provide joiner, mover and leaver capabilities.
@@ -50,7 +54,7 @@
 **Goal (Source: current task):** The MVP functions of FS section 6, usable end to end in simulated mode and ready for sandbox testing.
 
 ### Foundation
-- [ ] F-013 Record screens framework: Provide the record screens framework.
+- [ ] F-013 Record screens framework: Provide the record screens framework. (review: prevent a double submit and tolerate several single-record calls for one meeting, F-005 CHK015, CHK042.)
 
 ### Features
 - [ ] F-014 Stakeholder register and organisation structure: Provide the stakeholder register and organisation structure.
@@ -58,7 +62,7 @@
 - [ ] F-016 Interaction history: Provide interaction history.
 - [ ] F-017 Outlook mail and calendar connectors: Provide Outlook mail and calendar connectors. (review: F-043 clarification S1, data classes for government mail and calendar, must be settled before its G3.)
 - [ ] F-018 Capture: Provide capture capability.
-- [ ] F-019 Assistant connector and AI controls: Provide the assistant connector and AI controls.
+- [ ] F-019 Assistant connector and AI controls: Provide the assistant connector and AI controls. (review: carries SYN-SEED-06, the assistant mock's seed, from F-005.)
 - [ ] F-020 AI capture (inbound): Provide inbound AI capture.
 - [ ] F-021 Commitments and obligations: Provide commitments and obligations capabilities.
 - [ ] F-022 Issues, positions and message library: Provide issues, positions and a message library.
@@ -67,7 +71,7 @@
 - [ ] F-025 Priority, relationship status and heat map: Provide priority, relationship status and a heat map.
 - [ ] F-026 Accountability view: Provide the accountability view.
 - [ ] F-027 Dashboards and role-based reporting: Provide dashboards and role-based reporting.
-- [ ] F-028 Ask in plain English and Copilot assistant: Provide plain-English questions and a Copilot assistant.
+- [ ] F-028 Ask in plain English and Copilot assistant: Provide plain-English questions and a Copilot assistant. (review: add NFR-DAT-10, search by meaning, to its entry; F-005 gives keyword search only.)
 - [ ] F-029 Assistant interface for other assistants: Provide an assistant interface for other assistants.
 - [ ] F-030 One-click briefing pack: Provide a one-click briefing pack.
 - [ ] F-031 Data quality, stewardship and weekly digest: Provide data quality, stewardship and a weekly digest.
@@ -75,7 +79,7 @@
 - [ ] F-033 Migration, import and knowledge capture: Provide migration, import and knowledge capture capabilities.
 - [ ] F-034 Administration: Provide administration capabilities.
 - [ ] F-035 Activity feed and light social features: Provide an activity feed and light social features.
-- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval; F-004's certification-before-live (NFR-INT-12), `Directory.Read.All` approval and the rule not to show an unscreened identity seed to a client (FR-032); and the deferred Local pack scale revealed by F-002 and F-003, now closed by F-048 except real-list office-holder screening, its clearance flag, OI-01 (rejected candidates inferred by comparing builds) and A-03; also include the F-011 sandbox checks S-01 to S-10; also confirm the copied Power Automate interface (plan OI-02) and run the full IT-127 outside-recipient check from F-012; also decide F-043's open O3, who builds sandbox play for the scenario engine, before its G3.)
+- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: supply the CON-08 request limit and run P-RATE-01 (F-005 DEC-F005-05); include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval; F-004's certification-before-live (NFR-INT-12), `Directory.Read.All` approval and the rule not to show an unscreened identity seed to a client (FR-032); and the deferred Local pack scale revealed by F-002 and F-003, now closed by F-048 except real-list office-holder screening, its clearance flag, OI-01 (rejected candidates inferred by comparing builds) and A-03; also include the F-011 sandbox checks S-01 to S-10; also confirm the copied Power Automate interface (plan OI-02) and run the full IT-127 outside-recipient check from F-012; also decide F-043's open O3, who builds sandbox play for the scenario engine, before its G3.)
 
 ## Wave W3: Remaining connectors
 **Goal (Source: current task):** A real connector and a mock for every wave 2 and wave 3 backend, proven in simulated mode. None is switched to live.
@@ -139,4 +143,5 @@
 | `specs/004-sign-in-with-entra/clarifications-pending.md` | Feature F-004 open items | Not recorded |
 | `specs/043-scenario-engine-and-simulation/analysis.md` | Feature F-043 analysis | Not recorded |
 | `specs/043-scenario-engine-and-simulation/tasks.md` | Feature F-043 tasks (T135, T136 open) | Not recorded |
+| `specs/005-record-store-connector-and/analysis.md`, `implementation-notes.md`, `review/replanning-items.md` | Feature F-005 analysis, hand-off and replanning items | Not recorded |
 | `specs/043-scenario-engine-and-simulation/clarifications-pending.md` | Feature F-043 open items O3 and S1 | Not recorded |
