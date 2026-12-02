@@ -8,7 +8,8 @@
 |---|---|---|
 | Import rule `security-domain-imports-nothing-outward` is present on the base branch (it is: **Observed**, `.dependency-cruiser.cjs`) — keep it there | Tech lead | Always |
 | Install Spectral (OD-4) and add the override in `.spectral.yaml` for copied vendor interfaces; then run the contract lint (T111's held step) | Tech lead | Before the contract lint |
-| Approve the four CON-12 register entries (CR-F008-02, OD-2) and confirm each Graph fact in ADR-003 (OD-3) | Security lead, architect | Before T086; T086 to T096 stay held until both |
+| ~~Approve the four CON-12 register entries (CR-F008-02, OD-2) and confirm each Graph fact in ADR-003 (OD-3)~~ **Done 2026-12-03** (convergence feedback 1) | Security lead, architect | Done |
+| Review the new identity seed generation GEN-003 and write `governance/approvals/004-sign-in-with-entra/directory-review-GEN-003.yaml` (human-owned). The pack minor version rose to 2.2.0, which regenerated the F-004 identity seed (same content as the reviewed GEN-002 apart from the pack version and generation id); until the record exists, the all-mocks start refuses it | Product owner (named directory seed reviewer) | Before the all-mocks start can run |
 | Add the nine terms (support administrator, elevation, security event, alert, audit event, sensitivity label, retention label, client approver, approver group) to the glossary (P-02) | Glossary owners | Before G5 |
 | `features.yml`: add F-005 (OD-1), F-004 and F-003 to F-008's `depends_on`; add F-008 to F-009's `depends_on`; add F-034's access-report page to its brief (D-Q4); add briefs for the producers of the other event types | Product owner | Next replanning |
 | Add a secret scan to the pipeline (a workflow under `pipeline/proposed/` is for a person to install) | Tech lead | Before release |
@@ -41,7 +42,7 @@ GTE-RF-01 is `not_built` here. F-006 adds these surfaces to its ring-fencing tes
 
 | Tasks | Why |
 |---|---|
-| T086 to T096 (CON-12, audit and labels mock, forward job, label mapping) | Held on OD-2 and OD-3 |
+| T086 to T096 (CON-12, audit and labels mock, forward job, label mapping) | Released at convergence feedback 1 (OD-2 and OD-3 done); see `implementation-notes.md` for what was built |
 | T097 | Written as a handoff only (`sandbox-handoff.md`) |
 | T098, T099, T102 (start-local registration, three-mock start test) | Need the `sys-010` mock, which is not built; `scripts/start-local.ts` does not mount the mocks |
 | T101 | Test covers the CON-13 and CON-14 specifications (and both mock specs); the CON-12 specification waits for T095 |

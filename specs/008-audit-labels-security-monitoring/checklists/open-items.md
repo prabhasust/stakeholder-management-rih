@@ -62,8 +62,8 @@ The product owner holds the tech lead, architect, security lead and compliance o
 
 ## Conditions of G4 (not of G3)
 
-- **OD-3**: each Graph path, version, permission and metering fact in ADR-003 stays marked **Confirm**; a person confirms them against Microsoft's documentation. Connector engineer and security lead, before G4.
-- **OD-2**: the four register entries (CR-F008-02) are approved before any code that requests the permission. Security lead (the product owner holds the role; client approval is needed for live), at G4.
+- **OD-3 — closed 2026-12-03.** A person checked each Graph path, version, permission and metering fact in ADR-003 against Microsoft's documentation; the product owner adopted decisions 1 to 6 (convergence feedback 1). ADR-003 is accepted. Q-3 is answered (USD 0.00185 per call).
+- **OD-2 — closed 2026-12-03.** The corrected entries (application `AuditLogsQuery-SharePoint.Read.All` and `AuditLogsQuery-Entra.Read.All`; delegated `Files.ReadWrite.All` and `Files.Read.All`) are approved in the register (CR-F008-02). Client approval is still needed for live.
 - **OD-5**: the feature branch takes the base branch before implement. Tech lead. Stays a stop condition for implement.
 
 ## Condition of G5

@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 
 export interface JobLogRecord {
-  job: "reconcile-elevations" | "dispatch-security-events";
+  job: "reconcile-elevations" | "dispatch-security-events" | "forward-audit-events";
   operation: string;
   outcome: "ok" | "partial" | "waiting" | "held";
   durationMilliseconds: number;

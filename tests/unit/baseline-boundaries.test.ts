@@ -8,8 +8,10 @@ import { sharedDoorAdapters } from "../../mocks/ring-fence-probe/door-registry";
 import { EnvironmentGuardError, assertSimulated, loadSimulationSettings } from "../../mocks/scenario-engine/environment-guard";
 
 describe("F-043 baseline boundaries", () => {
-  it("SYN-VER-01 the pack version is the configuration's, one minor above F-048's 2.0.0, and the simulation files carry it", () => {
-    expect(PACK_VERSION).toBe("2.1.0");
+  // F-008 raised the minor version again (2.2.0, SYS-010 items in the pack), so the test reads the version from the
+  // configuration and checks only that it is at least one minor above F-048's 2.0.0.
+  it("SYN-VER-01 the pack version is the configuration's, at least one minor above F-048's 2.0.0, and the simulation files carry it", () => {
+    expect(PACK_VERSION).toMatch(/^2\.[1-9][0-9]*\.0$/);
     expect(JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")).packVersion).toBe(PACK_VERSION);
     expect(JSON.parse(readFileSync("data/synthetic/generated/simulation/simulation-cast.json", "utf8")).packVersion).toBe(PACK_VERSION);
   });

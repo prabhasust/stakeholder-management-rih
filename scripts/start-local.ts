@@ -18,7 +18,7 @@ import { startEngineServer } from "../mocks/scenario-engine/engine-server";
 import { startSimulationEnvironment, type SimulationEnvironment } from "../mocks/scenario-engine/local-environment";
 import { loadMockControlContract, loadMockControlExtensionContract } from "../mocks/shared/contract-loader";
 import { createMockControlServer } from "../mocks/shared/mock-control-server";
-import { MockRunManager } from "../mocks/shared/run-manager";
+import { MockRunManager, SEEDLESS_BACKENDS, type SeedlessBackend } from "../mocks/shared/run-manager";
 import { loadEnvironmentProfile } from "../services/bff/src/config/environment-profile";
 import { startBackend } from "../services/bff/src/start-backend";
 import { createLocalCertificate } from "./create-local-certificate";
@@ -127,6 +127,13 @@ async function checkMock(environment: SimulationEnvironment, seed: string): Prom
   environment.manager.end(handle.runId);
 }
 
+/** SYS-011 and SYS-012 have no seed (FR-034): each is ready when an empty run can be made for it. The run is ended again at once. */
+async function checkSeedlessMock(environment: SimulationEnvironment, backend: SeedlessBackend): Promise<void> {
+  const run = environment.manager.createSeedless("MOCK-TEST-PERSONA", backend);
+  if (run.state !== "ready") throw new Error(`The ${backend} run is not ready.`);
+  environment.manager.end(run.runId);
+}
+
 /** The engine is ready when its health says every part is, which includes the government side and the test-only target. */
 async function checkEngine(engineUrl: string): Promise<void> {
   const health = await (await fetch(`${engineUrl}/v1/health`)).json() as { ready: boolean };
@@ -177,7 +184,11 @@ export async function startLocalSimulation(options: LocalSimulationOptions = {})
     return created;
   });
 
-  const dependentParts = ["direct-call-proxy", "scenario-engine", "ring-fence-probe", ...seedNames().map((seed) => `mock-${seed.toUpperCase()}`)];
+  const dependentParts = [
+    "direct-call-proxy", "scenario-engine", "ring-fence-probe",
+    ...seedNames().map((seed) => `mock-${seed.toUpperCase()}`),
+    ...SEEDLESS_BACKENDS.map((backend) => `mock-${backend.toUpperCase()}`),
+  ];
   if (!environment) {
     for (const name of dependentParts) await part(name, async () => { throw new Error("Mock control did not start."); });
   } else {
@@ -196,6 +207,7 @@ export async function startLocalSimulation(options: LocalSimulationOptions = {})
       }),
       part("ring-fence-probe", async () => probeReady()),
       ...seedNames().map((seed) => part(`mock-${seed.toUpperCase()}`, () => checkMock(environment, seed))),
+      ...SEEDLESS_BACKENDS.map((backend) => part(`mock-${backend.toUpperCase()}`, () => checkSeedlessMock(environment, backend))),
     ]);
   }
 

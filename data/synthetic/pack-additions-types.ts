@@ -1,5 +1,7 @@
 // Types for the F-008 pack additions (FR-033 to FR-037). Field names follow contracts/pack-additions.schema.json.
-import type { PackItem, Sensitivity } from "./types";
+import type { AuditOperation, Sensitivity } from "./types";
+
+export type { AuditOperation };
 
 export type StaffPersona = "ust_support_admin" | "approver" | "compliance_reviewer" | "hub_admin" | "engager";
 
@@ -13,19 +15,26 @@ export interface StaffAccount {
   simulatedMarking: true;
 }
 
-export type AuditOperation = "read" | "change" | "export" | "permission_change" | "admin_action";
-
-/** One Microsoft 365 audit event held in the SYS-010 seed (content type 25). */
-export interface AuditEventItem extends PackItem {
+/**
+ * One Microsoft 365 audit event, as the pack-additions file lists it (content type 25). The pack holds the same event
+ * as a pack item (`PackItem` with `audit`); this is the flat view of it that the schema describes.
+ */
+export interface AuditEventItem {
+  itemId: string;
   kind: "audit-event";
   operation: AuditOperation;
   actorPersonId: string;
   objectItemId: string;
+  scope: string;
+  sensitivity: Sensitivity;
   responsiblePersonId: string;
   permittedViewers: string[];
   /** Whole minutes from T (SYN-TIM-01). */
   dateOffset: number;
   accessPlant: boolean;
+  realInterfaceForm: Record<string, unknown>;
+  mockSeedForm: Record<string, unknown>;
+  simulatedMarking: true;
   dataClass: "security";
 }
 
@@ -44,14 +53,6 @@ export interface DocumentLabelItem {
   simulatedMarking: true;
   dataClass: "general";
 }
-
-/** A label item with its two forms, which the seed and its reconciliation need (SYN-PRN-09). */
-export interface DocumentLabelSeedItem extends DocumentLabelItem, Pick<PackItem, "realInterfaceForm" | "mockSeedForm"> {
-  dateOffset: number;
-}
-
-/** One record of the SYS-010 seed. */
-export type Sys010Item = AuditEventItem | DocumentLabelSeedItem;
 
 export type SecurityEventType =
   | "signin" | "record.read" | "record.change" | "record.export" | "access.denied"

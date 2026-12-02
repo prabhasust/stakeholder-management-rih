@@ -25,7 +25,8 @@
       }
     },
     "auditEventItems": {
-      "type": "array", "minItems": 31, "maxItems": 31,
+      "type": "array", "minItems": 1,
+      "description": "How many follows the routed pack documents (research R-14 rule); the pack validator checks the count against the labels (convergence feedback 1, decision 7)",
       "items": {
         "type": "object", "additionalProperties": false,
         "required": ["itemId", "kind", "operation", "actorPersonId", "objectItemId", "scope", "sensitivity", "responsiblePersonId", "permittedViewers", "dateOffset", "accessPlant", "realInterfaceForm", "mockSeedForm", "simulatedMarking", "dataClass"],
@@ -34,7 +35,7 @@
           "kind": { "const": "audit-event" },
           "operation": { "enum": ["read", "change", "export", "permission_change", "admin_action"] },
           "actorPersonId": { "type": "string", "maxLength": 64 },
-          "objectItemId": { "type": "string", "pattern": "^PACK-ITEM-[0-9]{3}$" },
+          "objectItemId": { "type": "string", "pattern": "^[A-Z]+-[0-9]{3}$", "description": "The id of a routed pack document" },
           "scope": { "type": "string", "maxLength": 64 },
           "sensitivity": { "enum": ["general", "sensitive", "restricted"] },
           "responsiblePersonId": { "type": "string", "maxLength": 64 },
@@ -56,7 +57,7 @@
         "properties": {
           "itemId": { "type": "string", "pattern": "^DOC-LABEL-[0-9]{3}$" },
           "kind": { "const": "document-labels" },
-          "objectItemId": { "type": "string", "pattern": "^PACK-ITEM-[0-9]{3}$" },
+          "objectItemId": { "type": "string", "pattern": "^[A-Z]+-[0-9]{3}$", "description": "The id of a routed pack document" },
           "driveId": { "type": "string", "pattern": "^SIM-DRIVE-[0-9]{2}$" },
           "itemIdInDrive": { "type": "string", "pattern": "^SIM-ITEM-[0-9]{3}$" },
           "sensitivity": { "enum": ["general", "sensitive", "restricted"] },
@@ -115,7 +116,7 @@
         "type": "object", "additionalProperties": false,
         "required": ["fixtureId", "mock", "kind", "payload"],
         "properties": {
-          "fixtureId": { "type": "string", "pattern": "^FAULT-SYS-01[0-2]-(DUP|BAD)$" },
+          "fixtureId": { "type": "string", "pattern": "^(FAULT-SYS-010-(DUPLICATE|MALFORMED)|FAULT-SYS-01[12]-(DUP|BAD))$", "description": "SYS-010's two sit in its routed seed with every seeded system's (R9); SYS-011 and SYS-012 have no seed" },
           "mock": { "enum": ["sys-010", "sys-011", "sys-012"] },
           "kind": { "enum": ["duplicate", "malformed"] },
           "payload": {}

@@ -12,6 +12,7 @@ import type { BackendRouter } from "../../mocks/shared/backend-router";
 import type { MockRunManager } from "../../mocks/shared/run-manager";
 import type { ConnectorDiagnostic } from "../../connectors/shared/request-context";
 import type { ConnectorEnvironment, ConnectorMode } from "../../connectors/shared/types";
+import { auditLabelsHooks } from "./audit-labels-target";
 import { privilegedAccessHooks } from "./privileged-access-target";
 import { securityMonitoringDispatchHooks, securityMonitoringHooks } from "./security-monitoring-target";
 
@@ -83,6 +84,8 @@ export interface ConformanceLimits {
   backOffMilliseconds: number;
   circuitBreakerOpenMilliseconds: number;
   processingLocation: string;
+  /** CON-12 only: the monthly cap on metered label calls (OD-3 decision 4). Other connectors ignore it. */
+  monthlyLabelCallCap?: number;
 }
 
 /** The connector's settings, as a test sets them. Building the connector must refuse a setting that is not allowed. */
@@ -141,8 +144,9 @@ export function registerTarget(name: ConnectorName, hooks: TargetHooks): Conform
   return { ...targetFacts[name], ...hooks };
 }
 
-/** Only the targets that exist. T096 adds `audit-labels`. */
+/** The three targets, one for each connector this feature builds. */
 export const conformanceTargets: ConformanceTarget[] = [
+  registerTarget("audit-labels", auditLabelsHooks),
   registerTarget("security-monitoring", securityMonitoringHooks),
   registerTarget("privileged-access", privilegedAccessHooks),
 ];

@@ -1,18 +1,7 @@
 // Pack-to-mock seed derivation for FR-007 and FR-008, with routing by item (ADR-F048-02).
 import { readFileSync } from "node:fs";
 import { FLOW_DEFINITIONS, FLOWS_SERVICE_PERSONA } from "./flow-run-items";
-import { createAuditItems, MOCK_READONLY_PERSONA, MOCK_TEST_PERSONA } from "./audit-items";
-import { createDocumentLabelItems, toSeedItem } from "./document-labels";
-import type {
-  ConnectorAnswerKeyEntry,
-  DocumentLabelItem,
-  AuditEventItem,
-  ElevationScenarioInput,
-  SecurityEventInput,
-  Sys010Item,
-} from "./pack-additions-types";
 import type { MockSeed, MockSeedItem } from "./seed-access";
-import { createStaffAccounts } from "./staff-accounts";
 import type { PackItem, SyntheticDataPack } from "./types";
 
 export interface SeedRouting {
@@ -99,6 +88,7 @@ export function deriveMockSeed(
 function deriveSeedItem(item: PackItem): MockSeedItem {
   if (item.kind === "flow-run") return deriveFlowSeedItem(item);
   if (item.kind === "directory") return deriveDirectorySeedItem(item);
+  if (item.kind === "audit-event" || item.kind === "document-labels") return deriveSys010SeedItem(item);
   return {
     itemId: item.itemId,
     scope: item.scope,
@@ -142,6 +132,36 @@ function deriveDirectorySeedItem(item: PackItem): MockSeedItem {
     simulatedMarking: true,
     dataClass: item.dataClass,
   };
+}
+
+// An audit event or a document label (F-008, content types 25 and 27) carries the fields the audit and labels mock reads.
+// An audit event's date is whole minutes from T (SYN-TIM-01); a label has no date, so its offset is 0.
+function deriveSys010SeedItem(item: PackItem): MockSeedItem {
+  const base = {
+    itemId: item.itemId,
+    kind: item.kind as "audit-event" | "document-labels",
+    scope: item.scope,
+    sensitivity: item.sensitivity,
+    permittedViewers: item.permittedViewers,
+    accessPlant: item.accessPlant === true,
+    realInterfaceForm: item.realInterfaceForm,
+    mockSeedForm: item.mockSeedForm,
+    rebasingRuleId: item.rebasingRuleId ?? "rebasing-t",
+    simulatedMarking: true as const,
+    dataClass: item.dataClass,
+  };
+  if (item.audit) {
+    return {
+      ...base,
+      operation: item.audit.operation,
+      actorPersonId: item.audit.actorPersonId,
+      objectItemId: item.audit.objectItemId,
+      responsiblePersonId: item.audit.responsiblePersonId,
+      dateOffset: item.audit.dateOffsetMinutes,
+    };
+  }
+  const label = item.documentLabel as NonNullable<PackItem["documentLabel"]>;
+  return { ...base, objectItemId: label.objectItemId, responsiblePersonId: label.responsiblePersonId, dateOffset: 0 };
 }
 
 // An ordinary flow run is visible only to the background service identity; the access plant only to the test persona (FR-017).
@@ -201,84 +221,4 @@ export function reconcileSeedWithPack(pack: Pick<SyntheticDataPack, "packId" | "
       && JSON.stringify(record.realInterfaceForm) === JSON.stringify(item.realInterfaceForm)
       && JSON.stringify(record.mockSeedForm) === JSON.stringify(item.mockSeedForm);
   });
-}
-
-// F-008 (FR-033, FR-035). Kept from F-008's build on the F-003 generator. The base branch's F-048 generator does not
-// call these yet: wiring the SYS-010 seed into the routed pack is a design decision recorded at the F-008 gate.
-const SYS_010_CONNECTOR_ID = "CON-12";
-const REBASING_RULE_ID = "rebasing-t";
-
-/** The items of the SYS-010 seed: the audit events, then the document labels with their two forms. */
-export function createSys010Items(packItems: readonly PackItem[]): Sys010Item[] {
-  return [
-    ...createAuditItems(packItems, createStaffAccounts()),
-    ...createDocumentLabelItems(packItems).map(toSeedItem),
-  ];
-}
-
-/** Derives the SYS-010 seed. It replaces the generic items F-003 derived for this target (FR-033). */
-export function deriveSys010Seed(packId: string, packVersion: string, items: readonly Sys010Item[]): MockSeed {
-  return {
-    seedName: "sys-010",
-    marker: "SIMULATED DATA",
-    packId,
-    packVersion,
-    targetSysId: "SYS-010",
-    targetConId: SYS_010_CONNECTOR_ID,
-    records: items.map((item) => ({ ...item, rebasingRuleId: REBASING_RULE_ID })),
-  };
-}
-
-function describeViewers(item: AuditEventItem | DocumentLabelItem): string {
-  const refused = item.permittedViewers.includes(MOCK_TEST_PERSONA) ? MOCK_READONLY_PERSONA : MOCK_TEST_PERSONA;
-  return `Returned to ${item.permittedViewers.join(" and ")}; not returned to ${refused}`;
-}
-
-/**
- * Answer-key entries for every item an F-008 connector test uses (SYN-KEY-06). The key is read by tests only:
- * the hub never loads it (SYN-KEY-04). Inputs for the monitoring and privileged access mocks are seeded nowhere.
- */
-export function deriveConnectorAnswerKeyEntries(
-  auditItems: readonly AuditEventItem[],
-  labelItems: readonly DocumentLabelItem[],
-  securityInputs: readonly SecurityEventInput[],
-  elevationInputs: readonly ElevationScenarioInput[],
-): ConnectorAnswerKeyEntry[] {
-  const auditEntries = auditItems.map((item): ConnectorAnswerKeyEntry => ({
-    itemId: item.itemId,
-    seededBackends: ["SYS-010"],
-    expectedConnectorResults: [
-      { test: "US3-1 read audit events", expected: `Taken once as ${item.operation} on ${item.objectItemId}, scope ${item.scope}, sensitivity ${item.sensitivity}` },
-      ...(item.accessPlant ? [{ test: "US3-5 access plant", expected: describeViewers(item) }] : []),
-    ],
-  }));
-  const labelEntries = labelItems.map((item): ConnectorAnswerKeyEntry => ({
-    itemId: item.itemId,
-    seededBackends: ["SYS-010"],
-    expectedConnectorResults: [
-      { test: "US3-3 read the labels of a document", expected: `Drive ${item.driveId}, item ${item.itemIdInDrive}, sensitivity ${item.sensitivity}` },
-      ...(item.accessPlant ? [{ test: "US3-7 access plant", expected: describeViewers(item) }] : []),
-    ],
-  }));
-  const securityEntries = securityInputs.map((input): ConnectorAnswerKeyEntry => ({
-    itemId: input.inputId,
-    seededBackends: [],
-    expectedConnectorResults: [{
-      test: `${input.userStory} alert rules`,
-      expected: `Alerts raised: ${input.expectedAlerts.length > 0 ? input.expectedAlerts.join(", ") : "none"}`,
-    }],
-  }));
-  const elevationEntries = elevationInputs.map((input): ConnectorAnswerKeyEntry => ({
-    itemId: input.inputId,
-    seededBackends: [],
-    expectedConnectorResults: [{
-      test: `${input.userStory} elevation outcome`,
-      expected: [
-        `Outcome ${input.expectedOutcome}`,
-        ...(input.expectedRefusalCode ? [`refusal ${input.expectedRefusalCode}`] : []),
-        `steps ${input.expectedSteps.join(", ")}`,
-      ].join("; "),
-    }],
-  }));
-  return [...auditEntries, ...labelEntries, ...securityEntries, ...elevationEntries];
 }

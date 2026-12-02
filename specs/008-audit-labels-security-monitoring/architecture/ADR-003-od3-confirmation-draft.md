@@ -1,6 +1,6 @@
 # ADR-003 — OD-3 confirmation draft (for a person to check and sign)
 
-**Needs input.** This is a draft, not a confirmation. OD-3 is met only when a person (connector engineer and security lead, both held by the product owner under WVR-001) checks each row against the linked page and records the result in ADR-003.
+**Closed 2026-12-03.** A person checked this draft against Microsoft's documentation, and the product owner adopted recommended decisions 1 to 6 in convergence feedback 1. ADR-003 now records them as accepted; this file is kept as the record of what was checked. The original status follows. **Needs input.** This is a draft, not a confirmation. OD-3 is met only when a person (connector engineer and security lead, both held by the product owner under WVR-001) checks each row against the linked page and records the result in ADR-003.
 
 - Drafted: 2026-12-03, by the coordinator agent. The Microsoft Learn pages listed below were read by a subagent the same day. The coordinator did not reread the pages, so every row is **Inferred** until a person checks it.
 - Scope: the five operations in ADR-003's decision table, plus the metering and `Sites.Selected` questions.

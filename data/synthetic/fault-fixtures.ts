@@ -20,15 +20,6 @@ export function createFaultFixtures(staff: readonly StaffAccount[], fixedSeed: s
   const validEvent = makeEvent({
     type: "record.read", user: userId, recordItemId: FIXTURE_OBJECT_ITEM_ID, detail: "action=read",
   });
-  const validAuditRecord = {
-    id: "AUDIT-FAULT-001",
-    auditLogRecordType: "SimulatedAuditRecord",
-    operation: "FileAccessed",
-    service: "SharePoint",
-    userId,
-    objectId: FIXTURE_OBJECT_ITEM_ID,
-    auditData: {},
-  };
   const validPamRequest = {
     user: userId,
     role: "placeholder-support-role-a",
@@ -37,14 +28,10 @@ export function createFaultFixtures(staff: readonly StaffAccount[], fixedSeed: s
   };
 
   return [
-    // SYS-010: a record the mock returns twice in one page, and one that breaks the declared record shape.
-    { fixtureId: "FAULT-SYS-010-DUP", mock: "sys-010", kind: "duplicate", payload: { record: validAuditRecord, dateOffset: -5 } },
-    {
-      fixtureId: "FAULT-SYS-010-BAD",
-      mock: "sys-010",
-      kind: "malformed",
-      payload: { record: { ...validAuditRecord, id: "AUDIT-FAULT-002", operation: "NotADeclaredOperation", userId: undefined }, dateOffset: -5 },
-    },
+    // SYS-010 is a seeded system, so the pack's routing rule R9 puts its two fixtures inside its seed records under the
+    // names every seeded system uses. They are listed here so the six are counted in one place; the records are in the seed.
+    { fixtureId: "FAULT-SYS-010-DUPLICATE", mock: "sys-010", kind: "duplicate", payload: { heldIn: "data/synthetic/seeds/sys-010.json" } },
+    { fixtureId: "FAULT-SYS-010-MALFORMED", mock: "sys-010", kind: "malformed", payload: { heldIn: "data/synthetic/seeds/sys-010.json" } },
     // SYS-011: an event sent twice under one key, and an event with a field the format does not declare.
     { fixtureId: "FAULT-SYS-011-DUP", mock: "sys-011", kind: "duplicate", payload: { idempotencyKey: "SIM-FAULT-KEY-001", events: [validEvent, validEvent] } },
     { fixtureId: "FAULT-SYS-011-BAD", mock: "sys-011", kind: "malformed", payload: { events: [{ ...validEvent, undeclaredField: "simulated" }] } },

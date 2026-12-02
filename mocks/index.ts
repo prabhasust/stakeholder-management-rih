@@ -9,3 +9,6 @@ export * from "./shared/status";
 export * from "./shared/simulated-clock";
 export * from "./shared/engine-event";
 export * from "./shared/engine-intake-registry";
+export { mountAuditLabelsMock } from "./sys-010-audit-labels";
+export { mountSecurityMonitoringMock } from "./sys-011-security-monitoring";
+export { mountPrivilegedAccessMock } from "./sys-012-privileged-access";

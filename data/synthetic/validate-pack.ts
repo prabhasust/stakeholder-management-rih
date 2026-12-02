@@ -8,6 +8,7 @@ import type { ConnectorAnswerKeyEntry, FaultFixture, PackAdditions } from "./pac
 import { reconcileCatalogueSeeds } from "./reconcile-seeds";
 import { validatePackSafety } from "./validate-safety";
 import type { SyntheticDataPack } from "./types";
+import { auditEventCountFor } from "./audit-items";
 
 const ADDITIONS_SCHEMA_PATH = "specs/008-audit-labels-security-monitoring/contracts/pack-additions.schema.json";
 const SECURITY_MONITORING_CONTRACT_PATH = "specs/008-audit-labels-security-monitoring/contracts/security-monitoring-mock.openapi.yaml";
@@ -15,10 +16,10 @@ const SECURITY_MONITORING_CONTRACT_PATH = "specs/008-audit-labels-security-monit
 const SECURITY_MONITORING_CONTRACT_ADDRESS = "https://srih.invalid/contracts/f008/security-monitoring-mock.openapi.yaml";
 const ADDITION_ITEM_PREFIXES = /^(AUDIT|DOC-LABEL|SEC-IN|ELEV-IN)-/;
 
-const EXPECTED_AUDIT_EVENTS = 31;
 const EXPECTED_STAFF_ACCOUNTS = 8;
 const EXPECTED_SUPPORT_ADMINS_WITHOUT_SCOPE = 2;
-const EXPECTED_ACCESS_PLANTS = 20;
+const GENERATION_PLAN_PATH = "data/synthetic/config/local-generation-plan.json";
+const SYS_010_CONNECTOR_ID = "CON-12";
 const EXPECTED_FIXTURES_PER_MOCK = 2;
 const MOCKS = ["sys-010", "sys-011", "sys-012"] as const;
 
@@ -57,14 +58,16 @@ function countProblems(additions: PackAdditions): string[] {
   const expectCount = (found: number, expected: number, what: string): void => {
     if (found !== expected) problems.push(`expected ${expected} ${what}, found ${found}`);
   };
-  expectCount(additions.auditEventItems.length, EXPECTED_AUDIT_EVENTS, "audit events");
+  // One label for each routed document, and the audit events follow from the document count (research R-14 rule).
+  expectCount(additions.auditEventItems.length, auditEventCountFor(additions.documentLabelItems.length), `audit events for ${additions.documentLabelItems.length} routed documents`);
   expectCount(additions.staffAccounts.length, EXPECTED_STAFF_ACCOUNTS, "staff accounts");
   const supportAdminsWithoutScope = additions.staffAccounts.filter(
     (account) => account.persona === "ust_support_admin" && account.scope === "none",
   );
   expectCount(supportAdminsWithoutScope.length, EXPECTED_SUPPORT_ADMINS_WITHOUT_SCOPE, "UST support administrators with no scope");
-  const seedItems = [...additions.auditEventItems, ...additions.documentLabelItems];
-  expectCount(seedItems.filter((item) => item.accessPlant).length, EXPECTED_ACCESS_PLANTS, "access plants");
+  // The access plants are pack items placed by the F-048 rule, not part of the additions: `validatePack` checks them.
+  const plantsInAdditions = [...additions.auditEventItems, ...additions.documentLabelItems].filter((item) => item.accessPlant);
+  expectCount(plantsInAdditions.length, 0, "access plants among the ordinary audit events and labels");
   for (const mock of MOCKS) {
     const fixtures = additions.faultFixtures.filter((fixture) => fixture.mock === mock);
     expectCount(fixtures.length, EXPECTED_FIXTURES_PER_MOCK, `fault fixtures for ${mock}`);
@@ -89,6 +92,17 @@ export function validatePackAdditions(additions: PackAdditions): string[] {
   ];
 }
 
+/**
+ * The SYS-010 seed holds the access plants the pack's generation plan names for CON-12, no more and no fewer
+ * (SIM-MCK-15; the F-005 pack rule, convergence feedback 1 decision 7).
+ */
+function sys010PlantProblems(pack: SyntheticDataPack): string[] {
+  const plan = readJson<{ accessPlantSpread: Record<string, number> }>(GENERATION_PLAN_PATH);
+  const planned = plan.accessPlantSpread[SYS_010_CONNECTOR_ID] ?? 0;
+  const found = pack.items.filter((item) => item.plant?.plantKind === "access" && item.seedTargets.includes("SYS-010")).length;
+  return found === planned ? [] : [`expected ${planned} access plants for SYS-010, found ${found}`];
+}
+
 /** Validates a generated pack and catalogue reconciliation. */
 export function validatePack(packPath: string, cataloguePath: string): { isValid: boolean; reasons: string[] } {
   if (!existsSync(packPath)) return { isValid: false, reasons: ["pack path is missing"] };
@@ -98,7 +112,7 @@ export function validatePack(packPath: string, cataloguePath: string): { isValid
     ? readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json")).map((name) => `data/synthetic/seeds/${name}`)
     : [];
   const reconciliation = reconcileCatalogueSeeds(cataloguePath, seedPaths);
-  const reasons = [...safety.reasons];
+  const reasons = [...safety.reasons, ...sys010PlantProblems(pack)];
   if (!reconciliation.isReconciled) reasons.push(`missing seeds: ${reconciliation.missingTargets.join(", ")}`);
   if (reconciliation.mismatchedTargets.length > 0) {
     reasons.push(`mismatched seeds: ${reconciliation.mismatchedTargets.join(", ")}`);

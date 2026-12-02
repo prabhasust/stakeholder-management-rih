@@ -6,15 +6,28 @@ info:
     Test-only mock of the Microsoft Graph v1.0 operations CON-12 uses (SIM 5.16 audit and labels
     row; SIM-M365-01 to SIM-M365-05). Below the run address plus /m365, the paths, field names,
     paging (@odata.nextLink) and error body copy Microsoft Graph, so CON-12 needs no change between
-    simulated and sandbox mode. The exact Graph paths, versions and permissions are a Proposal to be
-    confirmed against current Microsoft documentation before G4 approval (research R-11, OD-3; ADR-003 keeps each fact marked Confirm until then).
+    simulated and sandbox mode. The Graph paths, versions and permissions were checked against Microsoft's
+    documentation at OD-3 and the product owner's decisions 1 to 7 of convergence feedback 1 (2026-12-03) apply:
+    (1) the audit read uses the application permissions AuditLogsQuery-SharePoint.Read.All and
+    AuditLogsQuery-Entra.Read.All only, never AuditLogsQuery.Read.All; (2) the sensitivity label list is not read
+    from Graph (that API is beta only): it is a setting held next to the label-to-level mapping, and so is the
+    retention label list (6), so this contract has no list-labels operation of Graph; (3) labels are applied and read
+    DELEGATED, for the signed-in user through the backend-for-frontend (Files.ReadWrite.All to apply, Files.Read.All to read),
+    with no application file permission; (4) assignSensitivityLabel is metered at USD 0.00185 a call (client-paid in
+    sandbox and live, zero in simulated mode) and answers 202; justificationText is required to lower a label; (5) the hub
+    never applies a retention label that declares a record: such a label is not on the configured list, the connector
+    refuses it before any call, and the mock answers 403 if one is sent anyway.
     Errors use the Microsoft Graph error body (application/json), not problem details: SIM-M365-01
     (baseline) outranks API-06 for a copied interface; the Spectral exception is OD-4.
-    The /m365/status and /m365/received-fields operations are mock-only and copy nothing; they are
+    The /m365/status, /m365/received-fields and /m365/settings/labels operations are mock-only and copy nothing; they are
     loopback test controls and are not rate-limited. Every Graph-copy operation returns 429 with
     Retry-After in throttled fault mode.
-  x-mock-version: 1.0.0
-  x-copies-interface: "Microsoft Graph v1.0 (security/auditLog, security/labels, security/informationProtection, driveItem label operations), to be dated at OD-3"
+    Token kind (mock-only): a real Entra token carries its own type (application or delegated). A mock token cannot, so a
+    caller states the kind in the mock-only header x-mock-token-kind. The audit routes accept only "application"; the label
+    routes accept only "delegated"; any other value, or none, is refused with 403. The mock's persona is the run's persona:
+    in a label call it stands for the signed-in user, so a persona that may not see a document gets 404 for it (D-LBL).
+  x-mock-version: 1.1.0
+  x-copies-interface: "Microsoft Graph v1.0 (security/auditLog queries, driveItem assignSensitivityLabel, extractSensitivityLabels and retentionLabel), checked at OD-3 on 2026-12-03"
 servers:
   - url: http://127.0.0.1:3000/v1/mock-runs/{runId}/m365
     variables:
@@ -27,9 +40,13 @@ paths:
     post:
       operationId: createAuditLogQuery
       summary: Start an audit log query for a time window
+      description: Application permission AuditLogsQuery-SharePoint.Read.All and AuditLogsQuery-Entra.Read.All (decision 1). Not metered.
+      x-permission-type: application
+      x-graph-permissions: [AuditLogsQuery-SharePoint.Read.All, AuditLogsQuery-Entra.Read.All]
       security:
         - MockToken: []
       parameters:
+        - $ref: '#/components/parameters/MockTokenKindApplication'
         - $ref: '#/components/parameters/ClientRequestId'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -74,9 +91,13 @@ paths:
     get:
       operationId: getAuditLogQuery
       summary: Read a query's status
+      description: Application permission AuditLogsQuery-SharePoint.Read.All and AuditLogsQuery-Entra.Read.All (decision 1).
+      x-permission-type: application
+      x-graph-permissions: [AuditLogsQuery-SharePoint.Read.All, AuditLogsQuery-Entra.Read.All]
       security:
         - MockToken: []
       parameters:
+        - $ref: '#/components/parameters/MockTokenKindApplication'
         - $ref: '#/components/parameters/QueryId'
         - $ref: '#/components/parameters/ClientRequestId'
       responses:
@@ -88,17 +109,25 @@ paths:
                 $ref: '#/components/schemas/AuditLogQuery'
         '401':
           $ref: '#/components/responses/GraphError'
+        '403':
+          $ref: '#/components/responses/GraphError'
         '404':
           $ref: '#/components/responses/GraphError'
         '429':
           $ref: '#/components/responses/GraphThrottled'
+        '503':
+          $ref: '#/components/responses/GraphError'
   /v1.0/security/auditLog/queries/{queryId}/records:
     get:
       operationId: listAuditLogRecords
       summary: Read the records of a query, paged with @odata.nextLink; only records the caller's persona may see (SIM-MCK-16)
+      description: Application permission AuditLogsQuery-SharePoint.Read.All and AuditLogsQuery-Entra.Read.All (decision 1).
+      x-permission-type: application
+      x-graph-permissions: [AuditLogsQuery-SharePoint.Read.All, AuditLogsQuery-Entra.Read.All]
       security:
         - MockToken: []
       parameters:
+        - $ref: '#/components/parameters/MockTokenKindApplication'
         - $ref: '#/components/parameters/QueryId'
         - $ref: '#/components/parameters/ClientRequestId'
         - name: $top
@@ -143,71 +172,26 @@ paths:
           $ref: '#/components/responses/GraphThrottled'
         '503':
           $ref: '#/components/responses/GraphError'
-  /v1.0/security/labels/retentionLabels:
-    get:
-      operationId: listRetentionLabels
-      summary: List retention labels (the seed's placeholder labels, A-03)
-      security:
-        - MockToken: []
-      parameters:
-        - $ref: '#/components/parameters/ClientRequestId'
-      responses:
-        '200':
-          description: Labels
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required: [value]
-                properties:
-                  value:
-                    type: array
-                    maxItems: 50
-                    items:
-                      $ref: '#/components/schemas/RetentionLabel'
-        '401':
-          $ref: '#/components/responses/GraphError'
-        '429':
-          $ref: '#/components/responses/GraphThrottled'
-        '503':
-          $ref: '#/components/responses/GraphError'
-  /v1.0/security/informationProtection/sensitivityLabels:
-    get:
-      operationId: listSensitivityLabels
-      summary: List sensitivity labels (one per hub sensitivity level, DC-04)
-      security:
-        - MockToken: []
-      parameters:
-        - $ref: '#/components/parameters/ClientRequestId'
-      responses:
-        '200':
-          description: Labels
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required: [value]
-                properties:
-                  value:
-                    type: array
-                    maxItems: 50
-                    items:
-                      $ref: '#/components/schemas/SensitivityLabel'
-        '401':
-          $ref: '#/components/responses/GraphError'
-        '429':
-          $ref: '#/components/responses/GraphThrottled'
-        '503':
-          $ref: '#/components/responses/GraphError'
   /v1.0/drives/{driveId}/items/{itemId}/assignSensitivityLabel:
     post:
       operationId: assignSensitivityLabel
-      summary: Apply a sensitivity label to a file. Sends only the file identifiers (path) and the label identifier (FR-019).
+      summary: Apply a sensitivity label to a file for the signed-in user. Sends only the file identifiers (path), the label identifier and, to lower a label, the justification (FR-019).
+      description: >
+        Delegated permission Files.ReadWrite.All, on behalf of the signed-in user (decision 3); no application file permission.
+        Metered at USD 0.00185 a call, paid by the client in sandbox and live and zero in simulated mode (decision 4);
+        the mock counts every call that passes the token-kind check and shows the count on /status. Answers 202 as Graph does;
+        the mock applies the label at once. justificationText is required to lower a label (the new label ranks below the
+        file's current one in the configured list), otherwise 400. A label id that is not on the configured list is 400.
+        A caller whose persona may not see the file gets 404 (D-LBL).
+      x-permission-type: delegated
+      x-graph-permissions: [Files.ReadWrite.All]
+      x-metered:
+        usdPerCall: 0.00185
+        usdPerCallInSimulatedMode: 0
       security:
         - MockToken: []
       parameters:
+        - $ref: '#/components/parameters/MockTokenKindDelegated'
         - $ref: '#/components/parameters/DriveId'
         - $ref: '#/components/parameters/ItemId'
         - $ref: '#/components/parameters/ClientRequestId'
@@ -225,12 +209,25 @@ paths:
                   type: string
                   pattern: '^[A-Za-z0-9-]{1,64}$'
                   x-data-class: general
+                assignmentMethod:
+                  type: string
+                  enum: [standard, privileged, auto]
+                  description: Graph's field; the hub always sends standard
+                  x-data-class: general
+                justificationText:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+                  description: Required to lower a label. A reason a person typed; never logged.
+                  x-data-class: general
       responses:
         '202':
           description: Accepted; the mock applies the label at once
         '400':
           $ref: '#/components/responses/GraphError'
         '401':
+          $ref: '#/components/responses/GraphError'
+        '403':
           $ref: '#/components/responses/GraphError'
         '404':
           $ref: '#/components/responses/GraphError'
@@ -241,10 +238,14 @@ paths:
   /v1.0/drives/{driveId}/items/{itemId}/extractSensitivityLabels:
     post:
       operationId: extractSensitivityLabels
-      summary: Read a file's sensitivity label back. Not found for a caller who may not see the record (D-LBL).
+      summary: Read a file's sensitivity label back for the signed-in user. Not found for a caller who may not see the record (D-LBL).
+      description: Delegated permission Files.Read.All, on behalf of the signed-in user (decision 3). Not metered.
+      x-permission-type: delegated
+      x-graph-permissions: [Files.Read.All]
       security:
         - MockToken: []
       parameters:
+        - $ref: '#/components/parameters/MockTokenKindDelegated'
         - $ref: '#/components/parameters/DriveId'
         - $ref: '#/components/parameters/ItemId'
         - $ref: '#/components/parameters/ClientRequestId'
@@ -273,17 +274,25 @@ paths:
                           x-data-class: general
         '401':
           $ref: '#/components/responses/GraphError'
+        '403':
+          $ref: '#/components/responses/GraphError'
         '404':
           $ref: '#/components/responses/GraphError'
         '429':
           $ref: '#/components/responses/GraphThrottled'
+        '503':
+          $ref: '#/components/responses/GraphError'
   /v1.0/drives/{driveId}/items/{itemId}/retentionLabel:
     get:
       operationId: getRetentionLabel
-      summary: Read a file's retention label. Not found for a caller who may not see the record (D-LBL).
+      summary: Read a file's retention label for the signed-in user. Not found for a caller who may not see the record (D-LBL).
+      description: Delegated permission Files.Read.All, on behalf of the signed-in user (decision 3). Not metered.
+      x-permission-type: delegated
+      x-graph-permissions: [Files.Read.All]
       security:
         - MockToken: []
       parameters:
+        - $ref: '#/components/parameters/MockTokenKindDelegated'
         - $ref: '#/components/parameters/DriveId'
         - $ref: '#/components/parameters/ItemId'
         - $ref: '#/components/parameters/ClientRequestId'
@@ -296,16 +305,29 @@ paths:
                 $ref: '#/components/schemas/ItemRetentionLabel'
         '401':
           $ref: '#/components/responses/GraphError'
+        '403':
+          $ref: '#/components/responses/GraphError'
         '404':
           $ref: '#/components/responses/GraphError'
         '429':
           $ref: '#/components/responses/GraphThrottled'
+        '503':
+          $ref: '#/components/responses/GraphError'
     patch:
       operationId: setRetentionLabel
-      summary: Apply a retention label to a file. Sends only the file identifiers (path) and the label name (FR-019).
+      summary: Apply a retention label to a file for the signed-in user. Sends only the file identifiers (path) and the label name (FR-019).
+      description: >
+        Delegated permission Files.ReadWrite.All, on behalf of the signed-in user (decision 3). Not metered.
+        The hub never applies a retention label that declares a record (decision 5): changing one needs
+        Sites.FullControl.All, which the permission register bans. The connector refuses any name that is not on the
+        configured retention label list before it calls; if one is sent anyway the mock answers 403, as Graph would for
+        a user without that permission. A name that is on no list in the tenant is 400.
+      x-permission-type: delegated
+      x-graph-permissions: [Files.ReadWrite.All]
       security:
         - MockToken: []
       parameters:
+        - $ref: '#/components/parameters/MockTokenKindDelegated'
         - $ref: '#/components/parameters/DriveId'
         - $ref: '#/components/parameters/ItemId'
         - $ref: '#/components/parameters/ClientRequestId'
@@ -333,11 +355,45 @@ paths:
           $ref: '#/components/responses/GraphError'
         '401':
           $ref: '#/components/responses/GraphError'
+        '403':
+          $ref: '#/components/responses/GraphError'
         '404':
           $ref: '#/components/responses/GraphError'
         '429':
           $ref: '#/components/responses/GraphThrottled'
         '503':
+          $ref: '#/components/responses/GraphError'
+  /settings/labels:
+    get:
+      operationId: getConfiguredLabels
+      summary: Mock-only read of the configured label lists (decisions 2 and 6); copies no Graph operation
+      description: >
+        The sensitivity label list and the retention label list are settings a person fills, held next to the
+        label-to-level mapping. CON-12 returns them from its own settings in every mode and never from Graph. The mock
+        serves the same configured lists so a test can see what the mock holds. Not faulted and not rate-limited.
+      security:
+        - MockToken: []
+      responses:
+        '200':
+          description: The configured lists
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [sensitivityLabels, retentionLabels]
+                properties:
+                  sensitivityLabels:
+                    type: array
+                    maxItems: 50
+                    items:
+                      $ref: '#/components/schemas/SensitivityLabel'
+                  retentionLabels:
+                    type: array
+                    maxItems: 50
+                    items:
+                      $ref: '#/components/schemas/RetentionLabel'
+        '401':
           $ref: '#/components/responses/GraphError'
   /status:
     get:
@@ -347,13 +403,13 @@ paths:
         - MockToken: []
       responses:
         '200':
-          description: Versions, pack version of the loaded seed, counts and labels applied
+          description: Versions, pack version of the loaded seed, counts, labels applied and the metered assign calls
           content:
             application/json:
               schema:
                 type: object
                 additionalProperties: false
-                required: [mock, mockVersion, copiesInterface, seedPackVersion, auditRecordCount, labelChanges]
+                required: [mock, mockVersion, copiesInterface, seedPackVersion, auditRecordCount, labelChanges, labelAssignCalls, monthlyLabelCallCap]
                 properties:
                   mock:
                     type: string
@@ -378,6 +434,16 @@ paths:
                   labelChanges:
                     type: integer
                     minimum: 0
+                    x-data-class: security
+                  labelAssignCalls:
+                    type: integer
+                    minimum: 0
+                    description: Metered assignSensitivityLabel calls this run received (decision 4); the cost is zero in simulated mode
+                    x-data-class: security
+                  monthlyLabelCallCap:
+                    type: integer
+                    minimum: 1
+                    description: The monthly cap on assign calls the hub's setting names; the connector refuses calls beyond it, the mock only reports it
                     x-data-class: security
         '401':
           $ref: '#/components/responses/GraphError'
@@ -423,8 +489,26 @@ components:
     MockToken:
       type: http
       scheme: bearer
-      description: Run-bound mock credential (prefix MOCK-TOKEN-). A real Entra ID token is refused (SIM-M365-04).
+      description: Run-bound mock credential (prefix MOCK-TOKEN-). A real Entra ID token is refused (SIM-M365-04). The run's persona is the caller; on a label route it stands for the signed-in user.
   parameters:
+    MockTokenKindApplication:
+      name: x-mock-token-kind
+      in: header
+      required: true
+      description: Mock-only. States that this call carries an application token, which is what the audit routes accept. Any other value is 403.
+      schema:
+        type: string
+        enum: [application]
+        x-data-class: security
+    MockTokenKindDelegated:
+      name: x-mock-token-kind
+      in: header
+      required: true
+      description: Mock-only. States that this call carries a delegated token, for the signed-in user, which is what the label routes accept. An application-only token is 403.
+      schema:
+        type: string
+        enum: [delegated]
+        x-data-class: security
     QueryId:
       name: queryId
       in: path
@@ -611,7 +695,7 @@ components:
                   x-data-class: security
   responses:
     GraphError:
-      description: Microsoft Graph error body (401 non-mock or wrong-run token; 403 persona not permitted; 404 not found or not visible to the caller; 503 down fault mode)
+      description: Microsoft Graph error body (400 refused request; 401 non-mock or wrong-run token; 403 wrong token kind for the route, or a record-declaring retention label; 404 not found or not visible to the caller; 503 down fault mode)
       content:
         application/json:
           schema:

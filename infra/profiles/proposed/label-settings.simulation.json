@@ -1,0 +1,12 @@
+{
+  "_note": "PLACEHOLDER values for the simulation environment (OD-3 decisions 2, 4 and 6, research A-03). The sensitivity label list and the retention label list are settings a person fills from Purview; they are never read from Microsoft Graph. A person places this under environments/. The three sensitivity levels map one to one to the three labels. List only retention labels the hub may apply: never one that declares a record.",
+  "sensitivityLabels": [
+    { "id": "placeholder-label-general", "name": "Placeholder general", "level": "general" },
+    { "id": "placeholder-label-sensitive", "name": "Placeholder sensitive", "level": "sensitive" },
+    { "id": "placeholder-label-restricted", "name": "Placeholder restricted", "level": "restricted" }
+  ],
+  "retentionLabels": [
+    { "id": "placeholder-retention-a", "displayName": "placeholder-retention-a" }
+  ],
+  "monthlyLabelCallCap": 1000
+}

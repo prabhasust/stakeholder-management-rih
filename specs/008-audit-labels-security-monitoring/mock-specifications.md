@@ -9,28 +9,31 @@ Common to all three (FR-029): run-bound mock token (`MOCK-TOKEN-` prefix) or 401
 | Field | Value |
 |---|---|
 | Stands in for / serves | `SYS-010` / `CON-12` |
-| Version of this mock | 1.0.0 |
-| Real interface it copies | Microsoft Graph v1.0 operations in ADR-003, to be dated at OD-3 |
+| Version of this mock | 1.1.0 (OD-3 decisions, convergence feedback 1; the first version was 1.0.0) |
+| Real interface it copies | Microsoft Graph v1.0 operations in ADR-003 (accepted; facts confirmed by a person 2026-12-03) |
 | Contract | `contracts/audit-labels-mock.openapi.yaml` |
 
-**Operations:** create and read an audit query and its records (paged, `@odata.nextLink`); list sensitivity and retention labels; assign a sensitivity label; extract sensitivity labels; get and set a retention label; status; received fields.
+**Operations:** create and read an audit query and its records (paged, `@odata.nextLink`; **application** token, D-OD3-1); assign a sensitivity label (202, metered); extract sensitivity labels; get and set a retention label (**delegated, user-context** token, D-OD3-3); a mock-only read of the configured label lists (D-OD3-2, D-OD3-6); status (includes the count of metered calls); received fields. The mock has **no** list-sensitivity-labels (beta) or list-retention-labels operation: both lists are settings.
 
-**State and seed:**
+**Settings it reads:** the sensitivity label list and the label-to-level mapping (FR-018), the retention label list (never a record-declaring label, D-OD3-5), and the monthly call cap for `assignSensitivityLabel` (D-OD3-4). Placeholder values come from the simulation settings file (A-03).
+
+**State and seed (the routed seed, D-OD3-7; counts follow the pack, read from `data/synthetic/generated/pack.json`):**
 
 | What it holds | Seeded from | Reset returns it to |
 |---|---|---|
-| 31 audit records | content type 25 items (`AUDIT-001` to `AUDIT-031`) | seed |
-| Labels on each document | `DOC-LABEL-…` items, the sensitivity of each document | seed |
+| One audit record per routed audit-event item (`AUDIT-001` onward; 16 in pack 2.2.0, from 9 routed documents by the research R-14 rule) | content type 25 pack items routed to SYS-010 (rule R10) | seed |
+| One label record per routed document (`DOC-LABEL-001` onward; 9 in pack 2.2.0) | content type 27 pack items routed to SYS-010 (rule R10) | seed |
+| The CON-12 access plants (`PLANT-ACCESS-…`; one in pack 2.2.0, the generation plan's `accessPlantSpread`) | rule R5, shaped as audit events | seed |
 | Label lists | settings placeholders (mapping, A-03) | seed |
-| 2 fault fixtures | `FAULT-SYS-010-DUP`, `FAULT-SYS-010-BAD` | served only in duplicate and bad-data modes |
+| 2 fault fixtures | `FAULT-SYS-010-DUPLICATE`, `FAULT-SYS-010-MALFORMED` (inside the seed records like every seeded system's, rule R9; listed in `faults.json`) | served only in duplicate and bad-data modes |
 
 Seed pack version must equal the current pack version or the run refuses to start (SYN-SEED-04). Dates are offsets from T, re-based at run start (SYN-SEED-03).
 
-**Access copy:** a record or document is returned only if the caller's persona is in its `permittedViewers`; otherwise audit records are left out and document label reads return 404 (D-LBL, SIM-MCK-16). 20 items are access plants (MOCK-TEST-PERSONA may see, MOCK-READONLY-PERSONA may not, or the reverse).
+**Access copy:** a record or document is returned only if the caller's persona is in its `permittedViewers`; otherwise audit records are left out and document label reads return 404 (D-LBL, SIM-MCK-16). The access plants are the items MOCK-TEST-PERSONA may see and MOCK-READONLY-PERSONA may not.
 
 **Fault modes:** throttled replies use the Graph error body and `Retry-After`; duplicate returns one record twice in a page; bad data returns one malformed record.
 
-**Leaves out:** change notifications (none assumed for these resources); real audit latency; the asynchronous completion of `assignSensitivityLabel`; encryption by a label; user principal names; metered-API billing; tenant residency. Each is confirmed in sandbox by the person who runs TS-SBX-01.
+**Leaves out:** change notifications (none assumed for these resources); real audit latency; the asynchronous completion of `assignSensitivityLabel`; encryption by a label; user principal names; tenant residency; **real billing** (the mock counts metered calls and enforces the cap but charges nothing, and the real call needs the linked Azure subscription and Microsoft's protected-API validation); whether a protected label can be set by the real service (some cannot be set app-only; the call is delegated here); the beta label-list API and any record-declaring label (not used). Each is confirmed in sandbox by the person who runs TS-SBX-01.
 
 ## 2. Security monitoring mock — `mocks/sys-011-security-monitoring/`
 

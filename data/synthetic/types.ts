@@ -28,6 +28,30 @@ export interface PackItem {
   accessPlant?: boolean;
   /** Content type 24 (directory) only: the identity fields F-004 adds to a user, group or membership (FR-024). */
   directory?: DirectoryDetail;
+  /** Content type 25 (audit-event) only: what the audit event says happened (F-008, FR-033). */
+  audit?: AuditDetail;
+  /** Content type 27 (document-labels) only: which document the label belongs to (F-008, FR-033). */
+  documentLabel?: DocumentLabelDetail;
+}
+
+export type AuditOperation = "read" | "change" | "export" | "permission_change" | "admin_action";
+
+/** An audit event of the SYS-010 seed. A staff account is the actor; the object is a pack document. */
+export interface AuditDetail {
+  operation: AuditOperation;
+  actorPersonId: string;
+  objectItemId: string;
+  responsiblePersonId: string;
+  /** Whole minutes from T (SYN-TIM-01); the mock re-bases it at run start. */
+  dateOffsetMinutes: number;
+}
+
+/** The sensitivity label of one pack document, as the SYS-010 seed holds it. */
+export interface DocumentLabelDetail {
+  objectItemId: string;
+  driveId: string;
+  itemIdInDrive: string;
+  responsiblePersonId: string;
 }
 
 export type DirectoryAccountKind = "hub_user_active" | "no_hub_group" | "disabled_leaver" | "gov_sim_mailbox";
@@ -198,7 +222,8 @@ export interface AnswerKeyRecord {
   issues: string[];
   risks: string[];
   seededBackends: string[];
-  expectedConnectorResults: string[];
+  /** Text for most items; F-008's SYS-010 items give the test and the expected result as a pair (FR-035). */
+  expectedConnectorResults: Array<string | { test: string; expected: string }>;
   hardCase?: "sarcasm" | "two-roles" | "vague-date" | "missing-context" | null;
   injectionTrap?: boolean;
 }

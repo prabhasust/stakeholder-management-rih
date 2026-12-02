@@ -7,10 +7,10 @@
 | | Pilot (MVP) | Year 1 | Year 3 | Three-year total |
 |---|---|---|---|---|
 | Build | Pair and agent effort only; no paid service (all local, simulated). Cash cost of services: **0**, because nothing is hosted or licensed for this feature in this build | — | — | Effort only |
-| Run | **0** in this build (no deployment, decision 6; nothing is hosted until F-011) | Lines 3 to 7 when hosted; amounts unknown (Q-1 to Q-4) | as Year 1, plus capacity growth | Not computable until Q-1 to Q-4 are answered |
+| Run | **0** in this build (no deployment, decision 6; nothing is hosted until F-011) | Lines 3 to 7 when hosted; amounts unknown (Q-1, Q-2, Q-4); line 7 is USD 0.00185 per label application (Q-3 answered), at most that times the monthly cap | as Year 1, plus capacity growth | Not computable until Q-1, Q-2 and Q-4 are answered |
 | Total | 0 cash | unknown | unknown | unknown — not "zero"; blocked on register prices |
 
-New licence types needed: **None** proposed. Lines 3 to 6 reuse existing register lines; line 7 (metered Graph API) is a possible usage charge to confirm (Q-3).
+New licence types needed: **None** proposed. Lines 3 to 6 reuse existing register lines; line 7 (metered Graph API) is a confirmed usage charge, USD 0.00185 per label application, paid by the client in sandbox and live and zero in simulated mode (Q-3 answered).
 
 ## 2. Cost lines
 
@@ -22,7 +22,7 @@ New licence types needed: **None** proposed. Lines 3 to 6 reuse existing registe
 | 4 | Microsoft 365 audit and Purview label features | LIC-001, LIC-014 | Hub users (NFR 3.1) | `<...>` | `<...>` | run | licence | client |
 | 5 | Compute for the jobs and BFF routes | LIC-007 | Shares the hub's services (F-011) | `<...>` | `<...>` | run | cloud configuration | client |
 | 6 | Shared mock host for simulation | LIC-008 | One per simulation environment (F-011) | `<...>` | `<...>` | build | cloud configuration | core |
-| 7 | Possible metered Graph API for applying sensitivity labels | not in register | Label applications per month (F-007, F-024) | unknown (Q-3) | unknown | run | usage | client |
+| 7 | Metered Graph API `assignSensitivityLabel`, for applying sensitivity labels (confirmed against Microsoft's documentation, OD-3 decision 4) | not in register | Label applications per month (F-007, F-024); a monthly call cap is a setting a person sets | **USD 0.00185 per call** (Microsoft's metered API list, 2026-12-03); **0 in simulated mode** | 0.00185 × calls in the month, at most 0.00185 × the cap; sandbox and live only. Needs an Azure subscription linked to the app (set-up step for a person) | run | usage | client (paid by the client in sandbox and live) |
 
 The security monitoring and privileged access products (SYS-011, SYS-012) are the client's own; the hub adds no licence for them (spec governance flags).
 
@@ -47,7 +47,7 @@ The security monitoring and privileged access products (SYS-011, SYS-012) are th
 |---|---|---|
 | Q-1 Expected elevations, security events and audit events per month, to size line 3 | Product owner with the client's security team | G6 |
 | Q-2 Unit prices for LIC-001, LIC-003, LIC-007, LIC-008, LIC-014 | Cost owner | Before release (G7) |
-| Q-3 Whether `assignSensitivityLabel` is a metered Graph API and its price (OD-3) | Connector engineer, cost owner | Before G4 approval (OD-3 is a condition of G4) |
+| ~~Q-3 Whether `assignSensitivityLabel` is a metered Graph API and its price (OD-3)~~ **Answered 2026-12-03 (convergence feedback 1, decision 4):** it is metered at USD 0.00185 per call; the client pays it in sandbox and live; it is zero in simulated mode; a monthly call cap is a setting. Source: Microsoft's metered API list, checked by a person. Remaining: a person links the Azure subscription and completes Microsoft's protected-API validation in the sandbox set-up; the cap value is set with the client | Cost owner (product owner under WVR-001) | Answered; sandbox set-up before the sandbox run |
 | Q-4 Whether the client's E5/E7 SKU includes the audit and label features (LIC-014 `to_confirm`) | Client licensing contact | G7 |
 
 **Rollback cost:** none in this build (revert and regenerate). After go-live, records must be kept for their retention period, so the Dataverse line continues even if the feature is withdrawn.
@@ -58,4 +58,4 @@ Left blank for finance.
 
 ## 7. Check at implement (T116)
 
-**Observed:** `git diff package.json package-lock.json` is empty and `git status` shows no change to either file, to `infra/main.bicep` or to any pipeline file. This run added no dependency, licence, Azure resource or SaaS tier. The jobs, BFF routes and mocks use Node built-ins and packages already pinned. Lines 1 to 7 and questions Q-1 to Q-4 are unchanged; no price was added. The four Dataverse tables and role in `infra/dataverse/proposed/srih-security-tables.md` are a proposal for a person to apply and cost nothing until applied (line 3).
+**Observed:** `git diff package.json package-lock.json` is empty and `git status` shows no change to either file, to `infra/main.bicep` or to any pipeline file. This run added no dependency, licence, Azure resource or SaaS tier. The jobs, BFF routes and mocks use Node built-ins and packages already pinned. Lines 1 to 6 and questions Q-1, Q-2 and Q-4 are unchanged; no price was added to a register line. **Convergence feedback 1 (2026-12-03):** line 7 now carries the confirmed USD 0.00185 per call and Q-3 is answered; the build adds no dependency or licence for it (the call cap and the per-call figure are settings and a constant in the connector's `limits.ts`, zero in simulated mode). The four Dataverse tables and role in `infra/dataverse/proposed/srih-security-tables.md` are a proposal for a person to apply and cost nothing until applied (line 3).

@@ -323,7 +323,7 @@ The product owner decided the items marked "Decided" on 2026-12-01 (plan feedbac
 |---|---|---|
 | ADR-001 | Elevation record and outbox in Dataverse via CON-08; audit tables append-only, outbox working state | Proposed (architect, G3); revised 2026-12-01 |
 | ADR-002 | Backend mocks as routes on the F-002 server; seedless runs | Proposed |
-| ADR-003 | CON-12 Graph operations and least application permissions; every Graph fact marked Confirm | Proposed; register entries need security lead and client approval |
+| ADR-003 | CON-12 Graph operations and permissions: application for the audit read, delegated for labels; facts confirmed | **Accepted 2026-12-03** (convergence feedback 1); client approval before live |
 | ADR-004 | Outbox dispatch with no attempt cap; polling reconcile of CON-14; refused attempts read (Proposed) | Proposed; revised 2026-12-01 |
 | ADR-005 | One shared module `packages/security-domain` | Proposed |
 | D-LAPSE | Approval in time only if `S <= A < S + M` (G2 note) | Decided by product owner at G2; wording now in the spec |
@@ -342,8 +342,9 @@ The product owner decided the items marked "Decided" on 2026-12-01 (plan feedbac
 | D-CLS-ROLE (CHK032) | Option 1: the support role list is `general`, confirmed | Decided — product owner (as compliance owner), 2026-12-01 |
 | CHK018 | Option 1: "near real time" is left to the client's tool; A-05 stays | Decided — product owner (as security lead), 2026-12-01 |
 | OD-1 | F-008 depends on F-005. The Dataverse adapter tasks are ordered last and start after F-005 is merged; an in-memory adapter behind the port serves simulated mode until then. The `features.yml` change is listed for the next replanning | Decided — product owner, 2026-12-01 |
-| OD-2 (CHK028) | Option 2: the CON-12 register entries (CR-F008-02) are approved before any code that requests the permission. **Changed at tasks feedback 1 (option b):** the four entries are approved by a person before T086 starts, no longer a condition of G4; T086 to T096 stay held until then. The spec touchpoints row says "before any code that requests the permission" | Decided — product owner (who also holds the tech lead, architect and security lead roles under WVR-001), 2026-12-01; the approval itself is open, due before T086 |
-| OD-3 | Each Graph path, version, permission and metering fact stays marked **Confirm** in ADR-003. **Changed at tasks feedback 1 (option b):** a person confirms each fact against the vendor's documentation before T086 starts, no longer a condition of G4; T086 to T096 stay held until then | Decided — product owner, 2026-12-01; confirmation open (connector engineer and security lead, before T086) |
+| OD-2 (CHK028) | Option 2: the CON-12 register entries (CR-F008-02) are approved before any code that requests the permission. **Changed at tasks feedback 1 (option b):** the four entries are approved by a person before T086 starts, no longer a condition of G4; T086 to T096 stay held until then. The spec touchpoints row says "before any code that requests the permission" | Decided — product owner (who also holds the tech lead, architect and security lead roles under WVR-001), 2026-12-01. **Done 2026-12-03:** the corrected entries (two application audit scopes, two delegated file scopes) are approved in the register |
+| OD-3 | Each Graph path, version, permission and metering fact stays marked **Confirm** in ADR-003. **Changed at tasks feedback 1 (option b):** a person confirms each fact against the vendor's documentation before T086 starts, no longer a condition of G4; T086 to T096 stay held until then | Decided — product owner, 2026-12-01. **Done 2026-12-03:** a person checked each fact against Microsoft's documentation; decisions 1 to 6 are in ADR-003 and the spec (D-OD3-1 to D-OD3-6). T086 to T096 were re-planned against that design (`review/impact.md`) |
+| D-OD3-7 (convergence feedback 1) | The SYS-010 audit events and document labels are pack items routed to SYS-010 by the seed routing table (rule R10), derived from the routed pack documents; the SYS-010 seed is the routed seed with no special case; access plants follow the F-005 pack rule (the pack's CON-12 plants); tests read counts and the pack version from the pack; the pack minor version is 2.2.0. The generator writes `pack-additions.json`, the SYS-011 and SYS-012 inputs and the fault fixtures | Decided — product owner, 2026-12-03 |
 | OD-4 | Open item for a person: install Spectral and add an override in `.spectral.yaml` for copied vendor interfaces (the Graph copy uses Graph error bodies), before the first task that runs the contract check | Open — architect (product owner), before that task |
 | OD-5 | The feature branch takes the base branch before implement (catalogue `general` for SYS-010, base commit `bdacbb6`). Stays a stop condition for implement | Decided — product owner (as tech lead), 2026-12-01; merge open |
 | CHK026, CHK027 | Event producers (F-004, F-006, F-012, F-019) and F-003 (and F-004, F-005) are not in `features.yml` | Listed for the product owner at the next replanning |
@@ -375,7 +376,7 @@ The product owner decided the items marked "Decided" on 2026-12-01 (plan feedbac
 
 ## Complexity Tracking
 
-No constitution principle is breached; no waiver is requested. Open items are OD-3 (confirmation, before T086), OD-4, OD-5, the baseline change CR-F008-04 and the open items in `checklists/open-items.md`; decisions D-CLK to D-DOOR, D-CUR and D-RSN are made. P4 is met only when the architect adds the import rule (open item).
+No constitution principle is breached; no waiver is requested. Open items are OD-4 (OD-3 closed 2026-12-03), OD-5, the baseline change CR-F008-04 and the open items in `checklists/open-items.md`; decisions D-CLK to D-DOOR, D-CUR and D-RSN are made. P4 is met only when the architect adds the import rule (open item).
 
 ## Sources used
 

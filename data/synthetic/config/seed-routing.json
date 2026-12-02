@@ -5,6 +5,7 @@
     {"ruleId": "R2", "kinds": ["email"], "seedTargets": ["SYS-002"]},
     {"ruleId": "R3", "kinds": ["meeting"], "seedTargets": ["SYS-021"]},
     {"ruleId": "R4", "kinds": ["document"], "seedTargets": ["SYS-004"]},
+    {"ruleId": "R10", "kinds": ["audit-event", "document-labels"], "seedTargets": ["SYS-010"]},
     {"ruleId": "R7", "kinds": ["commitment"], "sensitivity": "general", "seedTargets": ["SYS-017", "SYS-016", "SYS-026"]}
   ],
   "plantRules": {"access": "R5", "filter": "R6", "writeAttempt": "R8", "faultFixture": "R9"},

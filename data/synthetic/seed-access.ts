@@ -3,8 +3,12 @@ import type { Sensitivity } from "./types";
 
 export interface MockSeedItem {
   itemId: string;
-  /** Present on flow-run items (content type 26) only. */
-  kind?: "flow-run";
+  /** Present on flow-run items (content type 26) and the SYS-010 items (content types 25 and 27) only. */
+  kind?: "flow-run" | "audit-event" | "document-labels";
+  /** SYS-010 items only: the pack document the event or label is about, and, for an audit event, what happened. */
+  objectItemId?: string;
+  operation?: string;
+  actorPersonId?: string;
   scope: string;
   sensitivity: Sensitivity;
   responsiblePersonId: string;

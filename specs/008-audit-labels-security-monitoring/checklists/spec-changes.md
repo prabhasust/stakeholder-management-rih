@@ -70,5 +70,9 @@ Plan feedbacks 1, 2 and 3 changed `spec.md` again. Its hash is now `a94371522242
 | 43 | US1-5 | The mock logs the refused attempt; that the hub sees it and sends it on is marked Proposed and points to US1-20. | Review worth-fixing |
 | 44 | US1-20, P-16 | US1-20 gains the case of an attempt stamped earlier than the last read but recorded after it, still listed and sent once. P-16 names the cursor. | D-CUR, CHK033 |
 | 45 | FR-004 | "one request gives at most 2M − 1 minutes of access counted from submission" becomes "access ends no later than 2M − 1 minutes after submission"; the number and the bound are the same, and access itself lasts M minutes. | Review worth-fixing |
+| 46 | FR-018 | Both label lists are settings (sensitivity labels: the only Graph route is beta; retention labels: no application route); no record-declaring label on the retention list. | D-OD3-2, D-OD3-6; convergence feedback 1 |
+| 47 | FR-019 | Labels are applied and read delegated, on behalf of the signed-in user, with `Files.ReadWrite.All` and `Files.Read.All`; applying a sensitivity label is metered (USD 0.00185 per call, zero in simulated mode, monthly cap setting); the hub never applies a record-declaring retention label. | D-OD3-3, D-OD3-4, D-OD3-5; convergence feedback 1 |
+| 48 | FR-036, SC-007, D-PLT, US3-5, A-04 | The audit and labels seed holds the pack's CON-12 access plants (the generation plan's count), not a fixed 20; its two fixtures sit inside the seed under the names every seeded system uses. | D-OD3-7 (decision 7); convergence feedback 1 |
+| 49 | Decisions table, touchpoints row | New block "Decisions at the convergence gate" (D-OD3-1 to D-OD3-7); the touchpoints row says the register entries are approved. | Convergence feedback 1 |
 
 **Requirement left Proposed until the baseline changes:** the read of refused approval attempts (FR-003 last sentences, US1-20, FR-028, P-16). A person changes the baseline (CR-F008-04).

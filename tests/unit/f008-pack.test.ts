@@ -3,22 +3,22 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canonicalJson, hashCanonicalJson } from "../../data/synthetic/canonical-json";
-import { createSys010Items, deriveSys010Seed, reconcileSeedWithPack } from "../../data/synthetic/derive-seeds";
-import { createAnswerKey, createPackAdditions, createPackItems, packAdditionFiles } from "../../data/synthetic/generate-pack";
+import { isFaultFixture, reconcileSeedWithPack } from "../../data/synthetic/derive-seeds";
+import { buildPackFiles, createPackAdditions, outputPlaces, packAdditionFiles } from "../../data/synthetic/generate-pack";
 import { loadMockSeed } from "../../mocks/shared/seed-loader";
 import { reconcileCatalogueSeeds } from "../../data/synthetic/reconcile-seeds";
 import type { MockSeed } from "../../data/synthetic/seed-access";
 import { createStaffAccounts } from "../../data/synthetic/staff-accounts";
-import type { PackItem } from "../../data/synthetic/types";
-import { readPackAdditions, validatePackAdditions } from "../../data/synthetic/validate-pack";
+import { readPackAdditions, validatePack, validatePackAdditions } from "../../data/synthetic/validate-pack";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { validateSchema } from "../support/contract-validator";
 
 const ROLE_LABEL_PATTERN = /^(Support administrator|Approver|Compliance reviewer|Hub administrator|Engager) [1-9]$/;
 
 function readCastNames(): string[] {
-  const cast = JSON.parse(readFileSync("data/synthetic/persons/cast.json", "utf8")) as Array<{ inventedName: string }>;
-  return cast.flatMap((person) => person.inventedName.split(" "));
+  // The cast is in the pack the generator wrote (F-048); the staff accounts must use none of its names.
+  const cast = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { syntheticPersons: Array<{ inventedName: string }> };
+  return cast.syntheticPersons.flatMap((person) => person.inventedName.split(" "));
 }
 
 describe("TS-PACK-08 staff accounts (FR-037, FR-034, SYN-PRN-01, SYN-PRN-03)", () => {
@@ -96,7 +96,19 @@ interface SeedFile {
 interface PackFile {
   packId: string;
   packVersion: string;
-  items: Array<{ itemId: string; kind: string }>;
+  items: Array<{ itemId: string; kind: string; plant?: { plantKind: string }; seedTargets: string[] }>;
+}
+
+// Research R-14, applied to the routed documents: one read for each, a change for every third, an export for every
+// sixth, a permission change for every ninth, and two administrator actions. The counts follow the pack, not a fixed 31.
+function expectedOperationCounts(documentCount: number): Record<string, number> {
+  return {
+    read: documentCount,
+    change: Math.floor(documentCount / 3),
+    export: Math.floor(documentCount / 6),
+    permission_change: Math.floor(documentCount / 9),
+    admin_action: 2,
+  };
 }
 
 const MOCK_PERSONAS = ["MOCK-TEST-PERSONA", "MOCK-READONLY-PERSONA"];
@@ -106,30 +118,36 @@ function readJson<T>(path: string): T {
 }
 
 describe("TS-PACK-01, TS-PACK-03, TS-PACK-04 the SYS-010 seed (FR-033, FR-036)", () => {
-  const seed = readJson<SeedFile>("data/synthetic/seeds/sys-010.json");
+  const seedFile = readJson<SeedFile>("data/synthetic/seeds/sys-010.json");
   const pack = readJson<PackFile>("data/synthetic/generated/pack.json");
+  // The seed is the routed seed (decision 7): the pack items routed to SYS-010, then the two fault fixtures every seed has.
+  const seed = { ...seedFile, records: seedFile.records.filter((record) => !isFaultFixture(record as unknown as { mockSeedForm: Record<string, unknown> })) };
+  const fixtures = seedFile.records.filter((record) => record.itemId.startsWith("FAULT-"));
   const auditRecords = seed.records.filter((record) => record.itemId.startsWith("AUDIT-"));
   const labelRecords = seed.records.filter((record) => record.itemId.startsWith("DOC-LABEL-"));
+  const plantRecords = seed.records.filter((record) => record.itemId.startsWith("PLANT-"));
+  const routedDocumentCount = pack.items.filter((item) => item.kind === "document" && item.plant === undefined).length;
 
-  it("holds 31 audit events and one label record per document item, and nothing else", () => {
-    const documentItems = pack.items.filter((item) => item.kind === "document");
-    expect(auditRecords).toHaveLength(31);
+  it("holds one label for each routed pack document, the audit events the R-14 rule gives, the CON-12 plants and nothing else", () => {
+    expect(routedDocumentCount).toBeGreaterThan(0);
+    expect(labelRecords).toHaveLength(routedDocumentCount);
+    const expected = expectedOperationCounts(routedDocumentCount);
+    expect(auditRecords).toHaveLength(Object.values(expected).reduce((sum, count) => sum + count, 0));
     expect(auditRecords.map((record) => record.itemId)).toEqual(
-      Array.from({ length: 31 }, (_, index) => `AUDIT-${String(index + 1).padStart(3, "0")}`),
+      auditRecords.map((_, index) => `AUDIT-${String(index + 1).padStart(3, "0")}`),
     );
-    expect(labelRecords).toHaveLength(documentItems.length);
-    expect(seed.records).toHaveLength(auditRecords.length + labelRecords.length);
+    expect(seed.records).toHaveLength(auditRecords.length + labelRecords.length + plantRecords.length);
+    // Every pack item routed to SYS-010 is in the seed, and the seed holds no other (the seed is the routed seed).
+    const routedIds = pack.items.filter((item) => item.seedTargets.includes("SYS-010")).map((item) => item.itemId);
+    expect(seed.records.map((record) => record.itemId).sort()).toEqual([...routedIds].sort());
   });
 
-  it("gives the audit events the operation counts of research R-14", () => {
+  it("gives the audit events the operation counts of research R-14 for the pack's documents", () => {
+    const expected = expectedOperationCounts(routedDocumentCount);
     const countOf = (operation: string): number => auditRecords.filter((record) => record.operation === operation).length;
-    expect(countOf("read")).toBe(18);
-    expect(countOf("change")).toBe(6);
-    expect(countOf("export")).toBe(3);
-    expect(countOf("permission_change")).toBe(2);
-    expect(countOf("admin_action")).toBe(2);
+    for (const [operation, count] of Object.entries(expected)) expect(countOf(operation), operation).toBe(count);
     const staffIds = createStaffAccounts().map((account) => account.personId);
-    for (const record of auditRecords) expect(staffIds).toContain(record.actorPersonId);
+    for (const record of [...auditRecords, ...plantRecords]) expect(staffIds).toContain(record.actorPersonId);
   });
 
   it("gives every item scope, sensitivity, responsible person and permitted viewers (SYN-SEED-02)", () => {
@@ -148,18 +166,23 @@ describe("TS-PACK-01, TS-PACK-03, TS-PACK-04 the SYS-010 seed (FR-033, FR-036)",
 
   it("keeps dates as whole-minute offsets from T and holds no calendar date (SYN-TIM-01, SYN-SEED-03)", () => {
     for (const record of seed.records) expect(Number.isInteger(record.dateOffset)).toBe(true);
-    expect(JSON.stringify(seed)).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(JSON.stringify(seedFile)).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   });
 
-  it("holds no item that is not in the pack: every item points at a pack item (SYN-SEED-05)", () => {
+  it("holds no item that is not in the pack: every item is a pack item and points at one, bar its two fixtures (SYN-SEED-05)", () => {
     const packIds = new Set(pack.items.map((item) => item.itemId));
-    for (const record of seed.records) expect(packIds.has(record.objectItemId)).toBe(true);
-    expect(seed.records.some((record) => record.itemId.startsWith("FAULT-"))).toBe(false);
+    for (const record of seed.records) {
+      expect(packIds.has(record.itemId), record.itemId).toBe(true);
+      expect(packIds.has(record.objectItemId), record.itemId).toBe(true);
+    }
+    expect(fixtures.map((fixture) => fixture.itemId).sort()).toEqual(["FAULT-SYS-010-DUPLICATE", "FAULT-SYS-010-MALFORMED"]);
   });
 
-  it("holds exactly 20 access plants, each seen by one mock persona and not the other (SIM-MCK-15)", () => {
+  it("holds the access plants the pack's plan names for CON-12, each seen by one mock persona and not the other (SIM-MCK-15)", () => {
+    const plan = readJson<{ accessPlantSpread: Record<string, number> }>("data/synthetic/config/local-generation-plan.json");
     const plants = seed.records.filter((record) => record.accessPlant);
-    expect(plants).toHaveLength(20);
+    expect(plants).toHaveLength(plan.accessPlantSpread["CON-12"]);
+    expect(plants.map((record) => record.itemId)).toEqual(plantRecords.map((record) => record.itemId));
     for (const record of plants) {
       const viewersAmongMocks = record.permittedViewers.filter((viewer) => MOCK_PERSONAS.includes(viewer));
       expect(viewersAmongMocks).toHaveLength(1);
@@ -176,11 +199,11 @@ describe("TS-PACK-01, TS-PACK-03, TS-PACK-04 the SYS-010 seed (FR-033, FR-036)",
     }
   });
 
-  it("is reconciled against the audit-event and document-label item set (SYN-CHK-15)", () => {
-    const expected = JSON.parse(canonicalJson(createSys010Items(createPackItems()))) as PackItem[];
+  it("is reconciled against the pack's items routed to SYS-010 (SYN-CHK-15)", () => {
+    // The pack as written to disk, with keys in canonical order like the seed.
     const reconciled = reconcileSeedWithPack(
-      { packId: pack.packId, packVersion: pack.packVersion, items: expected },
-      seed as unknown as MockSeed,
+      pack as unknown as Parameters<typeof reconcileSeedWithPack>[0],
+      seedFile as unknown as MockSeed,
     );
     expect(reconciled).toBe(true);
     const seedPaths = readdirSync("data/synthetic/seeds").map((name) => `data/synthetic/seeds/${name}`);
@@ -376,11 +399,13 @@ describe("TS-PACK-06 the answer key records backends and expected results (FR-03
   const answerKey = readJson<AnswerKeyEntry[]>("data/synthetic/answer-key/answer-key.json");
   const entryFor = (itemId: string): AnswerKeyEntry | undefined => answerKey.find((entry) => entry.itemId === itemId);
   const seed = readJson<SeedFile>("data/synthetic/seeds/sys-010.json");
+  const seedItems = seed.records.filter((record) => !record.itemId.startsWith("FAULT-"));
   const securityInputs = readJson<{ securityEventInputs: Array<{ inputId: string }> }>("data/synthetic/inputs/sys-011-events.json").securityEventInputs;
   const elevationInputs = readJson<{ elevationScenarioInputs: Array<{ inputId: string }> }>("data/synthetic/inputs/sys-012-requests.json").elevationScenarioInputs;
 
   it("has an entry for every seed item with SYS-010 as its backend and a test result", () => {
-    for (const record of seed.records) {
+    expect(seedItems.length).toBeGreaterThan(0);
+    for (const record of seedItems) {
       const entry = entryFor(record.itemId);
       expect(entry?.seededBackends, record.itemId).toEqual(["SYS-010"]);
       expect(entry?.expectedConnectorResults.length, record.itemId).toBeGreaterThan(0);
@@ -414,8 +439,9 @@ describe("TS-PACK-07 fault fixtures and counts (FR-036, SYN-CHK-19, SC-007)", ()
   const fixtures = readJson<FaultFixture[]>("data/synthetic/answer-key/faults.json");
 
   it("holds exactly two fixtures per mock, one duplicate and one malformed, with the agreed identifiers", () => {
+    // SYS-010 is a seeded system, so its two carry the names the routed seed gives every seeded system (rule R9).
     expect(fixtures.map((fixture) => fixture.fixtureId).sort()).toEqual([
-      "FAULT-SYS-010-BAD", "FAULT-SYS-010-DUP", "FAULT-SYS-011-BAD",
+      "FAULT-SYS-010-DUPLICATE", "FAULT-SYS-010-MALFORMED", "FAULT-SYS-011-BAD",
       "FAULT-SYS-011-DUP", "FAULT-SYS-012-BAD", "FAULT-SYS-012-DUP",
     ]);
     for (const mock of ["sys-010", "sys-011", "sys-012"]) {
@@ -424,65 +450,78 @@ describe("TS-PACK-07 fault fixtures and counts (FR-036, SYN-CHK-19, SC-007)", ()
     }
   });
 
-  it("keeps the fixtures out of the seed and out of the volume counts", () => {
-    const seedText = readFileSync("data/synthetic/seeds/sys-010.json", "utf8");
+  it("keeps the fixtures out of the volume counts: the SYS-011 and SYS-012 inputs hold none, and the SYS-010 seed's are marked", () => {
     const inputText = readFileSync("data/synthetic/inputs/sys-011-events.json", "utf8")
       + readFileSync("data/synthetic/inputs/sys-012-requests.json", "utf8");
-    expect(seedText + inputText).not.toContain("FAULT-");
+    expect(inputText).not.toContain("FAULT-");
+    const seedFixtures = readJson<SeedFile>("data/synthetic/seeds/sys-010.json").records.filter((record) => record.itemId.startsWith("FAULT-"));
+    expect(seedFixtures).toHaveLength(2);
+    for (const fixture of seedFixtures) expect(isFaultFixture(fixture as unknown as { mockSeedForm: Record<string, unknown> })).toBe(true);
   });
 
   it("is checked by the pack validator: counts, simulated markings and the schema (T036)", () => {
     const additions = readPackAdditions("data/synthetic/generated");
     expect(validatePackAdditions(additions)).toEqual([]);
-    expect(validatePackAdditions({ ...additions, auditEventItems: additions.auditEventItems.slice(1) }).join(" ")).toContain("31 audit events");
+    expect(validatePackAdditions({ ...additions, auditEventItems: additions.auditEventItems.slice(1) }).join(" ")).toContain(`audit events for ${additions.documentLabelItems.length} routed documents`);
     expect(validatePackAdditions({ ...additions, staffAccounts: additions.staffAccounts.slice(1) }).join(" ")).toContain("8 staff accounts");
     expect(validatePackAdditions({ ...additions, faultFixtures: additions.faultFixtures.slice(1) }).join(" ")).toContain("2 fault fixtures");
     const unmarked = { ...additions.auditEventItems[0], simulatedMarking: false } as unknown as typeof additions.auditEventItems[number];
     expect(validatePackAdditions({ ...additions, auditEventItems: [unmarked, ...additions.auditEventItems.slice(1)] }).join(" ")).toContain("simulated");
-    const lessPlants = additions.auditEventItems.map((item) => ({ ...item, accessPlant: false }));
-    expect(validatePackAdditions({ ...additions, auditEventItems: lessPlants }).join(" ")).toContain("20 access plants");
+    // The access plants are pack items; the pack validator holds their count to the plan's (one for CON-12).
+    const plan = readJson<{ accessPlantSpread: Record<string, number> }>("data/synthetic/config/local-generation-plan.json");
+    expect(validatePack("data/synthetic/generated/pack.json", "governance/semantics/integration-catalogue.yaml").reasons).toEqual([]);
+    const pack = readJson<PackFile>("data/synthetic/generated/pack.json");
+    const planted = pack.items.filter((item) => item.plant?.plantKind === "access" && item.seedTargets.includes("SYS-010"));
+    expect(planted).toHaveLength(plan.accessPlantSpread["CON-12"]);
   });
 });
 
 // --- TS-PACK-09, TS-PACK-02: rebuild and pack version ---
 
 describe("TS-PACK-09 two builds from the same configuration and seed are byte-identical (NFR-005, SYN-PRN-07)", () => {
-  const config = readJson<{ packId: string; packVersion: string; fixedSeed: string }>("data/synthetic/config/pack.json");
-  const buildPack = (): { packId: string; packVersion: string; fixedSeed: string; items: PackItem[] } => ({
-    packId: config.packId,
-    packVersion: config.packVersion,
-    fixedSeed: config.fixedSeed,
-    items: createPackItems(),
-  });
+  const options = { fixedSeed: "2026-12-01", configPath: "data/synthetic/config/pack.json" };
   const render = (value: unknown): string => `${canonicalJson(value)}\n`;
+  const first = buildPackFiles(options);
+  const second = buildPackFiles(options);
 
-  it("gives the same additions, files and seed on every build", () => {
-    const first = buildPack();
-    const second = buildPack();
-    const firstAdditions = createPackAdditions(first);
-    const secondAdditions = createPackAdditions(second);
-    expect(render(firstAdditions)).toBe(render(secondAdditions));
-    expect(packAdditionFiles(firstAdditions, "out").map((file) => render(file.value)))
-      .toEqual(packAdditionFiles(secondAdditions, "out").map((file) => render(file.value)));
-    expect(render(deriveSys010Seed(first.packId, first.packVersion, createSys010Items(first.items))))
-      .toBe(render(deriveSys010Seed(second.packId, second.packVersion, createSys010Items(second.items))));
+  it("gives the same additions, files, seed and answer key on every build", () => {
+    expect(render(first.additions)).toBe(render(second.additions));
+    const places = outputPlaces("out");
+    expect(packAdditionFiles(first.additions, places).map((file) => render(file.value)))
+      .toEqual(packAdditionFiles(second.additions, places).map((file) => render(file.value)));
+    expect(first.seeds.find((seed) => seed.fileName === "sys-010.json")?.text)
+      .toBe(second.seeds.find((seed) => seed.fileName === "sys-010.json")?.text);
+    expect(first.answerKeyText).toBe(second.answerKeyText);
   });
 
   it("matches the files the generator wrote to disk, byte for byte", () => {
-    const pack = buildPack();
-    const additions = createPackAdditions(pack);
-    for (const file of packAdditionFiles(additions, "data/synthetic/generated")) {
+    const places = outputPlaces("data/synthetic/generated");
+    for (const file of packAdditionFiles(first.additions, places)) {
       expect(readFileSync(file.path, "utf8"), file.path).toBe(render(file.value));
     }
-    const seed = deriveSys010Seed(pack.packId, pack.packVersion, createSys010Items(pack.items));
-    expect(readFileSync("data/synthetic/seeds/sys-010.json", "utf8")).toBe(render(seed));
-    expect(readFileSync("data/synthetic/answer-key/answer-key.json", "utf8"))
-      .toBe(render([...createAnswerKey(pack.items), ...additions.answerKeyEntries]));
+    expect(readFileSync("data/synthetic/seeds/sys-010.json", "utf8"))
+      .toBe(first.seeds.find((seed) => seed.fileName === "sys-010.json")?.text);
+    expect(readFileSync("data/synthetic/answer-key/answer-key.json", "utf8")).toBe(first.answerKeyText);
+  });
+
+  it("builds the additions from the pack's own items, so they follow the pack (decision 7)", () => {
+    const rebuilt = createPackAdditions(first.pack);
+    expect(render(rebuilt)).toBe(render(first.additions));
+    const routedDocuments = first.pack.items.filter((item) => item.kind === "document" && item.plant === undefined);
+    expect(first.additions.documentLabelItems).toHaveLength(routedDocuments.length);
+    const expected = expectedOperationCounts(routedDocuments.length);
+    expect(first.additions.auditEventItems).toHaveLength(Object.values(expected).reduce((sum, count) => sum + count, 0));
   });
 
   it("uses no clock or random value, so the same inputs give the same hash (FR-037)", () => {
-    const pack = buildPack();
-    expect(hashCanonicalJson(createPackAdditions(pack))).toBe(hashCanonicalJson(createPackAdditions(pack)));
+    expect(hashCanonicalJson(createPackAdditions(first.pack))).toBe(hashCanonicalJson(createPackAdditions(first.pack)));
+  });
+
+  it("carries the pack version of the configuration, raised for the SYS-010 items (convergence feedback 1)", () => {
+    const config = readJson<{ packVersion: string }>(options.configPath);
+    expect(first.pack.packVersion).toBe(config.packVersion);
+    expect(first.additions.packVersion).toBe(config.packVersion);
+    expect(readJson<PackFile>("data/synthetic/generated/pack.json").packVersion).toBe(config.packVersion);
   });
 });
 

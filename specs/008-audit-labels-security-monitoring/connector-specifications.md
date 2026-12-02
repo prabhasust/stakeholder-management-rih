@@ -16,31 +16,32 @@ Common to all three (FR-022 to FR-027): implements its port from `packages/secur
 | Target system | `SYS-010` Microsoft 365 audit and Purview labels |
 | Wave | 1 |
 | Mock service | `mocks/sys-010-audit-labels` (`mock-specifications.md` §1) |
-| Acts as | The service: application permissions (ADR-003), because the audit job and label calls run with no user |
+| Acts as | **The service for the audit read** (application permissions, because the forward job runs with no user); **the signed-in user for labels** (delegated, on behalf of the user through the backend-for-frontend). ADR-003 (accepted, OD-3 decisions 1 and 3) |
 | Owner | Connector engineer (tech lead in this build) |
 | Requirement IDs | FR-016 to FR-021, FR-022 to FR-027, FR-031; FS-ACC-07, FS-ACC-08 (supplies them) |
 | Live in release | F (catalogue); live only at the client after certification |
-| Approvals for the target | Microsoft 365 baseline (NFR-INT-01); permissions need ADR-003 + security lead + client approval |
+| Approvals for the target | Microsoft 365 baseline (NFR-INT-01); the four register entries are approved (OD-2, 2026-12-03); client approval is still needed before live |
 
 ### 2. Pattern and port
-- Pattern: BFF + connector (IA-01 rows 1 and 5: application permission; throttling).
-- Port: `AuditLabelsPort` — `readAuditEvents(window)`, `listSensitivityLabels()`, `listRetentionLabels()`, `applyLabels(document, sensitivityLabelId, retentionLabelName)`, `readLabels(document)`.
+- Pattern: BFF + connector (IA-01 rows 1 and 5: application permission for the audit read; delegated for labels; throttling).
+- Port: `AuditLabelsPort` — `readAuditEvents(window)`, `listSensitivityLabels()`, `listRetentionLabels()`, `applyLabels(document, sensitivityLabelId, retentionLabelName)`, `readLabels(document)`. The two list operations return the **settings** (OD-3 decisions 2 and 6), not a Graph call. `applyLabels` takes the signed-in user's delegated token, counts each `assignSensitivityLabel` call against the monthly cap setting (decision 4) and refuses a retention label that is not on the configured list, which never holds a record-declaring label (decision 5).
 - Called by: `forward-audit-events` job; `applyDocumentLabels` in the shared module (used by F-007, F-024).
 
 ### 3. Operations
-| Operation | Direction | Target endpoint (Proposal, OD-3) | Sync or async | Idempotent? |
+| Operation | Direction | Target endpoint (confirmed, OD-3) | Sync or async | Idempotent? |
 |---|---|---|---|---|
 | Read audit events | read | `POST /v1.0/security/auditLog/queries`, `GET …/{id}`, `GET …/{id}/records` | async (query, then page) | Yes (cursor by window; dedupe by record id) |
-| List sensitivity labels | read | `GET /v1.0/security/informationProtection/sensitivityLabels` | sync | Yes |
-| List retention labels | read | `GET /v1.0/security/labels/retentionLabels` | sync | Yes |
-| Apply sensitivity label | write | `POST /v1.0/drives/{d}/items/{i}/assignSensitivityLabel` | async (202) | Yes (same label) |
-| Apply retention label | write | `PATCH /v1.0/drives/{d}/items/{i}/retentionLabel` | sync | Yes |
+| List sensitivity labels | read | **None: a setting** (the beta API is not used) | n/a | Yes |
+| List retention labels | read | **None: a setting** (no application route exists) | n/a | Yes |
+| Apply sensitivity label | write | `POST /v1.0/drives/{d}/items/{i}/assignSensitivityLabel` (**metered**, USD 0.00185 per call) | async (202) | Yes (same label) |
+| Apply retention label | write | `PATCH /v1.0/drives/{d}/items/{i}/retentionLabel` (never a record-declaring label) | sync | Yes |
 | Read labels | read | `POST …/extractSensitivityLabels`; `GET …/retentionLabel` | sync | Yes |
 
 ### 4. Authentication and permissions
 | Identity used | Type | Permission | Register entry |
 |---|---|---|---|
-| Hub service identity (managed identity in sandbox and live; mock token in simulated) | application | `AuditLogsQuery.Read.All`; `RecordsManagement.Read.All`; `InformationProtectionPolicy.Read.All`; `Sites.Selected` (document sites only) | None yet — CR-F008-02 (OD-2) |
+| Hub service identity (managed identity in sandbox and live; mock token in simulated), audit read only | application | `AuditLogsQuery-SharePoint.Read.All`; `AuditLogsQuery-Entra.Read.All` | Approved 2026-12-03 (CR-F008-02, OD-2) |
+| The signed-in user, through the backend-for-frontend (on-behalf-of), labels only | delegated | `Files.ReadWrite.All` (apply); `Files.Read.All` (read) | Approved 2026-12-03 (CR-F008-02, OD-2) |
 
 ### 5. Data
 | Canonical field | Data class | Sent to target? | Reason |
@@ -55,7 +56,8 @@ Common to all three (FR-022 to FR-027): implements its port from `packages/secur
 ### 6. Limits and behaviour
 | Item | Value | Source |
 |---|---|---|
-| Rate limit | 10 requests per second per connector (simulation Proposal); real Graph limits from Microsoft documentation, dated at OD-3 | R-16; OD-3 |
+| Rate limit | 10 requests per second per connector (simulation Proposal); real Graph limits from Microsoft documentation (the audit query has tenant-level daily submission and concurrent-query limits) | R-16; OD-3 |
+| Metered call cap | `monthlyLabelCallCap` (a setting; a call over it is refused before it is made); cost USD 0.00185 per `assignSensitivityLabel` call in sandbox and live, 0 in simulated mode | OD-3 decision 4; cost-model line 7 |
 | Time-out | 5 000 ms per call | R-16 |
 | Retries and back-off | 3 in one call; base 500 ms, doubling, jitter; ≥ `Retry-After` | IA-09; CHK033 |
 | Circuit breaker | open 30 000 ms after repeated failure | IA-10 |

@@ -1,3 +1,21 @@
+# Impact of convergence feedback 1 (2026-12-03) on other artifacts
+
+Written at the convergence gate. The spec changed (FR-018, FR-019, FR-036, SC-007, D-PLT, new decisions D-OD3-1 to D-OD3-7), so these follow. Re-approved at the code gate.
+
+| Artifact | Effect | State |
+|---|---|---|
+| `architecture/ADR-003-con12-graph-operations-and-permissions.md` | Rewritten: accepted, two application audit scopes, delegated labels, lists as settings, metered, no record labels | Edited |
+| `change-requests.md` CR-F008-02 | Corrected entries, decision recorded; new action row for the GEN-003 review | Edited |
+| `cost-model.md` | Line 7 and Q-3 answered (USD 0.00185 per call) | Edited |
+| `mock-specifications.md`, `connector-specifications.md`, `contracts/audit-labels-mock.openapi.yaml` | OD-3 design; counts follow the pack | Edited |
+| `contracts/pack-additions.schema.json`; `specs/048.../local-pack.schema.json`; new `contracts/audit-labels-seed.schema.json` | Counts and kinds | Edited |
+| `plan.md`, `research.md`, `threat-model.md` (T-C12-04 to 06), `checklists/open-items.md`, `checklists/spec-changes.md` (46 to 49), `handoff.md`, `sandbox-handoff.md` | Decision rows and status | Edited |
+| `tasks.md` T086 to T093, T102 text | Out of date (31 events, `Sites.Selected`, 20 plants); tasks.md is ticks only, so a person updates the wording at re-approval | Not edited |
+| `analysis.md`, `nfr-evidence.md`, `threat-model-results.md`, `release-notes-draft.md`, `uat.md`, `data-model.md` section on labels | Still describe CON-12 as held or use the old counts | Not edited; a person or the next run refreshes them |
+| `docs/architecture/architecture.md` | Not rechecked for the delegated label flow | Not edited |
+| F-004 identity seed | New generation GEN-003 from the pack version rise | Needs a person's review |
+| `AGENTS.md`-listed human-owned files | None touched | n/a |
+
 # Impact of spec feedback 1 and 2 on other artifacts
 
 **Status**: Needs input (one roadmap and governance action list for a person).
