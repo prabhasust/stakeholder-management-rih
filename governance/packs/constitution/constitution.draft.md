@@ -1,18 +1,22 @@
 <!--
 Sync impact report
-- Version: unratified starter draft 1.0.0 -> proposed 1.1.0.
-- Modified principles: P2–P4, P6, P8–P10, P12, P14, P15 and P18 (clarified sources, checks and alignment to the supplied platform, identity, AI, testing and connector limits).
-- Added: P20 (Dataverse and SharePoint as the authoritative record stores); roadmap reference.
-- Removed: none.
-- Modified sections: Part B Articles 1–9 clarified against current source status and control evidence; no articles added or removed.
-- Templates reviewed: plan-template ✅; spec-template ✅; tasks-template ⚠ pending test-first alignment; no template edits made.
-- Command files: none under .specify/templates/commands/; governed constitution command reviewed.
-- Runtime guidance: README.md has no conflicting principles. docs/roadmap.md is not present and is expected in the next stage.
-- Deferred: ratification date must be taken from the G1 approval record. E00 review and security-lead consultation remain pending.
+- Version: 1.1.0 -> proposed 1.1.1 (PATCH; replanning after F-004).
+- Modified principles: P10 (Test first) clarified: the failing run must be observed and recorded
+  before the code is written; a test never seen fail is a reported P10 gap, not a pass. The MUST
+  is unchanged; nothing is loosened.
+- Added: Part C "Amendment log". Removed: none.
+- Templates reviewed: plan-template ✅ (Constitution Check unchanged); spec-template ✅;
+  tasks-template ⚠ still says tests are "optional" / "if included" (pending since 1.1.0); no
+  template edits made (governance step 3: only on a person's request).
+- Command files: none under .specify/templates/commands/.
+- Runtime guidance: README.md and AGENTS.md need no change; AGENTS.md already says "a test must
+  fail before the code makes it pass".
+- Affected open features: F-005 and F-008. Earliest gate to re-check: G5 (E06 test-first evidence).
+- Deferred: ratification date must be taken from the G1 approval record.
 -->
 # Stakeholder Relationship Intelligence Hub (SRIH) Constitution
 
-**Version:** 1.1.0 | **Ratified:** 2026-11-30: set from the G1 approval record | **Last amended:** 2026-11-30
+**Version:** 1.1.1 | **Ratified:** 2026-11-30: set from the G1 approval record | **Last amended:** 2026-12-02
 **Owners:** Tech lead and architect (G1 approvers); security lead (consulted)
 
 **Status:** Proposal for G1 review. This draft does not constitute approval.
@@ -81,8 +85,11 @@ Unresolved choices are marked as proposals or TODOs; this draft makes no approva
   hub-owned stores remain in Australian regions and the client's Microsoft environment. No
   unapproved region, service or model may handle hub data. *(Source: BI-13, NFR-ARC-01,
   NFR-ARC-02 and NFR-AI-01; checked by GTE-RES-01 and residency evidence.)*
-- **P10. Test first, with synthetic data.** For behaviour changes, write a test that fails before
-  implementation; do not weaken or remove a test to get a pass. Use only synthetic or approved
+- **P10. Test first, with synthetic data.** For behaviour changes, write a test and run it so that
+  it fails before the implementation code is written; do not weaken or remove a test to get a
+  pass. Record that first failing run (the command and the failure seen) as Observed evidence. A
+  test written after its code, or never seen to fail, does not meet this principle: report it as a
+  P10 gap for the code gate to decide, never as a pass. Use only synthetic or approved
   masked data in tests. Build each connector against its contract and mock service in simulated
   mode. *(Source: AGENTS.md, NFR-SEC-D07, NFR-INT-07, NFR-INT-09 and NFR-INT-10; checked by
   GTE-SPEC-02, GTE-DATA-01, GTE-ARCH-03 and GTE-TEST-01; E06 reviews test-first evidence.)*
@@ -220,6 +227,12 @@ Unresolved choices are marked as proposals or TODOs; this draft makes no approva
 6. **Proposal:** maintain delivery order in `docs/roadmap.md`, with each ordered wave opening
    with a foundation iteration. The roadmap is to be authored in the next stage; it is not present
    in this checkout.
+
+### Amendment log
+
+| Version | Date | Change | Affected open features | Earliest gate to re-check |
+|---|---|---|---|---|
+| 1.1.1 | 2026-12-02 | P10 clarified: observe and record the failing run before the code; a test never seen to fail is a reported gap. Earned by the same gap in F-011, F-043 and F-004 | F-005, F-008 | G5 |
 
 ## Sources used
 

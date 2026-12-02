@@ -6,3 +6,6 @@ export * from "./shared/persona";
 export * from "./shared/fault-modes";
 export * from "./shared/request-log";
 export * from "./shared/status";
+export * from "./shared/simulated-clock";
+export * from "./shared/engine-event";
+export * from "./shared/engine-intake-registry";

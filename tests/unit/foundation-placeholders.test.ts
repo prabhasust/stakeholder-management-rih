@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const placeholderFiles = [
-  "apps/web/index.ts",
+  // apps/web/index.ts is gone: the real web entry is asserted in tests/integration/placeholder.test.ts (F-004, T070).
   "services/bff/index.ts",
   "services/background/index.ts",
   "connectors/index.ts",

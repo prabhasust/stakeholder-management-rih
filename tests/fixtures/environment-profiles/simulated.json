@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0.0",
+  "profileId": "fixture-simulated",
+  "mode": "simulated",
+  "environment": "developer",
+  "identity": {
+    "tenantId": "0e5a1000-0000-5000-8000-000000000001",
+    "trustedIssuer": "https://127.0.0.1:3101/runs/default/evo-sim/v2.0",
+    "metadataUrl": "https://127.0.0.1:3101/runs/default/evo-sim/v2.0/.well-known/openid-configuration",
+    "webClientId": "00000000-0000-4000-8000-0000000000a1",
+    "backendAudience": "api://00000000-0000-4000-8000-0000000000b1",
+    "backendScope": "api://00000000-0000-4000-8000-0000000000b1/access_as_user",
+    "hubGroupIds": [
+      "0e5a1000-0000-5000-8000-0000000000c1",
+      "0e5a1000-0000-5000-8000-0000000000c2",
+      "0e5a1000-0000-5000-8000-a954ece7383c",
+      "0e5a1000-0000-5000-8000-220a219f52a4",
+      "0e5a1000-0000-5000-8000-9341942700ce",
+      "0e5a1000-0000-5000-8000-687bb3dc5d41",
+      "0e5a1000-0000-5000-8000-978aa58ac10b",
+      "0e5a1000-0000-5000-8000-27ccdc1df22f",
+      "0e5a1000-0000-5000-8000-6392c06768ad",
+      "0e5a1000-0000-5000-8000-8fe5689e23f2",
+      "0e5a1000-0000-5000-8000-6cbfd3a9315b",
+      "0e5a1000-0000-5000-8000-c251092b9f69",
+      "0e5a1000-0000-5000-8000-952f680e32ae"
+    ],
+    "clockSkewSeconds": 60,
+    "keyFetchTimeLimitSeconds": 5,
+    "keyRefetchCooldownSeconds": 30
+  },
+  "backend": {
+    "rateLimit": { "requests": 120, "unit": "minute" }
+  },
+  "signIn": {
+    "slowNoticeSeconds": 3,
+    "timeLimitSeconds": 8
+  },
+  "session": {
+    "timeoutMinutes": 30,
+    "timeoutValueStatus": "placeholder"
+  },
+  "directoryConnector": {
+    "graphBaseUrl": "https://127.0.0.1:3101/runs/default/graph/v1.0",
+    "tokenUrl": "https://127.0.0.1:3101/runs/default/evo-sim/oauth2/v2.0/token",
+    "clientId": "00000000-0000-4000-8000-0000000000d1",
+    "credentialName": "con-01-service-credential",
+    "callTimeLimitSeconds": 5,
+    "retryLimit": 3,
+    "backOffSeconds": 1,
+    "failurePeriodSeconds": 60,
+    "pageSize": 100,
+    "rateLimit": { "requests": 600, "unit": "minute" },
+    "processingLocation": "Australia",
+    "approvedDataClasses": ["general", "general-personal"]
+  },
+  "simulatedDataMarker": true
+}

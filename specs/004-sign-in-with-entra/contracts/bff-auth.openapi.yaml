@@ -1,0 +1,225 @@
+openapi: 3.1.0
+info:
+  title: SRIH Backend-for-frontend - sign-in and health
+  version: 1.0.0
+  description: >-
+    The only backend operations F-004 adds (assumption A-05: no business endpoint before F-006). Every
+    request under /api is checked on its own (NFR-SEC-A12, FR-005): bearer token present, well formed,
+    signature valid against the trusted issuer's keys, issuer equal to the one trusted issuer, audience
+    equal to this backend, not expired, scope access_as_user, and, unless the profile mode is simulated,
+    not a mock token (that check runs first, on the unverified header and claim, and only ever refuses).
+    Then the account must not be a guest account (FR-037) and must hold at least one hub group (FR-034).
+    Errors use RFC 9457 problem details with no internal detail (BE-12, SC-05); the refusal reason is
+    written only to the log (FR-011). The request identifier is created first (plan.md "Backend design",
+    step 1), so every reply carries X-Request-Id, 400 and 429 included. Rate limit (plan.md, proposal;
+    profile setting backend.rateLimit): default 120 requests per minute per client address on /api/* only,
+    fixed window, using connectors/shared TargetRateLimiter; over the limit returns 429 with
+    Retry-After. /health/live and /health/ready are not rate limited and declare no 429 (they return no
+    data; the hosting platform limits them from F-011). Input limits: Authorization header at most 8192
+    characters; X-Request-Id a UUID v4; no request body or query parameter is accepted (any query
+    parameter returns 400).
+servers:
+  - url: https://localhost:4443
+    description: Local loopback (TLS 1.2 or higher). Hosted addresses are set by F-011.
+paths:
+  /api/me:
+    get:
+      operationId: getSignedInUser
+      summary: Returns the signed-in user's own identity and groups, from the validated token only
+      security:
+        - HubUserToken: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: >-
+            Signed in. Logged as sign_in.succeeded. Holds only the caller's own identity; nothing about
+            any other user (Story 2 scenario 1).
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SignedInUser'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '403':
+          $ref: '#/components/responses/NotAllowed'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /health/live:
+    get:
+      operationId: getLiveness
+      summary: The process is running (BE-15). No authentication; returns no data.
+      security: []
+      responses:
+        '200':
+          description: Alive
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Health'}
+  /health/ready:
+    get:
+      operationId: getReadiness
+      summary: Ready only when the environment profile is valid and the trusted issuer's keys were fetched
+      security: []
+      responses:
+        '200':
+          description: Ready
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Health'}
+        '503':
+          description: Not ready; names the dependency without detail
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Health'}
+components:
+  securitySchemes:
+    HubUserToken:
+      type: oauth2
+      description: >-
+        Entra ID (or, in simulated mode only, the identity mock) access token for this backend,
+        authorization code flow with PKCE. Scope api://<bff-app-id>/access_as_user (FR-012; used only
+        once the security lead marks it approved in the permission register, O-01).
+      flows:
+        authorizationCode:
+          authorizationUrl: https://login.microsoftonline.com/<tenant-id>/oauth2/v2.0/authorize
+          tokenUrl: https://login.microsoftonline.com/<tenant-id>/oauth2/v2.0/token
+          scopes:
+            api://<bff-app-id>/access_as_user: Call the hub backend as the signed-in user
+  parameters:
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: >-
+        UUID v4 created by the web app for each user action (FR-017). The backend uses it when valid and
+        creates one when absent; an invalid value returns 400.
+      schema: {$ref: '#/components/schemas/RequestIdentifier'}
+  headers:
+    RequestId:
+      description: The request identifier used for this request
+      schema: {$ref: '#/components/schemas/RequestIdentifier'}
+    NoStore:
+      description: Identity is never cached by the browser or a proxy
+      schema: {type: string, const: no-store}
+    RetryAfter:
+      description: Seconds to wait
+      schema: {type: integer, minimum: 1, maximum: 60}
+    WwwAuthenticate:
+      description: Bearer challenge with error="invalid_token"; no other detail
+      schema: {type: string, maxLength: 128}
+  responses:
+    BadRequest:
+      description: >-
+        Unknown query parameter, invalid X-Request-Id, or Authorization header over 8192 characters. The
+        reply carries a request identifier the backend created (an invalid one sent by the caller is never
+        echoed).
+      headers:
+        X-Request-Id: {$ref: '#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotSignedIn:
+      description: >-
+        not_signed_in (shared category unauthorised). Logged reasons token_missing, token_malformed,
+        token_signature_invalid, token_expired, token_wrong_audience, token_wrong_issuer,
+        mock_token_refused. No hub data.
+      headers:
+        WWW-Authenticate: {$ref: '#/components/headers/WwwAuthenticate'}
+        X-Request-Id: {$ref: '#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAllowed:
+      description: >-
+        not_allowed (shared category forbidden). Valid token from the trusted issuer, but the account is
+        a guest account (logged reason guest_account, FR-037), holds no hub group (logged reason
+        no_hub_group) or the token has no groups claim (logged reason group_claim_missing). No hub data.
+      headers:
+        X-Request-Id: {$ref: '#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Throttled:
+      description: Over the per-address rate limit (`/api/*` only)
+      headers:
+        Retry-After: {$ref: '#/components/headers/RetryAfter'}
+        X-Request-Id: {$ref: '#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    IdentityUnavailable:
+      description: >-
+        The trusted issuer's signing keys could not be fetched within the call time limit and no cached
+        key set is held. The request is refused; no access is given (FR-008).
+      headers:
+        X-Request-Id: {$ref: '#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    RequestIdentifier:
+      type: string
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+      x-data-class: security
+    SignedInUser:
+      type: object
+      additionalProperties: false
+      required: [objectId, tenantId, displayName, userPrincipalName, groupIds, hubGroupIds, simulated]
+      properties:
+        objectId: {type: string, minLength: 1, maxLength: 64, x-data-class: general-personal}
+        tenantId: {type: string, minLength: 1, maxLength: 64, x-data-class: general}
+        displayName: {type: string, minLength: 1, maxLength: 128, x-data-class: general-personal}
+        userPrincipalName: {type: string, minLength: 3, maxLength: 128, x-data-class: general-personal}
+        groupIds:
+          type: array
+          maxItems: 200
+          items: {type: string, minLength: 1, maxLength: 64, x-data-class: general-personal}
+        hubGroupIds:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: {type: string, minLength: 1, maxLength: 64, x-data-class: general-personal}
+        simulated:
+          type: boolean
+          description: True only in simulated mode; the web app then shows the SIMULATED DATA marker (FE-30)
+          x-data-class: general
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, requestId]
+      properties:
+        type:
+          type: string
+          enum:
+            - urn:srih:problem:not_signed_in
+            - urn:srih:problem:not_allowed
+            - urn:srih:problem:bad_request
+            - urn:srih:problem:throttled
+            - urn:srih:problem:identity_unavailable
+        title: {type: string, maxLength: 120, description: Plain English, about Year 8 reading level (NFR-001)}
+        status: {type: integer, enum: [400, 401, 403, 429, 503]}
+        detail: {type: string, maxLength: 300, description: Plain English; never a stack trace, path or token}
+        requestId: {$ref: '#/components/schemas/RequestIdentifier'}
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: {type: string, enum: [ok, not_ready]}
+        dependencies:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, status]
+            properties:
+              name: {type: string, enum: [environment_profile, issuer_keys]}
+              status: {type: string, enum: [ok, not_ready]}

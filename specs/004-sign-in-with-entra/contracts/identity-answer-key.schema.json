@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "identity-answer-key.schema.json",
+  "title": "SRIH Identity Answer Key",
+  "description": "Test-only. One entry per seeded identity item a connector test uses: the backend it is seeded into and the expected result of each test (SYN-KEY-06, FR-031, FR-035). Never loaded into the hub (SYN-KEY-04).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packId", "packVersion", "seedName", "entries"],
+  "properties": {
+    "packId": {"type": "string", "minLength": 1, "maxLength": 64},
+    "packVersion": {"type": "string", "pattern": "^v?[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "seedName": {"type": "string", "const": "sys-001"},
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["itemId", "seededBackends", "connectorTests"],
+        "properties": {
+          "itemId": {"type": "string", "pattern": "^DIR-(USER|GROUP|MEMBER)-[0-9]{3,4}$|^FAULT-SYS-001-(DUPLICATE|MALFORMED)$"},
+          "accountKind": {"type": "string", "enum": ["hub_user_active", "no_hub_group", "disabled_leaver", "gov_sim_mailbox"]},
+          "expectedOutcome": {"type": "string", "enum": ["signed_in", "not_signed_in", "not_allowed"]},
+          "seededBackends": {"type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true, "items": {"type": "string", "const": "SYS-001"}},
+          "connectorTests": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["testId", "expectedResult"],
+              "properties": {
+                "testId": {"type": "string", "enum": ["IT-102-sign-in", "FR-005-not-signed-in", "FR-034-not-allowed", "FR-037-guest-account", "FR-035-account-kind", "IT-124-identity-down", "CON-01-contract-list-users", "CON-01-contract-list-groups", "CON-01-contract-list-members", "CON-01-fault-down", "CON-01-fault-slow", "CON-01-fault-throttled", "CON-01-fault-bad_data", "CON-01-fault-duplicate", "CON-01-data-class-filter", "CON-01-request-identifier", "IT-115-parity"]},
+                "expectedResult": {"type": "string", "minLength": 1, "maxLength": 200}
+              }
+            }
+          }
+        },
+        "allOf": [
+          {"if": {"required": ["accountKind"]}, "then": {"required": ["expectedOutcome"]}},
+          {"if": {"properties": {"accountKind": {"const": "hub_user_active"}}, "required": ["accountKind"]}, "then": {"properties": {"expectedOutcome": {"const": "signed_in"}}}},
+          {"if": {"properties": {"accountKind": {"const": "no_hub_group"}}, "required": ["accountKind"]}, "then": {"properties": {"expectedOutcome": {"const": "not_allowed"}}}},
+          {"if": {"properties": {"accountKind": {"enum": ["disabled_leaver", "gov_sim_mailbox"]}}, "required": ["accountKind"]}, "then": {"properties": {"expectedOutcome": {"const": "not_signed_in"}}}}
+        ]
+      }
+    }
+  }
+}

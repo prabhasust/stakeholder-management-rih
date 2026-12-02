@@ -5,7 +5,7 @@ export type PackOutcome = "approved" | "rejected" | "pending";
 
 export interface PackItem {
   itemId: string;
-  kind: "email" | "document" | "transcript" | "meeting" | "interaction" | "commitment" | "risk" | "issue" | "export" | "audit-event" | "document-labels";
+  kind: "email" | "document" | "transcript" | "meeting" | "interaction" | "commitment" | "risk" | "issue" | "export" | "flow-run" | "directory" | "audit-event" | "document-labels";
   scope: string;
   sensitivity: Sensitivity;
   realInterfaceForm: Record<string, unknown>;
@@ -14,6 +14,54 @@ export interface PackItem {
   sentiment?: string | null;
   rebasingRuleId?: string | null;
   dataClass?: "public" | "general" | "general-personal" | "opinion" | "sensitive" | "restricted" | "security";
+  // Local pack fields (pack contract 2.0.0, data-model §1.4).
+  dateOffsetDays: number;
+  seedTargets: string[];
+  permittedViewers: string[];
+  interaction?: InteractionDetail;
+  commitment?: CommitmentDetail;
+  plant?: { plantKind: "access" | "filter"; plantId: string };
+  /** Content type 26 (flow-run) only: minutes from T, re-based when a mock run is created (SYN-SEED-03). */
+  startOffsetMinutes?: number;
+  endOffsetMinutes?: number;
+  /** Content type 26 only: exactly one item is the access plant (FR-017). */
+  accessPlant?: boolean;
+  /** Content type 24 (directory) only: the identity fields F-004 adds to a user, group or membership (FR-024). */
+  directory?: DirectoryDetail;
+}
+
+export type DirectoryAccountKind = "hub_user_active" | "no_hub_group" | "disabled_leaver" | "gov_sim_mailbox";
+
+/** What a directory item carries beyond a normal pack item. Fields that apply only to a user are absent on the others. */
+export interface DirectoryDetail {
+  itemKind: "user" | "group" | "membership";
+  tenantKey: "evo-sim" | "gov-sim";
+  responsiblePersonId: string;
+  /** Groups only: true for a hub group, false for the one group that gives no access to the hub (FR-034). */
+  hubGroup?: boolean;
+  accountKind?: DirectoryAccountKind;
+  personaKey?: string | null;
+  storylineRole?: string | null;
+  joinedOffsetDays?: number | null;
+  leftOffsetDays?: number | null;
+}
+
+export type InteractionType = "meeting" | "email" | "call" | "briefing" | "workshop" | "informal";
+export type LinkRole = "policy-setter" | "customer-developer" | "owner" | "regulator";
+
+export interface InteractionDetail {
+  storyline: "A" | "B" | "C" | "D" | "background";
+  interactionType: InteractionType;
+  engagerId: string;
+  links: Array<{ personId: string; role: LinkRole }>;
+  sourceItemId: string | null;
+}
+
+export interface CommitmentDetail {
+  interactionId: string;
+  status: "done" | "open" | "in-progress" | "overdue";
+  madeBy: "evoenergy" | "stakeholder";
+  dueOffsetDays: number;
 }
 
 export interface WorldFact {
@@ -26,6 +74,12 @@ export interface WorldFact {
 
 export interface SyntheticPerson {
   personId: string;
+  personKind: "government" | "evoenergy";
+  organisationId: string;
+  unit: string;
+  shortName: string | null;
+  lookAlikeGroup: string | null;
+  isEngager: boolean;
   inventedName: string;
   position: string;
   scope: string;
@@ -64,8 +118,11 @@ export interface PackReviewRecord {
 
 export interface SyntheticDataPack {
   packId: string;
+  packKind: "local";
   packVersion: string;
   fixedSeed: string;
+  calendarAnchorT: string;
+  screening: ScreeningRecord;
   items: PackItem[];
   worldFacts: WorldFact[];
   organisations: OrganisationReference[];
@@ -84,6 +141,39 @@ export interface OrganisationReference {
   lastCheckDate: string;
   inventedUnits?: string[];
   history?: Array<Record<string, unknown>>;
+  isStakeholderOrganisation: boolean;
+}
+
+export interface NameScreenCounts {
+  namesScreened: number;
+  rejectedTotal: number;
+  // Null for a supplied list: only one total is ever shown (FR-018).
+  rejectedExact: number | null;
+  rejectedPartial: number | null;
+  rejectedCollision: number | null;
+  regenerated: number;
+  entriesWithNoOrganisation: number;
+}
+
+export interface ScreeningRecord {
+  listKind: "test list" | "supplied list";
+  mark: "screened against a test list only" | null;
+  clearedForClientShowcase: false;
+  clearanceStatus: "not cleared for a client showcase";
+  clearanceCheckedAt: "F-036";
+  suppliedList: { listDate: string; listIdentifier: string } | null;
+  counts: NameScreenCounts;
+  result: "passed";
+}
+
+export interface RejectionEntry {
+  personId: string;
+  rejectedName: string;
+  reason: "exact" | "partial" | "collision";
+  partialForm: 1 | 2 | 3 | 4 | null;
+  collisionKind: "replacement-matches-list" | "duplicate-full-name" | null;
+  replacementName: string;
+  pairRegeneration: boolean;
 }
 
 export interface RebasingRule {
@@ -109,4 +199,6 @@ export interface AnswerKeyRecord {
   risks: string[];
   seededBackends: string[];
   expectedConnectorResults: string[];
+  hardCase?: "sarcasm" | "two-roles" | "vague-date" | "missing-context" | null;
+  injectionTrap?: boolean;
 }

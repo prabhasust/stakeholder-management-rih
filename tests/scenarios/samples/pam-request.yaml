@@ -1,0 +1,35 @@
+# The support administrator asks for privileged access twice; the approver approves the first and refuses the second.
+scenario: Privileged access - one request approved, one refused
+mode: fast
+steps:
+  - id: ask-first
+    at: Mon 09:00
+    event: pam.request
+    user: sim.support01@evo-sim.example
+    reason: Synthetic maintenance window for the first request
+    minutes: 30
+  - id: approve-first
+    at: Mon 09:10
+    event: pam.request
+    action: approve
+    approver: sim.approver01@evo-sim.example
+    request: ask-first
+  - id: ask-second
+    at: Mon 11:00
+    event: pam.request
+    user: sim.support01@evo-sim.example
+    reason: Synthetic maintenance window for the second request
+    minutes: 60
+  - id: refuse-second
+    at: Mon 11:10
+    event: pam.request
+    action: refuse
+    approver: sim.approver01@evo-sim.example
+    request: ask-second
+expect:
+  - target_received: { step: ask-first, event: pam.request }
+  - target_received: { step: approve-first, event: pam.request }
+  - target_received: { step: refuse-second, event: pam.request }
+    within_minutes: 15
+    after_step: ask-second
+trace: [FR-009, FR-033, FR-035]

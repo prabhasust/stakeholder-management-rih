@@ -1,0 +1,17 @@
+# A meeting is invited and then ends.
+scenario: An invitation and the end of the meeting
+mode: fast
+steps:
+  - id: invite-meeting
+    at: Mon 09:00
+    event: calendar.invite
+    organiser: official.001@gov-sim.example
+    attendees: [sim.engager01@evo-sim.example]
+    item: PACK-ITEM-004
+  - id: end-meeting
+    at: Mon 10:00
+    event: calendar.end
+    meeting: invite-meeting
+expect:
+  - target_received: { step: end-meeting, event: calendar.end }
+trace: [FR-019, FR-033]

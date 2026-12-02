@@ -1,0 +1,522 @@
+openapi: 3.1.0
+info:
+  title: SRIH background service job-control interface
+  version: 1.0.0
+  description: >
+    F-012. Start a job now (manual trigger), read run history, act on held-aside items, health.
+    Simulation: loopback only, mock tokens. Client environment: reachable only from the
+    backend-for-frontend on the private network; no web-app direct call (NFR-INT-06 not used).
+    Which callers may use a manual trigger is set by JOB_TRIGGER_RULE (simulation | client),
+    from the environment profile (FR-002, D-Q2, D-A09).
+    Every schema field carries x-data-class (API-09, DC-03). Errors are RFC 9457 problem
+    details (API-06). Lists are cursor-paged (API-07). Writes take Idempotency-Key (API-08).
+    Rate limit on every operation: 60 requests per minute per caller; above it the reply is 429
+    with Retry-After (API-05). Proposal: the limit is a setting, JOB_CONTROL_RATE_LIMIT_PER_MINUTE.
+servers:
+  - url: http://127.0.0.1:3100
+    description: Simulation (loopback). The port is the setting JOB_CONTROL_PORT.
+security:
+  - bearer: []
+paths:
+  /v1/jobs:
+    get:
+      operationId: listJobs
+      summary: List the jobs the background service runs
+      description: >
+        Allowed callers: hub-administrator, ust-support, scenario-engine and test-runner. Any other
+        caller kind (for example hub-user) is refused with 403 caller-kind-not-allowed.
+      responses:
+        "200":
+          description: Jobs
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobList" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/Throttled" }
+  /v1/jobs/{jobId}/runs:
+    parameters:
+      - $ref: "#/components/parameters/JobId"
+    post:
+      operationId: startJobNow
+      summary: Manual trigger - run the job now (SIM-RT-04 tick)
+      description: >
+        simulation rule: scenario-engine, test-runner and hub-administrator callers accepted.
+        client rule: hub-administrator only; every use writes audit record job.manual-trigger.used.
+        Every refusal, under either rule, writes audit record job.manual-trigger.refused and a run
+        history entry with outcome refused and auditRecordRef; nothing runs (research R-08).
+        A start while a run of the job is active answers 409 with activeRunRef and writes a run
+        history entry with outcome skipped-overlap.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartJobRequest" }
+      responses:
+        "202":
+          description: Run started
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunHistoryEntry" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    get:
+      operationId: listRuns
+      summary: Run history for one job, newest first
+      description: >
+        Allowed callers: hub-administrator, ust-support, scenario-engine and test-runner; others
+        are refused with 403 caller-kind-not-allowed.
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: One page of run history
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunHistoryPage" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+  /v1/runs/{runId}:
+    parameters:
+      - $ref: "#/components/parameters/RunId"
+    get:
+      operationId: getRun
+      summary: One run history entry
+      description: >
+        Allowed callers: hub-administrator, ust-support, scenario-engine and test-runner; others
+        are refused with 403 caller-kind-not-allowed.
+      responses:
+        "200":
+          description: Run history entry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunHistoryEntry" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+  /v1/held-aside-items:
+    get:
+      operationId: listHeldAsideItems
+      summary: Held-aside item references (no content)
+      description: >
+        Allowed callers: hub-administrator and ust-support. Any other caller kind (for example
+        hub-user, scenario-engine, test-runner) is refused with 403 caller-kind-not-allowed.
+        Returns references, scope and sensitivity only.
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: One page of held-aside item summaries
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HeldAsideItemPage" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/Throttled" }
+  /v1/held-aside-items/{itemRef}/send-back:
+    parameters:
+      - $ref: "#/components/parameters/ItemRef"
+    post:
+      operationId: sendBackHeldAsideItem
+      summary: Send a held-aside item back for another try
+      description: >
+        Hub administrator only, under both rules. Writes audit record held-aside.send-back (with
+        userId) and a run history entry (startedBy send-back) holding auditRecordRef only. Any other
+        caller is refused with 403 and audit record held-aside.action-refused.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: Item set back to pending; a send-back run is started
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunHistoryEntry" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/held-aside-items/{itemRef}/discard:
+    parameters:
+      - $ref: "#/components/parameters/ItemRef"
+    post:
+      operationId: discardHeldAsideItem
+      summary: Discard a held-aside item with a reason
+      description: >
+        Hub administrator only; any other caller is refused with 403 and audit record
+        held-aside.action-refused. A reason category is required; without one the reply is 400
+        (reason-required) and nothing changes. Optional free text is accepted. Writes audit record
+        held-aside.discard (userId, reason category, free text if given) and a run history action
+        entry with the reason category and auditRecordRef only: no free text and no identifier of
+        a person (DEC-F012-05).
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DiscardRequest" }
+      responses:
+        "200":
+          description: Item discarded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HeldAsideItemSummary" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/held-aside-items/{itemRef}/content:
+    parameters:
+      - $ref: "#/components/parameters/ItemRef"
+    get:
+      operationId: readHeldAsideContent
+      summary: Read a held-aside item's content under an approved elevation
+      description: >
+        Requires header X-Elevation-Ref naming an approved, unexpired elevation for this caller
+        (NFR-SEC-A05, D-Q5). Being a hub administrator is not enough. Allowed callers: a
+        hub-administrator or ust-support caller who presents an approved elevation; every other
+        caller kind, and either of these two without one, is refused with 403
+        (caller-kind-not-allowed or elevation-required). F-012 checks the elevation
+        through the test elevation stand-in; F-008 supplies the real check (CON-14). Writes audit
+        record held-aside.content-read or held-aside.content-refused.
+      parameters:
+        - name: X-Elevation-Ref
+          in: header
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 128, x-data-class: security }
+      responses:
+        "200":
+          description: Content, in the class, scope and sensitivity of the source item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HeldAsideContent" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /health/live:
+    get:
+      operationId: liveness
+      security: []
+      summary: Liveness (BE-15)
+      responses:
+        "200":
+          description: Process is alive
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+        "429": { $ref: "#/components/responses/Throttled" }
+  /health/ready:
+    get:
+      operationId: readiness
+      security: []
+      summary: Readiness with each dependency's state, no detail (BE-15)
+      description: >
+        Unauthenticated, as BE-15 allows. In a client environment the interface is reachable only
+        from the private network (threat T-19).
+      responses:
+        "200":
+          description: Ready
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+        "503":
+          description: Not ready
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+        "429": { $ref: "#/components/responses/Throttled" }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: >
+        Simulation: F-002 mock token (prefix MOCK-TOKEN-) bound to a persona; a real token is
+        refused (401). Client environment: Entra ID token for this service's audience, validated
+        for issuer, audience, expiry and signature (BE-08), from F-004; role from F-006.
+  parameters:
+    JobId:
+      name: jobId
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-z0-9-]{3,64}$", x-data-class: general }
+    RunId:
+      name: runId
+      in: path
+      required: true
+      schema: { type: string, format: uuid, x-data-class: general }
+    ItemRef:
+      name: itemRef
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[A-Za-z0-9:-]{1,128}$", x-data-class: general }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema: { type: string, maxLength: 256, x-data-class: general }
+    PageSize:
+      name: pageSize
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25, x-data-class: general }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 8, maxLength: 128, x-data-class: general }
+  responses:
+    Invalid:
+      description: Input does not match the contract (unknown field, size or range)
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unauthenticated:
+      description: No token, an expired token, or a real token presented in simulation
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Forbidden:
+      description: >
+        Caller kind not allowed by JOB_TRIGGER_RULE or by the operation's allowed callers (named
+        in each operation's description), not a hub administrator, or no approved elevation
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotFound:
+      description: No such job, run or held-aside item
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Conflict:
+      description: A run of the job is active, or the item is not held aside
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unavailable:
+      description: >
+        The audit log (or another dependency an action must record to) is unavailable. The action
+        is refused and nothing changes (fails closed; plan "Dependency down").
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Throttled:
+      description: Rate limit reached
+      headers:
+        Retry-After:
+          schema: { type: integer, minimum: 1, x-data-class: general }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, correlationId]
+      properties:
+        type:
+          type: string
+          x-data-class: general
+          enum:
+            - urn:srih:problem:invalid-input
+            - urn:srih:problem:unauthenticated
+            - urn:srih:problem:caller-kind-not-allowed
+            - urn:srih:problem:not-hub-administrator
+            - urn:srih:problem:elevation-required
+            - urn:srih:problem:not-found
+            - urn:srih:problem:run-active
+            - urn:srih:problem:item-not-held-aside
+            - urn:srih:problem:reason-required
+            - urn:srih:problem:throttled
+            - urn:srih:problem:dependency-unavailable
+        title: { type: string, maxLength: 200, x-data-class: general }
+        status: { type: integer, minimum: 400, maximum: 599, x-data-class: general }
+        detail: { type: string, maxLength: 500, x-data-class: general }
+        correlationId: { type: string, format: uuid, x-data-class: general }
+        auditRecordRef: { type: string, format: uuid, x-data-class: general }
+        activeRunRef: { type: string, format: uuid, x-data-class: general }
+    StartJobRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        triggeringEventTime:
+          type: string
+          format: date-time
+          x-data-class: general
+          description: Synthetic test job only (US1 scenario 7); refused (400) for any other job in F-012.
+    DiscardRequest:
+      type: object
+      additionalProperties: false
+      required: [reasonCategory]
+      properties:
+        reasonCategory: { $ref: "#/components/schemas/DiscardReasonCategory" }
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          x-data-class: security
+          description: Optional free text. Written to the audit record only; never returned and never in the run history.
+    DiscardReasonCategory:
+      type: string
+      x-data-class: general
+      enum: [duplicate-of-another-item, source-record-withdrawn, source-data-unusable, no-longer-needed, other]
+    Job:
+      type: object
+      additionalProperties: false
+      required: [jobId, schedule, connectors]
+      properties:
+        jobId: { type: string, pattern: "^[a-z0-9-]{3,64}$", x-data-class: general }
+        schedule:
+          type: object
+          additionalProperties: false
+          required: [anchor, everyMinutes]
+          properties:
+            anchor: { type: string, format: date-time, x-data-class: general }
+            everyMinutes: { type: integer, minimum: 1, maximum: 10080, x-data-class: general }
+        connectors:
+          type: array
+          maxItems: 26
+          items: { type: string, pattern: "^CON-[0-9]{2}$", x-data-class: general }
+    JobList:
+      type: object
+      additionalProperties: false
+      required: [jobs]
+      properties:
+        jobs:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/Job" }
+    HeldAsideAction:
+      type: object
+      additionalProperties: false
+      required: [action, at, auditRecordRef, itemRef]
+      properties:
+        action: { type: string, enum: [send-back, discard], x-data-class: general }
+        at: { type: string, format: date-time, x-data-class: general }
+        reasonCategory: { $ref: "#/components/schemas/DiscardReasonCategory" }
+        auditRecordRef: { type: string, format: uuid, x-data-class: general }
+        itemRef: { type: string, pattern: "^[A-Za-z0-9:-]{1,128}$", x-data-class: general }
+    RunHistoryEntry:
+      type: object
+      additionalProperties: false
+      description: Class general (D-CLS). No identifier of a person (D-B2); no hub-user list or refused recipient (D-B1).
+      required: [runId, jobId, startedBy, late, startTime, outcome, itemsHandled, itemsDone, itemsHeldAside, itemsRejected, itemsWaiting, retries, refusedRecipientCount, omittedFieldNames, requestIdentifier]
+      properties:
+        runId: { type: string, format: uuid, x-data-class: general }
+        jobId: { type: string, pattern: "^[a-z0-9-]{3,64}$", x-data-class: general }
+        startedBy: { type: string, enum: [schedule, manual, recovery, send-back], x-data-class: general }
+        late: { type: boolean, x-data-class: general }
+        firstMissedTime: { type: string, format: date-time, x-data-class: general }
+        missedCount: { type: integer, minimum: 1, x-data-class: general }
+        triggeringEventTime: { type: string, format: date-time, x-data-class: general }
+        resultReadyTime: { type: string, format: date-time, x-data-class: general }
+        startTime: { type: string, format: date-time, x-data-class: general }
+        endTime: { type: string, format: date-time, x-data-class: general }
+        outcome: { type: string, enum: [running, succeeded, partial, failed, interrupted, refused, skipped-overlap], x-data-class: general }
+        itemsHandled: { type: integer, minimum: 0, x-data-class: general }
+        itemsDone: { type: integer, minimum: 0, x-data-class: general }
+        itemsHeldAside: { type: integer, minimum: 0, x-data-class: general }
+        itemsRejected: { type: integer, minimum: 0, x-data-class: general }
+        itemsWaiting: { type: integer, minimum: 0, x-data-class: general }
+        retries: { type: integer, minimum: 0, x-data-class: general }
+        failureCategory: { $ref: "#/components/schemas/FailureCategory" }
+        refusal:
+          type: object
+          additionalProperties: false
+          required: [reasonCategory]
+          properties:
+            reasonCategory: { type: string, enum: [unauthenticated, caller-kind-not-allowed, not-hub-administrator], x-data-class: general }
+        refusedRecipientCount: { type: integer, minimum: 0, x-data-class: general }
+        recipientRefusalReason: { type: string, enum: [not-a-hub-user], x-data-class: general }
+        omittedFieldNames:
+          type: array
+          maxItems: 100
+          items: { type: string, maxLength: 64, x-data-class: general }
+        requestIdentifier: { type: string, format: uuid, x-data-class: general }
+        auditRecordRef: { type: string, format: uuid, x-data-class: general }
+        activeRunRef: { type: string, format: uuid, x-data-class: general }
+        heldAsideActions:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/HeldAsideAction" }
+    RunHistoryPage:
+      type: object
+      additionalProperties: false
+      required: [runs]
+      properties:
+        runs:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/RunHistoryEntry" }
+        nextCursor: { type: string, maxLength: 256, x-data-class: general }
+    FailureCategory:
+      type: string
+      x-data-class: general
+      enum: [unauthorised, forbidden, not_found, conflict, throttled, unavailable, timeout, bad_data, duplicate]
+    HeldAsideItemSummary:
+      type: object
+      additionalProperties: false
+      required: [itemRef, jobId, runId, state, failureCategory, heldAsideAt, scope, sensitivity]
+      properties:
+        itemRef: { type: string, pattern: "^[A-Za-z0-9:-]{1,128}$", x-data-class: general }
+        jobId: { type: string, x-data-class: general }
+        runId: { type: string, format: uuid, x-data-class: general }
+        state: { type: string, enum: [held-aside, discarded], x-data-class: general }
+        failureCategory: { $ref: "#/components/schemas/FailureCategory" }
+        heldAsideAt: { type: string, format: date-time, x-data-class: general }
+        scope: { type: string, maxLength: 128, x-data-class: general }
+        sensitivity: { type: string, enum: [general, sensitive, restricted], x-data-class: general }
+    HeldAsideItemPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/HeldAsideItemSummary" }
+        nextCursor: { type: string, maxLength: 256, x-data-class: general }
+    HeldAsideContent:
+      type: object
+      additionalProperties: false
+      required: [itemRef, scope, sensitivity, dataClass, content]
+      properties:
+        itemRef: { type: string, x-data-class: general }
+        scope: { type: string, maxLength: 128, x-data-class: general }
+        sensitivity: { type: string, enum: [general, sensitive, restricted], x-data-class: general }
+        dataClass: { type: string, enum: [general, general-personal, opinion, sensitive, restricted], x-data-class: general }
+        content:
+          type: object
+          description: The source item's content. Its class is the value of dataClass.
+          x-data-class: as-source
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok, degraded, not-ready], x-data-class: general }
+        dependencies:
+          type: object
+          maxProperties: 26
+          additionalProperties: { type: string, enum: [ok, unavailable, circuit-open], x-data-class: general }

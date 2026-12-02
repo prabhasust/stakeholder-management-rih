@@ -1,0 +1,137 @@
+// Environment profile loader (FR-005, FR-007, FR-009, FR-015, FR-034, NFR-ARC-10).
+// Client values are settings, not code. A profile that breaks a rule stops the backend at start-up.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import Ajv2020 from "ajv/dist/2020.js";
+import addFormats from "ajv-formats";
+import { selectConnectorMode } from "../../../../connectors/shared/mode";
+import type { ConnectorEnvironment, ConnectorMode } from "../../../../connectors/shared/types";
+
+// Found from this file's own folder, so the backend starts from any working directory.
+const PROFILE_SCHEMA_PATH = resolve(__dirname, "../../../../specs/004-sign-in-with-entra/contracts/environment-profile.schema.json");
+
+export interface RateLimitSetting {
+  requests: number;
+  unit: "second" | "minute" | "hour";
+}
+
+/** Shape of `contracts/environment-profile.schema.json`; field meanings are in data-model.md. */
+export interface EnvironmentProfile {
+  schemaVersion: "1.0.0";
+  profileId: string;
+  mode: ConnectorMode;
+  environment: ConnectorEnvironment;
+  identity: {
+    tenantId: string;
+    trustedIssuer: string;
+    metadataUrl: string;
+    webClientId: string;
+    backendAudience: string;
+    backendScope: string;
+    hubGroupIds: string[];
+    clockSkewSeconds: number;
+    keyFetchTimeLimitSeconds: number;
+    keyRefetchCooldownSeconds: number;
+  };
+  backend: { rateLimit: RateLimitSetting };
+  signIn: { slowNoticeSeconds: number; timeLimitSeconds: number };
+  session: { timeoutMinutes: number; timeoutValueStatus: "placeholder" | "client_policy" };
+  directoryConnector: {
+    graphBaseUrl: string;
+    tokenUrl: string;
+    clientId: string;
+    credentialName: string;
+    callTimeLimitSeconds: number;
+    retryLimit: number;
+    backOffSeconds: number;
+    failurePeriodSeconds: number;
+    pageSize: number;
+    rateLimit: RateLimitSetting;
+    processingLocation: "Australia";
+    approvedDataClasses: string[];
+  };
+  simulatedDataMarker: boolean;
+}
+
+/** A refusal at start-up. The message names the setting and never holds a settings value. */
+export class ProfileError extends Error {}
+
+/** Settings that must name a real host outside this computer once the mode is sandbox or live. */
+const URL_SETTINGS: ReadonlyArray<readonly ["identity" | "directoryConnector", string]> = [
+  ["identity", "trustedIssuer"],
+  ["identity", "metadataUrl"],
+  ["directoryConnector", "tokenUrl"],
+  ["directoryConnector", "graphBaseUrl"],
+];
+
+const LOOPBACK_HOST = /^https:\/\/(localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\]|\[0:0:0:0:0:0:0:1\]|0\.0\.0\.0)([:/?#]|$)/i;
+
+/** A missing or unreadable file gets a plain sentence, not a raw file-system error. */
+function readJsonFile(path: string, what: string): unknown {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    throw new ProfileError(`The ${what} file could not be read. Check that it exists: ${path}`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ProfileError(`The ${what} file is not valid JSON: ${path}`);
+  }
+}
+
+// Strict, so a misspelt schema keyword or format is an error and not silence. `strictTypes` and
+// `strictRequired` are off for the same reason as in the contract test helper: the approved
+// schemas put `required` inside `if/then`.
+const ajv = new Ajv2020({ strict: true, strictTypes: false, strictRequired: false, allErrors: true });
+addFormats(ajv);
+const validateAgainstSchema = ajv.compile(readJsonFile(PROFILE_SCHEMA_PATH, "environment profile schema") as object);
+
+/** Turns the first schema error into one plain sentence: the setting's path and the rule, no value. */
+function describeSchemaProblem(): string {
+  const problem = validateAgainstSchema.errors?.[0];
+  if (!problem) return "The environment profile is not valid.";
+  const path = problem.instancePath.split("/").filter(Boolean);
+  if (problem.keyword === "additionalProperties") {
+    path.push(String(problem.params.additionalProperty));
+    return `The environment profile has a setting it does not allow: ${path.join(".")}.`;
+  }
+  return `The environment profile setting ${path.join(".") || "(top level)"} is not valid: it ${problem.message}.`;
+}
+
+function refuseLoopbackHosts(profile: Record<string, any>): void { // eslint-disable-line @typescript-eslint/no-explicit-any -- checked before the schema has typed the value
+  if (profile.mode !== "sandbox" && profile.mode !== "live") return;
+  for (const [section, field] of URL_SETTINGS) {
+    const value = profile[section]?.[field];
+    if (typeof value === "string" && LOOPBACK_HOST.test(value)) {
+      throw new ProfileError(
+        `The setting ${field} must not point at this computer (localhost, 127.x.x.x, [::1] or 0.0.0.0) in ${profile.mode} mode.`,
+      );
+    }
+  }
+}
+
+/** Checks a profile object and returns it typed; throws a ProfileError with a plain message. */
+export function parseEnvironmentProfile(value: unknown): EnvironmentProfile {
+  const raw = (value ?? {}) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  refuseLoopbackHosts(raw);
+  // Simulated mode makes the backend accept mock tokens, so a client environment must never run it (FR-007).
+  if (raw.mode === "simulated" && raw.environment === "client") {
+    throw new ProfileError("Simulated mode is not allowed in a client environment.");
+  }
+  if (!validateAgainstSchema(raw)) throw new ProfileError(describeSchemaProblem());
+
+  const profile = raw as unknown as EnvironmentProfile;
+  if (profile.signIn.timeLimitSeconds <= profile.signIn.slowNoticeSeconds) {
+    throw new ProfileError("The setting signIn.timeLimitSeconds must be greater than signIn.slowNoticeSeconds.");
+  }
+  // Shared guard from F-002: `live` is refused in every simulation environment and has no approved source yet.
+  selectConnectorMode(profile.environment, profile.mode);
+  return profile;
+}
+
+/** Reads a profile file and checks it. */
+export function loadEnvironmentProfile(path: string): EnvironmentProfile {
+  return parseEnvironmentProfile(readJsonFile(path, "environment profile"));
+}

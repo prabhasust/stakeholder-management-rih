@@ -1,0 +1,26 @@
+# Proposed F-043 simulation job. Install under .github/workflows/simulate-mocks.yml by a person (see simulate-mocks-handoff.md).
+# It plays every sample scenario in fast timing mode against the test-only target and fails the job when any sample is a
+# fail or incomplete (FR-018, SIM-ENV-06). Loopback only, synthetic data only, no tenant, no secret, no network access needed.
+name: F-043 scenario samples
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  simulate-mocks:
+    name: simulate-mocks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Exit code 1 on any fail or incomplete result. Output is the result, the report path and the pack identifier only.
+      - run: npm run scenario:samples -- --profile test-only-target

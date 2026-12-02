@@ -12,7 +12,12 @@ export function runQualityCheck(command: string): number {
     ).status ?? 1;
   }
   if (command === "type-check") {
-    return spawnSync("./node_modules/.bin/tsc", ["--noEmit"], { stdio: "inherit" }).status ?? 1;
+    // The web app has its own tsconfig (DOM types, JSX); both projects must pass.
+    const rootStatus = spawnSync("./node_modules/.bin/tsc", ["--noEmit"], { stdio: "inherit" }).status ?? 1;
+    const webStatus = spawnSync("./node_modules/.bin/tsc", ["--noEmit", "-p", "apps/web/tsconfig.json"], {
+      stdio: "inherit",
+    }).status ?? 1;
+    return rootStatus === 0 && webStatus === 0 ? 0 : 1;
   }
   process.stderr.write(`quality: unknown command=${command}\n`);
   return 1;

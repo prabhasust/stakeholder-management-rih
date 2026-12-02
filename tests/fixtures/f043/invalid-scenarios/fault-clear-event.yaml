@@ -1,0 +1,8 @@
+scenario: Refused, clear is an action of fault.set, not an event type
+mode: fast
+steps:
+  - id: clear-it
+    at: Mon 09:00
+    event: fault.clear
+    system: SYS-002
+trace: [FR-035]

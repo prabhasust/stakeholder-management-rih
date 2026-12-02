@@ -1,22 +1,14 @@
 [
-  {
-    "organisationId": "ORG-ACT",
-    "officialName": "ACT Government",
-    "shortName": "ACT",
-    "type": "government",
-    "parent": null,
-    "stakeholderGroup": ["policy setter"],
-    "lastCheckDate": "2026-12-01",
-    "inventedUnits": ["Community Planning Coordination Branch"]
-  },
-  {
-    "organisationId": "ORG-EVO",
-    "officialName": "Evoenergy",
-    "shortName": "Evoenergy",
-    "type": "network operator",
-    "parent": null,
-    "stakeholderGroup": ["developer", "owner"],
-    "lastCheckDate": "2026-12-01",
-    "inventedUnits": []
-  }
+  {"organisationId": "ORG-ACT", "officialName": "ACT Government", "shortName": "ACT", "type": "government", "parent": null, "stakeholderGroup": ["policy setter"], "lastCheckDate": "2026-12-01", "inventedUnits": ["Community Planning Coordination Branch"], "isStakeholderOrganisation": false},
+  {"organisationId": "ORG-EVO", "officialName": "Evoenergy", "shortName": "Evoenergy", "type": "network operator", "parent": null, "stakeholderGroup": ["developer", "owner"], "lastCheckDate": "2026-12-01", "inventedUnits": [], "isStakeholderOrganisation": false},
+  {"organisationId": "ORG-CED", "officialName": "City and Environment Directorate", "shortName": "CED", "type": "government directorate", "parent": "ORG-ACT", "stakeholderGroup": ["policy setter", "customer / developer"], "lastCheckDate": "2026-12-01", "inventedUnits": ["Energy Policy Branch", "Gas Transition Section", "Planning Coordination Branch"], "isStakeholderOrganisation": true},
+  {"organisationId": "ORG-CMTEDD", "officialName": "Chief Minister, Treasury and Economic Development Directorate", "shortName": "CMTEDD", "type": "government directorate", "parent": "ORG-ACT", "stakeholderGroup": ["owner", "policy setter"], "lastCheckDate": "2026-12-01", "inventedUnits": ["Economic Policy Branch", "Shareholder Advisory Section", "Cabinet Coordination Unit"], "isStakeholderOrganisation": true},
+  {"organisationId": "ORG-ICANB", "officialName": "Infrastructure Canberra", "shortName": "Infrastructure Canberra", "type": "government agency", "parent": "ORG-ACT", "stakeholderGroup": ["customer / developer"], "lastCheckDate": "2026-12-01", "inventedUnits": ["Major Projects Delivery", "Building Services Section"], "isStakeholderOrganisation": true},
+  {"organisationId": "ORG-TCANB", "officialName": "Transport Canberra", "shortName": "Transport Canberra", "type": "government agency", "parent": "ORG-ACT", "stakeholderGroup": ["customer / developer"], "lastCheckDate": "2026-12-01", "inventedUnits": ["Fleet Transition Branch", "Depot Infrastructure Section"], "isStakeholderOrganisation": true},
+  {"organisationId": "ORG-SLA", "officialName": "Suburban Land Agency", "shortName": "Suburban Land Agency", "type": "government agency", "parent": "ORG-ACT", "stakeholderGroup": ["customer / developer"], "lastCheckDate": "2026-12-01", "inventedUnits": ["Estate Development Branch", "Sustainability Section"], "isStakeholderOrganisation": true},
+  {"organisationId": "ORG-CRA", "officialName": "City Renewal Authority", "shortName": "City Renewal Authority", "type": "government agency", "parent": "ORG-ACT", "stakeholderGroup": ["customer / developer"], "lastCheckDate": "2026-12-01", "inventedUnits": ["Precinct Delivery Branch", "Public Realm Section"], "isStakeholderOrganisation": true},
+  {"organisationId": "ORG-ACCESS", "officialName": "Access Canberra and the utilities technical regulator", "shortName": "Access Canberra", "type": "government agency", "parent": "ORG-ACT", "stakeholderGroup": ["regulator"], "lastCheckDate": "2026-12-01", "inventedUnits": ["Utilities Technical Regulation Branch", "Licensing Section"], "isStakeholderOrganisation": true},
+  {"organisationId": "ORG-MINOFF", "officialName": "Ministers' offices (energy, planning, treasury portfolios)", "shortName": "Ministers' offices", "type": "ministerial offices", "parent": "ORG-ACT", "stakeholderGroup": ["policy setter", "owner"], "lastCheckDate": "2026-12-01", "inventedUnits": ["Energy Portfolio Office", "Planning Portfolio Office", "Treasury Portfolio Office"], "isStakeholderOrganisation": true},
+  {"organisationId": "ORG-EDHH", "officialName": "Education, health and housing agencies", "shortName": "Education, health and housing", "type": "government agencies", "parent": "ORG-ACT", "stakeholderGroup": ["customer / developer"], "lastCheckDate": "2026-12-01", "inventedUnits": ["School Facilities Branch", "Hospital Infrastructure Section", "Public Housing Renewal Section"], "isStakeholderOrganisation": true},
+  {"organisationId": "ORG-ICRC", "officialName": "Independent Competition and Regulatory Commission", "shortName": "ICRC", "type": "independent regulator", "parent": "ORG-ACT", "stakeholderGroup": ["regulator"], "lastCheckDate": "2026-12-01", "inventedUnits": ["Pricing Review Branch", "Regulatory Compliance Section"], "isStakeholderOrganisation": true}
 ]

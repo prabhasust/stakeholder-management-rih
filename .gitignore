@@ -238,3 +238,16 @@ build/
 coverage/
 *.log
 .env*
+
+# F-043 scenario engine: run logs, reports and the simulation control token stay local
+.sim-output/
+
+# F-011: hosting description output. The describe step writes outside the repository; this is a second guard.
+.hosting/
+
+# F-004 local TLS certificate and key (never committed)
+.local/
+
+# Folders tests/integration/root-quality-commands.test.ts makes for a moment to prove a command fails. Ignored so other
+# tests that compare `git status` before and after (the supplied-list tests) do not see them while the suite runs in parallel.
+**/__probe/

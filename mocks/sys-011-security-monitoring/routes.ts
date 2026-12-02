@@ -200,7 +200,7 @@ async function receiveEvents(call: Call, runs: MockRunManager): Promise<void> {
     }
   }
 
-  call.state.receive(events as SecurityEvent[], key, call.run.clock.now());
+  call.state.receive(events as SecurityEvent[], key, call.run.time.now());
   // Duplicate mode: the acknowledgement counts each event twice; each is still stored once.
   sendJson(call.response, 202, { accepted: events.length * (fault.duplicate ? 2 : 1) });
   logCall(call, runs, "received", ["events"]);

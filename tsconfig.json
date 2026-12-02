@@ -8,5 +8,7 @@
     "types": ["node", "vitest/globals"],
     "skipLibCheck": true
   },
-  "include": ["apps/**/*.ts", "packages/**/*.ts","services/**/*.ts", "connectors/**/*.ts", "mocks/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts", "data/synthetic/**/*.ts"]
+  // The web app's own tsconfig checks apps/web/vite.config.ts (it is an ES module, the rest here is not).
+  "exclude": ["apps/web/vite.config.ts"],
+  "include": ["apps/**/*.ts", "packages/**/*.ts", "services/**/*.ts", "connectors/**/*.ts", "mocks/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts", "data/synthetic/**/*.ts"]
 }

@@ -1,0 +1,352 @@
+openapi: 3.1.0
+info:
+  title: SRIH Direct-Call Fault Proxy
+  version: 1.0.0
+  description: >-
+    Local, test-only proxy on the route of each direct call from the web app to a Microsoft service mock
+    (SIM-DIR-02, F-043 FR-026 to FR-029). Forwards only to the identity service mock and to the services
+    in the direct-call list setting, which is empty by default (Clarification Q3). Refuses connector
+    targets. Injects error, throttling and slow-reply faults on request. Never fronts a real service and
+    never ships to a client. Refuses to start if any configured target is not a loopback address or names
+    a system in the integration catalogue.
+servers:
+  - url: http://127.0.0.1:3002
+paths:
+  /direct/{service}/{proxiedPath}:
+    parameters:
+      - name: service
+        in: path
+        required: true
+        description: identity, or a service named in the direct-call list setting.
+        schema:
+          type: string
+          pattern: '^[a-z0-9-]{1,64}$'
+      - name: proxiedPath
+        in: path
+        required: true
+        description: >-
+          Remainder of the path, which may contain slashes; passed to the service mock unchanged with the
+          query string.
+        schema:
+          type: string
+          maxLength: 2048
+      - name: x-request-id
+        in: header
+        required: false
+        description: UUID v4; logged. A missing or invalid value is replaced by a new UUID v4, which is also sent on.
+        schema:
+          type: string
+          format: uuid
+      - name: x-scenario-run-id
+        in: header
+        required: false
+        description: >-
+          The scenario run the call belongs to (32 lowercase hex characters). A fault applies only to
+          calls that carry the run identifier of the run that set it. A missing or invalid value means
+          no run: the call passes through with no fault. The header is not forwarded and is logged only
+          as the run identifier (plan decision PD-10).
+        schema:
+          type: string
+          pattern: '^[a-f0-9]{32}$'
+    get:
+      operationId: forwardDirectCallGet
+      summary: Forward a direct call, or apply the fault in force
+      description: >-
+        No proxy credential is needed: this is the web app's own call path. The Authorization header
+        belongs to the service mock and is passed through untouched and never logged. Hop-by-hop headers
+        are removed. Request body limit 1 MB. Only GET and POST are forwarded; any other method gets
+        405 with category method_not_allowed and is logged as refused.
+      security: []
+      responses:
+        default:
+          description: The service mock's reply, unchanged, when no fault is set
+        '403':
+          $ref: '#/components/responses/NotOnList'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/FaultThrottled'
+        '502':
+          $ref: '#/components/responses/UpstreamUnreachable'
+        '503':
+          $ref: '#/components/responses/FaultError'
+    post:
+      operationId: forwardDirectCallPost
+      summary: Same behaviour as GET, for a call with a body
+      security: []
+      responses:
+        default:
+          description: The service mock's reply, unchanged, when no fault is set
+        '403':
+          $ref: '#/components/responses/NotOnList'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/FaultThrottled'
+        '502':
+          $ref: '#/components/responses/UpstreamUnreachable'
+        '503':
+          $ref: '#/components/responses/FaultError'
+  /v1/proxy/fault:
+    put:
+      operationId: setProxyFault
+      summary: Set or clear the proxy fault for one run
+      description: >-
+        Sets or clears the fault for one scenario run. The fault is keyed by run and selected by the
+        x-scenario-run-id header on each direct call, so it changes only the calls of the run that set it
+        and never another run's calls (FR-015; research R12). Each run holds at most one fault; setting a
+        mode replaces the run's earlier one, and mode none clears it. The run's end and a reset clear it.
+        A test with no scenario run chooses its own 32-character run identifier and sends it in both places.
+      security:
+        - SimulationControlToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetProxyFault'
+      responses:
+        '204':
+          description: Fault set or cleared
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/proxy/status:
+    get:
+      operationId: getProxyStatus
+      summary: Faults in force by run, and the services the proxy forwards to (identifiers only)
+      security:
+        - SimulationControlToken: []
+      responses:
+        '200':
+          description: Proxy status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProxyStatus'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/proxy/log:
+    get:
+      operationId: getProxyLog
+      summary: Calls the proxy handled; no token, address or content (FR-028)
+      security:
+        - SimulationControlToken: []
+      parameters:
+        - name: requestIdentifier
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Proxy log, newest last, at most the latest 1000 entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProxyLog'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    SimulationControlToken:
+      type: http
+      scheme: bearer
+      bearerFormat: Mock-only
+      description: >-
+        The MOCK-TOKEN- simulation control token created by the one start command. Missing, malformed or
+        non-mock credential → 401. Any other mock credential → 403.
+  responses:
+    NotOnList:
+      description: The service is not the identity service and not on the direct-call list, or is a connector target
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooLarge:
+      description: Request body over 1 MB
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    FaultThrottled:
+      description: Throttled fault in force (SIM-M365-02); always carries a retry time
+      headers:
+        Retry-After:
+          required: true
+          description: Seconds; 30 (proposal P-03, same as the F-002 throttled mock fault)
+          schema:
+            type: integer
+            const: 30
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    FaultError:
+      description: Error fault in force; "service unavailable" (proposal P-03)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UpstreamUnreachable:
+      description: The service mock on the list is not running
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    BadRequest:
+      description: Input validation failed (unknown property, value out of range, body over 1 KB)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthenticated:
+      description: Credential missing, malformed or not a mock credential
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: A mock credential that is not the simulation control token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Throttled:
+      description: Control rate limit exceeded (100 calls per operation per minute)
+      headers:
+        Retry-After:
+          description: Seconds until another request may be made
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 86400
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Proxy control operation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      required: [category, retryable]
+      additionalProperties: false
+      properties:
+        category:
+          type: string
+          enum: [bad_request, unauthenticated, forbidden, not_on_direct_call_list, method_not_allowed, too_large, throttled, unavailable, upstream_unreachable, internal]
+        retryable:
+          type: boolean
+        retryAfterSeconds:
+          type: integer
+          minimum: 1
+          maximum: 86400
+        reason:
+          type: string
+          maxLength: 64
+          pattern: '^[a-z0-9-]+$'
+    ProxyFaultMode:
+      type: string
+      enum: [none, error, throttled, slow]
+    SetProxyFault:
+      type: object
+      required: [mode, scenarioRunId]
+      additionalProperties: false
+      properties:
+        mode:
+          $ref: '#/components/schemas/ProxyFaultMode'
+        scenarioRunId:
+          type: string
+          pattern: '^[a-f0-9]{32}$'
+    ProxyStatus:
+      type: object
+      required: [faults, services]
+      additionalProperties: false
+      properties:
+        faults:
+          type: array
+          maxItems: 100
+          description: One entry for each run that has a fault in force; a run with none is absent.
+          items:
+            type: object
+            required: [scenarioRunId, mode]
+            additionalProperties: false
+            properties:
+              scenarioRunId:
+                type: string
+                pattern: '^[a-f0-9]{32}$'
+              mode:
+                type: string
+                enum: [error, throttled, slow]
+        services:
+          type: array
+          maxItems: 50
+          description: identity first, then each service on the direct-call list.
+          items:
+            type: string
+            pattern: '^[a-z0-9-]{1,64}$'
+    ProxyLogEntry:
+      type: object
+      required: [requestIdentifier, realTime, service, fault, outcome, status]
+      additionalProperties: false
+      properties:
+        requestIdentifier:
+          type: string
+          format: uuid
+        scenarioRunId:
+          type: string
+          pattern: '^[a-f0-9]{32}$'
+          description: Present when the call carried a valid x-scenario-run-id header.
+        realTime:
+          type: string
+          format: date-time
+        service:
+          type: string
+          pattern: '^[a-z0-9-]{1,64}$'
+        fault:
+          $ref: '#/components/schemas/ProxyFaultMode'
+        outcome:
+          type: string
+          enum: [forwarded, refused, fault-applied, upstream-unreachable]
+        status:
+          type: integer
+          minimum: 100
+          maximum: 599
+      x-data-class: general
+    ProxyLog:
+      type: object
+      required: [entries]
+      additionalProperties: false
+      properties:
+        entries:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/ProxyLogEntry'

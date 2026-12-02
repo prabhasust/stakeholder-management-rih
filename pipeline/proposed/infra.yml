@@ -1,0 +1,31 @@
+# Proposed F-011 workflow: the `infra` job. Install under .github/workflows/infra.yml by a person.
+# It compiles the hosting templates with the pinned Bicep CLI and runs the structural tests.
+# Offline: no sign-in, no secrets, no tenant. It is a separate file because the F-001 workflow's own test
+# (tests/integration/pipeline-security.test.ts) keeps cloud words out of ci.yml.
+name: F-011 infra checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  infra:
+    name: infra
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install the pinned Bicep CLI (the version in infra/tooling.json)
+        run: |
+          version=$(node -p "require('./infra/tooling.json').bicep")
+          curl -sSLo "$RUNNER_TEMP/bicep" "https://github.com/Azure/bicep/releases/download/v${version}/bicep-linux-x64"
+          chmod +x "$RUNNER_TEMP/bicep"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - run: npm ci
+      - run: npm run test:infra

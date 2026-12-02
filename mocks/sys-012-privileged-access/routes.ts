@@ -88,7 +88,7 @@ export function createRouteHandler(dependencies: RouteDependencies): BackendRout
       request,
       response,
       run,
-      clock: clock ?? run.clock,
+      clock: clock ?? run.time,
       state: stateFor(context.runId),
       checks,
       runs,

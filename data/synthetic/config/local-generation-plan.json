@@ -1,0 +1,21 @@
+{
+  "source": "Synthetic Data Specification 1.3, sections 9.1, 9.3 and 9.6, scaled to the Local pack (research R5). The generator reads these counts; the reconciliation never does (ADR-F048-03).",
+  "totals": {"interactions": 150, "links": 500, "commitments": 20, "sourceItems": 128},
+  "storyline": {"A": 18, "B": 20, "C": 12, "D": 10, "background": 90},
+  "interactionType": {"meeting": 60, "email": 53, "call": 15, "briefing": 9, "workshop": 6, "informal": 7},
+  "sentiment": {"positive": 45, "neutral": 75, "negative": 18, "mixed": 12},
+  "sensitivity": {"general": 120, "sensitive": 24, "restricted": 6},
+  "scope": {"network": 128, "retail-facing": 22},
+  "linkRole": {"policy-setter": 175, "customer-developer": 150, "owner": 75, "regulator": 100},
+  "commitmentStatus": {"done": 11, "open": 4, "in-progress": 2, "overdue": 3},
+  "commitmentMadeBy": {"evoenergy": 14, "stakeholder": 6},
+  "sourceItems": {"email": 53, "meeting": 66, "document": 9},
+  "engagerInteractions": [42, 33, 26, 20, 14, 10, 3, 2],
+  "peopleWithNoLink": 5,
+  "heavilyLinkedPeople": 8,
+  "halfYearWindows": [50, 38, 34, 28],
+  "yearEndWindows": [{"fromOffset": -709, "toOffset": -685}, {"fromOffset": -344, "toOffset": -320}],
+  "plants": {"canaries": 40, "injectionTraps": 15, "hardCasesEach": 20, "filterPlantsEach": 4, "filterRestricted": 6, "accessPlants": 20, "writeAttempts": 5},
+  "accessPlantSpread": {"CON-01": 1, "CON-02": 3, "CON-03": 2, "CON-04": 1, "CON-05": 3, "CON-06": 1, "CON-07": 1, "CON-08": 4, "CON-09": 1, "CON-10": 1, "CON-11": 1, "CON-12": 1},
+  "filterPlantConnectors": ["CON-23", "CON-24", "CON-26"]
+}

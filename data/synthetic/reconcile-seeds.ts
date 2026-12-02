@@ -1,19 +1,20 @@
-// Catalogue and seed reconciliation for FR-008 and FR-014, and the SYS-010 check of FR-033 (SYN-CHK-15, SYN-CHK-16).
+// Catalogue and seed reconciliation for FR-008, FR-014 and F-048 FR-007: a seed holds the items routed to it.
 import { readFileSync } from "node:fs";
-import { canonicalJson } from "./canonical-json";
-import { createSys010Items, reconcileSeedWithPack } from "./derive-seeds";
-import type { MockSeed } from "./seed-access";
-import type { PackItem, SyntheticDataPack } from "./types";
+import { isFaultFixture } from "./derive-seeds";
 
-type PackForReconciliation = Pick<SyntheticDataPack, "packId" | "packVersion" | "items">;
+interface PackSummary {
+  packId: string;
+  packVersion: string;
+  items: Array<{ itemId: string; seedTargets: string[] }>;
+}
 
-/**
- * The SYS-010 seed holds the audit events and document labels, not the generic pack items, so it is checked
- * against that item set. The set is rebuilt and put into canonical key order, as the seed file is written.
- */
-function isSys010SeedReconciled(pack: PackForReconciliation, seed: MockSeed): boolean {
-  const expectedItems = JSON.parse(canonicalJson(createSys010Items(pack.items))) as PackItem[];
-  return reconcileSeedWithPack({ packId: pack.packId, packVersion: pack.packVersion, items: expectedItems }, seed);
+interface SeedFile {
+  seedName?: string;
+  packId?: string;
+  packVersion?: string;
+  targetSysId?: string;
+  targetConId?: string;
+  records?: Array<{ itemId?: string; mockSeedForm?: Record<string, unknown> }>;
 }
 
 /** Reads catalogue system and connector identifiers from the repository catalogue. */
@@ -27,9 +28,9 @@ export function reconcileCatalogueSeeds(cataloguePath: string, seedPaths: readon
   const catalogueTargets = [...catalogue.matchAll(/^\s+- id: (SYS-[0-9]+)[\s\S]*?^\s+connector: "(CON-[0-9]+)"/gm)]
     .map((match) => ({ systemId: match[1], connectorId: match[2] }))
     .filter((target) => target.systemId !== "SYS-011" && target.systemId !== "SYS-012");
-  let pack: PackForReconciliation | undefined;
+  let pack: PackSummary | undefined;
   try {
-    pack = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as PackForReconciliation;
+    pack = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as PackSummary;
   } catch {
     pack = undefined;
   }
@@ -49,14 +50,7 @@ export function reconcileCatalogueSeeds(cataloguePath: string, seedPaths: readon
       continue;
     }
     try {
-      const seed = JSON.parse(readFileSync(seedPath, "utf8")) as {
-        seedName?: string;
-        packId?: string;
-        packVersion?: string;
-        targetSysId?: string;
-        targetConId?: string;
-        records?: Array<{ itemId?: string }>;
-      };
+      const seed = JSON.parse(readFileSync(seedPath, "utf8")) as SeedFile;
       if (!pack) {
         mismatchedTargets.push(seedName);
         continue;
@@ -64,17 +58,8 @@ export function reconcileCatalogueSeeds(cataloguePath: string, seedPaths: readon
       if (seed.seedName !== seedName.toLowerCase()) mismatchedTargets.push(seedName);
       if (seed.packId !== pack.packId || seed.packVersion !== pack.packVersion) mismatchedTargets.push(seedName);
       if (seed.targetSysId !== target.systemId || seed.targetConId !== target.connectorId) mismatchedTargets.push(seedName);
-      if (target.systemId === "SYS-010") {
-        if (!isSys010SeedReconciled(pack, seed as MockSeed)) mismatchedTargets.push(seedName);
-        continue;
-      }
-      if (!Array.isArray(seed.records) || seed.records.length !== pack.items.length) mismatchedTargets.push(seedName);
-      if (Array.isArray(seed.records)) {
-        const packIds = new Set(pack.items.map((item) => item.itemId));
-        if (seed.records.some((record) => !record || typeof record.itemId !== "string" || !packIds.has(record.itemId))) {
-          mismatchedTargets.push(seedName);
-        }
-      }
+      // A seed holds exactly the items routed to its target; flow runs are routed to SYS-007 (F-012).
+      if (!Array.isArray(seed.records) || !hasExactlyTheRoutedItems(seed, pack)) mismatchedTargets.push(seedName);
     } catch {
       mismatchedTargets.push(seedName);
     }
@@ -85,4 +70,14 @@ export function reconcileCatalogueSeeds(cataloguePath: string, seedPaths: readon
     seededTargets: seedNames,
     mismatchedTargets: [...new Set(mismatchedTargets)],
   };
+}
+
+/** Fault fixtures are listed, so they stay out of the comparison (FR-006). */
+function hasExactlyTheRoutedItems(seed: SeedFile, pack: PackSummary): boolean {
+  const routed = pack.items.filter((item) => item.seedTargets.includes(seed.targetSysId ?? "")).map((item) => item.itemId).sort();
+  const found = (seed.records ?? [])
+    .filter((record) => !isFaultFixture({ mockSeedForm: record.mockSeedForm ?? {} }))
+    .map((record) => record.itemId ?? "")
+    .sort();
+  return routed.length === found.length && routed.every((itemId, index) => itemId === found[index]);
 }

@@ -1,0 +1,14 @@
+scenario: A proxy fault is set, then cleared
+mode: step
+steps:
+  - id: throttle-proxy
+    at: Mon 09:00
+    event: fault.set
+    system: direct-call-proxy
+    fault: throttled
+  - id: clear-proxy
+    at: Mon 09:10
+    event: fault.set
+    action: clear
+    system: direct-call-proxy
+trace: [FR-007, FR-026]

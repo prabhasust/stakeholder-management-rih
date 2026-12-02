@@ -4,11 +4,14 @@ import type { FaultMode } from "./fault-modes";
 import { isFaultMode } from "./fault-modes";
 import { findFixedPersona, issueMockCredential, type MockCredential } from "./persona";
 import { isMockCredentialAccepted } from "./persona";
-import { createMockRunStatus, type MockRunStatus } from "./status";
+import { createMockRunStatus, type MockRunState, type MockRunStatus } from "./status";
 import { loadMockSeed, type MockSeed } from "./seed-loader";
-import { MockRequestLog, type MockRequestLogEntry } from "./request-log";
+import { MockRequestLog, type MockRequestLogEntry, type RequestOrigin } from "./request-log";
+import { SimulatedClock, type ClockSetResult } from "./simulated-clock";
+import { EngineIntakeRegistry, sharedIntakeRegistry } from "./engine-intake-registry";
+import type { EngineEventReceipt } from "./engine-event";
 
-export type MockRunState = "created" | "ready" | "fault-active" | "reset" | "failed" | "ended";
+export type { MockRunState } from "./status";
 
 export interface MockRun {
   runId: string;
@@ -18,8 +21,12 @@ export interface MockRun {
   state: MockRunState;
   credential: MockCredential;
   seed: MockSeed;
-  /** The time source for everything this run's mocks stamp or expire (SIM-RT-08). */
-  clock: RunClock;
+  /** Simulated time of this run only (F-043 FR-005); a reset clears it. */
+  clock: SimulatedClock;
+  /** Engine-played items, shown by pack identifier only (F-043 FR-016); a reset empties it. */
+  engineReceipts: EngineEventReceipt[];
+  /** The time source for everything this run's mocks stamp or expire (SIM-RT-08, F-008). */
+  time: RunClock;
 }
 
 /** What a run needs from a clock. The security-domain `Clock` port fits it, so a test can pass a fake one. */
@@ -37,16 +44,51 @@ export function isSeedlessBackend(value: string): value is SeedlessBackend {
   return (SEEDLESS_BACKENDS as readonly string[]).includes(value);
 }
 
+/** The system a mock run stands for: `sys-002` is SYS-002, the test-only target is its own system. */
+export function systemIdForSeed(seedName: string): string {
+  const match = /^sys-(\d{3})$/.exec(seedName);
+  if (match) return `SYS-${match[1]}`;
+  return seedName === "sim-test-only-target" ? "test-only-target" : seedName;
+}
+
+/** The fixed run every mock that asks for one starts with (FR-022). */
+export const DEFAULT_RUN_ID = "default";
+
+export interface MockRunManagerOptions {
+  /** When set, a run named `default` exists as soon as the manager is made. */
+  defaultRun?: { personaId: string; seedName: string };
+  /** Where engine events are handed on; defaults to the process-wide registry. */
+  intakeRegistry?: EngineIntakeRegistry;
+  /** F-008: the time every run stamps and expires with; the real clock when not given. */
+  time?: RunClock;
+}
+
+export type ResetListener = (runId: string) => void;
+
 /** Holds all mock state only in memory and isolates runs. */
 export class MockRunManager {
   private readonly runs = new Map<string, MockRun>();
   private readonly requestLog = new MockRequestLog();
+  private readonly resetListeners: ResetListener[] = [];
 
-  /** Every run takes its time from `clock`; the default is the real clock. */
-  public constructor(
-    private readonly maxRuns = 100,
-    private readonly clock: RunClock = systemClock,
-  ) {}
+  public readonly intakeRegistry: EngineIntakeRegistry;
+  private readonly time: RunClock;
+
+  /** The second argument is either the intake registry (F-043 callers) or an options object (F-004 callers). */
+  public constructor(private readonly maxRuns = 100, registryOrOptions: EngineIntakeRegistry | MockRunManagerOptions = {}) {
+    const options: MockRunManagerOptions = registryOrOptions instanceof EngineIntakeRegistry ? {} : registryOrOptions;
+    this.time = options.time ?? systemClock;
+    this.intakeRegistry =
+      registryOrOptions instanceof EngineIntakeRegistry ? registryOrOptions : (options.intakeRegistry ?? sharedIntakeRegistry);
+    if (options.defaultRun) {
+      this.createRun(DEFAULT_RUN_ID, options.defaultRun.personaId, options.defaultRun.seedName);
+    }
+  }
+
+  /** Lets a mock rebuild its own state (keys, sessions) when a run goes back to its seed (SIM-MCK-06). */
+  public onReset(listener: ResetListener): void {
+    this.resetListeners.push(listener);
+  }
 
   /** Returns one in-memory run for payload-free control operations. */
   public getRun(runId: string): MockRun | undefined {
@@ -62,11 +104,29 @@ export class MockRunManager {
       run.personaId,
       run.runId,
       run.credential,
-      run.clock.now().getTime(),
+      run.time.now().getTime(),
     );
   }
 
+  public runCount(): number {
+    return this.runs.size;
+  }
+
+  /** The ids of every live run, oldest first. */
+  public runIds(): string[] {
+    return [...this.runs.keys()];
+  }
+
+  /** True for a MOCK-TOKEN- credential issued to any live run; tells a wrong-run credential (403) from an unknown one (401). */
+  public isCredentialIssued(credential: string): boolean {
+    return [...this.runs.values()].some((run) => run.credential.credential === credential);
+  }
+
   public create(personaId: string, seedName: string): MockRun {
+    return this.createRun(randomUUID().replaceAll("-", ""), personaId, seedName);
+  }
+
+  private createRun(runId: string, personaId: string, seedName: string): MockRun {
     if (!findFixedPersona(personaId)) {
       throw new Error("Unknown synthetic persona");
     }
@@ -75,7 +135,7 @@ export class MockRunManager {
     }
     const seed = loadMockSeed(seedName);
     if (!seed.records) throw new Error("Synthetic seed records are invalid");
-    return this.addRun(personaId, seedName, seed);
+    return this.addRun(runId, personaId, seedName, seed);
   }
 
   /** A run for a backend that has no seed: it starts empty and fills only from what the hub sends it (FR-034). */
@@ -85,24 +145,28 @@ export class MockRunManager {
     }
     if (!isSeedlessBackend(backend)) throw new Error("This backend has a seed; use create");
     const seedName = `seedless-${backend}`;
-    return this.addRun(personaId, seedName, { seedName, records: [] });
+    return this.addRun(randomUUID().replaceAll("-", ""), personaId, seedName, { seedName, records: [] });
   }
 
-  private addRun(personaId: string, seedName: string, seed: MockSeed): MockRun {
+  private addRun(runId: string, personaId: string, seedName: string, seed: MockSeed): MockRun {
     if (this.runs.size >= this.maxRuns) {
-      const oldestRunId = this.runs.keys().next().value as string | undefined;
-      if (oldestRunId) this.end(oldestRunId);
+      // The default run is never the one dropped to make room.
+      const oldestRunId = [...this.runs.keys()].find((id) => id !== DEFAULT_RUN_ID);
+      // Only the default run is left: refuse rather than go over the limit.
+      if (!oldestRunId) throw new Error(`The run limit of ${this.maxRuns} is reached and only the default run is held.`);
+      this.end(oldestRunId);
     }
-    const runId = randomUUID().replaceAll("-", "");
     const run: MockRun = {
       runId,
       personaId,
       seedName,
       faultMode: "none",
       state: "ready",
-      credential: issueMockCredential(personaId, runId, this.clock.now().getTime()),
+      credential: issueMockCredential(personaId, runId, this.time.now().getTime()),
       seed,
-      clock: this.clock,
+      time: this.time,
+      clock: new SimulatedClock(),
+      engineReceipts: [],
     };
     this.runs.set(runId, run);
     return run;
@@ -114,7 +178,25 @@ export class MockRunManager {
     if (run.state !== "ready" && run.state !== "fault-active" && run.state !== "reset") return false;
     run.faultMode = "none";
     run.state = "ready";
+    run.clock.clear();
+    run.engineReceipts = [];
+    this.intakeRegistry.clearRun(runId);
+    run.seed = loadMockSeed(run.seedName);
+    for (const listener of this.resetListeners) listener(runId);
     return true;
+  }
+
+  /** Sets this run's simulated clock; undefined when the run does not exist. */
+  public setClock(runId: string, simulatedTime: string, rate: number): ClockSetResult | undefined {
+    return this.runs.get(runId)?.clock.set(simulatedTime, rate);
+  }
+
+  public recordEngineReceipt(runId: string, receipt: EngineEventReceipt): void {
+    this.runs.get(runId)?.engineReceipts.push(receipt);
+  }
+
+  public listEngineReceipts(runId: string): EngineEventReceipt[] {
+    return [...(this.runs.get(runId)?.engineReceipts ?? [])];
   }
 
   public setFault(runId: string, personaId: string, faultMode?: FaultMode): boolean;
@@ -137,6 +219,7 @@ export class MockRunManager {
       runId: run.runId,
       state: run.state,
       faultMode: run.faultMode,
+      simulatedClock: run.clock.read(),
       requestLog: this.requestLog.read(runId),
     });
   }
@@ -144,16 +227,17 @@ export class MockRunManager {
   /** Records received request metadata without payload values or credentials. */
   public recordRequest(
     runId: string,
-    entry: Omit<MockRequestLogEntry, "runId">,
+    entry: Omit<MockRequestLogEntry, "runId" | "origin"> & { origin?: RequestOrigin },
   ): void {
     if (!this.runs.has(runId)) return;
-    this.requestLog.record({ ...entry, runId });
+    this.requestLog.record({ ...entry, origin: entry.origin ?? "control", runId });
   }
 
   public end(runId: string): boolean {
     const run = this.runs.get(runId);
     if (!run) return false;
     run.state = "ended";
+    this.intakeRegistry.clearRun(runId);
     this.requestLog.destroy(runId);
     this.runs.delete(runId);
     return true;

@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { checkRepositoryLayout } from "./check-repository-layout";
 
 const requiredPlaceholders = [
-  "apps/web/index.ts",
+  "apps/web/index.html", // replaced the F-001 placeholder apps/web/index.ts (F-004, T070)
   "services/bff/index.ts",
   "services/background/index.ts",
   "connectors/index.ts",

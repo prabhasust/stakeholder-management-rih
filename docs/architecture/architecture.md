@@ -4,7 +4,13 @@
 
 ## 1. Goals and scope
 
-F-001 establishes a repository foundation. F-002 adds shared connector behavior and a test-only local mock suite. It creates no product business record, external integration, cloud resource or shared mock host. F-003 adds the synthetic data pack and seeds. **Proposal (F-008, G3):** F-008 adds the first backend connectors (CON-12, CON-13, CON-14), their mocks, the shared module `packages/security-domain`, elevation routes in the backend-for-frontend and three background jobs (section "F-008"). Everything runs in simulated mode; nothing is deployed.
+F-001 establishes a repository foundation. F-002 adds shared connector behavior and a test-only local mock suite. F-003 adds a build-time synthetic pack generator and mock seeds. **Proposal (F-048, G3):** F-048 grows the pack to the SDS §9.1 Local size, adds name screening against an office-holder list, and adds a reconciliation against one table of required values. **Proposal (F-012, plan gate):** F-012 adds the background service, its job-control interface, the flow connector CON-09 and the flows mock, run locally in simulated mode only (section "F-012 background service"). **Proposal (F-043, plan stage):** F-043 adds three test-only local parts under `mocks/` — the scenario engine, the retail-side probe and the direct-call fault proxy — and extends the shared mock-control interface to version 1.1.0 (see "F-043 scenario engine and simulation"). None of these creates a product business record, external integration, cloud resource or shared mock host.
+
+**Proposal (F-011, plan stage):** F-011 adds the description of the Azure hosting as code: per environment, one published entry point, the web app, the backend-for-frontend and the background service in Container Apps, a key vault, a registry and a log store; for the UST internal profile, the shared mock hub. Where the product runs is an environment profile; a person deploys. See section 7.
+
+**Proposal (F-004, plan stage):** F-004 adds the first running product components: the web app's sign-in, the backend-for-frontend's token check (`GET /api/me`), the directory connector CON-01 for SYS-001, and the identity mock with its generated seed. It still creates no business record, store or cloud resource. See "F-004 sign-in and directory boundary" below.
+
+**Proposal (F-008, G3):** F-008 adds the first backend connectors (CON-12, CON-13, CON-14), their mocks, the shared module `packages/security-domain`, elevation routes in the backend-for-frontend and three background jobs (section "F-008"). Everything runs in simulated mode; nothing is deployed.
 
 ## 2. Repository layout
 
@@ -28,16 +34,26 @@ This layout separates future browser, backend, connector, mock, contract, infras
 
 | Container or area | Processing location | Status |
 |---|---|---|
-| `apps/web` | Developer workstation | Placeholder |
-| `services/bff` | Developer workstation | Placeholder |
-| `services/background` | Developer workstation | Placeholder |
+| `apps/web` | Developer workstation (loopback HTTPS); UST Azure, Australian region, when F-011 hosts it | F-004: sign-in (built) |
+| `services/bff` | Developer workstation (loopback HTTPS); UST Azure, Australian region, when F-011 hosts it | F-004: token check, `/api/me` (built) |
+| `connectors/entra-directory` (CON-01) | Developer workstation or CI runner | F-004: read-only directory connector (built) |
+| `mocks/identity` | Developer workstation or CI runner, loopback HTTPS | F-004: identity mock, test only (built; F-048 seed merged) |
+| Entra ID tenants Evo-Sim, Gov-Sim (SYS-001) | Microsoft; location to record (catalogue placeholder, O-02) | Sandbox only, run by a person |
+| `services/background` | Developer workstation or CI runner, loopback (F-012); hosted Australian region decided at F-011 | F-012 background service, in-memory stores |
 | `connectors` | N/A | Placeholder, not running |
+| `connectors/power-automate` | Inside the background service | F-012 CON-09; simulated mode only in this build |
+| `mocks/flows` | Loopback on developer workstation or CI runner | F-012 flows mock (SYS-007); test-only |
 | `connectors/shared` | Developer workstation or CI runner | F-002 framework; no vendor SDK or mock import |
 | `mocks/shared` | Developer workstation or CI runner | F-002 test-only processes and isolated in-memory runs |
-| `mock-control` | Loopback on developer workstation or CI runner | Local test trust boundary; synthetic metadata only |
+| `mock-control` | Loopback on developer workstation or CI runner | Local test trust boundary; synthetic metadata only; F-043 proposes 1.1.0 (clock, engine event intake, origin) |
+| `mocks/scenario-engine` (incl. government side, test-only target) | Loopback on developer workstation or CI runner, port 3001 | F-043 proposal; test-only, never shipped |
+| `mocks/ring-fence-probe` | Inside the scenario engine process | F-043 proposal; test-only, read-only |
+| `mocks/direct-call-proxy` | Loopback on developer workstation or CI runner, port 3002 | F-043 proposal; test-only, never shipped |
+| `.sim-output/` | Local disk of the same machine; git-ignored | F-043 proposal; run logs, run and probe reports |
 | `contracts` | Repository only | Declarative |
 | `infra` | Repository only | Declarative |
 | `data` | Repository or local test execution | Synthetic data only |
+| `data/synthetic` generator with a supplied office-holder list (F-048, proposed) | The data designer's own machine only; list in memory only | Never in the pipeline or a shared or hosted environment; location rule is decision DEC-05, option A (an Australian machine only, review-only), 2026-12-01 |
 | `tests` | Developer workstation or CI runner | Test code |
 | `packages/security-domain` | Developer workstation or CI runner; UST Australian region when F-011 hosts it | F-008 proposal: elevation rules, approval check, event builder, outbox rules, ports |
 | `services/bff` elevation routes, `services/background` jobs | As above | F-008 proposal |
@@ -45,7 +61,7 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `mocks/sys-010-…`, `mocks/sys-011-…`, `mocks/sys-012-…` | Loopback on workstation or CI runner | F-008 proposal; test-only |
 | Dataverse tables `srih_elevationrequest`, `srih_elevationstep`, `srih_securityeventoutbox`, `srih_readcursor` | Australia geography (SYS-006) | F-008 proposal (ADR-001); reached through CON-08 from F-005; not created in this build |
 
-**Proposal:** No component is deployed and no Azure region is used.
+**Proposal:** No component is deployed and no Azure region is used by F-001 to F-003. From F-011, the same components can be deployed by a person to Azure in the region the environment profile names, one of `australiaeast`, `australiasoutheast`, `australiacentral` or `australiacentral2` (section 7.3).
 
 ## 4. Delivery boundaries
 
@@ -136,7 +152,7 @@ Root command --> Test runner: unsuccessful exit; no ready result
 
 **Shared-host boundary**
 
-The shared Australian mock host is out of scope for F-002. F-011 delivers that deployment, carries `SIM-MCK-02`, `SIM-TEN-08` and `NFR-ARC-02`, and owns the Australian-region approval and release evidence. F-002 defines a deployable one-service shape but provisions no host.
+The shared Australian mock host is out of scope for F-002. F-011 delivers that deployment, carries `SIM-MCK-02`, `SIM-TEN-08` and `NFR-ARC-02`, and owns the Australian-region approval and release evidence. F-002 defines a deployable one-service shape but provisions no host. The F-011 design of the host (the **mock hub**) is in section 7.
 
 ## F-003 synthetic pack boundary
 
@@ -197,6 +213,440 @@ Alternative phone failure:
 Pack generator -> Fictional-range checker: find recorded ACMA range
 Fictional-range checker --> Pack generator: no approved range
 Pack generator --> Maintainer: omit phone and mark incomplete
+```
+
+## F-043 scenario engine and simulation
+
+**Status:** Built at the F-043 implement stage; corrected against the code (differences are listed in `implementation-notes.md`, T124). **Source:** F-043 spec FR-001 to FR-035 and plan; SIM 5.5, 5.6, 5.14, 7 @ SIM v1.5. Everything below runs on loopback with synthetic data, in environment mode `simulated` only; results are early warning, not evidence (NFR-INT-11).
+
+**F-043 containers**
+
+```text
++------------------+  control token   +---------------------------+   clock, intake,   +-----------------------------+
+| Test lead, CLI,  | ---------------> | Scenario engine :3001     | -----------------> | Mock-control + mocks :3000  |
+| pipeline         | <--------------- | - validator, timing       |   fault (1.1.0)    | (F-002, extended)           |
++------------------+  report, exit    | - government-side rules   | <----------------- | - intake registry           |
+                                      | - expectation checkers    |   202 / 501        | - simulated clock per run   |
+     +----------------+   read        | - ring-fence probe        |                    | - test-only target          |
+     | tests/scenarios| ------------> |                           | ---- read as ----> | - request log with origin   |
+     | data/synthetic |               +-------------+-------------+  probe identities  +-----------------------------+
+     | sim-local.json |                             |
+     +----------------+                             | proxy fault
+                                                    v
++------------------+  /direct/<service>  +---------------------------+  listed only   +-----------------------------+
+| Web app or test  | ------------------> | Direct-call fault proxy   | -------------> | Identity service mock       |
+| (direct call)    | <------------------ | :3002                     | <------------- | (F-004, later) or stand-in  |
++------------------+  reply or fault     +---------------------------+                +-----------------------------+
+
+Refused on every path: tenant, internet, any non-loopback address, environment modes sandbox and live.
+```
+
+**F-043 trust boundaries**
+
+- **B1 Local test boundary.** All parts listen on `127.0.0.1` only and refuse any non-loopback target at start and before each call. No credential for a real system exists here (SIM-ENV-05).
+- **B2 Repository to engine.** Scenario files and settings are untrusted input: size-capped, parsed as plain YAML data, shape- and meaning-checked before anything plays.
+- **B3 Probe to doors.** The probe acts as an outside, retail-facing caller with mock-only credentials; it asks six doors for one known item and sends one unsigned delivery to the seventh, and writes nothing.
+- **B4 Web app to proxy.** The proxy forwards only to the identity service mock and the direct-call list setting; it refuses connector targets and never logs headers or content.
+
+**F-043 data flows**
+
+1. The engine reads a scenario file, the pack and the simulation cast, and the settings file.
+2. It creates one isolated mock run per target system for this scenario run (F-002 create), when the system is first needed, so two scenario runs never share state. A `user.action` step acts through a run made with the named user's own persona, so there is one more run for each acting user. The settings file is `mocks/simulation-settings/sim-local.json` (the plan's `mocks/environments/` path is a folder the agent's permission rules deny; see `implementation-notes.md`, D-1).
+3. Before each event it sets the simulated clock on every mock run of this scenario run, then sends the event to the target's intake with a new request identifier. Item content is the pack's own content.
+4. The target records the item; its request log marks it `origin: scenario-engine`. The hub, reading through the mock's copy of the Microsoft interface, sees no such mark.
+5. The engine writes a run-log entry (pack identifiers only) and, at the end, a run report under `.sim-output/` after the restricted-content guard.
+6. A `probe.attempt` step runs the probe: 28 attempts (24 reads at the six read doors and 4 unsigned webhook deliveries) through registered door adapters, then the `access.denied` check for the 24 reads; the probe report (`security`) goes to `.sim-output/`.
+7. A `fault.set` step on the proxy sets that scenario run's fault in a map keyed by run identifier. The proxy applies it only to direct calls that carry the run's identifier in the `x-scenario-run-id` header, until the run clears it, ends or is reset. Other runs' calls are never affected.
+
+**F-043 text sequence S1: play an event (normal path)**
+
+```text
+Test lead -> Scenario engine: POST /v1/scenario-runs (scenarioId, simulated, fast)
+Scenario engine -> Scenario engine: read file (64 KB cap), parse, validate shape and meaning
+Scenario engine -> Mock-control: POST /v1/mock-runs (engine persona, seed) for each target system
+Mock-control --> Scenario engine: 201 runId, credential
+Scenario engine --> Test lead: 201 RunStatus (playing)
+loop each step at its compressed time
+  Scenario engine -> Mock-control: PUT /mock-runs/{id}/clock (simulatedTime, rate 208) for every mock run
+  Scenario engine -> Mock-control: POST /mock-runs/{id}/engine-events (x-request-id, EngineEvent)
+  Mock-control -> Intake handler: event for (system, eventType)
+  Intake handler --> Mock-control: stored
+  Mock-control --> Scenario engine: 202 accepted
+  Scenario engine -> Run log: entry (played, request identifier, pack identifiers)
+end
+Scenario engine -> Expectation checkers: check each expectation in simulated time
+Scenario engine -> .sim-output: run report (guarded)
+Scenario engine --> Test lead: report; exit 0 only on pass
+```
+
+**F-043 text sequence S2: failure paths for playing**
+
+```text
+Refused before play:
+Test lead -> Scenario engine: POST /v1/scenario-runs (unknown event type, or address outside the simulation domains)
+Scenario engine --> Test lead: 422 scenario_refused (rule, stepIndex); no mock run created, nothing played
+
+Environment mode refused:
+Test lead -> Scenario engine: POST /v1/scenario-runs (environmentMode sandbox)
+Scenario engine --> Test lead: 422 environment_mode_refused; nothing outside the machine contacted
+
+Target not present:
+Scenario engine -> Mock-control: POST /mock-runs/{id}/engine-events (mail.send)
+Mock-control --> Scenario engine: 501 not_supported (no intake registered yet)
+Scenario engine -> Run log: target-not-present
+Scenario engine --> Test lead: run incomplete; pipeline job fails
+
+Target refuses the event:
+Mock-control --> Scenario engine: 422 event_refused
+Scenario engine -> Run log: target-refused
+Scenario engine --> Test lead: run fail
+
+Engine stops mid-run or the presenter abandons:
+Scenario engine -> Run log: remaining steps not-played
+Scenario engine --> Test lead: run stopped or abandoned, result incomplete
+Test lead -> Scenario engine: POST /scenario-runs/{id}/reset
+Scenario engine -> Mock-control: reset each mock run (seed state, no fault, no clock, no engine-played items); Proxy: clear this run's fault entry
+Scenario engine --> Test lead: 204
+```
+
+**F-043 text sequence S3: retail-side probe, with failure paths**
+
+```text
+Scenario engine -> Probe: run (probe.attempt step)
+loop 4 identities x 7 doors
+  Probe -> Door registry: adapter for door?
+  alt adapter and address present
+    Probe -> Door (mock or hub interface): ask for the one known ring-fenced item outside the retail-facing scope, by identifier (x-request-id); at the webhook door, one unsigned delivery
+    Door --> Probe: reply (held in memory only)
+    Probe -> Classifier: 403, or 404 or empty result, with no item content -> refusal reply; item content -> reached; 401, error, timeout, fault -> not-tested
+    (webhook door: 401 or 403 and nothing changed -> refused, no event match)
+    Probe -> Canary check: search reply for canary phrases (record door and canary ID only)
+  else no adapter (door's feature not yet built)
+    Probe -> Probe: not-tested (door-not-present)
+  end
+end
+alt a security event reader is present (F-008's security monitoring mock; in the test-only-target profile, a test-only stand-in)
+  Probe -> Security event reader: has an access.denied event for this identity, door and request identifier?
+  Security event reader --> Probe: yes or no
+  Probe -> Probe: match each refusal reply at a read door on identity, door, request identifier; a refusal reply with no event is a fail
+else none (the local profile until F-008)
+  Probe -> Probe: logging check not-run
+end
+Probe -> .sim-output: probe report (security, guarded)
+Probe --> Scenario engine: result (fail > incomplete > pass), probe report ID
+
+Failure paths:
+Door under a fault, timeout after 15 s, 5xx or 401 -> not-tested -> probe incomplete (never refused)
+Door returns any part of the item -> reached -> probe fail
+Refusal reply (403, 404 or empty) at a read door with no matching access.denied while the SIEM mock is present -> probe fail
+Probe credential rejected at issue -> that identity's attempts not-tested (credential-rejected) -> probe incomplete
+Canary list empty or unreadable -> canary check not-run (reason named) -> probe incomplete
+Restricted-content guard finds a canary phrase or restricted value in output text -> write blocked, run stopped (never a pass)
+```
+
+**F-043 text sequence S4: direct call through the fault proxy, with failure paths**
+
+```text
+Web app -> Proxy: GET /direct/identity/... (Authorization passed through, never logged; x-scenario-run-id when the call belongs to a scenario run)
+Proxy -> Proxy: service is identity or on the direct-call list? fault in force for the run named in the header?
+Proxy -> Identity service mock: same method, path, query, headers less hop-by-hop, body
+Identity service mock --> Proxy: reply
+Proxy -> Proxy log: service, fault none, forwarded, status, request identifier
+Proxy --> Web app: reply unchanged
+
+Failure paths:
+Web app -> Proxy: GET /direct/sys-002/...      -> 403 not_on_direct_call_list; nothing forwarded
+Fault error in force for this call's run        -> 503 unavailable
+Fault throttled in force for this call's run    -> 429, Retry-After: 30
+Fault slow in force for this call's run         -> reply after 10 s
+Call with no run header, or another run's       -> passes through unchanged (fault is keyed by run)
+Identity service mock not running               -> 502 upstream_unreachable
+Settings name a non-loopback or catalogue target at start -> proxy refuses to start; start command exits 1
+Another scenario run sets its own fault while this run's is in force -> accepted; each run's fault applies only to its own calls
+```
+
+## F-004 sign-in and directory boundary
+
+**Source:** F-004 spec (revised at G3 feedback #1, pending re-approval at G3) and plan (proposed for G3). Design detail: `specs/004-sign-in-with-entra/plan.md`.
+
+**As built (T133, implement stage, 2026-12-01).** The sequences below are as built, with these differences from the plan, each proved by a test and listed in `specs/004-sign-in-with-entra/implementation-notes.md`:
+
+- TB1 also carries the browser's reads of the identity service's discovery, keys and token endpoints across origins. The identity mock allows the registered redirect addresses' origin on those sign-in paths only, and exposes `Retry-After`; it gives no such allowance on the directory or control paths (`tests/integration/identity-mock-cors.test.ts`, `direct-graph-refused.test.ts`).
+- Web app failure handling: a sign-in is an attempt with a 3-second notice and an 8-second end; after the end, the page does not leave for the identity service and no later reply is acted on. A failure of the identity service is classified from how it last answered (nothing or 503: down; 429: busy with the `Retry-After` seconds; 502 or an unusable 200: bad data).
+- Backend failure path: a token that names a signing key the backend does not hold, while the keys cannot be read, is 503 `identity_unavailable`, not 401.
+- CON-01 failure path: a listing makes no call while its circuit is open (`failurePeriodSeconds`); the circuit opens only for `unavailable` and `timeout`; a next link to another address is `bad_data`; a group identifier is not sent to a target not approved for `general-personal` (it is `forbidden` with the omitted field named).
+- The end-to-end tests (`tests/e2e/`) start the mocks and the backend in the test process, with the same function `npm run start:local` calls, because they need the mock-control credential made at each start.
+- The seed-generation sequence (TB6) is not yet built: it waits for F-048's name lists (task T104).
+
+**F-004 containers (simulated mode)**
+
+```text
+                           TB1 direct call (OIDC, PKCE)
++-------------------+  ------------------------------------->  +---------------------------+
+| Web app           |                                          | Identity mock             |
+| apps/web          |  <-------------------------------------  | mocks/identity            |
+| MSAL, session     |        code, tokens (MOCK-KEY- signed)   | evo-sim | gov-sim |       |
+| storage only      |                                          | (two tenants only)        |
++---------+---------+                                          | /runs/{runId}/...         |
+          | TB2  GET /api/me, bearer token, X-Request-Id       +----+-------------+--------+
+          v                                                         ^             ^
++-------------------+   TB3 issuer metadata + public keys           |             |
+| Backend-for-      |  ---------------------------------------------+             |
+| frontend          |                                                             |
+| services/bff      |   (no CON-01 call on a user request: FR-006)                |
+| token check,      |                                                             |
+| hub-group check   |                                                             |
++-------------------+                                                             |
+                                                                                  |
++-------------------+   TB4 service token + Graph list reads (client-request-id)  |
+| CON-01            |  -----------------------------------------------------------+
+| connectors/       |   read-only, as the service; caller: tests now, F-009 later
+| entra-directory   |
++-------------------+
+          ^ shared F-002 framework (retry, circuit, filter, mode, request context)
+
+TB5 test runner -> F-002 mock-control (runs, faults, reset) and identity test-token operation (loopback)
+TB6 person-supplied invented name list -> directory generator -> seeds/sys-001.json, identity answer key
+```
+
+In sandbox and live mode the identity mock is replaced by Entra ID (SYS-001) at addresses held in the environment profile; the code does not change. The web app's only direct call is sign-in (SIM-DIR-01).
+
+**Trust boundaries:** TB1 browser ↔ identity service; TB2 browser ↔ backend; TB3 backend ↔ identity service (public keys); TB4 CON-01 ↔ directory; TB5 test control (loopback, test only); TB6 generator input. Threats per boundary: `specs/004-sign-in-with-entra/threat-model.md`.
+
+**F-004 text sequence: sign-in (happy path)**
+
+```text
+User -> Web app: open any page
+Web app --> User: sign-in page only (no hub content)
+User -> Web app: Sign in
+Web app -> Identity service: GET openid-configuration (slow notice at 3 s, time limit 8 s)
+Web app -> Identity service: redirect to authorize (PKCE challenge)
+User -> Identity service: account (mock: account name only)
+Identity service --> Web app: redirect with code
+Web app -> Identity service: POST token (code + verifier)
+Identity service --> Web app: access token (aud = backend, groups) and ID token
+Web app -> Backend: GET /api/me, Bearer token, X-Request-Id
+Backend -> Backend: request ID, rate limit, token form, mock-token guard (unverified, refuses only), signature/issuer/audience/expiry, scope, guest check, hub-group check
+Backend --> Web app: 200 SignedInUser; log sign_in.succeeded (oid, request ID)
+Web app --> User: signed-in page with own identity
+```
+
+**F-004 text sequence: sign-in failure paths**
+
+```text
+Cancel, disabled account (major projects lead) or account of another tenant (Gov-Sim):
+Identity service --> Web app: redirect with error=access_denied; no code, no token
+Identity service -> Identity service: sign-in log entry (outcome, error code, request ID; the mock's request log in simulated mode); the backend never sees it
+Web app --> User: "You could not be signed in..." ; no session
+
+Identity service down, throttled or bad data:
+Web app -> Identity service: GET openid-configuration
+Identity service --> Web app: 503 / 429 Retry-After / malformed
+Web app --> User: plain-English message for that fault; no session
+
+Identity service slow:
+Web app --> User: "taking longer than usual" at 3 s; time-limit message at 8 s; later reply ignored
+
+Token refused by the backend:
+Web app -> Backend: GET /api/me
+Backend --> Web app: 401 not_signed_in (expired, altered, wrong audience, wrong issuer e.g. Gov-Sim, mock token outside simulated,
+                     refused before any key fetch)
+                     or 403 not_allowed (guest account, no hub group, no groups claim); log request.refused with reason
+                     (429 with Retry-After when over the rate limit; the web app shows the "busy" message)
+Web app -> Web app: clear MSAL cache
+Web app --> User: message for not_signed_in or not_allowed
+```
+
+**F-004 text sequence: backend key fetch failure**
+
+```text
+Backend -> Identity service: GET signing keys (time limit 5 s)
+Identity service --> Backend: no reply / 503 / malformed
+Backend -> Backend: use cached keys if held
+Backend --> Web app: (no cached keys) 503 identity_unavailable; no hub data
+```
+
+**F-004 text sequence: CON-01 directory read, throttling, retry and failure**
+
+```text
+Caller (test; F-009 scheduler later) -> CON-01: listUsers(request context)
+CON-01 -> CON-01: selectConnectorMode, validateTargetLimits, circuit closed?
+CON-01 -> SecretStore: read credential by name
+CON-01 -> Identity service: POST token (client_credentials)
+Identity service --> CON-01: application token
+CON-01 -> Graph: GET /users?$select=...&$top=100, client-request-id
+Graph --> CON-01: 200 page + @odata.nextLink
+CON-01 -> Graph: GET next page
+Graph --> CON-01: 429 Retry-After 30
+CON-01 -> CON-01: wait max(Retry-After, back-off); retry (limit 3)
+Graph --> CON-01: 200 last page
+CON-01 -> CON-01: map Graph -> canonical, drop duplicate ids
+CON-01 --> Caller: ConnectorResult ok (all items once)
+
+Failure path:
+Graph --> CON-01: 503 / timeout on every attempt
+CON-01 -> CON-01: call failed all 3 retries; circuit opens and stays open for 60 s (no call is made meanwhile)
+CON-01 --> Caller: unavailable (no partial list), diagnostics with request ID only
+Caller -> CON-01: next call within 60 s
+CON-01 --> Caller: unavailable without calling Graph
+Malformed page: CON-01 --> Caller: bad_data; no partial list
+```
+
+**F-004 text sequence: identity seed generation and failure**
+
+```text
+Maintainer -> Generator: npm run generate
+Generator -> Directory step: config/directory.json + config/invented-names.json
+Directory step -> Directory checks: counts 45/25, personas, domains, metadata, identifiers
+Directory checks --> Directory step: pass
+Directory step --> Generator: users, groups, memberships, answer-key entries
+Generator --> Maintainer: pack 1.1.0, seeds/sys-001.json, generation-log entry (review pending, no name)
+Reviewer -> governance/approvals/004-sign-in-with-entra/: review record (written by a person)
+Maintainer -> Generator: npm run generate (writes the record's hash and outcome to the log)
+Identity mock -> Seed loader: load seeds/sys-001.json
+Seed loader -> Review check: record exists, hash matches, outcome approved, seed hash matches
+Review check --> Seed loader: pass (mock ready)
+
+Failure path:
+Review check --> Seed loader: record missing, pending, rejected or hashes differ -> refuse; mock not ready
+Directory step -> Directory step: name list missing or invalid -> stop, plain message, no output
+Directory checks --> Directory step: a check fails -> stop, no partial seed; fix generator or config and run again (no hand edits)
+Identity mock -> Seed: packVersion differs from the current pack -> refuse; mock not ready
+```
+
+## F-048 Local pack, name screening and reconciliation (proposal for G3)
+
+**Source:** F-048 spec (G2-approved) and plan. F-048 extends the F-003 generator in place and adds no deployable
+container, runtime call, package or loader. It changes three things: the pack contract becomes v2.0.0
+(ADR-F048-01); each seed holds only the items routed to its mock, plus 2 fault fixtures (ADR-F048-02); and
+names are screened against an office-holder list (ADR-F048-04).
+
+```text
+                         repository (committed inputs)
++-------------------+   config, cast plan, name lists,    +--------------------------+
+| Synthetic-data    | -- phrase banks, plant content ----> | Pack generator           |
+| maintainer / CI   |                                      | data/synthetic           |
++-------------------+   test list + probes (tests/        |  +--------------------+  |
+                        fixtures/name-screening) -------> |  | Name screening     |  |
+                                                           |  +--------------------+  |
++-------------------+   supplied list, IN MEMORY ONLY      |                          |
+| Data designer's   | ===================================> | (refused in pipeline and |
+| own machine       |   (file outside any git checkout)    |  inside any checkout)    |
++-------------------+                                      +-----+--------------+-----+
+        ^                                                        |              |
+        | supplied-list outputs (counts, date, identifier)       | test list    |
+        +--------------- outside any checkout <------------------+ outputs      |
+                                                                 v              |
+                                      +---------------------------------+      |
+                                      | data/synthetic/generated        |      |
+                                      | pack.json, plants.json,         |      |
+                                      | name-screen-report.md           |      |
+                                      | data/synthetic/seeds (24)       |      |
+                                      +----------+----------------------+      |
+                                                 |                             |
+        table of required values --------------> | Reconciliation              |
+        (data/synthetic/reconciliation)          v                             |
+                                      +---------------------------------+      |
+                                      | pass / fail per value           |      |
+                                      +---------------------------------+      |
+                                                 seeds                         |
+                                                   v                           |
+                                      +---------------------------------+      |
+                                      | F-002 mock suite, loopback,     | <----+
+                                      | one isolated run per seed       |  start-local --smoke
+                                      +---------------------------------+
+```
+
+**Trust boundaries:**
+
+- B1: repository → generator.
+- B2: the person's machine → generator. This boundary carries real names, which stay in memory and are never written or printed.
+- B3: generator → repository, test list only.
+- B4: generator → supplied-list output folder, outside any checkout.
+- B5: seeds → F-002 mock suite on loopback.
+- B6: build-time writer (WVR-002) → static content files.
+
+**F-048 data flows**
+
+1. The generator reads the committed inputs. It reads the test list, or a supplied list held only in memory.
+2. Each person's candidates (probes first, then a seeded random stream) are screened. Matching is exact, then
+   partial forms 1 to 4, then collision, against every list entry whatever its organisation. Rejected
+   candidates are regenerated, and look-alike pairs are regenerated together.
+3. Interactions, links, commitments, source items and plants are built from the generation plan. Every item carries its scope, sensitivity, viewers and `seedTargets`.
+4. Seeds are derived per mock from `seedTargets`, with 2 fault fixtures each.
+5. Everything is checked in memory. Only then are the pack, plants, name-screen report and seeds written. The committed build (`--output data/synthetic/generated`) writes seeds and the answer key to their usual folders; any other build, including every supplied-list build, keeps all its files under its own output folder (for a supplied list, outside any checkout), and the supplied-list report holds counts only.
+6. The reconciliation reads only the table of required values and the built pack and seeds. It prints pass or fail per value.
+7. `start-local --smoke` loads every seed through the F-002 run manager, on loopback only.
+
+**F-048 text sequence 1: normal build with the test list**
+
+```text
+Maintainer -> Generator: npm run generate
+Generator -> List reader: read test list (marker line required)
+List reader --> Generator: entries (organisation ignored for matching)
+loop each person in cast plan
+  Generator -> Screening: candidate (probe or seeded draw)
+  Screening --> Generator: rejected (exact | partial n | collision) or accepted
+  Generator -> Generator: record rejection; next candidate; pair-regenerate look-alikes
+end
+Generator -> Generator: build interactions, links, commitments, plants; route seeds
+Generator -> Generator: pack checks in memory (placement, screening coverage, structure)
+Generator --> Repository: pack.json, plants.json, name-screen-report.md, 24 seeds
+Generator --> Maintainer: exit 0; "list: test list; not cleared for a client showcase"
+```
+
+**F-048 text sequence 2: screening failure path**
+
+```text
+Generator -> Screening: candidate 25 for GOV-0nn
+Screening --> Generator: rejected
+Generator --> Maintainer: exit 1 "person-could-not-be-named GOV-0nn"
+Generator -X Repository: nothing written; previous outputs unchanged
+```
+
+**F-048 text sequence 3: supplied list and its refusals**
+
+```text
+Data designer -> Generator: --office-holder-list <file> --list-date <date> --output <folder>
+Generator -> Guard: pipeline variables set?
+Guard --> Generator: yes -> exit 1 "supplied-list-in-pipeline" (file never opened)
+Generator -> Guard: file or output inside a git checkout? (symbolic links resolved to the real path first)
+Guard --> Generator: yes -> exit 1 "supplied-list-inside-checkout" / "output-inside-checkout"
+Generator -> List reader: read once into memory
+List reader --> Generator: missing | unreadable | empty | bad line n -> exit 1 code (+ line n), no content, no fallback
+List reader --> Generator: entries
+Generator -> Screening: as sequence 1 (rejections kept in memory only)
+Generator --> Output folder: pack (listKind "supplied list", date, identifier), counts-only report with one total of rejections, seeds
+Generator --> Data designer: exit 0; no name printed
+Alternative: list date older than the age the designer sets -> warning "supplied-list-old <date> age-days <n>" (date and age, no name); the build goes on
+Alternative: any unexpected error -> "unexpected-error" with no message or stack; nothing written
+```
+
+**F-048 text sequence 4: reconciliation and its failure path**
+
+```text
+Test lead / CI -> Reconciliation: npm run reconcile
+Reconciliation -> Table: read required values (only source of targets)
+Reconciliation -> Pack and seeds: count volumes, shares, shapes, plants; place plants; compare seed versions
+Reconciliation --> CI: every value pass -> exit 0
+Alternative failure:
+Reconciliation --> CI: "<valueId> fail required <target or range> found <n> - <reason>" for each failing value; exit 1
+Alternative seed mismatch:
+Reconciliation --> CI: "CHECK-SEED-VERSION fail ... - sys-0nn has <version>" (seed packVersion differs from pack); exit 1
+```
+
+**F-048 text sequence 5: local smoke start and its failure path**
+
+```text
+Developer / CI -> start-local --smoke: one command, no tenant
+start-local -> Mock-control API: listen on a free loopback port
+start-local -> Run manager: create one run per seed (24)
+Run manager -> Seed loader: load seed; start-local checks seed packVersion equals pack
+Run manager --> start-local: ready
+start-local --> Developer / CI: "smoke seeds=24 elapsedMs=<n> result=success"; exit 0
+Alternative failure:
+Run manager --> start-local: seed refused, contract mismatch or version mismatch
+start-local --> Developer / CI: "result=failure" naming the seed; exit 1
 ```
 
 ## F-008 audit, labels, security monitoring and privileged access
@@ -381,7 +831,172 @@ Revert the merge commit and run `npm run generate` to restore the F-003 SYS-010 
 
 ## 6. Rollback
 
-Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, data migration or shared-host impact. Generated files are repository artifacts and mock run state is discarded with the process.
+Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, data migration or shared-host impact. Generated files are repository artifacts and mock run state is discarded with the process. Reverting F-048 restores the F-003 1.0.0 pack, its seeds and the screening stub. A supplied-list build leaves nothing in the repository. Reverting F-043 returns mock-control to 1.0.0, removes the three `mocks/` parts and the F-043 additions to the pack (regenerate with `npm run generate`); it adds no dependency, so none is removed. `.sim-output/` is local and disposable. Roll back before any later feature registers an intake handler, door adapter or checker, or together with it.
+
+## F-012 background service
+
+**Source:** F-012 spec (G2 approved) and plan (`specs/012-background-service-and-scheduled/plan.md`). **Status:** Built in simulated mode (F-012 implement; checked against the code at T091). ADRs 001 to 004 stay as proposed for a person to accept.
+
+**F-012 containers and trust boundaries**
+
+```text
+ Trust boundary A: callers -> job-control interface (loopback in simulation; private network from the BFF in a client environment)
++--------------------------+   bearer token    +------------------------------------------------------+
+| Scenario engine / tests  | ----------------> | Background service (services/background)             |
+| BFF (client env, later)  | <---------------- |  api: job-control (contracts/job-control.openapi)    |
++--------------------------+   problem details |  domain: scheduler, job runner, trigger policy,      |
+                                               |          held-aside, recipient guard, run history    |
+                                               |  ports -> adapters (in-memory stores; mock tokens)   |
+                                               +----+-------------+--------------+------------------+--+
+                                                    |             |              |                  |
+       Trust boundary B: service -> Power Automate  |             | C            | D                | E
+                                                    v             v              v                  v
+                                     +----------------------+ +---------------+ +----------------+ +------------------+
+                                     | CON-09               | | CON-13        | | Audit log      | | Hub-user list    |
+                                     | connectors/          | | (F-008; test  | | (F-008; test   | | (SYS-001, F-004; |
+                                     | power-automate       | | double now)   | | double now)    | | test list now)   |
+                                     +----------+-----------+ +-------+-------+ +--------+-------+ +------------------+
+                                                |                     |                  |
+                         simulated: loopback    |                     v                  v
+                         sandbox/live: SYS-007  v              SYS-011 security monitoring (inside the
+                                     +----------------------+  environment that runs the hub; `general`
+                                     | Flows mock (SIM 5.16)|  alerts only once its catalogue entry lists it)
+                                     | or Power Automate    |
+                                     +----------------------+
+```
+
+Boundaries: **A** caller to service (token verified, role and rule checked on every request, refusals audited); **B** service to Power Automate (service identity, data-class filter `general` only, Australia only, headroom 50%); **C** service to security monitoring (support alert, five fields, `general`); **D** service to audit log (`security`, the only place a person's identifier is kept); **E** service reading the hub-user list (`general-personal`, never logged). No component sends to a person or organisation outside the client; there is no port for it.
+
+**F-012 data flows**
+
+1. The scheduler (or a manual trigger through the job-control interface) starts a run of a job; at most one run per job is active.
+2. The job runner claims each work item by its idempotency key and calls a connector port; CON-09 adds the request identifier and client tracking identifier, filters fields by data class and keeps to 50% of the platform limit.
+3. Results are recorded once per item; the run history entry records counts, categories and references only.
+4. An item that keeps failing is held aside with its scope and sensitivity, and one support alert goes to the CON-13 port.
+5. A person's action (manual trigger in a client environment, send-back, discard, elevated content read) and every refusal writes an audit record; the run history holds only its reference.
+6. A notifying job's recipients pass the recipient guard; only hub users receive; refusals are counts.
+
+**S1 — scheduled and manual start**
+
+```text
+Clock -> Scheduler: wake
+Scheduler -> Scheduler: due times since last scheduled time (missed count)
+Scheduler -> Job runner: start run (startedBy schedule, late + firstMissedTime + missedCount if missed)
+Job runner -> Run history store: entry outcome running
+Scenario engine -> Job-control API: POST /v1/jobs/{jobId}/runs (mock token, Idempotency-Key)
+Process start -> main.ts: verifier passed in (required); profile and rule read (no profile = client)
+main.ts -> Process start: client profile with mock-token verifier or rule simulation -> refuse to start (explicit error)
+Job-control API -> Caller verifier: token -> callerKind
+Job-control API -> Trigger policy: JOB_TRIGGER_RULE allows callerKind?
+Trigger policy --> Job-control API: allowed
+Job-control API -> Job runner: start run (startedBy manual)
+Job-control API --> Scenario engine: 202 run history entry
+
+Failure paths:
+Job-control API -> Trigger policy: client rule, callerKind scenario-engine
+Trigger policy -> Audit log: job.manual-trigger.refused (callerKind, reasonCategory, userId if token valid)
+Trigger policy -> Run history store: entry outcome refused, auditRecordRef
+Job-control API --> Caller: 403 problem details (caller-kind-not-allowed); nothing runs
+Caller with no or real token --> Job-control API --> Caller: 401; audit record callerKind unauthenticated, no userId
+Start while a run is active --> Caller: 409 run-active, activeRunRef; entry skipped-overlap
+Audit log unavailable --> Caller: 503 dependency-unavailable; nothing runs
+```
+
+**S2 — flow start and status through CON-09 (IT-110)**
+
+```text
+Job runner -> CON-09: startFlow(flowName, clientTrackingId = itemRef)
+CON-09 -> Data-class filter: drop fields SYS-007 may not receive (log names)
+CON-09 -> Headroom: wait if 50% of the period's limit is used
+CON-09 -> Flows mock / Power Automate: POST .../triggers/{manual}/run (x-ms-client-request-id, x-ms-client-tracking-id)
+Flows mock --> CON-09: 202 FlowRun
+CON-09 -> Mapping: copied FlowRun -> canonical flow run
+CON-09 --> Job runner: success (the canonical run: run name and status from the 202 reply)
+Job runner -> Work item store: record result once under itemRef
+(getFlowRun is a CON-09 operation; the synthetic test job does not poll it, because the reply to the start already carries the status)
+
+Failure paths:
+Flows mock --> CON-09: 429 Retry-After 30 -> CON-09 waits >= 30 s, retries; still 429 after the retry limit -> item held aside, one alert
+Flows mock --> CON-09: 503 (down) -> retry with back-off -> circuit opens -> item stays pending, later items wait without a call, run partial (itemsWaiting), a later run finishes them
+Flows mock (slow 10 s) -> CON-09 time limit (< 10 s) -> timeout -> retry -> circuit opens -> item waits (as for 503)
+Reply does not match contract -> bad_data -> item held aside, no retry
+Page nextLink on another origin than CON09_BASE_URL -> bad_data; no request made, credential not sent
+Time-out or lost connection, then the start is re-sent -> CON-09 lists runs first, finds clientTrackingId -> returns the existing run (one run). A reply with an error status is not looked up: the target refused the call
+CON09_MODE=live in simulation -> factory refuses
+```
+
+**S3 — manual tick of a scheduled flow**
+
+```text
+Scenario engine -> Job-control API: start job now
+Job runner -> CON-09: sendTick(flowName)
+CON-09 -> Flows mock: POST .../triggers/{recurrence}/run
+Flows mock --> CON-09: 202 new run
+Failure path: flow name unknown -> 404 -> not_found -> run history failureCategory not_found
+```
+
+**S4 — held aside and support alert**
+
+```text
+Job runner -> Work item store: item held-aside (scope, sensitivity, failureCategory)
+Job runner -> Support alert sink: SupportAlert (alertId, jobId, runId, occurredAt, failureCategory)
+Support alert sink -> CON-13: send (F-012: CON-13 test double)
+CON-13 -> Data-class filter: is `general` approved for SYS-011 in the catalogue?
+Data-class filter --> CON-13: approved -> sent to SYS-011 inside the hub's environment (the sink dedupes on alertId)
+Failure paths:
+Catalogue in this branch lacks `general` for SYS-011 -> refused, alert kept for resend, logged by name
+CON-13 down -> alert kept for resend; readiness shows circuit-open for CON-13
+```
+
+**S5 — held-aside send-back, discard and content read**
+
+```text
+Hub administrator (via BFF later) -> Job-control API: POST /v1/held-aside-items/{itemRef}/send-back
+Job-control API -> Caller verifier: token -> callerKind hub-administrator? (the role comes from the verifier, F-006 later; a test role check now)
+Job-control API -> Audit log: held-aside.send-back (userId), written before anything changes
+Job-control API -> Work item store: held-aside -> pending
+Job-control API -> Job runner: send-back run
+Job-control API --> Administrator: 202; run history action holds auditRecordRef only
+Failure paths:
+Discard with no reason category -> 400 reason-required; nothing changes
+Discard with category (+ optional free text) -> audit record holds category and text; run history holds the category only
+Caller not hub administrator -> 403; audit held-aside.action-refused
+GET .../content without approved elevation (administrator or UST support) -> 403 elevation-required; audit held-aside.content-refused
+Audit log down -> 503; nothing changes
+```
+
+**S6 — notification recipient check**
+
+```text
+Synthetic test job -> Recipient guard: NotificationIntent(recipients)
+Recipient guard -> Hub-user directory: is each recipient a hub user? (F-012: test hub-user list)
+Recipient guard -> Notification sink: hub users only
+Recipient guard -> Run history: refusedRecipientCount, recipientRefusalReason not-a-hub-user (no recipient, no list)
+Failure path: hub-user directory unavailable -> all recipients refused (fails closed), count recorded, nothing sent
+```
+
+**S7 — start-up recovery and missed times**
+
+```text
+Process start -> Job runner: recover()
+Job runner -> Run history store: runs still `running`?
+Job runner -> Run history store: mark each `interrupted`
+Job runner -> Work item store: items `in-progress` -> `pending` (content unchanged)
+Job runner -> Job runner: start one run (startedBy recovery) for each job with pending items
+Process start -> Scheduler: tick at start-up
+Scheduler -> Run history store: latest scheduled start for each job
+Scheduler -> Job runner: one run (startedBy schedule, late, firstMissedTime, missedCount) however many times were missed
+Failure path: a run of the job is already active (the recovery run) -> the missed time is recorded as skipped-overlap
+Evidence note: the stores outlive the service object in the tests; a real restart needs the durable adapters (DEC-F012-02)
+```
+
+**Stand-ins (D-Q7)**: test double for CON-13 and the audit log, test hub-user list, test role check, test elevation and the mock-token caller verifier live in `tests/stand-ins/` and are never in a deployable package. `main.ts` takes the caller verifier as a required argument; only the simulated start script passes the mock-token one.
+
+## 6. Rollback
+
+Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, data migration or shared-host impact. Generated files are repository artifacts and mock run state is discarded with the process. Rolling back F-012 also needs `npm run generate` to rebuild the previous seeds; F-012 adds no cloud resource and its stores are in memory.
+
+**Proposal (F-004):** Reverting F-004's merge commit returns the web app and backend to placeholders and removes CON-01, the identity mock and the shared-module extensions; `npm run generate` then rebuilds pack 1.0.0. No tenant, Azure resource or store exists to undo. App registrations or register entries a person made in the UST sandbox tenant stay or go by that person's decision.
 
 ## Sources used
 
@@ -394,9 +1009,212 @@ Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, da
 | `specs/003-synthetic-data-pack-and/plan.md` | F-003 G3 draft | `33bc95aae696` |
 | `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
 | `governance/standards/README.md` | 2.7.0 | `c5791a4bd9b4` |
+| `specs/043-scenario-engine-and-simulation/spec.md` | F-043, amended at plan feedback 1 | `cd55dda472ea` |
+| `specs/043-scenario-engine-and-simulation/plan.md` | F-043 G3 draft | See G3 pack |
+| `specs/004-sign-in-with-entra/spec.md` | Revised at G3 feedback #1; pending re-approval at G3 | `e47ecd0ebdc5` |
+| `specs/004-sign-in-with-entra/plan.md` | F-004 G3, after feedback #1 | `dba33ee824d6` |
+| `specs/048-local-data-pack-at/spec.md` | Plan feedback 1 | `f53cef76efd6` |
+| `specs/048-local-data-pack-at/plan.md` | G3 draft, after plan feedback 1 | `b6d74cde11a7` |
+| `specs/012-background-service-and-scheduled/spec.md` | G2-approved | `c5c7fc6d6cfa` |
+| `specs/012-background-service-and-scheduled/plan.md` | G3 draft | see G3 pack |
 | `specs/008-audit-labels-security-monitoring/spec.md` | Draft for G3 re-approval (G2 approved `729baa642f0b`) | `104a8be1c81a` |
 | `specs/008-audit-labels-security-monitoring/plan.md` | G3 draft | in the F-008 G3 pack §1 |
 
 ## 7. Implemented F-001 structure
 
 The repository now contains build-accepted placeholders in all nine approved work areas. Root commands and the proposed workflow are implemented in `package.json` and `pipeline/proposed/ci.yml`. No component is runnable and no infrastructure resource is created.
+
+## 8. F-011 Azure hosting as code (Proposal, plan stage)
+
+**Source:** `specs/011-azure-hosting-as-code/plan.md` and ADR-001 to ADR-006 in that folder. Nothing in this section is deployed by an agent. A person places a profile, previews and deploys.
+
+### 8.1 Context
+
+```text
+                 +--------------------+        reads         +----------------------------+
+ Platform owner  | environment profile| <------------------- | profile check (npm run     |
+ (a person) ---> | infra/profiles/ ,  |                      | check:profile), offline    |
+                 | environments/      | -------------------> | describe step (npm run     |
+                 +--------------------+   accepted only      | hosting:describe), offline |
+                          ^                                  +-------------+--------------+
+                          | references file (outside repo)                 | template.json + parameters.json
+                          |                                                v
+ Platform owner ----------+------------------- what-if / deploy (person, JIT) ----> Azure subscriptions
+                                                                                    (Australian regions only)
+ Hub users -- HTTPS --> one entry point per environment --> web app, BFF (background service internal)
+```
+
+### 8.2 Containers per environment and the mock hub
+
+```text
+ Internet
+    |  B1: TCP 443 only (RT-01)
+    v
++------------------- Environment resource group (own subscription) ----------------------------+
+| [Public IP] -> [Application Gateway v2, TLS >= 1.2, identity]                                 |
+|                    |  B2: /     -> web app (internal ingress)       RT-03                       |
+|                    |      /api/* -> backend-for-frontend (internal)                            |
+|  [Private DNS zone: environment default domain -> internal IP; entry point resolves names]    |
+|  [Container Apps environment, internal]                                                        |
+|     web app (MI)   backend-for-frontend (MI) --RT-04--> background service (MI, no ingress)   |
+|        |  B3: key vault (RT-05), registry (RT-06), Azure Monitor (RT-07), Entra ID (RT-08)     |
+|  [Key vault]  [Container registry]  [Log Analytics + Application Insights]  [Budget 70/90]    |
+|  [Private endpoints: mock hub environment, mock hub key vault]  (UST internal only, RT-10/11)  |
++------------------------------------------------|-----------------------------------------------+
+                                                 | B4: private endpoint, approved by the hub
+                                                 v
++------------------- Mock hub resource group (own subscription; UST internal only) ------------+
+|  [Container Apps environment, internal, public network access disabled]                       |
+|     mock hub app (MI) runs the F-002 mock package                                             |
+|  [Key vault: the mock key]  [Container registry]  [Log Analytics]  [Budget 70/90]             |
+|  No public IP, no entry point (D-01)                                                          |
++-----------------------------------------------------------------------------------------------+
+```
+
+Trust boundaries: B1 internet ↔ entry point; B2 entry point ↔ components; B3 components ↔ Azure services; B4 simulation environment ↔ mock hub; B5 repository ↔ the person's references store; B6 person ↔ subscription (just-in-time elevation).
+
+As built (checked against `infra/` when the templates were written): the virtual network, its three subnets and security groups are created in the first pass, so the entry point subnet exists before the gateway does; the mock hub link and the vault and registry endpoints share one helper module, `infra/modules/private-endpoint.bicep`. Every resource type of the plan table "New resource types" is declared in `infra/`; none is left unbuilt. The compiled-template counts of zones and endpoints are confirmed by the deployment preview (S-01), because the Bicep CLI was not available when this section was checked.
+
+### 8.3 Processing locations added by F-011
+
+| Container or store | Processing location | Status |
+|---|---|---|
+| Profile check, describe step | Developer workstation or CI runner | Proposed; offline, no sign-in |
+| Entry point, container apps, key vault, registry, log store | The profile's region, one of the four Australian regions | Proposed; deployed by a person |
+| Mock hub | The mock hub's region in the UST subscription, Australian | Proposed; UST internal profile only |
+| Private DNS zones (per environment: default domain, plus hub-link and private-posture zones; counts by kind in the plan) | `global` metadata, DNS records only | Accepted 2026-12-01 (PD-02, FR-006) |
+| Azure Monitor ingestion endpoint | Public endpoint, Entra ID sign-in; the workspace is in the profile's region | Accepted 2026-12-01 (PD-03, FR-013) |
+
+### 8.4 Flows
+
+1. **F-1 Check a profile:** the person or CI runs the check; it reads one file and the schema and prints a result. No network.
+2. **F-2 Describe and deploy:** the describe step runs the check, refuses anything but *accepted*, writes the parameters file outside the repository and compiles the template; a person previews and deploys.
+3. **F-3 Serve a user request:** browser to the entry point over TLS 1.2 or higher; `/` to the web app, `/api/*` to the BFF; components read secrets from the key vault through their own identity.
+4. **F-4 Call a mock from a simulation environment:** a component calls the mock hub through the private endpoint in its own environment, after reading the mock key from the hub's vault.
+5. **F-5 Budget alert:** Azure Cost Management sends the 70% (forecast) and 90% (actual) alerts to the resolved recipients. An Azure budget has no currency property, so the amount is in the billing account's currency; AUD is confirmed at sandbox check S-07 (found when the templates were written).
+6. **F-6 Entry point certificate, two passes:** the first description omits the entry point; a person imports the certificate into the environment's key vault; the second description holds the entry point. The UST platform owner renews the certificate.
+
+**F-1 text sequence: check a profile, with failure path**
+
+```text
+Person -> Profile check: check <profile>
+Profile check -> Profile file: read (refuse over 256 KiB)
+Profile check -> Value shapes: secret, GUID, mailbox, domain
+Value shapes --> Profile check: none found
+Profile check -> Schema subset: validate
+Profile check -> Rules: FR-006 to FR-010, FR-013, FR-015, FR-016, FR-021, FR-025, FR-027
+Rules --> Profile check: no reasons; 12 placeholders
+Profile check --> Person: not-ready-to-deploy, 12 placeholders, exit 2
+
+Failure path:
+Value shapes --> Profile check: secret-value at /environments/0/tags/owner
+Profile check --> Person: refused, code and field only, value not printed, exit 1
+```
+
+**F-2 text sequence: describe and deploy, with failure path**
+
+```text
+Person -> Describe step: --profile --target SIM-DEV --references --artefacts
+Describe step -> Profile check: check
+Profile check --> Describe step: accepted
+Describe step -> References file: resolve every ref: name
+Describe step -> Bicep CLI: build infra/environment.bicep (offline)
+Bicep CLI --> Describe step: template.json
+Describe step --> Person: HOSTING DESCRIPTION WRITTEN: <folder outside repository>
+Person -> Azure Resource Manager: what-if, then deploy (signed in through JIT elevation)
+Azure Resource Manager --> Person: resources in the profile's Australian region
+
+Failure paths:
+Profile check --> Describe step: refused or not-ready-to-deploy
+Describe step --> Person: check output, exit 1, nothing written
+Describe step -> References file: resolve ref:sim-dev-subscription
+References file --> Describe step: missing
+Describe step --> Person: names the reference (never a value), exit 1, nothing written
+Azure Resource Manager --> Person: allowed-locations policy refuses a region (last layer, AZ-02)
+```
+
+**F-3 text sequence: serve a user request, with failure path**
+
+```text
+Browser -> Entry point: HTTPS (TLS 1.2+), GET /
+Entry point -> Web app: HTTPS, internal ingress
+Web app --> Entry point: page with the web app's content security policy header
+Entry point --> Browser: page, header passed through
+Browser -> Entry point: HTTPS, /api/...
+Entry point -> BFF: HTTPS, internal ingress
+BFF -> Key vault: read secret with its managed identity
+Key vault --> BFF: secret
+BFF --> Browser: response through the entry point
+
+Failure paths:
+Browser -> Entry point: TLS 1.1 handshake
+Entry point --> Browser: handshake refused
+Internet -> BFF: direct request
+BFF: no public address, no route (NSG deny-all); request never arrives
+Entry point -> BFF: health probe fails
+Entry point --> Browser: 502; the web app shell tells the user (F-010)
+```
+
+**F-4 text sequence: call a mock from SIM-DEV, with failure path**
+
+```text
+BFF (simulated mode) -> Mock hub key vault (private endpoint RT-11): read mock key with own identity
+Mock hub key vault --> BFF: mock key (grant G-07, that one secret only)
+BFF -> Mock hub (private endpoint RT-10): mock call with the mock key
+Mock hub -> Mock hub key vault: check the key with its own identity
+Mock hub --> BFF: synthetic result
+
+Failure paths:
+Mock hub: down or scaled to zero outside working hours
+BFF <-- connector framework: unavailable (F-002 outcome), item not lost
+Internet or an environment not in servedEnvironments -> Mock hub
+Mock hub: no public route, no approved private endpoint; nothing arrives
+BFF -> Mock hub key vault: read another secret
+Mock hub key vault --> BFF: 403, grant covers the mock key only
+```
+
+**F-5 text sequence: budget alert, with failure path**
+
+```text
+Cost Management -> Budget: forecast cost reaches 70% of the monthly amount (AUD)
+Budget -> Recipients: alert to the resolved role mailboxes
+Cost Management -> Budget: actual cost reaches 90%
+Budget -> Recipients: second alert
+
+Failure path:
+Describe step -> References file: alert recipient reference has no value
+Describe step --> Person: refused, nothing written (no budget without recipients, FR-010)
+```
+
+**F-6 text sequence: entry point certificate, two passes, with failure path**
+
+```text
+Person -> Describe step: --target SIM-DEV (references file has no importedCertificates entry for SIM-DEV)
+Describe step --> Person: description without the entry point; CERTIFICATE PENDING: SIM-DEV
+Person -> Azure Resource Manager: what-if, then deploy (vault, apps, network; no gateway, no public IP)
+Person -> Key vault: import the certificate (signed in through JIT elevation)
+Person -> References file: add SIM-DEV to importedCertificates
+Person -> Describe step: --target SIM-DEV again
+Describe step --> Person: description with the entry point (gateway, public IP, grant to read the certificate)
+Person -> Azure Resource Manager: what-if, then deploy
+Entry point -> Key vault: read the certificate with its own identity
+Azure Resource Manager --> Person: one published entry point
+
+Failure paths:
+Person -> Azure Resource Manager: deploy the second description, certificate not in the vault
+Azure Resource Manager --> Person: gateway deployment fails; nothing else changes; import the certificate and redeploy
+Certificate expires
+Entry point --> Browser: handshake refused until the UST platform owner renews the certificate in the vault
+```
+
+### 8.5 Rollback
+
+Code: revert the merge commit. Deployed resources (by a person only): delete the environment's and the mock hub's resource groups; key vaults stay soft-deleted for their retention period. No business record is held in any F-011 resource. Recovery into the recovery region assumes the primary's resources are gone: the profile names the recovery resource group, key vault and registry, and a person re-supplies the secrets and the certificate.
+
+### 8.6 Sources
+
+| Path | Version | SHA-256 (first 12) |
+|---|---|---|
+| `specs/011-azure-hosting-as-code/spec.md` | Edited after G2 by G3 feedback 1, 2026-12-01 | `9847645c67e2` |
+| `specs/011-azure-hosting-as-code/plan.md` | G3 draft, revised after feedback 1 | Same change |
+| `governance/standards/azure-hosting-standard.md` | 2.7.0 | `956cd05f974a` |

@@ -1,4 +1,5 @@
-// Answer-key isolation and audit completeness for FR-009 and FR-023.
+// Answer-key isolation and audit completeness for FR-009 and FR-023 (F-003), and for F-048 NFR-AI-11 and NFR-AI-12:
+// every item and every static content file written by the build-time agent is audited and stays pending review.
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -51,11 +52,36 @@ describe("FR-023 answer-key audit completeness", () => {
       .filter((name) => name.endsWith(".json") && name !== "sys-009.json")
       .map((name) => `data/synthetic/seeds/${name}`);
 
+    // F-048 exemptions, each fixed by an approved contract: the pack contract names `interactionType` in each
+    // interaction (local-pack.schema.json), and SYS-018 holds the write attempts in a question set (IT-119).
+    const allowedFieldsIn = (path: string): string[] => {
+      if (path.endsWith("pack.json")) return ["interactionType"];
+      if (path.endsWith("sys-018.json")) return ["agreedAnswer", "sourceReferences"];
+      return [];
+    };
     for (const runtimeFile of [...runtimeFiles, ...seedFiles]) {
       const runtimePayload = readFileSync(runtimeFile, "utf8");
-      for (const field of prohibitedFields) {
+      for (const field of prohibitedFields.filter((name) => !allowedFieldsIn(runtimeFile).includes(name))) {
         expect(runtimePayload, `${field} must be absent from ${runtimeFile}`).not.toContain(field);
       }
+    }
+  });
+
+  // F-004, T110 (FR-031, SYN-KEY-04): the identity answer key is test-only, like the F-003 one.
+  it("keeps the identity answer key out of every runtime payload and every shipped source", () => {
+    expect(existsSync("data/synthetic/answer-key/identity-answer-key.json")).toBe(true);
+    const payloads = ["data/synthetic/generated/pack.json", ...readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json")).map((name) => `data/synthetic/seeds/${name}`)];
+    for (const path of payloads) {
+      const text = readFileSync(path, "utf8");
+      for (const marker of ["expectedOutcome", "connectorTests", "identity-answer-key"]) expect(text, `${marker} must be absent from ${path}`).not.toContain(marker);
+    }
+    const sources = (folder: string): string[] => readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+      const path = `${folder}/${entry.name}`;
+      if (entry.isDirectory()) return entry.name === "node_modules" ? [] : sources(path);
+      return /\.(ts|tsx)$/.test(entry.name) ? [path] : [];
+    });
+    for (const folder of ["apps", "services", "connectors", "mocks"]) {
+      for (const path of sources(folder)) expect(readFileSync(path, "utf8"), `${path} names the identity answer key`).not.toMatch(/identity-answer-key|identity-answer-key\.json/);
     }
   });
 
@@ -74,7 +100,10 @@ describe("FR-023 answer-key audit completeness", () => {
       "reviewStatus",
     ];
 
-    expect(audit).toHaveLength(pack.items.length);
+    // F-048 also audits each static content file it wrote (NFR-AI-11), so the audit holds more records than items.
+    const auditedIds = new Set(audit.map((record) => record.itemId));
+    for (const item of pack.items) expect(auditedIds.has(item.itemId), item.itemId).toBe(true);
+    expect(audit.length).toBeGreaterThanOrEqual(pack.items.length);
     for (const record of audit) {
       for (const field of requiredFields) {
         expect(record[field]).not.toBeNull();

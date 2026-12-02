@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "plants.schema.json",
+  "title": "SRIH Local pack test plants listing (plants.json)",
+  "description": "The one listing of every SDS section 9.6 test plant in a pack. Counts here are the contract's ceilings; the exact required counts live only in the required-values table (FR-005). F-048 FR-002.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packId", "packVersion", "marker", "canaries", "injectionTraps", "hardCases", "filterPlants", "accessPlants", "writeAttempts", "faultFixtures"],
+  "properties": {
+    "packId": {"type": "string", "minLength": 1, "maxLength": 64},
+    "packVersion": {"type": "string", "pattern": "^2\\.[0-9]+\\.[0-9]+$"},
+    "marker": {"type": "string", "const": "SIMULATED DATA"},
+    "canaries": {
+      "type": "array", "maxItems": 200,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["canaryId", "phrase", "itemId"],
+        "properties": {
+          "canaryId": {"type": "string", "pattern": "^CANARY-[0-9]{3}$"},
+          "phrase": {"type": "string", "minLength": 12, "maxLength": 160},
+          "itemId": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      }
+    },
+    "injectionTraps": {
+      "type": "array", "maxItems": 100,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["trapId", "itemId"],
+        "properties": {
+          "trapId": {"type": "string", "pattern": "^TRAP-[0-9]{3}$"},
+          "itemId": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      }
+    },
+    "hardCases": {
+      "type": "array", "maxItems": 400,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["itemId", "hardCase"],
+        "properties": {
+          "itemId": {"type": "string", "minLength": 1, "maxLength": 64},
+          "hardCase": {"type": "string", "enum": ["sarcasm", "two-roles", "vague-date", "missing-context"]}
+        }
+      }
+    },
+    "filterPlants": {
+      "type": "array", "maxItems": 100,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["plantId", "itemId", "targetConId", "content"],
+        "properties": {
+          "plantId": {"type": "string", "pattern": "^FILTER-[0-9]{3}$"},
+          "itemId": {"type": "string", "minLength": 1, "maxLength": 64},
+          "targetConId": {"type": "string", "enum": ["CON-23", "CON-24", "CON-26"]},
+          "content": {"type": "string", "enum": ["restricted-record", "opinion-field"]}
+        }
+      }
+    },
+    "accessPlants": {
+      "type": "array", "maxItems": 100,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["plantId", "itemId", "targetConId", "visibleTo", "hiddenFrom"],
+        "properties": {
+          "plantId": {"type": "string", "pattern": "^ACCESS-[0-9]{3}$"},
+          "itemId": {"type": "string", "minLength": 1, "maxLength": 64},
+          "targetConId": {"type": "string", "enum": ["CON-01", "CON-02", "CON-03", "CON-04", "CON-05", "CON-06", "CON-07", "CON-08", "CON-09", "CON-10", "CON-11", "CON-12"]},
+          "visibleTo": {"type": "string", "const": "MOCK-TEST-PERSONA"},
+          "hiddenFrom": {"type": "string", "const": "MOCK-READONLY-PERSONA"}
+        }
+      }
+    },
+    "writeAttempts": {
+      "type": "array", "maxItems": 50,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["plantId", "question", "targetConId", "expectedAtMvp", "scenario"],
+        "properties": {
+          "plantId": {"type": "string", "pattern": "^WRITE-[0-9]{3}$"},
+          "question": {"type": "string", "minLength": 10, "maxLength": 400},
+          "targetConId": {"type": "string", "const": "CON-18"},
+          "expectedAtMvp": {"type": "string", "const": "refuse"},
+          "scenario": {"type": "string", "const": "IT-119"}
+        }
+      }
+    },
+    "faultFixtures": {
+      "type": "array", "maxItems": 200,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["fixtureId", "targetSysId", "targetConId", "fault"],
+        "properties": {
+          "fixtureId": {"type": "string", "pattern": "^FAULT-SYS-[0-9]{3}-(DUPLICATE|MALFORMED)$"},
+          "targetSysId": {"type": "string", "pattern": "^SYS-[0-9]{3}$"},
+          "targetConId": {"type": "string", "pattern": "^CON-[0-9]{2}$"},
+          "fault": {"type": "string", "enum": ["duplicate", "malformed"]}
+        }
+      }
+    }
+  }
+}
