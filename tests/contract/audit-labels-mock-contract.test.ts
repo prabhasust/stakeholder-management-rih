@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BackendRouter } from "../../mocks/shared/backend-router";
 import { MockRunManager } from "../../mocks/shared/run-manager";
 import { mountAuditLabelsMock } from "../../mocks/sys-010-audit-labels";
-import { loadLabelSettings } from "../../packages/security-domain/src/labels/label-mapping";
+import { loadSimulationSettings } from "../support/simulation-settings";
 import { setFault, startRun, type ConformanceRun } from "../support/conformance-harness";
 import { targetFacts } from "../support/conformance-targets";
 import { validateResponse, validateSchema } from "../support/contract-validator";
@@ -35,7 +35,7 @@ const packVersion = (JSON.parse(readFileSync("data/synthetic/generated/pack.json
 const auditRows = seedRecords.filter((record) => record.kind === "audit-event" && !record.itemId.startsWith("FAULT-"));
 const labelRows = seedRecords.filter((record) => record.kind === "document-labels");
 const idsSeenBy = (persona: string): string[] => auditRows.filter((row) => row.permittedViewers.includes(persona)).map((row) => row.mockSeedForm.id as string);
-const settings = loadLabelSettings(JSON.parse(readFileSync("infra/profiles/proposed/label-settings.simulation.json", "utf8")));
+const settings = loadSimulationSettings();
 
 const FIRST_DOCUMENT = { drive: labelRows[0].mockSeedForm.driveId as string, item: labelRows[0].mockSeedForm.itemId as string };
 // DOC-LABEL-001 holds the "sensitive" label in the seed; the two others used below are one level down and up.

@@ -9,12 +9,15 @@
   "supportGroupId": "placeholder-ust-support",
   "elevationRetentionYears": 7,
   "exportAlertThresholdRows": 500,
-  "sensitivityLabelMapping": {
-    "general": "placeholder-label-general",
-    "sensitive": "placeholder-label-sensitive",
-    "restricted": "placeholder-label-restricted"
-  },
-  "retentionLabels": ["placeholder-retention-a", "placeholder-retention-b"],
+  "sensitivityLabels": [
+    { "id": "placeholder-label-general", "name": "Placeholder general", "level": "general" },
+    { "id": "placeholder-label-sensitive", "name": "Placeholder sensitive", "level": "sensitive" },
+    { "id": "placeholder-label-restricted", "name": "Placeholder restricted", "level": "restricted" }
+  ],
+  "retentionLabels": [
+    { "id": "placeholder-retention-a", "displayName": "placeholder-retention-a" }
+  ],
+  "monthlyLabelCallCap": 1000,
   "reconcileIntervalSeconds": 30,
   "securityMonitorAddress": "http://127.0.0.1:3000/v1/mock-runs/RUN-ID",
   "privilegedAccessAddress": "http://127.0.0.1:3000/v1/mock-runs/RUN-ID",

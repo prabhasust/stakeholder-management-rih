@@ -2,20 +2,21 @@
 // Decisions 2, 5 and 6 of convergence feedback 1: the sensitivity and retention label lists are settings a person fills,
 // the three levels map one to one to three labels, and the hub never applies a retention label that is not on its list
 // (a label that declares a record is not on it).
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   assertLabelChangeAllowed,
-  DEFAULT_MONTHLY_LABEL_CALL_CAP,
   isLowering,
   LabelRefused,
-  LabelSettingsError,
   levelOfSensitivityLabel,
-  loadLabelSettings,
   sensitivityLabelForLevel,
 } from "../../packages/security-domain/src/labels/label-mapping";
+import { DEFAULT_MONTHLY_LABEL_CALL_CAP, SecuritySettingsError } from "../../packages/security-domain/src/settings";
+import { loadSimulationSettings, loadWithLabels } from "../support/simulation-settings";
 
-const SETTINGS_FILE = "infra/profiles/proposed/label-settings.simulation.json";
+// Convergence feedback 2, decision 4: the labels load through SecuritySettings, the one reader.
+const loadLabelSettings = loadWithLabels;
+const LabelSettingsError = SecuritySettingsError;
+type LabelSettingsError = SecuritySettingsError;
 
 const valid = {
   sensitivityLabels: [
@@ -70,7 +71,7 @@ describe("TS-LBL-01 FR-018: sensitivity labels map one to one to the three level
   });
 
   it("the simulation settings file loads and uses the placeholder ids", () => {
-    const loaded = loadLabelSettings(JSON.parse(readFileSync(SETTINGS_FILE, "utf8")));
+    const loaded = loadSimulationSettings();
     expect(sensitivityLabelForLevel(loaded, "general")).toBe("placeholder-label-general");
     expect(sensitivityLabelForLevel(loaded, "sensitive")).toBe("placeholder-label-sensitive");
     expect(sensitivityLabelForLevel(loaded, "restricted")).toBe("placeholder-label-restricted");

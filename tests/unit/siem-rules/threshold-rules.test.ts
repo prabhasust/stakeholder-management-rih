@@ -8,7 +8,11 @@ import { denialOf, eventOf } from "../../support/security-event-fixtures";
 
 // The smallest settings the loader accepts; everything else takes its default.
 const baseSettings = {
-  sensitivityLabelMapping: { general: "label-general", sensitive: "label-sensitive", restricted: "label-restricted" },
+  sensitivityLabels: [
+    { id: "label-general", name: "General", level: "general" },
+    { id: "label-sensitive", name: "Sensitive", level: "sensitive" },
+    { id: "label-restricted", name: "Restricted", level: "restricted" },
+  ],
   securityMonitorAddress: "http://127.0.0.1:3000/v1/mock-runs/run-1/siem",
   privilegedAccessAddress: "http://127.0.0.1:3000/v1/mock-runs/run-2/pam",
   auditLabelsAddress: "http://127.0.0.1:3000/v1/mock-runs/run-3/m365",

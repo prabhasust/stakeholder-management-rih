@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { AuditLabelsConnector } from "../../connectors/audit-labels";
 import { mountAuditLabelsMock } from "../../mocks/sys-010-audit-labels";
-import { loadLabelSettings } from "../../packages/security-domain/src/labels/label-mapping";
+import { loadSimulationSettings } from "./simulation-settings";
 import type { ConformanceConnector, ConformanceConnectorOptions, SampleOptions, TargetHooks } from "./conformance-targets";
 
 const SAMPLE_PERSONA = "MOCK-TEST-PERSONA";
@@ -19,7 +19,7 @@ interface SeedRecord {
   mockSeedForm: Record<string, unknown>;
 }
 const seedRecords = (JSON.parse(readFileSync("data/synthetic/seeds/sys-010.json", "utf8")) as { records: SeedRecord[] }).records;
-const settings = loadLabelSettings(JSON.parse(readFileSync("infra/profiles/proposed/label-settings.simulation.json", "utf8")));
+const settings = loadSimulationSettings();
 
 /** The audit record ids the sample persona may see: what one read of the audit log should give. */
 const expectedAuditIds = seedRecords

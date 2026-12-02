@@ -21,16 +21,16 @@
 | T-EVT-02 | **Pass** | 30-minute outage, received equals sent: `tests/integration/security-event-dispatch.test.ts`; elevation with the monitoring mock down, every event arrives once after recovery: `elevation-lifecycle.test.ts` |
 | T-EVT-03 | **Pass** | Duplicate mode stores each event once: `security-event-dispatch.test.ts`, `connector-faults.test.ts` |
 | T-EVT-04 | **Pass** for CON-13 and CON-14 | A processing location other than Australia cannot be enabled and no call is made: `tests/integration/connector-modes-and-classes.test.ts` |
-| T-C12-01 | **Held** | CON-12 not built; the register entries (OD-2) are for a person. `check_graph_scopes.py` passes with no CON-12 scope present |
-| T-C12-02 | **Held** | CON-12 and the label mapping are not built |
-| T-C12-03 | **Held** | The forward job is built (`audit-forwarding.ts`, unit-tested) but its audit source (CON-12) is not |
-| T-STO-01 | **Pass** against the in-memory store. **Held for F-005** against Dataverse and its create-read-only role | PUT, PATCH, DELETE are 405 with `Allow: GET`, each logged with `action=modify_elevation_record`, and the request is unchanged afterwards: `elevation-api-contract.test.ts`; the store has no update or delete: `tests/unit/audit-store-append-only.test.ts` |
-| T-STO-03 | **Pass** against the in-memory outbox. **Held for F-005** against Dataverse | An update of `event` or `eventKey` is refused: `audit-store-append-only.test.ts` |
-| T-STO-04 | **Pass** against the in-memory cursor store. **Held for F-005** against Dataverse | An update that carries `feed` is refused; a failed read leaves the cursor unchanged: `audit-store-append-only.test.ts`, `pam-attempts-cursors.test.ts` |
+| T-C12-01 | **Pass** in simulation | CON-12 names only its approved scopes (two application audit-read scopes, no `Sites.Selected`); label calls are delegated and one with no user token is refused before any call and the mock saw none: `tests/integration/audit-labels.test.ts` (decision 3); `check_graph_scopes.py`: 0 problems. The register entries are a person's to approve |
+| T-C12-02 | **Pass** in simulation | A label not on the sensitivity or retention list is refused before any call and the document is unchanged; a retention label that declares a record is refused at settings load: `tests/unit/label-mapping.test.ts`, `audit-labels.test.ts` (TS-LBL-03); the monthly call cap refuses a call before it is sent |
+| T-C12-03 | **Pass** in simulation | Each audit event read is queued once and the dispatch job sends it once to the monitoring mock; a duplicate record is taken once; a malformed one is rejected whole: `audit-labels.test.ts` (TS-AUD-03, TS-AUD-04) |
+| T-STO-01 | **Pass** against the in-memory store. **Held** against Dataverse and its create-read-only role (adapters not built; see "Not covered") | PUT, PATCH, DELETE are 405 with `Allow: GET`, each logged with `action=modify_elevation_record`, and the request is unchanged afterwards: `elevation-api-contract.test.ts`; the store has no update or delete: `tests/unit/audit-store-append-only.test.ts` |
+| T-STO-03 | **Pass** against the in-memory outbox. **Held** against Dataverse | An update of `event` or `eventKey` is refused: `audit-store-append-only.test.ts` |
+| T-STO-04 | **Pass** against the in-memory cursor store. **Held** against Dataverse | An update that carries `feed` is refused; a failed read leaves the cursor unchanged: `audit-store-append-only.test.ts`, `pam-attempts-cursors.test.ts` |
 | T-STO-02 | **Residual** (platform administrator; proven only at the client) | None |
 | T-CFG-01 | **Pass** | A setting that is present but wrong stops start and names the field; an absent role list or maximum accepts nothing: `tests/unit/security-settings.test.ts`, `security-settings-roles.test.ts` |
-| T-MCK-01 | **Pass** for the mocks that exist (`sys-011`, `sys-012`); the audit mock does not exist | A real-looking token is refused: `mock-conformance.test.ts`; a target that refuses mock tokens is reported as unauthorised, and no product file holds a mock token or imports `mocks/`: `tests/security/f008-boundary.test.ts` |
-| T-MCK-02 | **Pass** for CON-13 and CON-14 | Live is refused in developer and simulation: `connector-modes-and-classes.test.ts`; a live value in the settings is refused: `security-settings.test.ts`. **Not run**: the hook GTE-INT-01 and the all-three-connector test of T110 |
+| T-MCK-01 | **Pass** for all three mocks (`sys-010`, `sys-011`, `sys-012`) | A real-looking token is refused: `mock-conformance.test.ts`, `f008-security.test.ts` (T110); a target that refuses mock tokens is reported as unauthorised, and no product file holds a mock token or imports `mocks/`: `tests/security/f008-boundary.test.ts` |
+| T-MCK-02 | **Pass** for CON-12, CON-13 and CON-14 | Live is refused in developer and simulation: `connector-modes-and-classes.test.ts`; a live value in the settings is refused: `security-settings.test.ts`; live refused on every path and audit events and elevation reasons never reach an AI target or a screen: `tests/security/f008-security.test.ts` (T110). **Not run**: the hook GTE-INT-01 |
 | T-GEN-01 | **Pass** | `tests/unit/f008-pack.test.ts`, `tests/unit/name-safety.test.ts`, `tests/security/foundation-scan.test.ts` |
 
 ## Privacy threats
@@ -47,7 +47,7 @@
 
 ## Not covered in this run
 
-T-C12-01 to T-C12-03 and the CON-12 parts of T-MCK-01 and T-MCK-02 wait for CON-12 and its mock (T086 to T096, held on OD-2 and OD-3). The Dataverse rows of T-STO-01, T-STO-03 and T-STO-04 wait for F-005 (Phase 8); T124 fills them. They read "held for F-005", never passed.
+The Dataverse rows of T-STO-01, T-STO-03 and T-STO-04 are **Held**, never passed: the adapters (T104 to T107) and T124 are not built. F-005 is merged and CON-08 is on this branch, but its contract and canonical model do not contain the four `srih_*` tables (**Observed**), and adding them is CR-F008-03, undecided. See `implementation-notes.md`, "Convergence feedback 3". The results above for CON-12 are against the mock (early warning, NFR-INT-11); real-service evidence is a person's sandbox run (`sandbox-handoff.md`).
 
 ## Sources used
 

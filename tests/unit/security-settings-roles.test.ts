@@ -4,7 +4,11 @@ import { describe, expect, it } from "vitest";
 import { loadSecuritySettings, SecuritySettingsError } from "../../packages/security-domain/src/settings";
 
 const base = {
-  sensitivityLabelMapping: { general: "L-GEN", sensitive: "L-SEN", restricted: "L-RES" },
+  sensitivityLabels: [
+    { id: "L-GEN", name: "General", level: "general" },
+    { id: "L-SEN", name: "Sensitive", level: "sensitive" },
+    { id: "L-RES", name: "Restricted", level: "restricted" },
+  ],
   securityMonitorAddress: "http://127.0.0.1:3000/siem",
   privilegedAccessAddress: "http://127.0.0.1:3000/pam",
   auditLabelsAddress: "http://127.0.0.1:3000/m365",

@@ -13,15 +13,15 @@ import { SecurityMonitoringConnector } from "../../connectors/security-monitorin
 import { selectConnectorMode } from "../../connectors/shared/mode";
 import type { ConnectorEnvironment } from "../../connectors/shared/types";
 import { buildSecurityEvent, SecurityEventRefused } from "../../packages/security-domain/src/events/security-event";
-import { loadLabelSettings } from "../../packages/security-domain/src/labels/label-mapping";
 import { loadSecuritySettings, SecuritySettingsError } from "../../packages/security-domain/src/settings";
 import { conformanceTargets } from "../support/conformance-targets";
 import { getFromMock, quickLimits, startRun, startServerFor } from "../support/conformance-harness";
 import { createFakeClock } from "../support/fake-clock";
 import { createInMemoryElevationRecordStore } from "../support/in-memory-elevation-store";
+import { loadSimulationSettings, smallestRawSettings } from "../support/simulation-settings";
 
 const ENVIRONMENTS: ConnectorEnvironment[] = ["developer", "simulation", "sandbox", "client"];
-const labelSettings = loadLabelSettings(JSON.parse(readFileSync("infra/profiles/proposed/label-settings.simulation.json", "utf8")));
+const labelSettings = loadSimulationSettings();
 
 /** Builds each connector asking for live mode, the way a caller who set the mode by hand would. */
 const buildLive = (environment: ConnectorEnvironment): Array<[string, () => unknown]> => {
@@ -35,7 +35,9 @@ const buildLive = (environment: ConnectorEnvironment): Array<[string, () => unkn
 
 describe("live mode is refused on every path (TS-CONN-MODE, NFR-001)", () => {
   it("settings: a settings file that asks for live on any F-008 connector is refused at load", () => {
-    const base = { sensitivityLabelMapping: { general: "a", sensitive: "b", restricted: "c" }, securityMonitorAddress: "http://127.0.0.1:1", privilegedAccessAddress: "http://127.0.0.1:1", auditLabelsAddress: "http://127.0.0.1:1" };
+    const base = { ...smallestRawSettings, securityMonitorAddress: "http://127.0.0.1:1", privilegedAccessAddress: "http://127.0.0.1:1", auditLabelsAddress: "http://127.0.0.1:1" };
+    // The base must load, so the refusal below can only come from the mode.
+    expect(() => loadSecuritySettings(base)).not.toThrow();
     for (const key of ["auditLabels", "securityMonitoring", "privilegedAccess"]) {
       expect(() => loadSecuritySettings({ ...base, modes: { [key]: "live" } }), key).toThrow(SecuritySettingsError);
     }

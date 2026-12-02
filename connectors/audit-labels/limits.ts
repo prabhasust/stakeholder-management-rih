@@ -1,6 +1,6 @@
 // CON-12 limits (connector-specifications.md section 6; research R-16). The first five are Proposals until the client
 // confirms them. A test may pass its own values.
-import { DEFAULT_MONTHLY_LABEL_CALL_CAP } from "../../packages/security-domain/src/labels/label-mapping";
+import { DEFAULT_MONTHLY_LABEL_CALL_CAP } from "../../packages/security-domain/src/settings";
 import type { ConnectorMode } from "../shared/types";
 
 export interface AuditLabelsLimits {

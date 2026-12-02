@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:srih:f008:audit-labels-seed:1.0.0",
   "title": "Audit and labels mock seed (sys-010.json), built by script from content types 25 and 27",
-  "description": "Extends the F-003 mock seed shape (specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json). The records are the pack items routed to SYS-010 by the seed routing table (rule R10, plus the CON-12 access plants of rule R5) and the two fault fixtures every seed holds (R9). FR-033, FR-036; SYN-SEED-01 to SYN-SEED-05, SYN-CHK-15, SYN-CHK-16, SYN-CHK-19.",
+  "description": "Extends the F-003 mock seed shape (specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json). The records are the pack items routed to SYS-010 by the seed routing table (rule R11, plus the CON-12 access plants of rule R5) and the two fault fixtures every seed holds (R9). FR-033, FR-036; SYN-SEED-01 to SYN-SEED-05, SYN-CHK-15, SYN-CHK-16, SYN-CHK-19.",
   "type": "object",
   "additionalProperties": false,
   "required": ["seedName", "marker", "packId", "packVersion", "targetSysId", "targetConId", "records"],

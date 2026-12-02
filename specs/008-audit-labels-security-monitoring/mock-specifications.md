@@ -21,9 +21,9 @@ Common to all three (FR-029): run-bound mock token (`MOCK-TOKEN-` prefix) or 401
 
 | What it holds | Seeded from | Reset returns it to |
 |---|---|---|
-| One audit record per routed audit-event item (`AUDIT-001` onward; 16 in pack 2.2.0, from 9 routed documents by the research R-14 rule) | content type 25 pack items routed to SYS-010 (rule R10) | seed |
-| One label record per routed document (`DOC-LABEL-001` onward; 9 in pack 2.2.0) | content type 27 pack items routed to SYS-010 (rule R10) | seed |
-| The CON-12 access plants (`PLANT-ACCESS-…`; one in pack 2.2.0, the generation plan's `accessPlantSpread`) | rule R5, shaped as audit events | seed |
+| One audit record per routed audit-event item (`AUDIT-001` onward; 16 in pack 2.3.0, from 9 routed documents by the research R-14 rule) | content type 25 pack items routed to SYS-010 (rule R11; F-005 already used R10, the merge renamed this rule) | seed |
+| One label record per routed document (`DOC-LABEL-001` onward; 9 in pack 2.3.0) | content type 27 pack items routed to SYS-010 (rule R11) | seed |
+| The CON-12 access plants (`PLANT-ACCESS-…`; one in pack 2.3.0, the generation plan's `accessPlantSpread`) | rule R5, shaped as audit events | seed |
 | Label lists | settings placeholders (mapping, A-03) | seed |
 | 2 fault fixtures | `FAULT-SYS-010-DUPLICATE`, `FAULT-SYS-010-MALFORMED` (inside the seed records like every seeded system's, rule R9; listed in `faults.json`) | served only in duplicate and bad-data modes |
 

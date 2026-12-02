@@ -118,3 +118,7 @@ Effects outside this feature (a person acts; none is edited here):
 - `data-model.md` line 118 and `docs/architecture/architecture.md` lines 276, 362: changed by task T123 at implement, not now.
 - `checklists/`, `spec.md`: no change. `spec.md` wording L1 and L4 wait for the next spec revision.
 - `analysis.md` and the G4 pack regenerated.
+
+## Convergence feedback 3 (2026-12-03)
+
+Changed in place, no gate re-run: `analysis.md`, `nfr-evidence.md`, `threat-model-results.md`, `release-notes-draft.md`, `uat.md`, `handoff.md`, `change-requests.md` (GEN-004 and pack 2.3.0; OD-3 decisions 1 to 6 now built), `implementation-notes.md` (new section), `governance/packs/008-audit-labels-security-monitoring/G6-pack.md`. Not changed: `tasks.md` (ticks only, none new in this run), `spec.md`, `plan.md`, `data-model.md`. If CR-F008-03 is approved, F-005's contract, canonical model and records mock change, and F-005's G3 is re-approved.

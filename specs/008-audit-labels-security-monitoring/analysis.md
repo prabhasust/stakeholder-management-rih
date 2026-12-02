@@ -5,6 +5,8 @@ Ready for review
 Stage: analyze (read-only for `spec.md`; `plan.md` and `tasks.md` revised under tasks feedback 1). Date: 2026-12-01. Protocol: `prompts/analyze-report.md`. This is the second pass: it regenerates the first report against the revised files.
 Traceability: passed (**Observed**, `check_traceability.py --feature 008 --stage tasks`: no requirement without a task, no task without a trace ID, no unknown ID). The G3 gate check was not re-run; the plan is re-approved with this gate (tasks feedback 1), as AGENTS.md "Stale approvals" allows.
 
+**Update at convergence feedback 3 (2026-12-03).** The findings below keep their first-pass wording as the record; where the build has since moved them, this block and the "Where handled" notes say so. OD-3 decisions 1 to 6 are applied: CON-12 is built (T086 to T096); label calls are delegated for the signed-in user and there is no `Sites.Selected`; the sensitivity and retention label lists and the call cap are settings read through `SecuritySettings`; the hub applies no record label; label applies are metered with a monthly cap. C2 therefore no longer holds any task. H2 is closed (T002 passes: the import rule is on this branch, **Observed**). L1's stale wording remains. The Dataverse adapters (T104 to T107) and T124 are still open (C3); the reason is that CON-08 does not carry the four tables (`implementation-notes.md`, "Convergence feedback 3"). Critical Issues Count stays **0**: C3 is a stated, held dependency, not an unmet requirement of the approved task list.
+
 Evidence labels: **Observed** = checked in this session against the file or git; **Inferred** = reasoned from the text.
 
 ## Findings
@@ -14,10 +16,10 @@ Every finding of the first pass is listed with where it stands. **Critical Issue
 | ID | Severity | Status | Where handled | Summary |
 |---|---|---|---|---|
 | C1 | CRITICAL | Resolved in `tasks.md` | T123 (first task, before T005, cites FR-010) | The three `reason=` uses (`data-model.md:118`, `architecture.md:276`, `:362`) become `refusal=`, keeping the key. **Observed:** the three lines are still unchanged today, as the edit is the task's job; T123 names it a plan-document update the tasks allow. |
-| C2 | CRITICAL | Resolved by decision | Plan decisions table OD-2, OD-3; `tasks.md` T003 and Phase 5 gate; ADR-003; CR-F008-02 | Tasks feedback 1 (option b): OD-2 (four CON-12 register entries approved by a person) and OD-3 (each Graph fact confirmed against the vendor documentation) hold before T086, not before G4. T086 to T096 stay held until both are recorded as met. **Observed:** the register still has no CON-12 entry, so those tasks remain held; this is by decision, not a gap. |
-| C3 | CRITICAL | Resolved in `tasks.md` | Phases 7 and 8; T124 | The closing tasks (T108 to T122) are Phase 7 and do not wait for F-005. Phase 8 (Dataverse adapters T104 to T107, then T124) is last. T117, T118 and T122 mark their adapter rows "held for F-005", and T124 fills them. |
+| C2 | CRITICAL | Resolved by decision | Plan decisions table OD-2, OD-3; `tasks.md` T003 and Phase 5 gate; ADR-003; CR-F008-02 | Tasks feedback 1 (option b): OD-2 (four CON-12 register entries approved by a person) and OD-3 (each Graph fact confirmed against the vendor documentation) hold before T086, not before G4. T086 to T096 stay held until both are recorded as met. **Update (convergence feedback 1 and 3):** OD-3 decisions 1 to 6 were taken by the product owner on 2026-12-03 and T086 to T096 are built; the entries stay a person's to approve before any sandbox run. |
+| C3 | CRITICAL | Resolved in `tasks.md` | Phases 7 and 8; T124 | The closing tasks (T108 to T122) are Phase 7 and do not wait for F-005. Phase 8 (Dataverse adapters T104 to T107, then T124) is last. T117, T118 and T122 mark their adapter rows "held for F-005", and T124 fills them. **Update:** F-005 is merged (196554c) but its contract has none of the four `srih_*` tables (CR-F008-03, undecided), so the rows read Held. |
 | H1 | HIGH | Resolved in `tasks.md` | T065, T077, T069 | T065 tests that a cursor issued before a reset gets 400; T077 builds it; T069 tests that the hub re-reads from the first page after a reset and sends no event twice. |
-| H2 | HIGH | Open, person action, before implement | `change-requests.md` items table; T002 | **Observed:** `.dependency-cruiser.cjs` on this branch has no `security-domain` rule. A person adds it on the base branch; this branch takes the base branch before implement, and T002 then passes. The agent must not write the file. |
+| H2 | HIGH | Resolved (person action done) | `change-requests.md` items table; T002 | The `security-domain` rule is now in `.dependency-cruiser.cjs` on this branch (**Observed**, convergence feedback 3); T002 is ticked and T100 passes. |
 | M1 | MEDIUM | Resolved | `change-requests.md` CR-F008-05; T115 | The key change from `reason` to `refusal` for F-009 and F-043 is listed, owner product owner, due next replanning. |
 | M2 | MEDIUM | Resolved in `tasks.md` | T022; Phase 2 dependency line | `[P]` removed; T022 follows T012. The task now says its proof is T046 and T067, which come later. |
 | M3 | MEDIUM | Resolved in `tasks.md` | Phase 5 dependency line | Now "after Phase 3 and the T003 gate", naming the tasks T089 and T094 need. |
@@ -44,7 +46,7 @@ Requirements without tasks: none. Tasks without a mapped requirement: none (trac
 ## Constitution alignment
 
 - **P4 Deliberate boundaries:** met once the import rule is on the base branch and merged into this branch (H2). The design complies.
-- **P6 Identity and security:** "Register and approve Graph permissions before use." T003 holds every CON-12 task (T086 to T096) until a person approves the four entries and confirms each Graph fact (OD-2, OD-3, before T086).
+- **P6 Identity and security:** "Register and approve Graph permissions before use." T003 held every CON-12 task (T086 to T096) until OD-2 and OD-3 were met; OD-3 decisions 1 to 6 are now recorded and `check_graph_scopes.py` passes with 0 problems (**Observed**). CON-12 names two application audit-read scopes and no `Sites.Selected`; label calls are delegated.
 - **P1, P5, P10, P11, P18, P20:** no conflict found. Test tasks come before build tasks. Contracts exist before code. The in-memory adapter is test-only (OD-1); the real adapters are the last phase.
 
 ## Metrics
@@ -59,8 +61,9 @@ Requirements without tasks: none. Tasks without a mapped requirement: none (trac
 
 ## Next actions
 
-- A person adds the import rule on the base branch and this branch takes the base branch (H2) before implement.
-- A person approves the four CON-12 register entries and confirms each Graph fact before T086 (OD-2, OD-3). Nothing else waits for it.
+- H2 is done (see above).
+- A person approves the CON-12 register entries before any sandbox run (`sandbox-handoff.md`).
+- A person decides CR-F008-03 (the four tables in CON-08), so T104 to T107 and T124 can be built.
 - Plan re-approval with this gate: the plan's decisions table (OD-2, OD-3), `data-model.md` and `docs/architecture/architecture.md` (the latter two change when T123 runs).
 - L1 and L4 wait for the next spec revision.
 

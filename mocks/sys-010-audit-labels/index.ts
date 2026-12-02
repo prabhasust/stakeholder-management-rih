@@ -5,13 +5,24 @@ import { readFileSync } from "node:fs";
 import type { BackendRouter } from "../shared/backend-router";
 import { loadContractChecks } from "../shared/contract-checks";
 import type { MockRun, MockRunManager } from "../shared/run-manager";
-import { loadLabelSettings, type LabelSettings } from "../../packages/security-domain/src/labels/label-mapping";
+import type { LabelSettings } from "../../packages/security-domain/src/labels/label-mapping";
+import { loadSecuritySettings } from "../../packages/security-domain/src/settings";
 import { createRouteHandler } from "./routes";
 import { AuditLabelsState } from "./state";
 
 export const AUDIT_LABELS_CONTRACT_PATH = "specs/008-audit-labels-security-monitoring/contracts/audit-labels-mock.openapi.yaml";
-/** The simulation's label lists: placeholders a person replaces with the tenant's own (decisions 2 and 6). */
+/**
+ * The simulation's label values: placeholders a person replaces with the tenant's own (decisions 2 and 6). They are
+ * read by `loadSecuritySettings` like every other setting; the mock never parses a label list itself (feedback 2, decision 4).
+ */
 export const SIMULATION_LABEL_SETTINGS_PATH = "infra/profiles/proposed/label-settings.simulation.json";
+export const SIMULATION_SECURITY_SETTINGS_PATH = "infra/profiles/proposed/security-settings.simulation.json";
+
+/** The simulated settings: the security profile with the label profile's values on top, read by the one reader. */
+export function loadSimulationLabelSettings(): LabelSettings {
+  const read = (path: string): object => JSON.parse(readFileSync(path, "utf8")) as object;
+  return loadSecuritySettings({ ...read(SIMULATION_SECURITY_SETTINGS_PATH), ...read(SIMULATION_LABEL_SETTINGS_PATH) });
+}
 
 export interface AuditLabelsMockOptions {
   /** The configured label lists and the monthly call cap. The simulation's placeholder settings when not given. */
@@ -24,7 +35,7 @@ export function mountAuditLabelsMock(
   runs: MockRunManager,
   options: AuditLabelsMockOptions = {},
 ): void {
-  const labels = options.labels ?? loadLabelSettings(JSON.parse(readFileSync(SIMULATION_LABEL_SETTINGS_PATH, "utf8")));
+  const labels = options.labels ?? loadSimulationLabelSettings();
   const stateByRun = new Map<string, AuditLabelsState>();
   const stateFor = (run: MockRun): AuditLabelsState => {
     const existing = stateByRun.get(run.runId);

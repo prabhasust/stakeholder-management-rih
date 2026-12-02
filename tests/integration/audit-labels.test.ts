@@ -12,7 +12,8 @@ import { BackendRouter } from "../../mocks/shared/backend-router";
 import { MockRunManager } from "../../mocks/shared/run-manager";
 import { mountAuditLabelsMock } from "../../mocks/sys-010-audit-labels";
 import { mountSecurityMonitoringMock } from "../../mocks/sys-011-security-monitoring";
-import { levelOfSensitivityLabel, loadLabelSettings, LabelRefused } from "../../packages/security-domain/src/labels/label-mapping";
+import { levelOfSensitivityLabel, LabelRefused } from "../../packages/security-domain/src/labels/label-mapping";
+import { loadSimulationSettings } from "../support/simulation-settings";
 import type { AuditEventClassifier } from "../../packages/security-domain/src/events/audit-forwarding";
 import type { AuditRecord, DocumentRef, SecurityEvent } from "../../packages/security-domain/src/ports";
 import { dispatchSecurityEvents } from "../../services/background/src/jobs/dispatch-security-events";
@@ -49,7 +50,7 @@ const answerKey = JSON.parse(readFileSync("data/synthetic/answer-key/answer-key.
   seededBackends: string[];
   expectedConnectorResults: Array<{ test: string; expected: string }>;
 }>;
-const settings = loadLabelSettings(JSON.parse(readFileSync("infra/profiles/proposed/label-settings.simulation.json", "utf8")));
+const settings = loadSimulationSettings();
 
 const idsSeenBy = (persona: string): string[] => auditRows.filter((row) => row.permittedViewers.includes(persona)).map((row) => row.mockSeedForm.id as string);
 const documentOf = (row: SeedRecord): DocumentRef => ({ driveId: row.mockSeedForm.driveId as string, itemId: row.mockSeedForm.itemId as string });
