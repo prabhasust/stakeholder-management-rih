@@ -84,50 +84,6 @@ permissions:
     status: approved
     note: "Approved for the UST internal pilot environment only (F-004 ADR-003). Client approval is required before any client deployment; replace with User.Read.All + GroupMember.Read.All before then"
 
-  - scope: AuditLogsQuery.Read.All
-    type: application
-    used_by: "connectors (CON-12 audit and labels connector, feature F-008)"
-    reason: "Start and read audit log queries for the forward job; read only"
-    requirement_ids: [FR-017, FR-025, NFR-SEC-A06]
-    data_classes: [security]
-    approver: "Prabha Periasamy (security lead under WVR-001), 2026-12-03"
-    consent_record: "UST internal environment only; admin consent recorded when the tenant is set up"
-    status: approved
-    note: "Approved for the UST internal pilot environment only (F-008 ADR-003, CR-F008-02). Client approval is required before any client deployment"
-
-  - scope: RecordsManagement.Read.All
-    type: application
-    used_by: "connectors (CON-12 audit and labels connector, feature F-008)"
-    reason: "List retention labels; read only"
-    requirement_ids: [FR-018]
-    data_classes: [general]
-    approver: "Prabha Periasamy (security lead under WVR-001), 2026-12-03"
-    consent_record: "UST internal environment only; admin consent recorded when the tenant is set up"
-    status: approved
-    note: "Approved for the UST internal pilot environment only (F-008 ADR-003, CR-F008-02). Client approval is required before any client deployment"
-
-  - scope: InformationProtectionPolicy.Read.All
-    type: application
-    used_by: "connectors (CON-12 audit and labels connector, feature F-008)"
-    reason: "List sensitivity labels; read only"
-    requirement_ids: [FR-018]
-    data_classes: [general]
-    approver: "Prabha Periasamy (security lead under WVR-001), 2026-12-03"
-    consent_record: "UST internal environment only; admin consent recorded when the tenant is set up"
-    status: approved
-    note: "Approved for the UST internal pilot environment only (F-008 ADR-003, CR-F008-02). Client approval is required before any client deployment"
-
-  - scope: Sites.Selected
-    type: application
-    used_by: "connectors (CON-12 audit and labels connector, feature F-008)"
-    reason: "Apply and read sensitivity and retention labels on files in the hub's document sites only; write is granted per site by a person"
-    requirement_ids: [FR-019, NFR-SEC-A11]
-    data_classes: [general]
-    approver: "Prabha Periasamy (security lead under WVR-001), 2026-12-03"
-    consent_record: "UST internal environment only; per-site write grant on document sites recorded when the tenant is set up"
-    status: approved
-    note: "Approved for the UST internal pilot environment only (F-008 ADR-003, CR-F008-02). Client approval is required before any client deployment"
-
   - scope: AuditLogsQuery-SharePoint.Read.All
     type: application
     used_by: "connectors (CON-12 audit read, forward job, feature F-008)"
