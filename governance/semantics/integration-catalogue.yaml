@@ -202,7 +202,7 @@ systems:
     kind: "m365"
     purpose: "Reads audit events; reads and applies sensitivity and retention labels"
     pattern: "bff + connector"
-    acts_as: "service"
+    acts_as: "service (audit read); user, on behalf of (labels)"
     data_classes: ["general", "security"]
     residency: "<confirm tenant location; must be Australia>"
     mock: "SIM 5.16 audit and labels mock"

@@ -127,3 +127,47 @@ permissions:
     consent_record: "UST internal environment only; per-site write grant on document sites recorded when the tenant is set up"
     status: approved
     note: "Approved for the UST internal pilot environment only (F-008 ADR-003, CR-F008-02). Client approval is required before any client deployment"
+
+  - scope: AuditLogsQuery-SharePoint.Read.All
+    type: application
+    used_by: "connectors (CON-12 audit read, forward job, feature F-008)"
+    reason: "Read SharePoint audit records: document reads, changes, exports and permission changes; read only"
+    requirement_ids: [FR-017, FR-025, NFR-SEC-A06]
+    data_classes: [security]
+    approver: "Prabha Periasamy (security lead under WVR-001), 2026-12-03"
+    consent_record: "UST internal environment only; admin consent recorded when the tenant is set up"
+    status: approved
+    note: "Approved for the UST internal pilot environment only (F-008 ADR-003, OD-3 decision 1). Client approval is required before any client deployment"
+
+  - scope: AuditLogsQuery-Entra.Read.All
+    type: application
+    used_by: "connectors (CON-12 audit read, forward job, feature F-008)"
+    reason: "Read administrator action audit records; read only"
+    requirement_ids: [FR-017, FR-025, NFR-SEC-A06]
+    data_classes: [security]
+    approver: "Prabha Periasamy (security lead under WVR-001), 2026-12-03"
+    consent_record: "UST internal environment only; admin consent recorded when the tenant is set up"
+    status: approved
+    note: "Approved for the UST internal pilot environment only (F-008 ADR-003, OD-3 decision 1). Client approval is required before any client deployment"
+
+  - scope: Files.ReadWrite.All
+    type: delegated
+    used_by: "services/bff on behalf of the signed-in user (CON-12 apply labels, feature F-008)"
+    reason: "Apply a sensitivity or retention label to a document the user may already see; never record-declaring labels"
+    requirement_ids: [FR-019]
+    data_classes: [general]
+    approver: "Prabha Periasamy (security lead under WVR-001), 2026-12-03"
+    consent_record: "UST internal environment only; admin consent recorded when the tenant is set up"
+    status: approved
+    note: "Delegated only; no application file permission (F-008 ADR-003, OD-3 decisions 3 and 5). assignSensitivityLabel is metered and protected"
+
+  - scope: Files.Read.All
+    type: delegated
+    used_by: "services/bff on behalf of the signed-in user (CON-12 read labels, feature F-008)"
+    reason: "Read the labels of a document the user may already see"
+    requirement_ids: [FR-019]
+    data_classes: [general]
+    approver: "Prabha Periasamy (security lead under WVR-001), 2026-12-03"
+    consent_record: "UST internal environment only; admin consent recorded when the tenant is set up"
+    status: approved
+    note: "Delegated only (F-008 ADR-003, OD-3 decision 3)"
