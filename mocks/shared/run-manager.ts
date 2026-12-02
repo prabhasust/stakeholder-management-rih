@@ -6,7 +6,10 @@ import { findFixedPersona, findSeededUser, issueMockCredential, type MockCredent
 import { isMockCredentialAccepted } from "./persona";
 import { createMockRunStatus, type MockRunState, type MockRunStatus } from "./status";
 import { loadMockSeed, type MockSeed } from "./seed-loader";
-import { MockRequestLog, type MockRequestLogEntry } from "./request-log";
+import { MockRequestLog, type MockRequestLogEntry, type RequestOrigin } from "./request-log";
+import { SimulatedClock, type ClockSetResult } from "./simulated-clock";
+import { EngineIntakeRegistry, sharedIntakeRegistry } from "./engine-intake-registry";
+import type { EngineEventReceipt } from "./engine-event";
 
 export type { MockRunState } from "./status";
 
@@ -24,18 +27,57 @@ export interface MockRun {
   userCredentials: Map<string, MockCredential>;
   /** State a backend mock keeps for this run, built from the seed; reset builds it again. */
   backendState?: unknown;
+  /** Simulated time of this run only (F-043 FR-005); a reset clears it. */
+  clock: SimulatedClock;
+  /** Engine-played items, shown by pack identifier only (F-043 FR-016); a reset empties it. */
+  engineReceipts: EngineEventReceipt[];
 }
 
 /** Builds a backend mock's per-run state from the seed. */
 export type BackendStateFactory = (seed: MockSeed, simulationNow: Date) => unknown;
+
+/** The system a mock run stands for: `sys-002` is SYS-002, the test-only target is its own system. */
+export function systemIdForSeed(seedName: string): string {
+  const match = /^sys-(\d{3})$/.exec(seedName);
+  if (match) return `SYS-${match[1]}`;
+  return seedName === "sim-test-only-target" ? "test-only-target" : seedName;
+}
+
+/** The fixed run every mock that asks for one starts with (FR-022). */
+export const DEFAULT_RUN_ID = "default";
+
+export interface MockRunManagerOptions {
+  /** When set, a run named `default` exists as soon as the manager is made. */
+  defaultRun?: { personaId: string; seedName: string };
+  /** Where engine events are handed on; defaults to the process-wide registry. */
+  intakeRegistry?: EngineIntakeRegistry;
+}
+
+export type ResetListener = (runId: string) => void;
 
 /** Holds all mock state only in memory and isolates runs. */
 export class MockRunManager {
   private readonly runs = new Map<string, MockRun>();
   private readonly requestLog = new MockRequestLog();
   private readonly stateFactories = new Map<string, BackendStateFactory>();
+  private readonly resetListeners: ResetListener[] = [];
 
-  public constructor(private readonly maxRuns = 100) {}
+  public readonly intakeRegistry: EngineIntakeRegistry;
+
+  /** The second argument is either the intake registry (F-043 callers) or an options object (F-004 callers). */
+  public constructor(private readonly maxRuns = 100, registryOrOptions: EngineIntakeRegistry | MockRunManagerOptions = {}) {
+    const options: MockRunManagerOptions = registryOrOptions instanceof EngineIntakeRegistry ? {} : registryOrOptions;
+    this.intakeRegistry =
+      registryOrOptions instanceof EngineIntakeRegistry ? registryOrOptions : (options.intakeRegistry ?? sharedIntakeRegistry);
+    if (options.defaultRun) {
+      this.createRun(DEFAULT_RUN_ID, options.defaultRun.personaId, options.defaultRun.seedName);
+    }
+  }
+
+  /** Lets a mock rebuild its own state (keys, sessions) when a run goes back to its seed (SIM-MCK-06). */
+  public onReset(listener: ResetListener): void {
+    this.resetListeners.push(listener);
+  }
 
   /** A backend mock registers how its per-run state is made from a seed. */
   public registerStateFactory(seedName: string, factory: BackendStateFactory): void {
@@ -84,7 +126,27 @@ export class MockRunManager {
     );
   }
 
+  public runCount(): number {
+    return this.runs.size;
+  }
+
+  /** The ids of every live run, oldest first. */
+  public runIds(): string[] {
+    return [...this.runs.keys()];
+  }
+
+  /** True for a MOCK-TOKEN- credential issued to any live run; tells a wrong-run credential (403) from an unknown one (401). */
+  public isCredentialIssued(credential: string): boolean {
+    return [...this.runs.values()].some((run) => run.credential.credential === credential);
+  }
+
+  /** `simulationNow` is the time the seed's day offsets are re-based to (F-005, SYN-TIM-01). */
   public create(personaId: string, seedName: string, simulationNow: Date = new Date()): MockRun {
+    return this.createRun(randomUUID().replaceAll("-", ""), personaId, seedName, simulationNow);
+  }
+
+  private createRun(runId: string, personaId: string, seedName: string, simulationNow: Date = new Date()): MockRun {
+    // A run is for a fixed persona or, on the records mock, a seeded hub user (F-005).
     if (!findFixedPersona(personaId) && !findSeededUser(personaId)) {
       throw new Error("Unknown synthetic persona");
     }
@@ -94,10 +156,12 @@ export class MockRunManager {
     const seed = loadMockSeed(seedName);
     if (!seed.records) throw new Error("Synthetic seed records are invalid");
     if (this.runs.size >= this.maxRuns) {
-      const oldestRunId = this.runs.keys().next().value as string | undefined;
-      if (oldestRunId) this.end(oldestRunId);
+      // The default run is never the one dropped to make room.
+      const oldestRunId = [...this.runs.keys()].find((id) => id !== DEFAULT_RUN_ID);
+      // Only the default run is left: refuse rather than go over the limit.
+      if (!oldestRunId) throw new Error(`The run limit of ${this.maxRuns} is reached and only the default run is held.`);
+      this.end(oldestRunId);
     }
-    const runId = randomUUID().replaceAll("-", "");
     const run: MockRun = {
       runId,
       personaId,
@@ -108,6 +172,8 @@ export class MockRunManager {
       seed,
       simulationNow,
       userCredentials: new Map(),
+      clock: new SimulatedClock(),
+      engineReceipts: [],
     };
     run.backendState = this.stateFactories.get(seedName)?.(seed, simulationNow);
     this.runs.set(runId, run);
@@ -120,9 +186,28 @@ export class MockRunManager {
     if (run.state !== "ready" && run.state !== "fault-active" && run.state !== "reset") return false;
     run.faultMode = "none";
     run.state = "ready";
+    run.clock.clear();
+    run.engineReceipts = [];
+    this.intakeRegistry.clearRun(runId);
+    run.seed = loadMockSeed(run.seedName);
+    // A backend mock's state is built again from the reloaded seed (F-005).
     run.backendState = this.stateFactories.get(run.seedName)?.(run.seed, run.simulationNow);
     this.requestLog.destroy(runId);
+    for (const listener of this.resetListeners) listener(runId);
     return true;
+  }
+
+  /** Sets this run's simulated clock; undefined when the run does not exist. */
+  public setClock(runId: string, simulatedTime: string, rate: number): ClockSetResult | undefined {
+    return this.runs.get(runId)?.clock.set(simulatedTime, rate);
+  }
+
+  public recordEngineReceipt(runId: string, receipt: EngineEventReceipt): void {
+    this.runs.get(runId)?.engineReceipts.push(receipt);
+  }
+
+  public listEngineReceipts(runId: string): EngineEventReceipt[] {
+    return [...(this.runs.get(runId)?.engineReceipts ?? [])];
   }
 
   public setFault(runId: string, personaId: string, faultMode?: FaultMode): boolean;
@@ -145,6 +230,7 @@ export class MockRunManager {
       runId: run.runId,
       state: run.state,
       faultMode: run.faultMode,
+      simulatedClock: run.clock.read(),
       requestLog: this.requestLog.read(runId),
     });
   }
@@ -152,16 +238,17 @@ export class MockRunManager {
   /** Records received request metadata without payload values or credentials. */
   public recordRequest(
     runId: string,
-    entry: Omit<MockRequestLogEntry, "runId">,
+    entry: Omit<MockRequestLogEntry, "runId" | "origin"> & { origin?: RequestOrigin },
   ): void {
     if (!this.runs.has(runId)) return;
-    this.requestLog.record({ ...entry, runId });
+    this.requestLog.record({ ...entry, origin: entry.origin ?? "control", runId });
   }
 
   public end(runId: string): boolean {
     const run = this.runs.get(runId);
     if (!run) return false;
     run.state = "ended";
+    this.intakeRegistry.clearRun(runId);
     this.requestLog.destroy(runId);
     this.runs.delete(runId);
     return true;

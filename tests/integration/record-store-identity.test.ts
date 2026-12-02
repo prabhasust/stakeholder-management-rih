@@ -45,7 +45,7 @@ describe("T-ID-02 each seeded user gets exactly the rows they may see", () => {
 
 describe("T-ID-02 an unaccepted token gives unauthorised and no data", () => {
   it("refuses a token the mock did not issue", async () => {
-    const bound = gateway().forUser({ reference: "SEED-USER-001", token: "MOCK-TOKEN-expired" }, "22222222-2222-4222-8222-222222222222");
+    const bound = gateway().forUser({ reference: "SEED-USER-001", token: "test-only-expired" }, "22222222-2222-4222-8222-222222222222");
     const result = await bound.listRecords("interaction", { fields: ["subject"] });
     expect(result.status).toBe("failure");
     expect(result.status === "failure" && result.error.category).toBe("unauthorised");

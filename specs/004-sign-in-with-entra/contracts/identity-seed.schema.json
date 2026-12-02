@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "identity-seed.schema.json",
+  "title": "SRIH Identity Seed (sys-001)",
+  "description": "Seed of the identity mock. Record access metadata keeps the F-003 shape (specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json) and adds the identity fields. Loaded by the F-002 seed loader, then checked against this schema and the current pack version by the identity mock (FR-024 to FR-032, FR-036).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["seedName", "packId", "packVersion", "generationId", "targetSysId", "targetConId", "marker", "tenants", "nameScreening", "records"],
+  "properties": {
+    "seedName": {"type": "string", "const": "sys-001"},
+    "packId": {"type": "string", "minLength": 1, "maxLength": 64},
+    "generationId": {"type": "string", "pattern": "^GEN-[0-9]{3,6}$", "description": "The generation-log entry that made this seed; the seed loader finds the review record through it (FR-033)"},
+    "packVersion": {"type": "string", "pattern": "^v?[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "targetSysId": {"type": "string", "const": "SYS-001"},
+    "targetConId": {"type": "string", "const": "CON-01"},
+    "marker": {"type": "string", "const": "SIMULATED DATA"},
+    "tenants": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tenantKey", "tenantId", "mailDomain"],
+        "properties": {
+          "tenantKey": {"type": "string", "enum": ["evo-sim", "gov-sim"]},
+          "tenantId": {"$ref": "#/$defs/objectId"},
+          "mailDomain": {"type": "string", "enum": ["evo-sim.example", "gov-sim.example"]}
+        }
+      }
+    },
+    "nameScreening": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "listKind", "checkedOn"],
+      "properties": {
+        "status": {"type": "string", "enum": ["not_screened", "test_list_only", "real_list"]},
+        "listKind": {"type": ["string", "null"], "enum": ["invented_test_list", "real_office_holder_list", null]},
+        "checkedOn": {"type": ["string", "null"], "format": "date"}
+      }
+    },
+    "records": {
+      "type": "array",
+      "description": "Directory records (user, group, membership) and, as in every seed under the F-048 pack rules, the access plant and the two fault fixtures (FAULT-SYS-001-DUPLICATE, FAULT-SYS-001-MALFORMED), which sit inside the records and are marked itemKind access_plant or fault_fixture (pr feedback #2).",
+      "minItems": 1,
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["itemId", "itemKind", "scope", "sensitivity", "responsiblePersonId", "permittedViewers", "dateOffset", "realInterfaceForm", "mockSeedForm", "rebasingRuleId", "simulatedMarking"],
+        "properties": {
+          "itemId": {"type": "string", "pattern": "^(DIR-(USER|GROUP|MEMBER)-[0-9]{3,4}|PLANT-ACCESS-[0-9]{3}|FAULT-SYS-001-(DUPLICATE|MALFORMED))$"},
+          "itemKind": {"type": "string", "enum": ["user", "group", "membership", "access_plant", "fault_fixture"]},
+          "sentiment": {"type": ["string", "null"]},
+          "tenantKey": {"type": "string", "enum": ["evo-sim", "gov-sim"]},
+          "accountKind": {"type": "string", "enum": ["hub_user_active", "no_hub_group", "disabled_leaver", "gov_sim_mailbox"]},
+          "personaKey": {"type": ["string", "null"], "maxLength": 64},
+          "storylineRole": {"type": ["string", "null"], "maxLength": 64},
+          "joinedOffsetDays": {"type": ["integer", "null"], "maximum": 0},
+          "leftOffsetDays": {"type": ["integer", "null"], "maximum": 0},
+          "scope": {"type": "string", "minLength": 1, "maxLength": 64},
+          "sensitivity": {"type": "string", "enum": ["general", "sensitive", "restricted"]},
+          "responsiblePersonId": {"type": "string", "minLength": 1, "maxLength": 64},
+          "permittedViewers": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"type": "string", "minLength": 1, "maxLength": 64}},
+          "dateOffset": {"type": "integer"},
+          "realInterfaceForm": {"type": "object"},
+          "mockSeedForm": {"type": "object"},
+          "rebasingRuleId": {"type": "string", "minLength": 1, "maxLength": 64},
+          "simulatedMarking": {"type": "boolean", "const": true},
+          "dataClass": {"type": "string", "enum": ["public", "general", "general-personal", "opinion", "sensitive", "restricted", "security"]}
+        },
+        "allOf": [
+          {"if": {"properties": {"itemKind": {"enum": ["user", "group", "membership"]}}, "required": ["itemKind"]}, "then": {"required": ["tenantKey", "dataClass"], "properties": {"scope": {"enum": ["directory:evo-sim", "directory:gov-sim"]}, "dataClass": {"enum": ["general", "general-personal"]}}}},
+          {"if": {"properties": {"itemKind": {"const": "user"}}}, "then": {"required": ["accountKind", "personaKey", "storylineRole", "joinedOffsetDays", "leftOffsetDays"], "properties": {"realInterfaceForm": {"$ref": "#/$defs/graphUser"}, "mockSeedForm": {"$ref": "#/$defs/graphUser"}}}},
+          {"if": {"properties": {"itemKind": {"const": "group"}}}, "then": {"properties": {"realInterfaceForm": {"$ref": "#/$defs/graphGroup"}, "mockSeedForm": {"$ref": "#/$defs/graphGroup"}}}},
+          {"if": {"properties": {"itemKind": {"const": "membership"}}}, "then": {"properties": {"realInterfaceForm": {"$ref": "#/$defs/membership"}, "mockSeedForm": {"$ref": "#/$defs/membership"}}}}
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "objectId": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"},
+    "graphUser": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "displayName", "givenName", "surname", "userPrincipalName", "mail", "jobTitle", "accountEnabled"],
+      "properties": {
+        "id": {"$ref": "#/$defs/objectId"},
+        "displayName": {"type": "string", "minLength": 1, "maxLength": 128},
+        "givenName": {"type": "string", "minLength": 1, "maxLength": 64},
+        "surname": {"type": "string", "minLength": 1, "maxLength": 64},
+        "userPrincipalName": {"type": "string", "pattern": "^[a-z0-9.]+@(evo-sim|gov-sim)\\.example$"},
+        "mail": {"type": "string", "pattern": "^[a-z0-9.]+@(evo-sim|gov-sim)\\.example$"},
+        "jobTitle": {"type": "string", "minLength": 1, "maxLength": 128},
+        "accountEnabled": {"type": "boolean"}
+      }
+    },
+    "graphGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "displayName"],
+      "properties": {
+        "id": {"$ref": "#/$defs/objectId"},
+        "displayName": {"type": "string", "pattern": "^SIM ", "maxLength": 128}
+      }
+    },
+    "membership": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["groupObjectId", "memberObjectId"],
+      "properties": {
+        "groupObjectId": {"$ref": "#/$defs/objectId"},
+        "memberObjectId": {"$ref": "#/$defs/objectId"}
+      }
+    }
+  }
+}

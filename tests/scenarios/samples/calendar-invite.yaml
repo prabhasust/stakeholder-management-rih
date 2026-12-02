@@ -1,0 +1,40 @@
+# Two invitations from a government official: one is accepted, the other declined and then moved to the next week.
+scenario: Invite, accept, decline and reschedule
+mode: fast
+steps:
+  - id: invite-first
+    at: Mon 09:00
+    event: calendar.invite
+    organiser: official.001@gov-sim.example
+    attendees: [official.004@gov-sim.example, sim.engager01@evo-sim.example]
+    item: PACK-ITEM-004
+  - id: accept-first
+    at: Mon 09:30
+    event: calendar.invite
+    action: accept
+    responder: official.004@gov-sim.example
+    meeting: invite-first
+  - id: invite-second
+    at: Tue 09:00
+    event: calendar.invite
+    organiser: official.001@gov-sim.example
+    attendees: [official.004@gov-sim.example, sim.engager01@evo-sim.example]
+    item: PACK-ITEM-013
+  - id: decline-second
+    at: Tue 09:30
+    event: calendar.invite
+    action: decline
+    responder: official.004@gov-sim.example
+    meeting: invite-second
+  - id: move-second
+    at: Tue 10:00
+    event: calendar.invite
+    action: reschedule
+    organiser: official.001@gov-sim.example
+    meeting: invite-second
+    new_at: Fri 09:00 +1w
+expect:
+  - target_received: { step: accept-first, event: calendar.invite }
+  - target_received: { step: decline-second, event: calendar.invite }
+  - target_received: { step: move-second, event: calendar.invite }
+trace: [FR-019, FR-033, FR-035]

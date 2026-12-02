@@ -1,0 +1,13 @@
+scenario: A proxy error fault is set and left for the end of the run to clear
+mode: step
+steps:
+  - id: break-proxy
+    at: Mon 09:00
+    event: fault.set
+    system: direct-call-proxy
+    fault: error
+  - id: later-job
+    at: Mon 09:10
+    event: tick
+    job: sample-job
+trace: [FR-007, FR-015, FR-026]

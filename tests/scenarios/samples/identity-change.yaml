@@ -1,0 +1,26 @@
+# A joiner, a mover and a leaver. The joiner (sim.engager02) starts with an inactive account and the joiner step
+# activates it. The mover and the leaver are the same engager (sim.engager01).
+scenario: Identity changes - a joiner, a mover and a leaver
+mode: fast
+steps:
+  - id: joiner
+    at: Mon 09:00
+    event: identity.change
+    action: joiner
+    user: sim.engager02@evo-sim.example
+  - id: mover
+    at: Tue 10:00
+    event: identity.change
+    action: mover
+    user: sim.engager01@evo-sim.example
+    scope: stakeholder:policy
+  - id: leaver
+    at: Wed 15:00
+    event: identity.change
+    action: leaver
+    user: sim.engager01@evo-sim.example
+expect:
+  - target_received: { step: joiner, event: identity.change }
+  - target_received: { step: mover, event: identity.change }
+  - target_received: { step: leaver, event: identity.change }
+trace: [FR-008, FR-033, IT-02, IT-03, IT-04]

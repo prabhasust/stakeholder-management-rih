@@ -6,5 +6,8 @@ export * from "./shared/persona";
 export * from "./shared/fault-modes";
 export * from "./shared/request-log";
 export * from "./shared/status";
+export * from "./shared/simulated-clock";
+export * from "./shared/engine-event";
+export * from "./shared/engine-intake-registry";
 export { createRecordStoreMock, RECORD_STORE_MOCK_ROUTES } from "./record-store/server";
 export type { RecordStoreMock, RecordStoreRun } from "./record-store/server";

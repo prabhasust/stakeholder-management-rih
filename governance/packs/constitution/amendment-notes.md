@@ -1,77 +1,102 @@
-# Constitution Amendment Notes — F-048 Replanning
+# Constitution Amendment Notes: F-004 Replanning
 
-**Ready for review.** **Decision:** No constitution amendment. The constitution stays at 1.1.0.
+**Ready for review.** **Decision:** One PATCH amendment, 1.1.0 → 1.1.1. P10 (Test first) is
+clarified. Nothing else changes.
 
 ## Evidence reviewed
 
-- `specs/048-local-data-pack-at/spec.md`
-- `specs/048-local-data-pack-at/plan.md`
-- `specs/048-local-data-pack-at/tasks.md` (has `## Phase 8: Convergence`, T085 to T087)
-- `specs/048-local-data-pack-at/analysis.md`
-- `specs/048-local-data-pack-at/implementation-notes.md`
-- The F-012 notes this file replaces (git history, commit `a08a099`), for consistency of reasoning
+- `specs/004-sign-in-with-entra/spec.md`, `plan.md`, `analysis.md`
+- `specs/004-sign-in-with-entra/tasks.md` (no `## Phase N: Convergence` section; 141 of 141 ticked)
+- `specs/004-sign-in-with-entra/implementation-notes.md`
+- `specs/004-sign-in-with-entra/reviews/pr-review.md` and `review/pr-feedback-1.md` to `-3.md`
+- The F-043 amendment notes this file replaces (git history) and
+  `specs/011-azure-hosting-as-code/implementation-notes.md`, so the reasoning stays consistent
 
 ## Tests against `prompts/replan.md`
 
-| Reason to amend | Found in F-048? | Evidence |
+| Reason to amend | Found in F-004? | Evidence |
 |---|---|---|
-| A recurring failure the principles did not prevent | No | The convergence tasks are about checks that could not run in the session, not about a gap in the product rules. See "Why convergence was needed" |
-| A decision every later feature must follow | Not at constitution level | See candidate 2 below |
-| A principle that proved wrong or unworkable | No | `analysis.md` §Constitution alignment: no conflict with P1 to P20 or Part B. P10 and P18 were applied as written |
+| A recurring failure the principles did not prevent | **Yes: fail-first evidence missing, third feature in a row** | See "Why P10 is clarified" |
+| A decision every later feature must follow | Not at constitution level | Candidates 3 to 5 below |
+| A principle that proved wrong or unworkable | No | `analysis.md` §"Constitution alignment" finds no breach at plan time |
 
-## Why convergence was needed
+There was no Convergence phase. The gaps below were found by pr feedback rounds 1 to 3 and the
+pr review.
 
-Phase 8 has three tasks. Each one exists because a command could not run in the session, not
-because the build broke a rule (**Source:** `implementation-notes.md` §Evidence):
+## Why P10 is clarified
 
-- **T085:** lint and type-check were "not run" in the implement session because `node_modules`
-  was empty. In the converge session both pass (**Observed** there). T085 is ticked.
-- **T086:** quickstart steps 2 and 3 use `npx tsx …`, which the shell refused without approval
-  in a non-interactive session. The same behaviour is proved by `reconciliation.test.ts`,
-  `supplied-list-refusals.test.ts` and `supplied-list-build.test.ts`, which pass. T086 and T078
-  stay unticked.
-- **T087:** the CPU count for NV-01 needs `sysctl -n hw.ncpu`, which was refused the same way.
+**Source:** `implementation-notes.md` §"Deviations" and §"pr feedback #2: Tests-first record";
+`reviews/pr-review.md` lines 21 and 28; `pr-feedback-1.md` item 1.
 
-The F-003 convergence (T061 residency locations, T062 injection assertions) had different causes,
-so this is not the same kind of gap seen again. The constitution already says what to do when a
-check cannot run (Part B and A6: report "not run", never ✔), and the implementer did that.
+- **T037 to T044:** "I wrote the backend code (T045 to T053) before those tests, so those tests
+  were never seen red against a missing implementation." Four were mutation-checked afterwards;
+  `bff-refusals`, `request-id`, `bff-auth-contract` and `tls-bff` were not.
+- **T105 to T112:** written before their code but "I did not run them before writing the code".
+- **T140, T141:** "the script and its test were written together".
+- **T013:** the red run had to be asked for at pr feedback #1, then recorded.
+- The pr review listed the missing red runs as "worth fixing… not blocking" and carried them to
+  the approver. So, as written, P10 was treated as advisory at the code gate.
 
-## Candidates looked at and why each is not an amendment
+**This is the third time in a row:** F-011 ("Not observed failing first: T027 to T030… every test
+of `tests/infra/`"), F-043 T136, and now F-004, which is worse because some code came before its
+tests. The F-043 notes set the threshold: "If a third feature shows the same gap…, a PATCH
+clarification to P10… would then be earned." That threshold is now met.
 
-1. **Commands refused in non-interactive sessions.** The fix is a tool-permission or environment
-   change (`.claude/settings.json` and `governance/harness/tool-policy.yaml`, both owned by a
-   person), not a principle. **PROPOSAL** for a person: allow `npx tsx data/synthetic/*` and
-   `sysctl -n hw.ncpu` for the implementer, or write quickstarts through `npm run` scripts that
-   are already allowed; and make sure `npm ci` has run before an implement session starts.
-2. **Shared modules named for later features** (`plan.md` lines 145 to 148:
-   `name-screening.ts`, `office-holder-list.ts`, `seeded-random.ts`, `test-plants.ts`,
-   `reconcile-local-pack.ts` and `local-required-values.json`). The rule is "the Pilot pack
-   feature extends these, not builds parallel ones". It binds one later feature, not every
-   feature, and P3 (no speculative layers) already covers it. The approved plan records it, so the
-   Pilot pack feature's plan review will see it. The F-012 notes treated their shared conventions
-   the same way.
-3. **Name screening and the reconciliation check.** F-048 closes the F-003 gap where a pack that
-   drifted from the Synthetic Data Specification still passed its own tests. The reconciliation
-   now runs inside `npm test`, and screening checks every invented person against a test list of
-   invented office-holders. These are controls that put P1 and P10 (synthetic data only) and the
-   AGENTS.md "no real people" rule into effect. The principles were right; F-003 lacked a
-   control. Nothing in the constitution is missing.
-4. **Test-first evidence that is Inferred, not Observed.** The implementation notes say many test
-   files were written while the module did not exist (import error) but were not each run red on
-   their own. P10 already requires a failing test first, and E06 reviews the evidence at G5. This
-   is a G5 review point, not a reason to change P10. P10 must not be loosened to accept import
-   errors as red. **PROPOSAL** for the G5 reviewer: decide whether this evidence is enough for
-   F-048.
-5. **Real lists supplied by a person run only on an Australian machine (DEC-05).** This is a
-   review-only control for F-048 and F-036. P9 already covers it.
+The two human-owned controls the F-043 notes proposed have not been installed. A grep of
+`governance/prompts`, `governance/scripts`, `governance/evals` and `governance/gates` for
+"first failing run" or "fail-first" finds nothing (**Observed**). So the gap repeated without
+them. The amendment does not replace those controls. They are still the stronger fix (candidate 2).
+
+**The change.** P10 still says "write a test that fails before implementation". It now also says:
+(a) run the test and see it fail before the code is written, (b) record that run as Observed
+evidence, and (c) a test written after its code, or never seen to fail, is a P10 gap for the code
+gate to decide and is never reported as a pass.
+
+**Why PATCH, not MINOR.** No new obligation is added. AGENTS.md already says "a test must fail
+before the code makes it pass". A6 already requires Observed or Inferred labels, and E06 already
+reviews test-first evidence. The amendment states in the constitution how compliance with the
+existing MUST is shown and reported. If the approvers read the recording duty as a materially new
+rule, it becomes 1.2.0 with the same text. **This is a human decision.**
+
+**What it does not do.** It does not loosen P10. It does not accept a mutation check after the
+code as a substitute for a red run. If a person wants to accept that, it is a waiver under Part C
+rule 5 and not part of the constitution.
+
+## Candidates looked at and not amended
+
+1. **Commands refused in non-interactive sessions (fourth time).** gitleaks is `not run` again
+   (`implementation-notes.md` line 208). The implementer reported it correctly. This is a
+   permission matter, not a principle. **PROPOSAL** (repeated from F-043): a person should allow the
+   exact gitleaks, depcruise and Spectral commands in `.claude/settings.json` and `tool-policy.yaml`,
+   or wrap each one in an allowed `npm run` script.
+2. **Controls behind P10.** **PROPOSAL** for the tech lead (human-owned files):
+   (a) E06 rejects a G5 pack that has a test-first task with no Observed failing run, unless a
+   person accepts the stated reason;
+   (b) add a check under `governance/scripts/` that compares the first commit of each test with
+   the first commit of the code it exercises;
+   (c) the tasks template still says tests are "optional" and "if included". This has been pending
+   since 1.1.0.
+3. **Seed review control** (`mocks/shared/seed-review-check.ts`): a generated seed is refused until
+   a person's review record matches its hash. Later seed features should reuse it. It applies the
+   synthetic-data baseline and P10's "synthetic or approved" rule. It is a mechanism, so it belongs
+   in the plan and ADRs, not in the constitution.
+4. **BFF authentication pipeline and outbound-call limit** (`services/bff/src/auth/`,
+   `bff-outbound-calls.test.ts`). P4, P6, P7 and P19 already govern these. They are shared modules
+   for later plans to reuse, not new principles.
+5. **One shared mock run manager** (`startLocalSuite`). This is mock architecture under P18 and
+   the AGENTS.md mock rules. It is not constitutional.
 
 ## Outcome
 
-The default no-change outcome applies. `.specify/memory/constitution.md` and
-`governance/packs/constitution/constitution.draft.md` are unchanged and byte-identical
-(SHA-256 `9d434b4e4a81…`). No MUST was loosened, and the mission and tech stack are unchanged.
-No file under `specs/` was touched. `G1-pack.md` is unchanged because there is no new draft to
-approve.
+- `governance/packs/constitution/constitution.draft.md` is now 1.1.1
+  (SHA-256 `189269216006…`). `.specify/memory/constitution.md` is unchanged at 1.1.0
+  (`9d434b4e4a81…`).
+- The only text changes are in P10, the version and date line, the sync impact report and a new
+  Part C "Amendment log".
+- No MUST was loosened. The mission and tech stack are unchanged. No file under `specs/` was
+  touched.
+- Affected open features: F-005 and F-008 (unmerged `sdd/F-*` branches). The earliest gate to
+  re-check is G5.
 
 ## Sources used
 
@@ -79,9 +104,11 @@ approve.
 |---|---|---|
 | `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
 | `.specify/memory/constitution.md` | 1.1.0 | `9d434b4e4a81` |
-| `governance/packs/constitution/constitution.draft.md` | 1.1.0 | `9d434b4e4a81` |
-| `specs/048-local-data-pack-at/spec.md` | Plan feedback 1 | `f53cef76efd6` |
-| `specs/048-local-data-pack-at/plan.md` | G3, T078 edits | `9a78cbfcd119` |
-| `specs/048-local-data-pack-at/tasks.md` | after converge (ticks) | `676a30bb0408` |
-| `specs/048-local-data-pack-at/analysis.md` | G4 | `0e0682c3e150` |
-| `specs/048-local-data-pack-at/implementation-notes.md` | after converge | `ce81762cb589` |
+| `governance/packs/constitution/constitution.draft.md` | 1.1.1 (proposed) | `189269216006` |
+| `specs/004-sign-in-with-entra/spec.md` | As merged | `e47ecd0ebdc5` |
+| `specs/004-sign-in-with-entra/plan.md` | As merged | `bf37ec6834ed` |
+| `specs/004-sign-in-with-entra/tasks.md` | 141 of 141 ticked | `27973baa2ae9` |
+| `specs/004-sign-in-with-entra/analysis.md` | G4 | `ad77ac02654f` |
+| `specs/004-sign-in-with-entra/implementation-notes.md` | After pr feedback #3 | `e72cd2866b6d` |
+| `specs/004-sign-in-with-entra/reviews/pr-review.md` | Final pass | `6dfa2942e462` |
+| `specs/011-azure-hosting-as-code/implementation-notes.md` | After converge | `395baa11b432` |

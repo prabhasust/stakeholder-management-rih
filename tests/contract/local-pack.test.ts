@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkStructure } from "../../data/synthetic/check-structure";
 import { builtLocalPack } from "../helpers/built-local-pack";
+import { PACK_VERSION } from "../helpers/pack-config";
 
 const readSchema = (name: string) => JSON.parse(readFileSync(`specs/048-local-data-pack-at/contracts/${name}`, "utf8")) as Record<string, unknown>;
 const packSchema = readSchema("local-pack.schema.json");
@@ -18,9 +19,8 @@ describe("FR-007 the Local pack contract", () => {
   });
 
   it("carries the Local pack identity and version", () => {
-    // The version is the one in the pack configuration: F-005 adds hub records on top of 2.0.0 and makes it 2.1.0.
-    const { packVersion } = JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")) as { packVersion: string };
-    expect(pack).toMatchObject({ packId: "srih-local-pack", packKind: "local", packVersion });
+    // The version is the pack's own, read from its configuration, so a later pack version needs no edit here.
+    expect(pack).toMatchObject({ packId: "srih-local-pack", packKind: "local", packVersion: PACK_VERSION });
   });
 
   it("is a 2.x version, so the contract's 2.0.0 fields are all still carried", () => {

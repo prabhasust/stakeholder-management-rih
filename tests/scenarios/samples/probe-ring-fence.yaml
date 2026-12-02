@@ -1,0 +1,22 @@
+# A fault on the records mock is set and cleared before the probe runs, so no door is left untested and the probe
+# passes. A fault left in force would make the probe incomplete and the run not pass; that case is proved in the
+# probe's own tests (tests/integration/probe-step.test.ts), because a scenario may not expect a probe fail.
+scenario: A fault cleared before the probe runs leaves the probe passing
+mode: fast
+steps:
+  - id: break-records
+    at: Mon 08:00
+    event: fault.set
+    system: SYS-006
+    fault: down
+  - id: clear-records
+    at: Mon 08:30
+    event: fault.set
+    action: clear
+    system: SYS-006
+  - id: probe-after-clear
+    at: Mon 09:00
+    event: probe.attempt
+expect:
+  - probe_result: pass
+trace: [FR-024, FR-033]

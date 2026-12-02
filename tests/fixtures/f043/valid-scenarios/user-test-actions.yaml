@@ -1,0 +1,18 @@
+scenario: Two seeded users act, each with their own credential
+mode: fast
+steps:
+  - id: support-acts
+    at: Mon 09:00
+    event: user.action
+    action: test-action
+    user: sim.support01@evo-sim.example
+  - id: engager-acts
+    at: Mon 09:05
+    event: user.action
+    action: test-action
+    user: sim.engager01@evo-sim.example
+    item: PACK-ITEM-001
+expect:
+  - target_received: { step: support-acts, event: user.action }
+  - target_received: { step: engager-acts, event: user.action }
+trace: [FR-009]

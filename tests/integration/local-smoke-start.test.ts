@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { loadMockSeed } from "../../mocks/shared/seed-loader";
+import { PACK_VERSION } from "../helpers/pack-config";
 
 const repository = resolve(".");
 
@@ -56,7 +58,21 @@ function workingCopy(): string {
   cpSync("data/synthetic/seeds", join(folder, "data/synthetic/seeds"), { recursive: true });
   cpSync("data/synthetic/generated", join(folder, "data/synthetic/generated"), { recursive: true });
   cpSync("specs/002-connector-framework-and-mock", join(folder, "specs/002-connector-framework-and-mock"), { recursive: true });
+  // The identity seed starts only with an approved review record (F-004, FR-033), so the log and the records come too.
+  cpSync("data/synthetic/directory", join(folder, "data/synthetic/directory"), { recursive: true });
+  mkdirSync(join(folder, "governance/approvals"), { recursive: true });
+  cpSync("governance/approvals/004-sign-in-with-entra", join(folder, "governance/approvals/004-sign-in-with-entra"), { recursive: true });
   return folder;
+}
+
+/** True once a person has recorded an approved review of the identity seed (H5). */
+function identitySeedIsReviewed(): boolean {
+  try {
+    loadMockSeed("sys-001");
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 describe("NFR-001 the connection guard", () => {
@@ -79,9 +95,16 @@ describe("NFR-001 smoke start", () => {
     const folder = workingCopy();
     const guardLog = join(folder, "guard.log");
     const { run } = runSmoke(folder, guardLog);
-    expect(run.status, run.stderr).toBe(0);
     const line = run.stdout.split("\n").find((entry) => entry.startsWith("local-start: smoke"));
-    expect(line).toMatch(/^local-start: smoke seeds=24 elapsedMs=\d+ result=success$/);
+    if (identitySeedIsReviewed()) {
+      expect(run.status, run.stderr).toBe(0);
+      expect(line).toMatch(/^local-start: smoke seeds=24 elapsedMs=\d+ result=success$/);
+    } else {
+      // Until a person records the review (H5), the 23 other seeds start and the identity seed is refused for that reason.
+      expect(run.status).toBe(1);
+      expect(line).toMatch(/^local-start: smoke seeds=23 elapsedMs=\d+ result=failure$/);
+      expect(`${run.stdout}${run.stderr}`).toMatch(/review/);
+    }
     expect(Number(line?.match(/elapsedMs=(\d+)/)?.[1])).toBeLessThan(300000);
     expect(existsSync(guardLog) ? readFileSync(guardLog, "utf8").trim() : "").toBe("");
   });
@@ -98,9 +121,8 @@ describe("NFR-001 smoke start", () => {
     const output = `${run.stdout}${run.stderr}`;
     expect(output).toContain("sys-006");
     expect(output).toContain("9.9.9");
-    // The pack's version is the configured one (2.1.0 once F-005 adds hub records), not a fixed string.
-    const { packVersion } = JSON.parse(readFileSync(join(repository, "data/synthetic/config/pack.json"), "utf8")) as { packVersion: string };
-    expect(output).toContain(packVersion);
+    // The pack's own version, read from its configuration, so a later pack version needs no edit here.
+    expect(output).toContain(PACK_VERSION);
     expect(output).toMatch(/result=failure/);
   });
 });

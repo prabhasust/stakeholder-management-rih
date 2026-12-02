@@ -97,7 +97,8 @@ describe("F-005 per-run state and reset (SIM-MCK-15)", () => {
 });
 
 describe("F-005 seed loader pack version and date re-basing (SYN-SEED-04, SYN-TIM-01)", () => {
-  function writeSeedAndPack(seedPackVersion: string, packVersion: string): { seedDirectory: string; packFile: string } {
+  // The loader compares a seed with the generated pack (F-004's check), so only the seed is written here.
+  function writeSeed(seedPackVersion: string): { seedsFolder: string } {
     const directory = mkdtempSync(join(tmpdir(), "srih-seed-"));
     writeFileSync(join(directory, "probe-seed.json"), JSON.stringify({
       seedName: "probe-seed",
@@ -105,19 +106,17 @@ describe("F-005 seed loader pack version and date re-basing (SYN-SEED-04, SYN-TI
       packVersion: seedPackVersion,
       records: [{ itemId: "PROBE-1" }],
     }));
-    const packFile = join(directory, "pack.json");
-    writeFileSync(packFile, JSON.stringify({ packVersion }));
-    return { seedDirectory: directory, packFile };
+    return { seedsFolder: directory };
   }
 
   it("refuses a seed whose packVersion differs from the pack", () => {
-    const options = writeSeedAndPack("1.0.0", configuredPackVersion());
+    const options = writeSeed("1.0.0");
     expect(() => loadMockSeed("probe-seed", options)).toThrow("pack version");
   });
 
   it("accepts a seed whose packVersion equals the pack", () => {
     const version = configuredPackVersion();
-    const options = writeSeedAndPack(version, version);
+    const options = writeSeed(version);
     expect(loadMockSeed("probe-seed", options).packVersion).toBe(version);
   });
 

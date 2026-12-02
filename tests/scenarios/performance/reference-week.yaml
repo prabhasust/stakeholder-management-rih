@@ -1,0 +1,67 @@
+# The reference week for NFR-001 (PD-03): the 12 event types on each of the 5 working days, one event per type per day,
+# from Monday 09:00 to Friday 17:00. At the fixed fast factor of 208 the 104 hours play in 30 minutes (27 to 33 passes).
+# Run with `npm run scenario:reference-week`; it is opt-in because it takes half an hour of real time.
+scenario: Reference week - twelve event types on each working day
+mode: fast
+steps:
+  - { id: mon-mail, at: "Mon 09:00", event: mail.send, from: official.001@gov-sim.example, to: [sim.engager01@evo-sim.example], item: PACK-ITEM-001 }
+  - { id: mon-invite, at: "Mon 09:45", event: calendar.invite, organiser: official.001@gov-sim.example, attendees: [sim.engager01@evo-sim.example], item: PACK-ITEM-004 }
+  - { id: mon-teams, at: "Mon 10:30", event: teams.meeting, organiser: official.001@gov-sim.example, attendees: [sim.engager01@evo-sim.example], item: PACK-ITEM-003, host_side: government }
+  - { id: mon-end, at: "Mon 11:15", event: calendar.end, meeting: mon-invite }
+  - { id: mon-user, at: "Mon 12:00", event: user.action, action: test-action, user: sim.engager01@evo-sim.example }
+  - { id: mon-directory, at: "Mon 12:45", event: directory.change, action: role-change, person: official.004@gov-sim.example, item: PACK-ITEM-020 }
+  - { id: mon-policy, at: "Mon 13:30", event: policy.publish, item: PACK-ITEM-022 }
+  - { id: mon-identity, at: "Mon 14:15", event: identity.change, action: mover, user: sim.engager01@evo-sim.example, scope: "stakeholder:policy" }
+  - { id: mon-pam, at: "Mon 15:00", event: pam.request, user: sim.support01@evo-sim.example, reason: Synthetic reference week request, minutes: 15 }
+  - { id: mon-probe, at: "Mon 15:45", event: probe.attempt }
+  - { id: mon-fault, at: "Mon 16:30", event: fault.set, system: SYS-002, fault: down }
+  - { id: mon-tick, at: "Mon 17:00", event: tick, job: sample-job }
+  - { id: tue-mail, at: "Tue 09:00", event: mail.send, from: official.001@gov-sim.example, to: [sim.engager01@evo-sim.example], item: PACK-ITEM-001 }
+  - { id: tue-invite, at: "Tue 09:45", event: calendar.invite, organiser: official.001@gov-sim.example, attendees: [sim.engager01@evo-sim.example], item: PACK-ITEM-004 }
+  - { id: tue-teams, at: "Tue 10:30", event: teams.meeting, organiser: official.001@gov-sim.example, attendees: [sim.engager01@evo-sim.example], item: PACK-ITEM-003, host_side: government }
+  - { id: tue-end, at: "Tue 11:15", event: calendar.end, meeting: tue-invite }
+  - { id: tue-user, at: "Tue 12:00", event: user.action, action: test-action, user: sim.engager01@evo-sim.example }
+  - { id: tue-directory, at: "Tue 12:45", event: directory.change, action: role-change, person: official.004@gov-sim.example, item: PACK-ITEM-020 }
+  - { id: tue-policy, at: "Tue 13:30", event: policy.publish, item: PACK-ITEM-022 }
+  - { id: tue-identity, at: "Tue 14:15", event: identity.change, action: mover, user: sim.engager01@evo-sim.example, scope: "stakeholder:policy" }
+  - { id: tue-pam, at: "Tue 15:00", event: pam.request, user: sim.support01@evo-sim.example, reason: Synthetic reference week request, minutes: 15 }
+  - { id: tue-probe, at: "Tue 15:45", event: probe.attempt }
+  - { id: tue-fault, at: "Tue 16:30", event: fault.set, system: SYS-002, fault: slow }
+  - { id: tue-tick, at: "Tue 17:00", event: tick, job: sample-job }
+  - { id: wed-mail, at: "Wed 09:00", event: mail.send, from: official.001@gov-sim.example, to: [sim.engager01@evo-sim.example], item: PACK-ITEM-001 }
+  - { id: wed-invite, at: "Wed 09:45", event: calendar.invite, organiser: official.001@gov-sim.example, attendees: [sim.engager01@evo-sim.example], item: PACK-ITEM-004 }
+  - { id: wed-teams, at: "Wed 10:30", event: teams.meeting, organiser: official.001@gov-sim.example, attendees: [sim.engager01@evo-sim.example], item: PACK-ITEM-003, host_side: government }
+  - { id: wed-end, at: "Wed 11:15", event: calendar.end, meeting: wed-invite }
+  - { id: wed-user, at: "Wed 12:00", event: user.action, action: test-action, user: sim.engager01@evo-sim.example }
+  - { id: wed-directory, at: "Wed 12:45", event: directory.change, action: role-change, person: official.004@gov-sim.example, item: PACK-ITEM-020 }
+  - { id: wed-policy, at: "Wed 13:30", event: policy.publish, item: PACK-ITEM-022 }
+  - { id: wed-identity, at: "Wed 14:15", event: identity.change, action: mover, user: sim.engager01@evo-sim.example, scope: "stakeholder:policy" }
+  - { id: wed-pam, at: "Wed 15:00", event: pam.request, user: sim.support01@evo-sim.example, reason: Synthetic reference week request, minutes: 15 }
+  - { id: wed-probe, at: "Wed 15:45", event: probe.attempt }
+  - { id: wed-fault, at: "Wed 16:30", event: fault.set, system: SYS-002, fault: throttled }
+  - { id: wed-tick, at: "Wed 17:00", event: tick, job: sample-job }
+  - { id: thu-mail, at: "Thu 09:00", event: mail.send, from: official.001@gov-sim.example, to: [sim.engager01@evo-sim.example], item: PACK-ITEM-001 }
+  - { id: thu-invite, at: "Thu 09:45", event: calendar.invite, organiser: official.001@gov-sim.example, attendees: [sim.engager01@evo-sim.example], item: PACK-ITEM-004 }
+  - { id: thu-teams, at: "Thu 10:30", event: teams.meeting, organiser: official.001@gov-sim.example, attendees: [sim.engager01@evo-sim.example], item: PACK-ITEM-003, host_side: government }
+  - { id: thu-end, at: "Thu 11:15", event: calendar.end, meeting: thu-invite }
+  - { id: thu-user, at: "Thu 12:00", event: user.action, action: test-action, user: sim.engager01@evo-sim.example }
+  - { id: thu-directory, at: "Thu 12:45", event: directory.change, action: role-change, person: official.004@gov-sim.example, item: PACK-ITEM-020 }
+  - { id: thu-policy, at: "Thu 13:30", event: policy.publish, item: PACK-ITEM-022 }
+  - { id: thu-identity, at: "Thu 14:15", event: identity.change, action: mover, user: sim.engager01@evo-sim.example, scope: "stakeholder:policy" }
+  - { id: thu-pam, at: "Thu 15:00", event: pam.request, user: sim.support01@evo-sim.example, reason: Synthetic reference week request, minutes: 15 }
+  - { id: thu-probe, at: "Thu 15:45", event: probe.attempt }
+  - { id: thu-fault, at: "Thu 16:30", event: fault.set, system: SYS-002, fault: bad_data }
+  - { id: thu-tick, at: "Thu 17:00", event: tick, job: sample-job }
+  - { id: fri-mail, at: "Fri 09:00", event: mail.send, from: official.001@gov-sim.example, to: [sim.engager01@evo-sim.example], item: PACK-ITEM-001 }
+  - { id: fri-invite, at: "Fri 09:45", event: calendar.invite, organiser: official.001@gov-sim.example, attendees: [sim.engager01@evo-sim.example], item: PACK-ITEM-004 }
+  - { id: fri-teams, at: "Fri 10:30", event: teams.meeting, organiser: official.001@gov-sim.example, attendees: [sim.engager01@evo-sim.example], item: PACK-ITEM-003, host_side: government }
+  - { id: fri-end, at: "Fri 11:15", event: calendar.end, meeting: fri-invite }
+  - { id: fri-user, at: "Fri 12:00", event: user.action, action: test-action, user: sim.engager01@evo-sim.example }
+  - { id: fri-directory, at: "Fri 12:45", event: directory.change, action: role-change, person: official.004@gov-sim.example, item: PACK-ITEM-020 }
+  - { id: fri-policy, at: "Fri 13:30", event: policy.publish, item: PACK-ITEM-022 }
+  - { id: fri-identity, at: "Fri 14:15", event: identity.change, action: mover, user: sim.engager01@evo-sim.example, scope: "stakeholder:policy" }
+  - { id: fri-pam, at: "Fri 15:00", event: pam.request, user: sim.support01@evo-sim.example, reason: Synthetic reference week request, minutes: 15 }
+  - { id: fri-probe, at: "Fri 15:45", event: probe.attempt }
+  - { id: fri-fault, at: "Fri 16:30", event: fault.set, system: SYS-002, fault: duplicate }
+  - { id: fri-tick, at: "Fri 17:00", event: tick, job: sample-job }
+trace: [NFR-001, SC-002, NV-01]

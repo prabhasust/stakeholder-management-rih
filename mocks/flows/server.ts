@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { applyMockFaultToResponse, getFaultBehavior } from "../shared/fault-modes";
 import { findFixedPersona } from "../shared/persona";
-import { MockRunManager } from "../shared/run-manager";
+import { MockRunManager, type MockRunManagerOptions } from "../shared/run-manager";
 import { loadMockSeed } from "../shared/seed-loader";
 import { FlowState, type FlowsSeedShape, type StoredFlowRun } from "./flow-state";
 
@@ -26,6 +26,11 @@ export interface FlowsMockOptions {
   /** The pack version the seed must carry. Defaults to the version in data/synthetic/generated/pack.json. */
   expectedPackVersion?: string;
   maxBodyBytes?: number;
+  /**
+   * Passed to the run manager, so the full local start can make this manager the one every mock shares, with the
+   * same `default` run as the identity mock.
+   */
+  defaultRun?: MockRunManagerOptions["defaultRun"];
 }
 
 export interface FlowsMock {
@@ -42,8 +47,8 @@ export class FlowsRunManager extends MockRunManager {
   private readonly states = new Map<string, FlowState>();
   private readonly runByCredential = new Map<string, string>();
 
-  public constructor(private readonly now: () => Date, private readonly expectedPackVersion: string) {
-    super();
+  public constructor(private readonly now: () => Date, private readonly expectedPackVersion: string, options: MockRunManagerOptions = {}) {
+    super(undefined, options);
   }
 
   public override create(personaId: string, seedName: string) {
@@ -52,16 +57,14 @@ export class FlowsRunManager extends MockRunManager {
       throw new Error(`Seed ${seedName} has pack version ${seed.packVersion}, but the generated pack version is ${this.expectedPackVersion}`);
     }
     const run = super.create(personaId, seedName);
-    // The manager is shared with the other mocks (F-005); only flows runs hold flow state.
-    if (seedName === FLOWS_SEED_NAME) this.states.set(run.runId, new FlowState(run.seed as FlowsSeedShape, this.now()));
     this.runByCredential.set(run.credential.credential, run.runId);
     return run;
   }
 
   public override reset(runId: string, personaId: string): boolean {
     const wasReset = super.reset(runId, personaId);
-    const run = this.getRun(runId);
-    if (wasReset && run && this.states.has(runId)) this.states.set(runId, new FlowState(run.seed as FlowsSeedShape, this.now()));
+    // The next call builds the state again from the seed.
+    if (wasReset) this.states.delete(runId);
     return wasReset;
   }
 
@@ -72,8 +75,19 @@ export class FlowsRunManager extends MockRunManager {
     return super.end(runId);
   }
 
+  /**
+   * Built on first use, not when the run is made: when every mock shares this manager, most runs belong to another
+   * mock and their seeds hold no flows.
+   */
   public stateFor(runId: string): FlowState | undefined {
-    return this.states.get(runId);
+    const run = this.getRun(runId);
+    if (!run) return undefined;
+    let state = this.states.get(runId);
+    if (!state) {
+      state = new FlowState(run.seed as FlowsSeedShape, this.now());
+      this.states.set(runId, state);
+    }
+    return state;
   }
 
   public runIdForCredential(credential: string): string | undefined {
@@ -97,7 +111,7 @@ function generatedPackVersion(): string {
 export function createFlowsMock(options: FlowsMockOptions = {}): FlowsMock {
   loadFlowsContract();
   const now = options.now ?? (() => new Date());
-  const manager = new FlowsRunManager(now, options.expectedPackVersion ?? generatedPackVersion());
+  const manager = new FlowsRunManager(now, options.expectedPackVersion ?? generatedPackVersion(), { defaultRun: options.defaultRun });
   let nextLink: string | undefined;
   const server = createServer((request, response) => {
     void handle(request, response, manager, options, now, () => nextLink).catch(() => {

@@ -15,7 +15,7 @@ describe("T-SEED-03 the records mock refuses a seed of another pack version", ()
     const seed = { ...loadRecordsSeed(), packVersion: "1.0.0" };
     writeFileSync(join(directory, "sys-006.json"), JSON.stringify(seed));
 
-    expect(() => loadMockSeed("sys-006", { seedDirectory: directory })).toThrow("pack version");
+    expect(() => loadMockSeed("sys-006", { seedsFolder: directory })).toThrow("pack version");
   });
 });
 

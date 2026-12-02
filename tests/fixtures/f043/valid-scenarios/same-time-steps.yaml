@@ -1,0 +1,20 @@
+scenario: Three steps at the same time keep file order
+mode: fast
+steps:
+  - id: joiner
+    at: Mon 09:00
+    event: identity.change
+    action: joiner
+    user: sim.engager02@evo-sim.example
+  - id: mover
+    at: Mon 09:00
+    event: identity.change
+    action: mover
+    user: sim.engager01@evo-sim.example
+    scope: stakeholder:policy
+  - id: leaver
+    at: Mon 09:00
+    event: identity.change
+    action: leaver
+    user: sim.engager01@evo-sim.example
+trace: [FR-014]

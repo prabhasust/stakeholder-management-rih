@@ -1,0 +1,15 @@
+scenario: Intake still works on a mock that is down
+mode: fast
+steps:
+  - id: break-mail
+    at: Mon 09:00
+    event: fault.set
+    system: SYS-002
+    fault: down
+  - id: send-letter
+    at: Mon 09:05
+    event: mail.send
+    from: official.001@gov-sim.example
+    to: [sim.engager01@evo-sim.example]
+    item: PACK-ITEM-001
+trace: [FR-007]

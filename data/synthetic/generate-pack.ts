@@ -2,10 +2,11 @@
 // F-012 adds content type 26 (flow-run) and the flows answer-key entries.
 // The whole pack is built in memory first. Files are written only after every check has passed (FR-012).
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { canonicalJson, hashCanonicalJson } from "./canonical-json";
 import { createFlowRunItems } from "./flow-run-items";
 import { deriveMockSeed, loadSeedRouting, readCatalogueTargets, reconcileSeedWithPack, routeItem } from "./derive-seeds";
+import { buildDirectory, recordGeneration, DirectoryStopped, type DirectoryInputs, type DirectoryOptions, type GenerationLog, type IdentityAnswerKey } from "./directory/generate-directory";
 import { createHubRecordItems } from "./hub-records";
 import { buildLocalCast } from "./local-cast";
 import { isRecordsItem, recordsConnectorTests, recordsFaultFixtureEntries } from "./records-answer-key";
@@ -20,6 +21,8 @@ import { buildScreeningRecord, renderNameScreenReport } from "./screening-record
 import { placePlants } from "./test-plants";
 import type { PlantsFile, PlacedPlants } from "./test-plants";
 import type { AnswerKeyRecord, OrganisationReference, PackItem, SyntheticDataPack, WorldFact, WritingAuditRecord } from "./types";
+import { buildSimulationCast } from "./simulation-cast";
+import type { SimulationCastBuild } from "./simulation-cast";
 import { validatePackSafety } from "./validate-safety";
 
 export interface SuppliedList {
@@ -34,16 +37,22 @@ export interface BuildOptions {
   configPath: string;
   // Held in memory only; never written (FR-015). Absent means the committed test list.
   suppliedList?: SuppliedList;
+  // F-004: where the directory step reads its inputs and its log. Absent means the committed inputs and no log yet.
+  directory?: DirectoryOptions;
 }
 
 export interface BuiltPack {
   pack: SyntheticDataPack;
   plants: PlantsFile;
   seeds: MockSeed[];
+  /** F-004: the identity answer key and the generation log after this build (written by `writeLocalPack`). */
+  directory: { answerKey: IdentityAnswerKey; log: GenerationLog };
   answerKey: AnswerKeyRecord[];
   questionSet: Array<Record<string, unknown>>;
   writingAudit: WritingAuditRecord[];
   report: string;
+  /** F-043's simulation cast: the probe identity, its users and the sample scenario items (FR-032). */
+  simulation: SimulationCastBuild;
 }
 
 interface PackConfig {
@@ -106,6 +115,17 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   });
   checkPackIntegrity(placed.items, cast.persons);
 
+  // F-004: the identity directory (content type 24). Its names avoid every name the pack already uses.
+  const directoryInputs: DirectoryInputs = {
+    fixedSeed: options.fixedSeed,
+    packId: config.packId,
+    packVersion: config.packVersion,
+    calendarAnchorT: config.calendarAnchorT,
+    excludedFullNames: new Set(cast.persons.map((person) => person.inventedName)),
+    options: options.directory ?? {},
+  };
+  const directory = buildDirectory(directoryInputs);
+
   const screening = buildScreeningRecord({
     listKind: options.suppliedList ? "supplied list" : "test list",
     suppliedList: options.suppliedList ? { listDate: options.suppliedList.listDate, listIdentifier: options.suppliedList.listIdentifier } : null,
@@ -121,7 +141,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     packVersion: config.packVersion,
     fixedSeed: options.fixedSeed,
     calendarAnchorT: config.calendarAnchorT,
-    items: [...placed.items, ...createFlowRunItems(), ...hubItems],
+    items: [...placed.items, ...createFlowRunItems(), ...directory.items, ...hubItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -133,19 +153,40 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const answerKey = createAnswerKey(pack, placed);
   // The question set asks about the written items only; the flow runs are structured data (F-012).
   const questionSet = createQuestionSet(answerKey.filter((entry) => !entry.itemId.startsWith("FLOW-RUN-") && !entry.itemId.startsWith("FAULT-")));
+  const simulation = buildSimulationCast({
+    packId: config.packId,
+    packVersion: config.packVersion,
+    names: {
+      fixedSeed: options.fixedSeed,
+      pools: readJson(inputs.namePools),
+      resources: loadScreeningResources(inputs.screeningFixtures),
+      list: list.entries,
+      castPersons: cast.persons,
+      listKind: options.suppliedList ? "supplied list" : "test list",
+    },
+  });
   const canaryItemIds = new Set(placed.plants.canaries.map((canary) => canary.itemId));
-  const seeds = targets.map((target) => attachQuestionSet(
+  const derivedSeeds = targets.map((target) => attachQuestionSet(
     deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds),
     target.sysId,
     questionSet,
     placed.plants,
   ));
+  // The identity seed is the one the routing derived for SYS-001, with its generation id and tenants added.
+  const generation = recordGeneration(directoryInputs, directory, derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed);
+  const seeds = derivedSeeds.map((seed) => (seed.targetSysId === "SYS-001" ? generation.seed : seed));
   for (const seed of seeds) if (!reconcileSeedWithPack(pack, seed)) throw new PackCheckError(`seed-reconciliation ${seed.seedName}`);
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: [JSON.stringify(placed.plants), report, JSON.stringify(seeds)] });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
-  return { pack, plants: placed.plants, seeds, answerKey, questionSet, writingAudit: createWritingAudit(pack.items), report };
+  // The simulation items join the answer key after the question set is made, so every played and probe item has an
+  // agreed answer (FR-032) without changing the questions F-048 asks.
+  return {
+    pack, plants: placed.plants, seeds, directory: { answerKey: directory.answerKey, log: generation.log },
+    answerKey: [...answerKey, ...simulation.answerKey], questionSet,
+    writingAudit: createWritingAudit(pack.items), report, simulation,
+  };
 }
 
 /** The files a build produces, as text, for the tests that compare two builds byte for byte (F-012). */
@@ -176,7 +217,8 @@ function createAnswerKey(pack: SyntheticDataPack, placed: PlacedPlants): AnswerK
   const interactions = new Map(pack.items.filter((item) => item.kind === "interaction").map((item) => [item.itemId, item]));
   const bySource = new Map([...interactions.values()].map((item) => [item.interaction?.sourceItemId, item]));
   const organisationOf = new Map(pack.syntheticPersons.map((person) => [person.personId, person.organisationId]));
-  const entries = pack.items.map((item): AnswerKeyRecord => {
+  // A directory item's expected results are in the identity answer key (F-004), not in this one.
+  const entries = pack.items.filter((item) => item.kind !== "directory").map((item): AnswerKeyRecord => {
     if (item.kind === "flow-run") return createFlowAnswerKeyEntry(item);
     const interaction = item.kind === "interaction" ? item : item.commitment ? interactions.get(item.commitment.interactionId) : bySource.get(item.itemId);
     const people = interaction?.interaction ? [interaction.interaction.engagerId, ...interaction.interaction.links.map((link) => link.personId)] : [];
@@ -259,7 +301,7 @@ function createWritingAudit(items: readonly PackItem[]): WritingAuditRecord[] {
     approvedAt: null,
     reviewStatus: "pending",
   });
-  const itemRecords = items.map((item, index) => item.kind === "flow-run"
+  const itemRecords = items.map((item, index) => item.kind === "flow-run" || item.kind === "directory"
     ? record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Structured fields for ${item.itemId}; no written text`, "none; structured fields only", "none; fields set by the generator")
     : record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Approved synthetic storyline plan for ${item.itemId}; public facts only`, item.hubRecord ? hubRecordText(item) : String(item.realInterfaceForm.body ?? "")));
   const fileRecords = STATIC_CONTENT_FILES.map((path, index) => record(path, `WRITE-RUN-STATIC-${String(index + 1).padStart(3, "0")}`, `F-048 static content file ${path}; invented names and procedural text only`, "static content file; see the file"));
@@ -282,20 +324,22 @@ export interface OutputPlaces {
   outputPath: string;
   seedsPath: string;
   answerKeyPath: string;
+  /** F-004: the directory generation log. */
+  directoryLogPath: string;
 }
 
 /** Where outputs go. The committed build (test list, `data/synthetic/generated`) writes seeds and the answer key to their usual folders; any other build keeps everything under its output folder. */
 export function outputPlaces(outputPath: string): OutputPlaces {
   const isCommittedBuild = resolve(outputPath) === resolve("data/synthetic/generated");
   return isCommittedBuild
-    ? { outputPath, seedsPath: "data/synthetic/seeds", answerKeyPath: "data/synthetic/answer-key" }
-    : { outputPath, seedsPath: join(outputPath, "seeds"), answerKeyPath: join(outputPath, "answer-key") };
+    ? { outputPath, seedsPath: "data/synthetic/seeds", answerKeyPath: "data/synthetic/answer-key", directoryLogPath: "data/synthetic/directory/generation-log.json" }
+    : { outputPath, seedsPath: join(outputPath, "seeds"), answerKeyPath: join(outputPath, "answer-key"), directoryLogPath: join(outputPath, "directory", "generation-log.json") };
 }
 
 /** Writes a built pack. Called only after every check has passed. */
 export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   const file = (path: string, value: unknown) => writeFileSync(path, `${canonicalJson(value)}\n`, "utf8");
-  for (const folder of [places.outputPath, places.seedsPath, places.answerKeyPath]) mkdirSync(folder, { recursive: true });
+  for (const folder of [places.outputPath, places.seedsPath, places.answerKeyPath, dirname(places.directoryLogPath)]) mkdirSync(folder, { recursive: true });
   for (const name of readdirSync(places.seedsPath)) if (name.endsWith(".json")) rmSync(join(places.seedsPath, name));
   file(join(places.outputPath, "pack.json"), built.pack);
   file(join(places.outputPath, "plants.json"), built.plants);
@@ -308,12 +352,21 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(places.answerKeyPath, "answer-key.json"), built.answerKey);
   file(join(places.answerKeyPath, "question-set.json"), built.questionSet);
   file(join(places.answerKeyPath, "writing-audit.json"), built.writingAudit);
+  // The F-043 simulation files sit beside the pack; the `sim-` seeds are loaded from here (FR-032).
+  const simulationFolder = join(places.outputPath, "simulation");
+  mkdirSync(simulationFolder, { recursive: true });
+  file(join(simulationFolder, "simulation-cast.json"), built.simulation.cast);
+  file(join(simulationFolder, "sim-test-only-target.json"), built.simulation.testOnlyTarget);
+  file(join(places.answerKeyPath, "identity-answer-key.json"), built.directory.answerKey);
+  file(places.directoryLogPath, built.directory.log);
 }
 
 /** Builds and writes a pack: the F-003 entry point, kept. */
 export function generatePack(options: BuildOptions & { outputPath: string }): SyntheticDataPack {
-  const built = buildLocalPack(options);
-  writeLocalPack(built, outputPlaces(options.outputPath));
+  const places = outputPlaces(options.outputPath);
+  // The log is read from where this build will write it, so a repeat build adds no entry (F-004, FR-033).
+  const built = buildLocalPack({ ...options, directory: { logPath: places.directoryLogPath, ...options.directory } });
+  writeLocalPack(built, places);
   return built.pack;
 }
 
@@ -354,8 +407,9 @@ export function runGenerateCommand(argv: readonly string[], io: CommandIo, env: 
 
   try {
     const suppliedList = listPath === undefined ? undefined : readSuppliedList(listPath, outputPath, env, values, io);
-    const built = buildLocalPack({ fixedSeed, configPath, suppliedList });
-    writeLocalPack(built, outputPlaces(outputPath));
+    const places = outputPlaces(outputPath);
+    const built = buildLocalPack({ fixedSeed, configPath, suppliedList, directory: { logPath: places.directoryLogPath } });
+    writeLocalPack(built, places);
     const people = built.pack.syntheticPersons;
     const count = (kind: string) => people.filter((person) => person.personKind === kind).length;
     const interactions = built.pack.items.filter((item) => item.kind === "interaction").length;
@@ -365,7 +419,7 @@ export function runGenerateCommand(argv: readonly string[], io: CommandIo, env: 
   } catch (error) {
     writePayloadFreeAudit(io, "generate-pack", 0, "failure");
     // Only fixed codes are printed; an error's own message or stack could quote the list.
-    const code = error instanceof PackCheckError || error instanceof NameScreeningError || error instanceof OfficeHolderListError ? error.message : "unexpected-error";
+    const code = error instanceof PackCheckError || error instanceof NameScreeningError || error instanceof OfficeHolderListError || error instanceof DirectoryStopped ? error.message : "unexpected-error";
     return refuse(io, 1, code);
   }
 }

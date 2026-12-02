@@ -1,0 +1,12 @@
+gate: G2
+feature: 043-scenario-engine-and-simulation
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-01"
+conditions: []
+artifacts:
+  - path: specs/043-scenario-engine-and-simulation/spec.md
+    sha256: "cd55dda472eaae7b2f2ac95999f053cc75aa8e76befdcf2f836761e7da5c5d16"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

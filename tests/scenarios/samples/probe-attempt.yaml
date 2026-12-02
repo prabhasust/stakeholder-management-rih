@@ -1,0 +1,11 @@
+# The retail-side probe runs once. In the test-only-target profile the doors are test-only stand-ins that refuse correctly,
+# so the probe passes. Early warning against placeholder ring-fencing rules, never evidence.
+scenario: The retail-side probe runs once against the test-only doors
+mode: fast
+steps:
+  - id: probe-now
+    at: Mon 09:00
+    event: probe.attempt
+expect:
+  - probe_result: pass
+trace: [FR-024, FR-033]

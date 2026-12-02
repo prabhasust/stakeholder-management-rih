@@ -1,0 +1,22 @@
+# Two Teams meetings with a transcript: one hosted by the government side, one by the client side.
+scenario: A Teams meeting hosted by each side
+mode: fast
+steps:
+  - id: government-hosted
+    at: Mon 09:00
+    event: teams.meeting
+    organiser: official.001@gov-sim.example
+    attendees: [sim.engager01@evo-sim.example]
+    item: PACK-ITEM-003
+    host_side: government
+  - id: client-hosted
+    at: Mon 14:00
+    event: teams.meeting
+    organiser: sim.engager01@evo-sim.example
+    attendees: [official.001@gov-sim.example]
+    item: PACK-ITEM-012
+    host_side: client
+expect:
+  - target_received: { step: government-hosted, event: teams.meeting }
+  - target_received: { step: client-hosted, event: teams.meeting }
+trace: [FR-019, FR-033]
