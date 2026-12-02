@@ -87,10 +87,10 @@ SKIP_FOR_RISK = "low,medium"
 # Set TRIAL_FEATURES to "" to end the trial.
 TRIAL_FEATURES = "F-008"
 TRIAL_STAGE_MODELS = ",".join([
-    "clarify=claude-haiku-5-5:medium",
-    "checklist=claude-haiku-5-5:medium",
-    "checklist-resolve=claude-haiku-5-5:medium",
-    "rereview=claude-haiku-5-5:medium",
+    "clarify=claude-sonnet-5-5:medium",
+    "checklist=claude-sonnet-5-5:medium",
+    "checklist-resolve=claude-sonnet-5-5:medium",
+    "rereview=claude-sonnet-5-5:medium",
 ])
 AGENT_ENV = Path("agent.env")
 

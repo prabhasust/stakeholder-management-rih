@@ -51,7 +51,7 @@ describe("TS-MOCK-01: the list of received events is paged", () => {
   it("refuses a marker this mock did not issue, and a parameter the contract does not declare", async () => {
     const run = await startRun(facts, server.baseUrl);
 
-    expect((await getEvents(run, { "pageToken": "made-up" })).status).toBe(400);
+    expect((await getEvents(run, { "pageToken": "test-only-made-up" })).status).toBe(400);
     expect((await getEvents(run, { "pageSize": "0" })).status).toBe(400);
     expect((await getEvents(run, { "colour": "red" })).status).toBe(400);
   });

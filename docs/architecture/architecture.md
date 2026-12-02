@@ -10,6 +10,8 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **Proposal (F-004, plan stage):** F-004 adds the first running product components: the web app's sign-in, the backend-for-frontend's token check (`GET /api/me`), the directory connector CON-01 for SYS-001, and the identity mock with its generated seed. It still creates no business record, store or cloud resource. See "F-004 sign-in and directory boundary" below.
 
+**Proposal (F-005, plan-gate review):** F-005 adds the hub's first real integration: the canonical record model (`packages/canonical-model/`), the record store connector CON-08 to Dataverse (SYS-006) acting as the signed-in user, the records mock that copies the Dataverse Web API, a backend-for-frontend records gateway, and the records seed. It creates no cloud resource and provisions no Dataverse environment; where the real Dataverse solution is built is decision DEC-F005-02 in `specs/005-record-store-connector-and/plan.md`.
+
 **Proposal (F-008, G3):** F-008 adds the first backend connectors (CON-12, CON-13, CON-14), their mocks, the shared module `packages/security-domain`, elevation routes in the backend-for-frontend and three background jobs (section "F-008"). Everything runs in simulated mode; nothing is deployed.
 
 ## 2. Repository layout
@@ -46,6 +48,11 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `connectors/shared` | Developer workstation or CI runner | F-002 framework; no vendor SDK or mock import |
 | `mocks/shared` | Developer workstation or CI runner | F-002 test-only processes and isolated in-memory runs |
 | `mock-control` | Loopback on developer workstation or CI runner | Local test trust boundary; synthetic metadata only; F-043 proposes 1.1.0 (clock, engine event intake, origin) |
+| `connectors/record-store` (CON-08) | In the backend-for-frontend process: workstation or CI now; UST Azure Australian region when hosted (F-011) | F-005; calls SYS-006 (Australia geography) or the records mock |
+| `services/bff/src/records` | As `services/bff` | F-005 records gateway; no HTTP route yet (F-013) |
+| `packages/canonical-model` | Repository and the processes that import it | F-005 shared record model |
+| `mocks/record-store` | Loopback HTTPS on workstation or CI runner | F-005 test-only records mock; synthetic data; never deployed |
+| SYS-006 Dataverse | Australia geography | Sandbox only, run by a person; never live in this build |
 | `mocks/scenario-engine` (incl. government side, test-only target) | Loopback on developer workstation or CI runner, port 3001 | F-043 proposal; test-only, never shipped |
 | `mocks/ring-fence-probe` | Inside the scenario engine process | F-043 proposal; test-only, read-only |
 | `mocks/direct-call-proxy` | Loopback on developer workstation or CI runner, port 3002 | F-043 proposal; test-only, never shipped |
@@ -71,7 +78,7 @@ GitHub-hosted runners execute build, lint, type-check and test for branch pushes
 
 ## 5. Data and integration boundary
 
-F-001 has no business record, external system, `SYS-*` entry or `CON-*` entry. F-002 adds no specific backend, `SYS-*` entry or `CON-*` entry. No real connector or live integration is included.
+F-001 has no business record, external system, `SYS-*` entry or `CON-*` entry. F-002 adds no specific backend, `SYS-*` entry or `CON-*` entry. F-005 adds the first: SYS-006 through CON-08 (see "F-005 record store boundary"). No connector is live.
 
 **F-002 containers**
 
@@ -214,6 +221,172 @@ Pack generator -> Fictional-range checker: find recorded ACMA range
 Fictional-range checker --> Pack generator: no approved range
 Pack generator --> Maintainer: omit phone and mark incomplete
 ```
+
+## F-005 record store boundary
+
+**Status:** Proposal for plan-gate review, updated for plan gate feedback #1 (2026-12-01). **Source:** `specs/005-record-store-connector-and/` (spec G2-approved and changed by that feedback; plan, data model, contracts and ADR-001 to ADR-004).
+
+**F-005 containers (simulated mode)**
+
+```text
++-------------+  request id   +----------------------+  port call, user token  +----------------------+
+| Web app     | ------------> | BFF records gateway  | ----------------------> | CON-08 connector     |
+| (no screen  |               | services/bff/src/    |                         | connectors/          |
+|  in F-005)  |               | records              |                         | record-store         |
++-------------+               +----------------------+                         +----+-----------+-----+
+                                                                                    |           |
+                                                         uses F-002 framework       |           | HTTPS >= TLS 1.2
+                                                         connectors/shared  <-------+           | delegated / mock token
+                                                                                                v
++----------------------+   seed sys-006 (pack 2.2.0)   +-------------------------------+   +-----------------------+
+| Pack generator       | ----------------------------> | Records mock (mocks/          |   | SYS-006 Dataverse     |
+| data/synthetic       |                               | record-store) on the F-002    |   | sandbox, by a person  |
++----------+-----------+                               | run manager; same contract    |   | (Australia geography) |
+           | answer key (tests only)                   +-------------------------------+   +-----------------------+
+           v
++----------------------+         contract: record-store-webapi.openapi.yaml read by connector AND mock
+| Test suites          |
++----------------------+
+```
+
+**Trust boundaries**
+
+1. Gateway ↔ connector: in-process. The user's token crosses it and is never logged.
+2. Connector ↔ record store or records mock: network. HTTPS with TLS 1.2 or higher; the user's own delegated token (a run-bound mock token in simulated mode); the data-class filter runs before anything is sent; an `http://` address is refused.
+3. F-002 mock-control: unchanged loopback test boundary; the records mock shares its run manager and tokens.
+4. Answer key: read by tests only; never by the mock or the hub.
+
+**Data flows**
+
+1. The web app's request id reaches the gateway, which calls CON-08 with the signed-in user's identity and that id.
+2. CON-08 maps canonical fields to Dataverse columns (one mapping file), drops any field whose class SYS-006 may not receive, and calls the store with the id as `x-ms-client-request-id`.
+3. The store (or mock) applies scope, clearance and column security for that user and the record rules RS-01 to RS-13 (RS-13 refuses any change of a record's scope or sensitivity after creation); it returns only rows the user may see, with secured columns empty.
+4. CON-08 validates every reply against the contract, maps it back and returns a shared result. Nothing is cached, queued or copied.
+5. At mock start, the run manager loads `sys-006.json`, refuses it if its pack version differs from the current pack, and re-bases its dates.
+
+**Sequence 1: create a record as the signed-in user, with failure paths**
+
+```text
+Gateway -> CON-08: createRecord(table, fields) as user U, request id R
+CON-08 -> CON-08: refuse if identity is a service; map; filter data classes; new id N
+CON-08 -> Store: PATCH /{set}(N), If-None-Match: *, x-ms-client-request-id: R
+Store -> Store: check U's privileges and rules RS-01..RS-08
+Store --> CON-08: 204
+CON-08 --> Gateway: success {id N, version}
+
+Failure: rule broken
+Store --> CON-08: 400 "SRIH:RS-03:srih_sensitivity"
+CON-08 --> Gateway: bad_data, fieldName = sensitivity; nothing saved
+
+Failure: the store was unavailable or throttled, so the same call repeats (never after a timeout, see sequence 4)
+CON-08 -> Store: PATCH /{set}(N), If-None-Match: * (repeat, same N)
+Store --> CON-08: 412 (N already exists, an earlier attempt was applied)
+CON-08 -> Store: GET /{set}(N)
+Store --> CON-08: 200 (row holds the values sent)
+CON-08 --> Gateway: success (saved once); if the row holds other values, conflict
+```
+
+**Sequence 2: keyword search**
+
+```text
+Gateway -> CON-08: searchRecords("keyword") as U
+CON-08 -> Store: POST /api/search/v2.0/query (seven tables, top <= 100, skip = cursor)
+Store -> Store: match only rows U may see and columns U may read (never opinion columns, restricted free text or archived rows)
+Store --> CON-08: 200 { Count (visible rows only), Value: [ {Id, EntityName, display column} ] }
+CON-08 --> Gateway: hits, count and nextCursor (no hidden row, no hidden-field match, no count that includes hidden rows)
+
+Failure: keyword over 100 characters
+CON-08 --> Gateway: bad_data; nothing sent
+```
+
+**Sequence 3: save while throttled**
+
+```text
+CON-08 -> Store: PATCH ...
+Store --> CON-08: 429, Retry-After: S
+CON-08 -> CON-08: wait at least S (with back-off); retry if within the call budget
+CON-08 -> Store: PATCH ... (same id or version)
+Store --> CON-08: 204
+CON-08 --> Gateway: success (saved once)
+
+Failure: retries run out, or S exceeds the remaining budget
+CON-08 --> Gateway: throttled, retryAfter S; nothing reported saved; nothing queued
+```
+
+**Sequence 4: save while slow**
+
+```text
+CON-08 -> Store: PATCH ...
+Store -> Store: 10-second delay (slow mode)
+CON-08 -> CON-08: attempt time limit (8 s, proposal) reached
+CON-08 --> Gateway: timeout; never reported saved; nothing kept; the write is not retried inside the call (its outcome is unknown)
+Note: a real store may still commit late; a repeat of the same call then completes once (DEC-F005-10, decided: never reported saved unless saved, never saved twice)
+```
+
+**Sequence 5: save while the store is down**
+
+```text
+CON-08 -> Store: PATCH ...
+Store --> CON-08: 503 (repeated)
+CON-08 -> CON-08: each call retries twice (500 ms doubling, with jitter); after 5 consecutive calls that ended unavailable or timed out, open the circuit for 30 s (proposal)
+CON-08 --> Gateway: unavailable; row not in the store; nothing queued or copied
+Gateway -> CON-08: next call while open
+CON-08 --> Gateway: unavailable at once; no request sent
+```
+
+**Sequence 6: read a record the user may not see, and a hidden field**
+
+```text
+Gateway -> CON-08: readRecord(table, id) as U
+CON-08 -> Store: GET /{set}(id)?$select=...
+Store --> CON-08: 404 (same reply as a missing record)
+CON-08 --> Gateway: not_found; no field of the record
+
+Visible record, U without the opinion column profile
+Store --> CON-08: 200 with srih_notes = null
+CON-08 --> Gateway: record with notes empty
+
+Change history of a record U may not see (or that does not exist)
+Gateway -> CON-08: readChangeHistory(table, id) as U
+CON-08 -> Store: GET /audits?$filter=_objectid_value eq id
+Store --> CON-08: 404 (the same body as for a missing record; never an empty list)
+CON-08 --> Gateway: not_found; no entry
+
+Failure: conflict on change
+Gateway -> CON-08: updateRecord(table, id, oldVersion, changes)
+Store --> CON-08: 412 (version out of date)
+CON-08 -> Store: GET /{set}(id) (does it already hold these values?)
+CON-08 --> Gateway: conflict; the earlier change stays
+```
+
+**Sequence 7: records mock start**
+
+```text
+Root command -> Mock suite: start mock-control and records mock (one process, one run manager)
+Records mock -> Seed loader: load sys-006.json
+Seed loader -> Seed loader: compare packVersion with data/synthetic/generated/pack.json
+Seed loader --> Records mock: seed accepted
+Records mock -> Records mock: make throw-away TLS certificate; listen on 127.0.0.1:3443 (TLS >= 1.2)
+Mock suite --> Root command: ready (within 5 minutes)
+
+Failure: seed from another pack version, missing openssl, or contract mismatch
+Mock suite --> Root command: unsuccessful exit; no ready result
+```
+
+**Sequence 8: change a record's scope or sensitivity after creation (refused)**
+
+```text
+Gateway -> CON-08: updateRecord(table, id, version, { sensitivity: "restricted" }) as U
+CON-08 -> CON-08: scope or sensitivity in the changes
+CON-08 --> Gateway: bad_data, fieldName = sensitivity, ruleId RS-13; no request sent; nothing saved
+
+Failure path: a writer other than CON-08 (a flow, an import, a direct call) tries the same change
+Writer -> Store: PATCH /{set}(id), If-Match: version, { srih_sensitivity: ... }
+Store --> Writer: 400 "SRIH:RS-13:srih_sensitivity"; values, children and links unchanged
+Note: who may change a scope or level, and the cascade to children and links, is designed in F-006
+```
+
+**Decisions that change this view, with their state**: DEC-F005-01 (scope of reference rows) decided; DEC-F005-02 decided (a new backlog feature builds the real solution and rules before the first sandbox run); DEC-F005-06 decided (RS-13); DEC-F005-05 (rate limit) open, before G4; DEC-F005-15 (vendor details to confirm) decided, a person confirms before G4. Full list: `specs/005-record-store-connector-and/plan.md`.
 
 ## F-043 scenario engine and simulation
 
@@ -996,6 +1169,8 @@ Evidence note: the stores outlive the service object in the tests; a real restar
 
 Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, data migration or shared-host impact. Generated files are repository artifacts and mock run state is discarded with the process. Rolling back F-012 also needs `npm run generate` to rebuild the previous seeds; F-012 adds no cloud resource and its stores are in memory.
 
+F-005: reverting its merge removes the connector, mock, canonical model and gateway and restores pack 1.0.0 and its 24 seeds. No tenant, store or cloud resource is touched.
+
 **Proposal (F-004):** Reverting F-004's merge commit returns the web app and backend to placeholders and removes CON-01, the identity mock and the shared-module extensions; `npm run generate` then rebuilds pack 1.0.0. No tenant, Azure resource or store exists to undo. App registrations or register entries a person made in the UST sandbox tenant stay or go by that person's decision.
 
 ## Sources used
@@ -1009,6 +1184,9 @@ Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, da
 | `specs/003-synthetic-data-pack-and/plan.md` | F-003 G3 draft | `33bc95aae696` |
 | `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
 | `governance/standards/README.md` | 2.7.0 | `c5791a4bd9b4` |
+| `specs/005-record-store-connector-and/spec.md` | G2-approved, changed by plan gate feedback #1 | `00f0192541f6` |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 (this checkout) | `54fc883f1800` |
+
 | `specs/043-scenario-engine-and-simulation/spec.md` | F-043, amended at plan feedback 1 | `cd55dda472ea` |
 | `specs/043-scenario-engine-and-simulation/plan.md` | F-043 G3 draft | See G3 pack |
 | `specs/004-sign-in-with-entra/spec.md` | Revised at G3 feedback #1; pending re-approval at G3 | `e47ecd0ebdc5` |

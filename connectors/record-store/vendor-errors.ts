@@ -1,0 +1,52 @@
+// Turns the store's replies into the shared failure categories (FR-004, FR-043; connector specification §7).
+// It reads the status first. Only a 400 whose message starts `SRIH:<rule>:<column>` names a rule and a field.
+import type { SharedErrorCategory } from "../shared/types";
+
+export interface VendorReply {
+  status: number;
+  /** The parsed body, or undefined when the reply had none. */
+  body: unknown;
+  /** Header names in lower case. */
+  headers: Record<string, string | string[] | undefined>;
+}
+
+export interface InterpretedFailure {
+  category: SharedErrorCategory;
+  ruleId?: string;
+  fieldName?: string;
+  retryAfterMilliseconds?: number;
+}
+
+const RULE_MARKER = /^SRIH:(RS-\d{2}):(\S+)/;
+const CATEGORY_OF_STATUS: Record<number, SharedErrorCategory> = {
+  400: "bad_data", 401: "unauthorised", 403: "forbidden", 404: "not_found", 412: "conflict", 429: "throttled",
+};
+
+function messageOf(body: unknown): string {
+  const message = (body as { error?: { message?: unknown } } | undefined)?.error?.message;
+  return typeof message === "string" ? message : "";
+}
+
+function retryAfterOf(headers: VendorReply["headers"]): number | undefined {
+  const sent = headers["retry-after"];
+  const seconds = Number(Array.isArray(sent) ? sent[0] : sent);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined;
+}
+
+/**
+ * The failure a reply stands for, or nothing for a success. `fieldOfColumn` turns the store's column in a
+ * refusal into the canonical field name; without it the refusal names the rule only.
+ */
+export function interpretVendorReply(
+  reply: VendorReply,
+  fieldOfColumn: (column: string) => string | undefined = () => undefined,
+): InterpretedFailure | undefined {
+  if (reply.status >= 200 && reply.status < 300) return undefined;
+  const category = CATEGORY_OF_STATUS[reply.status] ?? "unavailable";
+  if (category === "bad_data") {
+    const rule = RULE_MARKER.exec(messageOf(reply.body));
+    return rule ? { category, ruleId: rule[1], fieldName: fieldOfColumn(rule[2]) } : { category };
+  }
+  if (category === "throttled") return { category, retryAfterMilliseconds: retryAfterOf(reply.headers) };
+  return { category };
+}

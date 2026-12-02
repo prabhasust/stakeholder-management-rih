@@ -176,9 +176,8 @@ export function createRouteHandler(dependencies: RouteDependencies): BackendRout
 
     call.state.noteFields(namesReceived(call));
     if (call.request.headers["x-mock-token-kind"] !== kind) {
-      sendGraphError(call, 403, "accessDenied", kind === "application"
-        ? "This route needs an application token"
-        : "This route needs a delegated token, for the signed-in user");
+      const needed = kind === "application" ? "an application" : "a delegated (signed-in user)";
+      sendGraphError(call, 403, "accessDenied", `This route needs ${needed} token`);
       logCall(call, "forbidden", [], ["security"]);
       return;
     }

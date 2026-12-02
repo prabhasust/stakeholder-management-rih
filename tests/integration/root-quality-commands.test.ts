@@ -14,6 +14,15 @@ describe("F-001 root quality commands", () => {
   });
 });
 
+describe("F-005 root quality commands cover packages/", () => {
+  it("type check includes packages/ and lint paths include packages", () => {
+    // tsconfig.json has comments (F-004), so it is read as text, not parsed as JSON.
+    const includeLine = readFileSync("tsconfig.json", "utf8").split("\n").find((line) => line.trim().startsWith('"include"')) ?? "";
+    expect(includeLine).toContain('"packages/**/*.ts"');
+    expect(readFileSync("scripts/run-quality-checks.ts", "utf8")).toContain('"packages"');
+  });
+});
+
 describe("F-004 root quality commands (NFR-001, FR-002)", () => {
   it("npm test collects no Playwright spec from tests/e2e", () => {
     // A Playwright spec run by Vitest would fail on import; the probe proves the exclusion works.

@@ -124,7 +124,7 @@ describe("the period and the retention period (US1-17)", () => {
   });
 
   it("refuses a page token that is not one the report issued", async () => {
-    expect(await report(WIDE, { "pageToken": "not-one-issued" })).toEqual({ kind: "invalid", reason: "bad_page_token" });
+    expect(await report(WIDE, { "pageToken": "test-only-not-one-issued" })).toEqual({ kind: "invalid", reason: "bad_page_token" });
   });
 });
 

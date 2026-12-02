@@ -1,0 +1,12 @@
+gate: G2
+feature: 005-record-store-connector-and
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/005-record-store-connector-and/spec.md
+    sha256: "92a4e3930a25872efd075404bc7a6faa5df0933f3deab1d6f9b40d9545be1c5a"
+notes: "Updated during implementation; re-approved at the code gate."

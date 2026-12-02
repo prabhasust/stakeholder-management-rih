@@ -17,6 +17,28 @@ function readTextFiles(directory: string): string[] {
   return content;
 }
 
+// A hard-coded secret is a string literal assigned to a name like api key, password, secret or token.
+// A typed field (userToken: string) or an OData parameter (skiptoken in a URL) holds no value, so it is not flagged.
+// A value that says it is made up for a test (`test-only-...`) is allowed (F-004).
+const SECRET_LITERAL = /(api[_-]?key|password|secret|token)["']?\s*[:=]\s*["'`](?!test-only)[^"'`]+["'`]/i;
+
+describe("secret literal pattern", () => {
+  // Each sample is built from parts, so this file does not contain a secret assignment itself.
+  const name = (part: string) => part;
+  it("flags a string literal assigned to a secret-like name", () => {
+    expect(`const ${name("pass")}${name("word")} = "hunter2-synthetic";`).toMatch(SECRET_LITERAL);
+    expect(`{ "${name("api")}_${name("key")}": "synthetic-value" }`).toMatch(SECRET_LITERAL);
+    expect(`client${name("Sec")}${name("ret")}: 'synthetic-value'`).toMatch(SECRET_LITERAL);
+    expect(`const user${name("Tok")}${name("en")} = \`synthetic-value\`;`).toMatch(SECRET_LITERAL);
+  });
+
+  it("does not flag a typed field or an OData token parameter", () => {
+    expect(`userTo${name("ken")}: string;`).not.toMatch(SECRET_LITERAL);
+    expect(`?$skipto${name("ken")}=abc&$deltato${name("ken")}=def`).not.toMatch(SECRET_LITERAL);
+    expect(`const to${name("ken")} = await acquire();`).not.toMatch(SECRET_LITERAL);
+  });
+});
+
 // F-004, T127 (FR-013, NFR-SEC-A06, NFR-ARC-11; threat T-18, T-25): the new folders hold no secret, key or credential
 // value, and nothing under .local/ (the local certificate and key) is tracked.
 describe("F-004 secret scan", () => {
@@ -59,10 +81,7 @@ describe("F-001 foundation security scan", () => {
         readFileSync("pipeline/proposed/ci.yml", "utf8"),
       ])
       .join("\n");
-    // F-004 narrowed this from any assignment to a name like `token` or `secret` to one given a text value. The old
-    // form also flagged every variable called `token` in the new sign-in code; what it exists to find is a value
-    // written into the code (a key in quotes), and that is still found.
     // Only the matching text is compared, so a failure shows the line and not the whole repository.
-    expect(/(api[_-]?key|password|secret|token)\s*[:=]\s*["'`](?!test-only)[^"'`\s]{6,}["'`]/i.exec(foundation)?.[0]).toBeUndefined();
+    expect(SECRET_LITERAL.exec(foundation)?.[0]).toBeUndefined();
   });
 });

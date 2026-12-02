@@ -52,6 +52,15 @@ export interface RetryOptions {
   retryAfterMilliseconds?: number;
   /** Optional random spread on the back-off, 0 to 1 (FR-023, SIM-CON-05). */
   jitterRatio?: number;
+  /** Cuts one attempt off before the whole-call budget does (F-005, connector specification §6). */
+  attemptTimeoutMilliseconds?: number;
+  /** Adds up to half the wait on top of it, so callers do not retry in step. Off by default. */
+  jitter?: boolean;
+  /**
+   * When on, a Retry-After longer than the time left ends the call as `throttled`
+   * with the retry time, instead of waiting and timing out. Off by default (F-002).
+   */
+  throttledWhenRetryAfterExceedsBudget?: boolean;
 }
 
 /** Runs one operation repeatedly only for eligible shared failures. */
@@ -66,7 +75,8 @@ export async function retryConnectorCall<T>(
       const elapsed = Date.now() - startedAt;
       const remaining = options.timeoutMilliseconds - elapsed;
       if (remaining <= 0) throw createTimeoutFailure();
-      return await withTimeout(operation, remaining);
+      const attemptLimit = Math.min(remaining, options.attemptTimeoutMilliseconds ?? remaining);
+      return await withTimeout(operation, Math.max(1, Math.floor(attemptLimit)));
     } catch (error) {
       const category = getThrownErrorCategory(error);
       const isEligible = options.isEligible ?? isEligibleRetryCategory;
@@ -81,10 +91,12 @@ export async function retryConnectorCall<T>(
       if (remaining <= 0) {
         throw category === "timeout" ? createTimeoutFailure() : createOperationTimeoutFailure(error);
       }
-      const delay = Math.min(
-        Math.max(calculateRetryDelay(options.backOffMilliseconds, attempt, options.jitterRatio), retryAfter),
-        remaining,
-      );
+      if (category === "throttled" && options.throttledWhenRetryAfterExceedsBudget && retryAfter > remaining) {
+        throw { category: "throttled", retryable: true, retryAfterMilliseconds: retryAfter };
+      }
+      const plainWait = Math.max(calculateRetryDelay(options.backOffMilliseconds, attempt, options.jitterRatio), retryAfter);
+      const wait = options.jitter ? plainWait + Math.random() * plainWait * 0.5 : plainWait;
+      const delay = Math.min(wait, remaining);
       await new Promise((resolve) => setTimeout(resolve, delay));
       if (Date.now() - startedAt >= options.timeoutMilliseconds) {
         throw category === "timeout" ? createTimeoutFailure() : createOperationTimeoutFailure(error);

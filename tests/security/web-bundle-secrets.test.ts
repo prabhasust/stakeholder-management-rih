@@ -15,7 +15,7 @@ describe("built web app", () => {
 
   it("holds no secret pattern", () => {
     // The MSAL library names the OAuth field "client_secret" in its own code, so the scan looks for a value given
-    // to it (`client_secret: "..."`), not for the word.
+    // to it (the field name, a colon or equals sign, then a quoted value), not for the word.
     const patterns = [
       /client_secret["']?\s*[:=]\s*["'][^"']{6,}["']/i,
       /-----BEGIN [A-Z ]*PRIVATE KEY-----/,

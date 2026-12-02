@@ -1,0 +1,74 @@
+// The connector and the mock read one contract file (T-CTR-01, FR-007, SIM-CON-03, SIM-MCK-01).
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  RECORD_STORE_CONTRACT_PATH,
+  loadContract,
+  validateAgainstContract,
+} from "../../connectors/record-store/contract";
+import { loadRecordStoreContract } from "../../mocks/shared/contract-loader";
+
+const uuid = "6f1c1c2e-8f43-4d57-9a1e-0a6a6a2f9b11";
+
+describe("T-CTR-01 one contract file for the connector and the mock", () => {
+  it("makes both sides load the same path and the same version", () => {
+    const connectorSide = loadContract();
+    const mockSide = loadRecordStoreContract();
+
+    expect(connectorSide.path).toBe(RECORD_STORE_CONTRACT_PATH);
+    expect(mockSide.path).toBe(connectorSide.path);
+    expect(mockSide.version).toBe(connectorSide.version);
+    expect(connectorSide.version).toBe("1.0.0");
+  });
+
+  it("reads the file the plan names, not a copy", () => {
+    expect(RECORD_STORE_CONTRACT_PATH).toBe("specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml");
+    expect(readFileSync(RECORD_STORE_CONTRACT_PATH, "utf8")).toContain("version: 1.0.0");
+  });
+
+  it("lists the contract's paths so a mock route can be compared with them", () => {
+    expect(loadContract().paths).toEqual(expect.arrayContaining(["/{entitySet}", "/{entitySet}({id})"]));
+  });
+
+  it("refuses a contract file that is missing", () => {
+    expect(() => loadContract("specs/005-record-store-connector-and/contracts/missing.yaml")).toThrow("missing");
+  });
+});
+
+describe("T-CTR-01 the structural validator refuses undeclared properties", () => {
+  const contract = loadContract();
+  const organisation = {
+    accountid: uuid,
+    name: "Synthetic Organisation",
+    srih_scope: 100000000,
+    srih_sensitivity: 100000000,
+    statecode: 0,
+  };
+
+  it("accepts a reply that holds only declared properties", () => {
+    expect(validateAgainstContract(contract, "Organisation", organisation)).toEqual([]);
+  });
+
+  it("refuses a reply that holds an undeclared property", () => {
+    expect(validateAgainstContract(contract, "Organisation", { ...organisation, governmentid: "x" })).not.toEqual([]);
+  });
+
+  it("refuses a value of the wrong type or outside its choice list", () => {
+    expect(validateAgainstContract(contract, "Organisation", { ...organisation, srih_sensitivity: 5 })).not.toEqual([]);
+    expect(validateAgainstContract(contract, "Organisation", { ...organisation, name: 7 })).not.toEqual([]);
+  });
+
+  it("honours format: a malformed identifier is refused", () => {
+    expect(validateAgainstContract(contract, "Organisation", { ...organisation, accountid: "not-a-uuid" })).not.toEqual([]);
+  });
+
+  it("refuses an error body with an undeclared property", () => {
+    const error = { error: { code: "0x80040217", message: "SRIH:RS-01:srih_scope" } };
+    expect(validateAgainstContract(contract, "ODataError", error)).toEqual([]);
+    expect(validateAgainstContract(contract, "ODataError", { error: { ...error.error, stack: "x" } })).not.toEqual([]);
+  });
+
+  it("refuses a name that is not a schema of the contract", () => {
+    expect(() => validateAgainstContract(contract, "NoSuchSchema", {})).toThrow("NoSuchSchema");
+  });
+});

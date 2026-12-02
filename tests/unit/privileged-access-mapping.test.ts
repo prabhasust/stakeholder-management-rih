@@ -110,10 +110,10 @@ describe("a page of a list", () => {
   const requestPage = { requests: [approvedWire], cursor: "c0.1" };
 
   it("reads the items, the cursor and the next page token", () => {
-    const page = fromWirePage({ ...requestPage, "nextPageToken": "c0.1" }, "requests", fromWireRequest, (item) => item.id);
+    const page = fromWirePage({ ...requestPage, "nextPageToken": "test-only-c0.2" }, "requests", fromWireRequest, (item) => item.id);
     expect(page.items).toEqual([approvedWire]);
     expect(page.cursor).toBe("c0.1");
-    expect(page.nextPageToken).toBe("c0.1");
+    expect(page.nextPageToken).toBe("test-only-c0.2");
   });
 
   it("takes an item that came twice once", () => {

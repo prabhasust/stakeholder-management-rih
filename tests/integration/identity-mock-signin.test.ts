@@ -105,7 +105,7 @@ describe("identity mock sign-in journey", () => {
   });
 
   it("refresh_token is refused", async () => {
-    const reply = await redeem({ grant_type: "refresh_token", client_id: WEB_CLIENT_ID, "refresh_token": "anything" });
+    const reply = await redeem({ grant_type: "refresh_token", client_id: WEB_CLIENT_ID, "refresh_token": "test-only-anything" });
     expect(reply.status).toBe(400);
     expect(reply.json().error).toBe("invalid_grant");
   });
@@ -117,7 +117,7 @@ describe("identity mock sign-in journey", () => {
   });
 
   it("client_credentials with a wrong credential gets 401 invalid_client and no token", async () => {
-    const reply = await redeem({ grant_type: "client_credentials", client_id: CONNECTOR_CLIENT_ID, "client_secret": "not-the-credential" });
+    const reply = await redeem({ grant_type: "client_credentials", client_id: CONNECTOR_CLIENT_ID, "client_secret": "test-only-wrong-credential" });
     expect(reply.status).toBe(401);
     expect(reply.json().error).toBe("invalid_client");
     expect(reply.json().access_token).toBeUndefined();

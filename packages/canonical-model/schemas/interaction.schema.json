@@ -1,0 +1,24 @@
+{
+  "$id": "srih:canonical/interaction",
+  "title": "Interaction",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_interaction",
+  "x-scope-rule": "no-parent",
+  "x-includes": ["common", "responsible"],
+  "x-required-on-create": ["subject", "interactionType", "occurredAt", "status", "scope", "sensitivity", "responsiblePerson"],
+  "properties": {
+    "subject": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+    "interactionType": { "type": "string", "enum": ["meeting", "email", "call", "briefing", "workshop", "informal"], "x-data-class": "general" },
+    "occurredAt": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "sourceType": { "type": "string", "maxLength": 50, "x-data-class": "general" },
+    "sourceLink": { "type": "string", "maxLength": 2000, "x-data-class": "general" },
+    "status": { "type": "string", "enum": ["draft", "confirmed"], "x-data-class": "general" },
+    "summary": { "type": "string", "maxLength": 4000, "x-data-class": "sensitive" },
+    "decisions": { "type": "string", "maxLength": 4000, "x-data-class": "sensitive" },
+    "outcomes": { "type": "string", "maxLength": 4000, "x-data-class": "sensitive" },
+    "notes": { "type": "string", "maxLength": 4000, "x-data-class": "opinion", "x-secured": true },
+    "stakeholderViews": { "type": "string", "maxLength": 4000, "x-data-class": "opinion", "x-secured": true },
+    "sentiment": { "type": ["string", "null"], "enum": ["positive", "neutral", "negative", null], "x-data-class": "opinion", "x-secured": true }
+  }
+}

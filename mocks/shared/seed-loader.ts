@@ -81,7 +81,16 @@ export interface LoadMockSeedOptions {
   expectedPackVersion?: string;
 }
 
-/** Loads only a fixed approved synthetic seed. */
+/** Returns the date a seed item falls on: the simulation time plus the item's day offset (SYN-TIM-01). */
+export function rebaseSeedDate(offsetDays: number, simulationNow: Date): string {
+  const millisecondsPerDay = 24 * 60 * 60 * 1000;
+  return new Date(simulationNow.getTime() + offsetDays * millisecondsPerDay).toISOString();
+}
+
+/**
+ * Loads only a fixed approved synthetic seed. A seed from another pack version would hold items the pack no longer
+ * has (SYN-SEED-04), so `assertSeedPackVersion` refuses it; F-005's records seed relies on the same check.
+ */
 export function loadMockSeed(seedName: string, options: LoadSeedOptions & LoadMockSeedOptions = {}): MockSeed {
   if (!/^[-A-Za-z0-9]+$/.test(seedName) || seedName.length > 128) {
     throw new Error("Synthetic seed name is invalid");

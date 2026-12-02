@@ -2,10 +2,20 @@
 import { readFileSync, existsSync } from "node:fs";
 import { parseYaml } from "./parse-yaml";
 import { resolveRef, validateSchema } from "./schema-validator";
+import { loadOpenApiContract, type OpenApiContract } from "../../connectors/shared/openapi-contract";
 
 /** F-043's additive extension of the mock-control contract (ADR-002, version 1.1.0). */
 export const MOCK_CONTROL_EXTENSIONS_CONTRACT =
   "specs/043-scenario-engine-and-simulation/contracts/mock-control-extensions.openapi.yaml";
+
+// The same file the record store connector reads (F-005, SIM-MCK-01): one contract, two readers.
+const RECORD_STORE_CONTRACT_PATH =
+  "specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml";
+
+/** Loads the record store contract for the records mock. */
+export function loadRecordStoreContract(path: string = RECORD_STORE_CONTRACT_PATH): OpenApiContract {
+  return loadOpenApiContract(path);
+}
 
 /** Loads the mock-control contract only when it is a supported version. */
 export function loadMockControlContract(contractPath: string): string {

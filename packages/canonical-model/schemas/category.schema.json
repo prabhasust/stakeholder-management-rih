@@ -1,0 +1,15 @@
+{
+  "$id": "srih:canonical/category",
+  "title": "Category",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_category",
+  "x-scope-rule": "reference",
+  "x-includes": ["common"],
+  "x-required-on-create": ["name"],
+  "properties": {
+    "name": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+    "parent": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "active": { "type": "boolean", "x-data-class": "general" }
+  }
+}

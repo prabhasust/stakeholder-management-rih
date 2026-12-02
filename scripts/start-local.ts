@@ -17,6 +17,7 @@ import { loadSimulationSettings, type SimulationSettings } from "../mocks/scenar
 import { startEngineServer } from "../mocks/scenario-engine/engine-server";
 import { startSimulationEnvironment, type SimulationEnvironment } from "../mocks/scenario-engine/local-environment";
 import { loadMockControlContract, loadMockControlExtensionContract } from "../mocks/shared/contract-loader";
+import { createRecordStoreMock } from "../mocks/record-store/server";
 import { createMockControlServer } from "../mocks/shared/mock-control-server";
 import { MockRunManager, SEEDLESS_BACKENDS, type SeedlessBackend } from "../mocks/shared/run-manager";
 import { loadEnvironmentProfile } from "../services/bff/src/config/environment-profile";
@@ -58,6 +59,15 @@ export function startLocalPlaceholders(placeholders: Array<{ name: string; run: 
 }
 
 const runningServers: Server[] = [];
+// Servers that close themselves (the records mock is HTTPS and has its own close).
+const runningClosers: Array<() => Promise<void>> = [];
+
+export interface StartedRecordStore {
+  url: string;
+  packVersion: string;
+  seedItemCount: number;
+}
+let startedRecordStore: StartedRecordStore | undefined;
 
 async function listenOnLoopback(server: Server, port: number): Promise<number> {
   await new Promise<void>((resolve, reject) => {
@@ -69,14 +79,15 @@ async function listenOnLoopback(server: Server, port: number): Promise<number> {
 }
 
 /**
- * Starts the self-contained loopback mocks: the mock-control service and the flows mock (F-012, SIM-MCK-14).
- * The two share one run manager, so the control API resets and sets faults on flows mock runs.
- * Port 0 picks a free port, which tests use.
+ * Starts the self-contained loopback mocks: the mock-control service, the flows mock (F-012) and the records
+ * mock (F-005, SIM-MCK-14). They share one run manager, so the control API resets and sets faults on the runs
+ * of each. Port 0 picks a free port, which tests use; the records mock then takes a free port too.
  */
 export async function startLocalMockSuite(
   contractPath = "specs/002-connector-framework-and-mock/contracts/mock-control.openapi.yaml",
   port = 3000,
   flowsPort = Number(process.env.FLOWS_MOCK_PORT ?? 3007),
+  recordsPort = port === 0 ? 0 : Number(process.env.RECORDS_MOCK_PORT ?? 3443),
 ): Promise<boolean> {
   try {
     loadMockControlContract(contractPath);
@@ -90,12 +101,27 @@ export async function startLocalMockSuite(
     process.stderr.write(`local-start: mock-control url=http://127.0.0.1:${controlPort} result=ready\n`);
     const flowsMockPort = await listenOnLoopback(flows.server, flowsPort);
     process.stderr.write(`local-start: flows-mock url=http://127.0.0.1:${flowsMockPort} result=ready\n`);
+    const records = await startRecordsMock(flows.manager, recordsPort);
+    runningClosers.push(records.close);
+    startedRecordStore = records.recordStore;
   } catch (error) {
-    process.stderr.write(`local-start: flows-mock result=failure reason=${(error as Error).message}\n`);
+    process.stderr.write(`local-start: mock result=failure reason=${(error as Error).message}\n`);
     await stopLocalMockSuite();
     return false;
   }
   return true;
+}
+
+// The records mock refuses to start from a seed of another pack version (SYN-SEED-04): making one run
+// loads the seed and checks it, so a bad seed stops the whole start. Both local starts use this helper (F-005).
+async function startRecordsMock(manager: MockRunManager, port: number): Promise<{ recordStore: StartedRecordStore; close: () => Promise<void> }> {
+  const mock = createRecordStoreMock({ manager });
+  const run = mock.createRun("SEED-USER-004");
+  const listening = await mock.listen(port);
+  const seed = mock.seedSummary(run.runId);
+  const recordStore = { url: listening.url, packVersion: seed?.packVersion ?? "", seedItemCount: seed?.itemCount ?? 0 };
+  process.stderr.write(`local-start: record-store url=${listening.url} packVersion=${recordStore.packVersion} result=ready\n`);
+  return { recordStore, close: listening.close };
 }
 
 export interface LocalSimulationOptions {
@@ -222,10 +248,34 @@ export async function startLocalSimulation(options: LocalSimulationOptions = {})
 
 /** Closes every mock the last start opened. Tests call it; the start command runs until it is stopped. */
 export async function stopLocalMockSuite(): Promise<void> {
+  startedRecordStore = undefined;
   for (const server of runningServers.splice(0)) {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
+  for (const close of runningClosers.splice(0)) await close();
+}
+
+export interface LocalSuite {
+  ready: boolean;
+  /** The mocks that came up, by name. */
+  mocks: string[];
+  recordStore?: StartedRecordStore;
+  close(): Promise<void>;
+}
+
+/**
+ * The loopback mocks alone (mock-control, flows and records) on free ports, and what the records mock started from
+ * (F-005, SIM-MCK-14). The one command, `startLocalSuite` (F-004), starts the records mock the same way.
+ */
+export async function startLocalMocks(): Promise<LocalSuite> {
+  const ready = await startLocalMockSuite(undefined, 0, 0, 0);
+  return {
+    ready,
+    mocks: ready ? ["mock-control", "flows", "record-store"] : [],
+    recordStore: startedRecordStore,
+    close: stopLocalMockSuite,
+  };
 }
 
 /**
@@ -281,7 +331,7 @@ export interface LocalSuiteOptions {
   profilePath?: string;
   /** For tests only: a seed other than the generated one (see `assertSeedOptionAllowed`). */
   identitySeedPath?: string;
-  ports?: { control?: number; backend?: number; flows?: number };
+  ports?: { control?: number; backend?: number; flows?: number; records?: number };
 }
 
 export interface RunningSuite {
@@ -289,6 +339,8 @@ export interface RunningSuite {
   identityUrl: string;
   backendUrl: string;
   flowsUrl: string;
+  /** What the records mock started from (F-005, SIM-MCK-14). */
+  recordStore: StartedRecordStore;
   /** The F-002 mock-control credential of the `default` run. */
   controlCredential: string;
   /** The local stand-in for the key vault; holds the CON-01 service credential made at this start. */
@@ -304,6 +356,7 @@ const GENERATED_SEED = "data/synthetic/seeds/sys-001.json";
 const DEFAULT_CONTROL_PORT = 3000;
 const DEFAULT_BACKEND_PORT = 4443;
 const DEFAULT_FLOWS_PORT = 3007;
+const DEFAULT_RECORDS_PORT = 3443;
 // Where the web dev server runs (T070). The identity mock may send a browser back only to these addresses.
 const WEB_ORIGIN = "https://127.0.0.1:5173";
 
@@ -394,12 +447,16 @@ export async function startLocalSuite(options: LocalSuiteOptions = {}): Promise<
     const flowsUrl = `http://127.0.0.1:${(flows.server.address() as AddressInfo).port}`;
     process.stderr.write(`local-start: flows-mock url=${flowsUrl} result=ready\n`);
 
+    // The records mock shares the run manager, so mock-control reaches its runs too (F-005).
+    const records = await startRecordsMock(manager, options.ports?.records ?? Number(process.env.RECORDS_MOCK_PORT ?? DEFAULT_RECORDS_PORT));
+    started.push({ close: (done: () => void) => { void records.close().then(done); } });
+
     const readySeconds = Math.round((Date.now() - startedAt) / 10) / 100;
     // The time is written next to the machine it was measured on, so SC-006 can be read honestly.
     process.stderr.write(
       `local-start: ready-in-seconds=${readySeconds} os=${platform()} ${release()} cpus=${cpus().length} memory-gb=${Math.round(totalmem() / 1024 ** 3)}\n`,
     );
-    return { controlUrl, identityUrl, backendUrl, flowsUrl, controlCredential: manager.getRun("default")?.credential.credential ?? "", secrets, readySeconds, stop };
+    return { controlUrl, identityUrl, backendUrl, flowsUrl, recordStore: records.recordStore, controlCredential: manager.getRun("default")?.credential.credential ?? "", secrets, readySeconds, stop };
   } catch (error) {
     await stop();
     throw error;

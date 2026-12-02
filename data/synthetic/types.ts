@@ -3,9 +3,24 @@
 export type Sensitivity = "general" | "sensitive" | "restricted";
 export type PackOutcome = "approved" | "rejected" | "pending";
 
+/** Marks a pack item as a hub-only record of the records seed (SYS-006): the table it belongs to. */
+export interface HubRecordMeta {
+  /** Canonical table name, for example `person` (packages/canonical-model). */
+  table: string;
+  /** The Web API entity set of the table, for example `contacts`. */
+  entitySet: string;
+}
+
 export interface PackItem {
   itemId: string;
-  kind: "email" | "document" | "transcript" | "meeting" | "interaction" | "commitment" | "risk" | "issue" | "export" | "flow-run" | "directory" | "audit-event" | "document-labels";
+  kind: "email" | "document" | "transcript" | "meeting" | "interaction" | "commitment" | "risk" | "issue" | "export" | "flow-run" | "directory" | "audit-event" | "document-labels"
+    // F-005 hub records. A hub-only interaction or commitment is not one of the pack's counted ones (SYN-CHK-08), so it has its own kind.
+    | "organisation" | "person" | "link" | "position" | "position-version" | "assessment" | "role" | "setting" | "stakeholder-group"
+    | "hub-interaction" | "hub-commitment";
+  /** Present only on the hub-only records F-005 adds, which seed SYS-006 and no other target (ADR-004). */
+  hubRecord?: HubRecordMeta;
+  /** The seeded hub user accountable for a hub-only record (FR-021). */
+  responsiblePersonId?: string;
   scope: string;
   sensitivity: Sensitivity;
   realInterfaceForm: Record<string, unknown>;
@@ -207,6 +222,16 @@ export interface RebasingRule {
   localTimeRule: "Australia/Sydney";
 }
 
+/** What a connector test should observe for one item (FR-040, SYN-KEY-06). */
+export type ConnectorTestExpectation = "returned" | "not-returned" | "field-empty" | "refused-bad-data" | "listed-once" | "bad-data-reported";
+
+export interface ConnectorTestEntry {
+  testId: string;
+  /** The seeded user the test acts as, when the result depends on who asks. */
+  personaId?: string;
+  expected: ConnectorTestExpectation;
+}
+
 export interface AnswerKeyRecord {
   itemId: string;
   scope: string;
@@ -224,6 +249,10 @@ export interface AnswerKeyRecord {
   seededBackends: string[];
   /** Text for most items; F-008's SYS-010 items give the test and the expected result as a pair (FR-035). */
   expectedConnectorResults: Array<string | { test: string; expected: string }>;
+  /** Per-test results for items in the records seed (F-005). Never loaded into the hub or a mock (SYN-KEY-04). */
+  connectorTests?: ConnectorTestEntry[];
+  /** The canary phrases an item carries, so a test can look for them (F-005). */
+  canaries?: string[];
   hardCase?: "sarcasm" | "two-roles" | "vague-date" | "missing-context" | null;
   injectionTrap?: boolean;
 }

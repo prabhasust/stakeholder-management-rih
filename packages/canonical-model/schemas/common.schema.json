@@ -1,0 +1,17 @@
+{
+  "$id": "srih:canonical/common",
+  "title": "Columns every table has (data-model.md section 3); a table schema names this file in x-includes",
+  "x-common-properties": {
+    "id": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "scope": { "type": "string", "enum": ["network", "retail-facing", "network-and-retail-facing", "hub-wide"], "x-data-class": "general" },
+    "sensitivity": { "type": "string", "enum": ["general", "sensitive", "restricted"], "x-data-class": "general" },
+    "owningTeam": { "type": "string", "format": "uuid", "readOnly": true, "x-data-class": "general" },
+    "state": { "type": "string", "enum": ["active", "archived"], "x-data-class": "general" },
+    "version": { "type": "string", "maxLength": 64, "readOnly": true, "x-data-class": "general" },
+    "createdOn": { "type": "string", "format": "date-time", "readOnly": true, "x-data-class": "general" },
+    "modifiedOn": { "type": "string", "format": "date-time", "readOnly": true, "x-data-class": "general" }
+  },
+  "x-responsible-properties": {
+    "responsiblePerson": { "type": "string", "format": "uuid", "x-data-class": "general-personal" }
+  }
+}
