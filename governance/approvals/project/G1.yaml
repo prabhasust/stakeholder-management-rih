@@ -1,12 +1,12 @@
 gate: G1
 feature: project
 decision: approved
-approver: "Prabha Periasamy"
+approver: "Prabhakaran"
 approver_github: "prabhasust"
 role: tech-lead
-date: "2026-11-30"
+date: "2026-12-02"
 conditions: []
 artifacts:
   - path: .specify/memory/constitution.md
-    sha256: "9d434b4e4a811f76c821f71d1dd307dd74a2be75da06a4cd920518a260d7a118"
+    sha256: "189269216006c37bd0dbba6620d264136f90fc89457ce82e89c517c56cef4835"
 notes: "Recorded by sdd approve."
