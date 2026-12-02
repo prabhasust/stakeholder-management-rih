@@ -28,6 +28,10 @@ export function badRequestReply(message: string): Reply {
   return errorReply(400, ERROR_CODES.badRequest, message);
 }
 
+export function preconditionFailedReply(message: string): Reply {
+  return errorReply(412, ERROR_CODES.preconditionFailed, message);
+}
+
 /**
  * The one answer for a record that does not exist and for one the caller may not see (RS-09, L-04):
  * the message never names the id, so the two cannot be told apart.

@@ -1,0 +1,349 @@
+// The field mapping of the record store connector (FR-008, FR-024, SIM-CON-07): the only place where the
+// store's column names meet the hub's canonical names. Every other file in this folder uses canonical
+// names. The rules are read from the contract file (`x-canonical` names the canonical field of each
+// column), so this file holds no second list of columns. mapping.md says the same in words.
+import { TABLE_NAMES, type TableName } from "../../packages/canonical-model/types";
+import { loadContract } from "./contract";
+
+type Json = Record<string, unknown>;
+
+/** A field the connector refuses to send; it names the field and never its value. */
+export class FieldError extends Error {
+  public constructor(public readonly fieldName: string, message: string) {
+    super(message);
+  }
+}
+
+interface FieldMapping {
+  field: string;
+  /** The column a read returns, or the column a filter uses. */
+  readColumn?: string;
+  /** The column a write sends: the lookup's bind name for a lookup. */
+  writeColumn?: string;
+  dataClass: string;
+  isLookup: boolean;
+  /** For a choice column: the option numbers and the keys the hub uses for them. */
+  choice?: { options: unknown[]; keys: string[] };
+}
+
+interface TableMapping {
+  entitySet: string;
+  idColumn: string;
+  fields: Map<string, FieldMapping>;
+  byReadColumn: Map<string, FieldMapping>;
+}
+
+const BIND_SUFFIX = "@odata.bind";
+const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// A lookup points at a row in another table. Most lookups always point at the same table.
+const USER_LOOKUPS = [
+  "responsiblePerson", "steward", "hubUser", "approver", "submittedBy", "approvedBy", "assessedBy",
+  "escalatedTo", "facilitator", "generatedBy", "internalUser", "user", "participant",
+];
+const LOOKUP_TARGETS: Record<string, string> = {
+  group: "srih_stakeholdergroups", parentGroup: "srih_stakeholdergroups", parentOrganisation: "accounts",
+  organisation: "accounts", person: "contacts", role: "srih_roles", category: "srih_categories",
+  issue: "srih_issues", currentApprovedVersion: "srih_positionversions", position: "srih_positions",
+  sourceInteraction: "srih_interactions", briefingPack: "srih_briefingpacks", migrationBatch: "srih_migrationbatches",
+};
+// A polymorphic lookup says which table it points at, as `<table>:<id>`.
+const POLYMORPHIC_LOOKUPS = ["artefact", "stakeholder"];
+const PARENT_TARGET: Partial<Record<TableName, string>> = { topic: "srih_topics", category: "srih_categories" };
+
+// What a search hit's entity name means, and which tables search covers (contract `SearchRequest`).
+const SEARCH_ENTITIES: Record<string, TableName> = {
+  srih_interaction: "interaction", srih_commitment: "commitment", srih_issue: "issue", srih_risk: "risk",
+  contact: "person", account: "organisation", srih_position: "position",
+};
+
+let contract: ReturnType<typeof loadContract> | undefined;
+const mappings = new Map<TableName, TableMapping>();
+
+function theContract() {
+  contract ??= loadContract();
+  return contract;
+}
+
+function schemas(): Record<string, Json> {
+  return theContract().document.components.schemas as Record<string, Json>;
+}
+
+const schemaNameOf = (table: TableName): string => table.split("-").map((word) => word[0].toUpperCase() + word.slice(1)).join("");
+const nameFromReference = (reference: string): string => reference.slice(reference.lastIndexOf("/") + 1);
+
+function collectColumns(schemaName: string): Record<string, Json> {
+  const schema = schemas()[schemaName];
+  const inherited = ((schema.allOf ?? []) as Array<{ $ref: string }>).map((part) => collectColumns(nameFromReference(part.$ref)));
+  return Object.assign({}, ...inherited, schema.properties as Record<string, Json>);
+}
+
+function referencedSchema(column: Json): Json | undefined {
+  return typeof column.$ref === "string" ? schemas()[nameFromReference(column.$ref)] : undefined;
+}
+
+function buildMapping(table: TableName): TableMapping {
+  const entitySets = (schemas().Record["x-schema-by-entity-set"] ?? {}) as Record<string, string>;
+  const entitySet = Object.keys(entitySets).find((set) => entitySets[set] === schemaNameOf(table));
+  if (!entitySet) throw new Error(`The contract has no table for ${table}`);
+
+  const fields = new Map<string, FieldMapping>();
+  for (const [column, declared] of Object.entries(collectColumns(schemaNameOf(table)))) {
+    const field = declared["x-canonical"] as string | undefined;
+    if (!field) continue;
+    const referenced = referencedSchema(declared);
+    const mapping = fields.get(field) ?? { field, dataClass: "general", isLookup: false };
+    mapping.dataClass = (declared["x-data-class"] ?? referenced?.["x-data-class"] ?? mapping.dataClass) as string;
+    if (referenced?.["x-enum-keys"]) mapping.choice = { options: referenced.enum as unknown[], keys: referenced["x-enum-keys"] as string[] };
+    if (column.endsWith(BIND_SUFFIX)) {
+      mapping.writeColumn = column;
+      mapping.isLookup = true;
+    } else {
+      mapping.readColumn = column;
+      if (declared.readOnly !== true && field !== "id") mapping.writeColumn = column;
+    }
+    fields.set(field, mapping);
+  }
+
+  const byReadColumn = new Map<string, FieldMapping>();
+  for (const mapping of fields.values()) if (mapping.readColumn) byReadColumn.set(mapping.readColumn, mapping);
+  return { entitySet, idColumn: fields.get("id")?.readColumn as string, fields, byReadColumn };
+}
+
+function mappingOf(table: TableName): TableMapping {
+  let mapping = mappings.get(table);
+  if (!mapping) {
+    mapping = buildMapping(table);
+    mappings.set(table, mapping);
+  }
+  return mapping;
+}
+
+function fieldMappingOf(table: TableName, field: string): FieldMapping {
+  const mapping = mappingOf(table).fields.get(field);
+  if (!mapping) throw new FieldError(field, `${table} has no field ${field}`);
+  return mapping;
+}
+
+/** Whether the name is one of the 25 tables the port knows. */
+export function isTableName(name: unknown): name is TableName {
+  return typeof name === "string" && (TABLE_NAMES as readonly string[]).includes(name);
+}
+
+/** The Web API address word of a table, such as `srih_interactions`. */
+export function entitySetOf(table: TableName): string {
+  return mappingOf(table).entitySet;
+}
+
+export function tableOfEntitySet(entitySet: string): TableName {
+  const table = TABLE_NAMES.find((name) => mappingOf(name).entitySet === entitySet);
+  if (!table) throw new Error(`No table is held in ${entitySet}`);
+  return table;
+}
+
+/** The column a read returns for a canonical field, or nothing when the table has no such field. */
+export function vendorColumnOf(table: TableName, field: string): string | undefined {
+  return mappingOf(table).fields.get(field)?.readColumn;
+}
+
+/** The data class of a field: one of the seven, or `by-target-field`. */
+export function classOf(table: TableName, field: string): string {
+  return fieldMappingOf(table, field).dataClass;
+}
+
+/** The class of a field the table declares, or undefined for a name it does not know (such a field has no class). */
+export function knownClassOf(table: TableName, field: string): string | undefined {
+  return mappingOf(table).fields.get(field)?.dataClass;
+}
+
+/** True when the table has the field and a caller may send it. */
+export function isWritableField(table: TableName, field: string): boolean {
+  return mappingOf(table).fields.get(field)?.writeColumn !== undefined;
+}
+
+function decode(mapping: FieldMapping, value: unknown): unknown {
+  if (!mapping.choice || value === null || value === undefined) return value;
+  const key = mapping.choice.keys[mapping.choice.options.indexOf(value)];
+  if (key === undefined) throw new Error(`${mapping.field} holds an option the contract does not list`);
+  return key;
+}
+
+/** A store row as canonical fields. A column the table does not map is left out. */
+export function fromRow(table: TableName, row: Json): Json {
+  const { byReadColumn } = mappingOf(table);
+  const record: Json = {};
+  for (const [column, value] of Object.entries(row)) {
+    const mapping = byReadColumn.get(column);
+    if (mapping) record[mapping.field] = decode(mapping, value);
+  }
+  return record;
+}
+
+/**
+ * The row without its secured columns that read as null. A user without the column profile gets null for
+ * an opinion column (RS-10), which the contract's text allows but its column schemas do not list, so the
+ * contract check is made on the row without them and the null is kept in the record the caller gets.
+ */
+export function withoutSecuredNulls(table: TableName, row: Json): Json {
+  const { byReadColumn } = mappingOf(table);
+  const kept: Json = {};
+  for (const [column, value] of Object.entries(row)) {
+    const dataClass = byReadColumn.get(column)?.dataClass;
+    const isSecured = dataClass === "opinion" || dataClass === "by-target-field";
+    if (!(isSecured && value === null)) kept[column] = value;
+  }
+  return kept;
+}
+
+function lookupAddress(table: TableName, field: string, value: unknown): string {
+  const text = String(value);
+  if (POLYMORPHIC_LOOKUPS.includes(field)) {
+    const [targetTable, id] = text.split(":");
+    if (!isTableName(targetTable) || !id) throw new FieldError(field, `${field} must be written as <table>:<id>`);
+    return `/${entitySetOf(targetTable)}(${id})`;
+  }
+  const target = field === "parent" ? PARENT_TARGET[table] : USER_LOOKUPS.includes(field) ? "systemusers" : LOOKUP_TARGETS[field];
+  if (!target) throw new FieldError(field, `${table}.${field} has no lookup target`);
+  return `/${target}(${text})`;
+}
+
+function encode(table: TableName, mapping: FieldMapping, value: unknown): unknown {
+  // A list for one lookup is passed on as it is, so the store's own rule refuses it (a link has one role).
+  if (mapping.isLookup && Array.isArray(value)) return value.map((entry) => lookupAddress(table, mapping.field, entry));
+  if (mapping.isLookup) return value === null ? null : lookupAddress(table, mapping.field, value);
+  if (!mapping.choice || value === null) return value;
+  const option = mapping.choice.options[mapping.choice.keys.indexOf(String(value))];
+  if (option === undefined) throw new FieldError(mapping.field, `${mapping.field} is not one of the values the store accepts`);
+  return option;
+}
+
+/** The body of a create or change. A field the table lacks or the store sets is refused. */
+export function toWriteBody(table: TableName, fields: Json): Json {
+  const body: Json = {};
+  for (const [field, value] of Object.entries(fields)) {
+    const mapping = fieldMappingOf(table, field);
+    if (!mapping.writeColumn) throw new FieldError(field, `${table}.${field} is set by the store and cannot be written`);
+    body[mapping.writeColumn] = encode(table, mapping, value);
+  }
+  return body;
+}
+
+/** The `$select` value for the chosen canonical fields; the id is always included. */
+export function selectOf(table: TableName, fields: readonly string[]): string {
+  const { idColumn } = mappingOf(table);
+  const columns = fields.map((field) => {
+    const column = fieldMappingOf(table, field).readColumn;
+    if (!column) throw new Error(`${table}.${field} cannot be read`);
+    return column;
+  });
+  return [...new Set([idColumn, ...columns])].join(",");
+}
+
+function literalOf(mapping: FieldMapping, value: unknown): string {
+  if (mapping.choice) return String(mapping.choice.options[mapping.choice.keys.indexOf(String(value))]);
+  // An id is written without quotes; any other text is quoted, with a quote inside doubled.
+  if (typeof value === "string" && !mapping.isLookup && !ID_PATTERN.test(value)) return `'${value.replaceAll("'", "''")}'`;
+  return String(value);
+}
+
+/** One `eq` term of a `$filter` for a canonical field and value. */
+export function equalsTerm(table: TableName, field: string, value: unknown): string {
+  const mapping = fieldMappingOf(table, field);
+  if (!mapping.readColumn) throw new Error(`${table}.${field} cannot be filtered`);
+  return `${mapping.readColumn} eq ${literalOf(mapping, value)}`;
+}
+
+/** The filter term for "has a link whose role is this role" (FR-019). */
+export function hasRoleTerm(roleId: string): string {
+  const roleColumn = fieldMappingOf("link", "role").readColumn as string;
+  return `${entitySetOf("link")}/any(l:l/${roleColumn} eq ${roleId})`;
+}
+
+/** The filter term that keeps archived records as well as active ones (RS-12). */
+export function includeArchivedTerm(): string {
+  const stateColumn = fieldMappingOf("interaction", "state").readColumn as string;
+  return `(${stateColumn} eq 0 or ${stateColumn} eq 1)`;
+}
+
+/** The value a write sets to archive a record. */
+export function archiveBody(table: TableName): Json {
+  return toWriteBody(table, { state: "archived" });
+}
+
+/** The canonical field a column belongs to, for a refusal that names a column (`SRIH:<rule>:<column>`). */
+export function fieldOfColumn(table: TableName, column: string): string | undefined {
+  const base = column.replace(BIND_SUFFIX, "");
+  for (const mapping of mappingOf(table).fields.values()) {
+    const candidates = [mapping.readColumn, mapping.writeColumn, mapping.writeColumn?.replace(BIND_SUFFIX, ""), `_${base}_value`];
+    if (candidates.includes(column) || (mapping.readColumn === `_${base}_value`)) return mapping.field;
+  }
+  return undefined;
+}
+
+// ----- many-to-many relationships -----
+
+const ASSOCIATIONS: Record<string, { table: TableName; navigation: string; targetSet: string }> = {
+  topics: { table: "interaction", navigation: "srih_interaction_topic", targetSet: "srih_topics" },
+  consulted: { table: "commitment", navigation: "srih_commitment_consulted", targetSet: "contacts" },
+  informed: { table: "commitment", navigation: "srih_commitment_informed", targetSet: "contacts" },
+};
+
+/** The relationship's address word and the address of the record to attach, or nothing if the table lacks it. */
+export function associationOf(table: TableName, relationship: string, targetId: string): { navigation: string; targetPath: string } | undefined {
+  const association = ASSOCIATIONS[relationship];
+  if (!association || association.table !== table) return undefined;
+  return { navigation: association.navigation, targetPath: `/${association.targetSet}(${targetId})` };
+}
+
+// ----- change history (the audit rows) -----
+
+export interface ChangeHistoryEntry {
+  action: "create" | "change" | "archive";
+  by: string;
+  at: string;
+}
+
+// The mock's action numbers; the real ones are a [Confirm] item (DEC-F005-15).
+const AUDIT_ACTIONS: Record<number, ChangeHistoryEntry["action"]> = { 1: "create", 2: "change", 4: "archive" };
+const AUDIT_COLUMNS = "auditid,action,createdon,_userid_value,_objectid_value";
+
+export const AUDIT_SELECT = AUDIT_COLUMNS;
+
+export function auditFilterOf(id: string): string {
+  return `_objectid_value eq ${id}`;
+}
+
+/** An audit row as a change-history entry. A row for an action the hub does not show is left out. */
+export function toHistoryEntry(row: Json): ChangeHistoryEntry | undefined {
+  const action = AUDIT_ACTIONS[row.action as number];
+  return action ? { action, by: row._userid_value as string, at: row.createdon as string } : undefined;
+}
+
+// ----- search -----
+
+/** The search request's `entities` text: the seven tables search covers. */
+export function searchEntities(): string {
+  return JSON.stringify(Object.keys(SEARCH_ENTITIES));
+}
+
+export function tableOfEntityName(entityName: string): TableName | undefined {
+  return SEARCH_ENTITIES[entityName];
+}
+
+/** The one value a search hit shows: its name, title, subject or full name. */
+export function displayOf(attributes: Json): string {
+  const shown = attributes.fullname ?? attributes.name ?? attributes.srih_subject ?? attributes.srih_title;
+  return typeof shown === "string" ? shown : "";
+}
+
+// ----- list replies -----
+
+/** The id of a change-feed entry that only says a record was removed from the view (an archive). */
+export function idOfDeletedEntry(entry: Json): string | undefined {
+  return typeof entry.id === "string" && typeof entry.reason === "string" ? entry.id : undefined;
+}
+
+/** The contract schema a record of this table must fit. */
+export function schemaNameFor(table: TableName): string {
+  return schemaNameOf(table);
+}

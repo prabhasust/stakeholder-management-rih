@@ -231,7 +231,7 @@ Pack generator --> Maintainer: omit phone and mark incomplete
                                                          uses F-002 framework       |           | HTTPS >= TLS 1.2
                                                          connectors/shared  <-------+           | delegated / mock token
                                                                                                 v
-+----------------------+   seed sys-006 (pack 2.1.0)   +-------------------------------+   +-----------------------+
++----------------------+   seed sys-006 (pack 2.2.0)   +-------------------------------+   +-----------------------+
 | Pack generator       | ----------------------------> | Records mock (mocks/          |   | SYS-006 Dataverse     |
 | data/synthetic       |                               | record-store) on the F-002    |   | sandbox, by a person  |
 +----------+-----------+                               | run manager; same contract    |   | (Australia geography) |
@@ -271,12 +271,12 @@ Failure: rule broken
 Store --> CON-08: 400 "SRIH:RS-03:srih_sensitivity"
 CON-08 --> Gateway: bad_data, fieldName = sensitivity; nothing saved
 
-Failure: reply lost, retry
-CON-08 -> Store: PATCH /{set}(N), If-None-Match: * (retry)
-Store --> CON-08: 412 (N already exists)
+Failure: the store was unavailable or throttled, so the same call repeats (never after a timeout, see sequence 4)
+CON-08 -> Store: PATCH /{set}(N), If-None-Match: * (repeat, same N)
+Store --> CON-08: 412 (N already exists, an earlier attempt was applied)
 CON-08 -> Store: GET /{set}(N)
-Store --> CON-08: 200
-CON-08 --> Gateway: success (saved once)
+Store --> CON-08: 200 (row holds the values sent)
+CON-08 --> Gateway: success (saved once); if the row holds other values, conflict
 ```
 
 **Sequence 2: keyword search**
@@ -321,7 +321,7 @@ Note: a real store may still commit late; a repeat of the same call then complet
 ```text
 CON-08 -> Store: PATCH ...
 Store --> CON-08: 503 (repeated)
-CON-08 -> CON-08: after 5 consecutive failures, open the circuit for 30 s (proposal)
+CON-08 -> CON-08: each call retries twice (500 ms doubling, with jitter); after 5 consecutive calls that ended unavailable or timed out, open the circuit for 30 s (proposal)
 CON-08 --> Gateway: unavailable; row not in the store; nothing queued or copied
 Gateway -> CON-08: next call while open
 CON-08 --> Gateway: unavailable at once; no request sent

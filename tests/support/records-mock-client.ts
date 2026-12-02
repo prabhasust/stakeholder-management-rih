@@ -37,6 +37,8 @@ export interface StartOptions {
   simulationNow?: Date;
   /** The slow fault mode waits 10 s; tests shorten it so they do not. */
   slowDelayMilliseconds?: number;
+  /** The throttled fault's `Retry-After` in seconds; the default is 30, which is the whole call budget of the connector. */
+  retryAfterSeconds?: number;
   minTlsVersion?: "TLSv1.2" | "TLSv1.3";
 }
 
@@ -45,7 +47,7 @@ export const SEARCH = "/api/search/v2.0/query";
 
 export async function startRecordsMock(options: StartOptions = {}): Promise<RunningRecordsMock> {
   const manager = new MockRunManager();
-  const mock = createRecordStoreMock({ manager, slowDelayMilliseconds: options.slowDelayMilliseconds });
+  const mock = createRecordStoreMock({ manager, slowDelayMilliseconds: options.slowDelayMilliseconds, retryAfterSeconds: options.retryAfterSeconds });
   const run = mock.createRun("SEED-USER-004", options.simulationNow);
   const listening = await mock.listen(0);
 

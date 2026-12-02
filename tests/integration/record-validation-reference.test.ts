@@ -1,0 +1,74 @@
+// Required fields and choice values, retired reference values, and the defaults of a fresh run
+// (T-DM-11, T-DM-12, T-DM-13; FR-025, FR-026, FR-027, NFR-DAT-06, BRU-09, FS-ADM-02).
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { ok, refusalOf } from "../support/records-model-fixtures";
+import { sample } from "../support/records-samples";
+import { startConnectorHarness, type ConnectorHarness } from "../support/records-connector-harness";
+
+const EXECUTIVE = "SEED-USER-004";
+let harness: ConnectorHarness;
+beforeAll(async () => { harness = await startConnectorHarness(); });
+afterAll(async () => { await harness.close(); });
+beforeEach(() => { harness.running.mock.resetRun(harness.running.run.runId); });
+
+const context = () => harness.as(EXECUTIVE);
+
+describe("T-DM-11 RS-06 a missing required field and a value outside its list", () => {
+  it("refuses an interaction with no subject, naming the field", async () => {
+    const { subject, ...withoutSubject } = sample.interaction();
+    void subject;
+    expect(refusalOf(await harness.connector.createRecord(context(), "interaction", withoutSubject))).toEqual({ category: "bad_data", ruleId: "RS-06", fieldName: "subject" });
+  });
+
+  it("refuses a value outside its list, naming the field", async () => {
+    const result = await harness.connector.createRecord(context(), "interaction", sample.interaction({ interactionType: "carrier-pigeon" }));
+    expect(refusalOf(result)).toEqual({ category: "bad_data", ruleId: "RS-06", fieldName: "interactionType" });
+  });
+
+  it("saves nothing when it refuses", async () => {
+    const before = harness.running.mock.rowCount(harness.running.run.runId, "srih_issues");
+    await harness.connector.createRecord(context(), "issue", sample.issue({ issueType: "not-a-type" }));
+    expect(harness.running.mock.rowCount(harness.running.run.runId, "srih_issues")).toBe(before);
+  });
+});
+
+describe("T-DM-12 RS-07 a retired role is refused on a new link and kept on an old one", () => {
+  it("refuses the new link, and the old link still holds the role", async () => {
+    const role = ok(await harness.connector.createRecord(context(), "role", { name: "Synthetic retiring role", side: "stakeholder", active: true, order: 30 }));
+    const person = ok(await harness.connector.createRecord(context(), "person", sample.person()));
+    const meeting = ok(await harness.connector.createRecord(context(), "interaction", sample.interaction()));
+    const link = { person: person.id, artefact: `interaction:${meeting.id}`, role: role.id, roleSource: "user" };
+    const oldLink = ok(await harness.connector.createRecord(context(), "link", link));
+
+    const current = ok(await harness.connector.readRecord(context(), "role", role.id, ["name"]));
+    ok(await harness.connector.updateRecord(context(), "role", role.id, current.version, { active: false }));
+
+    expect(refusalOf(await harness.connector.createRecord(context(), "link", link))).toEqual({ category: "bad_data", ruleId: "RS-07", fieldName: "role" });
+    expect(ok(await harness.connector.readRecord(context(), "link", oldLink.id, ["role"])).role).toBe(role.id);
+  });
+});
+
+describe("T-DM-13 a fresh run holds the nine FS section 5.4 defaults and no client roles", () => {
+  it("holds the stakeholder roles, the group and the seven settings, and only a marked placeholder on the client side", async () => {
+    const roles = ok(await harness.connector.listRecords(context(), "role", { fields: ["name", "side", "description"] })).records;
+    const stakeholderRoles = roles.filter((role) => role.side === "stakeholder").map((role) => role.name).sort();
+    expect(stakeholderRoles).toEqual(["Customer / developer", "Owner", "Policy setter", "Regulator"]);
+    // The one client-side role is the placeholder of assumption A-03, marked as such.
+    const clientRoles = roles.filter((role) => role.side === "client");
+    for (const role of clientRoles) expect(String(role.description)).toContain("PLACEHOLDER");
+
+    const groups = ok(await harness.connector.listRecords(context(), "stakeholder-group", { fields: ["name", "liveFromRelease"] })).records;
+    expect(groups.map((group) => group.name)).toEqual(["ACT Government"]);
+
+    const settings = ok(await harness.connector.listRecords(context(), "setting", { fields: ["key", "value"] })).records;
+    expect(Object.fromEntries(settings.map((setting) => [setting.key, setting.value]))).toEqual({
+      "statusRating.scale": "Strong, Steady, Cooling, At risk",
+      "sentiment.scale": "Positive, Neutral, Negative",
+      "sensitivity.levels": "General, Sensitive, Ministerial – restricted",
+      "review.months.personAndOrganisation": "6",
+      "review.months.position": "3",
+      "stale.days": "60",
+      "commitment.reminders": expect.any(String),
+    });
+  });
+});

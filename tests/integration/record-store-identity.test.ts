@@ -1,7 +1,7 @@
 // The connector acts as the signed-in user, through the BFF records gateway (T-ID-02, T-ID-03; FR-001, FR-004, FR-029, SIM-CON-06).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createRecordsGateway } from "../../services/bff/src/records/records-gateway";
-import { expectedViewers, loadRecordsSeed } from "../support/records-fixtures";
+import { expectedViewers, isFaultFixture, loadRecordsSeed } from "../support/records-fixtures";
 import { startConnectorHarness, type ConnectorHarness } from "../support/records-connector-harness";
 
 let harness: ConnectorHarness;
@@ -10,7 +10,10 @@ afterAll(async () => { await harness.close(); });
 
 const userOf = (personaId: string) => ({ reference: personaId, token: harness.running.run.tokens[personaId] });
 const gateway = () => createRecordsGateway(harness.connector);
-const seededInteractions = loadRecordsSeed().records.filter((record) => record.mockSeedForm["@srih.entitySet"] === "srih_interactions");
+// The two fault fixtures are not records: the mock holds them apart and uses them only in a fault mode.
+const seededInteractions = loadRecordsSeed().records
+  .filter((record) => !isFaultFixture(record))
+  .filter((record) => record.mockSeedForm["@srih.entitySet"] === "srih_interactions");
 
 async function listAllIds(personaId: string): Promise<string[]> {
   const bound = gateway().forUser(userOf(personaId), "11111111-1111-4111-8111-111111111111");

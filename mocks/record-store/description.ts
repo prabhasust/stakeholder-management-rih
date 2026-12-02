@@ -23,13 +23,22 @@ export interface RecordStoreMockDescription {
   simulated: true;
 }
 
-// The rules the mock applies today. The record rules RS-01 to RS-08 and RS-13 are added with
-// `record-rules.ts` (T055, T065, T066) and join this list when they are built.
+// The rules the mock applies, with the identifiers of data-model.md section 5. Rules RS-01 to RS-08, RS-11, RS-12
+// and RS-13 are in `record-rules.ts`; RS-09 and RS-10 are in `access-rules.ts`.
 const RULES: MockRule[] = [
+  { ruleId: "RS-01", summary: "A record with no parent is refused without scope or sensitivity; a reference row takes hub-wide and general." },
+  { ruleId: "RS-02", summary: "A child takes its parent's scope and sensitivity; a differing value is refused with the field named." },
+  { ruleId: "RS-03", summary: "A link takes the stricter sensitivity of its artefact and person, and their shared scope or both scopes; any other value is refused." },
+  { ruleId: "RS-04", summary: "A link has exactly one role, and the role's side matches the person's type: stakeholder side for an external person, client side for an internal one." },
+  { ruleId: "RS-05", summary: "An interaction is confirmed only with an internal person link and, unless its type is set as internal only, an external person link." },
+  { ruleId: "RS-06", summary: "Required fields are present and values are of the column's type, size and list; an internal person has one hub user." },
+  { ruleId: "RS-07", summary: "A retired role or other reference value is refused on a new record or link; records that already hold it keep it." },
+  { ruleId: "RS-08", summary: "A column the table does not declare, including a prohibited-data column, or one the store sets, is refused." },
   { ruleId: "RS-09", summary: "A user sees a record only with its scope and clearance; otherwise 404 by id and omitted from lists, search, the search count, the change feed and the change history." },
   { ruleId: "RS-10", summary: "Opinion columns read as null, and are never searched, for a user without the column profile." },
   { ruleId: "RS-11", summary: "A change carrying an out-of-date version is refused with 412; the earlier change stays." },
-  { ruleId: "RS-12", summary: "Archive sets the record to archived; default lists leave it out and search never returns it." },
+  { ruleId: "RS-12", summary: "Archive sets the record to archived; default lists leave it out and search never returns it. An archived record is not restored." },
+  { ruleId: "RS-13", summary: "A change to the scope or sensitivity of an existing record is refused from any writer; the record and its children keep their values." },
 ];
 
 // Copied from mock-specification.md section 6, so a reader of the running mock sees the same list.
@@ -43,6 +52,7 @@ const LEFT_OUT: string[] = [
   "Calculated columns (rating, priorityScore); values stay as seeded.",
   "Audit retention and immutability.",
   "Change notifications.",
+  "A change the caller abandoned during a slow reply: the mock does not apply it, and the real service may still commit it.",
   "Prohibited-data columns of the standard Contact table.",
 ];
 

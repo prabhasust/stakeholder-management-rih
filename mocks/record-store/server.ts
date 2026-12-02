@@ -46,6 +46,8 @@ export interface RecordStoreMockOptions {
   manager: MockRunManager;
   /** The `slow` fault delay. Defaults to the F-002 value, 10 seconds. */
   slowDelayMilliseconds?: number;
+  /** The `Retry-After` of the `throttled` fault, in seconds. Defaults to the F-002 value, 30; a test may shorten it. */
+  retryAfterSeconds?: number;
 }
 
 export type UserAccessChanges = Partial<Pick<SeededHubUser, "clearance" | "scopes" | "hasOpinionColumnProfile">>;
@@ -77,6 +79,7 @@ export interface RecordStoreMock {
   rowCount(runId: string, entitySet: string): number;
   readRow(runId: string, entitySet: string, id: string): ColumnValues | undefined;
   auditActions(runId: string, id: string): string[];
+  associationCount(runId: string, id: string, navigation: string): number;
 }
 
 interface Operation {
@@ -210,8 +213,11 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
 
     // 3. The fault mode set on the run: down and throttled answer at once, slow waits first.
     const slowDelay = options.slowDelayMilliseconds ?? getFaultBehavior("slow").delayMilliseconds;
-    const faultReply = await replyForFault(run.faultMode, slowDelay);
+    const faultReply = await replyForFault(run.faultMode, slowDelay, options.retryAfterSeconds);
     if (faultReply) return finish(faultReply);
+    // A caller that gave up during a slow reply has left; the mock applies nothing for it. The real service may
+    // still apply such a change, which is why repeating a timed-out save is safe only because a repeat is one call.
+    if (request.socket.destroyed) return;
 
     // 4. The operation, judged for the caller's seeded user (RS-09, RS-10).
     return finish(operation.run({
@@ -279,5 +285,6 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
       return row ? { ...row.columns } : undefined;
     },
     auditActions: (runId, id) => storeOf(runId)?.auditActionsOf(id) ?? [],
+    associationCount: (runId, id, navigation) => storeOf(runId)?.associationCount(id, navigation) ?? 0,
   };
 }

@@ -1,25 +1,54 @@
 # Independent review: pr gate
 
-Pass: 1
+Pass: 4
 
-Blocking findings: 5
+Blocking findings: 0
 
-Gates before G5: `check_gate.py --feature 005 --gate G4` fails (**Observed**) on G3 STALE for `contracts/records-seed.schema.json`. G4's own record stands. See finding 5.
+Gates before G5 (`check_gate.py --feature 005 --gate G4`, **Observed**): fails with G2 STALE (`spec.md`) and G3 STALE (`data-model.md`, `plan.md`, `contracts/records-seed.schema.json`). G4 is not listed. These are expected at this gate: the spec, plan and data-model edits came from earlier plan and code gate feedback. A person re-approves G2 and G3 with this gate.
+
+## Earlier findings (pass 3) and feedback #4
+1. G5 pack stale-approval list wrong (worth fixing): **not fixed**. `G5-pack.md` line 22 still names `docs/architecture/architecture.md` for G3 and `tasks.md` for G4. The gate check lists G2 `spec.md` and G3 `data-model.md`, `plan.md` and `contracts/records-seed.schema.json`. It lists neither G4 nor the architecture document.
+2. Nothing committed (worth fixing): **not fixed**. `git status` shows 71 changed or untracked entries. It is a person's step.
+3. Spectral not run: unchanged, stated honestly in the pack.
+4. Eight tests never seen failing (feedback #4): **fixed**. `implementation-notes.md` lines 57-75 give a table for T045, T046, T048, T049, T072, T074 (bad data and duplicate), T075 and `records-handoff-notes.test.ts`. Each row has the behaviour broken, the file, the failure seen and the passing run after restoring. The failures name the test and the expected and received values. For T049 and T075 the failure is a time-out, and the notes say so (**Observed**, by the author; **Inferred** by me, as I did not repeat the breaks).
+5. Decisions for the code gate (feedback #4): **fixed**. Lines 224-230 record the 11 differences, the five proposals and the ETag-on-204 Confirm item as the product owner's decision under WVR-001.
+6. The code was restored: `grep` for the break in `mocks/record-store/reply.ts` finds nothing, and `npm test` gives 316 files and 2,201 tests passed (**Observed**). No test file was weakened that I could see, and the file counts match the earlier pass.
 
 ## Blocking
-- `specs/005-record-store-connector-and/tasks.md`: only 28 of 98 tasks are ticked (**Observed**: 28 `[x]`, 70 `[ ]`). T029 to T098 are not built, and the first of them is the mock service, the connector, the retry/breaker wiring and the BFF-facing port. The branch delivers the seed work and shared extensions, not "Record Store Connector and Data Model". Fix: finish T029 to T098 (G4 decision 6 says to continue in order, test first), then send the branch back to G5.
-- `mocks/record-store/` (missing), `connectors/record-store/` (one 22-line `contract.ts` only), `scripts/start-local.ts`: the SYS-006 mock server, the connector, its error mapping and `startLocalSuite` do not exist (**Observed** by listing the folders). FR-030 to FR-034 and the connector requirements have no implementation. Fix: build T031 to T036 and the connector tasks.
-- `npm test`: red (**Observed**, this run): 8 test files and 3 tests fail (691 of 694 tests pass). Failures include `tests/integration/records-mock-start.test.ts` (`startLocalSuite` is not a function) and the `mocks/record-store` boundary and operations tests. Tests were written first and stay red because the code is absent. AGENTS.md requires all five checks before "done". `npm run build` and `npm run lint` pass. Fix: build the missing code until `npm test`, type check and scan pass.
-- `specs/005-record-store-connector-and/implementation-notes.md` ("How to read this change", line ~36): reads "Written at T098"; there is no note, and no `G5-pack.md` in `governance/packs/005-record-store-connector-and/`. Standard E06 check 7 and the readability standard need the note to match the diff. The file also still describes the two stop notes as open; the G4 note (G10 decision) says they are closed. Fix: write the note and the G5 pack once the build is complete; update the notes to the current state.
-- `specs/005-record-store-connector-and/contracts/records-seed.schema.json`: changed after G3 approval (G3 hash `4c8842db08b7…` against disk `99adb7fe04b9…`), and no task tells the implementer to update it, so this is not the allowed stale exception. The G4 note (decision 4) accepts the edit as a decision, but the G3 record is still stale, and `spec.md` FR-041 (line 282) still carries the old counts rather than decision 3 ("the pack's CON-08 access plants, four today"). Fix: the person re-approves G3 for the contract change, and FR-041 and its tests are amended as decision 3 states, then spec re-approved at the code gate.
+- None.
 
 ## Worth fixing
-- `governance/approvals/005-record-store-connector-and/G4.yaml` is edited in the working tree (uncommitted) and `governance/stops/…converge-g3-stale-seed-schema.md` is untracked. G4.yaml is human-owned; its notes are a person's decision, so this is expected, but commit them with the branch so the record matches what is reviewed.
-- `implementation-notes.md` "Plan documents updated: None yet". Decision 6 asks for a mock-specification note on the pack's real-interface form; confirm it is made once the mock is built.
-- The "Verification fix attempt" sections in the notes repeat each other; merge them when the notes are rewritten.
+- `G5-pack.md` line 22: restate the stale list as the gate check reports it (G2 `spec.md`; G3 `data-model.md`, `plan.md`, `contracts/records-seed.schema.json`). Fix: edit the pack before approval, so the approver re-approves the right files.
+- Nothing is committed, and AGENTS.md asks for one task per commit (`T### [FR-###] summary`). Fix: a person commits or squashes with an explained message before merge.
+- Spectral contract lint was not run. Fix: run it where the tool exists before G6.
+- `G5-pack.md` line 86 still calls the proposals "section 5" items to confirm, but feedback #4 already recorded them as decided. Fix: update the pack so the approver does not see them as open.
+
+## Assumed defaults for the approver
+| Item | Where | Note |
+|---|---|---|
+| An undeclared field is refused as `bad_data`, not dropped | implementation-notes difference 6 | Accepted by the product owner (WVR-001) |
+| Five proposals (internal-only types setting, owning-team ids, AI suggestion target, `withoutSecuredNulls`, the nine defaults) | implementation-notes "Proposals the code gate confirms" | Accepted by the product owner (WVR-001) |
+| Mock `Retry-After` of 30 s equals the call budget | difference 10 | Accepted |
+| ETag header on a 204 | difference 5 | Stays a Confirm item for the sandbox run |
 
 ## Checked and found sound
-- Seed generation: `npm run build` and `npm run lint` pass (**Observed**). The notes report 82 hub-record items and 20 access plants in the pack, and 84 rows in `sys-006.json`; I did not recount these, because the seed files sit under F-048's generator and the access-plant count is under a G4 decision. A later pass should count `data/synthetic/seeds/sys-006.json` against Story 3 scenarios 12 and 17.
-- Shared extensions (`connectors/shared`, `mocks/shared`) keep F-002 defaults per the notes, and 133 test files pass.
-- Protected files: the only human-owned files differing from `bdd8b0c` are `G4.yaml` (a person's decision record) and the stop note; no run edit to `AGENTS.md`, `CLAUDE.md`, `.github/` or standards found.
-- No connector set to live, no secret or region outside Australia found in the files I opened (the full diff was not read, since the feature is incomplete).
+- Output size: the seed counts test asserts every kind × scope × sensitivity case, canaries and fault fixtures (checked in pass 3, test still passes).
+- Canary test has a non-vacuous control; the network-off run is part of `npm test`.
+- Connector behaviour (identity refused before any call, write-once on retry, scope and sensitivity change refused, reply checked against the contract, diagnostics without values) is as pass 3 found it; no connector source change is listed since then apart from the temporary breaks, which were restored.
+- Protected files: `git diff HEAD` on `AGENTS.md`, `CLAUDE.md`, `.github`, `governance`, `.claude`, `policy`, `.specify` and `prompts` is empty. No dependency added.
+- No connector set to live; no real data in fixtures.
+
+## Sources used
+| Path | Version | Hash |
+|---|---|---|
+| `governance/prompts/reviews/E06-code-review.prompt.md` | 2.4.0 | not computed |
+| `specs/005-record-store-connector-and/implementation-notes.md` | working tree | not computed |
+| `specs/005-record-store-connector-and/review/pr-feedback-4.md` | working tree | not computed |
+
+Verdict: Ready for human decision.
+
+STATUS: done
+STAGE: pr review  FEATURE: 005-record-store-connector-and
+CHANGED: specs/005-record-store-connector-and/reviews/pr-review.md
+CHECKS: test ✔ (316 files, 2,201 tests, observed this pass); build, lint, typecheck, residency, graph-scopes not run by me
+NEXT HUMAN ACTION: Correct the pack's stale-approval list, commit the work, re-approve G2 and G3, then decide on G5.

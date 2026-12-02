@@ -298,6 +298,8 @@ function createInternalPersonItems(): PackItem[] {
       firstname: "Synth", lastname: `Internal${SCOPE_CODE[scope]}`, fullname: `Synth Internal${SCOPE_CODE[scope]}`, jobtitle: "Client engagement lead",
       emailaddress1: `internal-${SCOPE_CODE[scope].toLowerCase()}@example.invalid`, srih_persontype: "internal", srih_personstatus: "active",
       srih_source: "synthetic pack", srih_verified: true, ...responsibleColumn(userNumberOf(ownerFor(combination.scope).personaId)),
+      // FR-022: an internal person is linked to exactly one hub user. The two people use two different seeded users.
+      _srih_hubuser_value: SEEDED_USERS[userNumberOf(ownerFor(combination.scope).personaId) - 1].hubUserId,
     }, placementFor(combination), "general-personal");
   });
 }

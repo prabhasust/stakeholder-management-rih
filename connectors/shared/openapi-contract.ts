@@ -4,7 +4,7 @@
 // (`unevaluatedProperties: false`) and honour `format`.
 import { existsSync, readFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020";
-import type { ValidateFunction } from "ajv/dist/2020";
+import type { ErrorObject, ValidateFunction } from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 import { parse } from "yaml";
 
@@ -21,6 +21,16 @@ export interface OpenApiContract {
   document: OpenApiDocument;
   /** Returns the problems found in `value`; an empty list means it fits the schema. */
   validate(schemaName: string, value: unknown): string[];
+  /** The same check, with each problem as data: the property it is about and the rule it broke. */
+  validateDetailed(schemaName: string, value: unknown): ContractProblem[];
+}
+
+export interface ContractProblem {
+  /** The first property name on the path to the problem, or the undeclared property itself. Empty for the value as a whole. */
+  property: string;
+  /** The JSON Schema keyword that failed, for example `maxLength`, `enum` or `unevaluatedProperties`. */
+  keyword: string;
+  message: string;
 }
 
 export interface OpenApiDocument {
@@ -46,21 +56,29 @@ export function loadOpenApiContract(path: string): OpenApiContract {
   const compiled = new Map<string, ValidateFunction>();
   const schemaNames = Object.keys(document.components.schemas);
 
+  function errorsOf(schemaName: string, value: unknown): ErrorObject[] {
+    if (!schemaNames.includes(schemaName)) throw new Error(`Unknown contract schema ${schemaName}`);
+    let validator = compiled.get(schemaName);
+    if (!validator) {
+      validator = ajv.compile({ $ref: `${CONTRACT_SCHEMA_ID}#/components/schemas/${schemaName}` });
+      compiled.set(schemaName, validator);
+    }
+    return validator(value) ? [] : [...(validator.errors ?? [])];
+  }
+
   return {
     path,
     version: document.info.version,
     paths: Object.keys(document.paths),
     schemaNames,
     document,
-    validate(schemaName: string, value: unknown): string[] {
-      if (!schemaNames.includes(schemaName)) throw new Error(`Unknown contract schema ${schemaName}`);
-      let validator = compiled.get(schemaName);
-      if (!validator) {
-        validator = ajv.compile({ $ref: `${CONTRACT_SCHEMA_ID}#/components/schemas/${schemaName}` });
-        compiled.set(schemaName, validator);
-      }
-      if (validator(value)) return [];
-      return (validator.errors ?? []).map((problem) => `${problem.instancePath || "/"} ${problem.message ?? "is invalid"}`);
-    },
+    validate: (schemaName, value) => errorsOf(schemaName, value).map((problem) => `${problem.instancePath || "/"} ${problem.message ?? "is invalid"}`),
+    validateDetailed: (schemaName, value) => errorsOf(schemaName, value).map((problem) => ({
+      property: problem.keyword === "unevaluatedProperties"
+        ? String((problem.params as { unevaluatedProperty?: string }).unevaluatedProperty ?? "")
+        : problem.instancePath.split("/")[1]?.replaceAll("~1", "/").replaceAll("~0", "~") ?? "",
+      keyword: problem.keyword,
+      message: problem.message ?? "is invalid",
+    })),
   };
 }

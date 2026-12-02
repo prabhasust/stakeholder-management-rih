@@ -59,3 +59,19 @@ Human-owned files that need a person's change before G3: `governance/semantics/i
 **Needs a decision (Reviewer note)**: T086 first said F-002 has no rate limiter. **Observed**: `connectors/shared/types.ts` has `TargetRateLimiter`, and `createTargetRateLimiter` refuses a connector with no rate limit. T086 now reuses them per user at 50%. With no catalogue value, the setting needs a labelled simulation-only value in simulated mode and a refusal to start in sandbox mode; that is a **PROPOSAL** the reviewer can reverse.
 
 **What the tasks stage must pick up**: tests for RS-13 (T-SCP-06, T-SCP-07), for the history and count of a hidden record (T-ACC-05, T-ACC-06), for search paging and exclusions (T-OPS-09), for single-record calls (T-OPS-10), for the late-commit reading (T-FLT-02, T-FLT-07), for AI suggestion class (T-CLS-02) and for delete in the mock (T-MCK-07); a seed task that places all six canary kinds and derives an assessment's scope from its stakeholder; a first task that checks the feature branch holds `bdacbb6` and `d08acd0` and stops if not; the three exact package pins and the lock file at G5.
+
+## Added by code gate feedback #3 (2026-12-03)
+
+**Observed**: the build is finished (T001 to T098). Nothing upstream (spec, plan, data model, contract, G1 to G4) was changed by this round; only the documents below changed to match what was built. Differences between the build and the connector specification are listed in `implementation-notes.md`, "Differences from the specification".
+
+| Change | Files edited to agree | Downstream artefact a person should re-read |
+|---|---|---|
+| Sequence 1, sequence 5 and the seed version in the container drawing | `docs/architecture/architecture.md` | G5 pack, section 4 |
+| Run book and release notes (drafts) | `docs/runbook-f005.md`, `docs/release-notes/F-005.md` | G5 pack; G7 uses the release notes |
+| Pointers | `connectors/record-store/SPEC.md`, `mocks/record-store/SPEC.md` | `connector-specification.md`, `mock-specification.md` (both unchanged) |
+| New shared module and small additions | `connectors/shared/rate-limiter.ts`; `retry.ts`, `circuit-breaker.ts`, `result.ts`, `openapi-contract.ts` (options with F-002 defaults) | F-002's connector tests (all still pass) |
+| Pack 2.2.0 regenerated, internal people carry a hub user | `data/synthetic/**` (generated) | F-003 and F-048 consumers of `pack.json` |
+| Mock option `retryAfterSeconds`; the mock applies nothing for an abandoned slow change | `mocks/record-store/server.ts`, `faults.ts`, `description.ts` | `mock-specification.md` section 6 ("what it leaves out") |
+| The offline run | `vitest.offline.config.ts`, `tests/support/block-outbound-network.ts`, `tests/support/offline-setup.ts` | `test-strategy.md` T-OFF-01 |
+
+Needs a person: the Proposals in `implementation-notes.md` ("Proposals the code gate confirms"), the **[Confirm]** fact about an `ETag` on a 204, and re-approval of G3 and G4 (stale because `tasks.md` was ticked and plan documents were updated).

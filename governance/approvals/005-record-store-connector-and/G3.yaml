@@ -4,15 +4,15 @@ decision: approved
 approver: "Prabha Periasamy"
 approver_github: "prabhasust"
 role: architect
-date: "2026-12-01"
+date: "2026-12-03"
 conditions: []
 artifacts:
   - path: specs/005-record-store-connector-and/cost-model.md
     sha256: "fe604574299cb5e16eb591e9684d33eade6323614bf8b5f5391bba5524b784ee"
   - path: specs/005-record-store-connector-and/data-model.md
-    sha256: "03c486b3ad1ad4954393b7112f1f93e94464953a097e2de2898b78634552ce33"
+    sha256: "867e12f0f8bb1526ef135642992a8e0c67e3f95fc45a015b5c9571cb20fb12a4"
   - path: specs/005-record-store-connector-and/plan.md
-    sha256: "256ceaa829fa5c77dc5017e7ac2dea79290fa62772d0df24934d964a4602a46f"
+    sha256: "412609e384977c751a1ea970df9416d8eeeb5971ae0bf562c5df262a218089c8"
   - path: specs/005-record-store-connector-and/quickstart.md
     sha256: "d4588afb0d1305faed14022df62b9b0baf42bcd79cb6f7264218f736aed96996"
   - path: specs/005-record-store-connector-and/research.md
@@ -24,5 +24,5 @@ artifacts:
   - path: specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml
     sha256: "9d8342169f028bd125eef156dd43bb89ff189c643769d40307c177c0fc2460fd"
   - path: specs/005-record-store-connector-and/contracts/records-seed.schema.json
-    sha256: "4c8842db08b7e5247eff442979577bf60dc6faf4d22b2eda36325c0bd372c241"
-notes: "Changed while the task list was revised; re-approved at the tasks gate."
+    sha256: "99adb7fe04b9d4b0987b6924c744dde6320e7858ad4d8210bb43dd14a0464b90"
+notes: "Updated during implementation; re-approved at the code gate."

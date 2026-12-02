@@ -4,9 +4,9 @@ decision: approved
 approver: "Prabha Periasamy"
 approver_github: "prabhasust"
 role: product-owner
-date: "2026-12-01"
+date: "2026-12-03"
 conditions: []
 artifacts:
   - path: specs/005-record-store-connector-and/spec.md
-    sha256: "14451bb4a028bee7e1a4684eaab0689ed1488d62cfd5e7914800a272e25fc75e"
-notes: "Changed while the task list was revised; re-approved at the tasks gate."
+    sha256: "92a4e3930a25872efd075404bc7a6faa5df0933f3deab1d6f9b40d9545be1c5a"
+notes: "Updated during implementation; re-approved at the code gate."

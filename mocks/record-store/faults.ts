@@ -12,12 +12,12 @@ const MAX_PAGE_ROWS = 100;
  * nothing is applied, a delete included. `slow` waits, then lets the operation run. Returns the reply
  * to send, or nothing when the operation should run.
  */
-export async function replyForFault(mode: FaultMode, slowDelayMilliseconds?: number): Promise<Reply | undefined> {
+export async function replyForFault(mode: FaultMode, slowDelayMilliseconds?: number, retryAfterSecondsOverride?: number): Promise<Reply | undefined> {
   if (mode === "down") {
     return errorReply(503, ERROR_CODES.unavailable, "The service is unavailable.");
   }
   if (mode === "throttled") {
-    const retryAfterSeconds = applyMockFaultToResponse("throttled", 200, {}).retryAfterSeconds ?? 30;
+    const retryAfterSeconds = retryAfterSecondsOverride ?? applyMockFaultToResponse("throttled", 200, {}).retryAfterSeconds ?? 30;
     return errorReply(429, ERROR_CODES.throttled, "Too many requests. Try again later.", { "Retry-After": String(retryAfterSeconds) });
   }
   if (mode === "slow") {

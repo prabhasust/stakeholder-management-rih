@@ -1,0 +1,33 @@
+// Every rule RS-01 to RS-13 is in the mock's rule list and has a test with its identifier in the test's title
+// (T-MCK-03; FR-032).
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { describeRecordStoreMock } from "../../mocks/record-store/description";
+
+const RULE_IDS = Array.from({ length: 13 }, (_, index) => `RS-${String(index + 1).padStart(2, "0")}`);
+
+function testFiles(directory: string): string[] {
+  return readdirSync(directory).flatMap((name) => {
+    const path = join(directory, name);
+    return statSync(path).isDirectory() ? testFiles(path) : path.endsWith(".test.ts") ? [path] : [];
+  });
+}
+
+// Titles are the first string of a describe( or it( call.
+const TITLE = /\b(?:describe|it)(?:\.each\([^)]*\))?\(\s*[`"']([^`"']*)/g;
+const titles = testFiles("tests").filter((path) => !path.endsWith("records-mock-rules.test.ts"))
+  .flatMap((path) => [...readFileSync(path, "utf8").matchAll(TITLE)].map((match) => match[1]));
+
+describe("T-MCK-03 the rule list is complete and each rule has a named test", () => {
+  const listed = describeRecordStoreMock().rules;
+
+  it("lists RS-01 to RS-13, each once, with a summary", () => {
+    expect(listed.map((rule) => rule.ruleId).sort()).toEqual(RULE_IDS);
+    for (const rule of listed) expect(rule.summary.length).toBeGreaterThan(20);
+  });
+
+  it.each(RULE_IDS)("%s has a test whose title names it", (ruleId) => {
+    expect(titles.some((title) => title.includes(ruleId)), `no test title names ${ruleId}`).toBe(true);
+  });
+});

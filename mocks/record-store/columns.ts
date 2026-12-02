@@ -100,3 +100,59 @@ export function scopeKeyOf(optionValue: unknown): string | undefined {
 export function sensitivityKeyOf(optionValue: unknown): Sensitivity | undefined {
   return choiceKeyOf("Sensitivity", optionValue) as Sensitivity | undefined;
 }
+
+// ----- what the write rules need from the contract (record-rules.ts) -----
+
+/** The contract schema name of a table, for example `Interaction`. */
+export function schemaNameOfEntitySet(entitySet: string): string | undefined {
+  return schemas().Record["x-schema-by-entity-set"]?.[entitySet];
+}
+
+function schemaOf(entitySet: string): SchemaNode & Record<string, unknown> {
+  const name = schemaNameOfEntitySet(entitySet);
+  if (!name) throw new Error(`The contract has no table ${entitySet}`);
+  return schemas()[name] as SchemaNode & Record<string, unknown>;
+}
+
+/** How the table gets its scope and sensitivity: `no-parent`, `reference`, `link-stricter` or `child-of:...`. */
+export function scopeRuleOf(entitySet: string): string {
+  return schemaOf(entitySet)["x-scope-rule"] as string;
+}
+
+/** The columns a create must carry, as the contract lists them. */
+export function requiredOnCreate(entitySet: string): string[] {
+  return (schemaOf(entitySet)["x-required-on-create"] as string[] | undefined) ?? [];
+}
+
+/** True for a column the store sets (the contract marks it read only); a writer may not send it. */
+export function isReadOnlyColumn(entitySet: string, column: string): boolean {
+  return (columnsOf(entitySet)[column] as { readOnly?: boolean } | undefined)?.readOnly === true;
+}
+
+/** The column that holds a canonical field, for example `notes` is `srih_notes`; a lookup's read column. */
+export function columnOfCanonical(entitySet: string, canonical: string): string | undefined {
+  return Object.entries(columnsOf(entitySet)).find(([name, column]) => column["x-canonical"] === canonical && !name.endsWith("@odata.bind"))?.[0];
+}
+
+/** The entity set of a table named canonically (such as `position-version`). */
+export function entitySetOfTable(table: string): string | undefined {
+  const schemaName = table.split("-").map((word) => word[0].toUpperCase() + word.slice(1)).join("");
+  const sets = schemas().Record["x-schema-by-entity-set"] ?? {};
+  return Object.keys(sets).find((set) => sets[set] === schemaName);
+}
+
+function optionOfKey(schemaName: string, key: string): number | undefined {
+  const schema = schemas()[schemaName];
+  const position = schema["x-enum-keys"]?.indexOf(key) ?? -1;
+  return position < 0 ? undefined : (schema.enum?.[position] as number);
+}
+
+/** The stored option number of a scope key. */
+export function scopeOptionOf(key: string): number | undefined {
+  return optionOfKey("Scope", key);
+}
+
+/** The stored option number of a sensitivity key. */
+export function sensitivityOptionOf(key: string): number | undefined {
+  return optionOfKey("Sensitivity", key);
+}

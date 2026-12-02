@@ -11,22 +11,20 @@ import {
 import {
   API_BASE, etagOf, findVisibleRow, headerText, recordAddress, type OperationContext,
 } from "./operation-context";
-import { badRequestReply, ERROR_CODES, errorReply, notFoundReply, type Reply } from "./reply";
+import { prepareCreate, refuseChange } from "./record-rules";
+import { badRequestReply, notFoundReply, preconditionFailedReply, type Reply } from "./reply";
 import { accessOf, ARCHIVED_STATE, type ColumnValues, type StoredRow } from "./store";
 
-const ASSOCIATION_TARGET = /^(?:https:\/\/[^/]+)?\/[a-z_]+\([0-9a-f-]{36}\)$/;
+// A record's address, with or without the host and the Web API path, as the real service accepts it.
+const ASSOCIATION_TARGET = /^(?:https:\/\/[^/]+)?(?:\/api\/data\/v9\.2)?\/[a-z_]+\([0-9a-f-]{36}\)$/;
 const NAVIGATIONS = ["srih_interaction_topic", "srih_commitment_consulted", "srih_commitment_informed"];
-
-function preconditionFailedReply(message: string): Reply {
-  return errorReply(412, ERROR_CODES.preconditionFailed, message);
-}
 
 // RS-10: a column the caller may not read reads as null, in a filter as in a reply, so a filter on a
 // hidden column cannot be used to find out its value.
 function viewOf(row: StoredRow, context: OperationContext): ColumnValues {
   const view: ColumnValues = {};
   for (const [column, value] of Object.entries(row.columns)) {
-    view[column] = isColumnHiddenFrom(context.user, row.entitySet, column) ? null : value;
+    view[column] = isColumnHiddenFrom(context.user, row.entitySet, column, row.columns) ? null : value;
   }
   return view;
 }
@@ -34,7 +32,7 @@ function viewOf(row: StoredRow, context: OperationContext): ColumnValues {
 function shapeRow(row: StoredRow, selected: string[], context: OperationContext): ColumnValues {
   const shaped: ColumnValues = { "@odata.etag": etagOf(row) };
   for (const column of selected.filter((name) => !name.startsWith("@"))) {
-    if (isColumnHiddenFrom(context.user, row.entitySet, column)) shaped[column] = null;
+    if (isColumnHiddenFrom(context.user, row.entitySet, column, row.columns)) shaped[column] = null;
     else if (column in row.columns) shaped[column] = row.columns[column];
   }
   return shaped;
@@ -133,25 +131,25 @@ export function readRecord(context: OperationContext, entitySet: string, id: str
   }
 }
 
-function savedReply(context: OperationContext, entitySet: string, id: string): Reply {
-  return { status: 204, headers: { "OData-EntityId": recordAddress(context, entitySet, id) } };
+// The reply to a save carries the new version as `ETag`, so the connector need not read the record back
+// ([Confirm] with DEC-F005-15: whether the real service sends it on a 204).
+function savedReply(context: OperationContext, row: StoredRow): Reply {
+  return { status: 204, headers: { "OData-EntityId": recordAddress(context, row.entitySet, row.id), ETag: etagOf(row) } };
 }
 
 function createRecord(context: OperationContext, entitySet: string, id: string, body: ColumnValues): Reply {
   // The caller picked the id, so a retried create must not make a second record (412 = it exists).
   if (context.store.find(entitySet, id)) return preconditionFailedReply("A record with this id already exists.");
-  context.store.insert(entitySet, id, body, context.userId);
-  return savedReply(context, entitySet, id);
+  const outcome = prepareCreate(context, entitySet, id, body);
+  if (outcome.refusal) return outcome.refusal;
+  return savedReply(context, context.store.insert(entitySet, id, outcome.body, context.userId));
 }
 
 function changeRecord(context: OperationContext, row: StoredRow, body: ColumnValues): Reply {
-  // RS-11: a change that carries an out-of-date version is refused and the earlier change stays.
-  const sentVersion = headerText(context.headers["if-match"]);
-  if (sentVersion !== undefined && sentVersion !== etagOf(row)) {
-    return preconditionFailedReply("The version of the record has changed.");
-  }
+  const refusal = refuseChange(context, row, body);
+  if (refusal) return refusal;
   context.store.change(row, body, context.userId);
-  return savedReply(context, row.entitySet, row.id);
+  return savedReply(context, row);
 }
 
 /** writeRecord: create (`If-None-Match: *`), change (`If-Match`) or archive (`statecode` 1). */

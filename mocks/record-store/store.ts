@@ -208,8 +208,14 @@ export class RecordStore {
     this.audit(row, "delete", userId);
   }
 
+  /** Attaches a record to another. Attaching the same pair twice leaves one association ([Confirm], DEC-F005-15). */
   public associate(row: StoredRow, navigation: string, target: string): void {
-    this.associations.push({ entitySet: row.entitySet, id: row.id, navigation, target });
+    const exists = this.associations.some((entry) => entry.id === row.id && entry.navigation === navigation && entry.target === target);
+    if (!exists) this.associations.push({ entitySet: row.entitySet, id: row.id, navigation, target });
+  }
+
+  public associationCount(id: string, navigation: string): number {
+    return this.associations.filter((entry) => entry.id === id && entry.navigation === navigation).length;
   }
 
   /** Rows saved and records deleted in one table after the given point of the change counter. */
