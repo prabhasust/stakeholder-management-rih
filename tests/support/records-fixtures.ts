@@ -1,0 +1,116 @@
+// Shared readers for the F-005 records tests: the generated pack and the records seed (SYS-006).
+import { readFileSync } from "node:fs";
+import { SEEDED_USERS } from "../../data/synthetic/seeded-users";
+
+export interface SeedRecord {
+  itemId: string;
+  scope: string;
+  sensitivity: "general" | "sensitive" | "restricted";
+  responsiblePersonId: string;
+  permittedViewers: string[];
+  dateOffset: number;
+  realInterfaceForm: Record<string, unknown>;
+  mockSeedForm: Record<string, unknown>;
+  rebasingRuleId: string;
+  simulatedMarking: boolean;
+  dataClass?: string;
+}
+
+export interface RecordsSeed {
+  seedName: string;
+  marker: string;
+  packId: string;
+  packVersion: string;
+  targetSysId: string;
+  targetConId: string;
+  records: SeedRecord[];
+}
+
+export interface PackHubRecord {
+  table: string;
+  entitySet: string;
+}
+
+export interface PackItemWithHubRecord {
+  itemId: string;
+  kind: string;
+  hubRecord?: PackHubRecord;
+  [key: string]: unknown;
+}
+
+export interface GeneratedPack {
+  packId: string;
+  packVersion: string;
+  items: PackItemWithHubRecord[];
+}
+
+/** The nine hub-record kinds FR-036 names, by Web API entity set. */
+export const HUB_KIND_ENTITY_SETS = [
+  "accounts", "contacts", "srih_interactions", "srih_links", "srih_commitments",
+  "srih_issues", "srih_positions", "srih_risks", "srih_assessments",
+] as const;
+
+export const SCOPES = ["network", "retail-facing"] as const;
+export const SENSITIVITIES = ["general", "sensitive", "restricted"] as const;
+
+/** The pack version the generator is configured to build; tests read it here, never as a fixed string. */
+export function configuredPackVersion(): string {
+  return (JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")) as { packVersion: string }).packVersion;
+}
+
+export function loadPack(): GeneratedPack {
+  return JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as GeneratedPack;
+}
+
+export function loadRecordsSeed(): RecordsSeed {
+  return JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as RecordsSeed;
+}
+
+/** The two fault fixtures of every seed come from F-048's generator and are named for the system (FR-041). */
+export function isFaultFixture(record: { itemId: string }): boolean {
+  return record.itemId.startsWith("FAULT-SYS-006-");
+}
+
+/** The access plants the pack lists for the records connector (CON-08); F-005 adds none of its own. */
+export function recordsAccessPlants(): Array<{ plantId: string; itemId: string; targetConId: string }> {
+  const plants = JSON.parse(readFileSync("data/synthetic/generated/plants.json", "utf8")) as {
+    accessPlants: Array<{ plantId: string; itemId: string; targetConId: string }>;
+  };
+  return plants.accessPlants.filter((plant) => plant.targetConId === "CON-08");
+}
+
+/** The Web API entity set a pack item is held in for the records seed (SYS-006), or undefined if SYS-006 does not hold it. */
+export function entitySetOfPackItem(item: PackItemWithHubRecord): string | undefined {
+  if (!(item.seedTargets as string[]).includes("SYS-006")) return undefined;
+  if (item.hubRecord) return item.hubRecord.entitySet;
+  return { interaction: "srih_interactions", commitment: "srih_commitments", issue: "srih_issues" }[item.kind];
+}
+
+const CLEARANCE_RANK = { general: 0, sensitive: 1, restricted: 2 } as const;
+
+/**
+ * The seeded users who may see a row, worked out here from the rule in data-model.md (RS-09) and not by the mock's
+ * own code, so a test can catch the mock getting it wrong. The seed's `permittedViewers` names only the two mock
+ * personas (DEC-F005-16 decision 5); which seeded user may read a row is the mock's rule, not a seed field.
+ */
+export function expectedViewers(row: { scope: string; sensitivity: keyof typeof CLEARANCE_RANK }): string[] {
+  return SEEDED_USERS
+    .filter((user) => CLEARANCE_RANK[user.clearance] >= CLEARANCE_RANK[row.sensitivity])
+    .filter((user) => {
+      if (row.scope === "hub-wide") return true;
+      if (row.scope === "network-and-retail-facing") return user.scopes.includes("network") && user.scopes.includes("retail-facing");
+      return (user.scopes as string[]).includes(row.scope);
+    })
+    .map((user) => user.personaId);
+}
+
+/** The Web API entity set a seed row belongs to. */
+export function entitySetOf(record: SeedRecord): string {
+  return record.mockSeedForm["@srih.entitySet"] as string;
+}
+
+export function countBy<T>(items: readonly T[], key: (item: T) => string): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const item of items) counts[key(item)] = (counts[key(item)] ?? 0) + 1;
+  return counts;
+}

@@ -14,6 +14,7 @@ import { FlowState, type FlowsSeedShape, type StoredFlowRun } from "./flow-state
 export const FLOWS_CONTRACT_PATH = "contracts/power-automate/flows.openapi.yaml";
 export const FLOWS_API_VERSION = "2016-11-01";
 const BACKGROUND_SERVICE_PERSONA = "MOCK-BACKGROUND-SERVICE-PERSONA";
+const FLOWS_SEED_NAME = "sys-007";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FLOWS_BASE = "/providers/Microsoft.ProcessSimple/environments/([A-Za-z0-9-]{1,64})/flows/([A-Za-z0-9-]{1,64})";
 
@@ -121,7 +122,7 @@ export function createFlowsMock(options: FlowsMockOptions = {}): FlowsMock {
     manager,
     server,
     createRun(personaId = BACKGROUND_SERVICE_PERSONA) {
-      const run = manager.create(personaId, "sys-007");
+      const run = manager.create(personaId, FLOWS_SEED_NAME);
       return { runId: run.runId, credential: run.credential.credential };
     },
     setNextLink(url) {

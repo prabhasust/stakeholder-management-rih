@@ -1,0 +1,15 @@
+{
+  "$id": "srih:canonical/briefing-source",
+  "title": "Briefing Source",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_briefingsource",
+  "x-scope-rule": "child-of:srih_briefingpack",
+  "x-includes": ["common"],
+  "x-required-on-create": ["briefingPack", "sourceRecord"],
+  "properties": {
+    "briefingPack": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "sourceRecord": { "type": "string", "maxLength": 300, "x-data-class": "general" },
+    "quotedLineReference": { "type": "string", "maxLength": 300, "x-data-class": "general" }
+  }
+}

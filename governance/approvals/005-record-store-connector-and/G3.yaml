@@ -1,0 +1,28 @@
+gate: G3
+feature: 005-record-store-connector-and
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/005-record-store-connector-and/cost-model.md
+    sha256: "fe604574299cb5e16eb591e9684d33eade6323614bf8b5f5391bba5524b784ee"
+  - path: specs/005-record-store-connector-and/data-model.md
+    sha256: "867e12f0f8bb1526ef135642992a8e0c67e3f95fc45a015b5c9571cb20fb12a4"
+  - path: specs/005-record-store-connector-and/plan.md
+    sha256: "412609e384977c751a1ea970df9416d8eeeb5971ae0bf562c5df262a218089c8"
+  - path: specs/005-record-store-connector-and/quickstart.md
+    sha256: "d4588afb0d1305faed14022df62b9b0baf42bcd79cb6f7264218f736aed96996"
+  - path: specs/005-record-store-connector-and/research.md
+    sha256: "74c9727a02c5cc0aa937fbcae3553463333bb2789c1c806c1f218e1d6d8ef21e"
+  - path: specs/005-record-store-connector-and/threat-model.md
+    sha256: "56707feca183a863519c8b61d8ff015899df3706c093b598fe79e9a5da7c9703"
+  - path: specs/005-record-store-connector-and/contracts/record-store-port.md
+    sha256: "b383c085d87e1bd24bfb47e1553716f1e53a6b30170ffbf007ddc4655db5c5a9"
+  - path: specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml
+    sha256: "9d8342169f028bd125eef156dd43bb89ff189c643769d40307c177c0fc2460fd"
+  - path: specs/005-record-store-connector-and/contracts/records-seed.schema.json
+    sha256: "99adb7fe04b9d4b0987b6924c744dde6320e7858ad4d8210bb43dd14a0464b90"
+notes: "Updated during implementation; re-approved at the code gate."

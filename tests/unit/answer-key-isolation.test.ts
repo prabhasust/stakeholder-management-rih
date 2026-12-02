@@ -3,6 +3,19 @@
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+/** Every object key at every depth of a parsed JSON value. */
+function collectObjectKeys(value: unknown, keys = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) {
+    for (const entry of value) collectObjectKeys(entry, keys);
+  } else if (value && typeof value === "object") {
+    for (const [key, entry] of Object.entries(value)) {
+      keys.add(key);
+      collectObjectKeys(entry, keys);
+    }
+  }
+  return keys;
+}
+
 describe("FR-023 answer-key audit completeness", () => {
   it("keeps audit and question sets outside runtime payloads", () => {
     const audit = JSON.parse(readFileSync("data/synthetic/answer-key/writing-audit.json", "utf8")) as Array<Record<string, unknown>>;
@@ -43,10 +56,9 @@ describe("FR-023 answer-key audit completeness", () => {
       "actorId",
       "approvedBy",
       "approvedAt",
-      "writing-audit.json",
-      "answer-key.json",
-      "question-set.json",
     ];
+    // File names are not field names, so they are still looked for as text.
+    const prohibitedFileNames = ["writing-audit.json", "answer-key.json", "question-set.json"];
     const runtimeFiles = ["data/synthetic/generated/pack.json"];
     const seedFiles = readdirSync("data/synthetic/seeds")
       .filter((name) => name.endsWith(".json") && name !== "sys-009.json")
@@ -61,10 +73,20 @@ describe("FR-023 answer-key audit completeness", () => {
     };
     for (const runtimeFile of [...runtimeFiles, ...seedFiles]) {
       const runtimePayload = readFileSync(runtimeFile, "utf8");
+      // Keys only: a table name such as srih_roles, or the word "risks" in free text, is not an answer-key field (F-005 stop note, option 1).
+      const keys = collectObjectKeys(JSON.parse(runtimePayload));
       for (const field of prohibitedFields.filter((name) => !allowedFieldsIn(runtimeFile).includes(name))) {
-        expect(runtimePayload, `${field} must be absent from ${runtimeFile}`).not.toContain(field);
+        expect(keys.has(field), `${field} must not be a key in ${runtimeFile}`).toBe(false);
+      }
+      for (const fileName of prohibitedFileNames) {
+        expect(runtimePayload, `${fileName} must be absent from ${runtimeFile}`).not.toContain(fileName);
       }
     }
+  });
+
+  it("FR-023 still fails when an answer-key field name is a key in runtime data", () => {
+    expect(collectObjectKeys({ records: [{ nested: { roles: ["owner"] } }] }).has("roles")).toBe(true);
+    expect(collectObjectKeys({ records: [{ "@srih.entitySet": "srih_roles", srih_summary: "roles and risks" }] }).has("roles")).toBe(false);
   });
 
   // F-004, T110 (FR-031, SYN-KEY-04): the identity answer key is test-only, like the F-003 one.

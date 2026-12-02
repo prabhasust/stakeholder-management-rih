@@ -1,0 +1,58 @@
+// Canonical model: types and schemas agree (FR-013, FR-015, FR-023, FR-024, DEC-F005-08).
+import Ajv2020 from "ajv/dist/2020";
+import addFormats from "ajv-formats";
+import { describe, expect, it } from "vitest";
+import { TABLE_FIELDS, TABLE_NAMES } from "../../packages/canonical-model/types";
+import { loadTableSchema, mergedProperties } from "../../packages/canonical-model/schemas";
+
+const validUuid = "6f1c1c2e-8f43-4d57-9a1e-0a6a6a2f9b11";
+
+function validatorFor(table: (typeof TABLE_NAMES)[number]) {
+  const ajv = new Ajv2020({ strict: false, allErrors: true });
+  addFormats(ajv);
+  const schema = loadTableSchema(table);
+  return ajv.compile({ ...schema, properties: mergedProperties(schema) });
+}
+
+describe("T-CM-01 canonical types and schemas list the same fields", () => {
+  it("holds the 25 tables of FS section 5.2", () => {
+    expect(TABLE_NAMES).toHaveLength(25);
+  });
+
+  it.each(TABLE_NAMES)("%s: the schema fields equal the type's field list", (table) => {
+    const schemaFields = Object.keys(mergedProperties(loadTableSchema(table))).sort();
+    expect(schemaFields).toEqual([...TABLE_FIELDS[table]].sort());
+  });
+
+  it.each(TABLE_NAMES)("%s: every required-on-create field is a field of the table", (table) => {
+    const schema = loadTableSchema(table);
+    for (const field of schema["x-required-on-create"]) {
+      expect(TABLE_FIELDS[table]).toContain(field);
+    }
+  });
+
+  it("gives every custom table the srih_ prefix; only account and contact are standard tables", () => {
+    const standardTables = ["account", "contact"];
+    for (const table of TABLE_NAMES) {
+      const dataverseTable = loadTableSchema(table)["x-table"];
+      if (!standardTables.includes(dataverseTable)) expect(dataverseTable).toMatch(/^srih_[a-z]+$/);
+    }
+  });
+});
+
+describe("T-CM-01 a person has no role and holds no prohibited data (FR-015, FR-023)", () => {
+  const validPerson = { familyName: "Synthetic", personType: "external", scope: "network", sensitivity: "general", responsiblePerson: validUuid };
+
+  it("accepts a valid person", () => {
+    expect(validatorFor("person")(validPerson)).toBe(true);
+  });
+
+  it("has no role field in its schema or its field list", () => {
+    expect(TABLE_FIELDS.person).not.toContain("role");
+    expect(Object.keys(mergedProperties(loadTableSchema("person")))).not.toContain("role");
+  });
+
+  it.each(["role", "governmentid", "birthdate", "mobilephone"])("refuses an undeclared %s property", (property) => {
+    expect(validatorFor("person")({ ...validPerson, [property]: "x" })).toBe(false);
+  });
+});

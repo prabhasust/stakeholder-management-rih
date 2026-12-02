@@ -1,0 +1,18 @@
+{
+  "$id": "srih:canonical/capture-item",
+  "title": "Capture Item (staging; the proposed summary is restricted)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_captureitem",
+  "x-scope-rule": "no-parent",
+  "x-includes": ["common"],
+  "x-required-on-create": ["sourceType", "status", "scope", "sensitivity"],
+  "properties": {
+    "sourceType": { "type": "string", "maxLength": 50, "x-data-class": "general" },
+    "sourceReference": { "type": "string", "maxLength": 2000, "x-data-class": "general" },
+    "proposedMatches": { "type": "string", "maxLength": 4000, "x-data-class": "general-personal" },
+    "proposedSummaryAndFields": { "type": "string", "maxLength": 4000, "x-data-class": "restricted" },
+    "status": { "type": "string", "enum": ["new", "confirmed", "dismissed"], "x-data-class": "general" },
+    "user": { "type": "string", "format": "uuid", "x-data-class": "general-personal" }
+  }
+}

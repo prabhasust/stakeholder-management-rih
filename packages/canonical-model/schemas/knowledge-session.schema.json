@@ -1,0 +1,18 @@
+{
+  "$id": "srih:canonical/knowledge-session",
+  "title": "Knowledge Session (the transcript link is a pointer, not the transcript)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_knowledgesession",
+  "x-scope-rule": "no-parent",
+  "x-includes": ["common"],
+  "x-required-on-create": ["date", "scope", "sensitivity"],
+  "properties": {
+    "participant": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "facilitator": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "date": { "type": "string", "format": "date", "x-data-class": "general" },
+    "recordsProposed": { "type": "integer", "minimum": 0, "maximum": 100000, "x-data-class": "general" },
+    "recordsConfirmed": { "type": "integer", "minimum": 0, "maximum": 100000, "x-data-class": "general" },
+    "transcriptLink": { "type": "string", "maxLength": 2000, "x-data-class": "general" }
+  }
+}

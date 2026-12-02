@@ -1,0 +1,17 @@
+{
+  "$id": "srih:canonical/relationship-assignment",
+  "title": "Relationship Assignment",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_relationshipassignment",
+  "x-scope-rule": "child-of:<stakeholder>",
+  "x-includes": ["common"],
+  "x-required-on-create": ["stakeholder", "internalUser", "assignmentType"],
+  "properties": {
+    "stakeholder": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "internalUser": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "assignmentType": { "type": "string", "enum": ["primary-owner", "secondary", "steward"], "x-data-class": "general-personal" },
+    "start": { "type": "string", "format": "date", "x-data-class": "general-personal" },
+    "end": { "type": "string", "format": "date", "x-data-class": "general-personal" }
+  }
+}

@@ -1,0 +1,237 @@
+// The per-run record tables of the records mock, in memory: rows with versions (`@odata.etag`),
+// archive state and a change history of action, user and time, with no field name or value
+// (FR-030, FR-028, FR-034, SIM-MCK-15). Built from the seed, so a reset builds it again.
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import type { MockSeed } from "../shared/seed-loader";
+import type { RowAccess } from "./access-rules";
+import { idColumnOf, scopeKeyOf, sensitivityKeyOf } from "./columns";
+
+export type AuditAction = "create" | "change" | "archive" | "delete";
+export type ColumnValues = Record<string, unknown>;
+
+export const ACTIVE_STATE = 0;
+export const ARCHIVED_STATE = 1;
+
+const ENTITY_SET_MARKER = "@srih.entitySet";
+const PACK_FILE = "data/synthetic/generated/pack.json";
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+const DATE_VALUE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?Z)?$/;
+const BIND_SUFFIX = "@odata.bind";
+const RECORD_URI = /^\/[a-z_]+\(([0-9a-f-]{36})\)$/;
+
+export interface StoredRow {
+  entitySet: string;
+  id: string;
+  /** The columns as the contract names them; never `@odata.etag`, which comes from `version`. */
+  columns: ColumnValues;
+  /** The value of the run's change counter when the row was last saved. */
+  version: number;
+}
+
+export interface DeletionNotice {
+  entitySet: string;
+  id: string;
+  /** Kept so the change feed can leave out the deletion of a record the caller could not see. */
+  access: RowAccess;
+  sequence: number;
+}
+
+export interface AuditRecord {
+  auditId: string;
+  action: AuditAction;
+  createdOn: string;
+  userId: string;
+  objectId: string;
+  entitySet: string;
+}
+
+interface SeedRow {
+  mockSeedForm: ColumnValues;
+}
+
+let anchorMilliseconds: number | undefined;
+
+// The pack's day T. A date in the seed is T plus an offset (SYN-TIM-01), so the whole seed moves by
+// the days between T and the run's simulation day.
+function packAnchorMilliseconds(): number {
+  if (anchorMilliseconds === undefined) {
+    const pack = JSON.parse(readFileSync(PACK_FILE, "utf8")) as { calendarAnchorT: string };
+    anchorMilliseconds = Date.parse(pack.calendarAnchorT);
+  }
+  return anchorMilliseconds;
+}
+
+function daysFromPackAnchor(simulationNow: Date): number {
+  const simulationDay = Date.UTC(simulationNow.getUTCFullYear(), simulationNow.getUTCMonth(), simulationNow.getUTCDate());
+  return Math.round((simulationDay - packAnchorMilliseconds()) / MILLISECONDS_PER_DAY);
+}
+
+function shiftDate(value: string, days: number): string {
+  const shifted = new Date(Date.parse(value) + days * MILLISECONDS_PER_DAY).toISOString();
+  return value.length === "YYYY-MM-DD".length ? shifted.slice(0, "YYYY-MM-DD".length) : shifted;
+}
+
+function rebaseDates(columns: ColumnValues, days: number): ColumnValues {
+  const rebased: ColumnValues = {};
+  for (const [name, value] of Object.entries(columns)) {
+    rebased[name] = typeof value === "string" && DATE_VALUE.test(value) ? shiftDate(value, days) : value;
+  }
+  return rebased;
+}
+
+// A lookup arrives as `srih_responsibleperson@odata.bind: "/systemusers(<id>)"` and is read back as
+// `_srih_responsibleperson_value: "<id>"`. The `_account` suffix is the real name of a polymorphic lookup.
+function columnsFromBody(body: ColumnValues): ColumnValues {
+  const columns: ColumnValues = {};
+  for (const [name, value] of Object.entries(body)) {
+    if (name === "@odata.etag") continue;
+    if (!name.endsWith(BIND_SUFFIX)) {
+      columns[name] = value;
+      continue;
+    }
+    const target = typeof value === "string" ? RECORD_URI.exec(value)?.[1] : undefined;
+    const lookup = name.slice(0, -BIND_SUFFIX.length).replace(/_account$/, "");
+    if (target) columns[`_${lookup}_value`] = target;
+  }
+  return columns;
+}
+
+/** The scope and sensitivity RS-09 judges, read from a row's choice columns. */
+export function accessOf(row: StoredRow): RowAccess {
+  return { scope: scopeKeyOf(row.columns.srih_scope), sensitivity: sensitivityKeyOf(row.columns.srih_sensitivity) };
+}
+
+export class RecordStore {
+  private readonly tables = new Map<string, Map<string, StoredRow>>();
+  private readonly deletions: DeletionNotice[] = [];
+  private readonly auditTrail: AuditRecord[] = [];
+  private readonly associations: Array<{ entitySet: string; id: string; navigation: string; target: string }> = [];
+  private readonly faultFixtures: ColumnValues[] = [];
+  // One counter serves as row version and as the position in the change feed.
+  private sequence = 0;
+
+  public constructor(seed: MockSeed, simulationNow: Date) {
+    const days = daysFromPackAnchor(simulationNow);
+    const createdOn = simulationNow.toISOString();
+    for (const record of (seed.records ?? []) as SeedRow[]) {
+      const form = record.mockSeedForm;
+      // The fault fixtures are not records: they are used only when a fault asks for them.
+      if (form.faultFixtureId !== undefined) {
+        this.faultFixtures.push(form);
+        continue;
+      }
+      const entitySet = form[ENTITY_SET_MARKER] as string;
+      const columns = Object.fromEntries(Object.entries(form).filter(([name]) => name !== ENTITY_SET_MARKER));
+      this.addRow(entitySet, { statecode: ACTIVE_STATE, ...rebaseDates(columns, days), createdon: createdOn, modifiedon: createdOn });
+    }
+  }
+
+  private addRow(entitySet: string, columns: ColumnValues): StoredRow {
+    const id = columns[idColumnOf(entitySet)] as string;
+    const row: StoredRow = { entitySet, id, columns, version: this.nextSequence() };
+    if (!this.tables.has(entitySet)) this.tables.set(entitySet, new Map());
+    this.tables.get(entitySet)?.set(id, row);
+    return row;
+  }
+
+  private nextSequence(): number {
+    this.sequence += 1;
+    return this.sequence;
+  }
+
+  private audit(row: StoredRow, action: AuditAction, userId: string): void {
+    this.auditTrail.push({
+      auditId: randomUUID(), action, createdOn: new Date().toISOString(), userId, objectId: row.id, entitySet: row.entitySet,
+    });
+  }
+
+  /** The malformed fixture `bad_data` mode returns in place of rows (FAULT-SYS-006-MALFORMED). */
+  public malformedFixture(): ColumnValues {
+    return this.faultFixtures.find((fixture) => fixture.fault === "malformed") ?? { unexpected: "shape" };
+  }
+
+  /** Every row of a table, in the order the rows were saved. */
+  public rowsOf(entitySet: string): StoredRow[] {
+    return [...(this.tables.get(entitySet)?.values() ?? [])];
+  }
+
+  public rowCount(entitySet: string): number {
+    return this.tables.get(entitySet)?.size ?? 0;
+  }
+
+  public find(entitySet: string, id: string): StoredRow | undefined {
+    return this.tables.get(entitySet)?.get(id);
+  }
+
+  /** Finds a row by id alone, for the change history, which names no table. */
+  public findById(id: string): StoredRow | undefined {
+    for (const table of this.tables.values()) {
+      const row = table.get(id);
+      if (row) return row;
+    }
+    return undefined;
+  }
+
+  /** The links whose artefact is this record: what the `any()` filter reads. */
+  public linksOfArtefact(artefactId: string): StoredRow[] {
+    return this.rowsOf("srih_links").filter((link) => link.columns._srih_artefact_value === artefactId);
+  }
+
+  /** The current value of the change counter; a delta link carries it. */
+  public currentSequence(): number {
+    return this.sequence;
+  }
+
+  public insert(entitySet: string, id: string, body: ColumnValues, userId: string): StoredRow {
+    const now = new Date().toISOString();
+    const row = this.addRow(entitySet, {
+      statecode: ACTIVE_STATE, ...columnsFromBody(body), [idColumnOf(entitySet)]: id, createdon: now, modifiedon: now,
+    });
+    this.audit(row, "create", userId);
+    return row;
+  }
+
+  /** Saves a change; setting `statecode` to archived is audited as an archive (RS-12). */
+  public change(row: StoredRow, body: ColumnValues, userId: string): void {
+    const wasArchived = row.columns.statecode === ARCHIVED_STATE;
+    const changes = columnsFromBody(body);
+    Object.assign(row.columns, changes, { [idColumnOf(row.entitySet)]: row.id, modifiedon: new Date().toISOString() });
+    row.version = this.nextSequence();
+    const isArchiving = !wasArchived && changes.statecode === ARCHIVED_STATE;
+    this.audit(row, isArchiving ? "archive" : "change", userId);
+  }
+
+  public remove(row: StoredRow, userId: string): void {
+    this.tables.get(row.entitySet)?.delete(row.id);
+    this.deletions.push({ entitySet: row.entitySet, id: row.id, access: accessOf(row), sequence: this.nextSequence() });
+    this.audit(row, "delete", userId);
+  }
+
+  /** Attaches a record to another. Attaching the same pair twice leaves one association ([Confirm], DEC-F005-15). */
+  public associate(row: StoredRow, navigation: string, target: string): void {
+    const exists = this.associations.some((entry) => entry.id === row.id && entry.navigation === navigation && entry.target === target);
+    if (!exists) this.associations.push({ entitySet: row.entitySet, id: row.id, navigation, target });
+  }
+
+  public associationCount(id: string, navigation: string): number {
+    return this.associations.filter((entry) => entry.id === id && entry.navigation === navigation).length;
+  }
+
+  /** Rows saved and records deleted in one table after the given point of the change counter. */
+  public changesSince(entitySet: string, sequence: number): { saved: StoredRow[]; deleted: DeletionNotice[] } {
+    return {
+      saved: this.rowsOf(entitySet).filter((row) => row.version > sequence),
+      deleted: this.deletions.filter((notice) => notice.entitySet === entitySet && notice.sequence > sequence),
+    };
+  }
+
+  /** The change history of one record, oldest first. A deleted record keeps its history. */
+  public auditEntriesOf(id: string): AuditRecord[] {
+    return this.auditTrail.filter((entry) => entry.objectId === id);
+  }
+
+  public auditActionsOf(id: string): AuditAction[] {
+    return this.auditEntriesOf(id).map((entry) => entry.action);
+  }
+}

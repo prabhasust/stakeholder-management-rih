@@ -5,9 +5,11 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "nod
 import { dirname, join, resolve } from "node:path";
 import { canonicalJson, hashCanonicalJson } from "./canonical-json";
 import { createFlowRunItems } from "./flow-run-items";
-import { deriveMockSeed, loadSeedRouting, readCatalogueTargets, reconcileSeedWithPack } from "./derive-seeds";
+import { deriveMockSeed, loadSeedRouting, readCatalogueTargets, reconcileSeedWithPack, routeItem } from "./derive-seeds";
 import { buildDirectory, recordGeneration, DirectoryStopped, type DirectoryInputs, type DirectoryOptions, type GenerationLog, type IdentityAnswerKey } from "./directory/generate-directory";
+import { createHubRecordItems } from "./hub-records";
 import { buildLocalCast } from "./local-cast";
+import { isRecordsItem, recordsConnectorTests, recordsFaultFixtureEntries } from "./records-answer-key";
 import { PackCheckError, buildLocalInteractions, checkPackIntegrity, loadGenerationPlan, loadPhraseBanks } from "./local-interactions";
 import { NameScreeningError, loadScreeningResources } from "./name-screening";
 import { DEFAULT_MAX_LIST_AGE_DAYS, OfficeHolderListError, checkListDate, parseOfficeHolderList, readSuppliedListFile } from "./office-holder-list";
@@ -131,13 +133,15 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     rejections: cast.rejections,
     entriesWithNoOrganisation: list.entriesWithNoOrganisation,
   });
+  // F-005: the hub's own records of the other tables; the seed routing sends them to SYS-006 (rule R10).
+  const hubItems = createHubRecordItems().map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,
     packVersion: config.packVersion,
     fixedSeed: options.fixedSeed,
     calendarAnchorT: config.calendarAnchorT,
-    items: [...placed.items, ...createFlowRunItems(), ...directory.items],
+    items: [...placed.items, ...createFlowRunItems(), ...directory.items, ...hubItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -148,7 +152,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
 
   const answerKey = createAnswerKey(pack, placed);
   // The question set asks about the written items only; the flow runs are structured data (F-012).
-  const questionSet = createQuestionSet(answerKey.filter((entry) => !entry.itemId.startsWith("FLOW-RUN-")));
+  const questionSet = createQuestionSet(answerKey.filter((entry) => !entry.itemId.startsWith("FLOW-RUN-") && !entry.itemId.startsWith("FAULT-")));
   const simulation = buildSimulationCast({
     packId: config.packId,
     packVersion: config.packVersion,
@@ -214,7 +218,7 @@ function createAnswerKey(pack: SyntheticDataPack, placed: PlacedPlants): AnswerK
   const bySource = new Map([...interactions.values()].map((item) => [item.interaction?.sourceItemId, item]));
   const organisationOf = new Map(pack.syntheticPersons.map((person) => [person.personId, person.organisationId]));
   // A directory item's expected results are in the identity answer key (F-004), not in this one.
-  return pack.items.filter((item) => item.kind !== "directory").map((item) => {
+  const entries = pack.items.filter((item) => item.kind !== "directory").map((item): AnswerKeyRecord => {
     if (item.kind === "flow-run") return createFlowAnswerKeyEntry(item);
     const interaction = item.kind === "interaction" ? item : item.commitment ? interactions.get(item.commitment.interactionId) : bySource.get(item.itemId);
     const people = interaction?.interaction ? [interaction.interaction.engagerId, ...interaction.interaction.links.map((link) => link.personId)] : [];
@@ -237,8 +241,11 @@ function createAnswerKey(pack: SyntheticDataPack, placed: PlacedPlants): AnswerK
       expectedConnectorResults: ["content and answer key match"],
       hardCase: flags?.hardCase ?? null,
       injectionTrap: flags?.injectionTrap ?? false,
+      // F-005: what each connector test should see for an item the records seed holds.
+      ...(isRecordsItem(item) ? recordsConnectorTests(item) : {}),
     };
   });
+  return [...entries, ...recordsFaultFixtureEntries()];
 }
 
 // SYN-KEY-06: a flows item has no people or text; the key says which backend holds it and what each test should see.
@@ -269,6 +276,16 @@ function createFlowAnswerKeyEntry(item: PackItem): AnswerKeyRecord {
   };
 }
 
+/** The text a hub-only record holds, for the writing audit: every string value, never the entity-set marker. */
+function hubRecordText(item: PackItem): string {
+  return Object.entries(item.realInterfaceForm)
+    .filter(([column, value]) => !column.startsWith("@") && typeof value === "string")
+    .map(([, value]) => value as string)
+    .join(" | ");
+}
+
+// The hub-record text is written at build time by the coding agent under WVR-002. No AI service
+// is added to the hub, the connector or the mock (NFR-AI-11, NFR-AI-12).
 function createWritingAudit(items: readonly PackItem[]): WritingAuditRecord[] {
   const record = (itemId: string, run: string, promptText: string, generatedOutput: string, modelSetting = "build-time coding agent; outside hub; static output"): WritingAuditRecord => ({
     itemId,
@@ -286,7 +303,7 @@ function createWritingAudit(items: readonly PackItem[]): WritingAuditRecord[] {
   });
   const itemRecords = items.map((item, index) => item.kind === "flow-run" || item.kind === "directory"
     ? record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Structured fields for ${item.itemId}; no written text`, "none; structured fields only", "none; fields set by the generator")
-    : record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Approved synthetic storyline plan for ${item.itemId}; public facts only`, String(item.realInterfaceForm.body ?? "")));
+    : record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Approved synthetic storyline plan for ${item.itemId}; public facts only`, item.hubRecord ? hubRecordText(item) : String(item.realInterfaceForm.body ?? "")));
   const fileRecords = STATIC_CONTENT_FILES.map((path, index) => record(path, `WRITE-RUN-STATIC-${String(index + 1).padStart(3, "0")}`, `F-048 static content file ${path}; invented names and procedural text only`, "static content file; see the file"));
   return [...itemRecords, ...fileRecords];
 }

@@ -1,0 +1,29 @@
+// Valid canonical records for the F-005 connector tests: each holds every field its table requires on create.
+// All values are invented. A test overrides the fields it cares about.
+import { randomUUID } from "node:crypto";
+
+type Fields = Record<string, unknown>;
+
+/** The hub user row of SEED-USER-004, the executive, who may see every scope and sensitivity. */
+export const EXECUTIVE_USER_ID = "00000000-0000-4000-8000-000000000004";
+
+const common = (overrides: Fields): Fields => ({
+  scope: "network", sensitivity: "general", responsiblePerson: EXECUTIVE_USER_ID, ...overrides,
+});
+
+export const sample = {
+  interaction: (overrides: Fields = {}): Fields => common({
+    subject: "Synthetic meeting", interactionType: "meeting", occurredAt: "2026-12-01T00:00:00.000Z", status: "draft", ...overrides,
+  }),
+  commitment: (overrides: Fields = {}): Fields => common({ title: "Synthetic commitment", madeBy: "client", ...overrides }),
+  issue: (overrides: Fields = {}): Fields => common({ title: "Synthetic issue", issueType: "issue", ...overrides }),
+  risk: (overrides: Fields = {}): Fields => common({ title: "Synthetic risk", ...overrides }),
+  position: (overrides: Fields = {}): Fields => common({ title: "Synthetic position", ...overrides }),
+  organisation: (overrides: Fields = {}): Fields => common({ name: "Synthetic Agency", ...overrides }),
+  person: (overrides: Fields = {}): Fields => common({ givenName: "Sam", familyName: "Synthetic", personType: "external", ...overrides }),
+} as const;
+
+/** A keyword that no seeded record holds, so a search for it finds only what a test planted. */
+export function uniqueKeyword(prefix = "Zebrafish"): string {
+  return `${prefix}${randomUUID().replaceAll("-", "").slice(0, 10)}`;
+}

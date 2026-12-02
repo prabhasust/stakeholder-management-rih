@@ -1,6 +1,7 @@
 // Fixed mock persona and credential behavior for FR-010 and FR-011.
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { SEEDED_USERS } from "../../data/synthetic/seeded-users";
 
 export interface MockPersona {
   personaId: string;
@@ -41,6 +42,35 @@ const FIXED_PERSONAS: readonly MockPersona[] = [
   },
 ];
 
+/** A synthetic hub user the records mock judges access for (data-model §6). Test configuration, not a product decision (F-006). */
+export interface SeededHubUser {
+  personaId: string;
+  scopes: Array<"network" | "retail-facing">;
+  clearance: "general" | "sensitive" | "restricted";
+  hasOpinionColumnProfile: boolean;
+  displayName: "SIMULATED DATA";
+}
+
+// The users come from the pack side (data/synthetic/seeded-users.ts), so the seed's
+// permittedViewers and the mock's persona list cannot drift apart.
+const SEEDED_HUB_USERS: readonly SeededHubUser[] = SEEDED_USERS.map((user) => ({
+  personaId: user.personaId,
+  scopes: [...user.scopes],
+  clearance: user.clearance,
+  hasOpinionColumnProfile: user.hasOpinionColumnProfile,
+  displayName: "SIMULATED DATA" as const,
+}));
+
+/** Returns copies of the seeded hub users. */
+export function listSeededUsers(): SeededHubUser[] {
+  return SEEDED_HUB_USERS.map((user) => ({ ...user, scopes: [...user.scopes] }));
+}
+
+/** Returns one seeded hub user, or nothing for an unknown persona id. */
+export function findSeededUser(personaId: string): SeededHubUser | undefined {
+  return listSeededUsers().find((user) => user.personaId === personaId);
+}
+
 const SIMULATION_CAST_PATH = "data/synthetic/generated/simulation/simulation-cast.json";
 
 interface SimulationCastPersonas {
@@ -73,15 +103,16 @@ export function findFixedPersona(personaId: string): MockPersona | undefined {
 
 /** Issues an opaque credential that only works for one run and mock service. */
 export function issueMockCredential(personaId: string, runId: string): MockCredential {
-  const persona = findFixedPersona(personaId);
-  if (!persona) throw new Error("Unknown synthetic persona");
+  const fixedPersona = findFixedPersona(personaId);
+  const seededUser = findSeededUser(personaId);
+  if (!fixedPersona && !seededUser) throw new Error("Unknown synthetic persona");
   return {
     credential: `MOCK-TOKEN-${randomUUID()}`,
     personaId,
     runId,
     expiresAt: Date.now() + 60 * 60 * 1000,
-    scope: [...persona.scope],
-    sensitivity: persona.sensitivity,
+    scope: fixedPersona ? [...fixedPersona.scope] : [...seededUser!.scopes],
+    sensitivity: "synthetic",
   };
 }
 

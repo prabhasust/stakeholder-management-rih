@@ -1,0 +1,17 @@
+{
+  "$id": "srih:canonical/migration-row",
+  "title": "Migration Row (the row data is restricted)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_migrationrow",
+  "x-scope-rule": "child-of:srih_migrationbatch",
+  "x-includes": ["common"],
+  "x-required-on-create": ["migrationBatch", "status"],
+  "properties": {
+    "migrationBatch": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "status": { "type": "string", "maxLength": 50, "x-data-class": "general" },
+    "matchResult": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+    "verified": { "type": "boolean", "x-data-class": "general" },
+    "rowData": { "type": "string", "maxLength": 20000, "x-data-class": "restricted" }
+  }
+}

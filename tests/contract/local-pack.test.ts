@@ -23,6 +23,10 @@ describe("FR-007 the Local pack contract", () => {
     expect(pack).toMatchObject({ packId: "srih-local-pack", packKind: "local", packVersion: PACK_VERSION });
   });
 
+  it("is a 2.x version, so the contract's 2.0.0 fields are all still carried", () => {
+    expect(pack.packVersion).toMatch(/^2\.[0-9]+\.[0-9]+$/);
+  });
+
   it("refuses a copy with one undeclared property", () => {
     const copy = written(pack) as unknown as { items: Array<Record<string, unknown>> };
     copy.items[0].surprise = true;
