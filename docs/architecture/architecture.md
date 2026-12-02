@@ -241,6 +241,8 @@ In simulated mode each `SYS-0xx` box is its mock on loopback. SYS-001 (support g
               (SYS-012)            (SYS-011)           (SYS-010)                  per-run, mock tokens)
 ```
 
+**As built (implement check, T114):** the BFF routes (`services/bff/src/api/elevation-routes.ts`) are exercised only through tests and a test-only authenticator until F-004 merges. Each job writes one payload-free log record per run (`services/background/src/jobs/job-log.ts`: job, outcome, duration, counts, run identifier). The adapters behind the record store port are in-memory and test-only; the Dataverse adapters are held for F-005. The `audit-labels` connector and the forward job are not built in this run (held, OD-2 and OD-3).
+
 ### Trust boundaries and data flows
 
 | Flow | From → to | Data classes | Boundary | Control |
@@ -297,6 +299,8 @@ Failure: no approval by S + M -> append lapsed; Outbox step=lapsed (computed by 
 Failure: removal failed -> hub check already answers no at approvedEnd; append removal_failed; Outbox step=removal_failed
 Failure: tool reports a request the hub never made -> not active; Outbox event step=unmatched (an event only, no step row)
 Failure: CON-14 down -> job retries next interval; active check unaffected (hub record)
+Failure: the removal read fails at the approved end -> `ended` is still appended and the check answers no; the failed removal cannot be confirmed, so no removal_failed step is written (the job counts a tool failure)
+Early end (requester, POST .../end): domain appends ended_early (hub check answers no from then), then calls CON-14 end; if that call fails it appends removal_failed. Not active -> 409; not the requester's, or none -> 404
 ```
 
 **S-3 Dispatch security events (FR-009 to FR-012, D-Q9)**

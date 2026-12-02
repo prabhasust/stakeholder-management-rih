@@ -1,5 +1,5 @@
 // Security events from the outbox to the monitoring tool: no event lost, none sent twice.
-// TS-EVT-01, TS-EVT-05, TS-EVT-06, TS-OBX-01 (the rules).
+// TS-EVT-01, TS-EVT-05, TS-EVT-06, TS-OBX-01 (the rules). Requirements: NFR-SEC-L01 and NFR-SEC-L02 (every event type is sent).
 //
 // Part 1 tests the outbox rules in the security domain and always runs.
 // Part 2 sends through the real connector and mock, so it runs once T061 adds the `security-monitoring` target

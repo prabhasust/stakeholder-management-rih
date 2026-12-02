@@ -55,3 +55,7 @@ The security monitoring and privileged access products (SYS-011, SYS-012) are th
 ## 6. Classification (finance only)
 
 Left blank for finance.
+
+## 7. Check at implement (T116)
+
+**Observed:** `git diff package.json package-lock.json` is empty and `git status` shows no change to either file, to `infra/main.bicep` or to any pipeline file. This run added no dependency, licence, Azure resource or SaaS tier. The jobs, BFF routes and mocks use Node built-ins and packages already pinned. Lines 1 to 7 and questions Q-1 to Q-4 are unchanged; no price was added. The four Dataverse tables and role in `infra/dataverse/proposed/srih-security-tables.md` are a proposal for a person to apply and cost nothing until applied (line 3).

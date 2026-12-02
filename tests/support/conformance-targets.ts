@@ -12,6 +12,7 @@ import type { BackendRouter } from "../../mocks/shared/backend-router";
 import type { MockRunManager } from "../../mocks/shared/run-manager";
 import type { ConnectorDiagnostic } from "../../connectors/shared/request-context";
 import type { ConnectorEnvironment, ConnectorMode } from "../../connectors/shared/types";
+import { privilegedAccessHooks } from "./privileged-access-target";
 import { securityMonitoringDispatchHooks, securityMonitoringHooks } from "./security-monitoring-target";
 
 export type ConnectorName = "audit-labels" | "security-monitoring" | "privileged-access";
@@ -140,9 +141,10 @@ export function registerTarget(name: ConnectorName, hooks: TargetHooks): Conform
   return { ...targetFacts[name], ...hooks };
 }
 
-/** Only the targets that exist. T085 adds `privileged-access` and T096 adds `audit-labels`. */
+/** Only the targets that exist. T096 adds `audit-labels`. */
 export const conformanceTargets: ConformanceTarget[] = [
   registerTarget("security-monitoring", securityMonitoringHooks),
+  registerTarget("privileged-access", privilegedAccessHooks),
 ];
 
 /**

@@ -3,8 +3,15 @@
 
 export type SecurityConnectorMode = "simulated" | "sandbox";
 
+export type SettingsSensitivityLevel = "general" | "sensitive" | "restricted";
+const SENSITIVITY_LEVELS: readonly SettingsSensitivityLevel[] = ["general", "sensitive", "restricted"];
+
 export interface SupportRole {
   roleId: string;
+  /** The ring-fence scopes an approved elevation of this role opens (FR-002). Empty opens none. */
+  scopes: readonly string[];
+  /** The sensitivity levels an approved elevation of this role opens (FR-002). Empty opens none. */
+  levels: readonly SettingsSensitivityLevel[];
 }
 
 export interface SecuritySettings {
@@ -75,7 +82,28 @@ function readSupportRoles(value: unknown): SupportRole[] {
   if (!Array.isArray(value)) throw new SecuritySettingsError("supportRoles", "must be a list");
   return value.map((entry, index) => {
     const roleId = isObject(entry) ? entry.roleId : undefined;
-    return { roleId: nonEmptyString(roleId, `supportRoles[${index}].roleId`) };
+    const field = `supportRoles[${index}]`;
+    return {
+      roleId: nonEmptyString(roleId, `${field}.roleId`),
+      scopes: readTextList(isObject(entry) ? entry.scopes : undefined, `${field}.scopes`),
+      levels: readLevels(isObject(entry) ? entry.levels : undefined, `${field}.levels`),
+    };
+  });
+}
+
+/** An absent list is an empty one: a role that names no scope opens none. */
+function readTextList(value: unknown, field: string): string[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new SecuritySettingsError(field, "must be a list");
+  return value.map((entry, index) => nonEmptyString(entry, `${field}[${index}]`));
+}
+
+function readLevels(value: unknown, field: string): SettingsSensitivityLevel[] {
+  return readTextList(value, field).map((level, index) => {
+    if (!(SENSITIVITY_LEVELS as readonly string[]).includes(level)) {
+      throw new SecuritySettingsError(`${field}[${index}]`, "must be general, sensitive or restricted");
+    }
+    return level as SettingsSensitivityLevel;
   });
 }
 

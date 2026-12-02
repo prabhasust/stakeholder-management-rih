@@ -29,6 +29,16 @@ export type ElevationStep =
   | "ended_early"
   | "removal_failed";
 
+/** Why a request was refused when it was submitted (data-model.md section 1). */
+export type SubmissionRefusal = "role_not_on_list" | "over_maximum" | "tool_unavailable";
+
+/** Why the hub refused an approval it read from the tool (data-model.md section 1). */
+export type HubApprovalRefusal =
+  | "approver_in_support_group"
+  | "approver_not_in_approver_group"
+  | "approver_is_requester"
+  | "approval_after_lapse";
+
 /** A step written to the step table that is never sent as an event (ADR-001). */
 export type StoreOnlyStep = "tool_accepted";
 

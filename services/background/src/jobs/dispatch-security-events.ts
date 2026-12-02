@@ -14,6 +14,7 @@ import type {
   SecurityEventOutbox,
   SecurityMonitoringPort,
 } from "../../../../packages/security-domain/src/ports";
+import { type JobLogger, logRun, logToStandardError } from "./job-log";
 
 /** The wait after a failure, when the caller gives none: the reconcile interval default of research R-15, 30 seconds. */
 export const DEFAULT_BACK_OFF_MILLISECONDS = 30_000;
@@ -26,6 +27,8 @@ export interface DispatchDependencies {
   backOffMilliseconds?: number;
   /** For the run team: told when a batch is held. Receives text with no event content. */
   reportToRunTeam?: (message: string) => void;
+  /** Told once for each run, with counts only (job-log.ts). */
+  log?: JobLogger;
 }
 
 export interface DispatchSummary {
@@ -51,8 +54,15 @@ function categoryOf(thrown: unknown): { category: ErrorCategory; retryAfterMilli
   };
 }
 
-/** Sends every batch that is due, one call each, and returns what happened. Safe to run again at once. */
-export async function dispatchSecurityEvents(dependencies: DispatchDependencies): Promise<DispatchSummary> {
+/** Sends every batch that is due, one call each, and returns what happened. Safe to run again at once. Logs the run when `log` is given. */
+export function dispatchSecurityEvents(dependencies: DispatchDependencies): Promise<DispatchSummary> {
+  return logRun(dependencies.log, "dispatch-security-events", "dispatch", () => sendDueBatches(dependencies), (summary) => ({
+    outcome: summary.held > 0 ? "held" : summary.waiting > 0 ? "waiting" : "ok",
+    counts: { ...summary },
+  }));
+}
+
+async function sendDueBatches(dependencies: DispatchDependencies): Promise<DispatchSummary> {
   const { outbox, port, clock } = dependencies;
   const backOffMilliseconds = dependencies.backOffMilliseconds ?? DEFAULT_BACK_OFF_MILLISECONDS;
   const reportToRunTeam = dependencies.reportToRunTeam ?? writeToStandardError;
@@ -93,7 +103,7 @@ export function startDispatchSecurityEvents(
   const timer = setInterval(() => {
     if (running) return;
     running = true;
-    dispatchSecurityEvents(dependencies)
+    dispatchSecurityEvents({ log: logToStandardError, ...dependencies })
       .catch(() => (dependencies.reportToRunTeam ?? writeToStandardError)("dispatch-security-events: a run failed; the events stay in the outbox"))
       .finally(() => {
         running = false;
