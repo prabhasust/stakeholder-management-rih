@@ -17,9 +17,9 @@
 | C7 (scan) | No scan command exists; carried to G7 with the product CI (pr feedback 1 item 8). T123 ticked; scan `not run` |
 | C8 (reviewer decisions) | T124 ticked; 22 decisions are listed in the G5 pack, section 5 |
 
-**Tasks:** 110 of 124 ticked. The 14 open tasks are T066, T067, T068, T074, T075, T076, T085, T088, T093, T098, T106, T111, T112 and T121. Each waits on a named decision (G5 pack, section 3).
+**Tasks:** 111 of 124 ticked (T112 ticked in the continuation run, with each quickstart failure named). The 13 open tasks are T066, T067, T068, T074, T075, T076, T085, T088, T093, T098, T106, T111 and T121. Each waits on a named decision (G5 pack, section 3).
 
-**The five allowed test failures** (pr feedback 1 item D). The full run (**Observed**, 2026-12-04) has 4,389 tests: 4,369 passed, 5 failed, 11 skipped, 4 todo. The five failures are exactly the five the feedback allows:
+**The five allowed test failures** (pr feedback 1 item D). The full run (**Observed**, 2026-12-04, re-run in both continuation runs with the same result) has 4,389 tests: 4,369 passed, 5 failed, 11 skipped, 4 todo. The five failures are exactly the five the feedback allows:
 1. `records-seed-version`
 2. `records-offline`
 3. `local-start-simulation` (case 1)

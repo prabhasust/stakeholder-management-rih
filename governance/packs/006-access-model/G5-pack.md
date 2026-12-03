@@ -1,6 +1,6 @@
 # G5 pack — 006-access-model — prepared by agent for human review
 
-**Needs input.** Revise round 1 (pr feedback 1) is built. 110 of 124 tasks are ticked; 34 of those were ticked this round. The 14 still open each wait on a named decision or a contract gap (section 3), not on more building. The test run has exactly the five failures that pr feedback 1 item D allows. Build, lint and type-check are clean. This replaces the build round 5 and 6 pack.
+**Needs input.** Revise round 1 (pr feedback 1) is built. 111 of 124 tasks are ticked; 35 of those were ticked this round (T112 in the continuation run, with each quickstart failure named). The 13 still open each wait on a named decision or a contract gap (section 3), not on more building. The test run has exactly the five failures that pr feedback 1 item D allows. Build, lint and type-check are clean. This replaces the build round 5 and 6 pack. A continuation run re-ran every check against the uncommitted working tree after the round's builder was cut off; the results are unchanged and every code hash below was re-taken (**Observed**, 2026-12-04). A second continuation run checked each open task again, found none buildable without a decision, changed no code, and re-ran every check with the same results (notes, "Second continuation run").
 
 ## 1. What you are approving
 
@@ -16,8 +16,8 @@ The code and tests of F-006 as they stand after revise round 1. Nothing is commi
 | `services/bff/src/server.ts` | Log, export and scope-change routes; Idempotency-Key | 4d41817aa69d |
 | `services/bff/src/api/idempotent-replies.ts` (new) | 24-hour replay; retry problems are not kept | 3b210011476a |
 | `connectors/record-store/mapping.ts` | Log filter and row mapping moved here (T-MAP-01) | 3ab1edb9bb9f |
-| `specs/006-access-model/tasks.md` | Ticks only | c575afaeab9c |
-| `specs/006-access-model/implementation-notes.md` | "How to read this change" (T114), "Revise round 1" | ee277e299cd3 |
+| `specs/006-access-model/tasks.md` | Ticks only | 70981c858570 |
+| `specs/006-access-model/implementation-notes.md` | "How to read this change" (T114), "Revise round 1", both continuation runs | 060b97391b4c |
 | `specs/006-access-model/change-requests.md` (new) | CR-F006-01, 02, 03 | ffa424c5e6a1 |
 | `specs/006-access-model/data-model.md`, `contracts/access-bff.openapi.yaml` | Detail key `refusal` (item 9); re-approve here | f772d6df5770, f9d8412f72ae |
 | `specs/006-access-model/contracts/access-answer-key.schema.json` | packVersion 2.4.0 (T035); re-approve here | 3e192ffc3b8e |
@@ -52,9 +52,10 @@ These were also added or changed (the full list is in the notes, "Revise round 1
 | T068, T074, T075 | `moveStatus` contract gap (decision 9) |
 | T093, T098 | CR-F006-02 and F-005's description tests (decisions 7, 11) |
 | T106 | Four rows pass only in part (restore, `moveStatus`, impact totals, 21 pack canaries no route serves) |
-| T111 | `ust_support_admin` fixtures (decision 4) |
-| T112 | `start:local` and `probe` need the GEN-009 review record |
+| T111 | `ust_support_admin` fixtures (decision 4). Its web-app check passes: no `apps/` change against the merged base |
 | T121 | Alignment after CR-F006-02 |
+
+T112 is ticked: every quickstart step ran or is marked not run, and each failure is named (notes, "Continuation run"). `npm ci` was not run. `start:local` fails on the GEN-009 record. `npm run probe` gives `result=incomplete`, because a standalone run registers no hub door adapter. Its `door=`/`requestId=` expectation is proved by T-EVT-02 instead.
 
 ## 4. Review results
 
@@ -105,7 +106,7 @@ No Critical or High finding is known to be open.
 
 ## 6. Changes since last approval
 
-`tasks.md` changed only by ticks (**Observed**: `git diff --word-diff=porcelain` shows 34 `[ ]` → `[X]` and nothing else). `check_gate.py --feature 006 --gate G4` exits 1 (**Observed** at the start of the round):
+`tasks.md` changed only by ticks (**Observed**: `git diff b8c547b --word-diff=porcelain` shows 35 `[ ]` → `[X]` and nothing else). `check_gate.py --feature 006 --gate G4` exits 1 (**Observed** at the start of the round):
 - G3 is STALE for the plan documents listed for re-approval at this gate, plus `contracts/access-answer-key.schema.json`;
 - G4 is STALE for Phase 10.
 
@@ -125,6 +126,7 @@ The run carried on under AGENTS.md "Stale approvals during implement and converg
 | `check_traceability.py` | ✘: BRU-003, FS-ACC-06 (carried by others) |
 | `npm run generate` re-run | Byte-identical; `npm run validate` passed |
 | `npm run check:access-platform -- --mode simulated` | No difference; sandbox not run |
+| `npm run probe` | Exit 1, `result=incomplete`: hub doors `not-tested` (`door-not-present`, standalone run); `documentDoors=pass` |
 
 Mode: simulated only. No access rule is proven until a person runs sandbox mode (T107 hand-off, NFR-INT-11).
 
@@ -143,7 +145,7 @@ Do not pass G5 yet. First:
 2. Decide items 6–11 (the restore source, the RS-14 id, CR-F006-03 condition 2, `moveStatus`, impact totals, the description tests).
 3. Re-approve the stale G3 documents and G4.
 
-After that, one short implement round closes the 14 open tasks.
+After that, one short implement round closes the 13 open tasks.
 
 ## Sources used
 
@@ -152,7 +154,7 @@ After that, one short implement round closes the 14 open tasks.
 | `specs/006-access-model/review/pr-feedback-1.md` | pr feedback 1 | 28b6fa17a4e4 |
 | `specs/006-access-model/spec.md` | G2-approved | 96fd3dc3aafd |
 | `specs/006-access-model/plan.md` | G3 | 8a189013054f |
-| `specs/006-access-model/tasks.md` | ticks added | c575afaeab9c |
-| `specs/006-access-model/implementation-notes.md` | revise round 1 | ee277e299cd3 |
+| `specs/006-access-model/tasks.md` | ticks added | 70981c858570 |
+| `specs/006-access-model/implementation-notes.md` | revise round 1, both continuation runs | 060b97391b4c |
 | `.specify/memory/constitution.md` | 1.2.0 | 37cd950b5362 |
 | `governance/approvals/006-access-model/G4.yaml` | build-round approval | not hashed (human-owned, read only) |

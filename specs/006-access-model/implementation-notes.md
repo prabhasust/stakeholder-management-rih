@@ -792,7 +792,7 @@ Delegations (G09): five foreground implementer agents, run one after another, ea
 
 ### Tasks this round
 
-**Ticked** (each test line passes in full in the final run, **Observed**): T035, T042, T045, T046, T049, T055, T056, T058, T059, T064, T069, T077, T078, T080, T081, T082, T083, T084, T087, T089, T100, T102, T104, T107, T108, T113, T114, T117, T118, T119, T120, T122, T123, T124. T045's "eight new groups in `identity.hubGroupIds`" does not apply (item A, Reviewer note); its counter part passes. T077's route passes T068's suite; the `moveStatus` part of T068 belongs to T074 and T075.
+**Ticked** (each test line passes in full in the final run, **Observed**): T035, T042, T045, T046, T049, T055, T056, T058, T059, T064, T069, T077, T078, T080, T081, T082, T083, T084, T087, T089, T100, T102, T104, T107, T108, T112 (continuation run), T113, T114, T117, T118, T119, T120, T122, T123, T124. T045's "eight new groups in `identity.hubGroupIds`" does not apply (item A, Reviewer note); its counter part passes. T077's route passes T068's suite; the `moveStatus` part of T068 belongs to T074 and T075.
 
 **Not ticked, with the reason:**
 
@@ -808,7 +808,7 @@ Delegations (G09): five foreground implementer agents, run one after another, ea
 | T088 | Built | Its test line includes T085, whose restore case waits |
 | T093, T098 | Parity test, description texts | "`MOCK_VERSION` is 1.1.0" and "lists RS-14 to RS-17" contradict F-005's `tests/unit/records-mock-description.test.ts:9` (1.0.0) and F-005/F-008's `tests/unit/records-mock-rules.test.ts:25-27` (exactly RS-01 to RS-14), which must pass unchanged; and the RS-14 id waits on CR-F006-02. Both cases are `it.todo` naming the blocker. **Proposal**: change the two tests together with T121 once CR-F006-02 is decided |
 | T111 | Written (round 5) | `ust_support_admin` still in two refusal fixtures (round 5 item 19, a reviewer's decision) |
-| T112 | Partly | See "Checks": `npm run start:local` and `npm run probe` need the GEN-009 review record |
+| T112 | Ticked in the continuation run | Every step run or marked not run, each failure named (see "Continuation run of revise round 1") |
 
 ### P10 gaps for the code gate (T117)
 
@@ -905,5 +905,41 @@ Each with the agent's proposal and who decides; the same list is in the G5 pack.
 | `npm run probe` | Exit 1, `result=incomplete`: every hub door is `not-tested` (`door-not-present`, no backend runs in a standalone probe run); `documentDoors=pass`. **Inferred**: not caused by F-006 (F-043's probe needs a running hub) |
 | `npm run start:local` | Not run by hand: it starts long-running servers. Its tests (`local-start-*`) fail only on GEN-009 (above) |
 | `tasks.md` | Only `[ ]` → `[X]` changes this round |
+
+### Continuation run of revise round 1 (2026-12-04)
+
+The builder of this round was cut off after its last code change, with the split files uncommitted. This run re-ran every check against the working tree as it stands (**Observed**, results identical to the table above): build ✔; lint ✔; type-check ✔ (no error); `npm test` 4,389 tests, 4,369 passed, 5 failed, 11 skipped, 4 todo, the five being exactly item D's, each failing on the GEN-009 review record (the local start fails on `part=mock-SYS-001`, the identity seed); `check_residency.py` PASSED; `check_graph_scopes.py` PASSED; `check_traceability.py --feature 006 --stage implement` FAILED only on BRU-003 and FS-ACC-06 (carried by P-02 and F-019; no F-006 behaviour to test, so no test was written just to name them); `npm run generate` byte-identical (`git status data/synthetic` empty). `tasks.md` differs from the merge commit `b8c547b` only by `[ ]` → `[X]` (word diff: 35 of each after T112).
+
+**T112 ticked** (test: "all exit 0, or each failure named"). Every quickstart step, with what was seen:
+
+| Step | Run | Result |
+|---|---|---|
+| `npm ci` | Not run | It reinstalls `node_modules` from the registry; the installed tree is the one every other step used. Node 24.18.0 (**Observed**) |
+| `npm run build`, `lint`, `type-check` | Run | Exit 0 |
+| `npm run generate`, `npm run validate` | Run | Exit 0. 24 of 24 seeds and the pack at 2.4.0; `seeded-hub-users.json` 44 entries; `accountCounts` seeded 43, sim62 39, syn53 45 (quickstart step 2's values, **Observed**); re-run byte-identical |
+| `npm test` (step 3's suites included) | Run | Every access suite passes; the five named failures above |
+| `npm run start:local` | Through its tests | Fails: `part=mock-SYS-001 result=failure`, the GEN-009 review record (item D) |
+| `npm run probe` | Run | Exit 1, `result=incomplete`, `documentDoors=pass`. Every hub door is `not-tested`, `door-not-present`: a standalone probe run registers no hub door adapter (`mocks/ring-fence-probe/probe.ts:88-95`), so step 5's "`access.denied` carries `door=` and `requestId=`" is not seen here. It is seen in `access-events-and-receipts` (T-EVT-02, passes) |
+| `npm run check:access-platform -- --mode simulated` | Run | Exit 0, "result: no difference against the mocks", "sandbox: not run"; 23 `hub-wide` or composite records not covered (open item, T111) |
+
+**Still open** (13): T066, T067, T068, T074, T075, T076, T085, T088, T093, T098, T106, T111, T121. Each waits on a decision a person makes (table "Not ticked, with the reason" above; decisions 4, 6, 7, 9, 10 and 11). Nothing in them can be built without changing an approved contract or a test another feature owns, which A1 and the decisions forbid the implementer to choose. T111's web-app check, re-run against the merged base (`git diff --stat b8c547b^2 b8c547b -- apps/` and `git diff --stat b8c547b -- apps/`): both empty, so F-006 adds no direct call from the web app (NFR-INT-06). The diff against `main` is F-010's shell, which the base brings.
+
+### Second continuation run of revise round 1 (2026-12-04)
+
+This run started at the first open task, T066, and checked again whether each of the 13 open tasks can be built without a person's decision. None can (**Inferred** from the sources named):
+- **T066, T076, T085, T088.** The restore needs a source for "the last saved valid version". CR-F006-01 is undecided, and every option changes an approved contract or adds a store.
+- **T067.** The answer key has no place for impact totals (decision 10, a G3 change).
+- **T068, T074, T075.** `moveStatus` has no column in any approved contract (decision 9).
+- **T093, T098, T121.** The RS-14 id waits on CR-F006-02. The required description texts would also contradict F-005 tests that must pass unchanged (decision 11).
+- **T106.** It depends on the rows above.
+- **T111.** The two `ust_support_admin` refusal fixtures wait on decision 4. Renaming them only to satisfy the search would hide the refusal case the fixtures prove.
+
+Nothing in code, tests or seeds changed in this run. Every check was re-run against the working tree (**Observed**), with results identical to "Checks after this round":
+- build ✔, lint ✔, type-check ✔;
+- `npm test`: 4,389 tests, 4,369 passed, 5 failed, 11 skipped, 4 todo. The 5 are exactly item D's: `records-seed-version`, `records-offline`, `local-start-simulation` ×2, `local-start-f008`;
+- `check_residency.py` PASSED and `check_graph_scopes.py` PASSED;
+- `check_traceability.py --feature 006 --stage implement` FAILED only on BRU-003 and FS-ACC-06, which other features carry (T111);
+- `npm run generate` is byte-identical (`git status data/synthetic` is empty);
+- `tasks.md` against `b8c547b`: 35 `[ ]` → `[X]` and nothing else.
 
 T107's hand-off table (build round 5) stands; `npm run check:access-platform -- --mode sandbox` now exists and prints "sandbox: not run" unless a person runs it. T108's table (round 5) stands with these changes: NFR-SEC-L01 and NFR-SEC-L04 T-LOG-01 pass (`access-log-entries`, **Observed**); NFR-PRV-04 T-LOG-02's route part passes; NFR-001 and NFR-INT-09 T-OFF-01 (`access-offline`) passes in full.
