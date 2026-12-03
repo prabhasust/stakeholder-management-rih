@@ -396,7 +396,7 @@ Note: who may change a scope or level, and the cascade to children and links, is
 
 ## F-007 document store boundary
 
-**Status:** Proposal for plan-gate review (G3). **Source:** `specs/007-document-store-connector/` (spec approved at G2 and changed to apply its note; plan, data model, contracts, ADR-001 to ADR-004).
+**Status:** Built at the F-007 implement stage; corrected against the code at T080 (changes listed in `specs/007-document-store-connector/implementation-notes.md`, §4a T080). **Source:** `specs/007-document-store-connector/` (spec approved at G2 and changed to apply its note; plan, data model, contracts, ADR-001 to ADR-004).
 
 **F-007 containers (simulated mode)**
 
@@ -416,8 +416,8 @@ Note: who may change a scope or level, and the cascade to children and links, is
                  connectors/shared                v
 +----------------------+  seed sys-004 (pack 2.3.0)  +-------------------------------+   +--------------------------+
 | Pack generator       | --------------------------> | Documents mock                |   | SYS-004 SharePoint Online|
-| data/synthetic       |  (sys-010: same drive and   | mocks/document-store          |   | sandbox, by a person     |
-+----------+-----------+   item ids, F-008 mock)     | 127.0.0.1:3444, F-002 run mgr |   | (Australia)              |
+| data/synthetic       |  (pack 2.4.0; sys-010       | mocks/document-store          |   | sandbox, by a person     |
++----------+-----------+   layout: G02-F007-01)      | 127.0.0.1:3444, F-002 run mgr |   | (Australia)              |
            | answer key (tests only)                 +-------------------------------+   +--------------------------+
            v                                         contract: document-store-graph.openapi.yaml, read by connector AND mock
 +----------------------+
@@ -440,7 +440,7 @@ Note: who may change a scope or level, and the cascade to children and links, is
 4. Nothing is cached, queued or copied by the connector. The hub's Document record (with `driveId` and `driveItemId`) is saved by the storing feature through CON-08 (F-018, F-024).
 5. Audit (FS-ACC-08, D5; tasks feedback 1/2 item 2): in simulated mode the documents mock records one audit event per read (`FileAccessed`), download (`FileDownloaded`), store and move step (`FileModified`) in the SYS-010 mock's per-run store for the same run, in F-008's `AuditLogRecord` shape, with the request id in the event id (`DOC-{client-request-id}-{nn}`); a label change is recorded the same way when the SYS-010 mock changes the label. CON-12's audit read returns these events; CON-05 keeps no access log.
 
-**Sequence 1: store a file, with failure paths**
+**Sequence 1: store a file, with failure paths** (built in `services/bff/src/documents/documents-gateway.ts`, `connectors/document-store/document-store-connector.ts` `storeDocument`, `store-once.ts`, `access-checks.ts`)
 
 ```text
 Gateway -> CON-08 (records gateway): readRecord(parent) as U          => scope N, sensitivity S
@@ -468,7 +468,7 @@ No reply in 8 s -> timeout (write not retried inside the call; a repeat leaves o
 503 repeated -> unavailable; after 5 such calls the breaker opens for 30 s; nothing queued or kept
 ```
 
-**Sequence 2: read, download and a hidden file**
+**Sequence 2: read, download and a hidden file** (built in `document-store-connector.ts` `readDocumentDetails`, `downloadDocument`; `graph-operations.ts` follows the 302 once)
 
 ```text
 Gateway -> CON-05: readDocumentDetails({dN, I}) as U
@@ -484,11 +484,12 @@ CON-05 --> Gateway: not_found; nothing of the file
 Failure: readLabels fails -> pointer with labelCheck unknown and the failure category
 ```
 
-**Sequence 3: move within one library (change of level), with failure paths**
+**Sequence 3: move within one library (change of level), with failure paths** (built in `document-store-connector.ts` `moveDocument`, `access-checks.ts`, `move-within-library.ts`)
 
 ```text
 Gateway -> CON-05: moveDocument(H, from {dN, I}, parentNow{N, restricted}, target{N, restricted}) as U
-CON-05 -> SharePoint: GET old folder, GET target folder as U (both must open; else forbidden)
+CON-05 -> SharePoint: GET the from item I (shows U may open the old folder), GET target folder as U (both must open; else forbidden)
+CON-05 -> CON-05: target == parentNow? (else bad_data); already in the target folder? -> moved, label applied again
 CON-05 -> SharePoint: GET /drives/dN/items/fOld/permissions as U  (remove check DS-10: a write or owner role held by a group in U's token; else forbidden remove_not_permitted, nothing moved)
 CON-05 -> SharePoint: PATCH /drives/dN/items/I {parentReference: fRestricted}
 SharePoint --> CON-05: 200 (same item id I)
@@ -500,13 +501,13 @@ Failure: move budget passes (e.g. 16 simulated minutes) -> timeout, never "moved
 Failure: target differs from parentNow -> bad_data naming the field; file not moved
 ```
 
-**Sequence 4: move across scopes (copy, label, remove, promote), with failure at each step**
+**Sequence 4: move across scopes (copy, label, remove, promote), with failure at each step** (built in `document-store-connector.ts` `moveDocument`, `move-across-scopes.ts`, `move-repeat.ts`; event and alert in `documents-gateway.ts`)
 
 ```text
 Gateway -> CON-05: moveDocument(H, from {dN, I}, parentNow{R, S}, target{R, S}) as U
-CON-05 -> SharePoint: GET old folder (dN/fS), GET target folder (dR/fS) as U  (both must open)
+CON-05 -> SharePoint: GET the from item I (dN), GET target folder (dR/fS) as U  (both must open)
 CON-05 -> SharePoint: GET /drives/dN/items/fS/permissions as U  (remove check DS-10: U may remove from the old folder)
-CON-05 -> SharePoint: GET dR/fS/_srih-move:/H--name  (already copied?)  -> 404
+CON-05 -> SharePoint: GET children of dR/fS/_srih-move  (a file named H--... already copied?)  -> none
 CON-05 -> SharePoint: POST /drives/dN/items/I/copy {parentReference: dR/_srih-move, name H--name} as U
 SharePoint --> CON-05: 202 Location monitor ; poll every 2 s -> completed, resourceId J
 CON-05 -> CON-12: applyLabels({dR, J}, label(S)) as U
@@ -527,12 +528,13 @@ State: old item {dN, I} is the one reachable place; staged copy J (if any) is re
 Failure at promote, after the limit:
 CON-05 --> Gateway: unavailable|timeout, IncompleteMove{failedStep: promote, holdState: held_unreachable, journal}
 State: the copy is HELD in the target folder's _srih-move; no route returns it; the hub shows the record as "moving"
-Gateway -> F-008 events: one flow.failed event (nine fields; no file name or content);  Gateway -> F-006: one alert, IncompleteMove held
+Gateway -> F-008 events: one flow.failed event for every IncompleteMove, held or not (nine fields; detail step=<failedStep>;flowId=document-move; no file name or content);  Gateway -> F-006: one alert
 Repeat (F-006's cascade, with the journal): old item 404 + journal step remove_old_item + staged copy present -> "removed by an earlier try" -> promote -> moved
-Repeat with a 404 and no journal entry -> bad_data field "from"; nothing deleted, nothing promoted
+Repeat with a 404 and no journal entry: a staged H--... copy in the target's _srih-move -> bad_data field "from"; no staged copy -> forbidden (same answer for hidden and missing, DS-09); nothing deleted, nothing promoted
+Failure: the delete guard finds a from item whose name does not start with H-- -> bad_data field "from", no IncompleteMove, no DELETE
 ```
 
-**Sequence 5: audience preview**
+**Sequence 5: audience preview** (built in `document-store-connector.ts` `previewAudience`)
 
 ```text
 Gateway -> CON-05: previewAudience(folder {R, S}) as U
@@ -542,7 +544,7 @@ CON-05 --> Gateway: groups only (user permissions dropped)
 Failure: U may not open the folder (or it is missing) -> 404 -> forbidden
 ```
 
-**Sequence 6: folder set-up for a scope (service), with drift**
+**Sequence 6: folder set-up for a scope (service), with drift** (built in `document-store-connector.ts` `setUpScopeFolders`, `folder-set-up.ts`, `folder-layout.ts`)
 
 ```text
 Operator job -> CON-05: setUpScopeFolders(scope X) as SERVICE (simulated mode only until OI-02 is approved)
@@ -552,10 +554,12 @@ CON-05 -> SharePoint: per level: GET children; POST folder if missing; POST _sri
 CON-05 -> SharePoint: GET permissions on each existing folder
 CON-05 --> Operator: {layoutVersion v, created [...], unchanged [...], drift [...]}
 Failure: an existing folder held by another group -> drift group_differs; permission NOT changed
-Failure: called with a user identity, or in sandbox while Sites.Selected is unapproved -> forbidden; no call
+Failure: called with a user identity, or in sandbox while Sites.Selected is unapproved -> forbidden (message names OI-02); no call
+Failure: no service credential configured -> unauthorised; no call
+Drift is reported only for a library that was already there: folder_missing and staging_folder_missing (made again and reported), group_differs, extra_permission
 ```
 
-**Sequence 7: documents mock start**
+**Sequence 7: documents mock start** (built in `mocks/document-store/server.ts`, `store.ts`; started by the local mock suite, T032)
 
 ```text
 Root command -> Mock suite: start mock-control, records mock and documents mock (one run manager)
@@ -565,7 +569,7 @@ Mock suite --> Root command: ready (within 5 minutes)
 Failure: seed from another pack version, contract mismatch, missing openssl -> unsuccessful exit; no ready result
 ```
 
-**Decisions that change this view, with their state**: ADR-001 to ADR-004 proposed; DEC-F007-01 (F-008 merges first) open before implement; DEC-F007-03 (`Files.ReadWrite.All` delegated for CON-05) and DEC-F007-04 (`Sites.Selected`) for the security lead; DEC-F007-11 ([Confirm] vendor facts) before the first sandbox run. Full list: `specs/007-document-store-connector/plan.md`.
+**Decisions that change this view, with their state**: ADR-001 to ADR-004 proposed; DEC-F007-01 (F-008 merges first) met (F-008 is on the base branch); DEC-F007-03 (`Files.ReadWrite.All` delegated for CON-05) and DEC-F007-04 (`Sites.Selected`) for the security lead; DEC-F007-11 ([Confirm] vendor facts) before the first sandbox run. Full list: `specs/007-document-store-connector/plan.md`.
 
 ## F-043 scenario engine and simulation
 

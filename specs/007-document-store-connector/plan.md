@@ -11,7 +11,7 @@
 **Source**: FR-001 to FR-037, NFR-001 to NFR-004; CON-05; FS-ACC-07. The hub keeps documents in SharePoint Online (SYS-004) in one folder per scope and sensitivity, reached only through the document store connector CON-05 as the signed-in user. F-007 adds:
 
 1. the **connector** `connectors/document-store/` on the F-002 framework: list folders and documents, read details, download, store, move (within a library, and across scopes by remove check → copy → label → remove (as the user) → promote, ADR-004), audience preview, and folder set-up (service); exactly once or reported not done; no queue or copy; no caller delete; no label operation of its own (labels through CON-12, D1, D2);
-2. the **documents mock** `mocks/document-store/`, which copies the Microsoft Graph v1.0 drive API from the same contract file and applies a copy of the folder rules DS-01 to DS-09 per seeded user (ADR-001);
+2. the **documents mock** `mocks/document-store/`, which copies the Microsoft Graph v1.0 drive API from the same contract file and applies a copy of the folder rules DS-01 to DS-10 per seeded user (ADR-001);
 3. a thin **BFF documents gateway** `services/bff/src/documents/` that reads the parent record through CON-08 on the server (G2 note 3), wires CON-12 into CON-05, and carries the user's token and request id (no HTTP route; F-024 adds routes);
 4. the **documents seed and answer-key entries**, by extending F-003's generator; pack `2.3.0` (F-008's) → `2.4.0` (D4; T002 re-reads the base) and all 24 seeds re-derived; `sys-004` and `sys-010` laid out one drive per scope with the same ids;
 5. two **settings**: the folder layout (new, versioned) and F-008's label mapping (reused);
@@ -60,7 +60,7 @@
 | Principle | Control(s) | How the plan meets it | Evidence | Status |
 |---|---|---|---|---|
 | P1 Traceable requirements | GTE-SPEC-01, GTE-SPEC-02 | Every FR, NFR and SC maps to a design element and a named test | "Requirement-to-design map"; `test-strategy.md` | PASS at G3; GTE-SPEC-02 checked at G4 |
-| P2 Readable by the pair | GTE-READ-01 | Small modules, one per concern; one mapping file; rule IDs DS-01 to DS-09 and step names in code and tests | Project Structure; data-model §5, §8 | PASS at plan; confirmed at G5 |
+| P2 Readable by the pair | GTE-READ-01 | Small modules, one per concern; one mapping file; rule IDs DS-01 to DS-10 and step names in code and tests | Project Structure; data-model §5, §8 | PASS at plan; confirmed at G5 |
 | P3 Simplest approved solution | No catalogue control | Every addition traces to a requirement; no new package; no subscriptions; no upload sessions | "Simplicity check" | PASS (reviewed by E06) |
 | P4 Deliberate boundaries | GTE-ARCH-01, GTE-INT-05 | BFF + connector for SYS-004; no direct call; Graph names stay in `connectors/document-store/` | "Integration decisions"; architecture view | PASS |
 | P5 Contracts before implementation | GTE-ARCH-03 | Graph slice, port, seed schema and layout schema written before code | `contracts/` | **NOT RUN (contract lint)**: Spectral is not installed in this checkout, so the OpenAPI file and the two JSON schemas have not been linted; P5 is **not** marked passed. Contracts are written; lint is a named gap for a person to close **by G5** (**Decision**, product owner, tasks feedback 1/2 item 3, 2026-12-03: the deadline moves from G4 to G5; owner: tech lead; handed over in T088). Vendor-convention exceptions are stated in the contract header |
@@ -205,7 +205,7 @@ tests/{unit,contract,integration,security}/   # F-007 suites (test-strategy.md)
 | FR-019 | ring-fence probe door registry | T-RFP-01 |
 | FR-020 | documents mock; `getDelta`; no subscriptions and no change notifications sent (DEC-F007-09) | T-MCK-08, T-FLT-01 |
 | FR-021 | `description.ts`; `mock-specification.md` | T-MCK-03 |
-| FR-022 | rule list DS-01 to DS-09 | T-MCK-03, T-ACC-* |
+| FR-022 | rule list DS-01 to DS-10 | T-MCK-03, T-ACC-* |
 | FR-023 | mock token check; start command | T-MCK-04, T-STR-01 |
 | FR-024 | run state, reset, request log, status view (F-002) | T-MCK-05, T-MCK-06 |
 | FR-025 | separate folders; layering rule; inventory | T-SEC-01 |

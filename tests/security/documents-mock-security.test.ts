@@ -37,7 +37,9 @@ describe("T-MCK-04 only a token the mock issued for the run is accepted", () => 
   it("refuses a user token presented as the service, and the service token on a user route, with 403", async () => {
     const run = running.mock.createRun("SEED-USER-001");
     expect((await running.send(run.tokens["SEED-USER-001"], "application", "GET", "/v1.0/sites/site-srih-hub/drives")).status).toBe(403);
-    expect((await running.send(run.serviceToken, "application", "GET", "/v1.0/drives/drive-network/items/root/children")).status).toBe(403);
+    // A user route: reading an item. (Listing a folder's children is a folder set-up call, so the service may make it.)
+    expect((await running.send(run.serviceToken, "application", "GET", "/v1.0/drives/drive-network/items/folder-network-general")).status).toBe(403);
+    expect((await running.send(run.serviceToken, "application", "GET", "/v1.0/drives/drive-network/items/folder-network-general/content")).status).toBe(403);
   });
 
   it("refuses another run's token", async () => {

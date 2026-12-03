@@ -32,7 +32,8 @@ const SERVICE_PERSONA = "MOCK-BACKGROUND-SERVICE-PERSONA";
 const MAX_BODY_BYTES = 4 * 1024 * 1024 + 1024;
 const CLIENT_REQUEST_ID = /^[A-Za-z0-9-]{1,64}$/;
 // The operations folder set-up makes as the service identity; every other operation needs a user token (C1).
-const SERVICE_OPERATIONS = new Set(["createLibrary", "createFolder", "grantFolderPermission", "listPermissions"]);
+// The port contract's set-up calls: two look-ups (listDrives, listChildren), the permission read, and three writes.
+const SERVICE_OPERATIONS = new Set(["listDrives", "listChildren", "createLibrary", "createFolder", "grantFolderPermission", "listPermissions"]);
 const SERVICE_ONLY_OPERATIONS = new Set(["createLibrary", "createFolder", "grantFolderPermission"]);
 
 export interface DocumentsMockOptions {
