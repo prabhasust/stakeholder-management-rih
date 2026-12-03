@@ -11,17 +11,19 @@ import { loadMockSeed, rebaseSeedDate } from "../../mocks/shared/seed-loader";
 import { configuredPackVersion } from "../support/records-fixtures";
 
 describe("F-005 seeded hub users (SYN-SEED-03, data-model §6)", () => {
-  it("lists the six users with scopes, clearance and the column-profile flag", () => {
+  // F-006 (T031 (d)): the list holds the 44 seeded hub users of the identity seed, never an alias; each alias id
+  // finds a user with the profile of seeded-user-aliases.ts (per-scope clearance, hub-wide clearance, column profile).
+  it("lists the seeded hub users and finds each alias with its profile", () => {
     const users = listSeededUsers();
-    expect(users).toHaveLength(6);
+    expect(users).toHaveLength(44);
+    expect(users.some((user) => user.personaId.startsWith("SEED-USER-"))).toBe(false);
 
-    const byId = Object.fromEntries(users.map((user) => [user.personaId, user]));
-    expect(byId["SEED-USER-001"]).toMatchObject({ scopes: ["network"], clearance: "sensitive", hasOpinionColumnProfile: true });
-    expect(byId["SEED-USER-002"]).toMatchObject({ scopes: ["network"], clearance: "restricted", hasOpinionColumnProfile: true });
-    expect(byId["SEED-USER-003"]).toMatchObject({ scopes: ["retail-facing"], clearance: "sensitive", hasOpinionColumnProfile: true });
-    expect(byId["SEED-USER-004"]).toMatchObject({ scopes: ["network", "retail-facing"], clearance: "restricted", hasOpinionColumnProfile: true });
-    expect(byId["SEED-USER-005"]).toMatchObject({ hasOpinionColumnProfile: false });
-    expect(byId["SEED-USER-006"]).toMatchObject({ scopes: [], hasOpinionColumnProfile: true });
+    expect(findSeededUser("SEED-USER-001")).toMatchObject({ scopes: ["network"], clearance: { network: "sensitive" }, hubWideClearance: "sensitive", holdsColumnProfile: true });
+    expect(findSeededUser("SEED-USER-002")).toMatchObject({ scopes: ["network"], clearance: { network: "restricted" }, hubWideClearance: "restricted", holdsColumnProfile: true });
+    expect(findSeededUser("SEED-USER-003")).toMatchObject({ scopes: ["retail-facing"], clearance: { "retail-facing": "sensitive" }, hubWideClearance: "sensitive", holdsColumnProfile: true });
+    expect(findSeededUser("SEED-USER-004")).toMatchObject({ scopes: ["network", "retail-facing"], clearance: { network: "restricted", "retail-facing": "restricted" }, holdsColumnProfile: true });
+    expect(findSeededUser("SEED-USER-005")).toMatchObject({ scopes: ["network"], clearance: { network: "sensitive" }, holdsColumnProfile: false });
+    expect(findSeededUser("SEED-USER-006")).toMatchObject({ scopes: [], hubWideClearance: "general", holdsColumnProfile: false });
   });
 
   it("finds a user by persona id and returns nothing for an unknown one", () => {

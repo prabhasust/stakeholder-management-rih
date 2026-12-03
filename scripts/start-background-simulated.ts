@@ -5,7 +5,9 @@
 import { readFileSync } from "node:fs";
 import { createLocalStoreCredentialSource } from "../connectors/power-automate";
 import type { TargetLimits } from "../connectors/shared/types";
+import { createAccessDecisionSource } from "../services/background/src/adapters/access-decision-source";
 import { startBackgroundService, type BackgroundService } from "../services/background/src/main";
+import { seededGroupsOfRole, seededSettingsStore } from "../tests/support/seeded-access-settings";
 import { createAuditLogDouble, createCon13Double } from "../tests/stand-ins/con-13-and-audit-log-double";
 import { createMockTokenCallerVerifier } from "../tests/stand-ins/mock-token-caller-verifier";
 import { createTestElevation } from "../tests/stand-ins/test-elevation";
@@ -21,6 +23,8 @@ export async function startBackgroundSimulated(env: Record<string, string | unde
     alertDelivery: createCon13Double({ systemAcceptsGeneral: true }),
     hubUsers: createTestHubUserList([]),
     elevation: createTestElevation(),
+    // F-006 (FR-025): job actions are decided from the token's groups and the seeded access settings.
+    access: createAccessDecisionSource({ settingsStore: seededSettingsStore() }),
     // The simulation profile is set here, so a developer cannot start this script as a client environment.
     env: { ...env, ENVIRONMENT_PROFILE: "simulation", JOB_TRIGGER_RULE: env.JOB_TRIGGER_RULE ?? "simulation" },
     // The mock key comes from the local store that stands in for the key vault: set CON09_MOCK_KEY to the credential of a flows mock run.
@@ -30,7 +34,7 @@ export async function startBackgroundSimulated(env: Record<string, string | unde
   // Mock bearers for trying the interface by hand. They only work against this process.
   process.stderr.write(`start-background: url=http://127.0.0.1:${service.port} result=ready\n`);
   process.stderr.write(`start-background: scenario-engine bearer=${verifier.issueToken("scenario-engine")}\n`);
-  process.stderr.write(`start-background: hub-administrator bearer=${verifier.issueToken("hub-administrator", "user-admin-1")}\n`);
+  process.stderr.write(`start-background: hub-administrator bearer=${verifier.issueToken("hub-administrator", "user-admin-1", seededGroupsOfRole("hub_administrator"))}\n`);
   return service;
 }
 

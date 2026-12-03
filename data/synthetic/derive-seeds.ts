@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { canonicalJson } from "./canonical-json";
 import { FLOW_DEFINITIONS, FLOWS_SERVICE_PERSONA } from "./flow-run-items";
-import { RECORDS_TARGET, deriveRecordsSeedItem } from "./hub-records";
+import { RECORDS_TARGET, deriveRecordsSeedItem, type RecordsSeedContext } from "./hub-records";
 import type { MockSeed, MockSeedItem } from "./seed-access";
 import type { PackItem, SyntheticDataPack } from "./types";
 
@@ -66,6 +66,8 @@ export function deriveMockSeed(
   packId: string,
   items: readonly PackItem[],
   itemsToKeepOutOfCopies: ReadonlySet<string> = new Set(),
+  // F-006: the seeded users and viewer rule for the records seed; absent means the loaded users and the pack's viewers.
+  recordsContext?: RecordsSeedContext,
 ): MockSeed {
   const targetItems = itemsForTarget(targetSysId, items);
   const seed: MockSeed = {
@@ -78,7 +80,7 @@ export function deriveMockSeed(
     records: [],
   };
   // The records store (SYS-006) holds table rows, so its items are turned into rows (F-005, hub-records.ts).
-  const records = targetItems.map((item) => targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item) : deriveSeedItem(item));
+  const records = targetItems.map((item) => targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item, recordsContext) : deriveSeedItem(item));
   // A copy of the flows access plant would carry its marker, so the duplicate fixture copies an ordinary run.
   const keepOut = new Set([...itemsToKeepOutOfCopies, ...targetItems.filter((item) => item.accessPlant === true).map((item) => item.itemId)]);
   const withFixtures = [...records, ...createFaultFixtures(targetSysId, records, keepOut)];
@@ -206,7 +208,7 @@ export function isFaultFixture(record: { mockSeedForm: Record<string, unknown> }
 }
 
 /** Rejects a seed that is not exactly the items routed to it, or that names another pack or version (DEC-06). */
-export function reconcileSeedWithPack(pack: Pick<SyntheticDataPack, "packId" | "packVersion" | "items">, seed: MockSeed): boolean {
+export function reconcileSeedWithPack(pack: Pick<SyntheticDataPack, "packId" | "packVersion" | "items">, seed: MockSeed, recordsContext?: RecordsSeedContext): boolean {
   if (seed.packId !== pack.packId || seed.packVersion !== pack.packVersion) return false;
   if (!seed.seedName || !/^[-A-Za-z0-9]+$/.test(seed.seedName)) return false;
   if (!/^SYS-[0-9]+$/.test(seed.targetSysId) || !/^CON-[0-9]+$/.test(seed.targetConId)) return false;
@@ -219,7 +221,7 @@ export function reconcileSeedWithPack(pack: Pick<SyntheticDataPack, "packId" | "
   return routed.every((item) => {
     const record = byId.get(item.itemId);
     // The records seed holds the item as a table row, so it is compared with that row.
-    const expected = seed.targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item) : item;
+    const expected = seed.targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item, recordsContext) : item;
     return record !== undefined
       && record.scope === item.scope
       && record.sensitivity === item.sensitivity

@@ -3,7 +3,7 @@
 import type { ConnectorResult } from "../shared/result";
 import type { ConnectorIdentity } from "../shared/types";
 import type { RequestContext } from "../shared/request-context";
-import type { TableName } from "../../packages/canonical-model/types";
+import type { AccessLogEntryRow, Scope, Sensitivity, TableName } from "../../packages/canonical-model/types";
 import type { ChangeHistoryEntry } from "./mapping";
 
 /** Who is calling and with what, for every operation. */
@@ -14,6 +14,43 @@ export interface CallContext {
   userToken: string;
   /** The request identifier of the web app, carried unchanged to the store. */
   requestContext: RequestContext;
+}
+
+// The private mark that only createServiceCallContext sets. A user's CallContext cannot carry it, so a function
+// that takes a ServiceCallContext cannot be handed a user's token by mistake (AM-13, DEC-F006-20).
+const SERVICE_MARK: unique symbol = Symbol("record-store-service-call");
+
+/**
+ * The BFF's backend service identity calling (F-006 constitution 1.2.0 P6). It is used for exactly two operations:
+ * appending an access log entry and counting records by scope and sensitivity. It never reads record content.
+ */
+export interface ServiceCallContext {
+  readonly [SERVICE_MARK]: true;
+  identity: ConnectorIdentity & { kind: "service" };
+  /** The service identity's own token (a managed identity in Azure, a run-bound mock token in simulated mode). Never logged. */
+  serviceToken: string;
+  requestContext: RequestContext;
+}
+
+export function createServiceCallContext(reference: string, serviceToken: string, requestContext: RequestContext): ServiceCallContext {
+  return { [SERVICE_MARK]: true, identity: { kind: "service", reference }, serviceToken, requestContext };
+}
+
+/** Whether a context was made by createServiceCallContext (a cast from a user's context is not). */
+export function isServiceCallContext(context: unknown): context is ServiceCallContext {
+  return typeof context === "object" && context !== null && (context as ServiceCallContext)[SERVICE_MARK] === true
+    && (context as ServiceCallContext).identity?.kind === "service";
+}
+
+export type { AccessLogEntryRow };
+
+/** One access log entry as the BFF sends it. `id` is the BFF's logEntryId; `time` and `writer` are set by the store. */
+export type AccessLogEntryInput = Omit<AccessLogEntryRow, "time" | "writer"> & { id: string };
+
+/** The cell a count-only read asks for (R-12): one scope and one sensitivity, never a record. */
+export interface CountCell {
+  scope: Scope;
+  sensitivity: Sensitivity;
 }
 
 /** A record as the port returns it: canonical fields, with the row version the next change must send. */

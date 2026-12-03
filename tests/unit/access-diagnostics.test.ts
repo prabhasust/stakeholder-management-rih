@@ -7,7 +7,7 @@ import {
 
 const SEEDED_FIELD_VALUE = "Synthetic briefing about the western network upgrade";
 const RECORD_IDS = "00000000-0000-4000-8000-0000000000a1\n00000000-0000-4000-8000-0000000000a2";
-const TOKEN = "MOCK-TOKEN-0123456789abcdef";
+const TOKEN = "test-only-MOCK-TOKEN-0123456789abcdef";
 
 describe("the five access diagnostics (NFR-SEC-L01)", () => {
   it("nfr_sec_l01 the categories are exactly the five the plan names", () => {

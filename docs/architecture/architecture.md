@@ -604,12 +604,18 @@ Failure: the page entry cannot be written -> 503 log_unavailable; no page is ret
 **Sequence 6: background job action (F-012, FR-025)**
 
 ```text
-Caller -> Background service: manual trigger with token T
-Background -> AccessDecisionSource: mayTakeJobAction(T.groups, id, manual-trigger)
-AccessDecisionSource -> CON-08: read settings as the caller; access-model decideAction(edit, configuration)
+Caller -> Background service: manual trigger, send-back or discard with token T (verifier gives callerKind, userId, T.groups)
+Background -> AccessDecisionSource: mayTakeJobAction(T.groups, userId, action)   (a person; scenario-engine and test-runner keep F-012's simulation rule)
+AccessDecisionSource -> settings store: list the seven srih_setting rows (the BFF's own reader, R-02); access-model accessOf, decideAction(edit, configuration)
 AccessDecisionSource --> Background: allowed (hub_administrator)
-Failure: not a hub administrator -> refused; F-012's audit-log port records it (F-008 stand-in until F-008)
+Failure: not a hub administrator, or no groups claim -> refused; AccessDecisionSource writes a refused entry {action job-action, door=background-service} with the service identity and sends access.denied; F-012's audit-log port records it too
+Failure: settings cannot be read -> refused (fail closed, AM-10)
+Failure: no AccessDecisionSource given to the service -> every person refused (the caller kind alone never allows a job action)
 ```
+
+As built (2026-12-03): the settings store is injected (`startBackgroundService({ access })`); the simulated start script and the tests pass the seeded rows. Wiring a store read as the caller in a client environment is open with the on-behalf-of exchange (`S/implementation-notes.md`, build round 4 item 9).
+
+**Tests that exercise each sequence (as built, 2026-12-03)**: sequence 1, `tests/security/access-log-unavailable.test.ts` and `tests/security/access-hidden-fields.test.ts`; sequence 2, `tests/integration/access-me-route.test.ts` and `tests/security/access-role-matrix.test.ts`; sequence 3, none yet (T068, T077 open); sequence 4, `tests/integration/access-settings-routes.test.ts` and `tests/security/access-fail-closed-and-repair.test.ts`; sequence 5, none yet (T083, T084, T089 open); sequence 6, `tests/unit/background-access-decision.test.ts` and `tests/security/access-one-decision.test.ts`.
 
 **Decisions that change this view, with their state**: DEC-F006-01 to DEC-F006-18 were confirmed in plan feedback 1 except where it changed them (DEC-F006-02, -07, -08, -10, -12, -15); DEC-F006-19 to -21 (hub-wide clearance reading, backend service identity, held document moves) are proposals for G3 (`specs/006-access-model/plan.md`); DEC-F006-17 (real Dataverse solution) is open, carried from DEC-F005-02.
 

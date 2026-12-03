@@ -8,7 +8,8 @@ import { buildPackFiles, createPackAdditions, outputPlaces, packAdditionFiles } 
 import { loadMockSeed } from "../../mocks/shared/seed-loader";
 import { reconcileCatalogueSeeds } from "../../data/synthetic/reconcile-seeds";
 import type { MockSeed } from "../../data/synthetic/seed-access";
-import { createStaffAccounts } from "../../data/synthetic/staff-accounts";
+import { staffAccountsOfPackItems } from "../../data/synthetic/staff-accounts";
+import type { PackItem } from "../../data/synthetic/types";
 import { readPackAdditions, validatePack, validatePackAdditions } from "../../data/synthetic/validate-pack";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { validateSchema } from "../support/contract-validator";
@@ -21,8 +22,23 @@ function readCastNames(): string[] {
   return cast.syntheticPersons.flatMap((person) => person.inventedName.split(" "));
 }
 
+// F-006 (T034): the staff accounts are reconciled to the identity seed, so they are made from the generated pack.
+const packItems = (): PackItem[] => (JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { items: PackItem[] }).items;
+const createStaffAccounts = () => staffAccountsOfPackItems(packItems());
+
 describe("TS-PACK-08 staff accounts (FR-037, FR-034, SYN-PRN-01, SYN-PRN-03)", () => {
   const staff = createStaffAccounts();
+
+  it("names, for each account, a distinct hub_user_active account of sys-001 that holds the account's role (F-006 T034)", () => {
+    const identity = (JSON.parse(readFileSync("data/synthetic/seeds/sys-001.json", "utf8")) as MockSeed).records;
+    for (const account of staff) {
+      const directoryAccount = identity.find((record) => record.itemKind === "user" && record.itemId === account.directoryId);
+      expect(directoryAccount?.accountKind, account.personId).toBe("hub_user_active");
+    }
+    expect(new Set(staff.map((account) => account.directoryId)).size).toBe(8);
+    // The support administrators hold no team-scope group, so their scope is still none.
+    expect(staff.filter((account) => account.persona === "support_admin").map((account) => account.scope)).toEqual(["none", "none"]);
+  });
 
   it("holds eight accounts, each with a directory identifier, persona, scope and simulated marking", () => {
     expect(staff).toHaveLength(8);

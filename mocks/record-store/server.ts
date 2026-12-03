@@ -5,9 +5,9 @@
 import { createServer, type Server } from "node:https";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { SEEDED_USERS } from "../../data/synthetic/seeded-users";
+import { resolveSeededUserId, seededUserAliasIds } from "../../data/synthetic/seeded-users";
 import { getFaultBehavior } from "../shared/fault-modes";
-import { findSeededUser, listSeededUsers, type SeededHubUser } from "../shared/persona";
+import { findSeededUser, listSeededUsers, RECORDS_SERVICE_PERSONA_ID, type SeededHubUser } from "../shared/persona";
 import { callerRequestIdentifier } from "../shared/request-log";
 import type { MockRunManager } from "../shared/run-manager";
 import { columnClass, isKnownEntitySet } from "./columns";
@@ -15,11 +15,13 @@ import { describeRecordStoreMock, type RecordStoreMockDescription } from "./desc
 import { replyForFault } from "./faults";
 import { searchOperation, readChangeHistory } from "./lookups";
 import {
-  associateRecords, deleteRecord, listRecords, readRecord, writeRecord,
+  associateRecords, countRecordsByScope, createAccessLogEntry, deleteRecord, listAccessLogEntries, listRecords, readRecord, writeRecord,
+  type AccessLogCaller,
 } from "./operations";
 import { API_BASE, type OperationContext } from "./operation-context";
-import { badRequestReply, ERROR_CODES, errorReply, notFoundReply, type Reply } from "./reply";
-import { RecordStore, type ColumnValues } from "./store";
+import { accessLogChangeRefusal } from "./record-rules";
+import { badRequestReply, ERROR_CODES, errorReply, forbiddenReply, notFoundReply, type Reply } from "./reply";
+import { ACCESS_LOG_ENTITY_SET, RecordStore, type ColumnValues } from "./store";
 import { makeThrowAwayCertificate } from "./tls";
 
 const SEED_NAME = "sys-006";
@@ -41,21 +43,59 @@ const AUDITS_ROUTE = new RegExp(`^${API_BASE}/audits$`);
 const LIST_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)$`);
 const RECORD_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)\\((${ID})\\)$`);
 const ASSOCIATE_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)\\((${ID})\\)/([a-z_]+)/\\$ref$`);
+const LOG_LIST_ROUTE = new RegExp(`^${API_BASE}/${ACCESS_LOG_ENTITY_SET}$`);
+const LOG_ENTRY_ROUTE = new RegExp(`^${API_BASE}/${ACCESS_LOG_ENTITY_SET}\\((${ID})\\)$`);
+const COUNT_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)/\\$count$`);
 
 export interface RecordStoreMockOptions {
   manager: MockRunManager;
+  /**
+   * The mode the mock stands in for (F-006). The backend service persona's run-bound token is accepted only in
+   * `simulated` mode, the default: in any other mode the real managed identity is used, never a mock token.
+   */
+  mode?: "simulated" | "sandbox";
   /** The `slow` fault delay. Defaults to the F-002 value, 10 seconds. */
   slowDelayMilliseconds?: number;
   /** The `Retry-After` of the `throttled` fault, in seconds. Defaults to the F-002 value, 30; a test may shorten it. */
   retryAfterSeconds?: number;
 }
 
-export type UserAccessChanges = Partial<Pick<SeededHubUser, "clearance" | "scopes" | "hasOpinionColumnProfile">>;
+type Level = SeededHubUser["hubWideClearance"];
+
+/**
+ * A test's change to a seeded user's access for the rest of a run. `clearance` is either one level, applied to every
+ * scope the user holds and to its hub-wide clearance (one level for every record, as before F-006), or the per-scope
+ * form, which changes only the scopes it names (tasks feedback 5 item 2).
+ */
+export interface UserAccessChanges {
+  scopes?: SeededHubUser["scopes"];
+  clearance?: Level | SeededHubUser["clearance"];
+  hubWideClearance?: Level;
+  holdsColumnProfile?: boolean;
+}
+
+/** The user as a run's changes leave it. */
+function withChanges(user: SeededHubUser, changes: UserAccessChanges | undefined): SeededHubUser {
+  if (!changes) return user;
+  const scopes = changes.scopes ?? user.scopes;
+  const changed: SeededHubUser = { ...user, scopes, holdsColumnProfile: changes.holdsColumnProfile ?? user.holdsColumnProfile };
+  if (typeof changes.clearance === "string") {
+    const level = changes.clearance;
+    changed.clearance = Object.fromEntries(scopes.map((scope) => [scope, level]));
+    changed.hubWideClearance = level;
+  } else if (changes.clearance) {
+    changed.clearance = { ...user.clearance, ...changes.clearance };
+  }
+  if (changes.hubWideClearance) changed.hubWideClearance = changes.hubWideClearance;
+  return changed;
+}
 
 export interface RecordStoreRun {
   runId: string;
   /** One mock token for each seeded user, by persona id. */
   tokens: Record<string, string>;
+  /** The backend service persona's token for this run (F-006): it may append an access log entry, nothing else yet. */
+  serviceToken: string;
 }
 
 export interface ListeningRecordStoreMock {
@@ -111,12 +151,39 @@ function findOperation(method: string, pathname: string): Operation | undefined 
   return undefined;
 }
 
+interface AccessLogOperation {
+  name: string;
+  run: (caller: AccessLogCaller, body: ColumnValues, query: URLSearchParams) => Reply;
+}
+
+// F-006's routes for the backend service identity (record-store-access.openapi.yaml): the access log, where change
+// and delete exist only to be refused, and the count-only read (RS-17).
+function findAccessLogOperation(method: string, pathname: string): AccessLogOperation | undefined {
+  const count = COUNT_ROUTE.exec(pathname);
+  if (method === "GET" && count && isKnownEntitySet(count[1])) {
+    return { name: "countRecordsByScope", run: (caller, _body, query) => countRecordsByScope(caller, count[1], query.get("$filter")) };
+  }
+  if (LOG_LIST_ROUTE.test(pathname)) {
+    if (method === "POST") return { name: "createAccessLogEntry", run: createAccessLogEntry };
+    if (method === "GET") return { name: "listAccessLogEntries", run: () => listAccessLogEntries() };
+  }
+  if (LOG_ENTRY_ROUTE.test(pathname) && (method === "PATCH" || method === "DELETE")) {
+    return { name: method === "PATCH" ? "changeAccessLogEntry" : "deleteAccessLogEntry", run: () => accessLogChangeRefusal() };
+  }
+  return undefined;
+}
+
 function sendReply(response: ServerResponse, reply: Reply): void {
   response.statusCode = reply.status;
   response.setHeader("OData-Version", "4.0");
   for (const [name, value] of Object.entries(reply.headers ?? {})) response.setHeader(name, value);
   if (reply.body === undefined) {
     response.end();
+    return;
+  }
+  // A count is plain text, as the real `$count` reply is.
+  if (reply.headers?.["content-type"] === "text/plain") {
+    response.end(String(reply.body));
     return;
   }
   response.setHeader("content-type", "application/json");
@@ -157,9 +224,10 @@ function dataClassOfField(entitySet: string | undefined, field: string): string 
   return (entitySet ? columnClass(entitySet, column) : undefined) ?? "general";
 }
 
-// The change history names the hub user row, the same id the seed uses for the user.
+// The change history names the hub user row, the same id the seed uses for the user. An alias resolves to its hub
+// user; a persona that is not a seeded user (the mock and service personas) keeps its own id.
 function hubUserIdOf(personaId: string): string {
-  return SEEDED_USERS.find((user) => user.personaId === personaId)?.hubUserId ?? personaId;
+  return resolveSeededUserId(personaId) ?? personaId;
 }
 
 function bearerToken(request: IncomingMessage): string | undefined {
@@ -169,26 +237,32 @@ function bearerToken(request: IncomingMessage): string | undefined {
 
 export function createRecordStoreMock(options: RecordStoreMockOptions): RecordStoreMock {
   const { manager } = options;
+  const mode = options.mode ?? "simulated";
   manager.registerStateFactory(SEED_NAME, (seed, simulationNow) => new RecordStore(seed, simulationNow));
   const userChanges = new Map<string, UserAccessChanges>();
   const storeOf = (runId: string): RecordStore | undefined => manager.getBackendState<RecordStore>(runId);
 
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? "/", "https://127.0.0.1");
-    const operation = findOperation(request.method ?? "", url.pathname);
-    if (!operation) return sendReply(response, notFoundReply());
+    const logOperation = findAccessLogOperation(request.method ?? "", url.pathname);
+    const operation = logOperation ? undefined : findOperation(request.method ?? "", url.pathname);
+    if (!logOperation && !operation) return sendReply(response, notFoundReply());
 
     // 1. Only a token this manager issued for a run of this seed is accepted; a real token is not (SIM-M365-04).
+    // The backend service persona's token is accepted in simulated mode only (F-006, T-LOG-11).
     const token = bearerToken(request);
     const found = token?.startsWith("MOCK-TOKEN-") ? manager.findRunByCredential(token) : undefined;
+    const isServiceIdentity = found?.personaId === RECORDS_SERVICE_PERSONA_ID && mode === "simulated";
     const seededUser = found && found.run.seedName === SEED_NAME ? findSeededUser(found.personaId) : undefined;
     // A test may have changed this user's access in this run; it is read on every call, so no decision is cached.
-    const user = seededUser && found ? { ...seededUser, ...userChanges.get(`${found.run.runId}:${seededUser.personaId}`) } : undefined;
+    // Changes are keyed by hub user id, so a change made through an alias applies whichever id the user calls with.
+    const user = seededUser && found ? withChanges(seededUser, userChanges.get(`${found.run.runId}:${seededUser.personaId}`)) : undefined;
     const store = found ? storeOf(found.run.runId) : undefined;
-    if (!found || !user || !store) {
+    if (!found || !store || (!user && !isServiceIdentity)) {
       return sendReply(response, errorReply(401, ERROR_CODES.unauthorised, "The access token is missing or not accepted."));
     }
     const { run } = found;
+    const operationName = logOperation?.name ?? operation?.name ?? "";
 
     // 2. The body, then the log entry: names and classes of what arrived, never a value or a record id.
     let body: ColumnValues = {};
@@ -205,7 +279,7 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
         requestIdentifier: callerRequestIdentifier(request.headers),
         fieldNames: receivedFields,
         dataClasses: [...new Set(Object.keys(body).map((field) => dataClassOfField(entitySet, field)))],
-        outcome: `${operation.name}:${reply.status}`,
+        outcome: `${operationName}:${reply.status}`,
       });
       sendReply(response, reply);
     };
@@ -219,12 +293,22 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
     // still apply such a change, which is why repeating a timed-out save is safe only because a repeat is one call.
     if (request.socket.destroyed) return;
 
-    // 4. The operation, judged for the caller's seeded user (RS-09, RS-10).
+    // 4a. An access log route, judged by RS-15 for the service identity or the user.
+    const origin = `https://${request.headers.host ?? "127.0.0.1"}`;
+    if (logOperation) {
+      return finish(logOperation.run({ store, isServiceIdentity, writerId: isServiceIdentity ? RECORDS_SERVICE_PERSONA_ID : "", origin }, body, url.searchParams));
+    }
+    // The service identity reads no record (constitution 1.2.0 P6): every user route refuses it.
+    if (!user || !operation) {
+      return finish(forbiddenReply("The backend service identity may not use this route."));
+    }
+
+    // 4b. The operation, judged for the caller's seeded user (RS-09, RS-10).
     return finish(operation.run({
       store,
       user,
       userId: hubUserIdOf(user.personaId),
-      origin: `https://${request.headers.host ?? "127.0.0.1"}`,
+      origin,
       pathname: url.pathname,
       rawQuery: url.search.replace(/^\?/, ""),
       query: url.searchParams,
@@ -237,14 +321,17 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
     createRun(personaId, simulationNow = new Date()) {
       const run = manager.create(personaId, SEED_NAME, simulationNow);
       const tokens: Record<string, string> = {};
-      for (const user of listSeededUsers()) {
-        const issued = manager.issueCredential(run.runId, user.personaId);
-        if (issued) tokens[user.personaId] = issued.credential;
+      // One token per seeded user by hub user id, and one per alias by alias id; each credential remembers the id
+      // it was issued for, so a test that names SEED-USER-00n keeps working (T031 (b)).
+      for (const id of [...listSeededUsers().map((user) => user.personaId), ...seededUserAliasIds()]) {
+        const issued = manager.issueCredential(run.runId, id);
+        if (issued) tokens[id] = issued.credential;
       }
-      return { runId: run.runId, tokens };
+      const serviceToken = manager.issueFixedPersonaCredential(run.runId, RECORDS_SERVICE_PERSONA_ID)?.credential ?? "";
+      return { runId: run.runId, tokens, serviceToken };
     },
     changeUserAccess(runId, personaId, changes) {
-      userChanges.set(`${runId}:${personaId}`, changes);
+      userChanges.set(`${runId}:${hubUserIdOf(personaId)}`, changes);
     },
     resetRun(runId) {
       for (const key of [...userChanges.keys()]) if (key.startsWith(`${runId}:`)) userChanges.delete(key);

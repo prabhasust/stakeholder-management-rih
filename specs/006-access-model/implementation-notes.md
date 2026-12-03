@@ -168,3 +168,477 @@ Applied to `contracts/record-store-access.openapi.yaml`, and nothing else in the
 As a result, G3 is **stale** for `contracts/record-store-access.openapi.yaml`. A person re-approves it at the code gate, with the other plan documents listed in T001 (a).
 
 **Reviewer note**: the decision was relayed by the coordinator agent, not written by a person in `review/`. A person confirms it when re-approving the contract. In practice, F-005's tighter limits now apply to the access-log routes: `ODataError.message` is at most 2000 characters and `code` at most 20, and `x-ms-client-request-id` is a required uuid. The BFF and the mock must send a uuid request id on `createAccessLogEntry` and on the count call (T019, T020).
+
+## Build round 2 (2026-12-03, after the G4 re-approval for a build round)
+
+**Gate** (**Observed**): `check_gate.py --feature 006 --gate G4` exit 1, G3 **STALE** only for `data-model.md`, `plan.md`, `threat-model.md`, `contracts/access-bff.openapi.yaml`, `contracts/access-model-port.md` and `contracts/record-store-access.openapi.yaml`: the convergence-feedback documents and the T005 decision, all re-approved at the code gate (G4 note item 3). Carried on under AGENTS.md "Stale approvals during implement and converge". The base branch (F-010, F-007) is **not** merged into `sdd/F-006` yet (**Observed**: `git log --merges`), so T035 and the tasks that need its regenerated pack stay open (G4 note item 5).
+
+### Phase 2 (T004 to T023)
+
+**Kept from the cut-off run** and checked against each task (G4 note item 2): the tests of T005 to T014, `packages/access-model/` (T015 to T017), `services/bff/src/auth/hub-roles.ts` (T017), the canonical tables and schemas (T018), `tests/support/fake-web-api-client.ts`, `tests/support/access-settings-fixtures.ts`, the merged-contract loader (T005/T020) and `RecordStore.appendAccessLogEntry` (T019).
+
+**Failing first** (**Observed** at the start of this run): `record-store-service-identity.test.ts` 15 failed (`createServiceCallContext` missing), `records-mock-access-log.test.ts` 9 failed, and `access-log-writer`, `access-security-events` and `access-diagnostics` failed to load (modules missing). The tests of T005 to T009 already passed against the cut-off run's T015 to T018 code, so their failing-first state was not observed in this run (the earlier run recorded T004's).
+
+**Built in this run**:
+- **T019** records mock: the backend service persona `MOCK-RECORDS-SERVICE-PERSONA` (`mocks/shared/persona.ts`), its run-bound credential (`MockRunManager.issueFixedPersonaCredential`), `RecordStoreRun.serviceToken`, the access-log routes (`createAccessLogEntry`, `listAccessLogEntries`, change and delete always 403) and the RS-15 checks in `record-rules.ts`, which validate a create against the overlay's own `AccessLogEntryCreate` schema (merged with F-005's slice, so the mock keeps no column list). `createdon` or `createdby` sent is 400 `SRIH:RS-08`. An id already used is 412, never overwritten. The mock takes a `mode` option; outside `simulated` the service token is 401. A service token on any F-005 route is 403. `tests/support/records-mock-client.ts` passes `mode` through (T011 needs it; not in T019's file list).
+- **T020** CON-08: `ServiceCallContext` with a private symbol mark, so a cast user context is refused `not_allowed` before a request is built; `appendAccessLogEntry` (no retry on timeout, since the create may have been applied; repeat on throttled or unavailable as every write) and `countRecords` (a read, retried as F-005's reads); RS-15 refusal of `updateRecord`, `archiveRecord` and `associate` on `access-log-entry`; a 403 naming an `SRIH:RS-xx` rule maps to `not_allowed`. The column names live in `mapping.ts` (`ACCESS_LOG_ENTITY_SET`, `accessLogBodyOf`, `countFilterOf`), as F-005's T-MAP-01 requires. The two operations are **not** in `capabilities()`: that list is the user port's (F-005 T-OPS-06).
+- **T021** `services/bff/src/access/access-log.ts`; **T022** `security-events.ts`, `security-event-outbox-sender.ts`, `tests/stand-ins/test-security-event-sender.ts`; **T023** `services/bff/src/logging/access-diagnostics.ts`.
+
+**Differences from the task text**:
+1. **T048's error categories added in T020.** `not_allowed` and `log_unavailable` are added to `connectors/shared/types.ts` now, because T010's test needs `not_allowed` from the connector. The background service keeps its own copy of the list (`services/background/src/domain/job.ts` `FailureCategory`, F-012); the same two values are added there, or `npm run type-check` fails on `FlowRunner` (**Observed**). That file is outside T048's list.
+2. **Settings-change event scope.** A settings change or repair event names `srih_setting` and the row id; the BFF does not know the row's scope or level there, so it sends `hub-wide` and `restricted` (fail closed, data-model §9 "when the BFF does not know"). **Reviewer note**: confirm, or give the setting row's own scope and level.
+3. **Rule id clash, for T074.** F-008's records mock already uses `RS-14` for its table-privilege rule (`mocks/record-store/table-privileges.ts`, `description.ts:42`), and F-006's overlay names the bound scope-change action `RS-14`. The vendor-error mapping is not affected (F-008's messages carry no `SRIH:` marker), but the mock's rule list will hold two different `RS-14`s at T074/T098. **Open question for the tech lead**: renumber one of them.
+4. **Test literals.** `tests/unit/access-diagnostics.test.ts` and `tests/unit/record-store-service-identity.test.ts` (cut-off run) assigned `MOCK-TOKEN-…` strings to `…TOKEN` names, which F-001's secret scan refuses. The values now start `test-only-`, as that scan allows; no assertion changed.
+5. **Parallel-run race.** T003's probe test writes `packages/access-model/__probe/probe.ts` while `tests/security/mock-boundary.test.ts` runs dependency-cruiser over `packages/` and `scripts/`; a file removed mid-scan failed the full run (**Observed**). That test now passes `--exclude "(^|/)(dist|build|generated|__probe)/"` (the config's own exclusions plus `__probe`). `.dependency-cruiser.cjs` is not changed.
+
+**Expected open failures** until T075: the two `changeScopeAndSensitivity` cases in `record-store-service-identity.test.ts`, and through them `tests/integration/records-offline.test.ts`, which reruns the F-005 suite (its file pattern takes in that file).
+
+### Pure rules (T036, T037, T043, T044, T050, T057, T061, T071)
+
+**Failing first** (**Observed**): `access-visibility` 15 failed, `access-decide-action` 98 failed, `access-areas` 7 failed, `access-scope-change` 18 failed. All of them pass after the code was written.
+
+**Build order**: T050/T057 (`canSee`, `linkScopeOf`) were built before T036/T043, because `decideAction`'s AM-04 step calls `canSee`.
+
+**Choices a reviewer should check**:
+1. `decideScopeChange` checks visibility of the current record before the role. A lead not cleared to the old level gets receipt `scope`, the same as for a missing record (AM-04). A lead not cleared to the new level gets receipt `sensitivity` (T061 text), with internal reason `scope_change_refused`.
+2. A record with a parent, or a link, returns `{ allowed: false, reason: "bad_data", field: "scope" }`. This is a third shape next to `Decision`, because bad data is a 400 and not an access refusal. This check comes after the `se_lead` check, so a person without the role learns nothing more about the record.
+
+### More pure rules and small pieces (T038, T047, T060, T062, T063, T070, T072, T073, T079, T086, T115, T116)
+
+**Failing first** (**Observed**):
+- `access-settings-change` 27 failed.
+- `access-impact-preview` 5 failed.
+- `access-logged-read` 7 failed.
+- `access-settings-reader` and `siem-rules/access-repair-rule` did not load (module missing).
+- `environment-profile-repair-group` 1 of 4 failed. The other three passed first, because the 1.0.0 schema already accepted a profile without the property. The "not one of hubGroupIds" case passed first only because the schema then refused every unknown property; it now passes because of the loader's own rule.
+
+All of them pass now.
+
+**Differences from the task text** (numbering continues the round-2 list):
+6. **`decideSettingsChange` takes an eighth, optional argument `repairGroupId`.** The port signature (contracts/access-model-port.md §1) gives the function no way to know which group is the repair group, but AM-16 allows mapping only *that* group. Without the argument, repair mode refuses every mapping (fail closed). The BFF passes `identity.repairAdministratorGroupId` from the profile. **Reviewer note**: confirm, or say where the id should come from. The port document is not changed.
+7. **Repair-mode "grants".** A refused repair change is `self_grant_refused` when its value maps a group the token carries, otherwise `action_not_allowed` (AM-16 names both reasons but not the test between them). A restore is checked against the whole last valid version with `checkSettings`, so a version that maps no group to `hub_administrator` is refused naming `identity.hubGroupRoles` (G3 decision 2).
+8. **AM-09 (b) is judged per role.** Un-hiding a field, or un-fencing a scope the administrator holds, is refused only when the administrator holds a role other than `hub_administrator` (that role alone sees no business record).
+9. **Impact totals: Proposal, reviewer to confirm.** R-12 names the four totals but not how they are counted. A user gains or loses access when a role or a visible (scope, level) cell changes; one user can count in both totals. A record cell counts as becoming visible (or hidden) when a group path that opens it is added (or removed). A path is a role group plus the scope and clearance groups the cell needs. This needs no user list, so production gives the same record totals as simulation. T033's answer key must use the same definition, or T067 will differ.
+10. **`loggedReadOf` rows carry `id`.** The port's row type has `facts` and `openedOpinionFields` only, but the result needs `recordIds`, so each row also has `id`. When nothing is logged the result has no `receipt` (a union type), because no dimension decided anything. When several reasons apply, the entry's single receipt is the first of `sensitivity`, `scope`, `field`. `user` is kept in the signature as the port has it, and is not read.
+11. **`AccessSettingsReader.read(store)`** takes `Pick<UserRecordStore, "listRecords">`. That is the F-005 gateway's store already bound to the signed-in user, so the reader cannot be handed another identity. A key held twice, or a value that is not JSON, makes the settings unusable rather than picking one value.
+12. **T073 schema version, the case that applied:** F-010 has not merged into this branch (**Observed**: `git log --merges`), so the file is edited in place. `schemaVersion` is `enum ["1.0.0", "1.2.0"]`: a 1.0.0 profile stays valid, which is what an additive minor change means; no 1.1.0 is invented. The coordinator reconciles the version at merge. The change request and its approval are DEC-F006-10, approved at G4 (tasks feedback 1 item 4, ADR-001). The simulated profile's repair group is "SIM Hub administrator" (`…8fe5689e23f2`, **Observed** in the generated directory pack). F-004's profile tests pass unchanged (89 tests, **Observed**).
+13. **T115/T116 detail key.** The task text says the repair event's detail holds `repair=restore` / `repair=map-repair-group`. The data model (§2 and §8; convergence feedback 1 rule 2, 2026-12-03), which ranks above tasks.md (A4 rule 1), decided `action=repair_restore` / `action=repair_map_group`, and T022's sender emits that. The rule and its tests follow the data model; the near-miss cases are the task's, moved to the `action=` key. **Reviewer note**: confirm.
+
+### T075, built in part (not ticked)
+
+`RecordStoreConnector.changeScopeAndSensitivity` is built:
+- It posts the bound action with `If-Match`, and is never retried: `guarded` with no eligible category.
+- It refuses a non-team target before any request.
+- It refuses a reply property the contract does not declare.
+
+T010's two fault cases now pass, so the full suite is green. The three reply and target cases were added after the code, during the author self-check. They were **not** observed failing first; that they would fail without the code is **Inferred**. T075 stays open for two reasons: the Document `moveStatus` mapping needs RS-16 (T074), and its test line also needs T068's store part, a route test over seeded users.
+
+### T105
+
+**Observed** in this run:
+- `python3 governance/scripts/check_residency.py`: `RESIDENCY CHECK PASSED: 0 region problem(s), 12 unrecorded location(s)`. The 12 are warnings about processing locations in the integration catalogue; F-006 adds none.
+- `python3 governance/scripts/check_graph_scopes.py`: `GRAPH SCOPE CHECK PASSED: 0 problem(s)`.
+
+No region and no Graph scope is added (D2).
+
+### What is not built in this round, and why
+
+**Blocked on the pack** (G4 note item 5: "Do not merge the base branch or regenerate the pack"):
+- **T024 to T035.** T029 must change `data/synthetic/seeds/sys-001.json`, and T031 (f) runs `npm run generate` and writes `data/synthetic/generated/**`. Both are regenerating the pack, so none of their test lines can pass in this run, and their failing tests are not written either. The coordinator merges the base (F-010, F-007), then the whole of Phase 3 runs on the merged pack.
+- **Tests and routes over seeded users or the answer key:** T039–T042, T045, T046, T048, T049, T051–T056, T058, T059, T064–T069, T074, T076–T078, T080–T085, T087–T099. Their tests run "for every seeded user", use the answer key's rows, or need roles in the records mock (T046, which needs `sys-001`'s new groups). Building the routes without their tests would break "tests first".
+
+**Polish:**
+- T100–T104, T106–T112 and T114 depend on the routes above.
+- **T113** ran: `check_traceability.py --feature 006 --stage implement` exits 1. Twelve requirements have no test yet: BI-016, BRU-003, FS-ACC-06, FS-ACC-07, FS-ACC-08, FS-ACC-11, FS-RPT-04, FS-RPT-05, FS-SOC-05, NFR-PERF-02, NFR-RF-04, NFR-RF-05. All belong to the blocked tasks (T064/T068, T065, T080, T083, T091, T092, T101, T111). The report is in `traceability.md`.
+
+## Build round 3 (2026-12-03, continuation run)
+
+**Reading of G4 note 5 (for the reviewer to confirm).** The note holds back only "T035 and the tasks that need its regenerated pack". T029 to T034 regenerate the pack at **2.3.0**, as T031 (f) says; that is not the 2.4.0 regeneration of T035, so they are built in this round. T035 stays open: the base (F-010, F-007) is not merged into `sdd/F-006` (**Observed**: `git log --merges -1` is `cc39da7`). Waiting on T035, by the tasks' own dependencies: T045 and T046, then T058 (on T046), T059 and T078 (on T058), T088 (on T059) and T089 (on T088).
+
+### Phase 3 built: T024 to T034 (T035 open)
+
+- **T024–T028** (tests) were written in the cut-off run and observed failing first (module not found, or file missing). In this run, T024 passes in full; T025, T026 and T027 pass except the parts held for T035 and T046; T028 passes except its 2.4.0 parts.
+- **T029** `directory.json` gains an `access` block (persona roles, two scope teams, six owning teams, one placement per account, as test configuration A-04). `generate-directory.ts` appends the eight team groups (DIR-GROUP-013..020) and their memberships after the existing ones, so earlier ids do not change. New check DIR-CHK-11: only active hub users hold a team group, and each held scope has exactly one owning team.
+- **T030** `access-settings-seed.ts`: the seven rows are made from the generated groups and appended as `srih_settings` rows 8 to 14. `seed-routing.json` already routes `setting` to SYS-006.
+- **T031** `derive-seeded-hub-users.ts` derives the 44 users and the six aliases from the in-memory directory. `seeded-users.ts` only loads `generated/seeded-hub-users.json` and `seeded-user-aliases.json`. The mock readers change: `persona.ts` uses the loaded users and resolves aliases; `server.ts` issues a token per hub user id and per alias, both clearance forms of `UserAccessChanges`, and changes keyed by hub user id; `access-rules.ts` uses per-scope clearance and `holdsColumnProfile`. Tests changed under (d) and (e). Regenerated at 2.3.0.
+- **T032** `hub-records.ts` minimum cases:
+  - six issues (21–26) whose responsible person is a non-engager;
+  - position version 7, drafted by a seeded approver (`_srih_submittedby_value`);
+  - two hub-wide canary risks (7, 8), sensitive and restricted, phrase `CANARY-N2-RSK-HUB-<S|R>-7F3A`;
+  - 101 retail-facing general issues (1001–1101);
+  - Document 1 and link 14 joining person 1 to it (new pack kind `hub-document`, routed by R10).
+- **T033** `access-answer-key.ts`: the generator's own copy of data-model §2–§4 and §6. It does not import the hub's access package; the T027 test checks this. It writes `answer-key/access-answer-key.json` (3.2 MB) with 12 scripted events and their entries and 11 refusal cases. The four CON-08 plants are re-pointed to seeded users in `plants.json`.
+- **T034** `reconcile-user-sets.ts`. `staff-accounts.ts` now takes its users from the seed. The directory is built before the plants, because the CON-12 plant names a staff account. The generator stops on any stray user or scope. `f008-pack.test.ts` reads the reconciled accounts.
+
+### Decisions and differences in this round (for the reviewer)
+
+4. **Contract files of other features changed (needs a person's decision: a G3 change request, or a reject).** The tasks require that seeds name hub user ids (T031) and that the records seed holds a Document (T032). Three approved schemas forbade both, and no task named them:
+   - `specs/005-record-store-connector-and/contracts/records-seed.schema.json`: `responsiblePersonId` and `permittedViewers` take a hub user id (the identity seed's object id pattern) in place of `SEED-USER-nnn`, and `srih_documents` is added to the entity sets.
+   - `specs/048-local-data-pack-at/contracts/local-pack.schema.json`: `seededUserId` is the same object id pattern, and kind `hub-document` is added.
+   - `specs/048-local-data-pack-at/contracts/plants.schema.json`: a CON-08 plant names hub user ids, and every other plant keeps the two personas.
+
+   Without these changes, F-005's `records-seed-forms` test and F-048's `local-pack` test fail. Each change is the smallest that fits the approved task text.
+5. **Access answer key file.** It is a separate file, `answer-key/access-answer-key.json`, of the schema's shape. It is not an `accessExpectations` field inside `answer-key.json`, because that file is an array that F-003, F-005 and F-008 tests read.
+6. **Records-seed viewers are unchanged** (still the pack's mock personas). `recordsConnectorTests` uses the scope and clearance step only. Both move to the role-aware rule with T046, so `records-mock-access-decision.test.ts` (T027) stays red until T046, as its test line says.
+7. **F-005 and F-004 tests adjusted on purpose, each keeping a grant and a refusal:**
+   - `record-validation-reference.test.ts` (T-DM-13): the seven FS 5.4 settings are checked apart from the seven access rows.
+   - `directory-labels.test.ts`: the eight team groups are named "SIM team …" or "SIM owning team …", and the persona groups are checked as before.
+   - The T026 tests gained `$select`, which the mock requires.
+8. **Simulation cast reconcile (Proposal).**
+   - A client person `sim.<key><NN>@…` is the NN-th seeded user, by hub user id, holding its role. The roles map as: engager → engager; approver and pam-approver → approver; support-administrator → support_admin; retail-probe-user → persona `retail-side-probe-user`.
+   - An official `official.NNN@…` needs the NNN-th Gov-Sim mailbox account.
+   - Scope labels: `network`, `retail-facing` and `engagement` (→ network) are team scopes; `policy`, `general` and `restricted` → `hub-wide`.
+9. **Import cycle fixed:** `SeededHubUserEntry` is declared in `seeded-users.ts`, the loader that reads the file, so dependency-cruiser reports no cycle.
+10. **Identity seed review pending.** The regeneration added generation GEN-005 to `directory/generation-log.json`. Until a person writes `governance/approvals/004-sign-in-with-entra/directory-review-GEN-005.yaml` (human-owned), these tests fail by design: F-004's TS-MOCK-06, F-043's two local-start tests, F-005's T-SEED-04 and T-OFF-01 (which runs T-SEED-04), and the loader part of T028.
+11. **`npm run type-check`** reports one error, in `tests/unit/records-mock-access-decision.test.ts` (T027): it imports `canSeeRecord`, which T046 adds. T031's "type-check exits 0" is therefore met except for that fail-first file.
+
+### T031 search (g)
+
+- `grep -rln "SEED-USER-00" apps/ services/ connectors/ packages/ mocks/ scripts/ data/synthetic/*.ts` gives:
+  - `mocks/record-store/server.ts` and `mocks/shared/persona.ts`: comments only (alias resolution);
+  - `scripts/start-local.ts`: unchanged, works through the alias;
+  - `data/synthetic/seeded-user-aliases.ts`: the profiles;
+  - `data/synthetic/seeded-users.ts`: a comment.
+- `grep -rln "SEED-USER-00" tests | wc -l` gives 41. These are the 37 of the task, the T024–T027 test files, and `records-samples.ts`, which now resolves the alias.
+- `grep -rn "personaId" mocks/ | grep -i "seeded\|findSeededUser"`: every lookup of a seeded user goes through `findSeededUser` or `resolveSeededUserId`. These are `server.ts` 219, 245, 248 and 315; `run-manager.ts` 116 and 184; and `persona.ts` 100–102 and 139.
+- `grep -rln "hasOpinionColumnProfile"` outside `generated/` gives no file.
+
+### Checks after T034 (Observed, this run)
+
+- `npm test`: 3262 passed, 25 failed. The failures are:
+  - the 7 that failed before this run (bicep templates and the F-043 proxy log);
+  - the identity-seed review (item 10);
+  - T-GEN-04 2.4.0 (T035);
+  - the T-ACC-04 file (T046);
+  - F-004's "profile lists every hub group" (T045, which lists the eight groups in the profile).
+- `npm run generate`: exit 0, `srih-local-pack 2.3.0`.
+
+## Build round 4 (2026-12-03, continuation run after a context cut)
+
+### Ticked in this round
+
+T039, T040, T041, T048, T051, T052, T053, T054 and T065. Each test line passes in full (**Observed**).
+
+### Built, but not ticked (with the reason)
+
+| Task | What is built | Why it stays open |
+|---|---|---|
+| T042 | Injection and token tests; every part passes but one | The directory-call counter part needs T045 (identity mock counter), which waits on T035. |
+| T049 | `GET /api/v1/me/access`, request validation (no body where none is taken; the settings routes read at most 4,000 characters and refuse any undeclared property) | Its test line includes T042, which waits on T045. |
+| T059 | The second check and masking on read, list, search, changes and export (`access.mismatch` diagnostic) | Its test line needs T055, which needs T058 and T078 (T046 chain). |
+| T066 | `tests/security/access-fail-closed-and-repair.test.ts`. T-FC-01 (missing, invalid, incomplete, no administrator: every business user refused), T-FC-03 map-repair-group and T-FC-04 (five repair-mode refusals) pass | **Restore fails.** See "AM-16 restore: source gap" below. |
+| T067 | `tests/integration/access-impact-route.test.ts`. Four totals only, no id, 403 for a non-administrator, 400 outside the contract, 503 with no totals when `countRecords` times out (slow) or is throttled past the budget, and the route stops at the first failed count (the mock sees one count call). These pass. | "The four totals equal the answer key's": the answer key holds no impact totals until T035's regenerated pack. The test compares the user totals with the pure preview over the seeded users instead. |
+| T076 | `services/bff/src/api/access-settings-routes.ts` (GET, PUT normal and repair, impact), wired into `server.ts` (methods GET, PUT and POST) | Its test line is T065, T066 and T067; T066's restore and T067's answer-key part are open. |
+| T082 | `tests/security/access-log-unavailable.test.ts`. Restricted and ring-fenced sensitive reads, an export and a change get `log_unavailable` with nothing returned, changed or held. 50 general reads are held, the 51st fails closed (`queue_full`), and the 50 are written once each with `lateWrite=true`. A change writes `allowed` before the store call and `failed` after a store failure. All pass. | The task also names a settings change and a scope change with the log down. The settings change in normal mode is refused before saving by the route code (`log_unavailable`), but no test of it runs with the log forced down yet. The scope change waits on T068. |
+| T087 | `AccessLog.hold`: at most 50 entries, written on the next successful write with `lateWrite=true`, `queue_full` diagnostic (`tests/unit/access-log-hold.test.ts`, observed failing first). The repair route holds its entry when the log is down and replies `logEntry: held-for-late-write`. | `query` (by record or period, gap detection), RS-15's reviewer list in the mock and CON-08's entry list are not built. Its test line needs T083's gap part (T089 routes). |
+| T088 | Logging steps in `AccessControlledRecords`, in port §3 order. A read is logged after masking by `loggedReadOf`, and the entry is written before the reply. A general read is held (AM-14). Export is always logged. A change is logged before the store call, with a `failed` entry after a store failure. `adminRole=` is set for the administrator and support roles, on refusals too. The event follows the entry, and a failed send is the `event_send_failed` diagnostic. | Its test line is T080, T082 and T085, and T080 and T085 are not written. **Search hits are not logged yet**: one search covers several tables, while the logging step takes one. |
+
+### Not built in this round
+
+- **T064, T068, T074, T075, T077.** The bound action's allowed path needs roles in the records mock (T046, T035 chain).
+- **T069, T078.** These need T058.
+- **T080, T081, T083, T084, T085, T089.** These are the access-log query and routes, the export, and the event and receipt suites, and are larger than this run could finish.
+- **T090–T098.** These are the background service, the one-decision test, the ring-fencing pack, the mock description and the identifiers.
+- **T099–T104, T106–T112, T114.** These are polish. T113 ran (see Checks).
+
+**The run stopped here on its budget (A1), not on a blocker.** Every remaining task above is buildable except the T035/T046 chain.
+
+### AM-16 restore: source gap (Needs input)
+
+The contract says "restoring the last saved valid version of the settings" (changeAccessSetting; research R-05: "the change history of the row is the durable backstop"). F-005's change history entry is `{action, by, at}` (`ChangeHistoryEntry`, F-005 contract). It holds no old or new values, so the BFF cannot find the last valid version. `decideSettingsChange` already takes `lastValidVersions` and refuses a version with no administrator mapping (G3 decision 2; T060 passes). The route passes `undefined`, so every restore is refused 403.
+
+**Options for a person:**
+- (a) F-005 adds values to the change history. This changes F-005's contract.
+- (b) The BFF keeps the last valid settings it read, in memory or in a hub table. This is a new store, so it needs an ADR.
+- (c) The restore takes a version id from the platform's audit. This is sandbox only.
+
+No option is chosen here.
+
+### Other decisions and differences in this round (for the reviewer)
+
+1. **RS-14 id clash.** F-008's merged mock uses RS-14 for table privileges, and F-006's overlay contract uses RS-14 for the bound action. Nothing was renamed. A person decides which id moves.
+2. **Door value.** Entries and events say `backend-for-frontend`, as F-006's contract and data model say. F-008's door registry uses `bff`. This is not reconciled; T096 is open.
+3. **Connector default contract (outside the task files).** `RecordStoreConnector` now defaults to `loadAccessContracts()` (F-005's slice plus the overlay). Before this change, a connector made with defaults refused `appendAccessLogEntry` as `bad_data`. F-005's suites still pass (**Observed**, full run).
+4. **F-004 auth decision.** The `group_claim_missing` and `no_hub_group` refusals now return the verified `objectId`. The server then logs the refusal with the service identity (AM-13). The 403 reply and F-004's log line are unchanged, and F-004's suites pass.
+5. **Problem kinds added**: `conflict` (409) and `incomplete_settings` (422, with `field`), as in the contract's Problem enum. `sendProblem` takes an optional `field`.
+6. **Hashes.** `oldValueHash` and `newValueHash` are the SHA-256 of the value's JSON text (`JSON.stringify` of the parsed value). **Assumption**: the contract does not say which text is hashed.
+7. **Repair detail.** The log entry's detail holds `repair=map-repair-group` or `repair=restore`; the contract's detail pattern allows the `repair` key. The event's detail holds `action=repair_map_group` or `action=repair_restore`, as decided in build round 2 item 13.
+8. **A refused read of the settings** is logged with action `read` and table `srih_setting`, and a refused change with action `settings-change`. An incomplete change (422) is not logged as a refusal. **Proposal**: the reviewer confirms that a 422 is a validation reply, not a refusal.
+9. **No start wiring.** `services/bff/src/start-backend.ts` does not pass `access` services yet: there is no on-behalf-of token source for the store (`storeTokenFor` is injected). A started backend therefore answers 503 on every F-006 route (fail closed). **Proposal**: wire it in the task that adds the on-behalf-of exchange. Only the tests wire the services (`tests/support/access-backend.ts`).
+10. **Rate limit in the route suites.** `tests/support/access-backend.ts` raises the profile's limit for those suites, because they send every seeded user through each route from one address. F-004's own tests still prove the limit.
+11. **Canaries.** Of the 40 pack canaries in the T052 sweep, 19 sit in INT items of the records seed and 21 in SRC items of other systems' seeds. The sweep reads the 19 through every route as every user.
+12. **Fail-first evidence.** Most tests were observed failing first: route 404, missing module, `hold` not a function, or `log_unavailable` expected but not given. Where the code came first (T066's repair parts), a mutation check was used: `mayRepair` was made to return `false`, T-FC-03 failed, and the change was reverted (**Observed**). One case was added during the author self-check, after the code: T067's "outside simulated mode, the user totals are null". It was **not** observed failing first; that it would fail without the code is **Inferred**.
+
+### Checks after this round (Observed, this run)
+
+- `npm test`: 3353 tests, 3324 passed, 20 failed, 9 skipped. The failures, all known or blocked:
+  - T-ACC-04 ×10 (T046);
+  - T-GEN-04 ×2 (T035);
+  - GEN-005 review ×4 (TS-MOCK-06, F-043 local start ×2, T-SEED-04);
+  - T-OFF-01, which replays the F-005 suite, so the T-ACC-04 failure shows here too;
+  - F-004's "profile lists every hub group" (T045);
+  - T042's directory counter (T045);
+  - T066 restore (source gap).
+- `npm run lint`: passed.
+- `npm run type-check`: one error, the T027 fail-first import of `canSeeRecord` (T046).
+- `check_residency.py`: PASSED, with 0 region problems and 12 unrecorded locations (warnings, none added by F-006).
+- `check_graph_scopes.py`: PASSED, with 0 problems.
+- `check_traceability.py --feature 006 --stage implement`: FAILED, with 11 requirements without tests: BI-016, BRU-003, FS-ACC-06, FS-ACC-07, FS-ACC-08, FS-RPT-04, FS-RPT-05, FS-SOC-05, NFR-PERF-02, NFR-RF-04 and NFR-RF-05. FS-ACC-11 is now covered by T065. Each of the 11 belongs to an open task: T064/T068, T080, T083, T091, T092, T101 or T111. The report is regenerated in `traceability.md`.
+- `npm run build` (`validate-foundation.ts`): passed, "all placeholders build-accepted".
+- Security scan: `package.json` has no scan command (**Observed**), so none was run. T106 (scan and threat-model mapping) is open.
+
+## Build round 5 (2026-12-03, continuation run)
+
+**Gate** (**Observed**): `check_gate.py --feature 006 --gate G4` exit 1, G3 **STALE** only for `data-model.md`, `plan.md`, `threat-model.md`, `contracts/access-bff.openapi.yaml`, `contracts/access-model-port.md` and `contracts/record-store-access.openapi.yaml`, the same six as round 4. Carried on under AGENTS.md "Stale approvals during implement and converge". The base (F-010, F-007) is still **not** merged (**Observed**: `git log --merges -3`, latest `cc39da7`), so T035 and its chain stay open (G4 note 5).
+
+**Baseline at the start** (**Observed**, full suite): 3354 tests, 20 failed, the same 20 as round 4's end.
+
+### Ticked in this round
+
+T090, T091, T092, T094, T095, T096, T097, T099, T101, T103, T109, T110. Each test line passes (**Observed**), except T110, whose test is the product owner's reading at G5 (the draft exists).
+
+### Fail-first evidence
+
+| Task | Seen failing first (**Observed**) |
+|---|---|
+| T094 | 2 of 9 failed: `EVENT_ONLY_DOORS` undefined (no `background-service`), and the pack check, which then read stakeholder link roles (D2) as security roles; the test was narrowed to F-008's staff `persona` values (a test defect, not product) |
+| T090 | Suite did not load: `adapters/access-decision-source` missing |
+| T092 | Suite did not load: `ring-fencing-surfaces` missing |
+| T099 | Its two fixture cases (a key dropping `own_draft`, test texts dropping `hidden_field`) report exactly that reason; the real-key cases pass. No product code was needed: the 11 reasons already had cases and tests |
+| T091 | Written after T095's adapter. It failed first only because it compared receipts the BFF surface does not return (test defect, fixed to compare decisions). That it would fail without T095 is **Inferred** (the module would be missing) |
+| T101 | Not a pass/fail test (no approved budget). It failed once because the seed file holds each settings row twice and the reader treats a duplicated key as unusable; the helper now keeps each row once |
+
+### What was built
+
+- **T094/T096** `background-service` is a `DoorId` (`data/synthetic/simulation-cast.ts`) and is listed in `EVENT_ONLY_DOORS` of `mocks/ring-fence-probe/door-registry.ts`, **not** in `DOORS`: the probe attacks only the seven doors a retail identity could reach. F-043's probe tests pass unchanged (**Observed**: `probe.test.ts`, `probe-result-rule.test.ts`, `simulation-cast.test.ts`).
+- **T095** `AccessDecisionSource` port and adapter. The adapter reads the settings with the BFF's own `createAccessSettingsReader` (R-02, "the same settings read") and decides `edit` on the configuration class (A-09) with `accessOf` and `decideAction`. A refusal is logged through the BFF's `logRefusal`, which now takes an optional `door` (default `backend-for-frontend`). `TriggerPolicy` and `HeldAsideActions` ask it for persons; `scenario-engine` and `test-runner` keep F-012's simulation rule. `VerifiedCaller` gains an optional `groups`. All 18 F-012 background test files pass with no change to them (**Observed**, 77 tests): the harness now passes the decision source and gives each person token the groups of a seeded holder of its role.
+- **T092/T097** `tests/security/ring-fencing-surfaces.ts` (16 surfaces, each with its role rule and test; the rule for later surfaces) and the pack test. End early: F-008's route, an active elevation, each of the nine roles held by a seeded user who is not the requester gets 404 and one `access.denied`; the requester gets 200 (**Observed**).
+- **T099**, **T100** (built, not ticked), **T101**, **T103**, **T109** (`docs/runbook-f006.md`), **T110** (`docs/release-notes/F-006.md`), **T104** (sequence 6 corrected and test names added; not ticked).
+
+### Differences from the task text (numbering continues round 4's)
+
+13. **T090's files.** The task names `tests/unit/background-manual-trigger.test.ts` and `tests/integration/background-held-aside.test.ts`. The first does not exist (F-012's is `tests/integration/background-manual-trigger.test.ts`); F-012's role parts live in `background-trigger-rule.test.ts` and `held-aside-actions.test.ts`. They were switched through `tests/support/background-harness.ts`, which builds every caller, so none of those files changed. `createTestRoleCheck` was already used only by `tests/unit/stand-ins.test.ts` (R-15), which tests the stand-in itself and is kept.
+14. **Files outside T095's list**: `services/background/src/domain/ports/caller-verifier.ts` (`groups`), `services/bff/src/access/refusal-log.ts` (`door`), `tests/stand-ins/mock-token-caller-verifier.ts` (groups on a token), `tests/support/background-harness.ts`, `scripts/start-background-simulated.ts` (the decision source and the administrator's groups; otherwise its printed administrator token would be refused), and the new helper `tests/support/seeded-access-settings.ts`.
+15. **No decision source means refusal.** `startBackgroundService` without `access` refuses every person a job action (fail closed). **Reviewer note**: a client environment must pass a source whose store reads as the caller; that wiring waits with the on-behalf-of exchange (round 4 item 9).
+16. **T091 scope.** The background service is asked one question (`edit` on configuration for a job action). The test compares the two decisions on the 44 answer-key `job-action`/`edit` cases and both against the key; other actions have no background counterpart.
+17. **T100 config file.** The offline run needs its own include list, so `vitest.access-offline.config.ts` (repository root, beside F-005's `vitest.offline.config.ts`) and the fixture `tests/fixtures/offline/outbound-call.fixture.ts` were added; neither is in T100's file list. The fixture uses 192.0.2.1 (RFC 5737, a documentation address).
+18. **T092's surface list** names two tests not built yet (T068, T084), marked "not yet built" in the list.
+19. **T111's search** finds `ust_support_admin` in two test files, both refusal fixtures (`generator-access-reconcile.test.ts:70-72`, `access-role-identifiers-usage.test.ts:102-109`); product folders hold none. The test line says the search finds nothing, so T111 is not ticked. **Reviewer note**: accept the fixtures, or say how the refusal should be tested without the name.
+
+20. **F-012's port inventory changed on purpose.** `tests/integration/nothing-leaves.test.ts` lists the background service's port files exactly; T095 adds the planned `access-decision-source.ts` (port §6), so the list now holds eleven. The scan that no background file makes an outbound call is unchanged and covers the new adapter (it passes, **Observed**).
+
+### Checks after this round (Observed, this run)
+
+- `npm test` (full, JUnit report): 3383 tests, 22 failed. After the `nothing-leaves` inventory fix (re-run, passes), 21 remain: the 20 of the round-4 baseline (T-ACC-04 ×10, T-GEN-04 ×2, GEN-005 review ×4, T-OFF-01 of F-005, F-004's "profile lists every hub group" (T045), T042's directory counter (T045), T066 restore) and T100's grant part, which fails only because those tests fail.
+- `npm run build`: passed ("all placeholders build-accepted").
+- `npm run lint`: passed.
+- `npm run type-check`: the one known fail-first error (`canSeeRecord`, T027/T046).
+- `check_residency.py`: PASSED (0 region problems, 12 unrecorded-location warnings, none added by F-006). `check_graph_scopes.py`: PASSED.
+- `check_traceability.py --feature 006 --stage implement`: FAILED, six requirements without a test (T113 above).
+- Security scan: no scan command in `package.json` (`not run`).
+- `tasks.md`: only `[ ]` → `[X]`/`[x]` changes (**Observed**, `git diff --word-diff=porcelain`).
+
+### Not ticked, with the reason
+
+| Task | State | Why |
+|---|---|---|
+| T035 and its chain (T042, T045, T046, T049, T055, T056, T058, T059, T064, T066's restore, T067, T068, T069, T074 to T078, T087, T088, T093, T098) | As round 4 | Base not merged (G4 note 5); the records mock carries no roles until T046. T066's restore also needs a person's decision (round 4, "AM-16 restore: source gap") |
+| T080, T081, T083, T084, T085, T089 | Not built | Reading the log needs RS-15's reviewer-only list in the records mock, which needs the mock to know the reviewer's role (T046). Every log-route, export and "who saw what" test reads through it |
+| T082 | As round 4 | Its scope-change case waits on T068 |
+| T100 | Built | The fixture part passes; the grant part fails only on the known blocked tests (T-ACC-04 ×10, T-GEN-04 ×2, T-FC-03 restore, T042 counter). No F-006 suite tried to leave the computer (**Observed**) |
+| T102 | Not built | Its four hops include the CON-08 call and the event of a route that writes through the store; the routes that would show it end to end (T077, T089) are not built |
+| T104 | Partly | Sequences 3 and 5 have no test yet; the connector and mock `SPEC.md` deltas (D11, D15) are for RS-14, RS-16, RS-17 and the reviewer list, which are not built. ADR statuses still read "proposed": accepting them is the architect's, not changed here |
+| T106, T107, T108, T111 | Written below | Each row is filled; rows whose test is not built are marked so, so the test lines ("every row names a passing test or is sandbox") are not met yet |
+| T112 | Not run in full | Needs T078's `check:access-platform` and the 2.4.0 pack |
+| T113 | Run | `TRACEABILITY FAILED`: six requirements without a test (below) |
+| T114 | Updated | The section below covers what is built; it is completed when the rest is |
+
+### T106 threat-model checks (D04)
+
+**Security scan**: `package.json` has no scan command (**Observed**), so none was run (`not run`).
+
+| Threat | Test | Result this round |
+|---|---|---|
+| S-01, L-08 | T-INJ-01 `tests/security/access-injection.test.ts` | Pass (**Observed**; its T045 counter case fails, blocked) |
+| S-02, S-03 | T-TOK-01/02 `access-injection.test.ts` | Pass |
+| S-04 | T-ACT-03 `access-privileged-roles.test.ts` | Pass |
+| S-05 | T-FC-01 `access-fail-closed-and-repair.test.ts` | Pass |
+| S-06, S-33, S-34, S-07, S-08 | T-SET-03 to T-SET-08 `access-settings-routes.test.ts`; T-FC-04 | Pass; S-07's store side is sandbox |
+| S-09, S-30 | T-VIS-01/03 `access-visibility-routes.test.ts`, T-CAN-01/02 `access-canary-sweep.test.ts`, T-CNT-01 `access-counts.test.ts` | Pass |
+| S-10 | T-MASK-01/03 `access-hidden-fields.test.ts`, T-CNT-01 | Pass |
+| S-11 | T-ACT-04/05 `access-privileged-roles.test.ts` | Pass |
+| S-12, S-13, S-35 | T-SCH-01 to T-SCH-06 | Unit part passes (`access-scope-change.test.ts`); route and store parts **not built** (T064, T068) |
+| S-14, S-29 | T-LOG-07, T-LOG-12, T-LOG-13 `access-log-unavailable.test.ts` | Pass |
+| S-15, S-16, S-17, S-26 | T-LOG-05, T-LOG-06, T-LOG-11 `records-mock-access-log.test.ts`, `record-store-service-identity.test.ts` | Pass; real privileges are sandbox |
+| S-18, L-02, L-04 | T-LOG-04 | **Not built** (T080) |
+| S-19, L-03 | T-RCP-01, T-LOG-09 | **Not built** (T083, T085) |
+| S-20, S-31 | T-RCP-02, T-RCP-03 | T-RCP-03 passes (`access-log-writer.test.ts`); T-RCP-02 **not built** (T085) |
+| S-21, S-36 | T-EVT-02 `access-security-events.test.ts` | Pass |
+| S-22, L-06 | T-EVT-01 | **Not built** (T085) |
+| S-23 | T-BG-01 `background-access-decision.test.ts` | Pass (this round) |
+| S-24 | T-KEY-01 `answer-key-not-loaded.test.ts` | Pass |
+| S-25 | F-004's tests | Pass |
+| S-27, L-05, L-09 | T-IMP-01/02 `access-impact-route.test.ts` | Pass, except the answer-key totals (T067, T035) |
+| S-28, L-07 | T-EXP-01 to 03 | **Not built** (T084) |
+| S-32 | T-FC-03, T-FC-04, T115 | Map and refusals pass; restore **fails** (source gap); T115 passes |
+| L-01 | T-LOG-02 | Unit part passes (`access-logged-read.test.ts`); route part **not built** (T080) |
+| Timing (CHK036), real store privileges | — | Not provable in simulation (sandbox) |
+
+### T107 hand-off: what a person must run in sandbox mode
+
+| Item | Owner | Evidence it produces |
+|---|---|---|
+| The F-006 access suites with `mode=sandbox` against the UST tenant's store | Tech lead | Test report labelled sandbox |
+| `npm run check:access-platform -- --mode sandbox` (SC-019 stays "not run" until then; the script is T078, not yet built) | Security lead | Named differences in owning teams, column profiles and record owners |
+| The certification items of `S/connector-impact.md` §5 | Tech lead | Certification checklist |
+| [Confirm] the bound action shape against the vendor documentation (DEC-F006-04) | Architect | Note in ADR-003 |
+| The service identity's rights as a Dataverse application user: create-only on the log, count-only, refused all else (DEC-F006-20) | Security lead | T-LOG-11 run in sandbox |
+| Column security through the Web API (FS O15) | Compliance owner | T-MASK-01 run in sandbox |
+| **Record owner = owning team** on the real store (FR-009): each record's owning team is the one its scope and level name; `--mode sandbox` reports any mismatch | Security lead | Platform match report |
+
+### T108 NFR verification (D05)
+
+| NFR | Result this round |
+|---|---|
+| NFR-001, NFR-INT-09 | **Observed** early warning: T-OFF-01 for F-006 (`access-offline.test.ts`) shows no outbound call; the run fails only on the known blocked tests |
+| NFR-002 | **Observed**: T-REF-01 passes (11 reasons, each with a case and a test) |
+| NFR-SEC-A03 | **Observed** early warning: T-ACT-02 passes (`access-role-matrix.test.ts`); sandbox not run |
+| NFR-SEC-A12 | **Observed**: T-INJ-01 and T-ROLE-03 pass |
+| NFR-SEC-L01, NFR-SEC-L04 | T-LOG-05 passes (**Observed**); T-LOG-01 not built (T080); store time is sandbox, not run |
+| NFR-DAT-02 | **Observed** early warning: T-LOG-06 passes in the mock; real privileges sandbox, not run |
+| NFR-RF-01 | **Observed**: T-RFP-01 passes (this round) |
+| NFR-PRV-04 | **Observed** early warning: T-MASK-01 passes; T-LOG-02 unit part passes, route part not built; column security sandbox, not run |
+| NFR-INT-11 | Not run (sandbox, by a person) |
+| P-ACC-01 | **Observed** early warning: median 0.89 ms, p95 1.00 ms over 200 requests (in-memory store), `.sim-output/performance/p-acc-01.json` |
+
+### T111 items left to others
+
+| Item | Carrier |
+|---|---|
+| AI context rules FS-ACC-06; NFR-AI-11, NFR-AI-12 not triggered (no AI runs) | F-019 |
+| Document rules FS-ACC-07 and the file move | F-007 |
+| Joiners and leavers FS-ACC-09 | F-009 |
+| Privileged access NFR-SEC-A05 | F-008 |
+| Recertification NFR-SEC-A08 | P-03 |
+| Log retention NFR-DAT-01, NFR-DAT-03 | A-07, compliance owner |
+| Dataverse capacity NFR-LIC-02 | Cost model |
+| Reports FS-RPT-04 | F-027 |
+| Feed and notifications FS-SOC-05 | F-035, F-032 |
+| Drafts BRU-03 | P-02 |
+| Release re-run NFR-RF-04 | F-036 |
+| **Open item for the next replanning** (tasks feedback 2 item 6, N1): the owner rule for `hub-wide` and `network-and-retail-facing` records | Next replanning |
+
+- NFR-INT-06: `git diff --stat main -- apps/` prints nothing (**Observed**): no change to the web app, no direct call added.
+- SC-016's F-008 clause (no new work): F-008 uses the F-006 identifiers (`services/bff/src/api/elevation-routes.ts:16-17`, `data/synthetic/pack-additions-types.ts:6`, `mocks/sys-011-security-monitoring/rules/admin-restricted-read.ts:6`; **Observed**).
+- `grep -rl ust_support_admin services packages mocks data connectors apps tests`: two test files, both refusal fixtures (difference 19).
+
+### T113 traceability (Observed)
+
+`check_traceability.py --feature 006 --stage implement` exit 1. Six requirements without a test (11 in round 4): BRU-003 and FS-ACC-06 (carried by others, T111), FS-ACC-07 (T064, T068), FS-ACC-08 and FS-RPT-05 (T080), NFR-RF-05 (T083). The report is regenerated in `traceability.md`.
+
+## Build round 6 (2026-12-03, continuation run)
+
+**Gate** (**Observed**): `check_gate.py --feature 006 --gate G4` exit 1, G3 **STALE** for the same six plan documents as rounds 4 and 5 (`data-model.md`, `plan.md`, `threat-model.md`, `contracts/access-bff.openapi.yaml`, `contracts/access-model-port.md`, `contracts/record-store-access.openapi.yaml`). Carried on under AGENTS.md "Stale approvals during implement and converge" and G4 note 3. **Base still not merged** (**Observed**: `git log --merges -1` is `cc39da7`; `data/synthetic/config/pack.json` reads `packVersion` 2.3.0). Under G4 note 5, T035 and its chain stay open and the run does not stop for it.
+
+### What was checked this round
+
+Every open task was read against its "depends on" list and what the records mock can do today (**Observed**: `mocks/shared/persona.ts` gives a seeded user no `groupIds`; `listAccessLogEntries` in `mocks/record-store/operations.ts` refuses everyone because no user carries a role). The finding of round 5 holds: every open task but T081 needs the records mock to know a user's roles (T046, which depends on T035), the regenerated 2.4.0 pack (T035), or a person's decision (T066 restore, "AM-16 restore: source gap"). T081 was the one task whose parts mostly do not need roles, because the store refuses its operations to every user whatever their role.
+
+### T081, built, not ticked
+
+`tests/security/access-log-integrity.test.ts`, 59 cases. **Observed**: 58 pass, 1 fails.
+
+- Pass: for each of the nine roles (its seeded holder with the lowest id, from `access-answer-key.json`) and the service identity, update and delete of an entry through the store are 403 and the entry is unchanged; through the backend-for-frontend, PATCH, PUT and DELETE on `/api/v1/access-log/entries/{id}` are 404 and the entry is unchanged; a create sending `createdon` or `createdby` is 400 and nothing is kept, and a create without them gets both from the store; the service identity creates an entry and counts records (200), and is refused reading the log and list, read, update, delete and link on all 23 tables the F-005 contract declares, with no row count changed; for each role, a user token is refused `createAccessLogEntry` and the count query (403) and no entry is written.
+- **Fails**: "the bound scope action is 403 for the service identity on every table". The mock answers 404 because it does not serve the bound action yet (RS-14, T074, which waits on T064 and the T046/T035 chain). The case was kept apart from the 23 table cases so only this part shows red.
+- **Fail-first** (**Observed**, mutation check): the code under test was built in T011/T019, before this suite. `accessLogChangeRefusal` in `mocks/record-store/record-rules.ts` was changed to answer 204; 11 cases failed (the nine roles, the service identity, plus the bound action case); the change was reverted.
+
+### Differences from the task text (numbering continues round 5's)
+
+21. **T081 "through the BFF".** The BFF contract declares no change or delete of an access log entry, so the backend has no such route: the test expects 404 and an unchanged entry, not 403. The 403 refusal is the store's (RS-15), proved in the same suite. **Proposal**: the reviewer confirms that "no route" is the intended refusal at the backend.
+
+### Not ticked, with the reason
+
+As round 5's table, plus T081 above. No other task moved: each still needs T035 (base merge by the coordinator), T046 (roles in the records mock, after T035), or the AM-16 restore decision.
+
+### Checks after this round (Observed, this run)
+
+- `npm test` (full): 3442 tests, 3411 passed, 22 failed, 9 skipped. The 22 are round 5's 21 (T-ACC-04 ×10, T-GEN-04 ×2, GEN-005 review ×4 (TS-MOCK-06, F-043 local start ×2, T-SEED-04), F-005's T-OFF-01, F-004's "profile lists every hub group" (T045), T042's directory counter (T045), T066 restore, and T100's grant part), plus T081's bound action case (T074). No new failure outside these.
+- `npm run build`: passed ("all placeholders build-accepted").
+- `npm run lint`: passed.
+- `npm run type-check`: the one known fail-first error (`canSeeRecord`, T027/T046).
+- `check_residency.py`: PASSED (0 region problems, 12 unrecorded-location warnings, none added by F-006). `check_graph_scopes.py`: PASSED.
+- `check_traceability.py --feature 006 --stage implement`: FAILED, the same six requirements without a test as round 5 (BRU-003, FS-ACC-06, FS-ACC-07, FS-ACC-08, FS-RPT-05, NFR-RF-05); `traceability.md` regenerated.
+- Security scan: `package.json` has no scan command (`not run`).
+- `tasks.md`: unchanged this round (no task's test line passes in full).
+
+### What a person must do for the build to move
+
+1. **Coordinator**: merge F-010 then F-007 into `sdd/F-006` (G4 note 5). That unblocks T035, then T045/T046 and everything that needs roles in the records mock (T042, T049, T055 to T059, T064, T067 to T069, T074 to T078, T080 to T089, T093, T098, and the last case of T081).
+2. **Product owner / architect**: choose an option for the AM-16 restore source gap (round 4), which T066 and T076 need.
+3. **Reviewer**: decide on round 5 item 19 (`ust_support_admin` in two refusal fixtures, T111) and round 6 item 21 (404 at the backend for a log change).
+
+## Plan documents updated
+
+Every one of these was named by its task, except the three schemas of "Decisions and differences in this round" item 4, which are listed here for a person to accept or reject:
+- `specs/006-access-model/test-strategy.md` (T103: T-FC-03 case (c), G3 decision 2) and `specs/006-access-model/threat-model.md` (T103: §5 queue-loss row accepted at G3, decision 3). `plan.md`'s P6 row already reads PASS under constitution 1.2.0 and matches what was built, so it was not changed. These two files are re-approved at G5.
+- `specs/005-record-store-connector-and/contracts/records-seed.schema.json`, `specs/048-local-data-pack-at/contracts/local-pack.schema.json` and `specs/048-local-data-pack-at/contracts/plants.schema.json` (build round 3; not named by a task).
+- `specs/004-sign-in-with-entra/contracts/environment-profile.schema.json` (T073, F-004's contract, additive).
+- `specs/008-audit-labels-security-monitoring/contracts/security-monitoring-mock.openapi.yaml` and `pack-additions.schema.json` (T116: `access_repair` added to the rule enums, additive to F-008's merged contracts).
+- `specs/006-access-model/traceability.md` (T113's report, regenerated by the script).
+
+No plan document of F-006 itself was changed (build round 4 included). Build round 4 changed no contract file.
+
+## How to read this change (this build round; T114 writes the full version)
+
+Read the pure package first, in this order. Each file is small, imports only the ones before it, and has a header naming its rule ids:
+1. `packages/access-model/vocabulary.ts`: roles, actions, scopes, levels, receipts and refusal reasons.
+2. `settings.ts`: the seven setting rows and `checkSettings`, which fails closed.
+3. `user-access.ts`: `accessOf`, a user's roles, scopes and clearances from token groups and settings.
+4. `role-rights.ts`: the data-model §3 table as data; no rule is a branch.
+5. `visibility.ts`: `canSee` and `linkScopeOf`.
+6. `decide-action.ts`: `decideAction`, in the fixed order no role → visibility → own draft → table.
+7. `areas.ts`: `areasFor`.
+8. `scope-change.ts`, `settings-change.ts`, `impact-preview.ts`, `logged-read.ts`: the AM-07, AM-08/09/16, R-12 and AM-11 decisions.
+
+Each has a unit test of the same name under `tests/unit/access-*.test.ts`, with the rule id in the test name.
+
+Then the edges:
+- `services/bff/src/access/` holds the settings reader, the log writer, the security events and the outbox sender.
+- `connectors/record-store/record-store-connector.ts` holds the service context, the two service operations and the scope-change action. Search for "F-006".
+- `mocks/record-store/`: the access-log routes and RS-15.
+- `mocks/sys-011-security-monitoring/rules/access-repair.ts`.
+- F-004's profile loader: the repair group rule.
+
+Then the BFF layer, in request order (build round 4):
+1. `services/bff/src/server.ts`. `apiRouteOf` maps a method and path to a route; an unlisted pair is 404. Steps 1–6 are listed in the header.
+2. `services/bff/src/access/refusal-log.ts`. Every refusal is written here: entry first, then `access.denied`.
+3. `services/bff/src/api/me-access-route.ts`. `BackendAccessServices` (what the server is given) and `GET /api/v1/me/access`.
+4. `services/bff/src/api/access-settings-routes.ts`. GET, PUT (normal: log, then save, then event; repair: save, then log or hold) and the impact preview (count every cell; one failure gives no totals).
+5. `services/bff/src/access/access-controlled-records.ts`. The only way to records: role step, store call as the user, second check and masking, then `logReturnedRows` (reads and exports) or `withChangeLogged` (changes).
+6. `services/bff/src/access/access-log.ts`. `write` (parts of 100 ids) and `hold` (AM-14 queue of 50).
+
+Test support: `tests/support/access-world.ts` is in memory, for decisions and logging. `tests/support/access-backend.ts` runs the real records mock, for routes.
+
+Then the background service and the pack (build round 5):
+1. `services/background/src/domain/ports/access-decision-source.ts`: the question (`mayTakeJobAction`) and the three job actions.
+2. `services/background/src/adapters/access-decision-source.ts`: the answer — the BFF's settings reader, `accessOf`, `decideAction(edit, configuration)`; a refusal goes through `refusal-log.ts` with `door=background-service`.
+3. `services/background/src/domain/trigger-policy.ts` (`mayTakeJobAction`, `refusalReason`) and `held-aside.ts` (`refuseNonAdministrator`): where F-012 used to compare the caller kind.
+4. `tests/security/ring-fencing-surfaces.ts`: every surface, its role rule and its test; `tests/support/seeded-access-settings.ts` reads the seeded rows and users for tests and the simulated start script.
+
+## Verification failure, fix attempt (2026-12-03): not fixed, on purpose
+
+**Observed** in `.sdd-verify/verify.log`: lint passed; `type-check` failed with one error,
+`tests/unit/records-mock-access-decision.test.ts(7,10): TS2305 ... no exported member 'canSeeRecord'`.
+Verification stops there, so the test step did not run.
+
+Root cause: this is the known fail-first import recorded above (T027 rewrote the test; T046 adds `canSeeRecord`).
+T046 is not built, and it depends on T035, which is also not built (both unticked in `tasks.md`).
+
+Why nothing was changed: T046 is not a minimal fix. It changes six files (`mocks/shared/persona.ts`,
+`mocks/record-store/access-rules.ts`, a new `mocks/record-store/role-rights-copy.ts`, `tests/support/records-fixtures.ts`,
+`data/synthetic/seed-access.ts`) and regenerates `data/synthetic/answer-key/answer-key.json` against pack 2.4.0 from T035.
+A stub `canSeeRecord` that just called `canUserSee` would only hide the gap. It would ignore the role-rights rule the test
+checks against the answer key, so the error would become a failing test or, worse, a false pass. Removing or skipping the
+test is not allowed. The fix is to finish T035 and then T046 in a build run.
+
+Next human action: restart the implement run so it builds T035 and then T046 (and the other unticked tasks) before verification.

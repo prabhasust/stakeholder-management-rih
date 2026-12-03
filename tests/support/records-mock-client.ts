@@ -40,6 +40,8 @@ export interface StartOptions {
   /** The throttled fault's `Retry-After` in seconds; the default is 30, which is the whole call budget of the connector. */
   retryAfterSeconds?: number;
   minTlsVersion?: "TLSv1.2" | "TLSv1.3";
+  /** F-006: the mode the mock stands in for; the service persona's token works in `simulated` only. */
+  mode?: "simulated" | "sandbox";
 }
 
 export const API = "/api/data/v9.2";
@@ -47,7 +49,9 @@ export const SEARCH = "/api/search/v2.0/query";
 
 export async function startRecordsMock(options: StartOptions = {}): Promise<RunningRecordsMock> {
   const manager = new MockRunManager();
-  const mock = createRecordStoreMock({ manager, slowDelayMilliseconds: options.slowDelayMilliseconds, retryAfterSeconds: options.retryAfterSeconds });
+  const mock = createRecordStoreMock({
+    manager, slowDelayMilliseconds: options.slowDelayMilliseconds, retryAfterSeconds: options.retryAfterSeconds, mode: options.mode,
+  });
   const run = mock.createRun("SEED-USER-004", options.simulationNow);
   const listening = await mock.listen(0);
 

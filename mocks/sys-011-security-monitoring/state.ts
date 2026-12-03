@@ -9,6 +9,7 @@ import { isFlowFailure } from "./rules/flow-failure";
 import { isMassExport } from "./rules/mass-export";
 import { isPrivilegeElevation } from "./rules/privilege-elevation";
 import { findRepeatedDenialAlerts } from "./rules/repeated-denials";
+import { isAccessRepair } from "./rules/access-repair";
 
 export type AlertRule =
   | "mass_export"
@@ -16,7 +17,8 @@ export type AlertRule =
   | "privilege_elevation"
   | "admin_restricted_read"
   | "ai_permission_test_failure"
-  | "flow_failure";
+  | "flow_failure"
+  | "access_repair";
 
 export interface Alert {
   alertId: string;
@@ -137,6 +139,7 @@ export class MonitoringState {
       if (isAdminRestrictedRead(event)) this.raise("admin_restricted_read", [position], event, now);
       if (isAiPermissionTestFailure(event)) this.raise("ai_permission_test_failure", [position], event, now);
       if (isFlowFailure(event)) this.raise("flow_failure", [position], event, now);
+      if (isAccessRepair(event)) this.raise("access_repair", [position], event, now);
     }
   }
 

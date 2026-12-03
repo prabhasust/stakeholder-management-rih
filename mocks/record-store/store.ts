@@ -210,22 +210,24 @@ export class RecordStore {
     this.audit(row, "delete", userId);
   }
 
-  /** Attaches a record to another. Attaching the same pair twice leaves one association ([Confirm], DEC-F005-15). */
   /**
    * RS-15: keeps one access log entry under the id the create sent, with `createdon` and `createdby` set here,
    * never by the caller. There is no method to change or remove one: the log is append-only (NFR-DAT-02).
+   * An id already used is not overwritten: the answer is undefined and the caller refuses the create.
    */
-  public appendAccessLogEntry(id: string, columns: ColumnValues, writerId: string): StoredRow {
-    const now = new Date().toISOString();
+  public appendAccessLogEntry(id: string, columns: ColumnValues, writerId: string): StoredRow | undefined {
+    if (!this.tables.has(ACCESS_LOG_ENTITY_SET)) this.tables.set(ACCESS_LOG_ENTITY_SET, new Map());
+    const log = this.tables.get(ACCESS_LOG_ENTITY_SET) as Map<string, StoredRow>;
+    if (log.has(id)) return undefined;
     const row: StoredRow = {
       entitySet: ACCESS_LOG_ENTITY_SET, id, version: this.nextSequence(),
-      columns: { ...columns, srih_accesslogentryid: id, createdon: now, _createdby_value: writerId },
+      columns: { ...columns, srih_accesslogentryid: id, createdon: new Date().toISOString(), _createdby_value: writerId },
     };
-    if (!this.tables.has(ACCESS_LOG_ENTITY_SET)) this.tables.set(ACCESS_LOG_ENTITY_SET, new Map());
-    this.tables.get(ACCESS_LOG_ENTITY_SET)?.set(id, row);
+    log.set(id, row);
     return row;
   }
 
+  /** Attaches a record to another. Attaching the same pair twice leaves one association ([Confirm], DEC-F005-15). */
   public associate(row: StoredRow, navigation: string, target: string): void {
     const exists = this.associations.some((entry) => entry.id === row.id && entry.navigation === navigation && entry.target === target);
     if (!exists) this.associations.push({ entitySet: row.entitySet, id: row.id, navigation, target });

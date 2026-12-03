@@ -20,19 +20,19 @@
           "itemId": { "type": "string", "pattern": "^(PACK-[A-Z]+-[0-9]{3,4}|INT-[0-9]{3}|COM-[0-9]{3}|PLANT-ACCESS-[0-9]{3}|FAULT-SYS-006-(DUPLICATE|MALFORMED))$" },
           "scope": { "enum": ["network", "retail-facing", "network-and-retail-facing", "hub-wide"] },
           "sensitivity": { "enum": ["general", "sensitive", "restricted"] },
-          "permittedViewers": { "type": "array", "items": { "type": "string", "pattern": "^(SEED-USER-[0-9]{3}|MOCK-(READONLY|TEST)-PERSONA)$" } }
+          "permittedViewers": { "type": "array", "items": { "type": "string", "pattern": "^([0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|MOCK-(READONLY|TEST)-PERSONA)$" } }
         },
         "if": { "properties": { "itemId": { "pattern": "^FAULT-" } } },
         "then": {},
         "else": {
           "required": ["dataClass"],
           "properties": {
-            "responsiblePersonId": { "type": "string", "pattern": "^SEED-USER-[0-9]{3}$" },
+            "responsiblePersonId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" },
             "mockSeedForm": {
               "type": "object",
               "required": ["@srih.entitySet"],
               "properties": {
-                "@srih.entitySet": { "enum": ["accounts", "contacts", "srih_interactions", "srih_links", "srih_commitments", "srih_issues", "srih_positions", "srih_positionversions", "srih_risks", "srih_assessments", "srih_roles", "srih_settings", "srih_stakeholdergroups"] }
+                "@srih.entitySet": { "enum": ["accounts", "contacts", "srih_interactions", "srih_links", "srih_commitments", "srih_issues", "srih_positions", "srih_positionversions", "srih_risks", "srih_assessments", "srih_roles", "srih_settings", "srih_stakeholdergroups", "srih_documents"] }
               }
             }
           }

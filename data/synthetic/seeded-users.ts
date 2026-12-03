@@ -1,50 +1,107 @@
-// The six synthetic hub users the records seed and the records mock agree on (data-model §6, SYN §6.2).
-// Test configuration, not a decision on who gets clearance in the product (that is F-006).
+// The loader of the seeded hub users (T031; FR-019, data-model sections 6 and 11). It holds no user: it reads the
+// generated file the pack generator derives from the identity seed (data/synthetic/generated/seeded-hub-users.json)
+// and the alias table (seeded-user-aliases.json). The files are read on first use, so a first generation, which writes
+// them, can import this module before they exist.
+import { existsSync, readFileSync } from "node:fs";
+import { hubWideClearanceOfFacts } from "./seeded-user-aliases";
 import type { Sensitivity } from "./types";
 
 export type RecordScope = "network" | "retail-facing";
 
-export interface SeededUser {
-  /** The id the seed uses in permittedViewers and responsiblePersonId. */
-  personaId: string;
-  /** The identifier of the matching hub user row (`systemuser`) in the seed. */
+/** One seeded hub user as the file holds it (contracts/access-answer-key.schema.json `SeededHubUser`). */
+export interface SeededHubUserEntry {
   hubUserId: string;
+  /** The SIM 6.2 persona key, or the storyline role key of an account outside SIM 6.2. */
+  personaKey: string;
+  groupIds: string[];
+  roles: string[];
   scopes: RecordScope[];
-  clearance: Sensitivity;
-  hasOpinionColumnProfile: boolean;
+  clearance: Partial<Record<RecordScope, Sensitivity>>;
+  holdsColumnProfile: boolean;
+  outsideSim62: boolean;
+  simulated: true;
 }
 
-function hubUserId(number: number): string {
-  return `00000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
+const USERS_PATH = "data/synthetic/generated/seeded-hub-users.json";
+const ALIASES_PATH = "data/synthetic/generated/seeded-user-aliases.json";
+
+/** A loaded seeded hub user: the file's entry plus its hub-wide clearance, which the file does not hold (G4 note 1). */
+export interface SeededUser {
+  hubUserId: string;
+  personaKey: string;
+  groupIds: string[];
+  roles: string[];
+  scopes: RecordScope[];
+  /** Per team scope the user holds. */
+  clearance: Partial<Record<RecordScope, Sensitivity>>;
+  hubWideClearance: Sensitivity;
+  holdsColumnProfile: boolean;
+  outsideSim62: boolean;
 }
 
-export const SEEDED_USERS: readonly SeededUser[] = [
-  // network, cleared to sensitive
-  { personaId: "SEED-USER-001", hubUserId: hubUserId(1), scopes: ["network"], clearance: "sensitive", hasOpinionColumnProfile: true },
-  // network, cleared to restricted
-  { personaId: "SEED-USER-002", hubUserId: hubUserId(2), scopes: ["network"], clearance: "restricted", hasOpinionColumnProfile: true },
-  // retail-facing probe, cleared to sensitive
-  { personaId: "SEED-USER-003", hubUserId: hubUserId(3), scopes: ["retail-facing"], clearance: "sensitive", hasOpinionColumnProfile: true },
-  // executive: both scopes, cleared to restricted
-  { personaId: "SEED-USER-004", hubUserId: hubUserId(4), scopes: ["network", "retail-facing"], clearance: "restricted", hasOpinionColumnProfile: true },
-  // network, cleared to sensitive, without the opinion column profile
-  { personaId: "SEED-USER-005", hubUserId: hubUserId(5), scopes: ["network"], clearance: "sensitive", hasOpinionColumnProfile: false },
-  // UST support administrator with no scope
-  { personaId: "SEED-USER-006", hubUserId: hubUserId(6), scopes: [], clearance: "general", hasOpinionColumnProfile: true },
-];
+let loadedUsers: readonly SeededUser[] | undefined;
+let loadedAliases: ReadonlyMap<string, string> | undefined;
 
-const CLEARANCE_RANK: Record<Sensitivity, number> = { general: 0, sensitive: 1, restricted: 2 };
+function readJson<T>(path: string): T {
+  if (!existsSync(path)) throw new Error(`${path} is missing. Run npm run generate first.`);
+  return JSON.parse(readFileSync(path, "utf8")) as T;
+}
+
+/** The seeded hub users of the generated pack, in the identity seed's account order. */
+export function seededUsers(): readonly SeededUser[] {
+  loadedUsers ??= readJson<{ seededHubUsers: SeededHubUserEntry[] }>(USERS_PATH).seededHubUsers.map((entry) => ({
+    hubUserId: entry.hubUserId,
+    personaKey: entry.personaKey,
+    groupIds: [...entry.groupIds],
+    roles: [...entry.roles],
+    scopes: [...entry.scopes],
+    clearance: { ...entry.clearance },
+    hubWideClearance: hubWideClearanceOfFacts(entry),
+    holdsColumnProfile: entry.holdsColumnProfile,
+    outsideSim62: entry.outsideSim62,
+  }));
+  return loadedUsers;
+}
+
+/** The alias table: alias id (SEED-USER-00n) to hub user id. */
+function aliases(): ReadonlyMap<string, string> {
+  loadedAliases ??= new Map(readJson<Array<{ aliasId: string; hubUserId: string }>>(ALIASES_PATH).map((row) => [row.aliasId, row.hubUserId]));
+  return loadedAliases;
+}
+
+/** The six alias ids (SEED-USER-001 to SEED-USER-006), in the table's order. */
+export function seededUserAliasIds(): string[] {
+  return [...aliases().keys()];
+}
+
+/** The hub user id of a seeded user or of an alias; undefined for any other id. */
+export function resolveSeededUserId(id: string): string | undefined {
+  if (seededUsers().some((user) => user.hubUserId === id)) return id;
+  return aliases().get(id);
+}
+
+/** The seeded user an id (hub user id or alias) names, or undefined. */
+export function seededUserOf(id: string): SeededUser | undefined {
+  const hubUserId = resolveSeededUserId(id);
+  return hubUserId === undefined ? undefined : seededUsers().find((user) => user.hubUserId === hubUserId);
+}
+
+const LEVELS: readonly Sensitivity[] = ["general", "sensitive", "restricted"];
+const isAtLeast = (level: Sensitivity | undefined, required: Sensitivity) => level !== undefined && LEVELS.indexOf(level) >= LEVELS.indexOf(required);
 
 /**
- * The seeded users who may see a record of this scope and sensitivity (the rule of data-model.md, RS-09).
- * The answer key is written from this; the mock keeps its own copy of the rule, so a test can compare the two.
+ * Whether a user is cleared to a record's scope and level (data-model section 6, RS-09): the clearance held for the
+ * record's scope, the hub-wide clearance for `hub-wide`, and both scopes for `network-and-retail-facing`. This is the
+ * scope and clearance step only; the role step is the answer key's (access-answer-key.ts).
  */
+export function isClearedForRecord(user: Pick<SeededUser, "clearance" | "hubWideClearance">, scope: string, sensitivity: Sensitivity): boolean {
+  if (scope === "hub-wide") return isAtLeast(user.hubWideClearance, sensitivity);
+  if (scope === "network-and-retail-facing") return isAtLeast(user.clearance.network, sensitivity) && isAtLeast(user.clearance["retail-facing"], sensitivity);
+  if (scope === "network" || scope === "retail-facing") return isAtLeast(user.clearance[scope], sensitivity);
+  return false;
+}
+
+/** The seeded users cleared for a record of this scope and sensitivity (scope and clearance step only). */
 export function seededUsersWhoMaySee(scope: string, sensitivity: Sensitivity): SeededUser[] {
-  return SEEDED_USERS.filter((user) => {
-    if (CLEARANCE_RANK[user.clearance] < CLEARANCE_RANK[sensitivity]) return false;
-    if (scope === "hub-wide") return true;
-    // A link that spans both scopes is seen only by a user who holds both (decision Q8).
-    if (scope === "network-and-retail-facing") return user.scopes.includes("network") && user.scopes.includes("retail-facing");
-    return (user.scopes as string[]).includes(scope);
-  });
+  return seededUsers().filter((user) => isClearedForRecord(user, scope, sensitivity));
 }

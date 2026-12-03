@@ -119,6 +119,18 @@ export class MockRunManager {
     return credential;
   }
 
+  /**
+   * Issues a credential for a fixed persona on an existing run, such as the records mock's backend service
+   * persona (F-006). The persona must be one of the fixed set; a seeded user goes through issueCredential.
+   */
+  public issueFixedPersonaCredential(runId: string, personaId: string): MockCredential | undefined {
+    const run = this.runs.get(runId);
+    if (!run || !findFixedPersona(personaId)) return undefined;
+    const credential = issueMockCredential(personaId, runId, run.time.now().getTime());
+    run.userCredentials.set(credential.credential, credential);
+    return credential;
+  }
+
   /** Finds the run and the seeded user a credential was issued for. */
   public findRunByCredential(credential: string): { run: MockRun; personaId: string } | undefined {
     for (const run of this.runs.values()) {

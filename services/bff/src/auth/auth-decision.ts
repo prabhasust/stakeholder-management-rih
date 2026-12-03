@@ -21,7 +21,8 @@ import {
 
 export type AuthOutcome =
   | { kind: "allowed"; claims: VerifiedClaims }
-  | { kind: "refused"; reason: RefusalReason; status: 401 | 403 }
+  /** `objectId` is set only on a refusal after the token was verified (F-006 logs it, AM-13); never otherwise. */
+  | { kind: "refused"; reason: RefusalReason; status: 401 | 403; objectId?: string }
   | { kind: "unavailable" };
 
 const REQUIRED_SCOPE = "access_as_user";
@@ -53,8 +54,9 @@ export function decideAfterVerification(claims: VerifiedClaims, profile: Environ
   // A guest is refused before groups are read, so a guest is never judged by its groups (FR-037).
   if (claims.acct === 1) return refuse("guest_account", 403);
   const hubGroups = checkHubGroups(claims.groups, profile.identity.hubGroupIds);
-  if (hubGroups === "group_claim_missing") return refuse("group_claim_missing", 403);
-  if (hubGroups === "no_hub_group") return refuse("no_hub_group", 403);
+  // The token is verified here, so its object id can name the refused user in F-006's access log.
+  if (hubGroups === "group_claim_missing") return { kind: "refused", reason: "group_claim_missing", status: 403, objectId: claims.oid };
+  if (hubGroups === "no_hub_group") return { kind: "refused", reason: "no_hub_group", status: 403, objectId: claims.oid };
   return { kind: "allowed", claims };
 }
 

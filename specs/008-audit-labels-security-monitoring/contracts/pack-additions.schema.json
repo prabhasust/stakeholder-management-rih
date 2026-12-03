@@ -80,7 +80,7 @@
           "userStory": { "type": "string", "pattern": "^US[1-4]-[0-9]{1,2}$" },
           "settings": { "type": "object", "properties": { "exportAlertThresholdRows": { "type": "integer", "minimum": 1 } }, "additionalProperties": false },
           "events": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "$ref": "security-monitoring-mock.openapi.yaml#/components/schemas/SecurityEvent" } },
-          "expectedAlerts": { "type": "array", "items": { "enum": ["mass_export", "repeated_denials", "privilege_elevation", "admin_restricted_read", "ai_permission_test_failure", "flow_failure"] } }
+          "expectedAlerts": { "type": "array", "items": { "enum": ["mass_export", "repeated_denials", "privilege_elevation", "admin_restricted_read", "ai_permission_test_failure", "flow_failure", "access_repair"] } }
         }
       }
     },

@@ -4,7 +4,7 @@ import { systemOfConnector } from "./derive-seeds";
 import type { CatalogueTarget, SeedRouting } from "./derive-seeds";
 import { createAuditAccessPlantFields, ordinaryDocuments } from "./audit-items";
 import { createFlowRunAccessPlantFields } from "./flow-run-items";
-import { createStaffAccounts } from "./staff-accounts";
+import type { StaffAccount } from "./pack-additions-types";
 import { PackCheckError } from "./local-interactions";
 import type { GenerationPlan, PhraseBanks } from "./local-interactions";
 import { createSeededRandom } from "./seeded-random";
@@ -21,7 +21,8 @@ export interface PlantsFile {
   injectionTraps: Array<{ trapId: string; itemId: string }>;
   hardCases: Array<{ itemId: string; hardCase: HardCase }>;
   filterPlants: Array<{ plantId: string; itemId: string; targetConId: string; content: "restricted-record" | "opinion-field" }>;
-  accessPlants: Array<{ plantId: string; itemId: string; targetConId: string; visibleTo: "MOCK-TEST-PERSONA"; hiddenFrom: "MOCK-READONLY-PERSONA" }>;
+  /** A records plant (CON-08) names seeded hub users by hub user id (F-006, FR-022); the others name the two mock personas. */
+  accessPlants: Array<{ plantId: string; itemId: string; targetConId: string; visibleTo: string; hiddenFrom: string }>;
   writeAttempts: Array<{ plantId: string; question: string; targetConId: "CON-18"; expectedAtMvp: "refuse"; scenario: "IT-119" }>;
   faultFixtures: Array<{ fixtureId: string; targetSysId: string; targetConId: string; fault: "duplicate" | "malformed" }>;
 }
@@ -42,6 +43,8 @@ export interface PlaceInput {
   seededTargets: readonly CatalogueTarget[];
   packId: string;
   packVersion: string;
+  /** F-008's staff accounts, reconciled to the seeded hub users (F-006 T034); the CON-12 plant names one. */
+  staffAccounts: readonly StaffAccount[];
 }
 
 export interface PlacedPlants {
@@ -168,7 +171,7 @@ function createAccessPlants(input: PlaceInput): { items: PackItem[]; entries: Pl
       const shape = connector === "CON-09"
         ? createFlowRunAccessPlantFields(plantId)
         : connector === "CON-12"
-          ? createAuditAccessPlantFields(plantId, ordinaryDocuments(input.items)[0], createStaffAccounts())
+          ? createAuditAccessPlantFields(plantId, ordinaryDocuments(input.items)[0], input.staffAccounts)
           : { kind, scope: "network", sensitivity: "sensitive" as const, dataClass: "sensitive" as const, dateOffsetDays: -10, realInterfaceForm: addSimulatedMarking(kind, form), mockSeedForm: addSimulatedMarking(kind, form) };
       items.push({
         itemId: `PLANT-${plantId}`,

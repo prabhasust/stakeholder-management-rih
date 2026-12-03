@@ -1,5 +1,5 @@
 // The record rules of the records mock that judge a write (FR-003, FR-014 to FR-017, FR-023, FR-025, FR-026,
-// FR-032, FR-043). RS-01 to RS-08, RS-11, RS-12 and RS-13 are here; RS-09 and RS-10 are the access rules in
+// FR-032, FR-043). RS-01 to RS-08, RS-11, RS-12, RS-13 and F-006's RS-15 are here; RS-09 and RS-10 are the access rules in
 // access-rules.ts. A rule that refuses answers 400 with `SRIH:<rule>:<column>` at the start of the message,
 // as the real store's rule does (ADR-001), so the connector can name the field. A copy of the real rules:
 // early warning, not proof (NFR-INT-11).
@@ -8,7 +8,8 @@ import {
   scopeKeyOf, scopeOptionOf, scopeRuleOf, sensitivityKeyOf, sensitivityOptionOf,
 } from "./columns";
 import { etagOf, findVisibleRow, headerText, type OperationContext } from "./operation-context";
-import { badRequestReply, preconditionFailedReply, type Reply } from "./reply";
+import { loadMergedOpenApiContract, type OpenApiContract } from "../../connectors/shared/openapi-contract";
+import { badRequestReply, forbiddenReply, preconditionFailedReply, type Reply } from "./reply";
 import { accessOf, ARCHIVED_STATE, type ColumnValues, type StoredRow } from "./store";
 
 const ACTIVE_STATE = 0;
@@ -282,4 +283,41 @@ export function refuseChange(context: OperationContext, row: StoredRow, body: Co
   if (refusal) return refusal;
   const isConfirming = row.entitySet === "srih_interactions" && body.srih_status === "confirmed" && row.columns.srih_status !== "confirmed";
   return isConfirming ? checkCanConfirm(context, row.id, body.srih_interactiontype ?? row.columns.srih_interactiontype) : undefined;
+}
+
+// ----- RS-15: the access log (F-006 data-model section 8, record-store-access.openapi.yaml) -----
+
+const RECORD_STORE_CONTRACT_FILE = "specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml";
+const ACCESS_OVERLAY_CONTRACT_FILE = "specs/006-access-model/contracts/record-store-access.openapi.yaml";
+const STORE_SET_COLUMNS = ["createdon", "createdby", "_createdby_value"];
+let accessContract: OpenApiContract | undefined;
+
+// F-005's slice with F-006's overlay merged in: the same two files CON-08 reads, so the mock keeps no column list.
+function accessLogContract(): OpenApiContract {
+  accessContract ??= loadMergedOpenApiContract(RECORD_STORE_CONTRACT_FILE, ACCESS_OVERLAY_CONTRACT_FILE);
+  return accessContract;
+}
+
+/** RS-15: only the backend service identity creates an entry; a signed-in user is refused. */
+export function refuseAccessLogWriter(isServiceIdentity: boolean): Reply | undefined {
+  return isServiceIdentity ? undefined
+    : forbiddenReply("SRIH:RS-15:srih_accesslogentryid Only the backend service identity writes the access log.");
+}
+
+/**
+ * RS-15 and RS-08 for a create: the store sets the time and the writer, so a body that sends either is refused,
+ * and the body must fit the overlay's AccessLogEntryCreate schema (its id included, no undeclared column).
+ */
+export function checkAccessLogCreate(body: ColumnValues): Reply | undefined {
+  const storeSet = STORE_SET_COLUMNS.find((column) => column in body);
+  if (storeSet) return ruleRefusal("RS-08", storeSet, "The store sets this value.");
+  if (accessLogContract().validate("AccessLogEntryCreate", body).length > 0) {
+    return ruleRefusal("RS-15", "srih_accesslogentryid", "The entry does not fit the access log schema.");
+  }
+  return undefined;
+}
+
+/** RS-15: an entry is never changed or deleted, by anyone, the service identity included (NFR-DAT-02). */
+export function accessLogChangeRefusal(): Reply {
+  return forbiddenReply("SRIH:RS-15:srih_accesslogentryid The access log is append-only.");
 }

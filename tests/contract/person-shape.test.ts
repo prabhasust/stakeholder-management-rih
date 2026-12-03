@@ -5,7 +5,7 @@ import { loadContract } from "../../connectors/record-store/contract";
 import { entitySetOf } from "../../connectors/record-store/mapping";
 import { TABLE_FIELDS } from "../../packages/canonical-model/types";
 import { refusalOf } from "../support/records-model-fixtures";
-import { sample } from "../support/records-samples";
+import { EXECUTIVE_USER_ID, sample } from "../support/records-samples";
 import { API, startRecordsMock, type RunningRecordsMock } from "../support/records-mock-client";
 import { requestLogOf, startConnectorHarness, type ConnectorHarness } from "../support/records-connector-harness";
 
@@ -43,7 +43,7 @@ describe("T-DM-10 RS-08 the prohibited-data columns are refused and not stored",
       headers: { "If-None-Match": "*" },
       body: {
         lastname: "Synthetic", srih_persontype: "external", srih_scope: 100000000, srih_sensitivity: 100000000,
-        "srih_responsibleperson@odata.bind": "/systemusers(00000000-0000-4000-8000-000000000004)", [column]: "0000",
+        "srih_responsibleperson@odata.bind": `/systemusers(${EXECUTIVE_USER_ID})`, [column]: "0000",
       },
     });
     expect(reply.status).toBe(400);

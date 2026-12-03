@@ -83,7 +83,7 @@
 | Stale token keeps removed groups until reissued (S-03) | D2 | Security lead | Accepted at G2 (D2) |
 | Directly written log content (S-17) | Narrowed by plan feedback 1: only the backend service identity may create, so a signed-in user can no longer write an entry through the Web API. What remains is the BFF's own content, limited by the field allow-list and AM-15 | Security lead | Sandbox run |
 | **Documents of a moved record (CHK035)** | F-005 gives Document no parent, so a scope change does not move the file. F-006 holds the metadata move (`IncompleteMove`, S-35) but the file in SharePoint stays where it was until F-007 moves it with its record | **F-007** (its cross-scope move carries documents with their record) | **Next replanning** (add to the roadmap entry for F-007) |
-| General-read entries lost on restart | An entry waiting in the bounded queue (at most 50, general reads only) is lost if the process restarts before it is written; the platform's audit (F-008, CON-12) is the second record | Security lead | Accepted at G3 if approved; production monitoring F-011 |
+| General-read entries lost on restart | An entry waiting in the bounded queue (at most 50, general reads only) is lost if the process restarts before it is written; the platform's audit (F-008, CON-12) is the second record | Security lead | **Accepted at G3** by the security lead (G3 decision 3, `governance/approvals/006-access-model/G3.yaml`): at most 50 general-read entries, never a `sensitive` or `restricted` one; production monitoring F-011 |
 | Timing differences between refused, not found and allowed (CHK036) | No requirement and the simulated suite cannot test timing | Security lead | Sandbox run |
 
 ## Sources used

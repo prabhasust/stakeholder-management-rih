@@ -12,7 +12,7 @@ import type { MockSeed, MockSeedItem } from "../seed-access";
 import { createSeededRandom } from "../seeded-random";
 import type { DirectoryAccountKind, PackItem } from "../types";
 import type { InventedNames } from "./derive-invented-names";
-import { failedDirectoryChecks, type DirectoryConfig } from "./directory-checks";
+import { failedDirectoryChecks, type AccessPlacementConfig, type AccountPlacement, type DirectoryConfig } from "./directory-checks";
 import { DEFAULT_BASELINE, DirectoryStopped, readDirectoryLabels, type BaselineFiles, type DirectoryLabels } from "./directory-labels";
 
 export { DirectoryStopped };
@@ -59,6 +59,10 @@ export interface IdentityAnswerKey {
 
 export interface Directory {
   items: PackItem[];
+  /** Group key (a persona key, the non-hub group key or an F-006 team group key) to the group's object id. */
+  groupIds: Record<string, string>;
+  /** F-006: the team placement and persona-role table the access settings are made from (directory.json `access`). */
+  access?: AccessPlacementConfig;
   tenants: NonNullable<MockSeed["tenants"]>;
   answerKey: IdentityAnswerKey;
   hashes: { configHash: string; nameListHash: string; baselineHashes: DirectoryLabels["baselineHashes"] };
@@ -185,15 +189,60 @@ function directoryItem(itemId: string, config: DirectoryConfig, tenantKey: "evo-
   };
 }
 
-function buildItems(inputs: DirectoryInputs, config: DirectoryConfig, labels: DirectoryLabels, names: InventedNames, govTitles: readonly string[]): PackItem[] {
+// --- F-006 team groups and placements (T029; test configuration, A-04) ---
+
+/**
+ * The eight team groups: two scope teams and six owning teams, one per (scope, level) (FR-009). Their names are made
+ * from the configuration's identifiers, not written text, and start with the simulated-data marker (DIR-CHK-07).
+ */
+function teamGroups(access: AccessPlacementConfig | undefined): Array<{ key: string; displayName: string; hubGroup: true }> {
+  if (!access) return [];
+  return [
+    ...access.scopeTeams.map((team) => ({ key: team.groupKey, displayName: `SIM team ${team.scope}`, hubGroup: true as const })),
+    ...access.owningTeams.map((team) => ({ key: team.groupKey, displayName: `SIM owning team ${team.scope} ${team.level}`, hubGroup: true as const })),
+  ];
+}
+
+/** The placement of each planned account, by its position in `accounts`; an account with none holds no team group. */
+function placementsOf(accounts: readonly PlannedAccount[], access: AccessPlacementConfig | undefined): Array<AccountPlacement | undefined> {
+  const seenOfPersona = new Map<string, number>();
+  return accounts.map((account) => {
+    if (!access || account.accountKind !== "hub_user_active") return undefined;
+    const placement = access.placements.find((entry) => (account.personaKey !== null && entry.personaKey === account.personaKey)
+      || (account.storylineRole !== null && entry.storylineRole === account.storylineRole));
+    if (!placement) return undefined;
+    const key = account.personaKey ?? account.storylineRole ?? "";
+    const index = seenOfPersona.get(key) ?? 0;
+    seenOfPersona.set(key, index + 1);
+    return placement.accounts[index];
+  });
+}
+
+/** The group keys a placement adds to its account: extra role groups, then each scope team and its owning team. */
+function teamGroupKeysOf(placement: AccountPlacement | undefined, access: AccessPlacementConfig | undefined): string[] {
+  if (!placement || !access) return [];
+  const keys = [...(placement.alsoInGroups ?? [])];
+  for (const team of access.scopeTeams) {
+    const level = placement.clearance[team.scope];
+    if (level === undefined) continue;
+    const owning = access.owningTeams.find((candidate) => candidate.scope === team.scope && candidate.level === level);
+    if (!owning) throw new DirectoryStopped(`The directory configuration has no owning team for ${team.scope} ${level}. Nothing was written.`);
+    keys.push(team.groupKey, owning.groupKey);
+  }
+  return keys;
+}
+
+function buildItems(inputs: DirectoryInputs, config: DirectoryConfig, labels: DirectoryLabels, names: InventedNames, govTitles: readonly string[]): { items: PackItem[]; groupIds: Record<string, string> } {
   const accounts = planAccounts(config, labels, govTitles);
   const domainOf = new Map(config.tenants.map((tenant) => [tenant.tenantKey, tenant.mailDomain]));
   const pairs = assignNames(accounts.length, names, inputs.fixedSeed, inputs.excludedFullNames, [...domainOf.values()]);
 
-  // Groups: one hub group for each persona line of SIM 6.2, then the one non-hub group from SYN 5.3 "Others".
+  // Groups: one hub group for each persona line of SIM 6.2, then the one non-hub group from SYN 5.3 "Others",
+  // then F-006's eight team groups. Appended last, so the identifiers of the groups before them do not move.
   const groups = [
     ...config.personas.map((persona) => ({ key: persona.personaKey, displayName: `SIM ${cellOf(labels.personaCells, persona.simRow, "SIM 6.2")}`, hubGroup: true })),
     { key: config.nonHubGroup.groupKey, displayName: `SIM ${cellOf(labels.characterCells, config.nonHubGroup.characterRow, "SYN 5.3")}`, hubGroup: false },
+    ...teamGroups(config.access),
   ].map((group, index) => ({ ...group, itemId: numbered("GROUP", index + 1), id: objectIdFor(inputs.fixedSeed, `group|${group.key}`) }));
 
   const users = accounts.map((account, index) => {
@@ -222,7 +271,17 @@ function buildItems(inputs: DirectoryInputs, config: DirectoryConfig, labels: Di
       items.push(directoryItem(numbered("MEMBER", memberNumber), config, user.account.tenantKey, [], "general", { groupObjectId: group.id, memberObjectId: user.id }, { itemKind: "membership" }));
     }
   }
-  return items;
+  // F-006: the placement memberships come after every other one, so the earlier membership identifiers do not move.
+  const placements = placementsOf(accounts, config.access);
+  users.forEach((user, index) => {
+    for (const key of teamGroupKeysOf(placements[index], config.access)) {
+      const group = groups.find((candidate) => candidate.key === key);
+      if (!group) throw new DirectoryStopped(`The directory configuration places an account in an unknown group ${key}. Nothing was written.`);
+      memberNumber += 1;
+      items.push(directoryItem(numbered("MEMBER", memberNumber), config, user.account.tenantKey, [], "general", { groupObjectId: group.id, memberObjectId: user.id }, { itemKind: "membership" }));
+    }
+  });
+  return { items, groupIds: Object.fromEntries(groups.map((group) => [group.key, group.id])) };
 }
 
 // --- The answer key ---
@@ -280,12 +339,14 @@ export function buildDirectory(inputs: DirectoryInputs): Directory {
   const govTitles = readJson<Array<{ personKind: string; position: string }>>(options.castPlanPath ?? "data/synthetic/persons/cast-plan.json")
     .filter((person) => person.personKind === "government").map((person) => person.position);
 
-  const items = buildItems(inputs, config, labels, names, govTitles);
-  const failed = failedDirectoryChecks(items, config);
+  const { items, groupIds } = buildItems(inputs, config, labels, names, govTitles);
+  const failed = failedDirectoryChecks(items, config, groupIds);
   if (failed.length > 0) throw new DirectoryStopped(`directory-check-failed ${failed.join(",")}`);
 
   return {
     items,
+    groupIds,
+    access: config.access,
     tenants: config.tenants,
     answerKey: buildAnswerKey(inputs, items),
     hashes: { configHash: sha256(canonicalJson(config)), nameListHash: sha256(canonicalJson(names)), baselineHashes: labels.baselineHashes },

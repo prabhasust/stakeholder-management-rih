@@ -1,6 +1,6 @@
 // Shared readers for the F-005 records tests: the generated pack and the records seed (SYS-006).
 import { readFileSync } from "node:fs";
-import { SEEDED_USERS } from "../../data/synthetic/seeded-users";
+import { seededUsers } from "../../data/synthetic/seeded-users";
 
 export interface SeedRecord {
   itemId: string;
@@ -94,14 +94,15 @@ const CLEARANCE_RANK = { general: 0, sensitive: 1, restricted: 2 } as const;
  * personas (DEC-F005-16 decision 5); which seeded user may read a row is the mock's rule, not a seed field.
  */
 export function expectedViewers(row: { scope: string; sensitivity: keyof typeof CLEARANCE_RANK }): string[] {
-  return SEEDED_USERS
-    .filter((user) => CLEARANCE_RANK[user.clearance] >= CLEARANCE_RANK[row.sensitivity])
+  // F-006 (T031 (d)): the users are the seeded hub users, by hub user id; a clearance is held per scope.
+  const clearedTo = (level: keyof typeof CLEARANCE_RANK | undefined) => level !== undefined && CLEARANCE_RANK[level] >= CLEARANCE_RANK[row.sensitivity];
+  return seededUsers()
     .filter((user) => {
-      if (row.scope === "hub-wide") return true;
-      if (row.scope === "network-and-retail-facing") return user.scopes.includes("network") && user.scopes.includes("retail-facing");
-      return (user.scopes as string[]).includes(row.scope);
+      if (row.scope === "hub-wide") return clearedTo(user.hubWideClearance);
+      if (row.scope === "network-and-retail-facing") return clearedTo(user.clearance.network) && clearedTo(user.clearance["retail-facing"]);
+      return (row.scope === "network" || row.scope === "retail-facing") && clearedTo(user.clearance[row.scope]);
     })
-    .map((user) => user.personaId);
+    .map((user) => user.hubUserId);
 }
 
 /** The Web API entity set a seed row belongs to. */

@@ -14,6 +14,8 @@ import type { TargetLimits } from "../../connectors/shared/types";
 import { createPowerAutomateConnector, type PowerAutomateConnector } from "../../connectors/power-automate";
 import { createAuditLogDouble, createCon13Double, type AuditLogDouble, type Con13Double } from "../stand-ins/con-13-and-audit-log-double";
 import { createMockTokenCallerVerifier, type MockTokenCallerVerifier } from "../stand-ins/mock-token-caller-verifier";
+import { createAccessDecisionSource } from "../../services/background/src/adapters/access-decision-source";
+import { seededGroupsOfRole, seededSettingsStore } from "./seeded-access-settings";
 import { createTestElevation, type TestElevation } from "../stand-ins/test-elevation";
 import { createTestHubUserList, type TestHubUserList } from "../stand-ins/test-hub-user-list";
 import { ENVIRONMENT_NAME, startFlowsMock, type FlowsMockHarness } from "./flows-mock-harness";
@@ -133,6 +135,8 @@ export async function startServiceHarness(options: HarnessOptions = {}): Promise
     alertDelivery: con13,
     hubUsers,
     elevation,
+    // F-006 (FR-025): job actions are decided from the token's groups and the seeded access settings.
+    access: createAccessDecisionSource({ settingsStore: seededSettingsStore() }),
     notifications,
     logger: createSafeLogger((line) => logLines.push(line)),
     env: {
@@ -155,9 +159,10 @@ export async function startServiceHarness(options: HarnessOptions = {}): Promise
   const bearer = {
     scenarioEngine: verifier.issueToken("scenario-engine"),
     testRunner: verifier.issueToken("test-runner"),
-    administrator: verifier.issueToken("hub-administrator", "user-admin-1"),
-    hubUser: verifier.issueToken("hub-user", "user-1"),
-    support: verifier.issueToken("ust-support", "user-support-1"),
+    // Each person carries the groups of a seeded user holding that role, so F-006's decision gives the role's rights.
+    administrator: verifier.issueToken("hub-administrator", "user-admin-1", seededGroupsOfRole("hub_administrator")),
+    hubUser: verifier.issueToken("hub-user", "user-1", seededGroupsOfRole("engager", true)),
+    support: verifier.issueToken("ust-support", "user-support-1", seededGroupsOfRole("support_admin")),
   };
 
   return {

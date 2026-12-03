@@ -14,7 +14,7 @@ import { createFakeWebApiClient, errorReplyOf, type FakeAnswer, type FakeWebApiC
 const ENTRY_ID = "6f1c1c2e-8f43-4d57-9a1e-0a6a6a2f9b11";
 const USER_ID = "6f1c1c2e-8f43-4d57-9a1e-0a6a6a2f9b12";
 const RECORD_ID = "6f1c1c2e-8f43-4d57-9a1e-0a6a6a2f9b13";
-const SERVICE_TOKEN = "MOCK-TOKEN-service-identity";
+const SERVICE_TOKEN = "test-only-MOCK-TOKEN-service-identity";
 const NO_CONTENT = { status: 204, body: undefined, headers: {} };
 
 const entry = { id: ENTRY_ID, actingUser: USER_ID, requestId: "r1", action: "read" as const, outcome: "refused" as const, receipt: "scope" as const };
@@ -26,7 +26,7 @@ function connectorWith(answer: (request: unknown) => FakeAnswer, settings: Parti
 }
 
 function userContext(): CallContext {
-  return { identity: { kind: "signed-in", reference: USER_ID }, userToken: "MOCK-TOKEN-user", requestContext: createRequestContext() };
+  return { identity: { kind: "signed-in", reference: USER_ID }, userToken: "test-only-MOCK-TOKEN-user", requestContext: createRequestContext() };
 }
 
 function serviceContext(): ServiceCallContext {
@@ -157,5 +157,31 @@ describe("changeScopeAndSensitivity is never retried (T075)", () => {
     expect(result.status).toBe("failure");
     expect(result.retryCount).toBe(0);
     expect(client.sent).toHaveLength(1);
+  });
+
+  const reply = { ChildrenReset: 2, LinksReset: 3, DocumentsHeld: 1, Version: "W/\"2\"", LogEntryId: "00000000-0000-4000-8000-00000000f001" };
+
+  it("fr_013 sends the bound action with If-Match and returns the counts and the entry id", async () => {
+    const { connector, client } = connectorWith(() => ({ status: 200, body: reply, headers: {} }));
+    const result = await connector.changeScopeAndSensitivity(userContext(), "interaction", RECORD_ID, "W/\"1\"",
+      { scope: "retail-facing", sensitivity: "sensitive" }, { requestId: "r1" });
+    expect(result).toMatchObject({ status: "success", value: { version: "W/\"2\"", childrenReset: 2, linksReset: 3, documentsHeld: 1, logEntryId: reply.LogEntryId } });
+    expect(client.sent[0]).toMatchObject({ method: "POST", headers: { "If-Match": "W/\"1\"" }, body: { Scope: "retail-facing", Sensitivity: "sensitive", LogRequestId: "r1" } });
+    expect(client.sent[0].path).toMatch(/\(.+\)\/Microsoft\.Dynamics\.CRM\.srih_ChangeScopeAndSensitivity$/);
+  });
+
+  it("fr_013 a reply with a property the contract does not declare is refused as bad_data", async () => {
+    const { connector } = connectorWith(() => ({ status: 200, body: { ...reply, Extra: 1 }, headers: {} }));
+    const result = await connector.changeScopeAndSensitivity(userContext(), "interaction", RECORD_ID, "W/\"1\"",
+      { scope: "network", sensitivity: "general" }, { requestId: "r1" });
+    expect(result).toMatchObject({ status: "failure", error: { category: "bad_data" } });
+  });
+
+  it("fr_014 a target of hub-wide is refused before any request (CHK019)", async () => {
+    const { connector, client } = connectorWith(() => ({ status: 200, body: reply, headers: {} }));
+    const result = await connector.changeScopeAndSensitivity(userContext(), "interaction", RECORD_ID, "W/\"1\"",
+      { scope: "hub-wide", sensitivity: "general" }, { requestId: "r1" });
+    expect(result).toMatchObject({ status: "failure", error: { category: "bad_data", fieldName: "scope" } });
+    expect(client.sent).toHaveLength(0);
   });
 });

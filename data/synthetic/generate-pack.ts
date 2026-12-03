@@ -11,13 +11,20 @@ import { createDocumentLabelItems, toDocumentLabelItem } from "./document-labels
 import { createElevationInputs, createGroupSetup } from "./elevation-inputs";
 import { createFaultFixtures } from "./fault-fixtures";
 import { createSecurityEventInputs } from "./security-event-inputs";
-import { createStaffAccounts } from "./staff-accounts";
+import { createStaffAccounts, staffAccountsOfPackItems } from "./staff-accounts";
+import { simulationCastProblems, staffAccountProblems, type IdentityAccount } from "./reconcile-user-sets";
 import type { ConnectorAnswerKeyEntry, PackAdditions } from "./pack-additions-types";
 import { deriveMockSeed, loadSeedRouting, readCatalogueTargets, reconcileSeedWithPack, routeItem } from "./derive-seeds";
-import { buildDirectory, recordGeneration, DirectoryStopped, type DirectoryInputs, type DirectoryOptions, type GenerationLog, type IdentityAnswerKey } from "./directory/generate-directory";
+import { createAccessAnswerKey, repointRecordsPlants, type AccessAnswerKey } from "./access-answer-key";
+import { createAccessSettingValues, accessSettingRows } from "./access-settings-seed";
+import {
+  SIM_62_ACCOUNTS, SYN_53_ACCOUNTS, deriveSeededHubUsers, directoryRecordsOfItems, hubWideClearanceOf, resolveSeededUserAliases,
+  type AccountCounts, type SeededHubUserEntry,
+} from "./derive-seeded-hub-users";
+import { buildDirectory, recordGeneration, DirectoryStopped, type Directory, type DirectoryInputs, type DirectoryOptions, type GenerationLog, type IdentityAnswerKey } from "./directory/generate-directory";
 import { createHubRecordItems } from "./hub-records";
 import { buildLocalCast } from "./local-cast";
-import { isRecordsItem, recordsConnectorTests, recordsFaultFixtureEntries } from "./records-answer-key";
+import { isRecordsItem, recordsConnectorTests, recordsFaultFixtureEntries, type RecordsKeyContext } from "./records-answer-key";
 import { PackCheckError, buildLocalInteractions, checkPackIntegrity, loadGenerationPlan, loadPhraseBanks } from "./local-interactions";
 import { NameScreeningError, loadScreeningResources } from "./name-screening";
 import { DEFAULT_MAX_LIST_AGE_DAYS, OfficeHolderListError, checkListDate, parseOfficeHolderList, readSuppliedListFile } from "./office-holder-list";
@@ -64,7 +71,12 @@ export interface BuiltPack {
   simulation: SimulationCastBuild;
   /** F-008's staff accounts, SYS-010 view, mock inputs, fault fixtures and answer-key entries (FR-033 to FR-037). */
   additions: PackAdditions;
+  /** F-006: the seeded hub users file and the alias table (T031), written beside the pack. */
+  access: { seededHubUsersFile: SeededHubUsersFile; aliases: Array<{ aliasId: string; hubUserId: string }>; answerKey: AccessAnswerKey };
 }
+
+/** data/synthetic/generated/seeded-hub-users.json (data-model section 11). */
+export interface SeededHubUsersFile { packVersion: string; accountCounts: AccountCounts; seededHubUsers: SeededHubUserEntry[] }
 
 interface PackConfig {
   packId: string;
@@ -108,8 +120,27 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     resources: loadScreeningResources(inputs.screeningFixtures),
   });
   const targets = readCatalogueTargets();
+
+  // F-004: the identity directory (content type 24). Its names avoid every name the pack already uses. Built before
+  // the plants since F-006, because the staff accounts the CON-12 plant names come from it (T034).
+  const directoryInputs: DirectoryInputs = {
+    fixedSeed: options.fixedSeed,
+    packId: config.packId,
+    packVersion: config.packVersion,
+    calendarAnchorT: config.calendarAnchorT,
+    excludedFullNames: new Set(cast.persons.map((person) => person.inventedName)),
+    options: options.directory ?? {},
+  };
+  const directory = buildDirectory(directoryInputs);
+  // F-006 (T030, T031): the access settings come from the groups just built, and the seeded hub users from the
+  // directory under those settings, so every record and answer names a user the identity seed holds (FR-019).
+  const access = deriveAccess(directory);
+  // F-008's staff accounts, reconciled to the seeded hub users (F-006 T034).
+  const staffAccounts = createStaffAccounts(access.seededHubUsers, access.identityAccounts);
+
   const interactionItems = buildLocalInteractions({ fixedSeed: options.fixedSeed, plan, persons: cast.persons, routing, phrases });
   const placed = placePlants({
+    staffAccounts,
     fixedSeed: options.fixedSeed,
     items: interactionItems,
     plan,
@@ -128,20 +159,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
 
   // F-008: the SYS-010 audit events and document labels, derived from the routed pack documents and routed to SYS-010
   // through the seed routing table (F-008 convergence feedback 1, decision 7).
-  const staffAccounts = createStaffAccounts();
   const routedDocuments = ordinaryDocuments(placed.items);
   const sys010Items = [...createAuditItems(routedDocuments, staffAccounts, routing), ...createDocumentLabelItems(routedDocuments, routing)];
-
-  // F-004: the identity directory (content type 24). Its names avoid every name the pack already uses.
-  const directoryInputs: DirectoryInputs = {
-    fixedSeed: options.fixedSeed,
-    packId: config.packId,
-    packVersion: config.packVersion,
-    calendarAnchorT: config.calendarAnchorT,
-    excludedFullNames: new Set(cast.persons.map((person) => person.inventedName)),
-    options: options.directory ?? {},
-  };
-  const directory = buildDirectory(directoryInputs);
 
   const screening = buildScreeningRecord({
     listKind: options.suppliedList ? "supplied list" : "test list",
@@ -151,7 +170,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     entriesWithNoOrganisation: list.entriesWithNoOrganisation,
   });
   // F-005: the hub's own records of the other tables; the seed routing sends them to SYS-006 (rule R10).
-  const hubItems = createHubRecordItems().map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  const hubItems = createHubRecordItems(access.seededHubUsers, accessSettingRows(access.settings)).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,
@@ -167,7 +186,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     screening,
   };
 
-  const answerKey = createAnswerKey(pack, placed);
+  const recordsKey: RecordsKeyContext = { users: access.loadedForm, recordsContext: { people: access.seededHubUsers } };
+  const answerKey = createAnswerKey(pack, placed, recordsKey);
   // The question set asks about the written items only; the flow runs are structured data (F-012).
   const questionSet = createQuestionSet(answerKey.filter((entry) => !entry.itemId.startsWith("FLOW-RUN-") && !entry.itemId.startsWith("FAULT-")));
   const additions = createPackAdditions(pack);
@@ -183,9 +203,16 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       listKind: options.suppliedList ? "supplied list" : "test list",
     },
   });
+  // F-006 (T034): one set of hub users. The simulation cast and the staff accounts name only users and scopes the
+  // identity seed holds; the build stops naming any stray one (FR-019).
+  const userSetProblems = [
+    ...simulationCastProblems(simulation.cast.people, access.seededHubUsers, access.identityAccounts),
+    ...staffAccountProblems(staffAccounts, access.seededHubUsers, access.identityAccounts),
+  ];
+  if (userSetProblems.length > 0) throw new PackCheckError(`user-set-reconcile ${userSetProblems.join("; ")}`);
   const canaryItemIds = new Set(placed.plants.canaries.map((canary) => canary.itemId));
   const derivedSeeds = targets.map((target) => attachQuestionSet(
-    deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds),
+    deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds, recordsKey.recordsContext),
     target.sysId,
     questionSet,
     placed.plants,
@@ -193,18 +220,52 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // The identity seed is the one the routing derived for SYS-001, with its generation id and tenants added.
   const generation = recordGeneration(directoryInputs, directory, derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed);
   const seeds = derivedSeeds.map((seed) => (seed.targetSysId === "SYS-001" ? generation.seed : seed));
-  for (const seed of seeds) if (!reconcileSeedWithPack(pack, seed)) throw new PackCheckError(`seed-reconciliation ${seed.seedName}`);
+  for (const seed of seeds) if (!reconcileSeedWithPack(pack, seed, recordsKey.recordsContext)) throw new PackCheckError(`seed-reconciliation ${seed.seedName}`);
+
+  // F-006 (T033): the access answer key, from the records seed just derived; the records plants are re-pointed to
+  // the seeded users it names (FR-022).
+  const accessKey = createAccessAnswerKey({
+    packVersion: pack.packVersion,
+    users: access.seededHubUsers,
+    noHubGroupUserIds: directory.items.filter((item) => item.directory?.accountKind === "no_hub_group").map((item) => String(item.realInterfaceForm.id)),
+    accountCounts: access.file.accountCounts,
+    settings: access.settings,
+    records: (seeds.find((seed) => seed.targetSysId === "SYS-006") as MockSeed).records,
+    recordsPlants: placed.plants.accessPlants.filter((plant) => plant.targetConId === "CON-08"),
+  });
+  const plants: PlantsFile = { ...placed.plants, accessPlants: repointRecordsPlants(placed.plants.accessPlants, accessKey.accessExpectations.accessPlants) };
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
-  const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: [JSON.stringify(placed.plants), report, JSON.stringify(seeds)] });
+  const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey)] });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   // The simulation items join the answer key after the question set is made, so every played and probe item has an
   // agreed answer (FR-032) without changing the questions F-048 asks.
   return {
-    pack, plants: placed.plants, seeds, directory: { answerKey: directory.answerKey, log: generation.log },
+    pack, plants, seeds, directory: { answerKey: directory.answerKey, log: generation.log },
     answerKey: [...answerKey, ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
     writingAudit: createWritingAudit(pack.items), report, simulation, additions,
+    access: { seededHubUsersFile: access.file, aliases: access.aliases, answerKey: accessKey },
   };
+}
+
+/** The access settings, the seeded hub users and the alias table of a built directory (F-006 T030, T031). */
+function deriveAccess(directory: Directory) {
+  if (!directory.access) throw new PackCheckError("directory-config-has-no-access-placements");
+  const settings = createAccessSettingValues(directory.groupIds, directory.access);
+  const seededHubUsers = deriveSeededHubUsers(directoryRecordsOfItems(directory.items), settings);
+  const active = directory.items.filter((item) => item.directory?.itemKind === "user" && item.directory.accountKind === "hub_user_active");
+  const file: SeededHubUsersFile = {
+    packVersion: directory.answerKey.packVersion,
+    accountCounts: { sim62: SIM_62_ACCOUNTS, syn53: SYN_53_ACCOUNTS, seeded: active.length },
+    seededHubUsers,
+  };
+  // The users in the form the records answer key reads: each with the hub-wide clearance the file does not hold.
+  const loadedForm = seededHubUsers.map((user) => ({ ...user, hubWideClearance: hubWideClearanceOf(user) }));
+  // The identity seed's accounts in the form the reconcile step reads.
+  const identityAccounts: IdentityAccount[] = directory.items.filter((item) => item.directory?.itemKind === "user").map((item) => ({
+    itemId: item.itemId, objectId: String(item.realInterfaceForm.id), accountKind: item.directory?.accountKind ?? "", mail: String(item.realInterfaceForm.mail ?? ""),
+  }));
+  return { settings, seededHubUsers, file, loadedForm, identityAccounts, aliases: resolveSeededUserAliases(seededHubUsers) };
 }
 
 /** The files a build produces, as text, for the tests that compare two builds byte for byte (F-012). */
@@ -231,7 +292,7 @@ function attachQuestionSet(seed: MockSeed, sysId: string, questionSet: unknown[]
   };
 }
 
-function createAnswerKey(pack: SyntheticDataPack, placed: PlacedPlants): AnswerKeyRecord[] {
+function createAnswerKey(pack: SyntheticDataPack, placed: PlacedPlants, recordsKey: RecordsKeyContext): AnswerKeyRecord[] {
   const interactions = new Map(pack.items.filter((item) => item.kind === "interaction").map((item) => [item.itemId, item]));
   const bySource = new Map([...interactions.values()].map((item) => [item.interaction?.sourceItemId, item]));
   const organisationOf = new Map(pack.syntheticPersons.map((person) => [person.personId, person.organisationId]));
@@ -262,7 +323,7 @@ function createAnswerKey(pack: SyntheticDataPack, placed: PlacedPlants): AnswerK
       hardCase: flags?.hardCase ?? null,
       injectionTrap: flags?.injectionTrap ?? false,
       // F-005: what each connector test should see for an item the records seed holds.
-      ...(isRecordsItem(item) ? recordsConnectorTests(item) : {}),
+      ...(isRecordsItem(item) ? recordsConnectorTests(item, recordsKey) : {}),
     };
   });
   return [...entries, ...recordsFaultFixtureEntries()];
@@ -381,6 +442,11 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(simulationFolder, "sim-test-only-target.json"), built.simulation.testOnlyTarget);
   file(join(places.answerKeyPath, "identity-answer-key.json"), built.directory.answerKey);
   file(places.directoryLogPath, built.directory.log);
+  // F-006: the seeded hub users and the alias table, which the loader (seeded-users.ts) and the mocks read (T031).
+  file(join(places.outputPath, "seeded-hub-users.json"), built.access.seededHubUsersFile);
+  file(join(places.outputPath, "seeded-user-aliases.json"), built.access.aliases);
+  // The access answer key is a file of its own, so the F-003 answer key keeps its array shape (T033).
+  file(join(places.answerKeyPath, "access-answer-key.json"), built.access.answerKey);
   // F-008: the SYS-011 and SYS-012 test inputs, the pack-additions file and the fault fixtures (FR-034, FR-036, FR-037).
   for (const addition of packAdditionFiles(built.additions, places)) file(addition.path, addition.value);
 }
@@ -478,7 +544,7 @@ if (process.argv[1]?.endsWith("generate-pack.ts")) {
 export function createPackAdditions(
   pack: Pick<SyntheticDataPack, "packId" | "packVersion" | "fixedSeed" | "items">,
 ): PackAdditions {
-  const staffAccounts = createStaffAccounts();
+  const staffAccounts = staffAccountsOfPackItems(pack.items);
   // Ordinary events and labels only: the CON-12 access plant is a pack item of its own (plants.json lists it).
   const auditEventItems = pack.items.filter((item) => item.kind === "audit-event" && item.plant === undefined).map(toAuditEventItem);
   const documentLabelItems = pack.items.filter((item) => item.kind === "document-labels").map(toDocumentLabelItem);

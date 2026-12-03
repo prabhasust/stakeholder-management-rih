@@ -18,21 +18,24 @@ export interface RowAccess {
   sensitivity?: Sensitivity;
 }
 
-function isClearedFor(user: SeededHubUser, sensitivity: Sensitivity): boolean {
-  return CLEARANCE_ORDER.indexOf(user.clearance) >= CLEARANCE_ORDER.indexOf(sensitivity);
+const isAtLeast = (level: Sensitivity | undefined, required: Sensitivity): boolean =>
+  level !== undefined && CLEARANCE_ORDER.indexOf(level) >= CLEARANCE_ORDER.indexOf(required);
+
+/**
+ * Whether the user is cleared to the record's sensitivity for the record's scope (data-model §6): the clearance held
+ * for that scope; the hub-wide clearance for `hub-wide`; both scopes for a link that spans both (decision Q8). A
+ * scope the user does not hold has no clearance, so it is refused.
+ */
+function isClearedFor(user: SeededHubUser, scope: string, sensitivity: Sensitivity): boolean {
+  if (scope === HUB_WIDE) return isAtLeast(user.hubWideClearance, sensitivity);
+  if (scope === NETWORK_AND_RETAIL_FACING) return isAtLeast(user.clearance.network, sensitivity) && isAtLeast(user.clearance["retail-facing"], sensitivity);
+  if (scope === "network" || scope === "retail-facing") return user.scopes.includes(scope) && isAtLeast(user.clearance[scope], sensitivity);
+  return false;
 }
 
-function holdsScope(user: SeededHubUser, scope: string): boolean {
-  const heldScopes: string[] = user.scopes;
-  if (scope === HUB_WIDE) return true;
-  // A link that spans both scopes is seen only by a user who holds both (decision Q8).
-  if (scope === NETWORK_AND_RETAIL_FACING) return heldScopes.includes("network") && heldScopes.includes("retail-facing");
-  return heldScopes.includes(scope);
-}
-
-/** RS-09: a user sees a record only if they hold its scope and are cleared to its sensitivity. */
+/** RS-09: a user sees a record only if they hold its scope and are cleared to its sensitivity for that scope. */
 export function canUserSee(user: SeededHubUser, scope: string, sensitivity: Sensitivity): boolean {
-  return isClearedFor(user, sensitivity) && holdsScope(user, scope);
+  return isClearedFor(user, scope, sensitivity);
 }
 
 /** RS-09 for a stored record. A record with no scope or no sensitivity is seen by nobody (fail closed). */
@@ -43,7 +46,7 @@ export function canSeeRow(user: SeededHubUser, access: RowAccess): boolean {
 
 /** RS-10: only a user with the column profile reads `opinion` columns. */
 export function canReadOpinionColumns(user: SeededHubUser): boolean {
-  return user.hasOpinionColumnProfile;
+  return user.holdsColumnProfile;
 }
 
 // The class of the field an AI suggestion is about (`srih_targetrecord` is `<table>:<id>`, `srih_field` a canonical name).

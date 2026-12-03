@@ -75,7 +75,7 @@ export class HeldAsideActions {
   /** Sets a held-aside item back to pending and starts a send-back run for its job. Hub administrator only. */
   public async sendBack(caller: VerifiedCaller, itemRef: string): Promise<ActionResult<RunHistoryEntry>> {
     const item = await this.deps.items.get(itemRef);
-    const refused = await this.refuseNonAdministrator(caller, itemRef, item?.jobId);
+    const refused = await this.refuseNonAdministrator(caller, itemRef, item?.jobId, "send-back");
     if (refused) return refused;
     if (!item) return { ok: false, refusal: "not-found" };
     if (item.state !== "held-aside") return { ok: false, refusal: "item-not-held-aside" };
@@ -97,7 +97,7 @@ export class HeldAsideActions {
   /** Discards a held-aside item. A reason category is required; the free text goes to the audit record only. */
   public async discard(caller: VerifiedCaller, itemRef: string, input: Record<string, unknown>): Promise<ActionResult<WorkItem>> {
     const item = await this.deps.items.get(itemRef);
-    const refused = await this.refuseNonAdministrator(caller, itemRef, item?.jobId);
+    const refused = await this.refuseNonAdministrator(caller, itemRef, item?.jobId, "discard");
     if (refused) return refused;
     if (!item) return { ok: false, refusal: "not-found" };
     if (item.state !== "held-aside") return { ok: false, refusal: "item-not-held-aside" };
@@ -160,8 +160,11 @@ export class HeldAsideActions {
   }
 
   /** Audits and returns a refusal for any caller that is not a hub administrator. */
-  private async refuseNonAdministrator(caller: VerifiedCaller, itemRef: string, jobId: string | undefined): Promise<ActionResult<never> | undefined> {
-    if (caller.callerKind === "hub-administrator") return undefined;
+  private async refuseNonAdministrator(
+    caller: VerifiedCaller, itemRef: string, jobId: string | undefined, jobAction: "send-back" | "discard",
+  ): Promise<ActionResult<never> | undefined> {
+    // F-006 (FR-025): the decision comes from the token's groups and the access settings, never from the caller kind.
+    if (caller.callerKind !== "unauthenticated" && await this.deps.policy.mayTakeJobAction(caller, jobAction)) return undefined;
     const reason = caller.callerKind === "unauthenticated" ? "unauthenticated" : "not-hub-administrator";
     await this.deps.policy.write({
       action: "held-aside.action-refused", jobId: jobId ?? "unknown", itemRef, callerKind: caller.callerKind, userId: caller.userId, reasonCategory: reason,

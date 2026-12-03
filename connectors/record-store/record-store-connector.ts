@@ -13,14 +13,15 @@ import { createFailureResult, createSuccessResult, type ConnectorResult } from "
 import type { SharedErrorCategory } from "../shared/types";
 import { isRepeatableForWrite, rowHoldsValues } from "./write-once";
 import { isConnectorFailure, makeFailure, type ConnectorFailure } from "./failure";
-import { loadContract, validateAgainstContract, type RecordStoreContract } from "./contract";
+import { loadAccessContracts, validateAgainstContract, type RecordStoreContract } from "./contract";
 import {
-  archiveBody, associationOf, AUDIT_SELECT, auditFilterOf, displayOf, entitySetOf, equalsTerm, FieldError,
+  ACCESS_LOG_ENTITY_SET, accessLogBodyOf, countFilterOf, archiveBody, associationOf, AUDIT_SELECT, auditFilterOf, displayOf, entitySetOf, equalsTerm, FieldError,
   fieldOfColumn, fromRow, hasRoleTerm, idOfDeletedEntry, includeArchivedTerm, isTableName, knownClassOf, schemaNameFor,
-  searchEntities, selectOf, tableOfEntityName, toHistoryEntry, toWriteBody, withoutSecuredNulls, type ChangeHistoryEntry,
+  SCOPE_CHANGE_ACTION, searchEntities, selectOf, tableOfEntityName, toHistoryEntry, toWriteBody, withoutSecuredNulls, type ChangeHistoryEntry,
 } from "./mapping";
-import type {
-  CallContext, ListQuery, RecordFields, RecordStorePort, Relationship, SearchHit, SearchOptions, StoredRecord,
+import {
+  isServiceCallContext, type AccessLogEntryInput, type CallContext, type CountCell, type ListQuery, type RecordFields,
+  type RecordStorePort, type Relationship, type SearchHit, type SearchOptions, type ServiceCallContext, type StoredRecord,
 } from "./port";
 import type { RecordStoreConnectorSettings } from "./settings";
 import { interpretVendorReply, type VendorReply } from "./vendor-errors";
@@ -61,16 +62,19 @@ function requireWithin(value: number | undefined, minimum: number, maximum: numb
   if (value !== undefined && (!Number.isInteger(value) || value < minimum || value > maximum)) refuse(fieldName);
 }
 
+/** What the connector needs of the Web API client; a unit test passes a fake that sends nothing. */
+export type WebApiSender = Pick<WebApiClient, "originText" | "send">;
+
 export class RecordStoreConnector implements RecordStorePort {
-  private readonly client: WebApiClient;
+  private readonly client: WebApiSender;
   private readonly contract: RecordStoreContract;
 
   // One breaker for the store: it is the store that is down, not one user's calls.
   private readonly breaker: CircuitBreaker;
   private readonly limiter: PerUserRateLimiter;
 
-  public constructor(private readonly settings: RecordStoreConnectorSettings, contract?: RecordStoreContract) {
-    this.client = new WebApiClient(settings);
+  public constructor(private readonly settings: RecordStoreConnectorSettings, contract?: RecordStoreContract, client?: WebApiSender) {
+    this.client = client ?? new WebApiClient(settings);
     this.limiter = createPerUserRateLimiter({
       timeoutMilliseconds: settings.callBudgetMilliseconds, retryLimit: settings.retryLimit,
       backOffMilliseconds: settings.backOffMilliseconds, circuitBreakerOpenMilliseconds: settings.breakerOpenMilliseconds,
@@ -78,19 +82,37 @@ export class RecordStoreConnector implements RecordStorePort {
       rateLimit: settings.requestLimit,
     });
     this.breaker = new CircuitBreaker(settings.breakerOpenMilliseconds, settings.breakerFailureThreshold);
-    this.contract = contract ?? loadContract();
+    // F-005's contract with F-006's overlay: without it the access log, count and scope-change operations would be
+    // refused as bad data by every connector built with the defaults.
+    this.contract = contract ?? loadAccessContracts();
   }
 
   // ----- the call wrapper -----
 
   /** Runs one operation as the caller: refuses a service identity, then turns what it throws into a result. */
   private async run<T>(operation: string, context: CallContext, work: () => Promise<T>): Promise<ConnectorResult<T>> {
+    const refusal = context.identity.kind !== "signed-in" ? makeFailure("forbidden") : undefined;
+    return this.runChecked(operation, context, refusal, work);
+  }
+
+  /**
+   * Runs one of the two service operations (F-006): anything but a context made by createServiceCallContext is
+   * refused as not_allowed before a request is built, so a user's token never reaches the log or the count.
+   */
+  private async runAsService<T>(operation: string, context: ServiceCallContext, work: () => Promise<T>): Promise<ConnectorResult<T>> {
+    const refusal = isServiceCallContext(context) ? undefined : makeFailure("not_allowed");
+    return this.runChecked(operation, context, refusal, work);
+  }
+
+  private async runChecked<T>(
+    operation: string, context: Pick<CallContext, "requestContext">, refusal: ConnectorFailure | undefined, work: () => Promise<T>,
+  ): Promise<ConnectorResult<T>> {
     const startedAt = Date.now();
     const elapsed = (): number => Date.now() - startedAt;
     const notes: CallNotes = { omittedFieldNames: [], retryCount: 0 };
     let result: ConnectorResult<T>;
     try {
-      if (context.identity.kind !== "signed-in") throw makeFailure("forbidden");
+      if (refusal) throw refusal;
       const value = await callNotes.run(notes, work);
       result = createSuccessResult({ operation, value, durationMilliseconds: elapsed(), retryCount: notes.retryCount });
     } catch (error) {
@@ -301,6 +323,7 @@ export class RecordStoreConnector implements RecordStorePort {
 
   public async updateRecord(context: CallContext, table: TableName, id: string, version: string, changes: RecordFields): Promise<ConnectorResult<{ version: string }>> {
     return this.run("updateRecord", context, async () => {
+      refuseAccessLogChange(table);
       requireTable(table);
       // RS-13: scope and sensitivity are fixed at creation, so a change that names either goes nowhere.
       for (const field of FIXED_AT_CREATION) if (field in changes) throw makeFailure("bad_data", { fieldName: field, ruleId: "RS-13" });
@@ -310,6 +333,7 @@ export class RecordStoreConnector implements RecordStorePort {
 
   public async archiveRecord(context: CallContext, table: TableName, id: string, version: string): Promise<ConnectorResult<{ version: string }>> {
     return this.run("archiveRecord", context, async () => {
+      refuseAccessLogChange(table);
       requireTable(table);
       return { version: await this.writeExisting(context, table, id, version, archiveBody(table)) };
     });
@@ -324,6 +348,7 @@ export class RecordStoreConnector implements RecordStorePort {
 
   public async associate(context: CallContext, table: TableName, id: string, relationship: Relationship, targetId: string): Promise<ConnectorResult<Record<string, never>>> {
     return this.run("associate", context, async () => {
+      refuseAccessLogChange(table);
       requireTable(table);
       const association = associationOf(table, relationship, targetId);
       if (!association) refuse("relationship");
@@ -389,6 +414,72 @@ export class RecordStoreConnector implements RecordStorePort {
     });
   }
 
+  // ----- the scope change (F-006 RS-14) -----
+
+  /**
+   * Moves a no-parent record to another team scope or level, with its children and links, in one store step that
+   * also writes the `scope-change` access log entry (FR-013, FR-014). Sent once and never repeated: a conflict, a
+   * timeout or a throttled reply comes back at once. After a timeout or a throttle the caller cannot know whether
+   * the change was applied, and says so (outcome unknown).
+   */
+  public async changeScopeAndSensitivity(
+    context: CallContext, table: TableName, id: string, version: string,
+    target: { scope: string; sensitivity: string }, log: { requestId: string; detail?: string },
+  ): Promise<ConnectorResult<{ version: string; childrenReset: number; linksReset: number; documentsHeld: number; logEntryId: string }>> {
+    return this.run("changeScopeAndSensitivity", context, async () => {
+      requireTable(table);
+      if (!SCOPE_CHANGE_TARGETS.includes(target?.scope)) refuse("scope");
+      if (!COUNTABLE_SENSITIVITIES.includes(target?.sensitivity)) refuse("sensitivity");
+      const body = {
+        Scope: target.scope, Sensitivity: target.sensitivity, LogRequestId: log.requestId,
+        ...(log.detail === undefined ? {} : { LogDetail: log.detail }),
+      };
+      const reply = await this.guarded(() => false, () => this.attempt(context, {
+        method: "POST", path: `${DATA_API_PATH}/${entitySetOf(table)}(${id})/${SCOPE_CHANGE_ACTION}`,
+        headers: { "If-Match": version }, body,
+      }, table));
+      return scopeChangeReplyOf(reply.body);
+    });
+  }
+
+  // ----- the two service operations (F-006; constitution 1.2.0 P6, DEC-F006-20) -----
+
+  /**
+   * Appends one access log entry as the backend service identity (AM-13). The entry's `id` is the BFF's
+   * logEntryId and is written as `srih_accesslogentryid`, so each security event names its exact entry. The store
+   * sets the time and the writer. A timed-out create is not repeated here: it may have been applied, and the BFF's
+   * bounded queue decides what happens next.
+   */
+  public async appendAccessLogEntry(context: ServiceCallContext, entry: AccessLogEntryInput): Promise<ConnectorResult<{ id: string }>> {
+    return this.runAsService("appendAccessLogEntry", context, async () => {
+      if (typeof entry?.id !== "string" || entry.id === "") refuse("id");
+      const body = accessLogBodyOf(entry);
+      this.checkAgainstContract("AccessLogEntryCreate", body);
+      await this.guarded(isRepeatableForWrite, () => this.attempt(asSender(context), {
+        method: "POST", path: `${DATA_API_PATH}/${ACCESS_LOG_ENTITY_SET}`, body,
+      }));
+      return { id: entry.id };
+    });
+  }
+
+  /**
+   * Counts the records of one table in one (scope, sensitivity) cell as the backend service identity, for the
+   * impact preview (R-12, DEC-F006-12). It asks for `$count` only: no row, no column and no id is returned.
+   * It is a read, so a timeout or a throttle is retried like every other read.
+   */
+  public async countRecords(context: ServiceCallContext, table: TableName, cell: CountCell): Promise<ConnectorResult<number>> {
+    return this.runAsService("countRecords", context, async () => {
+      requireTable(table);
+      if (!COUNTABLE_SCOPES.includes(cell?.scope)) refuse("scope");
+      if (!COUNTABLE_SENSITIVITIES.includes(cell?.sensitivity)) refuse("sensitivity");
+      const reply = await this.call(asSender(context), {
+        method: "GET", path: `${DATA_API_PATH}/${entitySetOf(table)}/$count`,
+        query: { $filter: countFilterOf(cell.scope, cell.sensitivity) },
+      }, table);
+      return countOf(reply.body);
+    });
+  }
+
   // One page of a table: its entries checked against the contract, the cursor for the next page and, on the
   // last page of a change feed, the token to ask from next time.
   private async readPage(
@@ -411,6 +502,49 @@ export class RecordStoreConnector implements RecordStorePort {
       nextChangeToken: tokenOf(body["@odata.deltaLink"], "$deltatoken"),
     };
   }
+}
+
+const COUNTABLE_SCOPES: readonly unknown[] = ["network", "retail-facing", "hub-wide", "network-and-retail-facing"];
+const COUNTABLE_SENSITIVITIES: readonly unknown[] = ["general", "sensitive", "restricted"];
+/** A scope change moves a record to one team scope only (CHK019). */
+const SCOPE_CHANGE_TARGETS: readonly unknown[] = ["network", "retail-facing"];
+
+const SCOPE_CHANGE_REPLY_KEYS = ["ChildrenReset", "LinksReset", "DocumentsHeld", "Version", "LogEntryId"];
+
+/**
+ * The bound action's reply: the new version, three counts and the id of the entry the store wrote. The contract
+ * declares exactly these five properties (additionalProperties false), so any other one is refused.
+ */
+function scopeChangeReplyOf(body: unknown): { version: string; childrenReset: number; linksReset: number; documentsHeld: number; logEntryId: string } {
+  const reply = (body ?? {}) as Json;
+  if (Object.keys(reply).some((key) => !SCOPE_CHANGE_REPLY_KEYS.includes(key))) return refuse();
+  const counts = [reply.ChildrenReset, reply.LinksReset, reply.DocumentsHeld];
+  if (counts.some((count) => typeof count !== "number" || !Number.isInteger(count) || count < 0)) return refuse();
+  if (typeof reply.Version !== "string" || typeof reply.LogEntryId !== "string") return refuse();
+  return {
+    version: reply.Version, childrenReset: reply.ChildrenReset as number, linksReset: reply.LinksReset as number,
+    documentsHeld: reply.DocumentsHeld as number, logEntryId: reply.LogEntryId,
+  };
+}
+
+/** RS-15: the access log is append-only, so no change, archive or link to it is ever sent (NFR-DAT-02). */
+function refuseAccessLogChange(table: unknown): void {
+  if (table === "access-log-entry") throw makeFailure("bad_data", { ruleId: "RS-15" });
+}
+
+/**
+ * The service identity sends its own token where a user's call sends the user's. The rate limiter keys on the
+ * identity reference, so the service identity has its own allowance and never uses a user's.
+ */
+function asSender(context: ServiceCallContext): CallContext {
+  return { identity: context.identity, userToken: context.serviceToken, requestContext: context.requestContext };
+}
+
+/** A `$count` reply is one whole number; the real store sends it as text, the fake as a number. */
+function countOf(body: unknown): number {
+  const count = typeof body === "string" && /^[0-9]{1,9}$/.test(body.trim()) ? Number(body.trim()) : body;
+  if (typeof count !== "number" || !Number.isInteger(count) || count < 0) return refuse();
+  return count;
 }
 
 function tokenOf(link: unknown, name: string): string | undefined {

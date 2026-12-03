@@ -1,5 +1,5 @@
 // Turns the store's replies into the shared failure categories (FR-004, FR-043; connector specification §7).
-// It reads the status first. Only a 400 whose message starts `SRIH:<rule>:<column>` names a rule and a field.
+// It reads the status first. Only a 400 or 403 whose message starts `SRIH:<rule>:<column>` names a rule and a field.
 import type { SharedErrorCategory } from "../shared/types";
 
 export interface VendorReply {
@@ -46,6 +46,12 @@ export function interpretVendorReply(
   if (category === "bad_data") {
     const rule = RULE_MARKER.exec(messageOf(reply.body));
     return rule ? { category, ruleId: rule[1], fieldName: fieldOfColumn(rule[2]) } : { category };
+  }
+  if (category === "forbidden") {
+    // F-006: a 403 that names a hub rule (RS-14 scope change, RS-15 access log) is the hub's access rule refusing,
+    // not a missing store privilege, so the caller gets not_allowed with the rule. A plain 403 stays forbidden.
+    const rule = RULE_MARKER.exec(messageOf(reply.body));
+    return rule ? { category: "not_allowed", ruleId: rule[1], fieldName: fieldOfColumn(rule[2]) } : { category };
   }
   if (category === "throttled") return { category, retryAfterMilliseconds: retryAfterOf(reply.headers) };
   return { category };

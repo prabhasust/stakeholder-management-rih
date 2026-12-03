@@ -2,7 +2,7 @@
 // FR-038, FR-041, SYN-CHK-08. Fault fixtures and nothing else are left out of every count.
 import { describe, expect, it } from "vitest";
 import { userMaySee } from "../../data/synthetic/seed-access";
-import { SEEDED_USERS } from "../../data/synthetic/seeded-users";
+import { resolveSeededUserId, seededUsers } from "../../data/synthetic/seeded-users";
 import {
   HUB_KIND_ENTITY_SETS, SCOPES, SENSITIVITIES, entitySetOf, isFaultFixture, loadRecordsSeed, recordsAccessPlants,
   type SeedRecord,
@@ -89,10 +89,16 @@ describe("T-SEED-07 canaries of N2 (FR-038)", () => {
   it("has a link between a Network artefact and a Retail-facing person (Q8)", () => {
     const q8 = counted.filter((record) => entitySetOf(record) === "srih_links" && record.scope === "network-and-retail-facing");
     expect(q8.length).toBeGreaterThanOrEqual(1);
-    // RS-09: only the seeded user who holds both scopes may see it.
+    // RS-09: only seeded users cleared in both scopes may see it (F-006 T031 (d): re-pointed from SEED-USER-004).
+    const users = seededUsers();
+    const holdsBoth = (user: (typeof users)[number]) => user.scopes.includes("network") && user.scopes.includes("retail-facing");
     for (const link of q8) {
-      const viewers = SEEDED_USERS.filter((user) => userMaySee(user, link.scope, link.sensitivity)).map((user) => user.personaId);
-      expect(viewers).toEqual(["SEED-USER-004"]);
+      const viewers = users.filter((user) => userMaySee(user, link.scope, link.sensitivity));
+      // Grant: the user SEED-USER-004 names (both scopes, restricted) is a viewer.
+      expect(viewers.map((user) => user.hubUserId)).toContain(resolveSeededUserId("SEED-USER-004"));
+      // Refusal: every viewer holds both scopes; no single-scope user sees it.
+      expect(viewers.every(holdsBoth)).toBe(true);
+      expect(users.filter((user) => user.scopes.length === 1).some((user) => userMaySee(user, link.scope, link.sensitivity))).toBe(false);
     }
   });
 });

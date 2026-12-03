@@ -2,9 +2,20 @@
 // The reply never says why a request was refused beyond the type: the reason goes to the log only (BE-12).
 import type { ServerResponse } from "node:http";
 
-export type ProblemKind = "not_signed_in" | "not_allowed" | "bad_request" | "throttled" | "identity_unavailable";
+// F-006 adds not_found, unavailable, log_unavailable, conflict and incomplete_settings
+// (contracts/access-bff.openapi.yaml, Problem).
+export type ProblemKind = "not_signed_in" | "not_allowed" | "bad_request" | "throttled" | "identity_unavailable"
+  | "not_found" | "unavailable" | "log_unavailable" | "conflict" | "incomplete_settings";
 
-const PROBLEMS: Record<ProblemKind, { status: 400 | 401 | 403 | 429 | 503; title: string; detail: string }> = {
+const PROBLEMS: Record<ProblemKind, { status: 400 | 401 | 403 | 404 | 409 | 422 | 429 | 503; title: string; detail: string }> = {
+  conflict: { status: 409, title: "Someone changed this first.", detail: "Nothing was changed. Reload and try again." },
+  // The change would leave the access settings unusable (AM-08); `field` names the setting key, never its value.
+  incomplete_settings: { status: 422, title: "The access settings would be incomplete.", detail: "Nothing was changed." },
+  // One body for a record that does not exist and one the user may not see (AM-04).
+  not_found: { status: 404, title: "The record was not found.", detail: "It may have been removed, or the address may be wrong." },
+  unavailable: { status: 503, title: "The hub is not available right now.", detail: "Please try again later." },
+  // Nothing was done: the hub does not act when it cannot record the action (FR-017).
+  log_unavailable: { status: 503, title: "The hub could not record this request.", detail: "Nothing was changed. Please try again later." },
   not_signed_in: { status: 401, title: "You are not signed in.", detail: "Please sign in again." },
   not_allowed: { status: 403, title: "Your account does not have access.", detail: "Ask your administrator if you need access to the hub." },
   bad_request: { status: 400, title: "The request could not be understood.", detail: "Please try again." },
@@ -17,8 +28,11 @@ export function statusOf(kind: ProblemKind): number {
   return PROBLEMS[kind].status;
 }
 
-/** Writes the problem body with its headers. `retryAfterSeconds` is for `throttled` only. */
-export function sendProblem(response: ServerResponse, kind: ProblemKind, requestId: string, retryAfterSeconds?: number): void {
+/**
+ * Writes the problem body with its headers. `retryAfterSeconds` is for `throttled` only; `field` names the
+ * parameter or setting key at fault (400 and 422 only), never its value.
+ */
+export function sendProblem(response: ServerResponse, kind: ProblemKind, requestId: string, retryAfterSeconds?: number, field?: string): void {
   const { status, title, detail } = PROBLEMS[kind];
   response.statusCode = status;
   response.setHeader("content-type", "application/problem+json");
@@ -26,5 +40,7 @@ export function sendProblem(response: ServerResponse, kind: ProblemKind, request
   // A 401 tells a client to sign in; it carries no reason (the reason is only in the log).
   if (kind === "not_signed_in") response.setHeader("www-authenticate", 'Bearer error="invalid_token"');
   if (retryAfterSeconds !== undefined) response.setHeader("retry-after", String(retryAfterSeconds));
-  response.end(JSON.stringify({ type: `urn:srih:problem:${kind}`, title, status, detail, requestId }));
+  const body: Record<string, unknown> = { type: `urn:srih:problem:${kind}`, title, status, detail, requestId };
+  if (field !== undefined) body.field = field;
+  response.end(JSON.stringify(body));
 }

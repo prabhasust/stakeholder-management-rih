@@ -5,6 +5,11 @@ export interface VerifiedCaller {
   callerKind: CallerKind;
   /** Present for a signed-in person. Goes to the audit log only (D-B2). */
   userId?: string;
+  /**
+   * The verified token's groups claim, for a signed-in person (F-006 FR-025). A job action is decided from these and
+   * the access settings, never from `callerKind`. Absent (no claim) gives no role.
+   */
+  groups?: readonly string[];
 }
 
 export interface CallerVerifier {

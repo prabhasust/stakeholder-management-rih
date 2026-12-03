@@ -130,6 +130,33 @@ export function isTableName(name: unknown): name is TableName {
   return typeof name === "string" && (ALL_TABLE_NAMES as readonly string[]).includes(name);
 }
 
+// ----- F-006: the access log and the count-only read (record-store-access.openapi.yaml) -----
+
+/** The access log's address word. It is not in ALL_TABLE_NAMES: no user operation reads or writes it. */
+export const ACCESS_LOG_ENTITY_SET = "srih_accesslogentries";
+
+/**
+ * The create body of an access log entry: each canonical field becomes its column, which is `srih_` and the field
+ * name in lower case, as the overlay declares; the entry's id is `srih_accesslogentryid`. Empty fields are not sent,
+ * and the connector's contract check refuses any column the overlay does not declare.
+ */
+export function accessLogBodyOf(entry: Record<string, unknown>): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  for (const [field, value] of Object.entries(entry)) {
+    if (value === undefined) continue;
+    body[field === "id" ? "srih_accesslogentryid" : `srih_${field.toLowerCase()}`] = value;
+  }
+  return body;
+}
+
+/** The only filter the count-only read sends: one scope and one sensitivity (R-12). The caller checks both values. */
+export function countFilterOf(scope: string, sensitivity: string): string {
+  return `srih_scope eq '${scope}' and srih_sensitivity eq '${sensitivity}'`;
+}
+
+/** The bound action that moves a no-parent record, its children and its links in one step (RS-14). */
+export const SCOPE_CHANGE_ACTION = "Microsoft.Dynamics.CRM.srih_ChangeScopeAndSensitivity";
+
 /** The Web API address word of a table, such as `srih_interactions`. */
 export function entitySetOf(table: TableName): string {
   return mappingOf(table).entitySet;

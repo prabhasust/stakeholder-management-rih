@@ -1,11 +1,12 @@
 // Valid canonical records for the F-005 connector tests: each holds every field its table requires on create.
 // All values are invented. A test overrides the fields it cares about.
 import { randomUUID } from "node:crypto";
+import { resolveSeededUserId } from "../../data/synthetic/seeded-users";
 
 type Fields = Record<string, unknown>;
 
-/** The hub user row of SEED-USER-004, the executive, who may see every scope and sensitivity. */
-export const EXECUTIVE_USER_ID = "00000000-0000-4000-8000-000000000004";
+/** The hub user row of SEED-USER-004 (an alias, F-006 T031 (e)), who may see every scope and sensitivity. */
+export const EXECUTIVE_USER_ID = resolveSeededUserId("SEED-USER-004")!;
 
 const common = (overrides: Fields): Fields => ({
   scope: "network", sensitivity: "general", responsiblePerson: EXECUTIVE_USER_ID, ...overrides,

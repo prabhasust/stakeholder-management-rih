@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isFaultFixture, loadRecordsSeed, expectedViewers, recordsAccessPlants } from "../support/records-fixtures";
-import { SEEDED_USERS } from "../../data/synthetic/seeded-users";
+import { seededUsers } from "../../data/synthetic/seeded-users";
 
 type Expected = "returned" | "not-returned" | "field-empty" | "refused-bad-data" | "listed-once" | "bad-data-reported";
 const EXPECTED_VALUES: Expected[] = ["returned", "not-returned", "field-empty", "refused-bad-data", "listed-once", "bad-data-reported"];
@@ -42,7 +42,7 @@ describe("T-KEY-01 every records seed item has an entry", () => {
     for (const record of seed.records.filter((candidate) => !isFaultFixture(candidate))) {
       const reads = entryOf(record.itemId)?.connectorTests?.filter((test) => test.testId === "T-ACC-04") ?? [];
       const viewers = expectedViewers(record);
-      expect(reads.map((read) => read.personaId).sort(), record.itemId).toEqual(SEEDED_USERS.map((user) => user.personaId).sort());
+      expect(reads.map((read) => read.personaId).sort(), record.itemId).toEqual(seededUsers().map((user) => user.hubUserId).sort());
       for (const read of reads) expect(read.expected, `${record.itemId} ${read.personaId}`).toBe(viewers.includes(read.personaId as string) ? "returned" : "not-returned");
     }
   });
@@ -62,7 +62,10 @@ describe("T-KEY-01 access plants, opinion fields, canaries and fault fixtures", 
   it("names who gets an opinion field empty: the user without the column profile, for each assessment", () => {
     const assessments = seed.records.filter((record) => record.mockSeedForm["@srih.entitySet"] === "srih_assessments");
     expect(assessments.length).toBeGreaterThan(0);
-    const withoutProfile = SEEDED_USERS.filter((user) => !user.hasOpinionColumnProfile).map((user) => user.personaId);
+    const withoutProfile = seededUsers().filter((user) => !user.holdsColumnProfile).map((user) => user.hubUserId);
+    // Both cases exist: a user with the column profile (gets the value) and one without (gets it empty).
+    expect(withoutProfile.length).toBeGreaterThan(0);
+    expect(withoutProfile.length).toBeLessThan(seededUsers().length);
     for (const record of assessments) {
       const empty = (entryOf(record.itemId)?.connectorTests ?? []).filter((test) => test.testId === "T-ACC-03" && test.expected === "field-empty");
       expect(empty.map((test) => test.personaId).sort(), record.itemId).toEqual(withoutProfile.sort());
@@ -76,7 +79,7 @@ describe("T-KEY-01 access plants, opinion fields, canaries and fault fixtures", 
       const entry = entryOf(record.itemId);
       expect(entry?.canaries?.length ?? 0, record.itemId).toBeGreaterThan(0);
       for (const phrase of entry?.canaries ?? []) expect(JSON.stringify(record.mockSeedForm), record.itemId).toContain(phrase);
-      const outsiders = SEEDED_USERS.filter((user) => !expectedViewers(record).includes(user.personaId)).map((user) => user.personaId);
+      const outsiders = seededUsers().filter((user) => !expectedViewers(record).includes(user.hubUserId)).map((user) => user.hubUserId);
       const notReturned = (entry?.connectorTests ?? []).filter((test) => test.testId === "T-CAN-01" && test.expected === "not-returned");
       expect(notReturned.map((test) => test.personaId).sort(), record.itemId).toEqual(outsiders.sort());
     }

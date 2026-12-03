@@ -17,7 +17,7 @@ export interface RateLimitSetting {
 
 /** Shape of `contracts/environment-profile.schema.json`; field meanings are in data-model.md. */
 export interface EnvironmentProfile {
-  schemaVersion: "1.0.0";
+  schemaVersion: "1.0.0" | "1.2.0";
   profileId: string;
   mode: ConnectorMode;
   environment: ConnectorEnvironment;
@@ -32,6 +32,8 @@ export interface EnvironmentProfile {
     clockSkewSeconds: number;
     keyFetchTimeLimitSeconds: number;
     keyRefetchCooldownSeconds: number;
+    /** The group that may repair unusable access settings (F-006 AM-16). Absent: repair mode is closed. */
+    repairAdministratorGroupId?: string;
   };
   backend: { rateLimit: RateLimitSetting };
   signIn: { slowNoticeSeconds: number; timeLimitSeconds: number };
@@ -125,6 +127,11 @@ export function parseEnvironmentProfile(value: unknown): EnvironmentProfile {
   const profile = raw as unknown as EnvironmentProfile;
   if (profile.signIn.timeLimitSeconds <= profile.signIn.slowNoticeSeconds) {
     throw new ProfileError("The setting signIn.timeLimitSeconds must be greater than signIn.slowNoticeSeconds.");
+  }
+  // A repair group the hub does not know would open repair mode to people outside the hub's own groups (F-006 AM-16).
+  const { repairAdministratorGroupId, hubGroupIds } = profile.identity;
+  if (repairAdministratorGroupId !== undefined && !hubGroupIds.includes(repairAdministratorGroupId)) {
+    throw new ProfileError("The setting identity.repairAdministratorGroupId must be one of identity.hubGroupIds.");
   }
   // Shared guard from F-002: `live` is refused in every simulation environment and has no approved source yet.
   selectConnectorMode(profile.environment, profile.mode);
