@@ -241,3 +241,29 @@ G3 approval is stale for `plan.md`, `data-model.md`, `threat-model.md`, `test-st
 | Document `moveStatus` | No Web API contract carries it, so T068/T074/T075 stay open. Either add the column to the overlay contract or derive it in the BFF | Architect (decision 9) | — |
 | Sandbox on-behalf-of | `storeTokenFor(claims)` would become `storeTokenFor(claims, userAssertion): Promise<…>`. That needs an ADR and a G3 CR before sandbox | Architect (decision 17) | — |
 | Security scan | No command exists. Carried to G7 with the product CI | Tech lead | 8 |
+
+## PR feedback 2 (2026-12-04): revise round 2
+
+**Ready for review.** Every point of `pr-feedback-2.md` is addressed. The record is `implementation-notes.md` § "Revise round 2 — pr feedback 2". Nothing is committed.
+
+### This feature
+
+| Artefact | What changed | Item |
+|---|---|---|
+| `services/bff/src/server.ts`, `api/access-settings-routes.ts`, `api/access-report-export.ts`, `api/access-report-export-route.ts` | A repeated Idempotency-Key is decided again against the current settings before the kept reply is given; a refusal is logged as usual | 1 |
+| `services/bff/src/api/scope-change-route.ts` | Refuses every caller 403 with one refusal entry until F-049, before any store call | 6 |
+| `services/bff/src/access/access-log.ts` | `hold` after a partial write holds only the unwritten parts | 3 (decision 20) |
+| `services/bff/src/access/access-reads.ts` | Search drops `nextCursor` when the page dropped a hit | decision 14 |
+| `architecture/ADR-001` to `ADR-006` | Status accepted | decision 5 |
+| `change-requests.md` | CR-F006-04; decisions 6, 7 and 8 recorded | 5, decisions |
+| `tasks.md` | T066, T067, T068, T074, T075, T076, T093, T098, T121 `[-]` (moved to F-049); T106 `[-]` (scan carried to G7); T085, T088, T111 ticked | 4, 5, 7 |
+| Tests | New: replay refusals (export, settings, scope change), the partial-write hold, the search cursor, the scope change refusal suite. The scope change's success suites are `describe.skip` for F-049. EV-007's expectations follow the refusal | 1, 3, 6 |
+
+### Other features and files
+
+| Where | Impact | Who acts | Item |
+|---|---|---|---|
+| Roadmap | New feature F-049 "Access settings restore, scope change and impact" carries FR-012 (impact totals), FR-013, FR-014, FR-026 (mock rules), FR-031 (restore), FR-032, AM-16 (restore), SIM-MCK-17, and decisions 6, 7, 9, 10, 11, 16, 17, 18, 19, 21, 22 | Product owner, at the next replanning | 5 |
+| F-012 `services/background/src/api/routes.ts:54-61` | Keeps Idempotency-Key replies and gives them with no new decision, the same pattern as blocking 3. Not changed (outside this round's list) | F-012 owner | 1 (observation) |
+| F-005, F-048 | CR-F006-03 condition 2 read as "unchanged since the tasks gate" (decision 8) | — | decision 8 |
+| Coordinator | The five allowed failures still need the GEN-009 review record | Identity owner, coordinator | 2 |

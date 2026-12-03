@@ -52,7 +52,9 @@ describe("T-EVT-01 each logged request sends one event of its type, naming its e
     ["EV-002 restricted read", run.requestIdOf["EV-002"], "record.read"],
     ["EV-001 refusal", run.requestIdOf["EV-001"], "access.denied"],
     ["EV-009 settings change", run.requestIdOf["EV-009"], "permission.change"],
-    ["EV-007 scope change", run.requestIdOf["EV-007"], "permission.change"],
+    // Until F-049 builds the scope change (CR-F006-04, pr feedback 2 item 6) the route refuses it: one refusal entry
+    // and one access.denied. Its permission.change case moves to F-049 with T068.
+    ["EV-007 scope change (refused until F-049)", run.requestIdOf["EV-007"], "access.denied"],
     ["export", exportRequestId, "record.export"],
   ];
 
@@ -199,7 +201,7 @@ describe("SC-018 a repair sends exactly one admin.action and no SC-016 type (sep
     }
   }, 60_000);
 
-  // A restore is refused while CR-F006-01 is open (the store's change history holds no values, so no last valid
-  // version is known; T066, T119). The restore case of T085 waits for that decision.
-  it.todo("fr_034 a restore by the repair group: one admin.action with action=repair_restore (after CR-F006-01)");
+  // The restore moved to F-049 with T066 and T076 (CR-F006-04); until then it is refused (T-FC-03). Its event case
+  // is F-049's.
+  it.todo("fr_034 a restore by the repair group: one admin.action with action=repair_restore (F-049, CR-F006-04)");
 });

@@ -50,6 +50,8 @@ class InMemoryRecordStore {
    * does; the page itself holds only its own hits (FR-029, pr review "Worth fixing" 1).
    */
   searchMatchesOnLaterPages = 0;
+  /** When set, the search page says more pages follow, with this cursor (pr feedback 2, decision 14). */
+  searchNextCursor: string | undefined = undefined;
 
   put(table: TableName, fields: RecordFields): string {
     const id = randomUUID();
@@ -118,7 +120,8 @@ class InMemoryRecordStore {
         const hits = [...this.records.entries()]
           .filter(([, record]) => String(record.fields.subject ?? "").includes(keyword))
           .map(([id, record]) => ({ table: record.table, id, display: String(record.fields.subject) }));
-        return ok({ operation: "searchRecords", value: { hits, count: hits.length + this.searchMatchesOnLaterPages } });
+        const nextCursor = this.searchNextCursor === undefined ? {} : { nextCursor: this.searchNextCursor };
+        return ok({ operation: "searchRecords", value: { hits, count: hits.length + this.searchMatchesOnLaterPages, ...nextCursor } });
       },
       listChangesSince: async () => ok({ operation: "listChangesSince", value: { changed: [], nextChangeToken: FIRST_CHANGE_POINT } }),
       readChangeHistory: async () => ok({ operation: "readChangeHistory", value: [] }),

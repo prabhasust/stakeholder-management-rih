@@ -98,32 +98,73 @@ export async function getAccessSettings(
   return { kind: "reply", body: { state: view.read.kind, settings, versions, problems } };
 }
 
+/** A settings change within the input limits: the key, the version sent and the new value. */
+interface CheckedChange {
+  key: string;
+  ifMatch: string;
+  value: unknown;
+}
+
+function checkedChange(key: string, ifMatch: string | undefined, body: unknown): CheckedChange | RouteOutcome {
+  if (!(ACCESS_SETTING_KEYS as readonly string[]).includes(key)) return problem("bad_request", "key");
+  if (ifMatch === undefined || ifMatch === "" || ifMatch.length > 100) return problem("bad_request", "If-Match");
+  if (!hasOnlyProperties(body, ["value"])) return problem("bad_request", "value");
+  return { key, ifMatch, value: body.value };
+}
+
+/**
+ * The access decision of a settings change against the settings as they are now: the view and the mode when it is
+ * allowed, otherwise the reply to give (a logged refusal, 422 for an incomplete result, 503 when nothing can be read).
+ */
+async function decideChange(
+  services: BackendAccessServices, claims: VerifiedClaims, requestId: string, repairGroupId: string | undefined, change: CheckedChange,
+): Promise<{ view: CallerView; mode: "normal" | "repair" } | RouteOutcome> {
+  const view = await readAsCaller(services, claims, requestId);
+  if (view === undefined) return problem("unavailable");
+  const mode = view.read.kind === "complete" ? "normal" : "repair";
+  // The last valid version of the rows is not readable: the change history holds no values. A restore is therefore
+  // refused until F-049 builds it (CR-F006-04); only the mapping repair works.
+  const decision = decideSettingsChange(view.user, tokenGroupsOf(claims), view.read, change.key, change.value, mode, undefined, repairGroupId);
+  if (!decision.allowed && decision.reason === "incomplete") return problem("incomplete_settings", decision.field);
+  if (!decision.allowed) return refused(services, claims, requestId, "settings-change", decision.receipt);
+  return { view, mode };
+}
+
+/**
+ * Before a kept reply to a repeated Idempotency-Key is given, the change is decided again against the current
+ * settings (pr feedback 2 item 1; FR-008, FR-015). Undefined means the caller is still allowed and gets the kept
+ * reply, which is not logged again. Otherwise the reply to give instead: a refusal is logged as usual. A repeat whose
+ * first reply was a 400 is given that 400 again: the input is checked before any decision, as on the first call.
+ */
+export async function refusalBeforeSettingsReplay(
+  services: BackendAccessServices, claims: VerifiedClaims, requestId: string, repairGroupId: string | undefined,
+  key: string, ifMatch: string | undefined, body: unknown,
+): Promise<RouteOutcome | undefined> {
+  const change = checkedChange(key, ifMatch, body);
+  if ("kind" in change) return undefined;
+  const decided = await decideChange(services, claims, requestId, repairGroupId, change);
+  return "kind" in decided ? decided : undefined;
+}
+
 /** PUT /api/v1/access/settings/{key}, the body already read (at most 4,000 characters of JSON). */
 export async function changeAccessSetting(
   services: BackendAccessServices, claims: VerifiedClaims, requestId: string, repairGroupId: string | undefined,
   key: string, ifMatch: string | undefined, body: unknown,
 ): Promise<RouteOutcome> {
-  if (!(ACCESS_SETTING_KEYS as readonly string[]).includes(key)) return problem("bad_request", "key");
-  if (ifMatch === undefined || ifMatch === "" || ifMatch.length > 100) return problem("bad_request", "If-Match");
-  if (!hasOnlyProperties(body, ["value"])) return problem("bad_request", "value");
-  const { value } = body;
-
-  const view = await readAsCaller(services, claims, requestId);
-  if (view === undefined) return problem("unavailable");
-  const mode = view.read.kind === "complete" ? "normal" : "repair";
-  // The last valid version of the rows is not readable yet: the change history holds no values (see
-  // implementation-notes.md, "AM-16 restore"). Without it a restore is refused and only the mapping repair works.
-  const decision = decideSettingsChange(view.user, tokenGroupsOf(claims), view.read, key, value, mode, undefined, repairGroupId);
-  if (!decision.allowed && decision.reason === "incomplete") return problem("incomplete_settings", decision.field);
-  if (!decision.allowed) return refused(services, claims, requestId, "settings-change", decision.receipt);
+  const change = checkedChange(key, ifMatch, body);
+  if ("kind" in change) return change;
+  const decided = await decideChange(services, claims, requestId, repairGroupId, change);
+  if ("kind" in decided) return decided;
+  const { view, mode } = decided;
+  const { value } = change;
 
   const row = view.rows.find((candidate) => candidate.key === key);
   // A missing row cannot be updated, so no change is attempted. The version sent goes to the store as it was sent:
   // the store decides whether it is current (F-005 FR-043), and a stale one fails the save and is logged as failed.
   if (row === undefined) return problem("conflict");
   return mode === "normal"
-    ? saveNormalChange(services, claims, requestId, row, ifMatch, value)
-    : saveRepair(services, claims, requestId, row, ifMatch, value);
+    ? saveNormalChange(services, claims, requestId, row, change.ifMatch, value)
+    : saveRepair(services, claims, requestId, row, change.ifMatch, value);
 }
 
 async function saveNormalChange(

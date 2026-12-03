@@ -1,6 +1,6 @@
 # ADR-005 — One pure access-decision package for every hub surface; the records mock keeps its own copy
 
-- **Status:** proposed (the architect accepts at G3; DEC-F006-03, DEC-F006-13).
+- **Status:** accepted at the pr gate on 2026-12-04 by the product owner, acting as architect under WVR-001 (pr feedback 2, decision 5). Was: proposed (the architect accepts at G3; DEC-F006-03, DEC-F006-13).
 - **Requirements driving it:** FR-003, FR-011, FR-025, FR-026; P7; BE-09, BE-22; SIM-MCK-16; NFR-INT-11.
 - **Context:** The same rule must serve the BFF, the background service and every later surface (documents, AI, reports, notifications, feed). The store also enforces scope, clearance and column security as the user (F-005 ADR-001). The records mock must apply "a working copy of the rules" (SIM-MCK-16) and is early warning only.
 - **Options considered:**

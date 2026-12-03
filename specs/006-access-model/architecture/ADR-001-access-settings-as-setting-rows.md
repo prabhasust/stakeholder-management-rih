@@ -1,6 +1,6 @@
 # ADR-001 — Access settings are seven `srih_setting` rows, read per request; a profile value names the repair group
 
-- **Status:** proposed (the architect accepts at G3; DEC-F006-01, DEC-F006-10). Adds one optional property to F-004's environment-profile schema (a change request on F-004's merged contract).
+- **Status:** accepted at the pr gate on 2026-12-04 by the product owner, acting as architect under WVR-001 (pr feedback 2, decision 5). Was: proposed (the architect accepts at G3; DEC-F006-01, DEC-F006-10). Adds one optional property to F-004's environment-profile schema (a change request on F-004's merged contract).
 - **Requirements driving it:** FR-001, FR-009, FR-010, FR-012, FR-016, FR-028, FR-031, FR-032; D2; G2 note 2; P16, P20; IA-12.
 - **Context:** **Observed**: F-010 (which G2 note 2 says creates `identity.hubGroupRoles` and `hub-roles.ts`) is not on this branch. F-004's environment profile holds `identity.hubGroupIds` and refuses unknown properties. F-005's `srih_setting` table exists for client settings (`key` pattern `^[a-z][a-zA-Z0-9.]*$`, `value` ≤ 4,000 characters), scope `hub-wide`, written only by an administrator (DEC-F005-01), with change history (F-005 FR-028). FR-012 asks that the hub administrator change the rules with no release, logged with old and new values, effective on the next request.
 - **Options considered:**

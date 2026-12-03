@@ -4,6 +4,9 @@
 // written by the store's own step, and one permission.change keyed on the LogEntryId the store returned; a refusal is
 // 403, logged and sent as access.denied, with nothing changed. Synthetic data only.
 //
+// pr feedback 2 (CR-F006-04): the scope change moved to F-049. Until it is built the route refuses every caller, and
+// only the refusal suite and the input limits run here; the suites that prove the change itself are skipped.
+//
 // Not covered here, and why: the Document's derived `moveStatus` field (T-SCH-06) has no column in the Web API
 // contracts (F-005's Document schema, F-006's overlay), so neither the mock nor CON-08 can carry it; this file proves the
 // held move's visibility rule instead. See the T068 report.
@@ -67,7 +70,51 @@ const entriesOf = (requestId: string | string[] | undefined) =>
   world.records.mock.readRows(world.records.run.runId, LOG).filter((entry) => entry.srih_requestid === requestId);
 const NETWORK_GENERAL = { scope: "network", sensitivity: "general" };
 
-describe("T-SCH-01, T-SCH-04 an S&E lead holding both scopes changes a record (Story 3 scenario 5, SC-008)", () => {
+// pr feedback 2 items 5 and 6 (CR-F006-04): until F-049 is built the route refuses every caller, before any store
+// call, with one refusal entry and one access.denied; a repeated Idempotency-Key is refused and logged again (item 1).
+describe("until F-049 the scope change route refuses every caller and changes nothing (CR-F006-04)", () => {
+  it.each([
+    ["an S&E lead holding both scopes", lead],
+    ["an S&E lead cleared to sensitive", sensitiveLead],
+    ["an S&E lead without the target scope", leadWithoutRetail],
+    ["an executive", executive],
+  ] as const)("fr_013 %s: 403 not_allowed, one refused scope-change entry, one access.denied, no store call", async (_case, user) => {
+    const arranged = await arrangeScenarioFive(world.records);
+    const eventsBefore = world.events.length;
+    const sendsBefore = world.scopeChangeSends();
+    const reply = await changeScope(user, "position", arranged.positionId, toRetailSensitive(arranged.positionVersion));
+
+    expect(reply.status).toBe(403);
+    expect(validateSchema(CONTRACT, "Problem", reply.json())).toEqual([]);
+    expect(reply.json().type).toBe("urn:srih:problem:not_allowed");
+    expect(entriesOf(reply.headers["x-request-id"])).toEqual([expect.objectContaining({
+      srih_action: "scope-change", srih_outcome: "refused", srih_receipt: "action", srih_actinguser: user.hubUserId, srih_recordids: arranged.positionId,
+    })]);
+    const sent = world.events.slice(eventsBefore) as AccessEventFacts[];
+    expect(sent.flatMap((facts) => buildAccessEvents(facts, new Date().toISOString()).map((event) => event.event.type))).toEqual(["access.denied"]);
+    expect(world.scopeChangeSends()).toBe(sendsBefore);
+    expect(accessOfRow("srih_positions", arranged.positionId)).toEqual(NETWORK_GENERAL);
+    expect(accessOfRow("srih_positionversions", arranged.versionIds[0])).toEqual(NETWORK_GENERAL);
+    expect(entriesWithUnlistedDetailKeys(world)).toEqual([]);
+  });
+
+  it("fr_015 a repeated Idempotency-Key is refused again and logged again, never given a kept reply", async () => {
+    const arranged = await arrangeScenarioFive(world.records);
+    const idempotencyKey = randomUUID();
+    const body = toRetailSensitive(arranged.positionVersion);
+    const first = await changeScope(lead, "position", arranged.positionId, body, { "idempotency-key": idempotencyKey });
+    const eventsBefore = world.events.length;
+    const repeat = await changeScope(lead, "position", arranged.positionId, body, { "idempotency-key": idempotencyKey });
+
+    expect([first.status, repeat.status]).toEqual([403, 403]);
+    expect(entriesOf(repeat.headers["x-request-id"]).map((entry) => [entry.srih_action, entry.srih_outcome])).toEqual([["scope-change", "refused"]]);
+    expect(world.events.length - eventsBefore).toBe(1);
+  });
+});
+
+// The suites below prove the scope change itself. They wait for F-049 "Access settings restore, scope change and
+// impact" (CR-F006-04, T068 moved there) and are skipped, not deleted, so F-049 starts from them.
+describe.skip("T-SCH-01, T-SCH-04 an S&E lead holding both scopes changes a record (Story 3 scenario 5, SC-008)", () => {
   it("moves the record, both children and the three links, writes one entry with the counts and sends one permission.change", async () => {
     const arranged = await arrangeScenarioFive(world.records);
     const eventsBefore = world.events.length;
@@ -97,7 +144,7 @@ describe("T-SCH-01, T-SCH-04 an S&E lead holding both scopes changes a record (S
   });
 });
 
-describe("Idempotency-Key (BE-13, API-08): a repeat returns the first reply and is not logged twice", () => {
+describe.skip("Idempotency-Key (BE-13, API-08): a repeat returns the first reply and is not logged twice", () => {
   it("fr_015 the same key gives the first reply again, with no second store call, entry or event", async () => {
     const arranged = await arrangeScenarioFive(world.records);
     const idempotencyKey = randomUUID();
@@ -136,7 +183,7 @@ describe("Idempotency-Key (BE-13, API-08): a repeat returns the first reply and 
   });
 });
 
-describe("T-SCH-05 the composite link reaches only the user who holds both scopes (Story 3 scenario 5a)", () => {
+describe.skip("T-SCH-05 the composite link reaches only the user who holds both scopes (Story 3 scenario 5a)", () => {
   /** Scenario 5's records after the change; the link to the `network` person is now `network-and-retail-facing`. */
   async function movedScenarioFive(): Promise<{ link: string; linksOfPosition: { where: { artefact: string }; pageSize: number } }> {
     const arranged = await arrangeScenarioFive(world.records);
@@ -164,7 +211,7 @@ describe("T-SCH-05 the composite link reaches only the user who holds both scope
     }, 60_000);
 });
 
-describe("T-SCH-02 refused changes are 403, logged and change nothing", () => {
+describe.skip("T-SCH-02 refused changes are 403, logged and change nothing", () => {
   it.each([
     ["a user who is not an S&E lead", executive, "action", toRetailSensitive],
     ["an S&E lead not cleared to the new level", sensitiveLead, "sensitivity", (version: string) => ({ version, scope: "retail-facing", sensitivity: "restricted" })],
@@ -184,7 +231,7 @@ describe("T-SCH-02 refused changes are 403, logged and change nothing", () => {
   });
 });
 
-describe("T-SCH-03 a child or a link is changed only with its parent", () => {
+describe.skip("T-SCH-03 a child or a link is changed only with its parent", () => {
   it("answers 400 naming the field scope for a position version and for a link, and changes nothing", async () => {
     const arranged = await arrangeScenarioFive(world.records);
     const child = await changeScope(lead, "position-version", arranged.versionIds[0], toRetailSensitive("W/\"1\""));
@@ -195,7 +242,7 @@ describe("T-SCH-03 a child or a link is changed only with its parent", () => {
   });
 });
 
-describe("a stale version", () => {
+describe.skip("a stale version", () => {
   it("fr_043 is a conflict and nothing changes", async () => {
     const arranged = await arrangeScenarioFive(world.records);
     const reply = await changeScope(lead, "position", arranged.positionId, toRetailSensitive("W/\"1\""));
@@ -205,7 +252,7 @@ describe("a stale version", () => {
   });
 });
 
-describe("T-SCH-06 a record with one linked Document", () => {
+describe.skip("T-SCH-06 a record with one linked Document", () => {
   it("holds the Document mid-move: only a user who sees both scopes reads it until the move completes", async () => {
     const arranged = await arrangePersonWithDocument(world.records);
     const reply = await changeScope(lead, "person", arranged.personId, toRetailSensitive(arranged.personVersion));
@@ -232,7 +279,7 @@ describe("T-SCH-06 a record with one linked Document", () => {
   });
 });
 
-describe("the bound action is sent once and never repeated (tasks feedback 1 item 8)", () => {
+describe.skip("the bound action is sent once and never repeated (tasks feedback 1 item 8)", () => {
   it.each(["slow", "throttled"] as const)("fr_013 on %s: one send, 503 unavailable titled outcome unknown, no permission.change", async (fault) => {
     const arranged = await arrangeScenarioFive(world.records);
     const sendsBefore = world.scopeChangeSends();
@@ -248,7 +295,7 @@ describe("the bound action is sent once and never repeated (tasks feedback 1 ite
   }, 30_000);
 });
 
-describe("tasks feedback 4 item 2: the event key comes from the store's LogEntryId, never from x-request-id", () => {
+describe.skip("tasks feedback 4 item 2: the event key comes from the store's LogEntryId, never from x-request-id", () => {
   it("two allowed changes of two records sent with the same x-request-id give two permission.change events with different keys", async () => {
     const first = await arrangeScenarioFive(world.records);
     const second = await arrangeScenarioFive(world.records);

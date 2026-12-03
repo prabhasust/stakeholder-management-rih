@@ -6,7 +6,15 @@ Labels: **Source** (with ID), **Decision** (a person's, dated), **Proposal**, **
 
 ## How to read this change
 
-**Ready for review** (T114, pr feedback 1 item 6; RD-29). F-006 decides, for every request, what a signed-in user may see and do, from the groups in their token and seven setting rows, and writes who saw what to an append-only log. One rule, in one pure package, is used by every door. The sections "Build round 2" to "Revise round 1" below say what was built when; this section is the map.
+**Ready for review** (T114, pr feedback 1 item 6; RD-29; revised for pr feedback 2). F-006 decides, for every request, what a signed-in user may see and do, from the groups in their token and seven setting rows, and writes who saw what to an append-only log. One rule, in one pure package, is used by every door. The sections "Build round 2" to "Revise round 2" below say what was built when; this section is the map.
+
+### What is not yet built (F-049, CR-F006-04)
+
+Three things moved to the new feature F-049 "Access settings restore, scope change and impact" (pr feedback 2 item 5). Until F-049 is built, each refuses safely and never changes anything part-way:
+- **The scope change** (FR-013, FR-014, AM-07 through the route). `POST /api/v1/records/{table}/{id}/scope-change` checks its input limits and then answers **403** to every caller, with one `refused` entry and one `access.denied`, before any store call (`scope-change-route.ts`). The pure rule `decideScopeChange`, `AccessControlledRecords.changeScopeAndSensitivity`, CON-08's `changeScopeAndSensitivity` and the mock's bound action stay in the code for F-049, but no route reaches them. Their route tests are kept as `describe.skip` in `tests/integration/access-scope-change.test.ts`.
+- **The restore of the last valid settings** (FR-031, AM-16 restore). A restore in repair mode is refused **403** with a refusal entry, the row unchanged (T-FC-03). The other repair, mapping the repair group to `hub_administrator` (FR-028), is built and works.
+- **The impact totals in the answer key** (FR-032, decision 10). The impact route itself is built (four totals, administrator only); only the comparison with answer-key totals waits.
+- Also with F-049: the mock's RS-14/16/17 description and version (T093, T098, T121; CR-F006-02) and `moveStatus` (decision 9).
 
 ### Read the files in this order
 
@@ -37,7 +45,7 @@ Labels: **Source** (with ID), **Decision** (a person's, dated), **Proposal**, **
 - `access-log.ts`: `write` (in parts of 100 ids, by the backend service identity only, AM-13) and `hold` (the AM-14 queue of 50 general reads); `access-log-query.ts`, `access-log-gaps.ts`, `access-log-view.ts`: the reviewer's "who saw what", with setting changes that have no entry listed as `gap` (R-05).
 - `refusal-log.ts`, `security-events.ts`, `access-settings-reader.ts`, `security-event-outbox-sender.ts`.
 
-**3. The routes: `services/bff/src/api/` and `server.ts`.** `server.ts` maps a method and path to a route (an unlisted pair is 404) after F-004's sign-in steps. `me-access-route.ts` (`GET /api/v1/me/access`), `access-settings-routes.ts` (GET, PUT normal and repair, impact), `scope-change-route.ts`, `access-log-routes.ts` and `access-report-export*.ts` (reviewer only), `idempotent-replies.ts` (a repeated Idempotency-Key gets its first reply and is not logged twice), `access-request-validation.ts` (undeclared properties are 400). `start-backend.ts` with `scripts/simulated-access-services.ts` wires all this in simulated mode only.
+**3. The routes: `services/bff/src/api/` and `server.ts`.** `server.ts` maps a method and path to a route (an unlisted pair is 404) after F-004's sign-in steps. `me-access-route.ts` (`GET /api/v1/me/access`), `access-settings-routes.ts` (GET, PUT normal and repair, impact), `scope-change-route.ts` (refuses until F-049), `access-log-routes.ts` and `access-report-export*.ts` (reviewer only), `idempotent-replies.ts` (keeps first replies for 24 hours), `access-request-validation.ts` (undeclared properties are 400). A repeated Idempotency-Key is **decided again** against the current settings before its kept reply is given (pr feedback 2 item 1): `refusalBeforeSettingsReplay` in `access-settings-routes.ts`, `refusalBeforeExportReplay` in `access-report-export.ts`, and the scope change's own refusal. A refused repeat is logged like any refusal; an allowed repeat gets the kept reply and is not logged twice. `start-backend.ts` with `scripts/simulated-access-services.ts` wires all this in simulated mode only.
 
 **4. CON-08 and the records mock.** `connectors/record-store/`: search for "F-006" (the service context, `appendAccessLogEntry`, `countRecords`, `listAccessLogEntries`, `changeScopeAndSensitivity`); vendor column names stay in `mapping.ts`. `mocks/record-store/`: RS-09 and RS-10 settings-driven (`access-settings-copy.ts`, `access-rules.ts`, `owning-team.ts`, `role-rights-copy.ts` — the mock's own copy, never the hub's code), RS-14 bound action and RS-16 held moves (`scope-change.ts`), RS-15 log rules and the reviewer's list (`record-rules.ts`, `access-log-list.ts`), RS-17 count-only read (`operations.ts`). `scripts/access/check-platform-match.ts` compares the mock's description with the settings (simulated, early warning; sandbox is a person's).
 
@@ -52,10 +60,10 @@ Labels: **Source** (with ID), **Decision** (a person's, dated), **Proposal**, **
 | Rule | Code | Test |
 |---|---|---|
 | AM-01 to AM-06 | `decide-action.ts`, `visibility.ts`, `role-rights.ts` | `access-decide-action`, `access-role-matrix`, `access-visibility-routes` |
-| AM-07 | `scope-change.ts`, `access-scope-change.ts` (BFF) | `access-scope-change` (unit and integration) |
+| AM-07 | `scope-change.ts`, `access-scope-change.ts` (BFF); the route refuses until F-049 | `access-scope-change` (unit; integration: the refusal suite runs, the rest is skipped for F-049) |
 | AM-08, AM-09, AM-16 | `settings-change.ts`, `access-settings-routes.ts` | `access-settings-routes`, `access-fail-closed-and-repair` |
 | AM-10 | `settings.ts`, `access-request.ts` | `access-fail-closed-and-repair` T-FC-01 |
-| AM-11, AM-14 | `logged-read.ts`, `access-logging-steps.ts`, `access-log.ts` `hold` | `access-logged-read`, `access-log-unavailable`, `access-search-logging` |
+| AM-11, AM-14 | `logged-read.ts`, `access-logging-steps.ts`, `access-log.ts` `hold` (only the unwritten parts of a split entry) | `access-logged-read`, `access-log-unavailable`, `access-search-logging`, `access-log-hold` |
 | AM-12 | `user-access.ts` | `access-user-access` |
 | AM-13 | `access-log.ts`, `refusal-log.ts`, `auth-decision.ts` (verified caller beside the outcome) | `access-log-integrity`, `access-auth-caller` |
 | AM-15 | `access-log.ts` (`invalid:<length>`) | `access-log-writer`, `access-canonical-tables` |
@@ -66,8 +74,10 @@ Labels: **Source** (with ID), **Decision** (a person's, dated), **Proposal**, **
 
 ### Decisions worth a second look
 
-1. **AM-16 restore is always refused.** Nothing holds "the last saved valid version" (F-005's change history has no values). Fail closed; CR-F006-01 asks a person to choose a source. `it.todo` marks the test that waits.
-2. **RS-14 names two rules.** F-008's table privileges and F-006's bound action. Nothing renamed; CR-F006-02.
+1. **AM-16 restore is always refused** until F-049. Nothing holds "the last saved valid version" (F-005's change history has no values). Fail closed; CR-F006-01 is carried to F-049 with a hub table as the starting decision. `it.todo` marks the test that waits.
+2. **RS-14 names two rules.** F-008's table privileges and F-006's bound action. Nothing renamed; CR-F006-02 goes to F-049 (F-006's rules take the next free ids).
+2a. **A repeated Idempotency-Key is decided again** (pr feedback 2 item 1). The repeat runs the route's input checks and its access decision against the settings as they are now. A refused caller is refused and logged; an allowed caller gets the kept reply with no store call, entry or event. A repeat whose first reply was a 400 gets the 400 again, as the input is checked before any decision. The scope change route refuses everyone until F-049, so every repeat of it is refused and logged again.
+2b. **Search drops `nextCursor` when the page dropped a hit** (decision 14), so "more pages follow" never hints that hidden records matched.
 3. **Door value.** Entries and events say `backend-for-frontend` (F-006's contract); F-008's door registry says `bff`. Not reconciled (round 4 item 2).
 4. **The background adapter reuses BFF modules** (`access-settings-reader.ts`, `refusal-log.ts`) so there is one settings read and one refusal writer (R-02). It couples two deployable services; the architect decides whether they move to `packages/`.
 5. **The hub-roles take-over.** F-010's `services/bff/src/auth/hub-roles.ts` is kept as merged; F-006's decisions use `packages/access-model` `rolesOfGroups`, so there is one mapping rule in the rule package and F-010's shell keeps its own.
@@ -668,6 +678,13 @@ Revise round 1 (pr feedback 1), each directed by the feedback:
 - `docs/architecture/architecture.md`, `connectors/record-store/SPEC.md`, `mocks/record-store/SPEC.md` (T104).
 - `specs/006-access-model/traceability.md` (regenerated by the script).
 
+Revise round 2 (pr feedback 2), each directed by the feedback:
+- `specs/006-access-model/architecture/ADR-001` to `ADR-006`: status "accepted" (decision 5).
+- `specs/006-access-model/change-requests.md`: CR-F006-04 (item 5); decisions 6 and 7 on CR-F006-01 and -02; decision 8's reading of CR-F006-03 condition 2.
+- `specs/006-access-model/tasks.md`: ten boxes `[ ]` → `[-]` with the suffix the feedback gives (items 5 and 7), three ticked (item 4).
+- `specs/006-access-model/traceability.md` (regenerated by the script).
+- No contract changed. The scope change route's 403 is in its contract already (`changeRecordScopeAndSensitivity`, response 403).
+
 ## Earlier reading notes (build rounds 2 to 5)
 
 **Superseded** by "How to read this change" at the top of this file (T114). Kept as history: file names below predate the revise-round split of `access-controlled-records.ts` into seven files.
@@ -943,3 +960,102 @@ Nothing in code, tests or seeds changed in this run. Every check was re-run agai
 - `tasks.md` against `b8c547b`: 35 `[ ]` → `[X]` and nothing else.
 
 T107's hand-off table (build round 5) stands; `npm run check:access-platform -- --mode sandbox` now exists and prints "sandbox: not run" unless a person runs it. T108's table (round 5) stands with these changes: NFR-SEC-L01 and NFR-SEC-L04 T-LOG-01 pass (`access-log-entries`, **Observed**); NFR-PRV-04 T-LOG-02's route part passes; NFR-001 and NFR-INT-09 T-OFF-01 (`access-offline`) passes in full.
+
+## Revise round 2 — pr feedback 2 (2026-12-04)
+
+The last round, with a narrow scope by decision: fix blocking 3, close what needs no new design, and move the rest to F-049 (CR-F006-04). Built in the foreground, no subagent. Every behaviour change below has a test that was run and seen to fail before the code changed (**Observed**).
+
+### Item 1 — blocking 3: a kept reply is given only after the access decision runs again
+
+**The defect.** A repeated Idempotency-Key was answered with the kept reply before any decision, so a caller whose role mapping had been removed still got the first reply (FR-008, FR-015, P7).
+
+**Fail first** (**Observed**):
+- `tests/integration/access-report-export.test.ts`, "fr_008 export, remove the role mapping, replay the same key": `expected 200 to be 403`.
+- `tests/integration/access-settings-routes.test.ts` T-SET-10, "refuses the repeat … when the caller lost hub_administrator": `expected 200 to be 403`.
+- `tests/integration/access-scope-change.test.ts`, "a repeated Idempotency-Key is refused again and logged again": `expected [200, 200] to deeply equal [403, 403]`.
+
+**The fix**, on every route that keeps replies:
+- `server.ts`: on a repeat of a settings change or a scope change, the route's decision runs first. `refusalBeforeSettingsReplay` (`access-settings-routes.ts`) runs the same input checks and `decideSettingsChange` against the current settings. The scope change's decision is the route itself, which refuses until F-049.
+- `access-report-export-route.ts`: on a repeat, `refusalBeforeExportReplay` (`access-report-export.ts`) runs the same body check and the reviewer-role decision against the current settings.
+- A refusal is logged and sent like any refusal, by the same function the first call uses (`refused`, `decideExporter`, `refuseScopeChange`). An allowed repeat gets the kept reply and writes no entry and no event, as T-SET-10's first case and T-EXP-01's `api_08` case still prove.
+- A repeat whose first reply was a 400 gets the 400 again: the input is checked before any decision, on the first call and on the repeat.
+
+The test the feedback names passes: export, remove the role mapping (`tests/support/setting-rows.ts`, `removeRoleMapping`, writes the row in the mock around the BFF), replay the same key → 403, exactly one `export` `refused` entry for the repeat's request id, and one `access.denied`.
+
+**Observation outside this round's list (not changed).** F-012's background service keeps replies the same way, with no new decision before a repeat (`services/background/src/api/routes.ts:54-61`). pr feedback 2 says to start no work it does not list, so this is reported for the F-012 owner and not changed.
+
+### Item 2 — verification
+
+See "Checks after revise round 2". `tests/unit/records-mock-access-decision.test.ts` imports `canSeeRecord` from `mocks/record-store/access-rules.ts`, which exports it (line 60); nothing needed fixing.
+
+### Item 3 — decision 20: the defect was real
+
+**Fail first** (**Observed**): `tests/unit/access-log-hold.test.ts`, "holds only the unwritten parts of a split entry after a partial write". An entry of 150 record ids is split into parts 1 and 2; the store takes part 1 and refuses part 2; the entry is then held. Before the fix, part 1 was written twice: the late write held both parts again under new ids (`expected [[1,2,false], [1,2,true], [2,2,true]]` to be `[[1,2,false], [2,2,true]]`).
+
+**The fix** (`access-log.ts`): a failed `write` remembers which parts it did not write, keyed by the input object (a `WeakMap`). `hold` of the same input holds only those parts, with the ids they already had. Both callers (`logReturnedRows`, `saveRepair`) pass the same input object to `write` and `hold`. Every record id is now written once.
+
+### Item 4 — T085, T088 and T111 closed (ticked)
+
+- **T085** (`tests/security/access-events-and-receipts.test.ts`): every door's event and receipt case passes. The scope change (EV-007) is refused until F-049, so its case now expects one `access.denied`; the restore's event case is an `it.todo` for F-049. The SC-016 set is still exactly the four types (`permission.change` comes from EV-009, the settings change).
+- **T088** (the logging steps in `AccessControlledRecords`): built in revise round 1 (`access-logging-steps.ts`); its tests T080, T082 and T085 pass.
+- **T111**: the carried items are the table "T111 items left to others" (build round 5), with these results from this round (**Observed**):
+  - `git diff --stat b8c547b -- apps/` is empty: F-006 adds no web-app change and no direct call (NFR-INT-06). The diff against `main` lists only F-010's shell, which the merged base brings (`git log main..HEAD -- apps/` shows three F-010 commits and nothing else).
+  - `grep -rl ust_support_admin services packages mocks data connectors apps tests` finds two test files, `tests/unit/access-role-identifiers-usage.test.ts` and `tests/unit/generator-access-reconcile.test.ts`. Both are refusal fixtures that prove the name is refused; decision 4 keeps them.
+  - The F-008 identifiers (SC-016's F-008 clause) are as listed in build round 5.
+
+**Under F-049, from T085 and T088** (pr feedback 2 item 4): the scope change's `permission.change` event with the outbox key `access:<LogEntryId>:1`; the scope change's `scope-change` entry written inside the store's bound action, with `childrenReset`, `linksReset` and `documentsHeld`; the restore's `admin.action` event with `action=repair_restore`. Until then the scope change writes one `refused` entry and sends one `access.denied`, and the restore is refused the same way.
+
+### Items 5 to 7
+
+- **Item 5.** CR-F006-04 is in `change-requests.md`. In `tasks.md` T066, T067, T068, T074, T075, T076, T093, T098 and T121 are `[-]` with "(moved to F-049, CR-F006-04)". Nothing else in `tasks.md` changed except the three ticks of item 4 and T106 (item 7).
+- **Item 6.** Fail first (**Observed**): the new refusal suite in `access-scope-change.test.ts` failed for the S&E leads (`expected 200 to be 403`). Now:
+  - the scope change route checks its input limits, then answers 403 to every caller with one `refused` entry (action `scope-change`, receipt `action`, the table and record asked for) and one `access.denied`, before any store call (the test counts the store sends: none);
+  - a restore is refused 403 with one `refused` `settings-change` entry naming the caller and one `access.denied`, the rows unchanged (T-FC-03, now checking the entry as well as the event);
+  - neither operation lists 501 in the contract, so 403 is used;
+  - the scope change's success suites are `describe.skip`, kept for F-049.
+- **Item 7.** T106 is `[-]` with "(security scan carried to G7, PR feedback 1 item 8)". Its threat-to-test map is below.
+
+### Decisions applied (G5 pack section 5)
+
+| # | Applied |
+|---|---|
+| 1, 2, 3, 4, 12, 13, 15 | Proposal kept; no change |
+| 5 | ADR-001 to ADR-006 marked accepted |
+| 6, 7, 9, 10, 11, 19, 21, 22 | Carried to F-049 with the proposal as the starting decision (CR-F006-04) |
+| 8 | Recorded in `change-requests.md`, CR-F006-03 |
+| 14 | Built. Fail first (**Observed**): "fr_008 a page that dropped a hit … carries no nextCursor" failed; `searchRecords` now drops `nextCursor` when it dropped a hit, and keeps it when it dropped none (both tested in `access-search-logging.test.ts`) |
+| 16 | Carried to F-049: the scope change route refuses every caller until then, so no reply yet tells an unseen old level apart. F-049 follows the contract (404) |
+| 17 | Carried to F-049 (an ADR and a G3 change request before any sandbox run) |
+| 18 | Carried to F-049. The generator fix for EV-011 (a log that refuses every write cannot hold a `failed` entry) and a scripted export would change the generated answer key, and `contracts/access-answer-key.schema.json` pins `packVersion` to the `const` `2.4.0`. A new pack content needs a new pack version, which is a contract change. EV-008 is a scope change, which moved |
+| 20 | Built (item 3) |
+
+### T106 threat-model checks (D04), revise round 2
+
+The table of revise round 1 stands, with these rows changed (**Observed** in this round's full run). Security scan: `not run`, carried to G7 (pr feedback 1 item 8).
+
+| Threat | Test | Result |
+|---|---|---|
+| S-12, S-13, S-35 (scope change) | "until F-049 the scope change route refuses every caller" in `access-scope-change`; `records-mock-scope-change` for the mock's action | Pass for the refusal; the change itself is F-049's |
+| S-06, S-33, S-34 (settings and replay) | T-SET-10 both cases `access-settings-routes`; T-EXP-01 replay case `access-report-export` | Pass |
+| S-14, S-29 (log availability) | T-LOG-07, T-LOG-12, T-LOG-13; `access-log-hold` partial write | Pass |
+| S-09, S-30 (search) | `access-search-logging`, including the `nextCursor` cases | Pass |
+| S-22, L-06 (events) | T-EVT-01 `access-events-and-receipts` | Pass; the restore event is F-049's |
+| S-32 (repair) | T-FC-03, T-FC-04, T115 | Mapping and refusals pass; restore refused until F-049 |
+
+### Checks after revise round 2
+
+All **Observed** on 2026-12-04, after the last code and test change.
+
+| Check | Result |
+|---|---|
+| `npm run build` | Passed |
+| `npm run lint` | Passed |
+| `npm run type-check` | Passed (no error) |
+| `npm test` (final full run, `.sdd-verify/vitest-round2-final2.log`) | 4,399 tests: 4,362 passed, **5 failed**, 28 skipped, 4 todo. The 5 are exactly pr feedback 1 item D's, each on the missing GEN-009 seed review record: `records-seed-version`, `records-offline`, `local-start-simulation` ×2, `local-start-f008`. The 28 skipped include the 17 scope-change route tests kept for F-049 |
+| Earlier full runs this round | Run 1 had 8 failures: the five, plus EV-007's expected `allowed` in `access-log-entries` and `access-log-routes` and `records-offline`'s replay of it. Those two tests were changed to follow the refusal (item 6). Run 2 had 6 failures: the five, plus F-010's `tests/unit/shell/use-shell-session.test.tsx` "after no answer replaces the shell…". It passed when run alone (18 of 18) and in run 3. This round changed nothing under `apps/` or `tests/unit/shell/`. **Inferred**: a timing-sensitive test under full-suite load, reported for the F-010 owner |
+| Security scan | `not run`: no scan command; carried to G7 (pr feedback 1 item 8) |
+| `check_residency.py` | PASSED: 0 region problems, 12 unrecorded locations (none added) |
+| `check_graph_scopes.py` | PASSED: 0 problems |
+| `check_traceability.py --feature 006 --stage implement` | FAILED, as the feedback expects: SIM-MCK-17 has no task (T093, T098 moved; carrier F-049); BRU-003 (P-02) and FS-ACC-06 (F-019) have no test, carried by other features. FR-012, FR-013, FR-014, FR-026, FR-031 and FR-032 keep tasks and tests for their F-006 parts and are partly covered, carrier F-049. `traceability.md` regenerated |
+| `check_gate.py --feature 006 --gate G4` | Exit 1: G3 STALE for the plan documents re-approved at this gate (`data-model.md`, `plan.md`, `threat-model.md`, four contracts) and G4 STALE for `tasks.md`. Carried on under AGENTS.md "Stale approvals during implement and converge" |
+| `tasks.md` | Against the last commit: 13 `[ ]` → 10 `[-]` and 3 `[X]`, plus the two suffixes the feedback gives. Nothing else. 114 ticked, 10 moved or carried, 0 open |

@@ -1,6 +1,38 @@
 # G6 pack — 006-access-model — prepared by agent for human review
 
-**Blocked.** G6 cannot pass until G5 does (see the G5 pack, which opens **Needs input**). The section below is current. Sections 1 to 10 are the convergence run of 2026-12-03, kept as the record of what this round set out to close.
+**Ready for review.** G6 passes only after G5 does; the G5 pack now opens **Ready for review**. Section 00 is current. Section 0 is revise round 1. Sections 1 to 10 are the convergence run of 2026-12-03, kept as the record.
+
+## 00. Update after revise round 2 (pr feedback 2, 2026-12-04)
+
+**Convergence findings now:**
+
+| ID | Status now |
+|---|---|
+| C1 (P10) | Unchanged from round 1: the gaps are listed in the notes. Every behaviour change this round failed first (**Observed**) |
+| C2, C4 | Closed (round 1) |
+| C3 (restore) | Moved to F-049 by CR-F006-04, starting from a hub table with an ADR (decision 6). Until then a restore is refused 403 with a refusal entry (T-FC-03) |
+| C5 (RS-14) | Moved to F-049 with T121, starting with F-006's rules taking the next free ids (decision 7) |
+| C6 (other features' contracts) | CR-F006-03 condition 2 read as "unchanged since the tasks gate" (decision 8), recorded in `change-requests.md`. Both conditions are met |
+| C7 (scan) | Carried to G7. T106 is `[-]` |
+| C8 (reviewer decisions) | Every item of the G5 list is applied or carried (G5 pack, section 4) |
+| Blocking 3 (pr review pass 2) | Fixed: a repeated Idempotency-Key is decided again before its kept reply on every route that keeps replies |
+
+**Tasks:** 114 ticked, 10 `[-]` (T066, T067, T068, T074, T075, T076, T093, T098, T121 moved to F-049; T106 scan carried to G7), 0 open.
+
+**The five allowed test failures** (pr feedback 1 item D). Final full run (**Observed**, 2026-12-04): 4,399 tests, 4,362 passed, 5 failed, 28 skipped, 4 todo. The five failures are `records-seed-version`, `records-offline`, `local-start-simulation` (two cases) and `local-start-f008`. Each fails only because the GEN-009 seed review record (`governance/approvals/004-sign-in-with-entra/directory-review-GEN-009.yaml`) does not exist yet. No other test failed in the final run. One earlier run had an extra failure, F-010's `use-shell-session`, which passed alone and in the final run (**Inferred**: timing; notes).
+
+**Other checks** (**Observed**):
+
+| Check | Result |
+|---|---|
+| Build, lint, type-check | ✔ |
+| Residency, Graph scopes | ✔ |
+| Traceability | ✘ only on SIM-MCK-17 (carrier F-049), BRU-003 (P-02) and FS-ACC-06 (F-019). FR-012, FR-013, FR-014, FR-026, FR-031 and FR-032 are partly covered (carrier F-049) |
+| Scan | Not run (G7) |
+
+**Requirement status changes:** FR-013 and FR-014 (the scope change) and the FR-031 restore are not built in F-006. Their routes refuse every caller safely until F-049. Everything else in section 4 below that was "Partial" for the log, the pack or the started backend is met in simulated mode (revise round 1).
+
+Mode: simulated only. Sandbox items (section 6) are still not run.
 
 ## 0. Update after revise round 1 (pr feedback 1, 2026-12-04)
 

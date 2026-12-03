@@ -1,16 +1,16 @@
-// POST /api/v1/records/{table}/{id}/scope-change (T077; FR-013, FR-014, FR-034; contracts/access-bff.openapi.yaml
-// changeRecordScopeAndSensitivity). Checks the input limits, then hands the change to AccessControlledRecords, which
-// decides it (AM-07) and asks the store's bound action to move the record, its children and its links in one step
-// (RS-14). The store writes the `scope-change` entry inside that step; the BFF sends permission.change after it.
-// A timeout or a throttle is answered 503 "outcome unknown": the action is never sent twice, and the caller looks at the
-// record before trying again.
-import type { ConnectorResult } from "../../../../connectors/shared/result";
-import type { SharedErrorCategory } from "../../../../connectors/shared/types";
-import { kindClassOf, SENSITIVITY_LEVELS, type ScopeChangeTarget } from "../../../../packages/access-model";
+// POST /api/v1/records/{table}/{id}/scope-change (FR-013, FR-014, FR-034; contracts/access-bff.openapi.yaml
+// changeRecordScopeAndSensitivity).
+//
+// Not yet built: the scope change moved to F-049 "Access settings restore, scope change and impact" (CR-F006-04, pr
+// feedback 2 items 5 and 6). Until F-049 is built this route checks the contract's input limits and then refuses every
+// caller with 403, one `refused` entry and one access.denied, before any store call: a half-built change must never
+// move a record part-way. The connector's bound action and AccessControlledRecords.changeScopeAndSensitivity stay
+// in place for F-049; no route reaches them.
+import { kindClassOf, SENSITIVITY_LEVELS } from "../../../../packages/access-model";
 import { TABLE_RULES } from "../../../../packages/canonical-model/table-rules";
 import { TABLE_NAMES, type TableName } from "../../../../packages/canonical-model/types";
-import type { ScopeChangeResult } from "../../../../connectors/record-store/port";
-import { storeTableOf, type AccessCaller, type AccessControlledRecords } from "../access/access-controlled-records";
+import { storeTableOf } from "../access/access-controlled-records";
+import { logRefusal } from "../access/refusal-log";
 import type { VerifiedClaims } from "../auth/token-verifier";
 import { hasOnlyProperties } from "./access-request-validation";
 import type { RouteOutcome } from "./access-settings-routes";
@@ -36,36 +36,30 @@ const SCOPED_RULES: readonly string[] = ["no-parent", "child-of", "link-stricter
 
 const problem = (kind: ProblemKind, field?: string): RouteOutcome => ({ kind: "problem", problem: kind, field });
 
-/** The reply problem for each failure AccessControlledRecords can give. */
-const PROBLEM_OF_CATEGORY: Partial<Record<SharedErrorCategory, ProblemKind>> = {
-  not_found: "not_found",
-  not_allowed: "not_allowed",
-  forbidden: "not_allowed",
-  bad_data: "bad_request",
-  conflict: "conflict",
-  log_unavailable: "log_unavailable",
-  timeout: "outcome_unknown",
-  throttled: "outcome_unknown",
-};
-
-/** Builds AccessControlledRecords for one caller (the server gives it the request's services). */
-export type RecordsForCaller = (caller: AccessCaller) => AccessControlledRecords;
-
 export async function changeRecordScopeAndSensitivity(
-  services: BackendAccessServices, recordsFor: RecordsForCaller, claims: VerifiedClaims, requestId: string, request: ScopeChangeRequest,
+  services: BackendAccessServices, claims: VerifiedClaims, requestId: string, request: ScopeChangeRequest,
 ): Promise<RouteOutcome> {
   const checked = checkedRequest(request);
-  if ("kind" in checked) return checked;
-  const token = services.storeTokenFor(claims);
-  if (token === undefined) return problem("unavailable");
+  if (checked !== undefined) return checked;
+  return refuseScopeChange(services, claims, requestId, request.table as TableName, request.id);
+}
 
-  const records = recordsFor({ objectId: claims.oid, tokenGroups: claims.groups, requestId, signedInUser: { reference: claims.oid, token } });
-  const changed = await records.changeScopeAndSensitivity(checked.table, request.id, checked.version, checked.target);
-  return outcomeOf(changed, request.id, checked.target);
+/**
+ * The access decision of this route, also run before a kept reply is replayed (pr feedback 2 item 1). Until F-049 it
+ * refuses every caller: the entry names the action, the table and the record asked for, and no store call is made.
+ * A refusal that cannot be logged is 503, as for every refusal.
+ */
+export async function refuseScopeChange(
+  services: BackendAccessServices, claims: VerifiedClaims, requestId: string, table: TableName, id: string,
+): Promise<RouteOutcome> {
+  const logged = await logRefusal(services, {
+    objectId: claims.oid, requestId, action: "scope-change", receipt: "action", recordTable: storeTableOf(table), recordId: id,
+  });
+  return problem(logged ? "not_allowed" : "log_unavailable");
 }
 
 /** The input limits of the contract; a value outside them is 400 naming the parameter or property. */
-function checkedRequest(request: ScopeChangeRequest): { table: TableName; version: string; target: ScopeChangeTarget } | RouteOutcome {
+function checkedRequest(request: ScopeChangeRequest): RouteOutcome | undefined {
   if (!isScopedTable(request.table)) return problem("bad_request", "table");
   if (!UUID.test(request.id)) return problem("bad_request", "id");
   if (request.idempotencyKey === undefined || !UUID.test(request.idempotencyKey)) return problem("bad_request", "Idempotency-Key");
@@ -75,20 +69,11 @@ function checkedRequest(request: ScopeChangeRequest): { table: TableName; versio
   if (typeof version !== "string" || version === "" || version.length > MAX_VERSION_CHARACTERS) return problem("bad_request", "version");
   if (!TEAM_SCOPES.includes(String(scope))) return problem("bad_request", "scope");
   if (!(SENSITIVITY_LEVELS as readonly string[]).includes(String(sensitivity))) return problem("bad_request", "sensitivity");
-  return { table: request.table, version, target: { scope, sensitivity } as ScopeChangeTarget };
+  return undefined;
 }
 
-function isScopedTable(table: string): table is TableName {
+export function isScopedTable(table: string): table is TableName {
   if (!(TABLE_NAMES as readonly string[]).includes(table)) return false;
   const name = table as TableName;
   return SCOPED_RULES.includes(TABLE_RULES[name].kind) && kindClassOf(storeTableOf(name)) === "business";
-}
-
-function outcomeOf(changed: ConnectorResult<ScopeChangeResult>, id: string, target: ScopeChangeTarget): RouteOutcome {
-  if (changed.status === "failure") {
-    const kind = PROBLEM_OF_CATEGORY[changed.error.category] ?? "unavailable";
-    return problem(kind, kind === "bad_request" ? changed.error.fieldName : undefined);
-  }
-  const { version, childrenReset, linksReset, documentsHeld } = changed.value;
-  return { kind: "reply", body: { id, version, scope: target.scope, sensitivity: target.sensitivity, childrenReset, linksReset, documentsHeld } };
 }

@@ -1,6 +1,6 @@
 # ADR-003 — A record's scope or sensitivity changes only through one bound store action, in one transaction
 
-- **Status:** proposed (the architect accepts at G3; DEC-F006-04). Adds one CON-08 port operation and one Web API operation (overlay contract); a public interface change covered by the G3 change request. **[Confirm]** the bound-action shape against the vendor documentation before the first sandbox run.
+- **Status:** accepted at the pr gate on 2026-12-04 by the product owner, acting as architect under WVR-001 (pr feedback 2, decision 5); the scope change it decides is built in F-049 (CR-F006-04). Was: proposed (the architect accepts at G3; DEC-F006-04). Adds one CON-08 port operation and one Web API operation (overlay contract); a public interface change covered by the G3 change request. **[Confirm]** the bound-action shape against the vendor documentation before the first sandbox run.
 - **Requirements driving it:** FR-013, FR-014; Story 3 scenarios 5 to 8; SC-008; D1; F-005 DEC-F005-06 (hand-off) and RS-13.
 - **Context:** F-005 refuses every change of scope or sensitivity after creation (RS-13) and hands the design here. A permitted change must apply to the record, every child and every link "in one step ... nothing left half-changed", re-setting links by the F-005 rule (composite scope for a link whose person stays in the old scope). CON-08 offers single-record calls only (F-005 CHK042).
 - **Options considered:**

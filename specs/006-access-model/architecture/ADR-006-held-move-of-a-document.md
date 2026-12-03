@@ -1,6 +1,6 @@
 # ADR-006 — A scope change holds one `IncompleteMove` per linked Document until F-007 completes it
 
-- **Status:** proposed (the tech lead accepts at G3; DEC-F006-21). A schema change: table 27 `srih_incompletemove` in the canonical model (covered by the G3 change request). F-007's field names are confirmed by F-007's plan.
+- **Status:** accepted at the pr gate on 2026-12-04 by the product owner, acting as tech lead under WVR-001 (pr feedback 2, decision 5); the held move it decides is built in F-049 (CR-F006-04). Was: proposed (the tech lead accepts at G3; DEC-F006-21). A schema change: table 27 `srih_incompletemove` in the canonical model (covered by the G3 change request). F-007's field names are confirmed by F-007's plan.
 - **Requirements driving it:** FR-014 (moving documents is F-007), BRU-11, FS-ACC-07; plan feedback 1 items 8 and 13; F-007 open item OI-06; threat S-35.
 - **Context:** F-005 gives Document `no-parent`, so a scope change by the bound action (ADR-003) does not move a record's documents. Until F-007 moves them, a document could look as though it still sits in the old scope, or be visible there. F-007's spec is not on this branch (**Observed**), so its OI-06 text was not read; the shape below is this plan's.
 - **Options considered:**

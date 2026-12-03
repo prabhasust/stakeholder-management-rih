@@ -70,6 +70,25 @@ describe("T118 search hits are logged like reads", () => {
     expect(readEntriesNaming(riskId)).toHaveLength(1);
   });
 
+  // pr feedback 2, decision 14 (security lead): a page that dropped a hit must not hint, by its cursor, that hidden
+  // records exist. The cursor is dropped when the hub dropped a hit, and kept when every hit was kept.
+  it("fr_008 a page that dropped a hit the user may not see carries no nextCursor", async () => {
+    interaction("network", "restricted", "Synthetic working group preparation");
+    interaction("network", "general", "Synthetic working group follow-up");
+    world.store.searchNextCursor = "synthetic-next-page";
+    const searched = await world.recordsFor(accessCallerFor(generalReader)).search("working group");
+    expect(searched.status).toBe("success");
+    expect(searched.status === "success" && searched.value.hits).toHaveLength(1);
+    expect(searched.status === "success" && "nextCursor" in searched.value).toBe(false);
+  });
+
+  it("fr_029 a page that dropped no hit keeps the store's nextCursor", async () => {
+    interaction("network", "general", "Synthetic working group follow-up");
+    world.store.searchNextCursor = "synthetic-next-page";
+    const searched = await world.recordsFor(accessCallerFor(generalReader)).search("working group");
+    expect(searched.status === "success" && searched.value.nextCursor).toBe("synthetic-next-page");
+  });
+
   it("fr_016 a search keeping only general hits outside a ring-fenced scope writes no read entry", async () => {
     interaction("network", "general", "Synthetic working group preparation");
     const searched = await world.recordsFor(accessCallerFor(reader)).search("working group");

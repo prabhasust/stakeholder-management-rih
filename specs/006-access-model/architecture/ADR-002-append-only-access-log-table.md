@@ -1,6 +1,6 @@
 # ADR-002 — The access log is an append-only Dataverse table, written by the backend service identity, read by the compliance reviewer only
 
-- **Status:** proposed (the architect and security lead accept at G3; DEC-F006-02, DEC-F006-20). Revised after plan feedback 1. A schema change: table 26 `srih_accesslogentry` in the canonical model and a new table rule `append-only-log` (covered by the G3 change request).
+- **Status:** accepted at the pr gate on 2026-12-04 by the product owner, acting as architect and security lead under WVR-001 (pr feedback 2, decision 5). Was: proposed (the architect and security lead accept at G3; DEC-F006-02, DEC-F006-20). Revised after plan feedback 1. A schema change: table 26 `srih_accesslogentry` in the canonical model and a new table rule `append-only-log` (covered by the G3 change request).
 - **Requirements driving it:** FR-015 to FR-018, FR-030, FR-035, FR-038; NFR-SEC-L01, NFR-SEC-L04, NFR-DAT-02; SC-26, SC-28; BE-20, BE-21; A-07; P6, P9, P20.
 - **Context:** The hub must keep its own log of restricted and ring-fenced reads, opinion-field returns, exports, changes, setting changes, scope changes, refusals and log reads, one entry per request, with a receipt; changed by no hub role; time from a trusted source; read only by the compliance reviewer; kept at least seven years (A-07). Microsoft 365 audit covers other reads (F-008).
 - **Options considered:**

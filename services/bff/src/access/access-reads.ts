@@ -107,7 +107,11 @@ export async function searchRecords(
   }
   // ASSUMPTION (FR-029, SC-013, Q7): the store's total also counts matches on pages the hub has not checked, so
   // it may include records the user may not see. The total is therefore the visible hits of this page only.
-  return { ...found, value: { ...found.value, hits, count: hits.length } };
+  // Decision 14 (security lead, pr feedback 2): when this page dropped a hit, its cursor is dropped too, so "more
+  // follow" never hints that hidden records matched. The user searches again with a narrower keyword instead.
+  const { nextCursor, ...page } = found.value;
+  const droppedAHit = hits.length < found.value.hits.length;
+  return { ...found, value: { ...page, hits, count: hits.length, ...(droppedAHit || nextCursor === undefined ? {} : { nextCursor }) } };
 }
 
 /** The records of one table changed since a change token, read as the user, checked and logged. */

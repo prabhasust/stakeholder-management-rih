@@ -28,8 +28,10 @@ const administrator = answerKey.seededHubUsers.find((user) => user.roles.include
  * - EV-011: its log refused every write, so no entry of it can be in the log; the key lists it as `failed`.
  * - EV-008: EV-007 has just moved the person to retail-facing, so the network-only engager no longer sees it and the
  *   refusal is the unseen-record refusal, receipt `scope` (AM-04, decideScopeChange); the key expects `action`.
+ * - EV-007: the scope change moved to F-049 (CR-F006-04). Until it is built the route refuses it, so its entry is
+ *   `refused`; the key expects the change F-049 builds. EV-008 and EV-011 go to F-049 with decision 18.
  */
-const NOT_COMPARED_EVENT_IDS = [...scriptedEvents.filter((event) => event.logWritable === false).map((event) => event.eventId), "EV-008"];
+const NOT_COMPARED_EVENT_IDS = [...scriptedEvents.filter((event) => event.logWritable === false).map((event) => event.eventId), "EV-007", "EV-008"];
 
 let world: AccessBackend;
 let run: ScriptedRun;

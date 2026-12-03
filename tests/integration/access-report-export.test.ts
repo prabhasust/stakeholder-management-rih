@@ -9,8 +9,10 @@ import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
 import { buildAccessEvents } from "../../services/bff/src/access/security-events";
 import { fakeTokenFor, startAccessBackend, type AccessBackend } from "../support/access-backend";
 import { answerKey, entriesOfRequest, reviewer } from "../support/access-scripted-run";
+import { removeRoleMapping } from "../support/setting-rows";
 
 type User = Pick<SeededHubUserEntry, "hubUserId" | "groupIds">;
+const administrator = answerKey.seededHubUsers.find((user) => user.personaKey === "hub-administrator")!;
 const notReviewers = answerKey.seededHubUsers.filter((user) => !user.roles.includes("compliance_reviewer"));
 const PAGE_LINES = 10_000;
 
@@ -141,6 +143,39 @@ describe("T-EXP-01 only the compliance reviewer exports (FR-004, S-28)", () => {
     expect(repeat.status).toBe(200);
     expect(repeat.text).toBe(first.text);
     expect(entriesOfRequest(world, String(repeat.headers["x-request-id"]))).toEqual([]);
+  });
+});
+
+// pr feedback 2 item 1 (blocking 3; FR-008, FR-015, P7): a kept reply is never given to a caller the current settings
+// refuse. The repeat is decided again; a refusal is refused and logged as usual, and only an allowed caller is replayed.
+describe("T-EXP-01 a repeated Idempotency-Key is decided again before the kept reply is given (FR-008, FR-015)", () => {
+  let world: AccessBackend;
+  let from: string;
+  let to: string;
+  beforeAll(async () => {
+    world = await startAccessBackend();
+    from = await nextMillisecond();
+    fillLog(world, 3);
+    to = await nextMillisecond();
+  });
+  afterAll(async () => { await world.close(); });
+
+  it("fr_008 export, remove the role mapping, replay the same key: 403 and one refused entry, no CSV", async () => {
+    const key = randomUUID();
+    const first = await exportPage(world, { from, to }, reviewer, { "idempotency-key": key });
+    expect(first.status, first.text).toBe(200);
+
+    await removeRoleMapping(world, administrator, "compliance_reviewer");
+    const eventsBefore = world.events.length;
+    const repeat = await exportPage(world, { from, to }, reviewer, { "idempotency-key": key });
+
+    expect(repeat.status).toBe(403);
+    expect(repeat.headers["content-type"]).not.toContain("text/csv");
+    const written = entriesOfRequest(world, String(repeat.headers["x-request-id"]));
+    expect(written.map((entry) => [entry.srih_action, entry.srih_outcome, entry.srih_actinguser]))
+      .toEqual([["export", "refused", reviewer.hubUserId]]);
+    const types = world.events.slice(eventsBefore).flatMap((facts) => buildAccessEvents(facts, new Date().toISOString()).map((built) => built.event.type));
+    expect(types).toEqual(["access.denied"]);
   });
 });
 

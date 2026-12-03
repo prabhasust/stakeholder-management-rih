@@ -10,15 +10,15 @@
 import { createServer, type Server } from "node:https";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createAccessSettingsReader } from "./access/access-settings-reader";
-import { createAccessControlledRecords } from "./access/access-controlled-records";
 import { logRefusal } from "./access/refusal-log";
-import { changeRecordScopeAndSensitivity, type RecordsForCaller } from "./api/scope-change-route";
-import { createAccessDiagnostics } from "./logging/access-diagnostics";
+import { changeRecordScopeAndSensitivity } from "./api/scope-change-route";
 import { listAccessLogEntries } from "./api/access-log-routes";
 import { createAccessReportExport, type ExportOutcome } from "./api/access-report-export";
 import { serveReportExport } from "./api/access-report-export-route";
 import { hasBody, MAX_SETTINGS_BODY_CHARACTERS, readJsonBody } from "./api/access-request-validation";
-import { changeAccessSetting, getAccessSettings, previewAccessSettingsImpact, sendJson, type RouteOutcome } from "./api/access-settings-routes";
+import {
+  changeAccessSetting, getAccessSettings, previewAccessSettingsImpact, refusalBeforeSettingsReplay, sendJson, type RouteOutcome,
+} from "./api/access-settings-routes";
 import { createIdempotentReplies } from "./api/idempotent-replies";
 import { decideMyAccess, sendMyAccess, type BackendAccessServices } from "./api/me-access-route";
 import { decideAuthOutcomeWithCaller } from "./auth/auth-decision";
@@ -103,13 +103,6 @@ export function createBackendServer(options: BackendOptions): Server {
   const idempotentReplies = createIdempotentReplies();
   // The access report export (T089): its per-user call limit, continuation tokens and kept CSV replies.
   const reportExport = { exporter: createAccessReportExport(), replies: createIdempotentReplies<ExportOutcome>() };
-  const diagnostics = createAccessDiagnostics();
-
-  /** AccessControlledRecords over the server's access services, made for one caller at a time (T077). */
-  function recordsFor(services: BackendAccessServices): RecordsForCaller {
-    const records = createAccessControlledRecords({ ...services, settingsReader, diagnostics });
-    return (caller) => records.forCaller(caller);
-  }
 
   /** Ends the request with a problem reply and writes the one log line for it. */
   function refuse(response: ServerResponse, kind: ProblemKind, reason: LogReason, requestId: string, retryAfterSeconds?: number): void {
@@ -178,20 +171,27 @@ export function createBackendServer(options: BackendOptions): Server {
     else if (apiRoute === "settings") routed = await getAccessSettings(access, outcome.claims, requestId, repairGroupId);
     else if (apiRoute === "impact") routed = await previewAccessSettingsImpact(access, outcome.claims, requestId, body);
     else {
-      // The two changing routes take an Idempotency-Key (contract): a repeat gets its first reply before any decision,
-      // store call, entry or event, so it is never logged twice.
+      // The two changing routes take an Idempotency-Key (contract). A repeat is decided again against the current
+      // settings before its kept reply is given (pr feedback 2 item 1; FR-008, FR-015): a refusal is logged and sent
+      // as usual, and only a caller who is still allowed gets the kept reply, with no second store call, entry or event.
       const idempotencyKey = headerOf(request, "idempotency-key");
       if (!idempotentReplies.isValidKey(idempotencyKey)) return sendProblem(response, "bad_request", requestId, undefined, "Idempotency-Key");
       const replayKey = `${request.method} ${url.pathname}`;
+      const [, table = "", id = ""] = SCOPE_CHANGE_PATH.exec(url.pathname) ?? [];
+      // The seven setting keys are letters and dots, so the path segment is compared as sent, never decoded.
+      const settingKey = url.pathname.slice(SETTING_KEY_PREFIX.length);
+      const ifMatch = headerOf(request, "if-match");
       const replayed = idempotentReplies.replayOf(outcome.claims.oid, replayKey, idempotencyKey);
-      if (replayed) routed = replayed;
-      else {
-        const [, table = "", id = ""] = SCOPE_CHANGE_PATH.exec(url.pathname) ?? [];
+      if (replayed) {
+        // Until F-049 the scope change refuses every caller (CR-F006-04), so its decision is the route itself.
+        const refusal = apiRoute === "scope-change"
+          ? await changeRecordScopeAndSensitivity(access, outcome.claims, requestId, { table, id, idempotencyKey, body })
+          : await refusalBeforeSettingsReplay(access, outcome.claims, requestId, repairGroupId, settingKey, ifMatch, body);
+        routed = refusal ?? replayed;
+      } else {
         routed = apiRoute === "scope-change"
-          ? await changeRecordScopeAndSensitivity(access, recordsFor(access), outcome.claims, requestId, { table, id, idempotencyKey, body })
-          : await changeAccessSetting(access, outcome.claims, requestId, repairGroupId,
-            // The seven keys are letters and dots, so the path segment is compared as sent, never decoded.
-            url.pathname.slice(SETTING_KEY_PREFIX.length), headerOf(request, "if-match"), body);
+          ? await changeRecordScopeAndSensitivity(access, outcome.claims, requestId, { table, id, idempotencyKey, body })
+          : await changeAccessSetting(access, outcome.claims, requestId, repairGroupId, settingKey, ifMatch, body);
         if (isFinalOutcome(routed)) idempotentReplies.keep(outcome.claims.oid, replayKey, idempotencyKey, routed);
       }
     }

@@ -135,22 +135,24 @@ describe("T-FC-03 the repair group reads the settings and maps itself to hub_adm
     for (const user of withBusinessRoles) expect((await myAccess(user)).status, user.personaKey).toBe(200);
   }, 120_000);
 
-  // T119: the store's change history holds no values, so the BFF cannot know the last valid version, and a restore is
-  // refused until a person decides CR-F006-01 (change-requests.md). This pins today's fail-closed answer: refused,
-  // logged as one refusal, nothing changed. The restore itself waits in the todo below.
-  it("refuses a restore while no last valid version is known (CR-F006-01 open): 403, one refusal event, row unchanged", async () => {
+  // The restore moved to F-049 (CR-F006-04, pr feedback 2 items 5 and 6). Until it is built a restore is refused:
+  // 403, one refused settings-change entry naming the caller, one access.denied, and the row unchanged.
+  it("refuses a restore until F-049 builds it: 403, one refused entry, one access.denied, row unchanged", async () => {
     await writeRaw("access.ringFencedScopes", "not json");
     const before = await storedRows();
     const eventsBefore = world.events.length;
     const restored = await putAsRepairer("access.ringFencedScopes", JSON.parse(seeded["access.ringFencedScopes"].value));
     expect(restored.status).toBe(403);
+    expect(restored.json().type).toBe("urn:srih:problem:not_allowed");
     const sent = world.events.slice(eventsBefore);
     expect(sent).toHaveLength(1);
-    expect(sent[0].outcome).toBe("refused");
+    expect(buildAccessEvents(sent[0], new Date().toISOString()).map((built) => built.event.type)).toEqual(["access.denied"]);
+    const entry = world.records.mock.readRow(world.records.run.runId, "srih_accesslogentries", sent[0].logEntryId);
+    expect(entry).toMatchObject({ srih_action: "settings-change", srih_outcome: "refused", srih_actinguser: administrator.hubUserId });
     expect(await storedRows()).toEqual(before);
   });
 
-  it.todo("restores the last valid version of an invalid row, logged with action=repair_restore (after the CR-F006-01 decision)");
+  it.todo("restores the last valid version of an invalid row, logged with action=repair_restore (F-049, CR-F006-04)");
 });
 
 describe("T-FC-04 any other change in repair mode is refused", () => {

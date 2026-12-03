@@ -1,6 +1,6 @@
 # ADR-004 — One seeded user set, derived from the identity seed; team groups added; pack version 2.4.0
 
-- **Status:** proposed (the tech lead accepts at G3; DEC-F006-05). Changes F-003's generator, F-004's directory plan and seed, F-005's personas and F-043's cast derivation (test data only).
+- **Status:** accepted at the pr gate on 2026-12-04 by the product owner, acting as tech lead under WVR-001 (pr feedback 2, decision 5). Was: proposed (the tech lead accepts at G3; DEC-F006-05). Changes F-003's generator, F-004's directory plan and seed, F-005's personas and F-043's cast derivation (test data only).
 - **Requirements driving it:** FR-019 to FR-024; D2, D4; SIM §6.2; SYN §5.3; SYN-SEED-01, SYN-SEED-04; SIM-MCK-14.
 - **Context:** **Observed**: `sys-001.json` has 43 `hub_user_active` accounts and 12 groups (ten role groups, the probe group, "SIM Others") but no scope or clearance group; `seeded-users.ts` is hand-written with 6 users, a single clearance and no roles; F-043's `simulation-cast.ts` names its own roles and scope strings. Under D2 roles, scopes and clearance come only from token groups, so the seed needs groups for scopes and owning teams.
 - **Options considered:**

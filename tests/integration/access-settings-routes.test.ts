@@ -12,6 +12,7 @@ import { RECORDS_SERVICE_WRITER_ID } from "../../mocks/shared/persona";
 import { buildAccessEvents, type AccessEventFacts } from "../../services/bff/src/access/security-events";
 import { validateSchema } from "../support/contract-validator";
 import { fakeTokenFor, startAccessBackend, type AccessBackend } from "../support/access-backend";
+import { storedSettingRows, writeSettingRow } from "../support/setting-rows";
 
 const CONTRACT = "specs/006-access-model/contracts/access-bff.openapi.yaml";
 const key = JSON.parse(readFileSync("data/synthetic/answer-key/access-answer-key.json", "utf8")) as { seededHubUsers: SeededHubUserEntry[] };
@@ -279,5 +280,40 @@ describe("T-SET-10 a repeated Idempotency-Key", () => {
     const repeatEntries = world.records.mock.readRows(world.records.run.runId, "srih_accesslogentries")
       .filter((row) => row.srih_requestid === repeat.headers["x-request-id"]);
     expect(repeatEntries).toEqual([]);
+  });
+
+  // pr feedback 2 item 1 (blocking 3; FR-008, FR-015, P7): the repeat is decided again against the current settings
+  // before the kept reply is given. A caller the settings no longer allow is refused and logged as usual.
+  it("refuses the repeat, logged once as refused, when the caller lost hub_administrator after the first reply", async () => {
+    const view = await currentView();
+    const scopes = view.settings["access.ringFencedScopes"];
+    const idempotencyKey = randomUUID();
+    const first = await putSetting("access.ringFencedScopes", scopes, view.versions["access.ringFencedScopes"], administrator, idempotencyKey);
+    expect(first.status).toBe(200);
+
+    // The administrator mapping moves to a group the administrator does not hold, so the settings stay complete.
+    const rolesText = (await storedSettingRows(world, administrator))["identity.hubGroupRoles"].value;
+    const otherGroup = key.seededHubUsers.flatMap((user) => user.groupIds).find((groupId) => !administrator.groupIds.includes(groupId))!;
+    const mappings = JSON.parse(rolesText) as Array<{ groupId: string; roles: string[] }>;
+    const moved = [
+      ...mappings.map((entry) => administrator.groupIds.includes(entry.groupId) ? { ...entry, roles: entry.roles.filter((role) => role !== "hub_administrator") } : entry),
+      { groupId: otherGroup, roles: ["hub_administrator"] },
+    ];
+    await writeSettingRow(world, administrator, "identity.hubGroupRoles", JSON.stringify(moved));
+    try {
+      const eventsBefore = world.events.length;
+      const repeat = await putSetting("access.ringFencedScopes", scopes, view.versions["access.ringFencedScopes"], administrator, idempotencyKey);
+
+      expect(repeat.status).toBe(403);
+      expect(repeat.json().type).toBe("urn:srih:problem:not_allowed");
+      const repeatEntries = world.records.mock.readRows(world.records.run.runId, "srih_accesslogentries")
+        .filter((row) => row.srih_requestid === repeat.headers["x-request-id"]);
+      expect(repeatEntries.map((row) => [row.srih_action, row.srih_outcome, row.srih_actinguser]))
+        .toEqual([["settings-change", "refused", administrator.hubUserId]]);
+      const types = world.events.slice(eventsBefore).flatMap((facts) => buildAccessEvents(facts, new Date().toISOString()).map((built) => built.event.type));
+      expect(types).toEqual(["access.denied"]);
+    } finally {
+      await writeSettingRow(world, administrator, "identity.hubGroupRoles", rolesText);
+    }
   });
 });

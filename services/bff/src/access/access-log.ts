@@ -80,7 +80,8 @@ export interface AccessLog {
   write(input: AccessLogEntryInput): Promise<AccessLogWriteResult>;
   /**
    * AM-14: holds the entry of a general read that could not be written, to be written on the next successful write
-   * with `lateWrite=true`. `held: false` when the queue is full: the caller then fails closed.
+   * with `lateWrite=true`. After a write of the same input that wrote some of its parts, only the parts still
+   * missing are held. `held: false` when the queue is full: the caller then fails closed.
    */
   hold(input: AccessLogEntryInput): { held: true } | { held: false };
   /**
@@ -96,6 +97,10 @@ export const HELD_ENTRY_LIMIT = 50;
 export function createAccessLog(dependencies: AccessLogDependencies): AccessLog {
   // Each held entry is already split into parts with its ids made; it holds metadata only, never a field value.
   const held: StoredEntry[] = [];
+  // The parts a failed write did not write, by the input it was given (pr feedback 2 item 3, decision 20). A split
+  // entry can fail after part 1 was written; holding that input then holds only the parts still missing, so no part
+  // is written twice. Weak, so an input nobody holds is forgotten with it.
+  const unwrittenPartsOf = new WeakMap<AccessLogEntryInput, StoredEntry[]>();
 
   /** Writes the held entries in order, each once; stops at the first failure and keeps the rest for next time. */
   async function writeHeld(): Promise<void> {
@@ -112,21 +117,26 @@ export function createAccessLog(dependencies: AccessLogDependencies): AccessLog 
       const parts: WrittenPart[] = [];
       // Parts are written in order, so a reader sees part 1 first. A failure stops the rest; the caller then
       // refuses the request or holds the entry (AM-14), and never throws.
-      for (const entry of entries) {
-        if (!(await appendOne(dependencies, entry))) return { written: false };
+      for (const [index, entry] of entries.entries()) {
+        if (!(await appendOne(dependencies, entry))) {
+          unwrittenPartsOf.set(input, entries.slice(index));
+          return { written: false };
+        }
         parts.push({ partNumber: entry.partNumber as number, logEntryId: entry.id });
       }
+      unwrittenPartsOf.delete(input);
       // The log is writable again, so what was held is written now (FR-017).
       await writeHeld();
       return { written: true, parts };
     },
     hold(input) {
-      const entries = entriesFor(input, dependencies.newId);
+      const entries = unwrittenPartsOf.get(input) ?? entriesFor(input, dependencies.newId);
       if (held.length + entries.length > HELD_ENTRY_LIMIT) {
         dependencies.diagnostic?.("queue_full");
         return { held: false };
       }
       held.push(...entries);
+      unwrittenPartsOf.delete(input);
       return { held: true };
     },
     query: queryAccessLog,

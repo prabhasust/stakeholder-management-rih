@@ -65,6 +65,36 @@ describe("AccessLog.hold (AM-14)", () => {
     expect(log.hold(generalRead(101))).toEqual({ held: true });
   });
 
+  // pr feedback 2 item 3 (decision 20): an entry of more than 100 record ids is split into parts (R-04). When part 1
+  // was written and part 2 was not, holding the entry must hold only part 2: part 1 is never written twice.
+  it("holds only the unwritten parts of a split entry after a partial write, so no part is written twice", async () => {
+    const { store, log } = setUp();
+    const split: AccessLogEntryInput = { ...generalRead(7), recordIds: Array.from({ length: 150 }, newId), recordCount: 150 };
+    const realAppend = store.appendAccessLogEntry.bind(store);
+    let appendsLeft = 1;
+    store.appendAccessLogEntry = async (context, entry) => {
+      if (appendsLeft === 0) store.setDown(true);
+      appendsLeft -= 1;
+      return realAppend(context, entry);
+    };
+
+    expect((await log.write(split)).written).toBe(false);
+    expect(store.appended.map((entry) => entry.partNumber)).toEqual([1]);
+    expect(log.hold(split)).toEqual({ held: true });
+
+    store.setDown(false);
+    appendsLeft = Number.POSITIVE_INFINITY;
+    expect((await log.write(generalRead(8))).written).toBe(true);
+    const ofSplit = store.appended.filter((entry) => entry.requestId === split.requestId);
+    expect(ofSplit.map((entry) => [entry.partNumber, entry.partCount, String(entry.detail).includes("lateWrite=true")]))
+      .toEqual([[1, 2, false], [2, 2, true]]);
+    // Every record id of the request is written exactly once, and both parts share no id.
+    const writtenIds = ofSplit.flatMap((entry) => String(entry.recordIds).split("\n"));
+    expect(writtenIds).toHaveLength(150);
+    expect(new Set(writtenIds).size).toBe(150);
+    expect(new Set(ofSplit.map((entry) => entry.id)).size).toBe(2);
+  });
+
   it("keeps the held entries when the store fails again during the late write", async () => {
     const { store, log } = setUp();
     store.setDown(true);

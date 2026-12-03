@@ -100,7 +100,8 @@ describe("T-LOG-01 one entry for each change, export and refusal (FR-015)", () =
     expectWhoWhenWhatOutcome(exported[0], lead.hubUserId, "export", "allowed");
   });
 
-  it.each([["EV-009", "settings-change", "allowed"], ["EV-007", "scope-change", "allowed"], ["EV-001", "read", "refused"]])(
+  // EV-007, the scope change, is refused until F-049 builds it (CR-F006-04, pr feedback 2 item 6).
+  it.each([["EV-009", "settings-change", "allowed"], ["EV-007", "scope-change", "refused"], ["EV-001", "read", "refused"]])(
     "fr_015 the scripted %s writes one %s entry, %s",
     (eventId, action, outcome) => {
       const written = entriesOfRequest(world, run.requestIdOf[eventId]);
