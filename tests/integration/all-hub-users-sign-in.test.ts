@@ -36,8 +36,10 @@ describe.skipIf(!identitySeedIsReviewed())(`every hub user signs in on the real 
   const me = async (token: string) => backend.request("/api/me", { headers: bearer(token) });
 
   it("gives every hub_user_active account 200 and exactly its own groups", async () => {
-    const hubUsers = seededAccounts().filter((account) => account.accountKind === "hub_user_active");
-    const keyed = (JSON.parse(readFileSync("data/synthetic/answer-key/identity-answer-key.json", "utf8")) as { entries: Array<{ accountKind?: string }> }).entries.filter((entry) => entry.accountKind === "hub_user_active");
+    // F-010 G02 decision: a hub_user_active account whose groups grant no sign-in role (the board reader) is expected
+    // not_allowed by the answer key; the next test covers it. Every other active hub account signs in.
+    const hubUsers = seededAccounts().filter((account) => account.accountKind === "hub_user_active" && account.expectedOutcome === "signed_in");
+    const keyed = (JSON.parse(readFileSync("data/synthetic/answer-key/identity-answer-key.json", "utf8")) as { entries: Array<{ accountKind?: string; expectedOutcome?: string }> }).entries.filter((entry) => entry.accountKind === "hub_user_active" && entry.expectedOutcome === "signed_in");
     expect(hubUsers.length).toBe(keyed.length);
     expect(hubUsers.length).toBeGreaterThan(0);
     for (const account of hubUsers) {
@@ -48,6 +50,18 @@ describe.skipIf(!identitySeedIsReviewed())(`every hub user signs in on the real 
       expect((reply.json().groupIds as string[]).slice().sort(), account.itemId).toEqual(account.groupIds.slice().sort());
     }
   }, 120_000);
+
+  it("refuses a hub_user_active account that holds no sign-in role (the board reader) with 403 not_allowed", async () => {
+    const boardReaders = seededAccounts().filter((account) => account.accountKind === "hub_user_active" && account.expectedOutcome === "not_allowed");
+    expect(boardReaders).toHaveLength(2);
+    for (const account of boardReaders) {
+      const token = await signInThroughTheMock(identity, account.userPrincipalName, "evo-sim");
+      expect(token, account.itemId).toBeDefined();
+      const reply = await me(token as string);
+      expect(reply.status, account.itemId).toBe(403);
+      expect(reply.json().type, account.itemId).toBe("urn:srih:problem:not_allowed");
+    }
+  });
 
   it("issues the major projects lead no token", async () => {
     const leaver = seededAccounts().find((account) => account.storylineRole === "major-projects-lead");

@@ -1,0 +1,12 @@
+gate: G4
+feature: 010-web-app-shell
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/010-web-app-shell/tasks.md
+    sha256: "3135ac7b9997cfd1d19bbea86ba6d00f6335283da03a840caf17d30a7fa374c7"
+notes: "Updated during implementation; re-approved at the code gate."

@@ -33,7 +33,38 @@ describe("identity answer key", () => {
     const accounts = key().entries.filter((entry) => entry.accountKind);
     expect(accounts).toHaveLength(70);
     const expected = { hub_user_active: "signed_in", no_hub_group: "not_allowed", disabled_leaver: "not_signed_in", gov_sim_mailbox: "not_signed_in" } as const;
-    for (const entry of accounts) expect(entry.expectedOutcome, entry.itemId).toBe(expected[entry.accountKind as keyof typeof expected]);
+    // G02 decision (F-010 convergence feedback 1): an active hub account whose groups grant no sign-in role (the
+    // board reader, F-010 FR-025 and D1) is refused as not_allowed. The roles come from the shell answer key of the same build.
+    const holdsNoRole = new Set(builtDirectoryPack().shellAnswerKey.entries.filter((entry) => entry.roleIds.length === 0).map((entry) => entry.itemId));
+    const expectedFor = (entry: (typeof accounts)[number]) =>
+      entry.accountKind === "hub_user_active" && holdsNoRole.has(entry.itemId) ? "not_allowed" : expected[entry.accountKind as keyof typeof expected];
+    for (const entry of accounts) expect(entry.expectedOutcome, entry.itemId).toBe(expectedFor(entry));
+    // The exception stays narrow: the two board readers, and no other active hub account.
+    expect(accounts.filter((entry) => entry.accountKind === "hub_user_active" && entry.expectedOutcome === "not_allowed")).toHaveLength(2);
+  });
+
+  describe("schema rule for an active hub account (1.1.0, additive)", () => {
+    const schema = () => {
+      const ajv = new Ajv2020({ strict: true, strictTypes: false, strictRequired: false });
+      addFormats(ajv);
+      return ajv.compile(JSON.parse(readFileSync("specs/004-sign-in-with-entra/contracts/identity-answer-key.schema.json", "utf8")) as object);
+    };
+    const keyWith = (expectedOutcome: string) => ({
+      packId: "srih-local-pack", packVersion: "2.3.0", seedName: "sys-001",
+      entries: [{ itemId: "DIR-USER-999", accountKind: "hub_user_active", expectedOutcome, seededBackends: ["SYS-001"], connectorTests: [{ testId: "FR-035-account-kind", expectedResult: `Outcome ${expectedOutcome}` }] }],
+    });
+
+    it("accepts signed_in for an account that holds a sign-in role", () => {
+      expect(schema()(keyWith("signed_in"))).toBe(true);
+    });
+
+    it("accepts not_allowed for an account that holds no sign-in role", () => {
+      expect(schema()(keyWith("not_allowed"))).toBe(true);
+    });
+
+    it("still refuses not_signed_in for an active hub account", () => {
+      expect(schema()(keyWith("not_signed_in"))).toBe(false);
+    });
   });
 
   it("uses every connector test identifier of the data model, each with an expected result", () => {

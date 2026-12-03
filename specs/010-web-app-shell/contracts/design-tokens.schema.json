@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design-tokens.schema.json",
+  "title": "SRIH design tokens (FS §9.2), held in packages/design-tokens/",
+  "description": "The FS §9.2 token set, named exactly as FS §9.2 names it (FR-017), with three value sets: light (default), dark and contrast (Teams themes, FR-028). Every value is a placeholder until the design lead records the client's brand values (FS §9.1 caution 1, FR-018, OI-03); no value is taken from any organisation's site or brand. Applied to the web app now and to the Power BI theme by F-027.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tokenSetVersion", "valueStatusNote", "sets"],
+  "properties": {
+    "tokenSetVersion": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "valueStatusNote": {"type": "string", "const": "Placeholder values, not a brand (FS §9.1 caution 1). Replaced by the client's values as settings."},
+    "sets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["light", "dark", "contrast"],
+      "properties": {
+        "light": {"$ref": "#/$defs/tokenSet"},
+        "dark": {"$ref": "#/$defs/tokenSet"},
+        "contrast": {"$ref": "#/$defs/tokenSet"}
+      }
+    }
+  },
+  "$defs": {
+    "token": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "placeholder"],
+      "properties": {
+        "value": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[^;{}<>]*$"},
+        "placeholder": {"type": "boolean"}
+      }
+    },
+    "colour": {
+      "allOf": [{"$ref": "#/$defs/token"}],
+      "properties": {"value": {"pattern": "^#[0-9a-fA-F]{6}$"}}
+    },
+    "tokenSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["color.brand.primary", "color.brand.dark", "color.brand.onPrimary", "color.surface", "color.surface.alt", "color.text", "color.text.muted", "color.link", "color.status.good", "color.status.steady", "color.status.cooling", "color.status.risk", "color.alert.overdue", "color.ai", "font.family", "font.size.body", "radius.card", "space.unit", "button.primary.case"],
+      "properties": {
+        "color.brand.primary": {"$ref": "#/$defs/colour"},
+        "color.brand.dark": {"$ref": "#/$defs/colour"},
+        "color.brand.onPrimary": {"$ref": "#/$defs/colour"},
+        "color.surface": {"$ref": "#/$defs/colour"},
+        "color.surface.alt": {"$ref": "#/$defs/colour"},
+        "color.text": {"$ref": "#/$defs/colour"},
+        "color.text.muted": {"$ref": "#/$defs/colour"},
+        "color.link": {"$ref": "#/$defs/colour"},
+        "color.status.good": {"$ref": "#/$defs/colour"},
+        "color.status.steady": {"$ref": "#/$defs/colour"},
+        "color.status.cooling": {"$ref": "#/$defs/colour"},
+        "color.status.risk": {"$ref": "#/$defs/colour"},
+        "color.alert.overdue": {"$ref": "#/$defs/colour"},
+        "color.ai": {"$ref": "#/$defs/colour"},
+        "font.family": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"pattern": "Segoe UI"}}, "description": "FS §9.2: fallback Segoe UI"},
+        "font.size.body": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"enum": ["14px", "15px", "16px"]}}, "description": "FS §9.2: 14–16 px"},
+        "radius.card": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"pattern": "^[0-9]{1,2}px$"}}},
+        "space.unit": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "8px"}}, "description": "FS §9.2: 8 px"},
+        "button.primary.case": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "uppercase"}}, "description": "FS §9.2: capitals"}
+      }
+    }
+  }
+}

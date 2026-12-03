@@ -7,6 +7,7 @@
 // every reply checks that its attempt is still the current one.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SignedInUser } from "../../../shared/api/bff-client";
+import { clearSessionMarks } from "../../../shared/shell/browser-marks";
 import { SignInError, type Situation } from "../../../shared/situation";
 import type { AppDeps } from "../sign-in-deps";
 import { fetchSignedInUser } from "./useSignedInUser";
@@ -20,7 +21,8 @@ export interface SignInApi {
   state: SignInState;
   signIn: () => void;
   signOut: () => void;
-  endSession: () => void;
+  /** Ends the session with a situation to explain it: the idle time-out, or a refusal the shell has confirmed (F-010). */
+  endSession: (situation?: Situation) => void;
 }
 
 // A step of the sign-in that threw: the situation it carries, or "down" when it carries none.
@@ -102,13 +104,15 @@ export function useSignIn(deps: AppDeps): SignInApi {
     clearTimers();
     currentAttempt.current++;
     setState({ status: "signed_out" });
+    clearSessionMarks();
     deps.client.clearCache();
     void deps.client.signOut();
   }, [clearTimers, deps]);
 
-  const endSession = useCallback(() => {
+  const endSession = useCallback((situation: Situation = "session_timeout") => {
+    clearSessionMarks();
     deps.client.clearCache();
-    setState({ status: "signed_out", situation: "session_timeout" });
+    setState({ status: "signed_out", situation });
   }, [deps]);
 
   return { state, signIn, signOut, endSession };

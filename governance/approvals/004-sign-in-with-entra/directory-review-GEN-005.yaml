@@ -1,0 +1,9 @@
+generationId: GEN-005
+outcome: approved
+seedSha256: 7302ecfc226eb1f290b73b0e42b147e8d8748723a4d58f883d0eae5b9ae60423
+feature: 004-sign-in-with-entra
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the directory seed (FR-033), under WVR-001"
+date: "2026-12-03"
+checked: "GEN-005 differs from the approved GEN-004 only in generationId and in one membership: DIR-MEMBER-087 now links its member to a different group (F-010 FR-025 and D1: the board reader holds a hub group). Record count (179), pack version (2.3.0) and every account and group name are unchanged, and the names are the invented names already reviewed. Screening against a real office-holder list has not been done; the pack stays not cleared for a client (manifest decision 5)."
