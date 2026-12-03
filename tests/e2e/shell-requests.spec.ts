@@ -1,0 +1,41 @@
+// T094 (plan.md "Direct calls", FR-012, FR-004; threat T-21): a guard over every shell page. The only requests are to the
+// web app's own origin (which carries /api to the backend), and to the trusted issuer; the only backend call is
+// GET /api/me. No direct call to any other service is added by the shell.
+// A guard (P10 gap, implementation-notes.md): no direct call exists, so it could not be seen to fail first.
+import { expect, test } from "@playwright/test";
+import { NAVIGATION_CATALOGUE } from "../../packages/navigation-catalogue";
+import { singleRoleUser } from "../helpers/shell-users";
+import { identityOrigin, signInToShell, webOrigin } from "./support";
+
+const engager = singleRoleUser("engager");
+
+test.use({ viewport: { width: 1280, height: 900 } });
+
+test("every shell page, by navigation and by a full load, calls only the web origin, the issuer and GET /api/me", async ({ page }) => {
+  const origins = new Set<string>();
+  const backendCalls = new Set<string>();
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.protocol !== "https:" && url.protocol !== "http:") return;
+    origins.add(url.origin);
+    if (url.origin === webOrigin && url.pathname.startsWith("/api/")) backendCalls.add(`${request.method()} ${url.pathname}`);
+  });
+
+  await signInToShell(page, engager);
+  // Every catalogue address (allowed: its page; not allowed: the refused page), a record address and an unknown one.
+  const paths = [...NAVIGATION_CATALOGUE.map((item) => item.path), "/stakeholders/ABC", "/no-such-page"];
+  for (const path of paths) {
+    await page.goto(path);
+    await expect(page.getByTestId("page-title"), path).toBeVisible();
+  }
+  // Moving by the navigation, the user menu and the command palette.
+  await page.getByTestId("nav-item-interactions").click();
+  await page.getByTestId("user-menu-button").click();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+k");
+  await page.keyboard.press("Escape");
+  await page.getByTestId("shell-footer").getByRole("button", { name: "Privacy notice" }).click();
+
+  expect([...origins].filter((origin) => origin !== webOrigin && origin !== identityOrigin)).toEqual([]);
+  expect([...backendCalls]).toEqual(["GET /api/me"]);
+});

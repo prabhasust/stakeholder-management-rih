@@ -1,0 +1,124 @@
+// The frame every signed-in page sits in (F-010 FR-001, FR-003, FR-020): skip link, header, left navigation (or the bottom
+// bar at phone width), page area with its title, and footer. The page shown comes from `decideRoute`, a pure decision in
+// the browser (no backend call).
+//
+// Until the person has accepted the privacy notice on this browser, none of the hub is shown: only the status strip, the
+// notice, and after Escape a panel that reopens it (FR-022, decision I4).
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { NAVIGATION_CATALOGUE } from "../../../../../../packages/navigation-catalogue";
+import type { WebSettings } from "../../../shared/config/web-settings";
+import { decideRoute, type RouteDecision } from "../../../shared/shell/route-decision";
+import { navigate } from "../../../shared/shell/routing";
+import { readTeamsHost } from "../../../shared/shell/teams-host";
+import { useCurrentPath } from "../hooks/useCurrentPath";
+import { useNavigationCollapse } from "../hooks/useNavigationCollapse";
+import { usePrivacyNotice } from "../hooks/usePrivacyNotice";
+import type { ShellSession } from "../hooks/useShellSession";
+import { BottomBar } from "./BottomBar";
+import { CommandPalette } from "./CommandPalette";
+import { Footer } from "./Footer";
+import { Header } from "./Header";
+import { MorePanel } from "./MorePanel";
+import { Navigation } from "./Navigation";
+import { PageArea } from "./PageArea";
+import { PageErrorBoundary } from "./PageErrorBoundary";
+import { PrivacyNotice, PrivacyNoticePanel } from "./PrivacyNotice";
+import { HomePage } from "./pages/HomePage";
+import { NotFoundPage } from "./pages/NotFoundPage";
+import { NotReadyYetPage } from "./pages/NotReadyYetPage";
+import { RefusedPage } from "./pages/RefusedPage";
+
+interface ShellProps {
+  settings: WebSettings;
+  session: ShellSession;
+  onSignOut: () => void;
+  /** The status strip, shown in the header. */
+  status?: ReactNode;
+}
+
+/** The title and the content of the page a decision names. */
+function pageFor(decision: RouteDecision): { title: string; content: ReactNode } {
+  switch (decision.kind) {
+    case "home":
+      return { title: "Home", content: <HomePage /> };
+    case "not_ready_yet":
+    case "item_page":
+      return { title: decision.item.title, content: <NotReadyYetPage /> };
+    case "refused":
+      return { title: decision.item.title, content: <RefusedPage rolesNeeded={decision.rolesNeeded} /> };
+    case "not_found":
+      return { title: "Page not found", content: <NotFoundPage /> };
+  }
+}
+
+export function Shell({ settings, session, onSignOut, status }: ShellProps) {
+  const notice = usePrivacyNotice();
+  // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
+  const [teams] = useState(() => readTeamsHost(window.location.search));
+
+  // A Teams tab may name a page to open with (`page=`); it is a catalogue item key, turned into that item's own path.
+  useEffect(() => {
+    const item = NAVIGATION_CATALOGUE.find((entry) => entry.itemKey === teams.page);
+    if (item) navigate(item.path);
+  }, [teams.page]);
+
+  return (
+    <>
+      {notice.accepted ? (
+        <ShellFrame settings={settings} session={session} onSignOut={onSignOut} status={status} host={teams.host}
+          onOpenPrivacyNotice={notice.show} />
+      ) : (
+        // Nothing of the hub until the notice is accepted: the strip, and the panel once the notice is closed.
+        <div className="shell">
+          {status}
+          {!notice.open && <PrivacyNoticePanel onReopen={notice.show} />}
+        </div>
+      )}
+      <PrivacyNotice open={notice.open} content={settings.shell.privacyNotice} onAccept={notice.accept} onDismiss={notice.dismiss} />
+    </>
+  );
+}
+
+interface ShellFrameProps extends ShellProps {
+  host: "browser" | "teams";
+  onOpenPrivacyNotice: () => void;
+}
+
+function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyNotice }: ShellFrameProps) {
+  const path = useCurrentPath();
+  const decision = decideRoute(path, session.view.roles, NAVIGATION_CATALOGUE, settings.shell.navigation);
+  const page = pageFor(decision);
+  const { collapsed, toggle } = useNavigationCollapse();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreButton = useRef<HTMLButtonElement>(null);
+
+  // The browser tab names the page and the app (FR-020).
+  useEffect(() => {
+    document.title = `${page.title} – ${settings.shell.appName.value}`;
+  }, [page.title, settings.shell.appName.value]);
+
+  return (
+    // `hub-content` is F-004's name for "the hub is showing": the route-guard tests look for it before and after sign-in.
+    <div className={host === "teams" ? "shell shell-in-teams" : "shell"} data-testid="hub-content">
+      <a className="skip-link" href="#main-content" data-testid="skip-link">Skip to main content</a>
+      <Header shell={settings.shell} view={session.view} onSignOut={onSignOut} status={status} host={host} />
+      <div className="shell-body">
+        <Navigation allowedKeys={session.allowedItemKeys} currentPath={path} collapsed={collapsed} onToggleCollapse={toggle} />
+        <PageArea title={page.title}>
+          {/* A new path starts the boundary afresh, so a fault on one page does not stay on the next (FR-014). */}
+          <PageErrorBoundary key={path}>{page.content}</PageErrorBoundary>
+        </PageArea>
+      </div>
+      <BottomBar onOpenMore={() => setMoreOpen(true)} moreRef={moreButton} />
+      <MorePanel
+        open={moreOpen}
+        allowedKeys={session.allowedItemKeys}
+        currentPath={path}
+        onClose={() => setMoreOpen(false)}
+        returnFocusTo={moreButton}
+      />
+      <Footer shell={settings.shell} buildVersion={settings.buildVersion} onOpenPrivacyNotice={onOpenPrivacyNotice} />
+      <CommandPalette allowedKeys={session.allowedItemKeys} />
+    </div>
+  );
+}

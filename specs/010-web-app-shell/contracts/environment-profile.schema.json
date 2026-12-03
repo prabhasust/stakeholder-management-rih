@@ -1,0 +1,245 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "environment-profile.schema.json",
+  "title": "SRIH Environment Profile 1.1.0 (F-004 part and F-010 part)",
+  "description": "Version 1.1.0 of the environment profile (ADR-F010-02, CR-F010-01). It is F-004's 1.0.0 (specs/004-sign-in-with-entra/contracts/environment-profile.schema.json, unchanged as the record of 1.0.0) with three additions: identity.hubGroupRoles (the group-to-role mapping keyed by F-006 role identifiers, decision D2; F-006 extends it), the shell section (F-010 FR-002, FR-006, FR-022, FR-017), and the rule that simulatedDataMarker is true whenever the mode is not live (decision D3). Client values are settings (NFR-ARC-10). Profile files live in environments/ (human-owned); tests use synthetic fixtures. Rules JSON Schema cannot state are checked by the profile loader (backend) and by the web build, each with a test: signIn.timeLimitSeconds is greater than signIn.slowNoticeSeconds; a sandbox or live profile names no host that resolves to a loopback address; every identity.hubGroupIds entry appears exactly once in identity.hubGroupRoles and no other group id appears there; shell.navigation names each of the 15 navigation catalogue items exactly once, in catalogue order (data-model.md 1.2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "profileId", "mode", "environment", "identity", "backend", "signIn", "session", "directoryConnector", "simulatedDataMarker", "shell"],
+  "properties": {
+    "schemaVersion": {"type": "string", "const": "1.1.0"},
+    "profileId": {"type": "string", "pattern": "^[a-z0-9-]{3,64}$"},
+    "mode": {"type": "string", "enum": ["simulated", "sandbox", "live"]},
+    "environment": {"type": "string", "enum": ["developer", "simulation", "sandbox", "client"]},
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tenantId", "trustedIssuer", "metadataUrl", "webClientId", "backendAudience", "backendScope", "hubGroupIds", "hubGroupRoles", "clockSkewSeconds", "keyFetchTimeLimitSeconds", "keyRefetchCooldownSeconds"],
+      "properties": {
+        "tenantId": {"type": "string", "minLength": 1, "maxLength": 64},
+        "trustedIssuer": {"type": "string", "format": "uri", "pattern": "^https://", "maxLength": 512},
+        "metadataUrl": {"type": "string", "format": "uri", "pattern": "^https://", "maxLength": 512},
+        "webClientId": {"type": "string", "minLength": 1, "maxLength": 64},
+        "backendAudience": {"type": "string", "minLength": 1, "maxLength": 256},
+        "backendScope": {"type": "string", "pattern": "/access_as_user$", "maxLength": 300},
+        "hubGroupIds": {"type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 64}},
+        "hubGroupRoles": {
+          "description": "New in 1.1.0. For each hub group, the F-006 role identifiers it grants. An empty list grants no role (decision D1: the board-reader group). Read by the backend only; never copied to the browser. F-006 extends this same setting (DG-02): each entry may later gain optional sibling properties for the group's scopes and clearance, added by a minor schema version, so the groupId and roles pair defined here does not change.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["groupId", "roles"],
+            "properties": {
+              "groupId": {"type": "string", "minLength": 1, "maxLength": 64},
+              "roles": {"type": "array", "minItems": 0, "maxItems": 9, "uniqueItems": true, "items": {"$ref": "#/$defs/hubRoleId"}}
+            }
+          }
+        },
+        "clockSkewSeconds": {"type": "integer", "minimum": 0, "maximum": 300, "default": 60},
+        "keyFetchTimeLimitSeconds": {"type": "integer", "minimum": 1, "maximum": 30, "default": 5},
+        "keyRefetchCooldownSeconds": {"type": "integer", "minimum": 1, "maximum": 3600, "default": 30}
+      }
+    },
+    "backend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rateLimit"],
+      "properties": {
+        "rateLimit": {"$ref": "#/$defs/rateLimit"}
+      }
+    },
+    "signIn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slowNoticeSeconds", "timeLimitSeconds"],
+      "properties": {
+        "slowNoticeSeconds": {"type": "integer", "minimum": 1, "maximum": 30, "default": 3},
+        "timeLimitSeconds": {"type": "integer", "minimum": 2, "maximum": 60, "default": 8}
+      }
+    },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["timeoutMinutes", "timeoutValueStatus"],
+      "properties": {
+        "timeoutMinutes": {"type": "integer", "minimum": 1, "maximum": 1440},
+        "timeoutValueStatus": {"type": "string", "enum": ["placeholder", "client_policy"]}
+      }
+    },
+    "directoryConnector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["graphBaseUrl", "tokenUrl", "clientId", "credentialName", "callTimeLimitSeconds", "retryLimit", "backOffSeconds", "failurePeriodSeconds", "pageSize", "rateLimit", "processingLocation", "approvedDataClasses"],
+      "properties": {
+        "graphBaseUrl": {"type": "string", "format": "uri", "pattern": "^https://", "maxLength": 512},
+        "tokenUrl": {"type": "string", "format": "uri", "pattern": "^https://", "maxLength": 512},
+        "clientId": {"type": "string", "minLength": 1, "maxLength": 64},
+        "credentialName": {"type": "string", "pattern": "^[a-z0-9-]{3,64}$"},
+        "callTimeLimitSeconds": {"type": "integer", "minimum": 1, "maximum": 60, "default": 5},
+        "retryLimit": {"type": "integer", "minimum": 0, "maximum": 5, "default": 3},
+        "backOffSeconds": {"type": "integer", "minimum": 1, "maximum": 30, "default": 1},
+        "failurePeriodSeconds": {"type": "integer", "minimum": 1, "maximum": 3600, "default": 60},
+        "pageSize": {"type": "integer", "minimum": 1, "maximum": 999, "default": 100},
+        "rateLimit": {"$ref": "#/$defs/rateLimit"},
+        "processingLocation": {"type": "string", "const": "Australia"},
+        "approvedDataClasses": {"type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": {"type": "string", "enum": ["public", "general", "general-personal", "opinion", "sensitive", "restricted", "security"]}}
+      }
+    },
+    "simulatedDataMarker": {"type": "boolean", "description": "SIM §3.1 marker switch. Must be true whenever mode is not live (1.1.0 rule below). The web app decides from the mode, fail safe (data-model.md 1.4); this field cannot hide the marker outside live mode."},
+    "shell": {
+      "description": "New in 1.1.0. The web app shell's settings (F-010). Copied by the web build into the browser; holds no group id, no secret and nothing about a person.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["appName", "logo", "help", "supportContact", "privacyNotice", "acknowledgementOfCountry", "navigation"],
+      "properties": {
+        "appName": {"$ref": "#/$defs/contentValueShort"},
+        "logo": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "altText"],
+          "properties": {
+            "path": {"type": "string", "pattern": "^/assets/[a-z0-9-]{1,64}\\.(svg|png)$", "description": "Same-origin path only; no external address (FE-21, FE-25)"},
+            "altText": {"$ref": "#/$defs/contentValueShort"}
+          }
+        },
+        "help": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "status"],
+          "properties": {
+            "value": {"type": "string", "format": "uri", "pattern": "^https://", "maxLength": 512},
+            "status": {"$ref": "#/$defs/valueStatus"}
+          }
+        },
+        "supportContact": {"$ref": "#/$defs/contentValueShort"},
+        "privacyNotice": {"$ref": "#/$defs/contentValueLong"},
+        "acknowledgementOfCountry": {"$ref": "#/$defs/contentValueLong"},
+        "navigation": {
+          "description": "FR-006 table: which roles (F-006 role identifiers) see each navigation item. Exactly 15 rows, one per catalogue item, in catalogue order (checked by the loader and the build).",
+          "type": "array",
+          "minItems": 15,
+          "maxItems": 15,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["itemKey", "roles"],
+            "properties": {
+              "itemKey": {"$ref": "#/$defs/navigationItemKey"},
+              "roles": {"type": "array", "minItems": 1, "maxItems": 9, "uniqueItems": true, "items": {"$ref": "#/$defs/hubRoleId"}}
+            }
+          }
+        },
+        "theme": {
+          "description": "Optional token overrides per value set; a token not given keeps the design-tokens package value. Changing the brand needs settings only (FR-017).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "light": {"$ref": "#/$defs/tokenOverrides"},
+            "dark": {"$ref": "#/$defs/tokenOverrides"},
+            "contrast": {"$ref": "#/$defs/tokenOverrides"}
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"mode": {"enum": ["simulated", "sandbox"]}}, "required": ["mode"]}, "then": {"properties": {"simulatedDataMarker": {"const": true}}}, "description": "1.1.0: the marker switch cannot be off outside live mode (decision D3, FR-010)"},
+    {
+      "if": {"properties": {"environment": {"const": "client"}}, "required": ["environment"]},
+      "then": {"properties": {"mode": {"enum": ["sandbox", "live"]}}},
+      "description": "F-004 rule: a client environment never runs simulated mode"
+    },
+    {
+      "if": {"properties": {"mode": {"enum": ["sandbox", "live"]}}, "required": ["mode"]},
+      "then": {
+        "properties": {
+          "identity": {"properties": {
+            "trustedIssuer": {"not": {"$ref": "#/$defs/loopbackUrl"}},
+            "metadataUrl": {"not": {"$ref": "#/$defs/loopbackUrl"}}
+          }},
+          "directoryConnector": {"properties": {
+            "graphBaseUrl": {"not": {"$ref": "#/$defs/loopbackUrl"}},
+            "tokenUrl": {"not": {"$ref": "#/$defs/loopbackUrl"}}
+          }}
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "rateLimit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requests", "unit"],
+      "properties": {
+        "requests": {"type": "integer", "minimum": 1, "maximum": 10000},
+        "unit": {"type": "string", "enum": ["second", "minute", "hour"]}
+      }
+    },
+    "loopbackUrl": {
+      "type": "string",
+      "pattern": "^https://([Ll][Oo][Cc][Aa][Ll][Hh][Oo][Ss][Tt]|127\\.[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}|\\[::1\\]|0\\.0\\.0\\.0)([:/?#]|$)"
+    },
+    "hubRoleId": {
+      "type": "string",
+      "description": "The F-006 role identifier. It is what is stored in settings and sent by the backend. The FS 2.2 name is only its display label (data-model.md 1.1).",
+      "enum": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive", "hub_administrator", "compliance_reviewer", "support_admin"]
+    },
+    "navigationItemKey": {
+      "type": "string",
+      "enum": ["home", "capture-inbox", "my-commitments", "stakeholders", "organisations", "priority-map", "interactions", "issues", "positions", "risks", "accountability", "dashboards", "briefings", "data-quality", "admin"]
+    },
+    "valueStatus": {"type": "string", "enum": ["placeholder", "client_value"]},
+    "contentValueShort": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "status"],
+      "properties": {
+        "value": {"type": "string", "minLength": 1, "maxLength": 200},
+        "status": {"$ref": "#/$defs/valueStatus"}
+      }
+    },
+    "contentValueLong": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "status"],
+      "properties": {
+        "value": {"type": "string", "minLength": 1, "maxLength": 2000},
+        "status": {"$ref": "#/$defs/valueStatus"}
+      }
+    },
+    "hexColour": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "description": "Exactly # and six hexadecimal digits. url(...), named colours, rgb(...), var(...) and every other value are refused (threat T-08, data-model 2.3)."
+    },
+    "tokenOverrides": {
+      "description": "Token overrides for one value set. Only the 19 FS 9.2 token names are allowed (additionalProperties false). Each of the 14 colour tokens must match ^#[0-9A-Fa-f]{6}$ (hexColour); each other token has its own strict pattern. No value can carry url(...), a function, ; { } < > or a second declaration (T-08, FR-017).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "color.brand.primary": {"$ref": "#/$defs/hexColour"},
+        "color.brand.dark": {"$ref": "#/$defs/hexColour"},
+        "color.brand.onPrimary": {"$ref": "#/$defs/hexColour"},
+        "color.surface": {"$ref": "#/$defs/hexColour"},
+        "color.surface.alt": {"$ref": "#/$defs/hexColour"},
+        "color.text": {"$ref": "#/$defs/hexColour"},
+        "color.text.muted": {"$ref": "#/$defs/hexColour"},
+        "color.link": {"$ref": "#/$defs/hexColour"},
+        "color.status.good": {"$ref": "#/$defs/hexColour"},
+        "color.status.steady": {"$ref": "#/$defs/hexColour"},
+        "color.status.cooling": {"$ref": "#/$defs/hexColour"},
+        "color.status.risk": {"$ref": "#/$defs/hexColour"},
+        "color.alert.overdue": {"$ref": "#/$defs/hexColour"},
+        "color.ai": {"$ref": "#/$defs/hexColour"},
+        "font.family": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[A-Za-z0-9 ,'-]+$", "description": "Font names only; no parenthesis, so url(...) and any function is refused"},
+        "font.size.body": {"type": "string", "pattern": "^1[4-6]px$", "description": "FS 9.2: 14 to 16 px"},
+        "radius.card": {"type": "string", "pattern": "^[0-9]{1,2}px$"},
+        "space.unit": {"type": "string", "const": "8px", "description": "FS 9.2: 8 px"},
+        "button.primary.case": {"type": "string", "const": "uppercase"}
+      }
+    }
+  }
+}

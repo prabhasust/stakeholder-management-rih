@@ -3,15 +3,10 @@ import { describe, expect, it } from "vitest";
 import type { WebSettings } from "../../apps/web/src/shared/config/web-settings";
 import { buildLoginRequest, buildMsalConfig } from "../../apps/web/src/shared/direct/msal-client";
 
-const settings: WebSettings = {
-  authority: "https://127.0.0.1:3101/runs/default/evo-sim/v2.0",
-  clientId: "00000000-0000-4000-8000-0000000000a1",
-  backendScope: "api://00000000-0000-4000-8000-0000000000b1/access_as_user",
-  simulated: true,
-  slowNoticeSeconds: 3,
-  timeLimitSeconds: 8,
-  sessionTimeoutMinutes: 30,
-};
+import { webSettingsFixture } from "../helpers/web-settings-fixture";
+
+// F-010 replaced `simulated` with `environmentMode` (D3); the fixture profile says simulated.
+const settings: WebSettings = webSettingsFixture();
 
 describe("sign-in client settings", () => {
   it("asks for exactly openid, profile and the backend scope, and never User.Read", () => {
@@ -28,7 +23,7 @@ describe("sign-in client settings", () => {
     expect(buildMsalConfig(settings).system?.protocolMode).toBe("OIDC");
     const real = buildMsalConfig({
       ...settings,
-      simulated: false,
+      environmentMode: "sandbox",
       authority: "https://login.microsoftonline.com/0e5a1000-0000-5000-8000-000000000001/v2.0",
     });
     expect(real.system?.protocolMode).not.toBe("OIDC");

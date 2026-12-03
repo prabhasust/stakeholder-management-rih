@@ -88,7 +88,7 @@ export function buildMsalConfig(
     cache: { cacheLocation: "sessionStorage" },
     // The identity mock speaks plain OpenID Connect, so simulated mode asks for that. Real Entra ID needs no setting.
     system: {
-      ...(settings.simulated ? { protocolMode: ProtocolMode.OIDC } : {}),
+      ...(settings.environmentMode === "simulated" ? { protocolMode: ProtocolMode.OIDC } : {}),
       ...(networkClient ? { networkClient } : {}),
     },
   };

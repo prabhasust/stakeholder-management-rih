@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Returns the signed-in user's own identity and groups, from the validated token only */
+        /** Returns the signed-in user's own identity, hub roles and the backend's environment mode */
         get: operations["getSignedInUser"];
         put?: never;
         post?: never;
@@ -28,7 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The process is running (BE-15). No authentication; returns no data. */
+        /** The process is running. No authentication; returns no data. Not rate limited. */
         get: operations["getLiveness"];
         put?: never;
         post?: never;
@@ -60,15 +60,30 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         RequestIdentifier: string;
+        /**
+         * @description The nine F-006 role identifiers (decision D1). The FS §2.2 names ("SRIH Engager" and so on) are display labels held by the web app (data-model.md 1.1); they are not sent. Board report reader is not a role.
+         * @enum {string}
+         */
+        HubRoleId: "engager" | "relationship_owner" | "se_lead" | "approver" | "data_steward" | "executive" | "hub_administrator" | "compliance_reviewer" | "support_admin";
+        /** @enum {string} */
+        EnvironmentMode: "simulated" | "sandbox" | "live";
         SignedInUser: {
             objectId: string;
             tenantId: string;
+            /** @description Shown by the web app as text only (NFR-SEC-D08, FE-20) */
             displayName: string;
+            /** @description F-004 field. The web app shell never shows it (F-010 FR-004). */
             userPrincipalName: string;
+            /** @description F-004 field. The web app shell never shows it (F-010 FR-004). */
             groupIds: string[];
+            /** @description F-004 field. The web app shell never shows it (F-010 FR-004). */
             hubGroupIds: string[];
-            /** @description True only in simulated mode; the web app then shows the SIMULATED DATA marker (FE-30) */
+            /** @description F-004 field, meaning unchanged: true only in simulated mode. The web app shell no longer reads it; the marker rule uses environmentMode (decision D3, research R-06). */
             simulated: boolean;
+            /** @description New in 1.1.0. The union of the F-006 role identifiers the caller's hub groups grant (identity.hubGroupRoles), in the fixed order of HubRoleId. Never empty: an account with no role is refused with 403. */
+            roles: components["schemas"]["HubRoleId"][];
+            /** @description New in 1.1.0. The backend profile's mode. The marker is hidden only when this and the web app's mode are both live. */
+            environmentMode: components["schemas"]["EnvironmentMode"];
         };
         Problem: {
             /** @enum {string} */
@@ -103,7 +118,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description not_signed_in (shared category unauthorised). Logged reasons token_missing, token_malformed, token_signature_invalid, token_expired, token_wrong_audience, token_wrong_issuer, mock_token_refused. No hub data. */
+        /** @description not_signed_in. Logged reasons token_missing, token_malformed, token_signature_invalid, token_expired, token_wrong_audience, token_wrong_issuer, mock_token_refused. No hub data. */
         NotSignedIn: {
             headers: {
                 "WWW-Authenticate": components["headers"]["WwwAuthenticate"];
@@ -114,7 +129,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description not_allowed (shared category forbidden). Valid token from the trusted issuer, but the account is a guest account (logged reason guest_account, FR-037), holds no hub group (logged reason no_hub_group) or the token has no groups claim (logged reason group_claim_missing). No hub data. */
+        /** @description not_allowed. Valid token from the trusted issuer, but the account is a guest account (logged reason guest_account), holds no hub group (no_hub_group), the token has no groups claim (group_claim_missing), or (new in 1.1.0) its hub groups grant no hub role (no_hub_role; for example the board-reader group, decision D1). The body is the same for every reason, so the reply does not say which one applied. No hub data. */
         NotAllowed: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -135,7 +150,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The trusted issuer's signing keys could not be fetched within the call time limit and no cached key set is held. The request is refused; no access is given (FR-008). */
+        /** @description The trusted issuer's signing keys could not be fetched within the call time limit and no cached key set is held. The request is refused; no access is given. */
         IdentityUnavailable: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -147,7 +162,7 @@ export interface components {
         };
     };
     parameters: {
-        /** @description UUID v4 created by the web app for each user action (FR-017). The backend uses it when valid and creates one when absent; an invalid value returns 400. */
+        /** @description UUID v4 created by the web app for each user action. The backend uses it when valid and creates one when absent; an invalid value returns 400. */
         RequestId: components["schemas"]["RequestIdentifier"];
     };
     requestBodies: never;
@@ -169,7 +184,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description UUID v4 created by the web app for each user action (FR-017). The backend uses it when valid and creates one when absent; an invalid value returns 400. */
+                /** @description UUID v4 created by the web app for each user action. The backend uses it when valid and creates one when absent; an invalid value returns 400. */
                 "X-Request-Id"?: components["parameters"]["RequestId"];
             };
             path?: never;
@@ -177,7 +192,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Signed in. Logged as sign_in.succeeded. Holds only the caller's own identity; nothing about any other user (Story 2 scenario 1). */
+            /** @description Signed in, holding at least one hub role. Logged as sign_in.succeeded. Holds only the caller's own identity; nothing about any other user. */
             200: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

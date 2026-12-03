@@ -6,18 +6,44 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { selectConnectorMode } from "../../../../connectors/shared/mode";
 import type { ConnectorEnvironment, ConnectorMode } from "../../../../connectors/shared/types";
+import { NAVIGATION_ITEM_KEYS, type HubRoleId, type NavigationItemKey } from "../../../../packages/navigation-catalogue";
 
 // Found from this file's own folder, so the backend starts from any working directory.
-const PROFILE_SCHEMA_PATH = resolve(__dirname, "../../../../specs/004-sign-in-with-entra/contracts/environment-profile.schema.json");
+// Version 1.1.0 (F-010, ADR-F010-02) is F-004's 1.0.0 plus the group-to-role mapping and the shell settings.
+const PROFILE_SCHEMA_PATH = resolve(__dirname, "../../../../specs/010-web-app-shell/contracts/environment-profile.schema.json");
 
 export interface RateLimitSetting {
   requests: number;
   unit: "second" | "minute" | "hour";
 }
 
+/** A shell setting shown to people: its text and whether the client has set it yet. */
+export interface ContentValue {
+  value: string;
+  status: "placeholder" | "client_value";
+}
+
+/** One hub group and the roles it grants. An empty list grants no role (the board-reader group). */
+export interface HubGroupRolesEntry {
+  groupId: string;
+  roles: HubRoleId[];
+}
+
+/** The shell section of profile 1.1.0 (F-010 FR-002, FR-006, FR-022). */
+export interface ShellSettings {
+  appName: ContentValue;
+  logo: { path: string; altText: ContentValue };
+  help: { value: string; status: "placeholder" | "client_value" };
+  supportContact: ContentValue;
+  privacyNotice: ContentValue;
+  acknowledgementOfCountry: ContentValue;
+  navigation: Array<{ itemKey: NavigationItemKey; roles: HubRoleId[] }>;
+  theme?: Partial<Record<"light" | "dark" | "contrast", Record<string, string>>>;
+}
+
 /** Shape of `contracts/environment-profile.schema.json`; field meanings are in data-model.md. */
 export interface EnvironmentProfile {
-  schemaVersion: "1.0.0";
+  schemaVersion: "1.1.0";
   profileId: string;
   mode: ConnectorMode;
   environment: ConnectorEnvironment;
@@ -29,6 +55,7 @@ export interface EnvironmentProfile {
     backendAudience: string;
     backendScope: string;
     hubGroupIds: string[];
+    hubGroupRoles: HubGroupRolesEntry[];
     clockSkewSeconds: number;
     keyFetchTimeLimitSeconds: number;
     keyRefetchCooldownSeconds: number;
@@ -51,6 +78,7 @@ export interface EnvironmentProfile {
     approvedDataClasses: string[];
   };
   simulatedDataMarker: boolean;
+  shell: ShellSettings;
 }
 
 /** A refusal at start-up. The message names the setting and never holds a settings value. */
@@ -112,6 +140,27 @@ function refuseLoopbackHosts(profile: Record<string, any>): void { // eslint-dis
   }
 }
 
+/** Each hub group must have exactly one `hubGroupRoles` entry, and no entry may name another group (T-07). */
+function checkHubGroupRolesCoverage(profile: EnvironmentProfile): void {
+  const { hubGroupIds, hubGroupRoles } = profile.identity;
+  const named = hubGroupRoles.map((entry) => entry.groupId);
+  const everyGroupOnce = hubGroupIds.every((id) => named.filter((groupId) => groupId === id).length === 1);
+  const noOtherGroup = named.every((groupId) => hubGroupIds.includes(groupId));
+  // The message names the setting only, never a group id.
+  if (!everyGroupOnce || !noOtherGroup) {
+    throw new ProfileError("The setting identity.hubGroupRoles must list each group in identity.hubGroupIds exactly once, and no other group.");
+  }
+}
+
+/** The shell navigation rows must be the 15 catalogue items, once each, in catalogue order. */
+function checkNavigationRows(profile: EnvironmentProfile): void {
+  const keys = profile.shell.navigation.map((row) => row.itemKey);
+  const isCatalogue = keys.length === NAVIGATION_ITEM_KEYS.length && keys.every((key, index) => key === NAVIGATION_ITEM_KEYS[index]);
+  if (!isCatalogue) {
+    throw new ProfileError("The setting shell.navigation must name each of the 15 navigation items exactly once, in catalogue order.");
+  }
+}
+
 /** Checks a profile object and returns it typed; throws a ProfileError with a plain message. */
 export function parseEnvironmentProfile(value: unknown): EnvironmentProfile {
   const raw = (value ?? {}) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -126,6 +175,8 @@ export function parseEnvironmentProfile(value: unknown): EnvironmentProfile {
   if (profile.signIn.timeLimitSeconds <= profile.signIn.slowNoticeSeconds) {
     throw new ProfileError("The setting signIn.timeLimitSeconds must be greater than signIn.slowNoticeSeconds.");
   }
+  checkHubGroupRolesCoverage(profile);
+  checkNavigationRows(profile);
   // Shared guard from F-002: `live` is refused in every simulation environment and has no approved source yet.
   selectConnectorMode(profile.environment, profile.mode);
   return profile;
