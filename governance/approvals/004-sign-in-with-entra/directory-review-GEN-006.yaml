@@ -1,0 +1,9 @@
+generationId: GEN-006
+outcome: approved
+seedSha256: 8cc6c4fbd459e3800ebbef2347c1af1dde8ea18c050cbfb36ee3a20fdb58630c
+feature: 004-sign-in-with-entra
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the directory seed (FR-033), under WVR-001"
+date: "2026-12-03"
+checked: "GEN-006 differs from the approved GEN-005 only in generationId and in packVersion (2.3.0 to 2.4.0, F-007 DEC-F007-02). Every account, group, membership and name is unchanged (field-by-field comparison of seeds/sys-001.json by the coordinator), and the names are the invented names already reviewed. Record count stays 179. Screening against a real office-holder list has not been done; the pack stays not cleared for a client (manifest decision 5)."
