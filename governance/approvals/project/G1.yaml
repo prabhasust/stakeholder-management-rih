@@ -1,12 +1,12 @@
 gate: G1
 feature: project
 decision: approved
-approver: "Prabhakaran"
+approver: "Prabha Periasamy"
 approver_github: "prabhasust"
-role: tech-lead
-date: "2026-12-02"
+role: tech lead
+date: "2026-12-03"
 conditions: []
 artifacts:
   - path: .specify/memory/constitution.md
-    sha256: "189269216006c37bd0dbba6620d264136f90fc89457ce82e89c517c56cef4835"
-notes: "Recorded by sdd approve."
+    sha256: "37cd950b5362c14147699a7d75d45003ce70bf20ca56613e50833df28fc8727f"
+notes: "Approved (tech lead and architect, the G1 approvers, also product owner and security lead under WVR-001). Constitution 1.2.0 is reviewed and accepted. P7 gains the fail-closed rule. P6 gains the system-owned-records clause, worded exactly as replan feedback 2 asked: create-only service identity for audit events, access-log entries and the security-event outbox; count-only queries with no record content; each use listed in the plan's Constitution Check and refused to user tokens; business records still as the signed-in user. Nothing is loosened for business records. The roadmap carries every F-008 follow-up, the tamper-evident audit chain proposal, and the F-007, F-018 and F-024 dependency and brief items (features.yml and glossary stay proposals for a person). F-006 re-checks P6 and P7 at its next gate; F-008 conforms as merged."

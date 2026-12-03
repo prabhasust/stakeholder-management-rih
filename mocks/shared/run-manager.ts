@@ -31,6 +31,23 @@ export interface MockRun {
   clock: SimulatedClock;
   /** Engine-played items, shown by pack identifier only (F-043 FR-016); a reset empties it. */
   engineReceipts: EngineEventReceipt[];
+  /** The time source for everything this run's mocks stamp or expire (SIM-RT-08, F-008). */
+  time: RunClock;
+}
+
+/** What a run needs from a clock. The security-domain `Clock` port fits it, so a test can pass a fake one. */
+export interface RunClock {
+  now(): Date;
+}
+
+const systemClock: RunClock = { now: () => new Date() };
+
+/** The backends with no seed (Synthetic Data Specification §8.3): the monitoring and privileged access mocks. */
+export const SEEDLESS_BACKENDS = ["sys-011", "sys-012"] as const;
+export type SeedlessBackend = typeof SEEDLESS_BACKENDS[number];
+
+export function isSeedlessBackend(value: string): value is SeedlessBackend {
+  return (SEEDLESS_BACKENDS as readonly string[]).includes(value);
 }
 
 /** Builds a backend mock's per-run state from the seed. */
@@ -51,6 +68,8 @@ export interface MockRunManagerOptions {
   defaultRun?: { personaId: string; seedName: string };
   /** Where engine events are handed on; defaults to the process-wide registry. */
   intakeRegistry?: EngineIntakeRegistry;
+  /** F-008: the time every run stamps and expires with; the real clock when not given. */
+  time?: RunClock;
 }
 
 export type ResetListener = (runId: string) => void;
@@ -63,10 +82,12 @@ export class MockRunManager {
   private readonly resetListeners: ResetListener[] = [];
 
   public readonly intakeRegistry: EngineIntakeRegistry;
+  private readonly time: RunClock;
 
   /** The second argument is either the intake registry (F-043 callers) or an options object (F-004 callers). */
   public constructor(private readonly maxRuns = 100, registryOrOptions: EngineIntakeRegistry | MockRunManagerOptions = {}) {
     const options: MockRunManagerOptions = registryOrOptions instanceof EngineIntakeRegistry ? {} : registryOrOptions;
+    this.time = options.time ?? systemClock;
     this.intakeRegistry =
       registryOrOptions instanceof EngineIntakeRegistry ? registryOrOptions : (options.intakeRegistry ?? sharedIntakeRegistry);
     if (options.defaultRun) {
@@ -123,6 +144,7 @@ export class MockRunManager {
       run.personaId,
       run.runId,
       run.credential,
+      run.time.now().getTime(),
     );
   }
 
@@ -155,6 +177,20 @@ export class MockRunManager {
     }
     const seed = loadMockSeed(seedName);
     if (!seed.records) throw new Error("Synthetic seed records are invalid");
+    return this.addRun(runId, personaId, seedName, seed, simulationNow);
+  }
+
+  /** A run for a backend that has no seed: it starts empty and fills only from what the hub sends it (FR-034). */
+  public createSeedless(personaId: string, backend: SeedlessBackend): MockRun {
+    if (!findFixedPersona(personaId)) {
+      throw new Error("Unknown synthetic persona");
+    }
+    if (!isSeedlessBackend(backend)) throw new Error("This backend has a seed; use create");
+    const seedName = `seedless-${backend}`;
+    return this.addRun(randomUUID().replaceAll("-", ""), personaId, seedName, { seedName, records: [] }, this.time.now());
+  }
+
+  private addRun(runId: string, personaId: string, seedName: string, seed: MockSeed, simulationNow: Date): MockRun {
     if (this.runs.size >= this.maxRuns) {
       // The default run is never the one dropped to make room.
       const oldestRunId = [...this.runs.keys()].find((id) => id !== DEFAULT_RUN_ID);
@@ -168,8 +204,9 @@ export class MockRunManager {
       seedName,
       faultMode: "none",
       state: "ready",
-      credential: issueMockCredential(personaId, runId),
+      credential: issueMockCredential(personaId, runId, this.time.now().getTime()),
       seed,
+      time: this.time,
       simulationNow,
       userCredentials: new Map(),
       clock: new SimulatedClock(),

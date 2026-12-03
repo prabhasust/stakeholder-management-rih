@@ -124,6 +124,11 @@ export function requiredOnCreate(entitySet: string): string[] {
   return (schemaOf(entitySet)["x-required-on-create"] as string[] | undefined) ?? [];
 }
 
+/** The columns that together identify a row apart from its id (a Dataverse alternate key); none for most tables. */
+export function alternateKeyOf(entitySet: string): string[] {
+  return (schemaOf(entitySet)["x-alternate-key"] as string[] | undefined) ?? [];
+}
+
 /** True for a column the store sets (the contract marks it read only); a writer may not send it. */
 export function isReadOnlyColumn(entitySet: string, column: string): boolean {
   return (columnsOf(entitySet)[column] as { readOnly?: boolean } | undefined)?.readOnly === true;

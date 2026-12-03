@@ -1,22 +1,28 @@
 <!--
 Sync impact report
-- Version: 1.1.0 -> proposed 1.1.1 (PATCH; replanning after F-004).
-- Modified principles: P10 (Test first) clarified: the failing run must be observed and recorded
-  before the code is written; a test never seen fail is a reported P10 gap, not a pass. The MUST
-  is unchanged; nothing is loosened.
-- Added: Part C "Amendment log". Removed: none.
-- Templates reviewed: plan-template ✅ (Constitution Check unchanged); spec-template ✅;
-  tasks-template ⚠ still says tests are "optional" / "if included" (pending since 1.1.0); no
-  template edits made (governance step 3: only on a person's request).
+- Version: 1.1.1 -> proposed 1.2.0 (MINOR; replanning after F-008).
+- Modified principles: P7 (One access rule on every surface) gains a fail-closed rule. If a
+  record's sensitivity cannot be read or found, the record is treated at the most restrictive
+  level. A missing access setting grants nothing. Nothing is loosened; P7's title is unchanged.
+  P6 (Identity and security by default) gains a rule for system-owned records: audit events,
+  access-log entries and the security-event outbox are written by a listed service identity with
+  create-only rights; a count-only query with no record content may use it; each use is listed in
+  the plan's Constitution Check and refused to user tokens; business records stay as the
+  signed-in user. P6's title is unchanged.
+- Added sections: none (two amendment-log rows). Removed: none.
+- Templates reviewed: plan-template ✅ (its Constitution Check cites the constitution and needs
+  no change); spec-template ✅; tasks-template ⚠ still says tests are "optional" / "if included"
+  (pending since 1.1.0). No template edits were made (governance step 3: only on a person's
+  request).
 - Command files: none under .specify/templates/commands/.
-- Runtime guidance: README.md and AGENTS.md need no change; AGENTS.md already says "a test must
-  fail before the code makes it pass".
-- Affected open features: F-005 and F-008. Earliest gate to re-check: G5 (E06 test-first evidence).
+- Runtime guidance: README.md and AGENTS.md need no change.
+- Affected open features: P7, none in progress in this checkout; every later feature applies it
+  from its G3 Constitution Check. P6, F-006 (re-check at G3) and F-008 (merged, now conforming).
 - Deferred: ratification date must be taken from the G1 approval record.
 -->
 # Stakeholder Relationship Intelligence Hub (SRIH) Constitution
 
-**Version:** 1.1.1 | **Ratified:** 2026-11-30: set from the G1 approval record | **Last amended:** 2026-12-02
+**Version:** 1.2.0 | **Ratified:** 2026-11-30: set from the G1 approval record | **Last amended:** 2026-12-03
 **Owners:** Tech lead and architect (G1 approvers); security lead (consulted)
 
 **Status:** Proposal for G1 review. This draft does not constitute approval.
@@ -66,14 +72,25 @@ Unresolved choices are marked as proposals or TODOs; this draft makes no approva
   proposed.)*
 - **P6. Identity and security by default.** Use Entra ID. Where a user is present, reads and writes
   act as that signed-in user and never as an identity with broader access. Work without a user
-  uses a listed, least-privilege service identity. Do not put secrets in code or configuration;
+  uses a listed, least-privilege service identity. System-owned records that a user must not be
+  able to write, change or suppress (audit events, access-log entries and the security-event
+  outbox) are written by a listed service identity with create-only rights. A count-only query
+  that returns no record content may use the same identity. Each use is listed in the plan's
+  Constitution Check and refused to user tokens. Every business record is still read and written
+  as the signed-in user. Do not put secrets in code or configuration;
   browser code has no secret or application-only permission. Register and approve Graph
   permissions before use. *(Source: D12, NFR-ARC-11, NFR-SEC-A01, NFR-SEC-A03, NFR-SEC-A06,
-  NFR-SEC-A07, NFR-SEC-A11; checked by GTE-SEC-01, GTE-SEC-02, GTE-SEC-04 and GTE-INT-05.)*
+  NFR-SEC-A07, NFR-SEC-A11. The system-owned-record rule comes from F-008 CR-F008-03 and mock
+  rule RS-14, and F-006 plan feedback 1 item 2 (AM-13). Checked by GTE-SEC-01, GTE-SEC-02,
+  GTE-SEC-04 and GTE-INT-05, and by each plan's Constitution Check.)*
 - **P7. One access rule on every surface.** Role, action, scope and sensitivity rules apply to the
   app, search, documents, reports, exports and AI. Ring-fencing rules are not weakened to make a
-  feature work. *(Source: BI-17, NFR-RF-01 and NFR-RF-04; checked by the ring-fencing test pack
-  under GTE-RF-01.)*
+  feature work. Access rules fail closed. If the hub cannot read or find a record's sensitivity,
+  it treats the record as having the most restrictive level and records why. It never falls back
+  to a general or default level. A missing access setting grants no access. *(Source: BI-17,
+  NFR-RF-01, NFR-RF-03 and NFR-RF-04. The fail-closed rule comes from F-008 decision PR
+  feedback 1 item 2 and F-008 P-13. Checked by the ring-fencing test pack under GTE-RF-01 and by
+  each plan's Constitution Check. The catalogue has no dedicated fail-closed control.)*
 - **P8. Privacy and accountable AI.** Keep only work-related information about individuals; assess
   features that record opinion or score, rank or profile a person. AI uses approved hub records
   only, respects the signed-in user's access, labels outputs and links them to valid sources. A
@@ -233,12 +250,17 @@ Unresolved choices are marked as proposals or TODOs; this draft makes no approva
 | Version | Date | Change | Affected open features | Earliest gate to re-check |
 |---|---|---|---|---|
 | 1.1.1 | 2026-12-02 | P10 clarified: observe and record the failing run before the code; a test never seen to fail is a reported gap. Earned by the same gap in F-011, F-043 and F-004 | F-005, F-008 | G5 |
+| 1.2.0 | 2026-12-03 | P7 gains a fail-closed rule: an unknown or unreadable sensitivity is treated as most restrictive, and a missing access setting grants nothing. Earned by F-008. Its forwarded audit events defaulted to `general`. G4 and four convergence rounds did not catch this; the PR review did. F-008 and F-012 each made the same decision separately | None in progress | G3 (Constitution Check) of each later feature |
+| 1.2.0 | 2026-12-03 | P6 clarified for system-owned records: audit events, access-log entries and the security-event outbox are written by a listed service identity with create-only rights, and a count-only query with no record content may use it. Each use is listed in the plan's Constitution Check and refused to user tokens; business records are still read and written as the signed-in user. Earned by F-008 (CR-F008-03, RS-14) and F-006 plan feedback 1 item 2 (AM-13) | F-006; F-008 (merged, now conforming) | F-006: G3 (Constitution Check); F-008: none |
 
 ## Sources used
 
 | Path or source | Version | SHA-256 (first 12) |
 |---|---|---|
 | Current task input (mission, stack and roadmap direction) | 2026-11-30 session input | Not a file |
+| `specs/008-audit-labels-security-monitoring/review/pr-feedback-1.md` (item 2) and `spec.md` (P-13) | As merged in `23b6202` | see git `23b6202` |
+| `specs/008-audit-labels-security-monitoring/change-requests.md` (CR-F008-03, RS-14) | As merged in `23b6202` | see git `23b6202` |
+| `docs/review/R-F-008-replan-feedback-3.md` (P6 wording; F-006 plan feedback 1 item 2, AM-13, as cited there; F-006 is not in this checkout) | Feedback 3 | see the file in this branch |
 | `AGENTS.md` | A2 2.7.0 | `11f4e7fbbbf2` |
 | `governance/baseline/BASELINE-MANIFEST.md` | Unversioned | `32138aa29f9a` |
 | `governance/baseline/business-intent.md` | 1.0 | `387784909ee6` |

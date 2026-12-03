@@ -10,7 +10,9 @@ export type ScopeRule =
   /** The link takes the stricter of its artefact and its person (RS-03). */
   | { kind: "link-stricter"; artefactField: string; personField: string }
   /** A reference row is hub-wide and general; only an administrator writes it. */
-  | { kind: "reference" };
+  | { kind: "reference" }
+  /** F-008's four tables: hub-wide and restricted, because only the hub service and the compliance reviewer read them. */
+  | { kind: "security" };
 
 const STAKEHOLDER_TABLES = ["organisation", "person"] as const;
 
@@ -41,4 +43,8 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   category: { kind: "reference" },
   setting: { kind: "reference" },
   "ai-field-mode": { kind: "reference" },
+  "elevation-request": { kind: "security" },
+  "elevation-step": { kind: "security" },
+  "security-event-outbox": { kind: "security" },
+  "read-cursor": { kind: "security" },
 };

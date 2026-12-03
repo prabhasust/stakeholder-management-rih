@@ -1,0 +1,677 @@
+openapi: 3.1.0
+info:
+  title: SRIH Privileged Access Mock (SYS-012, CON-14)
+  version: 1.0.0
+  description: >
+    Test-only mock of the client's privileged access tool. Copies the SIM 5.3 interface
+    (Integration Simulation Specification v1.5) until the client names its product (SIM section
+    16 Q6, NFR N24). Paths are relative to the mock run address, which is the CON-14 address
+    setting in simulated mode. The hub calls create, read, list and end. Approve and deny stand in
+    for the client approver acting in the tool; the hub never calls them (FR-003). The mock sends
+    nothing to the security monitoring mock (D-Q11). Additions beyond SIM 5.3 are marked
+    x-proposal (P-F008-04: list and end; P-09: approval_check_off; test set-up of groups).
+    Rate limits: create, read, list, list-approval-attempts and end return 429 with Retry-After in
+    throttled fault mode. Listing refused approval attempts is Proposed (P-16, CR-F008-04).
+    The test-control operations (approve, deny, reset, fault, groups, status, received-fields)
+    run on loopback for the test runner and are not rate-limited.
+  x-mock-version: 1.0.0
+  x-copies-interface: "SIM 5.3, Integration Simulation Specification v1.5"
+servers:
+  - url: http://127.0.0.1:3000/v1/mock-runs/{runId}
+    variables:
+      runId:
+        default: run
+security:
+  - MockToken: []
+paths:
+  /pam/requests:
+    post:
+      operationId: createElevationRequest
+      summary: Create a request (user, role, reason, minutes) (SIM 5.3)
+      security:
+        - MockToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/ClientRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRequest'
+      responses:
+        '201':
+          description: Created, awaiting approval
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '502':
+          $ref: '#/components/responses/BadData'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    get:
+      operationId: listElevationRequests
+      x-proposal: P-F008-04
+      summary: List requests changed after a cursor the tool issued, so the hub can find a request it has no record of (P-06)
+      security:
+        - MockToken: []
+      parameters:
+        - $ref: '#/components/parameters/ReadCursor'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/PageToken'
+      responses:
+        '200':
+          description: Requests, oldest change first
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [requests, cursor]
+                properties:
+                  cursor:
+                    $ref: '#/components/schemas/ReadCursorValue'
+                  requests:
+                    type: array
+                    maxItems: 200
+                    items:
+                      $ref: '#/components/schemas/ToolRequest'
+                  nextPageToken:
+                    type: string
+                    maxLength: 128
+                    x-data-class: security
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /pam/approval-attempts:
+    get:
+      operationId: listRefusedApprovalAttempts
+      x-proposal: P-16
+      x-status: Proposed until the baseline is changed (CR-F008-04); SIM 5.3 has no such operation
+      summary: List the approval attempts the tool refused after a cursor the tool issued, so the hub can send each to the monitoring tool (FR-003, US1-20)
+      security:
+        - MockToken: []
+      parameters:
+        - $ref: '#/components/parameters/ReadCursor'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/PageToken'
+        - $ref: '#/components/parameters/ClientRequestId'
+      responses:
+        '200':
+          description: Refused attempts only (accepted is false), oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [attempts, cursor]
+                properties:
+                  cursor:
+                    $ref: '#/components/schemas/ReadCursorValue'
+                  attempts:
+                    type: array
+                    maxItems: 200
+                    items:
+                      $ref: '#/components/schemas/ApprovalAttempt'
+                  nextPageToken:
+                    type: string
+                    maxLength: 128
+                    x-data-class: security
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '502':
+          $ref: '#/components/responses/BadData'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /pam/requests/{id}:
+    get:
+      operationId: getElevationRequest
+      summary: Read one request with its state, approval and removal outcome (SIM 5.3)
+      security:
+        - MockToken: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/ClientRequestId'
+      responses:
+        '200':
+          description: The request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '502':
+          $ref: '#/components/responses/BadData'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /pam/requests/{id}/approve:
+    post:
+      operationId: approveElevationRequest
+      summary: The client approver approves in the tool (SIM 5.3). Not called by the hub.
+      security:
+        - MockToken: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+      responses:
+        '200':
+          description: Approval accepted by the tool's own rules (or accepted because approval_check_off is set)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Refused by the tool's rules; the attempt is logged and the request stays unapproved
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /pam/requests/{id}/deny:
+    post:
+      operationId: denyElevationRequest
+      summary: The client approver refuses in the tool (SIM 5.3). Not called by the hub.
+      security:
+        - MockToken: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+      responses:
+        '200':
+          description: Refused
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: The person is not an approver; logged
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /pam/requests/{id}/end:
+    post:
+      operationId: endElevation
+      x-proposal: P-F008-04
+      summary: End an active elevation early and remove the support group membership (CON-14 "ends an elevation")
+      security:
+        - MockToken: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/ClientRequestId'
+      responses:
+        '200':
+          description: Ended; removal is done, or failed under removal_fails
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /pam/reset:
+    post:
+      operationId: resetPrivilegedAccessMock
+      summary: Remove all requests and set-up (SIM 5.3, SIM-MCK-06)
+      security:
+        - MockToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: Reset to the empty starting state (this mock has no seed)
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /pam/fault:
+    put:
+      operationId: setPrivilegedAccessFault
+      x-proposal: P-09
+      summary: Set a fault mode of this mock (FR-030). The five common modes use the F-002 fault operation.
+      security:
+        - MockToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mode]
+              properties:
+                mode:
+                  type: string
+                  enum: [none, approval_never_arrives, removal_fails, approval_check_off]
+                  x-data-class: security
+      responses:
+        '204':
+          description: Mode set
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /pam/groups:
+    put:
+      operationId: setGroupMembers
+      x-proposal: P-F008-04
+      summary: Test set-up. Members of the approver and support groups, from the pack-built test inputs.
+      security:
+        - MockToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [approverGroupId, approverMembers, supportGroupId, supportMembers]
+              properties:
+                approverGroupId:
+                  type: string
+                  maxLength: 64
+                  x-data-class: security
+                approverMembers:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: string
+                    pattern: '^[A-Za-z0-9-]{1,64}$'
+                    x-data-class: security
+                supportGroupId:
+                  type: string
+                  maxLength: 64
+                  x-data-class: security
+                supportMembers:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: string
+                    pattern: '^[A-Za-z0-9-]{1,64}$'
+                    x-data-class: security
+      responses:
+        '204':
+          description: Set
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /pam/status:
+    get:
+      operationId: getPrivilegedAccessStatus
+      summary: Status page data, including the support group membership the mock recorded (FR-006, FR-032)
+      security:
+        - MockToken: []
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [mock, mockVersion, copiesInterface, pamFaultMode, supportGroupMembersNow, approvalAttempts]
+                properties:
+                  mock:
+                    type: string
+                    const: sys-012
+                    x-data-class: security
+                  mockVersion:
+                    type: string
+                    maxLength: 16
+                    x-data-class: security
+                  copiesInterface:
+                    type: string
+                    maxLength: 80
+                    x-data-class: security
+                  pamFaultMode:
+                    type: string
+                    enum: [none, approval_never_arrives, removal_fails, approval_check_off]
+                    x-data-class: security
+                  supportGroupMembersNow:
+                    type: array
+                    maxItems: 20
+                    items:
+                      type: string
+                      maxLength: 64
+                      x-data-class: security
+                  approvalAttempts:
+                    type: array
+                    maxItems: 200
+                    items:
+                      $ref: '#/components/schemas/ApprovalAttempt'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /pam/received-fields:
+    get:
+      operationId: listPamReceivedFields
+      summary: Every field received with its data class (SIM-MCK-10)
+      security:
+        - MockToken: []
+      responses:
+        '200':
+          description: Received field record
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [fields]
+                properties:
+                  fields:
+                    type: array
+                    maxItems: 1000
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [field, dataClass, approved]
+                      properties:
+                        field:
+                          type: string
+                          maxLength: 64
+                          x-data-class: security
+                        dataClass:
+                          type: string
+                          maxLength: 32
+                          x-data-class: security
+                        approved:
+                          type: boolean
+                          x-data-class: security
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+components:
+  securitySchemes:
+    MockToken:
+      type: http
+      scheme: bearer
+      description: Run-bound mock credential (prefix MOCK-TOKEN-). Any other token is refused with 401.
+  parameters:
+    RequestId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9-]{1,64}$'
+        x-data-class: security
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9-]{8,128}$'
+        x-data-class: security
+    ClientRequestId:
+      name: client-request-id
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+        x-data-class: security
+    PageSize:
+      name: pageSize
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 100
+        x-data-class: security
+    PageToken:
+      name: pageToken
+      in: query
+      schema:
+        type: string
+        maxLength: 128
+        x-data-class: security
+    ReadCursor:
+      name: cursor
+      in: query
+      required: false
+      description: The cursor the tool returned on the hub's last complete read. Omit it on the first read. The hub never builds or compares one; no clock is involved (plan feedback 2, D-CUR).
+      schema:
+        $ref: '#/components/schemas/ReadCursorValue'
+  schemas:
+    ReadCursorValue:
+      type: string
+      minLength: 1
+      maxLength: 128
+      pattern: '^[A-Za-z0-9_.~-]+$'
+      x-data-class: security
+    CreateRequest:
+      type: object
+      additionalProperties: false
+      required: [user, role, reason, minutes]
+      properties:
+        user:
+          type: string
+          pattern: '^[A-Za-z0-9-]{1,64}$'
+          x-data-class: security
+        role:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,64}$'
+          x-data-class: security
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          x-data-class: security
+        minutes:
+          type: integer
+          minimum: 1
+          maximum: 10080
+          x-data-class: security
+    Decision:
+      type: object
+      additionalProperties: false
+      required: [approverId]
+      properties:
+        approverId:
+          type: string
+          pattern: '^[A-Za-z0-9-]{1,64}$'
+          x-data-class: security
+    ToolRequest:
+      type: object
+      additionalProperties: false
+      required: [id, user, role, minutes, submittedAt, state, removal]
+      properties:
+        id:
+          type: string
+          pattern: '^[A-Za-z0-9-]{1,64}$'
+          x-data-class: security
+        user:
+          type: string
+          maxLength: 64
+          x-data-class: security
+        role:
+          type: string
+          maxLength: 64
+          x-data-class: security
+        minutes:
+          type: integer
+          minimum: 1
+          x-data-class: security
+        submittedAt:
+          type: string
+          format: date-time
+          x-data-class: security
+        state:
+          type: string
+          enum: [awaiting_approval, approved, denied, lapsed, ended]
+          x-data-class: security
+        approverId:
+          type: string
+          maxLength: 64
+          x-data-class: security
+        approverGroups:
+          type: array
+          maxItems: 20
+          description: Group memberships of the approver as the tool reports them (FR-028)
+          items:
+            type: string
+            maxLength: 64
+            x-data-class: security
+        decidedAt:
+          type: string
+          format: date-time
+          description: When the approval or refusal arrived in the tool, by the tool's clock. Kept by the hub as evidence only; the hub's own clock at the moment it reads the approval decides (FR-003, D-CLK)
+          x-data-class: security
+        removal:
+          type: string
+          enum: [not_due, done, failed]
+          x-data-class: security
+    ApprovalAttempt:
+      type: object
+      additionalProperties: false
+      required: [attemptId, requestId, approverId, at, accepted]
+      properties:
+        attemptId:
+          type: string
+          pattern: '^[A-Za-z0-9-]{1,64}$'
+          description: Unique within the run; the hub's event key for a refused attempt is built from it, so a second read sends nothing more (US1-20)
+          x-data-class: security
+        requestId:
+          type: string
+          maxLength: 64
+          x-data-class: security
+        approverId:
+          type: string
+          maxLength: 64
+          x-data-class: security
+        at:
+          type: string
+          format: date-time
+          x-data-class: security
+        accepted:
+          type: boolean
+          x-data-class: security
+        refusal:
+          type: string
+          enum: [approver_in_support_group, approver_not_in_approver_group, approver_is_requester, approval_after_lapse]
+          x-data-class: security
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          enum: [unauthorised, forbidden, not_found, conflict, throttled, unavailable, timeout, bad_data, duplicate, bad_request, approver_in_support_group, approver_not_in_approver_group, approver_is_requester, approval_after_lapse]
+          x-data-class: security
+        title:
+          type: string
+          maxLength: 120
+          x-data-class: security
+        status:
+          type: integer
+          x-data-class: security
+        retryAfterSeconds:
+          type: integer
+          minimum: 1
+          x-data-class: security
+  responses:
+    BadRequest:
+      description: Body or query does not match this contract; nothing is stored
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthenticated:
+      description: Missing, expired, wrong-run or non-mock token
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No such request in this run
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: The request is not in a state that allows this operation
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Throttled:
+      description: Throttled fault mode; Retry-After header in seconds
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+            x-data-class: security
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    BadData:
+      description: Bad-data fault mode; malformed on purpose
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unavailable:
+      description: Down fault mode
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

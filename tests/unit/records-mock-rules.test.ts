@@ -1,11 +1,11 @@
-// Every rule RS-01 to RS-13 is in the mock's rule list and has a test with its identifier in the test's title
+// Every rule RS-01 to RS-14 is in the mock's rule list and has a test with its identifier in the test's title
 // (T-MCK-03; FR-032).
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { describeRecordStoreMock } from "../../mocks/record-store/description";
 
-const RULE_IDS = Array.from({ length: 13 }, (_, index) => `RS-${String(index + 1).padStart(2, "0")}`);
+const RULE_IDS = Array.from({ length: 14 },(_, index) => `RS-${String(index + 1).padStart(2, "0")}`);
 
 function testFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
@@ -22,7 +22,7 @@ const titles = testFiles("tests").filter((path) => !path.endsWith("records-mock-
 describe("T-MCK-03 the rule list is complete and each rule has a named test", () => {
   const listed = describeRecordStoreMock().rules;
 
-  it("lists RS-01 to RS-13, each once, with a summary", () => {
+  it("lists RS-01 to RS-14, each once, with a summary", () => {
     expect(listed.map((rule) => rule.ruleId).sort()).toEqual(RULE_IDS);
     for (const rule of listed) expect(rule.summary.length).toBeGreaterThan(20);
   });

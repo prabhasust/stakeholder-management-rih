@@ -2,7 +2,7 @@
 // store's column names meet the hub's canonical names. Every other file in this folder uses canonical
 // names. The rules are read from the contract file (`x-canonical` names the canonical field of each
 // column), so this file holds no second list of columns. mapping.md says the same in words.
-import { TABLE_NAMES, type TableName } from "../../packages/canonical-model/types";
+import { ALL_TABLE_NAMES, type TableName } from "../../packages/canonical-model/types";
 import { loadContract } from "./contract";
 
 type Json = Record<string, unknown>;
@@ -125,9 +125,9 @@ function fieldMappingOf(table: TableName, field: string): FieldMapping {
   return mapping;
 }
 
-/** Whether the name is one of the 25 tables the port knows. */
+/** Whether the name is one of the 29 tables the port knows: the 25 of FS section 5.2 and F-008's four. */
 export function isTableName(name: unknown): name is TableName {
-  return typeof name === "string" && (TABLE_NAMES as readonly string[]).includes(name);
+  return typeof name === "string" && (ALL_TABLE_NAMES as readonly string[]).includes(name);
 }
 
 /** The Web API address word of a table, such as `srih_interactions`. */
@@ -136,7 +136,7 @@ export function entitySetOf(table: TableName): string {
 }
 
 export function tableOfEntitySet(entitySet: string): TableName {
-  const table = TABLE_NAMES.find((name) => mappingOf(name).entitySet === entitySet);
+  const table = ALL_TABLE_NAMES.find((name) => mappingOf(name).entitySet === entitySet);
   if (!table) throw new Error(`No table is held in ${entitySet}`);
   return table;
 }
