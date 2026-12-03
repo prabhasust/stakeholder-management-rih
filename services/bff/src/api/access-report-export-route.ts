@@ -1,8 +1,9 @@
 // Serves POST /api/v1/access-log/exports (F-006 T089; contracts/access-bff.openapi.yaml exportAccessReport): the
 // Idempotency-Key the contract requires, then the export (access-report-export.ts), then the reply. A repeat with the
-// same key within 24 hours is decided again against the current settings first (pr feedback 2 item 1): a caller who
-// still holds the reviewer role gets the first reply with no store call, entry or event, so it is never logged twice
-// (BE-13, API-08); a caller who no longer does is refused and logged like any refusal.
+// same key within 24 hours is decided against the current settings first, before its body is checked (pr feedback 2
+// item 1, pr feedback 3 item 1): a caller who no longer holds the reviewer role is refused and logged like any refusal;
+// a caller who does gets the 400 if the body fails its check, otherwise the first reply with no store call, entry or
+// event, so an allowed repeat is never logged twice (BE-13, API-08).
 import type { ServerResponse } from "node:http";
 import type { VerifiedClaims } from "../auth/token-verifier";
 import { refusalBeforeExportReplay, type AccessReportExport, type ExportOutcome } from "./access-report-export";
@@ -28,8 +29,8 @@ export async function serveReportExport(
   const { claims, requestId, idempotencyKey } = request;
   if (!route.replies.isValidKey(idempotencyKey)) return sendProblem(response, "bad_request", requestId, undefined, "Idempotency-Key");
   let outcome = route.replies.replayOf(claims.oid, EXPORT_ROUTE, idempotencyKey);
-  // A kept page is given only to a caller the current settings still allow (pr feedback 2 item 1): a refusal is
-  // logged as usual and replaces the kept page; an allowed repeat is not logged twice.
+  // A kept page is given only to a caller the current settings still allow, with a body that passes its check (pr
+  // feedback 2 item 1, pr feedback 3 item 1): a refusal or a 400 replaces the kept page; an allowed repeat is not logged twice.
   if (outcome !== undefined) outcome = (await refusalBeforeExportReplay(services, claims, requestId, request.body)) ?? outcome;
   else {
     outcome = await route.exporter.exportPage(services, claims, requestId, request.body);

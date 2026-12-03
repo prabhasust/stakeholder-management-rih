@@ -171,9 +171,10 @@ export function createBackendServer(options: BackendOptions): Server {
     else if (apiRoute === "settings") routed = await getAccessSettings(access, outcome.claims, requestId, repairGroupId);
     else if (apiRoute === "impact") routed = await previewAccessSettingsImpact(access, outcome.claims, requestId, body);
     else {
-      // The two changing routes take an Idempotency-Key (contract). A repeat is decided again against the current
-      // settings before its kept reply is given (pr feedback 2 item 1; FR-008, FR-015): a refusal is logged and sent
-      // as usual, and only a caller who is still allowed gets the kept reply, with no second store call, entry or event.
+      // The two changing routes take an Idempotency-Key (contract). A repeat is decided against the current settings
+      // first, then its input is checked, and only then is its kept reply given (pr feedback 2 item 1, pr feedback 3
+      // item 1; FR-008, FR-015): a refusal is logged and sent as usual, an allowed repeat with bad input gets the 400,
+      // and only an allowed repeat with valid input gets the kept reply, with no second store call, entry or event.
       const idempotencyKey = headerOf(request, "idempotency-key");
       if (!idempotentReplies.isValidKey(idempotencyKey)) return sendProblem(response, "bad_request", requestId, undefined, "Idempotency-Key");
       const replayKey = `${request.method} ${url.pathname}`;

@@ -12,8 +12,8 @@
 import { createHash } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import {
-  accessOf, ACCESS_SETTING_KEYS, decideSettingsChange, kindClassOf, previewSettingsImpact,
-  SENSITIVITY_LEVELS, type Scope, type SettingsRead,
+  accessOf, ACCESS_SETTING_KEYS, decideSettingsChange, kindClassOf, previewSettingsImpact, refusal,
+  SENSITIVITY_LEVELS, type Decision, type Scope, type SettingsRead,
 } from "../../../../packages/access-model";
 import { TABLE_NAMES, type TableName } from "../../../../packages/canonical-model/types";
 import { storeTableOf } from "../access/access-controlled-records";
@@ -131,19 +131,37 @@ async function decideChange(
 }
 
 /**
- * Before a kept reply to a repeated Idempotency-Key is given, the change is decided again against the current
- * settings (pr feedback 2 item 1; FR-008, FR-015). Undefined means the caller is still allowed and gets the kept
- * reply, which is not logged again. Otherwise the reply to give instead: a refusal is logged as usual. A repeat whose
- * first reply was a 400 is given that 400 again: the input is checked before any decision, as on the first call.
+ * The role half of a settings change decision, which needs no input: hub_administrator while the settings are
+ * complete, the repair group while they are unusable (AM-10, FR-028), with the same refusal reasons as
+ * decideSettingsChange.
+ */
+function changeRoleDecisionOf(view: CallerView, claims: VerifiedClaims, repairGroupId: string | undefined): Decision {
+  if (view.read.kind !== "complete") return mayRepair(view, claims, repairGroupId) ? { allowed: true, receipt: "action" } : refusal("action_not_allowed");
+  if (view.user.roles.length === 0) return refusal("no_role");
+  return view.user.roles.includes("hub_administrator") ? { allowed: true, receipt: "action" } : refusal("action_not_allowed");
+}
+
+/**
+ * Before a kept reply to a repeated Idempotency-Key is given, the caller is decided against the current settings
+ * first, before the input is checked (pr feedback 2 item 1, pr feedback 3 item 1; FR-008, FR-015), so no input can
+ * skip the decision. A refused repeat gets the refusal, logged as usual on every repeat (fail closed). An allowed
+ * repeat whose input fails its check gets that 400, never the kept reply. Undefined means allowed with valid input:
+ * the kept reply is given, not logged again.
  */
 export async function refusalBeforeSettingsReplay(
   services: BackendAccessServices, claims: VerifiedClaims, requestId: string, repairGroupId: string | undefined,
   key: string, ifMatch: string | undefined, body: unknown,
 ): Promise<RouteOutcome | undefined> {
   const change = checkedChange(key, ifMatch, body);
-  if ("kind" in change) return undefined;
-  const decided = await decideChange(services, claims, requestId, repairGroupId, change);
-  return "kind" in decided ? decided : undefined;
+  if (!("kind" in change)) {
+    const decided = await decideChange(services, claims, requestId, repairGroupId, change);
+    return "kind" in decided ? decided : undefined;
+  }
+  // The input failed its check, so only the role can be decided; the caller is still decided before the 400.
+  const view = await readAsCaller(services, claims, requestId);
+  if (view === undefined) return problem("unavailable");
+  const decision = changeRoleDecisionOf(view, claims, repairGroupId);
+  return decision.allowed ? change : refused(services, claims, requestId, "settings-change", decision.receipt);
 }
 
 /** PUT /api/v1/access/settings/{key}, the body already read (at most 4,000 characters of JSON). */

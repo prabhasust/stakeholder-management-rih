@@ -1,85 +1,70 @@
 # Independent review: pr gate
 
-Pass: 3
-Feature: 006-access-model. Reviewed: `sdd/F-006` at `9824797`, plus the uncommitted working tree of revise round 2 (32 files; `git diff --stat HEAD`), and the new `tests/support/setting-rows.ts`. Followed `governance/prompts/reviews/E06-code-review.prompt.md` (v2.4.0), `review/pr-feedback-2.md`, and the rules for later passes in `prompts/independent-review.md`: earlier findings checked, the fixes checked for breakage, new findings only if blocking.
+Pass: 4
+Feature: 006-access-model. Reviewed: `sdd/F-006` at `14e9e81`, plus the uncommitted working tree of revise round 3 (10 files; `git diff HEAD --stat`). Followed `governance/prompts/reviews/E06-code-review.prompt.md` (v2.4.0), `review/pr-feedback-3.md`, and the rules for later passes in `prompts/independent-review.md`: earlier findings checked, the fixes checked for breakage, new findings only if blocking.
 
-Blocking findings: 1
+Blocking findings: 0
 
 ## Stale approvals and protected files (listed first)
-- **Observed** `check_gate.py --feature 006 --gate G4`: G3 is STALE for the same seven plan documents as in Pass 2 (`data-model.md`, `plan.md`, `threat-model.md`, and the four files under `contracts/`). G4 is STALE for `tasks.md`. Round 2 changed `tasks.md` as pr feedback 2 items 4, 5 and 7 directed, and nothing else (**Observed**, `git diff HEAD --word-diff=porcelain`): nine `[ ]` → `[-]` with "(moved to F-049, CR-F006-04)"; T106 `[ ]` → `[-]` with "(security scan carried to G7, PR feedback 1 item 8)"; T085, T088 and T111 `[ ]` → `[X]`. The approver re-approves G3 and G4 at this gate.
-- Round 2 changed no human-owned file. Its changes are under `services/`, `tests/`, `specs/006-access-model/`, `governance/packs/006-access-model/` (the implementer's own packs) and `test-results/`.
+- **Observed** `check_gate.py --feature 006 --gate G4`: the same STALE list as Pass 3. G3 is STALE for `data-model.md`, `plan.md`, `threat-model.md` and the four files under `contracts/`. G4 is STALE for `tasks.md`. Round 3 changed none of these files (**Observed**, `git status`). The approver re-approves G3 and G4 at this gate.
+- Round 3 changed no human-owned file. Its changes are under `services/bff/`, `tests/integration/`, `specs/006-access-model/` and `governance/packs/006-access-model/G5-pack.md` (the implementer's own pack).
 
-## Earlier findings (Pass 2)
+## Earlier findings (Pass 3)
 | # | Finding | Status |
 |---|---|---|
-| B1 | 13 tasks open | **Fixed by decision.** CR-F006-04 moves nine tasks to F-049, T106 goes to G7, and T085, T088 and T111 are done. **Observed** count: 114 done (91 `[X]`, 23 `[x]`), 10 `[-]`, 0 open, out of 124 |
-| B2 | CR-F006-03 condition 2 undecided | **Fixed.** `change-requests.md` records decision 8: "unchanged since the tasks gate" |
-| B3 | Idempotency-Key replay skips the access decision | **Partly fixed.** The decision now runs before a replay on all three routes, and the named test passes. But the decision is skipped when the repeat's body fails the input check. See Blocking 1 |
+| B1 | A repeat whose body fails the input check gets the kept reply with no access decision | **Fixed.** See "Checked and found sound" |
 
-Worth fixing from Pass 2:
+Worth fixing from Pass 3:
 
 | Item | Status |
 |---|---|
-| Reply map has no size cap (`idempotent-replies.ts`) | Not fixed. ADVISORY |
-| Probe files written into the source tree during `npm test` | Not re-checked under load. `npm run lint` passed after the tests finished |
-| Search writes one entry per table | Unchanged. For the compliance owner |
-| No `failed` entry after a scope-change timeout | Moot for now: the route refuses until F-049 |
-| N+1 search reads; background adapter imports BFF | Carried to F-049 (decision 22) |
-| SC-003 canaries (19 of 40 swept) | Unchanged. For the approver |
-| No commit per task (RD-27) | Not fixed. Only coordinator checkpoints exist |
+| Stale comments (`idempotent-replies.ts:4`, `implementation-notes.md:786`) | **Fixed.** Both now say "decided first, then the input is checked, then the kept reply". `server.ts`, `access-report-export-route.ts`, notes point 2a and the routes paragraph were reworded too. Round 2's "a 400 is given again" bullet is marked superseded |
+| `test-results/` F-010 artefacts in the working tree | **Fixed.** Not in `git status`; `git diff 9824797 HEAD -- test-results` is empty |
+| `check_traceability.py` lists SIM-MCK-17 | Unchanged, as expected (F-049) |
+| A refused repeat is logged on every repeat | **Settled by decision** in pr feedback 3: "is not logged twice" applies to allowed repeats, and F-049 aligns the contract wording |
+| Pass 2 carried items (reply map size cap, search entry per table, N+1 reads, SC-003 canaries, no commit per task) | Unchanged. As in Pass 3 |
 
 ## Blocking
-1. **`services/bff/src/api/access-report-export.ts:170-177` (`refusalBeforeExportReplay`) and `services/bff/src/api/access-settings-routes.ts:255-263` (`refusalBeforeSettingsReplay`): a repeat whose body fails the input check gets the kept reply with no access decision. That reopens Pass 2 Blocking 3.**
-   - Both functions run the input check first, and when it fails they return `undefined`. The callers read `undefined` as "still allowed" and give the kept reply (`access-report-export-route.ts:32`, `outcome = refusal ?? outcome`; `server.ts:461`, `routed = refusal ?? replayed`).
-   - The comments justify this as "a repeat whose first reply was a 400 is given that 400 again". But the reply store keys only on caller, route and key (`idempotent-replies.ts:32`). It never compares the body. So the repeat's body need not be the first body.
-   - **Inferred**, from reading the code: a reviewer exports with key K and gets the CSV page of who saw what. Their reviewer mapping is then removed. They send K again with body `{"unexpected":"x"}`. `checkedExport` fails on the undeclared property, `refusalBeforeExportReplay` returns `undefined`, and the kept CSV page is sent. There is no decision, no `refused` entry and no `access.denied`. That is exactly the scenario pr feedback 2 item 1 asked to close.
-   - The settings route has the same gap: a repeat with no `If-Match` header gets the kept settings-change reply, whatever the caller's current roles.
-   - The new tests (`access-report-export.test.ts` "fr_008 export, remove the role mapping, replay the same key", and the T-SET-10 refusal case) replay only the identical body. That is why they pass.
-
-   This weakens the one-rule-for-every-door control (FR-008, FR-015, P7) on the most sensitive reply F-006 serves.
-   Fix: when the repeat's input check fails, return that 400 rather than the kept reply. Or run the role decision without needing the body (the export decision uses the body only for `logQuery` in the refusal entry). Test first: export, remove the mapping, then replay the same key with an undeclared property and with a missing `If-Match`. Expect no CSV, and no kept settings reply, in either case.
+None.
 
 ## Worth fixing
-- **Stale comments contradict the new behaviour (RD comment rule, "comments that say why").**
-  - `services/bff/src/api/idempotent-replies.ts:4` still says "A repeat is answered before any decision, store call, log entry or event".
-  - `implementation-notes.md:786` still says a repeat returns the first reply "with no second decision".
-
-  Both now describe the defect, not the code. Fix: reword them to "decided again, then replayed".
-- **`test-results/contrast-report-e2e-profile.json` is deleted and `test-results/.last-run.json` changed in the working tree.** These are F-010's artefacts, written over by test runs; F-007 had to restore them before (commit `69467f2`). Fix: the coordinator leaves both out of the F-006 commit.
-- **`check_traceability.py` now also lists SIM-MCK-17 with no task.** This is expected: T093 and T098 moved to F-049 by CR-F006-04, and pr feedback 2 allows it. Fix: F-049's spec claims SIM-MCK-17, so the gap closes there.
-- **A refused repeat is logged again on every repeat.** This applies to the scope change and to any refused first call. That is what pr feedback 2 item 1 asked for ("logged as usual"). But it departs from the contract wording "is not logged twice" for a refusal that is replayed. Fix: the approver confirms the reading, or the contract text is aligned in F-049.
+None new. Under the later-pass rules, only blocking items may be raised as new findings.
 
 ## Assumed defaults for the approver
-Unchanged from Pass 2: spec defaults Q1, Q2, Q4, Q6, Q7, Q8 and Q9 are `(assumed - pending review)`. None contradicts an approved source in the code reviewed. Decision 14 (drop `nextCursor` when a hit was dropped) is now applied in `access-reads.ts:110-114`.
+Unchanged from Pass 3: spec defaults Q1, Q2, Q4, Q6, Q7, Q8 and Q9 are `(assumed - pending review)`. None contradicts an approved source in the code reviewed.
 
-## Counts checked against the specification (Observed)
+## Counts checked (Observed)
 | Item | Specified | Produced |
 |---|---|---|
-| Tasks | 124 | 114 done, 10 moved by decision (9 to F-049, 1 to G7), 0 open |
-| Tests | zero failures except the five of pr feedback 1 item D | 4,399 run: 5 failed in 4 files, 4,362 passed, 28 skipped, 4 todo. The one failure I read in full is `records-seed-version` (T-SEED-04). The file and test counts match the allowed five that the notes name |
-| Skipped scope-change tests | kept for F-049 | 9 `describe.skip` suites in `access-scope-change.test.ts` |
+| Tasks | 124 | Unchanged since Pass 3: 114 done, 10 moved by decision, 0 open. `tasks.md` is untouched this round |
+| Full test run | no failures (the five GEN-009 failures should be cleared by commit `bd5c316`) | Run 1: 4,403 tests, 4,378 passed, **2 failed** in `tests/infra/hosting-template-tags.test.ts`, 19 skipped, 4 todo. That file was last changed by F-008, and F-006 does not touch it. It passed 6 of 6 when run alone, and a second full run had no failures. **Inferred:** it is flaky under load, not an F-006 defect. The G5 pack says "no failures"; the approver should know that one of my two runs failed |
+| Targeted suites | — | `access-report-export` 12 of 12, `access-settings-routes` 15 of 15, `access-scope-change` 6 passed and 17 skipped (F-049) |
 
 ## Checked and found sound
+- **Blocking 1 fix, export** (`access-report-export.ts:107-115`): `refusalBeforeExportReplay` now calls `decideExporter` before it acts on the body check.
+  - `decideExporter` takes only `logQuery`, which is only what the refusal entry records. When the body fails its check, the query is logged as `queryRecord: "unreadable"`, as pr feedback 3 directs. That fits `srih_queryrecord` (string, maxLength 80).
+  - Refused: the refusal is given. Allowed with a failed body: the 400 is given, never the kept page. Allowed with a valid body: `undefined` → the kept page.
+  - The first call (`exportPage`) still checks the body first and is otherwise unchanged.
+- **Blocking 1 fix, settings** (`access-settings-routes.ts:151-165`): valid input still runs the full `decideChange` / `decideSettingsChange`. Input that fails its check runs `changeRoleDecisionOf`.
+  - `changeRoleDecisionOf` matches the role steps of `decideSettingsChange` and `decideRepair` (`packages/access-model/settings-change.ts:25-30, 72-73`):
+    - complete settings with no role → `no_role`;
+    - not `hub_administrator` → `action_not_allowed`;
+    - unusable settings without the repair group → `action_not_allowed`.
+  - It is fail-closed by construction: an "allowed" result only ever yields the 400, never the kept reply. Drift from `decideSettingsChange` could therefore only change a 400 into a logged 403, never leak a reply.
+- **Callers:** `server.ts:186-190` (`refusal ?? replayed`) and `access-report-export-route.ts:34` (`?? outcome`) now get a non-undefined outcome for every failed-input repeat. A 400 or refusal given on a repeat is not kept (`keep` runs only on the first-call branch).
+- **The tests would fail without the fix:**
+  - The new cases are a refused repeat with an undeclared property, an allowed repeat with an undeclared property, a refused repeat with no If-Match, and an allowed repeat with no If-Match. Under the Pass 3 code each would get the kept 200.
+  - The notes record each failing first (`expected 200 to be 403` / `400`).
+  - Each test asserts the status, no CSV or kept reply, the exact refused entry (or none), and the `access.denied` event. The export refusal also asserts `srih_queryrecord: "unreadable"` against the period for a valid body.
+  - All three cases pr feedback 3 names, (a), (b) and no If-Match, are covered.
+- **G5 pack hashes:** all nine listed files match `shasum -a 256` (first 12 characters).
 - **Checks run this session (Observed):**
-  - `npm run build`, `npm run type-check` and `npm run lint` pass (lint run after the tests);
-  - `check_residency.py` passes (0 region problems);
-  - `check_graph_scopes.py` passes;
-  - `check_traceability.py --feature 006 --stage implement` fails only on SIM-MCK-17 (moved), BRU-003 and FS-ACC-06 (other features).
-- **The replay decision, for an identical repeat body:**
-  - On all three routes the current settings are read and the refusal is logged with one `refused` entry and one `access.denied`. An allowed repeat makes no store call and writes no entry.
-  - `decideExporter` and `decideChange` are each shared by the first call and the replay, so the two cannot drift.
-- **Decision 20 (partial write of a split entry):**
-  - `access-log.ts` now holds only the parts still unwritten.
-  - It keys them on the input object, and every caller of `hold` passes the same object it gave `write` (`access-logging-steps.ts:80, 137`; `access-settings-routes.ts:220`), so the fix applies on every path.
-  - The new test would fail without the fix, because it checks 150 unique ids and the part numbers.
-- **Decision 14:** a page that dropped a hit carries no `nextCursor`, and a page that dropped none keeps it. Both cases are tested.
-- **Items 5 and 6, moved work refuses safely:**
-  - The scope-change route checks its input limits, then answers 403 to every caller before any store call, with one `refused` entry and one `access.denied`. The test asserts no bound-action send and the rows unchanged.
-  - A restore is refused 403 and logged (T-FC-03), with the row unchanged.
-  - No route reaches `changeScopeAndSensitivity`.
-- **Items 5 and 8 recorded:** CR-F006-04 is complete (tasks, requirements, carried decisions, interim behaviour), and the reading of CR-F006-03 condition 2 is recorded.
-- **Decision 5:** ADR-001 to ADR-006 are marked accepted, each keeping its earlier status line.
-- **The "How to read this change" note** has a "What is not yet built (F-049)" section that matches the code.
+  - `npm run build`, `npm run type-check` and `npm run lint` pass.
+  - `check_residency.py` passes (0 region problems, 12 unrecorded locations).
+  - `check_graph_scopes.py` passes (0 problems).
+  - Security scan: not run (carried to G7 by pr feedback 1 item 8).
+- **Scope:** round 3 changed only what pr feedback 3 asked: items 1 and 2, the notes, impact and the pack. It changed no generator, seed, spec, plan, contract or task.
 - **Policy:** no secret, no browser change, no Graph scope, no live connector, and synthetic data only in the files reviewed.
+- **Readability (RD):** comments say why and cite the feedback items. The new test helpers (`withAdministratorRoleRemoved`, `expectOneRefusal`, `entriesOfReply`) remove duplication without hiding the assertions.
 
-Verdict: Not ready — 1 critical (Blocking 1).
+Verdict: Ready for human decision.

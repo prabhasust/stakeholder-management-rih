@@ -146,34 +146,55 @@ describe("T-EXP-01 only the compliance reviewer exports (FR-004, S-28)", () => {
   });
 });
 
-// pr feedback 2 item 1 (blocking 3; FR-008, FR-015, P7): a kept reply is never given to a caller the current settings
-// refuse. The repeat is decided again; a refusal is refused and logged as usual, and only an allowed caller is replayed.
-describe("T-EXP-01 a repeated Idempotency-Key is decided again before the kept reply is given (FR-008, FR-015)", () => {
+// pr feedback 2 item 1 and pr feedback 3 item 1 (FR-008, FR-015, P7): a kept reply is never given to a caller the
+// current settings refuse. The repeat is decided first, before its body is checked: a refusal is refused and logged as
+// usual whatever the body, an allowed repeat with a body that fails its check gets that 400, and only an allowed repeat
+// with a valid body gets the kept page.
+describe("T-EXP-01 a repeated Idempotency-Key is decided before its body is checked (FR-008, FR-015)", () => {
   let world: AccessBackend;
   let from: string;
   let to: string;
+  /** One key per refused case, each first answered 200 while the reviewer still held the role. */
+  const keys = { sameBody: randomUUID(), undeclaredProperty: randomUUID() };
   beforeAll(async () => {
     world = await startAccessBackend();
     from = await nextMillisecond();
     fillLog(world, 3);
     to = await nextMillisecond();
+    for (const key of Object.values(keys)) {
+      const first = await exportPage(world, { from, to }, reviewer, { "idempotency-key": key });
+      expect(first.status, first.text).toBe(200);
+    }
   });
   afterAll(async () => { await world.close(); });
 
-  it("fr_008 export, remove the role mapping, replay the same key: 403 and one refused entry, no CSV", async () => {
+  it("fr_008 an allowed repeat with an undeclared property is 400, never the kept page, and writes no entry", async () => {
     const key = randomUUID();
     const first = await exportPage(world, { from, to }, reviewer, { "idempotency-key": key });
     expect(first.status, first.text).toBe(200);
 
+    const repeat = await exportPage(world, { from, to, undeclared: "x" }, reviewer, { "idempotency-key": key });
+
+    expect(repeat.status).toBe(400);
+    expect(repeat.headers["content-type"]).not.toContain("text/csv");
+    expect(entriesOfRequest(world, String(repeat.headers["x-request-id"]))).toEqual([]);
+  });
+
+  it.each([
+    // A body that fails its check cannot say what was asked, so its refusal logs the query as "unreadable".
+    ["the same body", "sameBody", {}, "the period"],
+    ["an undeclared property", "undeclaredProperty", { undeclared: "x" }, "unreadable"],
+  ] as const)("fr_008 export, remove the role mapping, replay the same key with %s: 403 and one refused entry, no CSV", async (_case, keyName, extra, query) => {
     await removeRoleMapping(world, administrator, "compliance_reviewer");
     const eventsBefore = world.events.length;
-    const repeat = await exportPage(world, { from, to }, reviewer, { "idempotency-key": key });
+    const repeat = await exportPage(world, { from, to, ...extra }, reviewer, { "idempotency-key": keys[keyName] });
 
     expect(repeat.status).toBe(403);
     expect(repeat.headers["content-type"]).not.toContain("text/csv");
     const written = entriesOfRequest(world, String(repeat.headers["x-request-id"]));
     expect(written.map((entry) => [entry.srih_action, entry.srih_outcome, entry.srih_actinguser]))
       .toEqual([["export", "refused", reviewer.hubUserId]]);
+    expect(written[0]).toMatchObject(query === "unreadable" ? { srih_queryrecord: "unreadable" } : { srih_queryfrom: from, srih_queryto: to });
     const types = world.events.slice(eventsBefore).flatMap((facts) => buildAccessEvents(facts, new Date().toISOString()).map((built) => built.event.type));
     expect(types).toEqual(["access.denied"]);
   });

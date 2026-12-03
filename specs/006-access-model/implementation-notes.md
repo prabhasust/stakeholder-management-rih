@@ -45,7 +45,7 @@ Three things moved to the new feature F-049 "Access settings restore, scope chan
 - `access-log.ts`: `write` (in parts of 100 ids, by the backend service identity only, AM-13) and `hold` (the AM-14 queue of 50 general reads); `access-log-query.ts`, `access-log-gaps.ts`, `access-log-view.ts`: the reviewer's "who saw what", with setting changes that have no entry listed as `gap` (R-05).
 - `refusal-log.ts`, `security-events.ts`, `access-settings-reader.ts`, `security-event-outbox-sender.ts`.
 
-**3. The routes: `services/bff/src/api/` and `server.ts`.** `server.ts` maps a method and path to a route (an unlisted pair is 404) after F-004's sign-in steps. `me-access-route.ts` (`GET /api/v1/me/access`), `access-settings-routes.ts` (GET, PUT normal and repair, impact), `scope-change-route.ts` (refuses until F-049), `access-log-routes.ts` and `access-report-export*.ts` (reviewer only), `idempotent-replies.ts` (keeps first replies for 24 hours), `access-request-validation.ts` (undeclared properties are 400). A repeated Idempotency-Key is **decided again** against the current settings before its kept reply is given (pr feedback 2 item 1): `refusalBeforeSettingsReplay` in `access-settings-routes.ts`, `refusalBeforeExportReplay` in `access-report-export.ts`, and the scope change's own refusal. A refused repeat is logged like any refusal; an allowed repeat gets the kept reply and is not logged twice. `start-backend.ts` with `scripts/simulated-access-services.ts` wires all this in simulated mode only.
+**3. The routes: `services/bff/src/api/` and `server.ts`.** `server.ts` maps a method and path to a route (an unlisted pair is 404) after F-004's sign-in steps. `me-access-route.ts` (`GET /api/v1/me/access`), `access-settings-routes.ts` (GET, PUT normal and repair, impact), `scope-change-route.ts` (refuses until F-049), `access-log-routes.ts` and `access-report-export*.ts` (reviewer only), `idempotent-replies.ts` (keeps first replies for 24 hours), `access-request-validation.ts` (undeclared properties are 400). A repeated Idempotency-Key is **decided first** against the current settings, before its input is checked and before its kept reply is given (pr feedback 2 item 1, pr feedback 3 item 1): `refusalBeforeSettingsReplay` in `access-settings-routes.ts`, `refusalBeforeExportReplay` in `access-report-export.ts`, and the scope change's own refusal. A refused repeat is logged like any refusal; an allowed repeat gets the kept reply and is not logged twice. `start-backend.ts` with `scripts/simulated-access-services.ts` wires all this in simulated mode only.
 
 **4. CON-08 and the records mock.** `connectors/record-store/`: search for "F-006" (the service context, `appendAccessLogEntry`, `countRecords`, `listAccessLogEntries`, `changeScopeAndSensitivity`); vendor column names stay in `mapping.ts`. `mocks/record-store/`: RS-09 and RS-10 settings-driven (`access-settings-copy.ts`, `access-rules.ts`, `owning-team.ts`, `role-rights-copy.ts` — the mock's own copy, never the hub's code), RS-14 bound action and RS-16 held moves (`scope-change.ts`), RS-15 log rules and the reviewer's list (`record-rules.ts`, `access-log-list.ts`), RS-17 count-only read (`operations.ts`). `scripts/access/check-platform-match.ts` compares the mock's description with the settings (simulated, early warning; sandbox is a person's).
 
@@ -76,7 +76,7 @@ Three things moved to the new feature F-049 "Access settings restore, scope chan
 
 1. **AM-16 restore is always refused** until F-049. Nothing holds "the last saved valid version" (F-005's change history has no values). Fail closed; CR-F006-01 is carried to F-049 with a hub table as the starting decision. `it.todo` marks the test that waits.
 2. **RS-14 names two rules.** F-008's table privileges and F-006's bound action. Nothing renamed; CR-F006-02 goes to F-049 (F-006's rules take the next free ids).
-2a. **A repeated Idempotency-Key is decided again** (pr feedback 2 item 1). The repeat runs the route's input checks and its access decision against the settings as they are now. A refused caller is refused and logged; an allowed caller gets the kept reply with no store call, entry or event. A repeat whose first reply was a 400 gets the 400 again, as the input is checked before any decision. The scope change route refuses everyone until F-049, so every repeat of it is refused and logged again.
+2a. **A repeated Idempotency-Key is decided first** (pr feedback 2 item 1, pr feedback 3 item 1). The repeat runs the route's access decision against the settings as they are now, before its input is checked, so no input can skip the decision. A refused caller is refused and logged on every repeat; an allowed caller whose input fails its check gets that 400; an allowed caller with valid input gets the kept reply with no store call, entry or event. The scope change route refuses everyone until F-049, so every repeat of it is refused and logged again.
 2b. **Search drops `nextCursor` when the page dropped a hit** (decision 14), so "more pages follow" never hints that hidden records matched.
 3. **Door value.** Entries and events say `backend-for-frontend` (F-006's contract); F-008's door registry says `bff`. Not reconciled (round 4 item 2).
 4. **The background adapter reuses BFF modules** (`access-settings-reader.ts`, `refusal-log.ts`) so there is one settings read and one refusal writer (R-02). It couples two deployable services; the architect decides whether they move to `packages/`.
@@ -783,7 +783,7 @@ Delegations (G09): five foreground implementer agents, run one after another, ea
 ### More fixes this round (found while building)
 
 - **The change feed returned no row to anyone.** F-005's `listChangesSince` asks the store for ids only, so the second check dropped every row. The BFF now reads each changed record as the user; a removed record is left out (fail closed). `tests/security/access-change-feed.test.ts` (failed first: "expected 0 to be greater than 0"); T068's change-feed check is restored.
-- **Idempotency-Key** (contract `IdempotencyKey`, BE-13, API-08): required on the settings PUT, the scope change and the log export; a repeat within 24 hours returns the first reply with no second decision, store call, entry or event; replies that ask the caller to retry (`unavailable`, `outcome_unknown`, `log_unavailable`, `throttled`) are not kept. `services/bff/src/api/idempotent-replies.ts`. Tests T-SET-10 and the "Idempotency-Key" describe of `access-scope-change.test.ts` (failed first: "expected 409 to be 200", "expected 200 to be 400"). **Assumption**: replies are kept in memory, as F-008's elevation route does; a durable store would need an ADR.
+- **Idempotency-Key** (contract `IdempotencyKey`, BE-13, API-08): required on the settings PUT, the scope change and the log export; a repeat within 24 hours is decided first against the current settings, then its input is checked, and only an allowed repeat with valid input gets the first reply, with no store call, entry or event (pr feedback 2 item 1, pr feedback 3 item 1; see "Revise round 3"); replies that ask the caller to retry (`unavailable`, `outcome_unknown`, `log_unavailable`, `throttled`) are not kept. `services/bff/src/api/idempotent-replies.ts`. Tests T-SET-10 and the "Idempotency-Key" describe of `access-scope-change.test.ts` (failed first: "expected 409 to be 200", "expected 200 to be 400"). **Assumption**: replies are kept in memory, as F-008's elevation route does; a durable store would need an ADR.
 - **Review "worth fixing"**: the search total is the visible hits of the page (FR-029; **Assumption**, labelled in code); a `failed` entry that cannot be written records the `log_unavailable` diagnostic; `access-controlled-records.ts` (586 lines, one 260-line closure) is split into seven files of at most 164 lines, no function over 40 lines, with identical test results before and after (676 tests, test by test); the ring-fencing pack test now reads the 19 pack canaries held in the records seed plus the 12 N2 canaries as every user they must not reach (562 user-and-canary pairs, no leak). **Gap**: the other 21 pack canaries are held only in `sys-002` (9) and `sys-021` (12); no hub route serves those seeds yet, so no test covers them; the test lists each with `coveredBy: null` and the reason. The N+1 read per search hit is left (advisory).
 - **Found by the log suites**: a failing event sender made a refusal throw (refusals now use the protected sender); the log write lost the request id (the service context now carries the entry's id, T102).
 
@@ -978,7 +978,7 @@ The last round, with a narrow scope by decision: fix blocking 3, close what need
 - `server.ts`: on a repeat of a settings change or a scope change, the route's decision runs first. `refusalBeforeSettingsReplay` (`access-settings-routes.ts`) runs the same input checks and `decideSettingsChange` against the current settings. The scope change's decision is the route itself, which refuses until F-049.
 - `access-report-export-route.ts`: on a repeat, `refusalBeforeExportReplay` (`access-report-export.ts`) runs the same body check and the reviewer-role decision against the current settings.
 - A refusal is logged and sent like any refusal, by the same function the first call uses (`refused`, `decideExporter`, `refuseScopeChange`). An allowed repeat gets the kept reply and writes no entry and no event, as T-SET-10's first case and T-EXP-01's `api_08` case still prove.
-- A repeat whose first reply was a 400 gets the 400 again: the input is checked before any decision, on the first call and on the repeat.
+- A repeat whose first reply was a 400 gets the 400 again: the input is checked before any decision, on the first call and on the repeat. *(Superseded by revise round 3: a repeat is now decided before its input is checked.)*
 
 The test the feedback names passes: export, remove the role mapping (`tests/support/setting-rows.ts`, `removeRoleMapping`, writes the row in the mock around the BFF), replay the same key → 403, exactly one `export` `refused` entry for the repeat's request id, and one `access.denied`.
 
@@ -1059,3 +1059,42 @@ All **Observed** on 2026-12-04, after the last code and test change.
 | `check_traceability.py --feature 006 --stage implement` | FAILED, as the feedback expects: SIM-MCK-17 has no task (T093, T098 moved; carrier F-049); BRU-003 (P-02) and FS-ACC-06 (F-019) have no test, carried by other features. FR-012, FR-013, FR-014, FR-026, FR-031 and FR-032 keep tasks and tests for their F-006 parts and are partly covered, carrier F-049. `traceability.md` regenerated |
 | `check_gate.py --feature 006 --gate G4` | Exit 1: G3 STALE for the plan documents re-approved at this gate (`data-model.md`, `plan.md`, `threat-model.md`, four contracts) and G4 STALE for `tasks.md`. Carried on under AGENTS.md "Stale approvals during implement and converge" |
 | `tasks.md` | Against the last commit: 13 `[ ]` → 10 `[-]` and 3 `[X]`, plus the two suffixes the feedback gives. Nothing else. 114 ticked, 10 moved or carried, 0 open |
+
+## Revise round 3 — pr feedback 3 (2026-12-04)
+
+One item, blocking 1 of review pass 3. Built in the foreground, no subagent. No generator, seed or `tasks.md` change; `npm run generate` was not run.
+
+### Item 1 — a repeat is decided before its body is checked
+
+**The defect.** On a repeated Idempotency-Key, `refusalBeforeExportReplay` and `refusalBeforeSettingsReplay` checked the input first and, when it failed, returned no decision, so the server gave the kept reply. A caller who had lost the role got the kept CSV page or settings reply by adding an undeclared property or leaving out If-Match (FR-008, FR-015, P7).
+
+**Fail first** (**Observed**, `npm test -- … -t "Idempotency-Key"` before the code changed):
+- `access-report-export.test.ts`, "replay the same key with an undeclared property: 403 …": `expected 200 to be 403`.
+- `access-report-export.test.ts`, "an allowed repeat with an undeclared property is 400, never the kept page": `expected 200 to be 400`.
+- `access-settings-routes.test.ts` T-SET-10, "refuses a repeat with no If-Match … when the caller lost hub_administrator": `expected 200 to be 403`.
+- `access-settings-routes.test.ts` T-SET-10, "answers an allowed repeat with no If-Match 400 naming If-Match": `expected 200 to be 400`.
+- The same-body export case (feedback case (a)) and the same-input settings case already passed after round 2; they stay as regression cases.
+
+**The fix.**
+- `access-report-export.ts`: `decideExporter` takes only what the refusal logs as asked (`logQuery`), not the checked body. `refusalBeforeExportReplay` decides first; when the body failed its check the refusal logs the query as `queryRecord: "unreadable"`. A refused repeat gets the refusal; an allowed repeat with a failed body gets that 400; an allowed repeat with a valid body gets the kept page.
+- `access-settings-routes.ts`: `refusalBeforeSettingsReplay` runs the full `decideSettingsChange` when the input is valid, as before. When the input failed its check it runs `changeRoleDecisionOf`, the role half of that decision (hub_administrator while complete, the repair group while unusable, same refusal reasons), then gives the refusal or the 400.
+- A refused repeat is logged on every repeat (fail closed, pr feedback 2 item 1); "is not logged twice" in the contract applies to allowed repeats (decided in pr feedback 3; F-049 aligns the contract wording).
+- The first call is unchanged: its input is still checked before the decision.
+
+**Item 2 — stale comments.** `idempotent-replies.ts` (header), `server.ts`, `access-report-export-route.ts`, and this file's "How to read this change" (point 2a, the routes paragraph) and the revise round 1 Idempotency-Key bullet now say: decided first, then the input is checked, then the kept reply. Round 2's "a 400 is given again" bullet is marked superseded.
+
+### Checks after revise round 3
+
+All **Observed** on 2026-12-04, after the last code and test change.
+
+| Check | Result |
+|---|---|
+| `npm run build` | Passed |
+| `npm run lint` | Passed |
+| `npm run type-check` | Passed |
+| `npm test` (`.sdd-verify/vitest-round3.log`) | 516 files, 4,403 tests: 4,380 passed, 0 failed, 19 skipped, 4 todo. The five GEN-009 failures of round 2 are gone now that the review record is committed |
+| Security scan | `not run`: no scan command; carried to G7 (pr feedback 1 item 8) |
+| `check_residency.py` | PASSED: 0 region problems, 12 unrecorded locations (none added) |
+| `check_graph_scopes.py` | PASSED |
+| `check_traceability.py --feature 006 --stage implement` | FAILED on the same three ids as round 2: SIM-MCK-17 (F-049), BRU-003 (P-02), FS-ACC-06 (F-019) |
+| `check_gate.py --feature 006 --gate G4` | Exit 1, the same STALE list as round 2 (G3 plan documents, G4 `tasks.md`); none of those files changed this round |

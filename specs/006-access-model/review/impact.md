@@ -267,3 +267,23 @@ G3 approval is stale for `plan.md`, `data-model.md`, `threat-model.md`, `test-st
 | F-012 `services/background/src/api/routes.ts:54-61` | Keeps Idempotency-Key replies and gives them with no new decision, the same pattern as blocking 3. Not changed (outside this round's list) | F-012 owner | 1 (observation) |
 | F-005, F-048 | CR-F006-03 condition 2 read as "unchanged since the tasks gate" (decision 8) | — | decision 8 |
 | Coordinator | The five allowed failures still need the GEN-009 review record | Identity owner, coordinator | 2 |
+
+## PR feedback 3 (2026-12-04): revise round 3
+
+### This feature
+
+| File | Change | Item |
+|---|---|---|
+| `services/bff/src/api/access-report-export.ts` | `refusalBeforeExportReplay` decides before the body check; `decideExporter` takes only the logged query (`"unreadable"` for a body that failed its check) | 1 |
+| `services/bff/src/api/access-settings-routes.ts` | `refusalBeforeSettingsReplay` decides before the input check; `changeRoleDecisionOf` for input that failed its check | 1 |
+| `idempotent-replies.ts`, `server.ts`, `access-report-export-route.ts`, `implementation-notes.md` | Comments and notes say: decided first, then the input is checked, then the kept reply | 2 |
+| Tests | `access-report-export` (refused repeat with the same body and with an undeclared property; allowed repeat with an undeclared property → 400), `access-settings-routes` T-SET-10 (refused repeat with no If-Match; allowed repeat with no If-Match → 400) | 1 |
+
+No spec, plan, contract, data model, task, generator or seed changed.
+
+### Other features and files
+
+| Where | Impact | Who acts | Item |
+|---|---|---|---|
+| F-049 contract wording | `IdempotencyKey` "is not logged twice" applies to allowed repeats; a refused repeat is logged on every repeat (decided in pr feedback 3) | F-049 | decision |
+| F-012 `services/background/src/api/routes.ts:54-61` | Unchanged; the round 2 observation stands | F-012 owner | — |

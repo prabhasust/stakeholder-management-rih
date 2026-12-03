@@ -1,7 +1,10 @@
 // Idempotency-Key for F-006's changing routes and the access report export (BE-13, API-08; contracts/access-bff.openapi.yaml `IdempotencyKey`):
 // "A repeat with the same key within 24 hours returns the first reply and is not logged twice." The first reply is
 // kept in this process, keyed by the caller's verified object id, the route and the key, so one user's key never
-// returns another user's reply. A repeat is answered before any decision, store call, log entry or event.
+// returns another user's reply. A repeat is decided first against the current settings, then its input is checked, and
+// only then is the kept reply given (pr feedback 3 item 1): a refused repeat is refused and logged on every repeat, an
+// allowed repeat with bad input gets the 400, and an allowed repeat with valid input gets the kept reply with no store
+// call, log entry or event.
 //
 // Kept in memory, as F-008's elevation route keeps its replies (`elevation-routes.ts`): a restart forgets them, and a
 // repeat after a restart is then decided afresh (the store's If-Match still refuses a stale version). ASSUMPTION: the
