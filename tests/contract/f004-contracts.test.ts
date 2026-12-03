@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   compileJsonSchema,
   compileOpenApiSchema,
+  F010_CONTRACT_FOLDER,
   listOperations,
   loadOpenApi,
   resolveRef,
@@ -35,7 +36,8 @@ describe("F-004 JSON Schema contracts", () => {
   });
 
   it("F-004 contracts: the environment profile accepts both fixtures and refuses an undeclared property", () => {
-    const validate = compileJsonSchema("environment-profile.schema.json");
+    // F-010 raised the profile to 1.1.0 (ADR-F010-02), so the fixtures are checked against the 1.1.0 schema.
+    const validate = compileJsonSchema("environment-profile.schema.json", F010_CONTRACT_FOLDER);
     expect(validate(readFixture("simulated"))).toBe(true);
     expect(validate(readFixture("sandbox"))).toBe(true);
     expect(validate({ ...readFixture("simulated"), extra: true })).toBe(false);

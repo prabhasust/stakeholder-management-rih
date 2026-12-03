@@ -1,41 +1,45 @@
-/* Starter design tokens (NFR-001). Colours chosen for contrast of at least 4.5:1 on white (WCAG 2.1 AA). */
+/*
+ * The web app's stylesheet (F-010 FR-017, NFR-UX-07). It holds no colour of its own: every colour is a
+ * custom property named by FS 9.2 (for example --color-brand-primary) that apply-tokens.ts sets from the
+ * design-token package and the profile before the first render. Spacing is a multiple of --space-unit.
+ */
 :root {
-  --colour-text: #1a1a1a;
-  --colour-background: #ffffff;
-  --colour-primary: #0b5cad;
-  --colour-primary-text: #ffffff;
-  --colour-warning-background: #fff3cd;
-  --colour-warning-text: #5c4400;
-  --space-1: 0.5rem;
-  --space-2: 1rem;
-  --font-body: system-ui, sans-serif;
+  --space-1: calc(var(--space-unit) * 1);
+  --space-2: calc(var(--space-unit) * 2);
 }
 
 body {
   margin: 0;
   padding: var(--space-2);
-  color: var(--colour-text);
-  background: var(--colour-background);
-  font-family: var(--font-body);
+  color: var(--color-text);
+  background: var(--color-surface);
+  font-family: var(--font-family);
+  font-size: var(--font-size-body);
+}
+
+a {
+  color: var(--color-link);
 }
 
 button {
   padding: var(--space-1) var(--space-2);
-  color: var(--colour-primary-text);
-  background: var(--colour-primary);
+  color: var(--color-brand-onPrimary);
+  background: var(--color-brand-primary);
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-card);
   font: inherit;
+  text-transform: var(--button-primary-case);
 }
 
 button:disabled {
   opacity: 0.7;
 }
 
+/* The marker needs the brand's dark shade behind its text: that pair is in the contrast report (FR-019). */
 .simulated-data-marker {
   padding: var(--space-1);
   margin-bottom: var(--space-2);
-  color: var(--colour-warning-text);
-  background: var(--colour-warning-background);
+  color: var(--color-brand-onPrimary);
+  background: var(--color-brand-dark);
   font-weight: bold;
 }

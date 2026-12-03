@@ -14,7 +14,8 @@ const certificate = readFileSync(resolve(repositoryRoot, ".local/tls/cert.pem"))
 const key = readFileSync(resolve(repositoryRoot, ".local/tls/key.pem"));
 
 const profilePath = resolve(repositoryRoot, process.env.SRIH_PROFILE ?? "tests/fixtures/environment-profiles/simulated.json");
-const settings = pickWebSettings(JSON.parse(readFileSync(profilePath, "utf8")));
+// The profile is not checked here: the mode is copied as it is, so a wrong value shows the marker (F-010 R-06).
+const settings = pickWebSettings(JSON.parse(readFileSync(profilePath, "utf8")), process.env.SRIH_BUILD_VERSION ?? "local");
 const backendUrl = process.env.SRIH_WEB_BACKEND_URL ?? "https://127.0.0.1:4443";
 
 export default defineConfig({

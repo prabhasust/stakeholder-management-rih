@@ -7,6 +7,7 @@ import { useSignIn } from "../features/sign-in/hooks/useSignIn";
 import type { AppDeps } from "../features/sign-in/sign-in-deps";
 import type { SignedInUser } from "../shared/api/bff-client";
 import { SimulatedDataMarker } from "../shared/SimulatedDataMarker";
+import { isSimulatedDataMarkerShown } from "../shared/shell/environment-mode";
 
 export type { AppDeps };
 
@@ -20,7 +21,7 @@ export function App({ deps }: { deps: AppDeps }) {
   const { state, signIn, signOut, endSession } = useSignIn(deps);
   return (
     <>
-      <SimulatedDataMarker show={deps.settings.simulated} />
+      <SimulatedDataMarker show={isSimulatedDataMarkerShown(deps.settings.environmentMode, state.status === "signed_in" ? state.user.environmentMode : undefined)} />
       {state.status === "signed_in" ? (
         <SignedInSession
           user={state.user}

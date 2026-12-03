@@ -25,7 +25,9 @@
     "probe": "tsx mocks/ring-fence-probe/probe.ts",
     "dev:web": "vite --config apps/web/vite.config.ts",
     "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
-    "generate:api-types": "openapi-typescript specs/004-sign-in-with-entra/contracts/bff-auth.openapi.yaml -o apps/web/src/shared/api/bff-types.ts"
+    "tokens:contrast": "tsx packages/design-tokens/write-contrast-report.ts",
+    "test:perf:shell": "playwright test --config tests/performance/playwright.shell.config.ts",
+    "generate:api-types": "openapi-typescript specs/010-web-app-shell/contracts/bff-me.openapi.yaml -o apps/web/src/shared/api/bff-types.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

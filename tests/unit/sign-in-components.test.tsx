@@ -4,20 +4,21 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App, type AppDeps } from "../../apps/web/src/app/App";
 import { BffError } from "../../apps/web/src/shared/api/bff-client";
+import { webSettingsFixture } from "../helpers/web-settings-fixture";
 
 afterEach(cleanup);
 
 const user = {
   objectId: "o1", tenantId: "t1", displayName: "Synthetic Person", userPrincipalName: "synthetic.person@example.invalid",
   groupIds: ["g1", "g2"], hubGroupIds: ["g1"], simulated: true,
+  roles: ["engager" as const], environmentMode: "simulated" as const,
 };
 
+// F-010: the marker follows `environmentMode` (D3). `simulated: false` here means "the web app and backend say live".
 function depsWith(overrides: Partial<AppDeps["bff"]> & { redirect?: "signed_in" | "cancelled" | "none"; simulated?: boolean }): AppDeps {
+  const live = overrides.simulated === false;
   return {
-    settings: {
-      authority: "https://127.0.0.1:3101/runs/default/evo-sim/v2.0", clientId: "c", backendScope: "api://b/access_as_user",
-      simulated: overrides.simulated ?? true, slowNoticeSeconds: 3, timeLimitSeconds: 8, sessionTimeoutMinutes: 30,
-    },
+    settings: webSettingsFixture("simulated", { environmentMode: live ? "live" : "simulated" }),
     client: {
       completeRedirect: async () => overrides.redirect ?? "signed_in",
       startSignIn: vi.fn(async () => {}),
@@ -25,7 +26,7 @@ function depsWith(overrides: Partial<AppDeps["bff"]> & { redirect?: "signed_in" 
       clearCache: vi.fn(),
       getToken: async () => "t",
     },
-    bff: { getSignedInUser: overrides.getSignedInUser ?? (async () => user) },
+    bff: { getSignedInUser: overrides.getSignedInUser ?? (async () => (live ? { ...user, simulated: false, environmentMode: "live" as const } : user)) },
   };
 }
 

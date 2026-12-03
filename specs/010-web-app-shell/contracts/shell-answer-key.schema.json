@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "shell-answer-key.schema.json",
+  "title": "SRIH shell answer key (F-010)",
+  "description": "What the web app shell should show for each seeded account (FR-025, SYN-KEY-04, SYN-KEY-06). Produced only by npm run generate from the identity seed, the FS §2.2 persona-to-role rows and the fixture profile's navigation setting; never written by hand; canonical JSON, so the same inputs give byte-identical output (SC-008). Test material only: never loaded into the hub (FR-027, NFR-SEC-D07). Field meanings: data-model.md section 5.1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packId", "packVersion", "seedName", "profileId", "navigationSettingSha256", "entries"],
+  "properties": {
+    "packId": {"type": "string", "pattern": "^[a-z0-9-]{3,64}$"},
+    "packVersion": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "seedName": {"type": "string", "const": "sys-001"},
+    "profileId": {"type": "string", "pattern": "^[a-z0-9-]{3,64}$"},
+    "navigationSettingSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {"$ref": "#/$defs/entry"}
+    }
+  },
+  "$defs": {
+    "hubRoleId": {
+      "type": "string",
+      "enum": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive", "hub_administrator", "compliance_reviewer", "support_admin"]
+    },
+    "hubRoleLabel": {
+      "type": "string",
+      "description": "The FS 2.2 name the shell shows for a role identifier",
+      "enum": ["SRIH Engager", "SRIH Relationship Owner", "SRIH S&E Lead", "SRIH Approver", "SRIH Data Steward", "SRIH Executive", "SRIH Hub Administrator", "SRIH Compliance Reviewer", "SRIH Support Admin (UST)"]
+    },
+    "navigationItemKey": {
+      "type": "string",
+      "enum": ["home", "capture-inbox", "my-commitments", "stakeholders", "organisations", "priority-map", "interactions", "issues", "positions", "risks", "accountability", "dashboards", "briefings", "data-quality", "admin"]
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "accountKind", "expectedOutcome", "displayName", "roleIds", "roleLabels", "navigationItems", "seededBackends", "tests"],
+      "properties": {
+        "itemId": {"type": "string", "pattern": "^DIR-USER-[0-9]{3}$"},
+        "accountKind": {"type": "string", "enum": ["hub_user_active", "no_hub_group", "disabled_leaver", "gov_sim_mailbox"]},
+        "expectedOutcome": {"type": "string", "enum": ["shell_shown", "not_allowed", "not_signed_in"]},
+        "displayName": {"type": ["string", "null"], "maxLength": 128},
+        "roleIds": {"type": "array", "maxItems": 9, "uniqueItems": true, "items": {"$ref": "#/$defs/hubRoleId"}},
+        "roleLabels": {"type": "array", "maxItems": 9, "uniqueItems": true, "description": "Same order and length as roleIds", "items": {"$ref": "#/$defs/hubRoleLabel"}},
+        "navigationItems": {"type": "array", "maxItems": 15, "uniqueItems": true, "items": {"$ref": "#/$defs/navigationItemKey"}},
+        "seededBackends": {"type": "array", "const": ["SYS-001"]},
+        "tests": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["testId", "expectedResult"],
+            "properties": {
+              "testId": {"type": "string", "pattern": "^[A-Z0-9-]{3,80}$"},
+              "expectedResult": {"type": "string", "minLength": 1, "maxLength": 300}
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"expectedOutcome": {"const": "shell_shown"}}},
+          "then": {"properties": {"displayName": {"type": "string", "minLength": 1}, "roleIds": {"minItems": 1}, "roleLabels": {"minItems": 1}, "navigationItems": {"minItems": 1}}},
+          "else": {"properties": {"displayName": {"type": "null"}, "roleIds": {"maxItems": 0}, "roleLabels": {"maxItems": 0}, "navigationItems": {"maxItems": 0}}}
+        }
+      ]
+    }
+  }
+}

@@ -12,6 +12,8 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **Proposal (F-005, plan-gate review):** F-005 adds the hub's first real integration: the canonical record model (`packages/canonical-model/`), the record store connector CON-08 to Dataverse (SYS-006) acting as the signed-in user, the records mock that copies the Dataverse Web API, a backend-for-frontend records gateway, and the records seed. It creates no cloud resource and provisions no Dataverse environment; where the real Dataverse solution is built is decision DEC-F005-02 in `specs/005-record-store-connector-and/plan.md`.
 
+**Proposal (F-010, plan stage):** F-010 adds the web app shell (the frame every screen sits in) in place of F-004's signed-in page, `GET /api/me` 1.1.0 with the caller's hub role names and environment mode, environment profile 1.1.0 (shell settings and the group-to-role mapping), and the shared design-token package `packages/design-tokens/`. It adds no service, connector, mock, store, region or direct call. See "F-010 web app shell" below.
+
 ## 2. Repository layout
 
 **Proposal:** The repository uses the following work areas:
@@ -25,6 +27,7 @@ mocks/
 contracts/
 infra/
 data/
+packages/        # shared code: canonical-model (F-005), design-tokens (F-010, proposal)
 tests/
 ```
 
@@ -679,6 +682,144 @@ Directory step -> Directory step: name list missing or invalid -> stop, plain me
 Directory checks --> Directory step: a check fails -> stop, no partial seed; fix generator or config and run again (no hand edits)
 Identity mock -> Seed: packVersion differs from the current pack -> refuse; mock not ready
 ```
+
+## F-010 web app shell (proposal for G3)
+
+**Source:** F-010 spec (G2-approved, `f8d8e959c8ae`) and plan (proposed for G3). Design detail:
+`specs/010-web-app-shell/plan.md`, ADR-F010-01 to ADR-F010-04, CR-F010-01.
+
+**What changes in the system view.** The web app gains the shell (Header with status strip and the
+SIMULATED DATA marker, left navigation, page area, footer) in place of F-004's signed-in page. The backend's
+`GET /api/me` moves to 1.1.0: it returns the caller's FS §2.2 role names (from the new profile setting
+`identity.hubGroupRoles`) and its environment mode, and refuses an account whose hub groups grant no role
+(`403 not_allowed`, logged reason `no_hub_role`). The environment profile moves to 1.1.0 (`shell` section).
+A new shared module `packages/design-tokens/` feeds the web build. No new service, connector, mock, store,
+region or direct call.
+
+**F-010 containers (simulated mode)**
+
+```text
+                    TB8 Teams tab address (?host=teams&theme=..&page=..), checked against fixed lists
+                                   |
++--------------------------------- v -------------+   TB1 sign-in (F-004, unchanged)   +------------------+
+| Web app shell (apps/web)                         | ---------------------------------> | Identity mock /  |
+| Header: logo, app name, status strip (marker),   |                                    | Entra ID SYS-001 |
+|         user menu (name, role names, Sign out)   |                                    +------------------+
+| Navigation (15 items, filtered by roles)         |                                             ^
+| Page area: h1, role filter place, page           |   TB2 GET /api/me 1.1.0 (sign-in, window     |
+| Footer: help, support, privacy notice, version,  |       focus <= 1 a minute; no page move)   | TB3 keys
+|         Acknowledgement of Country               | --------------------------+                 |  (F-004)
+| Marks: localStorage srih.privacyNoticeSeen=yes;  |                           v                 |
+|        sessionStorage collapse choice, Teams     |               +--------------------------+  |
++--------------------^-----------------------------+               | Backend-for-frontend     | -+
+                     | build: tokens, mode (raw), shell settings    | steps 1-8 (F-004),       |
+                     |                                              | step 9 no_hub_role (new) |
+   +-----------------+------------+     TB7 profile 1.1.0          | reads hubGroupRoles      |
+   | packages/design-tokens       |  ----------------------------> +--------------------------+
+   | (FS 9.2 names, 3 sets,       |  (mode, shell -> web build;
+   |  pairs, contrast report)     |   hubGroupRoles -> backend only)
+   +------------------------------+
+
+Test only: pack generator -> data/synthetic/answer-key/shell-answer-key.json (never loaded into the hub)
+```
+
+**New trust boundaries:** TB7 environment profile → web build and backend start (a person places profiles;
+the build copies only an allow-list, never a group id); TB8 Teams tab address → web app (values checked
+against fixed lists, never used as a path or address). TB2 changes (new fields and refusal). Threats:
+`specs/010-web-app-shell/threat-model.md`.
+
+**F-010 text sequence: shell opening (happy path)**
+
+```text
+User -> Web app: open https://<web>/stakeholders
+Web app --> User: sign-in page with the status strip ("SIMULATED DATA" unless web mode is exactly live)
+(F-004 sign-in sequence)
+Web app -> Backend: GET /api/me, Bearer token, X-Request-Id
+Backend -> Backend: F-004 steps 1-8; step 9 roles = rolesHeldBy(hub groups, hubGroupRoles) -> at least one
+Backend --> Web app: 200 SignedInUser 1.1.0 (displayName, roles, environmentMode, F-004 fields)
+Web app -> Web app: view = displayName + roles only; allowed items = navigation rows sharing a role
+Web app -> Web app: decideRoute("/stakeholders") -> not_ready_yet (allowed, not built)
+Web app -> Web app: marker shown unless web mode and environmentMode are both "live"
+Web app --> User: shell; title "Stakeholders"; "This part of the hub is not ready yet. Go to Home."
+Web app -> Web app (first sign-in on this browser): privacy notice dialog; "I understand" -> localStorage mark "yes"
+```
+
+**F-010 text sequence: shell opening failure paths**
+
+```text
+Account in a hub group that grants no role (board reader):
+Backend -> Backend: step 9 -> no roles; log request.refused reason no_hub_role
+Backend --> Web app: 403 not_allowed (same body as every not_allowed)
+Web app --> User: F-004 "not allowed" message with the status strip; no shell
+
+Backend does not answer, or 503:
+Web app -> Backend: GET /api/me
+Backend --> Web app: no reply / 503
+Web app --> User: "The hub is not available right now. Nothing you saved has been lost. Try again in a few minutes." + Try again
+                  (whole shell replaced: no name, role or navigation; nothing saved or queued)
+
+Session time-out or 401: F-004 behaviour (sign-in page or time-out message); shell not shown
+```
+
+**F-010 text sequence: page move, refusal, not found and fault**
+
+```text
+User -> Web app: select "Admin" (role hub_administrator, label SRIH Hub Administrator) / type /admin (role engager) / type /nothing
+Web app -> Web app: no backend call on a page move (/api/me is called at sign-in, on window focus when the last
+                    answer is 60 s old or more, and after a 401/403 on a later call)
+Web app -> Web app: history.pushState; decideRoute(path, roles) (pure, no backend call)
+Web app --> User: Admin -> not_ready_yet | /admin as Engager -> refused:
+                  "You can't open this page with your current access. It needs the role SRIH Hub Administrator.
+                   Ask your hub administrator." + Go to Home (same text for /admin/<anything>)
+                | /nothing -> "We can't find that page. Check the address or go to Home."
+Web app -> Web app: tab title "<page> - <app name>"; focus to h1
+
+Failure paths:
+Web app -> Backend: GET /api/me on window focus (last answer >= 60 s old)
+Backend --> Web app: no reply / 503 -> whole shell replaced by the "not available" message; Try again repeats the call
+                     (after Retry-After if 429); a page move alone makes no call
+Another site frames the shell -> browser refuses: CSP frame-ancestors lists only Microsoft Teams hosts (hosting
+                     profile, F-011; local preview header until then; threat T-19)
+Page content throws -> PageErrorBoundary: page area only shows "Something went wrong on this page. Try again,
+                       or go to Home."; Header, navigation, footer and marker stay usable
+```
+
+**F-010 text sequence: Teams tab entry**
+
+```text
+Teams (F-018 manifest) -> Web app: GET /?host=teams&theme=dark&page=risks
+Web app -> Web app: host in {teams}; theme in {default, dark, contrast}; page is a catalogue item key -> keep in sessionStorage
+(F-004 sign-in; Teams SSO is F-018's)
+Web app --> User: slim bar (status strip + user menu), no logo/app-name Header; dark token set; Risks page if allowed
+
+Failure path:
+Unknown host/theme value or page=https://x or page=../admin -> ignored; default theme; Home
+Page not allowed for the roles -> refused page (same route decision as any address)
+```
+
+**F-010 text sequence: shell answer-key generation**
+
+```text
+Maintainer -> Generator: npm run generate
+Generator -> Directory step: config/directory.json (fsRoleRow; regulatory-manager -> relationship-owner)
+Directory step -> Labels: FS 2.2 role cells by row (no role text typed into configuration)
+Directory step -> Checks: F-004 checks + shell-coverage (one single-role account per role, a multi-role
+                          account, no-hub-group, board-reader, disabled leaver)
+Generator -> Shell step: seed users + memberships + persona roles + navigation rows of the profile in config/shell.json
+Shell step -> Shell step: profile hubGroupRoles agrees with persona roles for every seeded group
+Shell step --> Generator: answer-key/shell-answer-key.json (canonical JSON); pack 2.3.0; GEN-004 review pending
+Reviewer -> governance/approvals/: review record for GEN-004 (a person)
+
+Failure path:
+Checks -> stop: a needed account missing, or the profile mapping disagrees -> no partial output; fix config, run again
+Seed loader -> refuse GEN-004 seed until its review record exists and matches (F-004 seed review check)
+```
+
+**Processing locations added by F-010:** none. The web app's static files are hosted by F-011 in an
+Australian region; the shell runs in the user's browser; the token package is build-time only.
+
+**Rollback:** revert the merge; `/api/me` 1.0.0, profile 1.0.0, `SignedInHome` and pack 2.2.0 (GEN-003, whose
+review record still matches) return.
 
 ## F-048 Local pack, name screening and reconciliation (proposal for G3)
 

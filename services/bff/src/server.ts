@@ -67,7 +67,7 @@ export function createBackendServer(options: BackendOptions): Server {
     if (outcome.kind === "refused") return refuse(response, outcome.status === 401 ? "not_signed_in" : "not_allowed", outcome.reason, requestId);
 
     authLog.write({ eventType: "sign_in.succeeded", outcome: "succeeded", requestId, objectId: outcome.claims.oid, mode: profile.mode });
-    sendSignedInUser(response, buildSignedInUser(outcome.claims, profile), requestId);
+    sendSignedInUser(response, buildSignedInUser(outcome.claims, outcome.roles, profile), requestId);
   }
 
   async function route(request: IncomingMessage, response: ServerResponse): Promise<void> {

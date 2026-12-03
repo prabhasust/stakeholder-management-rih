@@ -1,0 +1,12 @@
+gate: G4
+feature: 010-web-app-shell
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/010-web-app-shell/tasks.md
+    sha256: "749a4ee4df08ff09f5e56f26034e6b91dda0799ed77e764af7ed16971ebf8f59"
+notes: "Approved (product owner, also tech lead under WVR-001). Tasks feedback 1 is fixed; the pass-2 review has no blocking finding. Traceability passed (Observed by the reviewer).\n\nCarry into implement (record in implementation-notes.md; tasks.md stays ticks only):\n1. Notice in end-to-end tests: the end-to-end global setup (tests/e2e/global-setup.ts or the T042 seed) sets srih.privacyNoticeSeen=yes for every fresh browser context. Only the T083 to T085 notice tests unset it. Do this before T085 so earlier green tests stay green.\n2. X1: F-008 is being approved and merged now. The coordinator merges the base branch into sdd/F-010 once F-008 is merged, so the seed is F-008's (pack 2.3.0). If F-008 is not on the base branch when T037 starts, stop at T037 as written."
