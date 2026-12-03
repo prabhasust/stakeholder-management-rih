@@ -39,12 +39,13 @@ const RULES: MockRule[] = [
   { ruleId: "RS-11", summary: "A change carrying an out-of-date version is refused with 412; the earlier change stays." },
   { ruleId: "RS-12", summary: "Archive sets the record to archived; default lists leave it out and search never returns it. An archived record is not restored." },
   { ruleId: "RS-13", summary: "A change to the scope or sensitivity of an existing record is refused from any writer; the record and its children keep their values." },
+  { ruleId: "RS-14", summary: "On F-008's four security tables a change is refused with 403 unless the privilege allows it: the audit tables take create and read only, the outbox changes its four delivery columns, the cursor table changes cursor and updatedAt, and nothing is deleted." },
 ];
 
 // Copied from mock-specification.md section 6, so a reader of the running mock sees the same list.
 const LEFT_OUT: string[] = [
   "Full OData: $expand, $apply, $orderby, batch and functions other than contains and any().",
-  "Real security-role privileges per table and action (the role and action model is F-006).",
+  "Real security-role privileges per table and action (the role and action model is F-006); only F-008's four tables carry a fixed privilege copy (RS-14).",
   "Business-unit hierarchy and record sharing.",
   "Real search ranking and fuzzy matching; results come in the order records were saved.",
   "The plug-in pipeline and the real placement of the record rules; the rules run in mock code only.",

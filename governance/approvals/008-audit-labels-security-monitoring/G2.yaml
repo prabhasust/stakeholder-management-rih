@@ -1,0 +1,12 @@
+gate: G2
+feature: 008-audit-labels-security-monitoring
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/008-audit-labels-security-monitoring/spec.md
+    sha256: "99176c4147c3dbe214906de3757d474dba58a28caeda84e5006b8e956f928e25"
+notes: "Updated during implementation; re-approved at the code gate."

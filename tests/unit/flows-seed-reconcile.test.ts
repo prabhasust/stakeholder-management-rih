@@ -56,7 +56,8 @@ describe("seed reconciliation with the pack", () => {
       const seed = readSeed(name);
       const routed = itemsForTarget(seed.targetSysId, pack.items);
       expect(seed.records, name).toHaveLength(routed.length + FIXTURES_PER_SEED);
-      expect(seed.records.some((record) => record.kind === "flow-run" || record.accessPlant !== undefined), name).toBe(false);
+      // The audit and labels seed (SYS-010) marks its own records with a kind and an access mark (F-008); a flow run is never among them.
+      expect(seed.records.some((record) => record.kind === "flow-run" || (name !== "sys-010.json" && record.accessPlant !== undefined)), name).toBe(false);
       expect(routed.some((item) => item.kind === "flow-run"), name).toBe(false);
     }
   });

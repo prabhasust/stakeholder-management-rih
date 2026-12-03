@@ -1,0 +1,24 @@
+{
+  "$id": "srih:canonical/elevation-step",
+  "title": "ElevationStep",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_elevationstep",
+  "x-scope-rule": "security",
+  "x-includes": ["common"],
+  "x-required-on-create": ["stepId", "requestId", "step", "at", "actorId"],
+  "properties": {
+    "stepId": { "type": "string", "format": "uuid", "x-data-class": "security" },
+    "requestId": { "type": "string", "format": "uuid", "x-data-class": "security" },
+    "step": {
+      "type": "string",
+      "enum": ["requested", "refused_at_submission", "approved", "refused", "approval_refused_by_hub", "lapsed", "started", "ended", "ended_early", "removal_failed", "tool_accepted"],
+      "x-data-class": "security"
+    },
+    "at": { "type": "string", "format": "date-time", "x-data-class": "security" },
+    "actorId": { "type": "string", "maxLength": 128, "x-data-class": "security" },
+    "detailCode": { "type": "string", "maxLength": 64, "x-data-class": "security" },
+    "toolRequestId": { "type": "string", "maxLength": 64, "x-data-class": "security" },
+    "toolDecidedAt": { "type": "string", "format": "date-time", "x-data-class": "security" }
+  }
+}

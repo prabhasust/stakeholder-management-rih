@@ -1,0 +1,38 @@
+gate: G3
+feature: 008-audit-labels-security-monitoring
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/008-audit-labels-security-monitoring/cost-model.md
+    sha256: "b9d17fc5d749977150a7031e6dd081b942c42d71924518f7ebbb1a02c0720e54"
+  - path: specs/008-audit-labels-security-monitoring/data-model.md
+    sha256: "e032ed4c58132a53b1b9cb0bf2d3cd7ed352ade41188543df4dfc890a73a4b50"
+  - path: specs/008-audit-labels-security-monitoring/plan.md
+    sha256: "1e013d676179c3b012a0f4ad02255311d932362d765d327ce4b1caac572d6327"
+  - path: specs/008-audit-labels-security-monitoring/quickstart.md
+    sha256: "35787acb1c3d2e57b391d08e84b97642f50ee37c4decab4c555e67df557f183a"
+  - path: specs/008-audit-labels-security-monitoring/research.md
+    sha256: "3d284ea26cc8bce20278434b13eb21cbea1e020975575063ce291611c7317129"
+  - path: specs/008-audit-labels-security-monitoring/threat-model-results.md
+    sha256: "c50b89c2ab92262a4ccf2e2c861e128d3b7fc119513adfae87658330cb5d784b"
+  - path: specs/008-audit-labels-security-monitoring/threat-model.md
+    sha256: "762616e87b448a866990918a3edafe9a8b7b7eec8be93f30ccd6bd690b6df0e4"
+  - path: specs/008-audit-labels-security-monitoring/contracts/audit-labels-mock.openapi.yaml
+    sha256: "6be0cbb9cad4856626786da2df7c853007efd93f0f6a9205550d7326ae5de871"
+  - path: specs/008-audit-labels-security-monitoring/contracts/audit-labels-seed.schema.json
+    sha256: "6f9e68e0f170d6657f5a22b07f47d2e17b348b0dd4c7df843623f80c47811287"
+  - path: specs/008-audit-labels-security-monitoring/contracts/elevation-api.openapi.yaml
+    sha256: "4869ac9db63e31efe30a103567cf6b5573fecac8f0acc5b135ef368302bc5b94"
+  - path: specs/008-audit-labels-security-monitoring/contracts/pack-additions.schema.json
+    sha256: "27d6bcb7416d643fec9953e4d42e3051a49e109d3bf41c5468c7df61ec5de151"
+  - path: specs/008-audit-labels-security-monitoring/contracts/privileged-access-mock.openapi.yaml
+    sha256: "65ed9dd5bd231de79c6519114835d1e2ea1a5bb94ea2ae4c7803060ae19d7621"
+  - path: specs/008-audit-labels-security-monitoring/contracts/security-monitoring-mock.openapi.yaml
+    sha256: "480b71efde72d3a55397d866c97cd82eb0bb18b37510b7f43d6c079be1d831c5"
+  - path: specs/008-audit-labels-security-monitoring/contracts/seedless-mock-runs.openapi.yaml
+    sha256: "e1b4ab2db2ead78c9b7a7f4b93c68002d5691c80b4ab83dae95fc18b344c0163"
+notes: "Updated during implementation; re-approved at the code gate."

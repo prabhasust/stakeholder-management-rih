@@ -1,0 +1,20 @@
+{
+  "$id": "srih:canonical/elevation-request",
+  "title": "ElevationRequest",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_elevationrequest",
+  "x-scope-rule": "security",
+  "x-includes": ["common"],
+  "x-required-on-create": ["requestId", "requesterId", "role", "reason", "requestedMinutes", "submittedAt"],
+  "properties": {
+    "requestId": { "type": "string", "format": "uuid", "x-data-class": "security" },
+    "requesterId": { "type": "string", "maxLength": 128, "x-data-class": "security" },
+    "role": { "type": "string", "maxLength": 100, "x-data-class": "security" },
+    "scopesOpened": { "type": "string", "maxLength": 2000, "x-data-class": "security" },
+    "levelsOpened": { "type": "string", "maxLength": 200, "x-data-class": "security" },
+    "reason": { "type": "string", "maxLength": 500, "x-data-class": "security" },
+    "requestedMinutes": { "type": "integer", "minimum": 1, "maximum": 100000, "x-data-class": "security" },
+    "submittedAt": { "type": "string", "format": "date-time", "x-data-class": "security" }
+  }
+}

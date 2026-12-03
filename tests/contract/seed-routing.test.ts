@@ -10,6 +10,8 @@ const seedSchema = JSON.parse(readFileSync("specs/003-synthetic-data-pack-and/co
 const flowsSeedSchema = loadContractFile("specs/012-background-service-and-scheduled/contracts/flows-seed.schema.json");
 // The identity seed (SYS-001) adds the identity fields of the directory records, so its contract extends F-003's (F-004).
 const identitySeedSchema = loadContractFile("specs/004-sign-in-with-entra/contracts/identity-seed.schema.json");
+// The audit and labels seed (SYS-010) adds the audit-event and label fields to each record, so its contract extends F-003's (F-008).
+const auditLabelsSeedSchema = JSON.parse(readFileSync("specs/008-audit-labels-security-monitoring/contracts/audit-labels-seed.schema.json", "utf8")) as Record<string, unknown>;
 const { pack, plants, seeds } = builtLocalPack();
 const isFixture = (record: { mockSeedForm: Record<string, unknown> }) => typeof record.mockSeedForm.faultFixtureId === "string";
 
@@ -20,14 +22,16 @@ describe("SYN-SEED-01 24 seeds from the catalogue", () => {
     expect(seeds.map((seed) => seed.targetSysId)).not.toContain("SYS-012");
   });
 
-  it("passes its seed contract (the unchanged F-003 one; for SYS-007 and SYS-001, the contracts that extend it) and names the pack and its version", () => {
+  it("passes its seed contract (the unchanged F-003 one; for SYS-007, SYS-001 and SYS-010, the contracts that extend it) and names the pack and its version", () => {
     for (const seed of seeds) {
       const written = JSON.parse(JSON.stringify(seed)) as unknown;
       const errors = seed.targetSysId === "SYS-007"
         ? validateAgainstSchema(flowsSeedSchema, written, flowsSeedSchema)
         : seed.targetSysId === "SYS-001"
           ? validateAgainstSchema(identitySeedSchema, written, identitySeedSchema)
-          : checkStructure(seedSchema, written);
+          : seed.targetSysId === "SYS-010"
+            ? checkStructure(auditLabelsSeedSchema, written)
+            : checkStructure(seedSchema, written);
       expect(errors, seed.seedName).toEqual([]);
       expect(seed).toMatchObject({ packId: pack.packId, packVersion: pack.packVersion });
     }

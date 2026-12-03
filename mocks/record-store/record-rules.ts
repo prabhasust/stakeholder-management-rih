@@ -130,6 +130,8 @@ function stricterOf(first: string, second: string): string {
 function expectedAccess(context: OperationContext, entitySet: string, body: ColumnValues, ruleId: string): { scope: string; sensitivity: string } | Reply | undefined {
   const rule = scopeRuleOf(entitySet);
   if (rule === "reference") return { scope: "hub-wide", sensitivity: "general" };
+  // F-008's four tables: only a user cleared to restricted reads them (CR-F008-03; the compliance reviewer reads).
+  if (rule === "security") return { scope: "hub-wide", sensitivity: "restricted" };
   if (rule === "link-stricter") {
     const parents = ["srih_person@odata.bind", "srih_artefact@odata.bind"].map((column) => ({ column, target: targetOf(body[column]) }));
     if (parents.some((parent) => !parent.target)) return undefined;

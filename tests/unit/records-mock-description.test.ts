@@ -8,7 +8,8 @@ describe("T-MCK-02 the mock states what it is", () => {
   it("states its own version and the version of the real interface it copies", () => {
     expect(description.mockVersion).toBe("1.0.0");
     expect(description.copies).toContain("Dataverse Web API v9.2");
-    expect(description.contractVersion).toBe("1.0.0");
+    // 1.1.0: F-008 added four entity sets, which is additive (feedback pr-1, item 5).
+    expect(description.contractVersion).toBe("1.1.0");
   });
 
   it("lists the rules it applies, each with an identifier", () => {
