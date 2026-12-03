@@ -88,7 +88,7 @@ export function createSecurityEventInputs(staff: readonly StaffAccount[], fixedS
     { event: exportOf(10), expectedAlerts: [] },
     { event: denial(0), expectedAlerts: [] },
     { event: makeEvent({ type: "permission.change", user: hubAdmin, recordItemId: generalItem, detail: "action=permission_change" }), expectedAlerts: [] },
-    { event: makeEvent({ type: "admin.action", user: hubAdmin, detail: "adminRole=hub_admin" }), expectedAlerts: [] },
+    { event: makeEvent({ type: "admin.action", user: hubAdmin, detail: "adminRole=hub_administrator" }), expectedAlerts: [] },
     { event: elevation("requested"), expectedAlerts: [] },
     { event: aiQuery("passed"), expectedAlerts: [] },
     { event: flowFailure(), expectedAlerts: ["flow_failure"] },
@@ -115,7 +115,7 @@ export function createSecurityEventInputs(staff: readonly StaffAccount[], fixedS
     { userStory: "US2-12", events: [restrictedRead(engager, "action=read")], expectedAlerts: [] },
     {
       userStory: "US2-12",
-      events: [makeEvent({ type: "record.read", user: hubAdmin, recordItemId: generalItem, detail: "adminRole=hub_admin" })],
+      events: [makeEvent({ type: "record.read", user: hubAdmin, recordItemId: generalItem, detail: "adminRole=hub_administrator" })],
       expectedAlerts: [],
     },
     { userStory: "US2-12", events: [aiQuery("passed")], expectedAlerts: [] },

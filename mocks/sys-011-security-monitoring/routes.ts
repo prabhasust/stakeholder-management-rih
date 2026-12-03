@@ -225,8 +225,16 @@ function readListQuery(call: Call, runs: MockRunManager, path: string, allowed: 
   return query;
 }
 
+/** A list route is refused with 503 while the mock is down, as the contract declares for both (feedback pr-1, item 7). */
+function refusedBecauseDown(call: Call, runs: MockRunManager): boolean {
+  if (getFaultBehavior(call.run.faultMode).status !== "unavailable") return false;
+  sendProblem(call.response, 503, "unavailable", "The monitoring mock is down");
+  logCall(call, runs, call.run.faultMode);
+  return true;
+}
+
 function listEvents(call: Call, runs: MockRunManager): void {
-  if (refusedBecauseThrottled(call, runs)) return;
+  if (refusedBecauseDown(call, runs) || refusedBecauseThrottled(call, runs)) return;
   const query = readListQuery(call, runs, "/siem/events", LIST_EVENTS_QUERY);
   if (!query) return;
 
@@ -248,7 +256,7 @@ function listEvents(call: Call, runs: MockRunManager): void {
 }
 
 function listAlerts(call: Call, runs: MockRunManager): void {
-  if (refusedBecauseThrottled(call, runs)) return;
+  if (refusedBecauseDown(call, runs) || refusedBecauseThrottled(call, runs)) return;
   const query = readListQuery(call, runs, "/siem/alerts", LIST_ALERTS_QUERY);
   if (!query) return;
 

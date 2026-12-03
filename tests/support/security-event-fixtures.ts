@@ -34,7 +34,7 @@ export function oneEventOfEachType(): SecurityEvent[] {
     ["record.export", "rows=10", "allowed"],
     ["access.denied", "door=bff;requestId=req-1", "denied"],
     ["permission.change", "action=permission_change", "allowed"],
-    ["admin.action", "adminRole=hub_admin", "allowed"],
+    ["admin.action", "adminRole=hub_administrator", "allowed"],
     ["privilege.elevated", "step=requested", "allowed"],
     ["ai.query", "permissionTest=passed", "allowed"],
     ["flow.failed", "flowId=flow-1", "failed"],

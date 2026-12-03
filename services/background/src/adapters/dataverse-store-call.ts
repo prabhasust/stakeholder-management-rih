@@ -20,6 +20,17 @@ export class StoreCallFailed extends Error {
 
 const PAGE_SIZE = 100;
 
+/**
+ * Whether a create was accepted: true when it was, false when the store refused it as a conflict, which for these
+ * four tables means a row with the same alternate key is already there (another writer looked first, then wrote).
+ * Any other failure is thrown.
+ */
+export function createdOrAlreadyThere(result: ConnectorResult<unknown>): boolean {
+  if (result.status === "failure" && result.error.category === "conflict") return false;
+  unwrap(result);
+  return true;
+}
+
 /** The value of a successful result, or a thrown `StoreCallFailed`. */
 export function unwrap<T>(result: ConnectorResult<T>): T {
   if (result.status === "failure") throw new StoreCallFailed(result.operation, result.error.category);

@@ -357,6 +357,8 @@ The product owner decided the items marked "Decided" on 2026-12-01 (plan feedbac
 | WVR-001 | Single approver | In force to 2027-03-31 |
 | WVR-002 | Build-time AI writer | Does not cover F-008; nothing here is AI-written (FR-037) |
 
+**Changes after PR feedback 1 (2026-12-03):** (1) the forward job takes a required classifier that reads the referenced record's scope and sensitivity through CON-08 (`services/background/src/adapters/record-audit-classifier.ts`); an unreadable or unknown record is `restricted`, with `action=restricted_record_not_found` or `restricted_record_unreadable` in the detail, never `general` (FR-016, FR-021); (2) the BFF writes `access.denied` for a refused read or end of another caller's request (FR-010); (3) a replayed Idempotency-Key with a different body is 409, and the BFF drops entries older than their window; (4) the admin role identifier is `hub_administrator` (F-006); (5) the four tables carry an alternate key (`infra/dataverse/proposed/srih-security-tables.md`).
+
 **Proposals added by this plan** (owner; gate): P-F008-01 role-only staff accounts (data designer; G3); P-F008-02 the requester may end their own elevation early, and the hub ends it at expiry (security lead; G3); P-F008-03 approver membership as the tool reports it until F-009 reads the directory (security lead; G3); P-F008-04 PAM mock additions beyond SIM 5.3: list, end, group set-up (test lead; G3); P-F008-05 audit seed volumes (data designer; G3); P-F008-06 `detail` grammar (security lead; G3); P-F008-07 scope `hub` for events about no business record (security lead; G3).
 
 ## Simplicity check

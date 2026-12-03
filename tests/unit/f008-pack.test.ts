@@ -29,7 +29,7 @@ describe("TS-PACK-08 staff accounts (FR-037, FR-034, SYN-PRN-01, SYN-PRN-03)", (
     for (const account of staff) {
       expect(account.personId).toMatch(/^STAFF-[A-Z-]+-[0-9]{2}$/);
       expect(account.directoryId).toMatch(/^DIR-[A-Z0-9-]{4,60}$/);
-      expect(account.persona).toMatch(/^(support_admin|approver|compliance_reviewer|hub_admin|engager)$/);
+      expect(account.persona).toMatch(/^(support_admin|approver|compliance_reviewer|hub_administrator|engager)$/);
       expect(account.scope.length).toBeGreaterThan(0);
       expect(account.simulatedMarking).toBe(true);
     }
@@ -42,7 +42,7 @@ describe("TS-PACK-08 staff accounts (FR-037, FR-034, SYN-PRN-01, SYN-PRN-03)", (
     expect(countOf("support_admin")).toBe(2);
     expect(countOf("approver")).toBe(2);
     expect(countOf("compliance_reviewer")).toBe(1);
-    expect(countOf("hub_admin")).toBe(1);
+    expect(countOf("hub_administrator")).toBe(1);
     expect(countOf("engager")).toBe(2);
   });
 

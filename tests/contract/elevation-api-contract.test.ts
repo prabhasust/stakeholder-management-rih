@@ -22,7 +22,10 @@ const authenticator = createTestAuthenticator({
   [NOBODY]: { directoryId: "STAFF-ENGAGER-01", roles: [] },
 });
 
-const CORRELATION = "7b1f3c52-0a64-4c0e-9d8e-3f2b5a6c7d10";
+/** How long a replayed Idempotency-Key is remembered; the test moves the clock past it. */
+const IDEMPOTENCY_WINDOW_SECONDS = 24 * 60 * 60;
+
+const CORRELATION ="7b1f3c52-0a64-4c0e-9d8e-3f2b5a6c7d10";
 const VALID_BODY = { role: LISTED_ROLE, reason: "Fix a failed overnight job", minutes: 60 };
 
 let harness: Harness;
@@ -44,6 +47,7 @@ async function start(rateLimit = { maxCalls: 1000, windowSeconds: 60 }): Promise
     port,
     settings: { ...settingsFixture, elevationRetentionYears: 7 },
     rateLimit,
+    idempotencyWindowSeconds: IDEMPOTENCY_WINDOW_SECONDS,
   });
   server = createServer((request, response) => {
     calls += 1;
@@ -161,6 +165,29 @@ describe("what a submission may carry (US1-3, T-BFF-04)", () => {
     expect((await auditRows()).requests).toEqual([]);
   });
 
+  it("the same Idempotency-Key with a different body is 409 with a problem detail, and records nothing new", async () => {
+    const first = await submit({ key: "the-same-key-0002" });
+    const second = await submit({ key: "the-same-key-0002", body: { ...VALID_BODY, minutes: VALID_BODY.minutes + 1 } });
+
+    expect(second.status).toBe(409);
+    expectContractShape(second);
+    expect(second.body).toMatchObject({ type: "urn:srih:problem:idempotency_key_reused", correlationId: CORRELATION });
+    expect(first.status).toBe(201);
+    expect(await harness.deps.store.listRequests()).toHaveLength(1);
+    // The first answer still stands for the first body.
+    expect((await submit({ key: "the-same-key-0002" })).body.requestId).toBe(first.body.requestId);
+  });
+
+  it("a key is forgotten after its window: the same key with a different body is then a new request", async () => {
+    await submit({ key: "the-same-key-0003" });
+    harness.clock.advanceMinutes(IDEMPOTENCY_WINDOW_SECONDS / 60 + 1);
+
+    const later = await submit({ key: "the-same-key-0003", body: { ...VALID_BODY, minutes: VALID_BODY.minutes + 1 } });
+
+    expect(later.status).toBe(201);
+    expect(await harness.deps.store.listRequests()).toHaveLength(2);
+  });
+
   it("a body that is not JSON is 400", async () => {
     const reply = await submit({ rawBody: "{not json" });
     expect(reply.status).toBe(400);
@@ -223,6 +250,24 @@ describe("reading one request (US1-17)", () => {
     expect({ ...other.body, correlationId: "" }).toEqual({ ...missing.body, correlationId: "" });
   });
 
+  it("reading another caller's request is logged as access.denied with the door and the request id; the reply stays 404 (FR-010)", async () => {
+    const { requestId } = (await submit()).body;
+    const before = (await queuedEvents(harness.outbox)).length;
+
+    const other = await call("GET", `/v1/elevation-requests/${requestId}`, { as: OTHER_SUPPORT });
+    expect(other.status).toBe(404);
+
+    const added = (await queuedEvents(harness.outbox)).slice(before).map((entry) => entry.event);
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatchObject({ type: "access.denied", result: "denied", user: "STAFF-UST-SUPPORT-02", record: { id: requestId }, detail: `door=bff;requestId=${CORRELATION}` });
+  });
+
+  it("reading a request that does not exist logs no refusal: there was nothing to refuse", async () => {
+    const before = (await queuedEvents(harness.outbox)).length;
+    await call("GET", "/v1/elevation-requests/00000000-0000-4000-8000-ffffffffffff", { as: OTHER_SUPPORT });
+    expect(await queuedEvents(harness.outbox)).toHaveLength(before);
+  });
+
   it("a requestId that is not a UUID is 400", async () => {
     const reply = await call("GET", "/v1/elevation-requests/not-a-uuid", { as: SUPPORT });
     expect(reply.status).toBe(400);
@@ -257,6 +302,18 @@ describe("ending early (US1-10)", () => {
     expect((await end(requestId, OTHER_SUPPORT)).status).toBe(404);
     expect((await end("00000000-0000-4000-8000-ffffffffffff")).status).toBe(404);
     expect((await end("nope")).status).toBe(400);
+  });
+
+  it("ending another caller's elevation is logged as access.denied with the door and the request id; the reply stays 404 (FR-010)", async () => {
+    const { requestId } = (await submit()).body;
+    const before = (await queuedEvents(harness.outbox)).length;
+
+    const reply = await call("POST", `/v1/elevation-requests/${requestId}/end`, { as: OTHER_SUPPORT });
+    expect(reply.status).toBe(404);
+
+    const added = (await queuedEvents(harness.outbox)).slice(before).map((entry) => entry.event);
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatchObject({ type: "access.denied", result: "denied", user: "STAFF-UST-SUPPORT-02", record: { id: requestId }, detail: `door=bff;requestId=${CORRELATION}` });
   });
 });
 

@@ -18,7 +18,7 @@ const STAFF_TEMPLATES: readonly StaffTemplate[] = [
   { personId: "STAFF-APPROVER-01", persona: "approver", roleLabel: "Approver 1", scope: "none" },
   { personId: "STAFF-APPROVER-02", persona: "approver", roleLabel: "Approver 2", scope: "none" },
   { personId: "STAFF-COMPLIANCE-01", persona: "compliance_reviewer", roleLabel: "Compliance reviewer 1", scope: "hub" },
-  { personId: "STAFF-HUB-ADMIN-01", persona: "hub_admin", roleLabel: "Hub administrator 1", scope: "hub" },
+  { personId: "STAFF-HUB-ADMIN-01", persona: "hub_administrator", roleLabel: "Hub administrator 1", scope: "hub" },
   { personId: "STAFF-ENGAGER-01", persona: "engager", roleLabel: "Engager 1", scope: "stakeholder:general" },
   { personId: "STAFF-ENGAGER-02", persona: "engager", roleLabel: "Engager 2", scope: "stakeholder:policy" },
 ];

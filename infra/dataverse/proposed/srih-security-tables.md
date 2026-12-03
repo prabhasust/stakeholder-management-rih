@@ -57,6 +57,19 @@ The outcome of a request is never a column. It is worked out from the steps.
 | `cursor` | text, 128, optional | Yes |
 | `updatedAt` | date and time | Yes |
 
+## Alternate keys (required)
+
+Each table gets an **alternate key** on the column that identifies a row apart from the store's own id. This is required, not optional: the adapters look before they write, and two writers can both look before either writes. The alternate key makes the store refuse the second create as a duplicate, and the adapters read that refusal as "already written" (feedback pr-1, item 6). The records mock enforces the same keys (`x-alternate-key` in the F-005 contract, contract version 1.1.0).
+
+| Table | Alternate key |
+|---|---|
+| `srih_elevationrequest` | `requestId` |
+| `srih_elevationstep` | `stepId` |
+| `srih_securityeventoutbox` | `eventKey` |
+| `srih_readcursor` | `feed` |
+
+The test is `tests/integration/dataverse-adapters-concurrent.test.ts`: two concurrent writers leave exactly one row. A person re-runs it against the real tables after applying this file (UAT-014).
+
 ## Security role (proposed): "SRIH security record service"
 
 Held by the hub's service identity only.

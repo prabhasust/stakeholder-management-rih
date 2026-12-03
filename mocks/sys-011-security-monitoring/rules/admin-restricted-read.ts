@@ -3,7 +3,7 @@
 import type { SecurityEvent } from "../../../packages/security-domain/src/ports";
 import { detailValue } from "./event-detail";
 
-const ADMIN_ROLES = ["support_admin", "hub_admin"];
+const ADMIN_ROLES = ["support_admin", "hub_administrator"];
 
 export function isAdminRestrictedRead(event: SecurityEvent): boolean {
   if (event.type !== "record.read" || event.sensitivity !== "restricted") return false;

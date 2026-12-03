@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Record store (Dataverse Web API) - the slice CON-08 uses
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Contract for the part of the Dataverse Web API that the record store connector (CON-08)
     calls and that the records mock (SYS-006 mock) serves. Both read this one file
@@ -1002,6 +1002,7 @@ components:
       allOf: [{$ref: "#/components/schemas/Common"}]
       unevaluatedProperties: false
       x-required-on-create: [srih_requestid, srih_requesterid, srih_role, srih_reason, srih_requestedminutes, srih_submittedat]
+      x-alternate-key: [srih_requestid]
       x-scope-rule: security
       properties:
         srih_elevationrequestid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: id}
@@ -1018,6 +1019,7 @@ components:
       allOf: [{$ref: "#/components/schemas/Common"}]
       unevaluatedProperties: false
       x-required-on-create: [srih_stepid, srih_requestid, srih_step, srih_stepat, srih_actorid]
+      x-alternate-key: [srih_stepid]
       x-scope-rule: security
       properties:
         srih_elevationstepid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: id}
@@ -1034,6 +1036,7 @@ components:
       allOf: [{$ref: "#/components/schemas/Common"}]
       unevaluatedProperties: false
       x-required-on-create: [srih_eventkey, srih_event, srih_status, srih_attempts, srih_nextattemptat]
+      x-alternate-key: [srih_eventkey]
       x-scope-rule: security
       properties:
         srih_securityeventoutboxid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: id}
@@ -1048,6 +1051,7 @@ components:
       allOf: [{$ref: "#/components/schemas/Common"}]
       unevaluatedProperties: false
       x-required-on-create: [srih_feed, srih_updatedat]
+      x-alternate-key: [srih_feed]
       x-scope-rule: security
       properties:
         srih_readcursorid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: id}

@@ -18,9 +18,9 @@ describe("FR-013 US2-7: each event that must raise an alert raises it", () => {
     expect(isPrivilegeElevation(elevationStarted)).toBe(true);
   });
 
-  it("TS-SIEM-05: an administrator reading a restricted record, for support_admin and for hub_admin", () => {
+  it("TS-SIEM-05: an administrator reading a restricted record, for support_admin and for hub_administrator", () => {
     expect(isAdminRestrictedRead(adminReadsRestricted("support_admin"))).toBe(true);
-    expect(isAdminRestrictedRead(adminReadsRestricted("hub_admin"))).toBe(true);
+    expect(isAdminRestrictedRead(adminReadsRestricted("hub_administrator"))).toBe(true);
   });
 
   it("TS-SIEM-06 NFR-AI-05: an AI permission-test failure", () => {
@@ -33,7 +33,7 @@ describe("FR-013 US2-7: each event that must raise an alert raises it", () => {
 
   it("an event raises at most one of these alerts", () => {
     const rules = [isPrivilegeElevation, isAdminRestrictedRead, isAiPermissionTestFailure, isFlowFailure];
-    for (const event of [elevationStarted, adminReadsRestricted("hub_admin"), aiPermissionTestFailed, flowFailed]) {
+    for (const event of [elevationStarted, adminReadsRestricted("hub_administrator"), aiPermissionTestFailed, flowFailed]) {
       expect(rules.filter((rule) => rule(event))).toHaveLength(1);
     }
   });
@@ -50,7 +50,7 @@ describe("TS-SIEM-08 US2-12 NFR-SEC-L03: the four near-miss events raise no aler
   const nearMisses = {
     "an elevation that ended, not started": eventOf({ type: "privilege.elevated", detail: "step=ended" }),
     "a restricted record read by someone who is not an administrator": eventOf({ type: "record.read", sensitivity: "restricted", detail: "action=read" }),
-    "an administrator reading a record that is not restricted": eventOf({ type: "record.read", sensitivity: "general", detail: "adminRole=hub_admin" }),
+    "an administrator reading a record that is not restricted": eventOf({ type: "record.read", sensitivity: "general", detail: "adminRole=hub_administrator" }),
     "an AI permission test that passed": eventOf({ type: "ai.query", detail: "permissionTest=passed" }),
   };
 

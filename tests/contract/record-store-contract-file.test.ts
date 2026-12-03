@@ -18,12 +18,13 @@ describe("T-CTR-01 one contract file for the connector and the mock", () => {
     expect(connectorSide.path).toBe(RECORD_STORE_CONTRACT_PATH);
     expect(mockSide.path).toBe(connectorSide.path);
     expect(mockSide.version).toBe(connectorSide.version);
-    expect(connectorSide.version).toBe("1.0.0");
+    // 1.1.0: F-008's four entity sets are additive (feedback pr-1, item 5).
+    expect(connectorSide.version).toBe("1.1.0");
   });
 
   it("reads the file the plan names, not a copy", () => {
     expect(RECORD_STORE_CONTRACT_PATH).toBe("specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml");
-    expect(readFileSync(RECORD_STORE_CONTRACT_PATH, "utf8")).toContain("version: 1.0.0");
+    expect(readFileSync(RECORD_STORE_CONTRACT_PATH, "utf8")).toContain("version: 1.1.0");
   });
 
   it("lists the contract's paths so a mock route can be compared with them", () => {

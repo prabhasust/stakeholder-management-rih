@@ -9,7 +9,7 @@ const base = {
     { id: "L-SEN", name: "Sensitive", level: "sensitive" },
     { id: "L-RES", name: "Restricted", level: "restricted" },
   ],
-  securityMonitorAddress: "http://127.0.0.1:3000/siem",
+  securityMonitorAddress: "http://127.0.0.1:3000",
   privilegedAccessAddress: "http://127.0.0.1:3000/pam",
   auditLabelsAddress: "http://127.0.0.1:3000/m365",
 };

@@ -85,6 +85,12 @@
 
 - **Decision (Proposal; values are placeholders, marked as such):** `maxElevationMinutes` 240 (PLACEHOLDER, A-02); `supportRoles` two placeholder roles; `approverGroupId` `placeholder-elevation-approvers`; `supportGroupId` `placeholder-ust-support`; `elevationRetentionYears` 7 (D-Q10); `exportAlertThresholdRows` 500 (NFR-SEC-D05); `sensitivityLabelMapping` general, sensitive, restricted to three placeholder label identifiers; `retentionLabels` two placeholders (A-03); `reconcileIntervalSeconds` 30; `securityMonitorAddress`, `privilegedAccessAddress`, `auditLabelsAddress`; per-connector `mode`. They are read from a JSON file named by `SRIH_SECURITY_SETTINGS` and validated at start. The simulation file is proposed under `infra/profiles/proposed/` for a person to place under `environments/` (human-owned). SIM 10.2 says "Nothing else differs", so CR-F008-01 asks for the seven new rows.
 
+## R-17 How a forwarded audit event is labelled, and how long a replayed key is kept (PR feedback 1, items 2 and 8)
+
+- **Decision (reviewer, PR feedback 1):** no forwarded audit event is labelled `hub`/`general` by default. The classifier reads the record's scope and sensitivity on the server through CON-08, by the Microsoft 365 item id (`driveItemId` on the `document` table). A record that cannot be read or found is labelled `restricted`, and the detail code (`action=restricted_record_not_found` or `action=restricted_record_unreadable`) says so. **Alternative rejected:** a `general` default with a later correction, because an event already sent cannot be taken back.
+- **Why `action`:** the detail grammar of data-model.md section 3 has no key for this and a new key would be a grammar change; `action` already names what the hub did. **Proposal**, for the security lead to confirm.
+- **ASSUMPTION (no approved source):** the BFF keeps a reply for a repeated Idempotency-Key for 24 hours (`idempotencyWindowSeconds`, default 86,400). The reviewer asked only for entries "older than their window"; the figure is mine.
+
 ## R-16 Connector limits for CON-13 and CON-14
 
 - **Source:** the client has not named either product (SIM §16 Q6; NFR N5, N24). `validateTargetLimits` in `connectors/shared/types.ts` refuses a connector with no limits.

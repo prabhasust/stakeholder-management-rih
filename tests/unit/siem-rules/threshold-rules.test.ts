@@ -13,7 +13,8 @@ const baseSettings = {
     { id: "label-sensitive", name: "Sensitive", level: "sensitive" },
     { id: "label-restricted", name: "Restricted", level: "restricted" },
   ],
-  securityMonitorAddress: "http://127.0.0.1:3000/v1/mock-runs/run-1/siem",
+  // The base address, with no path: the connector adds /siem/events itself (connectors/security-monitoring/index.ts).
+  securityMonitorAddress: "http://127.0.0.1:3000/v1/mock-runs/run-1",
   privilegedAccessAddress: "http://127.0.0.1:3000/v1/mock-runs/run-2/pam",
   auditLabelsAddress: "http://127.0.0.1:3000/v1/mock-runs/run-3/m365",
 };

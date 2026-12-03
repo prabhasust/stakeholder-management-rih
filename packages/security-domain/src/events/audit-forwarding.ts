@@ -10,20 +10,22 @@ const HUB_SOURCE = "srih-hub";
 /** The table name of an audit event's record: the hub holds no row for a Microsoft 365 object, so this names the kind. ASSUMPTION. */
 const AUDIT_OBJECT_TABLE = "audit_object";
 
-/**
- * Where the audit record sits in the ring-fence and how sensitive its object is. The audit record carries a
- * site address and a label id, and turning them into a scope and a level needs the site and label settings,
- * which the caller holds. Without them an event gets the scope `hub` and the level `general`. ASSUMPTION.
- */
-export interface AuditEventClassifier {
-  scopeOf(record: AuditRecord): string;
-  sensitivityOf(record: AuditRecord): SensitivityLevel;
+/** What an event is labelled with: where the record sits in the ring-fence and how sensitive it is (FR-016, FR-021). */
+export interface AuditEventLabel {
+  scope: string;
+  sensitivity: SensitivityLevel;
+  /** Set when the label is the restricted default because the record could not be read or found. Goes in the detail. */
+  detailCode?: string;
 }
 
-const DEFAULT_CLASSIFIER: AuditEventClassifier = {
-  scopeOf: () => "hub",
-  sensitivityOf: () => "general",
-};
+/**
+ * Says how an audit event is labelled. The caller supplies it because it reads the record the audit event refers to
+ * on the server (CON-08). There is no default: a default would be `general`, and an event with no label must never
+ * be sent as if it were open (feedback pr-1, item 2).
+ */
+export interface AuditEventClassifier {
+  classify(record: AuditRecord): Promise<AuditEventLabel>;
+}
 
 export interface AuditForwarderDependencies {
   audit: AuditLabelsPort;
@@ -31,27 +33,27 @@ export interface AuditForwarderDependencies {
   clock: Clock;
   /** Where the very first read starts. Later reads start where the last read that worked ended. */
   firstWindowStart: Date;
-  classifier?: AuditEventClassifier;
+  classifier: AuditEventClassifier;
 }
 
 /** One audit record as a security event (FR-016): `result` is `allowed`, and the detail says where it came from. */
-function toSecurityEvent(record: AuditRecord, classifier: AuditEventClassifier): SecurityEvent {
+function toSecurityEvent(record: AuditRecord, label: AuditEventLabel): SecurityEvent {
+  const codeSuffix = label.detailCode === undefined ? "" : `;action=${label.detailCode}`;
   return {
     time: record.at,
     source: HUB_SOURCE,
     type: record.eventType,
     user: record.userId,
-    scope: classifier.scopeOf(record),
-    sensitivity: classifier.sensitivityOf(record),
+    scope: label.scope,
+    sensitivity: label.sensitivity,
     record: { table: AUDIT_OBJECT_TABLE, id: record.objectId },
     result: "allowed",
-    detail: `origin=m365_audit;auditId=${record.id}`,
+    detail: `origin=m365_audit;auditId=${record.id}${codeSuffix}`,
   };
 }
 
 export function createAuditForwarder(dependencies: AuditForwarderDependencies) {
-  const { audit, outbox, clock } = dependencies;
-  const classifier = dependencies.classifier ?? DEFAULT_CLASSIFIER;
+  const { audit, outbox, clock, classifier } = dependencies;
   // Kept here: after a restart the read begins at `firstWindowStart` again, which is safe because
   // the key `audit:<id>` makes a repeated record a duplicate in the outbox.
   let windowStart = dependencies.firstWindowStart.toISOString();
@@ -67,7 +69,7 @@ export function createAuditForwarder(dependencies: AuditForwarderDependencies) {
 
       let newlyQueued = 0;
       for (const record of records) {
-        const result = await enqueueSecurityEvent(outbox, clock, `audit:${record.id}`, toSecurityEvent(record, classifier));
+        const result = await enqueueSecurityEvent(outbox, clock, `audit:${record.id}`, toSecurityEvent(record, await classifier.classify(record)));
         if (result === "inserted") newlyQueued += 1;
       }
       windowStart = window.end;

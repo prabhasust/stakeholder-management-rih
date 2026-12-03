@@ -218,9 +218,10 @@ describe.runIf(monitoringTarget !== undefined && securityMonitoringDispatch !== 
       const waiting = await pendingEntries(outbox);
       expect(waiting).toHaveLength(events.length); // none lost, none held, however many attempts failed
       expect(waiting.every((entry) => entry.status === "pending" && entry.attempts >= 1)).toBe(true);
-      expect(await receivedEvents(run)).toEqual([]);
 
+      // The mock refuses a list with 503 while it is down (feedback pr-1, item 7), so look once it is back, before any resend.
       await setFault(server.baseUrl, run, "none");
+      expect(await receivedEvents(run)).toEqual([]);
       for (let minute = 0; minute < 60 && (await pendingEntries(outbox)).length > 0; minute += 1) {
         await sendDue();
         clock.advanceMinutes(1);

@@ -63,10 +63,12 @@ const WORD_OF_EVENT: Record<string, string> = {
 };
 
 /** The hub's way to give an audit record its scope and level: from the site address and the label (FR-016). */
-const classifier: AuditEventClassifier = {
-  scopeOf: (record) => record.siteUrl?.split("/").pop() ?? "hub",
-  sensitivityOf: (record) => levelOfSensitivityLabel(settings, record.sensitivityLabelId ?? "") ?? "general",
-};
+const labelOf = (record: AuditRecord) => ({
+  scope: record.siteUrl?.split("/").pop() ?? "hub",
+  // The seed's labels map to a level; a label the settings do not know is read as restricted, never general.
+  sensitivity: levelOfSensitivityLabel(settings, record.sensitivityLabelId ?? "") ?? ("restricted" as const),
+});
+const classifier: AuditEventClassifier = { classify: async (record) => labelOf(record) };
 
 let server: RunningMockServer;
 beforeAll(async () => {
@@ -91,7 +93,7 @@ function expectedText(row: SeedRecord): string {
   return `Taken once as ${row.operation} on ${row.objectItemId}, scope ${row.scope}, sensitivity ${row.sensitivity}`;
 }
 function describeRead(record: AuditRecord): string {
-  return `Taken once as ${WORD_OF_EVENT[record.eventType]} on ${record.objectId}, scope ${classifier.scopeOf(record)}, sensitivity ${classifier.sensitivityOf(record)}`;
+  return `Taken once as ${WORD_OF_EVENT[record.eventType]} on ${record.objectId}, scope ${labelOf(record).scope}, sensitivity ${labelOf(record).sensitivity}`;
 }
 
 describe("TS-AUD-01 SYN-SEED-02 US3-1: the audit events read match the answer key with no differences", () => {

@@ -8,7 +8,7 @@ import type {
   ElevationStepRecord,
   SensitivityLevel,
 } from "../../../../packages/security-domain/src/ports";
-import { findOne, listAll, unwrap, type DataverseAdapterDependencies } from "./dataverse-store-call";
+import { createdOrAlreadyThere, findOne, listAll, type DataverseAdapterDependencies } from "./dataverse-store-call";
 
 const REQUEST_FIELDS = ["requestId", "requesterId", "role", "scopesOpened", "levelsOpened", "reason", "requestedMinutes", "submittedAt"];
 const STEP_FIELDS = ["stepId", "requestId", "step", "at", "actorId", "detailCode", "toolRequestId", "toolDecidedAt"];
@@ -48,7 +48,8 @@ export function createDataverseElevationRecordStore(deps: DataverseAdapterDepend
     async appendRequest(record) {
       // The caller picks `requestId`; the store picks its own row id, so a repeat is found by looking first.
       if (await findRequestRow(record.requestId)) throw new Error("This request is already stored");
-      unwrap(await deps.port.createRecord(deps.callContext(), "elevation-request", {
+      // The store's alternate key on `requestId` refuses the second of two writers who both looked first.
+      const created = createdOrAlreadyThere(await deps.port.createRecord(deps.callContext(), "elevation-request", {
         requestId: record.requestId,
         requesterId: record.requesterId,
         role: record.role,
@@ -58,6 +59,7 @@ export function createDataverseElevationRecordStore(deps: DataverseAdapterDepend
         requestedMinutes: record.requestedMinutes,
         submittedAt: record.submittedAt,
       }));
+      if (!created) throw new Error("This request is already stored");
     },
 
     async appendStep(record) {
@@ -70,7 +72,7 @@ export function createDataverseElevationRecordStore(deps: DataverseAdapterDepend
       if (record.detailCode !== null) fields.detailCode = record.detailCode;
       if (record.toolRequestId !== undefined) fields.toolRequestId = record.toolRequestId;
       if (record.toolDecidedAt !== undefined) fields.toolDecidedAt = record.toolDecidedAt;
-      unwrap(await deps.port.createRecord(deps.callContext(), "elevation-step", fields));
+      if (!createdOrAlreadyThere(await deps.port.createRecord(deps.callContext(), "elevation-step", fields))) throw new Error("This step is already stored");
     },
 
     async readRequest(requestId) {

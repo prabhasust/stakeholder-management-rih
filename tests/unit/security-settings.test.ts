@@ -20,7 +20,7 @@ const valid = {
     { id: "retention-b", displayName: "retention-placeholder-b" },
   ],
   monthlyLabelCallCap: 250,
-  securityMonitorAddress: "http://127.0.0.1:3000/v1/mock-runs/run-1/siem",
+  securityMonitorAddress: "http://127.0.0.1:3000/v1/mock-runs/run-1",
   privilegedAccessAddress: "http://127.0.0.1:3000/v1/mock-runs/run-2/pam",
   auditLabelsAddress: "http://127.0.0.1:3000/v1/mock-runs/run-3/m365",
 };

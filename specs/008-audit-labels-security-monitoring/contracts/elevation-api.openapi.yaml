@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SRIH Elevation and Access Report API (backend-for-frontend)
-  version: 1.0.0
+  version: 1.1.0
   description: >
     Hub API for UST support elevation (FR-001 to FR-008). Served by services/bff. The caller's
     identity and hub roles come only from the validated token (BE-08, BE-09; token validation is
@@ -61,6 +61,12 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          description: The Idempotency-Key was already used with a different body. Nothing is recorded; the first answer for that key still stands until its window (24 hours) ends.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '413':
           $ref: '#/components/responses/TooLarge'
         '422':

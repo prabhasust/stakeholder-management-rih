@@ -1,3 +1,19 @@
+# Impact of PR feedback 1 (2026-12-03) on other artifacts
+
+Written at the pr gate. Re-approved at the code gate (reviewer's decision).
+
+| Artifact | Effect | State |
+|---|---|---|
+| `plan.md`, `research.md` (R-17), `threat-model.md` (T-C12-07, T-BFF-05, T-BFF-06) | Classifier, refusal audit, 409, role identifier, alternate keys | Edited |
+| `data-model.md`, `spec.md`, `test-strategy.md`, `contracts/pack-additions.schema.json` | `hub_admin` is now `hub_administrator`; `data-model.md` also states how a forwarded audit event is labelled | Edited |
+| `contracts/elevation-api.openapi.yaml` | 1.1.0; 409 declared on `POST /v1/elevation-requests` | Edited |
+| F-005 `contracts/record-store-webapi.openapi.yaml` | 1.1.0; `x-alternate-key` on the four F-008 tables. F-005's tests that pinned 1.0.0 are updated | Edited (F-005's G3 is not reopened) |
+| `infra/dataverse/proposed/srih-security-tables.md`, `handoff.md`, `implementation-notes.md` | Alternate keys required; role decision closed; red-run table | Edited |
+| `tasks.md` | Task text of T043 still says `hub_admin`; tasks.md is ticks only | Not edited; a person updates the word at re-approval |
+| `analysis.md`, `nfr-evidence.md`, `threat-model-results.md`, `release-notes-draft.md`, `uat.md` | Not re-run for the new rows (T-C12-07, T-BFF-05, T-BFF-06 have tests; results are in `implementation-notes.md`) | Not edited |
+| Generated pack (`data/synthetic/generated/`, `inputs/sys-011-events.json`) | Rebuilt with `npm run generate` (persona value) | Regenerated |
+| `AGENTS.md`-listed human-owned files | None touched | n/a |
+
 # Impact of convergence feedback 1 (2026-12-03) on other artifacts
 
 Written at the convergence gate. The spec changed (FR-018, FR-019, FR-036, SC-007, D-PLT, new decisions D-OD3-1 to D-OD3-7), so these follow. Re-approved at the code gate.

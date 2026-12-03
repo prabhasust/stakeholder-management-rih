@@ -30,9 +30,12 @@ export interface ElevationRouteDependencies extends ElevationDependencies {
   settings: SubmitSettings & { elevationRetentionYears: number };
   /** Per caller. Defaults to 60 calls a minute. */
   rateLimit?: RateLimit;
+  /** How long a reply is kept for a repeated Idempotency-Key. Defaults to 24 hours (ASSUMPTION: no approved source sets it). */
+  idempotencyWindowSeconds?: number;
 }
 
 const DEFAULT_RATE_LIMIT: RateLimit = { maxCalls: 60, windowSeconds: 60 };
+const DEFAULT_IDEMPOTENCY_WINDOW_SECONDS = 24 * 60 * 60;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9-]{8,128}$/;
 const BODY_FIELDS = ["role", "reason", "minutes"];
@@ -69,6 +72,9 @@ interface Call {
 interface StoredReply {
   status: number;
   body: unknown;
+  /** The body the key was first used with, so a different body under the same key can be refused. */
+  requestBody: string;
+  storedAt: number;
 }
 
 export function createElevationRoutes(
@@ -77,6 +83,18 @@ export function createElevationRoutes(
   const limit = deps.rateLimit ?? DEFAULT_RATE_LIMIT;
   const windows = new Map<string, { startedAt: number; calls: number }>();
   const replies = new Map<string, StoredReply>();
+  const idempotencyWindowMilliseconds = (deps.idempotencyWindowSeconds ?? DEFAULT_IDEMPOTENCY_WINDOW_SECONDS) * 1000;
+
+  /** Drops what is older than its window, so the two maps hold only what can still matter and do not grow for ever. */
+  function dropExpired(): void {
+    const now = deps.clock.now().getTime();
+    for (const [directoryId, window] of windows) {
+      if (now - window.startedAt >= limit.windowSeconds * 1000) windows.delete(directoryId);
+    }
+    for (const [replayKey, reply] of replies) {
+      if (now - reply.storedAt >= idempotencyWindowMilliseconds) replies.delete(replayKey);
+    }
+  }
 
   function send(response: ServerResponse, status: number, body: unknown, contentType = "application/json", headers: Record<string, string> = {}): void {
     response.statusCode = status;
@@ -160,7 +178,12 @@ export function createElevationRoutes(
     }
 
     const replayKey = `${call.caller.directoryId}:${key}`;
+    // The body as the three declared fields in a fixed order, so the same request written in another key order is the same.
+    const requestBody = JSON.stringify(BODY_FIELDS.map((name) => (fields as Record<string, unknown>)[name]));
     const earlier = replies.get(replayKey);
+    if (earlier && earlier.requestBody !== requestBody) {
+      return problem(call, 409, "idempotency_key_reused", "This Idempotency-Key was used with a different body");
+    }
     if (earlier) return send(call.response, earlier.status, earlier.body, earlier.status < 400 ? "application/json" : "application/problem+json");
 
     const outcome = await submitElevationRequest(deps, deps.settings, deps.port, call.caller.directoryId, fields);
@@ -187,7 +210,7 @@ export function createElevationRoutes(
       status = 503;
       reply = { type: "urn:srih:problem:tool_unavailable", title: "The privileged access tool could not be reached; try again", status, correlationId: call.correlationId };
     }
-    replies.set(replayKey, { status, body: reply });
+    replies.set(replayKey, { status, body: reply, requestBody, storedAt: deps.clock.now().getTime() });
     send(call.response, status, reply, contentType);
   };
 
@@ -196,6 +219,8 @@ export function createElevationRoutes(
     const view = await viewOf(requestId);
     const mayRead = view && (view.requesterId === call.caller.directoryId || call.caller.roles.includes(COMPLIANCE_REVIEWER_ROLE));
     // The same answer for "none" and "not yours", so a caller learns nothing about requests they may not see.
+    // Only the second is a refusal, so only it is logged (FR-010); the reply does not change.
+    if (view && !mayRead) await logRefusal(call, requestId, "");
     if (!view || !mayRead) return problem(call, 404, "not_found", "No such request");
     send(call.response, 200, view);
   };
@@ -208,7 +233,11 @@ export function createElevationRoutes(
   const endEarly = (requestId: string): Handler => async (call) => {
     if (!UUID.test(requestId)) return problem(call, 400, "bad_request", "requestId is not a UUID");
     const outcome = await endElevationEarly(deps, deps.port, requestId, call.caller.directoryId);
-    if (outcome.kind === "not_found") return problem(call, 404, "not_found", "No such request");
+    if (outcome.kind === "not_found") {
+      // "Not found" also covers another caller's elevation; that one is a refusal and is logged (FR-010). The reply is the same.
+      if (await deps.store.readRequest(requestId)) await logRefusal(call, requestId, "");
+      return problem(call, 404, "not_found", "No such request");
+    }
     if (outcome.kind === "not_active") return problem(call, 409, "not_active", "The elevation is not active");
     send(call.response, 200, await viewOf(requestId));
   };
@@ -267,6 +296,7 @@ export function createElevationRoutes(
       return true;
     }
 
+    dropExpired();
     const wait = secondsToWait(caller.directoryId);
     if (wait !== undefined) {
       problem({ response, correlationId }, 429, "throttled", "Too many calls; wait and try again", { retryAfterSeconds: wait }, { "Retry-After": String(wait) });

@@ -152,6 +152,22 @@ describe("TS-MOCK-01 FR-028: each operation answers as the contract declares", (
     expect(differencesFromContract("/siem/events", "post", down, "application/problem+json")).toEqual([]);
   });
 
+  it("the list routes answer 503 while the mock is down, as the contract declares, and 200 again when it is back", async () => {
+    const run = await startRun(facts, server.baseUrl);
+
+    await setFault(server.baseUrl, run, "down");
+    const events = await list(run);
+    const alerts = await call(run, "GET", "/siem/alerts");
+
+    expect(events.status).toBe(503);
+    expect(differencesFromContract("/siem/events", "get", events, "application/problem+json")).toEqual([]);
+    expect(alerts.status).toBe(503);
+    expect(differencesFromContract("/siem/alerts", "get", alerts, "application/problem+json")).toEqual([]);
+
+    await setFault(server.baseUrl, run, "none");
+    expect((await list(run)).status).toBe(200);
+  });
+
   it("refuses a batch of more than 100 events with 400", async () => {
     const run = await startRun(facts, server.baseUrl);
     const reply = await send(run, Array.from({ length: 101 }, () => eventOf()));

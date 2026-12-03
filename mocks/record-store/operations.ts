@@ -2,7 +2,7 @@
 // delete and associate (FR-002, FR-028, FR-029, FR-030, FR-034, SIM-MCK-07). Each returns a Reply;
 // the HTTP layer sends it. RS-09 and RS-10 apply to every route here; RS-11 and RS-12 to writes.
 import { canSeeRow, isColumnHiddenFrom } from "./access-rules";
-import { columnNamesOf, idColumnOf } from "./columns";
+import { alternateKeyOf, columnNamesOf, idColumnOf } from "./columns";
 import { malformedPage, withDuplicateRow } from "./faults";
 import {
   paginate, parseCounterToken, parseFilter, parsePrefer, parseSelect, QueryError,
@@ -138,11 +138,20 @@ function savedReply(context: OperationContext, row: StoredRow): Reply {
   return { status: 204, headers: { "OData-EntityId": recordAddress(context, row.entitySet, row.id), ETag: etagOf(row) } };
 }
 
+/** Whether a stored row already has the alternate key this body carries. A table with no alternate key never does. */
+function holdsAlternateKey(context: OperationContext, entitySet: string, body: ColumnValues): boolean {
+  const key = alternateKeyOf(entitySet);
+  if (key.length === 0) return false;
+  return context.store.rowsOf(entitySet).some((row) => key.every((column) => row.columns[column] === body[column]));
+}
+
 function createRecord(context: OperationContext, entitySet: string, id: string, body: ColumnValues): Reply {
   // The caller picked the id, so a retried create must not make a second record (412 = it exists).
   if (context.store.find(entitySet, id)) return preconditionFailedReply("A record with this id already exists.");
   const outcome = prepareCreate(context, entitySet, id, body);
   if (outcome.refusal) return outcome.refusal;
+  // The alternate key is the real store's guard against two writers who both looked first: the second create is refused.
+  if (holdsAlternateKey(context, entitySet, outcome.body)) return preconditionFailedReply("A record with this alternate key already exists.");
   return savedReply(context, context.store.insert(entitySet, id, outcome.body, context.userId));
 }
 

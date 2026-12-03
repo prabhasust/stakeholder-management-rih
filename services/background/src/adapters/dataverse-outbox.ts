@@ -9,7 +9,7 @@ import type {
   SecurityEventOutbox,
   SecurityEventOutboxEntry,
 } from "../../../../packages/security-domain/src/ports";
-import { findOne, listAll, refuseOtherColumns, unwrap, type DataverseAdapterDependencies } from "./dataverse-store-call";
+import { createdOrAlreadyThere, findOne, listAll, refuseOtherColumns, unwrap, type DataverseAdapterDependencies } from "./dataverse-store-call";
 
 const DELIVERY_COLUMNS = ["status", "attempts", "nextAttemptAt", "lastErrorCategory"];
 const FIELDS = ["eventKey", "event", "status", "attempts", "nextAttemptAt", "lastErrorCategory"];
@@ -28,12 +28,13 @@ function entryFromRow(row: StoredRecord): SecurityEventOutboxEntry {
 export function createDataverseSecurityEventOutbox(deps: DataverseAdapterDependencies): SecurityEventOutbox {
   return {
     async insert(eventKey, event, firstAttemptAt) {
-      // The store gives each row its own id, so a second insert of the same key is found by looking first.
+      // Looking first saves a write in the usual case. Two writers can both look before either writes, so the
+      // store's alternate key on `eventKey` decides: its refusal of the second create means "already written".
       if (await findOne(deps, "security-event-outbox", { eventKey }, FIELDS)) return "duplicate";
-      unwrap(await deps.port.createRecord(deps.callContext(), "security-event-outbox", {
+      const created = createdOrAlreadyThere(await deps.port.createRecord(deps.callContext(), "security-event-outbox", {
         eventKey, event: JSON.stringify(event), status: "pending", attempts: 0, nextAttemptAt: firstAttemptAt,
       }));
-      return "inserted";
+      return created ? "inserted" : "duplicate";
     },
 
     async listDue(now) {

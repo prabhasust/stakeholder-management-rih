@@ -2,7 +2,7 @@
 // TS-AUD-04: every audit event read is forwarded once, a read after a failure resumes from the last time window,
 // and the audit source sends nothing itself.
 import { describe, expect, it } from "vitest";
-import { createAuditForwarder } from "../../packages/security-domain/src/events/audit-forwarding";
+import { createAuditForwarder, type AuditEventClassifier } from "../../packages/security-domain/src/events/audit-forwarding";
 import type {
   AuditLabelsPort,
   AuditRecord,
@@ -50,6 +50,13 @@ function fakeAuditPort(reads: (window: AuditWindow, callNumber: number) => Audit
   return { port, calls, windows };
 }
 
+/** Labels every record the same way and keeps the records it was asked about. The real one reads the record through CON-08. */
+const labelledAsNetworkSensitive: AuditEventClassifier = {
+  async classify() {
+    return { scope: "network", sensitivity: "sensitive" };
+  },
+};
+
 function allQueued(outbox: SecurityEventOutbox) {
   return outbox.listDue(FAR_FUTURE);
 }
@@ -61,7 +68,7 @@ describe("FR-016 FR-021 US2-11: audit events are forwarded once", () => {
     const outbox = createInMemorySecurityEventOutbox();
     const clock = createFakeClock(START);
 
-    const queued = await createAuditForwarder({ audit: port, outbox, clock, firstWindowStart: START }).forwardOnce();
+    const queued = await createAuditForwarder({ audit: port, outbox, clock, firstWindowStart: START, classifier: labelledAsNetworkSensitive }).forwardOnce();
 
     expect(queued).toBe(2);
     const entries = await allQueued(outbox);
@@ -74,6 +81,19 @@ describe("FR-016 FR-021 US2-11: audit events are forwarded once", () => {
     expect(entries.every((entry) => entry.event.source === "srih-hub" && entry.event.result === "allowed")).toBe(true);
     expect(entries.map((entry) => entry.event.user)).toEqual(["synthetic-user-1", "synthetic-user-1"]);
     expect(entries.map((entry) => entry.event.time)).toEqual([timeAfter(1), timeAfter(2)]);
+    // The label is the classifier's, never a default of general.
+    expect(entries.every((entry) => entry.event.scope === "network" && entry.event.sensitivity === "sensitive")).toBe(true);
+  });
+
+  it("adds the classifier's detail code to the detail, and nothing else", async () => {
+    const { port } = fakeAuditPort(() => [auditRecord("audit-0009", 1)]);
+    const outbox = createInMemorySecurityEventOutbox();
+    const unreadable: AuditEventClassifier = { classify: async () => ({ scope: "hub", sensitivity: "restricted", detailCode: "restricted_record_unreadable" }) };
+
+    await createAuditForwarder({ audit: port, outbox, clock: createFakeClock(START), firstWindowStart: START, classifier: unreadable }).forwardOnce();
+
+    const [entry] = await allQueued(outbox);
+    expect(entry.event).toMatchObject({ sensitivity: "restricted", detail: "origin=m365_audit;auditId=audit-0009;action=restricted_record_unreadable" });
   });
 
   it("forwards an event once even when it is read again, or read twice in one reply", async () => {
@@ -81,7 +101,7 @@ describe("FR-016 FR-021 US2-11: audit events are forwarded once", () => {
     const { port } = fakeAuditPort(() => twice);
     const outbox = createInMemorySecurityEventOutbox();
     const clock = createFakeClock(START);
-    const forwarder = createAuditForwarder({ audit: port, outbox, clock, firstWindowStart: START });
+    const forwarder = createAuditForwarder({ audit: port, outbox, clock, firstWindowStart: START, classifier: labelledAsNetworkSensitive });
 
     expect(await forwarder.forwardOnce()).toBe(1);
     clock.advanceMinutes(5);
@@ -97,7 +117,7 @@ describe("FR-016 FR-021 US2-11: audit events are forwarded once", () => {
     });
     const outbox = createInMemorySecurityEventOutbox();
     const clock = createFakeClock(START);
-    const forwarder = createAuditForwarder({ audit: port, outbox, clock, firstWindowStart: START });
+    const forwarder = createAuditForwarder({ audit: port, outbox, clock, firstWindowStart: START, classifier: labelledAsNetworkSensitive });
 
     await forwarder.forwardOnce(); // window 1: START to START, works
     clock.advanceMinutes(5);
@@ -115,7 +135,7 @@ describe("FR-016 FR-021 US2-11: audit events are forwarded once", () => {
   it("a read that works moves the window on, so the next read starts where it ended", async () => {
     const { port, windows } = fakeAuditPort(() => []);
     const clock = createFakeClock(START);
-    const forwarder = createAuditForwarder({ audit: port, outbox: createInMemorySecurityEventOutbox(), clock, firstWindowStart: START });
+    const forwarder = createAuditForwarder({ audit: port, outbox: createInMemorySecurityEventOutbox(), clock, firstWindowStart: START, classifier: labelledAsNetworkSensitive });
 
     await forwarder.forwardOnce();
     clock.advanceMinutes(5);
@@ -128,7 +148,7 @@ describe("FR-016 FR-021 US2-11: audit events are forwarded once", () => {
     const { port, calls } = fakeAuditPort(() => [auditRecord("audit-0001", 1)]);
     const outbox = createInMemorySecurityEventOutbox();
     const clock = createFakeClock(START);
-    const forwarder = createAuditForwarder({ audit: port, outbox, clock, firstWindowStart: START });
+    const forwarder = createAuditForwarder({ audit: port, outbox, clock, firstWindowStart: START, classifier: labelledAsNetworkSensitive });
 
     await forwarder.forwardOnce();
 
