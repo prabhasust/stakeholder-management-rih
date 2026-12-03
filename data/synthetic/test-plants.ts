@@ -2,7 +2,9 @@
 // Counts come from the generation plan; where each plant may sit is a rule checked here and again by the reconciliation.
 import { systemOfConnector } from "./derive-seeds";
 import type { CatalogueTarget, SeedRouting } from "./derive-seeds";
+import { createAuditAccessPlantFields, ordinaryDocuments } from "./audit-items";
 import { createFlowRunAccessPlantFields } from "./flow-run-items";
+import { createStaffAccounts } from "./staff-accounts";
 import { PackCheckError } from "./local-interactions";
 import type { GenerationPlan, PhraseBanks } from "./local-interactions";
 import { createSeededRandom } from "./seeded-random";
@@ -162,9 +164,12 @@ function createAccessPlants(input: PlaceInput): { items: PackItem[]; entries: Pl
       const { kind, contentType } = PLANT_KIND_FOR_CONNECTOR[connector];
       const form = { title: `Access test record ${plantId}`, body: `Only the test persona may see this ${contentType}.`, contentType };
       // The flows mock serves only flow runs, so the plant for CON-09 is shaped as one (F-012 FR-017).
+      // The audit and labels mock serves audit events and labels, so the plant for CON-12 is an audit event (F-008 FR-036).
       const shape = connector === "CON-09"
         ? createFlowRunAccessPlantFields(plantId)
-        : { kind, scope: "network", sensitivity: "sensitive" as const, dataClass: "sensitive" as const, dateOffsetDays: -10, realInterfaceForm: addSimulatedMarking(kind, form), mockSeedForm: addSimulatedMarking(kind, form) };
+        : connector === "CON-12"
+          ? createAuditAccessPlantFields(plantId, ordinaryDocuments(input.items)[0], createStaffAccounts())
+          : { kind, scope: "network", sensitivity: "sensitive" as const, dataClass: "sensitive" as const, dateOffsetDays: -10, realInterfaceForm: addSimulatedMarking(kind, form), mockSeedForm: addSimulatedMarking(kind, form) };
       items.push({
         itemId: `PLANT-${plantId}`,
         ...shape,

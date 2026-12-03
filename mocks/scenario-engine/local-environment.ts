@@ -3,7 +3,11 @@
 import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { EngineIntakeRegistry, sharedIntakeRegistry } from "../shared/engine-intake-registry";
+import { BackendRouter } from "../shared/backend-router";
 import { createMockControlServer } from "../shared/mock-control-server";
+import { mountAuditLabelsMock } from "../sys-010-audit-labels";
+import { mountPrivilegedAccessMock } from "../sys-012-privileged-access";
+import { mountSecurityMonitoringMock } from "../sys-011-security-monitoring";
 import { MockRunManager } from "../shared/run-manager";
 import { startProxy } from "../direct-call-proxy/proxy-server";
 import type { ProxyLog } from "../direct-call-proxy/proxy-log";
@@ -57,7 +61,13 @@ export async function startSimulationEnvironment(options: EnvironmentOptions = {
   const testOnlyTarget = new TestOnlyTarget();
   testOnlyTarget.registerWith(intakeRegistry);
 
-  const server = createMockControlServer({ manager, intakeRegistry, operationLimit: options.mockControlOperationLimit });
+  // The three F-008 backend mocks share this one server and its run manager, so one start brings them all up (SIM-MCK-14).
+  const backendRouter = new BackendRouter();
+  mountAuditLabelsMock(backendRouter, manager);
+  mountSecurityMonitoringMock(backendRouter, manager);
+  mountPrivilegedAccessMock(backendRouter, manager);
+
+  const server = createMockControlServer({ manager, intakeRegistry, operationLimit: options.mockControlOperationLimit, backendRouter });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(options.mockControlPort ?? 0, "127.0.0.1", resolve);

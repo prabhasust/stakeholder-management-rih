@@ -5,6 +5,14 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "nod
 import { dirname, join, resolve } from "node:path";
 import { canonicalJson, hashCanonicalJson } from "./canonical-json";
 import { createFlowRunItems } from "./flow-run-items";
+import { createAuditItems, ordinaryDocuments, toAuditEventItem } from "./audit-items";
+import { createInputAnswerKeyEntries, createSys010AnswerKeyEntries } from "./connector-answer-key";
+import { createDocumentLabelItems, toDocumentLabelItem } from "./document-labels";
+import { createElevationInputs, createGroupSetup } from "./elevation-inputs";
+import { createFaultFixtures } from "./fault-fixtures";
+import { createSecurityEventInputs } from "./security-event-inputs";
+import { createStaffAccounts } from "./staff-accounts";
+import type { ConnectorAnswerKeyEntry, PackAdditions } from "./pack-additions-types";
 import { deriveMockSeed, loadSeedRouting, readCatalogueTargets, reconcileSeedWithPack, routeItem } from "./derive-seeds";
 import { buildDirectory, recordGeneration, DirectoryStopped, type DirectoryInputs, type DirectoryOptions, type GenerationLog, type IdentityAnswerKey } from "./directory/generate-directory";
 import { createHubRecordItems } from "./hub-records";
@@ -47,12 +55,15 @@ export interface BuiltPack {
   seeds: MockSeed[];
   /** F-004: the identity answer key and the generation log after this build (written by `writeLocalPack`). */
   directory: { answerKey: IdentityAnswerKey; log: GenerationLog };
-  answerKey: AnswerKeyRecord[];
+  /** The pack items' entries, then F-043's, then F-008's, which give each connector test and its result as a pair. */
+  answerKey: Array<AnswerKeyRecord | ConnectorAnswerKeyEntry>;
   questionSet: Array<Record<string, unknown>>;
   writingAudit: WritingAuditRecord[];
   report: string;
   /** F-043's simulation cast: the probe identity, its users and the sample scenario items (FR-032). */
   simulation: SimulationCastBuild;
+  /** F-008's staff accounts, SYS-010 view, mock inputs, fault fixtures and answer-key entries (FR-033 to FR-037). */
+  additions: PackAdditions;
 }
 
 interface PackConfig {
@@ -115,6 +126,12 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   });
   checkPackIntegrity(placed.items, cast.persons);
 
+  // F-008: the SYS-010 audit events and document labels, derived from the routed pack documents and routed to SYS-010
+  // through the seed routing table (F-008 convergence feedback 1, decision 7).
+  const staffAccounts = createStaffAccounts();
+  const routedDocuments = ordinaryDocuments(placed.items);
+  const sys010Items = [...createAuditItems(routedDocuments, staffAccounts, routing), ...createDocumentLabelItems(routedDocuments, routing)];
+
   // F-004: the identity directory (content type 24). Its names avoid every name the pack already uses.
   const directoryInputs: DirectoryInputs = {
     fixedSeed: options.fixedSeed,
@@ -141,7 +158,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     packVersion: config.packVersion,
     fixedSeed: options.fixedSeed,
     calendarAnchorT: config.calendarAnchorT,
-    items: [...placed.items, ...createFlowRunItems(), ...directory.items, ...hubItems],
+    items: [...placed.items, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -153,6 +170,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const answerKey = createAnswerKey(pack, placed);
   // The question set asks about the written items only; the flow runs are structured data (F-012).
   const questionSet = createQuestionSet(answerKey.filter((entry) => !entry.itemId.startsWith("FLOW-RUN-") && !entry.itemId.startsWith("FAULT-")));
+  const additions = createPackAdditions(pack);
   const simulation = buildSimulationCast({
     packId: config.packId,
     packVersion: config.packVersion,
@@ -184,8 +202,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // agreed answer (FR-032) without changing the questions F-048 asks.
   return {
     pack, plants: placed.plants, seeds, directory: { answerKey: directory.answerKey, log: generation.log },
-    answerKey: [...answerKey, ...simulation.answerKey], questionSet,
-    writingAudit: createWritingAudit(pack.items), report, simulation,
+    answerKey: [...answerKey, ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
+    writingAudit: createWritingAudit(pack.items), report, simulation, additions,
   };
 }
 
@@ -217,8 +235,10 @@ function createAnswerKey(pack: SyntheticDataPack, placed: PlacedPlants): AnswerK
   const interactions = new Map(pack.items.filter((item) => item.kind === "interaction").map((item) => [item.itemId, item]));
   const bySource = new Map([...interactions.values()].map((item) => [item.interaction?.sourceItemId, item]));
   const organisationOf = new Map(pack.syntheticPersons.map((person) => [person.personId, person.organisationId]));
-  // A directory item's expected results are in the identity answer key (F-004), not in this one.
-  const entries = pack.items.filter((item) => item.kind !== "directory").map((item): AnswerKeyRecord => {
+  // A directory item's expected results are in the identity answer key (F-004), not in this one. An audit event or a
+  // document label's are in the F-008 entries (FR-035), which give the test and the result as a pair.
+  const keptApart: ReadonlyArray<PackItem["kind"]> = ["directory", "audit-event", "document-labels"];
+  const entries = pack.items.filter((item) => !keptApart.includes(item.kind)).map((item): AnswerKeyRecord => {
     if (item.kind === "flow-run") return createFlowAnswerKeyEntry(item);
     const interaction = item.kind === "interaction" ? item : item.commitment ? interactions.get(item.commitment.interactionId) : bySource.get(item.itemId);
     const people = interaction?.interaction ? [interaction.interaction.engagerId, ...interaction.interaction.links.map((link) => link.personId)] : [];
@@ -326,20 +346,22 @@ export interface OutputPlaces {
   answerKeyPath: string;
   /** F-004: the directory generation log. */
   directoryLogPath: string;
+  /** F-008: the test inputs of the monitoring and privileged access mocks, which have no seed. */
+  inputsPath: string;
 }
 
 /** Where outputs go. The committed build (test list, `data/synthetic/generated`) writes seeds and the answer key to their usual folders; any other build keeps everything under its output folder. */
 export function outputPlaces(outputPath: string): OutputPlaces {
   const isCommittedBuild = resolve(outputPath) === resolve("data/synthetic/generated");
   return isCommittedBuild
-    ? { outputPath, seedsPath: "data/synthetic/seeds", answerKeyPath: "data/synthetic/answer-key", directoryLogPath: "data/synthetic/directory/generation-log.json" }
-    : { outputPath, seedsPath: join(outputPath, "seeds"), answerKeyPath: join(outputPath, "answer-key"), directoryLogPath: join(outputPath, "directory", "generation-log.json") };
+    ? { outputPath, seedsPath: "data/synthetic/seeds", answerKeyPath: "data/synthetic/answer-key", directoryLogPath: "data/synthetic/directory/generation-log.json", inputsPath: "data/synthetic/inputs" }
+    : { outputPath, seedsPath: join(outputPath, "seeds"), answerKeyPath: join(outputPath, "answer-key"), directoryLogPath: join(outputPath, "directory", "generation-log.json"), inputsPath: join(outputPath, "inputs") };
 }
 
 /** Writes a built pack. Called only after every check has passed. */
 export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   const file = (path: string, value: unknown) => writeFileSync(path, `${canonicalJson(value)}\n`, "utf8");
-  for (const folder of [places.outputPath, places.seedsPath, places.answerKeyPath, dirname(places.directoryLogPath)]) mkdirSync(folder, { recursive: true });
+  for (const folder of [places.outputPath, places.seedsPath, places.answerKeyPath, places.inputsPath, dirname(places.directoryLogPath)]) mkdirSync(folder, { recursive: true });
   for (const name of readdirSync(places.seedsPath)) if (name.endsWith(".json")) rmSync(join(places.seedsPath, name));
   file(join(places.outputPath, "pack.json"), built.pack);
   file(join(places.outputPath, "plants.json"), built.plants);
@@ -359,6 +381,8 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(simulationFolder, "sim-test-only-target.json"), built.simulation.testOnlyTarget);
   file(join(places.answerKeyPath, "identity-answer-key.json"), built.directory.answerKey);
   file(places.directoryLogPath, built.directory.log);
+  // F-008: the SYS-011 and SYS-012 test inputs, the pack-additions file and the fault fixtures (FR-034, FR-036, FR-037).
+  for (const addition of packAdditionFiles(built.additions, places)) file(addition.path, addition.value);
 }
 
 /** Builds and writes a pack: the F-003 entry point, kept. */
@@ -444,3 +468,56 @@ if (process.argv[1]?.endsWith("generate-pack.ts")) {
     stderr: (text) => process.stderr.write(text),
   });
 }
+
+// F-008 (FR-033 to FR-037). The audit events and document labels are pack items routed to SYS-010 (decision 7 of
+// convergence feedback 1), so the additions are read off the pack, not built a second time beside it.
+/**
+ * Builds everything F-008 adds to the pack from the pack's own items and fixed values only (FR-037).
+ * It reads no clock and no random value, so the same pack always gives the same additions (NFR-005).
+ */
+export function createPackAdditions(
+  pack: Pick<SyntheticDataPack, "packId" | "packVersion" | "fixedSeed" | "items">,
+): PackAdditions {
+  const staffAccounts = createStaffAccounts();
+  // Ordinary events and labels only: the CON-12 access plant is a pack item of its own (plants.json lists it).
+  const auditEventItems = pack.items.filter((item) => item.kind === "audit-event" && item.plant === undefined).map(toAuditEventItem);
+  const documentLabelItems = pack.items.filter((item) => item.kind === "document-labels").map(toDocumentLabelItem);
+  const securityEventInputs = createSecurityEventInputs(staffAccounts, pack.fixedSeed);
+  const elevationScenarioInputs = createElevationInputs();
+  return {
+    packId: pack.packId,
+    packVersion: pack.packVersion,
+    staffAccounts,
+    auditEventItems,
+    documentLabelItems,
+    securityEventInputs,
+    elevationScenarioInputs,
+    faultFixtures: createFaultFixtures(staffAccounts, pack.fixedSeed),
+    answerKeyEntries: [
+      ...createSys010AnswerKeyEntries(pack.items),
+      ...createInputAnswerKeyEntries(securityEventInputs, elevationScenarioInputs),
+    ],
+  };
+}
+
+/** The files the additions are written to: the pack side, the two mock inputs and the fault fixtures. */
+export function packAdditionFiles(additions: PackAdditions, places: OutputPlaces): Array<{ path: string; value: unknown }> {
+  const { packId, packVersion } = additions;
+  const marker = "SIMULATED DATA";
+  return [
+    {
+      path: join(places.outputPath, "pack-additions.json"),
+      value: { packId, packVersion, staffAccounts: additions.staffAccounts, auditEventItems: additions.auditEventItems, documentLabelItems: additions.documentLabelItems },
+    },
+    {
+      path: join(places.inputsPath, "sys-011-events.json"),
+      value: { marker, packId, packVersion, securityEventInputs: additions.securityEventInputs },
+    },
+    {
+      path: join(places.inputsPath, "sys-012-requests.json"),
+      value: { marker, packId, packVersion, groupSetup: createGroupSetup(additions.staffAccounts), elevationScenarioInputs: additions.elevationScenarioInputs },
+    },
+    { path: join(places.answerKeyPath, "faults.json"), value: additions.faultFixtures },
+  ];
+}
+

@@ -46,3 +46,14 @@ A feature that builds a mock registers what the mock does, in one known place. U
 The `test-only-target` profile sends every event to the test-only target, so every sample can pass today. The `local`
 profile sends each event to the mock that will receive it, so most samples are `incomplete` until those mocks have an intake.
 Run logs and reports go to `.sim-output/`, which is git-ignored; the control credential is the file `.sim-output/simulation-control-token`.
+## Backend mocks (F-008)
+
+| Mock | Stands in for | Specification | State |
+|---|---|---|---|
+| `sys-011-security-monitoring` | SYS-011 (CON-13) | [`sys-011-security-monitoring/SPEC.md`](sys-011-security-monitoring/SPEC.md) | Built; no seed |
+| `sys-012-privileged-access` | SYS-012 (CON-14) | [`sys-012-privileged-access/SPEC.md`](sys-012-privileged-access/SPEC.md) | Built; no seed |
+| `sys-010-audit-labels` | SYS-010 (CON-12) | not written yet | **Held**, not built (OD-2, OD-3) |
+
+The two built mocks are mounted on the shared server through the backend router
+(`mountSecurityMonitoringMock`, `mountPrivilegedAccessMock`) and are used by the
+tests. `npm run start:local` does **not** yet mount them (task T099 is not done).

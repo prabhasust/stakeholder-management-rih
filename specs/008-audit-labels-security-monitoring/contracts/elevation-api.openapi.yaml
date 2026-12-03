@@ -1,0 +1,456 @@
+openapi: 3.1.0
+info:
+  title: SRIH Elevation and Access Report API (backend-for-frontend)
+  version: 1.1.0
+  description: >
+    Hub API for UST support elevation (FR-001 to FR-008). Served by services/bff. The caller's
+    identity and hub roles come only from the validated token (BE-08, BE-09; token validation is
+    F-004, role membership is F-006). Approval is not an operation here: the client approver acts
+    in the privileged access tool and the hub reads the outcome through CON-14 (FR-003). No
+    operation changes or deletes an elevation record (NFR-DAT-02): PUT, PATCH and DELETE are
+    declared only to state their refusal. Errors use problem details (RFC 9457).
+servers:
+  - url: https://localhost/bff
+security:
+  - HubUserToken: []
+paths:
+  /v1/elevation-requests:
+    post:
+      operationId: submitElevationRequest
+      summary: A UST support administrator requests an elevation (role, reason, minutes)
+      security:
+        - HubUserToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                role:
+                  type: string
+                  pattern: '^[A-Za-z0-9._-]{1,64}$'
+                  x-data-class: security
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                  x-data-class: security
+                minutes:
+                  type: integer
+                  minimum: 1
+                  x-data-class: security
+      responses:
+        '201':
+          description: Recorded as awaiting approval; gives no access; a requested event is queued for CON-13 (US1-2)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ElevationRequestView'
+        '400':
+          description: Reason, role or minutes is missing or malformed, including a reason of more than 500 characters after trimming (D-RSN); the problem names the item (US1-3, P-03). Nothing is recorded. A body over 4 KB is 413, not this.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: The Idempotency-Key was already used with a different body. Nothing is recorded; the first answer for that key still stands until its window (24 hours) ends.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          description: Refused at submission (role not on the list, or over the maximum, which the problem states). Recorded with outcome refused_at_submission and logged (US1-12, US1-14).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '503':
+          description: The privileged access tool could not be reached. The request is recorded as refused_at_submission with refusal code tool_unavailable and no access; the caller may try again.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /v1/elevation-requests/{requestId}:
+    get:
+      operationId: getElevationRequest
+      summary: Read one request and its elevation. The requester sees their own; a compliance reviewer sees any. Anyone else gets 404.
+      security:
+        - HubUserToken: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: The request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ElevationRequestView'
+        '400':
+          $ref: '#/components/responses/MalformedRequestId'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/Throttled'
+    put:
+      operationId: refuseReplaceElevationRecord
+      summary: Always refused; the attempt is logged as a security event (US1-17)
+      security:
+        - HubUserToken: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '405':
+          $ref: '#/components/responses/NotAllowed'
+    patch:
+      operationId: refuseChangeElevationRecord
+      summary: Always refused; the attempt is logged as a security event (US1-17)
+      security:
+        - HubUserToken: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '405':
+          $ref: '#/components/responses/NotAllowed'
+    delete:
+      operationId: refuseDeleteElevationRecord
+      summary: Always refused; the attempt is logged as a security event (US1-17)
+      security:
+        - HubUserToken: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '405':
+          $ref: '#/components/responses/NotAllowed'
+  /v1/elevation-requests/{requestId}/end:
+    post:
+      operationId: endElevationEarly
+      summary: The requester ends their own active elevation before its approved end (FR-004; who may end is Proposal P-F008-02)
+      security:
+        - HubUserToken: []
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Ended. The hub's check answers no from this moment, even if removal in the tool fails (US1-10).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ElevationRequestView'
+        '400':
+          $ref: '#/components/responses/MalformedRequestId'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Not active (not approved, already ended or lapsed)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/Throttled'
+  /v1/security/access-report:
+    get:
+      operationId: getAccessReport
+      summary: Compliance reviewer only. Every elevation and every refused, lapsed or over-maximum request in a period within the retention period (FR-008)
+      security:
+        - HubUserToken: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+            x-data-class: security
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+            x-data-class: security
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+            x-data-class: security
+        - name: pageToken
+          in: query
+          schema:
+            type: string
+            maxLength: 256
+            x-data-class: security
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: One page of the report, oldest submission first
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [from, to, entries]
+                properties:
+                  from:
+                    type: string
+                    format: date-time
+                    x-data-class: security
+                  to:
+                    type: string
+                    format: date-time
+                    x-data-class: security
+                  entries:
+                    type: array
+                    maxItems: 200
+                    items:
+                      $ref: '#/components/schemas/ElevationRequestView'
+                  nextPageToken:
+                    type: string
+                    maxLength: 256
+                    x-data-class: security
+        '400':
+          description: from after to, or a period outside the retention period
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: The caller is not a compliance reviewer; the refusal is logged (US1-17)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/Throttled'
+components:
+  securitySchemes:
+    HubUserToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Entra ID access token whose audience is the backend-for-frontend (BE-08). Validated by F-004's authenticator.
+  parameters:
+    RequestId:
+      name: requestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        x-data-class: security
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9-]{8,128}$'
+        x-data-class: security
+    CorrelationId:
+      name: x-correlation-id
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+        x-data-class: security
+  schemas:
+    ElevationRequestView:
+      type: object
+      additionalProperties: false
+      required: [requestId, requesterId, role, scopesOpened, levelsOpened, reason, requestedMinutes, submittedAt, outcome]
+      properties:
+        requestId:
+          type: string
+          format: uuid
+          x-data-class: security
+        requesterId:
+          type: string
+          maxLength: 64
+          x-data-class: security
+        approverId:
+          type: string
+          maxLength: 64
+          x-data-class: security
+        role:
+          type: string
+          maxLength: 64
+          x-data-class: security
+        scopesOpened:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 64
+            x-data-class: security
+        levelsOpened:
+          type: array
+          maxItems: 3
+          items:
+            type: string
+            enum: [general, sensitive, restricted]
+            x-data-class: security
+        reason:
+          type: string
+          maxLength: 500
+          x-data-class: security
+        requestedMinutes:
+          type: integer
+          minimum: 1
+          x-data-class: security
+        submittedAt:
+          type: string
+          format: date-time
+          x-data-class: security
+        outcome:
+          type: string
+          description: Derived from the appended steps (data-model.md section 2); never stored as a column and never updated.
+          enum: [refused_at_submission, awaiting_approval, approved, refused, approval_refused_by_hub, lapsed]
+          x-data-class: security
+        refusalCode:
+          type: string
+          description: Derived from the step that set the outcome. A request with a missing or malformed item gets 400 and is never recorded, so it has no code here.
+          enum: [role_not_on_list, over_maximum, tool_unavailable, approver_in_support_group, approver_not_in_approver_group, approver_is_requester, approval_after_lapse]
+          x-data-class: security
+        actualStart:
+          type: string
+          format: date-time
+          x-data-class: security
+        approvedEnd:
+          type: string
+          format: date-time
+          x-data-class: security
+        actualEnd:
+          type: string
+          format: date-time
+          x-data-class: security
+        endReason:
+          type: string
+          enum: [expired, ended_early]
+          x-data-class: security
+        removalOutcome:
+          type: string
+          enum: [not_due, done, failed]
+          x-data-class: security
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, correlationId]
+      properties:
+        type:
+          type: string
+          maxLength: 200
+          x-data-class: security
+        title:
+          type: string
+          maxLength: 200
+          x-data-class: security
+        status:
+          type: integer
+          x-data-class: security
+        correlationId:
+          type: string
+          format: uuid
+          x-data-class: security
+        missingField:
+          type: string
+          enum: [role, reason, minutes]
+          x-data-class: security
+        refusalCode:
+          type: string
+          enum: [role_not_on_list, over_maximum]
+          x-data-class: security
+        maximumMinutes:
+          type: integer
+          minimum: 1
+          x-data-class: security
+        retryAfterSeconds:
+          type: integer
+          minimum: 1
+          x-data-class: security
+  responses:
+    Unauthenticated:
+      description: Missing, expired or invalid token
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The caller is not a UST support administrator; logged as access.denied with detail door=bff;requestId=<correlation id>
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No such request, or the caller may not see it (no existence hint)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    MalformedRequestId:
+      description: The requestId is not a UUID; nothing is read or changed
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooLarge:
+      description: The body is over 4 KB (T-BFF-04); nothing is read or recorded
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotAllowed:
+      description: Elevation records cannot be changed or deleted by any hub role; logged as access.denied with detail action=modify_elevation_record;door=bff;requestId=<correlation id>
+      headers:
+        Allow:
+          description: The methods the resource does allow (RFC 9110); GET only
+          schema:
+            type: string
+            enum: [GET]
+            x-data-class: security
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Throttled:
+      description: Rate limit for this caller; Retry-After header in seconds
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+            x-data-class: security
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
