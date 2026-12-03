@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:srih:f008:audit-labels-seed:1.0.0",
+  "title": "Audit and labels mock seed (sys-010.json), built by script from content types 25 and 27",
+  "description": "Extends the F-003 mock seed shape (specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json). The records are the pack items routed to SYS-010 by the seed routing table (rule R11, plus the CON-12 access plants of rule R5) and the two fault fixtures every seed holds (R9). FR-033, FR-036; SYN-SEED-01 to SYN-SEED-05, SYN-CHK-15, SYN-CHK-16, SYN-CHK-19.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["seedName", "marker", "packId", "packVersion", "targetSysId", "targetConId", "records"],
+  "properties": {
+    "seedName": {"const": "sys-010"},
+    "marker": {"const": "SIMULATED DATA"},
+    "packId": {"type": "string", "minLength": 1},
+    "packVersion": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "targetSysId": {"const": "SYS-010"},
+    "targetConId": {"const": "CON-12"},
+    "records": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["itemId", "scope", "sensitivity", "responsiblePersonId", "permittedViewers", "dateOffset", "realInterfaceForm", "mockSeedForm", "rebasingRuleId", "simulatedMarking"],
+        "properties": {
+          "itemId": {"type": "string", "minLength": 1},
+          "kind": {"type": "string", "enum": ["audit-event", "document-labels"], "description": "Absent on a fault fixture that copies no SYS-010 record"},
+          "scope": {"type": "string", "minLength": 1},
+          "sensitivity": {"type": "string", "enum": ["general", "sensitive", "restricted"]},
+          "responsiblePersonId": {"type": "string", "minLength": 1},
+          "permittedViewers": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+          "dateOffset": {"type": "integer", "description": "Whole minutes from T for an audit event (SYN-TIM-01); 0 for a label"},
+          "accessPlant": {"type": "boolean"},
+          "objectItemId": {"type": "string", "minLength": 1, "description": "The pack document the event or label is about"},
+          "operation": {"type": "string", "enum": ["read", "change", "export", "permission_change", "admin_action"]},
+          "actorPersonId": {"type": "string", "minLength": 1},
+          "realInterfaceForm": {"type": "object", "additionalProperties": true},
+          "mockSeedForm": {"type": "object", "additionalProperties": true},
+          "sentiment": {"type": ["string", "null"]},
+          "rebasingRuleId": {"type": "string", "minLength": 1},
+          "simulatedMarking": {"type": "boolean", "const": true},
+          "dataClass": {"type": "string", "enum": ["general", "security"]}
+        }
+      }
+    }
+  }
+}

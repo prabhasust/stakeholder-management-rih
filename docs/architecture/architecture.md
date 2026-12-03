@@ -12,6 +12,8 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **Proposal (F-005, plan-gate review):** F-005 adds the hub's first real integration: the canonical record model (`packages/canonical-model/`), the record store connector CON-08 to Dataverse (SYS-006) acting as the signed-in user, the records mock that copies the Dataverse Web API, a backend-for-frontend records gateway, and the records seed. It creates no cloud resource and provisions no Dataverse environment; where the real Dataverse solution is built is decision DEC-F005-02 in `specs/005-record-store-connector-and/plan.md`.
 
+**Proposal (F-008, G3):** F-008 adds the first backend connectors (CON-12, CON-13, CON-14), their mocks, the shared module `packages/security-domain`, elevation routes in the backend-for-frontend and three background jobs (section "F-008"). Everything runs in simulated mode; nothing is deployed.
+
 **Proposal (F-007, plan-gate review):** F-007 adds the document store connector CON-05 to SharePoint Online (SYS-004), acting as the signed-in user (the service only for folder set-up and the removal of an old item in a move across scopes), the documents mock that copies the Graph drive API, a backend-for-frontend documents gateway, and the documents seed. Labels are applied and read through CON-12 (F-008). It creates no cloud resource and sets nothing to live. See "F-007 document store boundary" below.
 
 ## 2. Repository layout
@@ -66,6 +68,11 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `data` | Repository or local test execution | Synthetic data only |
 | `data/synthetic` generator with a supplied office-holder list (F-048, proposed) | The data designer's own machine only; list in memory only | Never in the pipeline or a shared or hosted environment; location rule is decision DEC-05, option A (an Australian machine only, review-only), 2026-12-01 |
 | `tests` | Developer workstation or CI runner | Test code |
+| `packages/security-domain` | Developer workstation or CI runner; UST Australian region when F-011 hosts it | F-008 proposal: elevation rules, approval check, event builder, outbox rules, ports |
+| `services/bff` elevation routes, `services/background` jobs | As above | F-008 proposal |
+| `connectors/audit-labels`, `connectors/security-monitoring`, `connectors/privileged-access` | Inside the services above | F-008 proposal; simulated mode only |
+| `mocks/sys-010-…`, `mocks/sys-011-…`, `mocks/sys-012-…` | Loopback on workstation or CI runner | F-008 proposal; test-only |
+| Dataverse tables `srih_elevationrequest`, `srih_elevationstep`, `srih_securityeventoutbox`, `srih_readcursor` | Australia geography (SYS-006) | F-008 proposal (ADR-001); reached through CON-08 from F-005; not created in this build |
 
 **Proposal:** No component is deployed and no Azure region is used by F-001 to F-003. From F-011, the same components can be deployed by a person to Azure in the region the environment profile names, one of `australiaeast`, `australiasoutheast`, `australiacentral` or `australiacentral2` (section 7.3).
 
@@ -987,6 +994,186 @@ Run manager --> start-local: seed refused, contract mismatch or version mismatch
 start-local --> Developer / CI: "result=failure" naming the seed; exit 1
 ```
 
+## F-008 audit, labels, security monitoring and privileged access
+
+**Status:** Proposal for G3 (revised after plan feedback 2). **Source:** `specs/008-audit-labels-security-monitoring/spec.md` (draft for G3 re-approval, `104a8be1c81a`; G2 approved `729baa642f0b`) and `plan.md`.
+
+### Context view
+
+```text
+ UST support administrator --request / end early--> +-------------------------+
+ Compliance reviewer -------access report----------> |  SRIH hub               |
+                                                    |  bff + background jobs  |
+ Client approver --approve / deny--> [SYS-012 privileged access tool] <--CON-14-- |
+                                    [SYS-011 security monitoring tool] <--CON-13-- |
+                                    [SYS-010 M365 audit and Purview]  <--CON-12-- |
+                                    [SYS-006 Dataverse]               <--CON-08-- |
+                                                    +-------------------------+
+ Client security team <-- alerts -- [SYS-011]
+```
+
+In simulated mode each `SYS-0xx` box is its mock on loopback. SYS-001 (support group change) is F-009; SYS-003 (alert channel message) is F-032.
+
+### Container view
+
+```text
++-------------------+      +--------------------------------+      +------------------------+
+| services/bff      |----->| packages/security-domain       |<-----| services/background    |
+| elevation routes  |      | elevation, approval check,     |      | reconcile-elevations   |
+| (token from F-004)|      | events, outbox, labels, ports  |      | forward-audit-events   |
++-------------------+      +---+---------+---------+--------+      | dispatch-security-ev.  |
+                               |         |         |               +------------------------+
+                     port impl |         |         |
+            +------------------+   +-----+-----+   +------------------+
+            | connectors/       |  | connectors/|  | connectors/       |   record store port
+            | privileged-access |  | security-  |  | audit-labels      |   -> CON-08 (F-005)
+            | CON-14            |  | monitoring |  | CON-12            |
+            +---------+---------+  | CON-13     |  +---------+---------+
+                      |            +-----+------+            |
+   ===================|==================|===================|====== trust boundary: hub / backend
+                      v                  v                   v
+              PAM mock /pam        SIEM mock /siem     audit-labels mock /m365   (one loopback server,
+              (SYS-012)            (SYS-011)           (SYS-010)                  per-run, mock tokens)
+```
+
+**As built (implement check, T114):** the BFF routes (`services/bff/src/api/elevation-routes.ts`) are exercised only through tests and a test-only authenticator until F-004 merges. Each job writes one payload-free log record per run (`services/background/src/jobs/job-log.ts`: job, outcome, duration, counts, run identifier). The adapters behind the record store port are in-memory and test-only; the Dataverse adapters are held for F-005. The `audit-labels` connector and the forward job are not built in this run (held, OD-2 and OD-3).
+
+### Trust boundaries and data flows
+
+| Flow | From → to | Data classes | Boundary | Control |
+|---|---|---|---|---|
+| F1 Request, end early | Support administrator → bff | `security` | Browser → hub (token) | Token validation (F-004), role check, input limits |
+| F2 Request, read, list, end | bff / reconcile → CON-14 → SYS-012 | `security` | Hub → backend | Service identity, data-class filter, location check |
+| F3 Approve, deny | Client approver → SYS-012 | — | Outside the hub | Hub re-checks every approval (D-APR) |
+| F4 Events | outbox → CON-13 → SYS-011 | `security` | Hub → backend | Detail grammar, data-class filter, idempotency key |
+| F5 Audit read | forward job → CON-12 → SYS-010 | `security` | Hub → backend | Application permission (ADR-003), cursor, dedupe |
+| F6 Labels | calling feature → CON-12 → SYS-010 | `general` | Hub → backend | Only file identifiers and label identifier sent |
+| F7 Record | domain → CON-08 → SYS-006 | `security` | Hub → record store | Audit tables: append-only port, create-and-read-only role. Outbox (working state): updates its four delivery columns only |
+| F9 Refused approval attempts (**Proposed**, P-16) | reconcile → CON-14 → SYS-012, then outbox → CON-13 | `security` | Hub → backend | Read-only list; one event per attempt, keyed by attempt id |
+| F8 Report | Compliance reviewer ← bff | `security` | Hub → browser | Compliance reviewer role only |
+
+### Text sequences (each with its failure path)
+
+**S-1 Submit an elevation request (FR-002, FR-004, FR-007)**
+
+```text
+Support admin -> BFF: POST /v1/elevation-requests (role, reason, minutes), token, Idempotency-Key
+BFF -> Authenticator: caller from token (directoryId, roles)
+BFF -> Domain: submitRequest(caller, body, now)
+Domain -> Domain: role on list? minutes <= max? reason present?
+Domain -> Store: append request row (written once) and step requested
+Domain -> CON-14: POST /pam/requests (user, role, reason, minutes)
+CON-14 --> Domain: tool request id
+Domain -> Store: append step tool_accepted (toolRequestId)       (outcome is derived: awaiting_approval)
+Domain -> Outbox: privilege.elevated step=requested
+BFF --> Support admin: 201 awaiting_approval (no access)
+
+Failure: missing or malformed reason, role or minutes, or a body over 4 KB -> 400 naming the item, or 413; nothing stored
+Failure: role not on list or over maximum -> append request row and step refused_at_submission (detail code); outbox step=refused_at_submission; 422 (maximum stated)
+Failure: CON-14 unavailable after retries -> append step refused_at_submission (detail tool_unavailable; outbox detail step=refused_at_submission;refusal=tool_unavailable); the request row is not rewritten; 503; no access
+Failure: caller not a support administrator -> 403; outbox access.denied with detail door=bff;requestId=<correlation id>
+```
+
+**S-2 Reconcile: approval, hub check, start, end (FR-003 to FR-007, D-APR, D-LAPSE)**
+
+```text
+Reconcile job -> Store: open requests
+Reconcile job -> CON-14: GET /pam/requests/{id} (and GET /pam/requests?cursor=<stored cursor>, for P-06; store the returned cursor only after all pages are handled)
+CON-14 --> Reconcile job: state approved, approverId, approverGroups, decidedAt (the tool's clock)
+Reconcile job -> Domain: approvalCheck(request, approval, settings, A = hub clock now)
+Domain -> Domain: approver in approver group, not in support group, not requester, S <= A < S + M
+Domain -> Store: append steps approved, started (start = A, end = A + M; toolDecidedAt kept as evidence)
+Domain -> Outbox: step=approved, step=started   (SIEM raises privilege_elevation on started)
+... later, now >= approvedEnd ...
+Reconcile job -> CON-14: GET -> removal done
+Domain -> Store: append step ended; Outbox: step=ended
+
+Failure: hub check fails (tool check off), or read at A >= S + M -> append approval_refused_by_hub (detail code); Outbox step=approval_refused_by_hub; no access
+Failure: tool denied -> append refused; Outbox step=refused
+Failure: no approval by S + M -> append lapsed; Outbox step=lapsed (computed by hub clock, no tool call needed)
+Failure: removal failed -> hub check already answers no at approvedEnd; append removal_failed; Outbox step=removal_failed
+Failure: tool reports a request the hub never made -> not active; Outbox event step=unmatched (an event only, no step row)
+Failure: CON-14 down -> job retries next interval; active check unaffected (hub record)
+Failure: the removal read fails at the approved end -> `ended` is still appended and the check answers no; the failed removal cannot be confirmed, so no removal_failed step is written (the job counts a tool failure)
+Early end (requester, POST .../end): domain appends ended_early (hub check answers no from then), then calls CON-14 end; if that call fails it appends removal_failed. Not active -> 409; not the requester's, or none -> 404
+```
+
+**S-3 Dispatch security events (FR-009 to FR-012, D-Q9)**
+
+```text
+Dispatch job -> Outbox: due pending entries (<= 100)
+Dispatch job -> CON-13: filter fields by data class and location
+CON-13 -> SIEM: POST /siem/events [batch], Idempotency-Key, client-request-id
+SIEM --> CON-13: 202 accepted
+Dispatch job -> Outbox: mark delivered
+
+Failure: 503 down or time-out (slow) -> category unavailable/timeout; next attempt after back-off; nothing lost
+Failure: 429 -> wait at least Retry-After; retry same batch, same key
+Failure: breaker open -> skip until open period ends
+Failure: duplicate acknowledgement -> stored once by key; marked delivered once
+Failure: 400 / malformed reply (bad data) -> batch held; error logged for the run team; not dropped
+Failure: target location not Australia -> connector refuses to enable; events stay pending
+```
+
+**S-4 SIEM mock applies its rules (FR-013, FR-014)**
+
+```text
+CON-13 -> SIEM: event
+SIEM -> Rules: mass_export | repeated_denials | privilege_elevation | admin_restricted_read | ai_permission_test_failure | flow_failure
+Rules --> SIEM: zero or more alerts (rule, triggering events, channel message)
+SIEM -> Status page: alert and channel message; elevation start and end
+Failure: event fails the format -> 400; nothing stored; no alert
+```
+
+**S-5 Forward Microsoft 365 audit events (FR-016, FR-017, FR-021)**
+
+```text
+Forward job -> CON-12: POST /security/auditLog/queries (window from last cursor to now)
+CON-12 -> Graph or mock: query; GET /records (paged by @odata.nextLink)
+CON-12 --> Forward job: canonical audit events (scope, sensitivity mapped)
+Forward job -> Outbox: one event per audit record, key audit:<id> (duplicates ignored)
+Forward job -> Store: advance cursor only after all pages are queued
+
+Failure: 429 -> wait Retry-After; retry the page
+Failure: duplicate record -> second insert ignored by key
+Failure: malformed record -> rejected and reported (bad_data); cursor not advanced past it
+Failure: 401/403 -> reported; job stops; nothing forwarded
+```
+
+**S-6 Apply and read labels (FR-018 to FR-020)**
+
+```text
+Calling feature -> Domain: applyLabels(document, level, retentionLabel)
+Domain -> Domain: level -> label id via mapping (refuse if not mapped)
+Domain -> CON-12: POST assignSensitivityLabel {sensitivityLabelId}; PATCH retentionLabel {name}
+CON-12 --> Domain: applied; read back with extractSensitivityLabels and GET retentionLabel
+
+Failure: label not in mapping -> refused before any call; labels unchanged
+Failure: document not held / not visible -> not_found
+Failure: throttled -> wait Retry-After; retry
+```
+
+**S-7 Send refused approval attempts (FR-003, US1-20; Proposed until the baseline is changed, P-16, CR-F008-04)**
+
+```text
+Reconcile job -> CON-14: GET /pam/approval-attempts?cursor=<stored cursor, omitted on the first read>
+CON-14 --> Reconcile job: refused attempts (attemptId, requestId, approverId, at, refusal) and the next cursor (opaque, issued by the tool; no clock compared)
+Reconcile job -> Domain: for each attempt, build access.denied (user = approverId; detail action=approve_elevation;refusal=<code>)
+Domain -> Outbox: insert-if-absent, key approval-attempt:<toolRequestId>:<attemptId>
+Reconcile job -> Store (srih_readcursor): save the returned cursor, only after every page is queued
+Dispatch job -> CON-13 -> SIEM: as S-3
+
+Failure: an attempt the tool stamped earlier than the last read but recorded after it -> still listed, because the cursor orders by what the tool recorded; one event
+Failure: the same attempt read twice -> second insert ignored by key; nothing more is sent
+Failure: CON-14 down or throttled -> the job keeps its stored cursor and retries next interval; nothing lost
+Failure: CON-14 answers 400 to the stored cursor (D-CUR-400) -> the job clears that cursor in srih_readcursor and re-reads from the first page; duplicates are ignored by eventKey; the new cursor is stored only after the whole re-read is queued
+Failure: the tool lacks this operation (the real product, before CR-F008-04 is decided) -> category not_found or bad_data; the job logs it for the run team and elevations are unaffected
+```
+
+### Rollback (F-008)
+
+Revert the merge commit and run `npm run generate` to restore the F-003 SYS-010 seed. No table, tenant or cloud resource exists to remove.
+
 ## 6. Rollback
 
 Rollback is reverting the merge commit. F-003 adds no cloud resource, tenant, data migration or shared-host impact. Generated files are repository artifacts and mock run state is discarded with the process. Reverting F-048 restores the F-003 1.0.0 pack, its seeds and the screening stub. A supplied-list build leaves nothing in the repository. Reverting F-043 returns mock-control to 1.0.0, removes the three `mocks/` parts and the F-043 additions to the pack (regenerate with `npm run generate`); it adds no dependency, so none is removed. `.sim-output/` is local and disposable. Roll back before any later feature registers an intake handler, door adapter or checker, or together with it.
@@ -1180,6 +1367,8 @@ F-005: reverting its merge removes the connector, mock, canonical model and gate
 | `specs/048-local-data-pack-at/plan.md` | G3 draft, after plan feedback 1 | `b6d74cde11a7` |
 | `specs/012-background-service-and-scheduled/spec.md` | G2-approved | `c5c7fc6d6cfa` |
 | `specs/012-background-service-and-scheduled/plan.md` | G3 draft | see G3 pack |
+| `specs/008-audit-labels-security-monitoring/spec.md` | Draft for G3 re-approval (G2 approved `729baa642f0b`) | `104a8be1c81a` |
+| `specs/008-audit-labels-security-monitoring/plan.md` | G3 draft | in the F-008 G3 pack §1 |
 
 ## 7. Implemented F-001 structure
 

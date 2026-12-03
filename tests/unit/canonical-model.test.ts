@@ -2,7 +2,7 @@
 import Ajv2020 from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 import { describe, expect, it } from "vitest";
-import { TABLE_FIELDS, TABLE_NAMES } from "../../packages/canonical-model/types";
+import { SECURITY_TABLE_NAMES, TABLE_FIELDS, TABLE_NAMES } from "../../packages/canonical-model/types";
 import { loadTableSchema, mergedProperties } from "../../packages/canonical-model/schemas";
 
 const validUuid = "6f1c1c2e-8f43-4d57-9a1e-0a6a6a2f9b11";
@@ -37,6 +37,19 @@ describe("T-CM-01 canonical types and schemas list the same fields", () => {
       const dataverseTable = loadTableSchema(table)["x-table"];
       if (!standardTables.includes(dataverseTable)) expect(dataverseTable).toMatch(/^srih_[a-z]+$/);
     }
+  });
+});
+
+describe("T-CM-01 F-008's four security tables (CR-F008-03) list the same fields in type and schema", () => {
+  it("adds four tables beside the 25 of FS section 5.2", () => {
+    expect(SECURITY_TABLE_NAMES).toHaveLength(4);
+  });
+
+  it.each(SECURITY_TABLE_NAMES)("%s: the schema fields equal the type's field list and every field is class security", (table) => {
+    const properties = mergedProperties(loadTableSchema(table));
+    expect(Object.keys(properties).sort()).toEqual([...TABLE_FIELDS[table]].sort());
+    const own = loadTableSchema(table).properties;
+    for (const property of Object.values(own)) expect(property["x-data-class"]).toBe("security");
   });
 });
 

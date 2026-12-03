@@ -4,7 +4,8 @@ import { createServer as createSecureServer, type Server as SecureServer } from 
 import { randomUUID } from "node:crypto";
 import { filterMockRecords, findFixedPersona, type SyntheticMockRecord } from "./persona";
 import { applyMockFaultToResponse, isFaultMode, type FaultMode } from "./fault-modes";
-import { MockRunManager, systemIdForSeed } from "./run-manager";
+import { MockRunManager, isSeedlessBackend, systemIdForSeed } from "./run-manager";
+import type { BackendRouter } from "./backend-router";
 import { MOCK_CONTROL_EXTENSIONS_CONTRACT, validateAgainstContract } from "./contract-loader";
 import { handleEngineEvent, type EngineIntakeRegistry } from "./engine-intake-registry";
 import { parseEngineEvent, receiptFor } from "./engine-event";
@@ -21,13 +22,15 @@ export interface MockControlServerOptions {
   operationLimit?: number;
   maxBodyBytes?: number;
   runRetentionLimit?: number;
+  /** Backend mocks (F-008) mount their routes here, inside a run. */
+  backendRouter?: BackendRouter;
   /** F-004: when given, the service speaks HTTPS with TLS 1.2 or higher and refuses plain HTTP (NFR-002). */
   tls?: { cert: string | Buffer; key: string | Buffer };
 }
 
-function sendJson(response: ServerResponse, status: number, value: unknown): void {
+function sendJson(response: ServerResponse, status: number, value: unknown, contentType = "application/json"): void {
   response.statusCode = status;
-  response.setHeader("content-type", "application/json");
+  response.setHeader("content-type", contentType);
   response.end(JSON.stringify(value));
 }
 
@@ -78,6 +81,7 @@ function urlPath(url: string | undefined): string {
 
 function getOperationName(request: IncomingMessage, pathname: string): string | undefined {
   if (request.method === "POST" && pathname === "/v1/mock-runs") return "create";
+  if (request.method === "POST" && pathname === "/v1/seedless-mock-runs") return "create-seedless";
   if (/^\/v1\/mock-runs\/.+\/reset$/.test(pathname) && request.method === "POST") return "reset";
   if (/^\/v1\/mock-runs\/.+\/fault$/.test(pathname) && request.method === "PUT") return "fault";
   if (/^\/v1\/mock-runs\/.+\/status$/.test(pathname) && request.method === "GET") return "status";
@@ -108,8 +112,9 @@ function isRateLimited(
 export function createMockControlServer(options: MockControlServerOptions = {}): Server | SecureServer {
   const manager = options.manager ?? new MockRunManager(options.runRetentionLimit ?? 100);
   const operationLimits = new Map<string, { count: number; resetAt: number }>();
+  const seedlessRunsByKey = new Map<string, string>();
   const onRequest = (request: IncomingMessage, response: ServerResponse) => {
-    void handleRequest(request, response, manager, options, operationLimits);
+    void handleRequest(request, response, manager, options, operationLimits, seedlessRunsByKey);
   };
   if (options.tls) return createSecureServer({ ...options.tls, minVersion: "TLSv1.2" }, onRequest);
   return createServer(onRequest);
@@ -121,6 +126,7 @@ async function handleRequest(
   manager: MockRunManager,
   options: MockControlServerOptions,
   operationLimits: Map<string, { count: number; resetAt: number }>,
+  seedlessRunsByKey: Map<string, string>,
 ): Promise<void> {
   const operation = getOperationName(request, urlPath(request.url));
   if (!operation || isRateLimited(operationLimits, operation, options.operationLimit ?? 100)) {
@@ -137,6 +143,10 @@ async function handleRequest(
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
   if (request.method === "POST" && url.pathname === "/v1/mock-runs") {
     await handleCreate(request, response, manager, options);
+    return;
+  }
+  if (request.method === "POST" && url.pathname === "/v1/seedless-mock-runs") {
+    await handleCreateSeedless(request, response, manager, options, seedlessRunsByKey);
     return;
   }
 
@@ -165,7 +175,82 @@ async function handleRequest(
     await handleExtensionOperation(request, response, manager, extensionMatch[1], operation, options);
     return;
   }
+  if (options.backendRouter && await handleBackendRoute(request, response, manager, options.backendRouter, url.pathname)) {
+    return;
+  }
   sendJson(response, 404, { category: "not_found", retryable: false });
+}
+
+/** Sends a request inside a run to the backend that owns the path. Returns false when no backend owns it. */
+async function handleBackendRoute(
+  request: IncomingMessage,
+  response: ServerResponse,
+  manager: MockRunManager,
+  router: BackendRouter,
+  pathname: string,
+): Promise<boolean> {
+  const inRun = /^\/v1\/mock-runs\/([A-Za-z0-9-]+)(\/.+)$/.exec(pathname);
+  if (!inRun) return false;
+  const [, runId, pathInsideRun] = inRun;
+  const match = router.match(pathInsideRun);
+  if (!match) return false;
+  if (!manager.getRun(runId)) {
+    sendJson(response, 404, { category: "not_found", retryable: false });
+    return true;
+  }
+  if (!manager.isCredentialAccepted(runId, readBearer(request))) {
+    const own = match.unauthenticatedReply;
+    if (own) sendJson(response, 401, own.body, own.contentType);
+    else sendJson(response, 401, { category: "bad_request", retryable: false });
+    return true;
+  }
+  await match.handler(request, response, { runId, subPath: match.subPath });
+  return true;
+}
+
+async function handleCreateSeedless(
+  request: IncomingMessage,
+  response: ServerResponse,
+  manager: MockRunManager,
+  options: MockControlServerOptions,
+  seedlessRunsByKey: Map<string, string>,
+): Promise<void> {
+  const problem = (status: number, category: "bad_request" | "unauthorised") =>
+    sendJson(response, status, { category, retryable: false }, "application/problem+json");
+  if (!readBearer(request)?.startsWith("MOCK-TOKEN-")) {
+    problem(401, "unauthorised");
+    return;
+  }
+  try {
+    const body = await readJson(request, options.maxBodyBytes);
+    const personaId = typeof body.personaId === "string" ? body.personaId : "";
+    const backend = typeof body.backend === "string" ? body.backend : "";
+    const key = request.headers["idempotency-key"];
+    const keyIsBad = typeof key === "string" && !/^[A-Za-z0-9-]{8,128}$/.test(key);
+    if (!hasOnlyKeys(body, ["personaId", "backend"]) || !findFixedPersona(personaId) || !isSeedlessBackend(backend) || keyIsBad) {
+      problem(400, "bad_request");
+      return;
+    }
+    // A repeated Idempotency-Key gives back the run it already made, not a second one.
+    const earlierRunId = typeof key === "string" ? seedlessRunsByKey.get(key) : undefined;
+    const run = (earlierRunId && manager.getRun(earlierRunId)) || manager.createSeedless(personaId, backend);
+    if (typeof key === "string") seedlessRunsByKey.set(key, run.runId);
+    manager.recordRequest(run.runId, {
+      requestIdentifier: randomUUID(),
+      fieldNames: ["personaId", "backend"],
+      dataClasses: ["security"],
+      outcome: "created",
+    });
+    sendJson(response, 201, {
+      runId: run.runId,
+      state: run.state,
+      faultMode: run.faultMode,
+      ready: true,
+      credential: run.credential.credential,
+    });
+  } catch {
+    problem(400, "bad_request");
+  }
 }
 
 async function handleCreate(

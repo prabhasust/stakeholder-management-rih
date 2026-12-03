@@ -91,6 +91,7 @@ export function deriveMockSeed(
 function deriveSeedItem(item: PackItem): MockSeedItem {
   if (item.kind === "flow-run") return deriveFlowSeedItem(item);
   if (item.kind === "directory") return deriveDirectorySeedItem(item);
+  if (item.kind === "audit-event" || item.kind === "document-labels") return deriveSys010SeedItem(item);
   return {
     itemId: item.itemId,
     scope: item.scope,
@@ -134,6 +135,36 @@ function deriveDirectorySeedItem(item: PackItem): MockSeedItem {
     simulatedMarking: true,
     dataClass: item.dataClass,
   };
+}
+
+// An audit event or a document label (F-008, content types 25 and 27) carries the fields the audit and labels mock reads.
+// An audit event's date is whole minutes from T (SYN-TIM-01); a label has no date, so its offset is 0.
+function deriveSys010SeedItem(item: PackItem): MockSeedItem {
+  const base = {
+    itemId: item.itemId,
+    kind: item.kind as "audit-event" | "document-labels",
+    scope: item.scope,
+    sensitivity: item.sensitivity,
+    permittedViewers: item.permittedViewers,
+    accessPlant: item.accessPlant === true,
+    realInterfaceForm: item.realInterfaceForm,
+    mockSeedForm: item.mockSeedForm,
+    rebasingRuleId: item.rebasingRuleId ?? "rebasing-t",
+    simulatedMarking: true as const,
+    dataClass: item.dataClass,
+  };
+  if (item.audit) {
+    return {
+      ...base,
+      operation: item.audit.operation,
+      actorPersonId: item.audit.actorPersonId,
+      objectItemId: item.audit.objectItemId,
+      responsiblePersonId: item.audit.responsiblePersonId,
+      dateOffset: item.audit.dateOffsetMinutes,
+    };
+  }
+  const label = item.documentLabel as NonNullable<PackItem["documentLabel"]>;
+  return { ...base, objectItemId: label.objectItemId, responsiblePersonId: label.responsiblePersonId, dateOffset: 0 };
 }
 
 // An ordinary flow run is visible only to the background service identity; the access plant only to the test persona (FR-017).
