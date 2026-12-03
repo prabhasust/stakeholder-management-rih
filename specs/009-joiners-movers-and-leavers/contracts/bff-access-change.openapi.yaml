@@ -1,0 +1,119 @@
+openapi: 3.1.0
+info:
+  title: Backend-for-frontend — F-009 refusals on every /api route (overlay)
+  version: 1.2.0
+  description: |
+    Overlay on the backend contracts in force: F-004 `bff-auth.openapi.yaml`, F-010 `bff-me.openapi.yaml` 1.1.0,
+    F-006 `access-bff.openapi.yaml` (after F-006 merges) and F-008 `elevation-api.openapi.yaml`. It adds **no route,
+    no request field and no reply field**. It states the refusals that F-009 adds to every `/api/*` operation, in
+    those files' existing problem types. It is additive: one optional `error_description` value on a 401 header,
+    a new cause for the existing 503 type, and new title and detail text for that 503 (ADR-004, change request
+    CR-F009-01 on F-004 and F-010). The job-control relay routes are in `bff-job-control-relay.openapi.yaml`
+    (CR-F009-03, ADR-006) and carry the same refusals.
+
+    Order on every `/api/*` request: request id → rate limit (429, unchanged) → input limits (400, unchanged) →
+    token check (F-004, unchanged) → **membership confirmation (F-009)** → hub group (F-004, on confirmed groups) →
+    roles (F-010) → access decision (F-006, on confirmed groups; support administrators through F-008's check,
+    F-009) → route.
+
+    The reply never says why beyond the problem type. The reason goes to the backend log only (BE-12; F-004 FR-011).
+    Log reasons added: `membership_unconfirmed`, `account_disabled`, `token_predates_change`,
+    `elevation_not_active`, `elevation_check_failed`.
+paths:
+  /api/me:
+    get:
+      operationId: getMe
+      summary: Representative /api route. Every /api route gains the same responses below.
+      security:
+        - bearer: []
+      parameters:
+        - $ref: "#/components/parameters/requestId"
+      responses:
+        "200":
+          description: Unchanged (F-010 `bff-me.openapi.yaml` 1.1.0). Built from confirmed groups.
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+        "429":
+          $ref: "#/components/responses/Throttled"
+        "503":
+          $ref: "#/components/responses/IdentityUnavailable"
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    requestId:
+      name: x-request-id
+      in: header
+      schema: {type: string, format: uuid}
+  headers:
+    xRequestId:
+      schema: {type: string, format: uuid}
+  responses:
+    NotSignedIn:
+      description: |
+        401 `not_signed_in`, unchanged body. F-009 causes: the account is disabled in the membership record
+        (FR-003, A-04), or the token was issued before the hub saw a group gain (FR-004, FR-006; research R-01).
+        For the second, `WWW-Authenticate` is `Bearer error="invalid_token", error_description="token_predates_change"`,
+        and the web app gets a new token once and retries. For every other 401 it is `Bearer error="invalid_token"`,
+        as before.
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+            enum:
+              - 'Bearer error="invalid_token"'
+              - 'Bearer error="invalid_token", error_description="token_predates_change"'
+        x-request-id: {$ref: "#/components/headers/xRequestId"}
+      content:
+        application/problem+json:
+          schema: {$ref: "#/components/schemas/Problem"}
+          example: {type: "urn:srih:problem:not_signed_in", title: "You are not signed in.", status: 401, detail: "Please sign in again.", requestId: "00000000-0000-4000-8000-000000000001"}
+    NotAllowed:
+      description: |
+        403 `not_allowed`, unchanged body. F-009 causes: no confirmed hub group (FR-002), a support administrator
+        with no active elevation (FR-026), or F-008's check could not answer (fail closed). On a record route, F-006's
+        404 rule for a hidden record is unchanged.
+      headers:
+        x-request-id: {$ref: "#/components/headers/xRequestId"}
+      content:
+        application/problem+json:
+          schema: {$ref: "#/components/schemas/Problem"}
+    Throttled:
+      description: 429, unchanged (F-004 `backend.rateLimit`), with `Retry-After`.
+      headers:
+        Retry-After: {schema: {type: integer, minimum: 1}}
+        x-request-id: {$ref: "#/components/headers/xRequestId"}
+      content:
+        application/problem+json:
+          schema: {$ref: "#/components/schemas/Problem"}
+    IdentityUnavailable:
+      description: |
+        503 `identity_unavailable`, same body shape. The title and detail of every backend 503 `identity_unavailable`
+        become "We can't confirm your access right now." / "Try again in a few minutes." (product owner, plan
+        feedback 1 item 10, 2026-12-04; FR-010 plain English; part of CR-F009-01). The user is already signed in,
+        so the earlier "Sign-in is not available right now." misdescribed the cause. F-009 cause: no directory
+        read that STARTED less than `directoryPickup.membershipMaxAgeMinutes` ago has succeeded (FR-010). No hub
+        data is returned. No `Retry-After` is sent, because the backend cannot know when the directory recovers.
+      headers:
+        x-request-id: {$ref: "#/components/headers/xRequestId"}
+      content:
+        application/problem+json:
+          schema: {$ref: "#/components/schemas/Problem"}
+          example: {type: "urn:srih:problem:identity_unavailable", title: "We can't confirm your access right now.", status: 503, detail: "Try again in a few minutes.", requestId: "00000000-0000-4000-8000-000000000002"}
+  schemas:
+    Problem:
+      description: Same shape as F-004 and F-010 (RFC 9457 subset). No property is added.
+      type: object
+      additionalProperties: false
+      required: [type, title, status, detail, requestId]
+      properties:
+        type: {type: string, enum: ["urn:srih:problem:not_signed_in", "urn:srih:problem:not_allowed", "urn:srih:problem:bad_request", "urn:srih:problem:throttled", "urn:srih:problem:identity_unavailable"]}
+        title: {type: string, maxLength: 200}
+        status: {type: integer, enum: [400, 401, 403, 429, 503]}
+        detail: {type: string, maxLength: 200}
+        requestId: {type: string, format: uuid}

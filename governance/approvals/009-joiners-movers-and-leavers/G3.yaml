@@ -1,0 +1,36 @@
+gate: G3
+feature: 009-joiners-movers-and-leavers
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-04"
+conditions: []
+artifacts:
+  - path: specs/009-joiners-movers-and-leavers/cost-model.md
+    sha256: "37f29a4607fa11b1e5130a387929c381905a0828707000c8dbe3da3986423a50"
+  - path: specs/009-joiners-movers-and-leavers/data-model.md
+    sha256: "f2210ab560e664d964ebcd62e9d8cc869604506a72617cc6f2eb42cd69b795e6"
+  - path: specs/009-joiners-movers-and-leavers/plan.md
+    sha256: "46a531946b714e88f9e60f8f6da494066a52bd544c2063113a19ffe910f1a210"
+  - path: specs/009-joiners-movers-and-leavers/quickstart.md
+    sha256: "e3d597861779f7d9d0edbab9e2db11389fbd0e9862c326496ca4de4db00ee213"
+  - path: specs/009-joiners-movers-and-leavers/research.md
+    sha256: "7d9547eec3221009e5f25b149f13ccfe93f2eadcfe7ce7128ed7af6098c0bacb"
+  - path: specs/009-joiners-movers-and-leavers/threat-model.md
+    sha256: "e2fec1435fae8bc8309c669ce09e12972f5ed25835ea9c00ee425c1c8c14ca23"
+  - path: specs/009-joiners-movers-and-leavers/contracts/access-change-answer-key.schema.json
+    sha256: "a8c0bc70559e02ae29bbe9c2b9d434e60151f0b2f91dac7c2bbe9826bda203ca"
+  - path: specs/009-joiners-movers-and-leavers/contracts/bff-access-change.openapi.yaml
+    sha256: "26f5c20d14a9285e7b3ea57d374a9321e0dedf64ba185ebe79bb527a3094f488"
+  - path: specs/009-joiners-movers-and-leavers/contracts/bff-job-control-relay.openapi.yaml
+    sha256: "1c65fd6576db5df118f669dafe4456a954506a56014bb72b73b077251fceb925"
+  - path: specs/009-joiners-movers-and-leavers/contracts/directory-access-port.md
+    sha256: "629fd6136bd99c320197a03b8f9c3b1a3b6548c681624e12bb2e6f71a1551419"
+  - path: specs/009-joiners-movers-and-leavers/contracts/directory-change-records.schema.json
+    sha256: "0121ebf5ce4595e627095e3bb1796037694d8bcd8a55a28d8ea16c6af3549b84"
+  - path: specs/009-joiners-movers-and-leavers/contracts/environment-profile-directory-pickup.schema.json
+    sha256: "db30e245b27487ee97a349286dbefb68939120269bfd55a910e4da32f5484e7a"
+  - path: specs/009-joiners-movers-and-leavers/contracts/identity-mock-directory-changes.openapi.yaml
+    sha256: "6e2bddb7ea229f744efd251097bc2b7a66e8f99f5f1301ac85a8a5fa5227013f"
+notes: "Approved (product owner, also security lead and architect under WVR-001). Plan pass 2 has no blocking finding; plan feedback 1 items 1 to 10 are done. The coordinator parsed the six JSON and YAML contracts with node (Observed, 2026-12-04: all six parse). Spectral lint is carried to G7 with the product CI.\n\nConfirmed as decided in plan feedback 1: DEC-F009-01 to 05, DEC-F009-06 to 08 as conditions, CR-F009-01 to 03 and ADR-006 (the job-control relay). For DEC-F009-04, the hosted guarantee that nobody bypasses the relay rests on F-011's private-network rule (T-21); a person checks it before sandbox.\n\nCarry into the tasks stage (fix in the plan documents the tasks touch):\n1. data-model.md section 11 and directory-access-port.md section 7a: the relay passes the caller's identity in the form F-012 accepts (an on-behalf-of token when hosted; the mock token in simulation), never the backend's bearer unchanged; give JobControlRelayDeps a token source. Do not widen F-012's audience check.\n2. bff-job-control-relay.openapi.yaml: add a 400 response to relayGetRun and relaySendBackHeldAsideItem.\n3. data-model.md: put section 11 last so the numbering runs in order.\n4. data-model.md section 1: say that a re-enabled user with no group keeps getting 401 until the next restart (both refuse), and that a run failing on getUserAccount keeps the old record (fail closed) with the late pick-up alert covering it.\n\nTasks stage: keep tasks.md within about 60 tasks. If it would be larger, name the stories that split into a follow-up feature in the G4 pack. Implement does not start until the coordinator has merged F-006 and F-007 into sdd/F-009 (DEC-F009-06)."

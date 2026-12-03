@@ -14,6 +14,8 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **Proposal (F-008, G3):** F-008 adds the first backend connectors (CON-12, CON-13, CON-14), their mocks, the shared module `packages/security-domain`, elevation routes in the backend-for-frontend and three background jobs (section "F-008"). Everything runs in simulated mode; nothing is deployed.
 
+**Proposal (F-009, plan stage):** F-009 makes hub access follow Entra ID group membership within one hour: a scheduled directory pick-up in the backend (CON-01, read only), per-request confirmation of the token's groups, events to the security monitoring tool, and support-administrator access through F-008's elevation check. It adds no service, store, region or permission; F-012 job control goes through a backend relay so it follows the same hour. See "F-009 joiners, movers and leavers" below.
+
 **F-010 (built, awaiting G5):** F-010 adds the web app shell (the frame every screen sits in) in place of F-004's signed-in page, `GET /api/me` 1.1.0 with the caller's hub role names and environment mode, environment profile 1.1.0 (shell settings and the group-to-role mapping), and the shared design-token package `packages/design-tokens/`. It adds no service, connector, mock, store, region or direct call. See "F-010 web app shell" below.
 
 ## 2. Repository layout
@@ -70,6 +72,7 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `connectors/audit-labels`, `connectors/security-monitoring`, `connectors/privileged-access` | Inside the services above | F-008 proposal; simulated mode only |
 | `mocks/sys-010-…`, `mocks/sys-011-…`, `mocks/sys-012-…` | Loopback on workstation or CI runner | F-008 proposal; test-only |
 | Dataverse tables `srih_elevationrequest`, `srih_elevationstep`, `srih_securityeventoutbox`, `srih_readcursor` | Australia geography (SYS-006) | F-008 proposal (ADR-001); reached through CON-08 from F-005; not created in this build |
+| `services/bff/src/directory-access` (directory pick-up, membership record in memory) | As `services/bff` | F-009 proposal; no store |
 
 **Proposal:** No component is deployed and no Azure region is used by F-001 to F-003. From F-011, the same components can be deployed by a person to Azure in the region the environment profile names, one of `australiaeast`, `australiasoutheast`, `australiacentral` or `australiacentral2` (section 7.3).
 
@@ -1329,11 +1332,164 @@ F-005: reverting its merge removes the connector, mock, canonical model and gate
 
 **Proposal (F-004):** Reverting F-004's merge commit returns the web app and backend to placeholders and removes CON-01, the identity mock and the shared-module extensions; `npm run generate` then rebuilds pack 1.0.0. No tenant, Azure resource or store exists to undo. App registrations or register entries a person made in the UST sandbox tenant stay or go by that person's decision.
 
+**Proposal (F-009):** Reverting F-009's merge commit removes `services/bff/src/directory-access/`, `services/bff/src/job-control/`, the CON-01 reads, the identity mock 1.1.0 additions and the PAM hook; `npm run generate` rebuilds pack 2.4.0; a person removes `directoryPickup` and `jobControl` from `environments/` profiles. No store, resource or data exists to undo. While rolled back, access follows the token only (F-006 D2) and the one-hour rule is not met.
+
+## F-009 joiners, movers and leavers
+
+**Proposal (F-009, plan stage; for G3; updated for plan feedback 1).** Plan: `specs/009-joiners-movers-and-leavers/plan.md`. Hub access follows the directory within one hour without anyone acting in the hub, and fails closed when membership cannot be confirmed. A UST support administrator's business access follows F-008's elevation check, not the hour. F-012 job control goes through the backend so it follows the same hour (DEC-F009-04 option (b), ADR-006). No new service, store, region, dependency or Graph permission; new backend routes only for the job-control relay (CR-F009-03).
+
+### Context view (delta)
+
+```text
+[Client identity team] --changes users and groups--> [SYS-001 Entra ID]
+[SRIH backend] --CON-01 as the service, read only (Directory.Read.All): members and account state of pick-up groups--> [SYS-001]
+[SRIH backend] --permission.change, flow.failed (security) via F-008 outbox and CON-13--> [SYS-011 security monitoring]
+[SRIH backend] --hasActiveElevation (hub's own elevation record; F-008)--> [F-008 elevation store]
+[SRIH backend] --job-control relay, as the user, after membership confirmation--> [F-012 background service]
+Simulated only: [SYS-012 PAM mock] --support-group change (mock to mock, never read by CON-01)--> [SYS-001 identity mock]
+```
+
+### Container view (delta)
+
+| Container | Change |
+|---|---|
+| `services/bff` | New module `src/directory-access/`: directory pick-up (timer and on demand; record timestamped with the run start), in-memory membership record (disabled leavers kept), `confirmMembership` on every `/api` request, access-change events, pick-up health on its own one-minute timer, `supportAccessFor` (records and documents). New module `src/job-control/`: relay to F-012 job control after confirmation. Verifier returns `iat`. `startBackend` takes a hub clock |
+| `connectors/entra-directory` (CON-01) | New reads `listGroupMemberAccounts` (refuses the support group, Q7) and `getUserAccount` |
+| `mocks/identity` | 1.1.0: change route, `users/{id}` account read, `identity.change` engine intake, members `$select=id,accountEnabled`, status lists |
+| `mocks/sys-012-privileged-access` | `onSupportGroupChange` hook; `pam.request` engine intake |
+| `scripts/start-local.ts` | Shares the run's simulated clock with the backend; registers engine job triggers `directory-pickup`, `directory-pickup-health`, `elevation-reconcile`, `security-event-dispatch`; one in-memory F-008 outbox and elevation store shared by the backend and the F-008 jobs; wires the PAM-to-identity hook; gives the backend the background service's loopback address |
+| `services/background` (F-012) | Unchanged; reached by people only through the backend's relay (F-012 contract) |
+| `apps/web` | One retry on `token_predates_change`; 503 message "We can't confirm your access right now. Try again in a few minutes." |
+
+### Trust boundaries and data flows
+
+TB1 browser ↔ backend (token; problem replies). TB2 backend (CON-01) ↔ directory (service token; `id`, `accountEnabled`; `general-personal`). TB3 backend → F-008 outbox → CON-13 → SYS-011 (`security`). TB4 backend → F-008 check (in-process). TB5 tests or engine → identity mock control and intake (synthetic). TB6 PAM mock → identity mock (in-process, simulated only; `security`). TB7 backend → F-012 background service job control (relay, as the user; private network when hosted). Detail: `specs/009-joiners-movers-and-leavers/threat-model.md`.
+
+### Text sequences (each with its failure path)
+
+Sequence 1, scheduled pick-up and access-change events (FR-011, FR-012, FR-013):
+
+```text
+Timer or engine tick (directory-pickup) -> Directory pick-up: runNow
+Directory pick-up -> hub clock: startedAt = now   [taken BEFORE the first group request]
+Directory pick-up -> CON-01: listGroupMemberAccounts(g) for each pick-up group
+CON-01 -> SYS-001 / identity mock: GET /v1.0/groups/{g}/members?$select=id,accountEnabled (pages by @odata.nextLink)
+SYS-001 --> CON-01: 200 page(s)
+Directory pick-up -> CON-01: getUserAccount(u) for each user in the previous record who is in no group now
+CON-01 -> SYS-001 / identity mock: GET /v1.0/users/{u}?$select=id,accountEnabled -> disabled: keep with no groups; enabled or 404: drop
+Directory pick-up -> diffMemberships(previous, next): access changes
+Directory pick-up -> F-008 enqueueSecurityEvent: one permission.change per change (eventKey per change and read slot; shared outbox)
+Directory pick-up -> Membership record: replace whole; readAt = startedAt (the run START); new memberships' groupSeenAt = finish time
+Pick-up health -> onSuccess(startedAt): lastSuccessAt = startedAt; lastSuccessSlot = slotOf(startedAt)
+
+Failure: 429 -> wait at least Retry-After, retry up to retryLimit; then the run fails, record kept
+Failure: 503 down, 504 or time-out (slow beyond 20 s) -> retries with back-off; then the run fails, record kept, failure logged
+Failure: bad_data (502) -> category bad_data reported, NOT retried; run fails; record kept (nothing granted from a malformed reply)
+Failure: slow run (throttled, many minutes) then later runs fail -> refused from startedAt + 60, not finish + 60
+Failure: duplicate member in a page -> kept once, duplicateCount + 1
+Failure: support group id requested -> CON-01 refuses before any request (forbidden)
+Baseline: first success after start -> record set, no events
+```
+
+Sequence 2, a change played into the identity mock (FR-014, FR-017):
+
+```text
+Scenario engine -> mock-control: POST /v1/mock-runs/{runId}/engine-events (identity.change leaver {user})
+Identity mock intake -> sys-001-changes: find the one planned change (user, leaver)
+Identity mock -> run state: applyDirectoryChange(step) for each step; request log entry
+Identity mock --> engine: 202 {changeId, applied}
+Engine -> run report: expected vs actual
+
+Failure: no planned change, more than one, or mover scope mismatch -> 422 no_planned_change; reported as a mismatch
+Failure: control call with a non-mock or no token -> 401, nothing applied
+Reset -> run state returns to the seed
+```
+
+Sequence 3, a request after a change (FR-002 to FR-006, FR-010):
+
+```text
+Web app -> Backend: GET /api/... (Bearer token)
+Backend -> F-004 verifier: verify; claims incl. groups, iat
+Backend -> confirmMembership(claims, record, now)
+  now − readAt ≥ membershipMaxAgeMinutes (readAt = run start) -> 503 identity_unavailable, "We can't confirm your access right now." (log: membership_unconfirmed)
+  account disabled in record (also when kept with no group) -> 401 not_signed_in (log: account_disabled)
+  gain seen after iat -> 401, WWW-Authenticate error_description="token_predates_change"
+  else -> confirmed groups = token groups ∩ record groups
+Backend -> checkHubGroups / rolesHeldBy / F-006 accessOf (confirmed groups)
+Backend -> CON-08 records or F-007 documents gateway (canSee on confirmed access) as the user
+Backend --> Web app: 200, or F-004/F-006 refusal
+
+Gain path: Web app <- 401 token_predates_change -> MSAL acquireTokenSilent(forceRefresh) -> retry once -> 200
+Failure: refresh fails (account disabled) -> sign-in refused by the identity service; web app shows "You are not signed in."
+Failure: second 401 token_predates_change -> no further retry; message shown
+```
+
+Sequence 4, late pick-up event (FR-025; Story 4 scenario 6):
+
+```text
+[t = 0] Last successful run started (lastSuccessAt = readAt = t0)
+Case A: Directory pick-up -> CON-01: later reads fail (identity mock down) -> Pick-up health: onFailure(unavailable)
+Case B: pick-up stopped (stop() called) or a run never returns -> no onSuccess, no onFailure
+Health timer (own one-minute timer on the hub clock, independent of the pick-up; or engine tick directory-pickup-health) -> Pick-up health: check(now)
+[t = 30 min] Pick-up health -> F-008 enqueueSecurityEvent: flow.failed (flowId=directory-pickup;step=read_members;refusal=unavailable | stopped), eventKey flow.failed:directory-pickup:<lastSuccessSlot>
+F-008 dispatch -> CON-13 -> SIEM mock: event; rule "Flow failure" raises one alert
+[t = 60 min] Backend: every /api request -> 503 (membership unconfirmed)
+
+Failure: further failed runs or minutes in the same outage -> no second event (eventSentForSlot = lastSuccessSlot)
+Recovery: a read succeeds -> new lastSuccessSlot; a later 30-minute outage -> one new event
+Replicas: last success in the same slot -> one event (shared outbox, same key); different slots -> at most one per replica
+Failure: outbox or CON-13 down -> event waits in the outbox (F-008 retry); access behaviour unchanged
+```
+
+Sequence 5, support administrator under elevation (FR-026 to FR-029; IT-24, IT-36, IT-74):
+
+```text
+Scenario engine -> PAM mock: pam.request request, approve
+PAM mock -> identity mock (hook): add_membership support group  [simulated only; CON-01 never reads it]
+Engine tick elevation-reconcile -> F-008 reconcile job -> CON-14 -> PAM mock: approvals -> hub elevation store; privilege.elevated (start)
+Web app (support admin) -> Backend: GET record
+Backend -> supportAccessFor -> hasActiveElevation(store, oid, now): {active, scopes, levels}
+  active -> scopes and clearance replaced; F-006 decides; restricted read -> record.read with adminRole=support_admin -> SIEM alert "Administrator reading a restricted record"
+  not active -> 403 not_allowed; no record.read
+[approved end] -> next request 403 at once (no hour); F-008 sends privilege.elevated (end)
+
+Failure: PAM removal_fails -> identity mock still shows membership; hub still refuses from the approved end
+Failure: check throws -> 403 not_allowed (log: elevation_check_failed)
+Documents: the same check in the F-007 documents gateway before any CON-05 call
+```
+
+Sequence 6, job-control action through the backend (DEC-F009-04 option (b); FR-001, FR-002; ADR-006):
+
+```text
+Web app or admin client -> Backend: POST /api/job-control/v1/held-aside-items/{itemRef}/discard (Bearer, Idempotency-Key)
+Backend -> F-004 verifier; confirmMembership; checkHubGroups; rolesHeldBy   [confirmed groups]
+Backend -> packages/access-model: decideAction(accessOf(confirmed groups, settings, oid), "edit", JOB_ACTION_TARGET)
+  allowed -> Backend -> F-012 background service: POST /v1/held-aside-items/{itemRef}/discard (as the user; same Idempotency-Key)
+             F-012 decides again (F-006 job-action decision, unchanged) --> reply relayed unchanged
+  refused -> 403 not_allowed; nothing sent to the background service
+
+Failure: administrator removed from their groups, old token, after the next read -> 403; 0 requests forwarded
+Failure: administrator's account disabled -> 401 not_signed_in; 0 forwarded
+Failure: membership unconfirmed (≥ 60 min since the last successful run's start) -> 503; 0 forwarded
+Failure: background service does not answer in time -> 503 dependency-unavailable; caller may retry with the same Idempotency-Key
+Failure: profile has no jobControl -> route not registered -> 404
+```
+
+### Processing locations (F-009 rows)
+
+| Container or area | Processing location | Status |
+|---|---|---|
+| `services/bff/src/directory-access` | As `services/bff` (workstation or CI; `australiaeast` when F-011 hosts it) | F-009 proposal |
+| CON-01 pick-up read | Inside the backend process | F-009 proposal; SYS-001 residency placeholder unchanged (catalogue owner) |
+| `mocks/identity` 1.1.0, PAM hook | Loopback on workstation or CI | F-009 proposal; test only |
+| `services/bff/src/job-control` relay → F-012 | Inside the backend; target on loopback now, private network in `australiaeast` when hosted (F-011) | F-009 proposal |
+
 ## Sources used
 
 | Path | Version | SHA-256 (first 12) |
 |---|---|---|
 | `specs/001-repository-skeleton-and-delivery/plan.md` | Working draft | `d529b20de018` |
+| `specs/009-joiners-movers-and-leavers/plan.md` | F-009 plan, for G3 | see `governance/packs/009-joiners-movers-and-leavers/G3-pack.md` |
 | `specs/002-connector-framework-and-mock/spec.md` | Feedback-applied draft | `2f74236774ef` |
 | `specs/002-connector-framework-and-mock/plan.md` | Feedback-applied draft | `5a29775fda58` |
 | `specs/003-synthetic-data-pack-and/spec.md` | F-003 revised draft | `694a649f2e71` |
