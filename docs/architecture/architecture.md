@@ -16,6 +16,10 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **Proposal (F-006, plan-gate review):** F-006 adds the access model: one pure access decision (`packages/access-model/`) used by the backend-for-frontend and the background service; an access layer in the backend-for-frontend that reads seven access settings rows per request, decides, masks, logs and sends security events; the access log as an append-only record-store table; a bound store action that changes a record's scope or sensitivity with its children and links in one step; and the generator's single seeded user set. It creates no cloud resource and no new service. See "F-006 access model".
 
+**Proposal (F-007, plan-gate review):** F-007 adds the document store connector CON-05 to SharePoint Online (SYS-004), acting as the signed-in user for every user operation, including the removal of the old item in a move across scopes (the service only for folder set-up; tasks feedback 1/2 item 1), the documents mock that copies the Graph drive API, a backend-for-frontend documents gateway, and the documents seed. Labels are applied and read through CON-12 (F-008). It creates no cloud resource and sets nothing to live. See "F-007 document store boundary" below.
+
+**F-010 (built, awaiting G5):** F-010 adds the web app shell (the frame every screen sits in) in place of F-004's signed-in page, `GET /api/me` 1.1.0 with the caller's hub role names and environment mode, environment profile 1.1.0 (shell settings and the group-to-role mapping), and the shared design-token package `packages/design-tokens/`. It adds no service, connector, mock, store, region or direct call. See "F-010 web app shell" below.
+
 ## 2. Repository layout
 
 **Proposal:** The repository uses the following work areas:
@@ -29,6 +33,7 @@ mocks/
 contracts/
 infra/
 data/
+packages/        # shared code: canonical-model (F-005), design-tokens (F-010), navigation-catalogue (F-010)
 tests/
 ```
 
@@ -57,6 +62,10 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `services/bff/src/access` and `/api/v1/` access routes | As `services/bff` | F-006 proposal: settings read, decision, masking, access log, security events |
 | `mocks/record-store` | Loopback HTTPS on workstation or CI runner | F-005 test-only records mock; synthetic data; never deployed |
 | SYS-006 Dataverse | Australia geography | Sandbox only, run by a person; never live in this build |
+| `connectors/document-store` (CON-05) | In the backend-for-frontend process: workstation or CI now; UST Azure Australian region when hosted (F-011) | F-007 proposal; calls SYS-004 (Australia) or the documents mock; calls CON-12 in-process |
+| `services/bff/src/documents` | As `services/bff` | F-007 proposal: documents gateway; no HTTP route yet (F-024) |
+| `mocks/document-store` | Loopback HTTPS on workstation or CI runner, port 3444 | F-007 proposal; test-only documents mock; synthetic data; never deployed |
+| SYS-004 SharePoint Online | Australia (catalogue, NFR-ARC-02) | Sandbox only, run by a person; never live in this build |
 | `mocks/scenario-engine` (incl. government side, test-only target) | Loopback on developer workstation or CI runner, port 3001 | F-043 proposal; test-only, never shipped |
 | `mocks/ring-fence-probe` | Inside the scenario engine process | F-043 proposal; test-only, read-only |
 | `mocks/direct-call-proxy` | Loopback on developer workstation or CI runner, port 3002 | F-043 proposal; test-only, never shipped |
@@ -82,7 +91,7 @@ GitHub-hosted runners execute build, lint, type-check and test for branch pushes
 
 ## 5. Data and integration boundary
 
-F-001 has no business record, external system, `SYS-*` entry or `CON-*` entry. F-002 adds no specific backend, `SYS-*` entry or `CON-*` entry. F-005 adds the first: SYS-006 through CON-08 (see "F-005 record store boundary"). No connector is live.
+F-001 has no business record, external system, `SYS-*` entry or `CON-*` entry. F-002 adds no specific backend, `SYS-*` entry or `CON-*` entry. F-005 adds the first: SYS-006 through CON-08 (see "F-005 record store boundary"). F-007 proposes SYS-004 through CON-05, calling SYS-010 through CON-12 for labels (see "F-007 document store boundary"). No connector is live.
 
 **F-002 containers**
 
@@ -428,6 +437,36 @@ Note: who may change a scope or level, and the cascade to children and links, is
               | settings; RS-14 bound action; RS-15 access log table;      |    | by a person; real security  |
               | srih_setting rows; srih_accesslogentry                      |    | roles, column profiles      |
               +------------------------------------------------------------+    +-----------------------------+
+
+## F-007 document store boundary
+
+**Status:** Built at the F-007 implement stage; corrected against the code at T080 (changes listed in `specs/007-document-store-connector/implementation-notes.md`, §4a T080). **Source:** `specs/007-document-store-connector/` (spec approved at G2 and changed to apply its note; plan, data model, contracts, ADR-001 to ADR-004).
+
+**F-007 containers (simulated mode)**
+
+```text
++-------------+ request id  +---------------------------+ parent {table,id}  +---------------------------+
+| Web app     | ----------> | BFF documents gateway     | -----------------> | BFF records gateway       |
+| (no screen  |             | services/bff/src/documents|   (as the user)    | -> CON-08 -> records mock |
+|  in F-007;  |             +-------------+-------------+ <- scope, level -- +---------------------------+
+|  F-024)     |                           | port call, user token, parent values (server-side only)
++-------------+                           v
+                             +---------------------------+  applyLabels / readLabels  +---------------------------+
+                             | CON-05 document store     | -------------------------> | CON-12 audit and labels   |
+                             | connectors/document-store |   (as the user)            | (F-008) -> labels mock    |
+                             +------+-------------+------+                            +---------------------------+
+                                    |             | HTTPS >= TLS 1.2; user token (service token for
+                 uses F-002 <-------+             | folder set-up only)
+                 connectors/shared                v
++----------------------+  seed sys-004 (pack 2.3.0)  +-------------------------------+   +--------------------------+
+| Pack generator       | --------------------------> | Documents mock                |   | SYS-004 SharePoint Online|
+| data/synthetic       |  (pack 2.4.0; sys-010 drive | mocks/document-store          |   | sandbox, by a person     |
++----------+-----------+  per scope, CR-F007-02)     | 127.0.0.1:3444, F-002 run mgr |   | (Australia)              |
+           | answer key (tests only)                 +-------------------------------+   +--------------------------+
+           v                                         contract: document-store-graph.openapi.yaml, read by connector AND mock
++----------------------+
+| Test suites, probe   |
++----------------------+
 ```
 
 **Trust boundaries**
@@ -618,6 +657,155 @@ As built (2026-12-03): the settings store is injected (`startBackgroundService({
 **Tests that exercise each sequence (as built, 2026-12-03)**: sequence 1, `tests/security/access-log-unavailable.test.ts` and `tests/security/access-hidden-fields.test.ts`; sequence 2, `tests/integration/access-me-route.test.ts` and `tests/security/access-role-matrix.test.ts`; sequence 3, none yet (T068, T077 open); sequence 4, `tests/integration/access-settings-routes.test.ts` and `tests/security/access-fail-closed-and-repair.test.ts`; sequence 5, none yet (T083, T084, T089 open); sequence 6, `tests/unit/background-access-decision.test.ts` and `tests/security/access-one-decision.test.ts`.
 
 **Decisions that change this view, with their state**: DEC-F006-01 to DEC-F006-18 were confirmed in plan feedback 1 except where it changed them (DEC-F006-02, -07, -08, -10, -12, -15); DEC-F006-19 to -21 (hub-wide clearance reading, backend service identity, held document moves) are proposals for G3 (`specs/006-access-model/plan.md`); DEC-F006-17 (real Dataverse solution) is open, carried from DEC-F005-02.
+
+1. Documents gateway ↔ CON-05 ↔ CON-12 port: in-process. The user's token crosses them and is never logged. The parent's scope and sensitivity come from CON-08 on the server, never from the browser.
+2. CON-05 ↔ SharePoint or the documents mock: network, HTTPS with TLS 1.2 or higher. The user's delegated token for every user operation; the service token (`Sites.Selected`, proposed) only for folder set-up (SIM §3.2 "folder set-up only"; SIM-CON-06; NFR-SEC-A11). The removal of an old item inside a cross-scope move is the user's own `DELETE`, after the user's remove check (DS-10); the documents mock refuses a service-token `DELETE`. The data-class filter runs before sending. The pre-authenticated download address is followed once and never leaves the connector.
+3. F-002 mock-control: unchanged loopback test boundary; the documents mock shares its run manager and tokens.
+4. Answer key: tests only.
+
+**Data flows**
+
+1. The gateway takes `{table, recordId}` for the parent, reads the parent through the records gateway as the user, and calls CON-05 with the parent's scope and sensitivity, the user's token and the request id.
+2. CON-05 checks the user can open the target folder (and the old folder for a move), then that the folder's scope and level equal the parent's; then it calls SharePoint as the user, with the request id as `client-request-id`.
+3. After a store or move, CON-05 calls CON-12 `applyLabels` with the label the mapping gives; on reads it calls `readLabels` and reports a mismatch.
+4. Nothing is cached, queued or copied by the connector. The hub's Document record (with `driveId` and `driveItemId`) is saved by the storing feature through CON-08 (F-018, F-024).
+5. Audit (FS-ACC-08, D5; tasks feedback 1/2 item 2): in simulated mode the documents mock records one audit event per read (`FileAccessed`), download (`FileDownloaded`), store and move step (`FileModified`) in the SYS-010 mock's per-run store for the same run, in F-008's `AuditLogRecord` shape, with the request id in the event id (`DOC-{client-request-id}-{nn}`); a label change is recorded the same way when the SYS-010 mock changes the label. CON-12's audit read returns these events; CON-05 keeps no access log.
+
+**Sequence 1: store a file, with failure paths** (built in `services/bff/src/documents/documents-gateway.ts`, `connectors/document-store/document-store-connector.ts` `storeDocument`, `store-once.ts`, `access-checks.ts`)
+
+```text
+Gateway -> CON-08 (records gateway): readRecord(parent) as U          => scope N, sensitivity S
+Gateway -> CON-05: storeDocument(hubDocumentId H, parent{N,S}, target{N,S}, file) as U, request id R
+CON-05 -> SharePoint: GET /drives/dN/items/fS (target folder) as U
+SharePoint --> CON-05: 200
+CON-05 -> CON-05: parent == target? one parent? size <= 4 MiB? filter data classes
+CON-05 -> SharePoint: PUT /drives/dN/items/fS:/H--name:/content?conflictBehavior=fail (client-request-id R)
+SharePoint --> CON-05: 201 item I
+CON-05 -> SharePoint: PATCH /drives/dN/items/I/listItem/fields {kept general, sensitive, restricted fields} as U
+                      (only when at least one field is kept; convergence feedback 1 item 2)
+SharePoint --> CON-05: 200
+CON-05 -> CON-12: applyLabels({dN, I}, label(S)) as U
+CON-12 --> CON-05: ok
+CON-05 --> Gateway: stored, pointer {dN, I, ...}
+
+Failure: U may not open the folder (or it does not exist)
+SharePoint --> CON-05: 404 ;  CON-05 --> Gateway: forbidden; nothing sent; no bad-data detail
+Failure: target differs from parent
+CON-05 --> Gateway: bad_data, fieldName target.sensitivity; nothing stored
+Failure: repeat after an unknown outcome
+SharePoint --> CON-05: 409 nameAlreadyExists ; CON-05 -> SharePoint: GET .../fS:/H--name ; same size and hash => stored (once)
+Failure: the list item fields call fails (after the file is stored)
+SharePoint --> CON-05: 4xx/5xx ; CON-05 --> Gateway: that call's category; a repeat finds the file by name (409) and sets the fields again
+Failure: label call fails
+CON-12 --> CON-05: unavailable ; CON-05 --> Gateway: stored_label_not_applied (labelFailure unavailable)
+Failure: throttled / slow / down
+SharePoint --> CON-05: 429 Retry-After s -> wait >= s, retry within 30 s budget, else throttled
+No reply in 8 s -> timeout (write not retried inside the call; a repeat leaves one file)
+503 repeated -> unavailable; after 5 such calls the breaker opens for 30 s; nothing queued or kept
+```
+
+**Sequence 2: read, download and a hidden file** (built in `document-store-connector.ts` `readDocumentDetails`, `downloadDocument`; `graph-operations.ts` follows the 302 once)
+
+```text
+Gateway -> CON-05: readDocumentDetails({dN, I}) as U
+CON-05 -> SharePoint: GET /drives/dN/items/I
+SharePoint --> CON-05: 200 (parent path not inside _srih-move)
+CON-05 -> CON-12: readLabels({dN, I}) as U   => label L
+CON-05 --> Gateway: pointer, labelCheck matches | does_not_match
+Download: GET .../I/content -> 302 Location (pre-authenticated) -> CON-05 follows once -> bytes to Gateway; Location never returned or logged
+
+Failure: hidden or missing item, or an item inside _srih-move
+SharePoint --> CON-05: 404 (same body)  /  item path inside _srih-move
+CON-05 --> Gateway: not_found; nothing of the file
+Failure: readLabels fails -> pointer with labelCheck unknown and the failure category
+```
+
+**Sequence 3: move within one library (change of level), with failure paths** (built in `document-store-connector.ts` `moveDocument`, `access-checks.ts`, `move-within-library.ts`)
+
+```text
+Gateway -> CON-05: moveDocument(H, from {dN, I}, parentNow{N, restricted}, target{N, restricted}) as U
+CON-05 -> SharePoint: GET the from item I (shows U may open the old folder), GET target folder as U (both must open; else forbidden)
+CON-05 -> CON-05: target == parentNow? (else bad_data); already in the target folder? -> moved, label applied again
+CON-05 -> SharePoint: GET /drives/dN/items/fOld/permissions as U  (remove check DS-10: a write or owner role held by a group in U's token; else forbidden remove_not_permitted, nothing moved)
+CON-05 -> SharePoint: PATCH /drives/dN/items/I {parentReference: fRestricted}
+SharePoint --> CON-05: 200 (same item id I)
+CON-05 -> CON-12: applyLabels({dN, I}, label(restricted)) as U
+CON-05 --> Gateway: moved {dN, I}  (within 840 s of the request)
+
+Failure: label call fails -> moved_label_not_applied; the next read reports does_not_match
+Failure: move budget passes (e.g. 16 simulated minutes) -> timeout, never "moved"
+Failure: target differs from parentNow -> bad_data naming the field; file not moved
+```
+
+**Sequence 4: move across scopes (copy, label, remove, promote), with failure at each step** (built in `document-store-connector.ts` `moveDocument`, `move-across-scopes.ts`, `move-repeat.ts`; event and alert in `documents-gateway.ts`)
+
+```text
+Gateway -> CON-05: moveDocument(H, from {dN, I}, parentNow{R, S}, target{R, S}) as U
+CON-05 -> SharePoint: GET the from item I (dN), GET target folder (dR/fS) as U  (both must open)
+CON-05 -> SharePoint: GET /drives/dN/items/fS/permissions as U  (remove check DS-10: U may remove from the old folder)
+CON-05 -> SharePoint: GET children of dR/fS/_srih-move  (a file named H--... already copied?)  -> none
+CON-05 -> SharePoint: POST /drives/dN/items/I/copy {parentReference: dR/_srih-move, name H--name} as U
+SharePoint --> CON-05: 202 Location monitor ; poll every 2 s -> completed, resourceId J
+CON-05 -> CON-12: applyLabels({dR, J}, label(S)) as U
+CON-05 -> SharePoint: GET /drives/dN/items/I as U   (delete guard: its own name must start with H--; else bad_data field "from", no DELETE)
+CON-05 -> SharePoint: DELETE /drives/dN/items/I as U   (the user's own removal; never the service)
+SharePoint --> CON-05: 204   (journal: remove_old_item done; from here until promote the file is HELD, unreachable, hub status "moving")
+CON-05 -> SharePoint: PATCH /drives/dR/items/J {parentReference: fS} as U   (promote; same id J)
+CON-05 --> Gateway: moved {dR, J}; the storing feature updates the one Document record through CON-08
+
+Each read, copy, delete and promote above is recorded by the documents mock as an audit event in the SYS-010 per-run store with request id R (data flow 5).
+Never reachable in two places at any step (ring-fencing first). Any failed step is repeated inside the call: 500 ms, doubling, at most 30,000 ms, until 840,000 ms from the request.
+Failure: U may not remove items from the old folder (remove check)
+SharePoint --> CON-05: permissions without a write or owner role for U's groups ; CON-05 --> Gateway: forbidden, reason remove_not_permitted; no copy, nothing written, old item unchanged
+Failure: the user's DELETE is refused (403, permission changed after the check) -> failedStep remove_old_item, holdState old_item_reachable (below)
+Failure at copy / apply_label / remove_old_item, after the limit:
+CON-05 --> Gateway: unavailable|timeout|<CON-12 category>, IncompleteMove{H, from, target, failedStep, holdState: old_item_reachable, journal}
+State: old item {dN, I} is the one reachable place; staged copy J (if any) is reachable by no hub route
+Failure at promote, after the limit:
+CON-05 --> Gateway: unavailable|timeout, IncompleteMove{failedStep: promote, holdState: held_unreachable, journal}
+State: the copy is HELD in the target folder's _srih-move; no route returns it; the hub shows the record as "moving"
+Gateway -> F-008 events: one flow.failed event for every IncompleteMove, held or not (nine fields; detail step=<failedStep>;flowId=document-move; no file name or content);  Gateway -> F-006: one alert
+Repeat (F-006's cascade, with the journal): old item 404 + journal step remove_old_item + staged copy present -> "removed by an earlier try" -> promote -> moved
+Repeat with a 404 and no journal entry: a staged H--... copy in the target's _srih-move -> bad_data field "from"; no staged copy -> forbidden (same answer for hidden and missing, DS-09); nothing deleted, nothing promoted
+Failure: the delete guard finds a from item whose name does not start with H-- -> bad_data field "from", no IncompleteMove, no DELETE
+```
+
+**Sequence 5: audience preview** (built in `document-store-connector.ts` `previewAudience`)
+
+```text
+Gateway -> CON-05: previewAudience(folder {R, S}) as U
+CON-05 -> SharePoint: GET /drives/dR/items/fS/permissions as U
+SharePoint --> CON-05: 200 [group-retail-facing-sensitive (write), ...]
+CON-05 --> Gateway: groups only (user permissions dropped)
+Failure: U may not open the folder (or it is missing) -> 404 -> forbidden
+```
+
+**Sequence 6: folder set-up for a scope (service), with drift** (built in `document-store-connector.ts` `setUpScopeFolders`, `folder-set-up.ts`, `folder-layout.ts`)
+
+```text
+Operator job -> CON-05: setUpScopeFolders(scope X) as SERVICE (simulated mode only until OI-02 is approved)
+CON-05 -> CON-05: read document-folder-layout.json (version v)
+CON-05 -> SharePoint: GET /sites/site/drives ; POST /sites/site/lists (library for X) if missing
+CON-05 -> SharePoint: per level: GET children; POST folder if missing; POST _srih-move if missing; POST invite(group X-level) on a new folder
+CON-05 -> SharePoint: GET permissions on each existing folder
+CON-05 --> Operator: {layoutVersion v, created [...], unchanged [...], drift [...]}
+Failure: an existing folder held by another group -> drift group_differs; permission NOT changed
+Failure: called with a user identity, or in sandbox while Sites.Selected is unapproved -> forbidden (message names OI-02); no call
+Failure: no service credential configured -> unauthorised; no call
+Drift is reported only for a library that was already there: folder_missing and staging_folder_missing (made again and reported), group_differs, extra_permission
+```
+
+**Sequence 7: documents mock start** (built in `mocks/document-store/server.ts`, `store.ts`; started by the local mock suite, T032)
+
+```text
+Root command -> Mock suite: start mock-control, records mock and documents mock (one run manager)
+Documents mock -> Seed loader: load sys-004.json ; compare packVersion with the current pack
+Documents mock -> Documents mock: certificate from scripts/create-local-certificate.ts ; listen 127.0.0.1:3444 (TLS >= 1.2)
+Mock suite --> Root command: ready (within 5 minutes)
+Failure: seed from another pack version, contract mismatch, missing openssl -> unsuccessful exit; no ready result
+```
+
+**Decisions that change this view, with their state**: ADR-001 to ADR-004 proposed; DEC-F007-01 (F-008 merges first) met (F-008 is on the base branch); DEC-F007-03 (`Files.ReadWrite.All` delegated for CON-05) and DEC-F007-04 (`Sites.Selected`) for the security lead; DEC-F007-11 ([Confirm] vendor facts) before the first sandbox run. Full list: `specs/007-document-store-connector/plan.md`.
 
 ## F-043 scenario engine and simulation
 
@@ -917,6 +1105,159 @@ Directory step -> Directory step: name list missing or invalid -> stop, plain me
 Directory checks --> Directory step: a check fails -> stop, no partial seed; fix generator or config and run again (no hand edits)
 Identity mock -> Seed: packVersion differs from the current pack -> refuse; mock not ready
 ```
+
+## F-010 web app shell (built; awaiting G5)
+
+**Source:** F-010 spec (G2-approved, `f8d8e959c8ae`) and plan (G3-approved). Design detail:
+`specs/010-web-app-shell/plan.md`, ADR-F010-01 to ADR-F010-04, CR-F010-01. Checked against the built code at
+implement (T098); the differences found are corrected below and listed in `specs/010-web-app-shell/implementation-notes.md`.
+
+**What changes in the system view.** The web app gains the shell (Header with status strip and the
+SIMULATED DATA marker, left navigation, page area, footer) in place of F-004's signed-in page. The backend's
+`GET /api/me` moves to 1.1.0: it returns the caller's FS §2.2 role names (from the new profile setting
+`identity.hubGroupRoles`) and its environment mode, and refuses an account whose hub groups grant no role
+(`403 not_allowed`, logged reason `no_hub_role`). The environment profile moves to 1.1.0 (`shell` section).
+A new shared module `packages/design-tokens/` feeds the web build. No new service, connector, mock, store,
+region or direct call.
+
+**F-010 containers (simulated mode)**
+
+```text
+                    TB8 Teams tab address (?host=teams&theme=..&page=..), checked against fixed lists
+                                   |
++--------------------------------- v -------------+   TB1 sign-in (F-004, unchanged)   +------------------+
+| Web app shell (apps/web)                         | ---------------------------------> | Identity mock /  |
+| Header: logo, app name, status strip (marker),   |                                    | Entra ID SYS-001 |
+|         user menu (name, role names, Sign out)   |                                    +------------------+
+| Navigation (15 items, filtered by roles; below   |                                             ^
+|   768 px a bottom bar and a More panel; Ctrl+K  |
+|   command palette over the same allowed items)  |
+| Page area: h1, role filter place, page           |   TB2 GET /api/me 1.1.0 (sign-in, window     |
+| Footer: help, support, privacy notice, version,  |       focus <= 1 a minute; no page move)   | TB3 keys
+|         Acknowledgement of Country               | --------------------------+                 |  (F-004)
+| Marks: localStorage srih.privacyNoticeSeen=yes;  |                           v                 |
+|        sessionStorage collapse choice, Teams     |               +--------------------------+  |
++--------------------^-----------------------------+               | Backend-for-frontend     | -+
+                     | build: tokens, mode (raw), shell settings    | steps 1-8 (F-004),       |
+                     |                                              | step 9 no_hub_role (new) |
+   +-----------------+------------+     TB7 profile 1.1.0          | reads hubGroupRoles      |
+   | packages/design-tokens       |  ----------------------------> +--------------------------+
+   | (FS 9.2 names, 3 sets,       |  (mode, shell -> web build;
+   |  pairs, contrast report)     |   hubGroupRoles -> backend only)
+   +------------------------------+
+
+Test only: pack generator -> data/synthetic/answer-key/shell-answer-key.json (never loaded into the hub)
+```
+
+**New trust boundaries:** TB7 environment profile → web build and backend start (a person places profiles;
+the build copies only an allow-list, never a group id); TB8 Teams tab address → web app (values checked
+against fixed lists, never used as a path or address). TB2 changes (new fields and refusal). Threats:
+`specs/010-web-app-shell/threat-model.md`.
+
+**F-010 text sequence: shell opening (happy path)**
+
+```text
+User -> Web app: open https://<web>/stakeholders
+Web app --> User: sign-in page with the status strip ("SIMULATED DATA" unless web mode is exactly live)
+(F-004 sign-in sequence)
+Web app -> Backend: GET /api/me, Bearer token, X-Request-Id
+Backend -> Backend: F-004 steps 1-8; step 9 roles = rolesHeldBy(hub groups, hubGroupRoles) -> at least one
+Backend --> Web app: 200 SignedInUser 1.1.0 (displayName, roles, environmentMode, F-004 fields)
+Web app -> Web app: view = displayName + roles only; allowed items = navigation rows sharing a role
+Web app -> Web app: decideRoute("/stakeholders") -> not_ready_yet (allowed, not built)
+Web app -> Web app: marker shown unless web mode and environmentMode are both "live"; the strip names the mode
+                    only if the two agree (before the backend answers, the web mode), otherwise "unknown"
+Web app -> Web app (first sign-in on this browser): privacy notice dialog; hub content stays hidden until
+                    "I understand" -> localStorage mark "yes". Escape closes it with no mark and shows
+                    "Read the notice to continue." with a button that reopens it
+Web app --> User: shell; title "Stakeholders"; "This part of the hub is not ready yet. Go to Home."
+```
+
+**F-010 text sequence: shell opening failure paths**
+
+```text
+Account in a hub group that grants no role (board reader):
+Backend -> Backend: step 9 -> no roles; log request.refused reason no_hub_role
+Backend --> Web app: 403 not_allowed (same body as every not_allowed)
+Web app --> User: F-004 "not allowed" message with the status strip; no shell
+
+Backend does not answer, or 503, on the sign-in call:
+Web app -> Backend: GET /api/me (made by F-004's sign-in)
+Backend --> Web app: no reply / 503
+Web app --> User: F-004's sign-in message ("The sign-in service is not available right now ...") with the status
+                  strip; no shell. (As built: FR-012 "on opening" open item, see implementation-notes.md)
+
+Backend does not answer, or 503, on a later call (window focus):
+Web app --> User: "The hub is not available right now. Nothing you saved has been lost. Try again in a few minutes." + Try again
+                  (whole shell replaced: no name, role or navigation; nothing saved or queued)
+
+Session time-out: F-004 behaviour (time-out message); shell not shown
+401 or 403 on a later call: one confirming GET /api/me; if refused again, the session ends with F-004's message
+                  for that refusal (not signed in, not allowed, guest account); shell not shown
+```
+
+**F-010 text sequence: page move, refusal, not found and fault**
+
+```text
+User -> Web app: select "Admin" (role hub_administrator, label SRIH Hub Administrator) / type /admin (role engager) / type /nothing
+Web app -> Web app: no backend call on a page move (/api/me is called at sign-in, on window focus when the last
+                    answer is 60 s old or more, and after a 401/403 on a later call)
+Web app -> Web app: history.pushState; decideRoute(path, roles) (pure, no backend call)
+Web app --> User: Admin -> not_ready_yet | /admin as Engager -> refused:
+                  "You can't open this page with your current access. It needs the role SRIH Hub Administrator.
+                   Ask your hub administrator." + Go to Home (same text for /admin/<anything>)
+                | /nothing -> "We can't find that page. Check the address or go to Home."
+Web app -> Web app: tab title "<page> - <app name>"; focus to h1
+
+Failure paths:
+Web app -> Backend: GET /api/me on window focus (last answer >= 60 s old)
+Backend --> Web app: no reply / 503 -> whole shell replaced by the "not available" message; Try again repeats the call
+                     (after a 429, a press before Retry-After has passed is ignored); a page move alone makes no call
+Another site frames the shell -> browser refuses: CSP frame-ancestors lists only Microsoft Teams hosts (hosting
+                     profile, F-011; until then the local dev and preview servers send the header; threat T-19;
+                     host list to be confirmed by the security lead, H6)
+Page content throws -> PageErrorBoundary: page area only shows "Something went wrong on this page. Try again,
+                       or go to Home."; Header, navigation, footer and marker stay usable
+```
+
+**F-010 text sequence: Teams tab entry**
+
+```text
+Teams (F-018 manifest) -> Web app: GET /?host=teams&theme=dark&page=risks
+Web app -> Web app: host in {teams}; theme in {default, dark, contrast}; page is a catalogue item key -> keep in sessionStorage
+(F-004 sign-in; Teams SSO is F-018's)
+Web app --> User: slim bar (status strip + user menu), no logo/app-name Header; dark token set; Risks page if allowed
+
+Failure path:
+Unknown host/theme value or page=https://x or page=../admin -> ignored; default theme; Home
+Page not allowed for the roles -> refused page (same route decision as any address)
+```
+
+**F-010 text sequence: shell answer-key generation**
+
+```text
+Maintainer -> Generator: npm run generate
+Generator -> Directory step: config/directory.json (fsRoleRow; regulatory-manager -> relationship-owner)
+Directory step -> Labels: FS 2.2 role cells by row (no role text typed into configuration)
+Directory step -> Checks: F-004 checks + shell-coverage (one single-role account per role, a multi-role
+                          account, no-hub-group, board-reader, disabled leaver)
+Generator -> Shell step: seed users + memberships + persona roles + navigation rows of the profile in config/shell.json
+Shell step -> Shell step: profile hubGroupRoles agrees with persona roles for every seeded group
+Shell step --> Generator: answer-key/shell-answer-key.json (canonical JSON); pack 2.3.0; GEN-005 (regeneration of
+                          F-008's GEN-004) review pending
+Reviewer -> governance/approvals/: review record for GEN-005 (a person, H2)
+
+Failure path:
+Checks -> stop: a needed account missing, or the profile mapping disagrees -> no partial output; fix config, run again
+Seed loader -> refuse GEN-005 seed until its review record exists and matches (F-004 seed review check)
+```
+
+**Processing locations added by F-010:** none. The web app's static files are hosted by F-011 in an
+Australian region; the shell runs in the user's browser; the token package is build-time only.
+
+**Rollback:** revert the F-010 merge; `/api/me` 1.0.0, profile 1.0.0, `SignedInHome` and F-008's seed (pack 2.3.0,
+GEN-004, whose review record still matches) return; no regeneration. This supersedes the plan.md "Rollback" wording
+(pack 2.2.0, GEN-003), per G3 carry-in 2. Run book: `specs/010-web-app-shell/runbook.md`.
 
 ## F-048 Local pack, name screening and reconciliation (proposal for G3)
 

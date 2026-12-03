@@ -5,10 +5,11 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useSignIn } from "../../apps/web/src/features/sign-in/hooks/useSignIn";
 import type { AppDeps } from "../../apps/web/src/features/sign-in/sign-in-deps";
+import { webSettingsFixture } from "../helpers/web-settings-fixture";
 
 const user = {
   objectId: "o1", tenantId: "t1", displayName: "Synthetic Person", userPrincipalName: "synthetic.person@example.invalid",
-  groupIds: ["g1"], hubGroupIds: ["g1"], simulated: true,
+  groupIds: ["g1"], hubGroupIds: ["g1"], simulated: true, roles: ["engager" as const], environmentMode: "simulated" as const,
 };
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -18,7 +19,7 @@ function slowDeps(): { deps: AppDeps; finishRedirect: () => void } {
   let finishRedirect: () => void = () => {};
   const redirect = new Promise<"signed_in">((resolve) => { finishRedirect = () => resolve("signed_in"); });
   const deps: AppDeps = {
-    settings: { authority: "https://a", clientId: "c", backendScope: "s", simulated: true, slowNoticeSeconds: 3, timeLimitSeconds: 8, sessionTimeoutMinutes: 30 },
+    settings: webSettingsFixture(),
     client: { completeRedirect: () => redirect, startSignIn: async () => {}, signOut: async () => {}, clearCache: () => {}, getToken: async () => "t" },
     bff: { getSignedInUser: async () => user },
   };

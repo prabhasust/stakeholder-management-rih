@@ -76,6 +76,8 @@ export type RetentionResult = "applied" | "record_label" | "label_not_found" | "
 
 export class AuditLabelsState {
   private readonly auditRows: AuditRow[] = [];
+  /** The rows other mocks recorded in this run (F-007), also held in auditRows. */
+  private readonly addedRows: AuditRow[] = [];
   private readonly documents = new Map<string, DocumentRow>();
   private readonly queries = new Map<string, AuditQuery>();
   private readonly fields = new Map<string, ReceivedField>();
@@ -173,7 +175,37 @@ export class AuditLabelsState {
     return this.auditRows.length;
   }
 
+  /**
+   * F-007 (DEC-F007-18): adds an audit event another mock recorded for this run, as SharePoint feeds the Microsoft 365
+   * audit log. It joins the seeded rows, so the audit query returns it; a reset drops it with the rest of the state.
+   */
+  public appendAuditEvent(wire: WireRecord, createdAt: number, permittedViewers: readonly string[]): void {
+    const row: AuditRow = { id: String(wire.id), createdAt, permittedViewers, wire: structuredClone(wire) };
+    this.auditRows.push(row);
+    this.addedRows.push(row);
+    // Kept oldest first, as the constructor leaves them; sort is stable, so equal times keep their order.
+    this.auditRows.sort((a, b) => a.createdAt - b.createdAt);
+  }
+
+  /** The events added since the run's state was built, oldest first, each as Graph returns it. */
+  public addedAuditEvents(): Array<{ record: WireRecord; permittedViewers: readonly string[] }> {
+    return this.addedRows.map((row) => ({
+      record: { ...structuredClone(row.wire), createdDateTime: new Date(row.createdAt).toISOString() },
+      permittedViewers: row.permittedViewers,
+    }));
+  }
+
   // --- labels ---
+
+  /**
+   * F-007 (T099): learns a document another mock made during this run, with no label yet, so a label call on it is
+   * answered as SharePoint would. A document the store already holds is left as it is; a reset drops the new ones.
+   */
+  public addRunCreatedDocument(driveId: string, itemId: string, permittedViewers: readonly string[]): void {
+    const key = documentKey(driveId, itemId);
+    if (this.documents.has(key)) return;
+    this.documents.set(key, { sensitivityLabelId: undefined, retentionLabelName: undefined, permittedViewers });
+  }
 
   /** The document, or undefined when the mock holds none or this persona may not see it: both read as "not found" (D-LBL). */
   private documentFor(driveId: string, itemId: string, personaId: string): DocumentRow | undefined {

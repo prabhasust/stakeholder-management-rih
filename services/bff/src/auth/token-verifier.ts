@@ -13,6 +13,7 @@ export type RefusalReason =
   | "mock_token_refused"
   | "guest_account"
   | "no_hub_group"
+  | "no_hub_role"
   | "group_claim_missing";
 
 /** What a token says about itself before anything has been checked. Never trust these values. */

@@ -1,11 +1,12 @@
 // FR-005, FR-006, NFR-SEC-A11 (threats T-07, PV-03): every backend reply matches bff-auth.openapi.yaml, undeclared properties refused.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { compileOpenApiSchema, loadOpenApi } from "../helpers/contract-validator";
+import { compileOpenApiSchema, F010_CONTRACT_FOLDER, loadOpenApi } from "../helpers/contract-validator";
 import { bearer, issueToken, startBackendForTest, type BackendHarness } from "../helpers/backend-harness";
 import { startIdentityMockForTest, type IdentityMockHarness } from "../helpers/identity-mock-harness";
 import { miniAccountObjectId } from "../helpers/mini-identity-seed";
 
-const document = loadOpenApi("bff-auth.openapi.yaml");
+// F-010 supersedes F-004's 1.0.0 contract with 1.1.0 (roles, environmentMode), which restates every F-004 rule.
+const document = loadOpenApi("bff-me.openapi.yaml", F010_CONTRACT_FOLDER);
 const check = (name: string) => compileOpenApiSchema(document, name);
 
 let identity: IdentityMockHarness;

@@ -5,7 +5,17 @@ import type { Sensitivity } from "./types";
 export interface MockSeedItem {
   itemId: string;
   /** Present on flow-run items (content type 26) and the SYS-010 items (content types 25 and 27) only. */
-  kind?: "flow-run" | "audit-event" | "document-labels";
+  kind?: "flow-run" | "audit-event" | "document-labels" | "document";
+  /** Documents seed (SYS-004, F-007) items only: where the file sits, its parent record, its type, label and plant (data-model §6). */
+  parentRecordId?: string;
+  parentTable?: string;
+  driveId?: string;
+  folderPath?: string;
+  graphItemId?: string;
+  fileName?: string;
+  documentType?: string;
+  sensitivityLabelId?: string;
+  plant?: { kind: "access-plant" | "canary" | "injection-trap"; id: string };
   /** SYS-010 items only: the pack document the event or label is about, and, for an audit event, what happened. */
   objectItemId?: string;
   operation?: string;

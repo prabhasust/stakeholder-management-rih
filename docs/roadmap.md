@@ -33,8 +33,14 @@
 - [ ] Carrier for find, correct and export a person's records (proposed): Name a later MVP feature for NFR-PRV-05 and DC-10 (DEC-F005-12; replanning item #2).
 - [ ] Run F-005 checks left for a person (proposed): Check the seven [Confirm] vendor facts and the `ETag` on a 204, run sandbox suite T-PAR-01 and the access, column-security, retention and encryption checks, run Spectral on the contract (needs an ADR for the dependency), gitleaks and `npm ci`.
 - [ ] Add F-005 terms to the glossary (proposed): Add the terms its names use to the human-owned `governance/harness/glossary.yaml`; fix the "relationship comment" wording in FR-024 (analysis T1).
-- [ ] F-006 Access model: Provide the access model. (review: also design who may change a record's scope or sensitivity and the cascade to children and links (F-005 DEC-F005-06, RS-13), and the reference rows only an administrator writes (FR-014); replaces F-012's test role check for hub administrator; F-004 carries role and scope checks (NFR-SEC-A03, FS-ACC-03, FS-ACC-04) and owning team per scope (NFR-SEC-A10) here, and F-004 only checks for a hub group.)
-- [ ] F-007 Document store connector: Provide the document store connector. (review: add F-008 to its `depends_on`, a record only because F-008 is merged and F-007 is in progress; F-006 stores its held `IncompleteMove` (OI-06).)
+- [ ] F-006 Access model: Provide the access model. (review: also design who may change a record's scope or sensitivity and the cascade to children and links (F-005 DEC-F005-06, RS-13), and the reference rows only an administrator writes (FR-014); replaces F-012's test role check for hub administrator; F-004 carries role and scope checks (NFR-SEC-A03, FS-ACC-03, FS-ACC-04) and owning team per scope (NFR-SEC-A10) here, and F-004 only checks for a hub group; from F-007: owns the cascade that asks CON-05 for a move, its authority with no person present, the retry of an `IncompleteMove`, the real alert function and the alert at 15 minutes (F-007 FR-006, OI-04, OI-06).)
+- [x] F-007 Document store connector: CON-05 document store connector (SYS-004), documents mock, BFF documents gateway, folder layout setting, four document doors in `npm run probe`, pack 2.4.0. Simulated mode only: deliberately leaves out sandbox runs, a screen and saving the Document record (F-018, F-024), the move cascade and storing a held `IncompleteMove` (F-006), and headroom against a real request limit (F-036). Not run: security scan and gitleaks; Spectral on the three contract files moved to G7. T100 (intermittent T-SET-03, cause not found) left unticked. (Widened F-008's and F-048's label drive-id patterns (CR-F007-02) and raised F-005's contract to 1.2.0 (CR-F007-01); `features.yml` still lacks F-008 in its `depends_on`, see the item below.)
+- [ ] Run F-007 checks left for a person (proposed): Per `sandbox-handoff.md`: sandbox parity (T-PAR-01), the [Confirm] vendor facts (including the DS-10 remove right and the library columns for list item fields), OI-F007-RB (recycle bin after a move's delete), the real Microsoft 365 audit feed for documents, encryption at rest, Spectral on the three contract files (G7) and gitleaks; decide whether the T100 evidence (16 of 16 passing runs) closes it.
+- [ ] F-007 permission register entries (proposed, security lead; human-owned file): DEC-F007-03 widens delegated `Files.ReadWrite.All` `used_by` to CON-05; DEC-F007-04 adds application `Sites.Selected` (write, hub site only) for folder set-up, after which `sitesSelectedApproved` may be set (OI-02); confirm which delegated permission updating list item fields needs; accept or control residual risk I-05 (a staged copy in `_srih-move` visible by browsing SharePoint directly).
+- [ ] Label justification when a move lowers sensitivity (proposed): F-008's labels mock refuses a lower label without a justification, so such a move ends `moved_label_not_applied` or held (OQ-F007-LOWER); recommended: F-006's cascade supplies the justification. Product owner with F-006 and F-008 owners, before the first sandbox run. (Also review F-006.)
+- [ ] F-008 label mapping version (proposed): F-008's `sensitivityLabelMapping` has no `version` field (F-007 FR-037 uses the settings file hash instead), and its `SPEC.md` names an `applyDocumentLabels` that does not exist; ask F-008's owner (F-007 replanning item 5).
+- [ ] F-007 document and contract follow-ups (proposed): At the next plan change update `mock-specification.md` (`lateReply`), `test-strategy.md` (T-MCK-09 note), `connector-specification.md` (§5 fields-and-label failure, §6 move-step jitter) and decide the four ADRs left `proposed`; decide whether the document doors join F-043's probe report (a change request on F-043's contract) or keep their own file; `tests/e2e/global-setup.ts` uses fixed mock ports, so the e2e run must run alone.
+- [ ] Intermittent tests seen during F-007 (proposed): F-010's `use-shell-session` focus test (owner F-010) and `tests/infra/hosting-template-*` and `proxy-log` time-outs under full-suite load; also check the "12 Evoenergy accounts" generator message against the no-real-names rule.
 - [x] F-008 Audit, labels, security monitoring and privileged access: Audit, labels, security monitoring and privileged access (124 of 124 tasks ticked; CON-12, CON-13, CON-14 and their mocks; Dataverse adapters over CON-08). Simulated mode only: deliberately leaves out label changes on documents (F-007) and on upload (F-024), "who saw what" logging (F-006), records retention and disposal, sandbox runs, and the Spectral contract lint (T111). FS-ACC-03 has no carrier. T098, T099, T102, T110 and T112 (start-local mounting the mocks) were not built. (Replaced F-012's audit log, elevation and CON-13 doubles.)
 - [ ] Carrier for FS-ACC-03 (proposed): Name a feature for FS-ACC-03, which is only in F-008's "Terms used" and is not claimed as covered; add it to the next spec revision.
 - [ ] Records retention, legal hold and disposal feature (proposed): Carries NFR-DAT-04 and NFR-DAT-05 (F-008 D-Q5); no feature holds them yet.
@@ -49,7 +55,12 @@
 - [ ] `features.yml` dependency and brief changes (proposed, for a person; human-owned file): add F-007 to `depends_on` of F-018 and of F-024 (F-007 OI-05); add F-008 to F-007's `depends_on` (record only); F-018's brief names Teams single sign-on.
 - [ ] Fix F-002 circular dependency (proposed): `no-circular-dependencies` reports a cycle between `mocks/shared/run-manager.ts` and `mocks/shared/status.ts`; a person decides whether F-002 fixes it.
 - [ ] F-009 Joiners, movers and leavers: Provide joiner, mover and leaver capabilities. (review: F-008 is now merged; depends on it for the elevation check and audit events, and must read the `refusal` detail key.)
-- [ ] F-010 Web app shell: Provide the web app shell.
+- [x] F-010 Web app shell: Shell frame, role-based navigation for the nine FS §2.2 roles, user menu, fail-safe "SIMULATED DATA" strip, error and empty states, privacy notice, command palette, Teams-tab support, `/api/me` 1.1.0 (`roles`, `environmentMode`) and the generated shell answer key (GEN-005). Deliberately leaves out business screens and S1 Home content (OI-04), the independent accessibility audit (OI-01), the Teams package and single sign-on (F-018), client brand, notice and help values (OI-03), and sandbox, Edge and real Teams runs (H9). Outside simulated mode sign-in fails closed against the mocks, so signed-in pages are checked end to end in simulated mode only (SC-003 narrowing accepted at G5). F-004's identity answer-key schema moved to 1.1.0 (board reader `not_allowed`).
+- [ ] Person actions carried from F-010's G5 (proposed): Before G7: the Year 8 reading-level review of every shell message (H7), the dependency-cruiser rule that product code never imports `data/synthetic/answer-key` (H3), the glossary terms "hub user", "navigation item" and "environment mode" (H4), and installing `pipeline/proposed/ci-f010-additions.yml` (H5). Also: the security lead confirms the Teams host list in `TEAMS_FRAME_ANCESTORS` in sandbox (H6); place any 1.1.0 UST profile under `environments/` (H8).
+- [ ] F-010 follow-up fixes (proposed, carried at G5): (1) Navigation and More panel mark the current item from the cleaned path, so `/stakeholders/` gets `aria-current` (FR-021), with a component test; (2) `second-brand.json` overrides `font.size.body` and a unit test applies a valid override, noting spacing is fixed by FS §9.2 (FR-017); (3) move the contrast and performance evidence out of `test-results/` into the feature folder, and a person stops tracking `test-results/`; (4) fix the stale GEN-005 line in the "How to read this change" note.
+- [ ] Align F-010 and F-004 documents at their next change (proposed): F-010 `plan.md` "Rollback" (pack 2.3.0, not 2.2.0) and opening-failure text (F-004's message, T108), catalogue path `packages/navigation-catalogue/`, the strip "unknown" rule in `data-model.md` 1.4 and `contracts/shell-ui.md`, the notice panel sentence, `frame-ancestors` on the dev server, `test-strategy.md` FR-010 and SC-003 rows; spec wording I5, I6, D1, I9; F-004 `data-model.md` for `not_allowed` active accounts and `F010-no-hub-role`.
+- [ ] Hand the group-to-role mapping to F-006 (proposed): F-010 put the mapping in the environment profile (`identity.hubGroupRoles`) and refuses an account with no role (`no_hub_role`); F-006, which owns the mapping (F-010 D2), builds on that setting rather than adding a second one. (Also review F-006.)
+- [ ] Client brand, privacy notice and help values (proposed, for people): The design lead records the client's brand token values and the client's privacy owner supplies the notice text, Acknowledgement of Country, help and support values; needed before a client release (OI-03, G7).
 - [x] F-011 Azure hosting as code: Environment profile schema, profile check, Bicep templates (SIM-DEV, SIM-INT, SIM-DEMO and the shared mock hub) and a proposed UST profile; nothing applied, no sign-in. Deliberately leaves out any deployment pipeline (D-03), client environments, drift handling, tenant-side just-in-time elevation (D-09) and the installed `infra` CI job. Not run: gitleaks, the YAML parse of `pipeline/proposed/infra.yml`, sandbox checks S-01 to S-10; T068, T071, T075 and T081 stay unticked. (F-002's mock-host and F-012's durable-store and `/health/ready` notes were planned into this feature.)
 - [ ] Add a deployment feature (proposed): Carries AZ-12, the pipeline part of AZ-13 and NFR-ARC-05 (D-03), plus drift, failed-deployment handling and certificate-expiry alerting; F-011 only describes hosting.
 - [ ] Run F-011 checks left for a person (proposed): Run gitleaks and a YAML parse of `pipeline/proposed/infra.yml`, install it as `.github/workflows/infra.yml` with `infra` as a required check, settle T075's wording, then tick T068, T071, T075 and T081.
@@ -58,7 +69,7 @@
 - [ ] Tenant-side set-up for the UST profile (proposed): A person makes the just-in-time eligible assignments (D-09, P-06) and supplies the named-reference values from a store outside the repository.
 - [ ] F-011 contract and wording fixes (proposed): G3 change request to add property descriptions to the profile schemas or relax TS-18; correct the quickstart file name; tell the standard's owner about the extra tag-exempt types.
 - [x] F-012 Background service and scheduled work: Provide background service and scheduled work. Simulated mode only: one synthetic test job, in-memory stores, test stand-ins for sign-in, roles, elevation, audit log and support alerts; sandbox runs, real CON-09 limits, durable restart and the live-ready Power Automate interface check deliberately left out.
-- [ ] Hold-aside condition for business jobs (proposed): No business job may use hold-aside until DEC-F012-02 (durable stores) closes at F-011 G3, because held-aside items keep content with no time limit (constitution P20).
+- [ ] Hold-aside condition for business jobs (proposed): No business job may use hold-aside until DEC-F012-02 (durable stores) closes at F-011 G3, because held-aside items keep content with no time limit (constitution P20). (review: F-018 and F-024 rely on it to store a document after a SharePoint outage, since CON-05 keeps no queue (F-007 Q3).)
 - [ ] Person-run F-012 sandbox evidence (proposed): Run CON-09 contract tests against Evo-Sim, set the real request and time limits (DEC-F012-01), run the request usage report (SC-005) and the IT-77 sandbox leg, and run Spectral on the four contract files.
 - [ ] Human-owned file changes from F-012 (proposed): Add the `product-code-never-imports-stand-ins` rule to `.dependency-cruiser.cjs`, and decide with an ADR whether `js-yaml` is declared as a dev dependency (used by `tests/support/contract-shape.ts`).
 
@@ -69,29 +80,34 @@
 - [ ] F-013 Record screens framework: Provide the record screens framework. (review: prevent a double submit and tolerate several single-record calls for one meeting, F-005 CHK015, CHK042.)
 
 ### Features
+- [ ] Carrier for S1 Home content (proposed): No feature brief builds the Home page's hero, four tiles, three card rows and help strip (F-010 OI-04); the F-010 shell shows Home with an empty state until a feature is named.
 - [ ] F-014 Stakeholder register and organisation structure: Provide the stakeholder register and organisation structure.
 - [ ] F-015 Role lens: Provide the role lens.
 - [ ] F-016 Interaction history: Provide interaction history.
 - [ ] F-017 Outlook mail and calendar connectors: Provide Outlook mail and calendar connectors. (review: F-043 clarification S1, data classes for government mail and calendar, must be settled before its G3.)
-- [ ] F-018 Capture: Provide capture capability. (review: add F-007 to `depends_on` (F-007 OI-05); the brief names Teams single sign-on.)
-- [ ] F-019 Assistant connector and AI controls: Provide the assistant connector and AI controls. (review: carries SYN-SEED-06, the assistant mock's seed, from F-005.)
+- [ ] F-018 Capture: Provide capture capability. (review: add F-007 to `depends_on` (F-007 OI-05); the brief names Teams single sign-on; confirm it also names the Teams app package (F-010 OI-02), and run the F-010 shell in a real Teams client and Edge (F-010 H9); its plan carries an end-to-end IT-122 test, FS-CAP-09 (storing email attachments) and the SC-013 check that its code makes no CON-12 label call and stores only through CON-05 (F-007 OI-04, §4f).)
+- [ ] F-019 Assistant connector and AI controls: Provide the assistant connector and AI controls. (review: carries SYN-SEED-06, the assistant mock's seed, from F-005; with F-028 carries FS-ACC-06 and NFR-AI-04 for documents, from F-007.)
 - [ ] F-020 AI capture (inbound): Provide inbound AI capture.
 - [ ] F-021 Commitments and obligations: Provide commitments and obligations capabilities.
 - [ ] F-022 Issues, positions and message library: Provide issues, positions and a message library.
 - [ ] F-023 Risk and escalation register: Provide the risk and escalation register.
-- [ ] F-024 Documents and correspondence: Provide documents and correspondence capabilities. (review: add F-007 to `depends_on` (F-007 OI-05); carries label changes on upload from F-008.)
+- [ ] F-024 Documents and correspondence: Provide documents and correspondence capabilities. (review: add F-007 to `depends_on` (F-007 OI-05); carries label changes on upload from F-008; its plan carries an end-to-end IT-122 test, FS-DOC-02 and FS-DOC-03, and the SC-013 check that its code makes no CON-12 label call and stores only through CON-05; linking a document to more records must not widen who may see the file (F-007 P-02).)
 - [ ] F-025 Priority, relationship status and heat map: Provide priority, relationship status and a heat map.
 - [ ] F-026 Accountability view: Provide the accountability view.
 - [ ] F-027 Dashboards and role-based reporting: Provide dashboards and role-based reporting.
-- [ ] F-028 Ask in plain English and Copilot assistant: Provide plain-English questions and a Copilot assistant. (review: add NFR-DAT-10, search by meaning, to its entry; F-005 gives keyword search only.)
+- [ ] F-028 Ask in plain English and Copilot assistant: Provide plain-English questions and a Copilot assistant. (review: add NFR-DAT-10, search by meaning, to its entry; F-005 gives keyword search only; with F-019 carries FS-ACC-06 and NFR-AI-04 for documents, from F-007.)
 - [ ] F-029 Assistant interface for other assistants: Provide an assistant interface for other assistants.
 - [ ] F-030 One-click briefing pack: Provide a one-click briefing pack.
 - [ ] F-031 Data quality, stewardship and weekly digest: Provide data quality, stewardship and a weekly digest.
 - [ ] F-032 Notifications: Provide notifications.
 - [ ] F-033 Migration, import and knowledge capture: Provide migration, import and knowledge capture capabilities.
-- [ ] F-034 Administration: Provide administration capabilities.
+- [ ] F-034 Administration: Provide administration capabilities. (review: F-010's Admin navigation item opens a "not ready yet" page until F-034 fills it; FS §9.3 has no navigation item for the audit and access report page, so the SRIH Compliance Reviewer sees Home only until F-034 adds one (F-010 D5), with the security lead.)
 - [ ] F-035 Activity feed and light social features: Provide an activity feed and light social features.
-- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: supply the CON-08 request limit and run P-RATE-01 (F-005 DEC-F005-05); include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval; F-004's certification-before-live (NFR-INT-12), `Directory.Read.All` approval and the rule not to show an unscreened identity seed to a client (FR-032); and the deferred Local pack scale revealed by F-002 and F-003, now closed by F-048 except real-list office-holder screening, its clearance flag, OI-01 (rejected candidates inferred by comparing builds) and A-03; also include the F-011 sandbox checks S-01 to S-10; also confirm the copied Power Automate interface (plan OI-02) and run the full IT-127 outside-recipient check from F-012; also decide F-043's open O3, who builds sandbox play for the scenario engine, before its G3.)
+- [ ] F-036 Pilot readiness: Provide pilot readiness. (review: supply the CON-08 request limit and run P-RATE-01 (F-005 DEC-F005-05); likewise the CON-05 request limit and headroom (F-007 DEC-F007-13) and the 15-minute document move on real SharePoint (FS-ACC-07); include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval; F-004's certification-before-live (NFR-INT-12), `Directory.Read.All` approval and the rule not to show an unscreened identity seed to a client (FR-032); and the deferred Local pack scale revealed by F-002 and F-003, now closed by F-048 except real-list office-holder screening, its clearance flag, OI-01 (rejected candidates inferred by comparing builds) and A-03; also include the F-011 sandbox checks S-01 to S-10; also confirm the copied Power Automate interface (plan OI-02) and run the full IT-127 outside-recipient check from F-012; also decide F-043's open O3, who builds sandbox play for the scenario engine, before its G3; F-010 recommends F-036 carry the independent WCAG 2.1 AA audit of all MVP screens (OI-01) and confirm the shell's load budget on a standard client laptop (NFR-PERF-11).)
+- [ ] F-044 Contact updates from public directories: listed in `features.yml` (W2); added here by the Wave 1 review.
+- [ ] F-045 Policy and consultation watch: listed in `features.yml` (W2); added here by the Wave 1 review.
+- [ ] F-046 Links to an approved enterprise system: listed in `features.yml` (W2); added here by the Wave 1 review.
+- [ ] F-047 Integration console: listed in `features.yml` (W2); carries BI-21; added here by the Wave 1 review.
 
 ## Wave W3: Remaining connectors
 **Goal (Source: current task):** A real connector and a mock for every wave 2 and wave 3 backend, proven in simulated mode. None is switched to live.
@@ -112,6 +128,38 @@
 - [ ] Sandbox play for the scenario engine (proposed): Decide who builds play of the same scenario file in sandbox mode through Graph and the mock hub's control endpoints (SIM-RT-05, SIM-RT-08; clarification O3); decide before F-036 reaches G3. (Also review F-036.)
 - [ ] Data classes for government mail, calendar and Teams (proposed): The catalogue owner confirms the SYS-002 and SYS-003 entries (clarification S1) before F-017 reaches G3. (Also review F-017.)
 - [ ] Confirm the direct-call list (proposed): Settle SIM Q13 / NFR N21 with UST architecture and the client's cyber team; F-043 reads the list as a setting and fronts nothing while it is empty.
+
+## Proposals from the Wave 1 review (2026-12-03)
+**Proposal** (product owner asked for these to be recorded, 2026-12-03). None is scope until a feature gate takes it. Source: Wave 1 alignment and differentiator review against business intent 1.0 (BI-01 to BI-21) and the v0.9 intent documents.
+
+Roadmap fixes:
+- [ ] Wave placement of F-037 to F-042 (proposed): `features.yml` places them in W2; this document shows them in W3. Align the two at the next replanning.
+- [ ] Name a carrier for retention, legal hold and disposal (proposed): NFR-DAT-04/05; F-005 archives "except under an approved disposal rule" that no feature builds.
+- [ ] Name a carrier for the real Dataverse solution (proposed): BI-15; today records exist only against the records mock.
+- [ ] Name a carrier for service levels and the 200-user load test (proposed): RTO 4h, RPO 1h, 200 users, 3 s; possibly F-036.
+- [ ] Name a carrier for keeping the old system read-only at MVP, and for the due-diligence pack (proposed): possibly F-033 and F-036.
+- [ ] R2 placeholder for the pitch's unique features (proposed): message guard, team alignment alerts, Board trust score and policy-to-people links have no carrier.
+- [ ] G02 before F-035 specify (proposed): "follow" in BI-04 / FS-SOC-02 against the Founding Principles ("leave out follows").
+- [ ] G02 before F-028 plan (proposed): NFR-DAT-10 "search by meaning" against "no separate AI index in MVP".
+- [ ] Lower-sensitivity moves (proposed, from F-007 OQ-F007-LOWER, option (b) decided at F-007's pr gate): F-006's cascade passes the person's justification in the move request and F-007's port passes it to CON-12 (additive). Build before the first sandbox run.
+
+Differentiators, ranked by value for cost (each with its carrier):
+- [ ] X2 "Why can I see this?" on every record (proposed): F-013, reading F-006's access receipts. BI-17.
+- [ ] X4 Audience preview before store, move, share, mention or send (proposed): F-024, F-035, F-030, F-032. BI-17, BI-19.
+- [ ] X11 Leaver handover list, without AI (proposed): F-031 (P-01 from F-009). BI-01, BI-18.
+- [ ] X1 Ctrl+K quick capture: log interaction, new commitment, note, record search (proposed): F-013, F-018, F-028. BI-01, BI-04, BI-03.
+- [ ] X5 Impact preview for access changes (proposed): F-006 follow-up or F-034. BI-17, BI-18.
+- [ ] X8 Ring-fence canary board for compliance (proposed): F-034 or F-036. BI-17, BI-10.
+- [ ] X15 Simulated-data watermark on every export (proposed): F-027, F-030, F-033. BI-02, BI-19.
+- [ ] X12 Elevation receipt to the client approver when UST access ends (proposed): F-008 follow-up or F-034. BI-17, BI-10.
+- [ ] X3 Tamper-evident audit chain (proposed): new small feature or F-034. BI-10, BI-17.
+- [ ] X7 Source re-check on click, labelled "from records" or "AI" (proposed): F-028, F-030. BI-16.
+- [ ] X14 Pre-meeting brief offered on calendar match (proposed): F-030, F-018. BI-01, BI-16.
+- [ ] X13 Mixed-message early warning inside one scope (proposed): F-025 or F-031. BI-01.
+- [ ] X10 Record trust badge (proposed): F-031, F-033, F-013. BI-01.
+- [ ] X6 Role-conflict prompt in the role lens (proposed): F-015. BI-01.
+- [ ] X9 "What this cannot prove" card per connector (proposed): F-047. BI-21, BI-08.
+- [ ] Access change receipt for movers (proposed, from F-009 spec feedback 1): F-032. BI-17.
 
 ## Sequencing notes
 **Source (current task):** W1 establishes the running skeleton and shared identity, access, storage, connector and mock foundations before the remaining W1 capabilities. W2 follows with the MVP/Pilot functions, with F-013 as its prerequisite foundation for the record screens. W3 follows the MVP/Pilot wave to deliver the remaining connectors; its goal requires simulated-mode proof and excludes live mode. F-003 also adds one conditional W3 foundation for redesign when a generic wider backend receives an approved real product.
@@ -159,3 +207,13 @@
 | `specs/043-scenario-engine-and-simulation/clarifications-pending.md` | Feature F-043 open items O3 and S1 | Not recorded |
 | `specs/008-audit-labels-security-monitoring/handoff.md`, `tasks.md` | Feature F-008 hand-off and tasks (all ticked) | Not recorded |
 | `docs/review/R-F-008-replan-feedback-1.md` | Replan feedback 1, items 1 to 5 | Not recorded |
+| `specs/010-web-app-shell/spec.md`, `plan.md`, `tasks.md`, `analysis.md` | Feature F-010 artifacts (112 of 112 tasks ticked) | Not recorded |
+| `specs/010-web-app-shell/implementation-notes.md`, `review/impact.md`, `reviews/pr-review.md` | Feature F-010 hand-off, impact and code review | Not recorded |
+| `governance/approvals/010-web-app-shell/G5.yaml` | F-010 G5 approval, 2026-12-03 (carried items) | Not recorded |
+| `specs/007-document-store-connector/spec.md` | Feature F-007 specification | `faeba7bbea25` |
+| `specs/007-document-store-connector/plan.md` | Feature F-007 plan | `c8c160772b3f` |
+| `specs/007-document-store-connector/tasks.md` | Feature F-007 tasks (T100 open) | `610b6a5f47ed` |
+| `specs/007-document-store-connector/analysis.md` | Feature F-007 analysis | `a2f441568509` |
+| `specs/007-document-store-connector/implementation-notes.md` | Feature F-007 implementation hand-off | `344878c5b2f3` |
+| `specs/007-document-store-connector/sandbox-handoff.md` | Feature F-007 person-run items | `5d0e40820a98` |
+| `specs/007-document-store-connector/review/replanning-items.md` | Feature F-007 replanning items 1 to 6 | `805b74e93d7c` |

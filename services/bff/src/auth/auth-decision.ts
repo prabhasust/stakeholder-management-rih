@@ -6,10 +6,14 @@
 //   4 scope access_as_user
 //   5 guest account
 //   6 hub group
+//   9 hub role: the hub groups must grant at least one role (F-010, a board-reader account has none)
+// (The F-004 plan numbers the steps above 1 to 8, with the verifier's checks counted separately.)
 // The plan calls this function pure. It is async because step 3 is the verifier port, passed in; the steps
 // around it are plain functions with no network, which is what the unit tests rely on.
 import type { EnvironmentProfile } from "../config/environment-profile";
-import { checkHubGroups } from "./hub-groups";
+import type { HubRoleId } from "../../../../packages/navigation-catalogue";
+import { checkHubGroups, hubGroupsHeldBy } from "./hub-groups";
+import { rolesHeldBy } from "./hub-roles";
 import {
   IdentityUnavailable,
   TokenRefused,
@@ -20,7 +24,7 @@ import {
 } from "./token-verifier";
 
 export type AuthOutcome =
-  | { kind: "allowed"; claims: VerifiedClaims }
+  | { kind: "allowed"; claims: VerifiedClaims; roles: HubRoleId[] }
   /** `objectId` is set only on a refusal after the token was verified (F-006 logs it, AM-13); never otherwise. */
   | { kind: "refused"; reason: RefusalReason; status: 401 | 403; objectId?: string }
   | { kind: "unavailable" };
@@ -28,7 +32,8 @@ export type AuthOutcome =
 const REQUIRED_SCOPE = "access_as_user";
 const MOCK_KEY_PREFIX = "MOCK-KEY-";
 
-const refuse = (reason: RefusalReason, status: 401 | 403): AuthOutcome => ({ kind: "refused", reason, status });
+const refuse = (reason: RefusalReason, status: 401 | 403, objectId?: string): AuthOutcome =>
+  (objectId === undefined ? { kind: "refused", reason, status } : { kind: "refused", reason, status, objectId });
 
 /** Reads the token from `Authorization: Bearer <token>`. Undefined when there is none. */
 function bearerToken(authorization: string | undefined): string | undefined {
@@ -47,7 +52,7 @@ export function looksLikeMockToken(unverified: UnverifiedToken): boolean {
     || unverified.claims.simulated === true;
 }
 
-/** Steps 4 to 6, for a token the verifier has already accepted. */
+/** Steps 4 to 6 and 9, for a token the verifier has already accepted. */
 export function decideAfterVerification(claims: VerifiedClaims, profile: EnvironmentProfile): AuthOutcome {
   // A token for a different service has the wrong audience, or the wrong scope for this one.
   if (!(claims.scp ?? "").split(" ").includes(REQUIRED_SCOPE)) return refuse("token_wrong_audience", 401);
@@ -55,9 +60,12 @@ export function decideAfterVerification(claims: VerifiedClaims, profile: Environ
   if (claims.acct === 1) return refuse("guest_account", 403);
   const hubGroups = checkHubGroups(claims.groups, profile.identity.hubGroupIds);
   // The token is verified here, so its object id can name the refused user in F-006's access log.
-  if (hubGroups === "group_claim_missing") return { kind: "refused", reason: "group_claim_missing", status: 403, objectId: claims.oid };
-  if (hubGroups === "no_hub_group") return { kind: "refused", reason: "no_hub_group", status: 403, objectId: claims.oid };
-  return { kind: "allowed", claims };
+  if (hubGroups === "group_claim_missing") return refuse("group_claim_missing", 403, claims.oid);
+  if (hubGroups === "no_hub_group") return refuse("no_hub_group", 403, claims.oid);
+  // The caller holds a hub group (checked above), but a group such as the board-reader group grants no role.
+  const roles = rolesHeldBy(hubGroupsHeldBy(claims.groups ?? [], profile.identity.hubGroupIds), profile.identity.hubGroupRoles);
+  if (roles.length === 0) return refuse("no_hub_role", 403, claims.oid);
+  return { kind: "allowed", claims, roles };
 }
 
 /** Decides one request from its Authorization header. */

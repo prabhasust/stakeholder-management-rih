@@ -28,7 +28,8 @@ export interface BffClientOptions {
   fetchImpl?: typeof fetch;
 }
 
-const userFields = ["objectId", "tenantId", "displayName", "userPrincipalName", "groupIds", "hubGroupIds", "simulated"];
+// Contract 1.1.0 (F-010) adds `roles` and `environmentMode`; a reply without them is not a signed-in user.
+const userFields = ["objectId", "tenantId", "displayName", "userPrincipalName", "groupIds", "hubGroupIds", "simulated", "roles", "environmentMode"];
 
 // A 200 that is not exactly one user object is bad data (a doubled reply is an array): never signed in on it.
 function isSignedInUser(body: unknown): body is SignedInUser {

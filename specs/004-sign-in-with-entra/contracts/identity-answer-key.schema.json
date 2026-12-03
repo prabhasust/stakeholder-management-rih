@@ -1,7 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "identity-answer-key.schema.json",
-  "title": "SRIH Identity Answer Key",
+  "title": "SRIH Identity Answer Key 1.1.0",
+  "$comment": "1.1.0 (additive, G02 decision in F-010 convergence feedback 1; F-004 G3 for this file is re-approved at F-010's code gate): an active hub account (hub_user_active) may also have the outcome not_allowed when its groups grant no sign-in role (the board reader, F-010 FR-025 and D1), and the test identifier F010-no-hub-role is added for it. 1.0.0 allowed only signed_in for hub_user_active.",
   "description": "Test-only. One entry per seeded identity item a connector test uses: the backend it is seeded into and the expected result of each test (SYN-KEY-06, FR-031, FR-035). Never loaded into the hub (SYN-KEY-04).",
   "type": "object",
   "additionalProperties": false,
@@ -32,7 +33,7 @@
               "additionalProperties": false,
               "required": ["testId", "expectedResult"],
               "properties": {
-                "testId": {"type": "string", "enum": ["IT-102-sign-in", "FR-005-not-signed-in", "FR-034-not-allowed", "FR-037-guest-account", "FR-035-account-kind", "IT-124-identity-down", "CON-01-contract-list-users", "CON-01-contract-list-groups", "CON-01-contract-list-members", "CON-01-fault-down", "CON-01-fault-slow", "CON-01-fault-throttled", "CON-01-fault-bad_data", "CON-01-fault-duplicate", "CON-01-data-class-filter", "CON-01-request-identifier", "IT-115-parity"]},
+                "testId": {"type": "string", "enum": ["IT-102-sign-in", "FR-005-not-signed-in", "FR-034-not-allowed", "FR-037-guest-account", "FR-035-account-kind", "IT-124-identity-down", "CON-01-contract-list-users", "CON-01-contract-list-groups", "CON-01-contract-list-members", "CON-01-fault-down", "CON-01-fault-slow", "CON-01-fault-throttled", "CON-01-fault-bad_data", "CON-01-fault-duplicate", "CON-01-data-class-filter", "CON-01-request-identifier", "IT-115-parity", "F010-no-hub-role"]},
                 "expectedResult": {"type": "string", "minLength": 1, "maxLength": 200}
               }
             }
@@ -40,7 +41,7 @@
         },
         "allOf": [
           {"if": {"required": ["accountKind"]}, "then": {"required": ["expectedOutcome"]}},
-          {"if": {"properties": {"accountKind": {"const": "hub_user_active"}}, "required": ["accountKind"]}, "then": {"properties": {"expectedOutcome": {"const": "signed_in"}}}},
+          {"if": {"properties": {"accountKind": {"const": "hub_user_active"}}, "required": ["accountKind"]}, "then": {"properties": {"expectedOutcome": {"enum": ["signed_in", "not_allowed"]}}}},
           {"if": {"properties": {"accountKind": {"const": "no_hub_group"}}, "required": ["accountKind"]}, "then": {"properties": {"expectedOutcome": {"const": "not_allowed"}}}},
           {"if": {"properties": {"accountKind": {"enum": ["disabled_leaver", "gov_sim_mailbox"]}}, "required": ["accountKind"]}, "then": {"properties": {"expectedOutcome": {"const": "not_signed_in"}}}}
         ]

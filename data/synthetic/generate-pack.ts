@@ -5,16 +5,19 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "nod
 import { dirname, join, resolve } from "node:path";
 import { canonicalJson, hashCanonicalJson } from "./canonical-json";
 import { createFlowRunItems } from "./flow-run-items";
-import { createAuditItems, ordinaryDocuments, toAuditEventItem } from "./audit-items";
+import { createAuditItems, ordinaryDocuments, SENSITIVITY_LABEL_IDS, toAuditEventItem } from "./audit-items";
 import { createInputAnswerKeyEntries, createSys010AnswerKeyEntries } from "./connector-answer-key";
 import { createDocumentLabelItems, toDocumentLabelItem } from "./document-labels";
+import { documentsAnswerKeyFields, documentsFaultFixtureEntries } from "./documents-answer-key";
+import { createAddedDocumentItems } from "./documents-seed";
 import { createElevationInputs, createGroupSetup } from "./elevation-inputs";
 import { createFaultFixtures } from "./fault-fixtures";
 import { createSecurityEventInputs } from "./security-event-inputs";
 import { createStaffAccounts, staffAccountsOfPackItems } from "./staff-accounts";
 import { simulationCastProblems, staffAccountProblems, type IdentityAccount } from "./reconcile-user-sets";
 import type { ConnectorAnswerKeyEntry, PackAdditions } from "./pack-additions-types";
-import { deriveMockSeed, loadSeedRouting, readCatalogueTargets, reconcileSeedWithPack, routeItem } from "./derive-seeds";
+import { deriveMockSeed, isFaultFixture, loadSeedRouting, readCatalogueTargets, reconcileSeedWithPack, routeItem } from "./derive-seeds";
+import { buildShellAnswerKey, type ShellAnswerKey } from "./shell/generate-shell-answer-key";
 import { createAccessAnswerKey, repointRecordsPlants, type AccessAnswerKey } from "./access-answer-key";
 import { createAccessSettingValues, accessSettingRows } from "./access-settings-seed";
 import {
@@ -62,6 +65,8 @@ export interface BuiltPack {
   seeds: MockSeed[];
   /** F-004: the identity answer key and the generation log after this build (written by `writeLocalPack`). */
   directory: { answerKey: IdentityAnswerKey; log: GenerationLog };
+  /** F-010: what the web app shell should show for each seeded account (written by `writeLocalPack`). */
+  shellAnswerKey: ShellAnswerKey;
   /** The pack items' entries, then F-043's, then F-008's, which give each connector test and its result as a pair. */
   answerKey: Array<AnswerKeyRecord | ConnectorAnswerKeyEntry>;
   questionSet: Array<Record<string, unknown>>;
@@ -159,7 +164,10 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
 
   // F-008: the SYS-010 audit events and document labels, derived from the routed pack documents and routed to SYS-010
   // through the seed routing table (F-008 convergence feedback 1, decision 7).
-  const routedDocuments = ordinaryDocuments(placed.items);
+  // F-007: the documents the pack adds so every folder of the documents seed holds a file. They are routed documents,
+  // so SYS-010 labels them too (F-008's rule); they come last, so no earlier label id (DOC-LABEL-nnn) changes.
+  const addedDocuments = createAddedDocumentItems((item) => routeItem(item, routing));
+  const routedDocuments = ordinaryDocuments([...placed.items, ...addedDocuments]);
   const sys010Items = [...createAuditItems(routedDocuments, staffAccounts, routing), ...createDocumentLabelItems(routedDocuments, routing)];
 
   const screening = buildScreeningRecord({
@@ -177,7 +185,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     packVersion: config.packVersion,
     fixedSeed: options.fixedSeed,
     calendarAnchorT: config.calendarAnchorT,
-    items: [...placed.items, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems],
+    // The added documents go last, so no earlier item's answer-key position, writing-run number or question changes.
+    items: [...placed.items, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -211,8 +220,12 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   ];
   if (userSetProblems.length > 0) throw new PackCheckError(`user-set-reconcile ${userSetProblems.join("; ")}`);
   const canaryItemIds = new Set(placed.plants.canaries.map((canary) => canary.itemId));
+  const documentsContext = {
+    injectionTrapIds: new Map(placed.plants.injectionTraps.map((trap) => [trap.itemId, trap.trapId])),
+    sensitivityLabelIds: SENSITIVITY_LABEL_IDS,
+  };
   const derivedSeeds = targets.map((target) => attachQuestionSet(
-    deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds, recordsKey.recordsContext),
+    deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds, recordsKey.recordsContext, documentsContext),
     target.sysId,
     questionSet,
     placed.plants,
@@ -221,6 +234,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const generation = recordGeneration(directoryInputs, directory, derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed);
   const seeds = derivedSeeds.map((seed) => (seed.targetSysId === "SYS-001" ? generation.seed : seed));
   for (const seed of seeds) if (!reconcileSeedWithPack(pack, seed, recordsKey.recordsContext)) throw new PackCheckError(`seed-reconciliation ${seed.seedName}`);
+  const answerKeyWithDocuments = addDocumentsAnswerKey(answerKey, seeds, sys010Items);
 
   // F-006 (T033): the access answer key, from the records seed just derived; the records plants are re-pointed to
   // the seeded users it names (FR-022).
@@ -242,7 +256,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // agreed answer (FR-032) without changing the questions F-048 asks.
   return {
     pack, plants, seeds, directory: { answerKey: directory.answerKey, log: generation.log },
-    answerKey: [...answerKey, ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
+    shellAnswerKey: buildShellAnswerKey(directory, { packId: config.packId, packVersion: config.packVersion }, directoryInputs.options.shellConfigPath),
+    answerKey: [...answerKeyWithDocuments, ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
     writingAudit: createWritingAudit(pack.items), report, simulation, additions,
     access: { seededHubUsersFile: access.file, aliases: access.aliases, answerKey: accessKey },
   };
@@ -327,6 +342,23 @@ function createAnswerKey(pack: SyntheticDataPack, placed: PlacedPlants, recordsK
     };
   });
   return [...entries, ...recordsFaultFixtureEntries()];
+}
+
+/**
+ * F-007 (FR-030): each documents seed item's entry gets its folder and its per-persona test results, and SYS-010 where
+ * that seed labels it; the two documents fault fixtures get entries of their own. The question set is made before
+ * this, so it does not change.
+ */
+function addDocumentsAnswerKey(answerKey: readonly AnswerKeyRecord[], seeds: readonly MockSeed[], sys010Items: readonly PackItem[]): AnswerKeyRecord[] {
+  const documentsSeed = seeds.find((seed) => seed.targetSysId === "SYS-004");
+  if (!documentsSeed) return [...answerKey];
+  const documents = new Map(documentsSeed.records.filter((record) => !isFaultFixture(record)).map((record) => [record.itemId, record]));
+  const labelled = new Set(sys010Items.flatMap((item) => (item.documentLabel ? [item.documentLabel.objectItemId] : [])));
+  const entries = answerKey.map((entry) => {
+    const document = documents.get(entry.itemId);
+    return document ? documentsAnswerKeyFields(entry, document, labelled.has(entry.itemId)) : entry;
+  });
+  return [...entries, ...documentsFaultFixtureEntries()];
 }
 
 // SYN-KEY-06: a flows item has no people or text; the key says which backend holds it and what each test should see.
@@ -441,6 +473,7 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(simulationFolder, "simulation-cast.json"), built.simulation.cast);
   file(join(simulationFolder, "sim-test-only-target.json"), built.simulation.testOnlyTarget);
   file(join(places.answerKeyPath, "identity-answer-key.json"), built.directory.answerKey);
+  file(join(places.answerKeyPath, "shell-answer-key.json"), built.shellAnswerKey);
   file(places.directoryLogPath, built.directory.log);
   // F-006: the seeded hub users and the alias table, which the loader (seeded-users.ts) and the mocks read (T031).
   file(join(places.outputPath, "seeded-hub-users.json"), built.access.seededHubUsersFile);

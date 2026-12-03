@@ -1,0 +1,13 @@
+# A test fixture shaped like the permission register (governance/standards/graph-permission-register.yaml), which is
+# human-owned and is never read or changed by these tests. Here the folder set-up scope is still proposed, as it is in
+# the register today, so folder set-up outside simulated mode must be refused (T062, T-SET-05; OI-02).
+version: 0.0.0-test
+permissions:
+  - scope: Sites.Selected
+    type: application
+    used_by: "Folder set-up per scope and sensitivity (CON-05, service identity)"
+    status: proposed
+  - scope: Files.ReadWrite.All
+    type: delegated
+    used_by: "CON-05 file operations as the signed-in user"
+    status: proposed

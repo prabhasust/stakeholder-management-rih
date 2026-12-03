@@ -9,14 +9,19 @@ export class DirectoryStopped extends Error {}
 export interface BaselineFiles {
   integrationSimulationSpec: string;
   syntheticDataSpec: string;
+  /** F-010: the functional specification, for the FS §2.2 role names. Absent means the committed one. */
+  functionalSpec?: string;
 }
 
-export const DEFAULT_BASELINE: BaselineFiles = {
+export const DEFAULT_BASELINE = {
   integrationSimulationSpec: "governance/baseline/integration-simulation-spec.md",
   syntheticDataSpec: "governance/baseline/synthetic-data-spec.md",
-};
+  functionalSpec: "governance/baseline/functional-spec.md",
+} satisfies BaselineFiles;
 
 export interface DirectoryLabels {
+  /** Cells of the FS §2.2 "Security role" column, in table order (F-010). The identity seed holds none of them. */
+  roleCells: string[];
   /** Cells of the SIM 6.2 "Persona" column, in table order. */
   personaCells: string[];
   /** Cells of the SYN 5.3 "Character" column, in table order. */
@@ -56,7 +61,10 @@ const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).dig
 export function readDirectoryLabels(files: BaselineFiles = DEFAULT_BASELINE): DirectoryLabels {
   const simulation = readBaseline(files.integrationSimulationSpec);
   const synthetic = readBaseline(files.syntheticDataSpec);
+  const functional = readBaseline(files.functionalSpec ?? DEFAULT_BASELINE.functionalSpec);
   return {
+    // Not part of baselineHashes: no role name is written into the identity seed, so its log entry does not change with them.
+    roleCells: firstColumnUnder(functional.toString("utf8"), "### 2.2 "),
     personaCells: firstColumnUnder(simulation.toString("utf8"), "### 6.2 "),
     characterCells: firstColumnUnder(synthetic.toString("utf8"), "### 5.3 "),
     baselineHashes: { integrationSimulationSpec: sha256(simulation), syntheticDataSpec: sha256(synthetic) },

@@ -154,6 +154,8 @@ export interface Risk extends RecordBase, Responsible {
 export interface Document extends RecordBase, Responsible {
   title?: string;
   url?: string;
+  /** The SharePoint drive (document library) that holds the file; with `driveItemId` it names the file (ADR-002, F-007). */
+  driveId?: string;
   driveItemId?: string;
   documentType?: string;
   sensitivityLabel?: string;
@@ -441,7 +443,7 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   "position-version": fieldsOf<PositionVersion>()([...BASE_FIELDS, "position", "versionNumber", "body", "status", "locked", "submittedBy", "submittedOn", "approvedBy", "approvedOn"]),
   commitment: fieldsOf<Commitment>()([...BASE_FIELDS, "responsiblePerson", "title", "madeBy", "description", "closureNote", "dueDate", "status", "sourceInteraction"]),
   risk: fieldsOf<Risk>()([...BASE_FIELDS, "responsiblePerson", "title", "category", "description", "actions", "likelihood", "consequence", "rating", "status", "escalated", "escalatedTo", "escalatedOn"]),
-  document: fieldsOf<Document>()([...BASE_FIELDS, "responsiblePerson", "title", "url", "driveItemId", "documentType", "sensitivityLabel", "documentDate"]),
+  document: fieldsOf<Document>()([...BASE_FIELDS, "responsiblePerson", "title", "url", "driveId", "driveItemId", "documentType", "sensitivityLabel", "documentDate"]),
   "relationship-assignment": fieldsOf<RelationshipAssignment>()([...BASE_FIELDS, "stakeholder", "internalUser", "assignmentType", "start", "end"]),
   assessment: fieldsOf<Assessment>()([...BASE_FIELDS, "stakeholder", "statusRating", "sentiment", "power", "proximity", "interest", "urgency", "priorityScore", "comment", "assessedBy", "assessedOn"]),
   "capture-item": fieldsOf<CaptureItem>()([...BASE_FIELDS, "sourceType", "sourceReference", "proposedMatches", "proposedSummaryAndFields", "status", "user"]),

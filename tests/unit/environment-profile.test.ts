@@ -113,3 +113,79 @@ describe("environment profile loader", () => {
     }
   });
 });
+
+// F-010 FR-006, NFR-ARC-10, threat T-07: profile 1.1.0 adds the group-to-role mapping and the shell settings.
+describe("environment profile loader, version 1.1.0 (F-010)", () => {
+  const refusal = (profile: Json): string => {
+    try {
+      parseEnvironmentProfile(profile);
+    } catch (error) {
+      return (error as Error).message;
+    }
+    throw new Error("expected a refusal");
+  };
+
+  it("loads the simulated fixture with its group-to-role mapping and shell settings", () => {
+    const profile = parseEnvironmentProfile(fixture("simulated"));
+    expect(profile.schemaVersion).toBe("1.1.0");
+    expect(profile.identity.hubGroupRoles).toHaveLength(profile.identity.hubGroupIds.length);
+    expect(profile.shell.navigation).toHaveLength(15);
+  });
+
+  it("refuses a 1.0.0 profile with a plain message", () => {
+    const profile = { ...fixture("simulated"), schemaVersion: "1.0.0" };
+    expect(refusal(profile)).toMatch(/schemaVersion/);
+  });
+
+  it("refuses hubGroupRoles that leave out a hub group, naming the field and no group id", () => {
+    const profile = fixture("simulated");
+    const leftOut = profile.identity.hubGroupRoles.pop().groupId as string;
+    const message = refusal(profile);
+    expect(message).toMatch(/hubGroupRoles/);
+    expect(message).not.toContain(leftOut);
+  });
+
+  it("refuses hubGroupRoles that list one group twice", () => {
+    const profile = fixture("simulated");
+    profile.identity.hubGroupRoles.push({ ...profile.identity.hubGroupRoles[0] });
+    expect(refusal(profile)).toMatch(/hubGroupRoles/);
+  });
+
+  it("refuses hubGroupRoles that name a group that is not a hub group", () => {
+    const profile = fixture("simulated");
+    profile.identity.hubGroupRoles[0].groupId = "0e5a1000-0000-5000-8000-0000000000ff";
+    const message = refusal(profile);
+    expect(message).toMatch(/hubGroupRoles/);
+    expect(message).not.toContain("0000000000ff");
+  });
+
+  it("refuses a role written as an FS name or as an unknown string", () => {
+    for (const role of ["SRIH Engager", "board_report_reader"]) {
+      const profile = fixture("simulated");
+      profile.identity.hubGroupRoles[0].roles = [role];
+      expect(refusal(profile), role).toMatch(/hubGroupRoles/);
+    }
+  });
+
+  it("refuses navigation rows that are not the 15 catalogue items once each, in order", () => {
+    const missing = fixture("simulated");
+    missing.shell.navigation.pop();
+    const duplicated = fixture("simulated");
+    duplicated.shell.navigation[14] = { ...duplicated.shell.navigation[13] };
+    const swapped = fixture("simulated");
+    [swapped.shell.navigation[1], swapped.shell.navigation[2]] = [swapped.shell.navigation[2], swapped.shell.navigation[1]];
+    for (const profile of [missing, duplicated, swapped]) expect(refusal(profile)).toMatch(/shell\.navigation/);
+  });
+
+  it("refuses a navigation row that names an unknown role", () => {
+    const profile = fixture("simulated");
+    profile.shell.navigation[0].roles = ["SRIH Engager"];
+    expect(refusal(profile)).toMatch(/navigation/);
+  });
+
+  it("refuses a marker switch of false outside live mode", () => {
+    const profile = fixture("simulated");
+    profile.simulatedDataMarker = false;
+    expect(refusal(profile)).toMatch(/simulatedDataMarker/);
+  });
+});

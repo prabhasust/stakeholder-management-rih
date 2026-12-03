@@ -1,0 +1,102 @@
+// T053 (F-010 FR-001, FR-003, FR-008, FR-009, FR-013, FS-ACC-04): the frame every signed-in page sits in, as a seeded
+// Engager sees it. Landmarks on every page; moving between pages through the navigation, the address and Back; the Home,
+// not-ready-yet and not-found pages; no control a later feature adds; and no frame on F-004's sign-in pages.
+import { expect, test, type Page } from "@playwright/test";
+import { NAVIGATION_CATALOGUE } from "../../packages/navigation-catalogue";
+import { noHubGroupUser, singleRoleUser } from "../helpers/shell-users";
+import { openSignedIn, signInAs, signInToShell } from "./support";
+
+const engager = singleRoleUser("engager");
+const allowedItems = NAVIGATION_CATALOGUE.filter((item) => engager.navigationItems.includes(item.itemKey));
+
+async function expectFrameLandmarks(page: Page): Promise<void> {
+  await expect(page.getByRole("banner")).toHaveCount(1);
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  await expect(page.getByRole("main")).toHaveCount(1);
+  await expect(page.getByRole("contentinfo")).toHaveCount(1);
+}
+
+test.use({ viewport: { width: 1280, height: 900 } });
+
+test("Home and every allowed item's page have the banner, the Main navigation, main and contentinfo", async ({ page }) => {
+  expect(allowedItems.length).toBeGreaterThan(1);
+  await signInToShell(page, engager);
+  for (const item of allowedItems) {
+    await openSignedIn(page, item.path);
+    await expect(page.getByTestId("page-title"), item.itemKey).toHaveText(item.title);
+    await expectFrameLandmarks(page);
+  }
+});
+
+test("choosing an item changes the address and the title, marks it current, and Back returns to the previous page", async ({ page }) => {
+  await signInToShell(page, engager);
+  await page.getByTestId("nav-item-stakeholders").click();
+  await expect(page).toHaveURL(/\/stakeholders$/);
+  await expect(page.getByTestId("page-title")).toHaveText("Stakeholders");
+  await expect(page.getByTestId("nav-item-stakeholders")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("nav-item-home")).not.toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByTestId("page-title")).toHaveText("Home");
+  await expect(page.getByTestId("nav-item-home")).toHaveAttribute("aria-current", "page");
+});
+
+test("opening an allowed item's address directly shows the same page as choosing it", async ({ page }) => {
+  await signInToShell(page, engager);
+  await openSignedIn(page, "/interactions");
+  await expect(page.getByTestId("page-title")).toHaveText("Interactions");
+  await expect(page.getByTestId("nav-item-interactions")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("page-message")).toHaveText(/This part of the hub is not ready yet\. Go to Home\./);
+});
+
+test("Home shows the title Home and the empty state", async ({ page }) => {
+  await signInToShell(page, engager);
+  await expect(page.getByTestId("page-title")).toHaveText("Home");
+  await expect(page.getByTestId("empty-state")).toBeVisible();
+});
+
+test("Stakeholders shows the not-ready-yet text with a link to Home that goes Home", async ({ page }) => {
+  await signInToShell(page, engager);
+  await openSignedIn(page, "/stakeholders");
+  await expect(page.getByTestId("page-message")).toContainText("This part of the hub is not ready yet. Go to Home.");
+  const home = page.getByRole("main").getByRole("link", { name: "Go to Home" });
+  await expect(home).toBeVisible();
+  await home.click();
+  await expect(page.getByTestId("page-title")).toHaveText("Home");
+});
+
+for (const path of ["/no-such-page", "/stakeholders/ABC"]) {
+  test(`${path} shows the not-found text inside the shell`, async ({ page }) => {
+    await signInToShell(page, engager);
+    await openSignedIn(page, path);
+    await expect(page.getByTestId("page-message")).toContainText("We can't find that page. Check the address or go to Home.");
+    await expectFrameLandmarks(page);
+  });
+}
+
+test("no search, Ask, capture count or notification control exists yet", async ({ page }) => {
+  await signInToShell(page, engager);
+  const header = page.getByRole("banner");
+  for (const name of [/search/i, /ask/i, /capture/i, /notification/i]) {
+    await expect(header.getByRole("button", { name })).toHaveCount(0);
+    await expect(header.getByRole("link", { name })).toHaveCount(0);
+    await expect(header.getByRole("searchbox")).toHaveCount(0);
+  }
+  // The reserved places are there, empty and hidden from screen readers.
+  for (const name of ["search", "ask", "capture-inbox", "notifications"]) {
+    await expect(page.getByTestId(`header-place-${name}`)).toBeEmpty();
+    await expect(page.getByTestId(`header-place-${name}`)).toHaveAttribute("aria-hidden", "true");
+  }
+});
+
+test("F-004's sign-in page and its not-allowed message have no header, navigation or footer", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("banner")).toHaveCount(0);
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await expect(page.getByRole("contentinfo")).toHaveCount(0);
+  await signInAs(page, noHubGroupUser().userPrincipalName);
+  await expect(page.getByText("Your account does not have access to the hub.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("banner")).toHaveCount(0);
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await expect(page.getByRole("contentinfo")).toHaveCount(0);
+});

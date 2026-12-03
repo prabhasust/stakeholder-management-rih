@@ -1,0 +1,12 @@
+gate: G4
+feature: 007-document-store-connector
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/007-document-store-connector/tasks.md
+    sha256: "95ac091187e0027f99ee6709ca395dc634fe4b261f14df7479f9a964443fe7e9"
+notes: "Updated during implementation; re-approved at the code gate."

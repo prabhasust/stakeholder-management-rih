@@ -4,13 +4,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { JoseTokenVerifier } from "../../services/bff/src/auth/jose-token-verifier";
 import type { TokenVerifier, UnverifiedToken, VerifiedClaims } from "../../services/bff/src/auth/token-verifier";
 import { readFileSync } from "node:fs";
-import { compileOpenApiSchema, loadOpenApi } from "../helpers/contract-validator";
+import { compileOpenApiSchema, F010_CONTRACT_FOLDER, loadOpenApi } from "../helpers/contract-validator";
 import { bearer, issueToken, simulatedProfileJson, startBackendForTest, type BackendHarness } from "../helpers/backend-harness";
 import { readClaims, startIdentityMockForTest, type IdentityMockHarness } from "../helpers/identity-mock-harness";
 import { parseEnvironmentProfile } from "../../services/bff/src/config/environment-profile";
 import { HUB_GROUP_ID, miniAccountObjectId } from "../helpers/mini-identity-seed";
 
-const document = loadOpenApi("bff-auth.openapi.yaml");
+// F-010 supersedes F-004's 1.0.0 contract with 1.1.0 (roles, environmentMode), which restates every F-004 rule.
+const document = loadOpenApi("bff-me.openapi.yaml", F010_CONTRACT_FOLDER);
 const problem = compileOpenApiSchema(document, "Problem");
 const signedInUser = compileOpenApiSchema(document, "SignedInUser");
 

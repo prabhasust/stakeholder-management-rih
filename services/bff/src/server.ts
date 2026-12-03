@@ -116,7 +116,7 @@ export function createBackendServer(options: BackendOptions): Server {
     }
 
     authLog.write({ eventType: "sign_in.succeeded", outcome: "succeeded", requestId, objectId: outcome.claims.oid, mode: profile.mode });
-    if (apiRoute === "me") return sendSignedInUser(response, buildSignedInUser(outcome.claims, profile), requestId);
+    if (apiRoute === "me") return sendSignedInUser(response, buildSignedInUser(outcome.claims, outcome.roles, profile), requestId);
     if (!access) return sendProblem(response, "unavailable", requestId);
 
     if (apiRoute === "my-access") {
