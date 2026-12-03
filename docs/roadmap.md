@@ -104,6 +104,10 @@
 - [ ] F-034 Administration: Provide administration capabilities. (review: F-010's Admin navigation item opens a "not ready yet" page until F-034 fills it; FS §9.3 has no navigation item for the audit and access report page, so the SRIH Compliance Reviewer sees Home only until F-034 adds one (F-010 D5), with the security lead.)
 - [ ] F-035 Activity feed and light social features: Provide an activity feed and light social features.
 - [ ] F-036 Pilot readiness: Provide pilot readiness. (review: supply the CON-08 request limit and run P-RATE-01 (F-005 DEC-F005-05); likewise the CON-05 request limit and headroom (F-007 DEC-F007-13) and the 15-minute document move on real SharePoint (FS-ACC-07); include person-run sandbox parity, deferred live-certification boundaries, named Evoenergy showcase approval; F-004's certification-before-live (NFR-INT-12), `Directory.Read.All` approval and the rule not to show an unscreened identity seed to a client (FR-032); and the deferred Local pack scale revealed by F-002 and F-003, now closed by F-048 except real-list office-holder screening, its clearance flag, OI-01 (rejected candidates inferred by comparing builds) and A-03; also include the F-011 sandbox checks S-01 to S-10; also confirm the copied Power Automate interface (plan OI-02) and run the full IT-127 outside-recipient check from F-012; also decide F-043's open O3, who builds sandbox play for the scenario engine, before its G3; F-010 recommends F-036 carry the independent WCAG 2.1 AA audit of all MVP screens (OI-01) and confirm the shell's load budget on a standard client laptop (NFR-PERF-11).)
+- [ ] F-044 Contact updates from public directories: listed in `features.yml` (W2); added here by the Wave 1 review.
+- [ ] F-045 Policy and consultation watch: listed in `features.yml` (W2); added here by the Wave 1 review.
+- [ ] F-046 Links to an approved enterprise system: listed in `features.yml` (W2); added here by the Wave 1 review.
+- [ ] F-047 Integration console: listed in `features.yml` (W2); carries BI-21; added here by the Wave 1 review.
 
 ## Wave W3: Remaining connectors
 **Goal (Source: current task):** A real connector and a mock for every wave 2 and wave 3 backend, proven in simulated mode. None is switched to live.
@@ -124,6 +128,38 @@
 - [ ] Sandbox play for the scenario engine (proposed): Decide who builds play of the same scenario file in sandbox mode through Graph and the mock hub's control endpoints (SIM-RT-05, SIM-RT-08; clarification O3); decide before F-036 reaches G3. (Also review F-036.)
 - [ ] Data classes for government mail, calendar and Teams (proposed): The catalogue owner confirms the SYS-002 and SYS-003 entries (clarification S1) before F-017 reaches G3. (Also review F-017.)
 - [ ] Confirm the direct-call list (proposed): Settle SIM Q13 / NFR N21 with UST architecture and the client's cyber team; F-043 reads the list as a setting and fronts nothing while it is empty.
+
+## Proposals from the Wave 1 review (2026-12-03)
+**Proposal** (product owner asked for these to be recorded, 2026-12-03). None is scope until a feature gate takes it. Source: Wave 1 alignment and differentiator review against business intent 1.0 (BI-01 to BI-21) and the v0.9 intent documents.
+
+Roadmap fixes:
+- [ ] Wave placement of F-037 to F-042 (proposed): `features.yml` places them in W2; this document shows them in W3. Align the two at the next replanning.
+- [ ] Name a carrier for retention, legal hold and disposal (proposed): NFR-DAT-04/05; F-005 archives "except under an approved disposal rule" that no feature builds.
+- [ ] Name a carrier for the real Dataverse solution (proposed): BI-15; today records exist only against the records mock.
+- [ ] Name a carrier for service levels and the 200-user load test (proposed): RTO 4h, RPO 1h, 200 users, 3 s; possibly F-036.
+- [ ] Name a carrier for keeping the old system read-only at MVP, and for the due-diligence pack (proposed): possibly F-033 and F-036.
+- [ ] R2 placeholder for the pitch's unique features (proposed): message guard, team alignment alerts, Board trust score and policy-to-people links have no carrier.
+- [ ] G02 before F-035 specify (proposed): "follow" in BI-04 / FS-SOC-02 against the Founding Principles ("leave out follows").
+- [ ] G02 before F-028 plan (proposed): NFR-DAT-10 "search by meaning" against "no separate AI index in MVP".
+- [ ] Lower-sensitivity moves (proposed, from F-007 OQ-F007-LOWER, option (b) decided at F-007's pr gate): F-006's cascade passes the person's justification in the move request and F-007's port passes it to CON-12 (additive). Build before the first sandbox run.
+
+Differentiators, ranked by value for cost (each with its carrier):
+- [ ] X2 "Why can I see this?" on every record (proposed): F-013, reading F-006's access receipts. BI-17.
+- [ ] X4 Audience preview before store, move, share, mention or send (proposed): F-024, F-035, F-030, F-032. BI-17, BI-19.
+- [ ] X11 Leaver handover list, without AI (proposed): F-031 (P-01 from F-009). BI-01, BI-18.
+- [ ] X1 Ctrl+K quick capture: log interaction, new commitment, note, record search (proposed): F-013, F-018, F-028. BI-01, BI-04, BI-03.
+- [ ] X5 Impact preview for access changes (proposed): F-006 follow-up or F-034. BI-17, BI-18.
+- [ ] X8 Ring-fence canary board for compliance (proposed): F-034 or F-036. BI-17, BI-10.
+- [ ] X15 Simulated-data watermark on every export (proposed): F-027, F-030, F-033. BI-02, BI-19.
+- [ ] X12 Elevation receipt to the client approver when UST access ends (proposed): F-008 follow-up or F-034. BI-17, BI-10.
+- [ ] X3 Tamper-evident audit chain (proposed): new small feature or F-034. BI-10, BI-17.
+- [ ] X7 Source re-check on click, labelled "from records" or "AI" (proposed): F-028, F-030. BI-16.
+- [ ] X14 Pre-meeting brief offered on calendar match (proposed): F-030, F-018. BI-01, BI-16.
+- [ ] X13 Mixed-message early warning inside one scope (proposed): F-025 or F-031. BI-01.
+- [ ] X10 Record trust badge (proposed): F-031, F-033, F-013. BI-01.
+- [ ] X6 Role-conflict prompt in the role lens (proposed): F-015. BI-01.
+- [ ] X9 "What this cannot prove" card per connector (proposed): F-047. BI-21, BI-08.
+- [ ] Access change receipt for movers (proposed, from F-009 spec feedback 1): F-032. BI-17.
 
 ## Sequencing notes
 **Source (current task):** W1 establishes the running skeleton and shared identity, access, storage, connector and mock foundations before the remaining W1 capabilities. W2 follows with the MVP/Pilot functions, with F-013 as its prerequisite foundation for the record screens. W3 follows the MVP/Pilot wave to deliver the remaining connectors; its goal requires simulated-mode proof and excludes live mode. F-003 also adds one conditional W3 foundation for redesign when a generic wider backend receives an approved real product.
