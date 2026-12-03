@@ -195,6 +195,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     screening,
   };
 
+  // A records-seed row keeps its pack item's viewer list (F-005's seed tests); which seeded hub user may read it is
+  // RS-09, decided by the mock's rule and checked against the answer key (hub-records.ts, pr feedback 1 item 7).
   const recordsKey: RecordsKeyContext = { users: access.loadedForm, recordsContext: { people: access.seededHubUsers } };
   const answerKey = createAnswerKey(pack, placed, recordsKey);
   // The question set asks about the written items only; the flow runs are structured data (F-012).

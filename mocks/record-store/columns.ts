@@ -15,6 +15,8 @@ interface ColumnSchema {
   $ref?: string;
   "x-data-class"?: string;
   "x-canonical"?: string;
+  /** The column is in the platform's column security profile (F-005 contract). */
+  "x-secured"?: boolean;
 }
 
 interface SchemaNode {
@@ -144,6 +146,34 @@ export function entitySetOfTable(table: string): string | undefined {
   const schemaName = table.split("-").map((word) => word[0].toUpperCase() + word.slice(1)).join("");
   const sets = schemas().Record["x-schema-by-entity-set"] ?? {};
   return Object.keys(sets).find((set) => sets[set] === schemaName);
+}
+
+/** The canonical table name of an entity set (`srih_positionversions` is `position-version`); the inverse of entitySetOfTable. */
+export function tableNameOfEntitySet(entitySet: string): string | undefined {
+  const schemaName = schemaNameOfEntitySet(entitySet);
+  // `PositionVersion` becomes `position-version`: a hyphen before each capital but the first, then lower case.
+  return schemaName?.replace(/(?<!^)([A-Z])/g, "-$1").toLowerCase();
+}
+
+/**
+ * The canonical field name of a column with its table, as `access.hiddenFields` names fields (`srih_notes` of
+ * `srih_interactions` is `interaction.notes`), or nothing for a column the contract gives no canonical name.
+ */
+export function canonicalFieldOf(entitySet: string, column: string): string | undefined {
+  const canonical = columnsOf(entitySet)[column]?.["x-canonical"];
+  const table = tableNameOfEntitySet(entitySet);
+  return canonical && table ? `${table}.${canonical}` : undefined;
+}
+
+/**
+ * The canonical fields of every column the contract marks `x-secured`: what the platform's column security profile
+ * secures, which the platform match check compares with the hub's `access.hiddenFields` (F-006 FR-037).
+ */
+export function securedCanonicalFields(): string[] {
+  const entitySets = Object.keys(schemas().Record["x-schema-by-entity-set"] ?? {});
+  return entitySets.flatMap((entitySet) => Object.entries(columnsOf(entitySet))
+    .filter(([, column]) => column["x-secured"] === true)
+    .flatMap(([name]) => canonicalFieldOf(entitySet, name) ?? []));
 }
 
 function optionOfKey(schemaName: string, key: string): number | undefined {

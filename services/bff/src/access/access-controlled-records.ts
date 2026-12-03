@@ -13,17 +13,21 @@
 // it cannot be written the reply is log_unavailable, except for a general read, whose entry is held (AM-14). An
 // export is always logged. A change writes its entry before the store call (nothing is sent if that fails) and a
 // `failed` entry if the store call then fails. The event follows the entry; a failed send is a diagnostic only.
-// The scope change comes later (T077).
-import type { ListQuery, RecordFields, SearchHit, SearchOptions, StoredRecord } from "../../../../connectors/record-store/port";
+// The scope change (T077, AM-07) is the one exception: the store's bound action writes its entry inside its own step,
+// so the BFF writes no `allowed` entry and keys the permission.change event on the LogEntryId the store returns.
+import type {
+  CallContext, ListQuery, RecordFields, ScopeChangePort, ScopeChangeResult, SearchHit, SearchOptions, StoredRecord,
+} from "../../../../connectors/record-store/port";
 import { entitySetOf, vendorColumnOf, type ChangeHistoryEntry } from "../../../../connectors/record-store/mapping";
 import type { ConnectorFailureResult, ConnectorResult } from "../../../../connectors/shared/result";
 import type { SharedErrorCategory } from "../../../../connectors/shared/types";
 import {
-  accessOf, canSee, decideAction, kindClassOf, loggedReadOf, opinionFieldsOfCanonicalModel, refusal, ROLE_RIGHTS,
-  type AccessSettings, type Action, type Decision, type KindClass, type RecordFacts, type ReturnedRow, type Scope,
-  type Sensitivity, type UserAccess,
+  accessOf, canSee, decideAction, decideScopeChange, kindClassOf, loggedReadOf, opinionFieldsOfCanonicalModel, refusal, ROLE_RIGHTS,
+  type AccessSettings, type Action, type Decision, type KindClass, type Receipt, type RecordFacts, type ReturnedRow, type Scope,
+  type ScopeChangeTarget, type Sensitivity, type UserAccess,
 } from "../../../../packages/access-model";
-import { TABLE_FIELDS, type TableName } from "../../../../packages/canonical-model/types";
+import { TABLE_RULES } from "../../../../packages/canonical-model/table-rules";
+import { TABLE_FIELDS, type AccessLogEntryRow, type TableName } from "../../../../packages/canonical-model/types";
 import type { AccessDiagnostics } from "../logging/access-diagnostics";
 import type { RecordsGateway, SignedInUser, UserRecordStore } from "../records/records-gateway";
 import { IDS_PER_ENTRY, type AccessLogEntryInput } from "./access-log";
@@ -47,6 +51,8 @@ export interface AccessControlledRecordsDependencies extends RefusalLogDependenc
   settingsReader: AccessSettingsReader;
   /** Where a dropped row is reported (`access.mismatch`), with the request id only. */
   diagnostics: AccessDiagnostics;
+  /** CON-08's bound scope-change action (port section 4). Absent, a scope change fails closed as unavailable. */
+  scopeChanges?: ScopeChangePort;
 }
 
 export interface AccessControlledRecords {
@@ -64,6 +70,11 @@ export interface AccessControlledRecords {
   approve(table: TableName, id: string, version: string): Promise<ConnectorResult<{ version: string }>>;
   /** The role step for a kind no store table holds (job actions, run history): allowed only by the roles' rights. */
   decideWithoutRecord(action: Action, kindClass: KindClass): Promise<{ allowed: boolean }>;
+  /**
+   * Moves a record, its children and its links to another team scope or level (AM-07; FR-013, FR-014). Fails with
+   * `bad_data` naming `scope` for a child or a link, and with `timeout` or `throttled` when the outcome is unknown.
+   */
+  changeScopeAndSensitivity(table: TableName, id: string, version: string, target: ScopeChangeTarget): Promise<ConnectorResult<ScopeChangeResult>>;
 }
 
 /** The fields a decision reads about a record; never a value it shows (port section 1). */
@@ -176,6 +187,18 @@ function failure(operation: string, category: SharedErrorCategory, fieldName?: s
   return { status: "failure", operation, error: { category, retryable: false, fieldName }, durationMilliseconds: 0, retryCount: 0 };
 }
 
+const SCOPE_CHANGE = "changeScopeAndSensitivity";
+/**
+ * Failures after which the store may or may not have applied the change: the action is never repeated, and the BFF
+ * writes no entry of its own, because the store may already hold the change's entry.
+ */
+const UNKNOWN_OUTCOMES: readonly SharedErrorCategory[] = ["timeout", "throttled"];
+
+/** The facts AM-07 reads: those of any decision, and whether the record takes its scope from a parent. */
+function scopeChangeFactsOf(table: TableName, record: RecordFields): RecordFacts {
+  return { ...factsOf(table, record), hasParent: TABLE_RULES[table].kind === "child-of" };
+}
+
 export function createAccessControlledRecords(dependencies: AccessControlledRecordsDependencies) {
   return {
     forCaller(caller: AccessCaller): AccessControlledRecords {
@@ -211,6 +234,7 @@ export function createAccessControlledRecords(dependencies: AccessControlledReco
        */
       async function logReturnedRows(
         operation: string, action: "read" | "export", user: UserAccess, table: TableName, rows: readonly StoredRecord[],
+        refusedRest?: Receipt,
       ): Promise<ConnectorFailureResult | undefined> {
         const returned: ReturnedRow[] = rows.map((row) => ({ id: row.id, facts: factsOf(table, row), openedOpinionFields: openedOpinionFieldsOf(user, table, row) }));
         // Settings were complete, or the user would hold no role and never reach here.
@@ -223,7 +247,8 @@ export function createAccessControlledRecords(dependencies: AccessControlledReco
           caller: { objectId: caller.objectId }, requestId: caller.requestId, action, outcome: "allowed",
           receipt: logged?.logged ? logged.receipt : "action", recordTable: storeTableOf(table),
           recordIds: loggedRows.map((row) => row.id), recordCount: loggedRows.length, fieldNames: logged?.fieldNames ?? [],
-          detail: entryDetailOf(caller.requestId, adminRoleOf(user)),
+          // A partial export also names why the rest was not returned (pr feedback 1 item 9; data-model section 8).
+          detail: entryDetailOf(caller.requestId, adminRoleOf(user)) + (refusedRest === undefined ? "" : `;refusal=${refusedRest}`),
         };
         const written = await dependencies.accessLog.write(entry);
         if (!written.written) {
@@ -249,6 +274,7 @@ export function createAccessControlledRecords(dependencies: AccessControlledReco
        */
       async function withChangeLogged<T>(
         operation: string, action: Action, storeTable: string, id: string | undefined, call: () => Promise<ConnectorResult<T>>,
+        newIdOf?: (created: T) => string,
       ): Promise<ConnectorResult<T>> {
         const entry: AccessLogEntryInput = {
           caller: { objectId: caller.objectId }, requestId: caller.requestId, action: LOG_ACTION[action], outcome: "allowed",
@@ -260,15 +286,34 @@ export function createAccessControlledRecords(dependencies: AccessControlledReco
           return failure(operation, "log_unavailable");
         }
         const result = await call();
+        // A failed change adds a `failed` entry; a failed create names no record, as none exists (pr feedback 1 item 9).
         if (result.status === "failure") await dependencies.accessLog.write({ ...entry, outcome: "failed" });
+        else if (newIdOf !== undefined) {
+          // A create's first entry was written before the record existed, so it names none. Once the store gives the
+          // new id, a second entry names it (pr feedback 1 item 9). The record already exists, so if this entry cannot
+          // be written now it is held and written later with lateWrite=true (AM-14), never dropped.
+          const named: AccessLogEntryInput = { ...entry, recordIds: [newIdOf(result.value)], recordCount: 1 };
+          if (!(await dependencies.accessLog.write(named)).written) {
+            dependencies.diagnostics.record("log_unavailable", caller.requestId);
+            dependencies.accessLog.hold(named);
+          }
+        }
         return result;
       }
 
       /** Writes the refusal with the service identity, sends access.denied, and gives the reply for it. */
       async function refuse(operation: string, action: Action, table: string | undefined, decision: Decision, id?: string): Promise<ConnectorFailureResult> {
+        return refuseLogged(operation, LOG_ACTION[action], table, decision, id);
+      }
+
+      /** As refuse, for a log action that is not one of the access-model actions (the scope change). */
+      async function refuseLogged(
+        operation: string, logAction: NonNullable<AccessLogEntryRow["action"]>, table: string | undefined, decision: Decision, id?: string,
+      ): Promise<ConnectorFailureResult> {
         if (decision.allowed) throw new Error("refuse called with an allowed decision");
-        const logged = await logRefusal(dependencies, {
-          objectId: caller.objectId, requestId: caller.requestId, action: LOG_ACTION[action], receipt: decision.receipt, recordTable: table, recordId: id,
+        // The refusal's events go through sendEventsOf too, so a sender that fails never changes the reply (T-EVT-02).
+        const logged = await logRefusal({ accessLog: dependencies.accessLog, sendEvents: sendEventsOf }, {
+          objectId: caller.objectId, requestId: caller.requestId, action: logAction, receipt: decision.receipt, recordTable: table, recordId: id,
           adminRole: adminRoleOf(requestUser),
         });
         // A refusal that cannot be logged is still a refusal, but the caller is told the log is down (FR-017).
@@ -334,6 +379,9 @@ export function createAccessControlledRecords(dependencies: AccessControlledReco
         const early = roleStep(user, "view", kindClassOf(storeTable));
         if (early) return refuse("read", "view", storeTable, early, id);
         const result = await store.readRecord(table, id, withFactFields(table, fields));
+        // The store answers a record the user may not see as missing (RS-09). Both are refusals with receipt `scope`,
+        // logged alike, so the entry never shows whether the record exists (AM-04, R-13, T-RCP-02).
+        if (result.status === "failure" && result.error.category === "not_found") return refuse("read", "view", storeTable, refusal("not_found"), id);
         if (result.status === "failure") return result;
         const decision = decideAction(user, "view", factsOf(table, result.value));
         if (!decision.allowed) {
@@ -343,6 +391,64 @@ export function createAccessControlledRecords(dependencies: AccessControlledReco
         }
         const value = masked(result.value, hiddenFieldsOf(user, table));
         return (await logReturnedRows("read", "read", user, table, [value])) ?? { ...result, value };
+      }
+
+      /** AM-07 before the store is asked: no role, then the record's facts read as the user. Undefined when allowed. */
+      async function decideScopeChangeOf(table: TableName, id: string, target: ScopeChangeTarget): Promise<ConnectorFailureResult | undefined> {
+        const user = await userAccess();
+        const storeTable = storeTableOf(table);
+        if (user.roles.length === 0) return refuseLogged(SCOPE_CHANGE, "scope-change", storeTable, refusal("no_role"), id);
+        const read = await store.readRecord(table, id, factFieldsOf(table));
+        // A store that could not answer is not a refusal: nothing is decided and nothing is changed.
+        if (read.status === "failure" && read.error.category !== "not_found") return read;
+        const decision = read.status === "success" ? decideScopeChange(user, scopeChangeFactsOf(table, read.value), target) : refusal("not_found");
+        if (decision.allowed) return undefined;
+        // A child or a link is bad data, not a refusal: its scope is never its own to change (Story 3 scenario 7).
+        if (decision.reason === "bad_data") return failure(SCOPE_CHANGE, "bad_data", decision.field);
+        return refuseLogged(SCOPE_CHANGE, "scope-change", storeTable, decision, id);
+      }
+
+      /**
+       * The bound action as the signed-in user; its entry is written inside the store's step. Then one permission.change,
+       * keyed on the LogEntryId the store returned (tasks feedback 4 item 2), never on anything the caller sent.
+       */
+      async function changeInStore(table: TableName, id: string, version: string, target: ScopeChangeTarget): Promise<ConnectorResult<ScopeChangeResult>> {
+        if (!dependencies.scopeChanges) return failure(SCOPE_CHANGE, "unavailable");
+        const storeTable = storeTableOf(table);
+        const detail = entryDetailOf(caller.requestId, adminRoleOf(requestUser));
+        const changed = await dependencies.scopeChanges.changeScopeAndSensitivity(userCallContext(), table, id, version, target, { requestId: caller.requestId, detail });
+        if (changed.status === "failure") {
+          await logScopeChangeFailure(changed.error.category, storeTable, id, detail);
+          return changed;
+        }
+        await sendEventsOf({
+          logEntryId: changed.value.logEntryId, partNumber: 1, actingUser: caller.objectId, action: "scope-change", outcome: "allowed",
+          receipt: "action", recordCount: 1, door: BFF_DOOR, requestId: caller.requestId, adminRole: adminRoleOf(requestUser),
+          target: { kind: "records", records: [{ table: storeTable, id, scope: target.scope, sensitivity: target.sensitivity }] },
+        });
+        return changed;
+      }
+
+      /**
+       * A scope change the store did not make gets a `failed` entry, so the log never lacks a change that was tried
+       * (SC-006). None is written when the log itself is down, or when the outcome is unknown: the store may already
+       * hold the change's own entry.
+       */
+      async function logScopeChangeFailure(category: SharedErrorCategory, storeTable: string, id: string, detail: string): Promise<void> {
+        if (category === "log_unavailable" || UNKNOWN_OUTCOMES.includes(category)) return;
+        await dependencies.accessLog.write({
+          caller: { objectId: caller.objectId }, requestId: caller.requestId, action: "scope-change", outcome: "failed", receipt: "action",
+          recordTable: storeTable, recordIds: [id], recordCount: 1, detail,
+        });
+      }
+
+      /** The caller's own delegated token for the bound action, as F-005's gateway builds it for every other call. */
+      function userCallContext(): CallContext {
+        return {
+          identity: { kind: "signed-in", reference: caller.signedInUser.reference },
+          userToken: caller.signedInUser.token,
+          requestContext: { requestIdentifier: caller.requestId },
+        };
       }
 
       return {
@@ -366,10 +472,22 @@ export function createAccessControlledRecords(dependencies: AccessControlledReco
           if (found.status === "failure") return found;
           // A hit names a record but not its scope, so each is checked against the record's own facts.
           const hits: SearchHit[] = [];
+          const keptByTable = new Map<TableName, StoredRecord[]>();
           for (const hit of found.value.hits) {
-            const facts = await factsFor(hit.table, hit.id);
-            if (facts && canSee(user, facts.scope, facts.sensitivity)) hits.push(hit);
-            else dependencies.diagnostics.record("access.mismatch", caller.requestId);
+            const read = await store.readRecord(hit.table, hit.id, factFieldsOf(hit.table));
+            const facts = read.status === "success" ? factsOf(hit.table, read.value) : undefined;
+            if (read.status === "success" && facts && canSee(user, facts.scope, facts.sensitivity)) {
+              hits.push(hit);
+              keptByTable.set(hit.table, [...(keptByTable.get(hit.table) ?? []), read.value]);
+            } else {
+              dependencies.diagnostics.record("access.mismatch", caller.requestId);
+            }
+          }
+          // A kept hit is a read: it goes through loggedReadOf and its entry is written before the reply (T118,
+          // FR-016, FR-017). The rows carry only their facts, so a hit never counts as opening an opinion field.
+          for (const [table, rows] of keptByTable) {
+            const notLogged = await logReturnedRows("search", "read", user, table, rows);
+            if (notLogged) return notLogged;
           }
           const dropped = found.value.hits.length - hits.length;
           return { ...found, value: { ...found.value, hits, count: found.value.count - dropped } };
@@ -380,7 +498,16 @@ export function createAccessControlledRecords(dependencies: AccessControlledReco
           if ("status" in checked) return checked;
           const changes = await store.listChangesSince(table, changeToken);
           if (changes.status === "failure") return changes;
-          const changed = secondCheck(checked, table, changes.value.changed);
+          // F-005's change feed names each changed record by id only, so each is read as the user to get its fields
+          // and its scope and level for the second check. A removed record (no version) and one the store no longer
+          // gives this user cannot be judged, so they are left out (fail closed).
+          const read: StoredRecord[] = [];
+          for (const entry of changes.value.changed) {
+            if (entry.version === "") continue;
+            const one = await store.readRecord(table, entry.id, withFactFields(table, undefined));
+            if (one.status === "success") read.push(one.value);
+          }
+          const changed = secondCheck(checked, table, read);
           return (await logReturnedRows("changesSince", "read", checked, table, changed)) ?? { ...changes, value: { ...changes.value, changed } };
         },
 
@@ -402,8 +529,10 @@ export function createAccessControlledRecords(dependencies: AccessControlledReco
           const rows = decisions.filter((entry) => entry.decision.allowed).map((entry) => entry.record);
           const firstRefusal = decisions.find((entry) => !entry.decision.allowed);
           if (rows.length === 0 && firstRefusal) return refuse("export", "export", storeTableOf(table), firstRefusal.decision);
-          // Every export is logged, whatever it holds (FR-015). The count is of the rows the user gets (FR-029).
-          return (await logReturnedRows("export", "export", checked, table, rows)) ?? { ...listed, operation: "export", value: { rows, count: rows.length } };
+          // Every export is logged, whatever it holds (FR-015). The count is of the rows the user gets (FR-029). When
+          // some rows were refused, the entry names the refusal's receipt; if it cannot be written, nothing is returned.
+          const refusedRest = firstRefusal && !firstRefusal.decision.allowed ? firstRefusal.decision.receipt : undefined;
+          return (await logReturnedRows("export", "export", checked, table, rows, refusedRest)) ?? { ...listed, operation: "export", value: { rows, count: rows.length } };
         },
 
         async create(table, fields) {
@@ -414,7 +543,7 @@ export function createAccessControlledRecords(dependencies: AccessControlledReco
           // A new record is judged by the values it would be saved with: its scope, level and responsible person.
           const decision = decideAction(user, "create", factsOf(table, fields));
           if (!decision.allowed) return refuse("create", "create", storeTable, decision);
-          return withChangeLogged("create", "create", storeTable, undefined, () => store.createRecord(table, fields));
+          return withChangeLogged("create", "create", storeTable, undefined, () => store.createRecord(table, fields), (created) => created.id);
         },
 
         async update(table, id, version, changes) {
@@ -440,6 +569,11 @@ export function createAccessControlledRecords(dependencies: AccessControlledReco
           const decision = roleStep(user, action, kindClass) ?? { allowed: true as const, receipt: "action" as const };
           if (!decision.allowed) await refuse("decide", action, kindClass, decision);
           return { allowed: decision.allowed };
+        },
+
+        async changeScopeAndSensitivity(table, id, version, target) {
+          const refused = await decideScopeChangeOf(table, id, target);
+          return refused ?? changeInStore(table, id, version, target);
         },
       };
     },

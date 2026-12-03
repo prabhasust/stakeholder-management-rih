@@ -19,9 +19,12 @@ import {
   fieldOfColumn, fromRow, hasRoleTerm, idOfDeletedEntry, includeArchivedTerm, isTableName, knownClassOf, schemaNameFor,
   SCOPE_CHANGE_ACTION, searchEntities, selectOf, tableOfEntityName, toHistoryEntry, toWriteBody, withoutSecuredNulls, type ChangeHistoryEntry,
 } from "./mapping";
+import { accessLogEntryOfRow, accessLogFilterOf, isStoreTime, isStoreWriter } from "./access-log-list";
 import {
-  isServiceCallContext, type AccessLogEntryInput, type CallContext, type CountCell, type ListQuery, type RecordFields,
-  type RecordStorePort, type Relationship, type SearchHit, type SearchOptions, type ServiceCallContext, type StoredRecord,
+  isServiceCallContext, type AccessLogEntryInput, type AccessLogEntryPage, type AccessLogListPort, type AccessLogListQuery,
+  type CallContext, type CountCell, type ListQuery, type RecordFields,
+  type RecordStorePort, type Relationship, type ScopeChangePort, type ScopeChangeResult, type SearchHit, type SearchOptions,
+  type ServiceCallContext, type StoredRecord,
 } from "./port";
 import type { RecordStoreConnectorSettings } from "./settings";
 import { interpretVendorReply, type VendorReply } from "./vendor-errors";
@@ -65,7 +68,7 @@ function requireWithin(value: number | undefined, minimum: number, maximum: numb
 /** What the connector needs of the Web API client; a unit test passes a fake that sends nothing. */
 export type WebApiSender = Pick<WebApiClient, "originText" | "send">;
 
-export class RecordStoreConnector implements RecordStorePort {
+export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort {
   private readonly client: WebApiSender;
   private readonly contract: RecordStoreContract;
 
@@ -424,8 +427,9 @@ export class RecordStoreConnector implements RecordStorePort {
    */
   public async changeScopeAndSensitivity(
     context: CallContext, table: TableName, id: string, version: string,
+    // Wider than ScopeChangeTarget on purpose: the target comes from a request, so a non-team scope is refused here.
     target: { scope: string; sensitivity: string }, log: { requestId: string; detail?: string },
-  ): Promise<ConnectorResult<{ version: string; childrenReset: number; linksReset: number; documentsHeld: number; logEntryId: string }>> {
+  ): Promise<ConnectorResult<ScopeChangeResult>> {
     return this.run("changeScopeAndSensitivity", context, async () => {
       requireTable(table);
       if (!SCOPE_CHANGE_TARGETS.includes(target?.scope)) refuse("scope");
@@ -480,6 +484,38 @@ export class RecordStoreConnector implements RecordStorePort {
     });
   }
 
+  /**
+   * One page of access log entries for the compliance reviewer (F-006 RS-15), oldest first. Called as the signed-in
+   * user: the store refuses anyone without compliance_reviewer (forbidden), and a service identity is refused here
+   * before any call, as for every user operation (DEC-F006-20). Each row is checked against the overlay contract.
+   */
+  public async listAccessLogEntries(context: CallContext, query: AccessLogListQuery): Promise<ConnectorResult<AccessLogEntryPage>> {
+    return this.run("listAccessLogEntries", context, async () => {
+      requireWithin(query.pageSize, 1, MAX_PAGE_SIZE, "pageSize");
+      const filter = accessLogFilterOf(query);
+      const reply = await this.call(context, {
+        method: "GET", path: `${DATA_API_PATH}/${ACCESS_LOG_ENTITY_SET}`,
+        query: {
+          $orderby: "createdon asc", $top: String(query.pageSize ?? MAX_PAGE_SIZE),
+          ...(filter === undefined ? {} : { $filter: filter }), ...(query.cursor ? { $skiptoken: query.cursor } : {}),
+        },
+      });
+      const body = reply.body as Json | undefined;
+      const rows = body?.value;
+      if (!body || !Array.isArray(rows)) return refuse();
+      for (const row of rows as Json[]) {
+        // ASSUMPTION (contract gap): the overlay's AccessLogEntryRow is AccessLogEntryCreate (additionalProperties
+        // false) plus createdon and _createdby_value, so no stored row can pass it. The create columns are checked
+        // against AccessLogEntryCreate and the two columns the store sets are checked here, with the same types.
+        const { createdon, _createdby_value: writer, ...created } = row;
+        this.checkAgainstContract("AccessLogEntryCreate", created);
+        if (!isStoreTime(createdon) || !isStoreWriter(writer)) refuse();
+      }
+      const nextCursor = tokenOf(body["@odata.nextLink"], "$skiptoken");
+      return { entries: (rows as Json[]).map(accessLogEntryOfRow), ...(nextCursor ? { nextCursor } : {}) };
+    });
+  }
+
   // One page of a table: its entries checked against the contract, the cursor for the next page and, on the
   // last page of a change feed, the token to ask from next time.
   private async readPage(
@@ -515,7 +551,7 @@ const SCOPE_CHANGE_REPLY_KEYS = ["ChildrenReset", "LinksReset", "DocumentsHeld",
  * The bound action's reply: the new version, three counts and the id of the entry the store wrote. The contract
  * declares exactly these five properties (additionalProperties false), so any other one is refused.
  */
-function scopeChangeReplyOf(body: unknown): { version: string; childrenReset: number; linksReset: number; documentsHeld: number; logEntryId: string } {
+function scopeChangeReplyOf(body: unknown): ScopeChangeResult {
   const reply = (body ?? {}) as Json;
   if (Object.keys(reply).some((key) => !SCOPE_CHANGE_REPLY_KEYS.includes(key))) return refuse();
   const counts = [reply.ChildrenReset, reply.LinksReset, reply.DocumentsHeld];

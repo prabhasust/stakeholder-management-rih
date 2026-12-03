@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.2.0",
+  "schemaVersion": "1.1.0",
   "profileId": "fixture-simulated",
   "mode": "simulated",
   "environment": "developer",
@@ -42,8 +42,7 @@
     ],
     "clockSkewSeconds": 60,
     "keyFetchTimeLimitSeconds": 5,
-    "keyRefetchCooldownSeconds": 30,
-    "repairAdministratorGroupId": "0e5a1000-0000-5000-8000-8fe5689e23f2"
+    "keyRefetchCooldownSeconds": 30
   },
   "backend": {
     "rateLimit": { "requests": 120, "unit": "minute" }

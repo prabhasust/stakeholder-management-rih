@@ -39,9 +39,10 @@ describe("T-GEN-02 the alias table", () => {
     expect(resolveSeededUserAliases(users())).toEqual(aliasRows());
   });
 
-  it("gives SEED-USER-005 (executive) and SEED-USER-006 (support_admin) no column profile", () => {
+  // pr feedback 1 item A: 005 is the network approver, a single-role SIM 6.2 account, so no account needs an extra group.
+  it("gives SEED-USER-005 (approver) and SEED-USER-006 (support_admin) no column profile", () => {
     const of = (aliasId: string) => SEEDED_USER_ALIAS_PROFILES.find((profile) => profile.aliasId === aliasId)!;
-    expect(of("SEED-USER-005")).toMatchObject({ role: "executive", scopes: ["network"], holdsColumnProfile: false });
+    expect(of("SEED-USER-005")).toMatchObject({ role: "approver", scopes: ["network"], holdsColumnProfile: false });
     expect(of("SEED-USER-006")).toMatchObject({ role: "support_admin", scopes: [], hubWideClearance: "general", holdsColumnProfile: false });
   });
 

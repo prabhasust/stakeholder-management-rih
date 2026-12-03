@@ -22,8 +22,9 @@ const LOWEST_LEVEL: Sensitivity = "general";
 
 /**
  * The roles the token's groups give: the union of the roles of every mapped group in the token, each once.
- * A group mapped to no role, or not mapped at all, adds none. `services/bff/src/auth/hub-roles.ts` exposes this as
- * `rolesHeldBy` under the name F-010 expects (the package may not import services/, DEC-F006-18).
+ * A group mapped to no role, or not mapped at all, adds none. F-010's `rolesHeldBy` (services/bff/src/auth/hub-roles.ts,
+ * kept as the base at the merge) does the same for the profile's mapping; the package may not import services/
+ * (DEC-F006-18), so each keeps its own.
  */
 export function rolesOfGroups(tokenGroups: readonly string[], hubGroupRoles: readonly HubGroupRole[]): RoleId[] {
   const roles: RoleId[] = [];

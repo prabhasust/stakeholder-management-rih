@@ -1,8 +1,7 @@
 // T008 (T-TOK-02 and T-FC-01 unit parts; data-model section 6; FR-001, FR-002, FR-010, FR-028, FR-032, NFR-SEC-A04):
 // a user's effective access comes only from the token's groups and the settings, and is worked out per request.
 import { describe, expect, it } from "vitest";
-import { accessOf, checkSettings, type HubGroupRole, type SettingsRead } from "../../packages/access-model";
-import { rolesHeldBy } from "../../services/bff/src/auth/hub-roles";
+import { accessOf, checkSettings, rolesOfGroups, type HubGroupRole, type SettingsRead } from "../../packages/access-model";
 import { GROUP, OPINION_FIELDS, validSettingRows } from "../support/access-settings-fixtures";
 
 const USER_ID = "00000000-0000-4000-8000-00000000d001";
@@ -15,22 +14,24 @@ function hubGroupRoles(): HubGroupRole[] {
   return validSettingRows()["identity.hubGroupRoles"] as HubGroupRole[];
 }
 
-describe("rolesHeldBy: the role identifiers the token's groups give (FR-001, FR-032)", () => {
+// The access model's own function over the access settings. F-010's rolesHeldBy (services/bff/src/auth/hub-roles.ts)
+// reads the profile's mapping and keeps its own tests (pr feedback 1 item B).
+describe("rolesOfGroups: the role identifiers the token's groups give (FR-001, FR-032)", () => {
   it("fr_001 roles are the union of every mapped group in the token", () => {
-    expect(rolesHeldBy([GROUP.engagers, GROUP.leads], hubGroupRoles()).sort()).toEqual(["engager", "se_lead"]);
+    expect(rolesOfGroups([GROUP.engagers, GROUP.leads], hubGroupRoles()).sort()).toEqual(["engager", "se_lead"]);
   });
 
   it("fr_001 a group mapped to no role adds none", () => {
-    expect(rolesHeldBy([GROUP.boardReaders], hubGroupRoles())).toEqual([]);
+    expect(rolesOfGroups([GROUP.boardReaders], hubGroupRoles())).toEqual([]);
   });
 
   it("fr_032 a group the settings do not name adds none", () => {
-    expect(rolesHeldBy(["00000000-0000-4000-8000-00000000ffff"], hubGroupRoles())).toEqual([]);
+    expect(rolesOfGroups(["00000000-0000-4000-8000-00000000ffff"], hubGroupRoles())).toEqual([]);
   });
 
   it("fr_001 a role held through two groups is listed once", () => {
     const roles: HubGroupRole[] = [...hubGroupRoles(), { groupId: GROUP.networkTeam, roles: ["engager"] }];
-    expect(rolesHeldBy([GROUP.engagers, GROUP.networkTeam], roles)).toEqual(["engager"]);
+    expect(rolesOfGroups([GROUP.engagers, GROUP.networkTeam], roles)).toEqual(["engager"]);
   });
 });
 

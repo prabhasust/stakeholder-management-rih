@@ -9,11 +9,11 @@ import {
   withQueryParameter, withoutQueryParameters, type PreferOptions, type RowPredicate,
 } from "./odata-query";
 import {
-  API_BASE, etagOf, findVisibleRow, headerText, recordAddress, type OperationContext,
+  API_BASE, canSeeStoredRow, etagOf, findVisibleRow, headerText, recordAddress, type OperationContext,
 } from "./operation-context";
 import { checkAccessLogCreate, prepareCreate, refuseAccessLogWriter, refuseChange } from "./record-rules";
 import { refuseDeleteByPrivilege, refuseUpdateByPrivilege } from "./table-privileges";
-import { badRequestReply, forbiddenReply, notFoundReply, preconditionFailedReply, type Reply } from "./reply";
+import { badRequestReply, ERROR_CODES, errorReply, forbiddenReply, notFoundReply, preconditionFailedReply, type Reply } from "./reply";
 import { ACCESS_LOG_ENTITY_SET, accessOf, ARCHIVED_STATE, type ColumnValues, type RecordStore, type StoredRow } from "./store";
 
 // A record's address, with or without the host and the Web API path, as the real service accepts it.
@@ -60,7 +60,7 @@ function matchingRows(context: OperationContext, entitySet: string, includeArchi
       .map((link) => viewOf(link, context)),
   };
   return context.store.rowsOf(entitySet)
-    .filter((row) => canSeeRow(context.user, accessOf(row)))
+    .filter((row) => canSeeStoredRow(context, row))
     .filter((row) => keepsArchived || row.columns.statecode !== ARCHIVED_STATE)
     .filter((row) => predicate === undefined || predicate(viewOf(row, context), filterContext));
 }
@@ -202,6 +202,8 @@ export interface AccessLogCaller {
   /** The id written as the entry's `createdby`: the service identity's own id. */
   writerId: string;
   origin: string;
+  /** The signed-in seeded user's groups, so the list can find whether they hold compliance_reviewer (RS-15). */
+  groupIds?: readonly string[];
 }
 
 // The only filter the count-only read accepts: one scope and one sensitivity, as CON-08's countFilterOf writes it.
@@ -228,16 +230,10 @@ export function countRecordsByScope(caller: AccessLogCaller, entitySet: string, 
 export function createAccessLogEntry(caller: AccessLogCaller, body: ColumnValues): Reply {
   const refusal = refuseAccessLogWriter(caller.isServiceIdentity) ?? checkAccessLogCreate(body);
   if (refusal) return refusal;
+  // A test may make the log unwritable (F-006 FR-017): the create is then refused as the real store would be when down.
+  if (!caller.store.isWritable(ACCESS_LOG_ENTITY_SET)) return errorReply(503, ERROR_CODES.unavailable, "The access log could not be written.");
   const id = String(body.srih_accesslogentryid).toLowerCase();
   const row = caller.store.appendAccessLogEntry(id, body, caller.writerId);
   if (!row) return preconditionFailedReply("An entry with this id already exists.");
   return { status: 204, headers: { "OData-EntityId": `${caller.origin}${API_BASE}/${ACCESS_LOG_ENTITY_SET}(${id})` } };
-}
-
-/**
- * listAccessLogEntries: reading the log is the compliance reviewer's (RS-15). The mock's users carry no role until
- * F-006 T046, so until then every reader is refused; refusing is the fail-closed answer.
- */
-export function listAccessLogEntries(): Reply {
-  return forbiddenReply("SRIH:RS-15:srih_accesslogentryid Only the compliance reviewer reads the access log.");
 }

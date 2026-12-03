@@ -11,6 +11,7 @@ import type { MockSeed } from "../../data/synthetic/seed-access";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { loadMockSeed } from "../../mocks/shared/seed-loader";
 import { PACK_CONFIG } from "../helpers/directory-build";
+import { identitySeedIsReviewed, REAL_IDENTITY_SEED, SKIPPED_UNTIL_REVIEWED } from "../helpers/real-identity-seed";
 
 const NEW_PACK_VERSION = "2.4.0";
 const SEEDS = "data/synthetic/seeds";
@@ -62,11 +63,19 @@ describe("T-GEN-04 the seven access setting rows in the records seed", () => {
 });
 
 describe("T-GEN-04 every mock's seed loader accepts its seed", () => {
-  it("loads each of the 24 seeds through the shared loader", () => {
-    for (const name of seedNames()) {
-      const seedName = name.replace(/\.json$/, "");
-      expect(() => loadMockSeed(seedName), seedName).not.toThrow();
-    }
+  // The identity seed carries a generation id, so the loader also asks for a person's review of exactly that
+  // generation (F-004 FR-033). A regeneration leaves it pending until the coordinator records the review (pr feedback
+  // 1 item D), so that one seed is loaded only once it is reviewed; the 23 others are loaded every run.
+  const identitySeedName = REAL_IDENTITY_SEED.split("/").pop()!.replace(/\.json$/, "");
+
+  it("loads each of the 23 seeds other than the identity seed through the shared loader", () => {
+    const others = seedNames().map((name) => name.replace(/\.json$/, "")).filter((name) => name !== identitySeedName);
+    expect(others).toHaveLength(23);
+    for (const seedName of others) expect(() => loadMockSeed(seedName), seedName).not.toThrow();
+  });
+
+  it.skipIf(!identitySeedIsReviewed())(`loads the identity seed through the shared loader (${SKIPPED_UNTIL_REVIEWED})`, () => {
+    expect(() => loadMockSeed(identitySeedName)).not.toThrow();
   });
 });
 

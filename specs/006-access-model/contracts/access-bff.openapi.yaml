@@ -516,7 +516,8 @@ components:
         detail:
           type: string
           maxLength: 500
-          pattern: '^((adminRole|door|requestId|lateWrite|mode|count|repair)=[A-Za-z0-9_.:-]{1,80})(;(adminRole|door|requestId|lateWrite|mode|count|repair)=[A-Za-z0-9_.:-]{1,80})*$'
+          description: Keys of data-model section 8 only (convergence feedback 1 rule 2; pr feedback 1 items 4 and 9 add refusal for a partial export). The retired keys count and repair are refused.
+          pattern: '^((adminRole|door|requestId|lateWrite|mode|action|refusal)=[A-Za-z0-9_.:-]{1,64})(;(adminRole|door|requestId|lateWrite|mode|action|refusal)=[A-Za-z0-9_.:-]{1,64})*$'
           x-data-class: security
     AccessLogPage:
       type: object

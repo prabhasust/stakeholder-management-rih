@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import type { MockSeed } from "../shared/seed-loader";
 import type { RowAccess } from "./access-rules";
 import { idColumnOf, scopeKeyOf, sensitivityKeyOf } from "./columns";
+import { owningTeamOf } from "./owning-team";
 
 export type AuditAction = "create" | "change" | "archive" | "delete";
 export type ColumnValues = Record<string, unknown>;
@@ -21,6 +22,15 @@ const BIND_SUFFIX = "@odata.bind";
 const RECORD_URI = /^\/[a-z_]+\(([0-9a-f-]{36})\)$/;
 /** F-006's access log table (record-store-access.openapi.yaml); not a table of F-005's slice. */
 export const ACCESS_LOG_ENTITY_SET = "srih_accesslogentries";
+/**
+ * F-006's held moves of Documents (RS-16, data-model section 13). No route serves this table: a held move is made only
+ * by the scope-change action and is read only through the visibility of its Document.
+ */
+export const INCOMPLETE_MOVE_ENTITY_SET = "srih_incompletemoves";
+/** The two tables a test may make unwritable, to prove a failed write undoes the whole scope change (RS-14). */
+export type FailableTable = typeof ACCESS_LOG_ENTITY_SET | typeof INCOMPLETE_MOVE_ENTITY_SET;
+const HELD = "held";
+const COMPLETED = "completed";
 
 export interface StoredRow {
   entitySet: string;
@@ -99,9 +109,9 @@ function columnsFromBody(body: ColumnValues): ColumnValues {
   return columns;
 }
 
-/** The scope and sensitivity RS-09 judges, read from a row's choice columns. */
+/** The scope and sensitivity RS-09 judges, read from a row's choice columns, and the row's table for the role step (T046). */
 export function accessOf(row: StoredRow): RowAccess {
-  return { scope: scopeKeyOf(row.columns.srih_scope), sensitivity: sensitivityKeyOf(row.columns.srih_sensitivity) };
+  return { scope: scopeKeyOf(row.columns.srih_scope), sensitivity: sensitivityKeyOf(row.columns.srih_sensitivity), entitySet: row.entitySet };
 }
 
 export class RecordStore {
@@ -110,6 +120,7 @@ export class RecordStore {
   private readonly auditTrail: AuditRecord[] = [];
   private readonly associations: Array<{ entitySet: string; id: string; navigation: string; target: string }> = [];
   private readonly faultFixtures: ColumnValues[] = [];
+  private readonly unwritableTables = new Set<FailableTable>();
   // One counter serves as row version and as the position in the change feed.
   private sequence = 0;
 
@@ -125,7 +136,10 @@ export class RecordStore {
       }
       const entitySet = form[ENTITY_SET_MARKER] as string;
       const columns = Object.fromEntries(Object.entries(form).filter(([name]) => name !== ENTITY_SET_MARKER));
-      this.addRow(entitySet, { statecode: ACTIVE_STATE, ...rebaseDates(columns, days), createdon: createdOn, modifiedon: createdOn });
+      // The store sets every record's owning team, seeded rows included (FR-009, record owner = owning team).
+      this.addRow(entitySet, {
+        statecode: ACTIVE_STATE, _ownerid_value: owningTeamOf(columns), ...rebaseDates(columns, days), createdon: createdOn, modifiedon: createdOn,
+      });
     }
   }
 
@@ -225,6 +239,44 @@ export class RecordStore {
     };
     log.set(id, row);
     return row;
+  }
+
+  /** Test hook (F-006): makes the access log or the held-move table refuse every write until set writable again. */
+  public setWritable(entitySet: FailableTable, writable: boolean): void {
+    if (writable) this.unwritableTables.delete(entitySet);
+    else this.unwritableTables.add(entitySet);
+  }
+
+  public isWritable(entitySet: FailableTable): boolean {
+    return !this.unwritableTables.has(entitySet);
+  }
+
+  /** RS-16: keeps one held move of a Document. Only the scope-change action calls this. */
+  public addHeldMove(columns: ColumnValues): StoredRow {
+    if (!this.tables.has(INCOMPLETE_MOVE_ENTITY_SET)) this.tables.set(INCOMPLETE_MOVE_ENTITY_SET, new Map());
+    const id = randomUUID();
+    const row: StoredRow = {
+      entitySet: INCOMPLETE_MOVE_ENTITY_SET, id, version: this.nextSequence(),
+      columns: { ...columns, srih_incompletemoveid: id, srih_state: HELD },
+    };
+    this.tables.get(INCOMPLETE_MOVE_ENTITY_SET)?.set(id, row);
+    return row;
+  }
+
+  /** RS-16: the move a Document is held in, while it is not completed. */
+  public heldMoveOf(documentId: string): StoredRow | undefined {
+    return this.rowsOf(INCOMPLETE_MOVE_ENTITY_SET).find((move) => move.columns.srih_documentid === documentId && move.columns.srih_state === HELD);
+  }
+
+  /** What F-007's completeMove does to the held rows of one Document (a test stand-in calls it). Returns how many. */
+  public completeHeldMoves(documentId: string): number {
+    const held = this.rowsOf(INCOMPLETE_MOVE_ENTITY_SET)
+      .filter((move) => move.columns.srih_documentid === documentId && move.columns.srih_state === HELD);
+    for (const move of held) {
+      move.columns.srih_state = COMPLETED;
+      move.version = this.nextSequence();
+    }
+    return held.length;
   }
 
   /** Attaches a record to another. Attaching the same pair twice leaves one association ([Confirm], DEC-F005-15). */

@@ -26,6 +26,8 @@ beforeAll(async () => { world = await startAccessBackend(); });
 afterAll(async () => { await world.close(); });
 
 const ROUTES = ["/api/v1/me/access", "/api/me"];
+/** The identity mock's Microsoft Graph operations (mocks/identity/identity-mock-server.ts, family `graph`). */
+const DIRECTORY_OPERATIONS = ["listUsers", "listGroups", "listGroupMembers"];
 
 describe("T-INJ-01 a role, scope, clearance or user sent by the caller", () => {
   it("is refused 400 in the query, and nothing is decided or logged", async () => {
@@ -110,11 +112,16 @@ describe("T-TOK-01 and T-TOK-02 against the identity mock", () => {
     expect((await backend.request("/api/me", { headers: bearer(newToken) })).status).toBe(403);
   });
 
-  it("decides without a directory call: the identity mock's directory-call counter stays at 0 (T045)", async () => {
+  // T045: the directory calls are counted from the identity mock's own request log (its status view, F-004's contract),
+  // which names each call's operation; a Graph operation there is a directory call. No new status field is needed.
+  it("decides without a directory call: no Graph operation appears in the identity mock's request log (T045)", async () => {
     const token = await issueToken(identity, { userPrincipalName: "test.user01@evo-sim.example" });
     await backend.request("/api/me", { headers: bearer(token) });
     await backend.request("/api/v1/me/access", { headers: bearer(token) });
     const status = await identity.request(`/runs/${identity.runId}/status`, { headers: { authorization: `Bearer ${identity.controlCredential}` } });
-    expect(status.json().directoryCallCount).toBe(0);
+    const operations = (status.json().requestLog as Array<{ operationId: string }>).map((entry) => entry.operationId);
+    // The log is the right one: it holds the token this test was issued.
+    expect(operations).toContain("issueTestToken");
+    expect(operations.filter((operation) => DIRECTORY_OPERATIONS.includes(operation))).toEqual([]);
   });
 });

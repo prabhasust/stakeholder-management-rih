@@ -201,12 +201,15 @@ function directoryItem(itemId: string, config: DirectoryConfig, tenantKey: "evo-
 /**
  * The eight team groups: two scope teams and six owning teams, one per (scope, level) (FR-009). Their names are made
  * from the configuration's identifiers, not written text, and start with the simulated-data marker (DIR-CHK-07).
+ * They are not hub groups: membership of a team gives a scope and a clearance, never entry to the hub, which only a
+ * persona group gives (F-004 FR-004; the profile's 11 hub groups stay as F-004 and F-010 test them, pr feedback 1).
+ * The backend reads team membership from the token's `groups` claim, which holds every group of the user.
  */
-function teamGroups(access: AccessPlacementConfig | undefined): Array<{ key: string; displayName: string; hubGroup: true }> {
+function teamGroups(access: AccessPlacementConfig | undefined): Array<{ key: string; displayName: string; hubGroup: false }> {
   if (!access) return [];
   return [
-    ...access.scopeTeams.map((team) => ({ key: team.groupKey, displayName: `SIM team ${team.scope}`, hubGroup: true as const })),
-    ...access.owningTeams.map((team) => ({ key: team.groupKey, displayName: `SIM owning team ${team.scope} ${team.level}`, hubGroup: true as const })),
+    ...access.scopeTeams.map((team) => ({ key: team.groupKey, displayName: `SIM team ${team.scope}`, hubGroup: false as const })),
+    ...access.owningTeams.map((team) => ({ key: team.groupKey, displayName: `SIM owning team ${team.scope} ${team.level}`, hubGroup: false as const })),
   ];
 }
 

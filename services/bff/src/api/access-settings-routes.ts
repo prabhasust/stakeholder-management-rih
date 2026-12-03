@@ -118,27 +118,33 @@ export async function changeAccessSetting(
   if (!decision.allowed) return refused(services, claims, requestId, "settings-change", decision.receipt);
 
   const row = view.rows.find((candidate) => candidate.key === key);
-  // A missing row cannot be updated, and the version sent must be the one just read (F-005 FR-043).
-  if (row === undefined || row.version !== ifMatch) return problem("conflict");
+  // A missing row cannot be updated, so no change is attempted. The version sent goes to the store as it was sent:
+  // the store decides whether it is current (F-005 FR-043), and a stale one fails the save and is logged as failed.
+  if (row === undefined) return problem("conflict");
   return mode === "normal"
-    ? saveNormalChange(services, claims, requestId, row, value)
-    : saveRepair(services, claims, requestId, row, value);
+    ? saveNormalChange(services, claims, requestId, row, ifMatch, value)
+    : saveRepair(services, claims, requestId, row, ifMatch, value);
 }
 
 async function saveNormalChange(
-  services: BackendAccessServices, claims: VerifiedClaims, requestId: string, row: AccessSettingRow, value: unknown,
+  services: BackendAccessServices, claims: VerifiedClaims, requestId: string, row: AccessSettingRow, ifMatch: string, value: unknown,
 ): Promise<RouteOutcome> {
-  const written = await services.accessLog.write({
+  const entry: AccessLogEntryInput = {
     caller: { objectId: claims.oid }, requestId, action: "settings-change", outcome: "allowed", receipt: "action",
     recordTable: "srih_setting", recordIds: [row.id], recordCount: 0, settingKey: row.key,
     oldValueHash: valueHash(parsedValue(row.valueText)), newValueHash: valueHash(value),
     detail: `adminRole=hub_administrator;door=${BFF_DOOR};requestId=${requestId}`,
-  });
+  };
+  const written = await services.accessLog.write(entry);
   // FR-017: a change that cannot be recorded is not made.
   if (!written.written) return problem("log_unavailable");
 
-  const saved = await saveRow(services, claims, requestId, row, value);
-  if (saved.kind !== "saved") return saved.outcome;
+  const saved = await saveRow(services, claims, requestId, row.id, ifMatch, value);
+  if (saved.kind !== "saved") {
+    // SC-006: the allowed entry is followed by a failed one, as for a record change (withChangeLogged).
+    await services.accessLog.write({ ...entry, outcome: "failed" });
+    return saved.outcome;
+  }
   await services.sendEvents({
     logEntryId: written.parts[0].logEntryId, partNumber: 1, actingUser: claims.oid, action: "settings-change",
     outcome: "allowed", receipt: "action", recordCount: 0, door: BFF_DOOR, requestId,
@@ -148,19 +154,24 @@ async function saveNormalChange(
 }
 
 async function saveRepair(
-  services: BackendAccessServices, claims: VerifiedClaims, requestId: string, row: AccessSettingRow, value: unknown,
+  services: BackendAccessServices, claims: VerifiedClaims, requestId: string, row: AccessSettingRow, ifMatch: string, value: unknown,
 ): Promise<RouteOutcome> {
   // decideSettingsChange allows two repairs only; a change of the roles row here is the repair group mapping.
-  const repair = row.key === "identity.hubGroupRoles" ? "map-repair-group" : "restore";
-  const saved = await saveRow(services, claims, requestId, row, value);
-  if (saved.kind !== "saved") return saved.outcome;
-
+  // The entry and the event name the repair with the same `action=` value (data-model section 8, AM-16).
+  const repairAction = row.key === "identity.hubGroupRoles" ? "repair_map_group" : "repair_restore";
   const entry: AccessLogEntryInput = {
     caller: { objectId: claims.oid }, requestId, action: "repair", outcome: "allowed", receipt: "action",
     recordTable: "srih_setting", recordIds: [row.id], recordCount: 0, settingKey: row.key,
     oldValueHash: valueHash(parsedValue(row.valueText)), newValueHash: valueHash(value),
-    detail: `door=${BFF_DOOR};requestId=${requestId};repair=${repair}`,
+    detail: `door=${BFF_DOOR};requestId=${requestId};action=${repairAction}`,
   };
+  const saved = await saveRow(services, claims, requestId, row.id, ifMatch, value);
+  if (saved.kind !== "saved") {
+    // SC-006: a repair that did not happen is logged as failed, never left unlogged.
+    await services.accessLog.write({ ...entry, outcome: "failed" });
+    return saved.outcome;
+  }
+
   const written = await services.accessLog.write(entry);
   // D5: the repair stands even when its entry cannot be written. The entry is held and written later with
   // lateWrite=true (R-05); if even the queue is full, the row's change history is the durable backstop.
@@ -171,19 +182,19 @@ async function saveRepair(
   await services.sendEvents({
     logEntryId: written.parts[0].logEntryId, partNumber: 1, actingUser: claims.oid, action: "repair", outcome: "allowed",
     receipt: "action", recordCount: 0, door: BFF_DOOR, requestId, target: { kind: "setting", settingRowId: row.id },
-    repairAction: repair === "restore" ? "repair_restore" : "repair_map_group",
+    repairAction,
   });
   return { kind: "reply", body: { key: row.key, version: saved.version, takesEffect: "next-request", logEntry: "written" } };
 }
 
-/** Saves the row as the signed-in user with the version they read; a stale version is a conflict. */
+/** Saves the row as the signed-in user with the version they sent (If-Match); the store refuses a stale one as a conflict. */
 async function saveRow(
-  services: BackendAccessServices, claims: VerifiedClaims, requestId: string, row: AccessSettingRow, value: unknown,
+  services: BackendAccessServices, claims: VerifiedClaims, requestId: string, rowId: string, ifMatch: string, value: unknown,
 ): Promise<{ kind: "saved"; version: string } | { kind: "failed"; outcome: RouteOutcome }> {
   const token = services.storeTokenFor(claims);
   if (token === undefined) return { kind: "failed", outcome: problem("unavailable") };
   const store = services.gateway.forUser({ reference: claims.oid, token }, requestId);
-  const result = await store.updateRecord("setting", row.id, row.version, { value: JSON.stringify(value) });
+  const result = await store.updateRecord("setting", rowId, ifMatch, { value: JSON.stringify(value) });
   if (result.status === "success") return { kind: "saved", version: result.value.version };
   return { kind: "failed", outcome: problem(result.error.category === "conflict" ? "conflict" : "unavailable") };
 }

@@ -86,6 +86,64 @@ export interface SearchHit {
 
 export type Relationship = "topics" | "consulted" | "informed";
 
+/** Where a scope change moves a record: a team scope only (CHK019) and a level. */
+export interface ScopeChangeTarget {
+  scope: "network" | "retail-facing";
+  sensitivity: Sensitivity;
+}
+
+/** What the bound action did: the record's new version, the counts it re-set, and the id of the entry it wrote. */
+export interface ScopeChangeResult {
+  version: string;
+  childrenReset: number;
+  linksReset: number;
+  /** Documents the record links to that are now held mid-move (data-model section 13). */
+  documentsHeld: number;
+  logEntryId: string;
+}
+
+/**
+ * F-006's addition to CON-08 (contracts/access-model-port.md section 4): the bound action that moves a record, its
+ * children and its links in one store step and writes the `scope-change` access log entry in that step. It is its own
+ * interface, beside RecordStorePort, so the stand-ins of RecordStorePort that F-005 and F-007 tests use stay as they are.
+ * Sent once, never repeated: a timeout or a throttle leaves the outcome unknown.
+ */
+export interface ScopeChangePort {
+  changeScopeAndSensitivity(
+    context: CallContext, table: TableName, id: string, version: string,
+    target: ScopeChangeTarget, log: { requestId: string; detail?: string },
+  ): Promise<ConnectorResult<ScopeChangeResult>>;
+}
+
+/**
+ * What the compliance reviewer asks the access log for (RS-15): the entries naming one record, or the entries of one
+ * period (`from` inclusive, `to` exclusive), in the order they were written. Every value is checked before it is sent.
+ */
+export interface AccessLogListQuery {
+  recordTable?: string;
+  recordId?: string;
+  from?: string;
+  to?: string;
+  /** 1 to 100. */
+  pageSize?: number;
+  cursor?: string;
+}
+
+export interface AccessLogEntryPage {
+  /** Each entry as stored: `time` and `writer` are the store's. */
+  entries: AccessLogEntryRow[];
+  nextCursor?: string;
+}
+
+/**
+ * F-006's list of access log entries (record-store-access.openapi.yaml listAccessLogEntries). Called as the signed-in
+ * user, never the service identity, which reads nothing (DEC-F006-20); the store lets only a compliance reviewer read.
+ * Its own interface beside RecordStorePort, like ScopeChangePort, so F-005's and F-007's stand-ins stay as they are.
+ */
+export interface AccessLogListPort {
+  listAccessLogEntries(context: CallContext, query: AccessLogListQuery): Promise<ConnectorResult<AccessLogEntryPage>>;
+}
+
 export interface RecordStorePort {
   health(context: CallContext): Promise<ConnectorResult<{ status: "ok" | "unavailable"; mode: string }>>;
   capabilities(): ConnectorResult<string[]>;

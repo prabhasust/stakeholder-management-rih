@@ -1,6 +1,6 @@
 // The mock decides which seeded user may read each seed row (T-ACC-04; FR-029, DEC-F005-16 decision 5), rewritten on
-// purpose for F-006 (T027; tasks feedback 1 item 1): the viewers the records seed names are seeded hub users, and the
-// mock's decision equals the access answer key's record visibility for every seed item and every seeded user.
+// purpose for F-006 (T027; tasks feedback 1 item 1; pr feedback 1 item 7): each row's owner is a seeded hub user, and
+// the mock's decision equals the access answer key's record visibility for every seed item and every seeded user.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { rowIdOf } from "../../data/synthetic/hub-records";
@@ -12,18 +12,24 @@ interface Visibility { hubUserId: string; recordId: string; visible: boolean }
 const visibility = (JSON.parse(readFileSync("data/synthetic/answer-key/access-answer-key.json", "utf8")) as { accessExpectations: { recordVisibility: Visibility[] } }).accessExpectations.recordVisibility;
 const seededIds = new Set(visibility.map((row) => row.hubUserId));
 
-/** Whether every viewer a seed names is a seeded hub user or a service identity. */
-const viewersAreSeeded = (records: readonly Pick<SeedRecord, "itemId" | "permittedViewers">[]) =>
-  records.every((record) => record.permittedViewers.every((viewer) => seededIds.has(viewer) || viewer.endsWith("-SERVICE-PERSONA")));
+/** Whether every row a seed holds names a seeded hub user as its responsible person. */
+const ownersAreSeeded = (records: readonly Pick<SeedRecord, "itemId" | "responsiblePersonId">[]) =>
+  records.every((record) => seededIds.has(record.responsiblePersonId));
 
 describe("T-ACC-04 mock decision for every seed item", () => {
   const users = listSeededUsers();
 
-  it("names only seeded hub users (or a service identity) as viewers in the seed", () => {
-    const records = loadRecordsSeed().records;
-    expect(viewersAreSeeded(records)).toBe(true);
-    // Refusal: a fixture naming a mock persona fails.
-    expect(viewersAreSeeded([{ itemId: "FIXTURE", permittedViewers: ["MOCK-TEST-PERSONA"] }])).toBe(false);
+  // pr feedback 1 item 7: a row keeps its pack item's viewer list, as F-005's seed tests require (T-SEED-05), and the
+  // seeded user who may read it is decided by RS-09 alone. So the owner is a seeded hub user, and the viewer list
+  // neither grants nor refuses a seeded user anything.
+  it("names a seeded hub user as each row's owner, and the viewer list decides nothing for a seeded user", () => {
+    const records = loadRecordsSeed().records.filter((candidate) => !candidate.itemId.startsWith("FAULT-"));
+    expect(ownersAreSeeded(records)).toBe(true);
+    // Refusal: a fixture naming a mock persona as owner fails.
+    expect(ownersAreSeeded([{ itemId: "FIXTURE", responsiblePersonId: "MOCK-TEST-PERSONA" }])).toBe(false);
+    const listedSeededUsers = records.flatMap((record) => record.permittedViewers).filter((viewer) => seededIds.has(viewer));
+    const seenWithoutBeingListed = visibility.some((row) => row.visible && !listedSeededUsers.includes(row.hubUserId));
+    expect(seenWithoutBeingListed).toBe(true);
   });
 
   it("agrees with the answer key's record visibility for every seed item and every seeded user", () => {

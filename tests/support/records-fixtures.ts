@@ -88,15 +88,32 @@ export function entitySetOfPackItem(item: PackItemWithHubRecord): string | undef
 
 const CLEARANCE_RANK = { general: 0, sensitive: 1, restricted: 2 } as const;
 
+// Data-model sections 2 and 3, for the tables the records seed holds (T046).
+const BUSINESS_ENTITY_SETS: ReadonlySet<string> = new Set([
+  "accounts", "contacts", "srih_interactions", "srih_links", "srih_issues", "srih_positions", "srih_positionversions",
+  "srih_commitments", "srih_risks", "srih_documents", "srih_assessments",
+]);
+const CONFIGURATION_ENTITY_SETS: ReadonlySet<string> = new Set(["srih_roles", "srih_settings", "srih_stakeholdergroups"]);
+const ROLES_THAT_VIEW_BUSINESS: ReadonlySet<string> = new Set(["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"]);
+
 /**
  * The seeded users who may see a row, worked out here from the rule in data-model.md (RS-09) and not by the mock's
- * own code, so a test can catch the mock getting it wrong. The seed's `permittedViewers` names only the two mock
- * personas (DEC-F005-16 decision 5); which seeded user may read a row is the mock's rule, not a seed field.
+ * own code, so a test can catch the mock getting it wrong. A row without its `mockSeedForm` is judged by scope and
+ * clearance only.
  */
-export function expectedViewers(row: { scope: string; sensitivity: keyof typeof CLEARANCE_RANK }): string[] {
+export function expectedViewers(row: { scope: string; sensitivity: keyof typeof CLEARANCE_RANK; mockSeedForm?: Record<string, unknown> }): string[] {
   // F-006 (T031 (d)): the users are the seeded hub users, by hub user id; a clearance is held per scope.
   const clearedTo = (level: keyof typeof CLEARANCE_RANK | undefined) => level !== undefined && CLEARANCE_RANK[level] >= CLEARANCE_RANK[row.sensitivity];
+  // F-006 (T046): a business row needs a role that views business records (data-model section 3; decision D5), and a
+  // configuration row needs any role. Written here again, so the mock's copy is checked against a third reading.
+  const entitySet = String(row.mockSeedForm?.["@srih.entitySet"] ?? "");
+  const roleAllows = (roles: readonly string[]) => {
+    if (BUSINESS_ENTITY_SETS.has(entitySet)) return roles.some((role) => ROLES_THAT_VIEW_BUSINESS.has(role));
+    if (CONFIGURATION_ENTITY_SETS.has(entitySet)) return roles.length > 0;
+    return true;
+  };
   return seededUsers()
+    .filter((user) => roleAllows(user.roles))
     .filter((user) => {
       if (row.scope === "hub-wide") return clearedTo(user.hubWideClearance);
       if (row.scope === "network-and-retail-facing") return clearedTo(user.clearance.network) && clearedTo(user.clearance["retail-facing"]);

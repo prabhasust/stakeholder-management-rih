@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["schemaVersion", "profileId", "mode", "environment", "identity", "backend", "signIn", "session", "directoryConnector", "simulatedDataMarker"],
   "properties": {
-    "schemaVersion": {"type": "string", "enum": ["1.0.0", "1.2.0"], "description": "1.2.0 (F-006, DEC-F006-10) adds the optional identity.repairAdministratorGroupId; a 1.0.0 profile is still valid"},
+    "schemaVersion": {"type": "string", "enum": ["1.0.0", "1.2.0"], "description": "1.2.0 (F-006, DEC-F006-10) is F-010's 1.1.0 (specs/010-web-app-shell/contracts/environment-profile.schema.json, which the profile loader uses) plus the optional identity.repairAdministratorGroupId; this F-004 part records the property additively, and a 1.0.0 profile is still valid here"},
     "profileId": {"type": "string", "pattern": "^[a-z0-9-]{3,64}$"},
     "mode": {"type": "string", "enum": ["simulated", "sandbox", "live"]},
     "environment": {"type": "string", "enum": ["developer", "simulation", "sandbox", "client"]},

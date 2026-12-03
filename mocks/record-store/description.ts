@@ -1,7 +1,8 @@
 // The records mock describes itself: its own version, the version of the real interface it copies,
 // the rules it applies and what the real service does that it leaves out (FR-031, SIM-M365-05,
 // SIM-MCK-17). The approved text is `specs/005-record-store-connector-and/mock-specification.md`.
-import { recordStoreContract } from "./columns";
+import { columnProfileRoles, owningTeams, type OwningTeam } from "./access-settings-copy";
+import { recordStoreContract, securedCanonicalFields } from "./columns";
 
 export const MOCK_VERSION = "1.0.0";
 const COPIES = "Dataverse Web API v9.2 and Dataverse search v2.0 [Confirm, DEC-F005-15]";
@@ -20,6 +21,10 @@ export interface RecordStoreMockDescription {
   contractVersion: string;
   rules: MockRule[];
   leftOut: string[];
+  /** F-006 (FR-009, FR-037): the owning team per (scope, level) the mock sets as a record's owner. */
+  owningTeams: OwningTeam[];
+  /** F-006 (FR-010, FR-037): the column profile the mock stands in for: the contract's secured fields and its holder roles. */
+  columnProfile: { securedFields: string[]; holderRoles: string[] };
   simulated: true;
 }
 
@@ -34,8 +39,8 @@ const RULES: MockRule[] = [
   { ruleId: "RS-06", summary: "Required fields are present and values are of the column's type, size and list; an internal person has one hub user." },
   { ruleId: "RS-07", summary: "A retired role or other reference value is refused on a new record or link; records that already hold it keep it." },
   { ruleId: "RS-08", summary: "A column the table does not declare, including a prohibited-data column, or one the store sets, is refused." },
-  { ruleId: "RS-09", summary: "A user sees a record only with its scope and clearance; otherwise 404 by id and omitted from lists, search, the search count, the change feed and the change history." },
-  { ruleId: "RS-10", summary: "Opinion columns read as null, and are never searched, for a user without the column profile." },
+  { ruleId: "RS-09", summary: "A user sees a record only with its scope and clearance; otherwise 404 by id and omitted from lists, search, the search count, the change feed and the change history. Scopes and per-scope clearance come from the persona's groups and the seeded identity.hubGroupScopes and identity.hubGroupClearances; clearance is tested on hub-wide records too (F-006)." },
+  { ruleId: "RS-10", summary: "The fields the seeded access.hiddenFields names read as null, and are never searched, for a user whose roles hold none of the seeded access.columnProfileRoles (F-006)." },
   { ruleId: "RS-11", summary: "A change carrying an out-of-date version is refused with 412; the earlier change stays." },
   { ruleId: "RS-12", summary: "Archive sets the record to archived; default lists leave it out and search never returns it. An archived record is not restored." },
   { ruleId: "RS-13", summary: "A change to the scope or sensitivity of an existing record is refused from any writer; the record and its children keep their values." },
@@ -45,7 +50,8 @@ const RULES: MockRule[] = [
 // Copied from mock-specification.md section 6, so a reader of the running mock sees the same list.
 const LEFT_OUT: string[] = [
   "Full OData: $expand, $apply, $orderby, batch and functions other than contains and any().",
-  "Real security-role privileges per table and action (the role and action model is F-006); only F-008's four tables carry a fixed privilege copy (RS-14).",
+  // F-006 data-model section 10: the role model is no longer left out; it is a copy, and the real roles are the evidence.
+  "Role privileges are copied from `role-rights` as a table; the real store's security roles are the sandbox evidence.",
   "Business-unit hierarchy and record sharing.",
   "Real search ranking and fuzzy matching; results come in the order records were saved.",
   "The plug-in pipeline and the real placement of the record rules; the rules run in mock code only.",
@@ -65,6 +71,8 @@ export function describeRecordStoreMock(): RecordStoreMockDescription {
     contractVersion: recordStoreContract().version,
     rules: RULES.map((rule) => ({ ...rule })),
     leftOut: [...LEFT_OUT],
+    owningTeams: owningTeams(),
+    columnProfile: { securedFields: securedCanonicalFields(), holderRoles: columnProfileRoles() },
     simulated: true,
   };
 }

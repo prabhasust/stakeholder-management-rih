@@ -177,6 +177,23 @@ describe("changeScopeAndSensitivity is never retried (T075)", () => {
     expect(result).toMatchObject({ status: "failure", error: { category: "bad_data" } });
   });
 
+  it("fr_017 a 503 naming the access log entry is log_unavailable: the store wrote nothing, so nothing changed", async () => {
+    const message = "SRIH:RS-14:srih_accesslogentryid The access log entry could not be written; nothing was changed.";
+    const { connector, client } = connectorWith(() => errorReplyOf(503, message));
+    const result = await connector.changeScopeAndSensitivity(userContext(), "interaction", RECORD_ID, "W/\"1\"",
+      { scope: "network", sensitivity: "general" }, { requestId: "r1" });
+    expect(result).toMatchObject({ status: "failure", error: { category: "log_unavailable" } });
+    expect(client.sent).toHaveLength(1);
+  });
+
+  it("fr_043 a stale version is a conflict, sent once and returned at once", async () => {
+    const { connector, client } = connectorWith(() => errorReplyOf(412, "The version of the record has changed."));
+    const result = await connector.changeScopeAndSensitivity(userContext(), "interaction", RECORD_ID, "W/\"1\"",
+      { scope: "network", sensitivity: "general" }, { requestId: "r1" });
+    expect(result).toMatchObject({ status: "failure", retryCount: 0, error: { category: "conflict" } });
+    expect(client.sent).toHaveLength(1);
+  });
+
   it("fr_014 a target of hub-wide is refused before any request (CHK019)", async () => {
     const { connector, client } = connectorWith(() => ({ status: 200, body: reply, headers: {} }));
     const result = await connector.changeScopeAndSensitivity(userContext(), "interaction", RECORD_ID, "W/\"1\"",

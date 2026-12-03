@@ -3,19 +3,22 @@
 // While they are missing, invalid or incomplete every business request by every user is refused and no opinion field
 // is shown. A member of the repair group may read the settings and make exactly two repairs: map the repair group to
 // hub_administrator, or restore the last valid version. Each repair writes an `access.repair` entry (log action
-// `repair`) and sends one admin.action event with `repair=` in the entry's detail, and nothing else. Any other change
-// in repair mode is 403, logged, and changes nothing. Synthetic data only.
+// `repair`) whose detail holds `action=repair_map_group` or `action=repair_restore` (data-model section 8, AM-16;
+// pr feedback 1 item 4: never `repair=`) and sends one admin.action event, and nothing else. Any other change in
+// repair mode is 403, logged, and changes nothing. Synthetic data only.
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
 import { buildAccessEvents } from "../../services/bff/src/access/security-events";
 import { API } from "../support/records-mock-client";
 import { fakeTokenFor, startAccessBackend, type AccessBackend } from "../support/access-backend";
+import { accessLogEntryCount, entriesWithUnlistedDetailKeys } from "../support/access-log-detail";
 
 const key = JSON.parse(readFileSync("data/synthetic/answer-key/access-answer-key.json", "utf8")) as { seededHubUsers: SeededHubUserEntry[] };
 const administrator = key.seededHubUsers.find((user) => user.personaKey === "hub-administrator")!;
 const withBusinessRoles = key.seededHubUsers.filter((user) => user.scopes.length > 0 && user.roles.length > 0);
-/** The profile's repair administrator group (tests/fixtures/environment-profiles/simulated.json). */
+/** The profile's repair administrator group: the hub administrator group (tests/support/access-backend.ts raiseToRepairProfile). */
 const REPAIR_GROUP = "0e5a1000-0000-5000-8000-8fe5689e23f2";
 const ALL_USERS_GROUP = "0e5a1000-0000-5000-8000-4d57f02b7d59";
 
@@ -51,7 +54,10 @@ async function putAsRepairer(settingKey: string, value: unknown) {
   const rows = await storedRows();
   return world.backend.request(`/api/v1/access/settings/${settingKey}`, {
     method: "PUT",
-    headers: { authorization: `Bearer ${fakeTokenFor(administrator)}`, "content-type": "application/json", "if-match": rows[settingKey].etag },
+    headers: {
+      authorization: `Bearer ${fakeTokenFor(administrator)}`, "content-type": "application/json", "if-match": rows[settingKey].etag,
+      "idempotency-key": randomUUID(),
+    },
     body: JSON.stringify({ value }),
   });
 }
@@ -97,7 +103,7 @@ describe("T-FC-01 settings missing, invalid or incomplete fail closed", () => {
 });
 
 describe("T-FC-03 the repair group reads the settings and maps itself to hub_administrator", () => {
-  it("logs one repair entry with repair=map-repair-group and one admin.action, and business works once the settings validate", async () => {
+  it("logs one repair entry with action=repair_map_group and one admin.action, and business works once the settings validate", async () => {
     const roles = JSON.parse(seeded["identity.hubGroupRoles"].value) as Mapping[];
     await writeRaw("identity.hubGroupRoles", JSON.stringify(roles.filter((entry) => !entry.roles.includes("hub_administrator"))));
 
@@ -113,28 +119,38 @@ describe("T-FC-03 the repair group reads the settings and maps itself to hub_adm
     expect(buildAccessEvents(sent[0], new Date().toISOString()).map((built) => built.event.type)).toEqual(["admin.action"]);
     const entry = world.records.mock.readRow(world.records.run.runId, "srih_accesslogentries", sent[0].logEntryId);
     expect(entry).toMatchObject({ srih_action: "repair", srih_actinguser: administrator.hubUserId });
-    expect(String(entry?.srih_detail)).toContain("repair=map-repair-group");
+    expect(String(entry?.srih_detail)).toContain("action=repair_map_group");
+    expect(String(entry?.srih_detail)).not.toContain("repair=");
 
     // Settings now validate with the administrator mapped; a normal change puts the business mappings back.
     const saved = await world.backend.request("/api/v1/access/settings/identity.hubGroupRoles", {
       method: "PUT",
-      headers: { authorization: `Bearer ${fakeTokenFor(administrator)}`, "content-type": "application/json", "if-match": (await storedRows())["identity.hubGroupRoles"].etag },
+      headers: {
+        authorization: `Bearer ${fakeTokenFor(administrator)}`, "content-type": "application/json",
+        "if-match": (await storedRows())["identity.hubGroupRoles"].etag, "idempotency-key": randomUUID(),
+      },
       body: JSON.stringify({ value: roles }),
     });
     expect(saved.status).toBe(200);
     for (const user of withBusinessRoles) expect((await myAccess(user)).status, user.personaKey).toBe(200);
   }, 120_000);
 
-  it("restores the last valid version of an invalid row, logged with repair=restore (needs the last valid version: see implementation-notes.md)", async () => {
+  // T119: the store's change history holds no values, so the BFF cannot know the last valid version, and a restore is
+  // refused until a person decides CR-F006-01 (change-requests.md). This pins today's fail-closed answer: refused,
+  // logged as one refusal, nothing changed. The restore itself waits in the todo below.
+  it("refuses a restore while no last valid version is known (CR-F006-01 open): 403, one refusal event, row unchanged", async () => {
     await writeRaw("access.ringFencedScopes", "not json");
+    const before = await storedRows();
     const eventsBefore = world.events.length;
     const restored = await putAsRepairer("access.ringFencedScopes", JSON.parse(seeded["access.ringFencedScopes"].value));
-    expect(restored.status).toBe(200);
+    expect(restored.status).toBe(403);
     const sent = world.events.slice(eventsBefore);
     expect(sent).toHaveLength(1);
-    const entry = world.records.mock.readRow(world.records.run.runId, "srih_accesslogentries", sent[0].logEntryId);
-    expect(String(entry?.srih_detail)).toContain("repair=restore");
+    expect(sent[0].outcome).toBe("refused");
+    expect(await storedRows()).toEqual(before);
   });
+
+  it.todo("restores the last valid version of an invalid row, logged with action=repair_restore (after the CR-F006-01 decision)");
 });
 
 describe("T-FC-04 any other change in repair mode is refused", () => {
@@ -158,4 +174,13 @@ describe("T-FC-04 any other change in repair mode is refused", () => {
     }
     expect(await storedRows()).toEqual(before);
   }, 60_000);
+});
+
+// pr feedback 1 item 4: every entry this suite wrote (repairs, refusals, settings changes) holds only the detail keys
+// data-model section 8 lists. Runs last in the file, so it reads what the tests above wrote.
+describe("data-model section 8 detail keys", () => {
+  it("every access log entry written in this suite uses only the listed detail keys", () => {
+    expect(accessLogEntryCount(world)).toBeGreaterThan(0);
+    expect(entriesWithUnlistedDetailKeys(world)).toEqual([]);
+  });
 });

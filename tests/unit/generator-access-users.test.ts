@@ -183,13 +183,12 @@ describe("T-GEN-01 alias profiles (tasks feedback 6 item 3)", () => {
     }
   });
 
-  it("fails naming SEED-USER-005 for a fixture directory with no account for its profile (executive, network, sensitive, no column profile)", () => {
+  it("fails naming SEED-USER-005 for a fixture directory with no account for its profile (approver, network, sensitive, no column profile)", () => {
     const folder = mkdtempSync(join(tmpdir(), "srih-access-users-"));
-    const config = JSON.parse(readFileSync(DIRECTORY_CONFIG, "utf8")) as { access: { placements: Array<{ accounts?: Array<{ alsoInGroups?: string[] }> }> } };
-    // The fixture removes every extra executive group, so no account outside the four both-scope executives is one.
-    for (const placement of config.access.placements) for (const account of placement.accounts ?? []) {
-      if (account.alsoInGroups) account.alsoInGroups = account.alsoInGroups.filter((key) => key !== "executive");
-    }
+    const config = JSON.parse(readFileSync(DIRECTORY_CONFIG, "utf8")) as { access: { placements: Array<{ personaKey?: string; accounts?: Array<{ clearance: Record<string, string> }> }> } };
+    // The fixture clears the network approver to restricted, so no approver is cleared to network sensitive alone.
+    const approvers = config.access.placements.find((placement) => placement.personaKey === "approver")!;
+    for (const account of approvers.accounts ?? []) account.clearance = { network: "restricted" };
     const configPath = join(folder, "directory.json");
     writeFileSync(configPath, JSON.stringify(config));
     const directory = buildDirectory({

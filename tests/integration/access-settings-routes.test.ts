@@ -4,11 +4,11 @@
 // change writes one `settings-change` entry (key and both SHA-256 value hashes) and sends one permission.change; an
 // incomplete result is 422 naming the key with nothing saved; every caller without hub_administrator is 403, logged,
 // access.denied; the self-grant and widening cases of T060 are 403 through the route. Synthetic data only.
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
-import { RECORDS_SERVICE_PERSONA_ID } from "../../mocks/shared/persona";
+import { RECORDS_SERVICE_WRITER_ID } from "../../mocks/shared/persona";
 import { buildAccessEvents, type AccessEventFacts } from "../../services/bff/src/access/security-events";
 import { validateSchema } from "../support/contract-validator";
 import { fakeTokenFor, startAccessBackend, type AccessBackend } from "../support/access-backend";
@@ -40,10 +40,14 @@ const bearerOf = (user: Pick<SeededHubUserEntry, "hubUserId" | "groupIds">) => `
 const getSettings = (user: Pick<SeededHubUserEntry, "hubUserId" | "groupIds"> = administrator) =>
   world.backend.request("/api/v1/access/settings", { headers: { authorization: bearerOf(user) } });
 
-const putSetting = (settingKey: string, value: unknown, version: string, user: Pick<SeededHubUserEntry, "hubUserId" | "groupIds"> = administrator) =>
+// Every PUT carries a fresh Idempotency-Key, which the contract requires (BE-13, API-08); T-SET-10 repeats one.
+const putSetting = (
+  settingKey: string, value: unknown, version: string, user: Pick<SeededHubUserEntry, "hubUserId" | "groupIds"> = administrator,
+  idempotencyKey: string = randomUUID(),
+) =>
   world.backend.request(`/api/v1/access/settings/${settingKey}`, {
     method: "PUT",
-    headers: { authorization: bearerOf(user), "content-type": "application/json", "if-match": version },
+    headers: { authorization: bearerOf(user), "content-type": "application/json", "if-match": version, "idempotency-key": idempotencyKey },
     body: JSON.stringify({ value }),
   });
 
@@ -135,7 +139,7 @@ describe("T-SET-03 each saved change is logged and sent once", () => {
       srih_action: "settings-change", srih_outcome: "allowed", srih_actinguser: administrator.hubUserId,
       srih_settingkey: "access.hiddenFields", srih_oldvaluehash: sha256(before), srih_newvaluehash: sha256(proposed),
     });
-    expect(row?._createdby_value).toBe(RECORDS_SERVICE_PERSONA_ID);
+    expect(row?._createdby_value).toBe(RECORDS_SERVICE_WRITER_ID);
     await restore("access.hiddenFields", before);
   }, 60_000);
 });
@@ -216,7 +220,7 @@ describe("T-SET-08 input limits", () => {
     const view = await currentView();
     const version = view.versions["access.ringFencedScopes"];
     const send = (path: string, body: string, headers: Record<string, string> = { "if-match": version }) => world.backend.request(path, {
-      method: "PUT", headers: { authorization: bearerOf(administrator), "content-type": "application/json", ...headers }, body,
+      method: "PUT", headers: { authorization: bearerOf(administrator), "content-type": "application/json", "idempotency-key": randomUUID(), ...headers }, body,
     });
     const path = "/api/v1/access/settings/access.ringFencedScopes";
     expect((await send(path, JSON.stringify({ value: ["retail-facing"] }), {})).status).toBe(400);
@@ -224,8 +228,56 @@ describe("T-SET-08 input limits", () => {
     expect((await send("/api/v1/access/settings/not.a.key", JSON.stringify({ value: [] }))).status).toBe(400);
     expect((await send(path, JSON.stringify({ value: ["retail-facing"], padding: "x".repeat(4_000) }))).status).toBe(400);
     expect((await send(path, "{not json")).status).toBe(400);
+    const noKey = await world.backend.request(path, {
+      method: "PUT", headers: { authorization: bearerOf(administrator), "content-type": "application/json", "if-match": version },
+      body: JSON.stringify({ value: ["retail-facing"] }),
+    });
+    expect(noKey.status).toBe(400);
+    expect(JSON.stringify(noKey.json())).toContain("Idempotency-Key");
     const stale = await send(path, JSON.stringify({ value: ["retail-facing"] }), { "if-match": 'W/"1"' });
     expect(stale.status).toBe(409);
     expect((await currentView()).versions).toEqual(view.versions);
+  });
+});
+
+// pr feedback 1 item 5 (SC-006): a change that fails to save leaves a `failed` entry after its `allowed` one, as a
+// record change does (withChangeLogged), so the log never shows only an allowed change that did not happen.
+describe("T-SET-09 a settings change that fails to save", () => {
+  it("answers a stale If-Match 409 and writes the allowed entry then a failed entry for the same request", async () => {
+    const view = await currentView();
+    const entriesBefore = new Set(world.records.mock.readRows(world.records.run.runId, "srih_accesslogentries").map((row) => String(row.srih_accesslogentryid)));
+    const stale = await putSetting("access.ringFencedScopes", ["retail-facing"], 'W/"1"');
+    expect(stale.status).toBe(409);
+    expect(stale.json().type).toBe("urn:srih:problem:conflict");
+
+    const requestId = stale.headers["x-request-id"];
+    const written = world.records.mock.readRows(world.records.run.runId, "srih_accesslogentries")
+      .filter((row) => !entriesBefore.has(String(row.srih_accesslogentryid)) && row.srih_requestid === requestId);
+    expect(written.map((row) => [row.srih_action, row.srih_outcome])).toEqual([["settings-change", "allowed"], ["settings-change", "failed"]]);
+    expect(written.every((row) => row.srih_settingkey === "access.ringFencedScopes")).toBe(true);
+    expect((await currentView()).versions).toEqual(view.versions);
+  });
+});
+
+// BE-13, API-08 (contracts/access-bff.openapi.yaml IdempotencyKey): a repeat within 24 hours returns the first reply
+// and is not logged twice.
+describe("T-SET-10 a repeated Idempotency-Key", () => {
+  it("returns the first reply again, saves nothing more and writes no second entry or event", async () => {
+    const view = await currentView();
+    const before = view.settings["access.ringFencedScopes"];
+    const idempotencyKey = randomUUID();
+    const first = await putSetting("access.ringFencedScopes", before, view.versions["access.ringFencedScopes"], administrator, idempotencyKey);
+    expect(first.status).toBe(200);
+    const versionsAfterFirst = (await currentView()).versions;
+    const eventsAfterFirst = world.events.length;
+
+    const repeat = await putSetting("access.ringFencedScopes", before, view.versions["access.ringFencedScopes"], administrator, idempotencyKey);
+    expect(repeat.status).toBe(200);
+    expect(repeat.json()).toEqual(first.json());
+    expect((await currentView()).versions).toEqual(versionsAfterFirst);
+    expect(world.events.length).toBe(eventsAfterFirst);
+    const repeatEntries = world.records.mock.readRows(world.records.run.runId, "srih_accesslogentries")
+      .filter((row) => row.srih_requestid === repeat.headers["x-request-id"]);
+    expect(repeatEntries).toEqual([]);
   });
 });

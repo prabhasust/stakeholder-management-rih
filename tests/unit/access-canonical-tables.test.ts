@@ -81,7 +81,7 @@ describe("T-LOG-05 the entry's patterns (AM-15, FR-017)", () => {
     expect(validate({ ...validEntry, detail: "door=backend-for-frontend;requestId=r1" })).toBe(true);
   });
 
-  it.each(["adminRole=hub_administrator", "lateWrite=true", "mode=repair", "action=repair_restore", "action=repair_map_group"])(
+  it.each(["adminRole=hub_administrator", "lateWrite=true", "mode=repair", "action=repair_restore", "action=repair_map_group", "refusal=action"])(
     "fr_017 detail accepts the section 8 key in %s",
     (detail) => {
       expect(validate({ ...validEntry, detail })).toBe(true);

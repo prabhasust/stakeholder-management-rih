@@ -3,7 +3,8 @@
 // loaded into the hub or the records mock (SYN-KEY-04). F-006 (T031 (a)): the users are the seeded hub users, named
 // by hub user id, and the generator passes the ones it has just derived.
 import { deriveRecordsSeedItem, type RecordsSeedContext } from "./hub-records";
-import { isClearedForRecord, seededUsers, type SeededUser } from "./seeded-users";
+import { userMaySee } from "./seed-access";
+import { seededUsers, type SeededUser } from "./seeded-users";
 import type { AnswerKeyRecord, ConnectorTestEntry, PackItem } from "./types";
 
 export const RECORDS_SYSTEM = "SYS-006";
@@ -11,7 +12,7 @@ const CANARY_PHRASE = /CANARY-N2-[A-Z0-9-]+/g;
 
 /** The users the connector tests run as, and how the records seed was derived. */
 export interface RecordsKeyContext {
-  users: readonly Pick<SeededUser, "hubUserId" | "clearance" | "hubWideClearance" | "holdsColumnProfile">[];
+  users: readonly Pick<SeededUser, "hubUserId" | "clearance" | "hubWideClearance" | "holdsColumnProfile" | "roles">[];
   recordsContext?: RecordsSeedContext;
 }
 
@@ -28,8 +29,9 @@ export function recordsConnectorTests(item: PackItem, context: RecordsKeyContext
   const forEachUser = (testId: string, resultFor: (hubUserId: string) => ConnectorTestEntry["expected"]): ConnectorTestEntry[] =>
     users.map((user) => ({ testId, personaId: user.hubUserId, expected: resultFor(user.hubUserId) }));
   const row = deriveRecordsSeedItem(item, context.recordsContext);
-  // The mock's scope and clearance step (RS-09). The role step is added to the mock and to this rule together (T046).
-  const viewers = users.filter((user) => isClearedForRecord(user, row.scope, row.sensitivity)).map((user) => user.hubUserId);
+  // RS-09 as the mock applies it since T046: the role step (seed-access.ts's own list) and the scope and clearance step.
+  const entitySet = String(row.mockSeedForm["@srih.entitySet"] ?? "");
+  const viewers = users.filter((user) => userMaySee(user, row.scope, row.sensitivity, entitySet)).map((user) => user.hubUserId);
   const readResult = (hubUserId: string): "returned" | "not-returned" => (viewers.includes(hubUserId) ? "returned" : "not-returned");
   const canaries = [...new Set(JSON.stringify(row.mockSeedForm).match(CANARY_PHRASE) ?? [])];
 

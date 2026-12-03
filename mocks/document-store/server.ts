@@ -12,10 +12,10 @@ import type { AddressInfo } from "node:net";
 import { randomUUID } from "node:crypto";
 import { loadFolderLayout, type FolderLayout } from "../../connectors/document-store/folder-layout";
 import { createLocalCertificate } from "../../scripts/create-local-certificate";
-import { issueMockCredential, listSeededUsers } from "../shared/persona";
+import { issueMockCredential } from "../shared/persona";
 import type { MockRunManager, MockRun } from "../shared/run-manager";
 import { loadMockSeed } from "../shared/seed-loader";
-import { documentsPersona, fixedPersonaIds, groupsOf, mayOpen, type DocumentsPersona, type ReadOnlyFolders } from "./access-rules";
+import { documentsPersona, documentsUserIds, fixedPersonaIds, groupsOf, mayOpen, type DocumentsPersona, type ReadOnlyFolders } from "./access-rules";
 import { recordAuditEventFor, shareNewFileWith } from "./audit-events";
 import { describeDocumentsMock, type DocumentsMockDescription } from "./description";
 import {
@@ -255,7 +255,7 @@ export function createDocumentsMock(options: DocumentsMockOptions): DocumentsMoc
     if (current) extras.set(runId, extrasFor(current.settings));
     shareNewFiles(runId);
   });
-  const userPersonaIds = (): string[] => [...listSeededUsers().map((user) => user.personaId), ...fixedPersonaIds()];
+  const userPersonaIds = (): string[] => [...documentsUserIds(), ...fixedPersonaIds()];
   const runPersonas = (): DocumentsPersona[] => userPersonaIds().map(documentsPersona).filter((persona): persona is DocumentsPersona => persona !== undefined);
 
   function contextFor(run: MockRun, store: DocumentsStore, runExtras: RunExtras, persona: DocumentsPersona | undefined, origin: string): operations.OperationContext {

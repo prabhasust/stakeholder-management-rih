@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
-import { RECORDS_SERVICE_PERSONA_ID } from "../../mocks/shared/persona";
+import { RECORDS_SERVICE_WRITER_ID } from "../../mocks/shared/persona";
 import { buildAccessEvents } from "../../services/bff/src/access/security-events";
 import { validateSchema } from "../support/contract-validator";
 import { fakeTokenFor, startAccessBackend, type AccessBackend } from "../support/access-backend";
@@ -71,7 +71,7 @@ describe("T-ROLE-03 and T-LOG-10 a user with no role", () => {
       expect(row, user.personaKey).toBeDefined();
       expect(row).toMatchObject({ srih_actinguser: user.hubUserId, srih_recordcount: 0, srih_receipt: "role", srih_outcome: "refused" });
       // Written by the service identity, whatever the caller's own rights (AM-13).
-      expect(row?._createdby_value).toBe(RECORDS_SERVICE_PERSONA_ID);
+      expect(row?._createdby_value).toBe(RECORDS_SERVICE_WRITER_ID);
     }
   }, 60_000);
 });

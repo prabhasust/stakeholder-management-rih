@@ -3,10 +3,39 @@
 // and the alias table (seeded-user-aliases.json). The files are read on first use, so a first generation, which writes
 // them, can import this module before they exist.
 import { existsSync, readFileSync } from "node:fs";
-import { hubWideClearanceOfFacts } from "./seeded-user-aliases";
+import { hubWideClearanceOfFacts, SEEDED_USER_ALIAS_PROFILES } from "./seeded-user-aliases";
 import type { Sensitivity } from "./types";
 
 export type RecordScope = "network" | "retail-facing";
+
+/**
+ * One of the six alias users F-005 and F-007 name (SEED-USER-001 to -006), in the shape F-007's documents answer key
+ * and tests read: one clearance level for every scope the user holds.
+ */
+export interface SeededUserAlias {
+  /** The alias id; the documents and records mocks resolve it to its seeded hub user. */
+  personaId: string;
+  scopes: RecordScope[];
+  clearance: Sensitivity;
+  hasOpinionColumnProfile: boolean;
+}
+
+/**
+ * The six alias users, kept for F-007's documents answer key and tests (pr feedback 1 item B: F-006 adapts, F-007's
+ * tests stay unchanged). Built from the alias profiles, not from the generated files, so it is ready at import time.
+ * A single level is exact here: every alias profile holds the same level in each of its scopes, and its hub-wide
+ * clearance is that level (`general` for the alias with no scope); the module refuses to load if that stops being true.
+ */
+export const SEEDED_USERS: readonly SeededUserAlias[] = SEEDED_USER_ALIAS_PROFILES.map((profile) => {
+  const differentLevel = profile.scopes.some((scope) => profile.clearance[scope] !== profile.hubWideClearance);
+  if (differentLevel) throw new Error(`${profile.aliasId} holds different levels per scope; SEEDED_USERS cannot state it as one level.`);
+  return {
+    personaId: profile.aliasId,
+    scopes: [...profile.scopes],
+    clearance: profile.hubWideClearance,
+    hasOpinionColumnProfile: profile.holdsColumnProfile,
+  };
+});
 
 /** One seeded hub user as the file holds it (contracts/access-answer-key.schema.json `SeededHubUser`). */
 export interface SeededHubUserEntry {

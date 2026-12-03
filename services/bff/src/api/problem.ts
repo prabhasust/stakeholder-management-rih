@@ -5,9 +5,23 @@ import type { ServerResponse } from "node:http";
 // F-006 adds not_found, unavailable, log_unavailable, conflict and incomplete_settings
 // (contracts/access-bff.openapi.yaml, Problem).
 export type ProblemKind = "not_signed_in" | "not_allowed" | "bad_request" | "throttled" | "identity_unavailable"
-  | "not_found" | "unavailable" | "log_unavailable" | "conflict" | "incomplete_settings";
+  | "not_found" | "unavailable" | "log_unavailable" | "conflict" | "incomplete_settings" | "outcome_unknown";
 
-const PROBLEMS: Record<ProblemKind, { status: 400 | 401 | 403 | 404 | 409 | 422 | 429 | 503; title: string; detail: string }> = {
+interface ProblemText {
+  status: 400 | 401 | 403 | 404 | 409 | 422 | 429 | 503;
+  title: string;
+  detail: string;
+  /** The contract's problem type, when it is not the kind itself. */
+  type?: ProblemKind;
+}
+
+const PROBLEMS: Record<ProblemKind, ProblemText> = {
+  // F-006 T077: a scope change that timed out or was throttled may or may not have been applied by the store, which is
+  // never asked twice. The contract's type stays `unavailable`; the title tells the caller to look before trying again.
+  outcome_unknown: {
+    status: 503, type: "unavailable", title: "The hub could not confirm the change: the outcome is unknown.",
+    detail: "Open the record again to see whether it changed before you try again.",
+  },
   conflict: { status: 409, title: "Someone changed this first.", detail: "Nothing was changed. Reload and try again." },
   // The change would leave the access settings unusable (AM-08); `field` names the setting key, never its value.
   incomplete_settings: { status: 422, title: "The access settings would be incomplete.", detail: "Nothing was changed." },
@@ -33,14 +47,14 @@ export function statusOf(kind: ProblemKind): number {
  * parameter or setting key at fault (400 and 422 only), never its value.
  */
 export function sendProblem(response: ServerResponse, kind: ProblemKind, requestId: string, retryAfterSeconds?: number, field?: string): void {
-  const { status, title, detail } = PROBLEMS[kind];
+  const { status, title, detail, type } = PROBLEMS[kind];
   response.statusCode = status;
   response.setHeader("content-type", "application/problem+json");
   response.setHeader("x-request-id", requestId);
   // A 401 tells a client to sign in; it carries no reason (the reason is only in the log).
   if (kind === "not_signed_in") response.setHeader("www-authenticate", 'Bearer error="invalid_token"');
   if (retryAfterSeconds !== undefined) response.setHeader("retry-after", String(retryAfterSeconds));
-  const body: Record<string, unknown> = { type: `urn:srih:problem:${kind}`, title, status, detail, requestId };
+  const body: Record<string, unknown> = { type: `urn:srih:problem:${type ?? kind}`, title, status, detail, requestId };
   if (field !== undefined) body.field = field;
   response.end(JSON.stringify(body));
 }

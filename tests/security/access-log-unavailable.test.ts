@@ -3,12 +3,17 @@
 // log_unavailable with nothing returned or changed and nothing held. A general read logged only for a ring-fenced
 // scope or an opinion field is answered and its entry held, at most 50; the 51st fails closed. Once the log is back
 // the held entries are written once each, with lateWrite=true. A change writes its entry before the store call, and a
-// store failure after it adds a `failed` entry. The settings change is proved through its route (T065, normal mode)
-// and the scope change waits on the bound action (T068). Synthetic data only.
+// store failure after it adds a `failed` entry. The settings change is proved through its route (T065, normal mode).
+// The scope change is proved through its route over the real records mock: its entry is written inside the store's
+// own step (RS-14), so a log that cannot be written leaves the record, its children and its links unchanged.
+// Synthetic data only.
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
 import { accessCallerFor, AccessWorld } from "../support/access-world";
+import { fakeTokenFor, startAccessBackend } from "../support/access-backend";
+import { arrangeScenarioFive } from "../support/scope-change-fixtures";
 
 const key = JSON.parse(readFileSync("data/synthetic/answer-key/access-answer-key.json", "utf8")) as { seededHubUsers: SeededHubUserEntry[] };
 /** A retail-facing engager cleared to restricted; retail-facing is the ring-fenced scope in the seeded settings. */
@@ -80,4 +85,34 @@ describe("T-LOG-13 a change is logged before the store call, and a failed store 
     const edits = world.log.entries.filter((entry) => entry.action === "edit");
     expect(edits.map((entry) => entry.outcome)).toEqual(["allowed", "failed"]);
   });
+});
+
+describe("T-LOG-07 a scope change while the log cannot be written", () => {
+  /** An S&E lead holding both scopes and cleared to restricted, so the change itself is allowed. */
+  const lead = key.seededHubUsers.find((user) => user.roles.includes("se_lead") && user.clearance.network === "restricted")!;
+
+  it("answers 503 log_unavailable, changes nothing and sends no event", async () => {
+    const backend = await startAccessBackend();
+    try {
+      const arranged = await arrangeScenarioFive(backend.records);
+      const { runId } = backend.records.run;
+      const positionBefore = backend.records.mock.readRow(runId, "srih_positions", arranged.positionId);
+      const linkBefore = backend.records.mock.readRow(runId, "srih_links", arranged.linkToNetworkPerson);
+      backend.records.mock.setWritable(runId, "srih_accesslogentries", false);
+
+      const reply = await backend.backend.request(`/api/v1/records/position/${arranged.positionId}/scope-change`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${fakeTokenFor(lead)}`, "content-type": "application/json", "idempotency-key": randomUUID() },
+        body: JSON.stringify({ version: arranged.positionVersion, scope: "retail-facing", sensitivity: "sensitive" }),
+      });
+
+      expect(reply.status).toBe(503);
+      expect(reply.json()).toMatchObject({ type: "urn:srih:problem:log_unavailable" });
+      expect(backend.records.mock.readRow(runId, "srih_positions", arranged.positionId)).toEqual(positionBefore);
+      expect(backend.records.mock.readRow(runId, "srih_links", arranged.linkToNetworkPerson)).toEqual(linkBefore);
+      expect(backend.events).toEqual([]);
+    } finally {
+      await backend.close();
+    }
+  }, 60_000);
 });

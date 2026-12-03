@@ -7,21 +7,24 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { resolveSeededUserId, seededUserAliasIds } from "../../data/synthetic/seeded-users";
 import { getFaultBehavior } from "../shared/fault-modes";
-import { findSeededUser, listSeededUsers, RECORDS_SERVICE_PERSONA_ID, type SeededHubUser } from "../shared/persona";
+import { findSeededUser, listSeededUsers, RECORDS_SERVICE_PERSONA_ID, RECORDS_SERVICE_WRITER_ID, type SeededHubUser } from "../shared/persona";
 import { callerRequestIdentifier } from "../shared/request-log";
 import type { MockRunManager } from "../shared/run-manager";
+import { withSettingsAccess } from "./access-rules";
 import { columnClass, isKnownEntitySet } from "./columns";
 import { describeRecordStoreMock, type RecordStoreMockDescription } from "./description";
 import { replyForFault } from "./faults";
 import { searchOperation, readChangeHistory } from "./lookups";
+import { listAccessLogEntries } from "./access-log-list";
 import {
-  associateRecords, countRecordsByScope, createAccessLogEntry, deleteRecord, listAccessLogEntries, listRecords, readRecord, writeRecord,
+  associateRecords, countRecordsByScope, createAccessLogEntry, deleteRecord, listRecords, readRecord, writeRecord,
   type AccessLogCaller,
 } from "./operations";
 import { API_BASE, type OperationContext } from "./operation-context";
 import { accessLogChangeRefusal } from "./record-rules";
 import { badRequestReply, ERROR_CODES, errorReply, forbiddenReply, notFoundReply, type Reply } from "./reply";
-import { ACCESS_LOG_ENTITY_SET, RecordStore, type ColumnValues } from "./store";
+import { changeScopeAndSensitivity } from "./scope-change";
+import { ACCESS_LOG_ENTITY_SET, RecordStore, type ColumnValues, type FailableTable } from "./store";
 import { makeThrowAwayCertificate } from "./tls";
 
 const SEED_NAME = "sys-006";
@@ -46,6 +49,8 @@ const ASSOCIATE_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)\\((${ID})\\)/([a-z_]+
 const LOG_LIST_ROUTE = new RegExp(`^${API_BASE}/${ACCESS_LOG_ENTITY_SET}$`);
 const LOG_ENTRY_ROUTE = new RegExp(`^${API_BASE}/${ACCESS_LOG_ENTITY_SET}\\((${ID})\\)$`);
 const COUNT_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)/\\$count$`);
+// F-006's bound action (RS-14). A user route: the backend service identity is refused it like every other.
+const SCOPE_CHANGE_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)\\((${ID})\\)/Microsoft\\.Dynamics\\.CRM\\.srih_ChangeScopeAndSensitivity$`);
 
 export interface RecordStoreMockOptions {
   manager: MockRunManager;
@@ -118,8 +123,19 @@ export interface RecordStoreMock {
   /** Test hooks: read the run's tables directly, bypassing access rules. */
   rowCount(runId: string, entitySet: string): number;
   readRow(runId: string, entitySet: string, id: string): ColumnValues | undefined;
+  /** Every row of one table, as copies (F-006: the tests read every access log entry a suite wrote). */
+  readRows(runId: string, entitySet: string): ColumnValues[];
   auditActions(runId: string, id: string): string[];
   associationCount(runId: string, id: string, navigation: string): number;
+  /** Test hook (F-006 RS-14): makes the access log or the held-move table refuse writes, until set writable again. */
+  setWritable(runId: string, entitySet: FailableTable, writable: boolean): void;
+  /** Test hook standing in for F-007's completeMove (RS-16): completes the held moves of one Document. */
+  completeHeldMoves(runId: string, documentId: string): number;
+  /**
+   * Test hook (F-006 T084): appends many access log entries at once, as the service identity would one by one, so a
+   * test can fill the log with tens of thousands of entries. Each row is kept under its `srih_accesslogentryid`.
+   */
+  appendAccessLogEntries(runId: string, rows: readonly ColumnValues[]): void;
 }
 
 interface Operation {
@@ -148,6 +164,11 @@ function findOperation(method: string, pathname: string): Operation | undefined 
     const [, entitySet, id, navigation] = associate;
     return { name: "associateRecords", run: (context, body) => associateRecords(context, entitySet, id.toLowerCase(), navigation, body) };
   }
+  const scopeChange = SCOPE_CHANGE_ROUTE.exec(pathname);
+  if (method === "POST" && scopeChange && isKnownEntitySet(scopeChange[1])) {
+    const [, entitySet, id] = scopeChange;
+    return { name: "changeScopeAndSensitivity", run: (context, body) => changeScopeAndSensitivity(context, entitySet, id.toLowerCase(), body) };
+  }
   return undefined;
 }
 
@@ -165,7 +186,7 @@ function findAccessLogOperation(method: string, pathname: string): AccessLogOper
   }
   if (LOG_LIST_ROUTE.test(pathname)) {
     if (method === "POST") return { name: "createAccessLogEntry", run: createAccessLogEntry };
-    if (method === "GET") return { name: "listAccessLogEntries", run: () => listAccessLogEntries() };
+    if (method === "GET") return { name: "listAccessLogEntries", run: (caller, _body, query) => listAccessLogEntries(caller, query) };
   }
   if (LOG_ENTRY_ROUTE.test(pathname) && (method === "PATCH" || method === "DELETE")) {
     return { name: method === "PATCH" ? "changeAccessLogEntry" : "deleteAccessLogEntry", run: () => accessLogChangeRefusal() };
@@ -256,7 +277,10 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
     const seededUser = found && found.run.seedName === SEED_NAME ? findSeededUser(found.personaId) : undefined;
     // A test may have changed this user's access in this run; it is read on every call, so no decision is cached.
     // Changes are keyed by hub user id, so a change made through an alias applies whichever id the user calls with.
-    const user = seededUser && found ? withChanges(seededUser, userChanges.get(`${found.run.runId}:${seededUser.personaId}`)) : undefined;
+    // The user's access is first worked out from their groups and the seeded settings (RS-09, RS-10 as changed).
+    const user = seededUser && found
+      ? withChanges(withSettingsAccess(seededUser), userChanges.get(`${found.run.runId}:${seededUser.personaId}`))
+      : undefined;
     const store = found ? storeOf(found.run.runId) : undefined;
     if (!found || !store || (!user && !isServiceIdentity)) {
       return sendReply(response, errorReply(401, ERROR_CODES.unauthorised, "The access token is missing or not accepted."));
@@ -272,7 +296,8 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
     } catch (error) {
       bodyProblem = (error as Error).message;
     }
-    const entitySet = LIST_ROUTE.exec(url.pathname)?.[1] ?? RECORD_ROUTE.exec(url.pathname)?.[1] ?? ASSOCIATE_ROUTE.exec(url.pathname)?.[1];
+    const entitySet = LIST_ROUTE.exec(url.pathname)?.[1] ?? RECORD_ROUTE.exec(url.pathname)?.[1] ?? ASSOCIATE_ROUTE.exec(url.pathname)?.[1]
+      ?? SCOPE_CHANGE_ROUTE.exec(url.pathname)?.[1];
     const receivedFields = [...Object.keys(body), ...url.searchParams.keys()];
     const finish = (reply: Reply): void => {
       manager.recordRequest(run.runId, {
@@ -296,7 +321,10 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
     // 4a. An access log route, judged by RS-15 for the service identity or the user.
     const origin = `https://${request.headers.host ?? "127.0.0.1"}`;
     if (logOperation) {
-      return finish(logOperation.run({ store, isServiceIdentity, writerId: isServiceIdentity ? RECORDS_SERVICE_PERSONA_ID : "", origin }, body, url.searchParams));
+      const caller: AccessLogCaller = {
+        store, isServiceIdentity, writerId: isServiceIdentity ? RECORDS_SERVICE_WRITER_ID : "", origin, groupIds: user?.groupIds,
+      };
+      return finish(logOperation.run(caller, body, url.searchParams));
     }
     // The service identity reads no record (constitution 1.2.0 P6): every user route refuses it.
     if (!user || !operation) {
@@ -371,7 +399,14 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
       const row = storeOf(runId)?.find(entitySet, id);
       return row ? { ...row.columns } : undefined;
     },
+    readRows: (runId, entitySet) => (storeOf(runId)?.rowsOf(entitySet) ?? []).map((row) => ({ ...row.columns })),
     auditActions: (runId, id) => storeOf(runId)?.auditActionsOf(id) ?? [],
     associationCount: (runId, id, navigation) => storeOf(runId)?.associationCount(id, navigation) ?? 0,
+    setWritable: (runId, entitySet, writable) => storeOf(runId)?.setWritable(entitySet, writable),
+    completeHeldMoves: (runId, documentId) => storeOf(runId)?.completeHeldMoves(documentId) ?? 0,
+    appendAccessLogEntries(runId, rows) {
+      const store = storeOf(runId);
+      for (const row of rows) store?.appendAccessLogEntry(String(row.srih_accesslogentryid), row, RECORDS_SERVICE_WRITER_ID);
+    },
   };
 }

@@ -1,10 +1,12 @@
-// AccessLog.write (F-006 AM-13, AM-15, R-04; FR-015, FR-017, FR-018, FR-035, FR-038; data-model section 8).
+// AccessLog.write, hold and query (F-006 AM-13, AM-14, AM-15, R-04, R-05; FR-015, FR-017, FR-018, FR-030, FR-035,
+// FR-038; data-model section 8). The query itself is in access-log-query.ts.
 // Every access decision the BFF makes is written here, always with the backend service identity, so a refusal of a
 // user who holds no role is logged too: logging never depends on the caller's own rights. Each entry gets an id the
 // BFF makes itself (logEntryId); the security event for the entry is keyed on it, so a caller can never choose it.
 import type { AccessLogEntryInput as StoredEntry, ServiceCallContext } from "../../../../connectors/record-store/port";
 import type { ConnectorResult } from "../../../../connectors/shared/result";
 import type { AccessLogEntryRow } from "../../../../packages/canonical-model/types";
+import { queryAccessLog, type AccessLogQuery, type AccessLogQueryResult, type AccessLogReviewer } from "./access-log-query";
 
 /** At most this many record ids go in one entry; more are written as linked parts (R-04). */
 export const IDS_PER_ENTRY = 100;
@@ -63,8 +65,11 @@ export interface AccessLogStore {
 
 export interface AccessLogDependencies {
   store: AccessLogStore;
-  /** The backend service identity's context for this request. */
-  serviceContext: () => ServiceCallContext;
+  /**
+   * The backend service identity's context for the request that wrote the entry. It is given the entry's request id,
+   * so the CON-08 append carries the same id as the rest of the request (T102). An entry with no request id gets a new one.
+   */
+  serviceContext: (requestId?: string) => ServiceCallContext;
   /** Makes a new uuid; injected so a test can count ids. */
   newId: () => string;
   /** Receives a payload-free diagnostic name, such as `queue_full`. */
@@ -78,6 +83,11 @@ export interface AccessLog {
    * with `lateWrite=true`. `held: false` when the queue is full: the caller then fails closed.
    */
   hold(input: AccessLogEntryInput): { held: true } | { held: false };
+  /**
+   * The compliance reviewer's "who saw what" for one record or one period, one page at a time, with gaps for a period
+   * (access-log-query.ts). Read through `reviewer`, the signed-in reviewer's own access, never the service identity.
+   */
+  query(reviewer: AccessLogReviewer, query: AccessLogQuery, page: { cursor?: string; pageSize: number }): Promise<AccessLogQueryResult>;
 }
 
 /** The most entries held at once (AM-14). The queue is in memory: a restart loses it, and the reads it held are general. */
@@ -119,12 +129,13 @@ export function createAccessLog(dependencies: AccessLogDependencies): AccessLog 
       held.push(...entries);
       return { held: true };
     },
+    query: queryAccessLog,
   };
 }
 
 async function appendOne(dependencies: AccessLogDependencies, entry: StoredEntry): Promise<boolean> {
   try {
-    const result = await dependencies.store.appendAccessLogEntry(dependencies.serviceContext(), entry);
+    const result = await dependencies.store.appendAccessLogEntry(dependencies.serviceContext(entry.requestId), entry);
     return result.status === "success";
   } catch {
     return false;

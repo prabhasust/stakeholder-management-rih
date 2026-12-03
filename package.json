@@ -23,6 +23,7 @@
     "scenario:samples": "tsx mocks/scenario-engine/cli.ts --samples",
     "scenario:reference-week": "tsx mocks/scenario-engine/cli.ts --reference-week",
     "probe": "tsx mocks/ring-fence-probe/probe.ts",
+    "check:access-platform": "tsx scripts/access/check-platform-match.ts",
     "dev:web": "vite --config apps/web/vite.config.ts",
     "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
     "test:e2e:mode-sandbox": "tsx scripts/run-e2e-with-profile.ts tests/fixtures/environment-profiles/web-mode-sandbox.json shell-marker.spec.ts shell-closing-verification.spec.ts",

@@ -29,6 +29,8 @@ export interface Refusal {
   adminRole?: "hub_administrator" | "support_admin";
   /** The door that refused (FR-035). The BFF's own; the background service passes `background-service` (DEC-F006-09). */
   door?: "backend-for-frontend" | "background-service";
+  /** For a refused request for the log: what was asked about (FR-030). */
+  logQuery?: { queryRecord?: string; queryFrom?: string; queryTo?: string };
 }
 
 /** The entry detail every entry carries: the door and the request id, and the administrator role when one is held. */
@@ -49,6 +51,7 @@ export async function logRefusal(dependencies: RefusalLogDependencies, refusal: 
     recordIds: refusal.recordId === undefined ? [] : [refusal.recordId],
     recordCount: 0,
     detail: entryDetailOf(refusal.requestId, refusal.adminRole, door),
+    ...refusal.logQuery,
   });
   if (!written.written) return false;
   await dependencies.sendEvents({

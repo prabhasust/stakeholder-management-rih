@@ -53,6 +53,12 @@ const FIXED_PERSONAS: readonly MockPersona[] = [
 /** The persona id of the records mock's backend service identity (F-006). */
 export const RECORDS_SERVICE_PERSONA_ID = "MOCK-RECORDS-SERVICE-PERSONA";
 
+/**
+ * The id the records mock writes as `createdby` of an entry its backend service identity creates. The overlay contract
+ * types `_createdby_value` as a uuid (AccessLogEntryRow), so the writer is this fixed synthetic uuid, not the persona id.
+ */
+export const RECORDS_SERVICE_WRITER_ID = "00000000-0000-4000-8000-00000000f006";
+
 type Level = "general" | "sensitive" | "restricted";
 type TeamScope = "network" | "retail-facing";
 
@@ -67,6 +73,8 @@ export interface SeededHubUser {
   clearance: Partial<Record<TeamScope, Level>>;
   hubWideClearance: Level;
   holdsColumnProfile: boolean;
+  /** The hub groups the user is in (`sys-001`, T046). The records mock works out the user's roles from them. */
+  groupIds: string[];
   displayName: "SIMULATED DATA";
 }
 
@@ -81,12 +89,13 @@ function loadedSeededHubUsers(): readonly SeededHubUser[] {
     clearance: { ...user.clearance },
     hubWideClearance: user.hubWideClearance,
     holdsColumnProfile: user.holdsColumnProfile,
+    groupIds: [...user.groupIds],
     displayName: "SIMULATED DATA" as const,
   }));
   return seededHubUsers;
 }
 
-const copyOf = (user: SeededHubUser): SeededHubUser => ({ ...user, scopes: [...user.scopes], clearance: { ...user.clearance } });
+const copyOf = (user: SeededHubUser): SeededHubUser => ({ ...user, scopes: [...user.scopes], clearance: { ...user.clearance }, groupIds: [...user.groupIds] });
 
 /** Returns copies of the seeded hub users (the 44 of the identity seed; never an alias). */
 export function listSeededUsers(): SeededHubUser[] {

@@ -44,8 +44,8 @@
     "detail": {
       "type": "string",
       "maxLength": 500,
-      "pattern": "^(adminRole|door|requestId|lateWrite|mode|action)=[A-Za-z0-9_.:-]{1,64}(;(adminRole|door|requestId|lateWrite|mode|action)=[A-Za-z0-9_.:-]{1,64})*$",
-      "description": "key=value pairs joined by ';'. Keys of data-model section 8 only; values in F-008's value pattern (convergence feedback 1 rule 2).",
+      "pattern": "^(adminRole|door|requestId|lateWrite|mode|action|refusal)=[A-Za-z0-9_.:-]{1,64}(;(adminRole|door|requestId|lateWrite|mode|action|refusal)=[A-Za-z0-9_.:-]{1,64})*$",
+      "description": "key=value pairs joined by ';'. Keys of data-model section 8 only; values in F-008's value pattern (convergence feedback 1 rule 2). refusal names why the rest of a partial export was refused (pr feedback 1 item 9).",
       "x-data-class": "security"
     },
     "page": { "type": "integer", "minimum": 1, "x-data-class": "security" }

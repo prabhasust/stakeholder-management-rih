@@ -5,22 +5,23 @@
 // early warning, not proof (NFR-INT-11).
 import {
   entitySetOfTable, isReadOnlyColumn, recordStoreContract, requiredOnCreate, schemaNameOfEntitySet,
-  scopeKeyOf, scopeOptionOf, scopeRuleOf, sensitivityKeyOf, sensitivityOptionOf,
+  scopeOptionOf, scopeRuleOf, sensitivityOptionOf,
 } from "./columns";
 import { etagOf, findVisibleRow, headerText, type OperationContext } from "./operation-context";
+import { owningTeamOf } from "./owning-team";
 import { loadMergedOpenApiContract, type OpenApiContract } from "../../connectors/shared/openapi-contract";
 import { badRequestReply, forbiddenReply, preconditionFailedReply, type Reply } from "./reply";
 import { accessOf, ARCHIVED_STATE, type ColumnValues, type StoredRow } from "./store";
 
 const ACTIVE_STATE = 0;
 const SENSITIVITY_ORDER = ["general", "sensitive", "restricted"];
-const SCOPE_ORDER = ["network", "retail-facing", "network-and-retail-facing", "hub-wide"];
 const BIND_SUFFIX = "@odata.bind";
 const ADDRESS = /^\/([a-z_]+)\(([0-9a-f-]{36})\)$/;
 const SETTING_INTERNAL_ONLY_TYPES = "interaction.internalOnlyTypes";
 
 // Where a child names its parent: the lookup column, or for an AI suggestion the text `<table>:<id>`.
-const PARENT_COLUMN: Record<string, string> = {
+// Also read by the scope-change action (RS-14), which re-sets a record's children.
+export const PARENT_COLUMN: Record<string, string> = {
   srih_positionversions: "srih_position@odata.bind",
   srih_briefingsources: "srih_briefingpack@odata.bind",
   srih_migrationrows: "srih_migrationbatch@odata.bind",
@@ -116,14 +117,15 @@ const optionsOf = (scope: string, sensitivity: string): ColumnValues => ({
 });
 
 // What a link between two records spans: the shared scope, or both scopes when they differ (decision Q8).
-function sharedScope(first: string, second: string): string {
+// Exported with stricterOf for the scope-change action, which re-sets each link by this rule (RS-03 within RS-14).
+export function sharedScope(first: string, second: string): string {
   if (first === second) return first;
   if (first === "hub-wide") return second;
   if (second === "hub-wide") return first;
   return "network-and-retail-facing";
 }
 
-function stricterOf(first: string, second: string): string {
+export function stricterOf(first: string, second: string): string {
   return SENSITIVITY_ORDER.indexOf(first) >= SENSITIVITY_ORDER.indexOf(second) ? first : second;
 }
 
@@ -231,15 +233,6 @@ function checkCanConfirm(context: OperationContext, id: string, interactionType:
   const hasInternal = personTypes.includes("internal");
   const hasExternal = personTypes.includes("external") || internalOnlyTypes(context).includes(String(interactionType).toLowerCase());
   return hasInternal && hasExternal ? undefined : ruleRefusal("RS-05", "srih_status", "Confirming needs an internal person link and, unless internal only, an external person link.");
-}
-
-// ----- the owning team -----
-
-// The store sets the owning team from scope and sensitivity; the hub never sends it (FR-021).
-function owningTeamOf(body: ColumnValues): string {
-  const scope = SCOPE_ORDER.indexOf(scopeKeyOf(body.srih_scope) ?? "");
-  const sensitivity = SENSITIVITY_ORDER.indexOf(sensitivityKeyOf(body.srih_sensitivity) ?? "");
-  return `00000000-0000-4000-9000-0000000000${scope}${sensitivity}`;
 }
 
 // ----- the entry points -----

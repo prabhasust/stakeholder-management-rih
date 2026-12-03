@@ -38,8 +38,13 @@ class InMemoryRecordStore {
   private writes = 0;
   /** When set, the setting table cannot be read (the settings are then unusable). */
   settingsUnavailable = false;
-  /** When set, an update fails as the store being unavailable, after the decision allowed it. */
+  /** When set, an update or a create fails as the store being unavailable, after the decision allowed it. */
   writesFail = false;
+  /**
+   * When set, search finds every record whose subject holds the keyword, as the store does (T118). Off by default so
+   * the suites written before search was logged keep the empty search they were written against.
+   */
+  searchFindsSubjects = false;
 
   put(table: TableName, fields: RecordFields): string {
     const id = randomUUID();
@@ -72,6 +77,7 @@ class InMemoryRecordStore {
       capabilities: () => ok({ operation: "capabilities", value: [] }),
       createRecord: async (_context: CallContext, table, fields) => {
         this.writes += 1;
+        if (this.writesFail) return createFailureResult({ operation: "createRecord", category: "unavailable", durationMilliseconds: 0, retryCount: 0 });
         return ok({ operation: "createRecord", value: { id: this.put(table, fields), version: "1" } });
       },
       readRecord: async (_context, table, id) => {
@@ -102,7 +108,13 @@ class InMemoryRecordStore {
         return this.records.has(id) ? ok({ operation: "archiveRecord", value: { version: String(Number(version) + 1) } }) : missing("archiveRecord");
       },
       associate: async () => ok({ operation: "associate", value: {} }),
-      searchRecords: async () => ok({ operation: "searchRecords", value: { hits: [], count: 0 } }),
+      searchRecords: async (_context, keyword) => {
+        if (!this.searchFindsSubjects) return ok({ operation: "searchRecords", value: { hits: [], count: 0 } });
+        const hits = [...this.records.entries()]
+          .filter(([, record]) => String(record.fields.subject ?? "").includes(keyword))
+          .map(([id, record]) => ({ table: record.table, id, display: String(record.fields.subject) }));
+        return ok({ operation: "searchRecords", value: { hits, count: hits.length } });
+      },
       listChangesSince: async () => ok({ operation: "listChangesSince", value: { changed: [], nextChangeToken: FIRST_CHANGE_POINT } }),
       readChangeHistory: async () => ok({ operation: "readChangeHistory", value: [] }),
     };
@@ -117,6 +129,9 @@ export interface CapturedEntry {
   outcome: string;
   receipt?: string;
   recordTable?: string;
+  recordIds?: string;
+  recordCount?: number;
+  requestId?: string;
   detail?: string;
   writer: "service";
 }
