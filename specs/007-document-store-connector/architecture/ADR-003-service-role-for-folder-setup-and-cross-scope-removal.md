@@ -1,0 +1,13 @@
+# ADR-003 — The service identity uses `Sites.Selected` on the hub's one site, for folder set-up and the removal of an old item after a move across scopes only
+
+- **Status:** proposed. An application permission needs this ADR, the security lead's approval and the client's approval (graph-permission-register rules; MS-06, MS-08). Open item OI-02; decision DEC-F007-04.
+- **Requirements driving it:** FR-001, FR-006, FR-008; NFR-SEC-A11; SIM §3.2 "Connectors that act as the service"; **Decision** D3 (product owner, spec feedback 1).
+- **Context:** folder set-up runs with no user present, and a move across scopes must remove the old item as the service, not as a user delete (D3). **Observed**: the register lists `Sites.Selected` (application) as `proposed` for folder set-up; it holds no application file permission, and F-008 chose none for CON-12.
+- **Options considered:**
+  - **A. `Sites.Selected` with the `write` role granted on the hub's one site only** (and `manage` only if creating a library needs it [Confirm]). Pros: no reach beyond the hub's site (MS-08); one service permission for both uses. Cons: `write` on the site lets the service delete any item in it, so the connector must limit what it deletes.
+  - **B. `Sites.ReadWrite.All` (application).** Cons: every site in the tenant; refused by MS-08.
+  - **C. A user delete by the person who asked.** Cons: D3 forbids it; the person may not be allowed to delete, and a user delete is what FR-002 forbids callers.
+- **Decision:** A. Limits in code, each with a test: the service identity is used by `setUpScopeFolders` and by one internal step of `moveDocument`; it never reads or writes file content; `deleteItem` is sent only for the `from` item of a cross-scope move, after `apply_label` succeeded for its staged copy, and only when two names carry the same `hubDocumentId` prefix: the copy's, and the `from` item's own name, which the connector reads as the user just before the delete (the delete guard; plan feedback 1 item 3; T-MOV-07, T-MOV-11, T-ID-03). The documents mock copies the rule (DS-06).
+- **Consequences:** until the register entry is `approved`, folder set-up and the cross-scope removal run in simulated mode only; the connector refuses them in sandbox mode with `forbidden` and a message naming OI-02 (T-SET-05). The removal sends the item to the site recycle bin [Confirm]; the hub never empties the recycle bin; retention and disposal stay with CON-12 (F-008, NFR-DAT-03).
+- **Reversal:** remove the grant on the site; the connector then refuses both uses.
+- **Sources:** `graph-permission-register.yaml` 2.7.0 (`d3ee08d550c9`); M365 guardrails 2.7.0 (`8e4df2fc3e55`); SIM v1.5 (`8c40d051c99b`).

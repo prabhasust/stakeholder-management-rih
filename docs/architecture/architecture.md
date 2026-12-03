@@ -12,6 +12,8 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **Proposal (F-005, plan-gate review):** F-005 adds the hub's first real integration: the canonical record model (`packages/canonical-model/`), the record store connector CON-08 to Dataverse (SYS-006) acting as the signed-in user, the records mock that copies the Dataverse Web API, a backend-for-frontend records gateway, and the records seed. It creates no cloud resource and provisions no Dataverse environment; where the real Dataverse solution is built is decision DEC-F005-02 in `specs/005-record-store-connector-and/plan.md`.
 
+**Proposal (F-007, plan-gate review):** F-007 adds the document store connector CON-05 to SharePoint Online (SYS-004), acting as the signed-in user (the service only for folder set-up and the removal of an old item in a move across scopes), the documents mock that copies the Graph drive API, a backend-for-frontend documents gateway, and the documents seed. Labels are applied and read through CON-12 (F-008). It creates no cloud resource and sets nothing to live. See "F-007 document store boundary" below.
+
 ## 2. Repository layout
 
 **Proposal:** The repository uses the following work areas:
@@ -51,6 +53,10 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `packages/canonical-model` | Repository and the processes that import it | F-005 shared record model |
 | `mocks/record-store` | Loopback HTTPS on workstation or CI runner | F-005 test-only records mock; synthetic data; never deployed |
 | SYS-006 Dataverse | Australia geography | Sandbox only, run by a person; never live in this build |
+| `connectors/document-store` (CON-05) | In the backend-for-frontend process: workstation or CI now; UST Azure Australian region when hosted (F-011) | F-007 proposal; calls SYS-004 (Australia) or the documents mock; calls CON-12 in-process |
+| `services/bff/src/documents` | As `services/bff` | F-007 proposal: documents gateway; no HTTP route yet (F-024) |
+| `mocks/document-store` | Loopback HTTPS on workstation or CI runner, port 3444 | F-007 proposal; test-only documents mock; synthetic data; never deployed |
+| SYS-004 SharePoint Online | Australia (catalogue, NFR-ARC-02) | Sandbox only, run by a person; never live in this build |
 | `mocks/scenario-engine` (incl. government side, test-only target) | Loopback on developer workstation or CI runner, port 3001 | F-043 proposal; test-only, never shipped |
 | `mocks/ring-fence-probe` | Inside the scenario engine process | F-043 proposal; test-only, read-only |
 | `mocks/direct-call-proxy` | Loopback on developer workstation or CI runner, port 3002 | F-043 proposal; test-only, never shipped |
@@ -71,7 +77,7 @@ GitHub-hosted runners execute build, lint, type-check and test for branch pushes
 
 ## 5. Data and integration boundary
 
-F-001 has no business record, external system, `SYS-*` entry or `CON-*` entry. F-002 adds no specific backend, `SYS-*` entry or `CON-*` entry. F-005 adds the first: SYS-006 through CON-08 (see "F-005 record store boundary"). No connector is live.
+F-001 has no business record, external system, `SYS-*` entry or `CON-*` entry. F-002 adds no specific backend, `SYS-*` entry or `CON-*` entry. F-005 adds the first: SYS-006 through CON-08 (see "F-005 record store boundary"). F-007 proposes SYS-004 through CON-05, calling SYS-010 through CON-12 for labels (see "F-007 document store boundary"). No connector is live.
 
 **F-002 containers**
 
@@ -380,6 +386,172 @@ Note: who may change a scope or level, and the cascade to children and links, is
 ```
 
 **Decisions that change this view, with their state**: DEC-F005-01 (scope of reference rows) decided; DEC-F005-02 decided (a new backlog feature builds the real solution and rules before the first sandbox run); DEC-F005-06 decided (RS-13); DEC-F005-05 (rate limit) open, before G4; DEC-F005-15 (vendor details to confirm) decided, a person confirms before G4. Full list: `specs/005-record-store-connector-and/plan.md`.
+
+## F-007 document store boundary
+
+**Status:** Proposal for plan-gate review (G3). **Source:** `specs/007-document-store-connector/` (spec approved at G2 and changed to apply its note; plan, data model, contracts, ADR-001 to ADR-004).
+
+**F-007 containers (simulated mode)**
+
+```text
++-------------+ request id  +---------------------------+ parent {table,id}  +---------------------------+
+| Web app     | ----------> | BFF documents gateway     | -----------------> | BFF records gateway       |
+| (no screen  |             | services/bff/src/documents|   (as the user)    | -> CON-08 -> records mock |
+|  in F-007;  |             +-------------+-------------+ <- scope, level -- +---------------------------+
+|  F-024)     |                           | port call, user token, parent values (server-side only)
++-------------+                           v
+                             +---------------------------+  applyLabels / readLabels  +---------------------------+
+                             | CON-05 document store     | -------------------------> | CON-12 audit and labels   |
+                             | connectors/document-store |   (as the user)            | (F-008) -> labels mock    |
+                             +------+-------------+------+                            +---------------------------+
+                                    |             | HTTPS >= TLS 1.2; user token (service token for
+                 uses F-002 <-------+             | set-up and the cross-scope removal only)
+                 connectors/shared                v
++----------------------+  seed sys-004 (pack 2.3.0)  +-------------------------------+   +--------------------------+
+| Pack generator       | --------------------------> | Documents mock                |   | SYS-004 SharePoint Online|
+| data/synthetic       |  (sys-010: same drive and   | mocks/document-store          |   | sandbox, by a person     |
++----------+-----------+   item ids, F-008 mock)     | 127.0.0.1:3444, F-002 run mgr |   | (Australia)              |
+           | answer key (tests only)                 +-------------------------------+   +--------------------------+
+           v                                         contract: document-store-graph.openapi.yaml, read by connector AND mock
++----------------------+
+| Test suites, probe   |
++----------------------+
+```
+
+**Trust boundaries**
+
+1. Documents gateway ↔ CON-05 ↔ CON-12 port: in-process. The user's token crosses them and is never logged. The parent's scope and sensitivity come from CON-08 on the server, never from the browser.
+2. CON-05 ↔ SharePoint or the documents mock: network, HTTPS with TLS 1.2 or higher. The user's delegated token for every user operation; the service token (`Sites.Selected`, proposed) only for folder set-up and the removal of an old item inside a cross-scope move. The data-class filter runs before sending. The pre-authenticated download address is followed once and never leaves the connector.
+3. F-002 mock-control: unchanged loopback test boundary; the documents mock shares its run manager and tokens.
+4. Answer key: tests only.
+
+**Data flows**
+
+1. The gateway takes `{table, recordId}` for the parent, reads the parent through the records gateway as the user, and calls CON-05 with the parent's scope and sensitivity, the user's token and the request id.
+2. CON-05 checks the user can open the target folder (and the old folder for a move), then that the folder's scope and level equal the parent's; then it calls SharePoint as the user, with the request id as `client-request-id`.
+3. After a store or move, CON-05 calls CON-12 `applyLabels` with the label the mapping gives; on reads it calls `readLabels` and reports a mismatch.
+4. Nothing is cached, queued or copied by the connector. The hub's Document record (with `driveId` and `driveItemId`) is saved by the storing feature through CON-08 (F-018, F-024).
+
+**Sequence 1: store a file, with failure paths**
+
+```text
+Gateway -> CON-08 (records gateway): readRecord(parent) as U          => scope N, sensitivity S
+Gateway -> CON-05: storeDocument(hubDocumentId H, parent{N,S}, target{N,S}, file) as U, request id R
+CON-05 -> SharePoint: GET /drives/dN/items/fS (target folder) as U
+SharePoint --> CON-05: 200
+CON-05 -> CON-05: parent == target? one parent? size <= 4 MiB? filter data classes
+CON-05 -> SharePoint: PUT /drives/dN/items/fS:/H--name:/content?conflictBehavior=fail (client-request-id R)
+SharePoint --> CON-05: 201 item I
+CON-05 -> CON-12: applyLabels({dN, I}, label(S)) as U
+CON-12 --> CON-05: ok
+CON-05 --> Gateway: stored, pointer {dN, I, ...}
+
+Failure: U may not open the folder (or it does not exist)
+SharePoint --> CON-05: 404 ;  CON-05 --> Gateway: forbidden; nothing sent; no bad-data detail
+Failure: target differs from parent
+CON-05 --> Gateway: bad_data, fieldName target.sensitivity; nothing stored
+Failure: repeat after an unknown outcome
+SharePoint --> CON-05: 409 nameAlreadyExists ; CON-05 -> SharePoint: GET .../fS:/H--name ; same size and hash => stored (once)
+Failure: label call fails
+CON-12 --> CON-05: unavailable ; CON-05 --> Gateway: stored_label_not_applied (labelFailure unavailable)
+Failure: throttled / slow / down
+SharePoint --> CON-05: 429 Retry-After s -> wait >= s, retry within 30 s budget, else throttled
+No reply in 8 s -> timeout (write not retried inside the call; a repeat leaves one file)
+503 repeated -> unavailable; after 5 such calls the breaker opens for 30 s; nothing queued or kept
+```
+
+**Sequence 2: read, download and a hidden file**
+
+```text
+Gateway -> CON-05: readDocumentDetails({dN, I}) as U
+CON-05 -> SharePoint: GET /drives/dN/items/I
+SharePoint --> CON-05: 200 (parent path not inside _srih-move)
+CON-05 -> CON-12: readLabels({dN, I}) as U   => label L
+CON-05 --> Gateway: pointer, labelCheck matches | does_not_match
+Download: GET .../I/content -> 302 Location (pre-authenticated) -> CON-05 follows once -> bytes to Gateway; Location never returned or logged
+
+Failure: hidden or missing item, or an item inside _srih-move
+SharePoint --> CON-05: 404 (same body)  /  item path inside _srih-move
+CON-05 --> Gateway: not_found; nothing of the file
+Failure: readLabels fails -> pointer with labelCheck unknown and the failure category
+```
+
+**Sequence 3: move within one library (change of level), with failure paths**
+
+```text
+Gateway -> CON-05: moveDocument(H, from {dN, I}, parentNow{N, restricted}, target{N, restricted}) as U
+CON-05 -> SharePoint: GET old folder, GET target folder as U (both must open; else forbidden)
+CON-05 -> SharePoint: PATCH /drives/dN/items/I {parentReference: fRestricted}
+SharePoint --> CON-05: 200 (same item id I)
+CON-05 -> CON-12: applyLabels({dN, I}, label(restricted)) as U
+CON-05 --> Gateway: moved {dN, I}  (within 840 s of the request)
+
+Failure: label call fails -> moved_label_not_applied; the next read reports does_not_match
+Failure: move budget passes (e.g. 16 simulated minutes) -> timeout, never "moved"
+Failure: target differs from parentNow -> bad_data naming the field; file not moved
+```
+
+**Sequence 4: move across scopes (copy, label, remove, promote), with failure at each step**
+
+```text
+Gateway -> CON-05: moveDocument(H, from {dN, I}, parentNow{R, S}, target{R, S}) as U
+CON-05 -> SharePoint: GET old folder (dN/fS), GET target folder (dR/fS) as U  (both must open)
+CON-05 -> SharePoint: GET dR/fS/_srih-move:/H--name  (already copied?)  -> 404
+CON-05 -> SharePoint: POST /drives/dN/items/I/copy {parentReference: dR/_srih-move, name H--name} as U
+SharePoint --> CON-05: 202 Location monitor ; poll every 2 s -> completed, resourceId J
+CON-05 -> CON-12: applyLabels({dR, J}, label(S)) as U
+CON-05 -> SharePoint: GET /drives/dN/items/I as U   (delete guard: its own name must start with H--; else bad_data field "from", no DELETE)
+CON-05 -> SharePoint: DELETE /drives/dN/items/I as SERVICE (Sites.Selected)
+SharePoint --> CON-05: 204   (journal: remove_old_item done; from here until promote the file is HELD, unreachable, hub status "moving")
+CON-05 -> SharePoint: PATCH /drives/dR/items/J {parentReference: fS} as U   (promote; same id J)
+CON-05 --> Gateway: moved {dR, J}; the storing feature updates the one Document record through CON-08
+
+Never reachable in two places at any step (ring-fencing first). Any failed step is repeated inside the call: 500 ms, doubling, at most 30,000 ms, until 840,000 ms from the request.
+Failure at copy / apply_label / remove_old_item, after the limit:
+CON-05 --> Gateway: unavailable|timeout|<CON-12 category>, IncompleteMove{H, from, target, failedStep, holdState: old_item_reachable, journal}
+State: old item {dN, I} is the one reachable place; staged copy J (if any) is reachable by no hub route
+Failure at promote, after the limit:
+CON-05 --> Gateway: unavailable|timeout, IncompleteMove{failedStep: promote, holdState: held_unreachable, journal}
+State: the copy is HELD in the target folder's _srih-move; no route returns it; the hub shows the record as "moving"
+Gateway -> F-008 events: one flow.failed event (nine fields; no file name or content);  Gateway -> F-006: one alert, IncompleteMove held
+Repeat (F-006's cascade, with the journal): old item 404 + journal step remove_old_item + staged copy present -> "removed by an earlier try" -> promote -> moved
+Repeat with a 404 and no journal entry -> bad_data field "from"; nothing deleted, nothing promoted
+```
+
+**Sequence 5: audience preview**
+
+```text
+Gateway -> CON-05: previewAudience(folder {R, S}) as U
+CON-05 -> SharePoint: GET /drives/dR/items/fS/permissions as U
+SharePoint --> CON-05: 200 [group-retail-facing-sensitive (write), ...]
+CON-05 --> Gateway: groups only (user permissions dropped)
+Failure: U may not open the folder (or it is missing) -> 404 -> forbidden
+```
+
+**Sequence 6: folder set-up for a scope (service), with drift**
+
+```text
+Operator job -> CON-05: setUpScopeFolders(scope X) as SERVICE (simulated mode only until OI-02 is approved)
+CON-05 -> CON-05: read document-folder-layout.json (version v)
+CON-05 -> SharePoint: GET /sites/site/drives ; POST /sites/site/lists (library for X) if missing
+CON-05 -> SharePoint: per level: GET children; POST folder if missing; POST _srih-move if missing; POST invite(group X-level) on a new folder
+CON-05 -> SharePoint: GET permissions on each existing folder
+CON-05 --> Operator: {layoutVersion v, created [...], unchanged [...], drift [...]}
+Failure: an existing folder held by another group -> drift group_differs; permission NOT changed
+Failure: called with a user identity, or in sandbox while Sites.Selected is unapproved -> forbidden; no call
+```
+
+**Sequence 7: documents mock start**
+
+```text
+Root command -> Mock suite: start mock-control, records mock and documents mock (one run manager)
+Documents mock -> Seed loader: load sys-004.json ; compare packVersion with the current pack
+Documents mock -> Documents mock: certificate from scripts/create-local-certificate.ts ; listen 127.0.0.1:3444 (TLS >= 1.2)
+Mock suite --> Root command: ready (within 5 minutes)
+Failure: seed from another pack version, contract mismatch, missing openssl -> unsuccessful exit; no ready result
+```
+
+**Decisions that change this view, with their state**: ADR-001 to ADR-004 proposed; DEC-F007-01 (F-008 merges first) open before implement; DEC-F007-03 (`Files.ReadWrite.All` delegated for CON-05) and DEC-F007-04 (`Sites.Selected`) for the security lead; DEC-F007-11 ([Confirm] vendor facts) before the first sandbox run. Full list: `specs/007-document-store-connector/plan.md`.
 
 ## F-043 scenario engine and simulation
 

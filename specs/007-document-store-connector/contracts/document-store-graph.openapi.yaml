@@ -1,0 +1,761 @@
+openapi: 3.1.0
+info:
+  title: Document store (Microsoft Graph drive API) - the slice CON-05 uses
+  version: 1.0.0
+  description: |
+    Contract for the part of Microsoft Graph v1.0 (drives and drive items in SharePoint Online)
+    that the document store connector (CON-05) calls and that the documents mock (SYS-004 mock)
+    serves. Both read this one file (FR-012, SIM-CON-03, SIM-MCK-01, API-03).
+
+    Conventions: this is a consumed vendor interface. SIM-M365-01 requires the mock to use the
+    vendor's addresses, field names, paging and error format, so the hub's own API-04, API-06,
+    API-07, API-08 and API-10 conventions do not apply to this file (the F-005 precedent).
+    API-05 (auth, limits, responses, rate limit), API-09 (x-data-class), API-13 and API-14
+    (synthetic examples only) do. Every object schema refuses undeclared properties
+    (`additionalProperties: false`) for the properties the connector reads; the real service
+    sends more, so the connector's validator uses `x-vendor-extra: ignore` on vendor replies and
+    the mock never sends a property that is not declared here.
+
+    Rate limit (API-05): Graph throttles with 429 and Retry-After; SYS-004 has no recorded limit,
+    so the connector's own limiter uses a test-only limit and the headroom measure is F-036's
+    (Q7, confirmed at G2). Every operation below can return 429 and 503.
+
+    Identity: `userDelegated` for every operation the connector makes as the signed-in user;
+    `serviceApplication` only for createLibrary, createFolder, grantFolderPermission (folder
+    set-up) and deleteItem (removal of the old item in a move across scopes). In simulated mode
+    both are run-bound mock tokens; the mock reads the kind from the mock-only header
+    `x-mock-token-kind` (F-008 convention) and refuses the wrong kind with 403. A real call never
+    sends that header.
+
+    [Confirm] (DEC-F007-11, a person, before the first sandbox run): the copy monitor shape, the
+    302 download, `invite` to a group on a folder, permission reads by a non-owner, the
+    `$filter` on folder children, the simple-upload limit, and the recycle-bin behaviour of DELETE.
+    The sandbox parity run corrects the mock if they differ (CF-22).
+  x-copies: "Microsoft Graph v1.0 driveItem, drive, permission, list (document library) [Confirm]"
+  x-connector: CON-05
+  x-system: SYS-004
+servers:
+  - url: "https://127.0.0.1:{port}/v1.0"
+    description: Documents mock, simulated mode (loopback, TLS 1.2 or higher)
+    variables:
+      port:
+        default: "3444"
+  - url: "https://graph.microsoft.com/v1.0"
+    description: Sandbox (UST simulation tenant), set by a person. Live is never configured in this repository.
+security:
+  - userDelegated: []
+tags:
+  - name: read
+  - name: write
+  - name: setup
+paths:
+  /sites/{siteId}/drives:
+    parameters:
+      - $ref: "#/components/parameters/siteId"
+      - $ref: "#/components/parameters/clientRequestId"
+    get:
+      operationId: listDrives
+      tags: [read]
+      summary: List the document libraries (one per scope) of the hub's site
+      responses:
+        "200":
+          description: Drives the caller may see
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [value]
+                properties:
+                  value:
+                    type: array
+                    maxItems: 50
+                    items: { $ref: "#/components/schemas/Drive" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /sites/{siteId}/lists:
+    parameters:
+      - $ref: "#/components/parameters/siteId"
+      - $ref: "#/components/parameters/clientRequestId"
+    post:
+      operationId: createLibrary
+      tags: [setup]
+      summary: Create the document library for a scope (folder set-up only)
+      security:
+        - serviceApplication: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [displayName, list]
+              properties:
+                displayName: { type: string, minLength: 1, maxLength: 100, x-data-class: general }
+                list:
+                  type: object
+                  additionalProperties: false
+                  required: [template]
+                  properties:
+                    template: { type: string, const: documentLibrary, x-data-class: general }
+      responses:
+        "201":
+          description: Library created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/List" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /drives/{driveId}/items/{itemId}:
+    parameters:
+      - $ref: "#/components/parameters/driveId"
+      - $ref: "#/components/parameters/itemId"
+      - $ref: "#/components/parameters/clientRequestId"
+    get:
+      operationId: getItem
+      tags: [read]
+      summary: Read a file's or a folder's details
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DriveItem" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    patch:
+      operationId: moveItem
+      tags: [write]
+      summary: Move an item to another folder in the same drive (keeps the item id)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [parentReference]
+              properties:
+                parentReference:
+                  type: object
+                  additionalProperties: false
+                  required: [id]
+                  properties:
+                    id: { $ref: "#/components/schemas/GraphId" }
+      responses:
+        "200":
+          description: The moved item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DriveItem" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      operationId: deleteItem
+      tags: [write]
+      summary: Remove the old item after its copy in another library is labelled (service only; never offered to a caller)
+      security:
+        - serviceApplication: []
+      responses:
+        "204": { description: "Removed. The service delete is expected to send the item to the site recycle bin; that behaviour is confirmed in sandbox mode (open item OI-F007-RB, DEC-F007-11)." }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /drives/{driveId}/items/{itemId}/children:
+    parameters:
+      - $ref: "#/components/parameters/driveId"
+      - $ref: "#/components/parameters/itemId"
+      - $ref: "#/components/parameters/clientRequestId"
+    get:
+      operationId: listChildren
+      tags: [read]
+      summary: List the files and sub-folders of a folder, paged
+      parameters:
+        - name: $top
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: $skiptoken
+          in: query
+          required: false
+          schema: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: One page of children the caller may see
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [value]
+                properties:
+                  value:
+                    type: array
+                    maxItems: 100
+                    items: { $ref: "#/components/schemas/DriveItem" }
+                  "@odata.nextLink": { type: string, format: uri, maxLength: 2000, x-data-class: general }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      operationId: createFolder
+      tags: [setup]
+      summary: Create a sensitivity folder or its `_srih-move` sub-folder (folder set-up only)
+      security:
+        - serviceApplication: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, folder, "@microsoft.graph.conflictBehavior"]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 120, x-data-class: general }
+                folder: { type: object, additionalProperties: false, properties: {} }
+                "@microsoft.graph.conflictBehavior": { type: string, const: fail, x-data-class: general }
+      responses:
+        "201":
+          description: Folder created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DriveItem" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /drives/{driveId}/items/{parentId}:/{fileName}:/content:
+    parameters:
+      - $ref: "#/components/parameters/driveId"
+      - name: parentId
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/GraphId" }
+      - name: fileName
+        in: path
+        required: true
+        description: "`{hubDocumentId}--{safeFileName}`; 1 to 160 characters"
+        schema: { type: string, minLength: 1, maxLength: 160, pattern: "^[^/\\\\:*?\"<>|]+$" }
+      - $ref: "#/components/parameters/clientRequestId"
+    put:
+      operationId: uploadSmallFile
+      tags: [write]
+      summary: Store a file of at most 4 MiB in a folder, failing if the name exists
+      parameters:
+        - name: "@microsoft.graph.conflictBehavior"
+          in: query
+          required: true
+          schema: { type: string, const: fail }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+              maxLength: 4194304
+              x-data-class: by-folder-level
+      responses:
+        "201":
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DriveItem" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /drives/{driveId}/items/{parentId}:/{fileName}:
+    parameters:
+      - $ref: "#/components/parameters/driveId"
+      - name: parentId
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/GraphId" }
+      - name: fileName
+        in: path
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 160, pattern: "^[^/\\\\:*?\"<>|]+$" }
+      - $ref: "#/components/parameters/clientRequestId"
+    get:
+      operationId: getItemByPath
+      tags: [read]
+      summary: Find a file by name in a folder (exactly-once checks after 409, and staged copies)
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DriveItem" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /drives/{driveId}/items/{itemId}/content:
+    parameters:
+      - $ref: "#/components/parameters/driveId"
+      - $ref: "#/components/parameters/itemId"
+      - $ref: "#/components/parameters/clientRequestId"
+    get:
+      operationId: getItemContent
+      tags: [read]
+      summary: Download a file (302 to a short-lived pre-authenticated address)
+      responses:
+        "302":
+          description: Redirect; the connector follows it once and never returns, logs or keeps the address
+          headers:
+            Location:
+              required: true
+              schema: { type: string, format: uri, maxLength: 2000 }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /drives/{driveId}/items/{itemId}/copy:
+    parameters:
+      - $ref: "#/components/parameters/driveId"
+      - $ref: "#/components/parameters/itemId"
+      - $ref: "#/components/parameters/clientRequestId"
+    post:
+      operationId: copyItem
+      tags: [write]
+      summary: Copy a file into another drive's `_srih-move` sub-folder (move across scopes, step 1)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [parentReference, name]
+              properties:
+                parentReference:
+                  type: object
+                  additionalProperties: false
+                  required: [driveId, id]
+                  properties:
+                    driveId: { $ref: "#/components/schemas/GraphId" }
+                    id: { $ref: "#/components/schemas/GraphId" }
+                name: { type: string, minLength: 1, maxLength: 160, x-data-class: general }
+      responses:
+        "202":
+          description: Accepted; poll the monitor address
+          headers:
+            Location:
+              required: true
+              schema: { type: string, format: uri, maxLength: 2000 }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /download/{downloadId}:
+    parameters:
+      - name: downloadId
+        in: path
+        required: true
+        schema: { type: string, minLength: 16, maxLength: 128, pattern: "^[A-Za-z0-9_-]+$" }
+    get:
+      operationId: getPreAuthenticatedContent
+      tags: [read]
+      summary: The 302 target of getItemContent (mock address; the real one is a short-lived pre-authenticated SharePoint address [Confirm])
+      description: |
+        Needs no token by design (the address itself is the key), so 401 and 403 do not apply. The mock issues a
+        one-time id, valid for 60 seconds and one use, bound to the run; a reused or expired id gets 404.
+      security: []
+      responses:
+        "200":
+          description: The file's bytes, unchanged (DS-08)
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary, maxLength: 4194304, x-data-class: by-folder-level }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /monitor/{monitorId}:
+    parameters:
+      - name: monitorId
+        in: path
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 128, pattern: "^[A-Za-z0-9_-]+$" }
+    get:
+      operationId: getCopyStatus
+      tags: [read]
+      summary: Status of a copy (mock address; the real address is the Location header, needing no token [Confirm])
+      description: |
+        Needs no token by design, so 401 and 403 do not apply. The mock's monitor id is random, bound to the run,
+        and returns only status and the new item id, never content; an unknown id gets 404.
+      security: []
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: { type: string, enum: [notStarted, inProgress, completed, failed], x-data-class: general }
+                  resourceId: { $ref: "#/components/schemas/GraphId" }
+                  percentageComplete: { type: number, minimum: 0, maximum: 100, x-data-class: general }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /drives/{driveId}/items/{itemId}/permissions:
+    parameters:
+      - $ref: "#/components/parameters/driveId"
+      - $ref: "#/components/parameters/itemId"
+      - $ref: "#/components/parameters/clientRequestId"
+    get:
+      operationId: listPermissions
+      tags: [read]
+      summary: Read who can see a folder (audience preview as the user; drift read as the service)
+      security:
+        - userDelegated: []
+        - serviceApplication: []
+      responses:
+        "200":
+          description: Permissions on the item
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [value]
+                properties:
+                  value:
+                    type: array
+                    maxItems: 50
+                    items: { $ref: "#/components/schemas/Permission" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /drives/{driveId}/items/{itemId}/invite:
+    parameters:
+      - $ref: "#/components/parameters/driveId"
+      - $ref: "#/components/parameters/itemId"
+      - $ref: "#/components/parameters/clientRequestId"
+    post:
+      operationId: grantFolderPermission
+      tags: [setup]
+      summary: Give the group of a scope and level its permission on a folder (folder set-up only; never on a file, DS-02)
+      security:
+        - serviceApplication: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recipients, roles, requireSignIn, sendInvitation]
+              properties:
+                recipients:
+                  type: array
+                  minItems: 1
+                  maxItems: 1
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [objectId]
+                    properties:
+                      objectId: { type: string, minLength: 1, maxLength: 128, x-data-class: general }
+                roles:
+                  type: array
+                  minItems: 1
+                  maxItems: 1
+                  items: { type: string, enum: [read, write], x-data-class: general }
+                requireSignIn: { type: boolean, const: true, x-data-class: general }
+                sendInvitation: { type: boolean, const: false, x-data-class: general }
+      responses:
+        "200":
+          description: Permission granted
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [value]
+                properties:
+                  value:
+                    type: array
+                    maxItems: 1
+                    items: { $ref: "#/components/schemas/Permission" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /drives/{driveId}/root/delta:
+    parameters:
+      - $ref: "#/components/parameters/driveId"
+      - $ref: "#/components/parameters/clientRequestId"
+    get:
+      operationId: getDelta
+      tags: [read]
+      summary: Changes in a drive (mock "report changes", FR-020); the connector does not call it in F-007
+      parameters:
+        - name: token
+          in: query
+          required: false
+          schema: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: Changed items the caller may see
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [value]
+                properties:
+                  value:
+                    type: array
+                    maxItems: 200
+                    items: { $ref: "#/components/schemas/DriveItem" }
+                  "@odata.nextLink": { type: string, format: uri, maxLength: 2000, x-data-class: general }
+                  "@odata.deltaLink": { type: string, format: uri, maxLength: 2000, x-data-class: general }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+components:
+  securitySchemes:
+    userDelegated:
+      type: http
+      scheme: bearer
+      description: The signed-in user's delegated token (proposed scope Files.ReadWrite.All, OI-01 / DEC-F007-03); a run-bound mock token in simulated mode
+    serviceApplication:
+      type: http
+      scheme: bearer
+      description: The hub service identity with Sites.Selected (write role on the hub site only; OI-02 / ADR-003); a run-bound mock token in simulated mode
+  parameters:
+    siteId:
+      name: siteId
+      in: path
+      required: true
+      schema: { type: string, minLength: 1, maxLength: 200, pattern: "^[A-Za-z0-9,._-]+$" }
+    driveId:
+      name: driveId
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/GraphId" }
+    itemId:
+      name: itemId
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/GraphId" }
+    clientRequestId:
+      name: client-request-id
+      in: header
+      required: true
+      description: The web app's request identifier (FR-017); the mock records it in its request log
+      schema: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9-]+$" }
+  schemas:
+    GraphId:
+      type: string
+      minLength: 1
+      maxLength: 128
+      pattern: "^[A-Za-z0-9!_-]+$"
+      x-data-class: general
+    Drive:
+      type: object
+      additionalProperties: false
+      required: [id, name, driveType]
+      properties:
+        id: { $ref: "#/components/schemas/GraphId" }
+        name: { type: string, maxLength: 100, x-data-class: general }
+        driveType: { type: string, const: documentLibrary, x-data-class: general }
+        webUrl: { type: string, format: uri, maxLength: 2000, x-data-class: general }
+    List:
+      type: object
+      additionalProperties: false
+      required: [id, displayName]
+      properties:
+        id: { $ref: "#/components/schemas/GraphId" }
+        displayName: { type: string, maxLength: 100, x-data-class: general }
+        drive:
+          type: object
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/GraphId" }
+    DriveItem:
+      type: object
+      additionalProperties: false
+      required: [id, name, parentReference]
+      properties:
+        id: { $ref: "#/components/schemas/GraphId" }
+        name: { type: string, minLength: 1, maxLength: 160, x-data-class: general }
+        webUrl: { type: string, format: uri, maxLength: 2000, x-data-class: general }
+        size: { type: integer, minimum: 0, maximum: 4194304, x-data-class: general }
+        createdDateTime: { type: string, format: date-time, x-data-class: general }
+        lastModifiedDateTime: { type: string, format: date-time, x-data-class: general }
+        fileSystemInfo:
+          type: object
+          additionalProperties: false
+          properties:
+            createdDateTime: { type: string, format: date-time, x-data-class: general }
+        parentReference:
+          type: object
+          additionalProperties: false
+          required: [driveId]
+          properties:
+            driveId: { $ref: "#/components/schemas/GraphId" }
+            id: { $ref: "#/components/schemas/GraphId" }
+            path: { type: string, maxLength: 1000, x-data-class: general }
+        file:
+          type: object
+          additionalProperties: false
+          properties:
+            mimeType: { type: string, maxLength: 100, x-data-class: general }
+            hashes:
+              type: object
+              additionalProperties: false
+              properties:
+                quickXorHash: { type: string, maxLength: 100, x-data-class: general }
+        folder:
+          type: object
+          additionalProperties: false
+          properties:
+            childCount: { type: integer, minimum: 0, x-data-class: general }
+        deleted:
+          type: object
+          additionalProperties: false
+          properties:
+            state: { type: string, maxLength: 20, x-data-class: general }
+    Permission:
+      type: object
+      additionalProperties: false
+      required: [id, roles]
+      properties:
+        id: { type: string, maxLength: 128, x-data-class: general }
+        roles:
+          type: array
+          maxItems: 3
+          items: { type: string, enum: [read, write, owner], x-data-class: general }
+        inheritedFrom:
+          type: object
+          additionalProperties: false
+          properties:
+            id: { $ref: "#/components/schemas/GraphId" }
+        grantedToV2:
+          type: object
+          additionalProperties: false
+          properties:
+            group:
+              type: object
+              additionalProperties: false
+              required: [id]
+              properties:
+                id: { type: string, maxLength: 128, x-data-class: general }
+                displayName: { type: string, maxLength: 200, x-data-class: general }
+            user:
+              type: object
+              additionalProperties: false
+              description: Present on a user permission; the connector never returns it (FR-036)
+              properties:
+                id: { type: string, maxLength: 128, x-data-class: general-personal }
+    GraphError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [invalidRequest, unauthenticated, accessDenied, itemNotFound, nameAlreadyExists, activityLimitReached, serviceNotAvailable, generalException]
+              x-data-class: general
+            message: { type: string, maxLength: 500, x-data-class: general }
+            innerError:
+              type: object
+              additionalProperties: false
+              properties:
+                request-id: { type: string, maxLength: 64, x-data-class: general }
+                client-request-id: { type: string, maxLength: 64, x-data-class: general }
+                date: { type: string, format: date-time, x-data-class: general }
+  responses:
+    BadRequest:
+      description: Malformed request (invalidRequest)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    Unauthorised:
+      description: No token, or a token the service does not accept (a real token at the mock)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    Forbidden:
+      description: accessDenied (including a user token on a service-only operation, and the wrong mock token kind)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    NotFound:
+      description: itemNotFound; the same body for a missing item and one the caller may not see (DS-09)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    Conflict:
+      description: nameAlreadyExists
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    Throttled:
+      description: activityLimitReached
+      headers:
+        Retry-After:
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 3600 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    Unavailable:
+      description: serviceNotAvailable
+      headers:
+        Retry-After:
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 3600 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }

@@ -1,0 +1,12 @@
+gate: G2
+feature: 007-document-store-connector
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/007-document-store-connector/spec.md
+    sha256: "2ec56454077b16f5b0820a248435446b4668a5e9c415248979f77448b7867c8c"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."
