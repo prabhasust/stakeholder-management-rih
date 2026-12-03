@@ -4,9 +4,9 @@ decision: approved
 approver: "Prabha Periasamy"
 approver_github: "prabhasust"
 role: tech-lead
-date: "2026-12-01"
+date: "2026-12-03"
 conditions: []
 artifacts:
   - path: specs/008-audit-labels-security-monitoring/tasks.md
-    sha256: "de7d294746b015536f0a523fa9dcd0a04e673a1584c5d60a184be4d07a262c79"
-notes: "Approved, including plan.md with OD-2 and OD-3 moved to conditions before T086. FS-ACC-03 is carried by F-005 (the record store gives every record its scope); it is not claimed by this feature. Accepted stops: T086 to T096 wait for the CON-12 register entries and the confirmed Graph facts; the Dataverse adapter tasks wait for F-005 to be merged and this branch to take the base branch. If a stop is reached, finish every task that does not depend on it, then stop and say so. Notes for implement, to record in implementation-notes.md: the T123 check is that no reason= pair remains in the event details at data-model.md line 118 and architecture.md lines 276 and 362, while line 116 names the key in prose and stays."
+    sha256: "bae535b17c58496b87fbc92c44638de64826affeeba7dff250b95f44efc43d8d"
+notes: "Updated during implementation; re-approved at the code gate."

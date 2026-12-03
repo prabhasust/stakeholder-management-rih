@@ -4,9 +4,9 @@ decision: approved
 approver: "Prabha Periasamy"
 approver_github: "prabhasust"
 role: product-owner
-date: "2026-12-01"
+date: "2026-12-03"
 conditions: []
 artifacts:
   - path: specs/008-audit-labels-security-monitoring/spec.md
-    sha256: "a94371522242808f84447d350745e3eb91255f593dfdbcc2ff4349431341f612"
-notes: "Spec refined by the checklist step; re-approved at the plan gate."
+    sha256: "99176c4147c3dbe214906de3757d474dba58a28caeda84e5006b8e956f928e25"
+notes: "Updated during implementation; re-approved at the code gate."
