@@ -1,10 +1,19 @@
 // Helpers shared by the end-to-end specs.
 import { expect, type Page } from "@playwright/test";
+import { noHubGroupUser as seededNoHubGroupUser, singleRoleUser } from "../helpers/shell-users";
 
 export const signInButtonName = "Sign in with your organisation account";
-export const hubUser = "test.user01@evo-sim.example";
-export const secondHubUser = "test.user05@evo-sim.example";
-export const noHubGroupUser = "test.user02@evo-sim.example";
+// T042: seeded accounts from the reviewed seed, picked by role (tests/helpers/shell-users.ts), not typed in.
+const engager = singleRoleUser("engager");
+const secondEngager = singleRoleUser("engager", 1);
+/** A seeded account that holds only the Engager role. */
+export const hubUser = engager.userPrincipalName;
+export const hubUserName = engager.displayName;
+/** Another seeded Engager, for the sign-out test (user A, then user B). */
+export const secondHubUser = secondEngager.userPrincipalName;
+export const secondHubUserName = secondEngager.displayName;
+/** A seeded account in no hub group: F-004's not-allowed message. */
+export const noHubGroupUser = seededNoHubGroupUser().userPrincipalName;
 export const identityOrigin = "https://127.0.0.1:3101";
 export const webOrigin = "https://127.0.0.1:5173";
 
@@ -34,6 +43,28 @@ export async function acceptPrivacyNoticeIfShown(page: Page): Promise<void> {
   const accept = page.locator("dialog[open] [data-testid='privacy-notice-accept']");
   await expect(accept.or(page.getByTestId("hub-content"))).toBeVisible();
   if (await accept.isVisible()) await accept.click();
+}
+
+/** Opens the app, signs a seeded account in and waits for the shell with its name (accepting the privacy notice). */
+export async function signInToShell(page: Page, user: { userPrincipalName: string; displayName: string | null }): Promise<void> {
+  if (!user.displayName) throw new Error("This account never reaches the shell.");
+  await page.goto("/");
+  await signInAs(page, user.userPrincipalName);
+  await expectSignedInAs(page, user.displayName);
+}
+
+/** Opens an address with a full load; the cached account signs the page in again, so the shell comes back. */
+export async function openSignedIn(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await expect(page.getByTestId("page-title")).toBeVisible();
+}
+
+/** The navigation item keys in the left navigation, in the order shown. */
+export async function navigationItemKeys(page: Page): Promise<string[]> {
+  const ids = await page.getByTestId("shell-navigation").locator("[data-testid^='nav-item-']").evaluateAll((links) =>
+    links.map((link) => link.getAttribute("data-testid") ?? ""),
+  );
+  return ids.map((id) => id.replace("nav-item-", ""));
 }
 
 export async function expectSignedInAs(page: Page, displayName: string): Promise<void> {

@@ -1,30 +1,16 @@
-// The identity seed for the end-to-end tests: the fixture seed plus a second hub user, so one test can sign user A out
-// and user B in. Synthetic data only. Written once, when Playwright loads its configuration.
-import { mkdirSync, writeFileSync } from "node:fs";
-import { buildMiniIdentitySeed, miniAccountObjectId } from "../helpers/mini-identity-seed";
+// The identity seed for the end-to-end tests (T042, F-010 FR-027): the generated, reviewed seed
+// `data/synthetic/seeds/sys-001.json`, the same one `npm run start:local` uses. Until H2 the specs ran on a small
+// fixture seed; now they sign in as seeded accounts picked by role (tests/helpers/shell-users.ts).
+//
+// The seed loader refuses the seed unless a person has recorded an approved review that matches it (F-004 FR-033,
+// threat T-18). This check fails early with a plain message instead of a refusal deep inside the mock start.
+import { identitySeedIsReviewed } from "../helpers/real-identity-seed";
 
-type SeedRecord = { itemId: string };
-
-function asUserFive(record: SeedRecord): SeedRecord {
-  const text = JSON.stringify(record)
-    .replaceAll("DIR-USER-001", "DIR-USER-005")
-    .replaceAll("DIR-MEMBER-001", "DIR-MEMBER-005")
-    .replaceAll("test.user01@", "test.user05@")
-    .replaceAll("Test User 01", "Test User 05")
-    .replaceAll("User 01", "User 05")
-    .replaceAll(miniAccountObjectId(1), miniAccountObjectId(5));
-  return JSON.parse(text) as SeedRecord;
-}
-
-/** Writes `.local/e2e/sys-001.json` and returns its path. */
-export function writeE2eIdentitySeed(): string {
-  const seed = buildMiniIdentitySeed();
-  const records = seed.records as SeedRecord[];
-  const userOne = records.find((record) => record.itemId === "DIR-USER-001")!;
-  const membershipOne = records.find((record) => record.itemId === "DIR-MEMBER-001")!;
-  seed.records = [...records, asUserFive(userOne), asUserFive(membershipOne)] as typeof seed.records;
-  mkdirSync(".local/e2e", { recursive: true });
-  const path = ".local/e2e/sys-001.json";
-  writeFileSync(path, JSON.stringify(seed, null, 2));
-  return path;
+export function assertReviewedIdentitySeed(): void {
+  if (!identitySeedIsReviewed()) {
+    throw new Error(
+      "The identity seed data/synthetic/seeds/sys-001.json has no approved review record that matches it " +
+        "(governance/approvals/004-sign-in-with-entra/directory-review-<generationId>.yaml). The end-to-end tests need it.",
+    );
+  }
 }

@@ -15,8 +15,10 @@ const buildFolder = join(tmpdir(), "srih-shell-performance-build");
 createLocalCertificate();
 
 export default defineConfig({
-  testDir: ".",
-  testMatch: "*.perf.spec.ts",
+  testDir: "..",
+  // The performance spec, and the framing-header spec (T112): the dev server and the preview server send the same
+  // frame-ancestors header, so the header test runs against both (npm run test:e2e uses the dev server).
+  testMatch: ["performance/*.perf.spec.ts", "e2e/shell-headers.spec.ts"],
   globalSetup: "../e2e/global-setup.ts",
   workers: 1,
   timeout: 300_000,

@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 // T043 (F-010 FR-004, FR-020, NFR-SEC-D08, threats T-03, T-04): what the user menu shows and how it behaves.
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { UserMenu } from "../../../../apps/web/src/features/shell/components/UserMenu";
 import type { ShellUserView } from "../../../../apps/web/src/shared/shell/shell-user-view";
+import { longestNameUser } from "../../../helpers/shell-users";
 
 afterEach(cleanup);
 
@@ -79,5 +81,42 @@ describe("UserMenu", () => {
     const { onSignOut } = open();
     fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
     expect(onSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  // T110 (US5 scenario 5, FR-004): a long name is shortened with an ellipsis, but when the button has keyboard focus the
+  // whole name shows, and the accessible name always holds it in full.
+  describe("the seeded account with the longest display name", () => {
+    const longest: ShellUserView = { displayName: longestNameUser().displayName, roles: ["engager"] };
+    const stylesheet = readFileSync("apps/web/src/shared/design-tokens.css", "utf8");
+
+    function renderWithShellStyles() {
+      const style = document.createElement("style");
+      style.textContent = stylesheet;
+      document.head.appendChild(style);
+      render(<UserMenu view={longest} onSignOut={() => {}} />);
+      const button = screen.getByRole("button", { name: `User menu, ${longest.displayName}` });
+      const name = button.querySelector(".user-menu-name") as HTMLElement;
+      return { button, name, removeStyles: () => style.remove() };
+    }
+
+    it("is shortened when the button does not have focus", () => {
+      const { name, removeStyles } = renderWithShellStyles();
+      expect(getComputedStyle(name).textOverflow).toBe("ellipsis");
+      removeStyles();
+    });
+
+    it("is shown in full, not cut off, when the button has keyboard focus, and stays in the accessible name", () => {
+      const { button, name, removeStyles } = renderWithShellStyles();
+      button.focus();
+      expect(document.activeElement).toBe(button);
+      const shown = getComputedStyle(name);
+      expect(shown.textOverflow).not.toBe("ellipsis");
+      expect(shown.overflow).toBe("visible");
+      expect(shown.whiteSpace).toBe("normal");
+      expect(shown.maxWidth).toBe("none");
+      expect(name.textContent).toBe(longest.displayName);
+      expect(button.getAttribute("aria-label")).toBe(`User menu, ${longest.displayName}`);
+      removeStyles();
+    });
   });
 });

@@ -38,3 +38,16 @@ No plan, tasks or analysis exist yet for F-010, so nothing downstream is stale. 
 | Rollback and generation id (item 4, Q1) | `plan.md` step 6 of "Seed and answer-key generation" and "Rollback" still say GEN-004 and pack 2.2.0; F-008's seed (pack 2.3.0) is the target |
 | Escape on the privacy notice (item 5) | `data-model.md` section 4 has no "Read the notice to continue." message; `spec.md` Story 7 and FR-022 do not say what Escape does. Add both at the next change |
 | Phase order (item 1) | `test-strategy.md` section 3 may list T045, T046, T064 and T068 for SC-001 to SC-004; add T107 for SC-003 and SC-004 |
+
+# Impact of convergence feedback 1 (G6)
+
+`spec.md`, `plan.md` and `data-model.md` are not edited. Items for the next plan change and for other features:
+
+| Change | Downstream effect |
+|---|---|
+| F-004 `contracts/identity-answer-key.schema.json` 1.1.0 (G02, T109) | F-004 G3 approval for the file is stale; the product owner re-approves it at F-010's code gate. F-004 `data-model.md` "IdentityAnswerKeyEntry" (expectedOutcome "from the account-kind table") and its account-kind table do not yet say that an active hub account with no sign-in role is `not_allowed`, nor list `F010-no-hub-role` among the test identifiers: for F-004's owner at its next change. F-004 tests changed to the decided rule: `identity-answer-key.test.ts`, `f004-contracts.test.ts`, `all-hub-users-sign-in.test.ts` |
+| FR-012 at opening: F-004's message accepted (T108) | `plan.md` "Performance and reliability" still says the hub-unavailable message shows when the backend is down at opening. Reword at the next plan change; the architecture F-010 failure path already says F-004's message |
+| Status strip "unknown" accepted (T111) | `data-model.md` 1.4 and `contracts/shell-ui.md` should name the rule at the next plan change |
+| `frame-ancestors` kept on the dev server (T112) | `plan.md` DG-15 and T092 name the preview server only; add the dev server at the next plan change. H6 hand-off updated |
+| E2e on the reviewed seed (T042) | `pipeline/proposed/ci-f010-additions.yml` now runs every `shell-` spec and T107 in the other modes; the H5 installer takes the new file |
+| `/stakeholders/ABC` in T046 | Reviewer note in implementation-notes: checked with a Compliance Reviewer, since an Engager gets "not found" |

@@ -69,8 +69,10 @@ describe("F-004 JSON Schema contracts", () => {
     };
     expect(validate(key)).toBe(true);
     expect(validate({ ...key, extra: true })).toBe(false);
-    // A hub user who is expected to be "not_allowed" contradicts its kind.
-    expect(validate({ ...key, entries: [{ ...key.entries[0], expectedOutcome: "not_allowed" }] })).toBe(false);
+    // Schema 1.1.0 (G02 decision, F-010 convergence feedback 1): a hub user whose groups grant no sign-in role (the
+    // board reader) is "not_allowed". A hub user expected "not_signed_in" still contradicts its kind.
+    expect(validate({ ...key, entries: [{ ...key.entries[0], expectedOutcome: "not_allowed" }] })).toBe(true);
+    expect(validate({ ...key, entries: [{ ...key.entries[0], expectedOutcome: "not_signed_in" }] })).toBe(false);
   });
 
   it("F-004 contracts: the invented-names list accepts 70 of each kind and refuses 69", () => {

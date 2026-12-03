@@ -3,11 +3,11 @@
 // 1000 pixels in the light theme; the keyboard walk follows the frame's order with a visible focus indicator.
 // The other widths, the dark and contrast themes and the hub-unavailable page are in T107.
 //
-// Signs in as the fixture seed's Engager until H2: T042 then gives a helper that picks a seeded pack account by role.
+// Signs in as a seeded Engager from the reviewed seed (T042, tests/helpers/shell-users.ts).
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { expectSignedInAs, hubUser, noHubGroupUser, signInAs } from "./support";
+import { expectSignedInAs, hubUser, hubUserName, noHubGroupUser, signInAs } from "./support";
 
 const profilePath = process.env.SRIH_PROFILE ?? "tests/fixtures/environment-profiles/simulated.json";
 const APP_NAME: string = JSON.parse(readFileSync(profilePath, "utf8")).shell.appName.value;
@@ -24,7 +24,7 @@ async function expectNoViolations(page: Page): Promise<void> {
 async function signInAsEngager(page: Page): Promise<void> {
   await page.goto("/");
   await signInAs(page, hubUser);
-  await expectSignedInAs(page, "Test User 01");
+  await expectSignedInAs(page, hubUserName);
 }
 
 const PAGES = [

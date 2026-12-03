@@ -11,7 +11,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { expectSignedInAs, hubUser, noHubGroupUser, signInAs } from "./support";
+import { expectSignedInAs, hubUser, hubUserName, noHubGroupUser, signInAs } from "./support";
 
 const profilePath = process.env.SRIH_PROFILE ?? "tests/fixtures/environment-profiles/simulated.json";
 const webMode: unknown = JSON.parse(readFileSync(profilePath, "utf8")).mode;
@@ -24,7 +24,7 @@ const SIGNED_IN_PATHS: Partial<Record<PageKind, string>> = {
   "not-found": "/no-such-page",
 };
 
-/** Opens one page kind as the fixture's Engager (Test User 01), or before sign-in for the sign-in pages. */
+/** Opens one page kind as a seeded Engager (T042), or before sign-in for the sign-in pages. */
 async function openPageKind(page: Page, kind: PageKind): Promise<void> {
   await page.goto("/");
   if (kind === "sign-in") return;
@@ -34,7 +34,7 @@ async function openPageKind(page: Page, kind: PageKind): Promise<void> {
     return;
   }
   await signInAs(page, hubUser);
-  await expectSignedInAs(page, "Test User 01");
+  await expectSignedInAs(page, hubUserName);
   const path = SIGNED_IN_PATHS[kind];
   if (path) {
     // A full load of the address: the cached account signs the page in again.

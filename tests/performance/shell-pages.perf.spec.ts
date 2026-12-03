@@ -4,7 +4,7 @@
 // 200 ms. The figures go to test-results/shell-performance.json.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { expectSignedInAs, hubUser, signInAs } from "../e2e/support";
+import { expectSignedInAs, hubUser, hubUserName, signInAs } from "../e2e/support";
 
 const LOADS_PER_KIND = 20;
 const BUDGET = { p95LoadMs: 3000, lcpMs: 2500, inputMs: 200 };
@@ -55,7 +55,7 @@ function longestInputResponse(page: Page): Promise<number> {
 test("the shell pages meet the load, paint and input budgets", async ({ page }) => {
   await page.goto("/");
   await signInAs(page, hubUser);
-  await expectSignedInAs(page, "Test User 01");
+  await expectSignedInAs(page, hubUserName);
 
   const results: Record<string, { loadsMs: number[]; p95LoadMs: number; lcpMs: number[]; maxLcpMs: number }> = {};
   for (const [kind, path] of Object.entries(PAGE_KINDS)) {

@@ -54,7 +54,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "text",
-      "ratio": 7.1,
+      "ratio": 9.46,
       "required": 4.5,
       "passes": true
     },
@@ -81,7 +81,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "large-text-or-interface",
-      "ratio": 7.1,
+      "ratio": 9.46,
       "required": 3,
       "passes": true
     },
@@ -135,7 +135,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "text",
-      "ratio": 7.99,
+      "ratio": 8.64,
       "required": 4.5,
       "passes": true
     },
@@ -162,7 +162,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "large-text-or-interface",
-      "ratio": 7.99,
+      "ratio": 8.64,
       "required": 3,
       "passes": true
     },
@@ -216,7 +216,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "text",
-      "ratio": 19.74,
+      "ratio": 15.36,
       "required": 4.5,
       "passes": true
     },
@@ -243,7 +243,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "large-text-or-interface",
-      "ratio": 19.74,
+      "ratio": 15.36,
       "required": 3,
       "passes": true
     }

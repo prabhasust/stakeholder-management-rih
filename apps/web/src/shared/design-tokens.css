@@ -178,6 +178,16 @@ button:disabled {
   vertical-align: bottom;
 }
 
+/* With keyboard focus on the button the whole name shows (T110, Story 5 scenario 5): a keyboard user sees what the
+   button names, not only a screen reader. The header wraps (flex-wrap above), so the longer name moves the other
+   header items down instead of covering them. */
+.user-menu button:focus-visible .user-menu-name {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
 .user-menu {
   position: relative;
 }

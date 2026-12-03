@@ -5,11 +5,41 @@ Branch `sdd/F-010`. Nothing was committed, pushed or opened as a pull request (i
 
 ## Status
 
-**Needs input.** Every task that does not need H2 is built and checked, except T064, T069 and T099 (see "Tasks not
-done"). The tasks marked "needs H2" wait for the review record of generation GEN-005 (H2). Two F-004 tests wait for
-the G02 decision below. The earlier stop at H2 (kept below as history) is still true for those tasks only.
+**Ready for review.** 110 of 112 tasks are ticked. Only T064 and T069 remain: their `SRIH_PROFILE` runs (other web modes,
+second brand) are refused by this environment's permission policy, so the coordinator runs them at the code gate
+(commands in "Runs for the coordinator"). H2 is done, and G02, FR-012, T111 and T112 are decided (convergence feedback
+1). Every check passes in this run (see "Checks").
 
-## Continuation run, 2026-12-03 (stop note, G01)
+## Convergence feedback 1, applied 2026-12-03
+
+Decisions by the product owner (also tech lead and security lead under WVR-001), recorded here with their owner:
+
+| # | Decision | What was done | Evidence (Observed) |
+|---|---|---|---|
+| 1 | H2 done: `directory-review-GEN-005.yaml`, outcome approved, `seedSha256` 7302ecfc…0423 | `generation-log.json` GEN-005: `review.outcome` `approved`, `recordSha256` `e47196fce32959980b1093559592c6380b0f8a26be9a821d9af4e4de70eb855f` (the SHA-256 of the record file). `npm run generate` then wrote the same entry, and the seed and both answer keys were byte for byte the same. T042, T045, T046, T053, T068, T075, T079, T084, T088, T094, T107 built | The 5 H2 tests pass; e2e 197 passed |
+| 2 | G02: the board reader is `hub_user_active` with outcome `not_allowed`. Amend the F-004 schema, additive, minor version up | `specs/004-sign-in-with-entra/contracts/identity-answer-key.schema.json` is now **1.1.0** (title and `$comment`; 1.0.0 had no version field, so the version is stated there): `hub_user_active` allows `signed_in` or `not_allowed`; the test identifier `F010-no-hub-role` (which the generator already writes for the board reader) is added to the list. One test per case (signed_in accepted, not_allowed accepted, not_signed_in still refused). The two failing F-004 tests follow the new rule, and the 70-account test also checks that exactly 2 active accounts, the board readers, are `not_allowed`. F-004's G3 for this file is re-approved at this feature's code gate | `identity-answer-key.test.ts` 10 pass; `not_allowed` failed first |
+| 3 | FR-012 at opening: F-004's sign-in message is accepted (accurate; no change request) | T108 takes the "accepted" branch: no code change. T079 checks F-004's message at opening and the hub-unavailable message for a backend that goes down after sign-in | `shell-faults.spec.ts` 7 pass |
+| 4 | T111: the "unknown" PROPOSAL is **accepted**: when the web mode and the backend's mode disagree the strip says "unknown" (fail-safe; it never names live wrongly) | Recorded here for the next plan change (data-model.md 1.4 and contracts/shell-ui.md should name the rule). No code change | `StatusStrip.test.tsx` 13 pass |
+| 5 | T112: keep `frame-ancestors` on the dev server too, for parity with preview | Kept. **Reason:** the dev and preview servers send the same header, so `shell-headers.spec.ts` runs against both: `npm run test:e2e` (dev) and, new in this run, `npm run test:perf:shell` (preview; `tests/performance/playwright.shell.config.ts` now also matches the header spec). The hosted value stays F-011's. Also in the H6 hand-off (`pipeline/proposed/F-010-handoff.md`) | Header spec passes on dev and preview |
+| 6 | T110: build as written | Failing component test first (the focused name kept its ellipsis), then a `:focus-visible` rule on `.user-menu-name` in `design-tokens.css` (keywords only, no new value). T075 checks no header overlap at 1280, 1000 and 375 px, focused and not | `UserMenu.test.tsx` 9 pass; `shell-responsive.spec.ts` pass |
+| 7 | T064 and T069 with other profiles: the coordinator runs the `SRIH_PROFILE` commands if the policy refuses them | Refused again in this run. Commands in "Runs for the coordinator" | not run |
+| 8 | `records-seed-version.test.ts` failed once with a DNS error: check P-offline | **No network call. Recorded as an environment flake.** The test reads seed files and builds mocks in memory; it never calls `listen` (the records mock opens a socket only in `listen`). No file on its path imports `node:dns`, `fetch`, `node:https` requests or `net.connect` (`tests/integration/nothing-leaves.test.ts` guards mock code for exactly these). The offline run (`records-offline.test.ts`, every records test with outbound connections refused) passes, and its blocker would report "Outbound network is blocked", not a DNS error | `records-offline.test.ts` passed in the full `npm test` |
+
+## Runs for the coordinator (T064, T069, T107 in the other modes)
+
+This environment refuses a command that sets `SRIH_PROFILE`. Run these from the repository root at the code gate. Each
+starts its own servers; run them one at a time:
+
+```
+SRIH_PROFILE=tests/fixtures/environment-profiles/web-mode-sandbox.json      npm run test:e2e -- shell-marker.spec.ts shell-closing-verification.spec.ts
+SRIH_PROFILE=tests/fixtures/environment-profiles/web-mode-missing.json      npm run test:e2e -- shell-marker.spec.ts shell-closing-verification.spec.ts
+SRIH_PROFILE=tests/fixtures/environment-profiles/web-mode-unrecognised.json npm run test:e2e -- shell-marker.spec.ts shell-closing-verification.spec.ts
+SRIH_PROFILE=tests/fixtures/environment-profiles/second-brand.json          npm run test:e2e -- shell-colour-signals.spec.ts
+```
+
+Expected: every test passes; the marker shows in all three modes. When they pass, tick T064 and T069.
+
+## Continuation run, 2026-12-03 (stop note, G01): history, no longer true
 
 **Blocked: no task could be completed in this run.** Nothing changed in code or tests; `tasks.md` is unchanged.
 
@@ -50,9 +80,9 @@ Read in this order. One paragraph per commit group. This text is also the pull r
    `CommandPalette`. Pages change through the History API (`routing.ts`); `decideRoute` is pure, with no backend
    call. `apps/web/src/app/App.tsx` connects the sign-in (F-004) to the shell.
 5. **Marker and accessibility (T063 to T073).** `StatusStrip` names the mode and shows "SIMULATED DATA" unless the
-   web and backend modes are both exactly `live`. It names a mode only if the two agree; otherwise "unknown". F-004's
-   sign-in pages show the strip too. `design-tokens.css` adds the focus outline, the forced-colours rules and the
-   print rules.
+   web and backend modes are both exactly `live`. It names a mode only if the two agree; otherwise "unknown" (accepted,
+   T111). F-004's sign-in pages show the strip too. `design-tokens.css` adds the focus outline, the forced-colours rules,
+   the print rules and (T110) the whole user name on keyboard focus.
 6. **Widths, messages and the call pattern (T074 to T082).** `useNavigationCollapse`, `BottomBar`, `MorePanel`;
    `EmptyState`, `PageMessage`, `PageErrorBoundary` (the one class component) and `HubUnavailable`.
    `useShellSession` holds the `/api/me` call pattern: again on window focus at most once a minute; one confirming
@@ -65,10 +95,19 @@ Read in this order. One paragraph per commit group. This text is also the pull r
    lists; `Header` becomes a slim bar in Teams; `main.tsx` picks the token set from the theme. `CommandPalette`
    lists the same allowed items. `apps/web/vite.config.ts` sends `Content-Security-Policy: frame-ancestors` with the
    Teams hosts only (constant `TEAMS_FRAME_ANCESTORS`, to be confirmed by the security lead, H6), on the dev and
-   preview servers.
+   preview servers (kept on both by decision, T112).
 9. **Guards and documents (T093 to T103).** `tests/security/shell-source-scan.test.ts`, the observability test in
    `tests/integration/f010-no-hub-role.test.ts`, the pipeline proposal in `pipeline/proposed/`, the architecture
    section, `runbook.md` and `release-notes-draft.md`.
+10. **After H2 and the convergence decisions (T042 to T112, this run).** Start with `tests/helpers/shell-users.ts`: it
+    picks seeded accounts by role from the shell answer key and the reviewed seed. `tests/e2e/global-setup.ts` now starts
+    the mocks on that seed (with the backend's rate limit raised for the run only, see Deviations), and `support.ts`
+    names its accounts from the helper. Then the new end-to-end specs, one per task: `shell-frame` (T053),
+    `shell-identity` and `shell-navigation` (T045), `shell-refused` (T046), `shell-responsive` (T075), `shell-faults`
+    (T079), `shell-footer` (T084), `shell-teams` (T088), `shell-requests` (T094), `shell-closing-verification` (T107).
+    The only product change is one CSS rule (T110). Outside F-010: F-004's answer-key schema 1.1.0 and three F-004
+    tests that follow the G02 decision (`identity-answer-key.test.ts`, `f004-contracts.test.ts`,
+    `all-hub-users-sign-in.test.ts`).
 
 Tests for each task are named in "Task evidence".
 
@@ -86,10 +125,12 @@ Tests for each task are named in "Task evidence".
 
 | Page kind | p95 load (budget 3000 ms) | Largest LCP (budget 2500 ms) |
 |---|---|---|
-| home | 31 ms | 52 ms |
-| not-ready-yet | 31 ms | 48 ms |
-| refused | 29 ms | 48 ms |
-| not-found | 25 ms | 36 ms |
+| home | 29 ms | 48 ms |
+| not-ready-yet | 36 ms | 48 ms |
+| refused | 28 ms | 48 ms |
+| not-found | 26 ms | 36 ms |
+
+(Re-run 2026-12-03 on the reviewed seed, convergence feedback 1.)
 
 Input response (user menu click, Escape): **0**, meaning the browser reported no input event of 16 ms or more
 (budget 200 ms). These are local figures; laptop confirmation is F-036 (nfr-verification-plan.md).
@@ -103,12 +144,12 @@ under `apps/` made the F-001 foundation scan fail on minified code (Observed, th
 
 - T037 gate: F-008 is merged (GEN-004 approved, pack 2.3.0).
 - T041 **Observed**: `npm run generate` then `npm run validate` pass ("Pack validation passed; showcase remains pending"). Pack stays **2.3.0**. A second `npm run generate` made no further change to `generation-log.json` or `shell-answer-key.json` (byte-stable).
-- New generation **GEN-005** (regeneration of GEN-004), 179 directory records, review `pending`. The named reviewer must write `governance/approvals/004-sign-in-with-entra/directory-review-GEN-005.yaml`. That is H2. **Still true.**
+- New generation **GEN-005** (regeneration of GEN-004), 179 directory records, review `pending`. The named reviewer must write `governance/approvals/004-sign-in-with-entra/directory-review-GEN-005.yaml`. That is H2. **Done** (record approved, 2026-12-03).
 - Counts: 70 accounts in the shell answer key (45 Evo-Sim, 25 Gov-Sim); the two board-report readers are `hub_user_active` with outcome `not_allowed`.
 
 ### Conflict to decide (G02): F-004's identity answer-key schema
 
-`specs/004-sign-in-with-entra/contracts/identity-answer-key.schema.json` (line 43) fixes `hub_user_active` to `signed_in`. F-010 FR-025 and D1 make the board reader a `hub_user_active` account whose outcome is `not_allowed`. I did not change the F-004 contract. Two F-004 tests now fail because of it, and I left them failing rather than weaken them: `tests/unit/identity-answer-key.test.ts` ("passes contracts/identity-answer-key.schema.json" and "records the account kind and the expected outcome of each of the 70 accounts", DIR-USER-031). A person decides: relax the F-004 schema (needs a G3 change request) or give the board reader another account kind. **Still open.**
+`specs/004-sign-in-with-entra/contracts/identity-answer-key.schema.json` (line 43) fixes `hub_user_active` to `signed_in`. F-010 FR-025 and D1 make the board reader a `hub_user_active` account whose outcome is `not_allowed`. I did not change the F-004 contract. Two F-004 tests now fail because of it, and I left them failing rather than weaken them: `tests/unit/identity-answer-key.test.ts` ("passes contracts/identity-answer-key.schema.json" and "records the account kind and the expected outcome of each of the 70 accounts", DIR-USER-031). A person decides: relax the F-004 schema (needs a G3 change request) or give the board reader another account kind. **Decided** (convergence feedback 1, item 2): the schema was relaxed as an additive 1.1.0 change.
 
 ## Checks (T099)
 
@@ -119,16 +160,17 @@ All **Observed** in this session.
 | `npm run build` | Pass ("foundation: all placeholders build-accepted") |
 | `npm run type-check` | Pass |
 | `npm run lint` | Pass |
-| `npm test` | 396 passed, 2 skipped, **6 files failed (7 tests)**: all from H2 or G02, none from F-010 code. `identity-answer-key.test.ts` ×2 (G02); `records-seed-version.test.ts` ×1, `local-start-simulation.test.ts` ×2 and `local-start-f008.test.ts` ×1 (the seed loader refuses GEN-005 until its review record exists, H2); `records-offline.test.ts` ×1 (runs the F-005 suite inside itself; its only failure is `records-seed-version`) |
+| `npm test` | **404 files passed; 3,345 tests passed, 2 skipped, 0 failed** (includes `records-offline.test.ts`, the records suite with outbound connections refused) |
 | `python3 governance/scripts/check_graph_scopes.py` | Pass, 0 problems (T095) |
 | `python3 governance/scripts/check_residency.py` | Pass, 0 region problems; 12 "processing location not recorded" warnings, all in the integration catalogue, which F-010 does not change. No new scope, region or service (T095) |
-| `npm run test:e2e` | **64 passed** (F-004 and F-010 specs, fixture seed) |
-| `npm run test:perf:shell` | Pass (figures above) |
+| `npm run test:e2e` | **197 passed**, reviewed seed, simulated mode |
+| `npm run test:perf:shell` | **5 passed**: the budgets (figures above) and the framing-header spec on the preview server |
 | `npm run tokens:contrast` | `allPass: true`, 27 rows (T073) |
-| `check_traceability.py --feature 010 --stage implement` | **Fails**: requirements without tests FS-CAP-08 and NFR-UX-02 (their test is T088) and NFR-UX-06 (T075, T107). All three tests need H2. Every other requirement has a task and a test |
+| `check_traceability.py --feature 010 --stage implement` | **Pass**: no requirement without a task or a test, no task without a trace ID |
+| `SRIH_PROFILE` runs (T064, T069, T107 other modes) | **not run**: refused by the permission policy; for the coordinator (see above) |
 
-T099 stays unticked: `npm test` and the traceability check are not green, and what fails cannot be fixed by the
-implementer (H2, G02).
+The feedback named `uv run --with pyyaml --with jsonschema` for the three governance scripts. That form was refused by
+the permission policy; the same scripts ran with `python3` and passed. T099 is ticked: every command it lists passed.
 
 ## Task evidence
 
@@ -138,14 +180,29 @@ implementer (H2, G02).
 | T034 | `tests/unit/synthetic/shell-answer-key.test.ts` failed first (no generator), 9 pass now. |
 | T035 | `tests/unit/shell-coverage.test.ts` failed first, 5 pass now. |
 | T037 | Gate confirmed: GEN-004 approved, pack 2.3.0. |
-| T038 to T041 | `directory.json` 1.1.0, `shell.json`, generator changes; GEN-005 pending review. |
+| T038 to T041 | `directory.json` 1.1.0, `shell.json`, generator changes; GEN-005 approved (H2). |
+| T042 | `tests/helpers/shell-users.ts`; `global-setup.ts` and `e2e-seed.ts` use the reviewed seed; every F-004 and F-010 spec names seeded accounts through `support.ts`. The F-004 tests that expected the board reader to sign in now expect 403 `not_allowed`: `tests/integration/all-hub-users-sign-in.test.ts` (failed first on DIR-USER-031, 403 ≠ 200; now the 200 loop covers `signed_in` accounts and a new case checks the two board readers get 403 `urn:srih:problem:not_allowed`) and a new board-reader case in `tests/e2e/sign-in.spec.ts`. **Note:** T042 names `tests/unit/answer-key-flows.test.ts`, but that file is about flows items and has no board-reader case; the test that did is `all-hub-users-sign-in.test.ts`. 65 e2e passed after the switch. |
+| T045 | `shell-identity.spec.ts` (one sign-in per `shell_shown` account: name, role labels, navigation exactly as the key, menu closed) and `shell-navigation.spec.ts` (nine single-role rows from the profile, group order, a multi-role union); pass (P10 gap). |
+| T046 | `shell-refused.spec.ts` (8); pass (P10 gap). See Deviations for `/stakeholders/ABC`. |
+| T053 | `shell-frame.spec.ts` (10); pass. Written after the frame existed, so it passed when written (P10 gap). |
+| T068 | Now signs in as a seeded Engager; 22 pass. |
+| T075 | `shell-responsive.spec.ts` (6); pass. |
+| T079 | `shell-faults.spec.ts` (7); pass. Takes the T108 decision. |
+| T084 | `shell-footer.spec.ts` (9); pass. |
+| T088 | `shell-teams.spec.ts` (15); pass. |
+| T094 | `shell-requests.spec.ts` (1); pass (P10 gap). |
+| T107 | `shell-closing-verification.spec.ts` (24); pass in simulated mode. Other modes are the coordinator's runs. |
+| T108 | Decision recorded (accepted branch); no code change. |
+| T109 | F-004 schema 1.1.0; `identity-answer-key.test.ts` (10) and `f004-contracts.test.ts` (11) pass; the new `not_allowed` case failed first. |
+| T110 | `UserMenu.test.tsx` (9): the focus case failed first (`ellipsis`); pass after the CSS rule. |
+| T111, T112 | Decisions recorded (convergence feedback 1, items 4 and 5). |
 | T043, T044, T047 to T052, T055, T057 to T061 | Earlier run; their tests pass (239 shell and sign-in unit tests pass). |
 | T054, T062 | `tests/performance/shell-pages.perf.spec.ts`, `playwright.shell.config.ts`; pass (figures above). |
 | T056 | `tests/e2e/sign-in.spec.ts` asserts the shell: name and role label "SRIH Engager", no UPN, group id or `@evo-sim.example` in hub content; pass. |
 | T063, T066, T067 | `tests/unit/shell/components/StatusStrip.test.tsx` (13); the new "disagree gives unknown" and "sandbox before sign-in" cases failed first; pass. |
 | T065 | `tests/unit/sign-in-components.test.tsx` (17) uses `environmentMode` and the fail-safe rule; pass. |
 | T064 | `tests/e2e/shell-marker.spec.ts`: 17 pass in simulated mode. Sandbox, missing and unrecognised **not run** (see "Tasks not done"). |
-| T068, T071 | `tests/e2e/shell-accessibility.spec.ts` (16) plus F-004's `accessibility.spec.ts` (6): failed first on axe `aria-required-children` (user menu) and on the first Tab stop (focus went to the `h1` under StrictMode); both fixed; 22 pass. Signs in as the fixture Engager until H2. |
+| T068, T071 | `tests/e2e/shell-accessibility.spec.ts` (16) plus F-004's `accessibility.spec.ts` (6): failed first on axe `aria-required-children` (user menu) and on the first Tab stop (focus went to the `h1` under StrictMode); both fixed; 22 pass. Signs in as a seeded Engager since T042. |
 | T069, T072 | `tests/e2e/shell-colour-signals.spec.ts` (5) pass with the default profile; the `second-brand.json` run is **not run**. |
 | T070 | `tests/unit/shell/components/page-change.test.tsx` (7); pass. |
 | T073 | Contrast report `allPass: true`, 27 rows. |
@@ -172,10 +229,11 @@ Tests that could not be seen to fail before their code, each with its reason. No
 | T036 `shell-answer-key-isolation.test.ts` | Guard: nothing named the answer key, so it passed when written |
 | T055 `bundle-size.test.ts` | Guard: budget is base + 20%, so it passed before any shell code |
 | T093 `shell-source-scan.test.ts` | Guard: the code already kept each rule |
-| T094 `shell-requests.spec.ts` | Guard; **not written** (needs H2) |
+| T094 `shell-requests.spec.ts` | Guard: no direct call exists, so it passed when written |
 | T096 observability test | Guard on existing logging (F-004 / T014); passed when written |
-| T045, T046 | Verification written after the code; **not written** (need H2) |
-| T107 `shell-closing-verification.spec.ts` | Verification written after the code; **not written** (needs H2) |
+| T045, T046 | Verification written after the code (the tasks say so); passed when written. Failing-first tests: T019, T021, T043, T044 |
+| T107 `shell-closing-verification.spec.ts` | Verification written after the code; passed when written. Failing-first tests: T063, T064, T068 |
+| T053, T075, T079, T084, T088 e2e specs | Written after H2, when the shell they check already existed (the H2 wait put them after their code); each passed when written. Their failing-first unit or component tests are the ones named in each task's phase (for example T074, T076 for T075; T078, T081 for T079; T083, T085 for T084; T086, T087 for T088) |
 | T054 perf test | The shell existed when it was written; it passed first time |
 | T056, T065 | Changes to F-004 tests made after the shell existed; they passed when changed |
 | T064, T069 | The marker and forced-colours code existed when the specs were written; they passed first time |
@@ -187,7 +245,26 @@ Tests that could not be seen to fail before their code, each with its reason. No
 
 - **StatusStrip "unknown".** If the web mode and the backend's mode disagree, the strip says "unknown" (the marker
   stays). Before the backend answers, it shows the web mode. Reason: the strip must not name a mode the two sides
-  disagree on (FR-010, FR-031). **Proposal** for the reviewer to confirm.
+  disagree on (FR-010, FR-031). **Accepted** by the product owner (convergence feedback 1, item 4; T111). For the next
+  plan change: name the rule in data-model.md 1.4 and contracts/shell-ui.md.
+- **Backend down in the e2e tests (T079, T107).** The backend is taken down by failing `GET /api/me` in the browser
+  (Playwright routing). T079 says "through the mock-control fault (F-004 harness)", but that fault switches the identity
+  mock, not the backend, and the backend keeps validating tokens from its cached keys, so it would stay up.
+- **The e2e backend's rate limit (T042).** On the reviewed seed the suite signs in a few hundred times from one address,
+  and the backend allows 120 requests a minute per address, so later tests were refused with "The sign-in service is
+  busy" (Observed). `tests/e2e/global-setup.ts` now starts the backend with a copy of the fixture profile whose
+  `backend.rateLimit` is 1,000 a minute (written to `.local/e2e/`, not committed). Nothing else differs; the web app
+  still reads the unchanged fixture profile, and the limit itself stays tested by F-004's integration tests.
+- **`/stakeholders/ABC` in T046.** T046 says a seeded Engager sees the refused text there, but an Engager may use
+  Stakeholders, so for them the address is "not found" (T053, FR-008, `decideRoute`). The refusal of a record address is
+  checked with a Compliance Reviewer, who may not use Stakeholders. **Reviewer note:** confirm, or say which wording of
+  T046 was meant.
+- **The confirming call after a 401 (FR-012, DG-14; Reviewer note).** In the running app the confirming call is made but
+  stops in the sign-in client: F-004's backend client clears the token cache on any 401 or 403 (threat T-13), so the
+  second call has no token and never reaches the backend (Observed in `shell-faults.spec.ts`: one `GET /api/me`). The
+  person sees the same result, F-004's message and no shell. The unit test (T081) shows the call pattern itself.
+  Not changed: making the confirmation reach the backend would change F-004's approved refusal handling. A person
+  decides whether that is wanted.
 - **"Read the notice to continue."** The earlier run noted this needed a data-model change. T085's wording gives the
   text, so it is in `apps/web/src/shared/shell/shell-messages.ts` as `privacyNoticePanel`; `data-model.md` is not
   changed.
@@ -196,11 +273,12 @@ Tests that could not be seen to fail before their code, each with its reason. No
 - **`endSession(situation)`.** A confirmed refusal on a later call ends the session with F-004's message for that
   refusal; F-004's `endSession` takes an optional situation (default `session_timeout`, F-004's behaviour).
 - **CSP on both local servers.** `frame-ancestors` is sent by `vite dev` and `vite preview`; the hosted value is F-011's.
-- **FR-012 "on opening" (open item).** plan.md "Performance and reliability" says the hub-unavailable message shows
+  **Kept** by decision (convergence feedback 1, item 5; T112): parity, so the header test runs on both servers.
+- **FR-012 "on opening" (decided).** plan.md "Performance and reliability" says the hub-unavailable message shows
   when the backend is down at opening. As built, the first `/api/me` call is F-004's sign-in call, and F-004 shows its
-  own message ("The sign-in service is not available right now …"). Changing that would change F-004's approved
-  messages and tests (`bff-client.test`, `sign-in-faults.spec`). Not changed; the test (T079) needs H2. **A person
-  decides** whether F-004's message is acceptable at opening or a change request is raised.
+  own message ("The sign-in service is not available right now. Please try again later."). **Decision** (product owner,
+  convergence feedback 1, item 3; T108): F-004's message is acceptable at opening, because it is accurate; no change
+  request. T079 checks it, and checks the hub-unavailable message for a backend that goes down after sign-in.
 - **DIR-CHK-03** is relaxed for personas whose `fsRoleRow` is `null` (the board reader), because the board reader cannot sign in (earlier run).
 - T012 tests are in a new file rather than the existing one; design-token `valueStatusNote` is taken from the schema constant (earlier run).
 
@@ -208,18 +286,18 @@ Tests that could not be seen to fail before their code, each with its reason. No
 
 | NFR | Evidence | Result |
 |---|---|---|
-| NFR-UX-01 | `shell-accessibility.spec.ts`, `accessibility.spec.ts` (Playwright) | Pass at 1280 and 1000 px, light theme. 375/320 px, dark and contrast themes, hub-unavailable page: **not run** (T107, H2) |
+| NFR-UX-01 | `shell-accessibility.spec.ts`, `accessibility.spec.ts`, `shell-closing-verification.spec.ts`, `shell-teams.spec.ts` (Playwright) | Pass: 1280 and 1000 px light theme; 375 and 320 px; dark and contrast themes at four widths; the hub-unavailable page |
 | NFR-UX-01 (independent audit) | — | Not in F-010 (OI-01) |
-| NFR-UX-02 | Playwright, Chrome channel | Chromium/Chrome pass. Edge and a real Teams client **not run** (H9, F-018); `shell-teams.spec.ts` (T088) needs H2 |
+| NFR-UX-02 | Playwright, Chrome channel; `shell-teams.spec.ts` | Chromium/Chrome pass, including the Teams address. Edge and a real Teams client **not run** (H9, F-018) |
 | NFR-UX-03 | `test-results/contrast-report.json` | Pass, `allPass: true`, 27 rows |
 | NFR-UX-04 | `shell-colour-signals.spec.ts` | Pass (forced colours, greyscale) |
 | NFR-UX-05 | `shell-accessibility.spec.ts` keyboard walk, Escape; `CommandPalette.test.tsx` | Pass |
-| NFR-UX-06 | `BottomBar`, `MorePanel`, `use-navigation-collapse` unit tests | Unit pass. The e2e at 1280/1000/375/320 (T075, T107) **not run**, needs H2 |
-| NFR-UX-07 | `shell-colour-signals.spec.ts` (profile tokens), `apply-tokens.test.ts` | Pass with the default profile; second brand **not run** |
+| NFR-UX-06 | Unit tests; `shell-responsive.spec.ts` (1280, 1000, 375), `shell-closing-verification.spec.ts` (375, 320) | Pass |
+| NFR-UX-07 | `shell-colour-signals.spec.ts` (profile tokens), `apply-tokens.test.ts` | Pass with the default profile; second brand **not run** (coordinator) |
 | NFR-UX-09 | Review by a named reviewer | **Pending (H7)** |
-| NFR-UX-10 | `shell-messages.test.ts`, `PageMessage`/`EmptyState` tests, `sign-in-faults.spec.ts` | Pass; backend-down e2e (T079) needs H2 |
-| NFR-PRV-06 | `use-privacy-notice.test.tsx`, `PrivacyNotice.test.tsx`, `Footer.test.tsx` | Unit pass; the fresh-browser e2e (T084) needs H2 |
-| NFR-AVL-12 | `use-shell-session.test.tsx`, `HubUnavailable.test.tsx` | Unit pass; backend-down e2e (T079) needs H2 |
+| NFR-UX-10 | `shell-messages.test.ts`, `PageMessage`/`EmptyState` tests, `sign-in-faults.spec.ts`, `shell-faults.spec.ts` | Pass |
+| NFR-PRV-06 | `use-privacy-notice.test.tsx`, `PrivacyNotice.test.tsx`, `Footer.test.tsx`, `shell-footer.spec.ts` | Pass |
+| NFR-AVL-12 | `use-shell-session.test.tsx`, `HubUnavailable.test.tsx`, `shell-faults.spec.ts` | Pass |
 | NFR-PERF-02 | `test-results/shell-performance.json`, `bundle-size.test.ts` | Pass |
 | NFR-PERF-11 | `test-results/shell-performance.json` | Pass (local; laptop confirmation F-036) |
 | NFR-ARC-10 | `shell-source-scan.test.ts`, profile tests | Pass |
@@ -243,21 +321,21 @@ Tests that could not be seen to fail before their code, each with its reason. No
 | T-09 | `web-settings.test.ts`, `web-bundle-secrets.test.ts`, `shell-answer-key-isolation.test.ts` | Pass |
 | T-10 | `environment-mode.test.ts`, `StatusStrip.test.tsx`, `sign-in-components.test.tsx`, `shell-marker.spec.ts` | Pass (e2e in simulated mode only) |
 | T-11 | `teams-host.test.ts` (unknown values and `page=https://x`, `page=../admin` ignored) | Pass |
-| T-12 | `shell-teams.spec.ts` (T088) | **Not written, needs H2.** Inferred covered by `teams-host.test.ts` plus `route-decision.test.ts` |
+| T-12 | `shell-teams.spec.ts` (T088: `page=admin` as an Engager is refused), `teams-host.test.ts`, `route-decision.test.ts` | Pass |
 | T-13 | `use-navigation-collapse.test.tsx`, `use-privacy-notice.test.tsx`, `shell-source-scan.test.ts`, `sign-out.spec.ts` | Pass |
 | T-14 | `PageErrorBoundary.test.tsx` | Pass |
 | T-15 | — | Not applicable (threat model) |
-| T-16 | `use-shell-session.test.tsx`, `HubUnavailable.test.tsx` | Unit pass; e2e T079 needs H2 |
+| T-16 | `use-shell-session.test.tsx`, `HubUnavailable.test.tsx`, `shell-faults.spec.ts` | Pass |
 | T-17 | `shell-answer-key-isolation.test.ts`; dependency-cruiser rule is H3 | Pass |
-| T-18 | F-004 seed review check: `local-start-*` and `records-seed-version` refuse GEN-005 without its review record | Control working (those tests fail until H2) |
-| T-19 | `shell-headers.spec.ts` (header list; another origin cannot frame) | Pass locally; hosted header F-011; host list H6 |
-| T-20 | `Footer.test.tsx` (Help: `target="_blank"`, `rel="noopener noreferrer"`) | Pass |
-| T-21 | `use-shell-session.test.tsx` (call counts) | Pass |
+| T-18 | F-004 seed review check: `local-start-*` and `records-seed-version` load GEN-005 only with its matching review record; the e2e setup checks it first (`e2e-seed.ts`) | Pass (record approved, H2) |
+| T-19 | `shell-headers.spec.ts` (header list; another origin cannot frame), on the dev and the preview server | Pass locally; hosted header F-011; host list H6 |
+| T-20 | `Footer.test.tsx` (Help: `target="_blank"`, `rel="noopener noreferrer"`); `shell-footer.spec.ts` (placeholder Help is not a link) | Pass |
+| T-21 | `use-shell-session.test.tsx` (call counts), `shell-requests.spec.ts` (only `GET /api/me`) | Pass |
 | P-01 | `UserMenu.test.tsx` (roles only when the menu is open) | Pass |
-| P-02 | `use-privacy-notice.test.tsx` (stored value exactly `yes`) | Pass |
-| P-03 | `use-privacy-notice.test.tsx`, `Footer.test.tsx` | Unit pass; e2e T084 needs H2 |
-| P-04 | `synthetic-only.test.ts`, `pack-synthetic-only.test.ts`; seed review H2 | Pass; review pending |
-| P-05 | `PrivacyNotice.test.tsx` (placeholder label shown) | Unit pass; e2e T084 needs H2 |
+| P-02 | `use-privacy-notice.test.tsx` (stored value exactly `yes`), `shell-footer.spec.ts` (localStorage holds only that) | Pass |
+| P-03 | `use-privacy-notice.test.tsx`, `Footer.test.tsx`, `shell-footer.spec.ts` | Pass |
+| P-04 | `synthetic-only.test.ts`, `pack-synthetic-only.test.ts`; seed review H2 | Pass; review approved |
+| P-05 | `PrivacyNotice.test.tsx`, `shell-footer.spec.ts` (placeholder label shown) | Pass |
 
 Security scans: `check_graph_scopes.py` 0 problems; `check_residency.py` 0 region problems; `web-bundle-secrets`,
 `foundation-scan` and `shell-source-scan` pass.
@@ -266,11 +344,8 @@ Security scans: `check_graph_scopes.py` 0 problems; `check_residency.py` 0 regio
 
 | Task | Why |
 |---|---|
-| T042, T045, T046, T053, T075, T079, T084, T088, T094, T107 | Need H2 (a seeded account picked by role from the reviewed GEN-005 seed) |
-| T068 | Written and passing (22) on the fixture Engager; tagged "needs H2", ticked after T042 swaps in a seeded Engager |
-| T064 | Simulated-mode runs pass; the sandbox, missing and unrecognised runs need `SRIH_PROFILE=…`, a command refused in this environment. **Not run** |
+| T064 | Simulated-mode runs pass; the sandbox, missing and unrecognised runs need `SRIH_PROFILE=…`, a command refused in this environment. **Not run**; the coordinator runs them (decision, item 7) |
 | T069 | Default-profile runs pass; the `second-brand.json` run is **not run** for the same reason |
-| T099 | Ran in full; `npm test` (H2, G02) and traceability (H2) not green |
 
 ## Spec ordering note (DG-13)
 
@@ -279,7 +354,12 @@ No reorder of FR-025 to FR-031 in `spec.md` (G3 note); the checklist stage did n
 ## Plan documents updated
 
 - `docs/architecture/architecture.md`, F-010 section (T098): heading and status (built, awaiting G5); containers (bottom bar, More panel, command palette); opening sequence (strip "unknown" rule, privacy-notice gate); failure paths (backend down at opening shows F-004's message as built; later 401/403 confirmed once; Retry-After; CSP on dev and preview servers, H6); answer-key generation GEN-005; rollback to F-008's seed per G3 carry-in 2; repository layout line.
-- No other plan document changed. `plan.md`, `spec.md` and `data-model.md` are unchanged.
+- `specs/004-sign-in-with-entra/contracts/identity-answer-key.schema.json` → **1.1.0** (G02 decision, T109). An F-004
+  contract, so F-004's G3 approval for this file is stale; the product owner re-approves it at this feature's code gate
+  (feedback item 2). F-004's `data-model.md` (IdentityAnswerKeyEntry: "expectedOutcome from the account-kind table") is
+  not changed: listed in `review/impact.md` for F-004's owner.
+- No other plan document changed. `plan.md`, `spec.md` and `data-model.md` are unchanged. The accepted "unknown" rule
+  (T111) is for the next plan change.
 
 ## Rollback
 
@@ -291,7 +371,7 @@ supersedes plan.md "Rollback"**, which still says pack 2.2.0 / GEN-003.
 | # | What | Owner | Blocks |
 |---|---|---|---|
 | H1 | F-008 merged into the base | Tech lead | **Done** (GEN-004 approved, pack 2.3.0) |
-| H2 | Review record for GEN-005 (`governance/approvals/004-sign-in-with-entra/directory-review-GEN-005.yaml`) | Named reviewer (product owner) | T042 and the tasks listed above; 7 failing tests |
+| H2 | Review record for GEN-005 (`governance/approvals/004-sign-in-with-entra/directory-review-GEN-005.yaml`) | Named reviewer (product owner) | **Done** (approved 2026-12-03; hash in `generation-log.json`) |
 | H3 | dependency-cruiser rule: product code never imports `data/synthetic/answer-key` | Tech lead | G5 |
 | H4 | Glossary terms: hub user, security role, shell, navigation item, environment mode | Glossary owners | G5 |
 | H5 | Install `pipeline/proposed/ci-f010-additions.yml` (see `F-010-handoff.md`) | Tech lead | G5 |
@@ -299,11 +379,14 @@ supersedes plan.md "Rollback"**, which still says pack 2.2.0 / GEN-003.
 | H7 | Year 8 reading-level review of every shell message; record it here | Named reviewer | G5 |
 | H8 | Place any 1.1.0 UST profile under `environments/` | Tech lead | Not a build blocker |
 | H9 | Sandbox, real Teams client and Edge runs | A person with UST tenant access; F-018 | G6, F-018 |
-| G02 | F-004 identity answer-key schema vs board reader outcome | Product owner / tech lead | 2 failing tests |
-| FR-012 | Backend down at opening: F-004's message as built vs the plan's hub-unavailable message | Product owner | Decision |
-| Modes | Run T064 (sandbox, missing, unrecognised) and T069 (second brand) with `SRIH_PROFILE` | Implementer or tech lead | T064, T069 ticks |
+| G02 | F-004 identity answer-key schema vs board reader outcome | Product owner / tech lead | **Decided**, schema 1.1.0; re-approve F-004 G3 for the file at the code gate |
+| FR-012 | Backend down at opening: F-004's message as built vs the plan's hub-unavailable message | Product owner | **Decided**: F-004's message accepted |
+| Modes | Run T064 (sandbox, missing, unrecognised), T107 in those modes and T069 (second brand) with `SRIH_PROFILE` | Coordinator, at the code gate | T064, T069 ticks |
+| R1 | Reviewer notes in "Deviations": `/stakeholders/ABC` in T046; the confirming call after a 401 never reaching the backend | Product owner | None (confirm or redirect) |
 
-## Verification fix attempt (2026-12-03): no change made
+## Verification fix attempt (2026-12-03): history, resolved
+
+All 7 tests below pass since convergence feedback 1 (H2 record; G02 decision).
 
 `.sdd-verify/verify.log` shows 7 failing tests in 5 files. These are the same 7 already recorded above. Each one needs a person to act, so I changed no code and no test:
 

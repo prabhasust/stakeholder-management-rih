@@ -11,17 +11,18 @@ beside it). A person does this; the build agent may not write under `.github/` (
 |---|---|---|
 | `tokens-contrast` | `npm run tokens:contrast` | Every text and background pair in every token set meets WCAG AA; the report is kept (FR-017, NFR-UX-01) |
 | `shell-answer-key-determinism` | `npx vitest run tests/unit/synthetic/shell-answer-key.test.ts -t "byte for byte"` | The shell answer key is the same on two builds (FR-025, FR-027) |
-| `shell-e2e` | `npm run test:e2e -- shell-*.spec.ts`, then `shell-marker.spec.ts` once per mode with `SRIH_PROFILE` (sandbox, missing, unrecognised), and `shell-colour-signals.spec.ts` with `second-brand.json` | Marker fail safe in every mode (FR-010, FR-021); accessibility (FR-020); headers and framing rule (FR-028); a second brand needs no code change (FR-019) |
-| `shell-performance` | `npm run test:perf:shell` | p95 load ≤ 3000 ms, LCP ≤ 2500 ms, input ≤ 200 ms on the production build (FR-024) |
+| `shell-e2e` | `npm run test:e2e -- shell-*.spec.ts`, then `shell-marker.spec.ts` and `shell-closing-verification.spec.ts` once per mode with `SRIH_PROFILE` (sandbox, missing, unrecognised), and `shell-colour-signals.spec.ts` with `second-brand.json` | Marker fail safe in every mode (FR-010, FR-021); accessibility (FR-020); headers and framing rule (FR-028); a second brand needs no code change (FR-019) |
+| `shell-performance` | `npm run test:perf:shell` | p95 load ≤ 3000 ms, LCP ≤ 2500 ms, input ≤ 200 ms on the production build (FR-024); also runs the framing-header spec on the preview server |
 
 ## Before you install
 
-- The end-to-end jobs sign in seeded users. Until the review record for the F-010 seed exists (H2), the specs sign in
-  as the fixture seed's Engager; T094 (`shell-requests.spec.ts`) and T107 (`shell-closing-verification.spec.ts`) are
-  not written yet. Add them to the `shell-e2e` list when they are.
+- The end-to-end jobs sign in seeded accounts from the reviewed seed (H2 done, GEN-005 approved), picked by role with
+  `tests/helpers/shell-users.ts`. All `shell-*.spec.ts` files are written, `shell-requests.spec.ts` (T094) and
+  `shell-closing-verification.spec.ts` (T107) included.
 - The `SRIH_PROFILE` runs for the sandbox, missing and unrecognised modes and the second brand have **not** been run
-  by the build agent (its environment refuses a command that sets a variable). Run them once by hand before making
-  the job required.
+  by the build agent (its environment refuses a command that sets a variable). The coordinator runs them at the code
+  gate (commands in `specs/010-web-app-shell/implementation-notes.md`, "Runs for the coordinator"). Run them before
+  making the job required.
 - No new package: the jobs use Playwright and Vitest already in `package.json`.
 - To make the jobs required checks, add their names to the branch rule. The product owner applies the rule.
 
@@ -39,6 +40,11 @@ beside it). A person does this; the build agent may not write under `.github/` (
 
 - **H6:** load the hub as a Teams tab in the UST tenant and confirm it frames; confirm a page outside the listed hosts
   cannot frame it.
+  **Note for H6 (T112, decided in convergence feedback 1):** the local dev server sends the same
+  `Content-Security-Policy: frame-ancestors` header as the preview server, on purpose. **Reason:** parity, so the header
+  test (`tests/e2e/shell-headers.spec.ts`) runs against both servers (`npm run test:e2e` on dev, `npm run
+  test:perf:shell` on preview), and a change to the host list is seen on both. One constant, `TEAMS_FRAME_ANCESTORS` in
+  `apps/web/vite.config.ts`, holds the list for both. The hosted site's header is F-011's.
 - **H9:** sandbox sign-in, a real Teams client (light, dark and contrast themes, `page` deep link) and Microsoft Edge
   (NFR-UX-02). The Teams app package and single sign-on are F-018's.
 

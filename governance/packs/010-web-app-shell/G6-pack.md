@@ -1,16 +1,15 @@
-Blocked
+Ready for review
 
 # G6 pack — F-010 Web App Shell — convergence — prepared by agent for human review
 
-Stage: converge (B09), 2026-12-03. **Outcome: `tasks_appended`, 5 tasks (T108 to T112) in "Phase 13: Convergence".**
-Prepared by the agent; it approves nothing. No commit, push or pull request was made. Mode of every run: **simulated**.
+Stage: converge (B09), refreshed 2026-12-03 after **convergence feedback 1**. Prepared by the agent; it approves nothing.
+No commit, push or pull request was made (the coordinator commits). Mode of every run: **simulated**.
 
-**Why "Blocked":** G6 cannot be approved yet. (1) **G5 is not approved.** There is no
-`governance/approvals/010-web-app-shell/G5.yaml` and no merged F-010 pull request. The converge skill asks for merged
-G5 PRs before convergence. This run went ahead because the user asked to "report and append tasks as usual", and F-008
-was converged the same way before its G5. Reviewer: please confirm this order. (2) **H2 is not done.** There is no
-review record for seed generation GEN-005, so 14 existing tasks and 5 failing tests are still waiting. (3) **G02 and
-the FR-012 decision are still open** (T108, T109).
+**What changed since the first G6 pack:** H2 is done, and the product owner decided G02, FR-012 (T108), T111 and T112.
+Every task that waited for H2 is built test-first or as the verification its task names, and T108 to T112 are done.
+110 of 112 tasks are ticked. **Two remain, T064 and T069.** Their `SRIH_PROFILE` runs (other web modes, second brand)
+are refused by this environment, so the coordinator runs them at the code gate (feedback item 7). The commands are in
+`implementation-notes.md`, "Runs for the coordinator".
 
 ## 1. What you are approving
 
@@ -18,64 +17,74 @@ the FR-012 decision are still open** (T108, T109).
 |---|---|
 | `specs/010-web-app-shell/spec.md` (unchanged, G2) | `f8d8e959c8ae` |
 | `specs/010-web-app-shell/plan.md` (unchanged, G3) | `5d9c0a90b723` |
-| `specs/010-web-app-shell/tasks.md` (ticks, plus Phase 13 appended by this run) | `43a0103f565b` |
-| `specs/010-web-app-shell/uat.md` (new, D09 draft, this run) | `59c86e946220` |
-| `specs/010-web-app-shell/implementation-notes.md` (unchanged by this run) | `ec1accd91a19` |
-| `specs/010-web-app-shell/runbook.md` | `2911a6d6242e` |
-| `specs/010-web-app-shell/release-notes-draft.md` | `3bfd84a2d9a7` |
-| `docs/architecture/architecture.md` (F-010 section, T098) | `456977f45e9c` |
+| `specs/010-web-app-shell/tasks.md` (ticks only in this round) | `7e0b194aff2b` |
+| `specs/010-web-app-shell/implementation-notes.md` (decisions, evidence, runs for the coordinator) | `36b2383c1614` |
+| `specs/010-web-app-shell/review/impact.md` (convergence section added) | `677464bd7d1f` |
+| `specs/004-sign-in-with-entra/contracts/identity-answer-key.schema.json` (1.1.0, G02) | `e37057ef8dc6` |
+| `data/synthetic/directory/generation-log.json` (GEN-005 review recorded) | `0e2270348fb5` |
+| `pipeline/proposed/F-010-handoff.md` (H6 note for T112) | `813fa0b807d0` |
+| `pipeline/proposed/ci-f010-additions.yml` (all `shell-` specs) | `4f2e312e09fc` |
+| `specs/010-web-app-shell/uat.md` (unchanged) | `59c86e946220` |
+| `specs/010-web-app-shell/runbook.md` (unchanged) | `2911a6d6242e` |
+| `specs/010-web-app-shell/release-notes-draft.md` (unchanged) | `3bfd84a2d9a7` |
+| `docs/architecture/architecture.md` (unchanged, T098) | `456977f45e9c` |
 
-The code is the uncommitted change set on `sdd/F-010` on top of `69445b9` (see `git status`). Reading order:
-`implementation-notes.md`, "How to read this change".
+The code is the uncommitted change set on `sdd/F-010` on top of `8abe869`. Reading order: `implementation-notes.md`,
+"How to read this change" (paragraph 10 covers this round).
 
-**Stale approvals (expected at this stage):** the G4 check **passed** (Observed). `tasks.md` changed after G4 only
-through ticks and this Phase 13 append, so a person re-approves it at the code gate. `docs/architecture/architecture.md`
-was changed as T098 required.
+**Stale approvals (expected at this stage):** G4 is STALE because `tasks.md` changed through ticks only (Observed,
+`check_gate.py --gate G4`). F-004's G3 is stale for `identity-answer-key.schema.json` by decision (feedback item 2). A
+person re-approves both at the code gate.
 
 ## 2. Summary in five lines
 
-1. The shell is built: header, navigation, page area, footer, user menu, marker, error and empty states, privacy notice, Teams slim bar, command palette and framing header. It is tested with 3,325 unit, integration and component tests.
-2. Of 107 tasks, 93 are ticked. The 14 unticked tasks (T042, T045, T046, T053, T064, T068, T069, T075, T079, T084, T088, T094, T099, T107) are mostly end-to-end proofs that wait for H2.
-3. The independent assessment found 5 gaps that no existing task covers. They are appended as T108 to T112: 2 need a person's decision, 1 is a small code fix and 2 are unrequested choices to justify or remove.
-4. No constitution MUST principle is broken. P10 gaps are listed in `implementation-notes.md` and none is claimed as a pass.
-5. All evidence comes from mocks (simulated) and is early warning only. Sandbox, real Teams client and Edge runs are for a person (H6, H9).
+1. The shell is built and every end-to-end proof that waited for H2 now runs on the reviewed seed: **197 e2e tests pass**, and every seeded account that reaches the shell is signed in once and checked against the answer key.
+2. G02 is applied as an additive F-004 schema 1.1.0, with a test for each case; the board reader gets 403 `not_allowed` end to end.
+3. FR-012 at opening keeps F-004's accurate message (decided); the hub-unavailable message is proved for a backend that goes down after sign-in.
+4. One product change in this round: a CSS rule that shows the whole user name on keyboard focus (T110).
+5. All evidence is from mocks (simulated), early warning only. Sandbox, real Teams client and Edge are a person's runs (H6, H9).
 
 ## 3. Trace coverage
 
-**Requirements checked:** FR-001 to FR-031 (31), SC-001 to SC-008 (8), 52 acceptance scenarios (US1 to US9), 9 edge cases.
-**Plan decisions checked:** DG-03, DG-04, DG-07, DG-08, DG-11, DG-13, DG-14, DG-15, ADR-F010-02 to 04, plus the G3
-carry-ins. **Constitution:** P1 to P20 checked.
+**Requirements checked:** FR-001 to FR-031 (31), SC-001 to SC-008 (8), the 52 acceptance scenarios of US1 to US9, and 9
+edge cases. `check_traceability.py --feature 010 --stage implement`: **PASSED** (Observed). Every requirement has a task
+and a test, every task has a trace ID, and no task names an ID that is not in the spec.
 
 | Classification | Requirements | Evidence (mode) |
 |---|---|---|
-| **Met** | FR-001 to FR-006, FR-008, FR-009, FR-011, FR-013 to FR-022, FR-024, FR-027, FR-029, FR-030, FR-031 | Unit, component and e2e in simulated mode (Observed `npm test`, earlier e2e run of 64 passed, recorded in implementation-notes). FR-024: `shell-performance.json` |
-| **Met, end-to-end proof waiting for H2** | FR-007, FR-025, FR-026, FR-028, FR-023; SC-001, SC-002, SC-004, SC-006 | Unit tests pass; the e2e tests over every seeded account (T045, T046, T075, T088, T107) are not written yet |
-| **Partial** | FR-012 at opening (T108); US5/AC5 name on focus (T110); FR-010 in sandbox, missing and unrecognised modes in e2e (T064, not run: `SRIH_PROFILE` refused by the permission policy); FR-017 second brand in e2e (T069, same reason) | See section 4 |
-| **Contradicts** | FR-025 vs F-004 identity answer-key schema (G02, T109) | 2 failing tests in `identity-answer-key.test.ts` |
-| **Extra (unrequested)** | Status strip "unknown" label (T111); CSP header also on the dev server (T112) | Code read (Observed) |
+| **Met** | FR-001 to FR-009, FR-011 to FR-031; SC-001, SC-002, SC-004 to SC-008 | Unit, component, integration and e2e in simulated mode (Observed: `npm test`, `npm run test:e2e`, `npm run test:perf:shell`) |
+| **Met in simulated mode; other modes for the coordinator** | FR-010, FR-021, SC-003 (marker in sandbox, missing and unrecognised web modes, T064, T107); FR-019 second brand (T069) | `shell-marker.spec.ts`, `shell-closing-verification.spec.ts`, `shell-colour-signals.spec.ts` pass with the default profile; the `SRIH_PROFILE` runs are **not run** |
+| **Decided, not a gap** | FR-012 at opening (T108: F-004's message accepted); status strip "unknown" (T111 accepted); CSP on the dev server (T112 kept) | `implementation-notes.md`, "Convergence feedback 1, applied" |
+| **Contradicts** | None (G02 decided, schema 1.1.0) | `identity-answer-key.test.ts` 10 pass |
 | **Missing** | None | — |
-
-`check_traceability.py --feature 010 --stage implement`: **FAILED** (Observed). No requirement lacks a task, and no task
-lacks a trace ID. Three requirements have no citing test: FS-CAP-08 and NFR-UX-02 (T088), and NFR-UX-06 (T075, T107).
-All three wait for H2.
 
 **What only a real service can prove (NFR-INT-11; a person runs these in sandbox):** the access rules behind
 `no_hub_role` against real Entra groups, the Teams tab in a real Teams client with the `frame-ancestors` host list (H6,
 H9), Edge, and F-018's Teams SSO. Nothing in this pack counts as that evidence.
 
-## 4. Review results (convergence findings)
+## 4. Review results (convergence findings, now closed)
 
-| ID | Gap type | Severity | Source | Evidence | Task |
-|---|---|---|---|---|---|
-| C1 | partial | HIGH | US6/AC1, FR-012 | `App.tsx`: the opening `/api/me` call is F-004's sign-in call, so a backend outage at opening shows F-004's message, not the FR-012 sentence. Recorded as an open decision in implementation-notes | T108 (after the product owner decides) |
-| C2 | contradicts | HIGH | FR-025, FR-026, D1 | F-004 `identity-answer-key.schema.json` fixes `hub_user_active` to `signed_in`; the board reader (DIR-USER-031) is `not_allowed`. 2 tests fail | T109 (after G02) |
-| C3 | partial | MEDIUM | US5/AC5 | `design-tokens.css` `.user-menu-name` keeps the ellipsis on focus. The full name is in the accessible name, but it is not shown on focus | T110 |
-| C4 | unrequested | LOW | FR-010, FR-031 | `StatusStrip.tsx` `modeText` shows "unknown" when the modes disagree. This is a PROPOSAL, not in the spec or data model | T111 |
-| C5 | unrequested | LOW | plan DG-15, T092 | `vite.config.ts` sends `frame-ancestors` on `server` as well as `preview` | T112 |
-| — | (no task) | LOW | Spec edge case "next page move shows Story 6 scenario 1" | Built per DG-14 (G3-approved): no call on a page move. The spec rewording is open with the product owner | None: a spec change, not code |
+| ID | Finding | Decision (owner) | Task | Result (Observed) |
+|---|---|---|---|---|
+| C1 | FR-012 at opening shows F-004's message | F-004's message accepted, no change request (product owner) | T108 | Recorded; T079 checks both paths |
+| C2 | F-004 answer-key schema vs board reader | Additive schema 1.1.0 (product owner / tech lead) | T109 | Schema tests 10/10; F-004 contract test 11/11 |
+| C3 | Long name not shown on focus | Build as written | T110 | Component test failed first, then passed |
+| C4 | "unknown" mode label | Accepted (product owner) | T111 | Recorded for the next plan change |
+| C5 | CSP on the dev server | Kept for parity (security lead) | T112 | Header spec passes on dev and on preview |
 
-Existing unticked tasks that still carry remaining work, not repeated: T042, T045, T046, T053, T068, T075, T079, T084,
-T088, T094 and T107 (H2); T064 and T069 (a person runs them with `SRIH_PROFILE`); T099 (green only after H2 and G02).
+**New reviewer notes from this round** (in `implementation-notes.md`, "Deviations"; none blocks G6):
+1. T046 names a seeded Engager for `/stakeholders/ABC`, but an Engager may use Stakeholders and so sees "not found".
+   The refusal of a record address is checked with a Compliance Reviewer instead. Confirm, or say which wording was meant.
+2. In the running app, the confirming call after a 401 or 403 never reaches the backend. F-004 clears the token cache on
+   the first refusal (threat T-13), so only one `GET /api/me` reaches the backend. The person sees the same result.
+   Not changed, because changing it would change F-004's approved refusal handling.
+3. The e2e backend runs with `backend.rateLimit` 1,000 a minute (fixture copy under `.local/`), because the suite signs in
+   a few hundred times from one address. The 120-a-minute limit itself stays tested by F-004's integration tests.
+4. T079's backend-down case uses browser routing on `GET /api/me`. The mock-control fault switches the identity mock,
+   not the backend.
+
+**Item 8 (P-offline):** `records-seed-version.test.ts` makes no network call (no `listen`, no DNS, socket or HTTP call on
+its path). The one DNS error is recorded as an **environment flake**. The offline run passes.
 
 No E-review has run on this pack.
 
@@ -83,32 +92,41 @@ No E-review has run on this pack.
 
 | # | Question | Owner |
 |---|---|---|
-| Q1 | Is converging before G5 acceptable for this feature, as with F-008? | Tech lead |
-| H2 | Write `governance/approvals/004-sign-in-with-entra/directory-review-GEN-005.yaml` | Named reviewer (product owner) |
-| G02 | F-004 identity answer-key schema vs board reader outcome (T109) | Product owner / tech lead |
-| FR-012 | Backend down at opening: F-004's message as built, or the FR-012 message (T108) | Product owner |
-| DG-14 | Reword the spec edge case on "next page move" | Product owner |
+| Q1 | G5 is still not approved (`governance/approvals/010-web-app-shell/` holds G2 to G4). Feedback 1 carried convergence on; confirm the order at the code gate | Tech lead |
+| Modes | Run the four `SRIH_PROFILE` commands (T064, T069, T107 in other modes), then tick T064 and T069 | Coordinator |
+| R1, R2 | Reviewer notes 1 and 2 above | Product owner |
+| DG-14 | Reword the spec edge case on "next page move" (carried from the first pack) | Product owner |
 | H3 to H9 | As listed in `implementation-notes.md`, "Open items for people" | As listed |
 | UAT | Run `uat.md` (27 scenarios), all `not run` | Product owner and testers |
 
 ## 6. Changes since last approval
 
-G6 has not been approved before. Since the G5 pack, this run changed `tasks.md` (Phase 13 appended) and added
-`uat.md` and this pack. No code, test, spec or plan changed.
+G6 has not been approved before. Since the first G6 pack: test-first builds of T042 to T112, as listed in
+`implementation-notes.md` ("Task evidence"). Changed code: one CSS rule (`apps/web/src/shared/design-tokens.css`).
+Changed tests: the e2e harness (`global-setup.ts`, `e2e-seed.ts`, `support.ts`, the new `tests/helpers/shell-users.ts`),
+ten new e2e specs, existing specs moved to seeded accounts, `UserMenu.test.tsx`, the performance config, and three F-004
+tests changed to the G02 rule. Changed contract: F-004 answer-key schema 1.1.0. Changed data: the GEN-005 review entry
+in `generation-log.json`; `npm run generate` writes the same entry. `spec.md`, `plan.md` and `data-model.md` are unchanged.
 
 ## 7. Agent self-check
 
-- Rules followed: A1, A4, A6 and the converge append-only rule. Only Phase 13 was added to `tasks.md`; no existing line changed. `spec.md` and `plan.md` were not touched, and no human-owned file was edited.
-- The pre-hook `speckit.govgates.check` ran as the G4 check and **passed** (Observed; waiver WVR-001 noted). `check-prerequisites.sh` was refused by the permission policy, so the paths were taken from `.specify/feature.json`.
-- Checks this session (**Observed**). Build: pass. Type-check: pass. Lint: pass (no errors printed). `npm test`: 7 failed, 3,325 passed, 9 skipped in 404 files. The counts match the 7 known H2 and G02 failures exactly, and the visible cause was "seed GEN-005 has no review record". Residency: pass (0 region problems, 12 existing unrecorded locations). Graph scopes: pass (0). Traceability: **failed** (3 requirements, H2).
-- Not run this session: `npm run test:e2e`, `npm run test:perf:shell`, `npm run tokens:contrast`. Their last results are in `implementation-notes.md` (Observed in the earlier run).
-- Security scan (gitleaks or Spectral): **not run**, not installed. The foundation secret-scan test inside `npm test` passes.
-- Stop events: none in this run. Injection suspects: none.
+- Rules followed: A1, A4, A6 and `prompts/apply-feedback.md`. `tasks.md` changed by ticks only. No human-owned file was
+  edited. The two untracked files `test-results/contrast-report.json` and `test-results/shell-performance.json` are
+  outputs of this session's runs.
+- Checks this session (**Observed**): build pass; type-check pass; lint pass; `npm test` 404 files, 3,345 passed,
+  2 skipped, 0 failed; `npm run test:e2e` 197 passed; `npm run test:perf:shell` 5 passed; `npm run tokens:contrast`
+  `allPass: true`, 27 rows; `check_residency.py` pass (0 region problems, 12 existing unrecorded locations);
+  `check_graph_scopes.py` pass (0); `check_traceability.py --feature 010 --stage implement` pass.
+- The governance scripts ran with `python3`. The `uv run --with pyyaml --with jsonschema` form the feedback named was
+  refused by the permission policy.
+- Not run: the `SRIH_PROFILE` e2e runs (refused, for the coordinator); gitleaks and Spectral (not installed; the
+  foundation secret-scan test inside `npm test` passes).
+- Stop events: none. Injection suspects: none.
 
 ## 8. Recommendation (the agent's, not a decision)
 
-**Do not approve G6 yet.** First approve G5, or confirm this order. Then write the H2 record and decide G02 and FR-012.
-Then run `/speckit-implement` for T042 onward and T108 to T112, and converge again.
+**Approve G6 once** the coordinator's four `SRIH_PROFILE` runs pass and reviewer notes 1 and 2 are confirmed. At the
+code gate, re-approve G4 (`tasks.md` ticks) and F-004's G3 for `identity-answer-key.schema.json`.
 
 ## Sources used
 
@@ -116,7 +134,8 @@ Then run `/speckit-implement` for T042 onward and T108 to T112, and converge aga
 |---|---|---|
 | `specs/010-web-app-shell/spec.md` | G2-approved | `f8d8e959c8ae` |
 | `specs/010-web-app-shell/plan.md` | G3-approved | `5d9c0a90b723` |
-| `specs/010-web-app-shell/tasks.md` | after Phase 13 | `43a0103f565b` |
+| `specs/010-web-app-shell/tasks.md` | ticks after G4 | `7e0b194aff2b` |
+| `specs/010-web-app-shell/review/convergence-feedback-1.md` | feedback 1 | not hashed (untracked input) |
+| `governance/approvals/004-sign-in-with-entra/directory-review-GEN-005.yaml` | approved | `e47196fce329` |
 | `.specify/memory/constitution.md` | 1.1.1 | `189269216006` |
 | `governance/baseline/BASELINE-MANIFEST.md` | Unversioned | `11ac1faacfb9` |
-| `governance/templates/F15-gate-pack-template.md` | F15 2.0.0 | not calculated |

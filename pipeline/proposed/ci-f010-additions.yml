@@ -52,16 +52,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      # The shell specs in simulated mode (the default profile). When T094 (shell-requests.spec.ts) and T107
-      # (shell-closing-verification.spec.ts) are written after H2, add them to this list.
-      - run: >-
-          npm run test:e2e -- shell-accessibility.spec.ts shell-colour-signals.spec.ts shell-headers.spec.ts
-          shell-marker.spec.ts
-      # The marker is fail safe in every mode the web app may be given (T064; FR-010, FR-021). One run per profile.
+      # Every shell spec in simulated mode (the default profile), on the reviewed seed (H2 done).
+      - run: npm run test:e2e -- shell-
+      # The marker is fail safe in every mode the web app may be given (T064, T107; FR-010, FR-021). One run per profile.
       - name: marker in the other modes
         run: |
           for profile in web-mode-sandbox web-mode-missing web-mode-unrecognised; do
-            SRIH_PROFILE="tests/fixtures/environment-profiles/${profile}.json" npm run test:e2e -- shell-marker.spec.ts
+            SRIH_PROFILE="tests/fixtures/environment-profiles/${profile}.json" npm run test:e2e -- shell-marker.spec.ts shell-closing-verification.spec.ts
           done
       # A second brand changes the look with no code change (T069; FR-019).
       - name: second brand

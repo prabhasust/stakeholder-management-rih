@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { DESIGN_TOKENS, type TokenName } from "../../packages/design-tokens";
-import { expectSignedInAs, hubUser, signInAs } from "./support";
+import { expectSignedInAs, hubUser, hubUserName, signInAs } from "./support";
 
 const profilePath = process.env.SRIH_PROFILE ?? "tests/fixtures/environment-profiles/simulated.json";
 const overrides: Record<string, string> = JSON.parse(readFileSync(profilePath, "utf8")).shell?.theme?.light ?? {};
@@ -17,7 +17,7 @@ const overrides: Record<string, string> = JSON.parse(readFileSync(profilePath, "
 async function signInAsEngager(page: Page): Promise<void> {
   await page.goto("/");
   await signInAs(page, hubUser);
-  await expectSignedInAs(page, "Test User 01");
+  await expectSignedInAs(page, hubUserName);
 }
 
 /** The signals that must not depend on colour, checked in whatever colour mode the page is in. */

@@ -1,7 +1,7 @@
 // NFR-001, NFR-UX-01: axe finds no WCAG 2.1 AA violation in any sign-in state or on the identity mock's sign-in page.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectSignedInAs, hubUser, noHubGroupUser, signInAs, signInButtonName } from "./support";
+import { expectSignedInAs, hubUser, hubUserName, noHubGroupUser, signInAs, signInButtonName } from "./support";
 
 async function expectNoViolations(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -49,6 +49,6 @@ test("the not-allowed message (an account with no hub group)", async ({ page }) 
 test("signed in", async ({ page }) => {
   await page.goto("/");
   await signInAs(page, hubUser);
-  await expectSignedInAs(page, "Test User 01");
+  await expectSignedInAs(page, hubUserName);
   await expectNoViolations(page);
 });
