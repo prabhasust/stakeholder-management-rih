@@ -1,6 +1,49 @@
 # G6 pack — 006-access-model — prepared by agent for human review
 
-**Blocked.** The convergence run found 48 open tasks: the 40 of the approved list and 8 appended as Phase 10 (T117–T124). No G5 approval exists for F-006 and nothing is merged at G5. G6 cannot pass in this round. This pack gives the convergence result so the next build round and the decisions can start.
+**Blocked.** G6 cannot pass until G5 does (see the G5 pack, which opens **Needs input**). The section below is current. Sections 1 to 10 are the convergence run of 2026-12-03, kept as the record of what this round set out to close.
+
+## 0. Update after revise round 1 (pr feedback 1, 2026-12-04)
+
+**Convergence findings now:**
+
+| ID | Status now |
+|---|---|
+| C1 (P10) | T117 ticked. The gaps are listed, not hidden, in the notes ("P10 gaps for the code gate"); the tech lead accepts or rejects each at the code gate |
+| C2 (search logging) | Closed: T118 built and ticked (`access-search-logging.test.ts`, failed first) |
+| C3 (restore) | Open: CR-F006-01 is drafted and needs a decision. T066, T076, T085 and T088 wait on it (`it.todo`) |
+| C4 (started backend) | Closed: T120 built and ticked |
+| C5 (RS-14) | Open: CR-F006-02 is drafted; T121 waits on the decision |
+| C6 (other features' contracts) | CR-F006-03 is accepted on two conditions. Condition 1 is met. Condition 2 **needs input** from the F-005/F-048 owner |
+| C7 (scan) | No scan command exists; carried to G7 with the product CI (pr feedback 1 item 8). T123 ticked; scan `not run` |
+| C8 (reviewer decisions) | T124 ticked; 22 decisions are listed in the G5 pack, section 5 |
+
+**Tasks:** 110 of 124 ticked. The 14 open tasks are T066, T067, T068, T074, T075, T076, T085, T088, T093, T098, T106, T111, T112 and T121. Each waits on a named decision (G5 pack, section 3).
+
+**The five allowed test failures** (pr feedback 1 item D). The full run (**Observed**, 2026-12-04) has 4,389 tests: 4,369 passed, 5 failed, 11 skipped, 4 todo. The five failures are exactly the five the feedback allows:
+1. `records-seed-version`
+2. `records-offline`
+3. `local-start-simulation` (case 1)
+4. `local-start-simulation` (case 2)
+5. `local-start-f008`
+
+Each fails only because the GEN-009 seed review record (`governance/approvals/004-sign-in-with-entra/directory-review-GEN-009.yaml`) does not exist yet. A person writes it. No other test fails.
+
+**Other checks** (**Observed**):
+
+| Check | Result |
+|---|---|
+| Build, lint, type-check | ✔ |
+| Residency, Graph scopes | ✔ |
+| Traceability | ✘ only on BRU-003 and FS-ACC-06, both carried by other features |
+| Scan | Not run |
+
+Mode: simulated only. Sandbox items (section 6) are still not run. `npm run check:access-platform -- --mode sandbox` now exists for the security lead.
+
+The original convergence record follows.
+
+---
+
+The convergence run found 48 open tasks: the 40 of the approved list and 8 appended as Phase 10 (T117–T124). No G5 approval exists for F-006 and nothing is merged at G5. G6 cannot pass in this round. This pack gives the convergence result so the next build round and the decisions can start.
 
 ## 1. What you are approving
 

@@ -1,0 +1,87 @@
+// Record facts and masking for AccessControlledRecords (T048, T059; FR-002, FR-003, FR-010; contracts/access-model-port.md
+// section 1): plain functions with no state. They name the store's table, pick the fact fields a decision reads, turn a
+// stored row into the RecordFacts the access model decides on, and hide the fields a user may not see (FR-010).
+import type { RecordFields } from "../../../../connectors/record-store/port";
+import { entitySetOf, vendorColumnOf } from "../../../../connectors/record-store/mapping";
+import {
+  kindClassOf, opinionFieldsOfCanonicalModel, type RecordFacts, type Scope, type Sensitivity, type UserAccess,
+} from "../../../../packages/access-model";
+import { TABLE_RULES } from "../../../../packages/canonical-model/table-rules";
+import { TABLE_FIELDS, type TableName } from "../../../../packages/canonical-model/types";
+
+/** The fields a decision reads about a record; never a value it shows (port section 1). */
+const FACT_FIELDS = ["scope", "sensitivity", "responsiblePerson", "status", "submittedBy"];
+
+/** The store's own table name (`srih_interaction`), which the access model's tables are keyed by. */
+export function storeTableOf(table: TableName): string {
+  const entitySet = entitySetOf(table);
+  return entitySet.endsWith("ies") ? `${entitySet.slice(0, -3)}y` : entitySet.slice(0, -1);
+}
+
+/** Every field of a table the store can return: the whole record, when the caller names no fields. */
+function readableFieldsOf(table: TableName): string[] {
+  return (TABLE_FIELDS[table] ?? []).filter((field) => vendorColumnOf(table, field) !== undefined);
+}
+
+/** The fact fields one table holds: the store refuses a field a table does not have. */
+export function factFieldsOf(table: TableName): string[] {
+  const readable = readableFieldsOf(table);
+  return FACT_FIELDS.filter((field) => readable.includes(field));
+}
+
+/** The fields to ask the store for: the caller's (all of them when none are named), plus the facts the decision needs. */
+export function withFactFields(table: TableName, fields: readonly string[] | undefined): string[] {
+  return [...new Set([...(fields ?? readableFieldsOf(table)), ...factFieldsOf(table)])];
+}
+
+/** The facts of one stored or proposed record, as the access model reads them. Missing values stay undefined. */
+export function factsOf(table: TableName, record: RecordFields): RecordFacts {
+  const storeTable = storeTableOf(table);
+  const text = (value: unknown) => (typeof value === "string" ? value : undefined);
+  return {
+    table: storeTable,
+    kindClass: kindClassOf(storeTable) ?? "technical",
+    scope: text(record.scope) as Scope | undefined,
+    sensitivity: text(record.sensitivity) as Sensitivity | undefined,
+    responsiblePerson: text(record.responsiblePerson),
+    submittedBy: text(record.submittedBy),
+    status: text(record.status),
+    hasParent: false,
+    isLink: table === "link",
+  };
+}
+
+/** The facts AM-07 reads: those of any decision, and whether the record takes its scope from a parent. */
+export function scopeChangeFactsOf(table: TableName, record: RecordFields): RecordFacts {
+  return { ...factsOf(table, record), hasParent: TABLE_RULES[table].kind === "child-of" };
+}
+
+/** The `table.` prefix of a hidden field (`positionVersion.stance`): the canonical table name in camel case. */
+function hiddenFieldPrefixOf(table: TableName): string {
+  return `${table.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())}.`;
+}
+
+/** The fields of this table hidden from the user (FR-010): none for a holder of the column profile. */
+export function hiddenFieldsOf(user: UserAccess, table: TableName): string[] {
+  const prefix = hiddenFieldPrefixOf(table);
+  return user.hiddenFields.filter((field) => field.startsWith(prefix)).map((field) => field.slice(prefix.length));
+}
+
+/** A copy of the row with every hidden field set to null; the value never leaves the BFF. */
+export function masked<Row extends RecordFields>(row: Row, hidden: readonly string[]): Row {
+  const copy: RecordFields = { ...row };
+  for (const field of hidden) if (Object.hasOwn(copy, field)) copy[field] = null;
+  return copy as Row;
+}
+
+/** The opinion fields of one table (FR-010), as field names without the table prefix. */
+function opinionFieldsOf(table: TableName): string[] {
+  const prefix = hiddenFieldPrefixOf(table);
+  return opinionFieldsOfCanonicalModel().filter((field) => field.startsWith(prefix)).map((field) => field.slice(prefix.length));
+}
+
+/** The opinion fields a returned row shows the user: not hidden from them, and holding a value. Names only. */
+export function openedOpinionFieldsOf(user: UserAccess, table: TableName, row: RecordFields): string[] {
+  const hidden = hiddenFieldsOf(user, table);
+  return opinionFieldsOf(table).filter((field) => !hidden.includes(field) && row[field] !== null && row[field] !== undefined);
+}

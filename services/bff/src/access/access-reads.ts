@@ -1,0 +1,162 @@
+// The read operations of AccessControlledRecords (T048, T059, T118; FR-002, FR-003, FR-006, FR-008 to FR-010, FR-016,
+// FR-017, FR-029; contracts/access-model-port.md section 3). Each read takes the role step first, then reads as the
+// user. The store also enforces scope, clearance and column security as the user. Every row it returns is checked
+// again here with the hub's own rule (the second check, research R-01): a row the hub would not show is dropped and
+// written as one payload-free `access.mismatch` diagnostic, and every hidden field is returned as null.
+import type { ListQuery, SearchHit, SearchOptions, StoredRecord, RecordFields } from "../../../../connectors/record-store/port";
+import type { ChangeHistoryEntry } from "../../../../connectors/record-store/mapping";
+import type { ConnectorFailureResult, ConnectorResult } from "../../../../connectors/shared/result";
+import { canSee, decideAction, kindClassOf, refusal, type Action, type UserAccess } from "../../../../packages/access-model";
+import type { TableName } from "../../../../packages/canonical-model/types";
+import { failure, roleStep, userAccess, type AccessRequest } from "./access-request";
+import { logReturnedRows, refuse } from "./access-logging-steps";
+import { factFieldsOf, factsOf, hiddenFieldsOf, masked, storeTableOf, withFactFields } from "./record-facts";
+
+/** The rows of one reply the hub's own rule lets the user see, masked. Each dropped row is an `access.mismatch`. */
+function secondCheck<Row extends RecordFields>(request: AccessRequest, user: UserAccess, table: TableName, rows: readonly Row[]): Row[] {
+  const hidden = hiddenFieldsOf(user, table);
+  const kept: Row[] = [];
+  for (const row of rows) {
+    const facts = factsOf(table, row);
+    if (canSee(user, facts.scope, facts.sensitivity)) kept.push(masked(row, hidden));
+    else request.dependencies.diagnostics.record("access.mismatch", request.caller.requestId);
+  }
+  return kept;
+}
+
+/** A filter on a hidden field would tell its value by what it finds, so it is refused, naming the field (FR-010). */
+function hiddenFilterOf(user: UserAccess, table: TableName, query: ListQuery): string | undefined {
+  const hidden = hiddenFieldsOf(user, table);
+  return Object.keys(query.where ?? {}).find((field) => hidden.includes(field));
+}
+
+/** The role step and the hidden-field filter check of a read of many rows. */
+async function beforeManyRows(
+  request: AccessRequest, operation: string, action: Action, table: TableName, query: ListQuery,
+): Promise<UserAccess | ConnectorFailureResult> {
+  const user = await userAccess(request);
+  const storeTable = storeTableOf(table);
+  const early = roleStep(user, action, kindClassOf(storeTable));
+  if (early) return refuse(request, operation, action, storeTable, early);
+  const hiddenField = hiddenFilterOf(user, table, query);
+  return hiddenField === undefined ? user : failure(operation, "bad_data", hiddenField);
+}
+
+/** Opens one record by id: the role step, the store read as the user, then the hub's own rule and masking. */
+export async function readOne(request: AccessRequest, table: TableName, id: string, fields?: string[]): Promise<ConnectorResult<StoredRecord>> {
+  const user = await userAccess(request);
+  const storeTable = storeTableOf(table);
+  const early = roleStep(user, "view", kindClassOf(storeTable));
+  if (early) return refuse(request, "read", "view", storeTable, early, id);
+  const result = await request.store.readRecord(table, id, withFactFields(table, fields));
+  // The store answers a record the user may not see as missing (RS-09). Both are refusals with receipt `scope`,
+  // logged alike, so the entry never shows whether the record exists (AM-04, R-13, T-RCP-02).
+  if (result.status === "failure" && result.error.category === "not_found") return refuse(request, "read", "view", storeTable, refusal("not_found"), id);
+  if (result.status === "failure") return result;
+  const decision = decideAction(user, "view", factsOf(table, result.value));
+  if (!decision.allowed) {
+    // The store gave the user a row the hub's rule refuses: report it, then reply as for a missing record.
+    request.dependencies.diagnostics.record("access.mismatch", request.caller.requestId);
+    return refuse(request, "read", "view", storeTable, decision, id);
+  }
+  const value = masked(result.value, hiddenFieldsOf(user, table));
+  return (await logReturnedRows(request, { operation: "read", action: "read", user, table, rows: [value] })) ?? { ...result, value };
+}
+
+/** Lists the records of one table the user may see, masked and logged. */
+export async function listRecords(
+  request: AccessRequest, table: TableName, query: ListQuery,
+): Promise<ConnectorResult<{ records: StoredRecord[]; nextCursor?: string }>> {
+  const checked = await beforeManyRows(request, "list", "view", table, query);
+  if ("status" in checked) return checked;
+  const listed = await request.store.listRecords(table, { ...query, fields: withFactFields(table, query.fields) });
+  if (listed.status === "failure") return listed;
+  const records = secondCheck(request, checked, table, listed.value.records);
+  return (await logReturnedRows(request, { operation: "list", action: "read", user: checked, table, rows: records }))
+    ?? { ...listed, value: { ...listed.value, records } };
+}
+
+/** Keyword search across the business record kinds: only the hits the user may see, counted on this page. */
+export async function searchRecords(
+  request: AccessRequest, keyword: string, options?: SearchOptions,
+): Promise<ConnectorResult<{ hits: SearchHit[]; count: number; nextCursor?: string }>> {
+  // Search reaches the business record kinds only, so the role step is the view right on the business class.
+  const user = await userAccess(request);
+  const early = roleStep(user, "view", "business");
+  if (early) return refuse(request, "search", "view", undefined, early);
+  const found = await request.store.searchRecords(keyword, options);
+  if (found.status === "failure") return found;
+  // A hit names a record but not its scope, so each is checked against the record's own facts.
+  const hits: SearchHit[] = [];
+  const keptByTable = new Map<TableName, StoredRecord[]>();
+  for (const hit of found.value.hits) {
+    const read = await request.store.readRecord(hit.table, hit.id, factFieldsOf(hit.table));
+    const facts = read.status === "success" ? factsOf(hit.table, read.value) : undefined;
+    if (read.status === "success" && facts && canSee(user, facts.scope, facts.sensitivity)) {
+      hits.push(hit);
+      keptByTable.set(hit.table, [...(keptByTable.get(hit.table) ?? []), read.value]);
+    } else {
+      request.dependencies.diagnostics.record("access.mismatch", request.caller.requestId);
+    }
+  }
+  // A kept hit is a read: it goes through loggedReadOf and its entry is written before the reply (T118,
+  // FR-016, FR-017). The rows carry only their facts, so a hit never counts as opening an opinion field.
+  for (const [table, rows] of keptByTable) {
+    const notLogged = await logReturnedRows(request, { operation: "search", action: "read", user, table, rows });
+    if (notLogged) return notLogged;
+  }
+  // ASSUMPTION (FR-029, SC-013, Q7): the store's total also counts matches on pages the hub has not checked, so
+  // it may include records the user may not see. The total is therefore the visible hits of this page only.
+  return { ...found, value: { ...found.value, hits, count: hits.length } };
+}
+
+/** The records of one table changed since a change token, read as the user, checked and logged. */
+export async function changesSince(
+  request: AccessRequest, table: TableName, changeToken?: string,
+): Promise<ConnectorResult<{ changed: StoredRecord[]; nextChangeToken: string }>> {
+  const checked = await beforeManyRows(request, "changesSince", "view", table, {});
+  if ("status" in checked) return checked;
+  const changes = await request.store.listChangesSince(table, changeToken);
+  if (changes.status === "failure") return changes;
+  // F-005's change feed names each changed record by id only, so each is read as the user to get its fields
+  // and its scope and level for the second check. A removed record (no version) and one the store no longer
+  // gives this user cannot be judged, so they are left out (fail closed).
+  const read: StoredRecord[] = [];
+  for (const entry of changes.value.changed) {
+    if (entry.version === "") continue;
+    const one = await request.store.readRecord(table, entry.id, withFactFields(table, undefined));
+    if (one.status === "success") read.push(one.value);
+  }
+  const changed = secondCheck(request, checked, table, read);
+  return (await logReturnedRows(request, { operation: "changesSince", action: "read", user: checked, table, rows: changed }))
+    ?? { ...changes, value: { ...changes.value, changed } };
+}
+
+/** The change history of one record. */
+export async function readChangeHistory(request: AccessRequest, table: TableName, id: string): Promise<ConnectorResult<ChangeHistoryEntry[]>> {
+  // The history of a record is shown only to a user who may see the record itself.
+  const opened = await readOne(request, table, id);
+  if (opened.status === "failure") return opened;
+  return request.store.readChangeHistory(table, id);
+}
+
+/** Exports the rows of one table the user may export, masked; every export is logged. */
+export async function exportRows(
+  request: AccessRequest, table: TableName, query: ListQuery,
+): Promise<ConnectorResult<{ rows: StoredRecord[]; count: number }>> {
+  const checked = await beforeManyRows(request, "export", "export", table, query);
+  if ("status" in checked) return checked;
+  const listed = await request.store.listRecords(table, { ...query, fields: withFactFields(table, query.fields) });
+  if (listed.status === "failure") return listed;
+  const visible = secondCheck(request, checked, table, listed.value.records);
+  // Export is decided row by row: an engager exports only their own records (FS 2.2).
+  const decisions = visible.map((record) => ({ record, decision: decideAction(checked, "export", factsOf(table, record)) }));
+  const rows = decisions.filter((entry) => entry.decision.allowed).map((entry) => entry.record);
+  const firstRefusal = decisions.find((entry) => !entry.decision.allowed);
+  if (rows.length === 0 && firstRefusal) return refuse(request, "export", "export", storeTableOf(table), firstRefusal.decision);
+  // Every export is logged, whatever it holds (FR-015). The count is of the rows the user gets (FR-029). When
+  // some rows were refused, the entry names the refusal's receipt; if it cannot be written, nothing is returned.
+  const refusedRest = firstRefusal && !firstRefusal.decision.allowed ? firstRefusal.decision.receipt : undefined;
+  return (await logReturnedRows(request, { operation: "export", action: "export", user: checked, table, rows, refusedRest }))
+    ?? { ...listed, operation: "export", value: { rows, count: rows.length } };
+}

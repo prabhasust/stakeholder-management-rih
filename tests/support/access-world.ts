@@ -45,6 +45,11 @@ class InMemoryRecordStore {
    * the suites written before search was logged keep the empty search they were written against.
    */
   searchFindsSubjects = false;
+  /**
+   * The search total also counts this many matches on later pages, as a store whose total covers more than one page
+   * does; the page itself holds only its own hits (FR-029, pr review "Worth fixing" 1).
+   */
+  searchMatchesOnLaterPages = 0;
 
   put(table: TableName, fields: RecordFields): string {
     const id = randomUUID();
@@ -113,7 +118,7 @@ class InMemoryRecordStore {
         const hits = [...this.records.entries()]
           .filter(([, record]) => String(record.fields.subject ?? "").includes(keyword))
           .map(([id, record]) => ({ table: record.table, id, display: String(record.fields.subject) }));
-        return ok({ operation: "searchRecords", value: { hits, count: hits.length } });
+        return ok({ operation: "searchRecords", value: { hits, count: hits.length + this.searchMatchesOnLaterPages } });
       },
       listChangesSince: async () => ok({ operation: "listChangesSince", value: { changed: [], nextChangeToken: FIRST_CHANGE_POINT } }),
       readChangeHistory: async () => ok({ operation: "readChangeHistory", value: [] }),
@@ -138,7 +143,11 @@ export interface CapturedEntry {
 
 export class AccessWorld {
   readonly store = new InMemoryRecordStore();
-  readonly log = { entries: [] as CapturedEntry[], unavailable: false };
+  /**
+   * `acceptsAtMost`: when set, the log takes this many entries in all and cannot be written after that, so a test can
+   * make only a later write of a request fail (pr review "Worth fixing" 2).
+   */
+  readonly log = { entries: [] as CapturedEntry[], unavailable: false, acceptsAtMost: undefined as number | undefined };
   readonly events: AccessEventFacts[] = [];
   /** The payload-free diagnostic lines written (`access.mismatch` and the rest). */
   readonly diagnostics: string[] = [];
@@ -150,7 +159,8 @@ export class AccessWorld {
   readonly accessLog = createAccessLog({
     store: {
       appendAccessLogEntry: async (context, entry) => {
-        if (this.log.unavailable) return createFailureResult({ operation: "appendAccessLogEntry", category: "unavailable", durationMilliseconds: 0, retryCount: 0 });
+        const isFull = this.log.acceptsAtMost !== undefined && this.log.entries.length >= this.log.acceptsAtMost;
+        if (this.log.unavailable || isFull) return createFailureResult({ operation: "appendAccessLogEntry", category: "unavailable", durationMilliseconds: 0, retryCount: 0 });
         // Only the service identity writes the log; a signed-in context here would be a defect (AM-13).
         if (!isServiceCallContext(context)) throw new Error("the access log was written without the service identity");
         this.log.entries.push({ ...(entry as unknown as Omit<CapturedEntry, "writer">), writer: "service" });

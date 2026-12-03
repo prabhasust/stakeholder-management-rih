@@ -207,3 +207,37 @@ F-006 adopts F-008's merged security-event format unchanged (option 1 of OI-F006
 | `tasks.md` | Not changed (ticks only); the overrides above are in `implementation-notes.md` | — |
 
 G3 approval is stale for `plan.md`, `data-model.md`, `threat-model.md`, `test-strategy.md` and the two contract files; a person re-approves them at the code gate.
+
+## PR feedback 1 (2026-12-04): revise round 1
+
+**Needs input.** Every point is addressed in code, tests or a Reviewer note. The decision record is `implementation-notes.md` § "Revise round 1 — pr feedback 1". The downstream impacts are below. Nothing is committed.
+
+### This feature
+
+| Artefact | What changed | Item |
+|---|---|---|
+| `services/bff/src/access/` | `access-controlled-records.ts` is split into seven files: `access-request`, `record-facts`, `access-logging-steps`, `access-reads`, `access-changes`, `access-scope-change`, plus `access-log-view`. Search logs its kept hits per table (T118). A partial export adds `refusal=`. A create names the new id once it exists. The change feed reads each changed record as the user | 3, 9, review |
+| `services/bff/src/server.ts`, `api/idempotent-replies.ts` (new) | Idempotency-Key is required on the settings PUT, the scope change and the log export, with replay for 24 hours (contract `IdempotencyKey`) | review |
+| `services/bff/src/api/*` (scope-change, log routes, export) | New routes for T077, T080 to T089 | 1 |
+| `data-model.md` §8, `contracts/access-bff.openapi.yaml` | Detail key `refusal` added (item 9). G3 is stale for these; a person re-approves them at this gate | 9 |
+| `contracts/access-answer-key.schema.json` | packVersion 2.4.0 (T035) | 1 |
+| `tasks.md` | Ticks only: 34 tasks this round, 110 of 124 in all | 1 |
+| `change-requests.md` (new) | CR-F006-01 (restore), CR-F006-02 (RS-14), CR-F006-03 (contract edits, accepted on conditions) | 7 |
+
+### Other features and files
+
+| Where | Impact | Who acts | Item |
+|---|---|---|---|
+| F-004 `environment-profile` schema, F-010 profile schema | `schemaVersion` 1.2.0 = 1.1.0 plus optional `identity.repairAdministratorGroupId` (DEC-F006-10). The fixtures stay at 1.1.0, so F-004's and F-010's tests are unchanged | F-004 and F-010 owners: note the new version | C |
+| F-005 `records-seed.schema.json`, F-048 `local-pack.schema.json` and `plants.schema.json`, the connector's default contract | CR-F006-03: hub user uuids replace `SEED-USER-###`, which is not additive. Accepted on two conditions. Condition 1 is met. Condition 2 needs the owner to say which reading of "unchanged" they meant | F-005 and F-048 owner (decision 8) | 7 |
+| F-005 tests | In this round only `records-mock-access-decision.test.ts` (T027) and `tests/support/records-fixtures.ts` (T046's business-view rule) changed. Eleven F-005 test files differ from the base because of tasks-gate decisions in rounds 2 and 3 | F-005 owner | 7 |
+| F-005 `records-mock-description.test.ts`, F-005/F-008 `records-mock-rules.test.ts` | Unchanged. T093/T098's version and rule-list cases are `it.todo` until CR-F006-02 is decided | Architect, F-005 owner (decision 11) | — |
+| F-008 RS-14 | The id is used twice (F-008 table privileges, F-006 bound action). CR-F006-02 proposes moving F-006's rules to the next free ids. Nothing is renamed yet (T121) | Architect (decision 7) | — |
+| F-007 `data/synthetic/seeded-users.ts` `SEEDED_USERS`, `mocks/document-store/access-rules.ts` | `SEEDED_USERS` is exported again, built from the alias profiles. The document mock reads per-scope clearance. F-007's tests pass unchanged | F-007 owner: note | B |
+| F-010 `config/directory.json`, directory generator | No `alsoInGroups`. The six alias ids now resolve to single-role accounts. The team groups are `hubGroup: false`. F-010's tests pass unchanged | F-010 owner: note | A |
+| F-043 `npm run probe` | Exit 1 `incomplete`: hub doors are `door-not-present` when no backend runs, and the document doors pass. **Inferred**: not caused by F-006 | F-043 owner | — |
+| F-019, P-02 | BRU-003 (P-02) and FS-ACC-06 (F-019) stay without a test in F-006 (T111). They are carried by those features | F-019, P-02 owners | — |
+| Coordinator | The five allowed failures (`records-seed-version`, `records-offline`, `local-start-simulation` ×2, `local-start-f008`) need the GEN-009 seed review record `governance/approvals/004-sign-in-with-entra/directory-review-GEN-009.yaml`, written by a person | Identity owner, coordinator | D |
+| Document `moveStatus` | No Web API contract carries it, so T068/T074/T075 stay open. Either add the column to the overlay contract or derive it in the BFF | Architect (decision 9) | — |
+| Sandbox on-behalf-of | `storeTokenFor(claims)` would become `storeTokenFor(claims, userAssertion): Promise<…>`. That needs an ADR and a G3 CR before sandbox | Architect (decision 17) | — |
+| Security scan | No command exists. Carried to G7 with the product CI | Tech lead | 8 |

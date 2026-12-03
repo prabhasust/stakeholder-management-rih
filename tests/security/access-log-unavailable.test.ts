@@ -85,6 +85,18 @@ describe("T-LOG-13 a change is logged before the store call, and a failed store 
     const edits = world.log.entries.filter((entry) => entry.action === "edit");
     expect(edits.map((entry) => entry.outcome)).toEqual(["allowed", "failed"]);
   });
+
+  // pr review "Worth fixing" 2 (RD-23, FR-017): a `failed` entry that cannot be written is not passed over in silence.
+  it("fr_017 when the failed entry itself cannot be written, a log_unavailable diagnostic is recorded", async () => {
+    const own = interaction(networkEngager, "network", "general");
+    world.store.writesFail = true;
+    // The allowed entry is the one entry the log takes; the failed entry after the store call cannot be written.
+    world.log.acceptsAtMost = 1;
+    const changed = await world.recordsFor(accessCallerFor(networkEngager, "req-failed-entry")).update("interaction", own, "1", { subject: "Changed" });
+    expect(changed.status === "failure" && changed.error.category).toBe("unavailable");
+    expect(world.log.entries.map((entry) => entry.outcome)).toEqual(["allowed"]);
+    expect(world.diagnostics).toContain(JSON.stringify({ diagnostic: "log_unavailable", requestId: "req-failed-entry" }));
+  });
 });
 
 describe("T-LOG-07 a scope change while the log cannot be written", () => {
@@ -110,6 +122,36 @@ describe("T-LOG-07 a scope change while the log cannot be written", () => {
       expect(reply.json()).toMatchObject({ type: "urn:srih:problem:log_unavailable" });
       expect(backend.records.mock.readRow(runId, "srih_positions", arranged.positionId)).toEqual(positionBefore);
       expect(backend.records.mock.readRow(runId, "srih_links", arranged.linkToNetworkPerson)).toEqual(linkBefore);
+      expect(backend.events).toEqual([]);
+    } finally {
+      await backend.close();
+    }
+  }, 60_000);
+});
+
+describe("T-LOG-07 a settings change in normal running while the log cannot be written", () => {
+  const administrator = key.seededHubUsers.find((user) => user.personaKey === "hub-administrator")!;
+
+  it("answers 503 log_unavailable, saves nothing and sends no event", async () => {
+    const backend = await startAccessBackend();
+    try {
+      const bearer = `Bearer ${fakeTokenFor(administrator)}`;
+      const view = await backend.backend.request("/api/v1/access/settings", { headers: { authorization: bearer } });
+      expect(view.status).toBe(200);
+      const { settings, versions } = view.json() as { settings: Record<string, unknown>; versions: Record<string, string> };
+      backend.records.mock.setWritable(backend.records.run.runId, "srih_accesslogentries", false);
+
+      const reply = await backend.backend.request("/api/v1/access/settings/access.ringFencedScopes", {
+        method: "PUT",
+        headers: { authorization: bearer, "content-type": "application/json", "if-match": versions["access.ringFencedScopes"], "idempotency-key": randomUUID() },
+        body: JSON.stringify({ value: settings["access.ringFencedScopes"] }),
+      });
+
+      expect(reply.status).toBe(503);
+      expect(reply.json()).toMatchObject({ type: "urn:srih:problem:log_unavailable" });
+      backend.records.mock.setWritable(backend.records.run.runId, "srih_accesslogentries", true);
+      const after = await backend.backend.request("/api/v1/access/settings", { headers: { authorization: bearer } });
+      expect((after.json() as { versions: Record<string, string> }).versions).toEqual(versions);
       expect(backend.events).toEqual([]);
     } finally {
       await backend.close();

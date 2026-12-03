@@ -77,3 +77,23 @@ describe("T118 search hits are logged like reads", () => {
     expect(world.log.entries.filter((entry) => entry.action === "read")).toEqual([]);
   });
 });
+
+// pr review "Worth fixing" 1 (FR-029, SC-013, Q7): the hub checks only the hits of the page it read, so the store's
+// total, which also counts matches on later pages, may include records the user may not see.
+describe("FR-029 the search total counts only hits the hub checked and the user may see", () => {
+  it("fr_029 a store total that also counts later pages is not passed on: the total is this page's visible hits", async () => {
+    interaction("network", "general", "Synthetic working group preparation");
+    world.store.searchMatchesOnLaterPages = 3;
+    const searched = await world.recordsFor(accessCallerFor(reader)).search("working group");
+    expect(searched.status === "success" && searched.value.count).toBe(1);
+  });
+
+  it("fr_029 a hit the user may not see is in neither the hits nor the total, whatever the store's total says", async () => {
+    interaction("network", "general", "Synthetic working group preparation");
+    interaction("network", "restricted", "Synthetic working group follow-up");
+    world.store.searchMatchesOnLaterPages = 2;
+    const searched = await world.recordsFor(accessCallerFor(generalReader)).search("working group");
+    expect(searched.status === "success" && searched.value.hits).toHaveLength(1);
+    expect(searched.status === "success" && searched.value.count).toBe(1);
+  });
+});
