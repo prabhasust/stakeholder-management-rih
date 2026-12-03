@@ -19,7 +19,7 @@
 | `RemovalOutcome` | `not_due`, `done`, `failed` | FR-005; SIM 5.3 fault modes |
 | `EndReason` | `expired`, `ended_early` | FR-004 |
 | `AlertRule` | `mass_export`, `repeated_denials`, `privilege_elevation`, `admin_restricted_read`, `ai_permission_test_failure`, `flow_failure` | FR-013 |
-| `AdminRole` (detail value) | `ust_support_admin`, `hub_admin` | FR-013; D-ALR |
+| `AdminRole` (detail value) | `support_admin`, `hub_admin` | FR-013; D-ALR |
 | `PamFaultMode` | `none`, `approval_never_arrives`, `removal_fails`, `approval_check_off` | FR-030; P-09 |
 | `FaultMode` | F-002: `none`, `down`, `slow`, `throttled`, `bad_data`, `duplicate` | SIM-MCK-05 |
 
@@ -113,7 +113,7 @@ Each later happening is a new row. Nothing is rewritten.
 | `result` | `EventResult` | `security` |
 | `detail` | grammar below | `security` |
 
-**`detail` grammar (R-10, Proposal P-F008-06):** `pair (";" pair)*`; `pair = key "=" value`; `key ∈ {step, rows, adminRole, permissionTest, origin, auditId, flowId, action, refusal, door, requestId}`; `value` matches `[A-Za-z0-9_.:-]{1,64}`; whole string ≤ 512 characters; an unknown key or free text is refused by the event builder before it reaches the outbox. **Reason text never leaves the hub (plan feedback 3):** `reason` is not a key; a detail carrying `reason=` is refused by the event builder and by the monitoring mock (TS-EVT-03). `refusal=<code>` carries the tool's refusal code of a refused approval attempt (FR-003). Values used by the alert rules: `rows=<integer>` (`record.export`), `adminRole=ust_support_admin|hub_admin` (`record.read`), `permissionTest=failed` (`ai.query`), `step=<ElevationStep>` or `step=unmatched` (`privilege.elevated`), `origin=m365_audit;auditId=<id>` (forwarded audit events).
+**`detail` grammar (R-10, Proposal P-F008-06):** `pair (";" pair)*`; `pair = key "=" value`; `key ∈ {step, rows, adminRole, permissionTest, origin, auditId, flowId, action, refusal, door, requestId}`; `value` matches `[A-Za-z0-9_.:-]{1,64}`; whole string ≤ 512 characters; an unknown key or free text is refused by the event builder before it reaches the outbox. **Reason text never leaves the hub (plan feedback 3):** `reason` is not a key; a detail carrying `reason=` is refused by the event builder and by the monitoring mock (TS-EVT-03). `refusal=<code>` carries the tool's refusal code of a refused approval attempt (FR-003). Values used by the alert rules: `rows=<integer>` (`record.export`), `adminRole=support_admin|hub_admin` (`record.read`), `permissionTest=failed` (`ai.query`), `step=<ElevationStep>` or `step=unmatched` (`privilege.elevated`), `origin=m365_audit;auditId=<id>` (forwarded audit events).
 
 **Refusal events (FR-010, US2-13, Proposal P-17):** an `access.denied` event for a refused call carries `door=<Door>;requestId=<id>`; the builder refuses an `access.denied` detail that has one of the two and not the other. `Door` is `dataverse_api`, `sharepoint_link`, `power_bi`, `assistant`, `bff`, `connector_endpoint` or `webhook` (F-043 confirms the list). `requestId` is the identifier of the refused call (the `x-correlation-id` of the HTTP call), not an elevation request identifier. A refused change to an elevation record adds `action=modify_elevation_record`. A refused approval attempt read from the tool (FR-003, Proposed) carries `action=approve_elevation;refusal=<HubApprovalRefusal>`, with `user` the approver. Rules read none of `door`, `requestId`. `access.denied` events from refused approval attempts count toward the repeated-denials rule for the approver, like any other denial.
 

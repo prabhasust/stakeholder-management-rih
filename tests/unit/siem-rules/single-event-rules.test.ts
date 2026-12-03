@@ -18,8 +18,8 @@ describe("FR-013 US2-7: each event that must raise an alert raises it", () => {
     expect(isPrivilegeElevation(elevationStarted)).toBe(true);
   });
 
-  it("TS-SIEM-05: an administrator reading a restricted record, for ust_support_admin and for hub_admin", () => {
-    expect(isAdminRestrictedRead(adminReadsRestricted("ust_support_admin"))).toBe(true);
+  it("TS-SIEM-05: an administrator reading a restricted record, for support_admin and for hub_admin", () => {
+    expect(isAdminRestrictedRead(adminReadsRestricted("support_admin"))).toBe(true);
     expect(isAdminRestrictedRead(adminReadsRestricted("hub_admin"))).toBe(true);
   });
 

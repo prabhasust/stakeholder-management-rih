@@ -17,7 +17,7 @@
         "properties": {
           "personId": { "type": "string", "pattern": "^STAFF-[A-Z-]+-[0-9]{2}$" },
           "directoryId": { "type": "string", "pattern": "^DIR-[A-Z0-9-]{4,60}$" },
-          "persona": { "enum": ["ust_support_admin", "approver", "compliance_reviewer", "hub_admin", "engager"] },
+          "persona": { "enum": ["support_admin", "approver", "compliance_reviewer", "hub_admin", "engager"] },
           "roleLabel": { "type": "string", "maxLength": 40, "description": "A role label such as 'Support administrator 1'; never a personal name" },
           "scope": { "type": "string", "maxLength": 64 },
           "simulatedMarking": { "const": true }

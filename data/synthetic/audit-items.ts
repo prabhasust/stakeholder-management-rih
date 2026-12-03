@@ -69,7 +69,7 @@ function chooseActor(staff: readonly StaffAccount[], event: PlannedEvent): Staff
   if (event.operation === "permission_change") return staffWithPersona(staff, "hub_admin", 0);
   if (event.operation === "admin_action") {
     // Document 1 is a hub administrator's action; document 2 is a UST support administrator's.
-    return event.documentNumber === 1 ? staffWithPersona(staff, "hub_admin", 0) : staffWithPersona(staff, "ust_support_admin", 0);
+    return event.documentNumber === 1 ? staffWithPersona(staff, "hub_admin", 0) : staffWithPersona(staff, "support_admin", 0);
   }
   return staffWithPersona(staff, "engager", event.documentNumber - 1);
 }

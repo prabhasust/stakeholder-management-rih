@@ -12,8 +12,8 @@ import { submitElevationRequest, type SubmitSettings } from "../../../../package
 import { enqueueSecurityEvent } from "../../../../packages/security-domain/src/events/outbox";
 import type { Caller, CallerAuthenticator, PrivilegedAccessPort } from "../../../../packages/security-domain/src/ports";
 
-/** Hub role identifiers (data-model.md). F-006 supplies the roles; these are the names the token is expected to carry. */
-export const SUPPORT_ADMIN_ROLE = "ust_support_admin";
+/** Hub role identifiers as F-006's approved spec names them (`support_admin`, `compliance_reviewer`); the token is expected to carry these. */
+export const SUPPORT_ADMIN_ROLE = "support_admin";
 export const COMPLIANCE_REVIEWER_ROLE = "compliance_reviewer";
 
 /** The largest request body read (T-BFF-04). */

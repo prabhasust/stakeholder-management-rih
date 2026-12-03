@@ -108,7 +108,7 @@ export function createSecurityEventInputs(staff: readonly StaffAccount[], fixedS
     // US2-7: the four single-event alerts.
     {
       userStory: "US2-7",
-      events: [elevation("started"), restrictedRead(supportAdmin, "adminRole=ust_support_admin"), aiQuery("failed"), flowFailure()],
+      events: [elevation("started"), restrictedRead(supportAdmin, "adminRole=support_admin"), aiQuery("failed"), flowFailure()],
       expectedAlerts: ["privilege_elevation", "admin_restricted_read", "ai_permission_test_failure", "flow_failure"] as AlertRuleName[],
     },
     // US2-12: four events that each miss one condition of a single-event rule.

@@ -13,6 +13,7 @@ export interface Reply {
 export const ERROR_CODES = {
   unauthorised: "0x80072560",
   badRequest: "0x80060888",
+  forbidden: "0x80040220",
   notFound: "0x80040217",
   preconditionFailed: "0x80060882",
   throttled: "0x80072321",
@@ -26,6 +27,11 @@ export function errorReply(status: number, code: string, message: string, header
 
 export function badRequestReply(message: string): Reply {
   return errorReply(400, ERROR_CODES.badRequest, message);
+}
+
+/** The caller lacks the privilege for this change on this table (RS-14); the message never names a value. */
+export function forbiddenReply(message: string): Reply {
+  return errorReply(403, ERROR_CODES.forbidden, message);
 }
 
 export function preconditionFailedReply(message: string): Reply {

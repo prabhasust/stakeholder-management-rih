@@ -13,8 +13,8 @@ interface StaffTemplate {
 // hub administrator 1, and 2 engagers who act as the users of events. Support administrators and approvers hold
 // no business scope ("none"), so the two support administrators have no access until an elevation is approved.
 const STAFF_TEMPLATES: readonly StaffTemplate[] = [
-  { personId: "STAFF-UST-SUPPORT-01", persona: "ust_support_admin", roleLabel: "Support administrator 1", scope: "none" },
-  { personId: "STAFF-UST-SUPPORT-02", persona: "ust_support_admin", roleLabel: "Support administrator 2", scope: "none" },
+  { personId: "STAFF-UST-SUPPORT-01", persona: "support_admin", roleLabel: "Support administrator 1", scope: "none" },
+  { personId: "STAFF-UST-SUPPORT-02", persona: "support_admin", roleLabel: "Support administrator 2", scope: "none" },
   { personId: "STAFF-APPROVER-01", persona: "approver", roleLabel: "Approver 1", scope: "none" },
   { personId: "STAFF-APPROVER-02", persona: "approver", roleLabel: "Approver 2", scope: "none" },
   { personId: "STAFF-COMPLIANCE-01", persona: "compliance_reviewer", roleLabel: "Compliance reviewer 1", scope: "hub" },

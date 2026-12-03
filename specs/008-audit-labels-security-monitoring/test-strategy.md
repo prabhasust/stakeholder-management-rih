@@ -95,7 +95,7 @@
 | TS-SIEM-02 | US2-5 setting 1,000 | 501 none; 1,001 alert |
 | TS-SIEM-03 | US2-6 | 5 denials in 10 minutes alert; 4 none; 5 over >10 minutes none |
 | TS-SIEM-04 | US2-7 elevation start | one alert |
-| TS-SIEM-05 | US2-7 admin restricted read | one alert for `ust_support_admin` and for `hub_admin` |
+| TS-SIEM-05 | US2-7 admin restricted read | one alert for `support_admin` and for `hub_admin` |
 | TS-SIEM-06 | US2-7 AI permission test failure | one alert |
 | TS-SIEM-07 | US2-7 flow failure | one alert |
 | TS-SIEM-08 | US2-12 negatives | four near-miss events → 0 alerts |

@@ -62,7 +62,7 @@ function countProblems(additions: PackAdditions): string[] {
   expectCount(additions.auditEventItems.length, auditEventCountFor(additions.documentLabelItems.length), `audit events for ${additions.documentLabelItems.length} routed documents`);
   expectCount(additions.staffAccounts.length, EXPECTED_STAFF_ACCOUNTS, "staff accounts");
   const supportAdminsWithoutScope = additions.staffAccounts.filter(
-    (account) => account.persona === "ust_support_admin" && account.scope === "none",
+    (account) => account.persona === "support_admin" && account.scope === "none",
   );
   expectCount(supportAdminsWithoutScope.length, EXPECTED_SUPPORT_ADMINS_WITHOUT_SCOPE, "UST support administrators with no scope");
   // The access plants are pack items placed by the F-048 rule, not part of the additions: `validatePack` checks them.

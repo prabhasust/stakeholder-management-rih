@@ -48,7 +48,8 @@ GTE-RF-01 is `not_built` here. F-006 adds these surfaces to its ring-fencing tes
 | T101 | Test covers the CON-13 and CON-14 specifications (and both mock specs); the CON-12 specification waits for T095 |
 | T110 | Needs all three mocks |
 | T112 | Needs start-local to mount the mocks |
-| T104 to T107, T124 (Dataverse adapters) | Held on F-005 (OD-1) |
+| T104 to T107, T124 (Dataverse adapters) | Built in convergence feedback 4 (CR-F008-03 approved; the four tables are in CON-08's contract, the canonical model and the records mock). Person actions that remain: apply `infra/dataverse/proposed/srih-security-tables.md`; ask the architect to set an alternate key on `requestId`, `stepId`, `eventKey` and `feed` in the real tables (the adapters look before they write, so a second writer at the same instant is only stopped by a key); run UAT-014 against the real role. The mock's rule RS-14 is a copy, not proof. The hub service runs CON-08 as a signed-in identity, so the production wiring of `callContext` (on-behalf-of or an approved service account) is a decision for the code gate |
+| `hub_admin` (data-model `AdminRole`, staff persona) | F-006 names the role `hub_administrator`; convergence feedback 4 renamed only `ust_support_admin` to `support_admin` as asked. A person decides whether `hub_admin` should follow (it appears in the approved spec text) |
 | T111 contract lint | Held on Spectral (OD-4) |
 
 ## (e) Found, not caused by F-008

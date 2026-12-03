@@ -19,7 +19,7 @@ Rows 1 to 27 name the `quality.md` item that caused the change; rows 28 to 40 (s
 | 11 | FR-025 (CON-14 specification paragraph), US4-15 | Same single rule, for consistency. The D-Q11 decision record (G2 table) keeps its original wording. | CHK008 |
 | 12 | FR-002 | A reason is non-empty text after trimming; a whole-number duration from 1 to the maximum. Zero, negative and non-whole values are refused at submission (P-03). No length limit on the reason (superseded by row 41: 500 characters, plan feedback 2). | CHK014, CHK015 |
 | 13 | FR-010 | The `detail` grammar: keys, value pattern, 512-character limit, unknown keys refused; values the rules read (P-11; `data-model.md` section 3). | CHK010 |
-| 14 | FR-013, admin-restricted-read bullet | `adminRole=ust_support_admin` is set only on a read during an elevation; a read outside one is refused and produces no read event. | CHK011 |
+| 14 | FR-013, admin-restricted-read bullet | `adminRole=support_admin` is set only on a read during an elevation; a read outside one is refused and produces no read event. | CHK011 |
 | 15 | FR-013, repeated-denials bullet | Ten minutes counted from the first of five; one alert per window (P-15). | CHK012 |
 | 16 | Assumptions table, P-07 row | Added: a request, refusal, approval, approval refused by the hub, lapse, end, early end and failed removal are steps, not elevations. | CHK013 |
 | 17 | FR-012 | "including after an outage of 30 minutes" becomes "however long the outage lasts"; 30 minutes is the tested case. | CHK017 |

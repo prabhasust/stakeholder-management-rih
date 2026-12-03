@@ -72,7 +72,7 @@ No other role, including a hub administrator and a support administrator during 
 
 ## Tests to run once applied (T104)
 
-The same assertions as T019 against the adapters: the audit tables accept create and read only; the outbox changes only its four columns; the cursor table only `cursor` and `updatedAt`. Until then the rows in `nfr-evidence.md` and `threat-model-results.md` for these read "held for F-005".
+The same assertions as T019 against the adapters: the audit tables accept create and read only; the outbox changes only its four columns; the cursor table only `cursor` and `updatedAt`. T104 runs them against the records mock (`tests/integration/dataverse-adapters.test.ts`, passing, convergence feedback 4); a person runs them against the real tables after applying this file (UAT-014).
 
 ## Sources used
 

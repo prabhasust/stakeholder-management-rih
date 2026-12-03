@@ -29,7 +29,7 @@ describe("TS-PACK-08 staff accounts (FR-037, FR-034, SYN-PRN-01, SYN-PRN-03)", (
     for (const account of staff) {
       expect(account.personId).toMatch(/^STAFF-[A-Z-]+-[0-9]{2}$/);
       expect(account.directoryId).toMatch(/^DIR-[A-Z0-9-]{4,60}$/);
-      expect(account.persona).toMatch(/^(ust_support_admin|approver|compliance_reviewer|hub_admin|engager)$/);
+      expect(account.persona).toMatch(/^(support_admin|approver|compliance_reviewer|hub_admin|engager)$/);
       expect(account.scope.length).toBeGreaterThan(0);
       expect(account.simulatedMarking).toBe(true);
     }
@@ -39,7 +39,7 @@ describe("TS-PACK-08 staff accounts (FR-037, FR-034, SYN-PRN-01, SYN-PRN-03)", (
 
   it("follows the persona counts of research R-13", () => {
     const countOf = (persona: string): number => staff.filter((account) => account.persona === persona).length;
-    expect(countOf("ust_support_admin")).toBe(2);
+    expect(countOf("support_admin")).toBe(2);
     expect(countOf("approver")).toBe(2);
     expect(countOf("compliance_reviewer")).toBe(1);
     expect(countOf("hub_admin")).toBe(1);
@@ -47,7 +47,7 @@ describe("TS-PACK-08 staff accounts (FR-037, FR-034, SYN-PRN-01, SYN-PRN-03)", (
   });
 
   it("gives the two UST support administrators no scope by default (SIM 6.2)", () => {
-    const supportAdmins = staff.filter((account) => account.persona === "ust_support_admin");
+    const supportAdmins = staff.filter((account) => account.persona === "support_admin");
     expect(supportAdmins).toHaveLength(2);
     for (const account of supportAdmins) expect(account.scope).toBe("none");
   });
@@ -280,7 +280,9 @@ function secondsBetweenFirstAndLast(events: readonly InputEvent[]): number {
   return (Math.max(...times) - Math.min(...times)) / 1000;
 }
 
-describe("TS-PACK-05 the monitoring and privileged access mocks have no seed, only test inputs (FR-034)", () => {
+// SYN-CHK-18 (every backend has data or scripted calls) is covered here for F-008's three backends: SYS-011 and
+// SYS-012 hold scripted inputs and an answer-key entry for each, and SYS-010 holds a seed (the next two tests).
+describe("TS-PACK-05 SYN-CHK-18 the monitoring and privileged access mocks have no seed, only test inputs (FR-034)", () => {
   const securityInputs = readJson<{ securityEventInputs: SecurityEventInput[] }>("data/synthetic/inputs/sys-011-events.json").securityEventInputs;
   const requestFile = readJson<{ groupSetup: GroupSetup; elevationScenarioInputs: ElevationInput[] }>("data/synthetic/inputs/sys-012-requests.json");
   const elevationInputs = requestFile.elevationScenarioInputs;
@@ -384,7 +386,7 @@ describe("TS-PACK-05 the monitoring and privileged access mocks have no seed, on
     const staff = createStaffAccounts();
     const directoryIdOf = (personId: string): string | undefined => staff.find((account) => account.personId === personId)?.directoryId;
     const approvers = staff.filter((account) => account.persona === "approver").map((account) => account.directoryId);
-    const supportAdmins = staff.filter((account) => account.persona === "ust_support_admin").map((account) => account.directoryId);
+    const supportAdmins = staff.filter((account) => account.persona === "support_admin").map((account) => account.directoryId);
     expect(requestFile.groupSetup.approverMembers).toEqual(approvers);
     expect(requestFile.groupSetup.supportMembers).toEqual(expect.arrayContaining(supportAdmins));
     expect(requestFile.groupSetup.supportMembers.filter((member) => approvers.includes(member))).toHaveLength(1);

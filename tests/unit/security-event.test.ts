@@ -98,7 +98,7 @@ describe("FR-011 TS-EVT-03: the detail grammar", () => {
     const detail = "origin=m365_audit;auditId=audit-0001";
     expect(buildSecurityEvent(validInput({ type: "record.read", detail })).detail).toBe(detail);
     expect(refusedField(validInput({ type: "record.export", detail: "rows=501" }))).toBeUndefined();
-    expect(refusedField(validInput({ type: "record.read", detail: "adminRole=ust_support_admin" }))).toBeUndefined();
+    expect(refusedField(validInput({ type: "record.read", detail: "adminRole=support_admin" }))).toBeUndefined();
     expect(refusedField(validInput({ type: "ai.query", detail: "permissionTest=failed" }))).toBeUndefined();
     expect(refusedField(validInput({ type: "flow.failed", detail: "flowId=flow-1" }))).toBeUndefined();
   });

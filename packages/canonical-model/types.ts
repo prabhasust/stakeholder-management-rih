@@ -269,6 +269,45 @@ export interface AiFieldMode extends RecordBase {
   approvedOn?: string;
 }
 
+// The four tables of F-008 (CR-F008-03, data-model.md section 2 of that feature). Lists are held as JSON text.
+// `id` is the store's own row identifier; the hub's identifiers are `requestId`, `stepId`, `eventKey` and `feed`.
+export interface ElevationRequestRow extends RecordBase {
+  requestId?: string;
+  requesterId?: string;
+  role?: string;
+  scopesOpened?: string;
+  levelsOpened?: string;
+  reason?: string;
+  requestedMinutes?: number;
+  submittedAt?: string;
+}
+
+export interface ElevationStepRow extends RecordBase {
+  stepId?: string;
+  requestId?: string;
+  step?: string;
+  at?: string;
+  actorId?: string;
+  detailCode?: string;
+  toolRequestId?: string;
+  toolDecidedAt?: string;
+}
+
+export interface SecurityEventOutboxRow extends RecordBase {
+  eventKey?: string;
+  event?: string;
+  status?: "pending" | "delivered" | "held";
+  attempts?: number;
+  nextAttemptAt?: string;
+  lastErrorCategory?: string | null;
+}
+
+export interface ReadCursorRow extends RecordBase {
+  feed?: "requests" | "approval_attempts";
+  cursor?: string | null;
+  updatedAt?: string;
+}
+
 /** The table a record belongs to, by the name of its schema file. */
 export interface TableTypes {
   "stakeholder-group": StakeholderGroup;
@@ -296,6 +335,10 @@ export interface TableTypes {
   category: Category;
   setting: Setting;
   "ai-field-mode": AiFieldMode;
+  "elevation-request": ElevationRequestRow;
+  "elevation-step": ElevationStepRow;
+  "security-event-outbox": SecurityEventOutboxRow;
+  "read-cursor": ReadCursorRow;
 }
 
 export type TableName = keyof TableTypes;
@@ -306,6 +349,14 @@ export const TABLE_NAMES = [
   "capture-item", "briefing-pack", "briefing-source", "ai-suggestion", "knowledge-session",
   "migration-batch", "migration-row", "topic", "category", "setting", "ai-field-mode",
 ] as const satisfies readonly TableName[];
+
+/** The four tables F-008 adds (CR-F008-03). They are not FS section 5.2 tables, so `TABLE_NAMES` stays at 25. */
+export const SECURITY_TABLE_NAMES = [
+  "elevation-request", "elevation-step", "security-event-outbox", "read-cursor",
+] as const satisfies readonly TableName[];
+
+/** Every table the record store port knows: the 25 and the four security tables. */
+export const ALL_TABLE_NAMES: readonly TableName[] = [...TABLE_NAMES, ...SECURITY_TABLE_NAMES];
 
 /**
  * Lists the fields of one table and fails to compile if the list leaves out a field of the
@@ -345,4 +396,8 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   category: fieldsOf<Category>()([...BASE_FIELDS, "name", "parent", "active"]),
   setting: fieldsOf<Setting>()([...BASE_FIELDS, "key", "value", "description"]),
   "ai-field-mode": fieldsOf<AiFieldMode>()([...BASE_FIELDS, "table", "column", "mode", "approvedBy", "approvedOn"]),
+  "elevation-request": fieldsOf<ElevationRequestRow>()([...BASE_FIELDS, "requestId", "requesterId", "role", "scopesOpened", "levelsOpened", "reason", "requestedMinutes", "submittedAt"]),
+  "elevation-step": fieldsOf<ElevationStepRow>()([...BASE_FIELDS, "stepId", "requestId", "step", "at", "actorId", "detailCode", "toolRequestId", "toolDecidedAt"]),
+  "security-event-outbox": fieldsOf<SecurityEventOutboxRow>()([...BASE_FIELDS, "eventKey", "event", "status", "attempts", "nextAttemptAt", "lastErrorCategory"]),
+  "read-cursor": fieldsOf<ReadCursorRow>()([...BASE_FIELDS, "feed", "cursor", "updatedAt"]),
 };

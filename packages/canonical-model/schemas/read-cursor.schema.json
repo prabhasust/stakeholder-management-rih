@@ -1,0 +1,15 @@
+{
+  "$id": "srih:canonical/read-cursor",
+  "title": "ReadCursor",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_readcursor",
+  "x-scope-rule": "security",
+  "x-includes": ["common"],
+  "x-required-on-create": ["feed", "updatedAt"],
+  "properties": {
+    "feed": { "type": "string", "enum": ["requests", "approval_attempts"], "x-data-class": "security" },
+    "cursor": { "type": ["string", "null"], "maxLength": 128, "pattern": "^[A-Za-z0-9_.~-]+$", "x-data-class": "security" },
+    "updatedAt": { "type": "string", "format": "date-time", "x-data-class": "security" }
+  }
+}

@@ -306,7 +306,7 @@ components:
       required: true
       schema:
         type: string
-        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes]
+        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors]
     RecordId:
       name: id
       in: path
@@ -478,6 +478,10 @@ components:
         - $ref: "#/components/schemas/Category"
         - $ref: "#/components/schemas/Setting"
         - $ref: "#/components/schemas/AiFieldMode"
+        - $ref: "#/components/schemas/ElevationRequest"
+        - $ref: "#/components/schemas/ElevationStep"
+        - $ref: "#/components/schemas/SecurityEventOutbox"
+        - $ref: "#/components/schemas/ReadCursor"
       x-schema-by-entity-set:
         srih_stakeholdergroups: StakeholderGroup
         accounts: Organisation
@@ -504,6 +508,10 @@ components:
         srih_categories: Category
         srih_settings: Setting
         srih_aifieldmodes: AiFieldMode
+        srih_elevationrequests: ElevationRequest
+        srih_elevationsteps: ElevationStep
+        srih_securityeventoutboxes: SecurityEventOutbox
+        srih_readcursors: ReadCursor
     RecordPage:
       type: object
       additionalProperties: false
@@ -985,3 +993,64 @@ components:
         _srih_approvedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: approvedBy}
         "srih_approvedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: approvedBy}
         srih_approvedon: {type: string, format: date-time, x-data-class: general, x-canonical: approvedOn}
+    # The four tables of F-008 (CR-F008-03, data-model.md section 2 of specs/008-audit-labels-security-monitoring).
+    # Class `security`; scope rule `security` (hub-wide, restricted). Privileges are rule RS-14 of the mock:
+    # the two audit tables take create and read only, the outbox updates its four delivery columns only, the
+    # cursor table updates `srih_cursor` and `srih_updatedat` only, and nothing is deleted.
+    ElevationRequest:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_requestid, srih_requesterid, srih_role, srih_reason, srih_requestedminutes, srih_submittedat]
+      x-scope-rule: security
+      properties:
+        srih_elevationrequestid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: id}
+        srih_requestid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: requestId}
+        srih_requesterid: {type: string, maxLength: 128, x-data-class: security, x-canonical: requesterId}
+        srih_role: {type: string, maxLength: 100, x-data-class: security, x-canonical: role}
+        srih_scopesopened: {type: string, maxLength: 2000, x-data-class: security, x-canonical: scopesOpened, x-note: "A JSON list written as text"}
+        srih_levelsopened: {type: string, maxLength: 200, x-data-class: security, x-canonical: levelsOpened, x-note: "A JSON list written as text"}
+        srih_reason: {type: string, maxLength: 500, x-data-class: security, x-canonical: reason}
+        srih_requestedminutes: {type: integer, minimum: 1, maximum: 100000, x-data-class: security, x-canonical: requestedMinutes}
+        srih_submittedat: {type: string, format: date-time, x-data-class: security, x-canonical: submittedAt}
+    ElevationStep:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_stepid, srih_requestid, srih_step, srih_stepat, srih_actorid]
+      x-scope-rule: security
+      properties:
+        srih_elevationstepid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: id}
+        srih_stepid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: stepId}
+        srih_requestid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: requestId}
+        srih_step: {type: string, enum: [requested, refused_at_submission, approved, refused, approval_refused_by_hub, lapsed, started, ended, ended_early, removal_failed, tool_accepted], x-data-class: security, x-canonical: step}
+        srih_stepat: {type: string, format: date-time, x-data-class: security, x-canonical: at}
+        srih_actorid: {type: string, maxLength: 128, x-data-class: security, x-canonical: actorId}
+        srih_detailcode: {type: string, maxLength: 64, x-data-class: security, x-canonical: detailCode}
+        srih_toolrequestid: {type: string, maxLength: 64, x-data-class: security, x-canonical: toolRequestId}
+        srih_tooldecidedat: {type: string, format: date-time, x-data-class: security, x-canonical: toolDecidedAt}
+    SecurityEventOutbox:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_eventkey, srih_event, srih_status, srih_attempts, srih_nextattemptat]
+      x-scope-rule: security
+      properties:
+        srih_securityeventoutboxid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: id}
+        srih_eventkey: {type: string, maxLength: 200, x-data-class: security, x-canonical: eventKey}
+        srih_event: {type: string, maxLength: 4000, x-data-class: security, x-canonical: event, x-note: "The SecurityEvent written as JSON text"}
+        srih_status: {type: string, enum: [pending, delivered, held], x-data-class: security, x-canonical: status}
+        srih_attempts: {type: integer, minimum: 0, maximum: 1000000, x-data-class: security, x-canonical: attempts}
+        srih_nextattemptat: {type: string, format: date-time, x-data-class: security, x-canonical: nextAttemptAt}
+        srih_lasterrorcategory: {type: [string, "null"], enum: [unauthorised, forbidden, not_found, conflict, throttled, unavailable, timeout, bad_data, duplicate, null], x-data-class: security, x-canonical: lastErrorCategory}
+    ReadCursor:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_feed, srih_updatedat]
+      x-scope-rule: security
+      properties:
+        srih_readcursorid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: id}
+        srih_feed: {type: string, enum: [requests, approval_attempts], x-data-class: security, x-canonical: feed}
+        srih_cursor: {type: [string, "null"], maxLength: 128, pattern: "^[A-Za-z0-9_.~-]+$", x-data-class: security, x-canonical: cursor}
+        srih_updatedat: {type: string, format: date-time, x-data-class: security, x-canonical: updatedAt}

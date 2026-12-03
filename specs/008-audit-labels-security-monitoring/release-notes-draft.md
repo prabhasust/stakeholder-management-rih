@@ -23,10 +23,10 @@
 - **P-16:** the read of refused approval attempts (`GET /pam/approval-attempts`) is not in SIM 5.3; CR-F008-04 decides it.
 - **`refusal` key (CR-F008-05):** the event detail key is `refusal`, not `reason`; F-009 and F-043 must be told.
 - **P-10:** the client must confirm its tool reports the approver's groups.
-- Hub role names `ust_support_admin` and `compliance_reviewer` in the routes are placeholders until F-006 supplies the roles.
+- Hub role identifiers in the routes are `support_admin` and `compliance_reviewer`, as F-006's approved spec names them (convergence feedback 4).
 
 ## Not included
 
 - **CON-12 sandbox run**: a person runs it after approving the register entries (`sandbox-handoff.md`).
-- **Dataverse adapters** (T104 to T107, T124): not built. F-005 is merged but CON-08 does not carry the four `srih_*` tables yet (CR-F008-03, undecided); the tables are proposed in `infra/dataverse/proposed/srih-security-tables.md`. The in-memory adapters are test-only.
+- **Dataverse adapters** (T104 to T107, T124) are built over CON-08 in simulated mode (`services/background/src/adapters/dataverse-*.ts`), with the four `srih_*` tables added to CON-08's contract, canonical model and records mock (CR-F008-03, approved). The tables themselves are created by a person from `infra/dataverse/proposed/srih-security-tables.md`; nothing is deployed. The in-memory adapters stay for tests.
 - The page that shows the access report (F-034), and the F-009 group change.

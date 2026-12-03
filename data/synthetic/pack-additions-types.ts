@@ -3,7 +3,7 @@ import type { AuditOperation, Sensitivity } from "./types";
 
 export type { AuditOperation };
 
-export type StaffPersona = "ust_support_admin" | "approver" | "compliance_reviewer" | "hub_admin" | "engager";
+export type StaffPersona = "support_admin" | "approver" | "compliance_reviewer" | "hub_admin" | "engager";
 
 export interface StaffAccount {
   personId: string;

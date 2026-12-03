@@ -12,6 +12,7 @@ import {
   API_BASE, etagOf, findVisibleRow, headerText, recordAddress, type OperationContext,
 } from "./operation-context";
 import { prepareCreate, refuseChange } from "./record-rules";
+import { refuseDeleteByPrivilege, refuseUpdateByPrivilege } from "./table-privileges";
 import { badRequestReply, notFoundReply, preconditionFailedReply, type Reply } from "./reply";
 import { accessOf, ARCHIVED_STATE, type ColumnValues, type StoredRow } from "./store";
 
@@ -146,7 +147,8 @@ function createRecord(context: OperationContext, entitySet: string, id: string, 
 }
 
 function changeRecord(context: OperationContext, row: StoredRow, body: ColumnValues): Reply {
-  const refusal = refuseChange(context, row, body);
+  // RS-14 first: a role that may not make the change is told so before any other rule is read.
+  const refusal = refuseUpdateByPrivilege(row.entitySet, body) ?? refuseChange(context, row, body);
   if (refusal) return refusal;
   context.store.change(row, body, context.userId);
   return savedReply(context, row);
@@ -161,6 +163,8 @@ export function writeRecord(context: OperationContext, entitySet: string, id: st
 
 /** deleteRecord: kept because the real interface has it; CON-08 never calls it. Audited (FR-028). */
 export function deleteRecord(context: OperationContext, entitySet: string, id: string): Reply {
+  const unprivileged = refuseDeleteByPrivilege(entitySet);
+  if (unprivileged) return unprivileged;
   const row = findVisibleRow(context, entitySet, id);
   if (!row) return notFoundReply();
   const sentVersion = headerText(context.headers["if-match"]);

@@ -1,0 +1,28 @@
+// RS-14 of the records mock: what a change to one of F-008's four tables may do (CR-F008-03, data-model.md
+// section 2 of F-008). The hub service may create and read all four. It may change nothing on the two audit
+// tables, only the four delivery columns of the outbox and only `srih_cursor` and `srih_updatedat` of the cursor
+// table, and it may delete nothing. A copy of the security role, so early warning only (NFR-INT-11): the evidence
+// that the real role refuses these changes comes from the real store.
+import { forbiddenReply, type Reply } from "./reply";
+import type { ColumnValues } from "./store";
+
+/** The columns a change may name, for each table that is limited. A table not listed here is not limited by RS-14. */
+const UPDATABLE_COLUMNS: Record<string, readonly string[]> = {
+  srih_elevationrequests: [],
+  srih_elevationsteps: [],
+  srih_securityeventoutboxes: ["srih_status", "srih_attempts", "srih_nextattemptat", "srih_lasterrorcategory"],
+  srih_readcursors: ["srih_cursor", "srih_updatedat"],
+};
+
+/** RS-14 for a change (an archive is a change of `statecode`, so it is refused on all four tables). */
+export function refuseUpdateByPrivilege(entitySet: string, body: ColumnValues): Reply | undefined {
+  const allowed = UPDATABLE_COLUMNS[entitySet];
+  if (allowed === undefined) return undefined;
+  const refused = Object.keys(body).find((column) => !allowed.includes(column));
+  return refused === undefined ? undefined : forbiddenReply("The role has no privilege to change this table or column.");
+}
+
+/** RS-14 for a delete: nothing is deleted from any of the four tables. */
+export function refuseDeleteByPrivilege(entitySet: string): Reply | undefined {
+  return UPDATABLE_COLUMNS[entitySet] === undefined ? undefined : forbiddenReply("The role has no privilege to delete from this table.");
+}
