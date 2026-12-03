@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:access/settings",
+  "title": "Access settings (the seven srih_setting rows of F-006)",
+  "description": "FR-001, FR-009, FR-010, FR-012, FR-016, FR-028; data-model.md section 5; research R-02. Each key is one srih_setting row whose value is the JSON document defined here. The whole set is complete only when all seven rows exist, each validates, every opinion field of packages/canonical-model is in access.hiddenFields, and every (scope, level) pair has exactly one owning-team group (checked in code, rule AM-08; JSON Schema cannot express it). Every field is data class general (DC-03).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "identity.hubGroupRoles",
+    "identity.hubGroupScopes",
+    "identity.hubGroupClearances",
+    "access.ringFencedScopes",
+    "access.hiddenFields",
+    "access.columnProfileRoles",
+    "access.sensitivityLevels"
+  ],
+  "properties": {
+    "identity.hubGroupRoles": {
+      "type": "array",
+      "maxItems": 50,
+      "x-data-class": "general",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["groupId", "roles"],
+        "properties": {
+          "groupId": { "$ref": "#/$defs/groupId" },
+          "roles": { "type": "array", "maxItems": 9, "uniqueItems": true, "items": { "$ref": "#/$defs/roleId" }, "x-data-class": "general" }
+        }
+      }
+    },
+    "identity.hubGroupScopes": {
+      "type": "array",
+      "maxItems": 50,
+      "x-data-class": "general",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["groupId", "scope"],
+        "properties": {
+          "groupId": { "$ref": "#/$defs/groupId" },
+          "scope": { "$ref": "#/$defs/teamScope" }
+        }
+      }
+    },
+    "identity.hubGroupClearances": {
+      "type": "array",
+      "maxItems": 50,
+      "x-data-class": "general",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["groupId", "scope", "level"],
+        "properties": {
+          "groupId": { "$ref": "#/$defs/groupId" },
+          "scope": { "$ref": "#/$defs/teamScope" },
+          "level": { "$ref": "#/$defs/level" }
+        }
+      }
+    },
+    "access.ringFencedScopes": {
+      "type": "array",
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/teamScope" },
+      "x-data-class": "general"
+    },
+    "access.hiddenFields": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z][a-zA-Z]*\\.[a-z][a-zA-Z0-9]*$", "maxLength": 100 },
+      "x-data-class": "general"
+    },
+    "access.columnProfileRoles": {
+      "type": "array",
+      "maxItems": 9,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/roleId" },
+      "x-data-class": "general"
+    },
+    "access.sensitivityLevels": {
+      "type": "array",
+      "const": ["general", "sensitive", "restricted"],
+      "x-data-class": "general",
+      "description": "FS-ACC-04 makes the levels a setting; F-005 fixes the three keys in the canonical model, so a different list is refused until a change request widens the model."
+    }
+  },
+  "$defs": {
+    "groupId": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "roleId": {
+      "type": "string",
+      "enum": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive", "hub_administrator", "compliance_reviewer", "support_admin"],
+      "x-data-class": "general",
+      "description": "contracts/role-identifiers.json; a test proves the two lists are equal."
+    },
+    "teamScope": { "type": "string", "enum": ["network", "retail-facing"], "x-data-class": "general" },
+    "level": { "type": "string", "enum": ["general", "sensitive", "restricted"], "x-data-class": "general" }
+  }
+}

@@ -379,6 +379,10 @@ def feature_dir(wt: Path, number=None) -> Path | None:
     return None
 
 
+# The most tasks one feature may approve at the tasks gate; more than this does not finish in one build run.
+MAX_TASKS = 60
+
+
 def task_counts(text: str) -> tuple[int, int]:
     items = re.findall(r"^\s*[-*]\s*\[([ xX])\]\s*T\d+", text, re.M)
     return sum(1 for i in items if i.strip()), len(items)
@@ -493,6 +497,9 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
                 analysis = read(fd / "analysis.md")
                 if not total:
                     blocking.append("tasks.md missing or has no tasks")
+                elif total > MAX_TASKS:
+                    # A feature this large does not finish in one build run; split it (product owner, 2026-12-04).
+                    blocking.append(f"{total} tasks is more than {MAX_TASKS}; split the extra stories into a follow-up feature")
                 if not analysis:
                     blocking.append("analysis.md missing (analyze step produced no report)")
                 elif critical_count(analysis):

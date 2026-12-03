@@ -1,0 +1,78 @@
+// The records mock's own copy of the role rights it needs (T046; FR-001, FR-004, FR-005, FR-026, SIM-MCK-16).
+// A copy, not an import of packages/access-model (R-16): the mock is a second, independent reading of data-model
+// sections 2 and 3, so a test that compares the two can catch a mistake in either. Early warning only (NFR-INT-11).
+//
+// The mock judges one right here: `view`. A user sees a business record only when one of their roles gives `view` on
+// the business class; configuration rows are readable by every user who holds any role (FR-006). Other tables keep the
+// scope and clearance rule alone, as before F-006.
+import { existsSync, readFileSync } from "node:fs";
+
+type KindClass = "business" | "configuration";
+
+/**
+ * Data-model section 2, by the mock's entity set names, for the tables the access answer key judges (the tables the
+ * records seed holds rows of). A table not listed here is judged by scope and clearance only, as the generator's viewer
+ * lists are; the BFF's own table (packages/access-model/kind-classes.ts) is the full list and fails closed.
+ */
+const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
+  accounts: "business",
+  contacts: "business",
+  srih_interactions: "business",
+  srih_links: "business",
+  srih_issues: "business",
+  srih_positions: "business",
+  srih_positionversions: "business",
+  srih_commitments: "business",
+  srih_risks: "business",
+  srih_documents: "business",
+  srih_assessments: "business",
+  srih_stakeholdergroups: "configuration",
+  srih_roles: "configuration",
+  srih_settings: "configuration",
+};
+
+/**
+ * Data-model section 3: the roles whose rights include `view` on the business class. The hub administrator, the
+ * compliance reviewer and the support administrator are left out on purpose (decision D5).
+ */
+const ROLES_THAT_VIEW_BUSINESS: ReadonlySet<string> = new Set([
+  "engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive",
+]);
+
+// The records seed the mock serves, where the seeded settings live (`srih_settings`, key `identity.hubGroupRoles`).
+const RECORDS_SEED_PATH = "data/synthetic/seeds/sys-006.json";
+const HUB_GROUP_ROLES_KEY = "identity.hubGroupRoles";
+
+let seededHubGroupRoles: ReadonlyMap<string, readonly string[]> | undefined;
+
+/** Reads the seeded group-to-role mapping once. A seed without it gives no group a role, so nobody sees business rows. */
+function hubGroupRoles(): ReadonlyMap<string, readonly string[]> {
+  if (seededHubGroupRoles) return seededHubGroupRoles;
+  const mapping = new Map<string, readonly string[]>();
+  if (existsSync(RECORDS_SEED_PATH)) {
+    const seed = JSON.parse(readFileSync(RECORDS_SEED_PATH, "utf8")) as { records?: Array<{ mockSeedForm?: Record<string, unknown> }> };
+    const row = (seed.records ?? []).find((record) => record.mockSeedForm?.["@srih.entitySet"] === "srih_settings" && record.mockSeedForm?.srih_key === HUB_GROUP_ROLES_KEY);
+    const entries = row ? (JSON.parse(String(row.mockSeedForm?.srih_value)) as Array<{ groupId: string; roles: string[] }>) : [];
+    for (const entry of entries) mapping.set(entry.groupId, [...entry.roles]);
+  }
+  seededHubGroupRoles = mapping;
+  return mapping;
+}
+
+/** The roles a user holds: the union of the roles each of their groups gives (FR-001). */
+export function rolesOfGroups(groupIds: readonly string[]): string[] {
+  const roles = new Set<string>();
+  for (const groupId of groupIds) for (const role of hubGroupRoles().get(groupId) ?? []) roles.add(role);
+  return [...roles].sort();
+}
+
+/**
+ * Whether a user with these roles may view rows of this entity set: business rows need a role that views business,
+ * configuration rows need any role, and any other table is not judged here (true).
+ */
+export function rolesMayViewEntitySet(roles: readonly string[], entitySet: string): boolean {
+  const kindClass = KIND_CLASS_OF_ENTITY_SET[entitySet];
+  if (kindClass === "business") return roles.some((role) => ROLES_THAT_VIEW_BUSINESS.has(role));
+  if (kindClass === "configuration") return roles.length > 0;
+  return true;
+}

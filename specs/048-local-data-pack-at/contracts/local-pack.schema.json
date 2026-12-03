@@ -25,15 +25,15 @@
     "connectorId": {"type": "string", "pattern": "^CON-[0-9]{2}$"},
     "personaId": {"type": "string", "enum": ["MOCK-READONLY-PERSONA", "MOCK-TEST-PERSONA"]},
     "serviceIdentityId": {"type": "string", "enum": ["MOCK-BACKGROUND-SERVICE-PERSONA"]},
-    "seededUserId": {"type": "string", "pattern": "^SEED-USER-[0-9]{3}$"},
-    "viewerId": {"description": "A persona, or a service identity (flow runs seeded for the flows mock, F-012), or a seeded hub user (hub records seeded for the records mock, F-005; pack 2.1.0).", "oneOf": [{"$ref": "#/$defs/personaId"}, {"$ref": "#/$defs/serviceIdentityId"}, {"$ref": "#/$defs/seededUserId"}]},
+    "seededUserId": {"description": "A seeded hub user, named by its hub user id: the object id of its account in the identity seed (F-006 T031, FR-019).", "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"},
+    "viewerId": {"description": "A persona, or a service identity (flow runs seeded for the flows mock, F-012), or a seeded hub user (hub records seeded for the records mock, F-005; pack 2.1.0; by hub user id from F-006).", "oneOf": [{"$ref": "#/$defs/personaId"}, {"$ref": "#/$defs/serviceIdentityId"}, {"$ref": "#/$defs/seededUserId"}]},
     "packItem": {
       "type": "object",
       "additionalProperties": false,
       "required": ["itemId", "kind", "scope", "sensitivity", "realInterfaceForm", "mockSeedForm", "simulatedMarking", "dateOffsetDays", "seedTargets", "permittedViewers"],
       "properties": {
         "itemId": {"type": "string", "minLength": 1, "maxLength": 64},
-        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "risk", "issue", "export", "flow-run", "directory", "audit-event", "document-labels", "organisation", "person", "link", "position", "position-version", "assessment", "role", "setting", "stakeholder-group", "hub-interaction", "hub-commitment"]},
+        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "risk", "issue", "export", "flow-run", "directory", "audit-event", "document-labels", "organisation", "person", "link", "position", "position-version", "assessment", "role", "setting", "stakeholder-group", "hub-interaction", "hub-commitment", "hub-document"]},
         "hubRecord": {
           "type": "object",
           "additionalProperties": false,
@@ -76,8 +76,8 @@
           "required": ["objectItemId", "driveId", "itemIdInDrive", "responsiblePersonId"],
           "properties": {
             "objectItemId": {"type": "string", "minLength": 1, "maxLength": 64},
-            "driveId": {"type": "string", "pattern": "^SIM-DRIVE-[0-9]{2}$"},
-            "itemIdInDrive": {"type": "string", "pattern": "^SIM-ITEM-[0-9]{3}$"},
+            "driveId": {"type": "string", "pattern": "^(SIM-DRIVE-[0-9]{2}|drive-[a-z][a-z0-9-]{0,40})$", "description": "SIM-DRIVE-nn, or drive-{scope}: one drive per scope (F-007 FR-033, CR-F007-02, additive)"},
+            "itemIdInDrive": {"type": "string", "pattern": "^(SIM-ITEM-[0-9]{3}|sim-[A-Z0-9-]{3,40})$", "description": "SIM-ITEM-nnn, or sim-{itemId}: the same id as the document's in sys-004 (F-007 FR-033, CR-F007-02, additive)"},
             "responsiblePersonId": {"type": "string", "minLength": 1, "maxLength": 64}
           }
         },

@@ -1,0 +1,15 @@
+{
+  "$comment": "FR-033. The fixed identifiers of the nine security roles of FS §2.2. Decision: G2 approval 2026-12-03 (P-06b). F-008 replaces its placeholders ust_support_admin and compliance_reviewer with these. Read by packages/access-model, the pack generator, the answer key and F-008. Changing a value is a breaking change (API-10) and needs a change request.",
+  "version": "1.0.0",
+  "roles": [
+    { "id": "engager", "securityRole": "SRIH Engager", "persona": "Engager" },
+    { "id": "relationship_owner", "securityRole": "SRIH Relationship Owner", "persona": "Relationship owner" },
+    { "id": "se_lead", "securityRole": "SRIH S&E Lead", "persona": "Strategy and Engagement lead" },
+    { "id": "approver", "securityRole": "SRIH Approver", "persona": "Approver" },
+    { "id": "data_steward", "securityRole": "SRIH Data Steward", "persona": "Data steward" },
+    { "id": "executive", "securityRole": "SRIH Executive", "persona": "Executive" },
+    { "id": "hub_administrator", "securityRole": "SRIH Hub Administrator", "persona": "Hub administrator" },
+    { "id": "compliance_reviewer", "securityRole": "SRIH Compliance Reviewer", "persona": "Compliance reviewer" },
+    { "id": "support_admin", "securityRole": "SRIH Support Admin (UST)", "persona": "UST support administrator" }
+  ]
+}

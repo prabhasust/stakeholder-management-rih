@@ -1,8 +1,9 @@
 // Pack-to-mock seed derivation for FR-007 and FR-008, with routing by item (ADR-F048-02).
 import { readFileSync } from "node:fs";
 import { canonicalJson } from "./canonical-json";
+import { DOCUMENTS_TARGET, deriveDocumentsSeedItems, type DocumentsSeedContext } from "./documents-seed";
 import { FLOW_DEFINITIONS, FLOWS_SERVICE_PERSONA } from "./flow-run-items";
-import { RECORDS_TARGET, deriveRecordsSeedItem } from "./hub-records";
+import { RECORDS_TARGET, deriveRecordsSeedItem, type RecordsSeedContext } from "./hub-records";
 import type { MockSeed, MockSeedItem } from "./seed-access";
 import type { PackItem, SyntheticDataPack } from "./types";
 
@@ -66,8 +67,13 @@ export function deriveMockSeed(
   packId: string,
   items: readonly PackItem[],
   itemsToKeepOutOfCopies: ReadonlySet<string> = new Set(),
+  // F-006: the seeded users and viewer rule for the records seed; absent means the loaded users and the pack's viewers.
+  recordsContext?: RecordsSeedContext,
+  // F-007: the documents store's places and parents; required for the documents seed.
+  documentsContext?: DocumentsSeedContext,
 ): MockSeed {
   const targetItems = itemsForTarget(targetSysId, items);
+  if (targetSysId === DOCUMENTS_TARGET && !documentsContext) throw new Error("pack-check-failed documents-seed-context");
   const seed: MockSeed = {
     seedName: targetSysId.toLowerCase(),
     marker: "SIMULATED DATA",
@@ -78,7 +84,10 @@ export function deriveMockSeed(
     records: [],
   };
   // The records store (SYS-006) holds table rows, so its items are turned into rows (F-005, hub-records.ts).
-  const records = targetItems.map((item) => targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item) : deriveSeedItem(item));
+  // The documents store (SYS-004) holds files in folders, so its items get a place, a parent and a type (F-007).
+  const records = targetSysId === DOCUMENTS_TARGET && documentsContext
+    ? deriveDocumentsSeedItems(targetItems, items, documentsContext)
+    : targetItems.map((item) => targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item, recordsContext) : deriveSeedItem(item));
   // A copy of the flows access plant would carry its marker, so the duplicate fixture copies an ordinary run.
   const keepOut = new Set([...itemsToKeepOutOfCopies, ...targetItems.filter((item) => item.accessPlant === true).map((item) => item.itemId)]);
   const withFixtures = [...records, ...createFaultFixtures(targetSysId, records, keepOut)];
@@ -206,7 +215,7 @@ export function isFaultFixture(record: { mockSeedForm: Record<string, unknown> }
 }
 
 /** Rejects a seed that is not exactly the items routed to it, or that names another pack or version (DEC-06). */
-export function reconcileSeedWithPack(pack: Pick<SyntheticDataPack, "packId" | "packVersion" | "items">, seed: MockSeed): boolean {
+export function reconcileSeedWithPack(pack: Pick<SyntheticDataPack, "packId" | "packVersion" | "items">, seed: MockSeed, recordsContext?: RecordsSeedContext): boolean {
   if (seed.packId !== pack.packId || seed.packVersion !== pack.packVersion) return false;
   if (!seed.seedName || !/^[-A-Za-z0-9]+$/.test(seed.seedName)) return false;
   if (!/^SYS-[0-9]+$/.test(seed.targetSysId) || !/^CON-[0-9]+$/.test(seed.targetConId)) return false;
@@ -219,7 +228,7 @@ export function reconcileSeedWithPack(pack: Pick<SyntheticDataPack, "packId" | "
   return routed.every((item) => {
     const record = byId.get(item.itemId);
     // The records seed holds the item as a table row, so it is compared with that row.
-    const expected = seed.targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item) : item;
+    const expected = seed.targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item, recordsContext) : item;
     return record !== undefined
       && record.scope === item.scope
       && record.sensitivity === item.sensitivity

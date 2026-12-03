@@ -2,7 +2,7 @@
 // store's column names meet the hub's canonical names. Every other file in this folder uses canonical
 // names. The rules are read from the contract file (`x-canonical` names the canonical field of each
 // column), so this file holds no second list of columns. mapping.md says the same in words.
-import { ALL_TABLE_NAMES, type TableName } from "../../packages/canonical-model/types";
+import { ALL_TABLE_NAMES, type AccessLogEntryRow, type TableName } from "../../packages/canonical-model/types";
 import { loadContract } from "./contract";
 
 type Json = Record<string, unknown>;
@@ -129,6 +129,103 @@ function fieldMappingOf(table: TableName, field: string): FieldMapping {
 export function isTableName(name: unknown): name is TableName {
   return typeof name === "string" && (ALL_TABLE_NAMES as readonly string[]).includes(name);
 }
+
+// ----- F-006: the access log and the count-only read (record-store-access.openapi.yaml) -----
+
+/** The access log's address word. It is not in ALL_TABLE_NAMES: no user operation reads or writes it. */
+export const ACCESS_LOG_ENTITY_SET = "srih_accesslogentries";
+
+/**
+ * The create body of an access log entry: each canonical field becomes its column, which is `srih_` and the field
+ * name in lower case, as the overlay declares; the entry's id is `srih_accesslogentryid`. Empty fields are not sent,
+ * and the connector's contract check refuses any column the overlay does not declare.
+ */
+export function accessLogBodyOf(entry: Record<string, unknown>): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  for (const [field, value] of Object.entries(entry)) {
+    if (value === undefined) continue;
+    body[field === "id" ? "srih_accesslogentryid" : `srih_${field.toLowerCase()}`] = value;
+  }
+  return body;
+}
+
+// The compliance reviewer's list of entries (T087; RS-15, record-store-access.openapi.yaml listAccessLogEntries).
+// The `$filter` is built from checked values only, so nothing a caller sends can change its shape; a stored row is
+// turned back into the canonical entry (`srih_<field>` columns, `createdon` the time, `_createdby_value` the writer).
+const LOG_TABLE_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
+const LOG_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** An OData date-time literal in UTC, as the store sends `createdon`. */
+const LOG_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+/** The canonical fields of an entry; each is stored as `srih_` and its name in lower case (as accessLogBodyOf writes it). */
+const LOG_ENTRY_FIELDS: ReadonlyArray<keyof AccessLogEntryRow> = [
+  "actingUser", "requestId", "action", "outcome", "receipt", "recordTable", "recordIds", "recordCount", "partNumber",
+  "partCount", "page", "documentsHeld", "fieldNames", "settingKey", "oldValueHash", "newValueHash", "oldScope", "newScope",
+  "oldSensitivity", "newSensitivity", "childrenReset", "linksReset", "queryRecord", "queryFrom", "queryTo",
+  "entriesReturned", "detail",
+];
+
+function checkedLogValue(value: string | undefined, pattern: RegExp, fieldName: string): string | undefined {
+  if (value === undefined) return undefined;
+  if (!pattern.test(value)) throw new FieldError(fieldName, `${fieldName} is not in the accepted form`);
+  return value;
+}
+
+/** A UTC time literal for the filter; any ISO 8601 time with an offset is turned into UTC first. */
+function utcTimeOf(value: string | undefined, fieldName: string): string | undefined {
+  if (value === undefined) return undefined;
+  const parsed = Date.parse(value);
+  if (Number.isNaN(parsed)) throw new FieldError(fieldName, `${fieldName} is not a date-time`);
+  return checkedLogValue(new Date(parsed).toISOString(), LOG_TIME_PATTERN, fieldName);
+}
+
+/** The `$filter` of a list query, or undefined for no filter. Throws FieldError naming a value outside its form. */
+// The filter parts of port.ts's AccessLogListQuery, named here so this file does not import port.ts (which imports it).
+export function accessLogFilterOf(query: { recordTable?: string; recordId?: string; from?: string; to?: string }): string | undefined {
+  const table = checkedLogValue(query.recordTable, LOG_TABLE_PATTERN, "recordTable");
+  const id = checkedLogValue(query.recordId, LOG_ID_PATTERN, "recordId");
+  const from = utcTimeOf(query.from, "from");
+  const to = utcTimeOf(query.to, "to");
+  const terms = [
+    ...(table === undefined ? [] : [`srih_recordtable eq '${table}'`]),
+    ...(id === undefined ? [] : [`contains(srih_recordids,'${id}')`]),
+    ...(from === undefined ? [] : [`createdon ge ${from}`]),
+    ...(to === undefined ? [] : [`createdon lt ${to}`]),
+  ];
+  return terms.length === 0 ? undefined : terms.join(" and ");
+}
+
+/** The list's order: oldest entry first, by the time the store set. */
+export const ACCESS_LOG_ORDER = "createdon asc";
+
+/**
+ * A stored row split into the columns the BFF wrote (checked against the overlay's create schema) and whether the two
+ * columns the store sets hold a date-time and a uuid. ASSUMPTION (contract gap): the overlay's AccessLogEntryRow is
+ * AccessLogEntryCreate (additionalProperties false) plus these two columns, so no stored row can pass it as written.
+ */
+export function splitStoredLogRow(row: Record<string, unknown>): { created: Record<string, unknown>; storeColumnsValid: boolean } {
+  const { createdon, _createdby_value: writer, ...created } = row;
+  const storeColumnsValid = typeof createdon === "string" && !Number.isNaN(Date.parse(createdon))
+    && typeof writer === "string" && LOG_ID_PATTERN.test(writer.toLowerCase());
+  return { created, storeColumnsValid };
+}
+
+/** A stored row as the canonical entry. Columns the entry does not name are left out. */
+export function accessLogEntryOfRow(row: Record<string, unknown>): AccessLogEntryRow {
+  const entry: Record<string, unknown> = { id: row.srih_accesslogentryid, time: row.createdon, writer: row._createdby_value };
+  for (const field of LOG_ENTRY_FIELDS) {
+    const value = row[`srih_${field.toLowerCase()}`];
+    if (value !== undefined && value !== null) entry[field] = value;
+  }
+  return entry as AccessLogEntryRow;
+}
+
+/** The only filter the count-only read sends: one scope and one sensitivity (R-12). The caller checks both values. */
+export function countFilterOf(scope: string, sensitivity: string): string {
+  return `srih_scope eq '${scope}' and srih_sensitivity eq '${sensitivity}'`;
+}
+
+/** The bound action that moves a no-parent record, its children and its links in one step (RS-14). */
+export const SCOPE_CHANGE_ACTION = "Microsoft.Dynamics.CRM.srih_ChangeScopeAndSensitivity";
 
 /** The Web API address word of a table, such as `srih_interactions`. */
 export function entitySetOf(table: TableName): string {

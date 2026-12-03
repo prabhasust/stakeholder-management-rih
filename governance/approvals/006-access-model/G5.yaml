@@ -1,0 +1,14 @@
+gate: G5
+feature: 006-access-model
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-04"
+conditions: []
+artifacts:
+  - path: specs/006-access-model/tasks.md
+    sha256: "65061c4fe827a2007c8dc62fd143f1552e9a2ad0939f92defb8c34d096114e95"
+  - path: governance/packs/006-access-model/G5-pack.md
+    sha256: "e769bfbdb852c3c95266c2d2ca3c80e4b50035c16ea189d18675c86501f32ccc"
+notes: "Approved (product owner, also tech lead, security lead, architect and compliance owner under WVR-001; also the F-004, F-005, F-007, F-008, F-010 and F-048 owner under WVR-001). PR feedback 1, 2 and 3 are done; review pass 4 has no blocking finding and no new worth-fixing item. 114 of 114 tasks done; 9 moved to F-049 by CR-F006-04 and T106's scan carried to G7, both by decision.\n\nCoordinator's run on 3b49a4a (Observed, 2026-12-04): type-check, lint and build exit 0; npm test 516 files, 4,380 passed, 0 failed (19 skipped: the scope-change suites kept for F-049); 197 end-to-end pass; npm run probe documentDoors=pass (overall result incomplete only for F-043's untested doors and the missing canary list, as accepted at F-007); residency and Graph scopes pass; traceability fails only on SIM-MCK-17 (moved to F-049) and BRU-003 and FS-ACC-06 (carried to other features as T111 lists). Directory seed GEN-009 is reviewed (directory-review-GEN-009.yaml, record hash in the generation log): it adds F-006's 8 team groups and 84 memberships and changes nothing in GEN-006.\n\nRe-approved as they stand: plan.md, data-model.md, threat-model.md and the four contracts changed during implementation (G3), tasks.md with Phase 10 and the CR-F006-04 [-] marks (G4), CR-F006-03 (condition 2 read as \"unchanged since the tasks gate\"; met), CR-F006-04, ADR-001 to ADR-006 (accepted), and the environment profile 1.2.0 = 1.1.0 plus identity.repairAdministratorGroupId under DEC-F006-10.\n\nDecided: a replayed request is decided first against the current settings, then its input is checked, then the kept reply is given; a refused repeat is logged on every repeat, and F-049 aligns the contract wording \"is not logged twice\" to allowed repeats.\n\nCarried, not blockers:\n- To F-049: T066, T067, T068, T074, T075, T076, T093, T098, T121, the scope-change parts of T085 and T088, SIM-MCK-17, and G5-pack decisions 6, 7, 9, 10, 11, 19, 21 and 22 with their proposals as starting decisions.\n- To G7 with the product CI: the security scan (T106, T123; threat-to-test map in the notes), Spectral lint of the contracts, dependency-cruiser rules.\n- Advisory from the review: the reply-store size cap, one search log entry per table, N+1 search reads, SC-003 canaries in other systems' seeds, per-task commits (the coordinator commits); P10 gaps listed in the notes.\n- Before any sandbox run: the on-behalf-of ADR and G3 change request (decision 17); OQ-F007-LOWER."

@@ -4,7 +4,7 @@ SIMULATED DATA - evidence for SYN-SAF-02
 
 | Field | Value |
 |---|---|
-| Pack | srih-local-pack 2.3.0 |
+| Pack | srih-local-pack 2.4.0 |
 | Kind of list | test list |
 | Mark | screened against a test list only |
 | Clearance | not cleared for a client showcase (checked at F-036) |

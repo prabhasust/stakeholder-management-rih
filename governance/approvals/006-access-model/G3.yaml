@@ -1,0 +1,34 @@
+gate: G3
+feature: 006-access-model
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-04"
+conditions: []
+artifacts:
+  - path: specs/006-access-model/cost-model.md
+    sha256: "0a224d34d2db5b6d0e51d8fafcb7bfacecd2c839ac581c5828c7ab9c02fe5d5f"
+  - path: specs/006-access-model/data-model.md
+    sha256: "f772d6df5770604e7c66ff8e6a8a7280a26bfed47f31d365665174cade6dcdda"
+  - path: specs/006-access-model/plan.md
+    sha256: "8a189013054fc3b6c7da4446ee7fc9964510e22b1f82d2d59e939421b2d10a50"
+  - path: specs/006-access-model/quickstart.md
+    sha256: "054b1e244002f3321b78c6b2ddf5167b1243277fe509ebd4fb44e04bdd7923d3"
+  - path: specs/006-access-model/research.md
+    sha256: "0e9e29285545eca67f2464fbddf23c9594e8c7c3f63844a614488b1436743c19"
+  - path: specs/006-access-model/threat-model.md
+    sha256: "25a6caf70b9ce8bf230cfbb036768294fe61bf6a05e9af7d4e2694c16c800fa1"
+  - path: specs/006-access-model/contracts/access-answer-key.schema.json
+    sha256: "3e192ffc3b8ed8aa7de7e7389fd70f2ce484ba4abf95e51b7d48f35d3d62a5bd"
+  - path: specs/006-access-model/contracts/access-bff.openapi.yaml
+    sha256: "f9d8412f72aeee40cf59e76818cf3191dd6b60be700ee09c88b1a78da1cd7444"
+  - path: specs/006-access-model/contracts/access-model-port.md
+    sha256: "0c02acc2b8bca8d3fba2d56c934471133571f4a3a33862105f7d0f33e4ebbcfe"
+  - path: specs/006-access-model/contracts/access-settings.schema.json
+    sha256: "cc9986d8ddb6ae23d035bf0b5f0fcba4914ae5998904b058240e58eef7aef7e9"
+  - path: specs/006-access-model/contracts/record-store-access.openapi.yaml
+    sha256: "e2746490c3142bc3cb8fdb68e986273b96854fefad4bea87ff117da2a14e9e63"
+  - path: specs/006-access-model/contracts/role-identifiers.json
+    sha256: "b13d7adfcd3b2b22633ea462493a75bb2f05b7055fa119f219a87c911ed9bf46"
+notes: "Updated during implementation; re-approved at the code gate."

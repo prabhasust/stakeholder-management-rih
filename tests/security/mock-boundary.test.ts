@@ -109,9 +109,13 @@ describe("F-012 product code boundary", () => {
   });
 
   it("T-13 has dependency-cruiser report zero violations over a non-zero module count", () => {
+    // The config's exclusions plus `__probe`: root-quality-commands.test.ts writes a short-lived probe file under
+    // packages/ and scripts/ (F-006 T003), and a file that disappears mid-scan would fail this run for no reason.
+    // A command-line --exclude replaces the config's, so the config's folders are repeated here.
+    const exclude = "(^|/)(dist|build|generated|__probe)/";
     const report = JSON.parse(execFileSync(
       "./node_modules/.bin/depcruise",
-      ["--config", ".dependency-cruiser.cjs", "--output-type", "json", ...productFolders, "mocks", "scripts"],
+      ["--config", ".dependency-cruiser.cjs", "--exclude", exclude, "--output-type", "json", ...productFolders, "mocks", "scripts"],
       { encoding: "utf8", maxBuffer: 20_000_000 },
     )) as { summary: { totalCruised: number; error: number; violations: Array<{ from: string; to: string; rule: { name: string } }> } };
     expect(report.summary.totalCruised).toBeGreaterThan(10);

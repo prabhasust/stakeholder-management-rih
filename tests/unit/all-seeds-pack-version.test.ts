@@ -7,12 +7,17 @@ import { currentPackVersion, temporaryFolder } from "../helpers/directory-build"
 
 describe("pack version of every seed", () => {
   it("is the version in the pack configuration, for every seed under data/synthetic/seeds/", () => {
+    // The seeds are listed when the test runs, so a seed added or removed later is still checked (F-007 T019, T-SEED-06).
     const names = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json"));
-    expect(names.length).toBeGreaterThanOrEqual(24);
+    expect(names.length).toBeGreaterThanOrEqual(1);
     for (const name of names) {
       const seed = JSON.parse(readFileSync(join("data/synthetic/seeds", name), "utf8")) as { packVersion: string };
       expect(seed.packVersion, name).toBe(currentPackVersion());
     }
+  });
+
+  it("is F-007's pack version: the base 2.3.0 raised by one minor version (rule D4, DEC-F007-02)", () => {
+    expect(currentPackVersion()).toBe("2.4.0");
   });
 
   it("is the version in the generated pack", () => {

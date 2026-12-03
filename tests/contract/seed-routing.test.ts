@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkStructure } from "../../data/synthetic/check-structure";
 import { builtLocalPack } from "../helpers/built-local-pack";
+import { SEED_SCHEMA_PATH, schemaProblems } from "../helpers/documents-schemas";
 import { loadContractFile, validateAgainstSchema } from "../support/contract-shape";
 
 const seedSchema = JSON.parse(readFileSync("specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json", "utf8")) as Record<string, unknown>;
@@ -22,7 +23,7 @@ describe("SYN-SEED-01 24 seeds from the catalogue", () => {
     expect(seeds.map((seed) => seed.targetSysId)).not.toContain("SYS-012");
   });
 
-  it("passes its seed contract (the unchanged F-003 one; for SYS-007, SYS-001 and SYS-010, the contracts that extend it) and names the pack and its version", () => {
+  it("passes its seed contract (the unchanged F-003 one; for SYS-007, SYS-001, SYS-010 and SYS-004, the contracts that extend it) and names the pack and its version", () => {
     for (const seed of seeds) {
       const written = JSON.parse(JSON.stringify(seed)) as unknown;
       const errors = seed.targetSysId === "SYS-007"
@@ -31,7 +32,10 @@ describe("SYN-SEED-01 24 seeds from the catalogue", () => {
           ? validateAgainstSchema(identitySeedSchema, written, identitySeedSchema)
           : seed.targetSysId === "SYS-010"
             ? checkStructure(auditLabelsSeedSchema, written)
-            : checkStructure(seedSchema, written);
+            // F-007: the documents seed has its own profile of the F-003 contract (data-model §6).
+            : seed.targetSysId === "SYS-004"
+              ? schemaProblems(SEED_SCHEMA_PATH)(written)
+              : checkStructure(seedSchema, written);
       expect(errors, seed.seedName).toEqual([]);
       expect(seed).toMatchObject({ packId: pack.packId, packVersion: pack.packVersion });
     }

@@ -28,6 +28,15 @@ export type AuthOutcome =
   | { kind: "refused"; reason: RefusalReason; status: 401 | 403 }
   | { kind: "unavailable" };
 
+/**
+ * The outcome and, when the token was verified, the caller's object id (F-006, AM-13: a refusal after verification is
+ * logged naming the user). Kept beside the outcome, not in it, so F-004's and F-010's outcome shape is unchanged.
+ */
+export interface AuthOutcomeWithCaller {
+  outcome: AuthOutcome;
+  verifiedObjectId?: string;
+}
+
 const REQUIRED_SCOPE = "access_as_user";
 const MOCK_KEY_PREFIX = "MOCK-KEY-";
 
@@ -71,25 +80,53 @@ export async function decideAuthOutcome(
   verifier: TokenVerifier,
   profile: EnvironmentProfile,
 ): Promise<AuthOutcome> {
+  return (await decideAuthOutcomeWithCaller(authorization, verifier, profile)).outcome;
+}
+
+/**
+ * The same decision, also giving the object id of a caller whose token was verified, so F-006 can name a refused user
+ * in the access log (AM-13). A caller whose token was never verified gets no object id: nothing it claims is trusted.
+ */
+export async function decideAuthOutcomeWithCaller(
+  authorization: string | undefined,
+  verifier: TokenVerifier,
+  profile: EnvironmentProfile,
+): Promise<AuthOutcomeWithCaller> {
+  const steps = await verifiedClaimsOrOutcome(authorization, verifier, profile);
+  if (steps.ended) return { outcome: steps.outcome };
+  // The token is verified here, so its object id can name the refused user in F-006's access log.
+  return { outcome: decideAfterVerification(steps.claims, profile), verifiedObjectId: steps.claims.oid };
+}
+
+/**
+ * Steps 1 to 3: the verified claims, or the outcome that ended the request before them. The two are kept apart by
+ * `ended`, never by looking inside the claims, so no claim a token carries can be mistaken for an outcome.
+ */
+type EarlySteps = { ended: true; outcome: AuthOutcome } | { ended: false; claims: VerifiedClaims };
+
+async function verifiedClaimsOrOutcome(
+  authorization: string | undefined,
+  verifier: TokenVerifier,
+  profile: EnvironmentProfile,
+): Promise<EarlySteps> {
+  const end = (outcome: AuthOutcome): EarlySteps => ({ ended: true, outcome });
   const jwt = bearerToken(authorization);
-  if (!jwt) return refuse("token_missing", 401);
-  if (jwt.split(".").length !== 3) return refuse("token_malformed", 401);
+  if (!jwt) return end(refuse("token_missing", 401));
+  if (jwt.split(".").length !== 3) return end(refuse("token_malformed", 401));
 
   let unverified: UnverifiedToken;
   try {
     unverified = verifier.inspect(jwt);
   } catch {
-    return refuse("token_malformed", 401);
+    return end(refuse("token_malformed", 401));
   }
-  if (profile.mode !== "simulated" && looksLikeMockToken(unverified)) return refuse("mock_token_refused", 401);
+  if (profile.mode !== "simulated" && looksLikeMockToken(unverified)) return end(refuse("mock_token_refused", 401));
 
-  let claims: VerifiedClaims;
   try {
-    claims = await verifier.verify(jwt);
+    return { ended: false, claims: await verifier.verify(jwt) };
   } catch (error) {
-    if (error instanceof TokenRefused) return refuse(error.reason, 401);
-    if (error instanceof IdentityUnavailable) return { kind: "unavailable" };
+    if (error instanceof TokenRefused) return end(refuse(error.reason, 401));
+    if (error instanceof IdentityUnavailable) return end({ kind: "unavailable" });
     throw error;
   }
-  return decideAfterVerification(claims, profile);
 }

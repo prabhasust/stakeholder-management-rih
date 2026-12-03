@@ -10,7 +10,11 @@ export type SharedErrorCategory =
   | "unavailable"
   | "timeout"
   | "bad_data"
-  | "duplicate";
+  | "duplicate"
+  // F-006: the hub's own access rules refused the call (a role, action, scope, sensitivity or field rule), as
+  // distinct from the store's "forbidden"; and the access log could not be written, so the request is not served.
+  | "not_allowed"
+  | "log_unavailable";
 
 /** The environment context used to choose a connector mode. */
 export type ConnectorEnvironment = "developer" | "simulation" | "sandbox" | "client";

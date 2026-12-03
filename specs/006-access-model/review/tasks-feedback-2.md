@@ -1,0 +1,14 @@
+# tasks gate feedback #2
+
+Tasks feedback 2 (product owner, also security lead, tech lead and architect under WVR-001). Not approved: three blocking findings, decided below. Fix tasks.md and the plan lines named, then refresh the G4 pack. The 7 plan documents changed by feedback 1 and 2 are re-approved at this gate.
+
+1. Event key (security). The security-event outbox key must never come from the caller. Use a server-generated id per access-log entry, as F-008 does (bff-refusal:${newId()}, audit:${record.id}): the key is access:<logEntryId>:<partNumber>. The requestId stays in the event detail for correlation only. Add a failing test (T013/T022): two refused reads that send the same x-request-id produce two events in the outbox. Fix data-model, the plan threat row and T013 and T022.
+2. Tests that pin seeded-users.ts. The coordinator searched (Observed). These files import data/synthetic/seeded-users.ts: data/synthetic/hub-records.ts, data/synthetic/records-answer-key.ts, data/synthetic/seed-access.ts, mocks/record-store/server.ts, mocks/shared/persona.ts, tests/support/records-fixtures.ts, tests/unit/records-answer-key.test.ts and tests/unit/records-seed-counts.test.ts. Name every one in a task (T031, T035 or T046) with what changes. The test rewrites are a planned change recorded in implementation-notes.md, and each rewritten assertion keeps its grant and refusal cases. records-seed-counts.test.ts keeps a Q8 composite-link assertion, re-pointed to the seeded user who now holds both scopes.
+3. FR-019 MUST holds now that F-008 is merged. Drop proposal P-C. The generator derives F-008's staff accounts from the sys-001 identity seed, or reconciles them to it. Their scope labels map to the four-value scope vocabulary. A test fails if any staff account holds a user or a scope the identity seed does not. This changes F-008's merged data file and its tests on purpose: record it in implementation-notes.md and keep F-008's alert-rule tests passing.
+
+Also now:
+4. T024: seeded counts the 43 hub_user_active accounts (SC-017). The no_hub_group account is the 44th entry and is not counted there. Say so in T024 and data-model section 11.
+5. A repair must alert. Add a single-event rule to F-008's SYS-011 mock rules (mocks/sys-011-security-monitoring/rules/) that alerts on admin.action carrying repair=, with a test. This feature carries it.
+6. N1: there is no owner rule for hub-wide and network-and-retail-facing records in this feature. T055 lists them as not covered; record it as an open item for the next replanning.
+7. T085: the scripted events contain no repair, so the expected set is exactly the four types. A separate test sends one repair and expects admin.action.
+8. P-A is accepted. P-B: pack version 2.4.0. F-007 also targets 2.4.0. Whichever merges second takes 2.5.0, and the coordinator reconciles at merge.

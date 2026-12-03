@@ -1,0 +1,9 @@
+generationId: GEN-009
+outcome: approved
+seedSha256: 0bbbc713b1e035926706dc0aff248fb6a8d2950e8f708cb57815bfc482abeade
+feature: 004-sign-in-with-entra
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the directory seed (FR-033), under WVR-001"
+date: "2026-12-04"
+checked: "GEN-009 adds F-006's team groups to the approved GEN-006 and changes nothing already approved: every GEN-006 user, group, membership, fault fixture and access plant is unchanged (field-by-field comparison of seeds/sys-001.json by the coordinator). Added: 8 groups (DIR-GROUP-013 to 020, SIM team and SIM owning team groups for the network and retail-facing scopes at general, sensitive and restricted) and 84 memberships placing the existing synthetic users in them. No new users and no new person names; the new group names are invented SIM names. Records 179 to 271. Screening against a real office-holder list has not been done; the pack stays not cleared for a client (manifest decision 5)."

@@ -7,8 +7,11 @@ import type { CallerVerifier, VerifiedCaller } from "../../services/background/s
 
 export interface MockTokenCallerVerifier extends CallerVerifier {
   readonly kind: "mock-token";
-  /** Mints a `MOCK-TOKEN-` token bound to one persona (a caller kind and, for a person, a user id). */
-  issueToken(callerKind: CallerKind, userId?: string): string;
+  /**
+   * Mints a `MOCK-TOKEN-` token bound to one persona (a caller kind and, for a person, a user id and the token's
+   * groups claim, which F-006's job-action decision reads).
+   */
+  issueToken(callerKind: CallerKind, userId?: string, groups?: readonly string[]): string;
 }
 
 export function createMockTokenCallerVerifier(): MockTokenCallerVerifier {
@@ -17,9 +20,10 @@ export function createMockTokenCallerVerifier(): MockTokenCallerVerifier {
 
   return {
     kind: kind as "mock-token",
-    issueToken(callerKind, userId) {
+    issueToken(callerKind, userId, groups) {
       const bearer = `MOCK-TOKEN-${randomUUID()}`;
-      personas.set(bearer, userId === undefined ? { callerKind } : { callerKind, userId });
+      const persona: VerifiedCaller = userId === undefined ? { callerKind } : { callerKind, userId };
+      personas.set(bearer, groups === undefined ? persona : { ...persona, groups: [...groups] });
       return bearer;
     },
     async verify(bearer) {

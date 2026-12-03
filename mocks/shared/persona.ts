@@ -1,7 +1,7 @@
 // Fixed mock persona and credential behavior for FR-010 and FR-011.
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { SEEDED_USERS } from "../../data/synthetic/seeded-users";
+import { resolveSeededUserId, seededUsers } from "../../data/synthetic/seeded-users";
 
 export interface MockPersona {
   personaId: string;
@@ -40,35 +40,76 @@ const FIXED_PERSONAS: readonly MockPersona[] = [
     sensitivity: "synthetic",
     displayName: "SIMULATED DATA",
   },
+  // F-006: the BFF's backend service identity against the records mock (constitution 1.2.0 P6, DEC-F006-20).
+  // It may append an access log entry and count records by scope and sensitivity, nothing else.
+  {
+    personaId: "MOCK-RECORDS-SERVICE-PERSONA",
+    scope: ["access-log:create", "records:count"],
+    sensitivity: "synthetic",
+    displayName: "SIMULATED DATA",
+  },
 ];
 
-/** A synthetic hub user the records mock judges access for (data-model §6). Test configuration, not a product decision (F-006). */
+/** The persona id of the records mock's backend service identity (F-006). */
+export const RECORDS_SERVICE_PERSONA_ID = "MOCK-RECORDS-SERVICE-PERSONA";
+
+/**
+ * The id the records mock writes as `createdby` of an entry its backend service identity creates. The overlay contract
+ * types `_createdby_value` as a uuid (AccessLogEntryRow), so the writer is this fixed synthetic uuid, not the persona id.
+ */
+export const RECORDS_SERVICE_WRITER_ID = "00000000-0000-4000-8000-00000000f006";
+
+type Level = "general" | "sensitive" | "restricted";
+type TeamScope = "network" | "retail-facing";
+
+/**
+ * A synthetic hub user the records mock judges access for (data-model §6, §11). Its `personaId` is its hub user id.
+ * Test configuration, not a product decision (F-006).
+ */
 export interface SeededHubUser {
   personaId: string;
-  scopes: Array<"network" | "retail-facing">;
-  clearance: "general" | "sensitive" | "restricted";
-  hasOpinionColumnProfile: boolean;
+  scopes: TeamScope[];
+  /** Per team scope the user holds. */
+  clearance: Partial<Record<TeamScope, Level>>;
+  hubWideClearance: Level;
+  holdsColumnProfile: boolean;
+  /** The hub groups the user is in (`sys-001`, T046). The records mock works out the user's roles from them. */
+  groupIds: string[];
   displayName: "SIMULATED DATA";
 }
 
-// The users come from the pack side (data/synthetic/seeded-users.ts), so the seed's
-// permittedViewers and the mock's persona list cannot drift apart.
-const SEEDED_HUB_USERS: readonly SeededHubUser[] = SEEDED_USERS.map((user) => ({
-  personaId: user.personaId,
-  scopes: [...user.scopes],
-  clearance: user.clearance,
-  hasOpinionColumnProfile: user.hasOpinionColumnProfile,
-  displayName: "SIMULATED DATA" as const,
-}));
+// The users come from the pack side (the loader of the generated seeded-hub-users.json), so the seed's viewer
+// lists and the mock's user list cannot drift apart. Read on first use, so the generator can import this module.
+let seededHubUsers: readonly SeededHubUser[] | undefined;
 
-/** Returns copies of the seeded hub users. */
-export function listSeededUsers(): SeededHubUser[] {
-  return SEEDED_HUB_USERS.map((user) => ({ ...user, scopes: [...user.scopes] }));
+function loadedSeededHubUsers(): readonly SeededHubUser[] {
+  seededHubUsers ??= seededUsers().map((user) => ({
+    personaId: user.hubUserId,
+    scopes: [...user.scopes],
+    clearance: { ...user.clearance },
+    hubWideClearance: user.hubWideClearance,
+    holdsColumnProfile: user.holdsColumnProfile,
+    groupIds: [...user.groupIds],
+    displayName: "SIMULATED DATA" as const,
+  }));
+  return seededHubUsers;
 }
 
-/** Returns one seeded hub user, or nothing for an unknown persona id. */
+const copyOf = (user: SeededHubUser): SeededHubUser => ({ ...user, scopes: [...user.scopes], clearance: { ...user.clearance }, groupIds: [...user.groupIds] });
+
+/** Returns copies of the seeded hub users (the 44 of the identity seed; never an alias). */
+export function listSeededUsers(): SeededHubUser[] {
+  return loadedSeededHubUsers().map(copyOf);
+}
+
+/**
+ * Returns one seeded hub user, found by its hub user id or by an alias id (SEED-USER-00n, T031 (c)); nothing for any
+ * other id, so an unknown persona is still refused.
+ */
 export function findSeededUser(personaId: string): SeededHubUser | undefined {
-  return listSeededUsers().find((user) => user.personaId === personaId);
+  const hubUserId = resolveSeededUserId(personaId);
+  const user = hubUserId === undefined ? undefined : loadedSeededHubUsers().find((candidate) => candidate.personaId === hubUserId);
+  return user ? copyOf(user) : undefined;
 }
 
 const SIMULATION_CAST_PATH = "data/synthetic/generated/simulation/simulation-cast.json";

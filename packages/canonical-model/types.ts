@@ -154,6 +154,8 @@ export interface Risk extends RecordBase, Responsible {
 export interface Document extends RecordBase, Responsible {
   title?: string;
   url?: string;
+  /** The SharePoint drive (document library) that holds the file; with `driveItemId` it names the file (ADR-002, F-007). */
+  driveId?: string;
   driveItemId?: string;
   documentType?: string;
   sensitivityLabel?: string;
@@ -308,6 +310,56 @@ export interface ReadCursorRow extends RecordBase {
   updatedAt?: string;
 }
 
+/**
+ * One access log entry (F-006 data-model section 8). It has no RecordBase columns: it is append-only, written by the
+ * backend service identity, and `time` and `writer` are set by the store. Every field is class security.
+ */
+export interface AccessLogEntryRow {
+  id?: string;
+  time?: string;
+  writer?: string;
+  actingUser?: string;
+  requestId?: string;
+  action?: "read" | "export" | "create" | "edit" | "archive" | "approve" | "scope-change" | "settings-change" | "log-read" | "job-action" | "repair";
+  outcome?: "allowed" | "refused" | "failed" | "gap";
+  receipt?: "role" | "action" | "scope" | "sensitivity" | "field";
+  recordTable?: string;
+  /** At most 100 ids, newline-separated (R-04). */
+  recordIds?: string;
+  recordCount?: number;
+  partNumber?: number;
+  partCount?: number;
+  fieldNames?: string;
+  settingKey?: string;
+  oldValueHash?: string;
+  newValueHash?: string;
+  oldScope?: Scope;
+  newScope?: Scope;
+  oldSensitivity?: Sensitivity;
+  newSensitivity?: Sensitivity;
+  childrenReset?: number;
+  linksReset?: number;
+  documentsHeld?: number;
+  queryRecord?: string;
+  queryFrom?: string;
+  queryTo?: string;
+  entriesReturned?: number;
+  detail?: string;
+  page?: number;
+}
+
+/** A Document held mid-move until F-007 moves it (F-006 data-model section 13, DEC-F006-21). */
+export interface IncompleteMoveRow {
+  id?: string;
+  documentId?: string;
+  fromScope?: Scope;
+  fromSensitivity?: Sensitivity;
+  toScope?: "network" | "retail-facing";
+  toSensitivity?: Sensitivity;
+  requestId?: string;
+  state?: "held" | "completed";
+}
+
 /** The table a record belongs to, by the name of its schema file. */
 export interface TableTypes {
   "stakeholder-group": StakeholderGroup;
@@ -339,6 +391,8 @@ export interface TableTypes {
   "elevation-step": ElevationStepRow;
   "security-event-outbox": SecurityEventOutboxRow;
   "read-cursor": ReadCursorRow;
+  "access-log-entry": AccessLogEntryRow;
+  "incomplete-move": IncompleteMoveRow;
 }
 
 export type TableName = keyof TableTypes;
@@ -357,6 +411,13 @@ export const SECURITY_TABLE_NAMES = [
 
 /** Every table the record store port knows: the 25 and the four security tables. */
 export const ALL_TABLE_NAMES: readonly TableName[] = [...TABLE_NAMES, ...SECURITY_TABLE_NAMES];
+
+/**
+ * The two tables F-006 adds (data-model sections 8 and 13). They are not in `ALL_TABLE_NAMES`: no user operation of
+ * the port reads or writes them. The log is reached only through the service operations, and a held move only
+ * through its Document.
+ */
+export const ACCESS_TABLE_NAMES = ["access-log-entry", "incomplete-move"] as const satisfies readonly TableName[];
 
 /**
  * Lists the fields of one table and fails to compile if the list leaves out a field of the
@@ -382,7 +443,7 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   "position-version": fieldsOf<PositionVersion>()([...BASE_FIELDS, "position", "versionNumber", "body", "status", "locked", "submittedBy", "submittedOn", "approvedBy", "approvedOn"]),
   commitment: fieldsOf<Commitment>()([...BASE_FIELDS, "responsiblePerson", "title", "madeBy", "description", "closureNote", "dueDate", "status", "sourceInteraction"]),
   risk: fieldsOf<Risk>()([...BASE_FIELDS, "responsiblePerson", "title", "category", "description", "actions", "likelihood", "consequence", "rating", "status", "escalated", "escalatedTo", "escalatedOn"]),
-  document: fieldsOf<Document>()([...BASE_FIELDS, "responsiblePerson", "title", "url", "driveItemId", "documentType", "sensitivityLabel", "documentDate"]),
+  document: fieldsOf<Document>()([...BASE_FIELDS, "responsiblePerson", "title", "url", "driveId", "driveItemId", "documentType", "sensitivityLabel", "documentDate"]),
   "relationship-assignment": fieldsOf<RelationshipAssignment>()([...BASE_FIELDS, "stakeholder", "internalUser", "assignmentType", "start", "end"]),
   assessment: fieldsOf<Assessment>()([...BASE_FIELDS, "stakeholder", "statusRating", "sentiment", "power", "proximity", "interest", "urgency", "priorityScore", "comment", "assessedBy", "assessedOn"]),
   "capture-item": fieldsOf<CaptureItem>()([...BASE_FIELDS, "sourceType", "sourceReference", "proposedMatches", "proposedSummaryAndFields", "status", "user"]),
@@ -400,4 +461,11 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   "elevation-step": fieldsOf<ElevationStepRow>()([...BASE_FIELDS, "stepId", "requestId", "step", "at", "actorId", "detailCode", "toolRequestId", "toolDecidedAt"]),
   "security-event-outbox": fieldsOf<SecurityEventOutboxRow>()([...BASE_FIELDS, "eventKey", "event", "status", "attempts", "nextAttemptAt", "lastErrorCategory"]),
   "read-cursor": fieldsOf<ReadCursorRow>()([...BASE_FIELDS, "feed", "cursor", "updatedAt"]),
+  "access-log-entry": fieldsOf<AccessLogEntryRow>()([
+    "id", "time", "writer", "actingUser", "requestId", "action", "outcome", "receipt", "recordTable", "recordIds",
+    "recordCount", "partNumber", "partCount", "fieldNames", "settingKey", "oldValueHash", "newValueHash", "oldScope",
+    "newScope", "oldSensitivity", "newSensitivity", "childrenReset", "linksReset", "documentsHeld", "queryRecord",
+    "queryFrom", "queryTo", "entriesReturned", "detail", "page",
+  ]),
+  "incomplete-move": fieldsOf<IncompleteMoveRow>()(["id", "documentId", "fromScope", "fromSensitivity", "toScope", "toSensitivity", "requestId", "state"]),
 };

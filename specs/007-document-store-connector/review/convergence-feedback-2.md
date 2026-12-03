@@ -1,0 +1,12 @@
+# convergence gate feedback #2
+
+Convergence feedback 1 (product owner, also architect and tech lead under WVR-001). Not approved: T027, T068 and T092 are open. Decisions below. Build test first, then refresh the G6 pack.
+
+1. G02-F007-01: option (a), recorded as CR-F007-02. Widen F-008's pack-additions.schema.json documentLabelItems (driveId, itemIdInDrive) and F-048's local-pack.schema.json itemIdInDrive so each also accepts drive-{scope} and sim-{itemId}. This is additive: the old patterns still pass. Add a test that both forms validate. Then build T018 and T027 as FR-033 says. F-008's G3 and F-048's contract file are re-approved at this feature's code gate; list them in the G6 pack.
+2. T068: the kept general, sensitive and restricted extra fields travel as SharePoint list item fields (listItem.fields), as the real Graph API carries them. Add that property to document-store-graph.openapi.yaml (additive) and to the mock, and finish T068 so it asserts those three fields arrive and the four other classes are dropped and named in omittedFieldNames.
+3. H-F007-01, the generation number: F-010 already holds GEN-005 (one membership change, reviewed and approved). Do not keep a competing GEN-005. Build T027 now: regenerate at pack 2.4.0, and leave the generation's review pending. When F-010 merges, the coordinator merges the base branch into sdd/F-007 and regenerates, so the generation takes the next free id (GEN-006). The seed review record is written for that id before G5. State this in implementation-notes.md, and do not write a review record yourself.
+4. Traceability (Observed by the coordinator): FS-ACC-06, FS-CAP-09, FS-DOC-02, FS-DOC-03, NFR-AI-04 and NFR-DAT-04 have no citing test. For each, cite it from the test that really covers it, or record its named carrier (feature or document) in implementation-notes.md. Never add a citation to a test that does not cover it.
+5. Coordinator's run: 12 tests failed. Their causes are the GEN-005 review (2) and the open drive tasks (2), plus local-start tests that failed with "EADDRINUSE 127.0.0.1:3443" while other worktrees ran mocks at the same time. Make sure the local-start tests pick a free port, or say in implementation-notes.md that they must run alone.
+6. T092: run every listed command and record each result. Tick no box for a check that did not run.
+
+No commits (the coordinator commits). Run build, test, lint, type-check, check_residency.py, check_graph_scopes.py and check_traceability.py for 007 (uv run --with pyyaml --with jsonschema).

@@ -1,34 +1,62 @@
-// The mock decides which seeded user may read each seed row (T-ACC-04; FR-029, DEC-F005-16 decision 5).
-// The seed names only the two mock personas as viewers, as the pack does; RS-09 does the rest.
+// The mock decides which seeded user may read each seed row (T-ACC-04; FR-029, DEC-F005-16 decision 5), rewritten on
+// purpose for F-006 (T027; tasks feedback 1 item 1; pr feedback 1 item 7): each row's owner is a seeded hub user, and
+// the mock's decision equals the access answer key's record visibility for every seed item and every seeded user.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { canUserSee } from "../../mocks/record-store/access-rules";
+import { rowIdOf } from "../../data/synthetic/hub-records";
+import { canSeeRecord } from "../../mocks/record-store/access-rules";
 import { listSeededUsers } from "../../mocks/shared/persona";
-import { expectedViewers, loadRecordsSeed } from "../support/records-fixtures";
+import { loadRecordsSeed, type SeedRecord } from "../support/records-fixtures";
+
+interface Visibility { hubUserId: string; recordId: string; visible: boolean }
+const visibility = (JSON.parse(readFileSync("data/synthetic/answer-key/access-answer-key.json", "utf8")) as { accessExpectations: { recordVisibility: Visibility[] } }).accessExpectations.recordVisibility;
+const seededIds = new Set(visibility.map((row) => row.hubUserId));
+
+/** Whether every row a seed holds names a seeded hub user as its responsible person. */
+const ownersAreSeeded = (records: readonly Pick<SeedRecord, "itemId" | "responsiblePersonId">[]) =>
+  records.every((record) => seededIds.has(record.responsiblePersonId));
 
 describe("T-ACC-04 mock decision for every seed item", () => {
   const users = listSeededUsers();
 
-  it("names only the two mock personas as viewers in the seed", () => {
-    for (const record of loadRecordsSeed().records) {
-      for (const viewer of record.permittedViewers) expect(["MOCK-READONLY-PERSONA", "MOCK-TEST-PERSONA"], record.itemId).toContain(viewer);
+  // pr feedback 1 item 7: a row keeps its pack item's viewer list, as F-005's seed tests require (T-SEED-05), and the
+  // seeded user who may read it is decided by RS-09 alone. So the owner is a seeded hub user, and the viewer list
+  // neither grants nor refuses a seeded user anything.
+  it("names a seeded hub user as each row's owner, and the viewer list decides nothing for a seeded user", () => {
+    const records = loadRecordsSeed().records.filter((candidate) => !candidate.itemId.startsWith("FAULT-"));
+    expect(ownersAreSeeded(records)).toBe(true);
+    // Refusal: a fixture naming a mock persona as owner fails.
+    expect(ownersAreSeeded([{ itemId: "FIXTURE", responsiblePersonId: "MOCK-TEST-PERSONA" }])).toBe(false);
+    const listedSeededUsers = records.flatMap((record) => record.permittedViewers).filter((viewer) => seededIds.has(viewer));
+    const seenWithoutBeingListed = visibility.some((row) => row.visible && !listedSeededUsers.includes(row.hubUserId));
+    expect(seenWithoutBeingListed).toBe(true);
+  });
+
+  it("agrees with the answer key's record visibility for every seed item and every seeded user", () => {
+    for (const record of loadRecordsSeed().records.filter((candidate) => !candidate.itemId.startsWith("FAULT-"))) {
+      const recordId = rowIdOf(record.mockSeedForm);
+      for (const user of users) {
+        const expected = visibility.find((row) => row.hubUserId === user.personaId && row.recordId === recordId)?.visible;
+        expect(canSeeRecord(user, String(record.mockSeedForm["@srih.entitySet"]), record.scope, record.sensitivity), `${record.itemId} ${user.personaId}`).toBe(expected);
+      }
     }
   });
 
-  it("agrees with the rule worked out in the test for every seed item and every seeded user", () => {
-    for (const record of loadRecordsSeed().records) {
-      const decided = users.filter((user) => canUserSee(user, record.scope, record.sensitivity)).map((user) => user.personaId).sort();
-      expect(decided, record.itemId).toEqual(expectedViewers(record).sort());
-    }
-  });
-
-  it.each([
-    ["network", "general", ["SEED-USER-001", "SEED-USER-002", "SEED-USER-004", "SEED-USER-005"]],
-    ["network", "restricted", ["SEED-USER-002", "SEED-USER-004"]],
-    ["retail-facing", "sensitive", ["SEED-USER-003", "SEED-USER-004"]],
-    ["network-and-retail-facing", "general", ["SEED-USER-004"]],
-    ["hub-wide", "general", ["SEED-USER-001", "SEED-USER-002", "SEED-USER-003", "SEED-USER-004", "SEED-USER-005", "SEED-USER-006"]],
-  ])("%s / %s is seen by %j", (scope, sensitivity, expected) => {
-    const seen = users.filter((user) => canUserSee(user, scope, sensitivity as "general")).map((user) => user.personaId).sort();
-    expect(seen).toEqual(expected);
+  // One grant and one refusal per (scope, sensitivity), each read from the answer key, never written here.
+  const cells = [
+    ["network", "general"], ["network", "sensitive"], ["network", "restricted"],
+    ["retail-facing", "general"], ["retail-facing", "sensitive"], ["retail-facing", "restricted"],
+    ["network-and-retail-facing", "general"], ["hub-wide", "general"],
+  ] as const;
+  it.each(cells)("%s / %s has a grant and a refusal the mock agrees with", (scope, sensitivity) => {
+    const record = loadRecordsSeed().records.find((candidate) => candidate.scope === scope && candidate.sensitivity === sensitivity && !candidate.itemId.startsWith("FAULT-"))!;
+    const recordId = rowIdOf(record.mockSeedForm);
+    const rows = visibility.filter((row) => row.recordId === recordId);
+    const grant = rows.find((row) => row.visible)!;
+    const refusal = rows.find((row) => !row.visible)!;
+    const userOf = (hubUserId: string) => users.find((user) => user.personaId === hubUserId)!;
+    const entitySet = String(record.mockSeedForm["@srih.entitySet"]);
+    expect(canSeeRecord(userOf(grant.hubUserId), entitySet, scope, sensitivity), "grant").toBe(true);
+    expect(canSeeRecord(userOf(refusal.hubUserId), entitySet, scope, sensitivity), "refusal").toBe(false);
   });
 });

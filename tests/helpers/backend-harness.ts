@@ -2,6 +2,7 @@
 // The profile is the simulated fixture with the issuer addresses pointed at the mock's real port.
 import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
+import type { BackendAccessServices } from "../../services/bff/src/api/me-access-route";
 import type { TokenVerifier } from "../../services/bff/src/auth/token-verifier";
 import { parseEnvironmentProfile, type EnvironmentProfile } from "../../services/bff/src/config/environment-profile";
 import type { AuthLog, AuthLogEntry } from "../../services/bff/src/logging/auth-log";
@@ -36,6 +37,8 @@ export interface BackendOptions {
    */
   changeCheckedProfile?: (profile: EnvironmentProfile) => EnvironmentProfile;
   verifier?: TokenVerifier;
+  /** F-006's access services (tests/support/access-backend.ts); absent, the F-006 routes reply 503. */
+  access?: BackendAccessServices;
 }
 
 /** The simulated fixture profile, with the issuer pointed at the mock when one is given. */
@@ -62,6 +65,7 @@ export async function startBackendForTest(options: BackendOptions = {}): Promise
     authLog: log,
     verifier: options.verifier,
     trustedCertificate: certificate,
+    access: options.access,
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const baseUrl = `https://127.0.0.1:${(server.address() as AddressInfo).port}`;

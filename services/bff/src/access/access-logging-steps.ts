@@ -1,0 +1,164 @@
+// The logging steps of AccessControlledRecords (T088; FR-015 to FR-017, AM-04, AM-14; contracts/access-model-port.md
+// section 3, steps 4 to 6). A read is logged after masking when loggedReadOf says so (a restricted record, a ring-fenced
+// scope or an opened opinion field), and the entry is written before the reply; if it cannot be written the reply is
+// log_unavailable, except for a general read, whose entry is held (AM-14). An export is always logged. A change writes
+// its entry before the store call (nothing is sent if that fails) and a `failed` entry if the store call then fails.
+// A refusal writes a `refused` entry with the backend service identity and sends `access.denied`. The event follows
+// the entry; a failed send is a diagnostic only.
+import type { StoredRecord } from "../../../../connectors/record-store/port";
+import type { ConnectorFailureResult, ConnectorResult } from "../../../../connectors/shared/result";
+import type { SharedErrorCategory } from "../../../../connectors/shared/types";
+import {
+  loggedReadOf, type Action, type Decision, type Receipt, type ReturnedRow, type UserAccess,
+} from "../../../../packages/access-model";
+import type { AccessLogEntryRow, TableName } from "../../../../packages/canonical-model/types";
+import { IDS_PER_ENTRY, type AccessLogEntryInput } from "./access-log";
+import { adminRoleOf, failure, sendEventsOf, type AccessRequest } from "./access-request";
+import { factsOf, openedOpinionFieldsOf, storeTableOf } from "./record-facts";
+import { BFF_DOOR, entryDetailOf, logRefusal } from "./refusal-log";
+import type { EventRecord } from "./security-events";
+
+/** The log action of each access-model action (data-model section 1). */
+const LOG_ACTION = { view: "read", create: "create", edit: "edit", approve: "approve", export: "export", delete: "archive" } as const;
+
+/** The operations that only read. A role that may not view what they ask for gets the missing-record reply. */
+const READ_OPERATIONS = new Set(["read", "list", "search", "changesSince", "readChangeHistory", "export"]);
+
+/** Whether a whole reply is general: no sensitive or restricted record in it. Only such a read may be held (AM-14). */
+function isGeneralReply(rows: readonly ReturnedRow[]): boolean {
+  return rows.every((row) => row.facts.sensitivity !== "sensitive" && row.facts.sensitivity !== "restricted");
+}
+
+/**
+ * The reply category of a refusal. A record the user may not see gets the missing-record reply, the same for all
+ * three causes (AM-04). A role that holds no right to view a record kind gets it too when it asks to read one, so
+ * nothing shows that such a record exists (spec Story 1 scenarios 8 and 10). A user with no role, and every refused
+ * change, is told "not allowed".
+ */
+function categoryOf(operation: string, decision: Decision): SharedErrorCategory {
+  if (decision.allowed || decision.reason === "no_role") return "not_allowed";
+  const notVisible = decision.reason === "out_of_scope" || decision.reason === "below_clearance" || decision.reason === "not_found";
+  return notVisible || READ_OPERATIONS.has(operation) ? "not_found" : "not_allowed";
+}
+
+/** The rows one read or export returns, after masking, and what the entry needs to know about them. */
+export interface ReturnedRows {
+  operation: string;
+  action: "read" | "export";
+  user: UserAccess;
+  table: TableName;
+  rows: readonly StoredRecord[];
+  /** The receipt of the first refused row, when a partial export left some rows out. */
+  refusedRest?: Receipt;
+}
+
+/**
+ * Steps 4 and 5 of a read: works out whether the returned rows are logged (always, for an export), writes the
+ * entry before the reply and sends its events. Gives back a failure when the entry could not be written, unless
+ * the read is general and its entry could be held (AM-14).
+ */
+export async function logReturnedRows(request: AccessRequest, returnedRows: ReturnedRows): Promise<ConnectorFailureResult | undefined> {
+  const { operation, action, user, table, rows, refusedRest } = returnedRows;
+  const { caller, dependencies } = request;
+  const returned: ReturnedRow[] = rows.map((row) => ({ id: row.id, facts: factsOf(table, row), openedOpinionFields: openedOpinionFieldsOf(user, table, row) }));
+  // Settings were complete, or the user would hold no role and never reach here.
+  const logged = request.settings === undefined ? undefined : loggedReadOf(user, returned, request.settings);
+  if (action === "read" && !logged?.logged) return undefined;
+  const loggedIds: readonly string[] = logged?.recordIds ?? [];
+  const loggedRows = action === "export" ? returned : returned.filter((row) => loggedIds.includes(row.id));
+
+  const entry: AccessLogEntryInput = {
+    caller: { objectId: caller.objectId }, requestId: caller.requestId, action, outcome: "allowed",
+    receipt: logged?.logged ? logged.receipt : "action", recordTable: storeTableOf(table),
+    recordIds: loggedRows.map((row) => row.id), recordCount: loggedRows.length, fieldNames: logged?.fieldNames ?? [],
+    // A partial export also names why the rest was not returned (pr feedback 1 item 9; data-model section 8).
+    detail: entryDetailOf(caller.requestId, adminRoleOf(user)) + (refusedRest === undefined ? "" : `;refusal=${refusedRest}`),
+  };
+  const written = await dependencies.accessLog.write(entry);
+  if (!written.written) {
+    dependencies.diagnostics.record("log_unavailable", caller.requestId);
+    if (action === "read" && isGeneralReply(returned) && dependencies.accessLog.hold(entry).held) return undefined;
+    return failure(operation, "log_unavailable");
+  }
+  for (const part of written.parts) {
+    const inPart = loggedRows.slice((part.partNumber - 1) * IDS_PER_ENTRY, part.partNumber * IDS_PER_ENTRY);
+    const records: EventRecord[] = inPart.map((row) => ({ table: row.facts.table, id: row.id, scope: row.facts.scope, sensitivity: row.facts.sensitivity }));
+    await sendEventsOf(request, {
+      logEntryId: part.logEntryId, partNumber: part.partNumber, actingUser: caller.objectId, action, outcome: "allowed",
+      receipt: entry.receipt, recordCount: loggedRows.length, door: BFF_DOOR, requestId: caller.requestId,
+      target: { kind: "records", records }, adminRole: adminRoleOf(user),
+    });
+  }
+  return undefined;
+}
+
+/** One change to log around its store call. */
+export interface ChangeToLog<T> {
+  operation: string;
+  action: Action;
+  storeTable: string;
+  /** The changed record; undefined for a create, whose record does not exist yet. */
+  id: string | undefined;
+  call: () => Promise<ConnectorResult<T>>;
+  /** For a create: the new record's id in the store's reply. */
+  newIdOf?: (created: T) => string;
+}
+
+/**
+ * A change with its entries: the `allowed` entry before the store call (if it cannot be written, nothing is
+ * sent to the store, FR-017), and a `failed` entry if the store call then fails.
+ */
+export async function withChangeLogged<T>(request: AccessRequest, change: ChangeToLog<T>): Promise<ConnectorResult<T>> {
+  const { operation, action, storeTable, id, call, newIdOf } = change;
+  const { caller, dependencies } = request;
+  const entry: AccessLogEntryInput = {
+    caller: { objectId: caller.objectId }, requestId: caller.requestId, action: LOG_ACTION[action], outcome: "allowed",
+    receipt: "action", recordTable: storeTable, recordIds: id === undefined ? [] : [id], recordCount: id === undefined ? 0 : 1,
+    detail: entryDetailOf(caller.requestId, adminRoleOf(request.user)),
+  };
+  if (!(await dependencies.accessLog.write(entry)).written) {
+    dependencies.diagnostics.record("log_unavailable", caller.requestId);
+    return failure(operation, "log_unavailable");
+  }
+  const result = await call();
+  // A failed change adds a `failed` entry; a failed create names no record, as none exists (pr feedback 1 item 9).
+  if (result.status === "failure") {
+    // The change did not happen and the reply already says so; a lost `failed` entry is still reported (RD-23).
+    if (!(await dependencies.accessLog.write({ ...entry, outcome: "failed" })).written) {
+      dependencies.diagnostics.record("log_unavailable", caller.requestId);
+    }
+  } else if (newIdOf !== undefined) {
+    // A create's first entry was written before the record existed, so it names none. Once the store gives the
+    // new id, a second entry names it (pr feedback 1 item 9). The record already exists, so if this entry cannot
+    // be written now it is held and written later with lateWrite=true (AM-14), never dropped.
+    const named: AccessLogEntryInput = { ...entry, recordIds: [newIdOf(result.value)], recordCount: 1 };
+    if (!(await dependencies.accessLog.write(named)).written) {
+      dependencies.diagnostics.record("log_unavailable", caller.requestId);
+      dependencies.accessLog.hold(named);
+    }
+  }
+  return result;
+}
+
+/** Writes the refusal with the service identity, sends access.denied, and gives the reply for it. */
+export async function refuse(
+  request: AccessRequest, operation: string, action: Action, table: string | undefined, decision: Decision, id?: string,
+): Promise<ConnectorFailureResult> {
+  return refuseLogged(request, operation, LOG_ACTION[action], table, decision, id);
+}
+
+/** As refuse, for a log action that is not one of the access-model actions (the scope change). */
+export async function refuseLogged(
+  request: AccessRequest, operation: string, logAction: NonNullable<AccessLogEntryRow["action"]>, table: string | undefined,
+  decision: Decision, id?: string,
+): Promise<ConnectorFailureResult> {
+  if (decision.allowed) throw new Error("refuse called with an allowed decision");
+  const { caller, dependencies } = request;
+  // The refusal's events go through sendEventsOf too, so a sender that fails never changes the reply (T-EVT-02).
+  const logged = await logRefusal({ accessLog: dependencies.accessLog, sendEvents: (facts) => sendEventsOf(request, facts) }, {
+    objectId: caller.objectId, requestId: caller.requestId, action: logAction, receipt: decision.receipt, recordTable: table, recordId: id,
+    adminRole: adminRoleOf(request.user),
+  });
+  // A refusal that cannot be logged is still a refusal, but the caller is told the log is down (FR-017).
+  return failure(operation, logged ? categoryOf(operation, decision) : "log_unavailable");
+}

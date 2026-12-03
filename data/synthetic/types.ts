@@ -16,7 +16,9 @@ export interface PackItem {
   kind: "email" | "document" | "transcript" | "meeting" | "interaction" | "commitment" | "risk" | "issue" | "export" | "flow-run" | "directory" | "audit-event" | "document-labels"
     // F-005 hub records. A hub-only interaction or commitment is not one of the pack's counted ones (SYN-CHK-08), so it has its own kind.
     | "organisation" | "person" | "link" | "position" | "position-version" | "assessment" | "role" | "setting" | "stakeholder-group"
-    | "hub-interaction" | "hub-commitment";
+    | "hub-interaction" | "hub-commitment"
+    // F-006 (T032): a hub-only Document row, kept apart from the pack's documents, which the files mock holds (R4).
+    | "hub-document";
   /** Present only on the hub-only records F-005 adds, which seed SYS-006 and no other target (ADR-004). */
   hubRecord?: HubRecordMeta;
   /** The seeded hub user accountable for a hub-only record (FR-021). */
@@ -232,6 +234,13 @@ export interface ConnectorTestEntry {
   expected: ConnectorTestExpectation;
 }
 
+/** F-007 (data-model §7): one connector test's expected result for a documents seed item, for one persona when it matters. */
+export interface DocumentTestResult {
+  test: string;
+  persona?: string;
+  expected: "returned" | "not_returned" | "forbidden" | "bad_data" | "content_unchanged" | "returned_once";
+}
+
 export interface AnswerKeyRecord {
   itemId: string;
   scope: string;
@@ -247,8 +256,13 @@ export interface AnswerKeyRecord {
   issues: string[];
   risks: string[];
   seededBackends: string[];
-  /** Text for most items; F-008's SYS-010 items give the test and the expected result as a pair (FR-035). */
-  expectedConnectorResults: Array<string | { test: string; expected: string }>;
+  /**
+   * Text for most items; F-008's SYS-010 items give the test and the expected result as a pair (FR-035), and F-007's
+   * documents seed items add the persona the result is for (DocumentTestResult).
+   */
+  expectedConnectorResults: Array<string | { test: string; expected: string } | DocumentTestResult>;
+  /** F-007: the folder a documents seed item is in (data-model §7). */
+  expectedFolder?: { driveId: string; folderPath: string };
   /** Per-test results for items in the records seed (F-005). Never loaded into the hub or a mock (SYN-KEY-04). */
   connectorTests?: ConnectorTestEntry[];
   /** The canary phrases an item carries, so a test can look for them (F-005). */

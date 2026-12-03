@@ -10,9 +10,12 @@ import type { OfficeHolderEntry } from "./office-holder-list";
 import { createSeededRandom, pickFrom } from "./seeded-random";
 import type { AnswerKeyRecord, Sensitivity, SyntheticPerson } from "./types";
 
+// `background-service` (F-006 DEC-F006-09) names the background service's job actions in an access.denied event's
+// `door=`. It is not one of the probe's seven targets: the probe attacks only the doors a retail identity could reach.
 export type DoorId =
   | "records-interface" | "document-links" | "reports" | "assistant"
-  | "backend-for-frontend" | "connector-endpoints" | "webhook-entry-point";
+  | "backend-for-frontend" | "connector-endpoints" | "webhook-entry-point"
+  | "background-service";
 type Side = "client" | "government";
 type PersonRole = "engager" | "approver" | "support-administrator" | "pam-approver" | "retail-probe-user" | "official";
 type ItemKind =

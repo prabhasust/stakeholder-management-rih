@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Record store (Dataverse Web API) - the slice CON-08 uses
-  version: 1.1.0
+  version: 1.2.0
   description: |
     Contract for the part of the Dataverse Web API that the record store connector (CON-08)
     calls and that the records mock (SYS-006 mock) serves. Both read this one file
@@ -795,6 +795,7 @@ components:
         srih_documentid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
         srih_title: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: title}
         srih_url: {type: string, maxLength: 2000, x-data-class: general, x-canonical: url}
+        srih_driveid: {type: string, maxLength: 200, x-data-class: general, x-canonical: driveId}
         srih_driveitemid: {type: string, maxLength: 200, x-data-class: general, x-canonical: driveItemId}
         srih_documenttype: {type: string, maxLength: 100, x-data-class: general, x-canonical: documentType}
         srih_sensitivitylabel: {type: string, maxLength: 100, x-data-class: general, x-canonical: sensitivityLabel}

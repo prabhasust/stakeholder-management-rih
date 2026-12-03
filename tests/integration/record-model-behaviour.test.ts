@@ -3,6 +3,7 @@
 // FS-DM-06, FS-DM-08, FS-DM-09, NFR-CAP-03).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { TableName } from "../../packages/canonical-model/types";
+import { resolveSeededUserId } from "../../data/synthetic/seeded-users";
 import { ok, refusalOf, seedRoleIdByName } from "../support/records-model-fixtures";
 import { EXECUTIVE_USER_ID, sample, uniqueKeyword } from "../support/records-samples";
 import { startConnectorHarness, type ConnectorHarness } from "../support/records-connector-harness";
@@ -87,7 +88,7 @@ describe("T-DM-08 the responsible person and the owning team", () => {
 
 describe("T-DM-09 an internal person is linked to exactly one hub user", () => {
   it("reads one hub user, and refuses a second internal person for the same hub user", async () => {
-    const hubUser = "00000000-0000-4000-8000-000000000003";
+    const hubUser = resolveSeededUserId("SEED-USER-003")!;
     const first = ok(await harness.connector.createRecord(context(), "person", sample.person({ personType: "internal", hubUser })));
     expect(ok(await harness.connector.readRecord(context(), "person", first.id, ["personType", "hubUser"]))).toMatchObject({ personType: "internal", hubUser });
 

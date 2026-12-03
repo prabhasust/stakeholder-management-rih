@@ -6,6 +6,7 @@ import {
   loadContract,
   validateAgainstContract,
 } from "../../connectors/record-store/contract";
+import { fromRow, toWriteBody } from "../../connectors/record-store/mapping";
 import { loadRecordStoreContract } from "../../mocks/shared/contract-loader";
 
 const uuid = "6f1c1c2e-8f43-4d57-9a1e-0a6a6a2f9b11";
@@ -19,12 +20,24 @@ describe("T-CTR-01 one contract file for the connector and the mock", () => {
     expect(mockSide.path).toBe(connectorSide.path);
     expect(mockSide.version).toBe(connectorSide.version);
     // 1.1.0: F-008's four entity sets are additive (feedback pr-1, item 5).
-    expect(connectorSide.version).toBe("1.1.0");
+    // 1.2.0: F-007 adds srih_driveid to srih_document (CR-F007-01, ADR-002), also additive.
+    expect(connectorSide.version).toBe("1.2.0");
   });
 
   it("reads the file the plan names, not a copy", () => {
     expect(RECORD_STORE_CONTRACT_PATH).toBe("specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml");
-    expect(readFileSync(RECORD_STORE_CONTRACT_PATH, "utf8")).toContain("version: 1.1.0");
+    expect(readFileSync(RECORD_STORE_CONTRACT_PATH, "utf8")).toContain("version: 1.2.0");
+  });
+
+  it("ADR-002: srih_document declares srih_driveid, the drive half of a document's identity", () => {
+    const documentSchema = loadContract().document.components.schemas.Document as { properties: Record<string, Record<string, unknown>> };
+    expect(documentSchema.properties.srih_driveid).toEqual({ type: "string", maxLength: 200, "x-data-class": "general", "x-canonical": "driveId" });
+  });
+
+  it("ADR-002: the record-store mapping round-trips driveId through srih_driveid", () => {
+    const body = toWriteBody("document", { driveId: "drive-network", driveItemId: "sim-DOC-001" });
+    expect(body).toMatchObject({ srih_driveid: "drive-network", srih_driveitemid: "sim-DOC-001" });
+    expect(fromRow("document", { srih_documentid: uuid, srih_driveid: "drive-network" })).toMatchObject({ id: uuid, driveId: "drive-network" });
   });
 
   it("lists the contract's paths so a mock route can be compared with them", () => {

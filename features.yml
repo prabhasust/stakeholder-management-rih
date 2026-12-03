@@ -165,11 +165,11 @@ features:
 
   - id: F-009
     title: Joiners, movers and leavers
-    wave: W1
+    # Moved to W2 (product owner, 2026-12-04) so W1 closes when F-006 merges and W2 starts at once.
+    # Nothing depends on F-009. Its build still waits for F-006 to merge (spec feedback 1).
+    wave: W2
     risk: medium
-    # Temporarily [F-004] only (product owner, 2026-12-03): the spec starts early and is held at its
-    # spec gate until F-006 merges; then restore [F-004, F-006].
-    depends_on: [F-004]
+    depends_on: [F-004, F-006, F-007, F-008]
     description: |
       Access changes automatically when a person joins, moves or leaves, from their Entra ID
       group membership (FS-ACC-09).
@@ -571,3 +571,23 @@ features:
       this feature; it grows as later features add the data their requirements need.
     out_of_scope: The Pilot pack at section 9.2 volumes. Committing any real person's name. Any production data.
     clarify_focus: security
+
+  # ------------------------------------------------------------------ added 4 Dec 2026: moved out of F-006 (CR-F006-04)
+  - id: F-049
+    title: Access settings restore, scope change and impact
+    wave: W2
+    risk: high
+    depends_on: [F-006]
+    description: |
+      Moved out of F-006 by CR-F006-04 (PR feedback 2) so the access model could merge. Builds
+      F-006 tasks T066, T067, T068, T074, T075, T076, T093, T098 and T121 against F-006's approved
+      spec and contracts: restoring the last valid access settings (FR-031, AM-16), moving a record
+      between ring-fence scopes and sensitivity levels with held moves (FR-013, FR-014), the impact
+      totals of a settings change (FR-012, FR-032), and the records mock's description, version and
+      rule ids (FR-026, SIM-MCK-17, the RS-14 clash with F-008). Starting decisions from F-006's G5
+      pack: restore source in a hub table with an ADR; F-006 rules take the next free RS ids;
+      moveStatus derived in the backend; impactTotals in the answer key by change request; the two
+      store columns on the log row; the records mock re-reads settings per run reset; the background
+      adapter's shared code moves to packages/. Also the scope-change parts of T085 and T088.
+      Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
+    out_of_scope: Anything F-006 already delivered. Sandbox on-behalf-of changes (ADR before any sandbox run).

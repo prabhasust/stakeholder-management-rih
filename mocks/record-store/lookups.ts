@@ -1,11 +1,10 @@
 // The two read-only lookups of the records mock that name no single table: the change history of
 // one record and keyword search (FR-028, FR-029, FR-002, SIM-MCK-13). RS-09 applies to both.
-import { canSeeRow } from "./access-rules";
-import { API_BASE, type OperationContext } from "./operation-context";
+import { API_BASE, canSeeStoredRow, type OperationContext } from "./operation-context";
 import { QueryError } from "./odata-query";
 import { badRequestReply, notFoundReply, type Reply } from "./reply";
 import { entityNameOf, isSearchableEntityName, MAX_SEARCH_RESULTS, searchRecords, type SearchQuery } from "./search";
-import { accessOf, type AuditAction, type AuditRecord, type ColumnValues } from "./store";
+import type { AuditAction, AuditRecord, ColumnValues } from "./store";
 
 const AUDIT_FILTER = /^_objectid_value eq ([0-9a-f-]{36})$/;
 const SEARCH_REQUEST_FIELDS = ["search", "entities", "top", "skip", "count"];
@@ -36,7 +35,7 @@ export function readChangeHistory(context: OperationContext): Reply {
   const objectId = AUDIT_FILTER.exec(context.query.get("$filter") ?? "")?.[1];
   if (!objectId) return badRequestReply("$filter must be `_objectid_value eq <record id>`.");
   const row = context.store.findById(objectId);
-  if (!row || !canSeeRow(context.user, accessOf(row))) return notFoundReply();
+  if (!row || !canSeeStoredRow(context, row)) return notFoundReply();
   return {
     status: 200,
     body: {

@@ -6,9 +6,12 @@ import { startServiceHarness, type ServiceHarness } from "../support/background-
 import { runNow } from "../support/background-helpers";
 
 const DECLARED_NAMES = new Set(["x-ms-client-request-id", "x-ms-client-tracking-id", "api-version", "$top", "$skiptoken"]);
+// F-006 adds `access-decision-source.ts` (its plan, contracts/access-model-port.md section 6): the job-action decision.
+// It reads the access settings and writes the access log inside the client environment; the scan below still checks
+// its adapter makes no outbound call of its own.
 const PORT_FILES = [
-  "audit-log.ts", "caller-verifier.ts", "clock.ts", "elevation-check.ts", "flow-runner.ts", "hub-user-directory.ts",
-  "notification-sink.ts", "run-history-store.ts", "support-alert-sink.ts", "work-item-store.ts",
+  "access-decision-source.ts", "audit-log.ts", "caller-verifier.ts", "clock.ts", "elevation-check.ts", "flow-runner.ts",
+  "hub-user-directory.ts", "notification-sink.ts", "run-history-store.ts", "support-alert-sink.ts", "work-item-store.ts",
 ];
 
 function sourcesUnder(directory: string): string[] {
@@ -46,7 +49,7 @@ describe("nothing leaves on its own", () => {
     expect(JSON.stringify(harness.notifications.delivered)).not.toContain("outside.");
   });
 
-  it("has exactly the ten ports and no port or adapter that sends outside the client", () => {
+  it("has exactly the eleven ports and no port or adapter that sends outside the client", () => {
     expect(readdirSync("services/background/src/domain/ports").sort()).toEqual(PORT_FILES);
 
     const sources = [...sourcesUnder("services"), ...sourcesUnder("connectors")];

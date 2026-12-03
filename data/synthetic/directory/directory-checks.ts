@@ -28,6 +28,27 @@ export interface DirectoryConfig {
   }>;
   nonHubGroup: { groupKey: string; characterRow: number };
   govSimMailboxAccounts: number;
+  /** F-006: the team groups and where each account is placed (test configuration, A-04). Absent: none. */
+  access?: AccessPlacementConfig;
+}
+
+type TeamScope = "network" | "retail-facing";
+type Level = "general" | "sensitive" | "restricted";
+
+/** One account's place: its clearance per team scope it holds, and any role group it holds beyond its persona's. */
+export interface AccountPlacement {
+  clearance: Partial<Record<TeamScope, Level>>;
+  alsoInGroups?: string[];
+}
+
+/** F-006 (T029): the eight team groups and the placement of the accounts that hold a team scope. */
+export interface AccessPlacementConfig {
+  /** Which roles each persona group gives (data-model section 5, `identity.hubGroupRoles`). */
+  personaRoles: Record<string, string[]>;
+  scopeTeams: Array<{ groupKey: string; scope: TeamScope }>;
+  owningTeams: Array<{ groupKey: string; scope: TeamScope; level: Level }>;
+  /** In account order: the n-th entry of a persona's list places that persona's n-th account. */
+  placements: Array<{ personaKey?: string; storylineRole?: string; accounts: AccountPlacement[] }>;
 }
 
 // What the specification fixes, so a changed configuration cannot make a wrong seed pass (FR-024, FR-025, SC-004).
@@ -75,9 +96,12 @@ export function shellCoverageGaps(accounts: readonly PlannedAccountGroups[], con
 
 /**
  * Returns the identifiers of the checks that failed, in order. An empty list means the records may be written.
- * `accounts` (F-010) switches on the `shell-coverage` check; a caller that has none skips it.
+ * `accounts` (F-010) switches on the `shell-coverage` check; a caller that has none skips it. `groupIdsByKey` (F-006)
+ * maps group keys to object ids for DIR-CHK-11.
  */
-export function failedDirectoryChecks(items: readonly PackItem[], config: DirectoryConfig, accounts?: readonly PlannedAccountGroups[]): string[] {
+export function failedDirectoryChecks(
+  items: readonly PackItem[], config: DirectoryConfig, accounts?: readonly PlannedAccountGroups[], groupIdsByKey: Readonly<Record<string, string>> = {},
+): string[] {
   const failed: string[] = [];
   const check = (id: string, passed: boolean): void => { if (!passed) failed.push(id); };
 
@@ -148,6 +172,10 @@ export function failedDirectoryChecks(items: readonly PackItem[], config: Direct
     && users.every((item) => SIMULATED_IDENTIFIER.test(form(item).id))
     && groups.every((item) => SIMULATED_IDENTIFIER.test((item.realInterfaceForm as unknown as GroupForm).id)));
 
+  // DIR-CHK-11 (F-006): the team groups are only held by accounts that may sign in, and each account holds one
+  // scope-team group per scope it holds and exactly one owning-team group of that scope (its clearance, FR-009).
+  // A configuration with no `access` section places no team group, so there is nothing to check.
+  check("DIR-CHK-11", !config.access || teamGroupsArePlaced(users, groupIdsOf, kindOf, form, config.access, groupIdsByKey, groupIds));
   // shell-coverage (F-010 FR-026): every kind of account the shell tests sign in exists. Only when the configuration
   // says which role each persona grants (`fsRoleRow`), so an older configuration is not judged by a rule it never had.
   if (accounts && config.personas.some((persona) => persona.fsRoleRow !== undefined)) {
@@ -155,4 +183,26 @@ export function failedDirectoryChecks(items: readonly PackItem[], config: Direct
   }
 
   return failed;
+}
+
+/** The DIR-CHK-11 rule. `groupIds` is the generator's group key to object id map. */
+function teamGroupsArePlaced(
+  users: readonly PackItem[],
+  groupIdsOf: (userId: string) => string[],
+  kindOf: (item: PackItem) => string | undefined,
+  form: (item: PackItem) => UserForm,
+  access: AccessPlacementConfig,
+  groupIds: Readonly<Record<string, string>>,
+  seededGroupIds: ReadonlySet<string>,
+): boolean {
+  const scopeTeamIds = new Map(access.scopeTeams.map((team) => [groupIds[team.groupKey], team.scope]));
+  const owningTeamIds = new Map(access.owningTeams.map((team) => [groupIds[team.groupKey], team.scope]));
+  if ([...scopeTeamIds.keys(), ...owningTeamIds.keys()].some((id) => id === undefined || !seededGroupIds.has(id))) return false;
+  return users.every((item) => {
+    const held = groupIdsOf(form(item).id);
+    const scopes = held.flatMap((id) => (scopeTeamIds.has(id) ? [scopeTeamIds.get(id)] : []));
+    const owning = held.flatMap((id) => (owningTeamIds.has(id) ? [owningTeamIds.get(id)] : []));
+    if (kindOf(item) !== "hub_user_active") return scopes.length === 0 && owning.length === 0;
+    return scopes.every((scope) => owning.filter((owned) => owned === scope).length === 1) && owning.length === scopes.length;
+  });
 }

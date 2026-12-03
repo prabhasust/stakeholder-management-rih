@@ -1,0 +1,43 @@
+// The class of each record kind, as data (data-model section 2; FR-004, decision D5). A role's rights are given per
+// class, so this table decides which rights apply to a table. Keyed by the store's table name, the name a request
+// carries. A table not listed has no class, so no right applies to it (fail closed).
+import type { KindClass } from "./vocabulary";
+
+const KIND_CLASS_OF_TABLE: Readonly<Record<string, KindClass>> = {
+  // business: the records about stakeholders and the work with them
+  account: "business",
+  contact: "business",
+  srih_interaction: "business",
+  srih_link: "business",
+  srih_issue: "business",
+  srih_position: "business",
+  srih_positionversion: "business",
+  srih_commitment: "business",
+  srih_risk: "business",
+  srih_document: "business",
+  srih_relationshipassignment: "business",
+  srih_assessment: "business",
+  srih_captureitem: "business",
+  srih_briefingpack: "business",
+  srih_briefingsource: "business",
+  srih_aisuggestion: "business",
+  srih_knowledgesession: "business",
+  srih_migrationbatch: "business",
+  srih_migrationrow: "business",
+  // A held move is hidden exactly where its Document is hidden (data-model section 13).
+  srih_incompletemove: "business",
+  // configuration: reference values and settings
+  srih_stakeholdergroup: "configuration",
+  srih_role: "configuration",
+  srih_topic: "configuration",
+  srih_category: "configuration",
+  srih_setting: "configuration",
+  srih_aifieldmode: "configuration",
+  // report: the access log and the reports built on it
+  srih_accesslogentry: "report",
+};
+
+/** The class of a store table, or undefined for a table the access model does not know. */
+export function kindClassOf(table: string): KindClass | undefined {
+  return Object.hasOwn(KIND_CLASS_OF_TABLE, table) ? KIND_CLASS_OF_TABLE[table] : undefined;
+}
