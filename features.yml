@@ -167,7 +167,9 @@ features:
     title: Joiners, movers and leavers
     wave: W1
     risk: medium
-    depends_on: [F-004, F-006]
+    # Temporarily [F-004] only (product owner, 2026-12-03): the spec starts early and is held at its
+    # spec gate until F-006 merges; then restore [F-004, F-006].
+    depends_on: [F-004]
     description: |
       Access changes automatically when a person joins, moves or leaves, from their Entra ID
       group membership (FS-ACC-09).
