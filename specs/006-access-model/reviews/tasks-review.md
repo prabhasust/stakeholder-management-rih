@@ -1,0 +1,54 @@
+# Independent review: tasks gate
+
+Blocking findings: 5
+
+Pass: 1. Reviewer: independent agent run, read-only on the work reviewed. Date: 2026-12-03.
+Reviewed: `specs/006-access-model/tasks.md` (`4dc7f3faa7c0`) and `analysis.md`, against `spec.md` (`96fd3dc3aafd`), `plan.md` (`8fd7005c7514`), `data-model.md`, `connector-impact.md`, the constitution on this branch (1.1.1, `189269216006`), SIM v1.5 §5.2 and the existing test suite. Review prompt: `governance/prompts/reviews/E05-test-adequacy-review.prompt.md` (2.7.0) plus the "Tasks and analyze" items of `prompts/author-self-check.md`.
+Earlier gates: **Observed** `check_gate.py --feature 006 --gate G3` → GATE CHECK PASSED (WVR-001 note); `check_gate.py --baseline` → GATE CHECK PASSED. I relied on those records. G4 was not run (gate under review).
+
+## Blocking
+
+- **`tasks.md` T002 (decision 1) and T103 (P6 row); `plan.md` P6 row; analysis C1: P6 is marked PASS under a constitution that is not in force.** The constitution on this branch is 1.1.1 (**Observed**, line 19), and `main` is still at 1.1.0. Its P6 says: "Where a user is present, reads and writes act as that signed-in user and never as an identity with broader access." The service identity's log write and its count-only query across every scope (T010, T011, T019–T021, T039, T048, T064, T067, T074, T076, T081) are exactly that broader identity acting while a user is present. G3 decision 1 cites constitution 1.2.0. That version exists only on `sdd/R-F-008`, as an unapproved proposal. T002 then tells the implementer to "cite the G3 decision, not the 1.2.0 text", which works around a MUST instead of resolving it. Under A1 this is a stop condition: the constitution and the plan conflict. The analysis itself reports this as CRITICAL and says G4 cannot pass. **Fix:** a person decides. Either approve constitution 1.2.0 at G1, merge it and bring it onto `sdd/F-006`, then change T002 and T103 to cite 1.2.0 P6; or redesign so that every write acts as the user, which also needs a spec change to FR-015 for users with no role.
+
+- **`tasks.md` T027, T033, T035 against existing tests `tests/unit/access-plants.test.ts` L12–14, L29 and `tests/unit/records-mock-access-decision.test.ts` L13: existing tests are broken, with no task and no decision record.** **Observed:** these F-005 tests assert that every CON-08 plant has `visibleTo` `MOCK-TEST-PERSONA` and `hiddenFrom` `MOCK-READONLY-PERSONA`, and that every `permittedViewers` list holds only those two personas. T033 re-points the four plants to seeded users, and T027 asserts that neither persona appears. T046 and T058 replace the persona model. T035 still says "F-003 and F-005 generator tests unchanged". No task names either file, so the implementer would have to weaken or delete F-005 tests with no decision (E05 check 2), or the suite fails at T035. **Fix:** add a test task before T033 that rewrites these two tests to the new expectation (plants name seeded `hubUserId`s; viewers come from `recordVisibility`), cites FR-022 and Story 5 as the reason, and records the replaced assertions in `implementation-notes.md`. Then correct T035's "unchanged" claim. Search for any other test that pins the two mock personas or the hand-written `seeded-users.ts` (for example `tests/unit/synthetic-persona.test.ts`, `records-seed-counts.test.ts`, `mock-seed.test.ts`) and list each one in that task.
+
+- **`tasks.md` T013, T066, T076 (and `data-model.md` L21, L128, L171): the security event type `access.repair` is not a SIM 5.2 type.** SIM v1.5 §5.2 (`integration-simulation-spec.md` L374) lists ten types, and `access.repair` is not one of them. FR-035 forbids extending the SIM 5.2 format, and SC-016 counts four event types. The spec's FR-031 requires a log entry `access.repair` and "a security event", but it does not name a new type. A lower artifact therefore extends an approved baseline (A4 rule 1). As written, T013 and T066 would test the wrong thing into place, and F-008's consumer is built to the SIM list. **Fix:** send the repair as `admin.action` with `repair=<restore|map-repair-group>` in `detail` (`repair` is already on T009's allow-list) and change T013, T066, T076 and the data model to match. If a new type is truly wanted, raise G02 against SIM §5.2 instead.
+
+- **`spec.md` FR-009 ("the record's platform owner MUST be that team"); `tasks.md` T055, T069, T078, T107: a requirement clause has no test.** T055 checks only that the settings hold one owning-team group per (scope, level) pair. No task checks that a record's owner is the owning team for its scope and level, either in simulated mode or in the sandbox hand-off. In Dataverse this ownership is what enforces scope and clearance, so the gap is a security control with no test (E05 check 1). **Fix:** have the records mock expose an owner team per record and assert it against the settings in T055 (with a refusal case: a record whose owner is the wrong team is flagged). Add "record owner = owning team for (scope, level)" to the `--mode sandbox` checks of T078 and T069 and to the T107 hand-off. Alternatively, name the DEC-F005-02 feature as the carrier in T111, with a person's decision recorded.
+
+- **`tasks.md` T002 ("DEC-F006-10 … was approved with the plan at G3") and T073: an inferred approval is presented as a decision, and an approved artifact of another feature is edited on that basis.** `plan.md` L368 still says "F-004 change request still for the architect at G3". The G3 notes record six decisions, and none of them names DEC-F006-10 or the F-004 contract change. T073 edits `specs/004-sign-in-with-entra/contracts/environment-profile.schema.json`, which is F-004's merged contract and a public interface. A1 makes that a stop condition without a recorded decision. **Fix:** the approver states in the G4 approval notes that the additive optional property `identity.repairAdministratorGroupId` (ADR-001, DEC-F006-10) is approved. T002 is then reworded to cite that record. Until then, T002 must not claim the approval.
+
+## Worth fixing
+
+- **`tasks.md` T024: the expected number of seeded hub users contradicts itself.** T024 asks for "one entry per `hub_user_active` account (43) plus the `no_hub_group` account and the board report readers", and also for `accountCounts.seeded: 43`. **Observed:** `sys-001.json` holds 43 `hub_user_active`, 1 `no_hub_group` and 2 accounts tagged `board-report-reader`, and Story 1 scenario 13 says board report readers hold a hub group. So they are probably inside the 43, and the "plus" double-counts them. **Fix:** state the exact entry count (44 if the readers are among the 43) and say whether `seeded` counts them.
+- **T100: the offline test is never seen to fail.** "Observe it pass" breaks the tests-first rule, and P10 treats a test never seen to fail as a gap. **Fix:** first run T100 with a fixture that makes one outbound call and see it fail, as T099 does.
+- **T092 / FR-036: the "end early" role rule has no concrete expected value.** The rule is "only F-008's roles", F-008 is not on this branch (A-10), and so the pack entry cannot fail. **Fix:** fail closed. T097 records "no role allowed until F-008 names them", and T092 asserts that every role is refused.
+- **E05 check 5: no fault-mode tests for the three new CON-08 operations.** T112 re-runs only F-005's existing five fault-mode tests. Nothing tests `countRecords` failing (timeout or throttled) through the impact route, or `changeScopeAndSensitivity` timing out or being throttled. The bound action is not idempotent, so a test should prove it is not retried and that the outcome is reported as unknown. `appendAccessLogEntry` is covered for failure by T012 and T082. **Fix:** add these cases to T010 and T068, or name the F-005 fault tests that already cover them generically.
+- **SC-016's F-008 clause has no carrier** (analysis M4). **Fix:** add "F-008 uses `role-identifiers.json` and drops its placeholders" to T111, with F-008 as carrier.
+- **T069 plants only an owning-team difference.** FR-037 also compares hidden fields, profile holders and Conditional Access. **Fix:** also plant a column-profile difference (analysis L4).
+- **T006, T027, T099 test 11 refusal reasons, where spec Story 1 scenario 16 lists 10.** The 11 are a superset, so nothing is lost. **Fix:** note in T099 that the 11th is `not_found` (R-13).
+- **T004 checks for `node:http`, `node:https` and `node:net` only.** **ADVISORY:** add `node:tls`, `undici` and the global `fetch`, so that the package's no-network rule holds.
+
+### Assumed defaults (for the approver; none raised as blocking)
+
+| Question | Default applied | Where |
+|---|---|---|
+| Q1 | B: log restricted, ring-fenced-scope and opinion-field reads; one entry per request | FR-016, T079, T080 |
+| Q2 | A: only an S&E lead holding both scopes and cleared to both levels changes scope or sensitivity | FR-013, T061, T068 |
+| Q3 | A: column profile held through a setting (engager, relationship owner, S&E lead, placeholder) | FR-010, T053 |
+| Q4 | A: "own" means the engager is the responsible person | FR-005, T036 |
+| Q5 | A: hub log only; joining M365 audit is F-008 | FR-018, T083 |
+| Q6 | A: fail closed when settings are unreadable | FR-028, T066 |
+| Q7 | A: counts never reveal hidden records | FR-029, T054 |
+| Q8 | A: reads of the log are logged | FR-030, T083 |
+| Q9 | A: no self-grant by the administrator | FR-031, T060, T065 |
+
+## Checked and found sound
+
+- Tests come first: every test task number is lower than the build task it proves. All 40 requirements have a test task (coverage table, and `check_traceability.py` as reported in the analysis).
+- Most test tasks assert what a caller observes (status, receipt, log entry fields, events, counts compared with the generator-built answer key) and check both grant and refusal for AM-01 to AM-16 (T036, T040, T041, T050–T056, T060–T068).
+- Unhappy paths are covered: a store failure while writing the log (T012, T082), a failed event send (T013, T085), unusable settings (T066), a stale version and a failed held-row write (T068), rate limits and bad continuation tokens (T084), and injected identity fields (T042).
+- Synthetic data only: every expected value comes from the generator (FR-019). F-003's safety checks re-run (T028). No real names or domains appear in the tasks.
+- Sandbox hand-off (E05 check 7) is T107, with SC-019 left "not run" until a person runs it.
+- No task writes a human-owned file. The dependency-cruiser rule is left to the tech lead (T001(c), `pipeline/proposed/F-006-layering-rule.md`), and T004's test enforces it until then. Commands use `--feature 006`. The same-file ordering and the [P] markers agree with the dependency section.
+- The analysis gives one critical count (1), in one place. The hashes it cites for `tasks.md`, `spec.md` and `plan.md` match the current files (**Observed**). No tracked human-owned file differs from HEAD (**Observed**).

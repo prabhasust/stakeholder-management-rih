@@ -1,0 +1,34 @@
+gate: G3
+feature: 006-access-model
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/006-access-model/cost-model.md
+    sha256: "0a224d34d2db5b6d0e51d8fafcb7bfacecd2c839ac581c5828c7ab9c02fe5d5f"
+  - path: specs/006-access-model/data-model.md
+    sha256: "e993bc7b2b57f300aadb4c25a73f563f81754ad2f602d402e6646b30f699f2cd"
+  - path: specs/006-access-model/plan.md
+    sha256: "8fd7005c7514759f4021c5bb26d0b521b31609be69228f2110c841097f274aee"
+  - path: specs/006-access-model/quickstart.md
+    sha256: "e436ebc654eb175dd02643d0dfe4553b8d6f72b135ae985207836b041ed520ad"
+  - path: specs/006-access-model/research.md
+    sha256: "93753b0f1b9316f6fea252099066dd802bfc77c2448be351d1efb2b29679913b"
+  - path: specs/006-access-model/threat-model.md
+    sha256: "0ed74a3645786de355bce2e7e90cff3e06fd7817c34b09cca619b3b2476c26d3"
+  - path: specs/006-access-model/contracts/access-answer-key.schema.json
+    sha256: "a70027fff468b48499f53335bc16d1fd0379208a4f8b69b55bca4f611ba08a30"
+  - path: specs/006-access-model/contracts/access-bff.openapi.yaml
+    sha256: "fadfadb4d2040377e7e4f36d5766a961fee08dca8ba825f1749fcf86a432ee05"
+  - path: specs/006-access-model/contracts/access-model-port.md
+    sha256: "5165a2a5eb5da9502a112d1b9efe4fa2e7432d5463a61aea981684ca1b5e99fd"
+  - path: specs/006-access-model/contracts/access-settings.schema.json
+    sha256: "cc9986d8ddb6ae23d035bf0b5f0fcba4914ae5998904b058240e58eef7aef7e9"
+  - path: specs/006-access-model/contracts/record-store-access.openapi.yaml
+    sha256: "23439761934cbbc7addfc5e690fc94d4952dd62d8532d029afc7ca0a77d0fc7f"
+  - path: specs/006-access-model/contracts/role-identifiers.json
+    sha256: "b13d7adfcd3b2b22633ea462493a75bb2f05b7055fa119f219a87c911ed9bf46"
+notes: "Approved (product owner, also security lead, tech lead and compliance owner under WVR-001). Plan feedback 1 is fixed; the pass-2 review has no blocking finding. The coordinator observed that both OpenAPI contracts validate, the three JSON files parse, and check_residency.py and check_graph_scopes.py pass. The three spec sentences in checklists/spec-changes.md (FR-012, FR-031, FR-017) are re-approved by this approval.\n\nDecisions:\n1. P6: the service identity's create-only log write and count-only query are the deliberate narrowing the constitution 1.2.0 P6 clarification allows (R-F-008, same day). Mark P6 as PASS under 1.2.0 and list both uses.\n2. AM-16 restore: a restored version must also map a group to hub_administrator (AM-08). If the last valid version does not, the restore is refused and only \"map the repair group to hub_administrator\" remains. Add the case to T-FC-03.\n3. Queue lost on restart (AM-14): accepted as a residual risk by the security lead. At most 50 general-read entries can be lost, never a sensitive or restricted one. Name it in threat-model section 5.\n4. CHK003, CHK027 to CHK030, CHK036 and CHK037 are confirmed as resolved by feedback item 14.\n5. The held-move field names (DEC-F006-21, srih_incompletemove) stand. F-007's tasks confirm them, and F-007's tasks feedback will say so.\n6. Spectral lint stays \"not run\"."

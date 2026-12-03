@@ -1,0 +1,14 @@
+# ADR-001 — Access settings are seven `srih_setting` rows, read per request; a profile value names the repair group
+
+- **Status:** proposed (the architect accepts at G3; DEC-F006-01, DEC-F006-10). Adds one optional property to F-004's environment-profile schema (a change request on F-004's merged contract).
+- **Requirements driving it:** FR-001, FR-009, FR-010, FR-012, FR-016, FR-028, FR-031, FR-032; D2; G2 note 2; P16, P20; IA-12.
+- **Context:** **Observed**: F-010 (which G2 note 2 says creates `identity.hubGroupRoles` and `hub-roles.ts`) is not on this branch. F-004's environment profile holds `identity.hubGroupIds` and refuses unknown properties. F-005's `srih_setting` table exists for client settings (`key` pattern `^[a-z][a-zA-Z0-9.]*$`, `value` ≤ 4,000 characters), scope `hub-wide`, written only by an administrator (DEC-F005-01), with change history (F-005 FR-028). FR-012 asks that the hub administrator change the rules with no release, logged with old and new values, effective on the next request.
+- **Options considered:**
+  - **A. Seven `srih_setting` rows** keyed `identity.hubGroupRoles`, `identity.hubGroupScopes`, `identity.hubGroupClearances`, `access.ringFencedScopes`, `access.hiddenFields`, `access.columnProfileRoles`, `access.sensitivityLevels`, read once per request as the user. Pros: administrator-changeable and logged; system of record stays Dataverse; F-010's name kept. Cons: one store call per request.
+  - **B. Environment profile.** Pros: no store call. Cons: changed by deployment, not by the administrator; not logged by the hub; fails FR-012.
+  - **C. New settings table.** Cons: duplicates `srih_setting` (P3).
+  - **D. Cache the rows for N seconds.** Cons: a change would not take effect on the next request (FR-012, review item 3); IA-12 needs a stated maximum age the spec does not allow.
+- **Decision:** A, no cache. When the settings are unusable, every business request is refused (FR-028). Because the role mapping itself may be the unreadable row, **one optional profile value `identity.repairAdministratorGroupId`** (a group that must also be in `identity.hubGroupIds`) names who may open the repair route while the settings are unusable; it gives no other right, and AM-09 (no self-grant) still applies to the repair.
+- **Consequences:** `services/bff/src/auth/hub-roles.ts` (`rolesHeldBy`) is created here for F-010 to use; F-004's `decideAuthOutcome` is unchanged and runs first. If F-010 lands with the mapping in the profile, the tech lead reconciles before G5 in favour of this ADR or raises a change request.
+- **Reversal:** revert the merge; the rows are seed data and the profile property is optional.
+- **Sources:** spec (`96fd3dc3aafd`); G2 approval (`292454e2105e`); F-005 data model (`867e12f0f8bb`); F-004 plan (`bf37ec6834ed`); integration architecture standard (`7b5197993ef7`).

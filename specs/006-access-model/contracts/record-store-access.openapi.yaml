@@ -1,0 +1,253 @@
+openapi: 3.1.0
+info:
+  title: SRIH record store Web API slice - access model additions (overlay on F-005)
+  version: 1.0.0
+  description: >-
+    Additions F-006 makes to the Dataverse Web API slice that CON-08 and the records mock both read (F-005
+    contracts/record-store-webapi.openapi.yaml, not edited here: plan-context.md rule 3). The records mock's contract
+    loader and CON-08 read the F-005 file and this overlay together; a contract test proves the merged result has no
+    path or schema defined twice. Conventions are F-005's (vendor names, x-data-class on every column, OData errors
+    with the SRIH rule token "SRIH:<rule>:<column>"). Auth: the signed-in user's delegated token (sandbox) or a
+    run-bound mock token (simulated), exactly as F-005; the store judges every call as that user. Throttling is
+    F-005's (429 with Retry-After, honoured by CON-08 retry). New rules: RS-14 (bound action), RS-15 (access log
+    rights); changed: RS-09 and RS-10 read the seeded settings (data-model.md section 10).
+    [Confirm] the bound-action address and reply against the vendor documentation before the first sandbox run
+    (research R-07; as F-005 DEC-F005-15).
+servers:
+  - url: https://127.0.0.1:3443/api/data/v9.2
+    description: Records mock (simulated). Sandbox address is a setting of CON-08.
+security:
+  - DelegatedUser: []
+paths:
+  /srih_accesslogentries:
+    post:
+      operationId: createAccessLogEntry
+      summary: Append one access log entry (RS-15; the backend service identity only).
+      description: >-
+        Called with the BFF's backend service identity, never with a signed-in user's token (AM-13, DEC-F006-20), so
+        that a refusal of a user who holds no role is logged too. A signed-in user's token gets 403. createdon and
+        createdby are set by the store (createdby is the service identity); sending either is 400 (RS-08). The acting
+        user is the declared column srih_actinguser. Columns not declared are 400. Input limits as the schema. The
+        entry is never updated or deleted by anyone, the service identity included. A request over 100 record ids is
+        written as linked entries (srih_partnumber, srih_partcount), each with at most 100 ids.
+      parameters:
+        - $ref: '#/components/parameters/ClientRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AccessLogEntryCreate'}
+      responses:
+        '204': {description: 'Created. OData-EntityId header names the new entry.'}
+        '400': {$ref: '#/components/responses/ODataError'}
+        '401': {$ref: '#/components/responses/ODataError'}
+        '403': {$ref: '#/components/responses/ODataError'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/ODataError'}
+    get:
+      operationId: listAccessLogEntries
+      summary: Read entries (compliance_reviewer only, RS-15); others get 403.
+      description: >-
+        Supports $filter on srih_recordtable (eq), contains(srih_recordids, '<id>'), createdon (ge, lt) and srih_action
+        (eq); $orderby createdon asc
+        only; $top at most 100; paging by @odata.nextLink. Input limits: $filter at most 500 characters.
+      parameters:
+        - $ref: '#/components/parameters/ClientRequestId'
+        - {name: $filter, in: query, schema: {type: string, maxLength: 500, x-data-class: security}}
+        - {name: $orderby, in: query, schema: {type: string, const: createdon asc, x-data-class: general}}
+        - {name: $top, in: query, schema: {type: integer, minimum: 1, maximum: 100, x-data-class: general}}
+      responses:
+        '200':
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [value]
+                properties:
+                  value: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/AccessLogEntryRow'}, x-data-class: security}
+                  '@odata.nextLink': {type: string, maxLength: 2000, x-data-class: general}
+        '400': {$ref: '#/components/responses/ODataError'}
+        '401': {$ref: '#/components/responses/ODataError'}
+        '403': {$ref: '#/components/responses/ODataError'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/ODataError'}
+  /srih_accesslogentries({id}):
+    patch:
+      operationId: changeAccessLogEntry
+      summary: Always refused (RS-15, NFR-DAT-02).
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid, x-data-class: security}}
+      responses:
+        '403': {$ref: '#/components/responses/ODataError'}
+        '401': {$ref: '#/components/responses/ODataError'}
+    delete:
+      operationId: deleteAccessLogEntry
+      summary: Always refused (RS-15, NFR-DAT-02).
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid, x-data-class: security}}
+      responses:
+        '403': {$ref: '#/components/responses/ODataError'}
+        '401': {$ref: '#/components/responses/ODataError'}
+  /{entitySet}({id})/Microsoft.Dynamics.CRM.srih_ChangeScopeAndSensitivity:
+    post:
+      operationId: changeScopeAndSensitivity
+      summary: Change a no-parent record's scope or sensitivity with its children and links, in one transaction (RS-14).
+      description: >-
+        Allowed only to a user holding se_lead who holds the record's current and target scopes and is cleared to the
+        old and new level in them; otherwise 403 with "SRIH:RS-14:srih_scope" or "SRIH:RS-14:srih_sensitivity". A
+        child or link entity set is 400 "SRIH:RS-14:srih_scope". A record the user may not see is 404 like a missing
+        one. A stale If-Match is 412 and nothing changes. On success every child takes the new values and every link
+        is re-set by RS-03, and one srih_accesslogentry row (action scope-change, outcome allowed, old and new
+        values, counts, srih_requestid from LogRequestId, srih_detail from LogDetail) is written in the same
+        transaction (written by the action under its own privilege, not the caller's rights; srih_actinguser is the
+        caller); one held srih_incompletemove row is created for every Document the record links to, in the same
+        transaction (data-model section 13); if any row cannot be written the whole change rolls back and the reply
+        is 503. The reply gives the counts. Plain PATCH of srih_scope or srih_sensitivity stays refused by RS-13.
+      parameters:
+        - $ref: '#/components/parameters/ClientRequestId'
+        - {name: entitySet, in: path, required: true, schema: {type: string, pattern: '^[a-z_]+s$', maxLength: 64, x-data-class: general}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid, x-data-class: general}}
+        - {name: If-Match, in: header, required: true, schema: {type: string, maxLength: 100, x-data-class: general}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [Scope, Sensitivity, LogRequestId]
+              properties:
+                Scope: {type: string, enum: [network, retail-facing], x-data-class: general}
+                Sensitivity: {type: string, enum: [general, sensitive, restricted], x-data-class: general}
+                LogRequestId: {type: string, maxLength: 64, x-data-class: security}
+                LogDetail: {type: string, maxLength: 500, x-data-class: security}
+      responses:
+        '200':
+          description: Changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [ChildrenReset, LinksReset, DocumentsHeld, Version, LogEntryId]
+                properties:
+                  ChildrenReset: {type: integer, minimum: 0, x-data-class: general}
+                  LinksReset: {type: integer, minimum: 0, x-data-class: general}
+                  DocumentsHeld: {type: integer, minimum: 0, x-data-class: general}
+                  Version: {type: string, maxLength: 100, x-data-class: general}
+                  LogEntryId: {type: string, format: uuid, x-data-class: security}
+        '400': {$ref: '#/components/responses/ODataError'}
+        '401': {$ref: '#/components/responses/ODataError'}
+        '403': {$ref: '#/components/responses/ODataError'}
+        '404': {$ref: '#/components/responses/ODataError'}
+        '412': {$ref: '#/components/responses/ODataError'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/ODataError'}
+  /{entitySet}/$count:
+    get:
+      operationId: countRecordsByScopeAndSensitivity
+      summary: Count-only read for the impact preview (RS-17; backend service identity only).
+      description: >-
+        Returns one integer for the records of one entity set with one scope and one sensitivity: no row, no column,
+        no identifier (research R-12, DEC-F006-12). Called with the BFF's backend service identity because the
+        hub administrator holds no business-record right, so a count as that user would be over zero visible rows.
+        A signed-in user's token gets 403. $filter is exactly "srih_scope eq '<scope>' and srih_sensitivity eq
+        '<level>'"; anything else is 400. The BFF sums the cells before it replies; the breakdown never leaves the
+        BFF.
+      parameters:
+        - $ref: '#/components/parameters/ClientRequestId'
+        - {name: entitySet, in: path, required: true, schema: {type: string, pattern: '^[a-z_]+s$', maxLength: 64, x-data-class: general}}
+        - {name: $filter, in: query, required: true, schema: {type: string, maxLength: 200, x-data-class: general}}
+      responses:
+        '200':
+          description: The count.
+          content:
+            text/plain:
+              schema: {type: string, pattern: '^[0-9]{1,9}$', x-data-class: general}
+        '400': {$ref: '#/components/responses/ODataError'}
+        '401': {$ref: '#/components/responses/ODataError'}
+        '403': {$ref: '#/components/responses/ODataError'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/ODataError'}
+components:
+  securitySchemes:
+    DelegatedUser:
+      type: http
+      scheme: bearer
+      description: >-
+        As F-005 (delegated user_impersonation in sandbox; run-bound mock token in simulated mode). Two operations
+        of this overlay, createAccessLogEntry and countRecordsByScopeAndSensitivity, are instead called with the
+        BFF's backend service identity (a managed identity, no secret; run-bound mock service token in simulated
+        mode), and refuse a signed-in user's token (DEC-F006-20, connector-impact.md section 1).
+  parameters:
+    ClientRequestId:
+      name: x-ms-client-request-id
+      in: header
+      required: false
+      schema: {type: string, maxLength: 64, x-data-class: general}
+  schemas:
+    AccessLogEntryCreate:
+      type: object
+      additionalProperties: false
+      required: [srih_requestid, srih_actinguser, srih_action, srih_outcome]
+      properties:
+        srih_requestid: {type: string, maxLength: 64, x-data-class: security}
+        srih_actinguser: {type: string, pattern: '^([0-9a-f-]{36}|unknown)$', description: 'The signed-in user the entry is about, from the verified token (AM-13).', x-data-class: security}
+        srih_action: {type: string, enum: [read, export, create, edit, archive, approve, scope-change, settings-change, log-read, job-action, repair], x-data-class: security}
+        srih_outcome: {type: string, enum: [allowed, refused, failed, gap], x-data-class: security}
+        srih_receipt: {type: string, enum: [role, action, scope, sensitivity, field], x-data-class: security}
+        srih_recordtable: {type: string, maxLength: 64, pattern: '^([a-z][a-z0-9_]{0,63}|invalid:[0-9]{1,5})$', x-data-class: security}
+        srih_recordids: {type: string, maxLength: 4000, description: 'At most 100 ids, newline-separated; each a uuid or invalid:<length> (AM-15).', x-data-class: security}
+        srih_partnumber: {type: integer, minimum: 1, x-data-class: security}
+        srih_partcount: {type: integer, minimum: 1, x-data-class: security}
+        srih_page: {type: integer, minimum: 1, x-data-class: security}
+        srih_documentsheld: {type: integer, minimum: 0, x-data-class: security}
+        srih_recordcount: {type: integer, minimum: 0, x-data-class: security}
+        srih_fieldnames: {type: string, maxLength: 2000, x-data-class: security}
+        srih_settingkey: {type: string, maxLength: 100, x-data-class: security}
+        srih_oldvaluehash: {type: string, pattern: '^[0-9a-f]{64}$', x-data-class: security}
+        srih_newvaluehash: {type: string, pattern: '^[0-9a-f]{64}$', x-data-class: security}
+        srih_oldscope: {type: string, enum: [network, retail-facing, hub-wide, network-and-retail-facing], x-data-class: security}
+        srih_newscope: {type: string, enum: [network, retail-facing, hub-wide, network-and-retail-facing], x-data-class: security}
+        srih_oldsensitivity: {type: string, enum: [general, sensitive, restricted], x-data-class: security}
+        srih_newsensitivity: {type: string, enum: [general, sensitive, restricted], x-data-class: security}
+        srih_childrenreset: {type: integer, minimum: 0, x-data-class: security}
+        srih_linksreset: {type: integer, minimum: 0, x-data-class: security}
+        srih_queryrecord: {type: string, maxLength: 80, x-data-class: security}
+        srih_queryfrom: {type: string, format: date-time, x-data-class: security}
+        srih_queryto: {type: string, format: date-time, x-data-class: security}
+        srih_entriesreturned: {type: integer, minimum: 0, x-data-class: security}
+        srih_detail: {type: string, maxLength: 500, x-data-class: security}
+    AccessLogEntryRow:
+      allOf:
+        - $ref: '#/components/schemas/AccessLogEntryCreate'
+        - type: object
+          required: [srih_accesslogentryid, createdon, _createdby_value]
+          properties:
+            srih_accesslogentryid: {type: string, format: uuid, x-data-class: security}
+            createdon: {type: string, format: date-time, x-data-class: security}
+            _createdby_value: {type: string, format: uuid, x-data-class: security}
+      unevaluatedProperties: false
+    ODataError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code: {type: string, maxLength: 40, x-data-class: general}
+            message: {type: string, maxLength: 500, x-data-class: general}
+  responses:
+    ODataError:
+      description: OData error; message carries the SRIH rule token where a rule refused (F-005 convention).
+      content: {application/json: {schema: {$ref: '#/components/schemas/ODataError'}}}
+    Throttled:
+      description: Service-protection limit (F-005).
+      headers:
+        Retry-After: {schema: {type: integer, minimum: 1, x-data-class: general}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/ODataError'}}}

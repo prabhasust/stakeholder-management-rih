@@ -12,6 +12,8 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **Proposal (F-005, plan-gate review):** F-005 adds the hub's first real integration: the canonical record model (`packages/canonical-model/`), the record store connector CON-08 to Dataverse (SYS-006) acting as the signed-in user, the records mock that copies the Dataverse Web API, a backend-for-frontend records gateway, and the records seed. It creates no cloud resource and provisions no Dataverse environment; where the real Dataverse solution is built is decision DEC-F005-02 in `specs/005-record-store-connector-and/plan.md`.
 
+**Proposal (F-006, plan-gate review):** F-006 adds the access model: one pure access decision (`packages/access-model/`) used by the backend-for-frontend and the background service; an access layer in the backend-for-frontend that reads seven access settings rows per request, decides, masks, logs and sends security events; the access log as an append-only record-store table; a bound store action that changes a record's scope or sensitivity with its children and links in one step; and the generator's single seeded user set. It creates no cloud resource and no new service. See "F-006 access model".
+
 ## 2. Repository layout
 
 **Proposal:** The repository uses the following work areas:
@@ -48,7 +50,9 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `mock-control` | Loopback on developer workstation or CI runner | Local test trust boundary; synthetic metadata only; F-043 proposes 1.1.0 (clock, engine event intake, origin) |
 | `connectors/record-store` (CON-08) | In the backend-for-frontend process: workstation or CI now; UST Azure Australian region when hosted (F-011) | F-005; calls SYS-006 (Australia geography) or the records mock |
 | `services/bff/src/records` | As `services/bff` | F-005 records gateway; no HTTP route yet (F-013) |
-| `packages/canonical-model` | Repository and the processes that import it | F-005 shared record model |
+| `packages/canonical-model` | Repository and the processes that import it | F-005 shared record model; F-006 adds table `srih_accesslogentry` (proposal) |
+| `packages/access-model` | Inside the BFF and background service processes | F-006 proposal: the one access decision; pure, no network |
+| `services/bff/src/access` and `/api/v1/` access routes | As `services/bff` | F-006 proposal: settings read, decision, masking, access log, security events |
 | `mocks/record-store` | Loopback HTTPS on workstation or CI runner | F-005 test-only records mock; synthetic data; never deployed |
 | SYS-006 Dataverse | Australia geography | Sandbox only, run by a person; never live in this build |
 | `mocks/scenario-engine` (incl. government side, test-only target) | Loopback on developer workstation or CI runner, port 3001 | F-043 proposal; test-only, never shipped |
@@ -380,6 +384,227 @@ Note: who may change a scope or level, and the cascade to children and links, is
 ```
 
 **Decisions that change this view, with their state**: DEC-F005-01 (scope of reference rows) decided; DEC-F005-02 decided (a new backlog feature builds the real solution and rules before the first sandbox run); DEC-F005-06 decided (RS-13); DEC-F005-05 (rate limit) open, before G4; DEC-F005-15 (vendor details to confirm) decided, a person confirms before G4. Full list: `specs/005-record-store-connector-and/plan.md`.
+
+**Changed by F-006 (proposal):** sequence 8's "who may change a scope or level" is answered by F-006 sequence 3: a plain `PATCH` stays refused by RS-13, and the only way is the bound action `srih_ChangeScopeAndSensitivity` (RS-14).
+
+## F-006 access model
+
+**Status:** Proposal for plan-gate review (2026-12-03). **Source:** `specs/006-access-model/` (spec G2-approved; plan, research, data model, contracts, ADR-001 to ADR-005). Everything runs in simulated mode on loopback with synthetic data; access results are early warning until the real Dataverse solution exists (DEC-F005-02, DEC-F006-17).
+
+**F-006 containers (simulated mode)**
+
+```text
++-------------+ token (groups claim), +--------------------------------------+        +---------------------------+
+| Web app     | request id            | BFF                                  | decide | packages/access-model     |
+| menu from   | --------------------> |  F-004 auth (unchanged, runs first)  | -----> | (pure: rights table,      |
+| /me/access  |                       |  access layer: settings read,        |        |  visibility, masking,     |
+| (F-010)     |                       |  decide, mask, log, send event       |        |  receipts, link rule)     |
++-------------+                       +----+-----------------+---------------+        +-------------^-------------+
+                                           |                 | after the entry                      | decide
+              as the user; log writes and |                 v                                      |
+              impact counts as the backend|                                                        |
+              service identity (create-   |                                                        |
+              only, count-only)           |                                                        |
+                                           |       +-------------------------+       +--------------+------------+
+                                           |       | SecurityEventSender     |       | Background service        |
+                                           |       | (F-008 port; test       |       | job actions (FR-025)      |
+                                           |       |  stand-in in F-006)     |       +--------------+------------+
+                                           v       +-------------------------+                      | settings read as caller
+                              +--------------------------+                                          |
+                              | CON-08 record store      | <----------------------------------------+
+                              | connector                |
+                              +------------+-------------+
+                                           | HTTPS >= TLS 1.2, delegated / mock token
+                                           v
+              +------------------------------------------------------------+    +-----------------------------+
+              | Records mock (copy of the rules): RS-09/RS-10 from seeded  |    | SYS-006 Dataverse, sandbox  |
+              | settings; RS-14 bound action; RS-15 access log table;      |    | by a person; real security  |
+              | srih_setting rows; srih_accesslogentry                      |    | roles, column profiles      |
+              +------------------------------------------------------------+    +-----------------------------+
+```
+
+**Trust boundaries**
+
+1. Browser ↔ BFF: the token's `groups` claim is the only source of roles, scopes and clearance (D2). A role, scope, clearance or user id in a body or query is refused as an undeclared property and never read.
+2. BFF ↔ `packages/access-model`: in-process and pure; no network, no clock.
+3. BFF and background service ↔ CON-08 ↔ store: network; the signed-in user's token; the store enforces scope, clearance and column security again (two layers, ADR-005). The one exception: the BFF's backend service identity (a managed identity, no secret) may create an access log entry and run the count-only impact query, and the store refuses it everything else (DEC-F006-20).
+4. BFF → `SecurityEventSender`: one way; events carry no field value; a failure never undoes the log entry.
+5. Answer key: read by tests only.
+
+**Data flows**
+
+1. Every request: F-004's checks, then one read of the seven `srih_setting` rows as the user (no cache), then the user's access from the token groups.
+2. The decision (role and action) runs before any record call; records come back from the store already filtered and masked, and the BFF checks each row again.
+3. A request that returns a restricted record, a record in a ring-fenced scope or an opinion field writes one access log entry **before** the reply (linked entries when it holds more than 100 ids, so every id is held); every export, change, setting change, scope change, refusal (a user with no role included) and log read writes one too. **The backend service identity writes the entry** (create-only), so logging never depends on the caller's rights; the acting user is a field of the entry. A general read whose entry cannot be written yet is held in a bounded queue of 50; a full queue, or a sensitive or restricted record, fails closed.
+4. After the entry is written, one security event goes to the port.
+
+**Sequence 1: list records with a logged read, with failure paths**
+
+```text
+Web -> BFF: GET (list) with token T, request id R
+BFF -> BFF: F-004 checks pass
+BFF -> CON-08: list srih_setting rows (7 keys) as U
+CON-08 --> BFF: rows; checkSettings = complete
+BFF -> access-model: accessOf(T.groups, settings) -> roles, scopes, clearance per scope, column profile
+BFF -> access-model: decideAction(view, kind) -> allowed
+BFF -> CON-08: listRecords as U
+CON-08 --> BFF: visible rows only, hidden fields null (store), counts over visible rows
+BFF -> access-model: canSee + mask each row (second check); loggedReadOf -> logged (2 restricted rows)
+BFF -> CON-08 (as the backend service identity, create only): create srih_accesslogentry {read, allowed, receipt sensitivity, actingUser U, ids, count 2, part 1 of 1}
+CON-08 --> BFF: 204 (store set time and writer)
+BFF -> Port: send record.read {count=2}
+BFF --> Web: 200 page
+
+Failure: settings unreadable or incomplete
+BFF -> access-model: accessOf(...) on unusable settings -> no role
+BFF -> CON-08: create entry {read, refused, receipt role}
+BFF --> Web: 403 not_allowed (only the repair route stays open)
+
+Failure: the log entry cannot be written (a sensitive or restricted record in the reply)
+CON-08 --> BFF: 503 (or timeout)
+BFF --> Web: 503 log_unavailable; no row is returned
+
+Failure: the log entry cannot be written (general read: ring-fenced scope or opinion field only)
+BFF -> BFF: hold the entry in the bounded queue (at most 50), retry later
+BFF --> Web: 200 page
+BFF -> BFF: queue full -> 503 log_unavailable; no row is returned
+
+Failure: more than 100 logged records in the reply
+BFF -> CON-08: create linked entries part 1 of n ... n of n (each at most 100 ids, count = total); any part fails -> 503, nothing returned
+
+Failure: a hub-wide sensitive or restricted record, user not cleared to that level
+BFF -> access-model: canSee (clearance tested for hub-wide too) -> false; same 404 as a missing record
+
+Failure: the port fails
+Port --> BFF: error
+BFF -> BFF: diagnostic event_send_failed (no payload); entry stays
+BFF --> Web: 200 page (unchanged)
+
+Failure: a row the hub rule refuses comes back from the store
+BFF -> BFF: drop the row; diagnostic access.mismatch; it is never shown
+```
+
+**Sequence 2: refused request (no role, or action not allowed)**
+
+```text
+Web -> BFF: export as U (role engager, record of a colleague)
+BFF -> access-model: decideAction(export, record facts) -> refused, receipt action
+BFF -> CON-08 (backend service identity): create entry {export, refused, receipt action, actingUser U, door=backend-for-frontend;requestId=R}
+BFF -> Port: send access.denied {door=backend-for-frontend;requestId=R}
+BFF --> Web: 403 not_allowed
+
+Failure: the user holds no role (no hub group, or a group that maps to no role)
+BFF -> CON-08 (backend service identity): create entry {read, refused, receipt role, actingUser U}   # logging does not depend on the caller's rights
+BFF -> Port: send access.denied
+BFF --> Web: 403 not_allowed
+
+Failure: the record is out of scope, above clearance or missing
+BFF --> Web: 404 not_found (one body for all three); entry receipt scope, record as sent
+
+Failure: the table or id sent does not match the table-name or uuid pattern
+BFF -> CON-08: create entry with recordTable / recordIds = invalid:<length>, receipt scope (same as the three cases above)
+
+Failure: entry cannot be written
+BFF --> Web: 503 log_unavailable (the refusal still stands; nothing returned)
+```
+
+**Sequence 3: change a record's scope or sensitivity**
+
+```text
+Web -> BFF: POST /api/v1/records/interactions/{id}/scope-change {version, retail-facing, sensitive} as S&E lead L
+BFF -> access-model: decideScopeChange(L, facts, target) -> allowed (holds both scopes, cleared old and new)
+BFF -> CON-08: changeScopeAndSensitivity(...) If-Match version
+CON-08 -> Store: POST .../srih_ChangeScopeAndSensitivity {Scope, Sensitivity, LogRequestId R, LogDetail}
+Store -> Store: one transaction: record, 2 children, 3 links re-set by RS-03,
+                one held IncompleteMove for each linked Document (1),
+                and the access log entry {scope-change, allowed, old/new values, 2, 3, documentsHeld 1} written in the same transaction
+Store --> CON-08: 200 {ChildrenReset 2, LinksReset 3, DocumentsHeld 1, Version, LogEntryId}
+BFF -> Port: permission.change
+BFF --> Web: 200
+Later: Document read -> moveStatus "moving" until F-007 completes the move; visible only to users who see both scopes
+
+Failure: not an S&E lead, target scope not held, level not cleared
+BFF --> Web: 403; entry refused; access.denied; nothing changed
+Failure: child record or link
+BFF --> Web: 400 naming the field; entry refused
+Failure: stale version
+Store --> CON-08: 412; BFF --> Web: 409 conflict; nothing changed; entry refused
+Failure: the log entry cannot be written inside the action
+Store -> Store: the whole transaction rolls back; nothing changed
+Store --> CON-08: 503; BFF --> Web: 503 log_unavailable
+```
+
+**Sequence 4: change an access setting (administrator), and repair**
+
+```text
+Web -> BFF: PUT /api/v1/access/settings/identity.hubGroupScopes If-Match v as admin A
+BFF -> access-model: decideSettingsChange(A, A's token groups, current, key, value)
+access-model --> BFF: allowed (complete result; no self-grant)
+BFF -> CON-08: updateRecord(srih_setting, key row, v, value)
+BFF -> CON-08: create entry {settings-change, allowed, key, old hash, new hash}
+BFF -> Port: permission.change
+BFF --> Web: 200 {takesEffect: next-request}
+
+Failure: result incomplete (a scope and level with no owning team)
+BFF --> Web: 422 naming the key; nothing saved; entry refused
+Failure: change gives A's own token a role, scope, clearance or column profile, or widens A's own access through another role A holds (hidden field or ring-fenced scope removed)
+BFF --> Web: 403; nothing saved; entry refused (a second administrator makes the change)
+Failure: result leaves no group mapped to hub_administrator
+BFF --> Web: 422 naming the key; nothing saved; entry refused
+Failure: log cannot be written, normal running
+BFF --> Web: 503 log_unavailable; nothing saved (entry is written before the save)
+Repair (settings unusable before the call; caller holds identity.repairAdministratorGroupId)
+BFF -> access-model: decideSettingsChange(..., mode repair): allowed only if (1) the value is the last saved valid version, or (2) it maps the repair group to hub_administrator and nothing else
+BFF -> CON-08: save the row
+BFF -> CON-08 (backend service identity): create entry {repair, allowed}; BFF -> Port: send access.repair  # F-008's single-event rule alerts on it
+CON-08 --> BFF: 204; entry write fails
+BFF -> BFF: hold entry in the bounded queue; reply 200 {logEntry: held-for-late-write}
+Later: the next successful entry write also writes the held one with lateWrite=true;
+       a reviewer's period query shows the change as outcome gap until then (from the setting's change history)
+Failure: any other change in repair mode
+BFF --> Web: 403; nothing saved; entry refused
+
+Impact preview (administrator)
+Web -> BFF: POST /api/v1/access/settings/impact {key, value}
+BFF -> CON-08 (backend service identity): count-only per (scope, sensitivity), no row
+BFF -> access-model: previewSettingsImpact(...) -> four totals; user totals from seeded users in simulated mode, null in production; no directory call
+BFF --> Web: 200 {usersGainingAccess|null, usersLosingAccess|null, recordsBecomingVisible, recordsBecomingHidden}
+```
+
+**Sequence 5: "who saw what" (compliance reviewer)**
+
+```text
+Web -> BFF: GET /api/v1/access-log/entries?record=srih_interaction:{id} as reviewer C
+BFF -> access-model: decideAction(view, report) -> allowed
+BFF -> CON-08: list srih_accesslogentries $filter on table and id, createdon asc
+BFF -> CON-08: create entry {log-read, allowed, queryRecord, entriesReturned n}
+BFF --> Web: 200 entries in time order (linked parts of one request are separate lines; every id is held)
+
+Failure: caller is not the reviewer
+BFF --> Web: 403; entry {log-read, refused, receipt action}
+Failure: period query and a settings change has no entry
+BFF --> Web: the change listed with outcome gap
+
+Export (paged): Web -> BFF: POST /api/v1/access-log/exports {record | from, to, continuationToken?} as reviewer C
+BFF -> CON-08: list entries, 10,000 per page
+BFF -> CON-08 (backend service identity): create entry {export, allowed, page n, recordCount = entries in the page}; BFF -> Port: record.export
+BFF --> Web: 200 text/csv; X-Continuation-Token if more remain (the next call decides afresh)
+Failure: caller is not the reviewer -> 403, entry refused, access.denied
+Failure: more than 10 export calls in a minute -> 429 Retry-After
+Failure: the page entry cannot be written -> 503 log_unavailable; no page is returned
+```
+
+**Sequence 6: background job action (F-012, FR-025)**
+
+```text
+Caller -> Background service: manual trigger with token T
+Background -> AccessDecisionSource: mayTakeJobAction(T.groups, id, manual-trigger)
+AccessDecisionSource -> CON-08: read settings as the caller; access-model decideAction(edit, configuration)
+AccessDecisionSource --> Background: allowed (hub_administrator)
+Failure: not a hub administrator -> refused; F-012's audit-log port records it (F-008 stand-in until F-008)
+```
+
+**Decisions that change this view, with their state**: DEC-F006-01 to DEC-F006-18 were confirmed in plan feedback 1 except where it changed them (DEC-F006-02, -07, -08, -10, -12, -15); DEC-F006-19 to -21 (hub-wide clearance reading, backend service identity, held document moves) are proposals for G3 (`specs/006-access-model/plan.md`); DEC-F006-17 (real Dataverse solution) is open, carried from DEC-F005-02.
 
 ## F-043 scenario engine and simulation
 
