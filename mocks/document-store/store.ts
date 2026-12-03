@@ -176,9 +176,16 @@ export class DocumentsStore {
     return this.files.get(id);
   }
 
+  /**
+   * Told of each file made during the run (an upload or a finished copy), not of the seeded ones. The server uses it
+   * so the SYS-010 mock of the same run knows the new item and can label it (F-007 T099).
+   */
+  public onFileAdded: ((file: StoredFile) => void) | undefined;
+
   public addFile(file: Omit<StoredFile, "changedAt">): StoredFile {
     const stored = { ...file, changedAt: this.nextChange() };
     this.files.set(stored.id, stored);
+    this.onFileAdded?.(stored);
     return stored;
   }
 

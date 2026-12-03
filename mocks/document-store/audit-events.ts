@@ -2,7 +2,7 @@
 // DEC-F007-18; mock-specification.md "Audit events"). Only a call the mock carried out records an event; a refused or
 // faulted call records none. A run started without `auditRunId` records nothing.
 import type { MockRunManager } from "../shared/run-manager";
-import { recordDocumentAuditEvent, type DocumentAuditOperation } from "../sys-010-audit-labels/audit-recorder";
+import { recordDocumentAuditEvent, registerRunCreatedDocument, type DocumentAuditOperation } from "../sys-010-audit-labels/audit-recorder";
 
 /** The operations that record an event, and the F-008 operation each maps to. */
 const OPERATION_EVENTS: Readonly<Record<string, DocumentAuditOperation>> = {
@@ -37,4 +37,9 @@ export function recordAuditEventFor(manager: MockRunManager, auditRunId: string 
     sensitivityLabelId: call.file.sensitivityLabelId,
     at: call.at,
   });
+}
+
+/** Makes a file the run created known to the linked SYS-010 run, so its label can be applied there (T099). */
+export function shareNewFileWith(manager: MockRunManager, auditRunId: string | undefined, file: { driveId: string; id: string }): void {
+  if (auditRunId) registerRunCreatedDocument(manager, auditRunId, { driveId: file.driveId, itemId: file.id });
 }

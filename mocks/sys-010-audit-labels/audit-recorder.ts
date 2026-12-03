@@ -1,7 +1,8 @@
 // The audit-event recorder (F-007, DEC-F007-18; specs/007-document-store-connector/mock-specification.md "Audit events").
 // SharePoint feeds the Microsoft 365 audit log, which CON-12 reads; in simulated mode the documents mock stands in for
 // that feed by writing one event, in F-008's AuditLogRecord shape, into the SYS-010 mock's store for a run. The SYS-010
-// label route calls the same recorder when a document's label changes. Nothing is written to a file.
+// label route calls the same recorder when a document's label changes. A document the documents mock makes during a
+// run is also made known to the SYS-010 store, so its label can be applied (T099). Nothing is written to a file.
 // This is an additive change to F-008's mock: its contract and its seeded rows are unchanged.
 import type { MockRunManager } from "../shared/run-manager";
 import type { AuditLabelsState, WireRecord } from "./state";
@@ -60,6 +61,17 @@ export function recordDocumentAuditEvent(manager: MockRunManager, auditRunId: st
     },
   };
   state.appendAuditEvent(wire, event.at.getTime(), PERMITTED_VIEWERS);
+  return true;
+}
+
+/**
+ * Tells the SYS-010 store of `auditRunId` about a document the documents mock made during the run (T099), so CON-12
+ * can label it. Returns false when no SYS-010 mock is mounted on this manager or the run is not a SYS-010 run.
+ */
+export function registerRunCreatedDocument(manager: MockRunManager, auditRunId: string, document: { driveId: string; itemId: string }): boolean {
+  const state = lookups.get(manager)?.(auditRunId);
+  if (!state) return false;
+  state.addRunCreatedDocument(document.driveId, document.itemId, PERMITTED_VIEWERS);
   return true;
 }
 

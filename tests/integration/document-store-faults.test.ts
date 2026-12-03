@@ -1,8 +1,8 @@
 // T065: the five fault modes of the documents mock (T-FLT-01 to T-FLT-05; FR-010, FR-011, FR-014; NFR-AVL-11, the
 // connector's part: no item is lost or stored twice; the job's retry and hold-aside is F-012). Fake timers carry
 // the waits; the mock's log, stamped with the same faked clock, shows how long the connector waited.
-import { afterEach, describe, expect, it } from "vitest";
-import { filesOf } from "../helpers/document-move-checks";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { filesOf, moveRequestFor, storeForMove } from "../helpers/document-move-checks";
 import { newRequestId, startConnectorHarness, storeRequestFor, type ConnectorHarness } from "../helpers/document-store-harness";
 import { settle, useFakeTime, useRealTime } from "../helpers/fake-time";
 
@@ -34,6 +34,36 @@ describe("T065 the connector under each fault mode", () => {
     expect(filesOf(harness, request.hubDocumentId)).toHaveLength(1);
   });
 
+  it("retries are counted: one throttled reply gives retryCount 1 in the result and in the diagnostic (FR-017, PR feedback 1)", async () => {
+    harness = await startConnectorHarness({ retryAfterSeconds: 2 });
+    const requestId = newRequestId("store");
+    setFault("throttled");
+    let sent = 0;
+    harness.onSend = () => { sent += 1; if (sent === 2) setFault("none"); };
+    useFakeTime();
+    const { value: result } = await settle(() => harness.connector.storeDocument(harness.as("SEED-USER-001", requestId), storeRequestFor("network", "sensitive")), harness.busy);
+
+    expect(result.status === "success" && result.value.outcome).toBe("stored");
+    expect(result.retryCount).toBe(1);
+    const diagnostic = harness.diagnostics.find((entry) => entry.requestIdentifier === requestId);
+    expect(diagnostic?.retryCount).toBe(1);
+  });
+
+  it("retries are counted in a move: a promote that fails twice gives retryCount 2", async () => {
+    harness = await startConnectorHarness({ runSettings: { failStep: { step: "promote", count: 2 } } });
+    const stored = await storeForMove(harness, "SEED-USER-004", "network", "sensitive");
+    const requestId = newRequestId("move");
+    useFakeTime();
+    const { value: result } = await settle(
+      () => harness.connector.moveDocument(harness.as("SEED-USER-004", requestId), moveRequestFor(stored, "retail-facing", "sensitive")),
+      harness.busy,
+    );
+
+    expect(result.status === "success" && result.value.outcome).toBe("moved");
+    expect(result.retryCount).toBe(2);
+    expect(harness.diagnostics.find((entry) => entry.requestIdentifier === requestId)?.retryCount).toBe(2);
+  });
+
   it("T-FLT-01: throttled throughout ends throttled with nothing stored", async () => {
     harness = await startConnectorHarness({ retryAfterSeconds: 2 });
     const request = storeRequestFor("network", "sensitive");
@@ -63,12 +93,16 @@ describe("T065 the connector under each fault mode", () => {
     expect(result.status === "failure" && result.error.category).toBe("timeout");
     expect(elapsedMilliseconds).toBeLessThan(10_000);
     expect(uploadsSent).toBe(1); // a write that timed out is not sent again inside the call (FR-011)
+    // As on SharePoint, the slow upload is still applied once its delay ends, after the caller gave up (Story 6 s2).
+    await vi.advanceTimersByTimeAsync(10_000);
     useRealTime();
     harness.onSend = undefined;
     setFault("none");
-    const uploads = (): number => harness.log().filter((entry) => entry.requestId === requestId && entry.operation === "uploadSmallFile").length;
-    expect(uploads()).toBe(0); // the mock applies nothing for a caller that left during a slow reply
+    const uploads = harness.log().filter((entry) => entry.requestId === requestId && entry.operation === "uploadSmallFile");
+    expect(uploads.map((entry) => entry.outcome)).toEqual(["201"]);
+    expect(filesOf(harness, request.hubDocumentId)).toHaveLength(1);
 
+    // The repeat finds the same bytes already stored and answers stored, with still one file (FR-010).
     const repeat = await harness.connector.storeDocument(harness.as("SEED-USER-001", requestId), request);
     expect(repeat.status === "success" && repeat.value.outcome).toBe("stored");
     expect(filesOf(harness, request.hubDocumentId)).toHaveLength(1);

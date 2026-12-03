@@ -197,6 +197,16 @@ export class AuditLabelsState {
 
   // --- labels ---
 
+  /**
+   * F-007 (T099): learns a document another mock made during this run, with no label yet, so a label call on it is
+   * answered as SharePoint would. A document the store already holds is left as it is; a reset drops the new ones.
+   */
+  public addRunCreatedDocument(driveId: string, itemId: string, permittedViewers: readonly string[]): void {
+    const key = documentKey(driveId, itemId);
+    if (this.documents.has(key)) return;
+    this.documents.set(key, { sensitivityLabelId: undefined, retentionLabelName: undefined, permittedViewers });
+  }
+
   /** The document, or undefined when the mock holds none or this persona may not see it: both read as "not found" (D-LBL). */
   private documentFor(driveId: string, itemId: string, personaId: string): DocumentRow | undefined {
     const document = this.documents.get(documentKey(driveId, itemId));

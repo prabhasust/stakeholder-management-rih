@@ -1,5 +1,6 @@
 // The documents mock's failures, as Graph-shaped replies (FR-020, FR-014, SIM-MCK-05; mock-specification.md "Fault
-// modes"): the five F-002 fault modes, plus two test-only run settings, the move delay and the fail step.
+// modes"): the five F-002 fault modes, plus three test-only run settings, the move delay, the fail step and the late
+// reply.
 import type { FaultMode } from "../shared/fault-modes";
 
 /** F-002's `slow` delay and `throttled` Retry-After; a test may shorten both. */
@@ -56,6 +57,38 @@ export class FailStep {
   /** True when this call of `step` must fail. Each failure uses one of the count. */
   public shouldFail(step: FailStepName): boolean {
     if (!this.setting || this.setting.step !== step) return false;
+    if (this.remaining === undefined) return true;
+    if (this.remaining <= 0) return false;
+    this.remaining -= 1;
+    return true;
+  }
+}
+
+/** The writes the late-reply setting can hold. */
+export type LateReplyOperation = "uploadSmallFile" | "updateListItemFields" | "copyItem" | "deleteItem" | "moveItem";
+
+export interface LateReplySetting {
+  operation: LateReplyOperation;
+  /** Hold this many replies, then answer at once; no count means every time. */
+  count?: number;
+}
+
+/**
+ * The late reply (test-only): the mock carries out the write, then holds its reply for the slow delay, longer than the
+ * connector's 8,000 ms attempt limit. Real SharePoint does this: a write may still be applied after the caller gave up
+ * with "timed out" (spec Story 6 scenario 2). It lets a test check what a repeat does after an applied write it never
+ * heard about.
+ */
+export class LateReply {
+  private remaining: number | undefined;
+
+  public constructor(private readonly setting: LateReplySetting | undefined) {
+    this.remaining = setting?.count;
+  }
+
+  /** True when this applied call of `operation` must answer late. Each late reply uses one of the count. */
+  public holds(operation: string): boolean {
+    if (!this.setting || this.setting.operation !== operation) return false;
     if (this.remaining === undefined) return true;
     if (this.remaining <= 0) return false;
     this.remaining -= 1;

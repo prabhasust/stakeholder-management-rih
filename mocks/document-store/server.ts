@@ -16,11 +16,11 @@ import { issueMockCredential, listSeededUsers } from "../shared/persona";
 import type { MockRunManager, MockRun } from "../shared/run-manager";
 import { loadMockSeed } from "../shared/seed-loader";
 import { documentsPersona, fixedPersonaIds, groupsOf, mayOpen, type DocumentsPersona, type ReadOnlyFolders } from "./access-rules";
-import { recordAuditEventFor } from "./audit-events";
+import { recordAuditEventFor, shareNewFileWith } from "./audit-events";
 import { describeDocumentsMock, type DocumentsMockDescription } from "./description";
 import {
-  DEFAULT_RETRY_AFTER_SECONDS, DEFAULT_SLOW_DELAY_MILLISECONDS, FailStep, graphError, MoveDelay, replyForFault,
-  type FailStepSetting, type MockReply,
+  DEFAULT_RETRY_AFTER_SECONDS, DEFAULT_SLOW_DELAY_MILLISECONDS, FailStep, graphError, LateReply, MoveDelay, replyForFault,
+  type FailStepSetting, type LateReplySetting, type MockReply,
 } from "./faults";
 import * as operations from "./operations";
 import { DocumentsStore } from "./store";
@@ -53,6 +53,8 @@ export interface DocumentsRunSettings {
   /** Simulated minutes a copy, or a same-drive move, takes (SC-004). */
   moveDelayMinutes?: number;
   failStep?: FailStepSetting;
+  /** A write that is carried out, then answered after the slow delay, past the connector's attempt limit. */
+  lateReply?: LateReplySetting;
   /** The SYS-010 run whose audit store receives this run's audit events (DEC-F007-18). */
   auditRunId?: string;
   /** T for the seed's day offsets; now when not given. */
@@ -117,6 +119,7 @@ interface RunExtras {
   settings: DocumentsRunSettings;
   failStep: FailStep;
   moveDelay: MoveDelay;
+  lateReply: LateReply;
   log: DocumentsRequestLogEntry[];
 }
 
@@ -237,14 +240,21 @@ export function createDocumentsMock(options: DocumentsMockOptions): DocumentsMoc
     settings,
     failStep: new FailStep(settings.failStep),
     moveDelay: new MoveDelay(settings.moveDelayMinutes ?? 0),
+    lateReply: new LateReply(settings.lateReply),
     log: [],
   });
+  const storeOf = (runId: string): DocumentsStore | undefined => manager.getBackendState<DocumentsStore>(runId);
+  /** Each file the run makes is shared with the run's SYS-010 run, read from the settings at that moment (T099). */
+  const shareNewFiles = (runId: string): void => {
+    const store = storeOf(runId);
+    if (store) store.onFileAdded = (file) => shareNewFileWith(manager, extras.get(runId)?.settings.auditRunId, file);
+  };
+
   manager.onReset((runId) => {
     const current = extras.get(runId);
     if (current) extras.set(runId, extrasFor(current.settings));
+    shareNewFiles(runId);
   });
-
-  const storeOf = (runId: string): DocumentsStore | undefined => manager.getBackendState<DocumentsStore>(runId);
   const userPersonaIds = (): string[] => [...listSeededUsers().map((user) => user.personaId), ...fixedPersonaIds()];
   const runPersonas = (): DocumentsPersona[] => userPersonaIds().map(documentsPersona).filter((persona): persona is DocumentsPersona => persona !== undefined);
 
@@ -363,12 +373,11 @@ export function createDocumentsMock(options: DocumentsMockOptions): DocumentsMoc
       }
     }
 
-    // 4. The run's fault: down, throttled and bad_data answer at once and change nothing; slow waits first.
+    // 4. The run's fault: down, throttled and bad_data answer at once and change nothing; slow waits first. A caller
+    // that gave up during the wait has left, but the call is still carried out, as SharePoint does (Story 6 s2).
     const faultReply = replyForFault(run.faultMode, retryAfter, store.malformedPayload);
     if (faultReply) return finish(faultReply);
     if (run.faultMode === "slow") await sleep(slowDelay);
-    // A caller that gave up during a slow reply has left; the mock applies nothing for it.
-    if (request.socket.destroyed) return;
 
     // 5. The operation, judged for the caller.
     const origin = `https://${request.headers.host ?? "127.0.0.1"}`;
@@ -387,6 +396,8 @@ export function createDocumentsMock(options: DocumentsMockOptions): DocumentsMoc
         at: run.time.now(),
       });
     }
+    // 7. The late reply (test-only): the write is done; its answer comes after the caller's attempt limit.
+    if (result.reply.status < 400 && runExtras.lateReply.holds(route.operation)) await sleep(slowDelay);
     return finish(result.reply, result.file);
   }
 
@@ -396,6 +407,7 @@ export function createDocumentsMock(options: DocumentsMockOptions): DocumentsMoc
       loadMockSeed(SEED_NAME, { seedsFolder: options.seedsFolder });
       const run = manager.create(personaId, SEED_NAME, settings.simulationNow ?? new Date());
       extras.set(run.runId, extrasFor(settings));
+      shareNewFiles(run.runId);
       const readOnly = (settings.readOnlyPersonas ?? {}) as ReadOnlyFolders;
       const issuedTokens: Record<string, string> = {};
       const groups: Record<string, string[]> = {};

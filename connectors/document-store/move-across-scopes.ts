@@ -9,6 +9,8 @@
 // So the file is never reachable in two folders. Between remove_old_item and promote it is reachable in neither: it is
 // "held", and the hub shows it as moving. A step goes into the journal only after SharePoint confirmed it, and a
 // failure returns the journal in `IncompleteMove`, so a later request continues from the first step not done.
+// A write that timed out may still have been applied (spec Story 6 s2), so a repeated copy first looks for the staged
+// copy, and after this call's own DELETE a 404 on the old item means "removed", never a wrong `from`.
 //
 // The connector has already checked, as the user, that the user may open both folders and may remove from the old
 // one (DS-05, DS-10). This module is never given the service credential.
@@ -72,6 +74,8 @@ export async function moveAcrossScopes(parts: AcrossScopesParts, move: AcrossSco
   const target = move.targetFolder;
   let failedStep: MoveStep = "copy";
   let staged: StagedCopy | undefined;
+  // True once this call has sent the user's DELETE of the old item, whether or not its answer came back.
+  let deleteSent = false;
 
   try {
     // copy: an earlier try may already have made the staged copy; it is found by its name and never made twice.
@@ -81,7 +85,7 @@ export async function moveAcrossScopes(parts: AcrossScopesParts, move: AcrossSco
     if (!staged) {
       // With the old item gone, there is nothing to copy from: the reference is wrong (port contract, journal rule).
       if (move.fromName === undefined) throw wrongFrom();
-      staged = await copyIntoStaging(parts, move.from, target.driveId, staging.id, stagedNameOf(move.hubDocumentId, move.fromName));
+      staged = await copyIntoStaging(parts, move.from, { driveId: target.driveId, stagingId: staging.id, prefix }, stagedNameOf(move.hubDocumentId, move.fromName));
     }
     record("copy");
 
@@ -99,7 +103,10 @@ export async function moveAcrossScopes(parts: AcrossScopesParts, move: AcrossSco
     if (!done("remove_old_item")) {
       const copy = staged;
       await repeatStep(async () => {
-        await checkDeleteGuard(parts.reads, move, copy, done("apply_label"));
+        // A DELETE that timed out may still have been applied (spec Story 6 s2). Once this call has sent it, a 404 on
+        // the guard's read means "removed": this call's own record says so, not a 404 alone (FR-006).
+        if (await checkDeleteGuard(parts.reads, move, copy, done("apply_label"), deleteSent) === "removed") return;
+        deleteSent = true;
         await parts.steps.deleteItem(move.from.driveId, move.from.itemId);
       }, parts.budget);
       record("remove_old_item");
@@ -114,6 +121,12 @@ export async function moveAcrossScopes(parts: AcrossScopesParts, move: AcrossSco
     const failure = asFailure(error);
     // A wrong `from` is not an incomplete move: nothing of it was done, and repeating it would not help.
     if (failure.category === "bad_data" && failure.fieldName === "from") throw failure;
+    // The budget ended right after a DELETE whose answer never came: one read tells whether it was applied, so the
+    // journal and the hold state say where the file really is, and a repeat with this journal can promote it.
+    if (failedStep === "remove_old_item" && deleteSent && await isGone(parts.reads, move.from)) {
+      record("remove_old_item");
+      failedStep = "promote";
+    }
     const incompleteMove: IncompleteMove = {
       hubDocumentId: move.hubDocumentId,
       from: move.from,
@@ -133,9 +146,26 @@ async function findStagedCopy(reads: GraphOperations, driveId: string, stagingId
   return found ? { ref: { driveId, itemId: found.id }, name: found.name } : undefined;
 }
 
-/** Starts the copy and polls its status every 2,000 ms until it is done, within the move's budget. */
-function copyIntoStaging(parts: AcrossScopesParts, from: DocumentRef, driveId: string, stagingId: string, name: string): Promise<StagedCopy> {
+/** Where the staged copy goes: the target's drive, its `_srih-move` folder, and the name prefix of this hub document. */
+interface StagingPlace {
+  driveId: string;
+  stagingId: string;
+  prefix: string;
+}
+
+/**
+ * Starts the copy and polls its status every 2,000 ms until it is done, within the move's budget. Before each repeat it
+ * looks in `_srih-move` again: a copy that timed out may still have been made, and it is never made twice.
+ */
+function copyIntoStaging(parts: AcrossScopesParts, from: DocumentRef, place: StagingPlace, name: string): Promise<StagedCopy> {
+  const { driveId, stagingId } = place;
+  let firstTry = true;
   return repeatStep(async () => {
+    if (!firstTry) {
+      const madeEarlier = await findStagedCopy(parts.reads, driveId, stagingId, place.prefix);
+      if (madeEarlier) return madeEarlier;
+    }
+    firstTry = false;
     const monitor = await parts.steps.copyItem(from.driveId, from.itemId, { driveId, id: stagingId }, name);
     let status = await parts.reads.getCopyStatus(monitor);
     while (status.status !== "completed") {
@@ -152,16 +182,30 @@ function copyIntoStaging(parts: AcrossScopesParts, from: DocumentRef, driveId: s
 /**
  * The delete guard, the second guard before the user's DELETE (port contract; T-MOV-11, T-ID-03): the old item, read
  * as the user, is named for this move's hub document id, so is the staged copy, and the copy has its label. Anything
- * else is a wrong `from`, and nothing is deleted.
+ * else is a wrong `from`, and nothing is deleted. A 404 is "removed" only when this call already sent its DELETE.
  */
-async function checkDeleteGuard(reads: GraphOperations, move: AcrossScopesMove, staged: StagedCopy, labelApplied: boolean): Promise<void> {
+async function checkDeleteGuard(
+  reads: GraphOperations, move: AcrossScopesMove, staged: StagedCopy, labelApplied: boolean, deleteSent: boolean,
+): Promise<"present" | "removed"> {
   const prefix = `${move.hubDocumentId}--`;
   let old: GraphDriveItem;
   try {
     old = await reads.getItem(move.from.driveId, move.from.itemId);
   } catch (error) {
-    if (asFailure(error).category === "not_found") throw wrongFrom();
-    throw error;
+    if (asFailure(error).category !== "not_found") throw error;
+    if (deleteSent) return "removed";
+    throw wrongFrom();
   }
   if (!old.file || !old.name.startsWith(prefix) || !staged.name.startsWith(prefix) || !labelApplied) throw wrongFrom();
+  return "present";
+}
+
+/** True when a read of the old item, as the user, answers 404; false on any other answer or failure. */
+async function isGone(reads: GraphOperations, from: DocumentRef): Promise<boolean> {
+  try {
+    await reads.getItem(from.driveId, from.itemId);
+    return false;
+  } catch (error) {
+    return asFailure(error).category === "not_found";
+  }
 }

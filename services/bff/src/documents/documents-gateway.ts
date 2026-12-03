@@ -152,12 +152,26 @@ export function createDocumentsGateway(parts: DocumentsGatewayParts): DocumentsG
       };
 
       /**
+       * Runs one report step; a failure is logged by the step's name only (never its message, which may hold text from
+       * elsewhere) and does not stop the next step or the answer (RD-23).
+       */
+      const tryReport = async (operation: "sendSecurityEvent" | "raiseAlert", report: () => void | Promise<void>): Promise<void> => {
+        try {
+          await report();
+        } catch {
+          log({ operation, requestIdentifier, outcome: "failed" });
+        }
+      };
+
+      /**
        * A move that did not complete within its budget: one F-008 `flow.failed` event and one alert to F-006, each
        * once per call. The event carries the nine fields only: no file name, no content, no reason text (F-008 FR-010).
+       * Each is sent on its own: a failed event does not stop the alert, and neither stops the caller getting the
+       * result with its `IncompleteMove` journal, which F-006 must hold.
        */
       const reportIncompleteMove = async (incomplete: IncompleteMove, folder: { scope: string; sensitivity: SensitivityLevel }): Promise<void> => {
         const eventType: SecurityEventType = "flow.failed";
-        await parts.sendSecurityEvent(buildSecurityEvent({
+        await tryReport("sendSecurityEvent", () => parts.sendSecurityEvent(buildSecurityEvent({
           time: new Date().toISOString(),
           source: "srih-hub",
           type: eventType,
@@ -167,8 +181,10 @@ export function createDocumentsGateway(parts: DocumentsGatewayParts): DocumentsG
           record: { table: "document", id: incomplete.hubDocumentId },
           result: "failed",
           detail: `step=${incomplete.failedStep};flowId=${MOVE_FLOW_ID}`,
+        })));
+        await tryReport("raiseAlert", () => parts.raiseAlert({
+          hubDocumentId: incomplete.hubDocumentId, failedStep: incomplete.failedStep, holdState: incomplete.holdState, requestIdentifier,
         }));
-        await parts.raiseAlert({ hubDocumentId: incomplete.hubDocumentId, failedStep: incomplete.failedStep, holdState: incomplete.holdState, requestIdentifier });
       };
 
       return {

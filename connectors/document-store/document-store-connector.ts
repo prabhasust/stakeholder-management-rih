@@ -6,7 +6,6 @@
 // How a call goes: `run` checks the identity and turns what the work throws into a result and one payload-free
 // diagnostic; `graphFor` gives the work the Graph operations as that caller, with one of three retry rules.
 import { CircuitBreaker } from "../shared/circuit-breaker";
-import { filterDataClassFields } from "../shared/data-class-filter";
 import { createPerUserRateLimiter, type PerUserRateLimiter } from "../shared/rate-limiter";
 import { createPayloadFreeDiagnostic, type RequestContext } from "../shared/request-context";
 import { isEligibleRetryCategory, retryConnectorCall } from "../shared/retry";
@@ -14,6 +13,7 @@ import { createFailureResult, createSuccessResult, type ConnectorResult } from "
 import type { ConnectorIdentity, SharedErrorCategory } from "../shared/types";
 import type { DocumentLabels, LabelCaller, LabelChange } from "../../packages/security-domain/src/ports/audit-labels-port";
 import { checkFolderOpens, checkMayRemove, exactlyOneParent, checkTargetMatchesParent, openFolder } from "./access-checks";
+import { filterExtraFields } from "./extra-fields";
 import { asFailure, isFailure, makeFailure, type DocumentStoreFailure } from "./failure";
 import { moveAcrossScopes, type AcrossScopesMove } from "./move-across-scopes";
 import { pause, type MoveBudget } from "./move-repeat";
@@ -82,7 +82,12 @@ interface Caller {
   user: string;
 }
 
-const isRepeatableWrite =(category: SharedErrorCategory): boolean => category === "throttled" || category === "unavailable";
+/** What one call learns on the way, for its diagnostic and its result: the attempts it repeated (as F-005 counts them). */
+export interface CallNotes {
+  retryCount: number;
+}
+
+const isRepeatableWrite = (category: SharedErrorCategory): boolean => category === "throttled" || category === "unavailable";
 
 export class DocumentStoreConnector implements DocumentStorePort {
   private readonly client: GraphClient;
@@ -124,34 +129,36 @@ export class DocumentStoreConnector implements DocumentStorePort {
     operation: DocumentStoreOperation,
     caller: { identity: ConnectorIdentity; requestContext: RequestContext },
     needs: ConnectorIdentity["kind"],
-    work: () => Promise<T>,
+    work: (notes: CallNotes) => Promise<T>,
     /** The fields the data-class filter dropped, named in the diagnostic (FR-016); never their values. */
     omittedFieldNames: readonly string[] = [],
   ): Promise<ConnectorResult<T>> {
     const startedAt = Date.now();
+    const notes: CallNotes = { retryCount: 0 };
     let result: ConnectorResult<T>;
     try {
       if (caller.identity.kind !== needs) throw makeFailure("forbidden");
-      result = createSuccessResult({ operation, value: await work(), durationMilliseconds: Date.now() - startedAt });
+      const value = await work(notes);
+      result = createSuccessResult({ operation, value, durationMilliseconds: Date.now() - startedAt, retryCount: notes.retryCount });
     } catch (error) {
-      result = failureResult(operation, asFailure(error), Date.now() - startedAt);
+      result = failureResult(operation, asFailure(error), Date.now() - startedAt, notes.retryCount);
     }
     // One diagnostic per call: names and numbers only, never a file name, content, token or address (FR-017).
     this.parts.settings.onDiagnostic?.(createPayloadFreeDiagnostic({
       target: TARGET, operation, outcome: result.status === "success" ? "success" : result.error.category,
-      durationMilliseconds: Date.now() - startedAt, retryCount: 0, omittedFieldNames: [...omittedFieldNames],
+      durationMilliseconds: Date.now() - startedAt, retryCount: notes.retryCount, omittedFieldNames: [...omittedFieldNames],
       requestIdentifier: caller.requestContext.requestIdentifier, correlationIdentifier: caller.requestContext.correlationIdentifier,
     }));
     return result;
   }
 
-  /** The Graph operations as the signed-in user, with the given retry rule. */
-  public graphFor(context: DocumentCallContext, policy: CallPolicy): GraphOperations {
-    return createGraphOperations(this.sender({ token: context.userToken, kind: "delegated", user: context.identity.reference }, context.requestContext.requestIdentifier, policy));
+  /** The Graph operations as the signed-in user, with the given retry rule; repeats are counted in the call's notes. */
+  public graphFor(context: DocumentCallContext, policy: CallPolicy, notes: CallNotes): GraphOperations {
+    return createGraphOperations(this.sender({ token: context.userToken, kind: "delegated", user: context.identity.reference }, context.requestContext.requestIdentifier, policy, notes));
   }
 
-  private sender(caller: Caller, requestIdentifier: string, policy: CallPolicy): Send {
-    return (_operationId: string, request: OperationRequest) => this.guarded(policy, () => this.attempt(caller, requestIdentifier, request));
+  private sender(caller: Caller, requestIdentifier: string, policy: CallPolicy, notes: CallNotes): Send {
+    return (_operationId: string, request: OperationRequest) => this.guarded(policy, notes, () => this.attempt(caller, requestIdentifier, request));
   }
 
   /** Waits, inside the connector, until the user's request limit lets one more request go (NFR-002). */
@@ -185,12 +192,17 @@ export class DocumentStoreConnector implements DocumentStorePort {
    * within the call budget, never sooner than `Retry-After`. The breaker counts a request that ended unavailable or
    * timed out; any other answer from SharePoint closes it.
    */
-  private async guarded<T>(policy: CallPolicy, attempt: () => Promise<T>): Promise<T> {
+  private async guarded<T>(policy: CallPolicy, notes: CallNotes, attempt: () => Promise<T>): Promise<T> {
     if (!this.breaker.canPass()) throw makeFailure("unavailable");
+    let attempts = 0;
+    const counted = (): Promise<T> => {
+      attempts += 1;
+      return attempt();
+    };
     try {
       const value = policy === "once"
-        ? await attempt()
-        : await retryConnectorCall(attempt, {
+        ? await counted()
+        : await retryConnectorCall(counted, {
           retryLimit: this.limits.retryLimit,
           backOffMilliseconds: this.limits.backOffMilliseconds,
           timeoutMilliseconds: this.limits.callBudgetMilliseconds,
@@ -206,6 +218,8 @@ export class DocumentStoreConnector implements DocumentStorePort {
       if (category === "unavailable" || category === "timeout") this.breaker.recordFailure();
       else if (category !== "throttled") this.breaker.recordSuccess();
       throw error;
+    } finally {
+      notes.retryCount += Math.max(0, attempts - 1);
     }
   }
 
@@ -279,9 +293,9 @@ export class DocumentStoreConnector implements DocumentStorePort {
   }
 
   public listFolders(context: DocumentCallContext, scope?: string): Promise<ConnectorResult<FolderRef[]>> {
-    return this.run("listFolders", context, "signed-in", async () => {
+    return this.run("listFolders", context, "signed-in", async (notes) => {
       if (scope !== undefined && !this.parts.layout.libraryFor(scope)) throw makeFailure("bad_data", { fieldName: "scope" });
-      const graph = this.graphFor(context, "read");
+      const graph = this.graphFor(context, "read", notes);
       const folders: FolderRef[] = [];
       for (const entry of this.parts.layout.scopes.filter((candidate) => scope === undefined || candidate.scope === scope)) {
         const driveId = await this.directory.driveIdOf(graph, entry.scope);
@@ -305,12 +319,12 @@ export class DocumentStoreConnector implements DocumentStorePort {
   }
 
   public listDocuments(context: DocumentCallContext, folder: FolderRef, page: { size?: number; cursor?: string } = {}): Promise<ConnectorResult<DocumentPage>> {
-    return this.run("listDocuments", context, "signed-in", async () => {
+    return this.run("listDocuments", context, "signed-in", async (notes) => {
       const size = page.size ?? DEFAULT_PAGE_SIZE;
       if (!Number.isInteger(size) || size < 1 || size > MAX_PAGE_SIZE) throw makeFailure("bad_data", { fieldName: "page.size" });
       if (page.cursor !== undefined && (typeof page.cursor !== "string" || page.cursor.length > 500)) throw makeFailure("bad_data", { fieldName: "page.cursor" });
       if (!GRAPH_ID.test(folder?.driveId ?? "") || !GRAPH_ID.test(folder?.folderItemId ?? "")) throw makeFailure("bad_data", { fieldName: "folder" });
-      const graph = this.graphFor(context, "read");
+      const graph = this.graphFor(context, "read", notes);
       const listed = await graph.listChildren(folder.driveId, folder.folderItemId, size, page.cursor);
       const documents: DocumentPointer[] = [];
       const seen = new Set<string>();
@@ -328,15 +342,15 @@ export class DocumentStoreConnector implements DocumentStorePort {
   }
 
   public readDocumentDetails(context: DocumentCallContext, ref: DocumentRef): Promise<ConnectorResult<DocumentPointer>> {
-    return this.run("readDocumentDetails", context, "signed-in", async () => {
-      const { item, folder } = await this.visibleFile(this.graphFor(context, "read"), ref);
+    return this.run("readDocumentDetails", context, "signed-in", async (notes) => {
+      const { item, folder } = await this.visibleFile(this.graphFor(context, "read", notes), ref);
       return this.pointerOf(item, folder, await this.labelCheckOf(context, fromGraphItem(item).ref, folder.sensitivity));
     });
   }
 
   public downloadDocument(context: DocumentCallContext, ref: DocumentRef): Promise<ConnectorResult<DocumentContent>> {
-    return this.run("downloadDocument", context, "signed-in", async () => {
-      const graph = this.graphFor(context, "read");
+    return this.run("downloadDocument", context, "signed-in", async (notes) => {
+      const graph = this.graphFor(context, "read", notes);
       const { item } = await this.visibleFile(graph, ref);
       // The short-lived address is followed once here and dropped: never returned, logged or kept.
       const bytes = await graph.getPreAuthenticatedContent(await graph.getItemContent(ref.driveId, ref.itemId));
@@ -346,26 +360,28 @@ export class DocumentStoreConnector implements DocumentStorePort {
   }
 
   public storeDocument(context: DocumentCallContext, request: StoreRequest): Promise<ConnectorResult<StoreOutcome>> {
-    // 0. F-002's data-class filter: a field of a class SYS-004 may not receive is dropped here and named in the
-    // diagnostic. The fields it keeps travel as the file's list item fields after the store (step 4a).
-    const { keptFields, omittedFieldNames } = this.filterExtraFields(request.extraFields);
-    return this.run("storeDocument", context, "signed-in", async () => {
+    // 0. F-002's data-class filter, then the ListItemFields fit (extra-fields.ts): a field dropped here is named in the
+    // diagnostic, before any call. The fields it keeps travel as the file's list item fields after the store (step 4a).
+    const { keptFields, omittedFieldNames } = filterExtraFields(request.extraFields, this.parts.settings);
+    return this.run("storeDocument", context, "signed-in", async (notes) => {
       // 1. Limits, before any call.
       const parent = checkStoreRequest(request, this.parts.layout.levels);
       // 2. The folder check as the user comes first (DS-04): a folder they may not open is "not allowed".
-      const folder = await openFolder(this.graphFor(context, "read"), this.directory, request.target.scope, request.target.sensitivity, "forbidden");
+      const folder = await openFolder(this.graphFor(context, "read", notes), this.directory, request.target.scope, request.target.sensitivity, "forbidden");
       // 3. Then the parent rule (DS-03).
       checkTargetMatchesParent(parent, request.target);
       // 4. Exactly once, by the file-name prefix (FR-010).
-      const item = await storeOnce(this.graphFor(context, "write"), folder, graphNameOf(request.hubDocumentId, request.fileName), request.content);
+      const item = await storeOnce(this.graphFor(context, "write", notes), folder, graphNameOf(request.hubDocumentId, request.fileName), request.content);
       const ref = fromGraphItem(item).ref;
       // 4a. The kept general, sensitive and restricted fields, as the user, only when there is at least one
       // (convergence feedback 1, item 2). Setting the same values again on a repeat is harmless.
-      if (Object.keys(keptFields).length > 0) {
-        await this.graphFor(context, "write").updateListItemFields(ref.driveId, ref.itemId, keptFields);
-      }
-      // 5. The label, through CON-12 as the user. A failure is reported, never hidden (FR-035).
+      const fieldsFailure = await this.setListItemFields(context, notes, ref, keptFields);
+      // 5. The label, through CON-12 as the user, even when step 4a failed: a stored file never stays unlabelled
+      // because of its fields (FR-035, T097). A failure is reported, never hidden.
       const labelFailure = await this.applyLabel(context, ref, folder.sensitivity);
+      // The file is stored and labelled but its fields are not: the fields failure is the answer, never "stored", so
+      // the caller repeats the store, which finds the same file and sets the fields (FR-010).
+      if (fieldsFailure) throw fieldsFailure;
       const pointer: DocumentPointer = {
         ...this.pointerOf(item, folder, labelFailure
           ? { sensitivityLabelId: null, labelCheck: "unknown", labelFailure }
@@ -378,27 +394,15 @@ export class DocumentStoreConnector implements DocumentStorePort {
     }, omittedFieldNames);
   }
 
-  /**
-   * Applies F-002's filter to a store request's extra fields, with the classes SYS-004 may receive (DEC-F007-14).
-   * Returns the fields it keeps and the names of the fields it dropped. A kept field whose value is not a plain value
-   * (text, number or true/false) cannot be a list item field (contract schema ListItemFields), so it is dropped and
-   * named too, rather than refused by SharePoint after the file is stored.
-   */
-  private filterExtraFields(extraFields: StoreRequest["extraFields"]): { keptFields: ListItemFields; omittedFieldNames: string[] } {
-    const values: Record<string, unknown> = {};
-    const classes: Record<string, string> = {};
-    for (const [name, field] of Object.entries(extraFields ?? {})) {
-      values[name] = field?.value;
-      classes[name] = field?.dataClass;
+  /** Sets a stored file's list item fields as the user, when there are any; returns the failure instead of throwing it. */
+  private async setListItemFields(context: DocumentCallContext, notes: CallNotes, ref: DocumentRef, fields: ListItemFields): Promise<DocumentStoreFailure | undefined> {
+    if (Object.keys(fields).length === 0) return undefined;
+    try {
+      await this.graphFor(context, "write", notes).updateListItemFields(ref.driveId, ref.itemId, fields);
+      return undefined;
+    } catch (error) {
+      return asFailure(error);
     }
-    const filtered = filterDataClassFields(values, classes, [...this.parts.settings.approvedDataClasses], this.parts.settings.processingLocation);
-    const keptFields: ListItemFields = {};
-    const omittedFieldNames = [...filtered.omittedFieldNames];
-    for (const [name, value] of Object.entries(filtered.value)) {
-      if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") keptFields[name] = value;
-      else omittedFieldNames.push(name);
-    }
-    return { keptFields, omittedFieldNames };
   }
 
   /**
@@ -408,10 +412,14 @@ export class DocumentStoreConnector implements DocumentStorePort {
    * ms from the request, or with `timeout`; a move across scopes that did not complete carries `IncompleteMove`.
    */
   public moveDocument(context: DocumentCallContext, request: MoveRequest): Promise<ConnectorResult<MoveOutcome>> {
-    return this.run("moveDocument", context, "signed-in", async () => {
-      const budget: MoveBudget = { deadline: Date.now() + this.limits.moveBudgetMilliseconds, firstWaitMilliseconds: this.limits.backOffMilliseconds };
+    return this.run("moveDocument", context, "signed-in", async (notes) => {
+      const budget: MoveBudget = {
+        deadline: Date.now() + this.limits.moveBudgetMilliseconds,
+        firstWaitMilliseconds: this.limits.backOffMilliseconds,
+        onRepeat: () => { notes.retryCount += 1; },
+      };
       checkMoveRequest(request, this.parts.layout.levels);
-      const reads = this.graphFor(context, "read");
+      const reads = this.graphFor(context, "read", notes);
 
       // 1. The old folder: the user reads the file. A 404 is read below, with the journal.
       const fromItem = await readOrMissing(() => reads.getItem(request.from.driveId, request.from.itemId));
@@ -425,7 +433,7 @@ export class DocumentStoreConnector implements DocumentStorePort {
         if (journal === "not_this_move" || (journal && !journal.stepsCompleted.includes("remove_old_item"))) throw makeFailure("bad_data", { fieldName: "from" });
         if (!journal) throw await this.missingFromAnswer(reads, targetFolder, request.hubDocumentId);
         checkTargetMatchesParent(request.parentNow, request.target);
-        return this.finishAcross(context, budget, { hubDocumentId: request.hubDocumentId, from: request.from, fromName: undefined, targetFolder, journal });
+        return this.finishAcross(context, notes, budget, { hubDocumentId: request.hubDocumentId, from: request.from, fromName: undefined, targetFolder, journal });
       }
 
       const place = await this.directory.placeOf(reads, fromItem);
@@ -444,13 +452,13 @@ export class DocumentStoreConnector implements DocumentStorePort {
 
       if (oldFolder.driveId === targetFolder.driveId) {
         const moved = await moveWithinLibrary({
-          steps: this.graphFor(context, "once"),
+          steps: this.graphFor(context, "once", notes),
           applyLabel: (ref, level) => this.applyLabel(context, ref, level),
           budget,
         }, request.from, targetFolder);
         return this.withinOutcome(moved, targetFolder);
       }
-      return this.finishAcross(context, budget, {
+      return this.finishAcross(context, notes, budget, {
         hubDocumentId: request.hubDocumentId,
         from: request.from,
         fromName: fromItem.name,
@@ -472,10 +480,10 @@ export class DocumentStoreConnector implements DocumentStorePort {
     return staged ? makeFailure("bad_data", { fieldName: "from" }) : makeFailure("forbidden");
   }
 
-  private async finishAcross(context: DocumentCallContext, budget: MoveBudget, move: AcrossScopesMove): Promise<MoveOutcome> {
+  private async finishAcross(context: DocumentCallContext, notes: CallNotes, budget: MoveBudget, move: AcrossScopesMove): Promise<MoveOutcome> {
     const item = await moveAcrossScopes({
-      steps: this.graphFor(context, "once"),
-      reads: this.graphFor(context, "read"),
+      steps: this.graphFor(context, "once", notes),
+      reads: this.graphFor(context, "read", notes),
       directory: this.directory,
       applyLabel: (ref, level) => this.applyLabel(context, ref, level),
       budget,
@@ -496,9 +504,9 @@ export class DocumentStoreConnector implements DocumentStorePort {
   }
 
   public previewAudience(context: DocumentCallContext, folder: FolderRef): Promise<ConnectorResult<AudienceGroup[]>> {
-    return this.run("previewAudience", context, "signed-in", async () => {
+    return this.run("previewAudience", context, "signed-in", async (notes) => {
       if (!GRAPH_ID.test(folder?.driveId ?? "") || !GRAPH_ID.test(folder?.folderItemId ?? "")) throw makeFailure("bad_data", { fieldName: "folder" });
-      const graph = this.graphFor(context, "read");
+      const graph = this.graphFor(context, "read", notes);
       await checkFolderOpens(graph, folder, "forbidden");
       const groups = new Map<string, AudienceGroup>();
       for (const permission of await graph.listPermissions(folder.driveId, folder.folderItemId)) {
@@ -519,7 +527,7 @@ export class DocumentStoreConnector implements DocumentStorePort {
    * settings. The service credential goes to folder set-up and nowhere else (ADR-003, C1).
    */
   public setUpScopeFolders(context: ServiceCallContext, scope: string): Promise<ConnectorResult<FolderSetUpReport>> {
-    return this.run("setUpScopeFolders", context, "service", async () => {
+    return this.run("setUpScopeFolders", context, "service", async (notes) => {
       if (this.parts.settings.mode !== "simulated" && !this.parts.settings.sitesSelectedApproved) {
         throw makeFailure("forbidden", { details: { message: SET_UP_NOT_APPROVED_MESSAGE } });
       }
@@ -528,7 +536,7 @@ export class DocumentStoreConnector implements DocumentStorePort {
       const credential = this.parts.serviceCredential;
       if (!credential) throw makeFailure("unauthorised");
       const asService = (policy: CallPolicy): GraphOperations =>
-        createGraphOperations(this.sender({ token: credential, kind: "application", user: context.identity.reference }, context.requestContext.requestIdentifier, policy));
+        createGraphOperations(this.sender({ token: credential, kind: "application", user: context.identity.reference }, context.requestContext.requestIdentifier, policy, notes));
       const report = await setUpScope({ reads: asService("read"), writes: asService("write"), layout: this.parts.layout }, layoutScope);
       // New folders have new ids: the look-ups are made again on the next call.
       this.directory.forget();
@@ -538,9 +546,9 @@ export class DocumentStoreConnector implements DocumentStorePort {
 }
 
 /** A failure result with the document store's details (the reason of a refusal, or an incomplete move). */
-function failureResult(operation: string, failure: DocumentStoreFailure, durationMilliseconds: number): ConnectorResult<never> {
+function failureResult(operation: string, failure: DocumentStoreFailure, durationMilliseconds: number, retryCount: number): ConnectorResult<never> {
   const result = createFailureResult({
-    operation, category: failure.category, durationMilliseconds, retryCount: 0,
+    operation, category: failure.category, durationMilliseconds, retryCount,
     retryAfterMilliseconds: failure.retryAfterMilliseconds, fieldName: failure.fieldName,
   });
   if (failure.details) (result.error as DocumentStoreError).details = failure.details;

@@ -1,3 +1,18 @@
+# Impact of PR feedback 1 (pr gate) on other artifacts
+
+Applied from `review/pr-feedback-1.md`. The agent changed code, tests, the documents mock, the F-008 `sys-010` mock (one hook), the F-043 probe runner, `implementation-notes.md`, `tasks.md` (ticks only) and the G6 pack. Every item is listed in implementation notes §9.
+
+- **This feature's plan documents are now behind the code** (not edited; a person updates them or accepts the notes at the code gate):
+  - `mock-specification.md`: does not list the new `lateReply` run setting, or that `slow` now still applies a write after the caller leaves. `mocks/document-store/SPEC.md` says both.
+  - `test-strategy.md`: T-FLT-02 now means "the write landed once, and the repeat answers `stored`"; the T-MCK-09 note does not mention the late-reply cases.
+  - `connector-specification.md` §5: does not say what happens when both the list item fields update and the label call fail (the fields failure is returned; implementation notes §9, Reviewer note), or that kept extra fields are now checked against `ListItemFields` (name pattern, value type and length, at most 20).
+  - `connector-specification.md` move section: does not say that a 404 after this call's own DELETE means "removed", or that a timed-out copy is repeated only after looking for the staged copy.
+- **Security lead / tech lead (H-items):** Spectral lint of the OpenAPI contract moves to G7 (tech lead); OQ-F007-LOWER: SYS-010 refuses to lower a label without a justification, so a move from a higher to a lower sensitivity cannot apply its label as built. A decision is needed (options in implementation notes §8).
+- **F-008** (merged): its `sys-010` mock gains `registerRunCreatedDocument`, so a file the documents mock creates in a linked run can be labelled. Additive; F-008's tests pass in the full run (**Observed**).
+- **F-043** (ring-fence probe): `npm run probe` now also runs the four document doors and writes a separate `<id>.document-doors.json` report; the main `ProbeReport` (28 attempts, `additionalProperties: false`) is unchanged. A failing document door makes the run fail.
+- **F-006**: the documents gateway now sends the security event and raises the alert independently, and logs a failure of either; a failed alert no longer hides the held move's journal. No interface change.
+- **F-018, F-024**: an extra field whose name or value is not plain is now dropped and named, as before for data classes; their plans must expect this.
+
 # Impact of convergence feedback 1 and 2 (convergence gate) on other artifacts
 
 Applied from `review/convergence-feedback-2.md`, which repeats `review/convergence-feedback-1.md` word for word (applied once; an earlier run had started item 2 in the mock and contract, and this run finished it).

@@ -2,6 +2,7 @@
 // SharePoint feeds the Microsoft 365 audit log, and CON-12 (F-008) reads it. In simulated mode the documents mock's
 // recorder (T094) stands in for that feed, writing into the SYS-010 mock of the same run. A read through the documents
 // gateway and CON-05, with a known request id, is then found by CON-12's `readAuditEvents`, the request id in its id.
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AuditLabelsConnector } from "../../connectors/audit-labels";
 import { BackendRouter } from "../../mocks/shared/backend-router";
@@ -11,7 +12,8 @@ import { addedAuditEventsOf } from "../../mocks/sys-010-audit-labels/audit-recor
 import { createDocumentsGateway } from "../../services/bff/src/documents/documents-gateway";
 import { createRecordsGateway } from "../../services/bff/src/records/records-gateway";
 import { moveRequestFor, storeForMove } from "../helpers/document-move-checks";
-import { startConnectorHarness, storeRequestFor, type ConnectorHarness } from "../helpers/document-store-harness";
+import type { DocumentLabelsPort } from "../../connectors/document-store";
+import { LABEL_OF, startConnectorHarness, storeRequestFor, type ConnectorHarness } from "../helpers/document-store-harness";
 import { recordStoreStandIn } from "../helpers/record-store-stand-in";
 import { simulatedOptions, startRun } from "../support/conformance-harness";
 import { targetFacts } from "../support/conformance-targets";
@@ -69,8 +71,8 @@ describe("T071 a document read is found in the audit log through CON-12", () => 
 
 // G4 decision 2: the exact events of each connector sequence, one request id each, as test-strategy T-MCK-09 lists
 // them. `nn` counts the events of one request id in order. The label calls here go to the CON-12 test double, so the
-// SYS-010 label events of the list (store, both moves) are not made in this run: an item the documents mock creates
-// during a run is not in F-008's label store; see T-MCK-09's note.
+// SYS-010 label events of the list (store, both moves) are not made in this run; the T099 block below checks the same
+// lists with them.
 describe("T-MCK-09 the event list of each connector sequence", () => {
   let harness: ConnectorHarness;
   afterAll(async () => harness?.close());
@@ -117,6 +119,66 @@ describe("T-MCK-09 the event list of each connector sequence", () => {
       [`DOC-${moveId}-03`, `FileAccessed ${item}`], // the delete guard reads the from item again
       [`DOC-${moveId}-04`, `FileModified ${item}`], // the user's DELETE of the old item
       [`DOC-${moveId}-05`, `FileModified ${copy}`], // promote the copy out of _srih-move
+    ]);
+  });
+});
+
+// T099 (FR-034, FS-ACC-08, US7-s13; G4 decision 2): the same event lists end to end, with the label calls sent through
+// CON-12 to the SYS-010 mock of the same run. The documents mock tells that run about each item it makes, so the
+// SYS-010 `applyLabels` events of the list are made too: store 02, within-library 03 and cross-scope 03.
+describe("T099 the event list of each connector sequence, with the SYS-010 label events", () => {
+  let harness: ConnectorHarness;
+  afterAll(async () => harness?.close());
+
+  it("store, a move within a library and a move across scopes each record their applyLabels FileModified event", async () => {
+    const auditRun = await startRun(targetFacts["audit-labels"], control.baseUrl);
+    const con12 = new AuditLabelsConnector({ ...simulatedOptions(auditRun, { clock: { now: () => new Date() } }), labels: loadSimulationSettings() });
+    // CON-12 as the label port, with the SYS-010 run's mock token for the user (one run-bound token per mock).
+    const labels: DocumentLabelsPort = {
+      applyLabels: (document, change, _caller, context) => con12.applyLabels(document, change, { userToken: auditRun.bearer }, context),
+      readLabels: (document, _caller, context) => con12.readLabels(document, { userToken: auditRun.bearer }, context),
+    };
+    harness = await startConnectorHarness({ manager, runSettings: { auditRunId: auditRun.runId }, connector: { labels } });
+    const eventsOf = (requestId: string): Array<[string, string]> => addedAuditEventsOf(manager, auditRun.runId)
+      .filter((event) => String(event.record.id).startsWith(`DOC-${requestId}-`))
+      .map((event) => [String(event.record.id), `${String(event.record.operation)} ${String(event.record.objectId)}`]);
+    const labelOf = (requestId: string, nn: string): unknown => addedAuditEventsOf(manager, auditRun.runId)
+      .find((event) => event.record.id === `DOC-${requestId}-${nn}`)?.record.auditData;
+
+    // UUID request ids, as the hub sends them: SYS-010 keeps only a UUID `client-request-id` (F-008 contract), and the
+    // documents mock and SYS-010 must number one request id's events together.
+    const storeId = randomUUID();
+    const stored = await storeForMove(harness, "SEED-USER-004", "network", "sensitive", storeId);
+    const item = stored.ref.itemId;
+    expect(eventsOf(storeId)).toEqual([
+      [`DOC-${storeId}-01`, `FileModified ${item}`], // the upload
+      [`DOC-${storeId}-02`, `FileModified ${item}`], // SYS-010 applyLabels on the new item
+    ]);
+    expect(labelOf(storeId, "02")).toMatchObject({ SensitivityLabelId: LABEL_OF.sensitive });
+
+    // Up a level, so the label is raised: SYS-010 asks a justification only to lower a label (implementation notes).
+    const withinId = randomUUID();
+    const other = await storeForMove(harness, "SEED-USER-004", "network", "general");
+    const within = await harness.connector.moveDocument(harness.as("SEED-USER-004", withinId), moveRequestFor(other, "network", "sensitive"));
+    expect(within.status === "success" && within.value.outcome).toBe("moved");
+    expect(eventsOf(withinId)).toEqual([
+      [`DOC-${withinId}-01`, `FileAccessed ${other.ref.itemId}`], // the user reads the from item
+      [`DOC-${withinId}-02`, `FileModified ${other.ref.itemId}`], // moveItem to the new level's folder (same id)
+      [`DOC-${withinId}-03`, `FileModified ${other.ref.itemId}`], // SYS-010 applyLabels for the new level
+    ]);
+    expect(labelOf(withinId, "03")).toMatchObject({ SensitivityLabelId: LABEL_OF.sensitive });
+
+    const moveId = randomUUID();
+    const moved = await harness.connector.moveDocument(harness.as("SEED-USER-004", moveId), moveRequestFor(stored, "retail-facing", "sensitive"));
+    if (moved.status !== "success") throw new Error(`The move failed: ${moved.error.category}.`);
+    const copy = moved.value.pointer.ref.itemId;
+    expect(eventsOf(moveId)).toEqual([
+      [`DOC-${moveId}-01`, `FileAccessed ${item}`], // the user reads the from item
+      [`DOC-${moveId}-02`, `FileModified ${item}`], // copy into the target's _srih-move
+      [`DOC-${moveId}-03`, `FileModified ${copy}`], // SYS-010 applyLabels on the staged copy
+      [`DOC-${moveId}-04`, `FileAccessed ${item}`], // the delete guard reads the from item again
+      [`DOC-${moveId}-05`, `FileModified ${item}`], // the user's DELETE of the old item
+      [`DOC-${moveId}-06`, `FileModified ${copy}`], // promote the copy out of _srih-move
     ]);
   });
 });

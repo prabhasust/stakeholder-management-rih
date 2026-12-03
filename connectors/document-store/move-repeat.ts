@@ -17,6 +17,8 @@ export interface MoveBudget {
   deadline: number;
   /** The first wait, 500 ms (DEC-F007-08). */
   firstWaitMilliseconds: number;
+  /** Told each time a step is tried again, so the call's diagnostic counts the repeats (FR-017). */
+  onRepeat?: () => void;
 }
 
 export const pause = (milliseconds: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -36,6 +38,7 @@ export async function repeatStep<T>(step: () => Promise<T>, budget: MoveBudget):
       const waitNow = Math.max(wait, failure.retryAfterMilliseconds ?? 0);
       if (Date.now() + waitNow >= budget.deadline) throw makeFailure("timeout");
       await pause(waitNow);
+      budget.onRepeat?.();
       wait = Math.min(wait * 2, MOVE_BACK_OFF_LIMIT_MILLISECONDS);
     }
   }

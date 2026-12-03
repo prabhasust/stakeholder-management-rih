@@ -1,145 +1,126 @@
-**Blocked.** The convergence assessment found 5 remaining items, appended as Phase 11 (T096 to T100). One is CRITICAL (constitution P10) and two are HIGH. G6 should not be approved until `/speckit-implement` closes them and a further converge run finds none.
+**Ready for review.** PR feedback 1 has been applied. Every blocking item (1 to 4) was built test first, and each test was seen failing before the fix. Item 5 (Spectral) is moved to G7 as the product owner decided. All the small items are done except T100: its test line is met, but no cause was found, so a person decides whether to close it.
 
 # G6 pack — 007-document-store-connector — prepared by agent for human review
 
-Stage: converge (B09), 2026-12-03, run on the worktree `sdd/F-007` at `69467f2` plus the uncommitted files below. Simulated mode only. No commit (the coordinator commits). The agent prepared this pack and approves nothing.
+Stage: code gate (pr), PR feedback 1 applied on 2026-12-03 on the worktree `sdd/F-007` at `bd66299` plus the uncommitted files below. Simulated mode only. Nothing is committed (the coordinator commits). The agent prepared this pack and approves nothing.
 
 ## 1. What you are approving
 
-This run changed three files, all uncommitted:
+Every item of `review/pr-feedback-1.md`, item by item, with its first failing run: `implementation-notes.md` §9. Impact on other artifacts and features: `review/impact.md` (top section).
 
 | File | SHA-256 (12) | Change |
 |---|---|---|
-| `specs/007-document-store-connector/tasks.md` | `16d69fff9d7e` | Appended `## Phase 11: Convergence` (T096 to T100); nothing else changed |
-| `specs/007-document-store-connector/uat.md` | `4d539e183e7e` | New: D09 draft, 18 scenarios, not run |
-| `governance/packs/007-document-store-connector/G6-pack.md` | (this file) | Rewritten for this converge run |
+| `connectors/document-store/move-across-scopes.ts` | `c1fc022281ce` | Item 1c: a 404 after this call's own DELETE means "removed"; a confirming read when the budget ends after a DELETE. Item 1d: look for the staged copy before repeating a copy |
+| `connectors/document-store/move-repeat.ts` | `e700aee137bb` | `MoveBudget.onRepeat` (the real `retryCount`) |
+| `connectors/document-store/extra-fields.ts` | `955fd4b89960` | New. Item 2: the data-class filter plus the `ListItemFields` fit (name, type, 255 characters, 20 fields) |
+| `connectors/document-store/document-store-connector.ts` | `a1239fd3e6a1` | Item 2: `applyLabels` still called when the fields update fails. The real `retryCount`; line-85 formatting |
+| `connectors/document-store/quick-xor-hash.ts` | `1095650e5263` | Header corrected |
+| `mocks/document-store/faults.ts`, `server.ts`, `store.ts`, `audit-events.ts`, `SPEC.md` | `527c59a77eba`, `86f30715c50d`, `765cac82b48d`, `07026de41895`, `eee0c400295b` | Item 1a: the `lateReply` run setting. `slow` still applies a write after the caller leaves. T099: new files shared with the linked SYS-010 run |
+| `mocks/sys-010-audit-labels/state.ts`, `audit-recorder.ts` | `fd58ba946aa4`, `8cf979181b99` | T099: run-created documents can be labelled (additive; F-008's contract unchanged) |
+| `mocks/ring-fence-probe/document-door-run.ts`, `probe.ts` | `769dea072002`, `b5cf2c27f3de` | Item 4 (T098): `npm run probe` runs the four document doors |
+| `services/bff/src/documents/documents-gateway.ts` | `887636439bc2` | Item 1e: event and alert sent separately, each failure logged, the journal always returned |
+| Tests: `document-store-move-late-reply.test.ts` (new), `unit/document-store-move-remove-late.test.ts` (new), `documents-gateway-move.test.ts`, `document-store-data-class.test.ts`, `document-store-faults.test.ts`, `document-store-audit.test.ts`, `security/document-store-ring-fence-probe.test.ts` | see Sources | Items 1 to 4, `retryCount`, T099 |
+| `specs/007-document-store-connector/implementation-notes.md` | `344878c5b2f3` | Status line, §4, §4a T080, §4d, §4g, §7 (RD-03/RD-04 reasons), §8, new §9 (with the continuation run) |
+| `specs/007-document-store-connector/tasks.md` | `610b6a5f47ed` | T096 to T099 ticked; nothing else |
+| `specs/007-document-store-connector/review/impact.md` | `5330cbdaab44` | PR feedback 1 section |
+| This pack | — | Rewritten |
 
-Changes from the implement round, still uncommitted and not made by this run: `implementation-notes.md` (`0d8e82f149c1`) and the T027 and T092 ticks in `tasks.md`. `governance/approvals/007-document-store-connector/G4.yaml` is also modified in the worktree; a person changed it, not the agent.
-
-**Gate state (Observed):** `check_gate.py --feature 007 --gate G4` fails only on G3 STALE for these two files:
-- `plan.md` (`c8c160772b3f`): T001 and G4 decision 3.
-- `contracts/document-store-graph.openapi.yaml` (`481394dc3a9d`): 1.1.0, from convergence feedback item 2.
-
-Both are expected under AGENTS.md "Stale approvals during implement and converge", and a person re-approves them at the code gate. The list of plan documents and other features' contracts to re-approve is unchanged from the previous pack. It includes `mock-specification.md`, `connector-specification.md`, `test-strategy.md`, `docs/architecture/architecture.md`, F-008 `pack-additions.schema.json` and F-048 `local-pack.schema.json` (CR-F007-02).
-
-**G5:** there is no G5 approval record and no pull request for F-007. Under the sdd driver the coordinator commits to `sdd/F-007`, and the code gate follows convergence. This run went ahead on that basis. A person confirms the order.
+**Gate state:** not re-run (`prompts/apply-feedback.md`: stale approvals are expected). G3 STALE for `plan.md` and the 1.1.0 contract, as in the previous pack; a person re-approves them at this gate. No plan document was edited in this round. The ones now behind the code are listed in `review/impact.md`: `mock-specification.md`, `test-strategy.md` and `connector-specification.md`.
 
 ## 2. Summary in five lines
 
-1. The full suite is green (**Observed**, simulated): `npm test` gave 448 files, 3,591 passed, 2 skipped, 0 failed. Type-check, lint and build exit 0.
-2. **CRITICAL (P10, T096):** the store drops a kept extra field whose value is not plain. This behaviour is not in the feedback's text and has no test, so it was never seen failing.
-3. **HIGH (T097):** if the list item fields update fails after the file is uploaded, `storeDocument` returns before CON-12 `applyLabels`, so the file stays stored with no label (FR-035). A kept text field over 255 characters makes this happen on every repeat.
-4. **HIGH (T098):** `npm run probe` does not run the four document doors. FR-019, quickstart step 9 and T051's test line are therefore only partly met; the doors run in a vitest file only.
-5. **MEDIUM (T099, T100):** the connector-level audit test leaves out the SYS-010 label events (G4 decision 2), and T-SET-03 still fails intermittently.
+1. Cross-scope move: a DELETE or copy that timed out but was applied now ends `moved` or held (`held_unreachable`), never a bare `bad_data`. A new mock fault, `lateReply`, proves it.
+2. Store: a field that does not fit `ListItemFields` is dropped and named before any call. A failed fields update no longer leaves a file unlabelled.
+3. `npm run probe` runs the four document doors for one user per placeholder scope: `documentDoors=pass`. A test-only leak makes the probe run fail.
+4. The gateway always returns the held move's journal, even when its event or its alert fails. `retryCount` is the real count. The SYS-010 label events are checked end to end.
+5. Full suite (**Observed**): the continuation run made five more full runs. Four had 0 failed of 3,608 tests. One had 5 load time-outs in F-006's hosting-template tests, which passed when run alone. T-SET-03 has passed in all 16 full runs. Its cause is still not found, so T100 stays open.
 
 ## 3. Trace coverage
 
-**Convergence findings**
+| Item | Requirement | Status (simulated, **Observed**) |
+|---|---|---|
+| 1a to 1e | FR-006, FR-010, FR-034 (event), Story 6 s2 | Met. Tests in `document-store-move-late-reply`, `document-store-move-remove-late`, `documents-gateway-move` and T-FLT-02 |
+| 2 (T097) | FR-035, FR-010, FR-016, SC-013 | Met. T-DCF-02, 4 cases |
+| 3 (T096) | FR-016, P10 | Met. The T-DCF-01 case failed with the drop removed |
+| 4 (T098) | FR-019, US7-s12, NFR-RF-04 | Met. Two probe CLI cases; `npm run probe` shows `documentDoors=pass` |
+| T099 | FR-034, FS-ACC-08 | Met in simulated mode. A move **up** a level only (OQ-F007-LOWER) |
+| `retryCount` | NFR-INT-05 diagnostics | Met. Two cases |
+| T100 | FR-008, SC-012 | Test line met (5 back-to-back full runs). Cause not found; **left unticked** |
 
-| ID | Gap type | Severity | Source | Evidence | Task |
-|---|---|---|---|---|---|
-| C1 | unrequested, contradicts | CRITICAL | Constitution P10; FR-016 | `document-store-connector.ts` `filterExtraFields` drops non-plain kept values; no test asserts it (`document-store-data-class.test.ts` has 3 cases, none for it) | T096 |
-| C2 | contradicts | HIGH | FR-035, FR-010, SC-013 | `storeDocument` step 4a awaits `updateListItemFields` before step 5 `applyLabels`, so a throw skips the label. The mock returns 400 for text over 255 (`operations.ts` `MAX_FIELD_TEXT`), and no check runs before the upload | T097 |
-| C3 | partial | HIGH | FR-019, US7-s12, NFR-RF-04 | `probe.ts` never calls `probeDocumentDoors`. The probe report `416fb69a927b…` holds no `document-list/-details/-download/-direct-link` door | T098 |
-| C4 | partial | MEDIUM | FR-034, FS-ACC-08 (G4 decision 2) | `test-strategy.md` T-MCK-09 note: the connector-level test sends label calls to the CON-12 double, so the `applyLabels` events are not checked end to end | T099 |
-| C5 | partial | MEDIUM | FR-008, SC-012 | `implementation-notes.md` §4d: T-SET-03 failed in 1 of 4 full runs; not investigated. It passed in this run | T100 |
+**Traceability** (`check_traceability.py --feature 007 --stage implement`, **Observed**): FAILED only on the six carried IDs (FS-ACC-06, FS-CAP-09, FS-DOC-02, FS-DOC-03, NFR-AI-04, NFR-DAT-04). Their carriers are in implementation notes §4f, and the G4 note accepted them. No requirement lacks a task.
 
-**Classification** (evidence **Observed** in this session, simulated mode, unless marked)
-
-| Items | Status |
-|---|---|
-| FR-001 to FR-009, FR-011 to FR-015, FR-017, FR-018, FR-020 to FR-033, FR-036, FR-037 | **Met (simulated).** Each has passing tests (traceability table, full run) |
-| FR-008 | **Met, partly:** the T-SET-03 flake (C5) |
-| FR-010, FR-035 | **Partial:** C2 |
-| FR-016 | **Met** for the seven classes (T-DCF-01). The extra drop rule is **untested** (C1) |
-| FR-019 | **Partial:** C3 |
-| FR-034 | **Partial:** C4 |
-| NFR-001 | In transit: met (simulated, T-TLS-01). At rest: a person, sandbox |
-| NFR-002 | Limiter: met (T-RATE-01). 50% headroom: moved to F-036, **not passed** |
-| NFR-003, NFR-004 | Met (offline suite; `check_residency.py` PASSED) |
-| SC-001 to SC-014 | Met in simulated mode except SC-013 (C2) and SC-012 (flake). SC-013's F-018/F-024 clause is a hand-off check (T089) |
-| Extra (built but not asked) | C1. Helper modules (`failure.ts`, `graph-operations.ts`, `folder-directory.ts`, `move-repeat.ts`) are internal structure, recorded in the implementation notes §4a, and add no behaviour |
-
-**Traceability** (`check_traceability.py --feature 007 --stage implement`, **Observed**): FAILED only on FS-ACC-06, FS-CAP-09, FS-DOC-02, FS-DOC-03, NFR-AI-04 and NFR-DAT-04. Their carriers are recorded in implementation notes §4f, and the G4 note accepted them.
-
-**Evidence that counts only from sandbox mode (NFR-INT-11), still to be run by a person** (`sandbox-handoff.md`):
-- folder permissions and access rules on real SharePoint (T-PAR-01)
-- labels applied and read through real Purview
-- the DS-10 remove check against real folder permissions
-- the Microsoft 365 audit feed for documents (FS-ACC-08)
-- encryption at rest (NFR-001)
-- the [Confirm] vendor facts (DEC-F007-11, OI-F007-RB)
-- the list item fields permission and columns
-
-Every access, label and audit result in this pack comes from mocks and is early warning only.
-
-**Gate evidence (B09 rule 7):**
-- Ring-fencing: the four document doors pass in vitest (T-RFP-01) but are not in the probe pack (C3).
-- Connector parity: T-PAR-01 not run (a person, sandbox).
-- Accessibility: not applicable (no screen).
-- Performance: FS-ACC-07 met with fake timers; headroom moved to F-036.
+**Sandbox-only evidence, still to be run by a person** (`sandbox-handoff.md`): unchanged from the previous pack. Every access, label and audit result here comes from mocks and is early warning only.
 
 ## 4. Review results
 
-No independent E-review was run, and the agent did not arrange its own review. Critical and High findings: C1, C2, C3 above.
+The reviewer's points are answered in implementation notes §9. Reviewer notes (differences from the feedback's text):
+- T098: the document doors have their own report file, because F-043's `ProbeReport` contract allows no added rows.
+- T097: when both the fields update and the label fail, the fields failure is returned.
+- T-FLT-02: one assertion's meaning changed.
+- `lateReply` is missing from `mock-specification.md`.
+- A secret-scan-safe test value.
+
+No independent E-review was run by the agent.
 
 ## 5. Assumptions and open questions (owners)
 
 | Item | Owner |
 |---|---|
-| T096: keep the non-plain drop (with a test) or remove it | Product owner, tech lead |
-| T097 (a): drop and name a kept field outside `ListItemFields`. **ASSUMPTION:** this follows the existing §5 rule rather than a new refusal. A person may prefer a `bad_data` refusal before any call | Product owner |
-| G5 before or after converge under the sdd driver (§1) | Tech lead |
-| [Confirm] list item fields: library columns and the delegated permission (`Sites.ReadWrite.All` per Graph, against `Files.ReadWrite.All` proposed) | Security lead, before the first sandbox run |
-| Spectral lint (deadline G5); security scan not available (carried to G7) | Tech lead |
-| I-05 residual risk; other `sandbox-handoff.md` items | As listed there |
-| `npm run generate` prints "12 Evoenergy accounts" and `world-facts.json` names a real organisation. Added by F-003 and F-048, not F-007; outside this feature's scope | Product owner |
+| **OQ-F007-LOWER** (new): a move to a lower level asks for a lower label with no justification, which SYS-010 refuses. Options a, b, c are in notes §8; the recommendation is (b), the caller supplies it | Product owner, with the F-006 and F-008 owners, before the first sandbox run |
+| **T100**: accept the evidence (16 of 16 full runs and 6 of 6 alone; no F-007 cause found, notes §9 continuation run) and tick it, or ask for more | Tech lead |
+| **Spectral lint**: deadline moved to **G7** with the product CI (H-item) | Tech lead |
+| F-010 shell test intermittent ("calls at most once in 60 seconds", failed in run B). Not F-007's; notes §8 | F-010 owner |
+| Plan documents behind the code (`review/impact.md`) | Person who re-approves G3 at this gate |
+| [Confirm] list item fields permission and columns | Security lead, before the first sandbox run |
+| Security scan: no confirmed command (carried to G7) | Tech lead |
 
 ## 6. Changes since last review
 
-- `tasks.md`: Phase 11 appended (T096 to T100).
-- `uat.md`: new.
-- This pack.
-
-No code, test, seed, spec, plan or contract changed.
+All the code, mock, test and notes changes listed in §1. No spec, plan, contract or seed changed.
 
 ## 7. Agent self-check
 
-- Only a Convergence phase was appended to `tasks.md`. No human-owned file was edited, nothing was committed, and nothing was approved.
-- The prerequisite script `.specify/scripts/bash/check-prerequisites.sh` was refused by permissions. The feature folder was read from `.specify/feature.json` instead.
-- Checks run this session (**Observed**, 2026-12-03):
+- No human-owned file was edited. Nothing was committed or approved. `tasks.md` has only ticks.
+- Each new test was seen failing before its fix (notes §9).
+- Checks run this session (**Observed**, 2026-12-03, after the last code edit):
 
 | Check | Result |
 |---|---|
-| `npm test` | exit 0: 448 files, 3,591 passed, 2 skipped |
-| `npm run type-check` | exit 0. A first run during the full test run hit a temporary `tests/e2e/__probe` file that a test creates; the re-run is clean |
-| `npm run lint`, `npm run build` | exit 0 |
+| `npm run build` | exit 0 |
+| `npm run lint` | exit 0 |
+| `npm run type-check` | exit 0 |
+| `npm test` | Continuation run, five full runs (G to K): G, H, J and K had 3,606 passed, 2 skipped and 0 failed. Run I had 5 failed, all F-006 hosting-template load time-outs, and those files passed alone (20 of 20). The earlier round: run F had 0 failed, and run B had 1 failure (the F-010 shell test) |
+| `npm run probe` | `result=incomplete` (F-043's doors `not-tested`, accepted at G4); `documentDoors=pass`; exit 1 because of `incomplete` |
 | `check_residency.py` | PASSED (0 region problems, 12 unrecorded locations) |
 | `check_graph_scopes.py` | PASSED |
-| `npm run probe` | `result=incomplete`; no document door in the report |
 | `check_traceability.py` | FAILED on the six carried IDs only |
-| End-to-end suite | **not run** |
-| Security scan | **not run** (no command; gitleaks not installed) |
-| `start:local` | **not run** in this session |
+| Security scan | **not run** (no command) |
+| End-to-end suite, `start:local` | **not run** in this session |
 
-- Stop events: none. The expected G3 STALE was noted and the run carried on (AGENTS.md). Injection suspects: none.
+- Stop events: none. Injection suspects: none.
 
 ## 8. Recommendation (the agent's, not a decision)
 
-Reject G6 for now. Run `/speckit-implement` on T096 to T100, then converge again. When a converge run finds nothing, approve G6 together with the plan documents and CR-F007-02 contracts listed in the previous pack.
+Approve the code gate once a person has:
+- decided T100 and OQ-F007-LOWER;
+- re-approved the stale plan documents with the impact list in `review/impact.md`.
 
 ## Sources used
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
+| `specs/007-document-store-connector/review/pr-feedback-1.md` | PR feedback 1 | `5279b2c3eb65` |
 | `specs/007-document-store-connector/spec.md` | re-approved at G4 | `faeba7bbea25` |
 | `specs/007-document-store-connector/plan.md` | G3 STALE (expected) | `c8c160772b3f` |
-| `specs/007-document-store-connector/tasks.md` | G4 + ticks + Phase 11 | `16d69fff9d7e` |
-| `specs/007-document-store-connector/implementation-notes.md` | implement round | `0d8e82f149c1` |
-| `specs/007-document-store-connector/quickstart.md` | G3 | `bbb82ea4ce57` |
 | `specs/007-document-store-connector/contracts/document-store-graph.openapi.yaml` | 1.1.0, G3 STALE (expected) | `481394dc3a9d` |
-| `specs/007-document-store-connector/review/convergence-feedback-1.md`, `-2.md` | same text | not hashed |
+| `specs/007-document-store-connector/tasks.md` | G4 + ticks | `610b6a5f47ed` |
+| `specs/007-document-store-connector/implementation-notes.md` | this round | `344878c5b2f3` |
 | `.specify/memory/constitution.md` | current | `37cd950b5362` |
-| `connectors/document-store/document-store-connector.ts` | `69467f2` | `5afd8dc08f61` |
-| `mocks/ring-fence-probe/probe.ts` | `69467f2` | `1d8d9bf4262e` |
+| `tests/integration/document-store-audit.test.ts` | this round | `706b92c48cf1` |
+| `tests/integration/document-store-data-class.test.ts` | this round | `645fd65cf3ae` |
+| `tests/integration/document-store-faults.test.ts` | this round | `d6e2caad6d6d` |
+| `tests/integration/documents-gateway-move.test.ts` | this round | `0b82cbf3d331` |
+| `tests/integration/document-store-move-late-reply.test.ts` | new | `3df293930485` |
+| `tests/unit/document-store-move-remove-late.test.ts` | new | `3c4680e16b15` |
+| `tests/security/document-store-ring-fence-probe.test.ts` | this round | `d6726578c2ca` |
 | `governance/templates/F15-gate-pack-template.md` | 2.0.0 | not hashed |

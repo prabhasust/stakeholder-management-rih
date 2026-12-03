@@ -1,5 +1,7 @@
-// QuickXorHash: the content hash SharePoint gives a file (`file.hashes.quickXorHash`). The documents mock serves it and
-// the connector compares it with the bytes it downloaded, so a changed file is noticed (DS-08). The algorithm follows
+// QuickXorHash: the content hash SharePoint gives a file (`file.hashes.quickXorHash`). The documents mock serves it, and
+// the connector uses it in one place: a repeated store (store-once.ts) compares the hash of the file already there with
+// the hash of the bytes it was asked to store, so "same bytes, stored by an earlier try" is told from "a different file
+// with the same name" (FR-010, DS-08). The download path checks no hash. The algorithm follows
 // Microsoft's published description [Confirm in sandbox, DEC-F007-11]: each byte is XORed into a 160-bit block at a
 // position that moves 11 bits per byte and wraps round; the file length is then XORed into the last 8 bytes.
 // No dependency is added for it (plan: no new packages).
