@@ -7,7 +7,18 @@ You are implementing exactly the tasks in this feature's `tasks.md`.
 - Follow `plan.md`, the constitution and existing conventions. If the plan is
   wrong or a task is impossible, stop and record it in `implementation-notes.md`
   rather than improvising a different design.
-- Tick each task's checkbox in `tasks.md` only when it is actually done. Change nothing else in `tasks.md`: it was approved by a person, and any other edit makes that approval stale. Notes go in `implementation-notes.md`.
+- **Never leave a task open only to wait for a decision.** If the plan, a pack or a
+  review names a recommended option, apply it, record it in `implementation-notes.md`
+  under "Decisions taken by default" as `ASSUMPTION:` with the option and why, and
+  finish the task. Choose the most restrictive option (fail closed) when none is
+  recommended. Stop instead only when every option would change security, data
+  handling, a public interface of another feature, cost or scope; then finish every
+  other task first.
+- Tick each task's checkbox in `tasks.md` as soon as that task is done and its tests
+  pass, before you start the next one, so progress is visible and a run that ends early
+  loses nothing. Change nothing else in `tasks.md`: it was approved by a person, and any other edit makes that approval stale. Notes go in `implementation-notes.md`.
+- After each task, append one line to `implementation-notes.md` under "Progress":
+  the task id, the time, and the test command with its result.
 - `tasks.md` may end with a `## Phase N: Convergence` section appended by
   `/speckit.converge`. Those are real gaps found in your earlier pass; do them like
   any other task. Implement only what is unticked, and do not redo ticked work.
