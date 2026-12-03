@@ -3,10 +3,10 @@ feature: project
 decision: approved
 approver: "Prabha Periasamy"
 approver_github: "prabhasust"
-role: tech lead
-date: "2026-12-03"
+role: product owner
+date: "2026-12-04"
 conditions: []
 artifacts:
   - path: .specify/memory/constitution.md
-    sha256: "37cd950b5362c14147699a7d75d45003ce70bf20ca56613e50833df28fc8727f"
-notes: "Approved (tech lead and architect, the G1 approvers, also product owner and security lead under WVR-001). Constitution 1.2.0 is reviewed and accepted. P7 gains the fail-closed rule. P6 gains the system-owned-records clause, worded exactly as replan feedback 2 asked: create-only service identity for audit events, access-log entries and the security-event outbox; count-only queries with no record content; each use listed in the plan's Constitution Check and refused to user tokens; business records still as the signed-in user. Nothing is loosened for business records. The roadmap carries every F-008 follow-up, the tamper-evident audit chain proposal, and the F-007, F-018 and F-024 dependency and brief items (features.yml and glossary stay proposals for a person). F-006 re-checks P6 and P7 at its next gate; F-008 conforms as merged."
+    sha256: "f2aec5bc14b1d98bd59af6cb83a29060aa3cf7f0d6a0818ce0343beb78c3d3aa"
+notes: "Approved (product owner, also security lead, architect and compliance owner under WVR-001). Constitution 1.3.0 is accepted: P7 gains the kept-reply rule (every request, a repeat included, is decided against the current access settings; a kept or cached reply goes only to a caller this decision allows; a refused repeat is refused and logged). Nothing is loosened. The roadmap updates are accepted as written.\n\nDecided for the roadmap items this replan raised:\n1. Decide-before-replay in the background service (F-012, services/background/src/api/routes.ts lines 54-61): carried by F-049, built first and test first, because F-049 already owns the replay contract wording. Until then it is a known gap against P7 1.3.0, recorded in F-049's description.\n2. F-006 open items, all carried by F-049 with these starting decisions: the door value aligns to F-008's \"bff\"; one group-to-role mapping rule (F-010's hub-roles.ts on identity.hubGroupRoles; F-006's rolesOfGroups is removed); the record-owner rule for hub-wide and network-and-retail-facing records (N1) is decided in F-049's spec. Defaults still \"assumed - pending review\" are confirmed as the work has them.\n3. F-006's terms (receipt, held move, access log entry, column profile, ring-fenced scope) go to the human-owned glossary: a person adds them before G7.\n4. F-006 checks left for a person (T107 sandbox hand-off): carried to the first sandbox run."

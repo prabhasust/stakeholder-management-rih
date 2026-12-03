@@ -1,28 +1,29 @@
 <!--
 Sync impact report
-- Version: 1.1.1 -> proposed 1.2.0 (MINOR; replanning after F-008).
-- Modified principles: P7 (One access rule on every surface) gains a fail-closed rule. If a
-  record's sensitivity cannot be read or found, the record is treated at the most restrictive
-  level. A missing access setting grants nothing. Nothing is loosened; P7's title is unchanged.
-  P6 (Identity and security by default) gains a rule for system-owned records: audit events,
-  access-log entries and the security-event outbox are written by a listed service identity with
-  create-only rights; a count-only query with no record content may use it; each use is listed in
-  the plan's Constitution Check and refused to user tokens; business records stay as the
-  signed-in user. P6's title is unchanged.
-- Added sections: none (two amendment-log rows). Removed: none.
+- Version: 1.2.0 -> proposed 1.3.0 (MINOR; replanning after F-006).
+- Modified principles: P7 (One access rule on every surface) gains a rule for kept replies. Every
+  request is decided against the current access settings. A kept reply (for example the first
+  reply to a repeated Idempotency-Key) or a cached result goes only to a caller that this decision
+  allows. No other check can lead to a kept reply without that decision. A refused repeat is
+  refused and logged like a first call. Nothing is loosened; P7's title is unchanged.
+- Earlier (1.2.0, after F-008): P7 fail-closed rule; P6 rule for system-owned records.
+- Added sections: none (one amendment-log row). Removed: none.
 - Templates reviewed: plan-template ✅ (its Constitution Check cites the constitution and needs
   no change); spec-template ✅; tasks-template ⚠ still says tests are "optional" / "if included"
   (pending since 1.1.0). No template edits were made (governance step 3: only on a person's
   request).
 - Command files: none under .specify/templates/commands/.
 - Runtime guidance: README.md and AGENTS.md need no change.
-- Affected open features: P7, none in progress in this checkout; every later feature applies it
-  from its G3 Constitution Check. P6, F-006 (re-check at G3) and F-008 (merged, now conforming).
+- Affected open features: F-049 and every later feature that keeps replies apply it from their
+  G3 Constitution Check. F-006 (merged) conforms. F-012 (merged) does not (Inferred:
+  services/background/src/api/routes.ts:54-61 returns a kept reply before its decision); it needs a
+  backlog fix. F-008's elevation route checks the caller's token role before its replay (Inferred
+  conforming; reviewer to confirm).
 - Deferred: ratification date must be taken from the G1 approval record.
 -->
 # Stakeholder Relationship Intelligence Hub (SRIH) Constitution
 
-**Version:** 1.2.0 | **Ratified:** 2026-11-30: set from the G1 approval record | **Last amended:** 2026-12-03
+**Version:** 1.3.0 | **Ratified:** 2026-11-30: set from the G1 approval record | **Last amended:** 2026-12-04
 **Owners:** Tech lead and architect (G1 approvers); security lead (consulted)
 
 **Status:** Proposal for G1 review. This draft does not constitute approval.
@@ -87,10 +88,16 @@ Unresolved choices are marked as proposals or TODOs; this draft makes no approva
   app, search, documents, reports, exports and AI. Ring-fencing rules are not weakened to make a
   feature work. Access rules fail closed. If the hub cannot read or find a record's sensitivity,
   it treats the record as having the most restrictive level and records why. It never falls back
-  to a general or default level. A missing access setting grants no access. *(Source: BI-17,
-  NFR-RF-01, NFR-RF-03 and NFR-RF-04. The fail-closed rule comes from F-008 decision PR
-  feedback 1 item 2 and F-008 P-13. Checked by the ring-fencing test pack under GTE-RF-01 and by
-  each plan's Constitution Check. The catalogue has no dedicated fail-closed control.)*
+  to a general or default level. A missing access setting grants no access. Every request is
+  decided against the current access settings, including a repeat. A kept reply (for example the
+  first reply to a repeated Idempotency-Key) or a cached result goes only to a caller that this
+  decision allows. No other check, such as an input check or a key match, can lead to a kept
+  reply without that decision. A refused repeat is refused and logged like a first call.
+  *(Source: BI-17, NFR-RF-01, NFR-RF-03 and NFR-RF-04. The fail-closed rule comes from F-008
+  decision PR feedback 1 item 2 and F-008 P-13. The kept-reply rule comes from F-006 PR feedback 2
+  item 1 and PR feedback 3 item 1 and its decision. Checked by the ring-fencing test pack under
+  GTE-RF-01 and by each plan's Constitution Check. The catalogue has no dedicated fail-closed or
+  kept-reply control.)*
 - **P8. Privacy and accountable AI.** Keep only work-related information about individuals; assess
   features that record opinion or score, rank or profile a person. AI uses approved hub records
   only, respects the signed-in user's access, labels outputs and links them to valid sources. A
@@ -252,6 +259,7 @@ Unresolved choices are marked as proposals or TODOs; this draft makes no approva
 | 1.1.1 | 2026-12-02 | P10 clarified: observe and record the failing run before the code; a test never seen to fail is a reported gap. Earned by the same gap in F-011, F-043 and F-004 | F-005, F-008 | G5 |
 | 1.2.0 | 2026-12-03 | P7 gains a fail-closed rule: an unknown or unreadable sensitivity is treated as most restrictive, and a missing access setting grants nothing. Earned by F-008. Its forwarded audit events defaulted to `general`. G4 and four convergence rounds did not catch this; the PR review did. F-008 and F-012 each made the same decision separately | None in progress | G3 (Constitution Check) of each later feature |
 | 1.2.0 | 2026-12-03 | P6 clarified for system-owned records: audit events, access-log entries and the security-event outbox are written by a listed service identity with create-only rights, and a count-only query with no record content may use it. Each use is listed in the plan's Constitution Check and refused to user tokens; business records are still read and written as the signed-in user. Earned by F-008 (CR-F008-03, RS-14) and F-006 plan feedback 1 item 2 (AM-13) | F-006; F-008 (merged, now conforming) | F-006: G3 (Constitution Check); F-008: none |
+| 1.3.0 | 2026-12-04 | P7 gains a kept-reply rule: every request, a repeat included, is decided against the current access settings. A kept or cached reply goes only to a caller that this decision allows, and a refused repeat is refused and logged. Earned by F-006: a repeated Idempotency-Key skipped the access decision (PR review pass 2 blocking 3). The first fix still let a failed input check reach the kept reply (pass 3 blocking 1). F-012's merged background service has the same pattern (Inferred). BE-13 and API-08 make every later write route keep replies | F-049 (not started); F-012 (merged, Inferred non-conforming); F-006 and F-008 (merged, conforming) | F-049 and later: G3 (Constitution Check); F-012: G3 of the backlog fix's carrier |
 
 ## Sources used
 
@@ -261,6 +269,9 @@ Unresolved choices are marked as proposals or TODOs; this draft makes no approva
 | `specs/008-audit-labels-security-monitoring/review/pr-feedback-1.md` (item 2) and `spec.md` (P-13) | As merged in `23b6202` | see git `23b6202` |
 | `specs/008-audit-labels-security-monitoring/change-requests.md` (CR-F008-03, RS-14) | As merged in `23b6202` | see git `23b6202` |
 | `docs/review/R-F-008-replan-feedback-3.md` (P6 wording; F-006 plan feedback 1 item 2, AM-13, as cited there; F-006 is not in this checkout) | Feedback 3 | see the file in this branch |
+| `specs/006-access-model/review/pr-feedback-2.md` (item 1) and `pr-feedback-3.md` (item 1 and decision) | As merged in `e38e2d4` | see git `e38e2d4` |
+| `specs/006-access-model/reviews/pr-review.md` (pass 3) and `implementation-notes.md` (revise rounds 2 and 3) | As merged in `e38e2d4` | see git `e38e2d4` |
+| `services/background/src/api/routes.ts` (lines 54-61, F-012) | As merged | see git `dc7845d` |
 | `AGENTS.md` | A2 2.7.0 | `11f4e7fbbbf2` |
 | `governance/baseline/BASELINE-MANIFEST.md` | Unversioned | `32138aa29f9a` |
 | `governance/baseline/business-intent.md` | 1.0 | `387784909ee6` |
