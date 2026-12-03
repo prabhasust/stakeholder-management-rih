@@ -5,13 +5,18 @@ import { App } from "./app/App";
 import { createBffClient } from "./shared/api/bff-client";
 import { readWebSettings } from "./shared/config/web-settings";
 import { createSignInClient } from "./shared/direct/msal-client";
+import { readTeamsHost, type ShellTheme } from "./shared/shell/teams-host";
 import { applyTokens } from "./shared/theme/apply-tokens";
 import "./shared/design-tokens.css";
+
+// The Teams `theme` value names a token set; outside Teams the light set is used (F-010 FR-028, contracts/shell-ui.md 5).
+const TOKEN_SET_FOR_THEME = { default: "light", dark: "dark", contrast: "contrast" } as const satisfies Record<ShellTheme, string>;
 
 async function start(): Promise<void> {
   const settings = readWebSettings();
   // Before the first render, so no page is ever shown without its colours (F-010 FR-017).
-  applyTokens("light", settings.shell.theme);
+  const { theme } = readTeamsHost(window.location.search);
+  applyTokens(TOKEN_SET_FOR_THEME[theme], settings.shell.theme);
   const client = await createSignInClient(settings);
   const bff = createBffClient({ getToken: client.getToken, onRefused: client.clearCache });
   createRoot(document.getElementById("root")!).render(

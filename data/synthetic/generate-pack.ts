@@ -14,6 +14,7 @@ import { createSecurityEventInputs } from "./security-event-inputs";
 import { createStaffAccounts } from "./staff-accounts";
 import type { ConnectorAnswerKeyEntry, PackAdditions } from "./pack-additions-types";
 import { deriveMockSeed, loadSeedRouting, readCatalogueTargets, reconcileSeedWithPack, routeItem } from "./derive-seeds";
+import { buildShellAnswerKey, type ShellAnswerKey } from "./shell/generate-shell-answer-key";
 import { buildDirectory, recordGeneration, DirectoryStopped, type DirectoryInputs, type DirectoryOptions, type GenerationLog, type IdentityAnswerKey } from "./directory/generate-directory";
 import { createHubRecordItems } from "./hub-records";
 import { buildLocalCast } from "./local-cast";
@@ -55,6 +56,8 @@ export interface BuiltPack {
   seeds: MockSeed[];
   /** F-004: the identity answer key and the generation log after this build (written by `writeLocalPack`). */
   directory: { answerKey: IdentityAnswerKey; log: GenerationLog };
+  /** F-010: what the web app shell should show for each seeded account (written by `writeLocalPack`). */
+  shellAnswerKey: ShellAnswerKey;
   /** The pack items' entries, then F-043's, then F-008's, which give each connector test and its result as a pair. */
   answerKey: Array<AnswerKeyRecord | ConnectorAnswerKeyEntry>;
   questionSet: Array<Record<string, unknown>>;
@@ -202,6 +205,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // agreed answer (FR-032) without changing the questions F-048 asks.
   return {
     pack, plants: placed.plants, seeds, directory: { answerKey: directory.answerKey, log: generation.log },
+    shellAnswerKey: buildShellAnswerKey(directory, { packId: config.packId, packVersion: config.packVersion }, directoryInputs.options.shellConfigPath),
     answerKey: [...answerKey, ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
     writingAudit: createWritingAudit(pack.items), report, simulation, additions,
   };
@@ -380,6 +384,7 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(simulationFolder, "simulation-cast.json"), built.simulation.cast);
   file(join(simulationFolder, "sim-test-only-target.json"), built.simulation.testOnlyTarget);
   file(join(places.answerKeyPath, "identity-answer-key.json"), built.directory.answerKey);
+  file(join(places.answerKeyPath, "shell-answer-key.json"), built.shellAnswerKey);
   file(places.directoryLogPath, built.directory.log);
   // F-008: the SYS-011 and SYS-012 test inputs, the pack-additions file and the fault fixtures (FR-034, FR-036, FR-037).
   for (const addition of packAdditionFiles(built.additions, places)) file(addition.path, addition.value);

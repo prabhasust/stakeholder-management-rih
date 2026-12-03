@@ -7,7 +7,8 @@ test("user A signs out; the mock asks for an account again; user B sees only the
   await signInAs(page, hubUser);
   await expectSignedInAs(page, "Test User 01");
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "User menu, Test User 01" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: signInButtonName })).toBeVisible();
 
   // The identity service ended its own session too: it asks for an account instead of signing the next user in.

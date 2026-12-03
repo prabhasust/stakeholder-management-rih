@@ -31,6 +31,13 @@ interface Graph { displayName: string; jobTitle?: string }
 const records = () => builtDirectoryPack().pack.items.filter((item) => item.kind === "directory");
 
 describe("directory labels", () => {
+  it("reads the FS §2.2 Security role cells, one for each hub role, as the baseline words them (F-010)", () => {
+    const roleCells = firstColumn("governance/baseline/functional-spec.md", "### 2.2 ");
+    expect(roleCells).toHaveLength(9);
+    expect(readDirectoryLabels().roleCells).toEqual(roleCells);
+    expect(roleCells[0]).toBe("SRIH Engager");
+  });
+
   it("reads the persona and character cells of the two baseline tables", () => {
     const labels = readDirectoryLabels();
     expect(labels.personaCells).toEqual(personaCells);

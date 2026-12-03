@@ -4,12 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compileJsonSchema, F010_CONTRACT_FOLDER } from "../../helpers/contract-validator";
-import {
-  buildContrastReport,
-  contrastRatio,
-  runContrastReport,
-  TOKEN_PAIRS,
-} from "../../../packages/design-tokens";
+import { buildContrastReport, contrastRatio, TOKEN_PAIRS } from "../../../packages/design-tokens";
+import { runContrastReport } from "../../../packages/design-tokens/write-contrast-report";
 
 describe("contrastRatio (WCAG 2.1 relative luminance)", () => {
   it("is 21 for black on white and 1 for a colour on itself", () => {

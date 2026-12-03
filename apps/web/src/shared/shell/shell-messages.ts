@@ -36,4 +36,9 @@ export const SHELL_MESSAGES = {
     text: "Read the notice to continue.",
     actions: ["I understand"],
   },
+  // The panel that stands in place of the hub after the notice is closed without "I understand" (T083, decision I4).
+  privacyNoticePanel: {
+    text: "Read the notice to continue.",
+    actions: ["Read the notice"],
+  },
 } as const satisfies Record<string, ShellMessage>;

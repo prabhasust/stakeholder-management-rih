@@ -2,12 +2,19 @@
 import { expect, test } from "@playwright/test";
 import { expectSignedInAs, hubUser, identityOrigin, recordRequestOrigins, signInAs, signInButtonName, webOrigin } from "./support";
 
-test("a seeded hub user signs in through the mock's sign-in page and sees their own name and groups", async ({ page }) => {
+// F-010 T056 (FR-004, D2): the shell replaces F-004's signed-in page. It shows the user's name and role labels, and
+// never the account name, the object id or a group id.
+test("a seeded hub user signs in through the mock's sign-in page and sees their own name and role label in the shell", async ({ page }) => {
   const origins = recordRequestOrigins(page);
   await page.goto("/");
   await signInAs(page, hubUser);
   await expectSignedInAs(page, "Test User 01");
-  await expect(page.getByTestId("hub-content")).toContainText("0e5a1000-0000-5000-8000-0000000000c1");
+  await page.getByRole("button", { name: "User menu, Test User 01" }).click();
+  await expect(page.getByTestId("user-menu-role")).toHaveText(["SRIH Engager"]);
+  const content = page.getByTestId("hub-content");
+  await expect(content).not.toContainText(hubUser);
+  await expect(content).not.toContainText("0e5a1000-0000-5000-8000-0000000000c1");
+  await expect(content).not.toContainText("@evo-sim.example");
   // The identity of any other user is not on the page.
   await expect(page.getByTestId("hub-content")).not.toContainText("Test User 05");
   // Every request went to the web app's own origin (/api goes through it) or the trusted issuer, and nowhere else.

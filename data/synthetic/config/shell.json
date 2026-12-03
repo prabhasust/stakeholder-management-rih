@@ -1,0 +1,5 @@
+{
+  "source": "F-010 shell answer key configuration (FR-025). profilePath is the fixture profile whose shell.navigation and identity.hubGroupRoles the shell answer key is made from. It is a synthetic test profile, never a client profile.",
+  "configVersion": "1.0.0",
+  "profilePath": "tests/fixtures/environment-profiles/simulated.json"
+}

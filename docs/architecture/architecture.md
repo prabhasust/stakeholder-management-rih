@@ -14,7 +14,7 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **Proposal (F-008, G3):** F-008 adds the first backend connectors (CON-12, CON-13, CON-14), their mocks, the shared module `packages/security-domain`, elevation routes in the backend-for-frontend and three background jobs (section "F-008"). Everything runs in simulated mode; nothing is deployed.
 
-**Proposal (F-010, plan stage):** F-010 adds the web app shell (the frame every screen sits in) in place of F-004's signed-in page, `GET /api/me` 1.1.0 with the caller's hub role names and environment mode, environment profile 1.1.0 (shell settings and the group-to-role mapping), and the shared design-token package `packages/design-tokens/`. It adds no service, connector, mock, store, region or direct call. See "F-010 web app shell" below.
+**F-010 (built, awaiting G5):** F-010 adds the web app shell (the frame every screen sits in) in place of F-004's signed-in page, `GET /api/me` 1.1.0 with the caller's hub role names and environment mode, environment profile 1.1.0 (shell settings and the group-to-role mapping), and the shared design-token package `packages/design-tokens/`. It adds no service, connector, mock, store, region or direct call. See "F-010 web app shell" below.
 
 ## 2. Repository layout
 
@@ -29,7 +29,7 @@ mocks/
 contracts/
 infra/
 data/
-packages/        # shared code: canonical-model (F-005), design-tokens (F-010, proposal)
+packages/        # shared code: canonical-model (F-005), design-tokens (F-010), navigation-catalogue (F-010)
 tests/
 ```
 
@@ -690,10 +690,11 @@ Directory checks --> Directory step: a check fails -> stop, no partial seed; fix
 Identity mock -> Seed: packVersion differs from the current pack -> refuse; mock not ready
 ```
 
-## F-010 web app shell (proposal for G3)
+## F-010 web app shell (built; awaiting G5)
 
-**Source:** F-010 spec (G2-approved, `f8d8e959c8ae`) and plan (proposed for G3). Design detail:
-`specs/010-web-app-shell/plan.md`, ADR-F010-01 to ADR-F010-04, CR-F010-01.
+**Source:** F-010 spec (G2-approved, `f8d8e959c8ae`) and plan (G3-approved). Design detail:
+`specs/010-web-app-shell/plan.md`, ADR-F010-01 to ADR-F010-04, CR-F010-01. Checked against the built code at
+implement (T098); the differences found are corrected below and listed in `specs/010-web-app-shell/implementation-notes.md`.
 
 **What changes in the system view.** The web app gains the shell (Header with status strip and the
 SIMULATED DATA marker, left navigation, page area, footer) in place of F-004's signed-in page. The backend's
@@ -712,7 +713,9 @@ region or direct call.
 | Web app shell (apps/web)                         | ---------------------------------> | Identity mock /  |
 | Header: logo, app name, status strip (marker),   |                                    | Entra ID SYS-001 |
 |         user menu (name, role names, Sign out)   |                                    +------------------+
-| Navigation (15 items, filtered by roles)         |                                             ^
+| Navigation (15 items, filtered by roles; below   |                                             ^
+|   768 px a bottom bar and a More panel; Ctrl+K  |
+|   command palette over the same allowed items)  |
 | Page area: h1, role filter place, page           |   TB2 GET /api/me 1.1.0 (sign-in, window     |
 | Footer: help, support, privacy notice, version,  |       focus <= 1 a minute; no page move)   | TB3 keys
 |         Acknowledgement of Country               | --------------------------+                 |  (F-004)
@@ -746,9 +749,12 @@ Backend -> Backend: F-004 steps 1-8; step 9 roles = rolesHeldBy(hub groups, hubG
 Backend --> Web app: 200 SignedInUser 1.1.0 (displayName, roles, environmentMode, F-004 fields)
 Web app -> Web app: view = displayName + roles only; allowed items = navigation rows sharing a role
 Web app -> Web app: decideRoute("/stakeholders") -> not_ready_yet (allowed, not built)
-Web app -> Web app: marker shown unless web mode and environmentMode are both "live"
+Web app -> Web app: marker shown unless web mode and environmentMode are both "live"; the strip names the mode
+                    only if the two agree (before the backend answers, the web mode), otherwise "unknown"
+Web app -> Web app (first sign-in on this browser): privacy notice dialog; hub content stays hidden until
+                    "I understand" -> localStorage mark "yes". Escape closes it with no mark and shows
+                    "Read the notice to continue." with a button that reopens it
 Web app --> User: shell; title "Stakeholders"; "This part of the hub is not ready yet. Go to Home."
-Web app -> Web app (first sign-in on this browser): privacy notice dialog; "I understand" -> localStorage mark "yes"
 ```
 
 **F-010 text sequence: shell opening failure paths**
@@ -759,13 +765,19 @@ Backend -> Backend: step 9 -> no roles; log request.refused reason no_hub_role
 Backend --> Web app: 403 not_allowed (same body as every not_allowed)
 Web app --> User: F-004 "not allowed" message with the status strip; no shell
 
-Backend does not answer, or 503:
-Web app -> Backend: GET /api/me
+Backend does not answer, or 503, on the sign-in call:
+Web app -> Backend: GET /api/me (made by F-004's sign-in)
 Backend --> Web app: no reply / 503
+Web app --> User: F-004's sign-in message ("The sign-in service is not available right now ...") with the status
+                  strip; no shell. (As built: FR-012 "on opening" open item, see implementation-notes.md)
+
+Backend does not answer, or 503, on a later call (window focus):
 Web app --> User: "The hub is not available right now. Nothing you saved has been lost. Try again in a few minutes." + Try again
                   (whole shell replaced: no name, role or navigation; nothing saved or queued)
 
-Session time-out or 401: F-004 behaviour (sign-in page or time-out message); shell not shown
+Session time-out: F-004 behaviour (time-out message); shell not shown
+401 or 403 on a later call: one confirming GET /api/me; if refused again, the session ends with F-004's message
+                  for that refusal (not signed in, not allowed, guest account); shell not shown
 ```
 
 **F-010 text sequence: page move, refusal, not found and fault**
@@ -784,9 +796,10 @@ Web app -> Web app: tab title "<page> - <app name>"; focus to h1
 Failure paths:
 Web app -> Backend: GET /api/me on window focus (last answer >= 60 s old)
 Backend --> Web app: no reply / 503 -> whole shell replaced by the "not available" message; Try again repeats the call
-                     (after Retry-After if 429); a page move alone makes no call
+                     (after a 429, a press before Retry-After has passed is ignored); a page move alone makes no call
 Another site frames the shell -> browser refuses: CSP frame-ancestors lists only Microsoft Teams hosts (hosting
-                     profile, F-011; local preview header until then; threat T-19)
+                     profile, F-011; until then the local dev and preview servers send the header; threat T-19;
+                     host list to be confirmed by the security lead, H6)
 Page content throws -> PageErrorBoundary: page area only shows "Something went wrong on this page. Try again,
                        or go to Home."; Header, navigation, footer and marker stay usable
 ```
@@ -814,19 +827,21 @@ Directory step -> Checks: F-004 checks + shell-coverage (one single-role account
                           account, no-hub-group, board-reader, disabled leaver)
 Generator -> Shell step: seed users + memberships + persona roles + navigation rows of the profile in config/shell.json
 Shell step -> Shell step: profile hubGroupRoles agrees with persona roles for every seeded group
-Shell step --> Generator: answer-key/shell-answer-key.json (canonical JSON); pack 2.3.0; GEN-004 review pending
-Reviewer -> governance/approvals/: review record for GEN-004 (a person)
+Shell step --> Generator: answer-key/shell-answer-key.json (canonical JSON); pack 2.3.0; GEN-005 (regeneration of
+                          F-008's GEN-004) review pending
+Reviewer -> governance/approvals/: review record for GEN-005 (a person, H2)
 
 Failure path:
 Checks -> stop: a needed account missing, or the profile mapping disagrees -> no partial output; fix config, run again
-Seed loader -> refuse GEN-004 seed until its review record exists and matches (F-004 seed review check)
+Seed loader -> refuse GEN-005 seed until its review record exists and matches (F-004 seed review check)
 ```
 
 **Processing locations added by F-010:** none. The web app's static files are hosted by F-011 in an
 Australian region; the shell runs in the user's browser; the token package is build-time only.
 
-**Rollback:** revert the merge; `/api/me` 1.0.0, profile 1.0.0, `SignedInHome` and pack 2.2.0 (GEN-003, whose
-review record still matches) return.
+**Rollback:** revert the F-010 merge; `/api/me` 1.0.0, profile 1.0.0, `SignedInHome` and F-008's seed (pack 2.3.0,
+GEN-004, whose review record still matches) return; no regeneration. This supersedes the plan.md "Rollback" wording
+(pack 2.2.0, GEN-003), per G3 carry-in 2. Run book: `specs/010-web-app-shell/runbook.md`.
 
 ## F-048 Local pack, name screening and reconciliation (proposal for G3)
 

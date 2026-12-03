@@ -55,6 +55,33 @@ describe("a board-reader account (hub group, no role)", () => {
     expect(withoutRequestId(boardReader.text)).toBe(withoutRequestId(noGroup.text));
     expect(boardReader.text).not.toContain(HUB_GROUP_ID);
   });
+
+  // T096 observability: delivery to monitoring is F-008; here, each refusal must leave one clean log line it can count.
+  it("writes one request.refused line per no_hub_role refusal, with the correlation id and reason and no token or group id", async () => {
+    const backend = await start({
+      changeProfile: (profile) => {
+        profile.identity.hubGroupRoles.find((entry: { groupId: string }) => entry.groupId === HUB_GROUP_ID).roles = [];
+      },
+    });
+    const refusals: { requestId: string; token: string }[] = [];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const token = await issueToken(identity, { userPrincipalName: HUB_USER });
+      const reply = await backend.request("/api/me", { headers: bearer(token) });
+      expect(reply.status).toBe(403);
+      refusals.push({ requestId: String(reply.headers["x-request-id"]), token });
+    }
+
+    for (const { requestId, token } of refusals) {
+      const lines = backend.log.entries.filter((entry) => entry.requestId === requestId && entry.eventType === "request.refused");
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatchObject({ reason: "no_hub_role" });
+      const written = JSON.stringify(lines[0]);
+      expect(written).not.toContain(token);
+      expect(written).not.toContain(HUB_GROUP_ID);
+      expect(written).not.toContain(OTHER_HUB_GROUP_ID);
+    }
+    expect(backend.log.entries.filter((entry) => entry.reason === "no_hub_role")).toHaveLength(2);
+  });
 });
 
 describe("an account that holds a role", () => {

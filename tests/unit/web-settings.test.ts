@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { pickWebSettings } from "../../apps/web/src/shared/config/web-settings";
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the test mutates nested fixture fields
+type Profile = Parameters<typeof pickWebSettings>[0];
+// Profile keeps each call type-checked; the Record part lets the test change nested fixture fields.
+type Json = Profile & Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const profile = (name = "simulated"): Json =>
   JSON.parse(readFileSync(`tests/fixtures/environment-profiles/${name}.json`, "utf8")) as Json;
@@ -70,7 +72,7 @@ describe("pickWebSettings: nothing about groups reaches the browser (T-09)", () 
     const text = allKeysAndStrings(pickWebSettings(profile()));
     expect(text).not.toContain("hubGroupIds");
     expect(text).not.toContain("hubGroupRoles");
-    for (const entry of profile().identity.hubGroupIds as string[]) expect(text).not.toContain(entry);
+    for (const entry of (profile().identity as Record<string, unknown>).hubGroupIds as string[]) expect(text).not.toContain(entry);
   });
 });
 

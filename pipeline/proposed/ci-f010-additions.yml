@@ -1,0 +1,92 @@
+# Proposed F-010 additions to the delivery workflow (T097; FR-024, FR-027, NFR-INT-11). Install by a person (H5), as
+# jobs in .github/workflows/ci.yml. This build agent does not write under .github/ (AGENTS.md); see F-010-handoff.md.
+# Every job runs in simulated mode against the mocks. Sandbox runs are a person's (H6, H9).
+name: F-010 additional checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tokens-contrast:
+    name: tokens-contrast
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Writes contrast-report.json and fails if any text and background pair in any token set is below WCAG AA.
+      - run: npm run tokens:contrast
+      - uses: actions/upload-artifact@v4
+        with:
+          name: contrast-report
+          path: test-results/contrast-report.json
+
+  shell-answer-key-determinism:
+    name: shell-answer-key-determinism
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Two builds from the same configuration and seed give the same bytes (FR-025, FR-027).
+      - run: npx vitest run tests/unit/synthetic/shell-answer-key.test.ts -t "byte for byte"
+
+  shell-e2e:
+    name: shell-e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # The shell specs in simulated mode (the default profile). When T094 (shell-requests.spec.ts) and T107
+      # (shell-closing-verification.spec.ts) are written after H2, add them to this list.
+      - run: >-
+          npm run test:e2e -- shell-accessibility.spec.ts shell-colour-signals.spec.ts shell-headers.spec.ts
+          shell-marker.spec.ts
+      # The marker is fail safe in every mode the web app may be given (T064; FR-010, FR-021). One run per profile.
+      - name: marker in the other modes
+        run: |
+          for profile in web-mode-sandbox web-mode-missing web-mode-unrecognised; do
+            SRIH_PROFILE="tests/fixtures/environment-profiles/${profile}.json" npm run test:e2e -- shell-marker.spec.ts
+          done
+      # A second brand changes the look with no code change (T069; FR-019).
+      - name: second brand
+        run: SRIH_PROFILE=tests/fixtures/environment-profiles/second-brand.json npm run test:e2e -- shell-colour-signals.spec.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shell-e2e-report
+          path: playwright-report/
+
+  shell-performance:
+    name: shell-performance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Builds the web app, serves it with vite preview and checks p95 load, LCP and input response (FR-024).
+      - run: npm run test:perf:shell
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shell-performance
+          path: test-results/shell-performance.json
