@@ -3,8 +3,8 @@
 // - With the operating system's forced colours on, and in greyscale, the current navigation item still has
 //   aria-current and a visible mark that is not colour, the marker keeps its text, and the status text is there.
 // - The shell's computed colours, font size and spacing are the profile's override where it gives one, and the
-//   package value otherwise. Run with SRIH_PROFILE=tests/fixtures/environment-profiles/second-brand.json to see a second
-//   brand change them with no code change; `npm run tokens:contrast -- --profile <file>` checks the new values.
+//   package value otherwise. Run `npm run test:e2e:second-brand` (profile second-brand.json) to see a second brand
+//   change them with no code change; `npm run tokens:contrast -- --profile <file>` checks the new values.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";

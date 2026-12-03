@@ -3,11 +3,19 @@
 // in T107. Screens only: document footers are F-003's (SIM-DAT-09).
 //
 // The web app's mode comes from the profile the dev server was started with (SRIH_PROFILE). Run this spec once per mode:
-//   SRIH_PROFILE=tests/fixtures/environment-profiles/simulated.json              (simulated)
-//   SRIH_PROFILE=tests/fixtures/environment-profiles/web-mode-sandbox.json       (sandbox)
-//   SRIH_PROFILE=tests/fixtures/environment-profiles/web-mode-missing.json       (missing)
-//   SRIH_PROFILE=tests/fixtures/environment-profiles/web-mode-unrecognised.json  ("Live", not recognised)
+//   npm run test:e2e                     (simulated, the default profile)
+//   npm run test:e2e:mode-sandbox        (sandbox)
+//   npm run test:e2e:mode-missing        (no mode in the profile)
+//   npm run test:e2e:mode-unrecognised   ("Live", not recognised)
 // The marker must show in all four; only "live" on both sides hides it (unit test T063 and FR-011).
+//
+// Why the other modes check fewer pages (convergence feedback 2): F-004's sign-in client speaks plain OpenID Connect,
+// which is what the identity mock serves, only when the web mode is exactly "simulated" (F-004 T060,
+// msal-client.ts). In any other mode it speaks Entra ID's own protocol, which the mock does not, so the sign-in ends on
+// F-004's "Something went wrong" message and the hub never opens. That is the app failing closed, not a fault. So in
+// those modes this spec checks the marker on the pages a person can reach without signing in (the sign-in page and the
+// sign-in message), and checks that the hub does not open. The hub-unavailable page needs a signed-in session, so its
+// marker in those modes is checked by HubUnavailable.test.tsx.
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
@@ -15,9 +23,15 @@ import { expectSignedInAs, hubUser, hubUserName, noHubGroupUser, signInAs } from
 
 const profilePath = process.env.SRIH_PROFILE ?? "tests/fixtures/environment-profiles/simulated.json";
 const webMode: unknown = JSON.parse(readFileSync(profilePath, "utf8")).mode;
+/** Only a simulated web app can sign in against the mocks; any other mode fails closed (see the note above). */
+const signsInAgainstMocks = webMode === "simulated";
+/** F-004's message when the sign-in client cannot use the identity service's reply. */
+const SIGN_IN_WENT_WRONG = "Something went wrong while signing in. Please try again.";
 
 type PageKind = "sign-in" | "sign-in message" | "home" | "not-ready-yet" | "refused" | "not-found";
-const PAGE_KINDS: PageKind[] = ["sign-in", "sign-in message", "home", "not-ready-yet", "refused", "not-found"];
+const PAGE_KINDS: PageKind[] = signsInAgainstMocks
+  ? ["sign-in", "sign-in message", "home", "not-ready-yet", "refused", "not-found"]
+  : ["sign-in", "sign-in message"];
 const SIGNED_IN_PATHS: Partial<Record<PageKind, string>> = {
   "not-ready-yet": "/stakeholders",
   refused: "/admin",
@@ -28,6 +42,12 @@ const SIGNED_IN_PATHS: Partial<Record<PageKind, string>> = {
 async function openPageKind(page: Page, kind: PageKind): Promise<void> {
   await page.goto("/");
   if (kind === "sign-in") return;
+  if (kind === "sign-in message" && !signsInAgainstMocks) {
+    // Any account: the sign-in fails closed before the backend is asked who it is.
+    await signInAs(page, hubUser);
+    await expect(page.getByRole("alert")).toHaveText(SIGN_IN_WENT_WRONG);
+    return;
+  }
   if (kind === "sign-in message") {
     await signInAs(page, noHubGroupUser);
     await expect(page.getByText("Your account does not have access to the hub.", { exact: false })).toBeVisible();
@@ -74,24 +94,28 @@ for (const width of [1280, 1000]) {
   });
 }
 
+/** Home when the app can sign in; otherwise the sign-in message, the furthest page a person can reach. */
+const furthestPage: PageKind = signsInAgainstMocks ? "home" : "sign-in message";
+const PRINTED_PAGES: PageKind[] = signsInAgainstMocks ? ["sign-in", "home", "refused"] : ["sign-in", "sign-in message"];
+
 test.describe("200% zoom", () => {
   // 200% zoom of a 1280-pixel window leaves 640 CSS pixels.
   test.use({ viewport: { width: 640, height: 450 } });
 
-  test("the marker stays visible on Home", async ({ page }) => {
-    await openPageKind(page, "home");
+  test(`the marker stays visible on the ${furthestPage} page`, async ({ page }) => {
+    await openPageKind(page, furthestPage);
     await expectMarkerShownAndUncovered(page);
   });
 });
 
 test.describe("print", () => {
-  for (const kind of ["sign-in", "home", "refused"] as const) {
+  for (const kind of PRINTED_PAGES) {
     test(`the ${kind} page prints the marker as text and leaves out the navigation`, async ({ page }) => {
       await openPageKind(page, kind);
       await page.emulateMedia({ media: "print" });
       await expect(page.getByTestId("simulated-data-marker")).toBeVisible();
       await expect(page.getByTestId("simulated-data-marker")).toContainText("SIMULATED DATA");
-      if (kind !== "sign-in") await expect(page.getByTestId("shell-navigation")).toBeHidden();
+      if (kind !== "sign-in" && kind !== "sign-in message") await expect(page.getByTestId("shell-navigation")).toBeHidden();
       const pdf = await page.pdf();
       expect(pdf.byteLength).toBeGreaterThan(0);
     });
@@ -99,10 +123,23 @@ test.describe("print", () => {
 });
 
 test("no key or control in the strip hides the marker", async ({ page }) => {
-  await openPageKind(page, "home");
+  await openPageKind(page, furthestPage);
   await page.keyboard.press("Escape");
   await page.getByTestId("status-strip").click();
   await page.keyboard.press("Escape");
   await expectMarkerShownAndUncovered(page);
   await expect(page.getByTestId("status-strip").locator("button, a, input")).toHaveCount(0);
+});
+
+test.describe("a web mode other than simulated, against the mocks", () => {
+  test.skip(signsInAgainstMocks, "Simulated mode signs in; the tests above cover it.");
+
+  test("fails closed: the sign-in ends on F-004's message, the marker stays and the hub never opens", async ({ page }) => {
+    await openPageKind(page, "sign-in message");
+    await expectMarkerShownAndUncovered(page);
+    await expect(page.getByRole("button", { name: "Sign in with your organisation account" })).toBeVisible();
+    await expect(page.getByTestId("hub-content")).toHaveCount(0);
+    await expect(page.getByTestId("shell-navigation")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^User menu/ })).toHaveCount(0);
+  });
 });

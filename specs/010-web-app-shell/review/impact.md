@@ -51,3 +51,14 @@ No plan, tasks or analysis exist yet for F-010, so nothing downstream is stale. 
 | `frame-ancestors` kept on the dev server (T112) | `plan.md` DG-15 and T092 name the preview server only; add the dev server at the next plan change. H6 hand-off updated |
 | E2e on the reviewed seed (T042) | `pipeline/proposed/ci-f010-additions.yml` now runs every `shell-` spec and T107 in the other modes; the H5 installer takes the new file |
 | `/stakeholders/ABC` in T046 | Reviewer note in implementation-notes: checked with a Compliance Reviewer, since an Engager gets "not found" |
+
+# Impact of convergence feedback 2 (G6)
+
+`spec.md`, `plan.md` and `data-model.md` are not edited. No product code changed.
+
+| Change | Downstream effect |
+|---|---|
+| T064 and T107 text: non-simulated web modes fail closed against the mocks, so they check only the pages reachable without sign-in (feedback item 1(b)) | `tasks.md` changed beyond ticks by instruction of the feedback, so G4 is re-approved at the code gate. `test-strategy.md` rows FR-010 (line 38) and SC-003 (line 74) say the marker is checked on every page kind in all four modes; reword at the next plan change to "signed-in page kinds in simulated mode; sign-in page and sign-in message in the other three; hub-unavailable page in the other three by component test". `uat.md` UAT-11 expected result updated |
+| npm scripts `test:e2e:mode-sandbox`, `:mode-missing`, `:mode-unrecognised`, `test:e2e:second-brand` and `scripts/run-e2e-with-profile.ts` (item 2) | `package.json` gains four scripts, no dependency. `pipeline/proposed/ci-f010-additions.yml`, `F-010-handoff.md` and `runbook.md` now use them; the H5 installer takes the new file |
+| The hub-unavailable page needs a signed-in session | Its marker in the three other modes is a component test (`HubUnavailable.test.tsx`), not end to end. Reviewer note R2 |
+| F-004 `msal-client.ts` uses OpenID Connect only in simulated mode (F-004 T060) | No change. F-004's documents already state it; the fail-closed outcome is now also tested end to end by F-010 |

@@ -5,10 +5,65 @@ Branch `sdd/F-010`. Nothing was committed, pushed or opened as a pull request (i
 
 ## Status
 
-**Ready for review.** 110 of 112 tasks are ticked. Only T064 and T069 remain: their `SRIH_PROFILE` runs (other web modes,
-second brand) are refused by this environment's permission policy, so the coordinator runs them at the code gate
-(commands in "Runs for the coordinator"). H2 is done, and G02, FR-012, T111 and T112 are decided (convergence feedback
-1). Every check passes in this run (see "Checks").
+**Ready for review.** 112 of 112 tasks are ticked. T064 and T069 now pass in every profile through the new npm scripts
+(convergence feedback 2, below). H2 is done, and G02, FR-012, T111 and T112 are decided (convergence feedback 1). Every
+check passes in this run (see "Checks").
+
+## Convergence feedback 2, applied 2026-12-03
+
+### Why the other web modes failed (item 1)
+
+**Cause (Observed):** in sandbox, missing and unrecognised modes the sign-in never completes against the mocks. The page
+the coordinator's runs stopped on shows the strip ("Mode: sandbox", SIMULATED DATA), F-004's message "Something went
+wrong while signing in. Please try again." and the sign-in button (Playwright page snapshot of the failing test). That is
+why neither the privacy notice nor `hub-content` appeared, and why the "sign-in message" case failed too: it waited for
+the no-access message, which needs the backend's answer.
+
+**Why (Observed in code):** F-004's sign-in client sets `protocolMode: OIDC` only when the web mode is exactly
+`simulated` (`apps/web/src/shared/direct/msal-client.ts`, `buildMsalConfig`; approved F-004 task T060, tested by
+`tests/unit/msal-client.test.ts` "sets protocolMode OIDC in simulated mode only"). The identity mock speaks plain OpenID
+Connect. In any other mode MSAL uses Entra ID's own protocol, which expects replies the mock does not give, so it cannot
+use the mock's reply and the client reports `bad_data` (no 5xx or 429 came back, `situationFromFailure`). **Inferred:**
+which field MSAL missed in the reply; not traced further, because the outcome is the one that matters.
+
+**Decision: case (b), fail closed.** A web app whose mode is not `simulated` is configured for real Entra ID, so it
+must not sign in against the mocks, and it does not: it ends on a sign-in message with the marker showing. No app change.
+The tests changed instead:
+
+- `tests/e2e/shell-marker.spec.ts` (T064) and `tests/e2e/shell-closing-verification.spec.ts` (T107): when the profile's
+  mode is not `simulated`, they check the marker on the pages reachable without signing in: the sign-in page and the
+  sign-in message (which in those modes is F-004's "Something went wrong" message), at 1280 and 1000 px, 375 and 320 px,
+  200% zoom and in print, with axe on the 375 and 320 px pages. A new test checks the fail-closed outcome itself: the
+  marker stays, the sign-in button is back, and no hub content, navigation or user menu appears. The signed-in cases
+  (home, not-ready-yet, refused, not-found, the hub-unavailable page, the dark and contrast themes) are skipped in those
+  modes with a stated reason.
+- **The hub-unavailable page is not reachable without signing in** (feedback item 1(b) lists it among those pages):
+  `App.tsx` shows it only inside a signed-in session. **Reviewer note:** its marker in sandbox, missing and
+  unrecognised modes is therefore checked by `tests/unit/shell/components/HubUnavailable.test.tsx` (3 new cases, one per
+  mode), not end to end. Say if an end-to-end check is wanted; it would need a way to sign in that the fail-closed rule
+  forbids.
+- **Simulated mode is unchanged:** the same 197 end-to-end tests pass; the one new test is skipped in simulated mode.
+  The only renamed simulated test is the 200% zoom case ("the marker stays visible on the home page").
+
+### npm scripts for the profile runs (item 2)
+
+`scripts/run-e2e-with-profile.ts` sets `SRIH_PROFILE` for one Playwright run and accepts only a fixture profile under
+`tests/fixtures/environment-profiles/`. Four scripts in `package.json` call it: `test:e2e:mode-sandbox`,
+`test:e2e:mode-missing`, `test:e2e:mode-unrecognised` (each runs `shell-marker.spec.ts` and
+`shell-closing-verification.spec.ts`) and `test:e2e:second-brand` (`shell-colour-signals.spec.ts`). No new dependency.
+
+| Run | Result (Observed, this session) |
+|---|---|
+| `npm run test:e2e:mode-sandbox` | 13 passed, 12 skipped (signed-in cases) |
+| `npm run test:e2e:mode-missing` | 13 passed, 12 skipped |
+| `npm run test:e2e:mode-unrecognised` | 13 passed, 12 skipped |
+| `npm run test:e2e:second-brand` | 5 passed |
+
+T064 and T069 are ticked. T064's and T107's text now states what the other modes check (feedback item 1(b)).
+
+### Item 3
+
+Nothing committed. Every check re-run (see "Checks"); G6 pack refreshed.
 
 ## Convergence feedback 1, applied 2026-12-03
 
@@ -22,22 +77,22 @@ Decisions by the product owner (also tech lead and security lead under WVR-001),
 | 4 | T111: the "unknown" PROPOSAL is **accepted**: when the web mode and the backend's mode disagree the strip says "unknown" (fail-safe; it never names live wrongly) | Recorded here for the next plan change (data-model.md 1.4 and contracts/shell-ui.md should name the rule). No code change | `StatusStrip.test.tsx` 13 pass |
 | 5 | T112: keep `frame-ancestors` on the dev server too, for parity with preview | Kept. **Reason:** the dev and preview servers send the same header, so `shell-headers.spec.ts` runs against both: `npm run test:e2e` (dev) and, new in this run, `npm run test:perf:shell` (preview; `tests/performance/playwright.shell.config.ts` now also matches the header spec). The hosted value stays F-011's. Also in the H6 hand-off (`pipeline/proposed/F-010-handoff.md`) | Header spec passes on dev and preview |
 | 6 | T110: build as written | Failing component test first (the focused name kept its ellipsis), then a `:focus-visible` rule on `.user-menu-name` in `design-tokens.css` (keywords only, no new value). T075 checks no header overlap at 1280, 1000 and 375 px, focused and not | `UserMenu.test.tsx` 9 pass; `shell-responsive.spec.ts` pass |
-| 7 | T064 and T069 with other profiles: the coordinator runs the `SRIH_PROFILE` commands if the policy refuses them | Refused again in this run. Commands in "Runs for the coordinator" | not run |
+| 7 | T064 and T069 with other profiles: the coordinator runs the `SRIH_PROFILE` commands if the policy refuses them | Refused again in that run. Superseded by convergence feedback 2: npm scripts now run them | See feedback 2 |
 | 8 | `records-seed-version.test.ts` failed once with a DNS error: check P-offline | **No network call. Recorded as an environment flake.** The test reads seed files and builds mocks in memory; it never calls `listen` (the records mock opens a socket only in `listen`). No file on its path imports `node:dns`, `fetch`, `node:https` requests or `net.connect` (`tests/integration/nothing-leaves.test.ts` guards mock code for exactly these). The offline run (`records-offline.test.ts`, every records test with outbound connections refused) passes, and its blocker would report "Outbound network is blocked", not a DNS error | `records-offline.test.ts` passed in the full `npm test` |
 
-## Runs for the coordinator (T064, T069, T107 in the other modes)
+## Profile runs (T064, T069, T107 in the other modes)
 
-This environment refuses a command that sets `SRIH_PROFILE`. Run these from the repository root at the code gate. Each
-starts its own servers; run them one at a time:
+Run from the repository root, one at a time (each starts its own servers):
 
 ```
-SRIH_PROFILE=tests/fixtures/environment-profiles/web-mode-sandbox.json      npm run test:e2e -- shell-marker.spec.ts shell-closing-verification.spec.ts
-SRIH_PROFILE=tests/fixtures/environment-profiles/web-mode-missing.json      npm run test:e2e -- shell-marker.spec.ts shell-closing-verification.spec.ts
-SRIH_PROFILE=tests/fixtures/environment-profiles/web-mode-unrecognised.json npm run test:e2e -- shell-marker.spec.ts shell-closing-verification.spec.ts
-SRIH_PROFILE=tests/fixtures/environment-profiles/second-brand.json          npm run test:e2e -- shell-colour-signals.spec.ts
+npm run test:e2e:mode-sandbox
+npm run test:e2e:mode-missing
+npm run test:e2e:mode-unrecognised
+npm run test:e2e:second-brand
 ```
 
-Expected: every test passes; the marker shows in all three modes. When they pass, tick T064 and T069.
+Expected: every test passes or is skipped with the reason "Needs a signed-in session…"; the marker shows in all three
+modes. All four pass in this session (convergence feedback 2).
 
 ## Continuation run, 2026-12-03 (stop note, G01): history, no longer true
 
@@ -108,6 +163,11 @@ Read in this order. One paragraph per commit group. This text is also the pull r
     The only product change is one CSS rule (T110). Outside F-010: F-004's answer-key schema 1.1.0 and three F-004
     tests that follow the G02 decision (`identity-answer-key.test.ts`, `f004-contracts.test.ts`,
     `all-hub-users-sign-in.test.ts`).
+11. **Profile runs (convergence feedback 2).** `scripts/run-e2e-with-profile.ts` and the four `test:e2e:mode-*` and
+    `test:e2e:second-brand` scripts in `package.json`. Then `shell-marker.spec.ts` and
+    `shell-closing-verification.spec.ts`: the constant `signsInAgainstMocks` decides which pages each mode checks (read
+    the note at the top of `shell-marker.spec.ts` first). `HubUnavailable.test.tsx` adds the marker in the three other
+    modes. No product code changed.
 
 Tests for each task are named in "Task evidence".
 
@@ -160,16 +220,17 @@ All **Observed** in this session.
 | `npm run build` | Pass ("foundation: all placeholders build-accepted") |
 | `npm run type-check` | Pass |
 | `npm run lint` | Pass |
-| `npm test` | **404 files passed; 3,345 tests passed, 2 skipped, 0 failed** (includes `records-offline.test.ts`, the records suite with outbound connections refused) |
+| `npm test` | **404 files passed; 3,348 tests passed, 2 skipped, 0 failed** (includes `records-offline.test.ts`, the records suite with outbound connections refused) |
 | `python3 governance/scripts/check_graph_scopes.py` | Pass, 0 problems (T095) |
 | `python3 governance/scripts/check_residency.py` | Pass, 0 region problems; 12 "processing location not recorded" warnings, all in the integration catalogue, which F-010 does not change. No new scope, region or service (T095) |
-| `npm run test:e2e` | **197 passed**, reviewed seed, simulated mode |
+| `npm run test:e2e` | **197 passed, 1 skipped** (the fail-closed test, which runs only in the other modes), reviewed seed, simulated mode |
 | `npm run test:perf:shell` | **5 passed**: the budgets (figures above) and the framing-header spec on the preview server |
 | `npm run tokens:contrast` | `allPass: true`, 27 rows (T073) |
 | `check_traceability.py --feature 010 --stage implement` | **Pass**: no requirement without a task or a test, no task without a trace ID |
-| `SRIH_PROFILE` runs (T064, T069, T107 other modes) | **not run**: refused by the permission policy; for the coordinator (see above) |
+| `npm run test:e2e:mode-sandbox`, `:mode-missing`, `:mode-unrecognised` | **13 passed, 12 skipped** each (T064, T107 in the other modes) |
+| `npm run test:e2e:second-brand` | **5 passed** (T069) |
 
-The feedback named `uv run --with pyyaml --with jsonschema` for the three governance scripts. That form was refused by
+All checks above were re-run on 2026-12-03 after convergence feedback 2. The feedback named `uv run --with pyyaml --with jsonschema` for the three governance scripts. That form was refused by
 the permission policy; the same scripts ran with `python3` and passed. T099 is ticked: every command it lists passed.
 
 ## Task evidence
@@ -191,7 +252,7 @@ the permission policy; the same scripts ran with `python3` and passed. T099 is t
 | T084 | `shell-footer.spec.ts` (9); pass. |
 | T088 | `shell-teams.spec.ts` (15); pass. |
 | T094 | `shell-requests.spec.ts` (1); pass (P10 gap). |
-| T107 | `shell-closing-verification.spec.ts` (24); pass in simulated mode. Other modes are the coordinator's runs. |
+| T107 | `shell-closing-verification.spec.ts` (24); pass in simulated mode. Sandbox, missing, unrecognised: 4 pass each (sign-in page and sign-in message at 375 and 320 px), 12 skipped (hub-unavailable ×4, themes ×8; need sign-in); hub-unavailable marker in those modes: `HubUnavailable.test.tsx` (7). |
 | T108 | Decision recorded (accepted branch); no code change. |
 | T109 | F-004 schema 1.1.0; `identity-answer-key.test.ts` (10) and `f004-contracts.test.ts` (11) pass; the new `not_allowed` case failed first. |
 | T110 | `UserMenu.test.tsx` (9): the focus case failed first (`ellipsis`); pass after the CSS rule. |
@@ -201,9 +262,9 @@ the permission policy; the same scripts ran with `python3` and passed. T099 is t
 | T056 | `tests/e2e/sign-in.spec.ts` asserts the shell: name and role label "SRIH Engager", no UPN, group id or `@evo-sim.example` in hub content; pass. |
 | T063, T066, T067 | `tests/unit/shell/components/StatusStrip.test.tsx` (13); the new "disagree gives unknown" and "sandbox before sign-in" cases failed first; pass. |
 | T065 | `tests/unit/sign-in-components.test.tsx` (17) uses `environmentMode` and the fail-safe rule; pass. |
-| T064 | `tests/e2e/shell-marker.spec.ts`: 17 pass in simulated mode. Sandbox, missing and unrecognised **not run** (see "Tasks not done"). |
+| T064 | `tests/e2e/shell-marker.spec.ts`: 17 pass in simulated mode (the fail-closed test skipped). Sandbox, missing and unrecognised: 9 pass each (sign-in page and sign-in message at 1280 and 1000 px, 200% zoom, print ×2, strip controls, fail-closed). |
 | T068, T071 | `tests/e2e/shell-accessibility.spec.ts` (16) plus F-004's `accessibility.spec.ts` (6): failed first on axe `aria-required-children` (user menu) and on the first Tab stop (focus went to the `h1` under StrictMode); both fixed; 22 pass. Signs in as a seeded Engager since T042. |
-| T069, T072 | `tests/e2e/shell-colour-signals.spec.ts` (5) pass with the default profile; the `second-brand.json` run is **not run**. |
+| T069, T072 | `tests/e2e/shell-colour-signals.spec.ts` (5) pass with the default profile and with `second-brand.json` (`npm run test:e2e:second-brand`). |
 | T070 | `tests/unit/shell/components/page-change.test.tsx` (7); pass. |
 | T073 | Contrast report `allPass: true`, 27 rows. |
 | T074, T076 | `use-navigation-collapse.test.tsx` (5), `BottomBar.test.tsx` (4), `MorePanel.test.tsx` (7); failed first (no module); pass. |
@@ -236,7 +297,8 @@ Tests that could not be seen to fail before their code, each with its reason. No
 | T053, T075, T079, T084, T088 e2e specs | Written after H2, when the shell they check already existed (the H2 wait put them after their code); each passed when written. Their failing-first unit or component tests are the ones named in each task's phase (for example T074, T076 for T075; T078, T081 for T079; T083, T085 for T084; T086, T087 for T088) |
 | T054 perf test | The shell existed when it was written; it passed first time |
 | T056, T065 | Changes to F-004 tests made after the shell existed; they passed when changed |
-| T064, T069 | The marker and forced-colours code existed when the specs were written; they passed first time |
+| T064, T069 | The marker and forced-colours code existed when the specs were written; they passed first time. The mode-aware cases and the fail-closed test (convergence feedback 2) test existing behaviour and passed when written |
+| `HubUnavailable.test.tsx`, the three web-mode cases | Guard added in convergence feedback 2 on existing behaviour; passed when written |
 | T070 | The page-change behaviour existed; passed when written |
 | T089 framing case | The "another origin cannot frame" case passed once the header existed (the header case failed first) |
 | T006, T023, T025, T027, T028, T029 | Earlier run: contracts pre-existed, or not observed failing first |
@@ -293,7 +355,7 @@ Tests that could not be seen to fail before their code, each with its reason. No
 | NFR-UX-04 | `shell-colour-signals.spec.ts` | Pass (forced colours, greyscale) |
 | NFR-UX-05 | `shell-accessibility.spec.ts` keyboard walk, Escape; `CommandPalette.test.tsx` | Pass |
 | NFR-UX-06 | Unit tests; `shell-responsive.spec.ts` (1280, 1000, 375), `shell-closing-verification.spec.ts` (375, 320) | Pass |
-| NFR-UX-07 | `shell-colour-signals.spec.ts` (profile tokens), `apply-tokens.test.ts` | Pass with the default profile; second brand **not run** (coordinator) |
+| NFR-UX-07 | `shell-colour-signals.spec.ts` (profile tokens), `apply-tokens.test.ts` | Pass with the default profile and the second brand |
 | NFR-UX-09 | Review by a named reviewer | **Pending (H7)** |
 | NFR-UX-10 | `shell-messages.test.ts`, `PageMessage`/`EmptyState` tests, `sign-in-faults.spec.ts`, `shell-faults.spec.ts` | Pass |
 | NFR-PRV-06 | `use-privacy-notice.test.tsx`, `PrivacyNotice.test.tsx`, `Footer.test.tsx`, `shell-footer.spec.ts` | Pass |
@@ -301,7 +363,7 @@ Tests that could not be seen to fail before their code, each with its reason. No
 | NFR-PERF-02 | `test-results/shell-performance.json`, `bundle-size.test.ts` | Pass |
 | NFR-PERF-11 | `test-results/shell-performance.json` | Pass (local; laptop confirmation F-036) |
 | NFR-ARC-10 | `shell-source-scan.test.ts`, profile tests | Pass |
-| NFR-INT-02, NFR-INT-05 | `environment-mode.test.ts`, `StatusStrip.test.tsx`, `shell-marker.spec.ts`, `f010-fixture-profiles.test.ts`; `check_graph_scopes.py` | Pass in simulated mode; other web modes in e2e **not run** |
+| NFR-INT-02, NFR-INT-05 | `environment-mode.test.ts`, `StatusStrip.test.tsx`, `shell-marker.spec.ts`, `f010-fixture-profiles.test.ts`; `check_graph_scopes.py` | Pass in all four web modes (other modes: pages reachable without sign-in, plus fail-closed) |
 | NFR-INT-11 | — | Not run by an agent (a person; H6, H9) |
 | NFR-SEC-D07 | `shell-answer-key-isolation.test.ts`, `synthetic-only.test.ts` | Pass |
 | NFR-SEC-D08 | `UserMenu.test.tsx` (markup in a name shows as text), `shell-source-scan.test.ts` | Pass |
@@ -319,7 +381,7 @@ Tests that could not be seen to fail before their code, each with its reason. No
 | T-07 | `environment-profile.test.ts`, `shell-answer-key.test.ts` (generation stops on disagreement) | Pass |
 | T-08 | `environment-profile-tokens.test.ts` (schema), `apply-tokens.test.ts` | Pass |
 | T-09 | `web-settings.test.ts`, `web-bundle-secrets.test.ts`, `shell-answer-key-isolation.test.ts` | Pass |
-| T-10 | `environment-mode.test.ts`, `StatusStrip.test.tsx`, `sign-in-components.test.tsx`, `shell-marker.spec.ts` | Pass (e2e in simulated mode only) |
+| T-10 | `environment-mode.test.ts`, `StatusStrip.test.tsx`, `sign-in-components.test.tsx`, `shell-marker.spec.ts`, `HubUnavailable.test.tsx` | Pass (e2e in all four web modes) |
 | T-11 | `teams-host.test.ts` (unknown values and `page=https://x`, `page=../admin` ignored) | Pass |
 | T-12 | `shell-teams.spec.ts` (T088: `page=admin` as an Engager is refused), `teams-host.test.ts`, `route-decision.test.ts` | Pass |
 | T-13 | `use-navigation-collapse.test.tsx`, `use-privacy-notice.test.tsx`, `shell-source-scan.test.ts`, `sign-out.spec.ts` | Pass |
@@ -342,10 +404,7 @@ Security scans: `check_graph_scopes.py` 0 problems; `check_residency.py` 0 regio
 
 ## Tasks not done, and why
 
-| Task | Why |
-|---|---|
-| T064 | Simulated-mode runs pass; the sandbox, missing and unrecognised runs need `SRIH_PROFILE=…`, a command refused in this environment. **Not run**; the coordinator runs them (decision, item 7) |
-| T069 | Default-profile runs pass; the `second-brand.json` run is **not run** for the same reason |
+None. T064 and T069 were the last two; both pass in every profile since convergence feedback 2.
 
 ## Spec ordering note (DG-13)
 
@@ -381,7 +440,8 @@ supersedes plan.md "Rollback"**, which still says pack 2.2.0 / GEN-003.
 | H9 | Sandbox, real Teams client and Edge runs | A person with UST tenant access; F-018 | G6, F-018 |
 | G02 | F-004 identity answer-key schema vs board reader outcome | Product owner / tech lead | **Decided**, schema 1.1.0; re-approve F-004 G3 for the file at the code gate |
 | FR-012 | Backend down at opening: F-004's message as built vs the plan's hub-unavailable message | Product owner | **Decided**: F-004's message accepted |
-| Modes | Run T064 (sandbox, missing, unrecognised), T107 in those modes and T069 (second brand) with `SRIH_PROFILE` | Coordinator, at the code gate | T064, T069 ticks |
+| Modes | Run T064 (sandbox, missing, unrecognised), T107 in those modes and T069 (second brand) | — | **Done**: npm scripts, all pass (convergence feedback 2) |
+| R2 | Reviewer note: the hub-unavailable page's marker in the other modes is a component test, not end to end (it needs sign-in) | Product owner | None (confirm or redirect) |
 | R1 | Reviewer notes in "Deviations": `/stakeholders/ABC` in T046; the confirming call after a 401 never reaching the backend | Product owner | None (confirm or redirect) |
 
 ## Verification fix attempt (2026-12-03): history, resolved

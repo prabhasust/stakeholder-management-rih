@@ -24,6 +24,15 @@ describe("HubUnavailable", () => {
     expect(screen.getByTestId("simulated-data-marker").textContent).toContain("SIMULATED DATA");
   });
 
+  // T064/T107, convergence feedback 2: in these web modes the e2e run cannot sign in against the mocks (it fails
+  // closed), so it cannot reach this page. The marker here must still show in each of them.
+  for (const webMode of ["sandbox", null, "Live"]) {
+    it(`shows the SIMULATED DATA marker when the web mode is ${JSON.stringify(webMode)}`, () => {
+      render(<HubUnavailable webMode={webMode} backendMode={undefined} onTryAgain={() => {}} />);
+      expect(screen.getByTestId("simulated-data-marker").textContent).toContain("SIMULATED DATA");
+    });
+  }
+
   it("shows no name, role, navigation, header or footer", () => {
     render(<HubUnavailable webMode="simulated" backendMode={undefined} onTryAgain={() => {}} />);
     for (const testId of ["shell-navigation", "user-menu-button", "user-menu-role", "shell-header", "shell-footer", "hub-content"]) {

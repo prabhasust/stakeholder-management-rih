@@ -3,8 +3,13 @@
 // at 375 and 320 pixels; axe (wcag2a, wcag2aa, wcag21a, wcag21aa) with no violation on the hub-unavailable page, on every
 // page kind at 375 and 320 pixels, and in the dark and contrast themes at 1280, 1000, 375 and 320 pixels.
 // A verification written after the code (P10 gap, implementation-notes.md); the failing-first tests are T063, T064 and
-// T068. Like shell-marker.spec.ts, the web mode comes from SRIH_PROFILE; run it once per mode (commands in
-// implementation-notes.md).
+// T068. Like shell-marker.spec.ts, the web mode comes from SRIH_PROFILE; run it once per mode with `npm run test:e2e`
+// and `npm run test:e2e:mode-sandbox`, `:mode-missing` and `:mode-unrecognised`.
+//
+// In a web mode other than "simulated" the sign-in fails closed against the mocks (see shell-marker.spec.ts), so in
+// those modes this spec checks only the pages reachable without signing in: the sign-in page and the sign-in message at
+// 375 and 320 pixels. The hub-unavailable page and the themes need a signed-in session; they run in simulated mode, and
+// the hub-unavailable marker in the other modes is checked by HubUnavailable.test.tsx.
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
@@ -14,10 +19,16 @@ import { expectSignedInAs, openSignedIn, signInAs, signInToShell } from "./suppo
 const engager = singleRoleUser("engager");
 const profilePath = process.env.SRIH_PROFILE ?? "tests/fixtures/environment-profiles/simulated.json";
 const webMode: unknown = JSON.parse(readFileSync(profilePath, "utf8")).mode;
+/** Only a simulated web app can sign in against the mocks; any other mode fails closed. */
+const signsInAgainstMocks = webMode === "simulated";
+const NEEDS_SIGN_IN = "Needs a signed-in session, which only simulated mode has against the mocks.";
+const SIGN_IN_WENT_WRONG = "Something went wrong while signing in. Please try again.";
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 type PageKind = "sign-in" | "sign-in message" | "home" | "not-ready-yet" | "refused" | "not-found";
-const PAGE_KINDS: PageKind[] = ["sign-in", "sign-in message", "home", "not-ready-yet", "refused", "not-found"];
+const PAGE_KINDS: PageKind[] = signsInAgainstMocks
+  ? ["sign-in", "sign-in message", "home", "not-ready-yet", "refused", "not-found"]
+  : ["sign-in", "sign-in message"];
 const SHELL_PATHS: Record<"home" | "not-ready-yet" | "refused" | "not-found", string> = {
   home: "/",
   "not-ready-yet": "/stakeholders",
@@ -28,6 +39,11 @@ const SHELL_PATHS: Record<"home" | "not-ready-yet" | "refused" | "not-found", st
 async function openPageKind(page: Page, kind: PageKind): Promise<void> {
   await page.goto("/");
   if (kind === "sign-in") return;
+  if (kind === "sign-in message" && !signsInAgainstMocks) {
+    await signInAs(page, engager.userPrincipalName);
+    await expect(page.getByRole("alert")).toHaveText(SIGN_IN_WENT_WRONG);
+    return;
+  }
   if (kind === "sign-in message") {
     await signInAs(page, noHubGroupUser().userPrincipalName);
     await expect(page.getByText("Your account does not have access to the hub.", { exact: false })).toBeVisible();
@@ -71,6 +87,7 @@ async function expectNoViolations(page: Page): Promise<void> {
 for (const width of [1280, 1000, 375, 320]) {
   test.describe(`the hub-unavailable page at ${width} pixels, web mode ${JSON.stringify(webMode)}`, () => {
     test.use({ viewport: { width, height: 800 } });
+    test.skip(!signsInAgainstMocks, NEEDS_SIGN_IN);
 
     test("shows the marker, readable and uncovered, and axe reports no violation", async ({ page }) => {
       await openHubUnavailable(page);
@@ -98,6 +115,7 @@ for (const theme of ["dark", "contrast"] as const) {
   for (const width of [1280, 1000, 375, 320]) {
     test.describe(`the ${theme} theme at ${width} pixels`, () => {
       test.use({ viewport: { width, height: 800 } });
+      test.skip(!signsInAgainstMocks, NEEDS_SIGN_IN);
 
       test("every shell page kind has no axe violation", async ({ page }) => {
         await page.goto(`/?host=teams&theme=${theme}`);

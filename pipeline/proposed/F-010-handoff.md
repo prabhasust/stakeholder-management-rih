@@ -11,7 +11,7 @@ beside it). A person does this; the build agent may not write under `.github/` (
 |---|---|---|
 | `tokens-contrast` | `npm run tokens:contrast` | Every text and background pair in every token set meets WCAG AA; the report is kept (FR-017, NFR-UX-01) |
 | `shell-answer-key-determinism` | `npx vitest run tests/unit/synthetic/shell-answer-key.test.ts -t "byte for byte"` | The shell answer key is the same on two builds (FR-025, FR-027) |
-| `shell-e2e` | `npm run test:e2e -- shell-*.spec.ts`, then `shell-marker.spec.ts` and `shell-closing-verification.spec.ts` once per mode with `SRIH_PROFILE` (sandbox, missing, unrecognised), and `shell-colour-signals.spec.ts` with `second-brand.json` | Marker fail safe in every mode (FR-010, FR-021); accessibility (FR-020); headers and framing rule (FR-028); a second brand needs no code change (FR-019) |
+| `shell-e2e` | `npm run test:e2e -- shell-`, then `npm run test:e2e:mode-sandbox`, `test:e2e:mode-missing`, `test:e2e:mode-unrecognised` and `test:e2e:second-brand` (each sets `SRIH_PROFILE` itself) | Marker fail safe in every mode (FR-010, FR-021); accessibility (FR-020); headers and framing rule (FR-028); a second brand needs no code change (FR-019) |
 | `shell-performance` | `npm run test:perf:shell` | p95 load ≤ 3000 ms, LCP ≤ 2500 ms, input ≤ 200 ms on the production build (FR-024); also runs the framing-header spec on the preview server |
 
 ## Before you install
@@ -19,10 +19,10 @@ beside it). A person does this; the build agent may not write under `.github/` (
 - The end-to-end jobs sign in seeded accounts from the reviewed seed (H2 done, GEN-005 approved), picked by role with
   `tests/helpers/shell-users.ts`. All `shell-*.spec.ts` files are written, `shell-requests.spec.ts` (T094) and
   `shell-closing-verification.spec.ts` (T107) included.
-- The `SRIH_PROFILE` runs for the sandbox, missing and unrecognised modes and the second brand have **not** been run
-  by the build agent (its environment refuses a command that sets a variable). The coordinator runs them at the code
-  gate (commands in `specs/010-web-app-shell/implementation-notes.md`, "Runs for the coordinator"). Run them before
-  making the job required.
+- The profile runs for the sandbox, missing and unrecognised modes and the second brand pass (convergence feedback 2,
+  Observed by the build agent with the four npm scripts). In the three non-simulated modes the sign-in fails closed
+  against the mocks, so those runs check the pages reachable without signing in and skip the signed-in cases with a
+  reason; see `specs/010-web-app-shell/implementation-notes.md`, "Convergence feedback 2".
 - No new package: the jobs use Playwright and Vitest already in `package.json`.
 - To make the jobs required checks, add their names to the branch rule. The product owner applies the rule.
 

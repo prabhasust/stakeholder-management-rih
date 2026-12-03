@@ -12,7 +12,7 @@ Mode: **simulated** (mocks, no tenant). Sandbox runs are a person's (H6, H9). So
 | 3. Start the web app | `npm run dev:web`, then open `https://127.0.0.1:5173/` | The sign-in page with the status strip and "SIMULATED DATA" |
 | 4. Contrast report | `npm run tokens:contrast` | `test-results/contrast-report.json` with `allPass: true`. For another brand: `tsx packages/design-tokens/write-contrast-report.ts --profile <profile file>` |
 | 5. Performance | `npm run test:perf:shell` | Builds to the system temporary folder, serves with `vite preview`, writes `test-results/shell-performance.json`; the test passes when p95 load ≤ 3000 ms, LCP ≤ 2500 ms and input ≤ 200 ms |
-| 6. End-to-end | `npm run test:e2e` | All specs pass in simulated mode. Another web mode: set `SRIH_PROFILE` to a file in `tests/fixtures/environment-profiles/` |
+| 6. End-to-end | `npm run test:e2e` | All specs pass in simulated mode. Other web modes and the second brand: `npm run test:e2e:mode-sandbox`, `test:e2e:mode-missing`, `test:e2e:mode-unrecognised`, `test:e2e:second-brand` (each sets `SRIH_PROFILE`; against the mocks a non-simulated mode cannot sign in, by design) |
 
 To show the shell as a Teams tab locally, open `https://127.0.0.1:5173/?host=teams&theme=dark&page=stakeholders`.
 `theme` takes `default`, `dark` or `contrast`; `page` takes a navigation item key; any other value is ignored.

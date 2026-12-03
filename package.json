@@ -25,6 +25,10 @@
     "probe": "tsx mocks/ring-fence-probe/probe.ts",
     "dev:web": "vite --config apps/web/vite.config.ts",
     "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
+    "test:e2e:mode-sandbox": "tsx scripts/run-e2e-with-profile.ts tests/fixtures/environment-profiles/web-mode-sandbox.json shell-marker.spec.ts shell-closing-verification.spec.ts",
+    "test:e2e:mode-missing": "tsx scripts/run-e2e-with-profile.ts tests/fixtures/environment-profiles/web-mode-missing.json shell-marker.spec.ts shell-closing-verification.spec.ts",
+    "test:e2e:mode-unrecognised": "tsx scripts/run-e2e-with-profile.ts tests/fixtures/environment-profiles/web-mode-unrecognised.json shell-marker.spec.ts shell-closing-verification.spec.ts",
+    "test:e2e:second-brand": "tsx scripts/run-e2e-with-profile.ts tests/fixtures/environment-profiles/second-brand.json shell-colour-signals.spec.ts",
     "tokens:contrast": "tsx packages/design-tokens/write-contrast-report.ts",
     "test:perf:shell": "playwright test --config tests/performance/playwright.shell.config.ts",
     "generate:api-types": "openapi-typescript specs/010-web-app-shell/contracts/bff-me.openapi.yaml -o apps/web/src/shared/api/bff-types.ts"
