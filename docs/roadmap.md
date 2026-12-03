@@ -160,6 +160,7 @@ Differentiators, ranked by value for cost (each with its carrier):
 - [ ] X6 Role-conflict prompt in the role lens (proposed): F-015. BI-01.
 - [ ] X9 "What this cannot prove" card per connector (proposed): F-047. BI-21, BI-08.
 - [ ] Access change receipt for movers (proposed, from F-009 spec feedback 1): F-032. BI-17.
+- [ ] Revocation proof for leavers (proposed, from F-009 plan feedback 1): for each leaver, the time from the directory change to the hub's first refusal, shown as a measured "access removed within the hour" figure on the access dashboard and exportable for audit. F-027 (reads F-009's permission.change and refusal events). BI-17.
 
 ## Sequencing notes
 **Source (current task):** W1 establishes the running skeleton and shared identity, access, storage, connector and mock foundations before the remaining W1 capabilities. W2 follows with the MVP/Pilot functions, with F-013 as its prerequisite foundation for the record screens. W3 follows the MVP/Pilot wave to deliver the remaining connectors; its goal requires simulated-mode proof and excludes live mode. F-003 also adds one conditional W3 foundation for redesign when a generic wider backend receives an approved real product.
