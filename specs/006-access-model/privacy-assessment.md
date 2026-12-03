@@ -11,7 +11,7 @@
 | The acting user on an entry (`actingUser`, the token's object id), including a refused user who holds no role (plan feedback 1, item 2) | Hub users, and people who hold no role | `security` | New | `srih_accesslogentry`, written by the backend service identity | As the entry |
 | Access report export (paged, reviewer only; ids and counts, no field value) | Hub users | `security` | New flow | Leaves the hub as a file the reviewer keeps; where it is kept and for how long is for the compliance owner | Compliance owner (A-07) |
 | Held move of a Document (`srih_incompletemove`: document id, old and new scope and level, request id) | None (no personal information) | `general` | New | Dataverse | Until F-007 completes it |
-| Security events (same facts, no field value; including `access.repair`) | Hub users | `security` | New flow | F-008's port; destination decided by F-008 inside the client environment | F-008 |
+| Security events (same facts, no field value; including `admin.action` for a repair) | Hub users | `security` | New flow | F-008's port; destination decided by F-008 inside the client environment | F-008 |
 | Opinion fields (notes, sentiment, stakeholder views, relationship comment, assessment ratings and comment) | Stakeholders | `opinion` | Existing (F-005); F-006 decides who sees them | Dataverse | F-005 |
 | Seeded hub users and answer key | Invented people only | test-only | New in the pack | Repository | With the code |
 

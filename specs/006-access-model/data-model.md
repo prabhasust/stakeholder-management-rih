@@ -18,7 +18,7 @@ F-006 adds no business-record field. It adds two tables (`srih_accesslogentry`, 
 | Refusal reason (internal only, never logged or returned) | `no_role`, `action_not_allowed`, `own_draft`, `out_of_scope`, `below_clearance`, `not_found`, `hidden_field`, `settings_unusable`, `log_not_writable`, `scope_change_refused`, `self_grant_refused` | Story 1 scenario 16; NFR-002 |
 | Log outcome (`LogOutcome`) | `allowed`, `refused`, `failed`, `gap` | FR-017; research R-05 |
 | Log action (`LogAction`) | `read`, `export`, `create`, `edit`, `archive`, `approve`, `scope-change`, `settings-change`, `log-read`, `job-action`, `repair` | FR-015, FR-016, FR-030; FR-025; `repair` (AM-16) is **Decision**, plan feedback 1, item 3 |
-| Security event type | `record.read`, `record.export`, `access.denied`, `permission.change`, `access.repair` | FR-034; SIM 5.2; `access.repair` is the single event F-008's single-event rule alerts on (AM-16) |
+| Security event type | `record.read`, `record.export`, `access.denied`, `permission.change` (the four of SC-016), and `admin.action` for a repair only, with `action=repair_restore` or `action=repair_map_group` in `detail` (**Decision**, convergence feedback 1 rule 2, 2026-12-03) | FR-034, FR-035; SIM 5.2 lists all five, so no type is added. **Decision** (tasks feedback 1 item 2): no `access.repair` event type; the log entry for a repair keeps log action `repair` (AM-16) |
 | Door identifier (`DoorId`) | F-043's seven values (**Observed**, `data/synthetic/simulation-cast.ts:13-15`) plus `background-service` (**Proposal**, DEC-F006-09) | FR-035 |
 
 Receipt for each internal reason (research R-13): `no_role` and `settings_unusable` → `role`; `action_not_allowed`, `own_draft`, `scope_change_refused`, `self_grant_refused` → `action`; `out_of_scope`, `below_clearance`, `not_found` → `scope` (one value, so existence is never shown; FS §2.2 "Scope" covers scope and clearance); `hidden_field` → `field`; `log_not_writable` → no receipt (the outcome is `failed`, not a decision). `sensitivity` is the receipt of an allowed read logged **because** of its level (a `restricted` record) and of a refused scope change whose level the lead is not cleared for. `scope` is also the receipt of an allowed read logged because its scope is ring-fenced.
@@ -125,7 +125,7 @@ A record with no scope or no level is visible to nobody (fail closed, as F-005).
 | AM-13 | **Logging never depends on the caller's rights.** The backend service identity writes every access log entry, refusals included (a user with no role, or no hub group, too), as an append-only create. It has no update and no delete right. The acting user is held in `actingUser` (§8), set by the BFF from the verified token only | FR-015, FR-017; CHK001 |
 | AM-14 | A log write that fails: a reply that holds a `sensitive` or `restricted` record, an export, a change or a scope change fails closed (`503 log_unavailable`). A general read (logged only because of a ring-fenced scope or an opinion field, no `sensitive` or `restricted` record) is answered and its entry is held in the bounded queue (at most 50 metadata-only entries) and retried; **a full queue fails closed** (503). Entries are written before the reply except as this rule says | FR-017; DEC-F006-08 |
 | AM-15 | A refused read records `recordTable` and `recordIds` only if they match the table-name pattern (`^[a-z][a-z0-9_]{0,63}$`) and the uuid pattern; a value that does not match is recorded as the fixed token `invalid:<length>` (the number of characters sent), and the receipt is `scope`, the same as for an out-of-scope, above-clearance or missing record | FR-017, FR-038; R-13 |
-| AM-16 | **Repair mode** (settings unreadable or incomplete, caller's token carries `identity.repairAdministratorGroupId`): only two changes are allowed. (1) **Restore** the last saved valid version of the settings (taken from the `srih_setting` change history, F-005 FR-028; the version must validate against `access-settings.schema.json`). (2) **Map** the repair administrator group to `hub_administrator` in `identity.hubGroupRoles` (a row that holds that mapping and nothing else). Every other change in repair mode is refused (`self_grant_refused` when it grants, `action_not_allowed` otherwise). Every repair writes an `access.repair` log entry and raises a security event (`access.repair`), which F-008's single-event rule alerts on | FR-028, FR-031; plan feedback 1, item 3 |
+| AM-16 | **Repair mode** (settings unreadable or incomplete, caller's token carries `identity.repairAdministratorGroupId`): only two changes are allowed. (1) **Restore** the last saved valid version of the settings (taken from the `srih_setting` change history, F-005 FR-028; the version must validate against `access-settings.schema.json`). (2) **Map** the repair administrator group to `hub_administrator` in `identity.hubGroupRoles` (a row that holds that mapping and nothing else). Every other change in repair mode is refused (`self_grant_refused` when it grants, `action_not_allowed` otherwise). Every repair writes an `access.repair` log entry (log action `repair`, `detail` `action=repair_restore` or `action=repair_map_group`) and sends the SIM 5.2 security event `admin.action` with the same `action=` value in `detail` (tasks feedback 1 item 2; no new event type; key and values from F-008's grammar, **Decision**, convergence feedback 1 rule 2, 2026-12-03) | FR-028, FR-031; plan feedback 1, item 3 |
 
 ## 8. Access log entry (`srih_accesslogentry`, table 26; class `security`)
 
@@ -135,7 +135,7 @@ A record with no scope or no level is visible to nobody (fail closed, as F-005).
 
 | Canonical field | Dataverse column | Type | Set by | Notes |
 |---|---|---|---|---|
-| `id` | `srih_accesslogentryid` | uuid | connector | As every table (F-005) |
+| `id` | `srih_accesslogentryid` | uuid | BFF (written by the connector) | The entry's `logEntryId`: generated by the BFF (`newId()`) when `AccessLog.write` builds the entry and written by the connector as `srih_accesslogentryid`, so each security event, keyed by it (§9), traces to its exact entry (**Decision**, tasks feedback 4 item 4, 2026-12-03). The one exception is the `scope-change` entry, which the bound action writes inside its transaction and whose id it returns as `LogEntryId` (§9) |
 | `time` | `createdon` | date-time | **store** | Trusted time (NFR-SEC-L04); a sent value is refused (RS-08) |
 | `writer` | `createdby` | uuid (service identity) | **store** | The identity that wrote the row (the BFF's service identity); a sent value is refused |
 | `actingUser` | `srih_actinguser` | uuid, or the fixed token `unknown` | BFF | The signed-in user the entry is about: the verified token's object id. For a token that failed verification no entry names a user (`unknown`). Never from the request body or query |
@@ -152,7 +152,7 @@ A record with no scope or no level is visible to nobody (fail closed, as F-005).
 | `oldValueHash`, `newValueHash` | `srih_oldvaluehash`, `srih_newvaluehash` | string (SHA-256 hex) | BFF | **Proposal**: settings are `general`, but a hash keeps the entry small; the old and new values themselves are in the `srih_setting` change history (F-005 FR-028), which the reviewer reads alongside |
 | `oldScope`, `newScope`, `oldSensitivity`, `newSensitivity`, `childrenReset`, `linksReset`, `documentsHeld` | `srih_oldscope`, ... `srih_linksreset`, `srih_documentsheld` | as named | BFF (written by the bound action inside its transaction) | For `scope-change` (Story 3 scenario 8); `documentsHeld` is the number of held moves created for the record's documents (§13) |
 | `queryRecord`, `queryFrom`, `queryTo`, `entriesReturned` | `srih_queryrecord`, `srih_queryfrom`, `srih_queryto`, `srih_entriesreturned` | as named | BFF | For `log-read` (FR-030) |
-| `detail` | `srih_detail` | string ≤ 500, grammar `key=value` pairs joined by `;` | BFF | Keys allowed: `adminRole`, `door`, `requestId`, `lateWrite`, `mode`, `count`, `repair` (no other key; contract enforces the pattern) |
+| `detail` | `srih_detail` | string ≤ 500, grammar `key=value` pairs joined by `;` | BFF | Keys allowed: `adminRole`, `door`, `requestId`, `lateWrite`, `mode`, `action` (`repair_restore` or `repair_map_group`, AM-16) (no other key; contract enforces the pattern). Values match `^[A-Za-z0-9_.:-]{1,64}$`, F-008's value pattern, so a key that §9 carries into the event passes F-008's builder unchanged (**Decision**, convergence feedback 1 rule 2, 2026-12-03; was `count` and `repair`) |
 | `page` | `srih_page` | integer ≥ 1 | BFF | For `export` of the access report: which page of a paged export this entry records (§ export, contract `exportAccessReport`) |
 
 **Rights on the table** (RS-15, and the real store's security role): **the backend service identity `create`**; `compliance_reviewer` `read`; nobody `update` or `delete`, the service identity included. A signed-in user, whatever role they hold, writes nothing to this table directly (so a user cannot add a misleading entry through the Web API; this narrows threat S-17).
@@ -162,24 +162,52 @@ A record with no scope or no level is visible to nobody (fail closed, as F-005).
 
 **Example** (a request from the `no_hub_group` account, which holds no role): `action=read, outcome=refused, receipt=role, actingUser=<its object id>, recordCount=0`, written by the service identity (test T-LOG-10).
 
-## 9. Security event (SIM 5.2 format, sent through `SecurityEventSender`)
+## 9. Security event (SIM 5.2 format, built and checked by F-008's merged builder)
 
-| Event field | From the log entry |
-|---|---|
-| `time` | `time` |
-| `source` | `srih-hub` |
-| `type` | `record.read` (logged read), `record.export` (every page of an access report export is one event), `access.denied` (refused, including a user with no role), `permission.change` (settings change or scope change), `access.repair` (every repair, AM-16) |
-| `user` | the user's sign-in name from the token (`preferred_username`), never a contact detail of a record |
-| `scope`, `sensitivity` | of the record (single record) or empty (several) |
-| `record` | `{ table, id }` of the first record or setting key |
-| `result` | `allowed` or `refused` |
-| `detail` | the entry's `detail` (`adminRole=...`, `door=...;requestId=...`) plus `count=<recordCount>` |
+**Decision** (convergence feedback 1, 2026-12-03; the G10 restart decision for OI-F006-IMPL-01, option 1). F-006 adopts F-008's merged security-event format **unchanged**: `packages/security-domain/src/events/security-event.ts` (`buildSecurityEvent`) and `outbox.ts` (`enqueueSecurityEvent`). F-008's checks are deliberate privacy controls and are not widened. Every event F-006 sends goes through `enqueueSecurityEvent`, so F-008's builder checks it before it reaches the outbox.
+
+| Event field | Value | F-008 check it must pass |
+|---|---|---|
+| `time` | the entry's `time` (ISO 8601 with offset) | ISO 8601 with offset |
+| `source` | `srih-hub` | fixed |
+| `type` | `record.read` (logged read), `record.export` (every page of an access report export is one event), `access.denied` (refused, including a user with no role and a refused setting or scope change), `permission.change` (applied settings change or scope change), `admin.action` (every repair, AM-16) | one of the ten SIM 5.2 types |
+| `user` | the **directory object id** of the acting user (the verified token's `oid`, the entry's `actingUser`), or `unknown` for a token that failed verification. **Never** `preferred_username` or any sign-in name (rule 3) | `^[A-Za-z0-9-]{1,64}$` (no `@`) |
+| `scope` | the ring-fence scope of this event's records (one event per scope, below); `hub-wide` when the BFF does not know the target's scope (below) | `^[A-Za-z0-9:._-]{1,64}$`; never empty |
+| `sensitivity` | the **most restrictive** sensitivity among this event's records (fail closed, constitution 1.2.0 P7); `restricted` when the BFF does not know the target's level | `general`, `sensitive` or `restricted`; never empty |
+| `record` | a real table and record id only (rule 5): the first record of this event's scope; for a settings change `srih_setting` and the **setting row's id**, never the setting key text; for an event about no record the BFF read, see below | table `^[a-z_]{1,64}$`, id `^[A-Za-z0-9-]{1,64}$` |
+| `result` | `allowed`, `denied` or `failed` only. A refusal is `denied`; a log-write failure (outcome `failed`) is `failed` (rule 1) | one of three |
+| `detail` | `key=value` pairs joined by `;`, keys only from F-008's list (below) | F-008's key list; value `^[A-Za-z0-9_.:-]{1,64}$`; ≤ 512 characters; `door` and `requestId` together |
+
+**Detail keys F-006 uses** (all on F-008's list `step, rows, adminRole, permissionTest, origin, auditId, flowId, action, refusal, door, requestId`; rule 2):
+
+| Key | When | Value |
+|---|---|---|
+| `door`, `requestId` | every event (always together) | the `DoorId` (e.g. `backend-for-frontend`) and the request id; a request id that does not match the value pattern is sent as `invalid` |
+| `rows` | every event | the request's total `recordCount` (was `count=`; every linked part carries the total, §8) |
+| `adminRole` | an entry that has one | `hub_administrator` or `support_admin` |
+| `refusal` | every `access.denied` | the entry's receipt (`role`, `action`, `scope`, `sensitivity`, `field`), or `invalid_target` when the refused table or id did not match its pattern (AM-15). The internal refusal reason of §1 is never sent, so an event never shows whether a refused record exists |
+| `action` | a repair (`admin.action`) | `repair_restore` or `repair_map_group`; F-008's SYS-011 alert rule `access_repair` (T115, T116) matches these two values |
+
+`lateWrite` and `mode` stay in the log entry only: they are not on F-008's list and are never sent.
+
+**One event per scope** (rule 4). A request whose records lie in several scopes sends one event per scope (order `network`, `retail-facing`, `network-and-retail-facing`, `hub-wide`), each with the most restrictive sensitivity among that scope's records and `record` the first record of that scope. A request over 100 ids is written as linked entries (§8); each part sends its own events. No event has an empty scope or sensitivity.
+
+**An event about no record the BFF read** (rule 5). A refusal is decided before, or instead of, a read the user may make, so the BFF does not know the refused record's scope or level. Such an event uses `scope` `hub-wide` and `sensitivity` `restricted` (fail closed). Its `record` is:
+- the refused table and id as sent, when both match F-008's patterns;
+- otherwise (a malformed table or id, written as AM-15's `invalid:<length>`, or no record at all, as on `GET /me/access`) the **access log entry itself**, `{ table: "srih_accesslogentry", id: <logEntryId> }`; a malformed target also puts `refusal=invalid_target` in `detail`. The refused value is never sent.
+
+**Reviewer note** (rule 5): the feedback says such an event "sends no record field". F-008's builder refuses an event without `record` (all nine fields are required, `security-event.ts`), and rule 6 requires every event to pass that builder unchanged. So the event names the access log entry: a real table and id that leads the security team to the full entry and sends nothing of the refused value. The reviewer confirms or changes this.
+
+**A send that F-008's builder refuses is a defect** (rule 6), never only a logged diagnostic. A failing test proves that every event F-006 can build passes `buildSecurityEvent` unchanged and that the outbox receives it (T013, built in T022). The payload-free `event_send_failed` diagnostic remains only for an outbox that cannot be reached, never for a refused event.
+
+**Outbox key** (**Decision**, tasks feedback 2 item 1, 2026-12-03; the scope suffix added for rule 4 of convergence feedback 1). The event enters F-008's outbox through `enqueueSecurityEvent` with the key `access:<logEntryId>:<partNumber>:<scope>`. `logEntryId` is generated by the BFF (`newId()`) for each access-log entry when `AccessLog.write` builds it, and is kept with an entry held in the bounded queue, so a late write keeps its key. **The key never contains a value the caller sends**: the `requestId` (from `x-request-id`) is in `detail` for correlation only. So two requests that send the same `x-request-id` give two events, and a retried send of the same event is a duplicate. **Scope change** (**Decision**, tasks feedback 4 item 2, 2026-12-03): its entry is written by the bound action inside the store step, so the BFF generates no id for it; its `permission.change` event uses the `LogEntryId` the bound action returns, key `access:<LogEntryId>:1:<scope>`. Two scope changes that send the same `x-request-id` give two events (test T068, build T077). This follows F-008's own keys (`bff-refusal:${newId()}`, `audit:${record.id}`; **Observed** `services/bff/src/api/elevation-routes.ts:127`, `packages/security-domain/src/events/audit-forwarding.ts:72`). Threat S-36; tests T013 (unit), T022 (build).
 
 ## 10. Records mock additions (copy of the rules; early warning)
 
 | Rule | Statement |
 |---|---|
 | RS-09 (changed) | Clearance per team scope from the persona's groups and the seeded settings, as §6. The clearance test applies to every scope, **hub-wide included** (the mock's `canUserSee` already does; its copy keeps that and uses `hubWideClearance`) |
+| Owning team (changed; FR-009) | The mock exposes each record's owner as `_ownerid_value` (**Observed**: today a fixed placeholder id per (scope, sensitivity), `mocks/record-store/record-rules.ts:238`). For a record in `network` or `retail-facing` the owner becomes the owning-team group that `identity.hubGroupClearances` names for its (scope, level). **Decision** (tasks feedback 1 item 3). Records in `hub-wide` or `network-and-retail-facing` have no owning-team row in the settings (§5 holds team scopes only); they keep the mock's existing owner and are listed as not covered by this check. This feature has no owner rule for them; it is an open item for the next replanning (tasks feedback 2 item 6) |
 | RS-10 (changed) | Hidden fields from `access.hiddenFields` and `access.columnProfileRoles` (seeded settings), not a per-persona flag |
 | RS-14 (new) | The bound action `srih_ChangeScopeAndSensitivity` changes a record with no parent, its children and its links in one step, re-setting each link by RS-03, and writes the `scope-change` access log entry in the same step (a failed entry write undoes the whole change), **and creates one held `IncompleteMove` (§13) for each Document the record links to**; refused for any persona not holding `se_lead` with the scopes and clearances of AM-07; RS-13 still refuses a plain `PATCH`. The entry is written by the action itself, under the action's own privilege, not the caller's rights |
 | RS-15 (new) | `srih_accesslogentry`: **create by the mock's backend service persona only** (a user persona, whatever its role, gets `403`); read by `compliance_reviewer` only; update and delete refused (`403`) for every persona, the service persona included; `createdon` and `createdby` set by the mock |
@@ -190,7 +218,11 @@ The mock description's "left out" list loses "Real security-role privileges per 
 
 ## 11. Seeded hub users and the answer key (test data; generator-built, never hand-written)
 
-**Seeded hub user** (`data/synthetic/generated/seeded-hub-users.json`, `contracts/access-answer-key.schema.json#/$defs/SeededHubUser`): `hubUserId` (= the `sys-001` account id), `personaKey`, `groupIds`, `roles`, `scopes`, `clearance` (per scope), `holdsColumnProfile`, `outsideSim62` (boolean), `simulated: true`. Count: every `hub_user_active` account (43, **Observed**) plus the `no_hub_group` account and the board report readers (group with no role).
+**Seeded hub user** (`data/synthetic/generated/seeded-hub-users.json`, `contracts/access-answer-key.schema.json#/$defs/SeededHubUser`): `hubUserId` (= the `sys-001` account id), `personaKey`, `groupIds`, `roles`, `scopes`, `clearance` (per scope), `holdsColumnProfile`, `outsideSim62` (boolean), `simulated: true`. Count: **44 entries**, every `hub_user_active` account (43, **Observed** in `sys-001`) plus the 1 `no_hub_group` account. The 2 board report readers (group with no role) are `hub_user_active` accounts, so they are among the 43 and are not counted again (tasks feedback 1 item 5). The `disabled_leaver` and the 25 `gov_sim_mailbox` accounts are not hub users.
+
+**Seeded-user aliases** (`data/synthetic/generated/seeded-user-aliases.json`; **Decision**, tasks feedback 5 item 1): the six F-005 ids `SEED-USER-001` to `SEED-USER-006` stay as stable alias ids, so existing callers keep working. Each row is `{ aliasId, hubUserId }`. The generator resolves each alias from a profile (role, scopes, per-scope clearance, `hubWideClearance`, column profile, matching the old F-005 row except that 006's column profile is false, tasks feedback 6 item 1) to the lowest matching `hubUserId` (a user matches when its role set includes the profile's role and the other four values are equal), and fails naming the alias when no seeded user matches. An alias is not an entry of `seeded-hub-users.json`, is not counted in `accountCounts`, and never appears in the answer key. The mock's `findSeededUser` accepts a `hubUserId` or an alias. Any other id is refused ("Unknown synthetic persona").
+
+**F-008 staff accounts** (`data/synthetic/staff-accounts.ts`, merged; **Decision**, tasks feedback 2 item 3, FR-019 MUST, proposal P-C dropped): the generator reconciles the eight accounts to the seeded hub users. Each keeps its `personId` role label and `persona`; its `directoryId` becomes the `sys-001` `itemId` of a seeded hub user holding that role, and its `scope` that user's team scope (`network` or `retail-facing`), or `none` when the seed gives the user no team-scope group (`none` is the absence of a scope, not a fifth scope value). The reconcile step fails if a staff account holds a user or a scope the identity seed does not (T026, T034).
 
 **Minimum cases (FR-020; the generator's count test fails if any is missing)**:
 
@@ -218,10 +250,10 @@ The mock description's "left out" list loses "Real security-role privileges per 
 - `menuAreas[]`: `{ hubUserId, areas[] }`.
 - `scriptedEvents[]` and `expectedLogEntries[]`: the events of Story 4 scenario 6 and the exact entries (FR-021, IT-39).
 - `refusalCases[]`: at least one per refusal reason of §1 (NFR-002, SC-015).
-- `accountCounts`: `{ sim62: 39, syn53: 45, seeded: 43 }` (D4).
+- `accountCounts`: `{ sim62: 39, syn53: 45, seeded: 43 }` (D4). `seeded` counts the 43 `hub_user_active` accounts only (SC-017). The `no_hub_group` account is the 44th entry of `seeded-hub-users.json` and is **not** counted in `seeded` (tasks feedback 2 item 4).
 - CON-08 access plants (4 in pack 2.2.0): `visibleTo` and `hiddenFrom` name seeded `hubUserId`s instead of `MOCK-TEST-PERSONA` and `MOCK-READONLY-PERSONA` (FR-022).
 
-**Seeds** (FR-023): pack version **2.3.0**; all 24 seeds re-derived; `sys-001` gains the eight team groups and their memberships; `sys-006` gains the seven `srih_setting` rows and the minimum-case records. The answer key is loaded by no mock and not by the hub (SYN-KEY-04).
+**Seeds** (FR-023): pack version **2.4.0** (F-008 already set 2.3.0 on this branch, **Observed**; DEC-F006-05; **Decision**, tasks feedback 2 item 8: F-007 also targets 2.4.0, so whichever merges second takes 2.5.0 and the coordinator reconciles at merge); all 24 seeds re-derived; `sys-001` gains the eight team groups and their memberships, committed with the seeded-user loader at 2.3.0 (T031) and carried unchanged into 2.4.0, where only its `packVersion` changes (**Decision**, tasks feedback 6 item 4); `sys-006` gains the seven `srih_setting` rows and the minimum-case records. The answer key is loaded by no mock and not by the hub (SYN-KEY-04).
 
 ## 12. State: a scope or sensitivity change (FR-013, FR-014)
 
@@ -259,6 +291,7 @@ Rules:
 |---|---|---|
 | `specs/006-access-model/spec.md` | G2-approved; 3 sentences added after plan feedback 1 | `96fd3dc3aafd` |
 | `specs/006-access-model/review/plan-feedback-1.md` | 2026-12-03 | `54e980eac309` |
+| `specs/006-access-model/review/tasks-feedback-4.md` | 2026-12-03 (§8 `id`, §9 scope-change key) | `d6bd9bbc9885` |
 | `governance/approvals/006-access-model/G2.yaml` | 2026-12-03 | `292454e2105e` |
 | `specs/005-record-store-connector-and/data-model.md` | F-005 | `867e12f0f8bb` |
 | `governance/baseline/functional-spec.md` | v1.5 (§2.2, §4, §9.4) | `40af607252ed` |

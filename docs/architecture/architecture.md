@@ -563,7 +563,7 @@ BFF --> Web: 503 log_unavailable; nothing saved (entry is written before the sav
 Repair (settings unusable before the call; caller holds identity.repairAdministratorGroupId)
 BFF -> access-model: decideSettingsChange(..., mode repair): allowed only if (1) the value is the last saved valid version, or (2) it maps the repair group to hub_administrator and nothing else
 BFF -> CON-08: save the row
-BFF -> CON-08 (backend service identity): create entry {repair, allowed}; BFF -> Port: send access.repair  # F-008's single-event rule alerts on it
+BFF -> CON-08 (backend service identity): create entry {repair, allowed}; BFF -> Port: send admin.action, detail repair=restore | repair=map-repair-group  # SIM 5.2 type, no new type (tasks feedback 1 item 2); outbox key access:<logEntryId>:<partNumber>, server-generated (tasks feedback 2 item 1); SYS-011 raises the single-event alert access_repair (tasks feedback 2 item 5, T116)
 CON-08 --> BFF: 204; entry write fails
 BFF -> BFF: hold entry in the bounded queue; reply 200 {logEntry: held-for-late-write}
 Later: the next successful entry write also writes the held one with lateWrite=true;

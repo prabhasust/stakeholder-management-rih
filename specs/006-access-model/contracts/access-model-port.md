@@ -116,7 +116,7 @@ changeScopeAndSensitivity(context: CallContext, table: string, id: string, versi
 Maps to the bound action of `record-store-access.openapi.yaml`, which writes the access log entry and one held `IncompleteMove` per linked Document in the same transaction (research R-07; the reply also returns `documentsHeld`). The access log table has a new table rule `append-only-log` in `packages/canonical-model/table-rules.ts` (scope `hub-wide`, sensitivity `general`, no update, no archive; create **only by the backend service identity**), and two further port operations that are the **only** operations a service identity may call (every other CON-08 operation still refuses a service identity, as F-005 requires):
 
 ```ts
-appendAccessLogEntry(context: ServiceCallContext, entry: AccessLogEntryRow): Promise<Result<{ id: string }>>;      // create on srih_accesslogentry only
+appendAccessLogEntry(context: ServiceCallContext, entry: AccessLogEntryRow): Promise<Result<{ id: string }>>;      // create on srih_accesslogentry only; entry.id is the BFF's logEntryId, written as srih_accesslogentryid and returned unchanged (data-model §8)
 countRecords(context: ServiceCallContext, table: string, cell: { scope: Scope; sensitivity: Sensitivity }): Promise<Result<number>>;  // count only, no row (R-12)
 ```
 
@@ -124,19 +124,24 @@ countRecords(context: ServiceCallContext, table: string, cell: { scope: Scope; s
 
 ## 5. `SecurityEventSender` (F-008's port; declared here only as F-006 calls it, research R-06)
 
+**Decision** (convergence feedback 1, 2026-12-03, option 1 of OI-F006-IMPL-01): the event is F-008's merged `SecurityEvent` (`packages/security-domain/src/ports.ts`), built by F-008's `buildSecurityEvent` **unchanged**. F-006 declares no event type of its own; it narrows only what it sends:
+
 ```ts
-interface SecurityEvent {          // SIM 5.2, exactly these fields
-  time: string; source: "srih-hub";
-  type: "record.read" | "record.export" | "access.denied" | "permission.change" | "access.repair";
-  user: string; scope: string; sensitivity: string;
-  record: { table: string; id: string };
-  result: "allowed" | "refused";
-  detail: string;                  // key=value pairs joined by ";": adminRole, door, requestId, count
-}
-interface SecurityEventSender { send(event: SecurityEvent): Promise<void>; }
+import type { SecurityEvent } from "packages/security-domain";   // F-008's nine fields, unchanged
+// What F-006 sends (data-model §9):
+//   type:        "record.read" | "record.export" | "access.denied" | "permission.change" | "admin.action" (repair only)
+//   user:        the directory object id (token oid) or "unknown"; never preferred_username or a sign-in name
+//   scope:       one ring-fence scope per event; "hub-wide" when the target's scope is unknown; never empty
+//   sensitivity: the most restrictive among this event's records; "restricted" when unknown; never empty
+//   record:      a real { table, id }; srih_setting + setting row id for a settings change;
+//                { table: "srih_accesslogentry", id: logEntryId } when the target is malformed or absent
+//   result:      "allowed" | "denied" | "failed"   (a refusal is "denied")
+//   detail:      keys only from F-008's list: door, requestId, rows, adminRole, refusal, action
+//                (rows=<recordCount>; refusal=<receipt>|invalid_target; action=repair_restore|repair_map_group)
+interface SecurityEventSender { send(event: SecurityEvent, eventKey: string): Promise<"inserted" | "duplicate">; }
 ```
 
-No product default implementation in F-006. Tests use `tests/stand-ins/test-security-event-sender.ts`. When F-008 merges, its declaration replaces this one (DEC-F006-06).
+The product sender is an adapter over F-008's `enqueueSecurityEvent(outbox, clock, eventKey, event)` (P-A, tasks feedback 2 item 8). The key is `access:<logEntryId>:<partNumber>:<scope>` (data-model §9). A request that touches records in several scopes sends one event per scope. **An event F-008's builder refuses is a defect**: the adapter lets `SecurityEventRefused` surface to the caller's test, and a test proves every event F-006 can build is accepted and reaches the outbox (rule 6). Tests use `tests/stand-ins/test-security-event-sender.ts`, which runs the same F-008 builder (DEC-F006-06).
 
 ## 6. Background service port (`services/background/src/domain/ports/access-decision-source.ts`, new; FR-025)
 

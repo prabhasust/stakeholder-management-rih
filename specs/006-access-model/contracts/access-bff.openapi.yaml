@@ -98,7 +98,7 @@ paths:
         change). AM-16 is the one exception, in repair mode only (settings unusable before the call, caller in the
         repair administrator group): only two changes are accepted, restoring the last saved valid version of the
         settings or mapping the repair group to hub_administrator in identity.hubGroupRoles; any other change in
-        repair mode is 403. Every repair is logged as action repair and sent as access.repair. Otherwise logged with
+        repair mode is 403. Every repair is logged as action repair and sent as the SIM 5.2 event admin.action with action=repair_restore or action=repair_map_group in detail (no new event type; F-008's detail grammar, convergence feedback 1). Otherwise logged with
         action settings-change, the key, the SHA-256 of the old and new value, and the outcome; sent as
         permission.change (FR-034). In normal running a log failure means nothing is saved and the reply is 503.
         In repair the row is saved even if the entry cannot be written; the

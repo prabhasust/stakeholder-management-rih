@@ -1,0 +1,12 @@
+gate: G4
+feature: 006-access-model
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/006-access-model/tasks.md
+    sha256: "24b12e5981441e663dcfad544d8b965573a91787fa4fafa119b7d0b471f10488"
+notes: "Approved (product owner, also security lead, tech lead, architect and compliance owner under WVR-001). Tasks feedback 1 to 5 are fixed; the pass-6 review has no blocking finding and confirms every alias profile can be met and serves its callers. The 8 changed plan documents, including record-store-access.openapi.yaml, are re-approved as they stand. Constitution 1.2.0 (P6, P7) is in force on this branch.\n\nDecided for implement. tasks.md stays ticks only, so record each of these in implementation-notes.md under \"Differences between the task text and what was built\":\n1. T024: hubWideClearance is not a field of seeded-hub-users.json. The check works it out from the entry's clearance and roles by the data-model section 6 rule, or reads it from the loader. Do not add the field to the file or the schema.\n2. T002: each alias matches its old row except 006's column profile, which is now false (tasks feedback 5 item 1). Include the feedback 4 and 5 decisions in T002's list.\n3. T031: record-store-access.test.ts:19 and records-canary.test.ts now loop over 44 users, including the no_hub_group account. A longer run is expected, not a fault.\n\nMerge order for the shared data pack: F-010, then F-007, then F-006. F-006 regenerates on the merged base and takes the next free pack version and generation id. The coordinator merges the base branch into sdd/F-006 before T035, and the seed review record is written for that generation before G5."

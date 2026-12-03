@@ -25,7 +25,7 @@ npm run generate
 npm run validate
 ```
 
-Expected: `data/synthetic/generated/pack.json` and all 24 files in `data/synthetic/seeds/` carry `packVersion` `2.3.0`; `data/synthetic/generated/seeded-hub-users.json` exists; the answer key has `accessExpectations` with `accountCounts` 39, 45 and 43 (data-model §11). Re-running gives byte-identical output (fixed seed).
+Expected: `data/synthetic/generated/pack.json` and all 24 files in `data/synthetic/seeds/` carry `packVersion` `2.4.0`; `data/synthetic/generated/seeded-hub-users.json` exists with 44 entries; the answer key has `accessExpectations` with `accountCounts` 39, 45 and 43 (data-model §11). Re-running gives byte-identical output (fixed seed).
 
 ## 3. Run the access suites
 

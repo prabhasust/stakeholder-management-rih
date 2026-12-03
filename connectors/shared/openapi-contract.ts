@@ -1,7 +1,7 @@
 // Reads an OpenAPI 3.1 contract file and checks a value against one of its schemas
 // (FR-007, SIM-CON-03). A connector and its mock both call this, so they read the same
 // file and judge replies the same way. The schemas refuse undeclared properties
-// (`unevaluatedProperties: false`) and honour `format`.
+// (`unevaluatedProperties: false`) and honour `format`. F-006 adds the merge of an overlay file into a base file.
 import { existsSync, readFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020";
 import type { ErrorObject, ValidateFunction } from "ajv/dist/2020";
@@ -42,12 +42,47 @@ export interface OpenApiDocument {
 
 const CONTRACT_SCHEMA_ID = "contract";
 
-/** Loads a contract file; a missing file or an unsupported OpenAPI version is an error. */
-export function loadOpenApiContract(path: string): OpenApiContract {
+function readOpenApiDocument(path: string): OpenApiDocument {
   if (!existsSync(path)) throw new Error(`Contract file is missing: ${path}`);
   const document = parse(readFileSync(path, "utf8")) as OpenApiDocument;
   if (!document.openapi?.startsWith("3.1")) throw new Error(`Unsupported contract version in ${path}`);
+  return document;
+}
 
+/** Loads a contract file; a missing file or an unsupported OpenAPI version is an error. */
+export function loadOpenApiContract(path: string): OpenApiContract {
+  return contractOf(readOpenApiDocument(path), path);
+}
+
+// The component sections an overlay may add to; the shared ones (ODataError, Throttled, ...) stay the base file's.
+const COMPONENT_SECTIONS = ["schemas", "parameters", "responses", "headers", "securitySchemes"];
+
+function addWithoutOverwriting(into: Record<string, unknown>, from: Record<string, unknown>, what: string): void {
+  for (const [name, value] of Object.entries(from)) {
+    if (Object.hasOwn(into, name)) throw new Error(`The overlay defines ${what} ${name} a second time`);
+    into[name] = value;
+  }
+}
+
+/**
+ * Loads a base contract with an overlay merged into it (F-006 record-store-access.openapi.yaml over F-005's slice).
+ * The overlay adds paths and components; a path or a component name it defines a second time is an error, so the
+ * merged document always uses the base file's shared components. The overlay's `$ref`s resolve in the merged document.
+ */
+export function loadMergedOpenApiContract(basePath: string, overlayPath: string): OpenApiContract {
+  const base = readOpenApiDocument(basePath);
+  const overlay = readOpenApiDocument(overlayPath);
+  const merged: OpenApiDocument = { ...base, paths: { ...base.paths }, components: { ...base.components } };
+  addWithoutOverwriting(merged.paths, overlay.paths, "path");
+  for (const section of COMPONENT_SECTIONS) {
+    const own = { ...((base.components[section] ?? {}) as Record<string, unknown>) };
+    addWithoutOverwriting(own, (overlay.components[section] ?? {}) as Record<string, unknown>, `component ${section}`);
+    (merged.components as Record<string, unknown>)[section] = own;
+  }
+  return contractOf(merged, `${basePath} + ${overlayPath}`);
+}
+
+function contractOf(document: OpenApiDocument, path: string): OpenApiContract {
   // strict is off because the contract carries vendor-neutral `x-` keywords Ajv does not know.
   const ajv = new Ajv2020({ strict: false, allErrors: true });
   addFormats(ajv);

@@ -13,6 +13,8 @@ info:
     rights); changed: RS-09 and RS-10 read the seeded settings (data-model.md section 10).
     [Confirm] the bound-action address and reply against the vendor documentation before the first sandbox run
     (research R-07; as F-005 DEC-F005-15).
+    Shared components (the ODataError schema, the ClientRequestId parameter and the Throttled response) come from
+    F-005's file, into which this overlay is merged, and are not restated here (convergence feedback 1 follow-up).
 servers:
   - url: https://127.0.0.1:3443/api/data/v9.2
     description: Records mock (simulated). Sandbox address is a setting of CON-08.
@@ -26,7 +28,8 @@ paths:
       description: >-
         Called with the BFF's backend service identity, never with a signed-in user's token (AM-13, DEC-F006-20), so
         that a refusal of a user who holds no role is logged too. A signed-in user's token gets 403. createdon and
-        createdby are set by the store (createdby is the service identity); sending either is 400 (RS-08). The acting
+        createdby are set by the store (createdby is the service identity); sending either is 400 (RS-08). The entry's id
+        srih_accesslogentryid is sent by the BFF (its logEntryId) and kept as sent. The acting
         user is the declared column srih_actinguser. Columns not declared are 400. Input limits as the schema. The
         entry is never updated or deleted by anyone, the service identity included. A request over 100 record ids is
         written as linked entries (srih_partnumber, srih_partcount), each with at most 100 ids.
@@ -181,18 +184,13 @@ components:
         of this overlay, createAccessLogEntry and countRecordsByScopeAndSensitivity, are instead called with the
         BFF's backend service identity (a managed identity, no secret; run-bound mock service token in simulated
         mode), and refuse a signed-in user's token (DEC-F006-20, connector-impact.md section 1).
-  parameters:
-    ClientRequestId:
-      name: x-ms-client-request-id
-      in: header
-      required: false
-      schema: {type: string, maxLength: 64, x-data-class: general}
   schemas:
     AccessLogEntryCreate:
       type: object
       additionalProperties: false
-      required: [srih_requestid, srih_actinguser, srih_action, srih_outcome]
+      required: [srih_accesslogentryid, srih_requestid, srih_actinguser, srih_action, srih_outcome]
       properties:
+        srih_accesslogentryid: {type: string, format: uuid, description: 'The BFF-generated logEntryId of the entry, so each security event traces to its exact entry (data-model section 8).', x-data-class: security}
         srih_requestid: {type: string, maxLength: 64, x-data-class: security}
         srih_actinguser: {type: string, pattern: '^([0-9a-f-]{36}|unknown)$', description: 'The signed-in user the entry is about, from the verified token (AM-13).', x-data-class: security}
         srih_action: {type: string, enum: [read, export, create, edit, archive, approve, scope-change, settings-change, log-read, job-action, repair], x-data-class: security}
@@ -224,30 +222,12 @@ components:
       allOf:
         - $ref: '#/components/schemas/AccessLogEntryCreate'
         - type: object
-          required: [srih_accesslogentryid, createdon, _createdby_value]
+          required: [createdon, _createdby_value]
           properties:
-            srih_accesslogentryid: {type: string, format: uuid, x-data-class: security}
             createdon: {type: string, format: date-time, x-data-class: security}
             _createdby_value: {type: string, format: uuid, x-data-class: security}
       unevaluatedProperties: false
-    ODataError:
-      type: object
-      additionalProperties: false
-      required: [error]
-      properties:
-        error:
-          type: object
-          additionalProperties: false
-          required: [code, message]
-          properties:
-            code: {type: string, maxLength: 40, x-data-class: general}
-            message: {type: string, maxLength: 500, x-data-class: general}
   responses:
     ODataError:
       description: OData error; message carries the SRIH rule token where a rule refused (F-005 convention).
-      content: {application/json: {schema: {$ref: '#/components/schemas/ODataError'}}}
-    Throttled:
-      description: Service-protection limit (F-005).
-      headers:
-        Retry-After: {schema: {type: integer, minimum: 1, x-data-class: general}}
       content: {application/json: {schema: {$ref: '#/components/schemas/ODataError'}}}

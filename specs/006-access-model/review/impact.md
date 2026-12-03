@@ -62,3 +62,148 @@
 | F-010 | Already ahead; F-006 creates exactly `identity.hubGroupRoles` `[{ groupId, roles }]` and `hub-roles.ts` if it builds first | DEC-F006-01; tech lead before G5 |
 | `.dependency-cruiser.cjs` (human-owned) | Layering rule text in `pipeline/proposed/F-006-layering-rule.md` | DEC-F006-18 |
 | `docs/roadmap.md` (human-owned or next replanning) | Add the F-007 residual risk and DEC-F006-17 to the next replanning | Plan feedback 1, item 8 |
+
+## Tasks gate feedback 1 (2026-12-03)
+
+**Ready for review.** `tasks-feedback-1.md` decides items 0 to 11. The feedback names plan and data-model lines to change, so G3's approval of the plan documents is stale by design and is re-approved with G4. `spec.md` is unchanged, so G2 stays valid.
+
+### This feature
+
+| Artefact | What changed | Item |
+|---|---|---|
+| `tasks.md` | T001 (e), T002, T004, T010, T013, T022, T024, T026, T027, T028, T034, T035, T046, T051, T055, T058, T059, T066 to T069, T073, T075 to T078, T085, T092, T097, T099, T100, T103, T107, T109, T111; coverage, same-file chain, open results, sources. Still 114 tasks | 0 to 11 |
+| `plan.md` | Constitution Check cites 1.2.0 (P6 row lists each use; P7 fail-closed rule); summary item 4 event types; F-004 change request approved (schema 1.2.0); F-008 merged facts; DEC-F006-05, -06, -10, -20; CHK024; Scale (44 seeded users); pack 2.4.0; sources | 0, 2, 4, 5; P-A, P-B |
+| `data-model.md` | §1 event types; AM-16; §9 `type`; §10 owning team; §11 count (44); seeds 2.4.0 | 2, 3, 5; P-B |
+| `contracts/access-model-port.md` §5, `contracts/access-bff.openapi.yaml` (`changeAccessSetting` description) | `admin.action` replaces `access.repair` as the event type | 2 |
+| `research.md`, `test-strategy.md` (T-FC-03, T-GEN-04), `threat-model.md` (S-32), `privacy-assessment.md`, `quickstart.md`, `architecture/ADR-004`, `docs/architecture/architecture.md` (repair sequence) | Repair event type; pack 2.4.0; 44 seeded users | 2, 5; P-B |
+| `analysis.md`, `governance/packs/006-access-model/analysis-report.md` | Re-run: 0 critical | 0 |
+| `governance/packs/006-access-model/G4-pack.md` | Rewritten | 4 |
+
+### Other features and files (changed by their own feature or a person, not here)
+
+| Where | Change needed | Decision |
+|---|---|---|
+| F-004 `environment-profile.schema.json` | Optional `identity.repairAdministratorGroupId`, schema 1.2.0, built by F-006 T073; coordinator reconciles with F-010's 1.1.0 at merge | Item 4 |
+| F-008 monitoring rules (`mocks/sys-011-security-monitoring/rules/`) | No rule alerts on `admin.action` with `repair=` (**Observed**). Replaces the earlier row "F-008 accepts `access.repair` as a fifth event type", which no longer applies | Item 2; follow-up for F-008 |
+| F-008 `staff-accounts.ts` | Scope labels `none`, `hub`, `stakeholder:*` are not the four-value vocabulary; F-006 reports them and does not rewrite the file | P-C; F-008 or next replanning |
+| F-005 tests `access-plants.test.ts`, `records-mock-access-decision.test.ts` | Rewritten by F-006 T027 to the seeded-user model, a grant and a refusal case kept for each assertion | Item 1 |
+| Pack version | F-008 holds 2.3.0; F-006 moves to 2.4.0 | P-B; tech lead |
+
+## Tasks gate feedback 2 (2026-12-03)
+
+**Ready for review.** `tasks-feedback-2.md` decides three blocking findings and items 4 to 8. The seven plan documents changed by feedback 1 and 2 are re-approved at G4, as the feedback states. `spec.md` is unchanged, so G2 stays valid. The rows for F-008 above (monitoring rules follow-up; `staff-accounts.ts` reported only) are **replaced** by the rows below.
+
+### This feature
+
+| Artefact | What changed | Item |
+|---|---|---|
+| `tasks.md` | T002, T012, T013, T021, T022 (event key; T022 now depends on T021), T024, T026, T031, T034, T035, T046, T055, T085, T109, T111; **new T115 and T116** (repair alert); coverage, same-file chain, parallel list, open results, sources. 116 tasks | 1 to 8 |
+| `data-model.md` | §9 outbox key; §10 owner rule open for the next replanning; §11 F-008 staff accounts, `seeded` excludes the 44th entry; seeds 2.4.0 and the 2.5.0 rule | 1, 3, 4, 6, 8 |
+| `plan.md` | Threat summary: two rows (event key, repair alert); DEC-F006-05 (P-B accepted, 2.5.0 rule, staff accounts); DEC-F006-06 (P-A accepted, event key); rollback restores F-008's staff accounts and six rules | 1, 3, 5, 8 |
+| `threat-model.md` | S-36 added (caller-chosen event key); S-32 control and test name the `access_repair` alert | 1, 5 |
+| `research.md`, `architecture/ADR-004`, `test-strategy.md` (T-EVT-02 event key, T-ALR-01), `docs/architecture/architecture.md` (repair sequence) | Repair alert, staff-account reconcile, pack rule, event key | 1, 3, 5, 8 |
+| `analysis.md`, `governance/packs/006-access-model/analysis-report.md` | Re-run: 0 critical; P-C dropped; N1 an open item; N2 closed | all |
+| `governance/packs/006-access-model/G4-pack.md` | Rewritten | all |
+
+### Other features and files (changed on purpose by this feature, or owed elsewhere)
+
+| Where | Change | Item |
+|---|---|---|
+| F-008 `data/synthetic/staff-accounts.ts`, its callers `generate-pack.ts` and `test-plants.ts`, and `tests/unit/f008-pack.test.ts` | Reconciled to the identity seed by F-006 T034; recorded in `implementation-notes.md` (T002) | 3 |
+| F-008 SYS-011 mock (`mocks/sys-011-security-monitoring/rules/`, `state.ts`, `SPEC.md`) and F-008 contracts (`security-monitoring-mock.openapi.yaml` rule enum, `pack-additions.schema.json` `expectedAlerts` enum) | New single-event rule `access_repair`, built by F-006 T116 | 5 |
+| Tests and files that import `seeded-users.ts` (`hub-records.ts`, `records-answer-key.ts`, `seed-access.ts`, `mocks/shared/persona.ts`, `mocks/record-store/server.ts`, `tests/support/records-fixtures.ts`, `tests/unit/records-answer-key.test.ts`, `tests/unit/records-seed-counts.test.ts`) | Changed by F-006 T031, T035, T046; grant and refusal kept per assertion; the Q8 assertion re-pointed to the both-scope seeded user | 2 |
+| Pack version | F-006 2.4.0; F-007 also targets 2.4.0; the second to merge takes 2.5.0; the coordinator reconciles | 8 |
+| Next replanning (`docs/roadmap.md`, human-owned) | Open item: owner rule for `hub-wide` and `network-and-retail-facing` records (N1) | 6 |
+
+## Tasks gate feedback 3 and 4 (2026-12-03, same text)
+
+**Ready for review.** `tasks-feedback-4.md` repeats feedback 3. One blocker (T031 ordering) and items 2 to 5 are applied. `spec.md` is unchanged. The seven plan documents are re-approved at this gate, as the feedback states; `contracts/record-store-access.openapi.yaml` is now an eighth, changed by item 4.
+
+### This feature
+
+| Artefact | What changed | Item |
+|---|---|---|
+| `tasks.md` T031 | Every reader of the loader and every test naming a `SEED-USER-00n` user changes in T031: the three generator files, the two mock readers and `access-rules.ts` field reads, a new test-support lookup `seededPersona(profile)`, the five tests that pin the loader's fields, and 34 further F-005 and F-008 test and support files whose `SEED-USER-00n` literals become `seededPersona` lookups. T031 regenerates the pack at 2.3.0, so type-check, generate and every F-005 and F-008 test pass at the end of T031. The earlier reviewer note (tests could not pass until T035) is removed: it no longer holds. `npm run typecheck` corrected to `npm run type-check` (`package.json`) | 1 |
+| `tasks.md` T026, T035, T046, T002 | T026 tests the persona lookup (grant and refusal). T035 no longer rewrites test files; it sets 2.4.0 and re-derives the 24 seeds. T046 keeps only the groups and roles that need T035. T002 records the moved planned change | 1 |
+| `tasks.md` T068, T077; `data-model.md` §9; `test-strategy.md` T-EVT-02 | Scope-change event key `access:<LogEntryId>:1` from the bound action's reply; failing test: two scope changes with the same `x-request-id` give two events | 2 |
+| `tasks.md` T002, T116; G4 pack | F-008's `pack-additions.schema.json` and `security-monitoring-mock.openapi.yaml` named as a planned change, re-approved at F-006's code gate | 3 |
+| `tasks.md` T010, T011, T012, T019, T021; `data-model.md` §8; `contracts/record-store-access.openapi.yaml` (`AccessLogEntryCreate` gains required `srih_accesslogentryid`, which `AccessLogEntryRow` inherits); `contracts/access-model-port.md` §4 comment | The connector writes the BFF's `logEntryId` as the entry's `srih_accesslogentryid`; the mock keeps the id sent. Without the contract line the create would be refused as an undeclared property | 4 |
+| `tasks.md` T034 | Reviewer note replaced by the decision: scope `none` is the absence of a scope | 5 |
+| `analysis.md`, `analysis-report.md`, G4 pack | Re-run and rewritten | all |
+
+### Other features and files
+
+| Where | Change | Item |
+|---|---|---|
+| F-005 and F-008 tests naming `SEED-USER-00n` (38 files, listed in T031; one rewritten by T027) | `SEED-USER-00n` literal → `seededPersona(<profile>)`; nothing else changes in the 34 files of T031 (e); assertions keep grant and refusal in the five of T031 (d) | 1 |
+| F-008 contracts `pack-additions.schema.json`, `security-monitoring-mock.openapi.yaml` | Additive `access_repair` enum value (T116); F-008's G3 for them re-approved at F-006's code gate | 3 |
+| Next replanning | N1 (owner rule) | 5 |
+
+## Tasks gate feedback 5 (2026-12-03)
+
+**Ready for review.** There was one blocking finding, the same pattern as feedback 3. It is fixed by changing the design: the `SEED-USER-00n` ids stay as aliases, so the callers do not each have to change. `spec.md` is unchanged. The eight plan documents are re-approved at this gate, as the feedback states. `data-model.md` §11 gains one paragraph that names the alias file.
+
+### This feature
+
+| Artefact | What changed | Item |
+|---|---|---|
+| `tasks.md` T031 (c), (b) | The `seededPersona` test lookup is dropped. In its place is an alias table: `data/synthetic/seeded-user-aliases.ts` holds six profiles (role, scopes, per-scope clearance, `hubWideClearance`, column profile, matching the old rows). The generator resolves each profile to the lowest matching `hubUserId` and writes `generated/seeded-user-aliases.json`; it fails naming the alias if no user matches. `findSeededUser` accepts a `hubUserId` or an alias. `createRun` issues tokens under both kinds of id. A user-access change is keyed by the resolved `hubUserId`. `hubUserIdOf` resolves aliases | 1 |
+| `tasks.md` T031 (b) | `UserAccessChanges.clearance` accepts one level (applied to every scope held and to `hubWideClearance`) or the per-scope form. `hasOpinionColumnProfile` becomes `holdsColumnProfile` there (no caller passes it) | 2 |
+| `tasks.md` T031 (d), (e) | Narrowed. (d) In `mock-shared-extensions.test.ts`, only the first test changes; `records-seed.test.ts` changes only at line 29. (e) Six files, one expression each: two alias-versus-`hubUserId` comparisons (`record-store-identity.test.ts:34`, `records-mock-operations.test.ts:125`) and the old rows' literal hub user ids (`records-samples.ts:8`, `person-shape.test.ts:46`, `record-store-replies.test.ts:50`, `records-mock-operations.test.ts:20`, `record-model-behaviour.test.ts:90`). The other 28 files and `scripts/start-local.ts` are not changed | 3 |
+| `tasks.md` T031 (g) | Before T031 is ticked, a search for `SEED-USER-00`, mock `personaId` lookups and `hasOpinionColumnProfile` is run and recorded in `implementation-notes.md` | 4 |
+| `tasks.md` T026 | New failing tests. `seeded-user-aliases.test.ts` checks that each alias resolves to exactly one seeded user with the expected access, and that `SEED-USER-999` is still refused with "Unknown synthetic persona". `record-store-user-access-changes.test.ts` covers both `clearance` forms, each with a grant and a refusal | 1, 2 |
+| `tasks.md` T046 | Narrowed: no test that names an alias changes. Found by the self-check (**Inferred**): once the mock judges role rights, the two independent visibility rules (`tests/support/records-fixtures.ts` `expectedViewers`, `data/synthetic/seed-access.ts` `userMaySee`) must apply the same business-view rule, or `records-canary.test.ts` and `record-store-access.test.ts` fail. Both are named in T046, and the answer key is re-derived (no seed changes) | 3 |
+| `tasks.md` T002, T035, same-file order, Sources used | T002 records the feedback 5 decisions. T035 says aliases are re-derived at 2.4.0. `seed-access.ts`, `records-fixtures.ts` and `answer-key.json` are added to the same-file order | 1 to 4 |
+| `data-model.md` §11 | One paragraph on seeded-user aliases | 1 |
+| `analysis.md`, `analysis-report.md`, G4 pack | Re-run and updated | all |
+
+### Other features and files
+
+| Where | Change | Item |
+|---|---|---|
+| F-005 and F-008 tests naming `SEED-USER-00n` | Replaces the feedback 3 and 4 row above. The 28 files that only pass an alias through do not change. Six change one expression each (T031 (e)), two change in T031 (d), and `records-mock-access-decision.test.ts` is rewritten by T027 | 1, 3 |
+| `scripts/start-local.ts` | Not changed: `createRun("SEED-USER-004")` resolves through the alias | 1 |
+| F-005 `tests/support/records-fixtures.ts`, `data/synthetic/seed-access.ts` | Change again in T046: a user with no business `view` role sees no business record | 3 |
+
+## Tasks gate feedback 6 (2026-12-03)
+
+**Ready for review.** One blocking finding (pass 5 of the independent review), fixed exactly as the feedback decides. `spec.md` is unchanged. The eight plan documents are re-approved at this gate, as the feedback states. `data-model.md` §11 changes in two sentences.
+
+### This feature
+
+| Artefact | What changed | Item |
+|---|---|---|
+| `tasks.md` T031 (c) | Each alias profile names one role: `se_lead` for 001, 002 and 004 ("or `data_steward`" dropped), `engager` for 003, `executive` for 005 (a business-view role outside `access.columnProfileRoles` that only reads; profile false), `support_admin` for 006 (no scope, `hubWideClearance` `general`, profile false). 006's column profile changes from the old row's true; this is harmless, because no test needs it and only `mock-shared-extensions.test.ts:24` pins it, in the test T031 (d) rewrites. "Matches" means the user's role set includes the profile's role and the other four values are equal | 1 |
+| `tasks.md` T026 | The alias-table assertion uses the same match rule (role set includes the profile's role) | 1 |
+| `tasks.md` T029 | The directory generator places at least one account for each of the six alias profiles (test configuration, A-04) | 2 |
+| `tasks.md` T024 | New failing test: each alias profile has a matching seeded user after generation (grant), and a fixture directory without the 005 account fails naming `SEED-USER-005` (refusal). T031's test line now lists this part | 3 |
+| `tasks.md` T031 (f), T035, T046 | `sys-001` with the eight team groups and memberships is regenerated and committed in T031 at 2.3.0. T035 raises the version to 2.4.0 without changing membership. T046 reads the `sys-001` that T031 committed | 4 |
+| `tasks.md` header | One sentence recording feedback 6 | all |
+| `data-model.md` §11 | Alias paragraph: the match rule and 006's column profile false. Seeds paragraph: `sys-001`'s groups are committed at 2.3.0 (T031) and carried unchanged into 2.4.0 | 1, 4 |
+| `analysis.md`, `analysis-report.md`, G4 pack | L18 and pack §5 row 1 restated; "Findings of tasks feedback 6" added | all |
+
+### Other features and files
+
+| Where | Change | Item |
+|---|---|---|
+| F-005 `tests/unit/mock-shared-extensions.test.ts` | Already rewritten in T031 (d); its rewritten first test now expects 006's column profile false | 1 |
+| `data/synthetic/seeds/sys-001.json` | Changes in T031's commit (2.3.0), not first in T035 | 4 |
+
+## Convergence feedback 1 (2026-12-03): security-event format, restart decision
+
+F-006 adopts F-008's merged security-event format unchanged (option 1 of OI-F006-IMPL-01). F-008's code and contracts do not change for this decision (T116's already-planned `access_repair` rule stays, now keyed on `action=repair_restore|repair_map_group`).
+
+| Where | Change | Rule |
+|---|---|---|
+| `data-model.md` §1, §7 AM-16 | Repair detail `action=repair_restore` / `action=repair_map_group` | 2 |
+| `data-model.md` §8 | Log `detail` keys: `count` and `repair` replaced by `action`; values within F-008's pattern | 2 |
+| `data-model.md` §9 | Rewritten: F-008's builder; `result` allowed/denied/failed; F-008's detail keys (`rows`, `refusal`, `action`); `user` the object id; one event per scope with the most restrictive sensitivity; record rules incl. settings row id and malformed target; key `access:<logEntryId>:<partNumber>:<scope>`; builder refusal is a defect | 1–6 |
+| `contracts/access-model-port.md` §5 | Uses F-008's `SecurityEvent`; sender returns `inserted`/`duplicate`; builder refusal surfaces | 1–6 |
+| `contracts/access-bff.openapi.yaml` | `changeAccessSetting` description: repair `action=` values | 2 |
+| `plan.md` DEC-F006-06, DEC-F006-10, scope item 4, security section, risks, review item 1a | Record of the decision; repair values | all |
+| `threat-model.md` S-32 | Repair event and alert values | 2 |
+| `test-strategy.md` T-FC-03, T-ALR-01, T-EVT-02, new T-EVT-03 | Repair values; scope key; new test that every event passes F-008's builder and reaches the outbox | 2, 4, 6 |
+| `implementation-notes.md` (new) | Decision record and the task-text overrides (T009, T013, T022, T039–T041, T066, T068, T076, T077, T085, T115, T116) | all |
+| `tasks.md` | Not changed (ticks only); the overrides above are in `implementation-notes.md` | — |
+
+G3 approval is stale for `plan.md`, `data-model.md`, `threat-model.md`, `test-strategy.md` and the two contract files; a person re-approves them at the code gate.

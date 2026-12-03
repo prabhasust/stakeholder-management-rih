@@ -19,6 +19,8 @@ const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 const DATE_VALUE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?Z)?$/;
 const BIND_SUFFIX = "@odata.bind";
 const RECORD_URI = /^\/[a-z_]+\(([0-9a-f-]{36})\)$/;
+/** F-006's access log table (record-store-access.openapi.yaml); not a table of F-005's slice. */
+export const ACCESS_LOG_ENTITY_SET = "srih_accesslogentries";
 
 export interface StoredRow {
   entitySet: string;
@@ -209,6 +211,21 @@ export class RecordStore {
   }
 
   /** Attaches a record to another. Attaching the same pair twice leaves one association ([Confirm], DEC-F005-15). */
+  /**
+   * RS-15: keeps one access log entry under the id the create sent, with `createdon` and `createdby` set here,
+   * never by the caller. There is no method to change or remove one: the log is append-only (NFR-DAT-02).
+   */
+  public appendAccessLogEntry(id: string, columns: ColumnValues, writerId: string): StoredRow {
+    const now = new Date().toISOString();
+    const row: StoredRow = {
+      entitySet: ACCESS_LOG_ENTITY_SET, id, version: this.nextSequence(),
+      columns: { ...columns, srih_accesslogentryid: id, createdon: now, _createdby_value: writerId },
+    };
+    if (!this.tables.has(ACCESS_LOG_ENTITY_SET)) this.tables.set(ACCESS_LOG_ENTITY_SET, new Map());
+    this.tables.get(ACCESS_LOG_ENTITY_SET)?.set(id, row);
+    return row;
+  }
+
   public associate(row: StoredRow, navigation: string, target: string): void {
     const exists = this.associations.some((entry) => entry.id === row.id && entry.navigation === navigation && entry.target === target);
     if (!exists) this.associations.push({ entitySet: row.entitySet, id: row.id, navigation, target });
