@@ -22,7 +22,7 @@ import { FolderDirectory } from "./folder-directory";
 import { setUpScope } from "./folder-set-up";
 import type { FolderLayout } from "./folder-layout";
 import { GraphClient, type GraphReply } from "./graph-client";
-import { createGraphOperations, type GraphDriveItem, type GraphOperations, type OperationRequest, type Send } from "./graph-operations";
+import { createGraphOperations, type GraphDriveItem, type GraphOperations, type ListItemFields, type OperationRequest, type Send } from "./graph-operations";
 import { fromGraphItem, graphNameOf } from "./mapping";
 import {
   DOCUMENT_STORE_OPERATIONS, type AudienceGroup, type DocumentCallContext, type DocumentContent, type DocumentPage,
@@ -347,9 +347,8 @@ export class DocumentStoreConnector implements DocumentStorePort {
 
   public storeDocument(context: DocumentCallContext, request: StoreRequest): Promise<ConnectorResult<StoreOutcome>> {
     // 0. F-002's data-class filter: a field of a class SYS-004 may not receive is dropped here and named in the
-    // diagnostic. The fields it keeps have no carrier in this slice: the contract has no metadata operation, so only
-    // the file (its name and content) is sent (implementation-notes.md, T072).
-    const omittedFieldNames = this.droppedExtraFields(request.extraFields);
+    // diagnostic. The fields it keeps travel as the file's list item fields after the store (step 4a).
+    const { keptFields, omittedFieldNames } = this.filterExtraFields(request.extraFields);
     return this.run("storeDocument", context, "signed-in", async () => {
       // 1. Limits, before any call.
       const parent = checkStoreRequest(request, this.parts.layout.levels);
@@ -360,6 +359,11 @@ export class DocumentStoreConnector implements DocumentStorePort {
       // 4. Exactly once, by the file-name prefix (FR-010).
       const item = await storeOnce(this.graphFor(context, "write"), folder, graphNameOf(request.hubDocumentId, request.fileName), request.content);
       const ref = fromGraphItem(item).ref;
+      // 4a. The kept general, sensitive and restricted fields, as the user, only when there is at least one
+      // (convergence feedback 1, item 2). Setting the same values again on a repeat is harmless.
+      if (Object.keys(keptFields).length > 0) {
+        await this.graphFor(context, "write").updateListItemFields(ref.driveId, ref.itemId, keptFields);
+      }
       // 5. The label, through CON-12 as the user. A failure is reported, never hidden (FR-035).
       const labelFailure = await this.applyLabel(context, ref, folder.sensitivity);
       const pointer: DocumentPointer = {
@@ -375,17 +379,26 @@ export class DocumentStoreConnector implements DocumentStorePort {
   }
 
   /**
-   * Applies F-002's filter to a store request's extra fields, with the classes SYS-004 may receive (DEC-F007-14), and
-   * returns the names of the fields it dropped.
+   * Applies F-002's filter to a store request's extra fields, with the classes SYS-004 may receive (DEC-F007-14).
+   * Returns the fields it keeps and the names of the fields it dropped. A kept field whose value is not a plain value
+   * (text, number or true/false) cannot be a list item field (contract schema ListItemFields), so it is dropped and
+   * named too, rather than refused by SharePoint after the file is stored.
    */
-  private droppedExtraFields(extraFields: StoreRequest["extraFields"]): string[] {
+  private filterExtraFields(extraFields: StoreRequest["extraFields"]): { keptFields: ListItemFields; omittedFieldNames: string[] } {
     const values: Record<string, unknown> = {};
     const classes: Record<string, string> = {};
     for (const [name, field] of Object.entries(extraFields ?? {})) {
       values[name] = field?.value;
       classes[name] = field?.dataClass;
     }
-    return filterDataClassFields(values, classes, [...this.parts.settings.approvedDataClasses], this.parts.settings.processingLocation).omittedFieldNames;
+    const filtered = filterDataClassFields(values, classes, [...this.parts.settings.approvedDataClasses], this.parts.settings.processingLocation);
+    const keptFields: ListItemFields = {};
+    const omittedFieldNames = [...filtered.omittedFieldNames];
+    for (const [name, value] of Object.entries(filtered.value)) {
+      if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") keptFields[name] = value;
+      else omittedFieldNames.push(name);
+    }
+    return { keptFields, omittedFieldNames };
   }
 
   /**

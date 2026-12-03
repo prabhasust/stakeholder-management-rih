@@ -276,6 +276,34 @@ export function uploadSmallFile(context: OperationContext, driveId: string, pare
   return { reply: { status: 201, body: fileItem(context, file) }, file };
 }
 
+const FIELD_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const MAX_FIELDS = 20;
+const MAX_FIELD_TEXT = 255;
+
+/** The body of updateListItemFields when it fits the contract's ListItemFields; undefined otherwise. */
+function listItemFieldsOf(body: unknown): Record<string, string | number | boolean> | undefined {
+  if (!isObject(body)) return undefined;
+  const entries = Object.entries(body);
+  if (entries.length === 0 || entries.length > MAX_FIELDS) return undefined;
+  for (const [name, value] of entries) {
+    if (!FIELD_NAME.test(name)) return undefined;
+    const plain = typeof value === "number" || typeof value === "boolean" || (typeof value === "string" && value.length <= MAX_FIELD_TEXT);
+    if (!plain) return undefined;
+  }
+  return body as Record<string, string | number | boolean>;
+}
+
+/** Sets a file's list item fields (Graph PATCH listItem/fields). The user needs write in the file's folder (DS-01, DS-06). */
+export function updateListItemFields(context: OperationContext, driveId: string, itemId: string, body: unknown): OperationResult {
+  const fields = listItemFieldsOf(body);
+  if (!fields) return { reply: badRequest("The body must be 1 to 20 fields, each a plain value.") };
+  const file = visibleFile(context, driveId, itemId);
+  if (!file) return { reply: notFound() };
+  if (!mayWriteIn(context, driveId, file.parentId)) return { reply: forbidden("The caller may not change items in this folder.") };
+  context.store.setListItemFields(file, fields, context.now);
+  return { reply: { status: 200, body: { ...file.listItemFields } }, file };
+}
+
 /** A same-drive move (keeps the id). Out of a staging folder into its parent is the move's "promote" step. */
 export function moveItem(context: OperationContext, driveId: string, itemId: string, body: unknown): OperationResult {
   const targetId = isObject(body) && isObject(body.parentReference) ? body.parentReference.id : undefined;

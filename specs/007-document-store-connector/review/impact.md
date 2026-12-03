@@ -1,3 +1,14 @@
+# Impact of convergence feedback 1 and 2 (convergence gate) on other artifacts
+
+Applied from `review/convergence-feedback-2.md`, which repeats `review/convergence-feedback-1.md` word for word (applied once; an earlier run had started item 2 in the mock and contract, and this run finished it).
+
+- **F-008** (merged): `contracts/pack-additions.schema.json` `documentLabelItems.driveId` and `itemIdInDrive` widened (CR-F007-02, additive: the old forms still pass). F-008's generated `sys-010` seed, pack additions and connector answer key now carry `drive-{scope}` and `sim-{itemId}`. F-008's own tests pass (**Observed** in the full run). F-008's G3 is re-approved at this feature's code gate.
+- **F-048**: `contracts/local-pack.schema.json` `documentLabel.driveId` and `itemIdInDrive` widened the same way (additive). **Reviewer note:** the feedback names `itemIdInDrive` only; `driveId` had to widen too, or the regenerated pack would fail F-048's contract (implementation notes §3). F-048's contract file is re-approved at this feature's code gate.
+- **F-010** (not merged): holds `GEN-005`. This branch's regenerated directory generation is also numbered `GEN-005` (review `pending`) until the coordinator merges the base after F-010 and regenerates (`GEN-006`). No review record was written by the agent.
+- **This feature's plan documents changed** (re-approved at this gate): `contracts/document-store-graph.openapi.yaml` (1.1.0, `updateListItemFields`), `mock-specification.md`, `connector-specification.md` (§3, §5), `test-strategy.md` (T-MCK-09 note), `docs/architecture/architecture.md` (sequence 1, container view).
+- **Permission register**: updating list item fields may need a delegated permission other than `Files.ReadWrite.All`. [Confirm] for the security lead before the first sandbox run (DEC-F007-03). No scope was added; `check_graph_scopes.py` passes.
+- **F-018, F-024**: a store request's kept extra fields now reach SharePoint as list item fields; their plans may rely on that, and must expect a value that is not plain to be dropped and named.
+
 # Impact of tasks feedback 1 and 2 (tasks gate) on other artifacts
 
 Applied from `review/tasks-feedback-2.md`, which repeats `review/tasks-feedback-1.md` word for word (both applied once). Edited in this feature's folder: `spec.md` (spec-changes rows 12 onward), `clarifications-pending.md` (Q8 option B), `checklists/spec-changes.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/document-store-port.md`, `contracts/document-store-graph.openapi.yaml`, ADR-003, ADR-004, `connector-specification.md`, `mock-specification.md`, `threat-model.md`, `test-strategy.md`, `ring-fencing-residency.md`, `quickstart.md`, `tasks.md`, `analysis.md`; outside it: `docs/architecture/architecture.md` (F-007 section), the G4 pack and `governance/packs/007-document-store-connector/analysis-report.md`. Each plan-stage file is re-approved at G4 (feedback preamble); the G4 pack lists them with hashes.

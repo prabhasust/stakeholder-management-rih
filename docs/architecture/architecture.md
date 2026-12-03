@@ -416,8 +416,8 @@ Note: who may change a scope or level, and the cascade to children and links, is
                  connectors/shared                v
 +----------------------+  seed sys-004 (pack 2.3.0)  +-------------------------------+   +--------------------------+
 | Pack generator       | --------------------------> | Documents mock                |   | SYS-004 SharePoint Online|
-| data/synthetic       |  (pack 2.4.0; sys-010       | mocks/document-store          |   | sandbox, by a person     |
-+----------+-----------+   layout: G02-F007-01)      | 127.0.0.1:3444, F-002 run mgr |   | (Australia)              |
+| data/synthetic       |  (pack 2.4.0; sys-010 drive | mocks/document-store          |   | sandbox, by a person     |
++----------+-----------+  per scope, CR-F007-02)     | 127.0.0.1:3444, F-002 run mgr |   | (Australia)              |
            | answer key (tests only)                 +-------------------------------+   +--------------------------+
            v                                         contract: document-store-graph.openapi.yaml, read by connector AND mock
 +----------------------+
@@ -450,6 +450,9 @@ SharePoint --> CON-05: 200
 CON-05 -> CON-05: parent == target? one parent? size <= 4 MiB? filter data classes
 CON-05 -> SharePoint: PUT /drives/dN/items/fS:/H--name:/content?conflictBehavior=fail (client-request-id R)
 SharePoint --> CON-05: 201 item I
+CON-05 -> SharePoint: PATCH /drives/dN/items/I/listItem/fields {kept general, sensitive, restricted fields} as U
+                      (only when at least one field is kept; convergence feedback 1 item 2)
+SharePoint --> CON-05: 200
 CON-05 -> CON-12: applyLabels({dN, I}, label(S)) as U
 CON-12 --> CON-05: ok
 CON-05 --> Gateway: stored, pointer {dN, I, ...}
@@ -460,6 +463,8 @@ Failure: target differs from parent
 CON-05 --> Gateway: bad_data, fieldName target.sensitivity; nothing stored
 Failure: repeat after an unknown outcome
 SharePoint --> CON-05: 409 nameAlreadyExists ; CON-05 -> SharePoint: GET .../fS:/H--name ; same size and hash => stored (once)
+Failure: the list item fields call fails (after the file is stored)
+SharePoint --> CON-05: 4xx/5xx ; CON-05 --> Gateway: that call's category; a repeat finds the file by name (409) and sets the fields again
 Failure: label call fails
 CON-12 --> CON-05: unavailable ; CON-05 --> Gateway: stored_label_not_applied (labelFailure unavailable)
 Failure: throttled / slow / down

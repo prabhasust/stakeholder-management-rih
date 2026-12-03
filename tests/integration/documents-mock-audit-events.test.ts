@@ -15,6 +15,14 @@ import { addedAuditEventsOf } from "../../mocks/sys-010-audit-labels/audit-recor
 import { startDocumentsMock, type RunningDocumentsMock } from "../helpers/documents-mock-harness";
 import { startMockServer, type RunningMockServer } from "../support/start-mock-server";
 
+/** The drive and item id of the first document the SYS-010 seed labels. */
+function firstLabelledDocument(): { driveId: string; itemId: string } {
+  const seed = JSON.parse(readFileSync("data/synthetic/seeds/sys-010.json", "utf8")) as { records: Array<{ kind?: string; mockSeedForm?: { driveId?: string; itemId?: string } }> };
+  const form = seed.records.find((row) => row.kind === "document-labels")?.mockSeedForm;
+  if (!form?.driveId || !form.itemId) throw new Error("The SYS-010 seed holds no document label");
+  return { driveId: form.driveId, itemId: form.itemId };
+}
+
 const manager = new MockRunManager();
 let running: RunningDocumentsMock;
 let control: RunningMockServer;
@@ -86,8 +94,10 @@ describe("T-MCK-09 one audit event per call, in F-008's shape, with the request 
     expect(promoted.status).toBe(200);
     expect((await executive("DELETE", `/v1.0/drives/drive-network/items/${storedId}`, "audit-remove-0001")).status).toBe(204);
 
-    // A label change through the SYS-010 mock, on a document its seed holds and its run persona may see.
-    const labelled = await fetch(`${control.baseUrl}/v1/mock-runs/${audit.runId}/m365/v1.0/drives/SIM-DRIVE-01/items/SIM-ITEM-001/assignSensitivityLabel`, {
+    // A label change through the SYS-010 mock, on a document its seed holds and its run persona may see. Its drive and
+    // item ids are read from the seed: one drive per scope and the sys-004 item id (FR-033, CR-F007-02).
+    const labelTarget = firstLabelledDocument();
+    const labelled = await fetch(`${control.baseUrl}/v1/mock-runs/${audit.runId}/m365/v1.0/drives/${labelTarget.driveId}/items/${labelTarget.itemId}/assignSensitivityLabel`, {
       method: "POST",
       headers: { authorization: `Bearer ${audit.credential.credential}`, "content-type": "application/json", "client-request-id": LABEL_REQUEST_ID, "x-mock-token-kind": "delegated" },
       body: JSON.stringify({ sensitivityLabelId: "placeholder-label-restricted", assignmentMethod: "standard" }),
@@ -102,7 +112,7 @@ describe("T-MCK-09 one audit event per call, in F-008's shape, with the request 
       ["audit-copy-0001", "FileModified", storedId],
       ["audit-promote-0001", "FileModified", copied.resourceId],
       ["audit-remove-0001", "FileModified", storedId],
-      [LABEL_REQUEST_ID, "FileModified", "SIM-ITEM-001"],
+      [LABEL_REQUEST_ID, "FileModified", labelTarget.itemId],
     ];
     for (const [requestId, operation, objectId] of expected) {
       const matching = eventsWithRequest(events, requestId);

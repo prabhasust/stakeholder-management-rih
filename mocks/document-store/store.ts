@@ -46,6 +46,8 @@ export interface StoredFile {
   createdAt: number;
   modifiedAt: number;
   sensitivityLabelId: string | undefined;
+  /** The file's SharePoint list item fields (`listItem.fields`), set by updateListItemFields; undefined until then. */
+  listItemFields?: Record<string, string | number | boolean>;
   /** The change sequence number of the last change, for getDelta. */
   changedAt: number;
 }
@@ -193,6 +195,14 @@ export class DocumentsStore {
   /** Moves a file to another folder of the same drive; the id stays the same (Graph PATCH parentReference). */
   public moveFile(file: StoredFile, parentId: string, now: number): StoredFile {
     file.parentId = parentId;
+    file.modifiedAt = now;
+    file.changedAt = this.nextChange();
+    return file;
+  }
+
+  /** Sets a file's list item fields; a field already there with another name is kept, as Graph's PATCH does. */
+  public setListItemFields(file: StoredFile, fields: Record<string, string | number | boolean>, now: number): StoredFile {
+    file.listItemFields = { ...file.listItemFields, ...fields };
     file.modifiedAt = now;
     file.changedAt = this.nextChange();
     return file;

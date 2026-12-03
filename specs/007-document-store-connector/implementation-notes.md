@@ -29,7 +29,7 @@
 
 ### G02-F007-01: SYS-010 drive layout (FR-033) against F-008's and F-048's approved contracts
 
-**Needs input** (architect; product owner under WVR-001). Not chosen by the agent (A4 rule 4).
+**Decided** (convergence feedback 1 and 2, item 1, product owner also architect and tech lead under WVR-001): **option (a)**, recorded as **CR-F007-02**. Built in the convergence-feedback run (below the table). The text that follows is the conflict as raised.
 
 | Source | Text |
 |---|---|
@@ -37,7 +37,15 @@
 | F-008 `specs/008-audit-labels-security-monitoring/contracts/pack-additions.schema.json` `documentLabelItems` | `"driveId": { "pattern": "^SIM-DRIVE-[0-9]{2}$" }`, `"itemIdInDrive": { "pattern": "^SIM-ITEM-[0-9]{3}$" }` |
 | F-048 `specs/048-local-data-pack-at/contracts/local-pack.schema.json` line 80 | `"itemIdInDrive": {"type": "string", "pattern": "^SIM-ITEM-[0-9]{3}$"}` |
 
-Making `sys-010` follow FR-033 needs a change to two other features' approved contracts; no change request covers it (CR-F007-01 covers F-005's contract only). **Options**: (a) a change request to widen both patterns to also accept `drive-{scope}` and `sim-{itemId}` (recommended: additive, and FR-033 is the newer decision); (b) drop the `sys-010` half of FR-033 and T018 (sys-004 alone uses the new layout). **Effect now**: the `sys-010` half of T018 and of T027 is not built; T018 and T027 stay unticked. The `sys-004` half is built.
+Making `sys-010` follow FR-033 needs a change to two other features' approved contracts; no change request covers it (CR-F007-01 covers F-005's contract only). **Options**: (a) a change request to widen both patterns to also accept `drive-{scope}` and `sim-{itemId}` (recommended: additive, and FR-033 is the newer decision); (b) drop the `sys-010` half of FR-033 and T018 (sys-004 alone uses the new layout).
+
+**CR-F007-02, as built (Observed, 2026-12-03):**
+- Test first: `tests/contract/document-label-drive-ids.test.ts` checks, for each schema, that the old forms (`SIM-DRIVE-01`, `SIM-ITEM-001`) still pass, that `drive-network`, `drive-retail-facing`, `sim-LETTERS-001` and `sim-DOCF-003` pass, and that other forms are refused. It failed first: 2 of 6 cases ("the one-drive-per-scope forms pass", once per schema).
+- `specs/008-audit-labels-security-monitoring/contracts/pack-additions.schema.json` `documentLabelItems`: `driveId` `^(SIM-DRIVE-[0-9]{2}|drive-[a-z][a-z0-9-]{0,40})$`, `itemIdInDrive` `^(SIM-ITEM-[0-9]{3}|sim-[A-Z0-9-]{3,40})$` (the `sim-` part is F-007's `graphItemId` pattern in `documents-seed.schema.json`). Additive.
+- `specs/048-local-data-pack-at/contracts/local-pack.schema.json` `documentLabel`: the same two patterns. **Reviewer note:** the feedback names F-048's `itemIdInDrive` only, but F-048's `driveId` is also required and also held `^SIM-DRIVE-[0-9]{2}$`, so the pack built with `drive-{scope}` would fail F-048's contract. `driveId` is widened the same way (additive), as the feedback's "so each also accepts drive-{scope}" reads. If that reading is wrong, the alternative is option (b) for F-048.
+- `data/synthetic/document-labels.ts`: each label's `driveId` is `drive-{scope}` and its `itemIdInDrive` / `mockSeedForm.itemId` is `sim-{itemId}`, through the generator (T027). The `DOC-LABEL-nnn` ids and their order are unchanged.
+- `tests/integration/documents-mock-audit-events.test.ts`: its label-change case named `SIM-DRIVE-01/SIM-ITEM-001`, which no longer exist; it now reads the first labelled document's ids from the `sys-010` seed. The assertion is the same (one `FileModified` event with the request id, for that item).
+- **Re-approved at this feature's code gate** (listed in the G6 pack): F-008's G3 (its `pack-additions.schema.json`) and F-048's contract file `local-pack.schema.json`.
 
 ### Readings recorded (not conflicts)
 
@@ -55,7 +63,9 @@ Making `sys-010` follow FR-033 needs a change to two other features' approved co
 
 ### H-F007-01: the identity seed review for pack 2.4.0 (a person, before G5)
 
-**Needs input** (the reviewer named in F-004's directory review process). T027 raises the pack to 2.4.0, as DEC-F007-02 decides, and `npm run generate` therefore writes a new identity generation, `GEN-005`, in `data/synthetic/directory/generation-log.json` with review `pending`. The identity seed is refused until a person writes `governance/approvals/004-sign-in-with-entra/directory-review-GEN-005.yaml` (a human-owned path), as was done for `GEN-003` (pack 2.2.0) and `GEN-004` (pack 2.3.0). The directory records themselves are unchanged (record count 179, the same name list and configuration hashes); only the pack version differs. Until the record exists, these existing tests fail with "The seed GEN-005 has no review record yet" (**Observed**): `records-seed-version`, `records-offline`, `local-start-f008`, `local-start-simulation`. They are not changed or skipped.
+**Decided** (convergence feedback 1 and 2, item 3): F-010 already holds `GEN-005` (one membership change, reviewed and approved), so this branch must not keep a competing `GEN-005`. T027 is built now: the pack is regenerated at 2.4.0 and the generation's review is left **pending**. On this branch's base F-010 is not merged, so the generator still numbers the new generation `GEN-005` (`data/synthetic/directory/generation-log.json`, review `pending`, `recordSha256: null`, **Observed**). **When F-010 merges, the coordinator merges the base branch into `sdd/F-007` and regenerates, so the generation takes the next free id (`GEN-006`). The seed review record is written for that id, by a person, before G5.** No review record was written by the agent (the path is human-owned). Until then the tests below keep failing on the missing record, as expected.
+
+The record as first raised: T027 raises the pack to 2.4.0, as DEC-F007-02 decides, and `npm run generate` therefore writes a new identity generation, `GEN-005`, in `data/synthetic/directory/generation-log.json` with review `pending`. The identity seed is refused until a person writes `governance/approvals/004-sign-in-with-entra/directory-review-GEN-005.yaml` (a human-owned path), as was done for `GEN-003` (pack 2.2.0) and `GEN-004` (pack 2.3.0). The directory records themselves are unchanged (record count 179, the same name list and configuration hashes); only the pack version differs. Until the record exists, these existing tests fail with "The seed GEN-005 has no review record yet" (**Observed**): `records-seed-version`, `records-offline`, `local-start-f008`, `local-start-simulation`. They are not changed or skipped.
 
 ## 4. First failing run
 
@@ -95,6 +105,9 @@ One row per test task, filled as each test is seen failing before its code. Rows
 | T077 | `tests/integration/document-store-offline.test.ts` | Failed: "Could not resolve vitest.documents-offline.config.ts" (before the config) |
 | T078 | `tests/integration/document-store-service-calls.test.ts` | Failed: "Cannot find module '../helpers/documents-service-log-guard'" (before the guard) |
 | T082 | `tests/integration/document-store-diagnostics.test.ts` | **Passed on first run**; mutation check in §4a |
+| T068 (kept fields, convergence feedback item 2) | `tests/integration/document-store-data-class.test.ts` "sends the general, sensitive and restricted fields as the file's list item fields" | Failed: "expected undefined to deeply equal { coverNote, handlingNote, restrictedNote }" (the connector sent no `updateListItemFields`, before the change to `storeDocument`) |
+| CR-F007-02 (convergence feedback item 1) | `tests/contract/document-label-drive-ids.test.ts` | 2 of 6 failed: "the one-drive-per-scope forms pass" for each schema (before the two patterns were widened) |
+| T018 (`sys-010` half), T027 | `tests/contract/documents-seed-drives.test.ts` | The 2 `sys-010` cases failed (seen in every earlier full run, `SIM-DRIVE-01`); pass after T027 |
 | T052–T056, T095 | `document-store-move-within`, `-move-across`, `-move-remove-right`, `-move-steps`, `-move-repeat`, `documents-gateway-move` | 25 of 27 failed: `moveDocument` was the placeholder answering `unavailable`; `hubStatusOfMove` and the gateway's `moveDocument` did not exist (before T057–T060). Two T095 cases passed on first run, as they test rules built earlier: the mock's 403 to a service-token `DELETE` (T029) and the refusal of a service identity before any call (T049's call wrapper) |
 
 ## 4a. Notes per task
@@ -103,7 +116,7 @@ One row per test task, filled as each test is seen failing before its code. Rows
 - **T011**: `settings.ts` also holds `sitesSelectedApproved` (default `false`), which T064 reads; it is a setting only, with no behaviour until T064.
 - **T026**: `data/synthetic/documents-seed.ts` derives the documents seed items; `derive-seeds.ts` calls it for SYS-004 only, and `generate-pack.ts` passes it the trap ids and label ids. `documents-seed.ts` imports neither `audit-items.ts` nor `local-interactions.ts`, so no import cycle is made through `derive-seeds.ts`. After `npm run generate`, the 23 other seeds differ from 2.3.0 in `packVersion` only, except `sys-010`, which gains the three added documents' labels and audit events (**Observed**, word diff).
 - **T026 knock-on test changes (none weakened):** `tests/contract/seed-routing.test.ts` now checks `sys-004` against its own profile, `documents-seed.schema.json`, as it does for SYS-007, SYS-001 and SYS-010; `tests/unit/document-store-settings.test.ts` builds its placeholder token value from parts so the F-001 secret scan does not read it as a credential.
-- **T027**: built for `sys-004` only (pack 2.4.0, `npm run generate` and `npm run validate` pass, **Observed**). The `sys-010` layout is blocked by G02-F007-01, so T027 stays unticked and T018's two `sys-010` cases fail (**Observed**).
+- **T027**: first built for `sys-004` only. Finished in the convergence-feedback run after CR-F007-02 (§3): `sys-010` now holds one drive per scope with the `sim-` id, through the generator. `npm run generate` (pack 2.4.0, 633 items) and `npm run validate` pass (**Observed**). Files the generator changed: `seeds/sys-010.json`, `generated/pack.json`, `generated/pack-additions.json`, `generated/canonical-hashes.json`, `answer-key/answer-key.json` (F-008's connector answer key quotes the drive and item). The other 23 seeds are unchanged by this step. The identity generation stays `pending` (§3, H-F007-01). T018 and T019 pass (**Observed**). **T027 stays unticked**, and this is the only reason: its test line also says "`npm test` passes in full", and five tests still fail on the pending identity review that feedback item 3 decided to leave pending until the `GEN-006` record exists (§4d). **Reviewer note:** everything T027 asks to build is built; a person ticks it when the review record is in place and `npm test` passes, or accepts it now with that exception.
 - **T028–T031, T094**: the mock is `server.ts` (HTTP, tokens, faults, log), `operations.ts` (Graph operations), `access-rules.ts`, `store.ts`, `faults.ts`, `description.ts` and `audit-events.ts`. `connectors/document-store/quick-xor-hash.ts` is shared by the mock and, later, the connector (DS-08); its match with SharePoint's hash is a [Confirm] for the sandbox run (DEC-F007-11). T094 adds `appendAuditEvent` and `addedAuditEvents` to F-008's `AuditLabelsState`, registers a per-run lookup when the SYS-010 mock is mounted, and calls the recorder from its label-assign route; F-008's contract file is unchanged.
 - **T032**: `startLocalMockSuite`, `startLocalMocks` and `startLocalSuite` start the documents mock on the shared run manager (port `DOCUMENTS_MOCK_PORT`, default 3444).
 - **T033**: `mocks/document-store/SPEC.md` points to `mock-specification.md`; no difference found.
@@ -116,7 +129,12 @@ One row per test task, filled as each test is seen failing before its code. Rows
 - **T061–T064 (folder set-up)**: drift is what set-up finds against a library that was already there. A missing folder or `_srih-move` there is made again and also reported (`folder_missing`, `staging_folder_missing`); a folder whose one group is missing is `group_differs` (the holders it found); any other holder is `extra_permission`; no permission that is there is changed. A new scope's library and folders are `created` with no drift. The `Sites.Selected` approval is the setting `sitesSelectedApproved` (T011, default `false`); the refusal's message names OI-02. Product code never names the scope in quotes (`check_graph_scopes.py` would read it as use); T062 reads a register-shaped fixture, `tests/fixtures/f007/permission-register-sites-selected-proposed.yaml`, never the human-owned register. With no service credential configured, set-up answers `unauthorised`.
 - **T063, mock correction**: the documents mock (T029) accepted the service token only on the four set-up writes and `listPermissions`, but the port contract's set-up calls, and T-ID-03's list of allowed service requests, also include `listDrives` and `listChildren`. `mocks/document-store/server.ts` now accepts the service on those two look-ups as well. One case of `tests/security/documents-mock-security.test.ts` (written by the earlier run, beyond T-MCK-04's text) used `listChildren` as its example of a user route; it now uses two user routes (`getItem`, `getItemContent`), so the assertion that the service token is refused on a user route is kept, and made with two routes instead of one.
 - **T065–T067 (faults)**: a write is repeated inside the call after `throttled` or `unavailable` (SharePoint applied nothing) but never after `timeout` (connector specification §7: "a write whose attempt timed out is not retried inside the call"). `health()` makes no call: under each fault mode it reports the breaker, which `down` and `slow` open after five calls. The harness gained `onSend`, so a test can turn the mock slow for the upload only (under `slow`, every request is slow, so a store otherwise times out in its folder check).
-- **T068, T072 (data classes), open**: F-002's `filterDataClassFields` runs on the store request's `extraFields`; the names it drops (`general-personal`, `opinion`, `security`, `prohibited`) go in the call's diagnostic as `omittedFieldNames`, and the test passes (**Observed**). The part of T068 that says the `general`, `sensitive` and `restricted` fields are **sent to the mock** cannot be built as written: the contract (`document-store-graph.openapi.yaml`) has no operation that carries a file's metadata fields (the connector specification §5 says title is sent in the file name only, and type and date are not sent). The kept fields therefore go nowhere. T068 is left **unticked**; see open question OQ-F007-DCF in §8. No other design was improvised.
+- **T068, T072 (data classes)**: F-002's `filterDataClassFields` runs on the store request's `extraFields`; the names it drops (`general-personal`, `opinion`, `security`, `prohibited`) go in the call's diagnostic as `omittedFieldNames` (**Observed**). OQ-F007-DCF was **decided** by convergence feedback item 2: the kept `general`, `sensitive` and `restricted` fields travel as the file's SharePoint list item fields (`listItem.fields`), as real Graph carries them. Built:
+  - contract `document-store-graph.openapi.yaml` 1.0.0 → **1.1.0** (additive): operation `updateListItemFields` (`PATCH /drives/{driveId}/items/{itemId}/listItem/fields`, 200/400/401/403/404/429/503), schema `ListItemFields` (1 to 20 fields, names `^[A-Za-z][A-Za-z0-9_]{0,63}$`, plain values only, text at most 255), and the optional `listItem.fields` on a drive item;
+  - mock: `operations.ts` `updateListItemFields` (needs write in the file's folder, DS-01, DS-06; 400 on a body outside `ListItemFields`), `store.ts` keeps the fields on the file, `server.ts` route, `audit-events.ts` records it as `FileModified`, `description.ts` and `mock-specification.md` say what is kept;
+  - connector: `graph-operations.ts` `updateListItemFields`; `document-store-connector.ts` `storeDocument` sends the kept fields as the user, after the store and before the label, only when at least one is kept. A kept field whose value is not text, a number or true/false is dropped and named too, so SharePoint never refuses it after the file is stored (an added safety, not in the feedback's text).
+  - test: T068 now has three cases: the three kept fields arrive on the stored file in the mock, through one `updateListItemFields` with the request's id; no such call when nothing is kept; the four other classes are dropped, named in `omittedFieldNames`, and none of their names or values reaches the mock (file name, content, list item fields or log). It failed first (§4).
+  - **[Confirm] before the first sandbox run** (DEC-F007-11, DEC-F007-03): that the hub site's libraries hold a column for each field name, and which delegated permission Graph needs to update list item fields on a drive item (the permission register entry proposed in §2 names `Files.ReadWrite.All`; Graph's documentation for updating a list item names `Sites.ReadWrite.All`). The security lead decides; no scope was added.
 - **T070, T074 (limiter)**: F-002's `createPerUserRateLimiter` keeps each user at **half** of the limit it is given (its headroom rule), so a test-only limit of 5 per second lets 2 a second through, never 5. The limiter is applied before each request is sent, retries included. The limit comes from `settings.requestLimit`; simulated mode uses `SIMULATION_ONLY_REQUEST_LIMIT` (T011). No product limit value is written (DEC-F007-13).
 - **T073**: the request id reaches the connector diagnostic, the mock log (`client-request-id`) and the CON-12 double; the pre-authenticated download address is in no log (T069, **Observed**).
 - **T075 — FS-ACC-08 evidence for documents (Decision D5)**:
@@ -126,9 +144,9 @@ One row per test task, filled as each test is seen failing before its code. Rows
   - In simulated mode the documents mock's recorder (T094) stands in for SharePoint feeding the Microsoft 365 audit log. That real SharePoint writes these events, and that they carry the hub's `client-request-id`, is **not proved here**: a person produces it in sandbox mode (`sandbox-handoff.md`, item "Microsoft 365 audit feed for documents", T088).
 - **T076**: `connectors/document-store/SPEC.md` points to `connector-specification.md`. The specification states each item T076 lists (operations §3; permissions §4, the user's delegated permission for every file operation including the removal in a move across scopes, the service for set-up only; labels asked of CON-12 §3 and §5; data classes §5; limits §6; errors §7; modes §8; FS-ACC-08 met by CON-12 §10; what the simulation cannot prove §10). Differences between code and specification:
   1. §6 says retries back off "500 ms doubling **with jitter**". The shared in-call retry has jitter; the in-call repeat of a **move step** (`move-repeat.ts`) has none, so its waits are exact and testable (T056). The bounds (500 ms, doubling, at most 30,000 ms, never sooner than `Retry-After`, 840,000 ms) are as §11 states.
-  2. §5 says the kept `general` fields are sent; the contract has no carrier for them (T068 above).
+  2. §5 said the kept `general` fields are sent with no carrier in the contract. Closed: §3 and §5 now name `updateListItemFields` (T068 above).
   3. §3 lists `listDrives` and `listChildren` among set-up calls; the documents mock refused the service there until T063 (corrected, §4a T063).
-- **T077**: `vitest.documents-offline.config.ts` runs every `document-store-*` and `documents-*` test file with F-005's blocker (`tests/support/offline-setup.ts`). It leaves out the offline test itself, and `tests/contract/documents-seed-drives.test.ts`, whose two `sys-010` cases fail until G02-F007-01 is settled (T027). That file reads seed files only, never the network. **Put it back in the include list when T027 is done.** The test failed first: the config file did not exist (**Observed**).
+- **T077**: `vitest.documents-offline.config.ts` runs every `document-store-*` and `documents-*` test file with F-005's blocker (`tests/support/offline-setup.ts`). It leaves out the offline test itself only. (`tests/contract/documents-seed-drives.test.ts` was left out until T027 was done; it is back in the run since the convergence-feedback run.) The test failed first: the config file did not exist (**Observed**).
 - **T078**: the guard (`tests/helpers/documents-service-log-guard.ts`) reads the connector-side log only (G4 decision 1): the requests whose request id passed through the connector's Graph client. The connector harness runs it in `close()`, so **every** test that uses the harness is guarded, which makes it a whole-run check. All 27 harness-based files pass with it (**Observed**). The deliberate service-token `DELETE`s of T021 and T095(b) are sent straight to the mock and are outside its scope. The test failed first: the guard module did not exist (**Observed**).
 - **T082**: passed on first run; payload-free diagnostics were built at T045, T049 and T073. Mutation check (**Observed**): putting the caller into the diagnostic's `target` made the test fail ("not to contain 'MOCK-TOKEN-…'"); reverted, and the test passes again.
 - **T080, changes to `docs/architecture/architecture.md`**: status line now "Built"; seed line now pack 2.4.0 with the `sys-010` layout waiting for G02-F007-01; each of the seven sequences names the modules that build it; sequences 3 and 4 read the `from` item (not the old folder) and find a staged copy by listing `_srih-move`; sequence 3 shows the parent rule and "already in target"; sequence 4 shows the event for every `IncompleteMove`, the 404-without-journal answer (`bad_data` with a staged copy, else `forbidden`) and the delete guard's `bad_data`; sequence 6 shows `unauthorised` without a service credential and when drift is reported; DEC-F007-01 is met. The four ADRs stay `proposed`.
@@ -155,7 +173,7 @@ Every row of `threat-model.md` has a test that passed in this session's full run
 | I-04 | T-AUD-01 | Groups only | A user listed |
 | I-05 | T-MOV-03, T-MOV-07 | `_srih-move` reached by no hub route | **Residual risk open** for the security lead (direct SharePoint browsing; `sandbox-handoff.md` item 9). Not passed |
 | I-06 | T-KEY-02 (`documents-answer-key-isolation`) | The mock never reads the answer key | Key read |
-| I-07 | T-DCF-01 (`document-store-data-class`) | The four unapproved fields dropped and named | Any sent. The "kept fields sent" part is open (T068) |
+| I-07 | T-DCF-01 (`document-store-data-class`) | The four unapproved fields dropped and named; the three kept fields arrive as list item fields | Any unapproved field sent, or a kept field missing |
 | D-01 | T-FLT-01 to T-FLT-03 (`document-store-faults`) | Time limit, retries within budget, breaker; nothing reported stored that was not | Hang or false success |
 | D-02 | T-MOV-05 (`-move-steps`), T-MOV-07 to T-MOV-09, T-MOV-12 (`-move-across`, `-move-repeat`, `documents-gateway-move`) | Never two reachable places; none only when held | Two, or none outside the held state |
 | D-03 | T-MOV-10 (`document-store-move-repeat`) | The journal decides a 404 | Swapped |
@@ -209,6 +227,28 @@ Every row of `threat-model.md` has a test that passed in this session's full run
 - `local-start-f008`, 2 × `local-start-simulation`, `records-seed-version` and `records-offline`: these fail because `governance/approvals/004-sign-in-with-entra/directory-review-GEN-005.yaml` does not exist. That path is human-owned (H-F007-01), so an agent cannot write it.
 No test was skipped or weakened. The test command was not re-run, because nothing changed.
 
+**Convergence-feedback run (T092 again, every listed command run; Observed, 2026-12-03):**
+
+| Command | Result |
+|---|---|
+| `npm run generate` | Pack 2.4.0, 633 items. A second run changed no file (deterministic) |
+| `npm run validate` | Passed |
+| `npm run build` | exit 0 |
+| `npm run lint` | exit 0 |
+| `npm run type-check` | exit 0 |
+| `npm test` (clean run, no file edited during it) | 404 files: **392 passed, 10 failed, 2 skipped**; 11 tests failed. (a) **5** expected, the pending identity review (H-F007-01, §3): `local-start-f008`, 2 × `local-start-simulation`, `records-seed-version`, `records-offline` (whose child run hits `records-seed-version`). (b) **6** from the machine, not F-007's code: `tls-web-dev-server` ("Port 5173 is already in use", the web dev server's fixed port, held by another process on this machine; it fails alone too); `proxy-log` and four `tests/infra/hosting-template-*` cases ("Test timed out in 5000ms" under full-suite load; all pass when run alone). The 2 `documents-seed-drives` failures of earlier runs are gone (T027) |
+| `npm test`, earlier run in this session | 5 failed files (6 tests): the same 5 identity-review tests, plus `supplied-list-leak`, which failed only because `implementation-notes.md` was edited while it ran (it compares the checkout before and after); it passes alone |
+| `npm run probe` | `result=incomplete` (F-043's seven doors `not-tested`, as before); pack `srih-local-pack@2.4.0` |
+| `npm run start:local` | **Failed**: "The seed GEN-005 has no review record yet" (H-F007-01, as decided) |
+| `check_residency.py` | PASSED: 0 region problems, 12 unrecorded locations |
+| `check_graph_scopes.py` | PASSED: 0 problems |
+| `check_traceability.py --feature 007 --stage implement` | FAILED on the six carried requirements only (§8, §4f) |
+| security scan | **not run** (no scan command; gitleaks not installed) |
+
+The governance scripts ran as `python3 governance/scripts/<name>.py`; `uv run --with pyyaml --with jsonschema` was refused by this session's permissions.
+
+**T092 stays unticked**: every command ran, but `npm test` and `npm run start:local` do not pass (the identity review; port 5173), so quickstart steps 5 and 10 do not match. Step 9 still differs (`npm run probe` does not run the document doors).
+
 ## 4e. Performance (T086)
 
 - FS-ACC-07, 15 minutes (**Observed**, simulated early warning): with fake timers, a move whose mock step takes 13 simulated minutes answers `moved`; one taking 16 minutes answers `timeout` within the 840,000 ms budget, never `moved` (T052, T056).
@@ -219,10 +259,11 @@ No test was skipped or weakened. The test command was not re-run, because nothin
 
 | Baseline ID or item | Feature |
 |---|---|
-| FS-ACC-06 | F-019, F-028 |
-| FS-CAP-09 | F-018 |
-| FS-DOC-02, FS-DOC-03 | F-024 |
-| NFR-DAT-03, NFR-DAT-04 | F-008 |
+| FS-ACC-06 (AI answers only from documents the user may open) | F-019, F-028 (`spec.md` coverage table) |
+| FS-CAP-09 (storing email attachments) | F-018 (`spec.md` coverage table) |
+| FS-DOC-02 (upload, tag, link to several records), FS-DOC-03 (co-authoring) | F-024 (`spec.md` coverage table) |
+| NFR-AI-04 (AI draws only on approved hub sources; verified by agent configuration review) | F-019, F-028 (`spec.md` governance flags: "the hub's libraries are an AI source (NFR-AI-04), which F-019 and F-028 govern"). No AI runs in F-007 |
+| NFR-DAT-03, NFR-DAT-04 (retention, legal hold stops disposal; hold test) | F-008 (CON-12; `spec.md` coverage table). F-007 offers no delete operation (FR-002), which is not a hold test |
 | NFR-INT-12, SIM-CON-09 | Certification at a client |
 | SIM-MCK-02 | F-011 |
 | SYN-SEED-06 | F-019 |
@@ -236,21 +277,23 @@ No test was skipped or weakened. The test command was not re-run, because nothin
 ## 4g. Differences between the task text and what was built
 
 1. **T078 (G4 decision 1)**: the guard reads the connector-side log only; the service `DELETE`s that tests send straight to the mock are outside it. The guard is not weakened: it runs in every harness close.
-2. **T093 (G4 decision 2)**: the event list is in T-MCK-09; the SYS-010 `applyLabels` events wait for G02-F007-01 (§4a).
+2. **T093 (G4 decision 2)**: the event list is in T-MCK-09. The SYS-010 `applyLabels` events of a connector sequence are not made in the connector-level test: an item the documents mock creates during a run is not in F-008's label store, so the harness's label calls go to the CON-12 double (test-strategy T-MCK-09 note, updated). The mock-level test labels a seeded document through the SYS-010 route.
 3. **DS-10 wording (G4 decision 3)**: applied in this run, not at T023 and T031 (§4a).
-4. **Seed count (G4 decision 4)**: the run book reads the seed count at run time (`run-book.md` §4); T027 is blocked (G02-F007-01).
-5. **T068**: the kept data-class fields have no carrier in the contract (open question OQ-F007-DCF, §8); T068 unticked.
-6. **T077**: one file left out of the offline run until T027 is done (§4a).
-7. **T076**: three differences between code and specification (§4a T076).
-8. **T092**: unticked (§4d).
+4. **Seed count (G4 decision 4)**: the run book reads the seed count at run time (`run-book.md` §4).
+5. **T068**: built to convergence feedback item 2 (list item fields; §4a). One addition beyond the feedback's text: a kept value that is not a plain value is dropped and named.
+6. **T077**: the offline run leaves out only the offline test itself.
+7. **T076**: two differences between code and specification remain (§4a T076, items 1 and 3).
+8. **T092**: see §4d.
+9. **Local-start tests (convergence feedback item 5)**: `tests/integration/local-start.test.ts` started `startLocalSuite` with free ports for control, backend and flows, but the records and documents mocks on their fixed defaults 3443 and 3444, which clashed with other worktrees. It now gives both free ports. The other local-start tests already used port 0 (`startLocalSimulation`, `startLocalMockSuite(…, 0, …)`). `tests/e2e/global-setup.ts` still uses the defaults; the e2e run must run alone.
 
 ## 8. Open questions
 
-- **OQ-F007-DCF** (T068): the contract has no operation that carries a file's metadata fields, so the `general`, `sensitive` and `restricted` fields of a store request are not sent anywhere. Either the task's "sends ... to the mock" is dropped, or a metadata operation is added to the contract (a contract change, ADR and G3 change request). A person decides.
-- **G02-F007-01**: the SYS-010 drive layout (T027 and two `documents-seed-drives` cases).
-- **H-F007-01**: the GEN-005 identity seed review record (blocks `start:local` and four earlier features' tests).
+- **OQ-F007-DCF**: **decided** (convergence feedback item 2, list item fields) and built (§4a T068).
+- **G02-F007-01**: **decided** (option a, CR-F007-02) and built (§3).
+- **H-F007-01**: **decided** (convergence feedback item 3): the generation's review stays pending; the coordinator re-merges after F-010 and regenerates (`GEN-006`), and a person writes the review record before G5 (§3). Until then `start:local` and the tests in §4d fail on the missing record.
+- **List item fields permission and columns** [Confirm] (§4a T068): the security lead and a person before the first sandbox run.
 - **T-SET-03 intermittent failure** under full-suite load (§4d).
-- **Traceability (Observed, 2026-12-03, `check_traceability.py --stage implement`): FAILED** on requirements no test file names. NFR-AVL-11 was closed by naming it in T065's test file header (T065 already carried it). Six remain: FS-ACC-06, FS-CAP-09, FS-DOC-02, FS-DOC-03 and NFR-DAT-04 are carried by other features (§4f); **NFR-AI-04** (AI draws only on approved sources, verified by agent configuration review) is tagged on T026 but no AI runs in F-007, so no F-007 test can prove it. A person decides whether it moves to the assistant features (F-019, F-028) or the tag is dropped. No test was invented to close it.
+- **Traceability** (`check_traceability.py --feature 007 --stage implement`, **Observed** 2026-12-03): still reports six requirements with no citing test: FS-ACC-06, FS-CAP-09, FS-DOC-02, FS-DOC-03, NFR-AI-04 and NFR-DAT-04. Each is out of scope for F-007 and its named carrier is recorded in §4f (convergence feedback item 4). No F-007 test covers any of them, so no citation was added (the feedback forbids citing from a test that does not cover it). The checker has no way to record a carrier, so it will keep reporting these six; a person accepts them at the gate.
 - Observation, not changed here: `npm run generate` prints "12 Evoenergy accounts"; that text comes from an earlier feature's generator. A person may want to check it against the "no real names" rule.
 
 ## 5. Packages
@@ -269,6 +312,14 @@ Baseline before any change (**Observed**): `npm run build` exit 0 ("foundation: 
 | `specs/007-document-store-connector/test-strategy.md` | T-MCK-03 DS-10; T-MCK-09 event list | G4 decisions 2, 3 |
 | `docs/architecture/architecture.md` | "F-007 document store boundary" corrected against the code | T080 |
 | `specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml` | 1.2.0, `srih_driveid` (CR-F007-01) | T008 |
+
+| `specs/007-document-store-connector/contracts/document-store-graph.openapi.yaml` | 1.1.0: `updateListItemFields`, `ListItemFields`, `listItem` (additive) | Convergence feedback item 2 (T068) |
+| `specs/007-document-store-connector/mock-specification.md` | Audit event for `updateListItemFields`; list item field values kept | Convergence feedback item 2 |
+| `specs/007-document-store-connector/connector-specification.md` | §3 store row and §5 data table name `updateListItemFields` | Convergence feedback item 2 |
+| `specs/007-document-store-connector/test-strategy.md` | T-MCK-09 note: why the label events are still left out of the connector-level list | Convergence feedback item 1 |
+| `docs/architecture/architecture.md` | Sequence 1: the list item fields step and its failure; the container view's `sys-010` layout | Convergence feedback items 1, 2 |
+| `specs/008-audit-labels-security-monitoring/contracts/pack-additions.schema.json` | `documentLabelItems.driveId`, `itemIdInDrive` widened (additive) | CR-F007-02 (F-008's G3 re-approved at this feature's code gate) |
+| `specs/048-local-data-pack-at/contracts/local-pack.schema.json` | `documentLabel.driveId`, `itemIdInDrive` widened (additive) | CR-F007-02 (F-048's contract file re-approved at this feature's code gate) |
 
 These changes make G3 report STALE for `plan.md` and `test-strategy.md`; the approved tasks and the G4 decisions told the implementer to make them. A person re-approves them at G5.
 

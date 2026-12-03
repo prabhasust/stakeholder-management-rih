@@ -9,6 +9,7 @@ const OPERATION_EVENTS: Readonly<Record<string, DocumentAuditOperation>> = {
   getItem: "FileAccessed",
   getItemContent: "FileDownloaded",
   uploadSmallFile: "FileModified",
+  updateListItemFields: "FileModified",
   copyItem: "FileModified",
   moveItem: "FileModified",
   deleteItem: "FileModified",

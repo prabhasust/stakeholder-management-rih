@@ -132,7 +132,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // through the seed routing table (F-008 convergence feedback 1, decision 7).
   const staffAccounts = createStaffAccounts();
   // F-007: the documents the pack adds so every folder of the documents seed holds a file. They are routed documents,
-  // so SYS-010 labels them too (F-008's rule); they come last, so no earlier label id (SIM-ITEM-nnn) changes.
+  // so SYS-010 labels them too (F-008's rule); they come last, so no earlier label id (DOC-LABEL-nnn) changes.
   const addedDocuments = createAddedDocumentItems((item) => routeItem(item, routing));
   const routedDocuments = ordinaryDocuments([...placed.items, ...addedDocuments]);
   const sys010Items = [...createAuditItems(routedDocuments, staffAccounts, routing), ...createDocumentLabelItems(routedDocuments, routing)];

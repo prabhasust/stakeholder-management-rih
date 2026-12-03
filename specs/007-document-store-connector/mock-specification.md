@@ -47,7 +47,7 @@ Plus a test-only **move delay** (run setting, simulated minutes) on `getCopyStat
 |---|---|
 | Where | The SYS-010 mock's per-run store (F-008's `AuditLabelsState`, `mocks/sys-010-audit-labels/state.ts`), for the same run, found through the shared run manager (`runId`). Nothing is written to a file |
 | Recorder | `mocks/sys-010-audit-labels/audit-recorder.ts`: an additive change to F-008's mock (`appendAuditEvent` on `AuditLabelsState` and a per-run lookup). The documents mock calls it; the SYS-010 mock's label assign route calls the same recorder for a label change on a document |
-| When | Every read of a file (`getItem` of a file) → `FileAccessed`; download (`getItemContent`) → `FileDownloaded`; store (`uploadSmallFile`) → `FileModified`; each move step (`copyItem`, `deleteItem`, `moveItem`) → `FileModified`; label change (SYS-010 assign on a document) → `FileModified`. A refused call records nothing |
+| When | Every read of a file (`getItem` of a file) → `FileAccessed`; download (`getItemContent`) → `FileDownloaded`; store (`uploadSmallFile`, and `updateListItemFields` when a store carries kept extra fields) → `FileModified`; each move step (`copyItem`, `deleteItem`, `moveItem`) → `FileModified`; label change (SYS-010 assign on a document) → `FileModified`. A refused call records nothing |
 | Shape | F-008's `AuditLogRecord` unchanged: `id`, `createdDateTime` (the run's time), `auditLogRecordType: "SimulatedAuditRecord"`, `operation` (F-008's list), `service: "SharePoint"`, `userId` (the caller persona's synthetic directory id, as F-008's seed uses), `objectId` (the item id), `auditData` `{SensitivityLabelId, SiteUrl}` (a `simulated.invalid` address); the row carries `permittedViewers` as F-008's audit rows do |
 | Request id | F-008's shape has no request-id field (`auditData` refuses other properties, **Observed** in `specs/008-audit-labels-security-monitoring/contracts/audit-labels-mock.openapi.yaml`). The event `id` is `DOC-{client-request-id}-{nn}` (`nn` counts events within one request; at most 64 characters), so CON-12's audit read returns it in `AuditRecord.id`. No change to F-008's contract |
 | Tests | T-MCK-09 (the mock records one event per call kind with the request id in its `id`; a refused call records none; reset clears them); T-AUDIT-01 (read through CON-12) |
@@ -56,7 +56,7 @@ Plus a test-only **move delay** (run setting, simulated minutes) on `getCopyStat
 
 ## What it leaves out (SIM-M365-05)
 
-Versions and version history; check-in and check-out; co-authoring; upload sessions (files over 4 MiB); sharing links; site and list columns; retention labels and holds (F-008); real sensitivity-label protection (labels are names only); search; thumbnails; the recycle bin's restore (a deleted item is gone from the run); Graph `$select`/`$expand` beyond what the contract lists; real throttling limits; tenant-level policy.
+Versions and version history; check-in and check-out; co-authoring; upload sessions (files over 4 MiB); sharing links; site and list column definitions (a file's list item field values are kept as sent by `updateListItemFields`, and no column is checked; convergence feedback 1 item 2); retention labels and holds (F-008); real sensitivity-label protection (labels are names only); search; thumbnails; the recycle bin's restore (a deleted item is gone from the run); Graph `$select`/`$expand` beyond what the contract lists; real throttling limits; tenant-level policy.
 
 ## Status view
 

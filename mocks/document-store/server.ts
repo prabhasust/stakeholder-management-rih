@@ -135,6 +135,7 @@ const PATTERNS = {
   content: /^\/v1\.0\/drives\/([^/]+)\/items\/([^/:]+)\/content$/,
   copy: /^\/v1\.0\/drives\/([^/]+)\/items\/([^/:]+)\/copy$/,
   permissions: /^\/v1\.0\/drives\/([^/]+)\/items\/([^/:]+)\/permissions$/,
+  listItemFields: /^\/v1\.0\/drives\/([^/]+)\/items\/([^/:]+)\/listItem\/fields$/,
   invite: /^\/v1\.0\/drives\/([^/]+)\/items\/([^/:]+)\/invite$/,
   delta: /^\/v1\.0\/drives\/([^/]+)\/root\/delta$/,
   download: /^\/download\/([A-Za-z0-9_-]{16,128})$/,
@@ -159,6 +160,9 @@ function findRoute(method: string, pathname: string): Route | undefined {
   if ((parts = match(PATTERNS.content)) && method === "GET") return { operation: "getItemContent", run: (context) => operations.getItemContent(context, parts![0], parts![1]) };
   if ((parts = match(PATTERNS.copy)) && method === "POST") return { operation: "copyItem", run: (context, body) => operations.copyItem(context, parts![0], parts![1], body) };
   if ((parts = match(PATTERNS.permissions)) && method === "GET") return { operation: "listPermissions", run: (context) => operations.listPermissions(context, parts![0], parts![1]) };
+  if ((parts = match(PATTERNS.listItemFields)) && method === "PATCH") {
+    return { operation: "updateListItemFields", run: (context, body) => operations.updateListItemFields(context, parts![0], parts![1], body) };
+  }
   if ((parts = match(PATTERNS.invite)) && method === "POST") return { operation: "grantFolderPermission", run: (context, body) => operations.grantFolderPermission(context, parts![0], parts![1], body) };
   if ((parts = match(PATTERNS.delta)) && method === "GET") return { operation: "getDelta", run: (context, _body, _bytes, query) => operations.getDelta(context, parts![0], query) };
   if ((parts = match(PATTERNS.item))) {

@@ -69,7 +69,8 @@ describe("T071 a document read is found in the audit log through CON-12", () => 
 
 // G4 decision 2: the exact events of each connector sequence, one request id each, as test-strategy T-MCK-09 lists
 // them. `nn` counts the events of one request id in order. The label calls here go to the CON-12 test double, so the
-// SYS-010 label events of the list (store, both moves) are not made in this run; see T-MCK-09's note.
+// SYS-010 label events of the list (store, both moves) are not made in this run: an item the documents mock creates
+// during a run is not in F-008's label store; see T-MCK-09's note.
 describe("T-MCK-09 the event list of each connector sequence", () => {
   let harness: ConnectorHarness;
   afterAll(async () => harness?.close());

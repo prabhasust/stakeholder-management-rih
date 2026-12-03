@@ -11,6 +11,7 @@ const DEFAULT_LAYOUT_PATH = "services/bff/src/config/document-folder-layout.json
 const OPERATIONS_THE_PORT_NAMES = [
   "listDrives", "listChildren", "getItem", "getItemContent", "uploadSmallFile", "getItemByPath", "moveItem",
   "copyItem", "getCopyStatus", "deleteItem", "listPermissions", "grantFolderPermission", "createLibrary", "createFolder", "getDelta",
+  "updateListItemFields",
 ];
 
 function defaultLayout(): Record<string, unknown> {

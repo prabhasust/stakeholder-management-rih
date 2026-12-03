@@ -8,9 +8,6 @@ export default defineConfig({
       ...configDefaults.exclude, "tests/e2e/**", ".sdd/**",
       // This file starts the offline run; inside it, it would start itself again.
       "tests/integration/document-store-offline.test.ts",
-      // Two of its cases wait for the SYS-010 drive layout, blocked by G02-F007-01 (T027). It reads seed files only,
-      // never the network. Put it back when T027 is done (implementation-notes §4a, T077).
-      "tests/contract/documents-seed-drives.test.ts",
     ],
     environment: "node",
     globalSetup: ["tests/helpers/global-setup.ts"],

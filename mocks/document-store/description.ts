@@ -47,7 +47,7 @@ const LEFT_OUT: string[] = [
   "Co-authoring.",
   "Upload sessions (files over 4 MiB).",
   "Sharing links.",
-  "Site and list columns.",
+  "Site and list column definitions: a file's list item field values are kept as sent (updateListItemFields), and no column is checked.",
   "Retention labels and holds (F-008).",
   "Real sensitivity-label protection: labels are names only.",
   "Search.",

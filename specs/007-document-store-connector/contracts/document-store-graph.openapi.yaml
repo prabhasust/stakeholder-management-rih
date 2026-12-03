@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Document store (Microsoft Graph drive API) - the slice CON-05 uses
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Contract for the part of Microsoft Graph v1.0 (drives and drive items in SharePoint Online)
     that the document store connector (CON-05) calls and that the documents mock (SYS-004 mock)
@@ -178,6 +178,38 @@ paths:
         - userDelegated: []
       responses:
         "204": { description: "Removed. The user's delete is expected to send the item to the site recycle bin; that behaviour is confirmed in sandbox mode (open item OI-F007-RB, DEC-F007-11)." }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /drives/{driveId}/items/{itemId}/listItem/fields:
+    parameters:
+      - $ref: "#/components/parameters/driveId"
+      - $ref: "#/components/parameters/itemId"
+      - $ref: "#/components/parameters/clientRequestId"
+    patch:
+      operationId: updateListItemFields
+      tags: [write]
+      summary: Set a stored file's SharePoint list item fields (listItem.fields), as the signed-in user, after the store (FR-016, convergence feedback 1 item 2)
+      description: |
+        Carries the extra fields of a store request that F-002's data-class filter keeps: `general`, `sensitive` and
+        `restricted` only (the classes SYS-004 may receive). A field of any other class is dropped by the connector
+        before this call and named in its diagnostic, so it never reaches this operation. Sent only when at least one
+        field is kept. Needs write in the file's folder (DS-01, DS-06). [Confirm] (DEC-F007-11): that the hub site's
+        libraries hold a column for each field name.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ListItemFields" }
+      responses:
+        "200":
+          description: The fields as now held
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ListItemFields" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorised" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -664,6 +696,22 @@ components:
           additionalProperties: false
           properties:
             state: { type: string, maxLength: 20, x-data-class: general }
+        listItem:
+          type: object
+          additionalProperties: false
+          description: The file's SharePoint list item; Graph returns it only when asked with `$expand=listItem($expand=fields)`. The connector does not ask for it in F-007.
+          properties:
+            fields: { $ref: "#/components/schemas/ListItemFields" }
+    ListItemFields:
+      type: object
+      description: A file's list item fields; names are column names, values are plain values (no nested object)
+      minProperties: 1
+      maxProperties: 20
+      propertyNames: { pattern: "^[A-Za-z][A-Za-z0-9_]{0,63}$" }
+      additionalProperties:
+        type: [string, number, boolean]
+        maxLength: 255
+        x-data-class: "general, sensitive or restricted only (the class of each field is the store request's; FR-016)"
     Permission:
       type: object
       additionalProperties: false

@@ -77,6 +77,16 @@ describe("T-CTR-01 (reply part) each route answers in the contract's shape", () 
     expect(status.body).toMatchObject({ status: "completed" });
   });
 
+  it("updateListItemFields keeps the fields on the file and answers them back (convergence feedback 1, item 2)", async () => {
+    const [file] = await filesIn("network", "general");
+    const fields = { coverNote: "Synthetic cover note", pageCount: 2 };
+    const reply = await asUser("PATCH", `/v1.0/drives/drive-network/items/${file.id}/listItem/fields`, { body: fields });
+    expectFits("updateListItemFields", reply, 200);
+    expect(reply.body).toEqual(fields);
+    const refused = await asUser("PATCH", `/v1.0/drives/drive-network/items/${file.id}/listItem/fields`, { body: { coverNote: { nested: true } } });
+    expectFits("updateListItemFields", refused, 400);
+  });
+
   it("listPermissions and getDelta", async () => {
     expectFits("listPermissions", await asUser("GET", `/v1.0/drives/drive-network/items/${await folderId("network", "general")}/permissions`), 200);
     expectFits("getDelta", await asUser("GET", "/v1.0/drives/drive-network/root/delta"), 200);

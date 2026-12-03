@@ -23,6 +23,9 @@ export interface GraphPermission {
   grantedToV2?: { group?: { id: string; displayName?: string }; user?: { id?: string } };
 }
 
+/** A file's list item fields: column name to a plain value (contract schema ListItemFields). */
+export type ListItemFields = Record<string, string | number | boolean>;
+
 export interface CopyStatus { status: "notStarted" | "inProgress" | "completed" | "failed"; resourceId?: string }
 
 const segment = encodeURIComponent;
@@ -52,6 +55,8 @@ export interface GraphOperations {
   getPreAuthenticatedContent(address: string): Promise<Buffer>;
   uploadSmallFile(driveId: string, folderId: string, name: string, bytes: Buffer): Promise<GraphDriveItem>;
   moveItem(driveId: string, itemId: string, targetFolderId: string): Promise<GraphDriveItem>;
+  /** Sets a stored file's SharePoint list item fields (`listItem.fields`). */
+  updateListItemFields(driveId: string, itemId: string, fields: ListItemFields): Promise<ListItemFields>;
   /** Starts a copy and returns the monitor address. */
   copyItem(driveId: string, itemId: string, target: { driveId: string; id: string }, name: string): Promise<string>;
   getCopyStatus(monitorAddress: string): Promise<CopyStatus>;
@@ -95,6 +100,7 @@ export function createGraphOperations(send: Send): GraphOperations {
       method: "PUT", path: `${itemPath(driveId, folderId)}:/${segment(name)}:/content`, query: { "@microsoft.graph.conflictBehavior": "fail" }, bytes,
     }),
     moveItem: (driveId, itemId, targetFolderId) => json("moveItem", { method: "PATCH", path: itemPath(driveId, itemId), json: { parentReference: { id: targetFolderId } } }),
+    updateListItemFields: (driveId, itemId, fields) => json("updateListItemFields", { method: "PATCH", path: `${itemPath(driveId, itemId)}/listItem/fields`, json: fields }),
     async copyItem(driveId, itemId, target, name) {
       const reply = await send("copyItem", { method: "POST", path: `${itemPath(driveId, itemId)}/copy`, json: { parentReference: target, name } });
       checkReply("copyItem", reply.status, reply.body);

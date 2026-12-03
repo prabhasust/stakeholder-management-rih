@@ -33,7 +33,7 @@
 | List documents | read | `listChildren` (paged, `$top` ≤ 100, `@odata.nextLink`) | sync | Yes |
 | Read details | read | `getItem`; CON-12 `readLabels` | sync | Yes |
 | Download | read | `getItemContent` (302 followed once) | sync | Yes |
-| Store | write | `getItem` (folder check), `uploadSmallFile` (`conflictBehavior=fail`), on 409 `getItemByPath`; CON-12 `applyLabels` | sync | Yes, by `hubDocumentId` name prefix (R-04) |
+| Store | write | `getItem` (folder check), `uploadSmallFile` (`conflictBehavior=fail`), on 409 `getItemByPath`; `updateListItemFields` when kept extra fields exist (§5); CON-12 `applyLabels` | sync | Yes, by `hubDocumentId` name prefix (R-04) |
 | Move within one library | write | `getItem` ×2, `listPermissions` (remove check, DS-10), `moveItem`; CON-12 `applyLabels` | sync | Yes (already in target = success) |
 | Move across scopes | write (all as the user) | `getItem` ×2, `listPermissions` (remove check, DS-10, before any copy), `copyItem`, `getCopyStatus` (poll 2,000 ms), CON-12 `applyLabels`, `getItem` (delete guard), `deleteItem` (user), `moveItem` (promote) | async copy inside one call, within 840,000 ms | Yes, each step checks whether it is done (ADR-004) |
 | Audience preview | read | `listPermissions` | sync | Yes |
@@ -58,6 +58,7 @@ CON-05 has **no label permission** of its own (D2). In simulated mode each call 
 | File name (`{hubDocumentId}--{safeFileName}`), drive, item and folder ids | `general` | Yes | Identify the file |
 | Title, document type, document date | `general` | Title in the file name only; type and date not sent | The hub record holds them (data-model §9) |
 | Group id (set-up only) | `general` | Yes | FR-004 |
+| A store request's extra fields of class `general`, `sensitive` or `restricted` | that class | Yes, as the file's list item fields (`listItem.fields`, contract operation `updateListItemFields`), as the user, after the store and only when at least one is kept; a value that is not text, a number or true/false is dropped and named | FR-016; convergence feedback 1, item 2. That the hub site's libraries hold a column for each name is [Confirm] (DEC-F007-11) |
 | Any `general-personal`, `opinion`, `security`, `prohibited` field | — | No | Dropped and named in the diagnostic (CF-09) |
 
 - Classes the target may receive: `general`, `sensitive`, `restricted` (catalogue SYS-004).
