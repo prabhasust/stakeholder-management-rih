@@ -66,9 +66,19 @@
           "plantId": {"type": "string", "pattern": "^ACCESS-[0-9]{3}$"},
           "itemId": {"type": "string", "minLength": 1, "maxLength": 64},
           "targetConId": {"type": "string", "enum": ["CON-01", "CON-02", "CON-03", "CON-04", "CON-05", "CON-06", "CON-07", "CON-08", "CON-09", "CON-10", "CON-11", "CON-12"]},
-          "visibleTo": {"type": "string", "const": "MOCK-TEST-PERSONA"},
-          "hiddenFrom": {"type": "string", "const": "MOCK-READONLY-PERSONA"}
-        }
+          "visibleTo": {"type": "string"},
+          "hiddenFrom": {"type": "string"}
+        },
+        "$comment": "F-006 (T033, FR-022): a records plant (CON-08) names seeded hub users by hub user id; every other connector's plant keeps the two mock personas until its feature re-points it.",
+        "if": {"properties": {"targetConId": {"const": "CON-08"}}},
+        "then": {"properties": {
+          "visibleTo": {"pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"},
+          "hiddenFrom": {"pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"}
+        }},
+        "else": {"properties": {
+          "visibleTo": {"const": "MOCK-TEST-PERSONA"},
+          "hiddenFrom": {"const": "MOCK-READONLY-PERSONA"}
+        }}
       }
     },
     "writeAttempts": {

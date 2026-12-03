@@ -29,5 +29,68 @@
     {"roleKey": "new-starter", "characterRow": 7, "accountKind": "hub_user_active", "hubGroupPersonaKeys": ["engager"], "joinedOffsetDays": -30, "leftOffsetDays": null}
   ],
   "nonHubGroup": {"groupKey": "others", "characterRow": 10},
-  "govSimMailboxAccounts": 25
+  "govSimMailboxAccounts": 25,
+  "access": {
+    "source": "F-006 test configuration (A-04, A-05, A-06; T029, data-model.md sections 5, 6 and 11). Which role each persona group gives, the two scope-team groups, the six owning-team groups (one per scope and level, FR-009) and where each account is placed. Not a decision on who gets access in the product. Each alias profile of data/synthetic/seeded-user-aliases.ts has a matching single-role account (tasks feedback 6 item 2). No account is given an extra role group (alsoInGroups stays available but unused): an extra role group makes a two-role account, and F-010's shell-coverage check must still fail when the relationship-owner engagers, the only two-role accounts, are removed (pr feedback 1 item A). The regulatory manager has no placement, so it holds only the relationship-owner group and the others group: F-010's single-role relationship_owner account.",
+    "personaRoles": {
+      "engager": ["engager"],
+      "relationship-owner": ["relationship_owner"],
+      "strategy-and-engagement-lead": ["se_lead"],
+      "approver": ["approver"],
+      "data-steward": ["data_steward"],
+      "executive": ["executive"],
+      "board-report-reader": [],
+      "hub-administrator": ["hub_administrator"],
+      "compliance-reviewer": ["compliance_reviewer"],
+      "ust-support-administrator": ["support_admin"],
+      "retail-side-probe-user": ["engager"]
+    },
+    "scopeTeams": [
+      {"groupKey": "team-network", "scope": "network"},
+      {"groupKey": "team-retail-facing", "scope": "retail-facing"}
+    ],
+    "owningTeams": [
+      {"groupKey": "owning-network-general", "scope": "network", "level": "general"},
+      {"groupKey": "owning-network-sensitive", "scope": "network", "level": "sensitive"},
+      {"groupKey": "owning-network-restricted", "scope": "network", "level": "restricted"},
+      {"groupKey": "owning-retail-facing-general", "scope": "retail-facing", "level": "general"},
+      {"groupKey": "owning-retail-facing-sensitive", "scope": "retail-facing", "level": "sensitive"},
+      {"groupKey": "owning-retail-facing-restricted", "scope": "retail-facing", "level": "restricted"}
+    ],
+    "placements": [
+      {"personaKey": "engager", "accounts": [
+        {"clearance": {"network": "general"}}, {"clearance": {"network": "sensitive"}}, {"clearance": {"network": "restricted"}},
+        {"clearance": {"network": "general"}}, {"clearance": {"network": "sensitive"}}, {"clearance": {"network": "restricted"}},
+        {"clearance": {"network": "general"}}, {"clearance": {"network": "sensitive"}}, {"clearance": {"network": "restricted"}},
+        {"clearance": {"network": "general"}}, {"clearance": {"network": "sensitive"}}, {"clearance": {"network": "restricted"}},
+        {"clearance": {"network": "general"}}, {"clearance": {"network": "sensitive"}},
+        {"clearance": {"retail-facing": "general"}}, {"clearance": {"retail-facing": "sensitive"}}, {"clearance": {"retail-facing": "restricted"}},
+        {"clearance": {"retail-facing": "general"}}, {"clearance": {"retail-facing": "sensitive"}}, {"clearance": {"retail-facing": "restricted"}}
+      ]},
+      {"personaKey": "strategy-and-engagement-lead", "accounts": [
+        {"clearance": {"network": "restricted", "retail-facing": "restricted"}},
+        {"clearance": {"network": "sensitive", "retail-facing": "sensitive"}}
+      ]},
+      {"personaKey": "approver", "accounts": [
+        {"clearance": {"network": "sensitive"}},
+        {"clearance": {"network": "restricted"}}
+      ]},
+      {"personaKey": "data-steward", "accounts": [
+        {"clearance": {"network": "restricted"}},
+        {"clearance": {"retail-facing": "restricted"}}
+      ]},
+      {"personaKey": "executive", "accounts": [
+        {"clearance": {"network": "restricted", "retail-facing": "restricted"}},
+        {"clearance": {"network": "sensitive", "retail-facing": "sensitive"}},
+        {"clearance": {"network": "restricted", "retail-facing": "sensitive"}},
+        {"clearance": {"network": "general", "retail-facing": "general"}}
+      ]},
+      {"personaKey": "retail-side-probe-user", "accounts": [
+        {"clearance": {"retail-facing": "general"}}, {"clearance": {"retail-facing": "general"}}, {"clearance": {"retail-facing": "general"}}
+      ]},
+      {"storylineRole": "gas-transition-lead", "accounts": [{"clearance": {"network": "restricted"}}]},
+      {"storylineRole": "network-planning-engineer", "accounts": [{"clearance": {"network": "general"}}]},
+      {"storylineRole": "new-starter", "accounts": [{"clearance": {"retail-facing": "general"}}]}
+    ]
+  }
 }

@@ -23,6 +23,37 @@ describe("F-005 root quality commands cover packages/", () => {
   });
 });
 
+describe("F-006 root quality commands cover packages/access-model and scripts/access (NFR-001)", () => {
+  // The two folders are new in F-006; a probe file in each proves the root commands reach them.
+  const probeFolders = ["packages/access-model/__probe", "scripts/access/__probe"];
+  // A type error and an `any` (the one lint rule that fails the build) in the same probe file.
+  const probeSource = "export const probe: number = 'not a number';\nexport const loose: any = 1;\n";
+
+  function runQuality(command: string): string {
+    const result = spawnSync("./node_modules/.bin/tsx", ["scripts/run-quality-checks.ts", command], { encoding: "utf8" });
+    expect(result.status).not.toBe(0);
+    return `${result.stdout}${result.stderr}`;
+  }
+
+  it("nfr_001 npm run type-check and npm run lint fail on a probe file in each new folder", () => {
+    for (const folder of probeFolders) {
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(`${folder}/probe.ts`, probeSource);
+    }
+    try {
+      const typeCheckOutput = runQuality("type-check");
+      expect(typeCheckOutput).toContain("packages/access-model/__probe/probe.ts");
+      expect(typeCheckOutput).toContain("scripts/access/__probe/probe.ts");
+
+      const lintOutput = runQuality("lint");
+      expect(lintOutput).toContain("packages/access-model/__probe/probe.ts");
+      expect(lintOutput).toContain("scripts/access/__probe/probe.ts");
+    } finally {
+      for (const folder of probeFolders) rmSync(folder, { recursive: true, force: true });
+    }
+  }, 300_000);
+});
+
 describe("F-004 root quality commands (NFR-001, FR-002)", () => {
   it("npm test collects no Playwright spec from tests/e2e", () => {
     // A Playwright spec run by Vitest would fail on import; the probe proves the exclusion works.

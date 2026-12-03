@@ -5,6 +5,7 @@
 //   DS-06  a DELETE needs a user who holds write in the item's folder; the service never deletes
 //   DS-09  an item the user may not open is answered exactly as a missing one (enforced in server.ts)
 //   DS-10  a user who may open a folder holds write there, unless the run makes them read-only there
+import { SEEDED_USERS } from "../../data/synthetic/seeded-users";
 import { findSeededUser } from "../shared/persona";
 
 const LEVELS = ["general", "sensitive", "restricted"];
@@ -13,6 +14,11 @@ export interface DocumentsPersona {
   personaId: string;
   scopes: readonly string[];
   clearance: string;
+  /**
+   * F-006: a seeded hub user's clearance per team scope (data-model section 6). When present it decides DS-01 for that
+   * scope; `clearance` then holds the user's highest level. The fixed personas have one level and leave this out.
+   */
+  clearanceByScope?: Readonly<Record<string, string | undefined>>;
   /** True for a persona that holds read only in every folder it may open. */
   readOnlyEverywhere: boolean;
 }
@@ -29,11 +35,26 @@ export function documentsPersona(personaId: string): DocumentsPersona | undefine
   const fixed = FIXED_PERSONAS[personaId];
   if (fixed) return fixed;
   const seeded = findSeededUser(personaId);
-  return seeded ? { personaId, scopes: seeded.scopes, clearance: seeded.clearance, readOnlyEverywhere: false } : undefined;
+  if (!seeded) return undefined;
+  return { personaId, scopes: seeded.scopes, clearance: seeded.hubWideClearance, clearanceByScope: seeded.clearance, readOnlyEverywhere: false };
+}
+
+/** The level a persona is cleared to in one scope: its own per-scope level when it has them, else its one level. */
+function clearanceIn(persona: DocumentsPersona, scope: string): string | undefined {
+  return persona.clearanceByScope ? persona.clearanceByScope[scope] : persona.clearance;
 }
 
 export function fixedPersonaIds(): string[] {
   return Object.keys(FIXED_PERSONAS);
+}
+
+/**
+ * The seeded users a documents run issues tokens for: the six alias ids (SEED-USER-001 to -006), as before F-006.
+ * F-006 widened the records mock's users to the 44 of the identity seed; the documents mock and its answer key keep
+ * the six (pr feedback 1 item B), and each alias still resolves to its seeded hub user's scopes and clearance.
+ */
+export function documentsUserIds(): string[] {
+  return SEEDED_USERS.map((user) => user.personaId);
 }
 
 /** The folders, as `scope/level`, where the run makes a persona read-only (test-only run setting `readOnlyPersonas`). */
@@ -42,7 +63,8 @@ export type ReadOnlyFolders = Readonly<Record<string, readonly string[]>>;
 /** DS-01: the persona has the folder's scope and a clearance at or above its level. */
 export function mayOpen(persona: DocumentsPersona, scope: string, level: string | undefined): boolean {
   if (level === undefined) return false;
-  return persona.scopes.includes(scope) && LEVELS.indexOf(persona.clearance) >= LEVELS.indexOf(level);
+  const cleared = clearanceIn(persona, scope);
+  return persona.scopes.includes(scope) && cleared !== undefined && LEVELS.indexOf(cleared) >= LEVELS.indexOf(level);
 }
 
 /** DS-10: whether the persona holds only read in a folder it may open. */

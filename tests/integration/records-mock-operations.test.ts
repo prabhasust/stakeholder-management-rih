@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { loadContract } from "../../connectors/record-store/contract";
+import { resolveSeededUserId } from "../../data/synthetic/seeded-users";
 import { RECORD_STORE_MOCK_ROUTES } from "../../mocks/record-store/server";
 import { expectedViewers, loadRecordsSeed } from "../support/records-fixtures";
 import { API, SEARCH, startRecordsMock, type RunningRecordsMock } from "../support/records-mock-client";
@@ -17,7 +18,7 @@ const create = (id: string, extra: Record<string, unknown> = {}) => ({
   srih_status: "draft",
   srih_scope: 100000000,
   srih_sensitivity: 100000000,
-  "srih_responsibleperson@odata.bind": "/systemusers(00000000-0000-4000-8000-000000000001)",
+  "srih_responsibleperson@odata.bind": `/systemusers(${resolveSeededUserId("SEED-USER-001")})`,
   ...extra,
   ...(id ? {} : {}),
 });
@@ -122,7 +123,7 @@ describe("T-MCK-01 create, read, change, delete and list", () => {
 
 describe("T-MCK-05 reset returns the seed state", () => {
   it("removes a record made in the run and restores one deleted from the seed", async () => {
-    const seededId = loadRecordsSeed().records.find((record) => record.mockSeedForm["@srih.entitySet"] === "srih_interactions" && expectedViewers(record).includes(EXECUTIVE))!.mockSeedForm.srih_interactionid as string;
+    const seededId = loadRecordsSeed().records.find((record) => record.mockSeedForm["@srih.entitySet"] === "srih_interactions" && expectedViewers(record).includes(resolveSeededUserId(EXECUTIVE)!))!.mockSeedForm.srih_interactionid as string;
     const id = randomUUID();
     await running.call(EXECUTIVE, "PATCH", `${API}/srih_interactions(${id})`, { body: create(id), headers: { "if-none-match": "*" } });
     await running.call(EXECUTIVE, "DELETE", `${API}/srih_interactions(${seededId})`);

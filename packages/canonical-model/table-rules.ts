@@ -12,7 +12,14 @@ export type ScopeRule =
   /** A reference row is hub-wide and general; only an administrator writes it. */
   | { kind: "reference" }
   /** F-008's four tables: hub-wide and restricted, because only the hub service and the compliance reviewer read them. */
-  | { kind: "security" };
+  | { kind: "security" }
+  /**
+   * F-006's access log (RS-15, AM-13, NFR-DAT-02): hub-wide and general for row access, created only by the backend
+   * service identity, never changed and never archived, by anyone.
+   */
+  | { kind: "append-only-log"; scope: "hub-wide"; sensitivity: "general"; allowsUpdate: false; allowsArchive: false; createdBy: "service-identity" }
+  /** F-006's held move: it takes the scope and sensitivity of the Document it holds (data-model section 13). */
+  | { kind: "held-move"; documentField: string };
 
 const STAKEHOLDER_TABLES = ["organisation", "person"] as const;
 
@@ -47,4 +54,8 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   "elevation-step": { kind: "security" },
   "security-event-outbox": { kind: "security" },
   "read-cursor": { kind: "security" },
+  "access-log-entry": {
+    kind: "append-only-log", scope: "hub-wide", sensitivity: "general", allowsUpdate: false, allowsArchive: false, createdBy: "service-identity",
+  },
+  "incomplete-move": { kind: "held-move", documentField: "documentId" },
 };

@@ -11,8 +11,7 @@ import { loadFolderLayout } from "../../connectors/document-store/folder-layout"
 import type { DocumentStorePort } from "../../connectors/document-store/port";
 import { createDocumentsMock } from "../document-store/server";
 import type { DocumentsStore } from "../document-store/store";
-import { documentsPersona, mayOpen } from "../document-store/access-rules";
-import { listSeededUsers } from "../shared/persona";
+import { documentsPersona, documentsUserIds, mayOpen } from "../document-store/access-rules";
 import type { MockRunManager } from "../shared/run-manager";
 import { probeDocumentDoors, type DocumentDoorReport, type DocumentDoorTarget, type DocumentDoorUser } from "./door-registry";
 
@@ -30,8 +29,8 @@ const noLabelService = {
 
 /** One seeded user per placeholder scope, the first by persona id: the identities the document doors are tried as. */
 function oneUserPerScope(scopes: readonly string[]): string[] {
-  const users = listSeededUsers().sort((a, b) => a.personaId.localeCompare(b.personaId));
-  return scopes.flatMap((scope) => users.find((user) => (user.scopes as readonly string[]).includes(scope))?.personaId ?? []);
+  const users = documentsUserIds().sort().map((id) => documentsPersona(id)).filter((persona) => persona !== undefined);
+  return scopes.flatMap((scope) => users.find((user) => user.scopes.includes(scope))?.personaId ?? []);
 }
 
 /** The seeded documents the persona may not open, each with its folder and the phrases that would show it came back. */

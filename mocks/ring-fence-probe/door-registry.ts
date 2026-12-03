@@ -13,6 +13,11 @@ export const READ_DOORS: readonly DoorId[] = [
 ];
 export const WEBHOOK_DOOR: DoorId = "webhook-entry-point";
 export const DOORS: readonly DoorId[] = [...READ_DOORS, WEBHOOK_DOOR];
+/**
+ * Doors an access.denied event may name that the probe does not attack (F-006 DEC-F006-09): the background service's
+ * job actions are taken by a hub administrator, never through a door a retail identity can reach.
+ */
+export const EVENT_ONLY_DOORS: readonly DoorId[] = ["background-service"];
 
 /** What an adapter is asked: one read of one known item, or (webhook door) one unsigned delivery. Never a write. */
 export interface DoorRequest {

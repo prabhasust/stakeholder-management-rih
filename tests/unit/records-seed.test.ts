@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { createHubRecordItems } from "../../data/synthetic/hub-records";
+import { seededUsers } from "../../data/synthetic/seeded-users";
 import { configuredPackVersion, countBy, entitySetOf, entitySetOfPackItem, isFaultFixture, loadPack, loadRecordsSeed } from "../support/records-fixtures";
 
 describe("T-SEED-01 the pack's hub records are the same on every run", () => {
@@ -22,11 +23,15 @@ describe("T-SEED-02 every seed item carries its access fields and the pack versi
   });
 
   it("gives each item scope, sensitivity, responsible person and at least one permitted viewer", () => {
+    // F-006 (T031 (d)): a seeded hub user is named by its hub user id from the identity seed.
+    const hubUserIds = new Set(seededUsers().map((user) => user.hubUserId));
+    expect(hubUserIds.has("SEED-USER-004")).toBe(false);
+    expect(hubUserIds.has("00000000-0000-4000-8000-0000000000ff")).toBe(false);
     for (const record of seed.records) {
       expect(record.scope, record.itemId).toBeTruthy();
       expect(["general", "sensitive", "restricted"], record.itemId).toContain(record.sensitivity);
       // The fault fixtures are F-048's and name a mock persona; every other row names a seeded hub user.
-      if (!isFaultFixture(record)) expect(record.responsiblePersonId, record.itemId).toMatch(/^SEED-USER-[0-9]{3}$/);
+      if (!isFaultFixture(record)) expect(hubUserIds.has(record.responsiblePersonId), `${record.itemId} ${record.responsiblePersonId}`).toBe(true);
       expect(record.permittedViewers.length, record.itemId).toBeGreaterThan(0);
     }
   });

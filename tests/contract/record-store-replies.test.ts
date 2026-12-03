@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadContract, validateAgainstContract } from "../../connectors/record-store/contract";
 import { API, SEARCH, startRecordsMock, type RunningRecordsMock } from "../support/records-mock-client";
+import { EXECUTIVE_USER_ID } from "../support/records-samples";
 
 const EXECUTIVE = "SEED-USER-004";
 const contract = loadContract();
@@ -47,7 +48,7 @@ describe("T-OPS-07 each reply of the mock fits its contract schema", () => {
     const id = randomUUID();
     await mock.call(EXECUTIVE, "PATCH", `${API}/srih_risks(${id})`, {
       headers: { "If-None-Match": "*" },
-      body: { srih_title: "Reply shape", srih_scope: 100000000, srih_sensitivity: 100000000, "srih_responsibleperson@odata.bind": "/systemusers(00000000-0000-4000-8000-000000000004)" },
+      body: { srih_title: "Reply shape", srih_scope: 100000000, srih_sensitivity: 100000000, "srih_responsibleperson@odata.bind": `/systemusers(${EXECUTIVE_USER_ID})` },
     });
     const reply = await mock.call(EXECUTIVE, "GET", `${API}/audits?$filter=_objectid_value eq ${id}&$select=auditid,action,createdon,_userid_value,_objectid_value`);
     expect(reply.status).toBe(200);

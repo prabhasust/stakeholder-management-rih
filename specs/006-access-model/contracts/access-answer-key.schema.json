@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:synthetic/access-answer-key",
+  "title": "Seeded hub users and access expectations (pack 2.4.0)",
+  "description": "FR-019 to FR-022, SC-009, SC-015, SC-017; data-model.md section 11. Written only by the pack generator (never by hand, FR-019). The accessExpectations section of data/synthetic/answer-key/answer-key.json and the file data/synthetic/generated/seeded-hub-users.json. Read by tests only; loaded into no mock and not into the hub (SYN-KEY-04). Synthetic data only (FR-024).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "seededHubUsers", "accessExpectations"],
+  "properties": {
+    "packVersion": { "type": "string", "const": "2.4.0", "description": "The pack version T035 generates (2.4.0, shared with F-007 after the merge; pr feedback 1 item 1)" },
+    "seededHubUsers": { "type": "array", "minItems": 39, "maxItems": 100, "items": { "$ref": "#/$defs/SeededHubUser" } },
+    "accessExpectations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["accountCounts", "actionOutcomes", "recordVisibility", "menuAreas", "scriptedEvents", "expectedLogEntries", "refusalCases", "accessPlants"],
+      "properties": {
+        "accountCounts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sim62", "syn53", "seeded"],
+          "properties": {
+            "sim62": { "const": 39, "description": "SIM §6.2" },
+            "syn53": { "const": 45, "description": "SYN §5.3" },
+            "seeded": { "type": "integer", "minimum": 39, "description": "hub_user_active accounts in sys-001 (43 at pack 2.2.0, Observed)" }
+          }
+        },
+        "actionOutcomes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["hubUserId", "action", "kind", "kindClass", "expected"],
+            "properties": {
+              "hubUserId": { "$ref": "#/$defs/uuid" },
+              "action": { "enum": ["view", "create", "edit", "approve", "export", "delete"] },
+              "kind": { "type": "string", "maxLength": 64 },
+              "kindClass": { "enum": ["business", "report", "configuration", "technical"] },
+              "qualifier": { "enum": ["own", "colleague", "in-review", "own-draft", "owned-stakeholder", "none"] },
+              "expected": { "enum": ["allowed", "refused"] },
+              "receipt": { "enum": ["role", "action", "scope", "sensitivity", "field"] }
+            }
+          }
+        },
+        "recordVisibility": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["hubUserId", "recordId", "visible", "emptyFields"],
+            "properties": {
+              "hubUserId": { "$ref": "#/$defs/uuid" },
+              "recordId": { "$ref": "#/$defs/uuid" },
+              "visible": { "type": "boolean" },
+              "emptyFields": { "type": "array", "items": { "type": "string", "maxLength": 100 } }
+            }
+          }
+        },
+        "menuAreas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["hubUserId", "areas"],
+            "properties": {
+              "hubUserId": { "$ref": "#/$defs/uuid" },
+              "areas": { "type": "array", "maxItems": 30, "items": { "type": "string", "maxLength": 40 } }
+            }
+          }
+        },
+        "scriptedEvents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["eventId", "hubUserId", "operation", "target"],
+            "properties": {
+              "eventId": { "type": "string", "pattern": "^EV-[0-9]{3}$" },
+              "hubUserId": { "$ref": "#/$defs/uuid" },
+              "operation": { "enum": ["read", "list", "search", "changes-since", "export", "create", "edit", "archive", "scope-change", "settings-change", "log-read"] },
+              "target": { "type": "string", "maxLength": 120 },
+              "logWritable": { "type": "boolean", "default": true }
+            }
+          }
+        },
+        "expectedLogEntries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["eventId", "action", "outcome"],
+            "properties": {
+              "eventId": { "type": "string", "pattern": "^EV-[0-9]{3}$" },
+              "action": { "enum": ["read", "export", "create", "edit", "archive", "approve", "scope-change", "settings-change", "log-read", "job-action"] },
+              "outcome": { "enum": ["allowed", "refused", "failed", "gap"] },
+              "receipt": { "enum": ["role", "action", "scope", "sensitivity", "field"] },
+              "recordCount": { "type": "integer", "minimum": 0 },
+              "fieldNames": { "type": "array", "items": { "type": "string" } },
+              "detail": { "type": "string", "maxLength": 500 },
+              "securityEvent": { "enum": ["record.read", "record.export", "access.denied", "permission.change", "none"] }
+            }
+          }
+        },
+        "refusalCases": {
+          "type": "array",
+          "minItems": 11,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["reason", "caseId"],
+            "properties": {
+              "reason": { "enum": ["no_role", "action_not_allowed", "own_draft", "out_of_scope", "below_clearance", "not_found", "hidden_field", "settings_unusable", "log_not_writable", "scope_change_refused", "self_grant_refused"] },
+              "caseId": { "type": "string", "maxLength": 40 }
+            }
+          }
+        },
+        "accessPlants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["plantId", "visibleTo", "hiddenFrom"],
+            "properties": {
+              "plantId": { "type": "string", "maxLength": 40 },
+              "visibleTo": { "$ref": "#/$defs/uuid" },
+              "hiddenFrom": { "$ref": "#/$defs/uuid" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "uuid": { "type": "string", "format": "uuid" },
+    "SeededHubUser": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hubUserId", "personaKey", "groupIds", "roles", "scopes", "clearance", "holdsColumnProfile", "outsideSim62", "simulated"],
+      "properties": {
+        "hubUserId": { "$ref": "#/$defs/uuid", "description": "The sys-001 account id (one-to-one, FR-019)" },
+        "personaKey": { "type": "string", "maxLength": 60 },
+        "groupIds": { "type": "array", "maxItems": 30, "items": { "$ref": "#/$defs/uuid" } },
+        "roles": { "type": "array", "maxItems": 9, "items": { "enum": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive", "hub_administrator", "compliance_reviewer", "support_admin"] } },
+        "scopes": { "type": "array", "maxItems": 2, "items": { "enum": ["network", "retail-facing"] } },
+        "clearance": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "network": { "enum": ["general", "sensitive", "restricted"] },
+            "retail-facing": { "enum": ["general", "sensitive", "restricted"] }
+          }
+        },
+        "holdsColumnProfile": { "type": "boolean" },
+        "outsideSim62": { "type": "boolean", "description": "Decision D4: an account beyond the SIM §6.2 numbers" },
+        "simulated": { "const": true }
+      }
+    }
+  }
+}

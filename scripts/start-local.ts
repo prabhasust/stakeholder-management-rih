@@ -24,6 +24,7 @@ import { MockRunManager, SEEDLESS_BACKENDS, type SeedlessBackend } from "../mock
 import { loadEnvironmentProfile } from "../services/bff/src/config/environment-profile";
 import { startBackend } from "../services/bff/src/start-backend";
 import { createLocalCertificate } from "./create-local-certificate";
+import { createSimulatedAccessServices, type StartedRecordsMock } from "./simulated-access-services";
 export interface PlaceholderResult {
   name: string;
   success: boolean;
@@ -139,14 +140,19 @@ async function startDocumentsMock(manager: MockRunManager, port: number): Promis
 
 // The records mock refuses to start from a seed of another pack version (SYN-SEED-04): making one run
 // loads the seed and checks it, so a bad seed stops the whole start. Both local starts use this helper (F-005).
-async function startRecordsMock(manager: MockRunManager, port: number): Promise<{ recordStore: StartedRecordStore; close: () => Promise<void> }> {
+// `connection` is what the backend's simulated access services need to call the mock (F-006, T120).
+async function startRecordsMock(
+  manager: MockRunManager,
+  port: number,
+): Promise<{ recordStore: StartedRecordStore; connection: StartedRecordsMock; close: () => Promise<void> }> {
   const mock = createRecordStoreMock({ manager });
   const run = mock.createRun("SEED-USER-004");
   const listening = await mock.listen(port);
   const seed = mock.seedSummary(run.runId);
   const recordStore = { url: listening.url, packVersion: seed?.packVersion ?? "", seedItemCount: seed?.itemCount ?? 0 };
   process.stderr.write(`local-start: record-store url=${listening.url} packVersion=${recordStore.packVersion} result=ready\n`);
-  return { recordStore, close: listening.close };
+  const connection = { baseUrl: listening.url, certificatePem: listening.certificatePem, run };
+  return { recordStore, connection, close: listening.close };
 }
 
 export interface LocalSimulationOptions {
@@ -463,8 +469,15 @@ export async function startLocalSuite(options: LocalSuiteOptions = {}): Promise<
     identity.setBaseUrl(identityUrl);
     process.stderr.write(`local-start: identity-mock url=${identityUrl} result=ready\n`);
 
+    // The records mock shares the run manager, so mock-control reaches its runs too (F-005). It starts before the
+    // backend, because in simulated mode the backend's access services call it (F-006, T120).
+    const records = await startRecordsMock(manager, options.ports?.records ?? Number(process.env.RECORDS_MOCK_PORT ?? DEFAULT_RECORDS_PORT));
+    started.push({ close: (done: () => void) => { void records.close().then(done); } });
+
     const backend: SecureServer = await startBackend({
       profilePath, port: options.ports?.backend ?? DEFAULT_BACKEND_PORT, certificatePath, keyPath,
+      // Built for simulated mode only; any other mode gets none, and every F-006 route answers 503 (fail closed).
+      access: createSimulatedAccessServices(profile.mode, records.connection),
     });
     started.push(backend);
     const backendUrl = `https://127.0.0.1:${(backend.address() as AddressInfo).port}`;
@@ -475,9 +488,6 @@ export async function startLocalSuite(options: LocalSuiteOptions = {}): Promise<
     const flowsUrl = `http://127.0.0.1:${(flows.server.address() as AddressInfo).port}`;
     process.stderr.write(`local-start: flows-mock url=${flowsUrl} result=ready\n`);
 
-    // The records mock shares the run manager, so mock-control reaches its runs too (F-005).
-    const records = await startRecordsMock(manager, options.ports?.records ?? Number(process.env.RECORDS_MOCK_PORT ?? DEFAULT_RECORDS_PORT));
-    started.push({ close: (done: () => void) => { void records.close().then(done); } });
     // The documents mock too (F-007): same run manager, its own port (3444 by default).
     const documents = await startDocumentsMock(manager, options.ports?.documents ?? Number(process.env.DOCUMENTS_MOCK_PORT ?? DEFAULT_DOCUMENTS_MOCK_PORT));
     started.push({ close: (done: () => void) => { void documents.close().then(done); } });

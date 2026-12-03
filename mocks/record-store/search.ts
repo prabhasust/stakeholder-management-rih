@@ -1,10 +1,11 @@
 // Keyword search of the records mock (FR-002, FR-029, FR-030, NFR-DAT-10, CHK018 option A).
 // It matches the name, title and subject columns and free text of class `general` or `sensitive`,
-// and nothing else: never an `opinion` column, never `restricted` free text, never an archived record.
+// and nothing else: never a field the seeded `access.hiddenFields` names (RS-10 as changed by F-006), never
+// `restricted` free text, never an archived record.
 // It returns only records the caller may see, and `Count` counts only those (RS-09, T-ACC-06).
 import type { SeededHubUser } from "../shared/persona";
-import { canSeeRow } from "./access-rules";
-import { columnClass, OPINION_CLASS, RESTRICTED_CLASS } from "./columns";
+import { canSeeRow, isHiddenField } from "./access-rules";
+import { columnClass, RESTRICTED_CLASS } from "./columns";
 import { accessOf, ARCHIVED_STATE, type RecordStore, type StoredRow } from "./store";
 
 export const MAX_SEARCH_RESULTS = 100;
@@ -65,7 +66,7 @@ export function isSearchableEntityName(entityName: string): boolean {
 
 function isSearchableColumn(entitySet: string, column: string): boolean {
   const dataClass = columnClass(entitySet, column);
-  return dataClass !== undefined && dataClass !== OPINION_CLASS && dataClass !== RESTRICTED_CLASS;
+  return dataClass !== undefined && dataClass !== RESTRICTED_CLASS && !isHiddenField(entitySet, column);
 }
 
 function matchesText(row: StoredRow, lowerCaseText: string): boolean {

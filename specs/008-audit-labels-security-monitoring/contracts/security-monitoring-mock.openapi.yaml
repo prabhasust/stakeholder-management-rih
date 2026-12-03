@@ -325,7 +325,7 @@ components:
           x-data-class: security
         rule:
           type: string
-          enum: [mass_export, repeated_denials, privilege_elevation, admin_restricted_read, ai_permission_test_failure, flow_failure]
+          enum: [mass_export, repeated_denials, privilege_elevation, admin_restricted_read, ai_permission_test_failure, flow_failure, access_repair]
           x-data-class: security
         triggeringEventIndexes:
           type: array

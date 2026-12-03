@@ -1,25 +1,27 @@
 // The record rules of the records mock that judge a write (FR-003, FR-014 to FR-017, FR-023, FR-025, FR-026,
-// FR-032, FR-043). RS-01 to RS-08, RS-11, RS-12 and RS-13 are here; RS-09 and RS-10 are the access rules in
+// FR-032, FR-043). RS-01 to RS-08, RS-11, RS-12, RS-13 and F-006's RS-15 are here; RS-09 and RS-10 are the access rules in
 // access-rules.ts. A rule that refuses answers 400 with `SRIH:<rule>:<column>` at the start of the message,
 // as the real store's rule does (ADR-001), so the connector can name the field. A copy of the real rules:
 // early warning, not proof (NFR-INT-11).
 import {
   entitySetOfTable, isReadOnlyColumn, recordStoreContract, requiredOnCreate, schemaNameOfEntitySet,
-  scopeKeyOf, scopeOptionOf, scopeRuleOf, sensitivityKeyOf, sensitivityOptionOf,
+  scopeOptionOf, scopeRuleOf, sensitivityOptionOf,
 } from "./columns";
 import { etagOf, findVisibleRow, headerText, type OperationContext } from "./operation-context";
-import { badRequestReply, preconditionFailedReply, type Reply } from "./reply";
+import { owningTeamOf } from "./owning-team";
+import { loadMergedOpenApiContract, type OpenApiContract } from "../../connectors/shared/openapi-contract";
+import { badRequestReply, forbiddenReply, preconditionFailedReply, type Reply } from "./reply";
 import { accessOf, ARCHIVED_STATE, type ColumnValues, type StoredRow } from "./store";
 
 const ACTIVE_STATE = 0;
 const SENSITIVITY_ORDER = ["general", "sensitive", "restricted"];
-const SCOPE_ORDER = ["network", "retail-facing", "network-and-retail-facing", "hub-wide"];
 const BIND_SUFFIX = "@odata.bind";
 const ADDRESS = /^\/([a-z_]+)\(([0-9a-f-]{36})\)$/;
 const SETTING_INTERNAL_ONLY_TYPES = "interaction.internalOnlyTypes";
 
 // Where a child names its parent: the lookup column, or for an AI suggestion the text `<table>:<id>`.
-const PARENT_COLUMN: Record<string, string> = {
+// Also read by the scope-change action (RS-14), which re-sets a record's children.
+export const PARENT_COLUMN: Record<string, string> = {
   srih_positionversions: "srih_position@odata.bind",
   srih_briefingsources: "srih_briefingpack@odata.bind",
   srih_migrationrows: "srih_migrationbatch@odata.bind",
@@ -115,14 +117,15 @@ const optionsOf = (scope: string, sensitivity: string): ColumnValues => ({
 });
 
 // What a link between two records spans: the shared scope, or both scopes when they differ (decision Q8).
-function sharedScope(first: string, second: string): string {
+// Exported with stricterOf for the scope-change action, which re-sets each link by this rule (RS-03 within RS-14).
+export function sharedScope(first: string, second: string): string {
   if (first === second) return first;
   if (first === "hub-wide") return second;
   if (second === "hub-wide") return first;
   return "network-and-retail-facing";
 }
 
-function stricterOf(first: string, second: string): string {
+export function stricterOf(first: string, second: string): string {
   return SENSITIVITY_ORDER.indexOf(first) >= SENSITIVITY_ORDER.indexOf(second) ? first : second;
 }
 
@@ -232,15 +235,6 @@ function checkCanConfirm(context: OperationContext, id: string, interactionType:
   return hasInternal && hasExternal ? undefined : ruleRefusal("RS-05", "srih_status", "Confirming needs an internal person link and, unless internal only, an external person link.");
 }
 
-// ----- the owning team -----
-
-// The store sets the owning team from scope and sensitivity; the hub never sends it (FR-021).
-function owningTeamOf(body: ColumnValues): string {
-  const scope = SCOPE_ORDER.indexOf(scopeKeyOf(body.srih_scope) ?? "");
-  const sensitivity = SENSITIVITY_ORDER.indexOf(sensitivityKeyOf(body.srih_sensitivity) ?? "");
-  return `00000000-0000-4000-9000-0000000000${scope}${sensitivity}`;
-}
-
 // ----- the entry points -----
 
 /** Judges a create and returns the body to save, with scope, sensitivity and owning team filled in. */
@@ -282,4 +276,41 @@ export function refuseChange(context: OperationContext, row: StoredRow, body: Co
   if (refusal) return refusal;
   const isConfirming = row.entitySet === "srih_interactions" && body.srih_status === "confirmed" && row.columns.srih_status !== "confirmed";
   return isConfirming ? checkCanConfirm(context, row.id, body.srih_interactiontype ?? row.columns.srih_interactiontype) : undefined;
+}
+
+// ----- RS-15: the access log (F-006 data-model section 8, record-store-access.openapi.yaml) -----
+
+const RECORD_STORE_CONTRACT_FILE = "specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml";
+const ACCESS_OVERLAY_CONTRACT_FILE = "specs/006-access-model/contracts/record-store-access.openapi.yaml";
+const STORE_SET_COLUMNS = ["createdon", "createdby", "_createdby_value"];
+let accessContract: OpenApiContract | undefined;
+
+// F-005's slice with F-006's overlay merged in: the same two files CON-08 reads, so the mock keeps no column list.
+function accessLogContract(): OpenApiContract {
+  accessContract ??= loadMergedOpenApiContract(RECORD_STORE_CONTRACT_FILE, ACCESS_OVERLAY_CONTRACT_FILE);
+  return accessContract;
+}
+
+/** RS-15: only the backend service identity creates an entry; a signed-in user is refused. */
+export function refuseAccessLogWriter(isServiceIdentity: boolean): Reply | undefined {
+  return isServiceIdentity ? undefined
+    : forbiddenReply("SRIH:RS-15:srih_accesslogentryid Only the backend service identity writes the access log.");
+}
+
+/**
+ * RS-15 and RS-08 for a create: the store sets the time and the writer, so a body that sends either is refused,
+ * and the body must fit the overlay's AccessLogEntryCreate schema (its id included, no undeclared column).
+ */
+export function checkAccessLogCreate(body: ColumnValues): Reply | undefined {
+  const storeSet = STORE_SET_COLUMNS.find((column) => column in body);
+  if (storeSet) return ruleRefusal("RS-08", storeSet, "The store sets this value.");
+  if (accessLogContract().validate("AccessLogEntryCreate", body).length > 0) {
+    return ruleRefusal("RS-15", "srih_accesslogentryid", "The entry does not fit the access log schema.");
+  }
+  return undefined;
+}
+
+/** RS-15: an entry is never changed or deleted, by anyone, the service identity included (NFR-DAT-02). */
+export function accessLogChangeRefusal(): Reply {
+  return forbiddenReply("SRIH:RS-15:srih_accesslogentryid The access log is append-only.");
 }

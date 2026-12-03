@@ -24,7 +24,7 @@ Copied from `specs/008-audit-labels-security-monitoring/mock-specifications.md` 
 
 Contract file (the same one `connectors/security-monitoring` is tested against, and the one this mock loads at start): `specs/008-audit-labels-security-monitoring/contracts/security-monitoring-mock.openapi.yaml`.
 
-Alert rules, one file each in `rules/` (`data-model.md` section 4): `mass_export` (rows above `exportAlertThresholdRows`, default 500, passed to `mountSecurityMonitoringMock`), `repeated_denials` (five denials for one person within ten minutes counted from the first of the five, once per window), `privilege_elevation` (start step only), `admin_restricted_read`, `ai_permission_test_failure`, `flow_failure`. The channel message holds the rule name, the user identifier and the event positions only.
+Alert rules, one file each in `rules/` (`data-model.md` section 4): `mass_export` (rows above `exportAlertThresholdRows`, default 500, passed to `mountSecurityMonitoringMock`), `repeated_denials` (five denials for one person within ten minutes counted from the first of the five, once per window), `privilege_elevation` (start step only), `admin_restricted_read`, `ai_permission_test_failure`, `flow_failure`, and `access_repair` (added by F-006: an `admin.action` whose detail holds `action=repair_restore` or `action=repair_map_group`, one alert per event). The channel message holds the rule name, the user identifier and the event positions only.
 
 ## 3. State and seed
 | What it holds | Seeded from | Reset returns it to |

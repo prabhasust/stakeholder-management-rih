@@ -1,0 +1,12 @@
+gate: G2
+feature: 006-access-model
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/006-access-model/spec.md
+    sha256: "96fd3dc3aafdf12fae66aed95a40cd8b7ae32059ed37be4a9b4d0afb722b52d9"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

@@ -9,12 +9,12 @@ import {
   withQueryParameter, withoutQueryParameters, type PreferOptions, type RowPredicate,
 } from "./odata-query";
 import {
-  API_BASE, etagOf, findVisibleRow, headerText, recordAddress, type OperationContext,
+  API_BASE, canSeeStoredRow, etagOf, findVisibleRow, headerText, recordAddress, type OperationContext,
 } from "./operation-context";
-import { prepareCreate, refuseChange } from "./record-rules";
+import { checkAccessLogCreate, prepareCreate, refuseAccessLogWriter, refuseChange } from "./record-rules";
 import { refuseDeleteByPrivilege, refuseUpdateByPrivilege } from "./table-privileges";
-import { badRequestReply, notFoundReply, preconditionFailedReply, type Reply } from "./reply";
-import { accessOf, ARCHIVED_STATE, type ColumnValues, type StoredRow } from "./store";
+import { badRequestReply, ERROR_CODES, errorReply, forbiddenReply, notFoundReply, preconditionFailedReply, type Reply } from "./reply";
+import { ACCESS_LOG_ENTITY_SET, accessOf, ARCHIVED_STATE, type ColumnValues, type RecordStore, type StoredRow } from "./store";
 
 // A record's address, with or without the host and the Web API path, as the real service accepts it.
 const ASSOCIATION_TARGET = /^(?:https:\/\/[^/]+)?(?:\/api\/data\/v9\.2)?\/[a-z_]+\([0-9a-f-]{36}\)$/;
@@ -60,7 +60,7 @@ function matchingRows(context: OperationContext, entitySet: string, includeArchi
       .map((link) => viewOf(link, context)),
   };
   return context.store.rowsOf(entitySet)
-    .filter((row) => canSeeRow(context.user, accessOf(row)))
+    .filter((row) => canSeeStoredRow(context, row))
     .filter((row) => keepsArchived || row.columns.statecode !== ARCHIVED_STATE)
     .filter((row) => predicate === undefined || predicate(viewOf(row, context), filterContext));
 }
@@ -191,4 +191,49 @@ export function associateRecords(context: OperationContext, entitySet: string, i
   if (typeof target !== "string" || !ASSOCIATION_TARGET.test(target)) return badRequestReply("@odata.id must name the record to associate.");
   context.store.associate(row, navigation, target);
   return { status: 204 };
+}
+
+// ----- the access log (F-006, RS-15) -----
+
+/** Who called an access log route: the backend service identity, or a signed-in seeded user. */
+export interface AccessLogCaller {
+  store: RecordStore;
+  isServiceIdentity: boolean;
+  /** The id written as the entry's `createdby`: the service identity's own id. */
+  writerId: string;
+  origin: string;
+  /** The signed-in seeded user's groups, so the list can find whether they hold compliance_reviewer (RS-15). */
+  groupIds?: readonly string[];
+}
+
+// The only filter the count-only read accepts: one scope and one sensitivity, as CON-08's countFilterOf writes it.
+const COUNT_FILTER = /^srih_scope eq '(network|retail-facing|hub-wide|network-and-retail-facing)' and srih_sensitivity eq '(general|sensitive|restricted)'$/;
+
+/**
+ * countRecordsByScope (F-006 RS-17): how many records of one table hold one scope and one level, as plain text, for
+ * the impact preview. Only the backend service identity may ask; no row, column or id is returned, and archived
+ * records are not counted (RS-12).
+ */
+export function countRecordsByScope(caller: AccessLogCaller, entitySet: string, filter: string | null): Reply {
+  if (!caller.isServiceIdentity) return forbiddenReply("SRIH:RS-17:srih_scope Only the backend service identity counts records.");
+  const cell = COUNT_FILTER.exec(filter ?? "");
+  if (!cell) return badRequestReply("SRIH:RS-17:$filter The filter must name one scope and one sensitivity.");
+  const [, scope, sensitivity] = cell;
+  const count = caller.store.rowsOf(entitySet).filter((row) => {
+    const access = accessOf(row);
+    return row.columns.statecode !== ARCHIVED_STATE && access.scope === scope && access.sensitivity === sensitivity;
+  }).length;
+  return { status: 200, body: String(count), headers: { "content-type": "text/plain" } };
+}
+
+/** createAccessLogEntry: the service identity appends one entry under the id it sent (RS-15). */
+export function createAccessLogEntry(caller: AccessLogCaller, body: ColumnValues): Reply {
+  const refusal = refuseAccessLogWriter(caller.isServiceIdentity) ?? checkAccessLogCreate(body);
+  if (refusal) return refusal;
+  // A test may make the log unwritable (F-006 FR-017): the create is then refused as the real store would be when down.
+  if (!caller.store.isWritable(ACCESS_LOG_ENTITY_SET)) return errorReply(503, ERROR_CODES.unavailable, "The access log could not be written.");
+  const id = String(body.srih_accesslogentryid).toLowerCase();
+  const row = caller.store.appendAccessLogEntry(id, body, caller.writerId);
+  if (!row) return preconditionFailedReply("An entry with this id already exists.");
+  return { status: 204, headers: { "OData-EntityId": `${caller.origin}${API_BASE}/${ACCESS_LOG_ENTITY_SET}(${id})` } };
 }

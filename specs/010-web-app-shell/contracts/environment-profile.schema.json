@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "environment-profile.schema.json",
-  "title": "SRIH Environment Profile 1.1.0 (F-004 part and F-010 part)",
+  "title": "SRIH Environment Profile 1.1.0 and 1.2.0 (F-004 part, F-010 part and F-006's repair group)",
   "description": "Version 1.1.0 of the environment profile (ADR-F010-02, CR-F010-01). It is F-004's 1.0.0 (specs/004-sign-in-with-entra/contracts/environment-profile.schema.json, unchanged as the record of 1.0.0) with three additions: identity.hubGroupRoles (the group-to-role mapping keyed by F-006 role identifiers, decision D2; F-006 extends it), the shell section (F-010 FR-002, FR-006, FR-022, FR-017), and the rule that simulatedDataMarker is true whenever the mode is not live (decision D3). Client values are settings (NFR-ARC-10). Profile files live in environments/ (human-owned); tests use synthetic fixtures. Rules JSON Schema cannot state are checked by the profile loader (backend) and by the web build, each with a test: signIn.timeLimitSeconds is greater than signIn.slowNoticeSeconds; a sandbox or live profile names no host that resolves to a loopback address; every identity.hubGroupIds entry appears exactly once in identity.hubGroupRoles and no other group id appears there; shell.navigation names each of the 15 navigation catalogue items exactly once, in catalogue order (data-model.md 1.2).",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "profileId", "mode", "environment", "identity", "backend", "signIn", "session", "directoryConnector", "simulatedDataMarker", "shell"],
   "properties": {
-    "schemaVersion": {"type": "string", "const": "1.1.0"},
+    "schemaVersion": {"type": "string", "enum": ["1.1.0", "1.2.0"], "description": "1.2.0 (F-006 DEC-F006-10) is 1.1.0 plus the optional identity.repairAdministratorGroupId; a 1.1.0 profile is still valid, a 1.0.0 profile is not"},
     "profileId": {"type": "string", "pattern": "^[a-z0-9-]{3,64}$"},
     "mode": {"type": "string", "enum": ["simulated", "sandbox", "live"]},
     "environment": {"type": "string", "enum": ["developer", "simulation", "sandbox", "client"]},
@@ -40,7 +40,8 @@
         },
         "clockSkewSeconds": {"type": "integer", "minimum": 0, "maximum": 300, "default": 60},
         "keyFetchTimeLimitSeconds": {"type": "integer", "minimum": 1, "maximum": 30, "default": 5},
-        "keyRefetchCooldownSeconds": {"type": "integer", "minimum": 1, "maximum": 3600, "default": 30}
+        "keyRefetchCooldownSeconds": {"type": "integer", "minimum": 1, "maximum": 3600, "default": 30},
+        "repairAdministratorGroupId": {"type": "string", "minLength": 1, "maxLength": 64, "description": "New in 1.2.0 (F-006 DEC-F006-10, CR-F006-02; pr feedback 1 item C: 1.2.0 is 1.1.0 plus this property). Optional: the group whose members may repair unusable access settings (AM-16); absent, repair mode is closed. The profile loader refuses a value that is not one of hubGroupIds."}
       }
     },
     "backend": {
@@ -146,7 +147,12 @@
     }
   },
   "allOf": [
-    {"if": {"properties": {"mode": {"enum": ["simulated", "sandbox"]}}, "required": ["mode"]}, "then": {"properties": {"simulatedDataMarker": {"const": true}}}, "description": "1.1.0: the marker switch cannot be off outside live mode (decision D3, FR-010)"},
+    {
+      "if": {"properties": {"identity": {"required": ["repairAdministratorGroupId"]}}, "required": ["identity"]},
+      "then": {"properties": {"schemaVersion": {"const": "1.2.0"}}},
+      "description": "1.2.0 (F-006 DEC-F006-10): only a 1.2.0 profile may name the repair group"
+    },
+    {"if":{"properties": {"mode": {"enum": ["simulated", "sandbox"]}}, "required": ["mode"]}, "then": {"properties": {"simulatedDataMarker": {"const": true}}}, "description": "1.1.0: the marker switch cannot be off outside live mode (decision D3, FR-010)"},
     {
       "if": {"properties": {"environment": {"const": "client"}}, "required": ["environment"]},
       "then": {"properties": {"mode": {"enum": ["sandbox", "live"]}}},

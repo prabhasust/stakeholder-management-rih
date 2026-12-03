@@ -1,6 +1,7 @@
 // Required fields and choice values, retired reference values, and the defaults of a fresh run
 // (T-DM-11, T-DM-12, T-DM-13; FR-025, FR-026, FR-027, NFR-DAT-06, BRU-09, FS-ADM-02).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { ACCESS_SETTING_KEYS } from "../../data/synthetic/access-settings-seed";
 import { ok, refusalOf } from "../support/records-model-fixtures";
 import { sample } from "../support/records-samples";
 import { startConnectorHarness, type ConnectorHarness } from "../support/records-connector-harness";
@@ -60,7 +61,11 @@ describe("T-DM-13 a fresh run holds the nine FS section 5.4 defaults and no clie
     const groups = ok(await harness.connector.listRecords(context(), "stakeholder-group", { fields: ["name", "liveFromRelease"] })).records;
     expect(groups.map((group) => group.name)).toEqual(["ACT Government"]);
 
-    const settings = ok(await harness.connector.listRecords(context(), "setting", { fields: ["key", "value"] })).records;
+    const allSettings = ok(await harness.connector.listRecords(context(), "setting", { fields: ["key", "value"] })).records;
+    // F-006 (T030) adds the seven access settings rows of its data-model section 5; they are checked by T028.
+    const accessKeys: readonly string[] = ACCESS_SETTING_KEYS;
+    expect(allSettings.filter((setting) => accessKeys.includes(String(setting.key))).map((setting) => setting.key).sort()).toEqual([...accessKeys].sort());
+    const settings = allSettings.filter((setting) => !accessKeys.includes(String(setting.key)));
     expect(Object.fromEntries(settings.map((setting) => [setting.key, setting.value]))).toEqual({
       "statusRating.scale": "Strong, Steady, Cooling, At risk",
       "sentiment.scale": "Positive, Neutral, Negative",

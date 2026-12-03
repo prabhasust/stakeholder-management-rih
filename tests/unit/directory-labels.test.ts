@@ -47,7 +47,11 @@ describe("directory labels", () => {
   });
 
   it("names each group SIM plus a verbatim persona cell, or the Others character cell for the non-hub group", () => {
-    const names = records().filter((item) => item.directory?.itemKind === "group").map((item) => (item.realInterfaceForm as unknown as Graph).displayName);
+    const allNames = records().filter((item) => item.directory?.itemKind === "group").map((item) => (item.realInterfaceForm as unknown as Graph).displayName);
+    // F-006 (T029) adds eight team groups, named for their scope and level rather than a persona cell.
+    const teamGroup = /^SIM (team (network|retail-facing)|owning team (network|retail-facing) (general|sensitive|restricted))$/;
+    expect(allNames.filter((name) => teamGroup.test(name))).toHaveLength(8);
+    const names = allNames.filter((name) => !teamGroup.test(name));
     const expected = [...personaCells, "Others"].map((cell) => `SIM ${cell}`);
     expect(names.slice().sort()).toEqual(expected.slice().sort());
   });
