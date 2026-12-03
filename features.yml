@@ -165,11 +165,11 @@ features:
 
   - id: F-009
     title: Joiners, movers and leavers
-    wave: W1
+    # Moved to W2 (product owner, 2026-12-04) so W1 closes when F-006 merges and W2 starts at once.
+    # Nothing depends on F-009. Its build still waits for F-006 to merge (spec feedback 1).
+    wave: W2
     risk: medium
-    # Temporarily [F-004] only (product owner, 2026-12-03): the spec starts early and is held at its
-    # spec gate until F-006 merges; then restore [F-004, F-006].
-    depends_on: [F-004]
+    depends_on: [F-004, F-006, F-007, F-008]
     description: |
       Access changes automatically when a person joins, moves or leaves, from their Entra ID
       group membership (FS-ACC-09).
