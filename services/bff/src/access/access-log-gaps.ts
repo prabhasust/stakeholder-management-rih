@@ -11,7 +11,7 @@
 // change history names a store user id, not the token's object id, so the user is not used to match.
 import { createHash } from "node:crypto";
 import type { AccessLogEntryRow } from "../../../../packages/canonical-model/types";
-import type { AccessLogEntryView, AccessLogReviewer } from "./access-log-query";
+import type { AccessLogEntryView, AccessLogReviewer } from "./access-log-view";
 import { readAccessSettingRows } from "./access-settings-reader";
 
 const SETTING_TABLE = "srih_setting";

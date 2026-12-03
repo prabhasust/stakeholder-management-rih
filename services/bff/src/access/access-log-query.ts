@@ -4,29 +4,16 @@
 // reads nothing, DEC-F006-20). For a period, every settings change in the `srih_setting` change history with no
 // matching entry is listed as an entry with outcome `gap`, so a change whose entry was never written (a repair while the
 // log was down, before its late write) is always flagged. Joining Microsoft 365 audit events is F-008 (CON-12).
-import type { AccessLogEntryPage, AccessLogListQuery } from "../../../../connectors/record-store/port";
-import type { ConnectorResult } from "../../../../connectors/shared/result";
+import type { AccessLogListQuery } from "../../../../connectors/record-store/port";
 import type { AccessLogEntryRow } from "../../../../packages/canonical-model/types";
-import type { UserRecordStore } from "../records/records-gateway";
 import { readSettingsGaps } from "./access-log-gaps";
+import type { AccessLogEntryView, AccessLogReviewer } from "./access-log-view";
+
+// The two shared types live in access-log-view.ts, so the gaps module and this one import it and not each other.
+export type { AccessLogEntryView, AccessLogReviewer } from "./access-log-view";
 
 /** "Who saw what" for one record (`<table>:<uuid>`) or for one period (`from` inclusive, `to` exclusive). */
 export type AccessLogQuery = { record: string } | { from: string; to: string };
-
-/** One entry as the reviewer receives it (contract schema AccessLogEntry): no writer, ids and field names as lists. */
-export type AccessLogEntryView = Omit<AccessLogEntryRow, "writer" | "actingUser" | "recordIds" | "fieldNames"> & {
-  id: string;
-  time: string;
-  user: string;
-  recordIds?: string[];
-  fieldNames?: string[];
-};
-
-/** What the reviewer's own access to the store gives the query: the log list and the setting rows' history. */
-export interface AccessLogReviewer {
-  listEntries(query: AccessLogListQuery): Promise<ConnectorResult<AccessLogEntryPage>>;
-  settingsStore: Pick<UserRecordStore, "listRecords" | "readChangeHistory">;
-}
 
 export type AccessLogQueryResult =
   | { kind: "page"; entries: AccessLogEntryView[]; nextCursor?: string }

@@ -15,11 +15,10 @@ import { isRepeatableForWrite, rowHoldsValues } from "./write-once";
 import { isConnectorFailure, makeFailure, type ConnectorFailure } from "./failure";
 import { loadAccessContracts, validateAgainstContract, type RecordStoreContract } from "./contract";
 import {
-  ACCESS_LOG_ENTITY_SET, accessLogBodyOf, countFilterOf, archiveBody, associationOf, AUDIT_SELECT, auditFilterOf, displayOf, entitySetOf, equalsTerm, FieldError,
+  ACCESS_LOG_ENTITY_SET, ACCESS_LOG_ORDER, accessLogBodyOf, accessLogEntryOfRow, accessLogFilterOf, splitStoredLogRow, countFilterOf, archiveBody, associationOf, AUDIT_SELECT, auditFilterOf, displayOf, entitySetOf, equalsTerm, FieldError,
   fieldOfColumn, fromRow, hasRoleTerm, idOfDeletedEntry, includeArchivedTerm, isTableName, knownClassOf, schemaNameFor,
   SCOPE_CHANGE_ACTION, searchEntities, selectOf, tableOfEntityName, toHistoryEntry, toWriteBody, withoutSecuredNulls, type ChangeHistoryEntry,
 } from "./mapping";
-import { accessLogEntryOfRow, accessLogFilterOf, isStoreTime, isStoreWriter } from "./access-log-list";
 import {
   isServiceCallContext, type AccessLogEntryInput, type AccessLogEntryPage, type AccessLogListPort, type AccessLogListQuery,
   type CallContext, type CountCell, type ListQuery, type RecordFields,
@@ -496,7 +495,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
       const reply = await this.call(context, {
         method: "GET", path: `${DATA_API_PATH}/${ACCESS_LOG_ENTITY_SET}`,
         query: {
-          $orderby: "createdon asc", $top: String(query.pageSize ?? MAX_PAGE_SIZE),
+          $orderby: ACCESS_LOG_ORDER, $top: String(query.pageSize ?? MAX_PAGE_SIZE),
           ...(filter === undefined ? {} : { $filter: filter }), ...(query.cursor ? { $skiptoken: query.cursor } : {}),
         },
       });
@@ -504,12 +503,11 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
       const rows = body?.value;
       if (!body || !Array.isArray(rows)) return refuse();
       for (const row of rows as Json[]) {
-        // ASSUMPTION (contract gap): the overlay's AccessLogEntryRow is AccessLogEntryCreate (additionalProperties
-        // false) plus createdon and _createdby_value, so no stored row can pass it. The create columns are checked
-        // against AccessLogEntryCreate and the two columns the store sets are checked here, with the same types.
-        const { createdon, _createdby_value: writer, ...created } = row;
+        // The columns the BFF wrote are checked against the create schema, and the two the store sets by type
+        // (contract gap, see splitStoredLogRow).
+        const { created, storeColumnsValid } = splitStoredLogRow(row);
         this.checkAgainstContract("AccessLogEntryCreate", created);
-        if (!isStoreTime(createdon) || !isStoreWriter(writer)) refuse();
+        if (!storeColumnsValid) refuse();
       }
       const nextCursor = tokenOf(body["@odata.nextLink"], "$skiptoken");
       return { entries: (rows as Json[]).map(accessLogEntryOfRow), ...(nextCursor ? { nextCursor } : {}) };
