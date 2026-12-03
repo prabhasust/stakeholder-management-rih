@@ -10,7 +10,7 @@
 | Read details / download | as above | as above; hidden = missing | as above | T-ACC-01, T-ACC-02 |
 | Direct link (URL or `{driveId, itemId}`) | as above | as above | as above | T-ACC-02, T-MOV-02 |
 | Audience preview | as above | Folder must be openable; groups only | as above plus connector | T-AUD-01 |
-| Store / move | as above | Access check first; parent = folder; both folders for a move | Connector plus SharePoint | T-STO-04, T-MOV-06 |
+| Store / move | as above | Access check first; parent = folder; both folders for a move; for a move, the user's remove right in the old folder checked before any copy (DS-10) and the old item removed as the user, never as the service (tasks feedback 1/2 item 1) | Connector plus SharePoint | T-STO-04, T-MOV-06, T-MOV-13, T-ID-04 |
 | Staged copies (`_srih-move`), including the held item after the old item is removed (status "moving") | Nobody through the hub | Hidden on every route; never reachable in two places | Connector (ADR-004) | T-MOV-05, T-MOV-07, T-MOV-12 |
 | Documents mock status view | Test users | F-002 rules; no content | Mock | T-MCK-06 |
 

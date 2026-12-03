@@ -5,15 +5,17 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "nod
 import { dirname, join, resolve } from "node:path";
 import { canonicalJson, hashCanonicalJson } from "./canonical-json";
 import { createFlowRunItems } from "./flow-run-items";
-import { createAuditItems, ordinaryDocuments, toAuditEventItem } from "./audit-items";
+import { createAuditItems, ordinaryDocuments, SENSITIVITY_LABEL_IDS, toAuditEventItem } from "./audit-items";
 import { createInputAnswerKeyEntries, createSys010AnswerKeyEntries } from "./connector-answer-key";
 import { createDocumentLabelItems, toDocumentLabelItem } from "./document-labels";
+import { documentsAnswerKeyFields, documentsFaultFixtureEntries } from "./documents-answer-key";
+import { createAddedDocumentItems } from "./documents-seed";
 import { createElevationInputs, createGroupSetup } from "./elevation-inputs";
 import { createFaultFixtures } from "./fault-fixtures";
 import { createSecurityEventInputs } from "./security-event-inputs";
 import { createStaffAccounts } from "./staff-accounts";
 import type { ConnectorAnswerKeyEntry, PackAdditions } from "./pack-additions-types";
-import { deriveMockSeed, loadSeedRouting, readCatalogueTargets, reconcileSeedWithPack, routeItem } from "./derive-seeds";
+import { deriveMockSeed, isFaultFixture, loadSeedRouting, readCatalogueTargets, reconcileSeedWithPack, routeItem } from "./derive-seeds";
 import { buildDirectory, recordGeneration, DirectoryStopped, type DirectoryInputs, type DirectoryOptions, type GenerationLog, type IdentityAnswerKey } from "./directory/generate-directory";
 import { createHubRecordItems } from "./hub-records";
 import { buildLocalCast } from "./local-cast";
@@ -129,7 +131,10 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-008: the SYS-010 audit events and document labels, derived from the routed pack documents and routed to SYS-010
   // through the seed routing table (F-008 convergence feedback 1, decision 7).
   const staffAccounts = createStaffAccounts();
-  const routedDocuments = ordinaryDocuments(placed.items);
+  // F-007: the documents the pack adds so every folder of the documents seed holds a file. They are routed documents,
+  // so SYS-010 labels them too (F-008's rule); they come last, so no earlier label id (SIM-ITEM-nnn) changes.
+  const addedDocuments = createAddedDocumentItems((item) => routeItem(item, routing));
+  const routedDocuments = ordinaryDocuments([...placed.items, ...addedDocuments]);
   const sys010Items = [...createAuditItems(routedDocuments, staffAccounts, routing), ...createDocumentLabelItems(routedDocuments, routing)];
 
   // F-004: the identity directory (content type 24). Its names avoid every name the pack already uses.
@@ -158,7 +163,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     packVersion: config.packVersion,
     fixedSeed: options.fixedSeed,
     calendarAnchorT: config.calendarAnchorT,
-    items: [...placed.items, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems],
+    // The added documents go last, so no earlier item's answer-key position, writing-run number or question changes.
+    items: [...placed.items, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -184,8 +190,12 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     },
   });
   const canaryItemIds = new Set(placed.plants.canaries.map((canary) => canary.itemId));
+  const documentsContext = {
+    injectionTrapIds: new Map(placed.plants.injectionTraps.map((trap) => [trap.itemId, trap.trapId])),
+    sensitivityLabelIds: SENSITIVITY_LABEL_IDS,
+  };
   const derivedSeeds = targets.map((target) => attachQuestionSet(
-    deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds),
+    deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds, documentsContext),
     target.sysId,
     questionSet,
     placed.plants,
@@ -194,6 +204,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const generation = recordGeneration(directoryInputs, directory, derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed);
   const seeds = derivedSeeds.map((seed) => (seed.targetSysId === "SYS-001" ? generation.seed : seed));
   for (const seed of seeds) if (!reconcileSeedWithPack(pack, seed)) throw new PackCheckError(`seed-reconciliation ${seed.seedName}`);
+  const answerKeyWithDocuments = addDocumentsAnswerKey(answerKey, seeds, sys010Items);
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: [JSON.stringify(placed.plants), report, JSON.stringify(seeds)] });
@@ -202,7 +213,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // agreed answer (FR-032) without changing the questions F-048 asks.
   return {
     pack, plants: placed.plants, seeds, directory: { answerKey: directory.answerKey, log: generation.log },
-    answerKey: [...answerKey, ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
+    answerKey: [...answerKeyWithDocuments, ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
     writingAudit: createWritingAudit(pack.items), report, simulation, additions,
   };
 }
@@ -266,6 +277,23 @@ function createAnswerKey(pack: SyntheticDataPack, placed: PlacedPlants): AnswerK
     };
   });
   return [...entries, ...recordsFaultFixtureEntries()];
+}
+
+/**
+ * F-007 (FR-030): each documents seed item's entry gets its folder and its per-persona test results, and SYS-010 where
+ * that seed labels it; the two documents fault fixtures get entries of their own. The question set is made before
+ * this, so it does not change.
+ */
+function addDocumentsAnswerKey(answerKey: readonly AnswerKeyRecord[], seeds: readonly MockSeed[], sys010Items: readonly PackItem[]): AnswerKeyRecord[] {
+  const documentsSeed = seeds.find((seed) => seed.targetSysId === "SYS-004");
+  if (!documentsSeed) return [...answerKey];
+  const documents = new Map(documentsSeed.records.filter((record) => !isFaultFixture(record)).map((record) => [record.itemId, record]));
+  const labelled = new Set(sys010Items.flatMap((item) => (item.documentLabel ? [item.documentLabel.objectItemId] : [])));
+  const entries = answerKey.map((entry) => {
+    const document = documents.get(entry.itemId);
+    return document ? documentsAnswerKeyFields(entry, document, labelled.has(entry.itemId)) : entry;
+  });
+  return [...entries, ...documentsFaultFixtureEntries()];
 }
 
 // SYN-KEY-06: a flows item has no people or text; the key says which backend holds it and what each test should see.

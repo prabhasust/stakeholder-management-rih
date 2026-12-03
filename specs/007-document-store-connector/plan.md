@@ -1,6 +1,6 @@
 # Implementation Plan: Document Store Connector
 
-**Branch**: `sdd/F-007` | **Date**: 2026-12-03 | **Spec**: [spec.md](./spec.md) (approved at G2 at `9c2cb59cfb5a`; changed at this stage only to apply the G2 approval note and plan feedback 1, now `014c5bafeba5`; changes in `checklists/spec-changes.md`; re-approved at G3)
+**Branch**: `sdd/F-007` | **Date**: 2026-12-03 | **Spec**: [spec.md](./spec.md) (approved at G2 at `9c2cb59cfb5a`; changed at this stage only to apply the G2 approval note and plan feedback 1, now `faeba7bbea25`; changes in `checklists/spec-changes.md`; re-approved at G3)
 
 **Input**: Feature specification from `specs/007-document-store-connector/spec.md`. Depends on: F-005 (and F-008, see DEC-F007-01).
 
@@ -10,10 +10,10 @@
 
 **Source**: FR-001 to FR-037, NFR-001 to NFR-004; CON-05; FS-ACC-07. The hub keeps documents in SharePoint Online (SYS-004) in one folder per scope and sensitivity, reached only through the document store connector CON-05 as the signed-in user. F-007 adds:
 
-1. the **connector** `connectors/document-store/` on the F-002 framework: list folders and documents, read details, download, store, move (within a library, and across scopes by copy → label → remove → promote, ADR-004), audience preview, and folder set-up (service); exactly once or reported not done; no queue or copy; no caller delete; no label operation of its own (labels through CON-12, D1, D2);
+1. the **connector** `connectors/document-store/` on the F-002 framework: list folders and documents, read details, download, store, move (within a library, and across scopes by remove check → copy → label → remove (as the user) → promote, ADR-004), audience preview, and folder set-up (service); exactly once or reported not done; no queue or copy; no caller delete; no label operation of its own (labels through CON-12, D1, D2);
 2. the **documents mock** `mocks/document-store/`, which copies the Microsoft Graph v1.0 drive API from the same contract file and applies a copy of the folder rules DS-01 to DS-09 per seeded user (ADR-001);
 3. a thin **BFF documents gateway** `services/bff/src/documents/` that reads the parent record through CON-08 on the server (G2 note 3), wires CON-12 into CON-05, and carries the user's token and request id (no HTTP route; F-024 adds routes);
-4. the **documents seed and answer-key entries**, by extending F-003's generator; pack `2.3.0` (F-008's) → `2.4.0` (D4; T001 re-reads the base) and all 24 seeds re-derived; `sys-004` and `sys-010` laid out one drive per scope with the same ids;
+4. the **documents seed and answer-key entries**, by extending F-003's generator; pack `2.3.0` (F-008's) → `2.4.0` (D4; T002 re-reads the base) and all 24 seeds re-derived; `sys-004` and `sys-010` laid out one drive per scope with the same ids;
 5. two **settings**: the folder layout (new, versioned) and F-008's label mapping (reused);
 6. one **additive change to F-005's shared model**: the Document record gains `driveId` (ADR-002, change request CR-F007-01).
 
@@ -33,7 +33,7 @@
 
 **Performance Goals**: a move and its label call answered within 15 minutes (FS-ACC-07; connector budget 840,000 ms); all mocks ready within 5 minutes (SIM-MCK-14).
 
-**Constraints**: synthetic data only; delegated user identity for every user operation; service identity for set-up and the cross-scope removal only; no live mode; TLS 1.2 or higher; files ≤ 4 MiB (DEC-F007-07); no caller delete.
+**Constraints**: synthetic data only; delegated user identity for every user operation, including the removal of the old item in a cross-scope move; service identity for folder set-up only (C1, tasks feedback 1/2 item 1); no live mode; TLS 1.2 or higher; files ≤ 4 MiB (DEC-F007-07); no caller delete.
 
 **Scale/Scope**: six folders (2 placeholder scopes × 3 levels); seed minimums of data-model §6; 24 seeds re-derived.
 
@@ -63,8 +63,8 @@
 | P2 Readable by the pair | GTE-READ-01 | Small modules, one per concern; one mapping file; rule IDs DS-01 to DS-09 and step names in code and tests | Project Structure; data-model §5, §8 | PASS at plan; confirmed at G5 |
 | P3 Simplest approved solution | No catalogue control | Every addition traces to a requirement; no new package; no subscriptions; no upload sessions | "Simplicity check" | PASS (reviewed by E06) |
 | P4 Deliberate boundaries | GTE-ARCH-01, GTE-INT-05 | BFF + connector for SYS-004; no direct call; Graph names stay in `connectors/document-store/` | "Integration decisions"; architecture view | PASS |
-| P5 Contracts before implementation | GTE-ARCH-03 | Graph slice, port, seed schema and layout schema written before code | `contracts/` | **NOT RUN (contract lint)**: Spectral is not installed in this checkout, so the OpenAPI file and the two JSON schemas have not been linted; P5 is **not** marked passed. Contracts are written; lint is a named gap for a person to close before G3 is approved or by G4 (owner: tech lead). Vendor-convention exceptions are stated in the contract header |
-| P6 Identity and security by default | GTE-SEC-01, GTE-SEC-02, GTE-SEC-04 | User's token on every user operation; service only for set-up and the internal removal; no secret in code; Graph scopes proposed for the register, not used outside simulated mode until approved | `contracts/document-store-port.md`; ADR-003; `threat-model.md` | **Condition**: DEC-F007-03 and DEC-F007-04 are the security lead's (OI-01, OI-02). Simulated mode needs neither |
+| P5 Contracts before implementation | GTE-ARCH-03 | Graph slice, port, seed schema and layout schema written before code | `contracts/` | **NOT RUN (contract lint)**: Spectral is not installed in this checkout, so the OpenAPI file and the two JSON schemas have not been linted; P5 is **not** marked passed. Contracts are written; lint is a named gap for a person to close **by G5** (**Decision**, product owner, tasks feedback 1/2 item 3, 2026-12-03: the deadline moves from G4 to G5; owner: tech lead; handed over in T088). Vendor-convention exceptions are stated in the contract header |
+| P6 Identity and security by default | GTE-SEC-01, GTE-SEC-02, GTE-SEC-04 | User's token on every user operation, including the removal of the old item in a cross-scope move; the service for folder set-up only (SIM v1.5 §3.2 "(folder set-up only)", SIM-CON-06, NFR-SEC-A11, SYS-004 `acts_as`); a user who may not remove from the old folder is refused before any copy (DS-10); no secret in code; Graph scopes proposed for the register, not used outside simulated mode until approved | `contracts/document-store-port.md`; ADR-003; `threat-model.md`; T-ID-03, T-ID-04, T-MOV-13 | **Condition**: DEC-F007-03 and DEC-F007-04 are the security lead's (OI-01, OI-02). Simulated mode needs neither. The earlier service removal (analysis C1) is withdrawn: **Decision**, product owner, tasks feedback 1/2 item 1, 2026-12-03, by the order of authority (the baseline wins); no waiver and no baseline change request |
 | P7 One access rule on every surface | GTE-RF-01 | DS-01 on list, details, download, direct link, preview and delta; the four document doors join the ring-fence probe | `ring-fencing-residency.md`; T-RFP-01 | **Condition**: simulated early warning only (CF-21); catalogue control `not_built`; real evidence is sandbox |
 | P8 Privacy and accountable AI | GTE-PRV-01, GTE-RF-01, GTE-INT-06 | No person scored or profiled; groups only in the preview; no AI runs; build-time writing under WVR-002 | `privacy-assessment.md` | PASS for G3 evidence; compliance owner decides |
 | P9 Data stays in Australia | GTE-RES-01 | Every component's location recorded; SYS-004 Australia; mock on loopback | "Processing location" | PASS |
@@ -80,11 +80,11 @@
 | P19 Nothing leaves on its own | GTE-INT-04 | CON-05 writes only to the client's own SharePoint on a user's or a hub feature's request | Integration decisions | PASS |
 | P20 Authoritative records in approved homes | GTE-ARCH-02 | SharePoint is the document store; the hub keeps a pointer only; no copy | data-model §2 | PASS |
 
-**Post-design re-check**: no breach found; no waiver needed (no F13). Three rows are conditions, not passes: P6 (permissions for the security lead), P7 (simulated early warning) and P12 (headroom at F-036). One row is **not run**: P5 (contract lint, Spectral not installed).
+**Post-design re-check**: no breach found; no waiver needed (no F13). Three rows are conditions, not passes: P6 (permissions for the security lead), P7 (simulated early warning) and P12 (headroom at F-036). One row is **not run**: P5 (contract lint, Spectral not installed; deadline G5 by decision, tasks feedback 1/2 item 3).
 
 ## Order with F-008 (plan feedback 1, items 5 and 6)
 
-F-008 merges first; it is at its pr gate now. F-007's implement stage starts after F-008 merges (DEC-F007-01). There is no fallback: no local copy or declaration of CON-12's port. (A test may still pass a test double that implements F-008's imported `AuditLabelsPort` type, where a test needs CON-12 to fail on demand, as T-LBL-02, T-LBL-03 and T-RID-01 do; that is not a stand-in for F-008.) T001 re-reads the base branch for the pack version (DEC-F007-02), F-008's `AuditLabelsPort` and `SecurityEventType`, and F-005's contract version.
+F-008 merges first; it is at its pr gate now. F-007's implement stage starts after F-008 merges (DEC-F007-01). There is no fallback: no local copy or declaration of CON-12's port. (A test may still pass a test double that implements F-008's imported `AuditLabelsPort` type, where a test needs CON-12 to fail on demand, as T-LBL-02, T-LBL-03 and T-RID-01 do; that is not a stand-in for F-008.) T002 re-reads the base branch for the pack version (DEC-F007-02), F-008's `AuditLabelsPort` and `SecurityEventType`, and F-005's contract version.
 
 **CR-F007-01 and the F-005 contract file**: F-008 edits F-005's record-store contract (`specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml`) in place and bumps it to 1.1.0. F-007 edits the same file in place after F-008 merges and bumps it to **1.2.0** (adds `srih_driveid`). Tasks cite "CR-F007-01, F-005 contract 1.1.0 → 1.2.0".
 
@@ -96,7 +96,7 @@ F-008 merges first; it is at its pr gate now. F-007's implement stage starts aft
 
 **F-003 Synthetic data pack** (plan `6b43422e2c4f`). Consumed: the generator, `deriveMockSeed` with per-target selection (F-005 ADR-004), the answer key, safety checks, `contracts/mock-seed.schema.json`. **Extended here**: document items with parents, drives and folders; the CON-05 canaries; answer-key entries; pack version `2.3.0`.
 
-**F-008 Audit, labels and security monitoring** (merges first, **Decision** plan feedback 1; **Observed** on `sdd/F-008` at `952834f3e680`, re-read at T001 after the merge). Consumed: `AuditLabelsPort.applyLabels` and `readLabels` (`packages/security-domain/src/ports/audit-labels-port.ts`), the label mapping setting `sensitivityLabelMapping`, the labels mock (`mocks/sys-010-audit-labels`), the answer-key `seededBackends`/`expectedConnectorResults` shape, the audit read that meets FS-ACC-08 (D5). **Missing in F-008** (asked in `review/replanning-items.md`): a `version` on the label mapping; `applyDocumentLabels`, which F-008's `SPEC.md` names but its branch does not hold. **Dependency not in `features.yml`**: DEC-F007-01 (decided: F-008 first). Also consumed: `SecurityEventType` `flow.failed`, for the one event the gateway sends when a move is raised as `IncompleteMove` (DEC-F007-17).
+**F-008 Audit, labels and security monitoring** (merges first, **Decision** plan feedback 1; **Observed** on `sdd/F-008` at `952834f3e680`, re-read at T002 after the merge). Consumed: `AuditLabelsPort.applyLabels` and `readLabels` (`packages/security-domain/src/ports/audit-labels-port.ts`), the label mapping setting `sensitivityLabelMapping`, the labels mock (`mocks/sys-010-audit-labels`), the answer-key `seededBackends`/`expectedConnectorResults` shape, the audit read that meets FS-ACC-08 (D5), and the SYS-010 mock's per-run audit store (`AuditLabelsState`, `mocks/sys-010-audit-labels/state.ts`, **Observed** after the merge at `64b5000`), which the documents mock writes to (DEC-F007-18). **Missing in F-008** (asked in `review/replanning-items.md`): a `version` on the label mapping; `applyDocumentLabels`, which F-008's `SPEC.md` names but its branch does not hold. **Dependency not in `features.yml`**: DEC-F007-01 (decided: F-008 first). Also consumed: `SecurityEventType` `flow.failed`, for the one event the gateway sends when a move is raised as `IncompleteMove` (DEC-F007-17).
 
 **F-043 Scenario engine** (merged). Consumed: the ring-fence probe's door registry (`mocks/ring-fence-probe/door-registry.ts`), extended with four document doors (FR-019).
 
@@ -152,8 +152,8 @@ connectors/
       ├── access-checks.ts            # folder check first, parent = folder, one parent, both folders for a move
       ├── store-once.ts               # exactly-once upload by hubDocumentId (R-04)
       ├── move-within-library.ts
-      ├── move-across-scopes.ts       # copy -> apply_label -> remove_old_item -> promote (ADR-004)
-      ├── folder-set-up.ts            # service; drift report
+      ├── move-across-scopes.ts       # remove check (DS-10) -> copy -> apply_label -> remove_old_item (as the user) -> promote (ADR-004)
+      ├── folder-set-up.ts            # service (the only service use); drift report
       ├── document-store-connector.ts
       └── index.ts                    # factory: the only place the mode is read
 mocks/
@@ -161,7 +161,8 @@ mocks/
       ├── SPEC.md
       ├── server.ts                   # HTTPS loopback 127.0.0.1:3444, /v1.0 routes from the contract
       ├── store.ts                    # per-run sites, drives, folders, files, permissions, monitors, delta
-      ├── access-rules.ts             # DS-01, DS-02, DS-06, DS-09
+      ├── access-rules.ts             # DS-01, DS-02, DS-06, DS-09, DS-10 (readOnlyPersonas run setting)
+      ├── audit-events.ts             # calls F-008's recorder for read, download, store and move steps (DEC-F007-18)
       ├── copy-monitor.ts
       ├── faults.ts                   # Graph-shaped replies for the five fault modes, move delay, fail step
       └── description.ts              # version, copied version, rules, what it leaves out
@@ -172,6 +173,7 @@ connectors/record-store/mapping.ts    # F-005; srih_driveid mapped (ADR-002)
 specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml  # F-005's file (read by its code); F-008 edits it in place to 1.1.0 first; F-007 then edits the same file in place and adds srih_driveid as 1.2.0 (CR-F007-01)
 data/synthetic/                       # F-003; extended: document items, canaries, answer key, sys-010 layout
 mocks/ring-fence-probe/door-registry.ts   # F-043; four document doors
+mocks/sys-010-audit-labels/audit-recorder.ts  # F-008's mock, additive: appendAuditEvent on AuditLabelsState and a per-run lookup; also called by its label assign route (DEC-F007-18)
 scripts/start-local.ts                # also starts the documents mock on the same run manager
 tests/{unit,contract,integration,security}/   # F-007 suites (test-strategy.md)
 ```
@@ -182,14 +184,14 @@ tests/{unit,contract,integration,security}/   # F-007 suites (test-strategy.md)
 
 | Requirement | Plan section / component | Verification |
 |---|---|---|
-| FR-001 | port identity rule; gateway; mock token kinds | T-ID-01, T-ID-03 |
+| FR-001 | port identity rule; gateway; mock token kinds; removal as the user | T-ID-01, T-ID-03, T-ID-04 |
 | FR-002 | port operations; no caller delete; no label op | T-OPS-01, T-MCK-07 |
 | FR-003 | `access-checks.ts` (DS-03, DS-04); gateway reads parent via CON-08 | T-STO-01 to T-STO-04, T-PARENT-01 |
 | FR-004 | folder set-up grants folders only; DS-02 | T-ACC-03, T-MCK-07 |
 | FR-005 | DS-01 on every route; same 404 hidden/missing | T-ACC-01, T-ACC-02, T-ACC-04, T-CAN-01 |
-| FR-006 | `move-within-library.ts`, `move-across-scopes.ts` (ADR-004); move budget; Q8 both-folder check | T-MOV-01 to T-MOV-12 |
+| FR-006 | `move-within-library.ts`, `move-across-scopes.ts` (ADR-004); move budget; Q8 both-folder check; DS-10 remove check before any copy | T-MOV-01 to T-MOV-13, T-ID-04 |
 | FR-007 | CON-12 `readLabels`; `labelCheck` | T-LBL-01, T-LBL-03 |
-| FR-008 | `folder-set-up.ts`; ADR-003 | T-ID-02, T-SET-01 to T-SET-05 |
+| FR-008 | `folder-set-up.ts`; ADR-003 (service for set-up only) | T-ID-02, T-ID-04, T-SET-01 to T-SET-05 |
 | FR-009 | `health()`, `capabilities()`; shared errors | T-OPS-01, T-SHR-01 |
 | FR-010 | `store-once.ts`; retry, timeout, breaker (R-04, R-10) | T-STO-05, T-FLT-01 to T-FLT-05 |
 | FR-011 | `connector-specification.md` | Review E12 |
@@ -201,7 +203,7 @@ tests/{unit,contract,integration,security}/   # F-007 suites (test-strategy.md)
 | FR-017 | request context through gateway, connector, mock log, CON-12 | T-RID-01 |
 | FR-018 | content as bytes (DS-08) | T-INJ-01 |
 | FR-019 | ring-fence probe door registry | T-RFP-01 |
-| FR-020 | documents mock; `getDelta`; no subscriptions (DEC-F007-09) | T-MCK-08, T-FLT-01 |
+| FR-020 | documents mock; `getDelta`; no subscriptions and no change notifications sent (DEC-F007-09) | T-MCK-08, T-FLT-01 |
 | FR-021 | `description.ts`; `mock-specification.md` | T-MCK-03 |
 | FR-022 | rule list DS-01 to DS-09 | T-MCK-03, T-ACC-* |
 | FR-023 | mock token check; start command | T-MCK-04, T-STR-01 |
@@ -215,7 +217,7 @@ tests/{unit,contract,integration,security}/   # F-007 suites (test-strategy.md)
 | FR-031 | count test (data-model §6) | T-SEED-07 |
 | FR-032 | simulated markings; evidence labels | T-SEED-01, T-SEED-08 |
 | FR-033 | `sys-004` and `sys-010` one drive per scope, same ids | T-SEED-09 |
-| FR-034 | connector specification §10; CON-12 audit read | T-AUDIT-01 (after F-008), T-RID-01 |
+| FR-034 | documents mock audit events in the SYS-010 per-run store (DEC-F007-18); CON-12 audit read; connector specification §10 | T-MCK-09, T-AUDIT-01, T-RID-01 |
 | FR-035 | label call on store and move; outcomes | T-STO-01, T-LBL-02, T-MOV-03, T-MOV-04, T-MOV-07 |
 | FR-036 | `previewAudience` | T-AUD-01 |
 | FR-037 | folder layout setting; label mapping version | T-SET-04 |
@@ -238,7 +240,8 @@ Container view, trust boundaries, data flows and seven sequences (store, read an
 | List, read, download documents | SYS-004 | CON-05 | BFF + connector | "hub access rules applied"; "Sensitive or higher, or ring-fenced" | Built in F-007 (`mocks/document-store`) | Evo-Sim (person) | `document-store-graph.openapi.yaml` | 2 |
 | Store, move | SYS-004 | CON-05 | BFF + connector | as above; "target throttles" | Built in F-007 | Evo-Sim | same | 1, 3, 4 |
 | Audience preview | SYS-004 | CON-05 | BFF + connector | "hub access rules applied" | Built in F-007 | Evo-Sim | same | 5 |
-| Folder set-up; cross-scope removal | SYS-004 | CON-05 | BFF + connector (service) | "application-only permission" | Built in F-007 | After OI-02 approval | same | 6, 4 |
+| Folder set-up | SYS-004 | CON-05 | BFF + connector (service; the only service use) | "application-only permission" | Built in F-007 | After OI-02 approval | same | 6 |
+| Cross-scope removal of the old item | SYS-004 | CON-05 | BFF + connector (user; remove check DS-10 before the copy) | "hub access rules applied" | Built in F-007 | Evo-Sim (after OI-01) | same | 4 |
 | Apply and read labels | SYS-010 | CON-12 (F-008) | BFF + connector (user) | "Sensitive or higher"; "application or protected API" | F-008 (`mocks/sys-010-audit-labels`), merges before F-007 implement | Evo-Sim | F-008 `audit-labels-mock.openapi.yaml` | 1, 2, 3, 4 |
 | Parent scope and sensitivity | SYS-006 | CON-08 (F-005) | BFF + connector | as F-005 | F-005 | Evo-Sim | F-005 | 1 (first line) |
 
@@ -250,7 +253,7 @@ None. The web app calls no Microsoft service in this feature.
 |---|---|---|---|---|---|
 | — | — | — | — | — | — |
 
-**Graph scopes**: proposed for the register, not added by the agent (human-owned): delegated `Files.ReadWrite.All` for CON-05 (exists, approved for CON-12; `used_by` to widen, DEC-F007-03) and application `Sites.Selected` (exists, `proposed`; DEC-F007-04, ADR-003). Neither is used outside simulated mode until approved.
+**Graph scopes**: proposed for the register, not added by the agent (human-owned): delegated `Files.ReadWrite.All` for CON-05 file operations, including the removal of the old item in a cross-scope move and the remove check's read of the old folder's permissions (exists, approved for CON-12; `used_by` to widen, DEC-F007-03) and application `Sites.Selected` for folder set-up only (exists, `proposed`; DEC-F007-04, ADR-003). Neither is used outside simulated mode until approved.
 
 ## Processing location
 
@@ -271,7 +274,7 @@ None. The web app calls no Microsoft service in this feature.
 - **One rule, every route**: list folders, list documents, details, download, direct link, audience preview and (mock) delta all use DS-01: the user holds the folder's scope and is cleared at or above its level. A hidden item and a missing item get the same 404 on reads; on store, move and preview both get `forbidden` (no folder existence revealed).
 - **Access check first** (DS-04): the folder check runs before any bad-data check.
 - **Parent equals folder** (DS-03): the parent's values come from CON-08 on the server (G2 note 3); one parent only (Q5).
-- **Moves** (Q8): the requester must open both folders; the move acts as them; no fallback to the service; a cascade with no person is F-006's (OI-06).
+- **Moves** (Q8): the requester must open both folders and may remove items from the old folder (DS-10, checked before any copy; otherwise `forbidden`, reason `remove_not_permitted`); the move, including the removal of the old item, acts as them; no fallback to the service; a cascade with no person is F-006's (OI-06).
 - **No file permission** (DS-02): folders only, one group per scope and level.
 - **Staged copies** (DS-07): nothing inside `_srih-move` is returned on any route.
 - **Identity**: the user's own token on every user call; real-store evidence comes from the sandbox suite (NFR-INT-11, CF-21).
@@ -287,7 +290,7 @@ Full model: `threat-model.md`. Top items:
 | Service identity reads all and filters | Port refuses service on user operations | T-ID-01, T-ID-03 |
 | Browser-supplied parent widens a file's audience | Parent read through CON-08 on the server | T-PARENT-01 |
 | Hidden file found by id or URL, or existence revealed | One answer for hidden and missing | T-ACC-02, T-STO-04, T-AUD-01 |
-| Service `write` role deletes the wrong file | Delete only inside a cross-scope move, after the label, with the `from` item's own name (read as the user) and the staged copy both carrying the same `hubDocumentId` | T-MOV-07, T-MOV-11, T-ID-03 |
+| A removal deletes the wrong file, or one the user may not remove | Removal only as the user, only inside a cross-scope move; remove check (DS-10) before any copy; after the label, the `from` item's own name (read as the user) and the staged copy both carry the same `hubDocumentId` (second guard); the service never deletes | T-MOV-07, T-MOV-11, T-MOV-13, T-ID-03, T-ID-04 |
 | Two reachable copies during a move (none only when held) | ADR-004 order; held state unreachable and shown "moving"; automatic repeat inside 840,000 ms | T-MOV-05, T-MOV-07 to T-MOV-09, T-MOV-12 |
 | A repeat mistakes a 404 (wrong reference vs removed by an earlier try) | The move's journal entry decides | T-MOV-10 |
 | Pre-authenticated download address leaks | Followed once; never returned or logged | T-RID-01, T-ACC-01 |
@@ -330,14 +333,14 @@ Owners are roles; under WVR-001 the product owner holds the tech lead, architect
 | D1 to D5, P1, P2 | Spec feedback 1 decisions | Product owner | 2026-12-03 | **Decided**, applied |
 | ADR-001 | CON-05 and the mock use the Graph v1.0 drive API from one contract | Architect | G3 | Proposed |
 | ADR-002 / CR-F007-01 | Document record gains optional `driveId` (schema and public-interface change to F-005's shared model) | Architect | G3 | Proposed; this plan is the change request |
-| ADR-003 | `Sites.Selected` with `write` on the hub site, for set-up and the cross-scope removal only | Security lead, architect; client approval later | G3 for the ADR; register approval before sandbox use | Proposed (OI-02) |
+| ADR-003 | `Sites.Selected` with `write` on the hub site, for folder set-up only; the cross-scope removal is made as the user after the remove check (DS-10) and the delete guard (C1 decided, tasks feedback 1/2 item 1) | Security lead, architect; client approval later | G4 (re-approved with this change); register approval before sandbox use | Proposed (OI-02) |
 | ADR-004 | Cross-scope move through `_srih-move`; residual risk I-05 | Architect; security lead accepts I-05 | G3 | Proposed |
 | DEC-F007-01 | F-008 merges first (it is at its pr gate); F-007 implement starts after F-008 merges; F-007 imports CON-12's port. No fallback, no local declaration, no stub. Implement stops if F-008 has not merged | Product owner | Before implement | **Decided** (plan feedback 1 item 5) |
-| DEC-F007-02 | Pack version: F-008 merges first and sets `2.3.0` (**Observed** on `sdd/F-008`; the base was `2.2.0` at `c90b7c2`), so F-007 takes `2.4.0`. T001 re-reads the base version and raises the minor from what it finds | Product owner (rule D4, merge order) | Before implement | **Decided** (plan feedback 1 item 5) |
+| DEC-F007-02 | Pack version: F-008 merges first and sets `2.3.0` (**Observed** on `sdd/F-008`; the base was `2.2.0` at `c90b7c2`), so F-007 takes `2.4.0`. T002 re-reads the base version and raises the minor from what it finds | Product owner (rule D4, merge order) | Before implement | **Decided** (plan feedback 1 item 5) |
 | DEC-F007-03 | Delegated `Files.ReadWrite.All` for CON-05 file operations and audience preview; `used_by` widened in the register | Security lead | Before the first sandbox run (simulated mode needs none) | Open (OI-01) |
 | DEC-F007-04 | `Sites.Selected` approval (ADR-003) | Security lead; client | Before sandbox use | Open (OI-02) |
-| DEC-F007-05 | `IncompleteMove` result shape for F-006 to hold and repeat: `failedStep`, `holdState` (`old_item_reachable` or `held_unreachable`), `journal` (`MoveJournalEntry`). The hub status `moving` is derived by the gateway from a held `IncompleteMove` with `held_unreachable`; no new field on F-005's Document table. Where F-006 stores the held entry is F-006's plan (OI-06). F-006 stores the held `IncompleteMove` and shows "moving"; until F-006 lands, the status appears only in F-007's own tests (T-MOV-05) | Architect | G3 (shape); F-006's plan (storage) | Proposed |
-| DEC-F007-17 | Automatic repeat inside the move call: first wait 500 ms (DEC-F007-08), doubling, at most 30,000 ms between tries, ending at 840,000 ms from the request; then `IncompleteMove`, one `flow.failed` event (F-008's `SecurityEventType`, **Observed** at `952834f3e680`, re-read after F-008 merges) sent by the gateway, and one alert handed to F-006. Ring-fencing first: never two reachable places | Product owner (decided option (a)); architect (numbers) | G3 | Option (a) **Decided** (plan feedback 1); numbers Proposed |
+| DEC-F007-05 | `IncompleteMove` result shape for F-006 to hold and repeat: `failedStep`, `holdState` (`old_item_reachable` or `held_unreachable`), `journal` (`MoveJournalEntry`). The hub status `moving` is derived by the gateway from a held `IncompleteMove` with `held_unreachable`; no new field on F-005's Document table. Where F-006 stores the held entry is F-006's plan (OI-06): its table `srih_incompletemove` (DEC-F006-21). **Decision** (tasks feedback 1/2 item 9): the held-move field names follow F-006's approved plan. **Observed**: F-006's plan is not in this checkout (`git grep` on `sdd/F-006` finds neither DEC-F006-21 nor `srih_incompletemove`; that branch holds no F-006 commit), so the names cannot be copied here; T002 records them from F-006's approved plan and T009 uses them; until then data-model §1 names are working names. F-006 stores the held `IncompleteMove` and shows "moving"; until F-006 lands, the status appears only in F-007's own tests (T-MOV-05) | Architect | G3 (shape); G4 (names follow DEC-F006-21); F-006's plan (storage) | Proposed (names decided) |
+| DEC-F007-17 | Automatic repeat inside the move call: first wait 500 ms (DEC-F007-08), doubling, at most 30,000 ms between tries, ending at 840,000 ms from the request; then `IncompleteMove`, one `flow.failed` event (F-008's `SecurityEventType`, **Observed** at `952834f3e680`, re-read by T002 after F-008 merged) sent by the gateway, and one alert handed to F-006. Ring-fencing first: never two reachable places | Product owner (decided option (a)); architect (numbers) | G3 | Option (a) **Decided** (plan feedback 1); numbers Proposed |
 | DEC-F007-06 | Exactly-once by `hubDocumentId` file-name prefix and `conflictBehavior=fail` (R-04) | Architect | G3 | Proposed |
 | DEC-F007-07 | File size 1 to 4,194,304 bytes; larger files (upload sessions) left to F-024 | Product owner | G3 | **Decided** (plan feedback 1 item 7) |
 | DEC-F007-08 | Time limits and retries: 8,000 ms attempt, 30,000 ms call, 840,000 ms move, 2 retries, 500 ms back-off, breaker 5 / 30,000 ms, copy poll 2,000 ms (R-10) | Architect | G3 | **Decided** (plan feedback 1 item 7) |
@@ -348,7 +351,8 @@ Owners are roles; under WVR-001 the product owner holds the tech lead, architect
 | DEC-F007-13 | Q7: SYS-004 has no request limit; limiter and unit test here; headroom F-036 | Product owner | 2026-12-03 (G2) | **Decided** |
 | DEC-F007-14 | Q4: approved classes `general`, `sensitive`, `restricted`; content takes its folder's level | Compliance owner | 2026-12-03 (G2) | **Decided** |
 | DEC-F007-15 | Q3: no queue or copy in the connector; IT-122 end to end in F-018 and F-024 (OI-04) | Product owner | 2026-12-03 (G2) | **Decided** |
-| OI-F007-RB | Recycle-bin behaviour of a service `deleteItem` (does the old item go to the site recycle bin; who may restore it): the contract states an expectation only; confirmed in sandbox mode by a person, as part of DEC-F007-11. The hub never empties the recycle bin (ADR-003) | Architect (a person runs the sandbox check) | Before the first sandbox run | Open |
+| OI-F007-RB | Recycle-bin behaviour of a user's `deleteItem` in a cross-scope move (does the old item go to the site recycle bin; who may restore it): the contract states an expectation only; confirmed in sandbox mode by a person, as part of DEC-F007-11. The hub never empties the recycle bin (ADR-003) | Architect (a person runs the sandbox check) | Before the first sandbox run | Open |
+| DEC-F007-18 | Audit for documents in simulated mode: the documents mock records an audit event in the SYS-010 mock's per-run store (F-008's `AuditLabelsState`, same run through the shared run manager) for every read (`FileAccessed`), download (`FileDownloaded`), store (`FileModified`), move step (`copyItem`, `deleteItem`, `moveItem`: `FileModified`) and label change (the SYS-010 mock's assign on a document: `FileModified`), through one recorder `mocks/sys-010-audit-labels/audit-recorder.ts` (an additive change to F-008's mock). Shape: F-008's `AuditLogRecord` and its rows' `permittedViewers`. F-008's shape has no request-id field (`auditData` refuses other properties, **Observed**), so the event `id` is `DOC-{client-request-id}-{nn}` (≤ 64 characters) and CON-12's audit read returns it in `AuditRecord.id`; no change to F-008's contract. Mirrors SharePoint feeding the Microsoft 365 audit log; CON-05 keeps no access log. **Reviewer note**: real operations such as FileMoved, FileDeleted, FileUploaded and SensitivityLabelApplied are not in F-008's operation list, so they map to `FileModified`; widening that list is F-008's (replanning item) | Product owner (mechanism); architect (shape) | G4 | **Decided** (tasks feedback 1/2 item 2) |
 | DEC-F007-16 | `documentType` and `title` not written to SharePoint; reads return `documentType: null` (the hub record holds it) | Architect | G3 | **Decided** (plan feedback 1 item 7) |
 | WVR-001 | Single approver (to 2027-03-31) | — | — | In force |
 | WVR-002 | Build-time writing of synthetic content by the coding agent | — | — | In force |
@@ -385,7 +389,7 @@ No constitution violation; nothing to justify.
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/007-document-store-connector/spec.md` | G2-approved `9c2cb59cfb5a`, changed to apply the G2 note and plan feedback 1 | `014c5bafeba5` |
+| `specs/007-document-store-connector/spec.md` | G2-approved `9c2cb59cfb5a`, changed to apply the G2 note and plan feedback 1 | `faeba7bbea25` |
 | `specs/007-document-store-connector/clarifications-pending.md` | 2026-12-03 | `532ffe7bacfe` |
 | `specs/007-document-store-connector/review/spec-feedback-1.md` | Spec feedback 1 | `4eed2a8383b2` |
 | `specs/007-document-store-connector/review/spec-feedback-2.md` | Spec feedback 2 | `bb1d291506ba` |

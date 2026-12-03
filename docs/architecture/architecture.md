@@ -14,7 +14,7 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **Proposal (F-008, G3):** F-008 adds the first backend connectors (CON-12, CON-13, CON-14), their mocks, the shared module `packages/security-domain`, elevation routes in the backend-for-frontend and three background jobs (section "F-008"). Everything runs in simulated mode; nothing is deployed.
 
-**Proposal (F-007, plan-gate review):** F-007 adds the document store connector CON-05 to SharePoint Online (SYS-004), acting as the signed-in user (the service only for folder set-up and the removal of an old item in a move across scopes), the documents mock that copies the Graph drive API, a backend-for-frontend documents gateway, and the documents seed. Labels are applied and read through CON-12 (F-008). It creates no cloud resource and sets nothing to live. See "F-007 document store boundary" below.
+**Proposal (F-007, plan-gate review):** F-007 adds the document store connector CON-05 to SharePoint Online (SYS-004), acting as the signed-in user for every user operation, including the removal of the old item in a move across scopes (the service only for folder set-up; tasks feedback 1/2 item 1), the documents mock that copies the Graph drive API, a backend-for-frontend documents gateway, and the documents seed. Labels are applied and read through CON-12 (F-008). It creates no cloud resource and sets nothing to live. See "F-007 document store boundary" below.
 
 ## 2. Repository layout
 
@@ -412,7 +412,7 @@ Note: who may change a scope or level, and the cascade to children and links, is
                              | connectors/document-store |   (as the user)            | (F-008) -> labels mock    |
                              +------+-------------+------+                            +---------------------------+
                                     |             | HTTPS >= TLS 1.2; user token (service token for
-                 uses F-002 <-------+             | set-up and the cross-scope removal only)
+                 uses F-002 <-------+             | folder set-up only)
                  connectors/shared                v
 +----------------------+  seed sys-004 (pack 2.3.0)  +-------------------------------+   +--------------------------+
 | Pack generator       | --------------------------> | Documents mock                |   | SYS-004 SharePoint Online|
@@ -428,7 +428,7 @@ Note: who may change a scope or level, and the cascade to children and links, is
 **Trust boundaries**
 
 1. Documents gateway ↔ CON-05 ↔ CON-12 port: in-process. The user's token crosses them and is never logged. The parent's scope and sensitivity come from CON-08 on the server, never from the browser.
-2. CON-05 ↔ SharePoint or the documents mock: network, HTTPS with TLS 1.2 or higher. The user's delegated token for every user operation; the service token (`Sites.Selected`, proposed) only for folder set-up and the removal of an old item inside a cross-scope move. The data-class filter runs before sending. The pre-authenticated download address is followed once and never leaves the connector.
+2. CON-05 ↔ SharePoint or the documents mock: network, HTTPS with TLS 1.2 or higher. The user's delegated token for every user operation; the service token (`Sites.Selected`, proposed) only for folder set-up (SIM §3.2 "folder set-up only"; SIM-CON-06; NFR-SEC-A11). The removal of an old item inside a cross-scope move is the user's own `DELETE`, after the user's remove check (DS-10); the documents mock refuses a service-token `DELETE`. The data-class filter runs before sending. The pre-authenticated download address is followed once and never leaves the connector.
 3. F-002 mock-control: unchanged loopback test boundary; the documents mock shares its run manager and tokens.
 4. Answer key: tests only.
 
@@ -438,6 +438,7 @@ Note: who may change a scope or level, and the cascade to children and links, is
 2. CON-05 checks the user can open the target folder (and the old folder for a move), then that the folder's scope and level equal the parent's; then it calls SharePoint as the user, with the request id as `client-request-id`.
 3. After a store or move, CON-05 calls CON-12 `applyLabels` with the label the mapping gives; on reads it calls `readLabels` and reports a mismatch.
 4. Nothing is cached, queued or copied by the connector. The hub's Document record (with `driveId` and `driveItemId`) is saved by the storing feature through CON-08 (F-018, F-024).
+5. Audit (FS-ACC-08, D5; tasks feedback 1/2 item 2): in simulated mode the documents mock records one audit event per read (`FileAccessed`), download (`FileDownloaded`), store and move step (`FileModified`) in the SYS-010 mock's per-run store for the same run, in F-008's `AuditLogRecord` shape, with the request id in the event id (`DOC-{client-request-id}-{nn}`); a label change is recorded the same way when the SYS-010 mock changes the label. CON-12's audit read returns these events; CON-05 keeps no access log.
 
 **Sequence 1: store a file, with failure paths**
 
@@ -488,6 +489,7 @@ Failure: readLabels fails -> pointer with labelCheck unknown and the failure cat
 ```text
 Gateway -> CON-05: moveDocument(H, from {dN, I}, parentNow{N, restricted}, target{N, restricted}) as U
 CON-05 -> SharePoint: GET old folder, GET target folder as U (both must open; else forbidden)
+CON-05 -> SharePoint: GET /drives/dN/items/fOld/permissions as U  (remove check DS-10: a write or owner role held by a group in U's token; else forbidden remove_not_permitted, nothing moved)
 CON-05 -> SharePoint: PATCH /drives/dN/items/I {parentReference: fRestricted}
 SharePoint --> CON-05: 200 (same item id I)
 CON-05 -> CON-12: applyLabels({dN, I}, label(restricted)) as U
@@ -503,17 +505,22 @@ Failure: target differs from parentNow -> bad_data naming the field; file not mo
 ```text
 Gateway -> CON-05: moveDocument(H, from {dN, I}, parentNow{R, S}, target{R, S}) as U
 CON-05 -> SharePoint: GET old folder (dN/fS), GET target folder (dR/fS) as U  (both must open)
+CON-05 -> SharePoint: GET /drives/dN/items/fS/permissions as U  (remove check DS-10: U may remove from the old folder)
 CON-05 -> SharePoint: GET dR/fS/_srih-move:/H--name  (already copied?)  -> 404
 CON-05 -> SharePoint: POST /drives/dN/items/I/copy {parentReference: dR/_srih-move, name H--name} as U
 SharePoint --> CON-05: 202 Location monitor ; poll every 2 s -> completed, resourceId J
 CON-05 -> CON-12: applyLabels({dR, J}, label(S)) as U
 CON-05 -> SharePoint: GET /drives/dN/items/I as U   (delete guard: its own name must start with H--; else bad_data field "from", no DELETE)
-CON-05 -> SharePoint: DELETE /drives/dN/items/I as SERVICE (Sites.Selected)
+CON-05 -> SharePoint: DELETE /drives/dN/items/I as U   (the user's own removal; never the service)
 SharePoint --> CON-05: 204   (journal: remove_old_item done; from here until promote the file is HELD, unreachable, hub status "moving")
 CON-05 -> SharePoint: PATCH /drives/dR/items/J {parentReference: fS} as U   (promote; same id J)
 CON-05 --> Gateway: moved {dR, J}; the storing feature updates the one Document record through CON-08
 
+Each read, copy, delete and promote above is recorded by the documents mock as an audit event in the SYS-010 per-run store with request id R (data flow 5).
 Never reachable in two places at any step (ring-fencing first). Any failed step is repeated inside the call: 500 ms, doubling, at most 30,000 ms, until 840,000 ms from the request.
+Failure: U may not remove items from the old folder (remove check)
+SharePoint --> CON-05: permissions without a write or owner role for U's groups ; CON-05 --> Gateway: forbidden, reason remove_not_permitted; no copy, nothing written, old item unchanged
+Failure: the user's DELETE is refused (403, permission changed after the check) -> failedStep remove_old_item, holdState old_item_reachable (below)
 Failure at copy / apply_label / remove_old_item, after the limit:
 CON-05 --> Gateway: unavailable|timeout|<CON-12 category>, IncompleteMove{H, from, target, failedStep, holdState: old_item_reachable, journal}
 State: old item {dN, I} is the one reachable place; staged copy J (if any) is reachable by no hub route

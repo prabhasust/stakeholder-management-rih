@@ -1,0 +1,12 @@
+gate: G4
+feature: 007-document-store-connector
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/007-document-store-connector/tasks.md
+    sha256: "50a70c384e3ff7eacf4d350f6eb0f69927a3ae8d4bad81836dddb9064650812c"
+notes: "Approved (product owner, also security lead and architect under WVR-001). Tasks feedback 1 is fixed; the pass-2 review has no blocking finding. The stale spec document and the 7 plan documents that feedback 1 changed are re-approved as they stand (G4 pack section 1). C1 is closed: the user removes the old item, and the service is used for folder set-up only.\n\nDecided for implement. tasks.md stays ticks only, so record each of these in implementation-notes.md under \"Differences between the task text and what was built\":\n1. T078 checks the connector-side call log only, meaning requests the connector itself sends. The deliberate service-token DELETE requests in T021 (DS-06) and T095(b) are sent straight to the mock and are outside T078's scope. Do not weaken the guard.\n2. T093: before writing the test, derive the exact event list for the read, download, store and cross-scope move sequences from the mapping table in mock-specification.md \"Audit events\". List operation and nn for each, include the delete-guard getItem and the SYS-010 applyLabels events, and put the list in test-strategy T-MCK-09. One recorder assigns nn across both mocks, so two events under the same request id never share an id.\n3. The mock applies DS-01 to DS-10. T023 and T031 assert DS-10 in the description, and the stale \"DS-01 to DS-09\" wording in test-strategy T-MCK-03 and plan lines 14, 63 and 208 is updated as part of those tasks.\n4. T027 and T087 read the seed count at run time, as T019 does, rather than use the literal 24."

@@ -1,0 +1,26 @@
+{
+  "version": "1.0.0",
+  "siteId": "site-srih-hub",
+  "levels": ["general", "sensitive", "restricted"],
+  "stagingFolderName": "_srih-move",
+  "scopes": [
+    {
+      "scope": "network",
+      "libraryName": "Network",
+      "folders": [
+        { "level": "general", "folderName": "general", "groupId": "group-network-general" },
+        { "level": "sensitive", "folderName": "sensitive", "groupId": "group-network-sensitive" },
+        { "level": "restricted", "folderName": "restricted", "groupId": "group-network-restricted" }
+      ]
+    },
+    {
+      "scope": "retail-facing",
+      "libraryName": "Retail-facing",
+      "folders": [
+        { "level": "general", "folderName": "general", "groupId": "group-retail-facing-general" },
+        { "level": "sensitive", "folderName": "sensitive", "groupId": "group-retail-facing-sensitive" },
+        { "level": "restricted", "folderName": "restricted", "groupId": "group-retail-facing-restricted" }
+      ]
+    }
+  ]
+}

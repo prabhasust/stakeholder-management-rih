@@ -53,6 +53,26 @@ describe("T-CM-01 F-008's four security tables (CR-F008-03) list the same fields
   });
 });
 
+describe("ADR-002 a document's pointer carries its drive (F-007, CR-F007-01)", () => {
+  const validDocument = { title: "Synthetic briefing", url: "https://simulated.invalid/doc", scope: "network", sensitivity: "general", responsiblePerson: validUuid };
+
+  it("accepts a document with and without the optional driveId", () => {
+    expect(validatorFor("document")(validDocument)).toBe(true);
+    expect(validatorFor("document")({ ...validDocument, driveId: "drive-network", driveItemId: "sim-DOC-001" })).toBe(true);
+  });
+
+  it("lists driveId in the type's field list, class general, and does not require it", () => {
+    expect(TABLE_FIELDS.document).toContain("driveId");
+    const property = mergedProperties(loadTableSchema("document")).driveId;
+    expect(property).toMatchObject({ type: "string", maxLength: 200, "x-data-class": "general" });
+    expect(loadTableSchema("document")["x-required-on-create"]).not.toContain("driveId");
+  });
+
+  it("refuses a driveId longer than 200 characters", () => {
+    expect(validatorFor("document")({ ...validDocument, driveId: "d".repeat(201) })).toBe(false);
+  });
+});
+
 describe("T-CM-01 a person has no role and holds no prohibited data (FR-015, FR-023)", () => {
   const validPerson = { familyName: "Synthetic", personType: "external", scope: "network", sensitivity: "general", responsiblePerson: validUuid };
 

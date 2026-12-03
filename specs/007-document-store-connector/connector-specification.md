@@ -11,7 +11,7 @@
 | Target system | `SYS-004` SharePoint Online (catalogue 2.7.0: `pattern: bff + connector`, `acts_as: signed-in user; service for folder set-up`, classes `general`, `sensitive`, `restricted`, residency Australia) |
 | Wave | 1 |
 | Mock service | `mocks/document-store` (built in this feature, before the connector, CF-17) |
-| Acts as | The signed-in user for every operation where a user is present; the service identity for folder set-up and for the removal of the old item inside a move across scopes only (FR-001, FR-008; ADR-003) |
+| Acts as | The signed-in user for every operation where a user is present, including the removal of the old item inside a move across scopes; the service identity for folder set-up only (FR-001, FR-008; ADR-003; C1, **Decision**, tasks feedback 1/2 item 1) |
 | Owner | Connector engineer (tech lead in this build) |
 | Requirement IDs | FR-001 to FR-019, FR-033 to FR-037, NFR-001 to NFR-004 |
 | Live in release | F (catalogue); this build refuses live on every path |
@@ -34,8 +34,8 @@
 | Read details | read | `getItem`; CON-12 `readLabels` | sync | Yes |
 | Download | read | `getItemContent` (302 followed once) | sync | Yes |
 | Store | write | `getItem` (folder check), `uploadSmallFile` (`conflictBehavior=fail`), on 409 `getItemByPath`; CON-12 `applyLabels` | sync | Yes, by `hubDocumentId` name prefix (R-04) |
-| Move within one library | write | `getItem` ×2, `moveItem`; CON-12 `applyLabels` | sync | Yes (already in target = success) |
-| Move across scopes | write | `getItem` ×2, `copyItem`, `getCopyStatus` (poll 2,000 ms), CON-12 `applyLabels`, `deleteItem` (service), `moveItem` (promote) | async copy inside one call, within 840,000 ms | Yes, each step checks whether it is done (ADR-004) |
+| Move within one library | write | `getItem` ×2, `listPermissions` (remove check, DS-10), `moveItem`; CON-12 `applyLabels` | sync | Yes (already in target = success) |
+| Move across scopes | write (all as the user) | `getItem` ×2, `listPermissions` (remove check, DS-10, before any copy), `copyItem`, `getCopyStatus` (poll 2,000 ms), CON-12 `applyLabels`, `getItem` (delete guard), `deleteItem` (user), `moveItem` (promote) | async copy inside one call, within 840,000 ms | Yes, each step checks whether it is done (ADR-004) |
 | Audience preview | read | `listPermissions` | sync | Yes |
 | Set up a scope's folders | write (service) | `listDrives`, `createLibrary`, `listChildren`, `createFolder`, `listPermissions`, `grantFolderPermission` | sync | Yes; drift reported, never repaired (FR-008) |
 
@@ -45,8 +45,8 @@ No caller delete and no label operation (FR-002). Change notifications: none use
 
 | Identity used | Type | Permission | Register entry |
 |---|---|---|---|
-| The signed-in user, through the BFF (on-behalf-of from F-004) | delegated | **Proposal** `Files.ReadWrite.All` (store, read, list, move, download, audience preview) | Exists and is `approved` for CON-12 labels; `used_by` must be widened to CON-05 file operations by the security lead (OI-01, DEC-F007-03). Not used outside simulated mode until then |
-| Hub service identity (managed identity in sandbox and live; mock token in simulated) | application | `Sites.Selected`, `write` role on the hub's one site (`manage` only if creating a library needs it [Confirm]) | `proposed` (OI-02, ADR-003, DEC-F007-04). Simulated mode only until approved |
+| The signed-in user, through the BFF (on-behalf-of from F-004) | delegated | **Proposal** `Files.ReadWrite.All` (store, read, list, move including the removal of the old item in a move across scopes and the remove check's permission read, download, audience preview) | Exists and is `approved` for CON-12 labels; `used_by` must be widened to CON-05 file operations by the security lead (OI-01, DEC-F007-03). Not used outside simulated mode until then |
+| Hub service identity (managed identity in sandbox and live; mock token in simulated) | application | `Sites.Selected`, `write` role on the hub's one site (`manage` only if creating a library needs it [Confirm]) | `proposed` (OI-02, ADR-003, DEC-F007-04). Folder set-up only; never a delete or a file read or write. Simulated mode only until approved |
 
 CON-05 has **no label permission** of its own (D2). In simulated mode each call states its token kind in the mock-only header `x-mock-token-kind` (F-008 convention); the mock refuses the wrong kind with 403; a real call never sends it.
 
@@ -97,18 +97,18 @@ CON-05 has **no label permission** of its own (D2). In simulated mode each call 
 | Mode | Address (setting `documentStoreAddress`) | Data | Available? |
 |---|---|---|---|
 | simulated | `https://127.0.0.1:3444/v1.0` (documents mock) | synthetic | Yes |
-| sandbox | `https://graph.microsoft.com/v1.0`, UST simulation tenant | synthetic | Run by a person; service operations refused until OI-02 is approved |
+| sandbox | `https://graph.microsoft.com/v1.0`, UST simulation tenant | synthetic | Run by a person; folder set-up (the only service operation) refused until OI-02 is approved |
 | live | client tenant | real | Refused on every path in this build |
 
 ## 9. Tests
 
-See `test-strategy.md`. Contract and parity: T-CTR-01, T-PAR-01 (person). Mapping: T-MAP-01. Faults: T-FLT-01 to T-FLT-05. Filter, modes, location, request id: T-DCF-01, T-MODE-01, T-MODE-02, T-LOC-01, T-RID-01. Access: T-ACC-01 to T-ACC-04, T-CAN-01. Moves: T-MOV-01 to T-MOV-08. Labels: T-LBL-01 to T-LBL-03. Set-up: T-SET-01 to T-SET-05.
+See `test-strategy.md`. Contract and parity: T-CTR-01, T-PAR-01 (person). Mapping: T-MAP-01. Faults: T-FLT-01 to T-FLT-05. Filter, modes, location, request id: T-DCF-01, T-MODE-01, T-MODE-02, T-LOC-01, T-RID-01. Access: T-ACC-01 to T-ACC-04, T-CAN-01. Moves: T-MOV-01 to T-MOV-13. Identity: T-ID-01 to T-ID-04. Audit: T-MCK-09, T-AUDIT-01. Labels: T-LBL-01 to T-LBL-03. Set-up: T-SET-01 to T-SET-05.
 
 ## 10. What the simulation cannot prove
 
-That SharePoint's folder permissions really give each group only its folder (the mock copies the rule; early warning only, CF-21, NFR-INT-11); that a delegated `Files.ReadWrite.All` token reaches only what the user may open in the client's sites; real Graph throttling and copy latency (the 15-minute measure on real SharePoint is F-036's); the [Confirm] facts in research R-02 (copy monitor, 302 download, `invite` to a group on a folder, a member's read of a folder's permissions, the recycle-bin behaviour of DELETE, the simple-upload limit); that a label applied by CON-12 really protects a file; that the hub's hiding of `_srih-move` holds against a person browsing SharePoint directly (ADR-004 residual risk; threat I-05); tenant residency.
+That SharePoint's folder permissions really give each group only its folder (the mock copies the rule; early warning only, CF-21, NFR-INT-11); that a delegated `Files.ReadWrite.All` token reaches only what the user may open in the client's sites; real Graph throttling and copy latency (the 15-minute measure on real SharePoint is F-036's); the [Confirm] facts in research R-02 (copy monitor, 302 download, `invite` to a group on a folder, a member's read of a folder's permissions, the recycle-bin behaviour of a user's DELETE, the simple-upload limit, and whether a folder's permission list read as the user plus the token's `groups` claim reflects the user's delete right for the remove check DS-10); that a label applied by CON-12 really protects a file; that the hub's hiding of `_srih-move` holds against a person browsing SharePoint directly (ADR-004 residual risk; threat I-05); tenant residency.
 
-**"Every access logged" (FS-ACC-08) for documents is met by CON-12's SharePoint audit read (F-008), not by CON-05** (**Decision** D5). CON-05 has no access-log operation; it sends the request id as `client-request-id` so an audit event can be matched to a call.
+**"Every access logged" (FS-ACC-08) for documents is met by CON-12's SharePoint audit read (F-008), not by CON-05** (**Decision** D5). CON-05 has no access-log operation; it sends the request id as `client-request-id` so an audit event can be matched to a call. In simulated mode the documents mock stands in for SharePoint feeding the Microsoft 365 audit log: it records an audit event in the SYS-010 mock's per-run store, in F-008's `AuditLogRecord` shape, for every read, download, store, move step and label change, with the event `id` `DOC-{client-request-id}-{nn}`, so CON-12's audit read returns it (DEC-F007-18, **Decision**, tasks feedback 1/2 item 2; `mock-specification.md` "Audit events"; T-MCK-09, T-AUDIT-01). That real SharePoint audit records match the hub's request id is not proved by the simulation; a person checks it in sandbox mode.
 
 ## 11. Operations
 

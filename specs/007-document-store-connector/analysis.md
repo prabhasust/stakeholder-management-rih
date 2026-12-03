@@ -1,131 +1,99 @@
 # Specification Analysis Report — F-007 Document Store Connector
 
-**Blocked.** One CRITICAL finding (C1) blocks G4 until a person decides it. Everything else can be fixed or accepted by the approver.
+**Ready for review.** No CRITICAL finding is left. The earlier run's C1 is decided and applied, and H1 to H3 are closed. What remains is two MEDIUM reviewer notes and the LOW items the approver accepts.
 
-- Stage: analyze (read-only for `spec.md`, `plan.md`, `tasks.md`; none of them was changed).
-- Gate check: `check_gate.py --feature 007 --gate G3` **Observed** PASSED (WVR-001 in force). `--gate G2` **Observed** PASSED. The stop note `governance/stops/2026-12-03-007-document-store-connector-checklist-g2-stale.md` (G2 STALE) no longer applies.
-- Artifacts analysed: `spec.md` `2ec56454077b`, `plan.md` `849d921116c0`, `tasks.md` `4b6765edb57c`, `test-strategy.md` `017662c9ee2b`, `.specify/memory/constitution.md` 1.1.1, plus the ADRs and the baseline lines cited below.
-- `.specify/scripts/bash/check-prerequisites.sh` was **not run**. It is not executable (exit 126), so the feature folder was resolved from the known path. No `before_analyze` or `after_analyze` hooks are registered in `.specify/extensions.yml`.
+This is run 2, after tasks feedback 1 and 2 (2026-12-03). It replaces run 1, which found 1 CRITICAL (C1). Run 1's findings and how each was closed are listed under "Run 1 findings".
 
-## Findings
+- Stage: analyze, re-run after the feedback was applied.
+- Gate check: `check_gate.py --feature 007 --gate G3` **Observed** FAILED with STALE only. G2 is stale for `spec.md`; G3 is stale for `plan.md`, `data-model.md`, `research.md`, `quickstart.md`, `threat-model.md`, `contracts/document-store-graph.openapi.yaml` and `contracts/document-store-port.md`. All of these changed under the feedback, which re-approves them at G4 (preamble), so this does not stop the stage. Nothing else is stale.
+- `check_traceability.py --feature 007 --stage tasks`: **Observed** PASSED. No requirement is without a task, no task is without an ID, and no ID is missing from the spec.
+- Artifacts analysed (SHA-256, first 12 characters): `spec.md` `faeba7bbea25`, `plan.md` `6f7c9c20abd2`, `tasks.md` (see the G4 pack), `test-strategy.md` `be52ed41c00b`, `data-model.md` `0086f10db2c7`, port contract `acd5392bc786`, `mock-specification.md` `560f503f8ede`, ADR-003 `790889980d73`, and constitution 1.1.1.
+
+## Run 1 findings and how each was closed
+
+| ID | Run 1 severity | Closed by | Evidence |
+|---|---|---|---|
+| C1 | CRITICAL | **Decision** (tasks feedback item 1): the baseline wins. The old item is removed as the signed-in user, and the service identity does folder set-up only. A user who may not remove from the old folder is refused before any copy (DS-10, `remove_not_permitted`). The prefix check stays as a second guard. | spec FR-001, FR-006, FR-008, D3, Story 2 s6/s7; plan P6; ADR-003; port contract "Remove check"; OpenAPI `deleteItem` security `userDelegated`; threat model T-03, T-04, E-04; tasks T047, T053, T058, T062, T064, T078, new T095 (T-MOV-13, T-ID-04) |
+| H1 | HIGH | FR-011 and Story 7 s7 now say "service for folder set-up only", which matches FR-001, FR-006, FR-008, the touchpoints row and ADR-003 | spec |
+| H2 | HIGH | **Decision** (item 2): the documents mock records audit events in the SYS-010 per-run store, in F-008's `AuditLogRecord` shape. New tasks T093 (failing test, T-MCK-09) and T094 (recorder) come before T071. T075 no longer says "fix the gateway wiring". | `mock-specification.md` "Audit events"; plan DEC-F007-18; T071, T075, T093, T094 |
+| H3 | HIGH | **Decision** (item 3): the Spectral deadline is G5 | plan P5; tasks "Required task types", T088, "Expected open results" |
+| M1 | MEDIUM | T002 records the seed count (24 files **Observed** after the F-008 merge). T019 and T-SEED-06 count the files instead of using a literal. | T002, T019, test-strategy |
+| M2 | MEDIUM | **Decision** (item 4): the G4 pack confirms the named plan-stage files by hash | G4 pack §1 |
+| M3 | MEDIUM | **Decision** (item 5): the SC-013 clause is a hand-off check in T089 | T089; tasks SC line |
+| M4 | MEDIUM | **Decision** (item 6): Story 4 s20 and FR-020 now say the mock sends no change notifications (DEC-F007-09) | spec |
+| L1 | LOW | Plan text now says T002, not T001 | plan |
+| L2 | LOW | The `test-strategy.md` sources were updated by the feedback edits, and the G4 pack holds the current hash | test-strategy, G4 pack |
+| L3 | LOW | SC-004 now lists T054 | tasks |
+| L5 | LOW | Encryption at rest added to T088 | T088 |
+| L4, L6, L7 | LOW | Unchanged and informational. The approver accepts them. | — |
+
+## Findings (run 2)
 
 | ID | Category | Severity | Location(s) | Summary | Recommendation |
 |----|----------|----------|-------------|---------|----------------|
-| C1 | Constitution / baseline conflict | CRITICAL | spec.md FR-001, FR-006, FR-008, Clarifications D3; plan.md Constitution Check P6 row and "no waiver needed"; ADR-003; tasks T053, T058, T062, T064, T078 | A cross-scope move is requested by a signed-in user, but the old item is removed under the **service** identity (`Sites.Selected` write on the whole hub site). That identity can see more than the user. **Source** conflicts: constitution P6 ("Where a user is present, reads and writes act as that signed-in user and never as an identity with broader access"); NFR-SEC-A11 v1.5 ("on behalf of the signed-in user wherever a user is present, never with an identity that can see more than that user"); SIM-CON-06 v1.5; SIM v1.5 §3.2, which lists "CON-05 SharePoint (folder set-up only)"; and `integration-catalogue.yaml` SYS-004 `acts_as: "signed-in user; service for folder set-up"`. ADR-003 cites SIM §3.2 as a driver but does not mention its "(folder set-up only)" limit. The plan marks P6 as a "Condition" (permissions only), not as an exception, and requests no waiver. | Do not choose here (A4 rule 4). A person (G1 owners for the constitution; product owner, architect and security lead for the design) decides one of: (a) a waiver under constitution Part C.5 with an owner, the compensating controls (delete guard, one-site `Sites.Selected`, DS-06, T-MOV-11, T-ID-03) and an expiry, plus a baseline change request for SIM §3.2 and SYS-004 `acts_as` (both human-owned); (b) a redesign in which no user-present step runs as the service; or (c) a recorded G1 interpretation that this removal is outside P6. Then update the plan's P6 row and ADR-003 and re-approve G3. Raise it with G02. |
-| H1 | Inconsistency | HIGH | spec.md FR-011 vs FR-001, FR-006, FR-008, Story 7 scenario 7; spec "Integration touchpoints" SYS-004 row; ADR-003 | FR-011 says the connector specification states "the service permission for folder set-up only". FR-001/006/008 and Story 7 s7 say the service permission covers folder set-up **and** the cross-scope removal. FR-011 was not updated after D3. T076 follows Story 7 s7. The touchpoints row also omits the removal. | After C1 is decided, change FR-011 and the touchpoints row so they match the outcome. That is a spec change for the G2/G3 approver. |
-| H2 | Underspecification | HIGH | spec.md FR-034, Story 7 s13; plan.md requirement map (FR-034 → "connector specification §10; CON-12 audit read"); tasks T071, T075; test-strategy T-AUDIT-01 | T-AUDIT-01 expects CON-12's audit read (SYS-010 mock, F-008) to return an event carrying the request id of a read made through CON-05 against the **documents** mock (SYS-004). No plan element, mock specification or task gets an audit event from the documents mock into the audit and labels mock. `mock-specification.md` does not mention audit. T075 says "fix the gateway wiring if T071 fails", which is not a design. As written, T071 cannot pass in simulated mode. | Before G4, state the mechanism in the plan or mock specification (for example, the SYS-010 audit mock reads the documents mock's request log, or both share an audit event sink from F-008). Or narrow T-AUDIT-01 to what simulated mode can show (the request id in the documents mock log; no CON-05 log operation) and move the cross-system evidence to the sandbox hand-off (T088). |
-| H3 | Plan/tasks timing conflict | HIGH | plan.md Constitution Check P5 ("a named gap for a person to close before G3 is approved or by G4"); tasks.md "Required task types" row 1, "Expected open results", T088 | The plan says contract lint (Spectral) closes **by G4**. Tasks leave it open through the whole implement stage and hand it to a person only at T088. The G3 note says "Spectral lint stays not run", without a deadline. **Not rated CRITICAL**: no task changes a design element, and the action belongs to a person (`.spectral.yaml` is human-owned). | Before approving G4, the approver either runs Spectral on the three contract files and records the result, or records a decision moving the P5 deadline to G5. |
-| M1 | Inconsistency / fragile number | MEDIUM | spec.md Story 4 s15 ("24 in this checkout, Observed"); plan.md Summary, Rollback; tasks T019, T027, T087; test-strategy T-SEED-06 | "24 seeds" was observed before F-008 merged. F-008 merges first (DEC-F007-01) and may add or change seeds. A hard-coded 24 in T019 could fail, or pass for the wrong reason. | Have T002 record the actual seed count after the F-008 merge (in `implementation-notes.md`). T019 should count the files in `data/synthetic/seeds/` rather than assert 24. |
-| M2 | Approval coverage | MEDIUM | `governance/approvals/007-document-store-connector/G3.yaml` artifacts list; tasks.md Input and Sources | Tasks build from `test-strategy.md` (every `T-…` id), `connector-specification.md`, `mock-specification.md`, `ring-fencing-residency.md`, `nfr-verification-plan.md`, `privacy-assessment.md` and ADR-001 to ADR-004. None of these is in the G3 approval's hash list. tasks.md itself labels `test-strategy.md` "not in the G3 list". `test-strategy.md` Sources still cite spec `014c5bafeba5`. | The G4 approver confirms these files as part of the approved design, by hash, in the G4 record. Or ask for them to be added at a G3 re-approval. |
-| M3 | Coverage gap (SC) | MEDIUM | spec.md SC-013 ("zero label calls are made by F-018 or F-024 code"); tasks Coverage SC line; T089 | This part of SC-013 cannot be built or tested in F-007, and no task records who carries it. T089 lists F-018 and F-024 items, but not this one. | Add this SC-013 clause to the T089 hand-off for F-018 and F-024 (an implementation-notes line; no tasks.md change needed beyond the approved T089 scope). Or let the approver accept it as F-018/F-024's. |
-| M4 | Ambiguity | MEDIUM | spec.md FR-020, Story 4 s20; plan DEC-F007-09; tasks T023 | Story 4 s20 says the mock sends change notifications "for each such operation for which real SharePoint sends change notifications". Real SharePoint can notify on drive changes, but the plan subscribes to none and copies delta only (DEC-F007-09). The spec's other branch ("where the connector uses no such operation") applies only if "uses" means "subscribes to". | Clarify in the spec that "an operation the connector uses" means a subscription the connector creates. Then T023's description check matches the spec without interpretation. |
-| L1 | Terminology / ordering drift | LOW | plan.md Summary item 4, "Order with F-008", DEC-F007-02; test-strategy T-SEED-06 | The plan and test strategy say "T001 re-reads the base version". In tasks.md, T001 is the G3 carry-in and **T002** reads the base. | None for implement: tasks.md is the operative list. Correct the plan text at the next plan change. |
-| L2 | Stale hash | LOW | plan.md line 3 and Sources (`014c5bafeba5`); test-strategy Sources (`014c5bafeba5`) | The current spec is `2ec56454077b`. T001 fixes `plan.md` as the G3 note asks; `test-strategy.md` is not in T001's scope and stays stale. | Accept, or extend the carry-in at the code gate. |
-| L3 | Coverage table drift | LOW | tasks.md Coverage, SC line | SC-004 lists T052, T053, T055, T056 but omits T054 (T-MOV-05). The test strategy maps T-MOV-05 to SC-004. | Informational; T054 exists and tests the held state. |
-| L4 | Loose trace tags | LOW | tasks T001 `[FR-012]`, T002 `[FR-027, FR-035]` | Setup and gate tasks carry FR tags that only loosely describe them (hash update; merge check). | Informational. |
-| L5 | Hand-off gap | LOW | tasks T088; nfr-verification-plan NFR-001 row ("at rest: vendor, sandbox") | The sandbox hand-off list does not include evidence for encryption at rest, which the NFR plan assigns to a person in sandbox. | Add it to `sandbox-handoff.md` when T088 runs (within T088's scope). |
-| L6 | Ambiguity (deliberate) | LOW | spec.md body: "(assumed - pending review)" on Q1, Q3–Q8 | Defaults confirmed at G2 still read "assumed - pending review" in the body. The Clarifications note and spec-changes say this was kept on purpose. | Accept; readers rely on the Clarifications note. |
-| L7 | Requirement without FR | LOW | tasks T038 (T-STO-06, 4,194,305 bytes → `bad_data`); plan DEC-F007-07 | The file-size limit traces to a decision (DEC-F007-07, product owner) and API-05, not to a spec FR. | Informational; the decision is recorded. |
+| N1 | Underspecification (vendor fact) | MEDIUM | DS-10; port contract "Remove check"; ADR-003; T047; T088 | **Proposal**: the remove check reads the old folder's permissions as the user and matches them against the token's `groups` claim. Whether real SharePoint exposes a user's remove right this way (nested groups, group overage) is a [Confirm] fact under DEC-F007-11. The simulated tests prove only the mock's copy of the rule. | The architect confirms the mechanism at G4, or names a different read, before the first sandbox run (T088 lists it). It does not block implementation in simulated mode. |
+| N2 | Cross-feature dependency | MEDIUM | tasks feedback item 9; plan DEC-F007-05; data-model §1; T002, T009, T060 | The held-move field names must follow F-006's approved plan (DEC-F006-21, `srih_incompletemove`). F-006's plan is not in this checkout (**Observed**: `sdd/F-006` holds no F-006 commit, and `git grep` finds neither name), so the names could not be copied. T002 reads them from the base branch and T009 renames to match, with every rename listed in the notes. | Reviewer note: the approver says whether F-006's plan will be on the base branch before implement. If it will not, the data-model names stand until it is. |
+| N3 | Design detail | LOW | `mock-specification.md` "Audit events"; T093, T071 | F-008's `AuditLogRecord` has no request-id field. The request id travels in the event `id` (`DOC-{client-request-id}-{nn}`), so F-008's contract does not change. Moves and label changes map to `FileModified`, because F-008's operation list has no `FileMoved` or `SensitivityLabelApplied`. | Accept, or ask F-008 (replanning) for `auditData.CorrelationId` and a wider operation list. Recorded in `review/impact.md`. |
+| N4 | Ordering convention | LOW | tasks T093–T095 | The new tasks use numbers above T092 so existing references do not change. T095 (a test) has a higher number than T057 and T058, the build tasks it proves, but it sits before them in Phase 6. | Accept. The "Required task types" row now states the rule by position. |
 
 ## Coverage summary
 
-All 37 FRs and 4 NFRs have at least one task and at least one test task (tasks.md Coverage table, checked line by line). All 14 SCs map to tests.
+All 37 FRs and 4 NFRs have at least one task and at least one test task. All 14 SCs map to tests; SC-013's F-018/F-024 clause is a hand-off check in T089.
 
 | Requirement Key | Has Task? | Task IDs | Notes |
 |---|---|---|---|
-| FR-001 | Yes | T008–T010, T037, T045, T053, T058, T064, T078 | Affected by C1 |
-| FR-002 | Yes | T009, T021, T037, T049 | |
-| FR-003 | Yes | T038, T043, T047, T050 | |
-| FR-004 | Yes | T020, T021, T028 | |
-| FR-005 | Yes | T038, T039, T047, T049, T081 | |
-| FR-006 | Yes | T052–T060, T089 | Affected by C1 |
-| FR-007 | Yes | T041, T049 | |
-| FR-008 | Yes | T012, T037, T061–T064, T078 | Affected by C1 |
-| FR-009 | Yes | T009, T038, T046, T066 | |
-| FR-010 | Yes | T038, T048, T054, T058–T060, T065, T067 | |
-| FR-011 | Yes | T065, T067, T076, T080, T087 | Text conflict H1 |
-| FR-012 | Yes | T001, T004, T029 | |
-| FR-013 | Yes | T005, T008, T010, T013 | |
-| FR-014 | Yes | T024, T030, T065, T079, T088 | |
-| FR-015 | Yes | T006, T011 | |
-| FR-016 | Yes | T006, T011, T068, T072 | |
-| FR-017 | Yes | T043, T045, T050, T069, T073, T082 | |
-| FR-018 | Yes | T040, T081 | |
-| FR-019 | Yes | T044, T051 | |
-| FR-020 | Yes | T020, T023, T024, T028–T030 | Ambiguity M4 |
-| FR-021 | Yes | T023, T031, T033, T076, T080 | |
-| FR-022 | Yes | T020, T021, T028 | |
-| FR-023 | Yes | T022, T025, T029, T032 | |
-| FR-024 | Yes | T023, T031 | |
-| FR-025 | Yes | T022, T084 | |
-| FR-026 | Yes | T004, T014, T026 | |
-| FR-027 | Yes | T002, T003, T014, T016, T017, T019, T026, T027 | Seed count M1 |
-| FR-028 | Yes | T026, T039, T040, T081 | |
-| FR-029 | Yes | T014, T026 | |
-| FR-030 | Yes | T034–T036 | |
-| FR-031 | Yes | T015, T026 | |
-| FR-032 | Yes | T014, T026 | |
-| FR-033 | Yes | T003, T018, T027 | |
-| FR-034 | Yes | T071, T075 | No mechanism designed, H2 |
-| FR-035 | Yes | T002, T038, T041, T049, T052, T057 | |
-| FR-036 | Yes | T042, T049 | |
-| FR-037 | Yes | T003, T004, T007, T012, T063 | |
-| NFR-001 | Yes | T006, T011, T045, T083 | At rest: sandbox (L5) |
-| NFR-002 | Yes | T070, T074, T086 | Headroom is F-036's (DEC-F007-13) |
-| NFR-003 | Yes | T077, T083 | |
-| NFR-004 | Yes | T003, T006, T011, T032, T083, T085 | |
-| SC-001 … SC-012, SC-014 | Yes | as tasks.md Coverage and test-strategy "Success criteria to tests" | |
-| SC-013 | Partial | T038, T041, T052, T053 | The F-018/F-024 clause has no task or hand-off (M3) |
+| FR-001 | Yes | T008–T010, T037, T045, T053, T095, T058, T064, T078 | C1 applied |
+| FR-006 | Yes | T021, T028, T047, T052–T056, T095, T057–T060, T089 | DS-10 remove check |
+| FR-008 | Yes | T012, T037, T061–T064, T078, T095 | Service: set-up only |
+| FR-011 | Yes | T065, T067, T076, T080, T087, T091 | H1 closed |
+| FR-020 | Yes | T020, T023, T024, T028–T030 | M4 closed |
+| FR-024 | Yes | T023, T031, T093, T094 | Audit recorder |
+| FR-027 | Yes | T002, T003, T014, T016, T017, T019, T026, T027, T090 | M1 closed |
+| FR-034 | Yes | T002, T093, T094, T071, T075, T088 | H2 closed |
+| All other FRs and NFRs | Yes | as the tasks.md Coverage table | unchanged from run 1 |
+| SC-001 … SC-014 | Yes | as the tasks.md SC line | SC-013's F-018/F-024 clause in T089 |
 
 Requirements **without** tasks: none.
 
 ## Constitution alignment issues
 
-- **P6 Identity and security by default: CRITICAL (C1).** The service identity removes an item during a user-present operation, and the service list in the baseline does not cover that use.
-- **P5 Contracts before implementation:** contracts exist before code. The lint check is still not run, and the plan's own "by G4" deadline is not met by the tasks (H3).
-- P10 Test first: every behaviour task has an earlier failing-test task. T009 (types only) is checked by type-check, as the G4 pack notes. No gap found.
-- No other principle conflict found (P1–P4, P7–P9, P11–P20).
+- **P6 Identity and security by default**: no conflict left. The only service calls are folder set-up, which SIM §3.2 lists. Every user-present call, the removal included, acts as the user (NFR-SEC-A11). T078 checks the whole run, and T095 checks that no service removal happens.
+- **P5 Contracts before implementation**: contracts exist before code. Lint is not run, with a decided G5 deadline.
+- **P10 Test first**: every behaviour task has a test task placed before it, including T093 before T094 and T095 before T057 and T058. T009, T046, T047 and T048 each have a first-failing-run row that points to the test task covering them (T003).
+- No other principle conflict found.
 
 ## Unmapped tasks
 
-None without an ID. T001 and T002 carry only loose FR tags (L4).
+None.
 
 ## Metrics
 
 - Total Requirements: 55 (37 FR, 4 NFR, 14 SC)
-- Total Tasks: 92
-- Coverage % (FR and NFR with ≥ 1 task): 100% (41/41); SCs with ≥ 1 test: 100% (14/14, one partial)
-- Ambiguity Count: 2 (M4, L6)
+- Total Tasks: 95
+- Coverage % (FR and NFR with ≥ 1 task): 100% (41/41); SCs with ≥ 1 test: 100% (14/14)
+- Ambiguity Count: 1 (L6, deliberate)
 - Duplication Count: 0
-- Critical Issues Count: 1
+- Critical Issues Count: 0
 
-Critical Issues Count: 1
+Critical Issues Count: 0
 
 ## Next actions
 
-1. **C1 blocks G4.** Raise G02 to the G1 owners (constitution) and to the product owner, architect and security lead (design). Do not run `/speckit-implement` until a written decision exists: waiver with baseline change request, redesign, or G1 interpretation. Then update the plan's P6 row and ADR-003 and re-approve G3 (`/speckit-plan` refinement under a person's decision).
-2. Fix H1 (FR-011 text) together with C1's outcome.
-3. Resolve H2 before implement: add the audit-event mechanism to the plan or mock specification, or narrow T-AUDIT-01 and move the rest to the sandbox hand-off.
-4. Close H3 at G4: run Spectral, or record a decision moving P5's lint to G5.
-5. MEDIUM and LOW items can be accepted by the approver or fixed with the notes above.
-
-Would you like me to suggest concrete remediation edits for the top 4 issues (C1, H1, H2, H3)? None will be applied without your approval.
+1. The approver reviews the G4 pack and re-approves the changed spec and plan documents listed there by hash (feedback preamble).
+2. The approver decides on N1 (confirm the remove-check mechanism, or name another) and N2 (where F-006's plan comes from). Neither blocks simulated-mode implementation.
+3. Accept N3 and N4, or say otherwise.
 
 ## Sources used
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/007-document-store-connector/spec.md` | G2/G3 re-approved | `2ec56454077b` |
-| `specs/007-document-store-connector/plan.md` | G3 | `849d921116c0` |
-| `specs/007-document-store-connector/tasks.md` | G4 candidate | `4b6765edb57c` |
-| `specs/007-document-store-connector/test-strategy.md` | Plan stage | `017662c9ee2b` |
-| `specs/007-document-store-connector/data-model.md` | G3 | `0f25618e00fd` |
-| `specs/007-document-store-connector/architecture/ADR-003-service-role-for-folder-setup-and-cross-scope-removal.md` | Proposed | not hashed |
-| `specs/007-document-store-connector/nfr-verification-plan.md` | Plan stage | not hashed |
-| `specs/007-document-store-connector/checklists/spec-changes.md` | After plan feedback 2 | not hashed |
-| `governance/approvals/007-document-store-connector/G3.yaml` | 2026-12-03 | not hashed |
-| `.specify/memory/constitution.md` | 1.1.1 | `189269216006` (as cited in spec Sources; not recomputed) |
-| `governance/baseline/integration-simulation-spec.md` (§3.2, SIM-CON-06) | v1.5 | `8c40d051c99b` (as cited; not recomputed) |
-| `governance/baseline/nfr-spec.md` (NFR-SEC-A11) | v1.5 | `aa7beebf95af` (as cited; not recomputed) |
-| `governance/semantics/integration-catalogue.yaml` (SYS-004) | 2.7.0 | `967b17b44fea` (as cited; not recomputed) |
-| `prompts/analyze-report.md` | Unversioned | not hashed |
+| `specs/007-document-store-connector/spec.md` | After tasks feedback 2 | `faeba7bbea25` |
+| `specs/007-document-store-connector/plan.md` | After tasks feedback 2 | `6f7c9c20abd2` |
+| `specs/007-document-store-connector/tasks.md` | G4 candidate | see G4 pack |
+| `specs/007-document-store-connector/test-strategy.md` | After tasks feedback 2 | `be52ed41c00b` |
+| `specs/007-document-store-connector/data-model.md` | After tasks feedback 2 | `0086f10db2c7` |
+| `specs/007-document-store-connector/review/tasks-feedback-1.md` | Tasks feedback 1 | `db7a4afe4fed` |
+| `specs/007-document-store-connector/review/tasks-feedback-2.md` | Tasks feedback 2 | `66d37c28f95a` |
+| `specs/008-audit-labels-security-monitoring/contracts/audit-labels-mock.openapi.yaml` | F-008, merged | `6be0cbb9cad4` |
+| `.specify/memory/constitution.md` | 1.1.1 | `189269216006` (as cited; not recomputed) |
+| `prompts/author-self-check.md` | Unversioned | `1bc0523273b1` |

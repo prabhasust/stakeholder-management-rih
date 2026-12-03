@@ -7,8 +7,11 @@ import { loadContractChecks } from "../shared/contract-checks";
 import type { MockRun, MockRunManager } from "../shared/run-manager";
 import type { LabelSettings } from "../../packages/security-domain/src/labels/label-mapping";
 import { loadSecuritySettings } from "../../packages/security-domain/src/settings";
+import { registerAuditStateLookup } from "./audit-recorder";
 import { createRouteHandler } from "./routes";
 import { AuditLabelsState } from "./state";
+
+const SYS_010_SEED = "sys-010";
 
 export const AUDIT_LABELS_CONTRACT_PATH = "specs/008-audit-labels-security-monitoring/contracts/audit-labels-mock.openapi.yaml";
 /**
@@ -47,6 +50,11 @@ export function mountAuditLabelsMock(
   };
   // A reset returns the run to its seed, so the next request builds the state again from it (SIM-MCK-06).
   runs.onReset((runId) => stateByRun.delete(runId));
+  // F-007: the documents mock records its audit events in a SYS-010 run's state through this lookup (DEC-F007-18).
+  registerAuditStateLookup(runs, (runId) => {
+    const run = runs.getRun(runId);
+    return run && run.seedName === SYS_010_SEED ? stateFor(run) : undefined;
+  });
 
   // A refused token is answered in the Graph error body, as every other reply of this mock is (SIM-M365-01, SIM-MCK-04).
   const unauthenticatedReply = {

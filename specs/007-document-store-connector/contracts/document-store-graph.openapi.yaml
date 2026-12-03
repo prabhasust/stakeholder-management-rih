@@ -21,8 +21,11 @@ info:
     (Q7, confirmed at G2). Every operation below can return 429 and 503.
 
     Identity: `userDelegated` for every operation the connector makes as the signed-in user;
-    `serviceApplication` only for createLibrary, createFolder, grantFolderPermission (folder
-    set-up) and deleteItem (removal of the old item in a move across scopes). In simulated mode
+    `serviceApplication` only for createLibrary, createFolder, grantFolderPermission and the
+    drift read of listPermissions (folder set-up only, SIM v1.5 section 3.2). deleteItem (removal
+    of the old item in a move across scopes) is made as the signed-in user, after the remove
+    check (listPermissions on the old folder as the user, DS-10); a service-token DELETE is
+    refused with 403 (C1, tasks feedback 1/2 item 1). In simulated mode
     both are run-bound mock tokens; the mock reads the kind from the mock-only header
     `x-mock-token-kind` (F-008 convention) and refuses the wrong kind with 403. A real call never
     sends that header.
@@ -170,11 +173,11 @@ paths:
     delete:
       operationId: deleteItem
       tags: [write]
-      summary: Remove the old item after its copy in another library is labelled (service only; never offered to a caller)
+      summary: Remove the old item after its copy in another library is labelled (as the signed-in user, after the remove check DS-10 and the delete guard; never offered to a caller; never sent with the service token)
       security:
-        - serviceApplication: []
+        - userDelegated: []
       responses:
-        "204": { description: "Removed. The service delete is expected to send the item to the site recycle bin; that behaviour is confirmed in sandbox mode (open item OI-F007-RB, DEC-F007-11)." }
+        "204": { description: "Removed. The user's delete is expected to send the item to the site recycle bin; that behaviour is confirmed in sandbox mode (open item OI-F007-RB, DEC-F007-11)." }
         "401": { $ref: "#/components/responses/Unauthorised" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -443,7 +446,7 @@ paths:
     get:
       operationId: listPermissions
       tags: [read]
-      summary: Read who can see a folder (audience preview as the user; drift read as the service)
+      summary: Read who can see a folder (audience preview and the move's remove check DS-10, as the user; drift read as the service in folder set-up)
       security:
         - userDelegated: []
         - serviceApplication: []
@@ -566,7 +569,7 @@ components:
     serviceApplication:
       type: http
       scheme: bearer
-      description: The hub service identity with Sites.Selected (write role on the hub site only; OI-02 / ADR-003); a run-bound mock token in simulated mode
+      description: The hub service identity with Sites.Selected (write role on the hub site only; OI-02 / ADR-003), used for folder set-up only and never for a delete; a run-bound mock token in simulated mode
   parameters:
     siteId:
       name: siteId
@@ -727,7 +730,7 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/GraphError" }
     Forbidden:
-      description: accessDenied (including a user token on a service-only operation, and the wrong mock token kind)
+      description: accessDenied (including a user token on a service-only operation, a service token on deleteItem, a user DELETE or move out of a folder where the user holds read only (DS-06, DS-10), and the wrong mock token kind)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/GraphError" }

@@ -113,7 +113,7 @@ No question is left open as a `[NEEDS CLARIFICATION]` marker: no two approved so
 | Option | Answer | Implications |
 |---|---|---|
 | A | A move acts as the person who asked; the access check covers the old and the target folder. A cascade with no person present, or for a person not cleared for the target, is authorised by F-006 (OI-06) | Keeps FR-001 whole; leaves a gap for F-006 to design; a refused move is reported, never silent |
-| B | The move acts as the service whenever a cascade asks | Breaks FR-001 and NFR-SEC-A11; widens the service role beyond folder set-up and the cross-scope removal |
+| B | The move acts as the service whenever a cascade asks | Breaks FR-001 and NFR-SEC-A11; widens the service role beyond folder set-up (the cross-scope removal is made as the signed-in user, tasks feedback item 1) |
 | C | The move acts as the person who asked and the check covers only the target folder | A requester who may not open the old folder could move a file out of it |
 
 **Recommended default**: A. Most restrictive and closest to the baseline's on-behalf-of rule.

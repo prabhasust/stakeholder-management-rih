@@ -13,7 +13,7 @@
 | `StoreOutcome` | `outcome` (`stored` \| `stored_label_not_applied`), `pointer`, `labelFailure?` (shared category) | `general` | FR-035: a failed label call is `stored_label_not_applied`, never `stored` |
 | `MoveOutcome` | `outcome` (`moved` \| `moved_label_not_applied`), `moveKind` (`within_library` \| `across_scopes`), `pointer` (the new `ref` for `across_scopes`), `labelFailure?` | `general` | `moved_label_not_applied` only for `within_library` (G2 note 2; FR-006) |
 | `MoveJournalEntry` | `hubDocumentId`, `from: DocumentRef`, `targetFolder: FolderRef`, `stepsCompleted` (a list of `copy` \| `apply_label` \| `remove_old_item` \| `promote`) | `general` | The move's own record of confirmed steps (port contract, "Repeat of a move"). No file content, name or label; not kept by the connector between calls; returned inside `IncompleteMove` and sent back on a repeat. A 404 never decides a repeat on its own |
-| `IncompleteMove` | `hubDocumentId`, `from: DocumentRef`, `targetFolder: FolderRef`, `failedStep` (`copy` \| `apply_label` \| `remove_old_item` \| `promote`), `holdState` (`old_item_reachable` \| `held_unreachable`), `journal: MoveJournalEntry`, `stagedCopy?: DocumentRef` | `general` | Carried in the failure result of a cross-scope move that did not complete, so F-006's cascade can hold it and send the same request again (FR-006) |
+| `IncompleteMove` | `hubDocumentId`, `from: DocumentRef`, `targetFolder: FolderRef`, `failedStep` (`copy` \| `apply_label` \| `remove_old_item` \| `promote`), `holdState` (`old_item_reachable` \| `held_unreachable`), `journal: MoveJournalEntry`, `stagedCopy?: DocumentRef` | `general` | Carried in the failure result of a cross-scope move that did not complete, so F-006's cascade can hold it and send the same request again (FR-006). F-006 stores it in its table `srih_incompletemove` (DEC-F006-21). **Decision** (tasks feedback 1/2 item 9): the field names follow F-006's approved plan. F-006's plan is not in this checkout (**Observed**), so the names here are working names; T002 records F-006's names and T009 uses them (DEC-F007-05) |
 | `AudienceGroup` | `groupId`, `displayName`, `role` (`read` \| `write`) | `general` | FR-036: groups only, never members |
 | `FolderSetUpReport` | `layoutVersion`, `created: FolderRef[]`, `unchanged: FolderRef[]`, `drift: DriftItem[]` | `general` | FR-008, Story 3 |
 | `DriftItem` | `kind` (`library_missing` \| `folder_missing` \| `group_differs` \| `extra_permission` \| `staging_folder_missing`), `folder`, `expected`, `found` | `general` | Reported, never repaired, except a missing library, folder or staging sub-folder, which is created and also listed in `created` (Story 3 scenario 6). A permission that differs is never changed by set-up |
@@ -66,7 +66,8 @@ Each rule is named in code and tests. "Connector" means the rule is checked by C
 | DS-03 | A file is stored only in the folder whose scope and level equal its parent's; exactly one parent | Connector | Connector (bad data, field named) |
 | DS-04 | Access check first: a target folder the user cannot open gives "not allowed" before any bad-data check | Connector reads the folder as the user first | Connector, against the mock's DS-01 |
 | DS-05 | A move needs the user to open both the old and the target folder (Q8) | Connector | Connector, against DS-01 |
-| DS-06 | Only the service identity may delete, and only an item whose copy exists in a target `_srih-move` sub-folder or target folder with the same `hubDocumentId` prefix; a user `DELETE` is refused (403 `accessDenied`) | `Sites.Selected` role; the connector offers no caller delete | Mock |
+| DS-06 | A `DELETE` is accepted only with a user token of a user who holds `write` in the item's folder (DS-10); a service-token `DELETE` is refused (403 `accessDenied`), and so is a user without `write`. The connector offers no caller delete; its only `DELETE` is the removal of the old item inside a cross-scope move, as the user, after the `hubDocumentId` prefix guard (C1, tasks feedback 1/2 item 1) | The user's folder permission | Mock |
+| DS-10 | Remove check: a move needs the user to be allowed to remove items from the old folder (`write` or `owner` held through a group in the user's token `groups` claim, read with `listPermissions` on the old folder as the user; **Proposal**, [Confirm] DEC-F007-11). Checked after the open checks and before any copy or `moveItem`; a user who may not gets `forbidden` with `details.reason: "remove_not_permitted"` and nothing is copied or written | The user's folder permission | Connector before any write; mock refuses the user's `DELETE` and `moveItem` out of a folder where the user holds `read` only. Test-only run setting `readOnlyPersonas` (persona → folders where it holds `read` only; `listPermissions` then shows a reader group with role `read` holding that persona); MOCK-READONLY-PERSONA is read-only everywhere |
 | DS-07 | Items inside a `_srih-move` sub-folder are listed by SharePoint, but the hub returns none of them on any route | Connector | Connector (the mock lists them, as SharePoint does) |
 | DS-08 | Content is stored and returned byte for byte; nothing in it is read as an instruction | SharePoint | Mock and connector |
 | DS-09 | A hidden item and a missing item get the same reply: 404 `itemNotFound` with the same body | SharePoint [Confirm] | Mock |
@@ -108,9 +109,11 @@ Per documents seed item: `seededBackends` (`["SYS-004"]`, plus `"SYS-010"` where
 
 ```text
 requested
+  -> remove_checked         (both folders open as the user, and the user may remove from the old folder, DS-10;
+                             otherwise forbidden, reason remove_not_permitted, nothing copied or written)
   -> copied_to_staging      (copy done; the old item is the one reachable place)
   -> label_applied          (CON-12 applyLabels done on the staged copy)
-  -> old_item_removed       (delete guard passed, then service DELETE done; the staged copy is the one item, HELD, unreachable; hub status "moving")
+  -> old_item_removed       (delete guard passed, then the user's DELETE done (never the service); the staged copy is the one item, HELD, unreachable; hub status "moving")
   -> promoted               (PATCH out of _srih-move; reachable by the target audience) => answer "moved"
 
 Any step fails  -> repeated inside the call with back-off (500 ms, doubling, at most 30,000 ms) until 840,000 ms from the request
@@ -122,7 +125,7 @@ Repeat request -> the journal entry and the hubDocumentId file-name prefix say w
 
 Reachability by state (ring-fencing first, plan feedback 1): the file is never reachable in both folders. Before `old_item_removed` it is reachable in the old folder only. From `old_item_removed` until `promoted` it is reachable nowhere (held, status `moving`). After `promoted` it is reachable in the new folder only. The held state is the only one in which no route returns the file.
 
-A move within one library: `requested -> moved (PATCH) -> label_applied`; a failed label call ends at `moved` with outcome `moved_label_not_applied`.
+A move within one library: `requested -> remove_checked (DS-10) -> moved (PATCH) -> label_applied`; a failed label call ends at `moved` with outcome `moved_label_not_applied`.
 
 ## 9. Mapping (one file: `connectors/document-store/mapping.ts`; FR-013)
 

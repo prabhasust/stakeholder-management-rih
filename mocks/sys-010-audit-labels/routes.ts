@@ -9,6 +9,7 @@ import type { BackendRouteContext, BackendRouteHandler } from "../shared/backend
 import type { ContractChecks } from "../shared/contract-checks";
 import { getFaultBehavior } from "../shared/fault-modes";
 import type { MockRun, MockRunManager } from "../shared/run-manager";
+import { recordDocumentAuditEvent } from "./audit-recorder";
 import type { AuditLabelsState, AuditQuery, WireRecord } from "./state";
 
 const MOCK_VERSION = "1.1.0";
@@ -275,6 +276,16 @@ export function createRouteHandler(dependencies: RouteDependencies): BackendRout
     if (result === "document_not_found") return notFound(call, "No such document");
     if (result === "label_not_found") return refuseRequest(call, "The sensitivity label is not one of the tenant's labels");
     if (result === "justification_required") return refuseRequest(call, "justificationText is required to lower a label");
+    // F-007: a label change on a document is a FileModified event in this run's audit log, as SharePoint records it.
+    recordDocumentAuditEvent(runs, call.run.runId, {
+      requestId: call.requestIdentifier,
+      operation: "FileModified",
+      personaId: call.run.personaId,
+      objectId: itemId,
+      scope: "",
+      sensitivityLabelId,
+      at: call.run.time.now(),
+    });
     // Accepted, as Graph answers; the mock has applied the label already.
     call.response.statusCode = 202;
     call.response.end();

@@ -26,7 +26,7 @@
 
 ## By a person (not the agent)
 
-- Sandbox: set `documentStoreAddress` to Graph for the UST simulation tenant and the mode to `sandbox`, load the same pack (`realInterfaceForm`), run the contract tests (T-PAR-01). Folder set-up and the cross-scope removal stay refused until `Sites.Selected` is approved (OI-02).
+- Sandbox: set `documentStoreAddress` to Graph for the UST simulation tenant and the mode to `sandbox`, load the same pack (`realInterfaceForm`), run the contract tests (T-PAR-01). Folder set-up stays refused until `Sites.Selected` is approved (OI-02). The cross-scope removal is made as the signed-in user (tasks feedback 1/2 item 1), so it needs the delegated file permission (OI-01, DEC-F007-03), not `Sites.Selected`.
 - Check the [Confirm] facts (DEC-F007-11) against Microsoft's documentation before that run.
 
 ## Sources used

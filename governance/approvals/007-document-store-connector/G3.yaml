@@ -3,28 +3,28 @@ feature: 007-document-store-connector
 decision: approved
 approver: "Prabha Periasamy"
 approver_github: "prabhasust"
-role: product owner
+role: architect
 date: "2026-12-03"
 conditions: []
 artifacts:
   - path: specs/007-document-store-connector/cost-model.md
     sha256: "c7732829cffc5f451ba42ee08def82fba2984c8ca27d0491b4bbb207b1dc1cbf"
   - path: specs/007-document-store-connector/data-model.md
-    sha256: "0f25618e00fd616d04c17876ff23b015700a90f14304fe5c5ae0f78bb46e4087"
+    sha256: "0086f10db2c7ad3d4e1a87f2cd1cab1c4e7c0a32c074bb4aa2a343a4b143f934"
   - path: specs/007-document-store-connector/plan.md
-    sha256: "849d921116c0487d0f5c418f06c52bbdc4bfeb93608f7d3c6c52c7b5539ac1fb"
+    sha256: "6f7c9c20abd23e1756f0ddcc017300132dc94e7b104eda9353180aebaa4ce080"
   - path: specs/007-document-store-connector/quickstart.md
-    sha256: "c2697f7ef1ba53e171c87dcf367179c0f4d79bb815f4b0bcc7b7082743c5d38f"
+    sha256: "bbb82ea4ce57983c752fe5bb68b19a88fd10d3d96c190e3826ea5d2476609e6f"
   - path: specs/007-document-store-connector/research.md
-    sha256: "a69f37120e7bf1d17a477608c68cbd30205c1ba97162076b97a65fa5fa08ba66"
+    sha256: "134d95ffce8bb290188004931f14b6e48b261d55ebaed73780fd5ca386b4d95d"
   - path: specs/007-document-store-connector/threat-model.md
-    sha256: "e2ad1d917ef42aba506857dda988f943f5474a55cecf0082bdfbed88c6845420"
+    sha256: "df4efe3cd7572a4bc8e490d72d1d2dfa190f884c4e98e90d71803cc0864edd01"
   - path: specs/007-document-store-connector/contracts/document-folder-layout.schema.json
     sha256: "b288c9677c9bfd36d342cdc74f78421226e68dbca59bb433b42ceeaf0a2df745"
   - path: specs/007-document-store-connector/contracts/document-store-graph.openapi.yaml
-    sha256: "15ef70725b7dbc8a8df2178a7957b0036176506551e941df0bcfcd8825eab636"
+    sha256: "a56b0809b480d815c479b2e64513b60901227afaf56c38c06cca82295fb678cf"
   - path: specs/007-document-store-connector/contracts/document-store-port.md
-    sha256: "b5f8cb5b7b8122e20d296f915b89600447929f6d7810f1acb4442b8becc7f214"
+    sha256: "acd5392bc786fa4b57d36ca332079ba60fa940ac6ad79d53ccb1a5e87ff9e279"
   - path: specs/007-document-store-connector/contracts/documents-seed.schema.json
     sha256: "87758ad1e5684956c320580d402b499c1ea4e7c272362ad4b482f0578796dc61"
-notes: "Approved (product owner, also architect and security lead under WVR-001). Plan feedback 1 and 2 are fixed; the pass-3 review has no blocking finding. The coordinator observed that document-store-graph.openapi.yaml validates as OpenAPI (openapi-spec-validator) and that both JSON schemas parse. The spec as it now stands (checklists/spec-changes.md rows 1 to 11, including the held state and OI-05) is re-approved by this approval.\n\nCarry into tasks: as the first task, update the spec hash in plan.md (line 3 and Sources) to the current value, and record the contract parse result in the G3 pack. Spectral lint stays \"not run\"; P5 is not marked passed. F-007 implement starts after F-008 is merged into the base branch."
+notes: "Changed while the task list was revised; re-approved at the tasks gate."
