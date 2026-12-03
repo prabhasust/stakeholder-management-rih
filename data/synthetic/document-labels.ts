@@ -6,7 +6,6 @@ import { MOCK_READONLY_PERSONA, MOCK_TEST_PERSONA, SENSITIVITY_LABEL_IDS } from 
 import type { DocumentLabelItem } from "./pack-additions-types";
 import type { PackItem } from "./types";
 
-const DRIVE_ID = "SIM-DRIVE-01";
 // A placeholder name from the simulation settings. It never declares a record: the hub does not apply such labels (OD-3, decision 5).
 const RETENTION_LABEL_NAME = "placeholder-retention-a";
 const RESPONSIBLE_PERSON_ID = "STAFF-ENGAGER-01";
@@ -14,9 +13,12 @@ const RESPONSIBLE_PERSON_ID = "STAFF-ENGAGER-01";
 /** Returns DOC-LABEL-001 onward as pack items, one for each routed document. Both mock personas may see every one. */
 export function createDocumentLabelItems(documents: readonly PackItem[], routing: SeedRouting): PackItem[] {
   return documents.map((document, index) => {
-    const itemIdInDrive = `SIM-ITEM-${String(index + 1).padStart(3, "0")}`;
+    // One drive per scope, and the same Graph item id the documents seed (sys-004) gives this document, so both mocks
+    // name a document the same way (F-007 FR-033; CR-F007-02 widened the schemas to accept these forms).
+    const driveId = `drive-${document.scope}`;
+    const itemIdInDrive = `sim-${document.itemId}`;
     const form = {
-      driveId: DRIVE_ID,
+      driveId,
       itemId: itemIdInDrive,
       sensitivityLabelId: SENSITIVITY_LABEL_IDS[document.sensitivity],
       retentionLabelName: RETENTION_LABEL_NAME,
@@ -36,7 +38,7 @@ export function createDocumentLabelItems(documents: readonly PackItem[], routing
       seedTargets: [],
       permittedViewers: [MOCK_READONLY_PERSONA, MOCK_TEST_PERSONA],
       accessPlant: false,
-      documentLabel: { objectItemId: document.itemId, driveId: DRIVE_ID, itemIdInDrive, responsiblePersonId: RESPONSIBLE_PERSON_ID },
+      documentLabel: { objectItemId: document.itemId, driveId, itemIdInDrive, responsiblePersonId: RESPONSIBLE_PERSON_ID },
     };
     return { ...item, seedTargets: routeItem(item, routing) };
   });

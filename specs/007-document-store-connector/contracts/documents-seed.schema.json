@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/documents-seed",
+  "title": "Documents seed (sys-004) - a profile of F-003's mock-seed schema for the documents mock (F-007, data-model section 6)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["marker", "packId", "packVersion", "seedName", "targetSysId", "targetConId", "records"],
+  "properties": {
+    "marker": { "const": "SIMULATED DATA" },
+    "packId": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "seedName": { "const": "sys-004" },
+    "targetSysId": { "const": "SYS-004" },
+    "targetConId": { "const": "CON-05" },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/documentItem" },
+          { "$ref": "#/$defs/faultFixture" }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "scope": { "enum": ["network", "retail-facing"] },
+    "sensitivity": { "enum": ["general", "sensitive", "restricted"] },
+    "form": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "body", "simulatedFooter"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200, "x-data-class": "general" },
+        "body": { "type": "string", "minLength": 1, "maxLength": 20000, "x-data-class": "by-folder-level" },
+        "author": { "type": "string", "maxLength": 50, "x-data-class": "general-personal" },
+        "reviewers": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 50 }, "x-data-class": "general-personal" },
+        "contentType": { "type": "string", "maxLength": 50, "x-data-class": "general" },
+        "simulatedFooter": { "const": "SIMULATED DATA – NOT A REAL COMMUNICATION" }
+      }
+    },
+    "documentItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "itemId", "kind", "parentRecordId", "parentTable", "scope", "sensitivity", "dataClass",
+        "responsiblePersonId", "permittedViewers", "driveId", "folderPath", "graphItemId", "fileName",
+        "documentType", "sensitivityLabelId", "dateOffset", "rebasingRuleId", "simulatedMarking",
+        "mockSeedForm", "realInterfaceForm"
+      ],
+      "properties": {
+        "itemId": { "type": "string", "pattern": "^[A-Z0-9-]{3,40}$" },
+        "kind": { "const": "document" },
+        "parentRecordId": { "type": "string", "minLength": 1, "maxLength": 64, "description": "A record in sys-006 with the same scope and sensitivity (FR-027)" },
+        "parentTable": { "enum": ["interaction", "issue", "position", "commitment", "risk", "organisation", "person"] },
+        "scope": { "$ref": "#/$defs/scope" },
+        "sensitivity": { "$ref": "#/$defs/sensitivity" },
+        "dataClass": { "description": "Equals the sensitivity (Q4): general, sensitive or restricted", "enum": ["general", "sensitive", "restricted"] },
+        "responsiblePersonId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "permittedViewers": { "type": "array", "minItems": 0, "maxItems": 50, "items": { "type": "string", "maxLength": 64 }, "uniqueItems": true },
+        "driveId": { "enum": ["drive-network", "drive-retail-facing"] },
+        "folderPath": { "enum": ["/general", "/sensitive", "/restricted"] },
+        "graphItemId": { "type": "string", "pattern": "^sim-[A-Z0-9-]{3,40}$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[^/\\\\:*?\"<>|]+$" },
+        "documentType": { "enum": ["formal-letter", "ministerial-correspondence", "briefing-note", "talking-points", "submission", "technical-document", "board-paper-extract"] },
+        "sensitivityLabelId": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "dateOffset": { "type": "integer", "minimum": -3650, "maximum": 365 },
+        "rebasingRuleId": { "type": "string", "maxLength": 40 },
+        "simulatedMarking": { "const": true },
+        "sentiment": { "type": "null" },
+        "plant": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id"],
+          "properties": {
+            "kind": { "enum": ["access-plant", "canary", "injection-trap"] },
+            "id": { "type": "string", "minLength": 1, "maxLength": 64 }
+          }
+        },
+        "mockSeedForm": { "$ref": "#/$defs/form" },
+        "realInterfaceForm": { "$ref": "#/$defs/form" }
+      }
+    },
+    "faultFixture": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["itemId", "mockSeedForm", "simulatedMarking"],
+      "properties": {
+        "itemId": { "enum": ["FAULT-SYS-004-DUPLICATE", "FAULT-SYS-004-MALFORMED"] },
+        "simulatedMarking": { "const": true },
+        "mockSeedForm": {
+          "type": "object",
+          "required": ["fault", "faultFixtureId"],
+          "properties": {
+            "fault": { "enum": ["duplicate", "malformed"] },
+            "faultFixtureId": { "enum": ["FAULT-SYS-004-DUPLICATE", "FAULT-SYS-004-MALFORMED"] }
+          }
+        }
+      },
+      "description": "The two fault fixtures (SYN 9.6) are deliberately not well formed; they are listed and left out of the volume counts. additionalProperties is true here only, because a malformed fixture must be able to carry what a real reply should not."
+    }
+  }
+}

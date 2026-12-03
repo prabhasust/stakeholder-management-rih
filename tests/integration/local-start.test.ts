@@ -77,7 +77,9 @@ describe("F-004 local start", () => {
     suite = await startLocalSuite({
       profilePath: writeProfileForPort(identityPort),
       identitySeedPath: writeMiniIdentitySeed(),
-      ports: { control: await freePort(), backend: await freePort(), flows: await freePort() },
+      // Every listening part on a free port, the records and documents mocks included: their fixed defaults (3443,
+      // 3444) clash with other worktrees running mocks at the same time (convergence feedback 1, item 5).
+      ports: { control: await freePort(), backend: await freePort(), flows: await freePort(), records: await freePort(), documents: await freePort() },
     });
     return { elapsedSeconds: (Date.now() - startedAt) / 1000, connections };
   }

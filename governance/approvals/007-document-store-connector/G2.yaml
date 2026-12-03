@@ -1,0 +1,12 @@
+gate: G2
+feature: 007-document-store-connector
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/007-document-store-connector/spec.md
+    sha256: "faeba7bbea25319bba1ad47900a5772b35339109c9150aaa6f02733c9c304660"
+notes: "Changed while the task list was revised; re-approved at the tasks gate."

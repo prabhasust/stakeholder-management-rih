@@ -10,6 +10,7 @@
   "properties": {
     "title": { "type": "string", "maxLength": 200, "x-data-class": "general" },
     "url": { "type": "string", "maxLength": 2000, "x-data-class": "general" },
+    "driveId": { "type": "string", "maxLength": 200, "x-data-class": "general" },
     "driveItemId": { "type": "string", "maxLength": 200, "x-data-class": "general" },
     "documentType": { "type": "string", "maxLength": 100, "x-data-class": "general" },
     "sensitivityLabel": { "type": "string", "maxLength": 100, "x-data-class": "general" },

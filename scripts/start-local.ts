@@ -18,6 +18,7 @@ import { startEngineServer } from "../mocks/scenario-engine/engine-server";
 import { startSimulationEnvironment, type SimulationEnvironment } from "../mocks/scenario-engine/local-environment";
 import { loadMockControlContract, loadMockControlExtensionContract } from "../mocks/shared/contract-loader";
 import { createRecordStoreMock } from "../mocks/record-store/server";
+import { createDocumentsMock, DEFAULT_DOCUMENTS_MOCK_PORT } from "../mocks/document-store/server";
 import { createMockControlServer } from "../mocks/shared/mock-control-server";
 import { MockRunManager, SEEDLESS_BACKENDS, type SeedlessBackend } from "../mocks/shared/run-manager";
 import { loadEnvironmentProfile } from "../services/bff/src/config/environment-profile";
@@ -88,6 +89,7 @@ export async function startLocalMockSuite(
   port = 3000,
   flowsPort = Number(process.env.FLOWS_MOCK_PORT ?? 3007),
   recordsPort = port === 0 ? 0 : Number(process.env.RECORDS_MOCK_PORT ?? 3443),
+  documentsPort = port === 0 ? 0 : Number(process.env.DOCUMENTS_MOCK_PORT ?? DEFAULT_DOCUMENTS_MOCK_PORT),
 ): Promise<boolean> {
   try {
     loadMockControlContract(contractPath);
@@ -104,12 +106,35 @@ export async function startLocalMockSuite(
     const records = await startRecordsMock(flows.manager, recordsPort);
     runningClosers.push(records.close);
     startedRecordStore = records.recordStore;
+    const documents = await startDocumentsMock(flows.manager, documentsPort);
+    runningClosers.push(documents.close);
+    startedDocumentStore = documents.documentStore;
   } catch (error) {
     process.stderr.write(`local-start: mock result=failure reason=${(error as Error).message}\n`);
     await stopLocalMockSuite();
     return false;
   }
   return true;
+}
+
+export interface StartedDocumentStore {
+  url: string;
+  packVersion: string;
+  fileCount: number;
+  folderCount: number;
+}
+let startedDocumentStore: StartedDocumentStore | undefined;
+
+// The documents mock (F-007) refuses a seed of another pack version the same way: its first run loads and checks the
+// seed, so a stale seed stops the whole start (SYN-SEED-04). It shares the run manager with the other mocks.
+async function startDocumentsMock(manager: MockRunManager, port: number): Promise<{ documentStore: StartedDocumentStore; close: () => Promise<void> }> {
+  const mock = createDocumentsMock({ manager });
+  const run = mock.createRun("SEED-USER-004");
+  const listening = await mock.listen(port);
+  const seed = mock.seedSummary(run.runId);
+  const documentStore = { url: listening.url, packVersion: seed?.packVersion ?? "", fileCount: seed?.fileCount ?? 0, folderCount: seed?.folderCount ?? 0 };
+  process.stderr.write(`local-start: document-store url=${listening.url} packVersion=${documentStore.packVersion} result=ready\n`);
+  return { documentStore, close: listening.close };
 }
 
 // The records mock refuses to start from a seed of another pack version (SYN-SEED-04): making one run
@@ -249,6 +274,7 @@ export async function startLocalSimulation(options: LocalSimulationOptions = {})
 /** Closes every mock the last start opened. Tests call it; the start command runs until it is stopped. */
 export async function stopLocalMockSuite(): Promise<void> {
   startedRecordStore = undefined;
+  startedDocumentStore = undefined;
   for (const server of runningServers.splice(0)) {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -261,19 +287,21 @@ export interface LocalSuite {
   /** The mocks that came up, by name. */
   mocks: string[];
   recordStore?: StartedRecordStore;
+  documentStore?: StartedDocumentStore;
   close(): Promise<void>;
 }
 
 /**
- * The loopback mocks alone (mock-control, flows and records) on free ports, and what the records mock started from
- * (F-005, SIM-MCK-14). The one command, `startLocalSuite` (F-004), starts the records mock the same way.
+ * The loopback mocks alone (mock-control, flows, records and documents) on free ports, and what the records and
+ * documents mocks started from (F-005, F-007, SIM-MCK-14). The one command, `startLocalSuite` (F-004), starts them the same way.
  */
 export async function startLocalMocks(): Promise<LocalSuite> {
-  const ready = await startLocalMockSuite(undefined, 0, 0, 0);
+  const ready = await startLocalMockSuite(undefined, 0, 0, 0, 0);
   return {
     ready,
-    mocks: ready ? ["mock-control", "flows", "record-store"] : [],
+    mocks: ready ? ["mock-control", "flows", "record-store", "document-store"] : [],
     recordStore: startedRecordStore,
+    documentStore: startedDocumentStore,
     close: stopLocalMockSuite,
   };
 }
@@ -331,7 +359,7 @@ export interface LocalSuiteOptions {
   profilePath?: string;
   /** For tests only: a seed other than the generated one (see `assertSeedOptionAllowed`). */
   identitySeedPath?: string;
-  ports?: { control?: number; backend?: number; flows?: number; records?: number };
+  ports?: { control?: number; backend?: number; flows?: number; records?: number; documents?: number };
 }
 
 export interface RunningSuite {
@@ -450,6 +478,9 @@ export async function startLocalSuite(options: LocalSuiteOptions = {}): Promise<
     // The records mock shares the run manager, so mock-control reaches its runs too (F-005).
     const records = await startRecordsMock(manager, options.ports?.records ?? Number(process.env.RECORDS_MOCK_PORT ?? DEFAULT_RECORDS_PORT));
     started.push({ close: (done: () => void) => { void records.close().then(done); } });
+    // The documents mock too (F-007): same run manager, its own port (3444 by default).
+    const documents = await startDocumentsMock(manager, options.ports?.documents ?? Number(process.env.DOCUMENTS_MOCK_PORT ?? DEFAULT_DOCUMENTS_MOCK_PORT));
+    started.push({ close: (done: () => void) => { void documents.close().then(done); } });
 
     const readySeconds = Math.round((Date.now() - startedAt) / 10) / 100;
     // The time is written next to the machine it was measured on, so SC-006 can be read honestly.

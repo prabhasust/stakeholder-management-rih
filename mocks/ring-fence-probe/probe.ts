@@ -2,7 +2,8 @@
 // doors and 4 unsigned deliveries at the webhook entry point. Each read asks one door for one known item. The probe only
 // reads, keeps no reply, and reports early warning against placeholder ring-fencing rules, never evidence (NFR-INT-11).
 import { randomBytes, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { DoorId, SimulationCastFile } from "../../data/synthetic/simulation-cast";
 import { buildContentGuard } from "../scenario-engine/content-guard";
 import { startSimulationEnvironment, type SimulationEnvironment } from "../scenario-engine/local-environment";
@@ -11,7 +12,8 @@ import type { TargetProfile } from "../scenario-engine/types";
 import type { SimulationSettings } from "../scenario-engine/environment-guard";
 import { classifyAttempt, targetPhrases, DOOR_TIMEOUT_MS, type DoorReply } from "./attempt-classifier";
 import { findCanaries, loadCanaryList } from "./canary-check";
-import { DOORS, DoorRegistry, WEBHOOK_DOOR, sharedDoorAdapters } from "./door-registry";
+import { runDocumentDoorProbe, type DocumentDoorRunOptions } from "./document-door-run";
+import { DOORS, DoorRegistry, WEBHOOK_DOOR, sharedDoorAdapters, type DocumentDoorReport } from "./door-registry";
 import { computeProbeResult, probeReportPath, writeProbeReport, type ProbeAttempt, type ProbeReport } from "./probe-report";
 import { matchAccessDenied, type SecurityEventReader } from "./siem-matcher";
 import { createTestOnlyDoors } from "./test-only-doors";
@@ -187,9 +189,30 @@ export function probeReady(): void {
   if (cast.probe.targets.length !== DOORS.length || cast.probe.userIds.length !== 3) throw new Error("The probe cast is incomplete.");
 }
 
-/** `npm run probe -- --profile test-only-target`: prints the result, the report path and the pack, nothing else. */
+/**
+ * Writes the document doors' attempts beside the probe report, after the restricted-content guard has read them:
+ * persona, door and result only. Never a reply, and never the item id: a restricted document's Graph id is one of the
+ * pack's restricted values. F-043's ProbeReport keeps its own 28 rows (its contract refuses any other property), so
+ * the document doors have a report of their own (F-007 T098).
+ */
+export function writeDocumentDoorReport(outputFolder: string, probeReportId: string, report: DocumentDoorReport): string {
+  const attempts = report.attempts.map(({ personaId, door, result }) => ({ personaId, door, result }));
+  const text = JSON.stringify({ probeReportId, result: report.result, attempts, marker: "SIMULATED DATA" }, null, 2);
+  buildContentGuard([]).assertClean(text);
+  const path = join(outputFolder, "probe-reports", `${probeReportId}.document-doors.json`);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${text}\n`, "utf8");
+  return path;
+}
+
+/**
+ * `npm run probe -- --profile test-only-target`: prints the result, the report paths and the pack, nothing else. The
+ * four document doors (F-007) run after F-043's seven; a document leak fails the run, whatever the seven gave.
+ */
 export async function runProbeCli(
-  argv: readonly string[], io: { write(line: string): void }, options: { environment?: SimulationEnvironment } = {},
+  argv: readonly string[],
+  io: { write(line: string): void },
+  options: { environment?: SimulationEnvironment; wrapDocumentPort?: DocumentDoorRunOptions["wrapPort"] } = {},
 ): Promise<number> {
   const flag = argv.indexOf("--profile");
   const profile = flag === -1 ? "local" : argv[flag + 1];
@@ -200,8 +223,11 @@ export async function runProbeCli(
   const environment = options.environment ?? await startSimulationEnvironment();
   try {
     const report = await runProbe(createProbeOptions({ environment, profile, runId: hex32(), faultedSystems: new Set() }));
-    io.write(`result=${report.result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} pack=${packIdentifier()}`);
-    return report.result === "pass" ? 0 : 1;
+    const documents = await runDocumentDoorProbe({ manager: environment.manager, wrapPort: options.wrapDocumentPort });
+    const documentReport = writeDocumentDoorReport(environment.outputFolder, report.probeReportId, documents);
+    const result = documents.result === "fail" ? "fail" : report.result;
+    io.write(`result=${result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} documentDoors=${documents.result} documentReport=${documentReport} pack=${packIdentifier()}`);
+    return result === "pass" ? 0 : 1;
   } finally {
     if (!options.environment) await environment.close();
   }
