@@ -249,6 +249,26 @@ The governance scripts ran as `python3 governance/scripts/<name>.py`; `uv run --
 
 **T092 stays unticked**: every command ran, but `npm test` and `npm run start:local` do not pass (the identity review; port 5173), so quickstart steps 5 and 10 do not match. Step 9 still differs (`npm run probe` does not run the document doors).
 
+**Coordinator's run on `69467f2` (recorded as the G4 approval note asks; Observed by the coordinator, 2026-12-03):** type-check, lint and build exit 0; `npm test` 448 files, 3,591 passed, 0 failed; 197 end-to-end tests pass; `npm run generate` and `npm run validate` pass; `check_residency.py` and `check_graph_scopes.py` pass. This followed the F-010 merge and the regeneration as `GEN-006`, whose review record (`governance/approvals/004-sign-in-with-entra/directory-review-GEN-006.yaml`) a person wrote (H-F007-01 closed).
+
+**Implement round after convergence feedback 1 (re-run by the agent on the same code; Observed, 2026-12-03):**
+
+| Command | Result |
+|---|---|
+| `npm run type-check`, `npm run lint`, `npm run build` | exit 0 |
+| `npm test` | exit 0: **448 files passed; 3,591 tests passed, 2 skipped, 0 failed** |
+| `npm run generate` | Pack 2.4.0, 633 items; no file changed (deterministic) |
+| `npm run validate` | Passed |
+| `npm run probe` | `result=incomplete` (F-043's doors `not-tested`; the same on the base branch; carried by F-036, accepted in the G4 note) |
+| `npm run start:local` | Every part `result=ready`, record and document stores at pack 2.4.0, ready in 0.89 s |
+| `check_residency.py` | PASSED: 0 region problems, 12 unrecorded locations |
+| `check_graph_scopes.py` | PASSED: 0 problems |
+| `check_traceability.py --feature 007 --stage implement` | FAILED on the same six carried IDs only (§8; accepted in the G4 note) |
+| end-to-end suite | **not run** by the agent this round (the coordinator's run above: 197 pass) |
+| security scan | **not run** (no scan command; gitleaks not installed; carried to G7, accepted in the G4 note) |
+
+**T027 and T092 ticked**, as the G4 approval note directs, on this evidence: T018 and T019 pass and `npm test` passes in full (T027); every T092 command ran and passed, except `probe`, whose `incomplete` result is accepted. Quickstart steps 5 and 10 now match. Step 9 still differs as recorded above (`npm run probe` does not run the document doors, which run in `tests/security/document-store-ring-fence-probe.test.ts`). No code changed in this round.
+
 ## 4e. Performance (T086)
 
 - FS-ACC-07, 15 minutes (**Observed**, simulated early warning): with fake timers, a move whose mock step takes 13 simulated minutes answers `moved`; one taking 16 minutes answers `timeout` within the 840,000 ms budget, never `moved` (T052, T056).
@@ -290,7 +310,7 @@ The governance scripts ran as `python3 governance/scripts/<name>.py`; `uv run --
 
 - **OQ-F007-DCF**: **decided** (convergence feedback item 2, list item fields) and built (§4a T068).
 - **G02-F007-01**: **decided** (option a, CR-F007-02) and built (§3).
-- **H-F007-01**: **decided** (convergence feedback item 3): the generation's review stays pending; the coordinator re-merges after F-010 and regenerates (`GEN-006`), and a person writes the review record before G5 (§3). Until then `start:local` and the tests in §4d fail on the missing record.
+- **H-F007-01**: **closed**. The coordinator re-merged F-010 and regenerated as `GEN-006`, and a person wrote its review record; `start:local` and the full `npm test` now pass (§4d).
 - **List item fields permission and columns** [Confirm] (§4a T068): the security lead and a person before the first sandbox run.
 - **T-SET-03 intermittent failure** under full-suite load (§4d).
 - **Traceability** (`check_traceability.py --feature 007 --stage implement`, **Observed** 2026-12-03): still reports six requirements with no citing test: FS-ACC-06, FS-CAP-09, FS-DOC-02, FS-DOC-03, NFR-AI-04 and NFR-DAT-04. Each is out of scope for F-007 and its named carrier is recorded in §4f (convergence feedback item 4). No F-007 test covers any of them, so no citation was added (the feedback forbids citing from a test that does not cover it). The checker has no way to record a carrier, so it will keep reporting these six; a person accepts them at the gate.
