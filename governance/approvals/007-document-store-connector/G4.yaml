@@ -3,10 +3,10 @@ feature: 007-document-store-connector
 decision: approved
 approver: "Prabha Periasamy"
 approver_github: "prabhasust"
-role: product owner
+role: tech-lead
 date: "2026-12-03"
 conditions: []
 artifacts:
   - path: specs/007-document-store-connector/tasks.md
-    sha256: "50a70c384e3ff7eacf4d350f6eb0f69927a3ae8d4bad81836dddb9064650812c"
-notes: "Approved (product owner, also architect and tech lead under WVR-001). Convergence feedback 1 items 1 to 6 are done. The coordinator merged the base (F-010) into sdd/F-007 and regenerated the pack at 2.4.0 as GEN-006; GEN-006 differs from the approved GEN-005 only in generationId and packVersion, and its review record is approved and recorded in the generation log (commits 4dd31b6, 3a28d10, 5bba8a8).\n\nCoordinator's run on 69467f2 (Observed, 2026-12-03): type-check, lint and build exit 0; npm test 448 files, 3,591 passed, 0 failed; 197 end-to-end pass; npm run generate and validate pass; residency and Graph scopes pass.\n\nAccepted as they stand:\n- Traceability reports FS-ACC-06, FS-CAP-09, FS-DOC-02, FS-DOC-03, NFR-AI-04 and NFR-DAT-04 with no citing test. Each has its named carrier in implementation-notes.md; that is accepted for F-007.\n- npm run probe reports result=incomplete (canary check not run: list missing; F-043's doors not tested). This is the same on the base branch and is not F-007's; it is carried by F-036.\n- Security scan not run (no scan command; gitleaks not installed): carried to G7 with the product CI.\n\nFor the implement round: tick T027 and T092 on this evidence, record the run above in implementation-notes.md section 4d, change no code, and refresh the G6 pack. CR-F007-02 (F-008 pack-additions.schema.json and F-048 local-pack.schema.json widened, additive) and F-008's G3 are re-approved at this feature's code gate. No commits (the coordinator commits)."
+    sha256: "95ac091187e0027f99ee6709ca395dc634fe4b261f14df7479f9a964443fe7e9"
+notes: "Updated during implementation; re-approved at the code gate."

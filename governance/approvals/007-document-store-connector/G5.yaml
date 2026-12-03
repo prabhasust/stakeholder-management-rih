@@ -1,0 +1,14 @@
+gate: G5
+feature: 007-document-store-connector
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/007-document-store-connector/tasks.md
+    sha256: "95ac091187e0027f99ee6709ca395dc634fe4b261f14df7479f9a964443fe7e9"
+  - path: governance/packs/007-document-store-connector/G5-pack.md
+    sha256: "55b0ad41233804ad552934852bd285b6223c4e2391a9518a773cc99b156f6cc0"
+notes: "Approved (product owner, also architect, tech lead and security lead under WVR-001). PR feedback 1 items 1 to 5 are done; pass 2 of the independent review has no blocking finding. The coordinator checked the applied-DELETE fix in code (move-across-scopes.ts lines 106-126: a 404 means \"removed\" only after this call's own DELETE was sent, otherwise the move ends as an IncompleteMove). Coordinator's run on fa97bc2 (Observed, 2026-12-03): type-check, lint and build exit 0; npm test 450 files, 3,606 passed, 0 failed; 197 end-to-end pass; npm run probe documentDoors=pass (overall result incomplete only for F-043's untested doors and the missing canary list, as accepted at G4); residency and Graph scopes pass; traceability fails only on the six requirements whose carriers are recorded (accepted at G4).\n\nRe-approved as they stand: plan.md and contracts/document-store-graph.openapi.yaml 1.1.0 (G3), tasks.md with Phase 11 (G4), CR-F007-01 and CR-F007-02.\n\nDecided:\n- T100 (C5, T-SET-03): closed. It passed in every run of this round, alone and in the full suite, and no cause was found in F-007's code. A repeat failure is raised as a new defect against the test, not against F-007. The unticked box is accepted.\n- OQ-F007-LOWER: option (b). The caller that lowers a parent record's sensitivity supplies the person's justification in the move request, and F-007 passes it to CON-12. Until that is built, a move to a lower level ends moved_label_not_applied (or held at apply_label across scopes): the document keeps the higher label, which fails safe, and the result is reported, never silent. Carried to replanning as a follow-up for F-006's cascade and F-007's port (additive), to be built before the first sandbox run.\n- Carried, not blockers: Spectral lint of the three contract files and the security scan, to G7 with the product CI; RD-03/RD-04 file and function sizes, with reasons in the \"How to read this change\" note; bundled WIP commits (the coordinator commits)."
