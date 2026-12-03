@@ -1,0 +1,14 @@
+gate: G5
+feature: 010-web-app-shell
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/010-web-app-shell/tasks.md
+    sha256: "3135ac7b9997cfd1d19bbea86ba6d00f6335283da03a840caf17d30a7fa374c7"
+  - path: governance/packs/010-web-app-shell/G5-pack.md
+    sha256: "07dcf9bb3e62ccbc57ce07b974a5b55d865bc55242bd63a129f59e05f75c5f18"
+notes: "Approved (product owner, also tech lead, security lead, architect and reading-level reviewer under WVR-001). Coordinator's run on commit 45fefe1 (Observed, 2026-12-03): type-check, lint and build exit 0; 3,348 unit and integration tests pass (404 files); 197 end-to-end pass; test:e2e:mode-sandbox, mode-missing and mode-unrecognised 13 pass each; second-brand 5 pass; residency, Graph scopes and traceability pass. The driver's failed verification (identity-answer-key, 7 tests) is an older run; it passes now after T109.\n\nRe-approved as they stand: tasks.md with the T064 and T107 scope change. I accept the narrowing of SC-003's end-to-end evidence in sandbox, missing and unrecognised modes: sign-in fails closed there (constitution 1.2.0 P7), so the marker on signed-in pages in those modes rests on the component tests. F-004's identity-answer-key.schema.json 1.1.0 (T109, G02) is re-approved. R1 (one GET /api/me after a 401/403, because F-004 clears the token cache) is accepted as is; the outcome a person sees is correct.\n\nThe review's blocking item is carried, not waived. Each is a person's action with a named gate:\n- H7 Year 8 reading-level review of every shell message: before G7 (release).\n- H3 dependency-cruiser rule against importing data/synthetic/answer-key: before G7; the scan test covers T-17 until then.\n- H4 glossary terms \"hub user\", \"navigation item\", \"environment mode\": before G7.\n- H5 install pipeline/proposed/ci-f010-additions.yml: before G7.\nRD-27: the branch is about 14,000 lines in WIP commits; size exception accepted for this feature.\n\nCarried to replanning as follow-up tasks for a later feature (not blockers):\n1. Navigation and MorePanel mark the current item from the cleaned path, so /stakeholders/ gets aria-current (FR-021, NFR-UX-04), with a component test.\n2. second-brand.json overrides font.size.body (14-16 px) and a unit test applies a valid override; record that spacing is fixed by FS 9.2 (FR-017, NFR-UX-07).\n3. Move the G6 evidence files (contrast and performance reports) out of test-results/ into the feature folder; a person stops tracking test-results/.\n4. Fix the stale GEN-005 line in the \"How to read this change\" note and the plan's Rollback pack version."
