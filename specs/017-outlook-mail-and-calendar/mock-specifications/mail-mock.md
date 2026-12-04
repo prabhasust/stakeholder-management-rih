@@ -44,3 +44,11 @@ F-002's status view: counts of requests by operation and outcome, fault mode, ru
 ## Request log
 
 F-002 `MockRequestLog`: request id (from `client-request-id`), field names and classes received, outcome, origin (`hub`, `scenario-engine`, `control`).
+
+## Sources used
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/017-outlook-mail-and-calendar/spec.md` | G2-approved | `fe2a8e593cfb` |
+| `governance/baseline/integration-simulation-spec.md` (SIM-MCK, SIM-M365, §5.16) | v1.5 | `8c40d051c99b` |
+| `mocks/shared/engine-intake-registry.ts` | F-043 | `a0858e5cc64c` |

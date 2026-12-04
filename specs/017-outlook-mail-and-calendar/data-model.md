@@ -155,7 +155,7 @@ Rule ids `OM-01` to `OM-08` are new (no merged mock defines rules for Outlook; *
 | `subject`, `body` | `subject`, `body` |
 | `start`, `end` (`dateTime`, `timeZone`) | `start`, `end` |
 | `organizer.emailAddress` | `organiser` |
-| `attendees[].emailAddress`, `attendees[].status.response` | `attendees[].{name,workEmail,response}` (`notResponded` → `not_responded`) |
+| `attendees[].emailAddress`, `attendees[].status.response` | `attendees[].{name,workEmail,response}` (`none` → `none`, `organizer` → `organiser`, `tentativelyAccepted` → `tentative`, `accepted` → `accepted`, `declined` → `declined`, `notResponded` → `not_responded`) |
 | `location.displayName` | `location` |
 | `isOnlineMeeting`, `seriesMasterId`, `isCancelled` | `isOnlineMeeting`, `seriesRef`, `isCancelled` |
 | `sensitivity` | `privacyMarking` (internal only; never returned) |

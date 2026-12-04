@@ -109,3 +109,13 @@ Down: `unavailable`; nothing queued or kept; missed changes are recovered by `re
 ## 12. Certification checklist
 
 - [ ] (all items in D11 section 12; ticked by a person before live, at a client only)
+
+## Sources used
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/017-outlook-mail-and-calendar/spec.md` | G2-approved | `fe2a8e593cfb` |
+| `governance/semantics/integration-catalogue.yaml` (SYS-021) | 2.7.0 | `1b2e5801a998` |
+| `governance/standards/graph-permission-register.yaml` | 2.7.0 | `d3ee08d550c9` |
+| `governance/standards/connector-framework-standard.md` | 2.7.0 | `9ec22835bc2e` |
+| `governance/standards/m365-power-platform-guardrails.md` | 2.7.0 | `8e4df2fc3e55` |

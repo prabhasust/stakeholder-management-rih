@@ -50,3 +50,11 @@ Create, change, accept, decline or delete of an event by the hub (no write route
 ## Status view
 
 Counts by operation and outcome, active subscriptions by count only, fault mode. **No subject, body, attendee, location or time** (P-04).
+
+## Sources used
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/017-outlook-mail-and-calendar/spec.md` | G2-approved | `fe2a8e593cfb` |
+| `governance/baseline/integration-simulation-spec.md` (SIM-MCK, SIM-M365-03, §5.16) | v1.5 | `8c40d051c99b` |
+| `governance/standards/m365-power-platform-guardrails.md` (MS-10, MS-11) | 2.7.0 | `8e4df2fc3e55` |

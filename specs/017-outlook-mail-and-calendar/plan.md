@@ -64,11 +64,11 @@ The approval note's carried items stay open with their owners: OI-09 (IT-06 / Co
 | Play a scenario | `npm run scenario -- <file>` |
 | Residency check | `python3 governance/scripts/check_residency.py` |
 | Graph scope check | `python3 governance/scripts/check_graph_scopes.py` |
-| Secret scan | `gitleaks` per `.gitleaks.toml` (CI; human-owned configuration) |
+| Secret scan | gitleaks with `.gitleaks.toml` (human-owned configuration; run in CI, not a package script) |
 
 ## Constitution Check
 
-*Gate before Phase 0; re-checked after Phase 1.* Every principle of `.specify/memory/constitution.md` 1.4.0, mapped to its control in `governance/gates/gate-catalogue.yaml` (version line of the file; hash `06b04dc70974`) and to where the evidence is. "No catalogue control" is stated where the catalogue has none.
+*Gate before Phase 0; re-checked after Phase 1.* Every principle of `.specify/memory/constitution.md` 1.4.0, mapped to its control in `governance/gates/gate-catalogue.yaml` 2.7.0 (`06b04dc70974`) and to where the evidence is. "No catalogue control" is stated where the catalogue has none.
 
 | Principle | Control(s) | How the plan meets it | Evidence | Status |
 |---|---|---|---|---|
