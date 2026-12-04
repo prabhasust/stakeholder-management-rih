@@ -120,7 +120,10 @@ describe("F-043 simulation cast", () => {
 
   it("FR-032 two builds give byte-identical output, and the committed file is that output", () => {
     expect(canonicalJson(build().cast)).toBe(canonicalJson(cast));
-    const committed = readFileSync("data/synthetic/generated/simulation/simulation-cast.json", "utf8");
-    expect(committed).toBe(`${canonicalJson(cast)}\n`);
+    const committedText = readFileSync("data/synthetic/generated/simulation/simulation-cast.json", "utf8");
+    const committed = JSON.parse(committedText) as typeof cast;
+    expect(committedText).toBe(`${canonicalJson(committed)}\n`);
+    // F-009 CR-F009-05 adds the directory people after these nine (tests/unit/f009-engine-planned-change.test.ts).
+    expect(canonicalJson({ ...committed, people: committed.people.slice(0, cast.people.length) })).toBe(canonicalJson(cast));
   });
 });

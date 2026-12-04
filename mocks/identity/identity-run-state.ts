@@ -41,6 +41,29 @@ export interface RequestLogEntry {
   errorCode?: number;
 }
 
+/** One directory step (contract `DirectoryChange`): a group exactly when a membership changes. */
+export interface DirectoryChange {
+  directoryObjectId: string;
+  change: "enable_account" | "disable_account" | "add_membership" | "remove_membership";
+  groupId?: string;
+}
+
+/** The contract's `DirectoryChangeResult`: the account as it stands after the step. */
+export interface DirectoryChangeResult {
+  applied: boolean;
+  directoryObjectId: string;
+  change: DirectoryChange["change"];
+  accountEnabled: boolean;
+  groupIds: string[];
+  /** The run's simulated time. */
+  appliedAt: string;
+}
+
+export type DirectoryChangeOutcome =
+  | { kind: "unknown_user" }
+  | { kind: "unknown_group" }
+  | { kind: "ok"; value: DirectoryChangeResult };
+
 export interface AccountDates {
   joinedAt: string | null;
   leftAt: string | null;
@@ -124,6 +147,57 @@ export class IdentityRunState {
   public setAccountEnabled(userId: string, accountEnabled: boolean): void {
     const user = this.findUserById(userId);
     if (user) user.accountEnabled = accountEnabled;
+  }
+
+  /**
+   * Applies one joiner, mover or leaver step (F-009 FR-014, contract `applyDirectoryChange`). A change already in
+   * effect changes nothing and says `applied: false`, so a duplicate counts once. A reset undoes every change, because
+   * the users and memberships are copies rebuilt from the seed.
+   */
+  public applyDirectoryChange(change: DirectoryChange): DirectoryChangeOutcome {
+    const user = this.findUserById(change.directoryObjectId);
+    if (!user) return { kind: "unknown_user" };
+    if (change.groupId !== undefined && !this.groups.some((group) => group.id === change.groupId)) return { kind: "unknown_group" };
+
+    const applied = this.applyStep(user, change);
+    return {
+      kind: "ok",
+      value: {
+        applied,
+        directoryObjectId: user.id,
+        change: change.change,
+        accountEnabled: user.accountEnabled,
+        groupIds: this.groupIdsOf(user.id).sort(),
+        appliedAt: this.now().toISOString(),
+      },
+    };
+  }
+
+  /** Makes the change and returns whether anything changed. */
+  private applyStep(user: SeedUser, change: DirectoryChange): boolean {
+    const isMember = (groupId: string) =>
+      this.memberships.some((membership) => membership.memberObjectId === user.id && membership.groupObjectId === groupId);
+    switch (change.change) {
+      case "enable_account":
+      case "disable_account": {
+        const wanted = change.change === "enable_account";
+        if (user.accountEnabled === wanted) return false;
+        user.accountEnabled = wanted;
+        return true;
+      }
+      case "add_membership": {
+        const groupId = change.groupId as string;
+        if (isMember(groupId)) return false;
+        this.memberships.push({ groupObjectId: groupId, memberObjectId: user.id });
+        return true;
+      }
+      case "remove_membership": {
+        const groupId = change.groupId as string;
+        if (!isMember(groupId)) return false;
+        this.memberships = this.memberships.filter((membership) => !(membership.memberObjectId === user.id && membership.groupObjectId === groupId));
+        return true;
+      }
+    }
   }
 
   public removeUser(userId: string): void {

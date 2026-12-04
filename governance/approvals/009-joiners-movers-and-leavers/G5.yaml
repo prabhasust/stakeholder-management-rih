@@ -1,0 +1,14 @@
+gate: G5
+feature: 009-joiners-movers-and-leavers
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-04"
+conditions: []
+artifacts:
+  - path: specs/009-joiners-movers-and-leavers/tasks.md
+    sha256: "4ee7cb7383f547aac8aa30c1ca122fe15a10cf2a37bd77d555907a301ae905dd"
+  - path: governance/packs/009-joiners-movers-and-leavers/G5-pack.md
+    sha256: "b602aa8abad2320c3f9e5d9c715267a5504804783149f70facfb7ba14e30cf69"
+notes: "Approved with conditions (product owner; also the F-006 owner, security lead and architect under WVR-001). Independent review pass 2: 0 blocking. The three PR feedback 1 findings are fixed and tested: support administrators keep only support_admin while elevated (dual-role ELV-02 case on records and documents), the default local start uses simulated-local.json and gets 200 from /api/me on the generated seed, and CR-F009-06 declares the relay 400s with the exemption removed (T061). 61 of 61 tasks; 552 of 552 test files passed in verification.\nRe-approved at this gate: data-model.md, contracts/directory-access-port.md, contracts/identity-mock-directory-changes.openapi.yaml (CR-F009-05), contracts/bff-job-control-relay.openapi.yaml (CR-F009-06) and tasks.md.\nAccepted: a refused export answers not_found, not 403, by F-006 AM-04, which ranks above my decision text.\nCarried to G7 for a person: npm run test:e2e with port 5173 free; regenerate the G5 and G6 packs for 61 of 61 and CR-F009-06; secret scan (gitleaks), Spectral contract lint and dependency-cruiser rules; review worth-fixing items 1 to 6 from pass 1 (scenario expectations, supportAccess wiring at start, flattened overlap, tokenFor outside try, P10 mutation gaps, listFolders cast) and the support-access.ts comment. The coordinator restored test-results/ from HEAD before the snapshot.\nAt merge: F-013 also writes pack 2.5.0 / GEN-010; it merges the base after this feature and keeps the identical seed or takes the next generation with a new directory review record."

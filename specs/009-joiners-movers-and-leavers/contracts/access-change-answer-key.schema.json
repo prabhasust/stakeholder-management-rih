@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "access-change-answer-key.schema.json",
+  "title": "Access-change answer key (tests only), pack 2.5.0",
+  "description": "SYN-KEY-01, SYN-KEY-04, SYN-KEY-06; FR-021. Written before the changes are generated. Never loaded into the hub (a test checks that no product module imports it). data-model.md §8.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packId", "packVersion", "seedName", "entries"],
+  "properties": {
+    "packId": {"type": "string", "minLength": 1, "maxLength": 64},
+    "packVersion": {"const": "2.5.0"},
+    "seedName": {"const": "access-change-answer-key"},
+    "entries": {"type": "array", "minItems": 18, "maxItems": 200, "description": "One per change record (at least 14) and one per elevation scenario (at least 4)", "items": {"$ref": "#/$defs/entry"}}
+  },
+  "$defs": {
+    "uuid": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"},
+    "access": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "roles", "scopes", "clearance"],
+      "properties": {
+        "outcome": {"enum": ["signed_in", "not_signed_in", "not_allowed"]},
+        "roles": {"type": "array", "uniqueItems": true, "maxItems": 9, "items": {"type": "string", "pattern": "^[a-z_]{1,40}$"}},
+        "scopes": {"type": "array", "uniqueItems": true, "maxItems": 20, "items": {"type": "string", "maxLength": 64}},
+        "clearance": {"type": "array", "uniqueItems": true, "maxItems": 3, "items": {"enum": ["general", "sensitive", "restricted"]}}
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "directoryObjectId", "change", "seededBackends", "tests"],
+      "properties": {
+        "itemId": {"type": "string", "pattern": "^(CHG-SIM-\\d{3}|ELV-SIM-\\d{3})$"},
+        "directoryObjectId": {"$ref": "#/$defs/uuid"},
+        "change": {"enum": ["history_leave", "history_join", "joiner", "mover", "leaver_removed", "leaver_disabled", "acting_role_start", "acting_role_end", "scope_removal", "clearance_gain", "clearance_loss", "joiner_reenabled", "elevation_approved", "elevation_overlap", "elevation_removal_fails", "elevation_never_approved"]},
+        "expectedBefore": {"$ref": "#/$defs/access"},
+        "expectedAfterHour": {"$ref": "#/$defs/access"},
+        "expectedDuring": {"$ref": "#/$defs/access"},
+        "expectedFromApprovedEnd": {"$ref": "#/$defs/access"},
+        "supportGroupMemberAfterEnd": {"type": "boolean"},
+        "seededBackends": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["SYS-001", "SYS-004", "SYS-006", "SYS-012"]}},
+        "tests": {
+          "type": "array", "minItems": 1, "maxItems": 30,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["testId", "expectedResult"],
+            "properties": {
+              "testId": {"type": "string", "pattern": "^TS-F009-[A-Z]+-\\d{2}$"},
+              "expectedResult": {"enum": ["pass_allowed", "pass_refused", "pass_no_data", "pass_alert_raised", "pass_member", "pass_not_member"]}
+            }
+          }
+        }
+      },
+      "allOf": [
+        {"if": {"properties": {"change": {"enum": ["elevation_approved", "elevation_overlap", "elevation_removal_fails", "elevation_never_approved"]}}},
+         "then": {"required": ["expectedBefore", "expectedDuring", "expectedFromApprovedEnd", "supportGroupMemberAfterEnd"], "properties": {"itemId": {"pattern": "^ELV-SIM-\\d{3}$"}}},
+         "else": {"required": ["expectedBefore", "expectedAfterHour"], "properties": {"itemId": {"pattern": "^CHG-SIM-\\d{3}$"}}}}
+      ]
+    }
+  }
+}

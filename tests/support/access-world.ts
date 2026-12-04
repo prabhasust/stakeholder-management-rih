@@ -16,6 +16,7 @@ import { createAccessSettingsReader } from "../../services/bff/src/access/access
 import type { AccessEventFacts } from "../../services/bff/src/access/security-events";
 import { createAccessDiagnostics } from "../../services/bff/src/logging/access-diagnostics";
 import { createRecordsGateway } from "../../services/bff/src/records/records-gateway";
+import type { SupportAccessDependency } from "../../services/bff/src/directory-access/support-access";
 
 const SETTING_ROWS = accessSettingRows(readSeededAccessSettings(JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as MockSeed));
 
@@ -52,6 +53,11 @@ class InMemoryRecordStore {
   searchMatchesOnLaterPages = 0;
   /** When set, the search page says more pages follow, with this cursor (pr feedback 2, decision 14). */
   searchNextCursor: string | undefined = undefined;
+  /**
+   * F-009 (T040): when set, the change feed returns every record of the table as changed, so a test can show the
+   * second check drops what the user may not see. Off by default: the earlier suites keep their empty feed.
+   */
+  changeFeedReturnsAll = false;
 
   put(table: TableName, fields: RecordFields): string {
     const id = randomUUID();
@@ -123,7 +129,12 @@ class InMemoryRecordStore {
         const nextCursor = this.searchNextCursor === undefined ? {} : { nextCursor: this.searchNextCursor };
         return ok({ operation: "searchRecords", value: { hits, count: hits.length + this.searchMatchesOnLaterPages, ...nextCursor } });
       },
-      listChangesSince: async () => ok({ operation: "listChangesSince", value: { changed: [], nextChangeToken: FIRST_CHANGE_POINT } }),
+      listChangesSince: async (_context, table) => {
+        const changed = this.changeFeedReturnsAll
+          ? [...this.records.entries()].filter(([, record]) => record.table === table).map(([id, record]) => this.stored(id, record.fields))
+          : [];
+        return ok({ operation: "listChangesSince", value: { changed, nextChangeToken: FIRST_CHANGE_POINT } });
+      },
       readChangeHistory: async () => ok({ operation: "readChangeHistory", value: [] }),
     };
   }
@@ -175,8 +186,12 @@ export class AccessWorld {
     diagnostic: (name) => this.logDiagnostics.push(name),
   });
 
+  /** F-009 (T052): the support access step the records path takes; absent, F-006's decision is unchanged. */
+  supportAccess: SupportAccessDependency | undefined = undefined;
+
   recordsFor(caller: AccessCaller): AccessControlledRecords {
     return createAccessControlledRecords({
+      supportAccess: this.supportAccess,
       gateway: createRecordsGateway(this.store.port()),
       settingsReader: createAccessSettingsReader(),
       accessLog: this.accessLog,

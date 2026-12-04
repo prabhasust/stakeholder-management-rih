@@ -50,6 +50,8 @@ export interface ScenarioStep {
   fault?: string;
   job?: string;
   service?: string;
+  /** F-009 CR-F009-05: the change id an `identity.change` step with action `planned` plays. */
+  change?: string;
 }
 
 /** One kind key (for example `target_received`) plus optional `within_minutes` and `after_step`. */

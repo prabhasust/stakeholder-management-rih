@@ -7,7 +7,10 @@ import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { startLocalMockSuite, startLocalPlaceholders, startLocalSuite, stopLocalMockSuite, type RunningSuite } from "../../scripts/start-local";
+import { readIdentitySeed } from "../../mocks/identity/identity-seed";
+import {
+  DEFAULT_LOCAL_PROFILE, GENERATED_SEED, startLocalMockSuite, startLocalPlaceholders, startLocalSuite, stopLocalMockSuite, type RunningSuite,
+} from "../../scripts/start-local";
 import { bearer, simulatedProfileJson } from "../helpers/backend-harness";
 import { sendRequest } from "../helpers/identity-mock-harness";
 import { writeMiniIdentitySeed } from "../helpers/mini-identity-seed";
@@ -76,7 +79,8 @@ describe("F-004 local start", () => {
     const startedAt = Date.now();
     suite = await startLocalSuite({
       profilePath: writeProfileForPort(identityPort),
-      identitySeedPath: writeMiniIdentitySeed(),
+      // F-009: the started backend's pick-up reads every group of the profile, so the seed holds them all.
+      identitySeedPath: writeMiniIdentitySeed({ withPickupGroups: true }),
       // Every listening part on a free port, the records and documents mocks included: their fixed defaults (3443,
       // 3444) clash with other worktrees running mocks at the same time (convergence feedback 1, item 5).
       ports: { control: await freePort(), backend: await freePort(), flows: await freePort(), records: await freePort(), documents: await freePort() },
@@ -186,6 +190,66 @@ describe("F-004 local start", () => {
       try { walk(folder); } catch { /* the folder does not exist yet */ }
     }
     for (const path of sources) expect(readFileSync(path, "utf8"), path).not.toMatch(/SRIH_TEST_HARNESS\s*=/);
+  });
+});
+
+// F-009 PR feedback 1, decision 2: `npm run start:local` with no placed profile must let a seeded hub user in. The
+// default profile's hub and pick-up groups are the generated seed's, so the directory pick-up reads every group and the
+// backend answers 200, not 503 identity_unavailable. Only the identity addresses move to a free port, so this test
+// cannot clash with a hub already running on this computer; the group ids under test are the default's own.
+describe("F-009 default local start on the generated seed", () => {
+  const realWrite = process.stderr.write;
+  let suite: RunningSuite | undefined;
+
+  afterEach(async () => {
+    process.stderr.write = realWrite;
+    await suite?.stop();
+    suite = undefined;
+  });
+
+  it("with no placed profile the default holds only groups the generated seed holds", () => {
+    const seededGroups = new Set(readIdentitySeed(GENERATED_SEED).groups.map((group) => group.id));
+    const profile = JSON.parse(readFileSync(DEFAULT_LOCAL_PROFILE, "utf8"));
+    const missing = [...profile.identity.hubGroupIds, ...profile.directoryPickup.groupIds].filter((id: string) => !seededGroups.has(id));
+    expect(missing).toEqual([]);
+  });
+
+  it("GET /api/me gives 200 to a seeded hub user", async () => {
+    process.stderr.write = (() => true) as typeof process.stderr.write;
+    const profile = JSON.parse(readFileSync(DEFAULT_LOCAL_PROFILE, "utf8"));
+    const base = `https://127.0.0.1:${await freePort()}/runs/default`;
+    profile.identity.trustedIssuer = `${base}/evo-sim/v2.0`;
+    profile.identity.metadataUrl = `${base}/evo-sim/v2.0/.well-known/openid-configuration`;
+    profile.directoryConnector.tokenUrl = `${base}/evo-sim/oauth2/v2.0/token`;
+    profile.directoryConnector.graphBaseUrl = `${base}/graph/v1.0`;
+    const profilePath = join(mkdtempSync(join(tmpdir(), "srih-default-profile-")), "profile.json");
+    writeFileSync(profilePath, JSON.stringify(profile));
+
+    // No identitySeedPath: the start reads the generated, reviewed seed, as `npm run start:local` does.
+    suite = await startLocalSuite({
+      profilePath,
+      ports: { control: await freePort(), backend: await freePort(), flows: await freePort(), records: await freePort(), documents: await freePort() },
+    });
+
+    const seed = readIdentitySeed(GENERATED_SEED);
+    const roleGroups = new Set(
+      (profile.identity.hubGroupRoles as Array<{ groupId: string; roles: string[] }>).filter((entry) => entry.roles.length > 0).map((entry) => entry.groupId),
+    );
+    const homeTenant = seed.tenants.find((tenant) => tenant.tenantId === profile.identity.tenantId)?.tenantKey;
+    const hubUser = seed.users
+      .filter((user) => user.accountEnabled && user.tenantKey === homeTenant && user.leftOffsetDays === null && (user.joinedOffsetDays ?? 0) <= 0)
+      .find((user) => seed.memberships.some((membership) => membership.memberObjectId === user.id && roleGroups.has(membership.groupObjectId)));
+    expect(hubUser).toBeDefined();
+
+    const certificate = readFileSync(".local/tls/cert.pem");
+    const issued = await sendRequest(certificate, `${suite.identityUrl}/runs/default/test-tokens`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${suite.controlCredential}`, "content-type": "application/json" },
+      body: JSON.stringify({ userPrincipalName: hubUser!.userPrincipalName }),
+    });
+    expect(issued.status).toBe(201);
+    const reply = await sendRequest(certificate, `${suite.backendUrl}/api/me`, { headers: bearer(issued.json()["accessToken"]) });
+    expect(reply.status).toBe(200);
   });
 });
 

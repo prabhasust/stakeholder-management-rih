@@ -1,6 +1,7 @@
 // Seed version and date re-basing (T-SEED-03, T-SEED-04, T-SEED-10; SC-011).
 // FR-037, FR-033, SYN-SEED-03, SYN-SEED-04, SIM-MCK-14.
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -20,7 +21,8 @@ describe("T-SEED-03 the records mock refuses a seed of another pack version", ()
 });
 
 describe("T-SEED-04 all 24 seeds name the new version and every mock starts from its seed", () => {
-  const seedNames = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json"));
+  // Mock seeds only: F-009's sys-001-changes.json is not a seed a run starts from.
+  const seedNames = mockSeedFileNames("data/synthetic/seeds");
   const packVersion = (JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { packVersion: string }).packVersion;
 
   it("holds 24 seed files", () => {

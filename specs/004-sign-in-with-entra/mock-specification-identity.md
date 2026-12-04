@@ -13,6 +13,11 @@ Approved copy for G3. The mock is test code under `mocks/identity/`; it never sh
 | Version of this mock | 1.0.0 |
 | Real interface it copies | Microsoft identity platform v2.0 endpoints (OpenID Connect, authorization code with PKCE, client credentials) and Microsoft Graph v1.0 `users`, `groups`, `groups/{id}/members`. Copy date recorded at implementation in `getIdentityMockStatus.copiesInterface.copiedOn` |
 
+> **Added by F-009** (source: `specs/009-joiners-movers-and-leavers/mock-specification-identity-f009.md`, D15).
+> Version of this mock: **1.1.0** (`MOCK_VERSION` in `mocks/identity/status-route.ts`). `copiedOn` is updated when a
+> person checks the Graph `members` and `users/{id}` `$select` behaviour against Microsoft's documentation, before
+> sandbox (DEC-F009-08).
+
 ## 2. Operations offered
 
 | Operation | Real address and method it copies | Notes |
@@ -33,6 +38,16 @@ address typed into the sign-in page. In sandbox and live mode the record is Entr
 Contract file: `specs/004-sign-in-with-entra/contracts/identity-mock.openapi.yaml` (read by CON-01's contract
 tests and the mock's own tests).
 
+> **Added by F-009** (source: `specs/009-joiners-movers-and-leavers/mock-specification-identity-f009.md`, §2;
+> contract `specs/009-joiners-movers-and-leavers/contracts/identity-mock-directory-changes.openapi.yaml`).
+> - `listGroupMemberAccounts`: `GET /v1.0/groups/{id}/members?$select=id,accountEnabled` (Graph copy).
+> - `getUserAccount`: `GET /v1.0/users/{id}?$select=id,accountEnabled` (Graph copy).
+> - `applyDirectoryChange`: a control operation that applies one change (`enable_account`, `disable_account`, `add_membership`,
+>   `remove_membership`) to the run state
+>   (`mocks/identity/directory-change-route.ts`).
+> - The scenario engine intake for `identity.change`, which plays planned change records
+>   (`mocks/identity/identity-engine-intake.ts`).
+
 ## 3. State and seed
 
 | What it holds | Seeded from | Reset returns it to |
@@ -44,6 +59,13 @@ tests and the mock's own tests).
 
 The mock refuses a seed whose `packVersion` differs from the current pack (FR-028), or that fails
 `identity-seed.schema.json`, and does not report ready.
+
+> **Added by F-009** (source: `specs/009-joiners-movers-and-leavers/mock-specification-identity-f009.md`, §3 and §4).
+> - Seed: adds `data/synthetic/seeds/sys-001-changes.json` (pack 2.5.0, planned change records) and one support group
+>   with no members at T. Account kinds and counts are unchanged (43, 25, 1, 1).
+> - Behaviour: a change is applied to the run state and logged (`applyDirectoryChange`); the next token issued reflects
+>   it. A disabled account is refused sign-in (existing 50057). Reset restores the seed. In simulated mode only, the
+>   PAM mock's `onSupportGroupChange` hook applies support-group changes (`scripts/pam-identity-bridge.ts`).
 
 ## 4. Access copy (early warning, not evidence — NFR-INT-11)
 
@@ -69,11 +91,17 @@ The mock refuses a seed whose `packVersion` differs from the current pack (FR-02
 The fault fixtures in `data/synthetic/faults/sys-001/faults.yaml` (one duplicate, one malformed item) are the
 items used by `duplicate` and `bad_data`; they are outside the seed's volume counts (FR-029).
 
+> **Added by F-009** (source: `specs/009-joiners-movers-and-leavers/mock-specification-identity-f009.md`, §5).
+> The five SIM-MCK-05 modes apply to the two new Graph reads (`listGroupMemberAccounts`, `getUserAccount`), proved by
+> `tests/integration/con-01-member-accounts-faults.test.ts` (T016). The delta also names the change route; as built,
+> `applyDirectoryChange` is test control like the status page, so a fault set for CON-01's reads does not block it
+> (`mocks/identity/identity-mock-server.ts`). Recorded in F-009 `implementation-notes.md` (T056).
+
 ## 6. What this mock leaves out
 
 | Left out | Why it matters | Confirmed in sandbox by |
 |---|---|---|
-| Joiner, mover or leaver change on request (SIM 5.16) | Access change timing | F-009 |
+| ~~Joiner, mover or leaver change on request (SIM 5.16)~~ — **removed by F-009** (source: `specs/009-joiners-movers-and-leavers/mock-specification-identity-f009.md`, §6): the mock now applies changes | Access change timing | F-009 |
 | Multi-factor authentication, Conditional Access, device rules | NFR-SEC-A02, NFR-SEC-A09 | IT-01, a person, F-036 |
 | Refresh tokens and silent renewal | Session continuity | A person in sandbox |
 | Group-claim overage | Large group counts | A person in sandbox (DG-15) |
@@ -81,6 +109,14 @@ items used by `duplicate` and `bad_data`; they are outside the seed's volume cou
 | Delta queries, `$filter`, `$search`, `$expand` | CON-01 does not use them | n/a |
 | Consent prompts and admin consent | Permission approval | Security lead, sandbox |
 | Guest (B2B) accounts in the seed | A Gov-Sim user invited into Evo-Sim would carry the trusted tenant's issuer | The backend refuses a guest as `not_allowed` (FR-037, decided CHK013). The seed holds no guest; a guest token is issued with `issueTestToken` `guestAccount`; the optional claim `acct` on the real app registration is confirmed by a person in sandbox (DG-15) |
+
+> **Added by F-009** (source: `specs/009-joiners-movers-and-leavers/mock-specification-identity-f009.md`, §6 Cannot
+> prove and the PAM mock D15 row).
+> - Cannot prove: how fast a real directory change reaches the platform; how platform teams tied to directory groups
+>   follow a change (FR-016). Both are for a person in sandbox.
+> - PAM mock (F-008, `mocks/sys-012-privileged-access/`): an optional `onSupportGroupChange` hook and a `pam.request`
+>   engine intake. The PAM mock's left-out item "the change to the directory group" is now applied to this mock in
+>   simulated mode (F-009, `scripts/pam-identity-bridge.ts`).
 
 ## 7. Safety checks
 

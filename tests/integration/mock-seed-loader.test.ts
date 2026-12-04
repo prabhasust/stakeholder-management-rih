@@ -1,5 +1,6 @@
 // F-003 integration with the existing F-002 seed loader for FR-008.
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 import { describe, expect, it } from "vitest";
 import { loadMockSeed } from "../../mocks/shared/seed-loader";
 import { MockRunManager } from "../../mocks/shared/run-manager";
@@ -25,9 +26,8 @@ describe("FR-008 F-002 seed-loader integration", () => {
   it("starts a mock run from every re-derived seed, at the pack version", () => {
     const { packVersion } = JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")) as { packVersion: string };
     const manager = new MockRunManager();
-    const seedNames = readdirSync("data/synthetic/seeds")
-      .filter((name) => name.endsWith(".json"))
-      .map((name) => name.replace(".json", ""));
+    // Mock seeds only: F-009's sys-001-changes.json is the identity mock's input, not a run's seed.
+    const seedNames = mockSeedFileNames("data/synthetic/seeds").map((name) => name.replace(".json", ""));
     expect(seedNames).toHaveLength(24);
     for (const seedName of seedNames) {
       // F-004: the identity seed starts only when a person has recorded an approved review (FR-033, H5). Until then it is

@@ -381,6 +381,10 @@ components:
             service:
               type: string
               pattern: '^[a-z0-9-]{1,64}$'
+            change:
+              description: F-009 CR-F009-05 (additive). The change id an identity.change planned step plays.
+              type: string
+              pattern: '^CHG-SIM-[0-9]{3}$'
     EngineEventItem:
       type: object
       required: [itemId, dataClass, scope, sensitivity, simulatedMarking, content]

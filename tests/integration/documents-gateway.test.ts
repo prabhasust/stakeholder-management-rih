@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDocumentsGateway, type DocumentsGateway } from "../../services/bff/src/documents/documents-gateway";
 import { createRecordsGateway } from "../../services/bff/src/records/records-gateway";
 import { startConnectorHarness, type ConnectorHarness } from "../helpers/document-store-harness";
-import { recordStoreStandIn, type ParentRead } from "../helpers/record-store-stand-in";
+import { groupsClearedForEveryFolder, recordStoreStandIn, type ParentRead } from "../helpers/record-store-stand-in";
 
 describe("T-PARENT-01 the documents gateway reads the parent through CON-08", () => {
   let harness: ConnectorHarness;
@@ -20,7 +20,7 @@ describe("T-PARENT-01 the documents gateway reads the parent through CON-08", ()
   }
   function userOf(personaId: string) {
     const context = harness.as(personaId);
-    return { reference: personaId, token: context.userToken, groups: context.userGroups };
+    return { reference: personaId, token: context.userToken, groups: context.userGroups, confirmedGroups: groupsClearedForEveryFolder() };
   }
   const input = {
     parent: { table: "interaction", recordId: "INT-013" },

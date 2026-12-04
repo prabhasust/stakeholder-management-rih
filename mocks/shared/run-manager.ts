@@ -53,9 +53,12 @@ export function isSeedlessBackend(value: string): value is SeedlessBackend {
 /** Builds a backend mock's per-run state from the seed. */
 export type BackendStateFactory = (seed: MockSeed, simulationNow: Date) => unknown;
 
-/** The system a mock run stands for: `sys-002` is SYS-002, the test-only target is its own system. */
+/**
+ * The system a mock run stands for: `sys-002` is SYS-002, the test-only target is its own system. A seedless run
+ * (`seedless-sys-012`) stands for the same system as a seeded one would, so the engine's events reach its intake.
+ */
 export function systemIdForSeed(seedName: string): string {
-  const match = /^sys-(\d{3})$/.exec(seedName);
+  const match = /^(?:seedless-)?sys-(\d{3})$/.exec(seedName);
   if (match) return `SYS-${match[1]}`;
   return seedName === "sim-test-only-target" ? "test-only-target" : seedName;
 }

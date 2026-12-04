@@ -18,10 +18,19 @@ interface LogEntry {
 
 const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
 
+/** Which list of the log names the seed: the directory's generations, or F-009's change-record generations. */
+export type GenerationLogSection = "entries" | "changeRecordGenerations";
+
 /** Throws SeedReviewRefused unless the seed file has an approved review record that matches it exactly. */
-export function assertSeedReviewed(seedPath: string, generationId: string, logPath: string = DEFAULT_GENERATION_LOG): void {
+export function assertSeedReviewed(
+  seedPath: string,
+  generationId: string,
+  logPath: string = DEFAULT_GENERATION_LOG,
+  section: GenerationLogSection = "entries",
+): void {
   const entry = existsSync(logPath)
-    ? (JSON.parse(readFileSync(logPath, "utf8")) as { entries: LogEntry[] }).entries.find((candidate) => candidate.generationId === generationId)
+    ? ((JSON.parse(readFileSync(logPath, "utf8")) as Partial<Record<GenerationLogSection, LogEntry[]>>)[section] ?? [])
+      .find((candidate) => candidate.generationId === generationId)
     : undefined;
   if (!entry) {
     throw new SeedReviewRefused(`The seed ${generationId} is not in the generation log, so it has no review. Run npm run generate and have the seed reviewed.`);

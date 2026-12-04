@@ -132,10 +132,28 @@ export function buildMiniIdentitySeed() {
   };
 }
 
-/** Writes the seed to a new temporary folder and returns the path of the file. */
-export function writeMiniIdentitySeed(): string {
+/**
+ * F-009: a started backend's pick-up reads every group in the simulated profile's `directoryPickup.groupIds`, and a
+ * group the directory does not hold fails the read (all or nothing). These are the groups of that list a seed lacks,
+ * as group records with no member, numbered from DIR-GROUP-101.
+ */
+export function pickupGroupRecords(heldGroupIds: Iterable<string>) {
+  const held = new Set(heldGroupIds);
+  const profile = JSON.parse(readFileSync("tests/fixtures/environment-profiles/simulated.json", "utf8")) as { directoryPickup: { groupIds: string[] } };
+  return profile.directoryPickup.groupIds
+    .filter((groupId) => !held.has(groupId))
+    .map((groupId, index) => groupRecord(101 + index, groupId, `SIM Pick-up Group ${String(index + 1).padStart(3, "0")}`));
+}
+
+/**
+ * Writes the seed to a new temporary folder and returns the path of the file. `withPickupGroups` adds the groups a
+ * started backend's pick-up reads (F-009), for a test that starts the whole local suite.
+ */
+export function writeMiniIdentitySeed(options: { withPickupGroups?: boolean } = {}): string {
   const folder = mkdtempSync(join(tmpdir(), "srih-mini-identity-seed-"));
   const seedPath = join(folder, "sys-001.json");
-  writeFileSync(seedPath, JSON.stringify(buildMiniIdentitySeed(), null, 2));
+  const seed = buildMiniIdentitySeed();
+  if (options.withPickupGroups) seed.records.push(...pickupGroupRecords([HUB_GROUP_ID, OTHER_HUB_GROUP_ID, NON_HUB_GROUP_ID]));
+  writeFileSync(seedPath, JSON.stringify(seed, null, 2));
   return seedPath;
 }

@@ -13,6 +13,11 @@ export const SHELL_MESSAGES = {
     text: "The hub is not available right now. Nothing you saved has been lost. Try again in a few minutes.",
     actions: ["Try again"],
   },
+  // F-009 (CR-F009-01): the backend answered 503 because it cannot confirm the person's access (FR-010).
+  accessUnconfirmed: {
+    text: "We can't confirm your access right now. Try again in a few minutes.",
+    actions: ["Try again"],
+  },
   notFound: {
     text: "We can't find that page. Check the address or go to Home.",
     actions: ["Go to Home"],

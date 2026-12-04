@@ -10,7 +10,8 @@ export {
 export { accessOf, rolesOfGroups, type UserAccess } from "./user-access";
 export { canSee, linkScopeOf } from "./visibility";
 export { decideAction, refusal, type Decision, type RecordFacts } from "./decide-action";
-export { ROLE_RIGHTS, type Grant, type GrantCondition } from "./role-rights";
+export { JOB_ACTION_TARGET } from "./job-action-target";
+export { grantHeld, ROLE_RIGHTS, type Grant, type GrantCondition } from "./role-rights";
 export { areasFor, BUSINESS_AREAS, type AllowedAreas } from "./areas";
 export { loggedReadOf, type LoggedRead, type ReturnedRow } from "./logged-read";
 export { previewSettingsImpact, type ImpactTotals, type RecordCountCell } from "./impact-preview";

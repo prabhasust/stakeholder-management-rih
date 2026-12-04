@@ -13,7 +13,7 @@ import { createRecordsGateway } from "../../services/bff/src/records/records-gat
 import { filesOf, letBreakerClose, reachablePlaces, storeForMove } from "../helpers/document-move-checks";
 import { startConnectorHarness, type ConnectorHarness } from "../helpers/document-store-harness";
 import { settle, useFakeTime, useRealTime } from "../helpers/fake-time";
-import { recordStoreStandIn, type ParentRead } from "../helpers/record-store-stand-in";
+import { groupsClearedForEveryFolder, recordStoreStandIn, type ParentRead } from "../helpers/record-store-stand-in";
 
 const FIFTEEN_MINUTES = 15 * 60_000;
 
@@ -38,7 +38,7 @@ describe("T056 the gateway and a held move", () => {
       raiseAlert: (alert) => { alerts.push(alert); },
     });
     const context = harness.as("SEED-USER-004");
-    const user = { reference: "SEED-USER-004", token: context.userToken, groups: context.userGroups };
+    const user = { reference: "SEED-USER-004", token: context.userToken, groups: context.userGroups, confirmedGroups: groupsClearedForEveryFolder() };
 
     useFakeTime();
     const { value: result, elapsedMilliseconds } = await settle(
@@ -87,7 +87,7 @@ describe("T056 the gateway and a held move", () => {
       raiseAlert: (alert) => { alerts.push(alert); },
     });
     const context = harness.as("SEED-USER-004");
-    const result = await gateway.forUser({ reference: "SEED-USER-004", token: context.userToken, groups: context.userGroups }, "gw-move-0002")
+    const result = await gateway.forUser({ reference: "SEED-USER-004", token: context.userToken, groups: context.userGroups, confirmedGroups: groupsClearedForEveryFolder() }, "gw-move-0002")
       .moveDocument({ hubDocumentId: stored.hubDocumentId, from: stored.ref, parent: { table: "interaction", recordId: "INT-013" } });
 
     expect(result.status === "success" && result.value.outcome).toBe("moved");
@@ -113,7 +113,7 @@ describe("the gateway keeps the held move's journal when its event or its alert 
       documents: heldMoveConnector,
       records: createRecordsGateway(recordStoreStandIn({ scope: "retail-facing", sensitivity: "sensitive" }, [])),
       sendSecurityEvent, raiseAlert, log: (entry) => log.push(entry),
-    }).forUser({ reference: "SEED-USER-004", token: PLACEHOLDER_USER_TOKEN, groups: [] }, "gw-move-0003");
+    }).forUser({ reference: "SEED-USER-004", token: PLACEHOLDER_USER_TOKEN, groups: [], confirmedGroups: groupsClearedForEveryFolder() }, "gw-move-0003");
   }
   const move = { hubDocumentId: HUB_ID, from, parent: { table: "interaction", recordId: "INT-013" } };
   // A made-up value the stand-in connector never checks; built from parts so the F-001 scan does not read it as a credential.

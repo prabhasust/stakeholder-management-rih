@@ -11,6 +11,7 @@ import {
   type UnverifiedToken,
   type VerifiedClaims,
 } from "../../services/bff/src/auth/token-verifier";
+import { agreeingMembership } from "../support/agreeing-membership";
 
 const HUB_GROUP = "0e5a1000-0000-5000-8000-0000000000c1";
 const profileFile = (name: string) => JSON.parse(readFileSync(`tests/fixtures/environment-profiles/${name}.json`, "utf8"));
@@ -50,7 +51,7 @@ function fakeVerifier(options: FakeOptions = {}) {
 }
 
 const decide = (authorization: string | undefined, verifier: TokenVerifier, profile = simulated()): Promise<AuthOutcome> =>
-  decideAuthOutcome(authorization, verifier, profile);
+  decideAuthOutcome(authorization, verifier, profile, agreeingMembership());
 const refusedWith = (outcome: AuthOutcome) => (outcome.kind === "refused" ? { reason: outcome.reason, status: outcome.status } : outcome);
 
 describe("decideAuthOutcome: each refusal reason", () => {

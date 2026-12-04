@@ -57,7 +57,7 @@ export interface SignInClient {
   startSignIn: (shouldNavigate: () => boolean) => Promise<void>;
   signOut: () => Promise<void>;
   clearCache: () => void;
-  getToken: () => Promise<string>;
+  getToken: (options?: { forceRefresh?: boolean }) => Promise<string>;
 }
 
 /** The scopes asked for at sign-in. */
@@ -137,10 +137,11 @@ export async function createSignInClient(settings: WebSettings): Promise<SignInC
     clearCache() {
       sessionStorage.clear();
     },
-    async getToken() {
+    async getToken(options: { forceRefresh?: boolean } = {}) {
       const account = app.getActiveAccount() ?? app.getAllAccounts()[0];
       if (!account) throw new SignInError("not_signed_in");
-      const result = await app.acquireTokenSilent({ ...request, account });
+      // F-009 (FR-004): forceRefresh skips the cached token, so the new one carries a group the directory just added.
+      const result = await app.acquireTokenSilent({ ...request, account, forceRefresh: options.forceRefresh === true });
       return result.accessToken;
     },
   };

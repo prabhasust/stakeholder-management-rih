@@ -14,7 +14,7 @@ import { createRecordsGateway } from "../../services/bff/src/records/records-gat
 import { moveRequestFor, storeForMove } from "../helpers/document-move-checks";
 import type { DocumentLabelsPort } from "../../connectors/document-store";
 import { LABEL_OF, startConnectorHarness, storeRequestFor, type ConnectorHarness } from "../helpers/document-store-harness";
-import { recordStoreStandIn } from "../helpers/record-store-stand-in";
+import { groupsClearedForEveryFolder, recordStoreStandIn } from "../helpers/record-store-stand-in";
 import { simulatedOptions, startRun } from "../support/conformance-harness";
 import { targetFacts } from "../support/conformance-targets";
 import { loadSimulationSettings } from "../support/simulation-settings";
@@ -46,7 +46,7 @@ describe("T071 a document read is found in the audit log through CON-12", () => 
       sendSecurityEvent: () => undefined, raiseAlert: () => undefined,
     });
     const context = harness.as("SEED-USER-001");
-    const user = { reference: "SEED-USER-001", token: context.userToken, groups: context.userGroups };
+    const user = { reference: "SEED-USER-001", token: context.userToken, groups: context.userGroups, confirmedGroups: groupsClearedForEveryFolder() };
 
     const readId = "audit-read-0071";
     const downloadId = "audit-download-0071";

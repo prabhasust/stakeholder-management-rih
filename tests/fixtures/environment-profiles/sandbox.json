@@ -47,6 +47,19 @@
     "processingLocation": "Australia",
     "approvedDataClasses": ["general", "general-personal"]
   },
+  "directoryPickup": {
+    "groupIds": [
+      "0e5a1000-0000-5000-8000-0000000000c1",
+      "0e5a1000-0000-5000-8000-0000000000c2"
+    ],
+    "everyMinutes": 15,
+    "anchor": "00:00:00Z",
+    "membershipMaxAgeMinutes": 60,
+    "alertAfterMinutes": 30,
+    "callTimeLimitSeconds": 20,
+    "retryLimit": 3
+  },
+  "jobControl": { "baseUrl": "https://jobs.sandbox-fixture.example" },
   "simulatedDataMarker": true,
   "shell": {
     "appName": { "value": "Stakeholder Hub (placeholder)", "status": "placeholder" },

@@ -431,7 +431,7 @@ export class ScenarioRun {
     const testOnly = this.targetProfile === "test-only-target";
     const jobs = testOnly ? this.environment.testOnlyTarget.jobs : this.environment.localJobs;
     // An unregistered job is only found out now, at play time (CHK029).
-    if (!jobs.trigger(prepared.step.job ?? "")) return { outcome: "target-not-present", reason: "job-not-registered" };
+    if (!jobs.trigger(prepared.step.job ?? "", new Date(prepared.simulatedMs))) return { outcome: "target-not-present", reason: "job-not-registered" };
     if (testOnly) this.environment.testOnlyTarget.record(event);
     return { outcome: "played" };
   }

@@ -7,6 +7,9 @@ import addFormats from "ajv-formats";
 import { selectConnectorMode } from "../../../../connectors/shared/mode";
 import type { ConnectorEnvironment, ConnectorMode } from "../../../../connectors/shared/types";
 import { NAVIGATION_ITEM_KEYS, type HubRoleId, type NavigationItemKey } from "../../../../packages/navigation-catalogue";
+import {
+  checkPickupSettings, PickupSettingsProblem, type DirectoryPickupSettings, type JobControlSettings,
+} from "../directory-access/pickup-settings";
 
 // Found from this file's own folder, so the backend starts from any working directory.
 // Version 1.1.0 (F-010, ADR-F010-02) is F-004's 1.0.0 plus the group-to-role mapping and the shell settings.
@@ -43,8 +46,8 @@ export interface ShellSettings {
 
 /** Shape of `contracts/environment-profile.schema.json`; field meanings are in data-model.md. */
 export interface EnvironmentProfile {
-  // 1.1.0 adds F-010's shell settings; 1.2.0 adds F-006's repair group on top of them.
-  schemaVersion: "1.1.0" | "1.2.0";
+  // 1.1.0 adds F-010's shell settings; 1.2.0 adds F-006's repair group on top of them; 1.3.0 adds F-009's pick-up.
+  schemaVersion: "1.1.0" | "1.2.0" | "1.3.0";
   profileId: string;
   mode: ConnectorMode;
   environment: ConnectorEnvironment;
@@ -82,6 +85,15 @@ export interface EnvironmentProfile {
   };
   simulatedDataMarker: boolean;
   shell: ShellSettings;
+  /** 1.3.0 (F-009): optional in the schema; startBackend refuses to start without it (fail closed). */
+  directoryPickup?: DirectoryPickupSettings;
+  /** 1.3.0 (F-009): absent, the job-control relay routes are not registered. */
+  jobControl?: JobControlSettings;
+}
+
+/** What the loader needs from outside the profile file (F-009: F-008's support group, from the security settings). */
+export interface ProfileLoadOptions {
+  supportGroupId?: string;
 }
 
 /** A refusal at start-up. The message names the setting and never holds a settings value. */
@@ -164,8 +176,18 @@ function checkNavigationRows(profile: EnvironmentProfile): void {
   }
 }
 
+/** F-009's pick-up rules (data-model §7), reported as a ProfileError like every other start-up refusal. */
+function checkDirectoryPickupRules(profile: EnvironmentProfile, options: ProfileLoadOptions): void {
+  try {
+    checkPickupSettings(profile, { supportGroupId: options.supportGroupId });
+  } catch (error) {
+    if (error instanceof PickupSettingsProblem) throw new ProfileError(error.message);
+    throw error;
+  }
+}
+
 /** Checks a profile object and returns it typed; throws a ProfileError with a plain message. */
-export function parseEnvironmentProfile(value: unknown): EnvironmentProfile {
+export function parseEnvironmentProfile(value: unknown, options: ProfileLoadOptions = {}): EnvironmentProfile {
   const raw = (value ?? {}) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   refuseLoopbackHosts(raw);
   // Simulated mode makes the backend accept mock tokens, so a client environment must never run it (FR-007).
@@ -185,12 +207,13 @@ export function parseEnvironmentProfile(value: unknown): EnvironmentProfile {
   if (repairAdministratorGroupId !== undefined && !hubGroupIds.includes(repairAdministratorGroupId)) {
     throw new ProfileError("The setting identity.repairAdministratorGroupId must be one of identity.hubGroupIds.");
   }
+  checkDirectoryPickupRules(profile, options);
   // Shared guard from F-002: `live` is refused in every simulation environment and has no approved source yet.
   selectConnectorMode(profile.environment, profile.mode);
   return profile;
 }
 
 /** Reads a profile file and checks it. */
-export function loadEnvironmentProfile(path: string): EnvironmentProfile {
-  return parseEnvironmentProfile(readJsonFile(path, "environment profile"));
+export function loadEnvironmentProfile(path: string, options: ProfileLoadOptions = {}): EnvironmentProfile {
+  return parseEnvironmentProfile(readJsonFile(path, "environment profile"), options);
 }

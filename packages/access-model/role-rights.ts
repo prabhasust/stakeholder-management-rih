@@ -1,6 +1,7 @@
 // The role rights of FS section 2.2, as data (data-model section 3; FR-004, FR-006, BRU-05, BRU-10, FS-DM-08).
 // One row per role, one list of grants per action. Code reads this table and never branches on a role name, so a
 // change to a right is a change to this table only. A blank cell of the data-model table is an empty list here.
+import type { UserAccess } from "./user-access";
 import type { Action, KindClass, RoleId } from "./vocabulary";
 
 /**
@@ -9,9 +10,11 @@ import type { Action, KindClass, RoleId } from "./vocabulary";
  * - `own`: the record's responsible person is the user (Q4);
  * - `owned-stakeholder`: an Organisation or Person whose responsible person is the user (**Proposal**);
  * - `in-review`: a Position or Position Version whose status is `in-review` (**Proposal**, DEC-F006-14);
- * - `position-version`: a Position Version (the approve right; own draft is refused separately, AM-03).
+ * - `position-version`: a Position Version (the approve right; own draft is refused separately, AM-03);
+ * - `while-elevated`: the request's access carries the support step's elevation mark (CR-F009-04, F-009 FR-026).
+ *   Only F-009's support step sets the mark; access worked out from the token's groups never has it.
  */
-export type GrantCondition = "any" | "own" | "owned-stakeholder" | "in-review" | "position-version";
+export type GrantCondition = "any" | "own" | "owned-stakeholder" | "in-review" | "position-version" | "while-elevated";
 
 export interface Grant {
   kindClass: KindClass;
@@ -73,6 +76,8 @@ export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readon
     delete: [],
   },
   // The hub administrator, compliance reviewer and support administrator hold no right on the business class (D5).
+  // One exception, CR-F009-04: the support administrator may view business records while an approved elevation is
+  // active for the request, within the elevation's scopes and levels; never export, change or delete.
   hub_administrator: {
     view: [configuration, on("technical")],
     create: [configuration],
@@ -90,7 +95,7 @@ export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readon
     delete: [],
   },
   support_admin: {
-    view: [on("technical"), configuration],
+    view: [on("technical"), configuration, on("business", "while-elevated")],
     create: [],
     edit: [on("technical")],
     approve: [],
@@ -98,6 +103,16 @@ export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readon
     delete: [],
   },
 };
+
+/**
+ * Whether the user holds this grant in this request at all, before any record is looked at. Only a `while-elevated`
+ * grant can be off: it needs the support step's elevation mark (CR-F009-04). The role step before the store call and
+ * the allowed areas ask this too, so a support administrator with no elevation is refused before the store is asked
+ * and is shown no business area.
+ */
+export function grantHeld(grant: Grant, user: UserAccess): boolean {
+  return grant.condition !== "while-elevated" || user.elevatedForSupport === true;
+}
 
 /** The tables of an Organisation and a Person, the "stakeholders" a relationship owner owns. */
 export const STAKEHOLDER_TABLES: readonly string[] = ["account", "contact"];

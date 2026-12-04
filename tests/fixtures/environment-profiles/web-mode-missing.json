@@ -68,6 +68,38 @@
     "processingLocation": "Australia",
     "approvedDataClasses": ["general", "general-personal"]
   },
+  "directoryPickup": {
+    "groupIds": [
+      "0e5a1000-0000-5000-8000-0000000000c1",
+      "0e5a1000-0000-5000-8000-0000000000c2",
+      "0e5a1000-0000-5000-8000-a954ece7383c",
+      "0e5a1000-0000-5000-8000-220a219f52a4",
+      "0e5a1000-0000-5000-8000-9341942700ce",
+      "0e5a1000-0000-5000-8000-687bb3dc5d41",
+      "0e5a1000-0000-5000-8000-978aa58ac10b",
+      "0e5a1000-0000-5000-8000-27ccdc1df22f",
+      "0e5a1000-0000-5000-8000-6392c06768ad",
+      "0e5a1000-0000-5000-8000-8fe5689e23f2",
+      "0e5a1000-0000-5000-8000-6cbfd3a9315b",
+      "0e5a1000-0000-5000-8000-c251092b9f69",
+      "0e5a1000-0000-5000-8000-952f680e32ae",
+      "0e5a1000-0000-5000-8000-5e85b7a10b63",
+      "0e5a1000-0000-5000-8000-5d577bf98750",
+      "0e5a1000-0000-5000-8000-ec6bbf0ba64a",
+      "0e5a1000-0000-5000-8000-20416a8c6a5f",
+      "0e5a1000-0000-5000-8000-abde03302a3f",
+      "0e5a1000-0000-5000-8000-f14ea6619b06",
+      "0e5a1000-0000-5000-8000-d76b9c82fe8d",
+      "0e5a1000-0000-5000-8000-dc3d4aa5a271"
+    ],
+    "everyMinutes": 15,
+    "anchor": "00:00:00Z",
+    "membershipMaxAgeMinutes": 60,
+    "alertAfterMinutes": 30,
+    "callTimeLimitSeconds": 20,
+    "retryLimit": 3
+  },
+  "jobControl": { "baseUrl": "http://127.0.0.1:3410" },
   "simulatedDataMarker": true,
   "shell": {
     "appName": { "value": "Stakeholder Hub (placeholder)", "status": "placeholder" },
