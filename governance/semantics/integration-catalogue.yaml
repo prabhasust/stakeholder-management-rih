@@ -139,7 +139,7 @@ systems:
     kind: "database"
     purpose: "System of record for hub records"
     pattern: "bff + connector"
-    acts_as: "signed-in user, so row and column security apply (MS-18)"
+    acts_as: "signed-in user, so row and column security apply (MS-18); one service use with no user present: the directory sync creates and updates people of type Internal only, nothing else (D19, NFR-SEC-A11, F-014 FR-023)"
     data_classes: ["public", "general", "general-personal", "opinion", "sensitive", "restricted", "security"]
     residency: "Australia geography (NFR-ARC-02)"
     mock: "SIM 5.16 records mock"
