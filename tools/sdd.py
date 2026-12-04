@@ -380,7 +380,7 @@ def feature_dir(wt: Path, number=None) -> Path | None:
 
 
 # The most tasks one feature may approve at the tasks gate; more than this does not finish in one build run.
-MAX_TASKS = 60
+MAX_TASKS = 40  # lowered from 60 (product owner, 2026-12-04): smaller features finish faster
 
 
 def task_counts(text: str) -> tuple[int, int]:
