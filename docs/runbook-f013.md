@@ -59,6 +59,19 @@ that is unwired (404 on a declared path, 501, or 503 with no fault set). It also
 create, change or archive, and that no `/api/test/` path answers in the command's system (TS-05). The list of served
 contracts, and of contracts left out with the reason, is `scripts/local-system/served-contracts.ts`.
 
+### The access probe and the record doors (FR-005)
+
+```sh
+npm test -- tests/system/access-probe-records.test.ts
+```
+
+The record doors need a started backend, a token for each seeded user and the records each user may not open. The
+shared test helper writes these into a plan file (`writeRecordDoorPlan()`, mode 0600, because it holds bearer tokens),
+and the probe runs every record door from it: `npm run probe -- --profile test-only-target --record-doors <plan>`.
+The result line then holds `recordDoors=pass` or `recordDoors=fail` and the record-door report path. Run without
+`--record-doors`, or with a plan whose backend does not answer, the line says `recordDoors=not-tested` and
+`result=incomplete`, and the command exits 1: an untested door is never reported as a pass.
+
 ## 4. Resetting the mocks
 
 - **Simplest:** stop the command and start it again. Every start builds every mock from its seed, with a new

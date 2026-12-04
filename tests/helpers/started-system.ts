@@ -2,8 +2,12 @@
 // it here. It calls the same `startLocalSystem` over the same definition as `npm run start:local`, with free ports
 // (two helpers at once do not collide, LS-09) and SRIH_TEST_HARNESS=1. A test can only add what the harness allows:
 // another identity seed (F-004), the test-only proving write door (LS-08, T031) and fixed ports to make a part fail.
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { resolveSeededUserId } from "../../data/synthetic/seeded-users";
+import type { RecordDoorPlan } from "../../mocks/ring-fence-probe/probe";
+import { frameworkKey } from "./framework-key";
 import type { SimulatedBackground } from "../../scripts/start-background-simulated";
 import { startLocalSystem, type StartOptions } from "../../scripts/local-system/start-system";
 import type { PortPlan } from "../../scripts/local-system/system-definition";
@@ -57,6 +61,12 @@ export interface StartedSystem {
   certificate: Buffer;
   /** Signs in through the identity mock as a seeded user (hub user id or alias) and returns a backend bearer token. */
   tokenFor(seededUserIdOrAlias: string): Promise<string>;
+  /**
+   * Writes the plan `npm run probe -- --record-doors <plan>` runs every record door from (F-013 FR-005, B8): this
+   * system's backend address, the local certificate's path, and for each key user who may not open some issue, a
+   * token and two such issues. Mode 0600: it holds bearer tokens. Returns the file's path.
+   */
+  writeRecordDoorPlan(): Promise<string>;
   /** Returns every mock run to its seed through mock control, with no restart (FR-007, LS-07). */
   resetMocks(): Promise<void>;
   /** Sets an F-002 fault mode on any run of the one manager (`default` is the identity mock's run). */
@@ -160,6 +170,19 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
   const manager = context.manager as NonNullable<typeof context.manager>;
   const identitySeedPath = options.identitySeedPath ?? "data/synthetic/seeds/sys-001.json";
   const controlCredential = manager.getRun("default")?.credential.credential ?? "";
+  const recordStore = context.recordStore as NonNullable<typeof context.recordStore>;
+
+  /** Signs in through the identity mock's test-token door as a seeded user and returns the bearer token. */
+  async function tokenFor(seededUserIdOrAlias: string): Promise<string> {
+    const hubUserId = resolveSeededUserId(seededUserIdOrAlias) ?? seededUserIdOrAlias;
+    const reply = await sendRequest(context.tls.cert, `${context.addresses["identity-mock"]}/runs/default/test-tokens`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${controlCredential}`, "content-type": "application/json" },
+      body: JSON.stringify({ userPrincipalName: accountNameOf(hubUserId, identitySeedPath) }),
+    });
+    if (reply.status !== 201) throw new Error(`The identity mock gave no token for ${seededUserIdOrAlias} (status ${reply.status}).`);
+    return reply.json().accessToken as string;
+  }
 
   return {
     addresses: { ...context.addresses },
@@ -167,22 +190,29 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     controlCredential,
     simulation: { environment: context.environment as SimulationEnvironment, engineUrl: context.engineUrl ?? "", outputFolder: context.outputFolder },
     recordsMock: context.recordsMock as StartedRecordsMock,
-    records: recordsControls(manager, context.recordStore as NonNullable<typeof context.recordStore>),
+    records: recordsControls(manager, recordStore),
     background: context.background as SimulatedBackground,
     certificate: context.tls.cert,
     readySeconds: result.system.readySeconds,
     stop: result.system.stop,
     setMockFault: (runId, mode) => { manager.setFault(runId, mode); },
 
-    async tokenFor(seededUserIdOrAlias) {
-      const hubUserId = resolveSeededUserId(seededUserIdOrAlias) ?? seededUserIdOrAlias;
-      const reply = await sendRequest(context.tls.cert, `${context.addresses["identity-mock"]}/runs/default/test-tokens`, {
-        method: "POST",
-        headers: { authorization: `Bearer ${controlCredential}`, "content-type": "application/json" },
-        body: JSON.stringify({ userPrincipalName: accountNameOf(hubUserId, identitySeedPath) }),
-      });
-      if (reply.status !== 201) throw new Error(`The identity mock gave no token for ${seededUserIdOrAlias} (status ${reply.status}).`);
-      return reply.json().accessToken as string;
+    tokenFor,
+
+    async writeRecordDoorPlan() {
+      const users: RecordDoorPlan["users"] = [];
+      for (const entry of frameworkKey().lists[0].users.filter((candidate) => candidate.mayNotOpen.length > 0)) {
+        // Two issues the user may not open, with the title that would show the record came back.
+        const targets = entry.mayNotOpen.slice(0, 2).map((id) => {
+          const title = String(recordStore.mock.readRow(recordStore.runId, "srih_issues", id)?.srih_title ?? "");
+          return { table: "issue", id, phrases: [id, title], searchTerm: title.slice(0, 40), nameField: "title" };
+        });
+        users.push({ user: entry.user, token: await tokenFor(entry.user), targets });
+      }
+      const plan: RecordDoorPlan = { backendUrl: context.addresses.backend, certificatePath: context.tls.certificatePath, users };
+      const path = join(mkdtempSync(join(tmpdir(), "srih-record-door-plan-")), "record-door-plan.json");
+      writeFileSync(path, JSON.stringify(plan), { mode: 0o600 });
+      return path;
     },
 
     async resetMocks() {

@@ -368,4 +368,22 @@ test.describe("TS-25 in-place edit (Story 4 scenario 11)", () => {
     await expect(page.getByTestId("summary-column-key-details").getByText("Changed in place", { exact: true })).toBeVisible();
     expect(await appliedTitleChanges(request)).toBe(1);
   });
+
+  test("after a save that worked, a second in-place save while throttled clears Saved and never shows it (B5, FR-025)", async ({ page, request }) => {
+    await openIssue(page);
+    await page.getByRole("button", { name: "Edit Title" }).click();
+    await page.getByTestId("in-place-form").getByLabel(/^Title/).fill("Saved first");
+    await page.getByTestId("in-place-form").getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByTestId("save-status")).toHaveText("Saved");
+
+    await setRecordsFault(request, "throttled");
+    await page.getByRole("button", { name: "Edit Title" }).click();
+    const inPlace = page.getByTestId("in-place-form");
+    await inPlace.getByLabel(/^Title/).fill("Not saved while throttled");
+    await inPlace.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(inPlace.getByTestId("save-problem")).toHaveText(THROTTLED_WORDS, { timeout: 45_000 });
+    await expect(page.getByTestId("save-status")).not.toHaveText("Saved");
+    await expect(inPlace.getByLabel(/^Title/)).toHaveValue("Not saved while throttled");
+    expect(await appliedTitleChanges(request)).toBe(1);
+  });
 });

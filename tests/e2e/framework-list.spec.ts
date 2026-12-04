@@ -286,6 +286,26 @@ test.describe("TS-14 archived, empty state, coming back and the view toggle", ()
   });
 });
 
+test.describe("TS-21 the palette on a list page (T039, FR-044, Story 3 scenario 10)", () => {
+  test.skip(!simulated, "The proving pages exist in the simulated build only.");
+
+  test("Ctrl+K on a list page lists Go to record for each record on the shown page, and one opens the same record as its row's link", async ({ page }) => {
+    const entry = userWithMostRecords("issue");
+    await signInAndOpen(page, entry.user, "issue");
+    const shown = pageIds(entry, 1);
+    expect(await shownIds(page)).toEqual(shown);
+    await page.keyboard.press("Control+k");
+    const options = (await page.getByTestId("command-palette-option").allTextContents()).filter((option) => option.startsWith("Go to record:"));
+    expect(options).toHaveLength(shown.length);
+
+    const firstRowLink = page.locator(`[data-record-id='${shown[0]}'] a`).first();
+    const name = (await firstRowLink.textContent()) ?? "";
+    await page.getByTestId("command-palette-option").filter({ hasText: `Go to record: ${name}` }).first().click();
+    await expect(page).toHaveURL(new RegExp(`/framework/records/issue/${shown[0]}$`));
+    await expect(page.getByTestId("record-header")).toBeVisible();
+  });
+});
+
 test.describe("TS-31 the proving pages exist in the simulated build only", () => {
   test.skip(simulated, "Runs with a sandbox or live web build: npm run test:e2e:mode-sandbox.");
 

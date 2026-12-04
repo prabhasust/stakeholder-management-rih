@@ -9,6 +9,7 @@ import { InPlaceField, RecordForm, type SendFieldChange } from "../../shared/rec
 import { RecordPage, useNarrowScreen, type RecordPageAction, type RecordPageProps } from "../../shared/records/RecordPage";
 import type { RecordView } from "../../shared/records/records-client";
 import { useRecordsSession } from "../../shared/records/records-context";
+import { SaveIndicatorProvider } from "../../shared/records/save-indicator";
 import type { ProvingRecordTable } from "./proving-routes";
 
 type PageShape = Pick<RecordPageProps, "typeLabel" | "headerFacts" | "statusField" | "detailSections">;
@@ -113,9 +114,9 @@ export function ProvingRecordPage({ table, id }: { table: ProvingRecordTable; id
     };
   }
 
+  // "Saved" is said by useSave through the SaveIndicatorProvider below, and cleared there when any save starts (B5).
   function saved(reload: () => void) {
     setEditing(false);
-    setSaveStatus("Saved");
     reload();
   }
 
@@ -125,32 +126,34 @@ export function ProvingRecordPage({ table, id }: { table: ProvingRecordTable; id
     { id: "export", label: "Export", action: "export", run: () => setSaveStatus(EXPORT_WORDS) },
   ];
   return (
-    <RecordPage
-      // A new record starts a new page: nothing of the last one stays.
-      key={`${table}/${id}`}
-      table={table}
-      id={id}
-      {...PROVING_RECORD_PAGES[table]}
-      tabs={[{ id: "related", label: "Related", content: <p>Related records are added by later features.</p> }]}
-      actions={actions}
-      saveStatus={saveStatus}
-      editor={({ record, reload }) => editing && fields.length > 0 && record.allowedActions.includes("edit") ? (
-        <RecordForm
-          fields={fields}
-          shown={Object.fromEntries(fields.map((field) => [field.field, textOf(record, field.field)]))}
-          sendChange={senderFor(record)}
-          onSaved={() => saved(reload)}
-          onCancel={() => setEditing(false)}
-          onReload={reload}
-          narrow={narrow}
-        />
-      ) : null}
-      // The pencil: an editable field changes in place, when the user may edit and the full form is not open.
-      fieldContent={(field, { record, reload }) => field.editable === true && !editing && record.allowedActions.includes("edit") ? (
-        <InPlaceField field={field} shown={textOf(record, field.field)} sendChange={senderFor(record)} onSaved={() => saved(reload)} onReload={reload}>
-          <FieldValue record={record} field={field.field} kind={field.kind} />
-        </InPlaceField>
-      ) : undefined}
-    />
+    <SaveIndicatorProvider onChange={setSaveStatus}>
+      <RecordPage
+        // A new record starts a new page: nothing of the last one stays.
+        key={`${table}/${id}`}
+        table={table}
+        id={id}
+        {...PROVING_RECORD_PAGES[table]}
+        tabs={[{ id: "related", label: "Related", content: <p>Related records are added by later features.</p> }]}
+        actions={actions}
+        saveStatus={saveStatus}
+        editor={({ record, reload }) => editing && fields.length > 0 && record.allowedActions.includes("edit") ? (
+          <RecordForm
+            fields={fields}
+            shown={Object.fromEntries(fields.map((field) => [field.field, textOf(record, field.field)]))}
+            sendChange={senderFor(record)}
+            onSaved={() => saved(reload)}
+            onCancel={() => setEditing(false)}
+            onReload={reload}
+            narrow={narrow}
+          />
+        ) : null}
+        // The pencil: an editable field changes in place, when the user may edit and the full form is not open.
+        fieldContent={(field, { record, reload }) => field.editable === true && !editing && record.allowedActions.includes("edit") ? (
+          <InPlaceField field={field} shown={textOf(record, field.field)} sendChange={senderFor(record)} onSaved={() => saved(reload)} onReload={reload}>
+            <FieldValue record={record} field={field.field} kind={field.kind} />
+          </InPlaceField>
+        ) : undefined}
+      />
+    </SaveIndicatorProvider>
   );
 }

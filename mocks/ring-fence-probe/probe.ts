@@ -253,32 +253,87 @@ export function writeRecordDoorReport(outputFolder: string, probeReportId: strin
 }
 
 /**
- * `npm run probe -- --profile test-only-target`: prints the result, the report paths and the pack, nothing else. The
- * four document doors (F-007) run after F-043's seven; a document leak fails the run, whatever the seven gave.
+ * The plan the record doors are run from (F-013 FR-005, PR feedback 1 B8): a started system's backend address, the
+ * local certificate's path, and for each seeded user a bearer token and the records that user may not open. The shared
+ * test helper writes it (`writeRecordDoorPlan`, mode 0600), because only test code may read the answer key (FR-042).
+ */
+export interface RecordDoorPlan {
+  backendUrl: string;
+  certificatePath: string;
+  users: Array<{ user: string; token: string; targets: RecordDoorTarget[] }>;
+}
+
+/** The run options of a plan file, or undefined when it cannot be read as a plan. */
+function recordDoorsFromPlan(path: string): RecordDoorRunOptions | undefined {
+  try {
+    const plan = JSON.parse(readFileSync(path, "utf8")) as RecordDoorPlan;
+    if (typeof plan.backendUrl !== "string" || !Array.isArray(plan.users) || plan.users.length === 0) return undefined;
+    const byUser = new Map(plan.users.map((entry) => [entry.user, entry]));
+    return {
+      backendUrl: plan.backendUrl,
+      certificate: readFileSync(plan.certificatePath),
+      users: plan.users.map((entry) => entry.user),
+      tokenFor: async (user) => byUser.get(user)?.token ?? "",
+      targetsFor: (user) => byUser.get(user)?.targets ?? [],
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/** The record doors' result: pass or fail when they ran, `not-tested` when there was no plan or no backend answered. */
+async function recordDoorResult(options: RecordDoorRunOptions | undefined): Promise<RecordDoorReport | "not-tested"> {
+  if (options === undefined) return "not-tested";
+  try {
+    return await runRecordDoorProbe(options);
+  } catch {
+    // A backend that cannot be reached tested nothing: it is never counted as a pass.
+    return "not-tested";
+  }
+}
+
+/** The command's options: `--profile <local|test-only-target>` and `--record-doors <plan>`, each at most once. */
+function parseProbeArguments(argv: readonly string[]): { profile: TargetProfile; planPath?: string } | undefined {
+  const values: Record<string, string> = {};
+  for (let index = 0; index < argv.length; index += 2) {
+    const [name, value] = [argv[index], argv[index + 1]];
+    if ((name !== "--profile" && name !== "--record-doors") || value === undefined || name in values) return undefined;
+    values[name] = value;
+  }
+  const profile = values["--profile"] ?? "local";
+  if (profile !== "local" && profile !== "test-only-target") return undefined;
+  return { profile, planPath: values["--record-doors"] };
+}
+
+/**
+ * `npm run probe -- --profile test-only-target --record-doors <plan>`: prints the result, the report paths and the
+ * pack, nothing else. The four document doors (F-007) run after F-043's seven, then every record door of the started
+ * system the plan names (F-013). A leak through any door fails the run (exit 1). Without a plan, or when its backend
+ * does not answer, the record doors are `not-tested` and the run is `incomplete` (exit 1), never a pass (B8).
  */
 export async function runProbeCli(
   argv: readonly string[],
   io: { write(line: string): void },
-  options: { environment?: SimulationEnvironment; wrapDocumentPort?: DocumentDoorRunOptions["wrapPort"]; recordDoors?: RecordDoorRunOptions } = {},
+  options: { environment?: SimulationEnvironment; wrapDocumentPort?: DocumentDoorRunOptions["wrapPort"] } = {},
 ): Promise<number> {
-  const flag = argv.indexOf("--profile");
-  const profile = flag === -1 ? "local" : argv[flag + 1];
-  if (argv.length !== (flag === -1 ? 0 : 2) || (profile !== "local" && profile !== "test-only-target")) {
+  const parsed = parseProbeArguments(argv);
+  if (parsed === undefined) {
     io.write("error=unknown-option");
     return 2;
   }
   const environment = options.environment ?? await startSimulationEnvironment();
   try {
-    const report = await runProbe(createProbeOptions({ environment, profile, runId: hex32(), faultedSystems: new Set() }));
+    const report = await runProbe(createProbeOptions({ environment, profile: parsed.profile, runId: hex32(), faultedSystems: new Set() }));
     const documents = await runDocumentDoorProbe({ manager: environment.manager, wrapPort: options.wrapDocumentPort });
     const documentReport = writeDocumentDoorReport(environment.outputFolder, report.probeReportId, documents);
-    // F-013: the record doors run only against a started backend; the plain command has none to ask.
-    const records = options.recordDoors ? await runRecordDoorProbe(options.recordDoors) : undefined;
-    const recordPart = records
-      ? ` recordDoors=${records.result} recordReport=${writeRecordDoorReport(environment.outputFolder, report.probeReportId, records)}`
-      : "";
-    const result = documents.result === "fail" || records?.result === "fail" ? "fail" : report.result;
+    const records = await recordDoorResult(parsed.planPath === undefined ? undefined : recordDoorsFromPlan(parsed.planPath));
+    const recordPart = records === "not-tested"
+      ? " recordDoors=not-tested"
+      : ` recordDoors=${records.result} recordReport=${writeRecordDoorReport(environment.outputFolder, report.probeReportId, records)}`;
+    const failed = report.result === "fail" || documents.result === "fail" || (records !== "not-tested" && records.result === "fail");
+    const result = failed ? "fail" : records === "not-tested" ? "incomplete" : report.result;
     io.write(`result=${result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} documentDoors=${documents.result} documentReport=${documentReport}${recordPart} pack=${packIdentifier()}`);
+    // Exit 0 for a pass only; a fail or an incomplete run (F-043's own result word) is 1.
     return result === "pass" ? 0 : 1;
   } finally {
     if (!options.environment) await environment.close();

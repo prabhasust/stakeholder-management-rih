@@ -17,13 +17,16 @@ import { EmptyState } from "../shell/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { InAppLink } from "../components/InAppLink";
 import { LoadingState } from "../components/LoadingState";
+import { MASKED_FIELD_WORD, MaskedValue } from "../components/MaskedValue";
 import { SecondaryButton } from "../components/SecondaryButton";
 import { VISUALLY_HIDDEN } from "../components/visually-hidden";
+import { navigate } from "../shell/routing";
 import { FieldValue, type FieldKind } from "./FieldValue";
 import { ListFilterBar, type ListFilter } from "./ListFilterBar";
 import { ListPager, showingWords } from "./ListPager";
 import { ListSearch } from "./ListSearch";
 import { readListViewState, saveListViewState, type ListViewState } from "./list-view-state";
+import { useRegisterPaletteEntries } from "./palette-hook";
 import { problemMessage } from "./problem-messages";
 import { RecordsProblem, type ProblemKind, type RecordView } from "./records-client";
 import { useRecordsSession } from "./records-context";
@@ -180,6 +183,15 @@ export function RecordList(props: RecordListProps) {
     changeView(fromPageOne({ ...view, filter }));
   }
 
+  // The palette lists "Go to record" for each record on the shown page while the list is shown (FR-044, Story 3
+  // scenario 10, T039); the key changes with the page, so it never offers a record that is no longer on screen.
+  const pageRecords = loaded.status === "ready" ? loaded.records : [];
+  useRegisterPaletteEntries(`list:${listId}:${pageRecords.map((record) => record.id).join(",")}`, pageRecords.map((record) => ({
+    id: `go-to-record:${record.id}`,
+    label: `Go to record: ${nameWords(record, columns[0])}`,
+    run: () => openRecord(recordPath, record.id),
+  })));
+
   const searching = view.keyword !== undefined;
   const sortLabel = columns.find((column) => column.field === sort.field)?.label ?? sort.field;
   const filledSlots = [slots.roleFilter, slots.personalFilters, slots.charts, slots.export].filter((slot) => slot !== undefined && slot !== null);
@@ -273,13 +285,31 @@ function ListBody({ loaded, view, columns, sort, sortWords, onSort, recordPath, 
   return <RecordTable records={loaded.records} columns={columns} sort={sort} sortWords={sortWords} onSort={onSort} recordPath={recordPath} />;
 }
 
-/** The record's name, as the link that opens it, with "Archived" in words when it is archived (FR-013). */
+/** The words of a record's name: "Hidden" when masked (FR-019), "Open record" when empty, else the name. */
+function nameWords(record: RecordView, column: ListColumn): string {
+  if (record.maskedFields.includes(column.field)) return MASKED_FIELD_WORD;
+  const name = record.fields[column.field];
+  return name === undefined || name === null || name === "" ? "Open record" : String(name);
+}
+
+/**
+ * Opens one record. The row's link opens the same address the same way (InAppLink calls `navigate`), and the
+ * palette's "Go to record" entries call this (FR-044, T039).
+ */
+function openRecord(recordPath: (id: string) => string, id: string): void {
+  navigate(recordPath(id));
+}
+
+/**
+ * The record's name, as the link that opens it, with "Archived" in words when it is archived (FR-013). A masked name
+ * shows "Hidden" with the lock, as any masked field does (FR-019, W3).
+ */
 function NameCell({ record, column, recordPath }: { record: RecordView; column: ListColumn; recordPath: (id: string) => string }) {
-  const name = record.maskedFields.includes(column.field) ? undefined : record.fields[column.field];
+  const masked = record.maskedFields.includes(column.field);
   return (
     <>
       <InAppLink path={recordPath(record.id)}>
-        {name === undefined || name === null || name === "" ? "Open record" : String(name)}
+        {masked ? <MaskedValue /> : nameWords(record, column)}
       </InAppLink>
       {record.state === "archived" && <span data-testid="archived-marker"> (Archived)</span>}
     </>

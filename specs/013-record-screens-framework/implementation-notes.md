@@ -292,6 +292,97 @@ Every assertion is kept. What changed is how each test starts the system and how
 | `tests/integration/start-background.test.ts` | `startBackgroundSimulated({ JOB_CONTROL_PORT })`: listens on that port, liveness 200; script in package.json | Same 2 tests; the port is the helper's `portOverrides.background` |
 | `tests/e2e/global-setup.ts` | `startLocalSuite` (no web app; Playwright's `webServer` ran `npm run dev:web`) | `startSystem({ ports: "settings" })`, which starts the web app too; `webServer` removed from `tests/e2e/playwright.config.ts` |
 
+### PR feedback 1 (G10 decision, 2026-12-04): B1 to B9, T038 to T040, W1, W3, W12, W14
+
+`review/pr-feedback-1.md` is the written G10 decision for the nine blocking findings of `reviews/pr-review.md`. Every
+item was built in the foreground by this run, tests first; no subagent was used.
+
+**The merge of the base (F-009) into F-013** (commit `f625948`, made by the coordinator). Checked before any change
+(Observed, by reading `scripts/local-system/system-definition.ts` and `start-system.ts`): one `systemDefinition()`
+holds both features' parts; F-009's default local profile is `tests/fixtures/environment-profiles/simulated-local.json`
+(`DEFAULT_LOCAL_PROFILE`); the backend part builds F-009's directory pick-up, job-control relay (`jobControlServices`)
+and shared elevation store; the `mock-control` part bridges the support-group change to the identity mock. The F-009
+tests ran in the full suite after the changes below (see "Checks"). Three merge choices, **decided as accepted** by the
+product owner (PR feedback 1, opening note), recorded here as asked:
+
+1. The background service listens on the profile's `jobControl.baseUrl` port (3410 by default), so F-009's relay
+   reaches it (`backgroundPort` in `system-definition.ts`).
+2. F-008's elevation routes use F-009's membership check too (the same request steps as `/api/*`).
+3. `bff-access-change` is listed as served (`scripts/local-system/served-contracts.ts`).
+
+**Decided** (person's decision, not assumptions):
+
+- B1 / T038: CR-F013-04 accepted (Retry-After equal to the time left ends `throttled`), recorded in `change-requests.md`.
+- B2 / T039: "Go to record" on a list page lists the records on the shown page; each entry runs the same code as the
+  row's open link (`navigate(recordPath(id))`). Built in `RecordList.tsx`.
+- B3: lookup filter values must be a UUID, choice filter values a declared key; anything else is 400 `filter`, and
+  CON-08's `equalsTerm` throws for both (`connectors/record-store/mapping.ts`, CR-F013-06 part A).
+- B4: opinion fields are refused in the search door's `fields` (400 `fields`), CR-F013-05 on F-013's own contract.
+- B5: `useSave` owns the save indicator (`apps/web/src/shared/records/save-indicator.ts`).
+- B6: a part whose `ready()` fails is stopped before the error is passed on (`startPart` in `start-system.ts`).
+- B7: `issue.description` is hidden from users without the column profile, through the generator (see CR-F013-06).
+- B8: the probe command runs the record doors from the helper's plan; without one it reports `recordDoors=not-tested`.
+- B9 / T040: each edit to another feature's file is listed in `change-requests.md` with its owner's decision.
+- W1, W3, W12, W14 fixed (below).
+
+**ASSUMPTION**s taken in this round (the most restrictive or the recommended option; a person confirms at G5):
+
+- ASSUMPTION A-PR1-1 (B7): "a column on a proving table that SEED-USER-005 cannot see" is met by hiding an existing
+  column rather than adding a new one. A new column would change the canonical model and both F-005 contracts (an ADR
+  and a schema change). `issue.description` was chosen because the issue record page shows it in its own section and
+  never edits it, and its class is already `sensitive`. Hiding it also means search never looks in it, for any user
+  (F-005 RS-10 as changed: a hidden field is never searched); the key's search hits follow from that.
+- ASSUMPTION A-PR1-2 (B7): the pack version stays **2.5.0**. The change alters only the records seed (`sys-006.json`:
+  the `access.hiddenFields` setting row) and the files made from it (the two answer keys, `writing-audit.json`,
+  `pack.json`, `canonical-hashes.json`). The identity seed `sys-001.json` is byte-identical (Observed: `git status`
+  lists it unchanged), so GEN-010 and its directory review still apply, and no review record was needed or written.
+  2.5.0 is F-013's own unreleased version (DEC-F013-05). If the synthetic-data owner wants a new version for any seed
+  change, raise it to 2.6.0 and run `npm run generate`; the identity seed would then need a new directory review.
+- ASSUMPTION A-PR1-3 (B7): F-005's contract marks `Issue.srih_description` `x-secured: true`, because F-006's platform
+  match (`scripts/access/check-platform-match.ts`) and `tests/integration/records-mock-description.test.ts` require the
+  secured columns to equal `access.hiddenFields`. CON-08 then treats a secured column that reads as null like an opinion
+  column when it checks a reply (`withoutSecuredNulls`); before, it keyed on the opinion class only, and the list door
+  answered 503 for SEED-USER-005 (Observed, before the fix).
+- ASSUMPTION A-PR1-4 (B3): no table the doors offer has a choice field in `filterable` today (the status lists are
+  text keys). The choice rule is therefore proved at CON-08 (`tests/contract/record-filter-values.test.ts`) and the
+  door asks the same function (`isFilterValueAccepted`); the door's own 400 is proved for lookups
+  (`tests/system/record-door-limits.test.ts`).
+- ASSUMPTION A-PR1-5 (T039): a "Go to record" entry for a record whose name is masked reads "Go to record: Hidden",
+  the word the row shows (W3).
+- ASSUMPTION A-PR1-6 (B8): the plan file is written by the shared test helper, because only test code may read the
+  answer key (FR-042) and only the helper holds the seeded users' tokens. A person who wants the probe against
+  `npm run start:local` uses the helper's plan; without it the run is `incomplete` with exit 1 (F-043's existing exit
+  for a run that is not a pass), never a pass.
+- ASSUMPTION A-PR1-7 (W1): Save again reuses a call's idempotency key only when the same call failed last time and
+  sends the same value. The proving door keeps only successes, so a reused key after a real failure is decided again,
+  and after "could not confirm" it replays the success instead of applying twice.
+
+**Tests first (Observed failing before the code, in this run):**
+
+- B6, W12: `tests/unit/start-steps.test.ts` — 4 of 4 failed with the fix taken out, 4 passed with it.
+- B3: `tests/contract/record-filter-values.test.ts` — 10 failed (no `isFilterValueAccepted`); the door's lookup case in
+  `tests/system/record-door-limits.test.ts` failed ("lookup with query syntax" got 200).
+- B4: `tests/system/record-doors.test.ts` "an opinion field asked through search is refused" failed (200 with `notes`).
+- B7: `tests/unit/framework-answer-key.test.ts` — the masked-field and `framework-no-masked-field` tests failed; the
+  connector's secured-null test failed before `isSecured`.
+- B5, W1: `tests/unit/records/use-save.test.tsx` — failed to load (no `save-indicator`); the W1 key test failed alone
+  with the reuse taken out.
+- T039, W3: `tests/unit/records/record-registries.test.tsx` — 3 failed (no palette entries; "Open record" shown).
+- B8, W13: `tests/system/access-probe-records.test.ts` — 4 of 4 failed (`error=unknown-option`, and a plain
+  `result=pass` without the record doors).
+- W14: the two assertions in `tests/system/record-doors.test.ts` now always run; they passed on first run (the
+  behaviour was right, the test could skip it).
+- B9 (F-010's test): see "Verification fix" at the end of this file.
+
+**Checks after every change of this round (Observed, 2026-12-04):** type-check, lint, build and `npm run validate`
+pass. `npm test`: 585 of 586 files pass (5,037 tests); the one failure is F-004's
+`tests/integration/tls-web-dev-server.test.ts`, "Port 5173 is already in use", also alone, with that test and
+`vite.config.ts` unchanged from the base. `npm run test:e2e` did not start: global setup failed with
+`listen EADDRINUSE: address already in use 127.0.0.1:3000` (mock-control). Another started system outside this run
+holds the settings ports 3000 and 5173; this run did not stop it. **So the e2e suite, the new e2e steps (B5, B7, T039)
+and T040 condition 1 (every feature's e2e suite starts through global setup) are not yet shown.** T040 is ticked for
+its listing; its condition 1 stays open for a person (see "For a person").
+
 ## Delegations
 
 - T020, T021 to the `implementer` role (G09). Inputs: the two task lines, `building-blocks-ui.md`, spec FR-014, FR-019, FR-035 to FR-037, TS-27; write access only to the two test files, `apps/web/src/shared/components/**` and `apps/web/src/shared/format/**`. **Verified** by the parent: the 32 tests pass on re-run; no unsafe HTML; `MaskedValue.tsx` and `date-time.ts` read. **Not checked**: the delegate's report of the first failing run (its own transcript). Its first attempt stopped because compound shell commands were refused; it was restarted with the allowed single-command forms.
@@ -384,7 +475,8 @@ Every assertion is kept. What changed is how each test starts the system and how
   extension. It is now a static import; behaviour unchanged. `tests/helpers/record-doors.ts` `body: any` now carries a
   lint exception with its reason. The e2e global setup also hands the records run's id and control credential to the
   specs (`SRIH_E2E_RECORDS_RUN_ID`, `SRIH_E2E_RECORDS_CREDENTIAL`), so they can set the records mock's faults.
-- **PROPOSAL CR-F013-04 (T031, needs a person at G5): one comparison in F-002's `connectors/shared/retry.ts`.** The
+- **CR-F013-04 — decided: accepted** by the F-002 owner (PR feedback 1, decision 1; recorded in `change-requests.md`).
+  The text below is the original proposal, kept as history. **One comparison in F-002's `connectors/shared/retry.ts`.** The
   option `throttledWhenRetryAfterExceedsBudget` now ends a throttled call when Retry-After is greater than *or equal to*
   the time left (`>=` instead of `>`). Why: a wait that uses up all the time left can never reach a retry, so it only
   turns "the hub is busy" (Story 4 scenario 4, FR-025) into "could not confirm" 30 s later. The tasks' rule allows
@@ -441,10 +533,22 @@ At the tasks stage (listed in `tasks.md` Prerequisites; a person re-approves at 
 At the implement stage: `docs/architecture/architecture.md` §9 (T032 told the implementer to update it). No other plan
 document changed in this stage; `change-requests.md` holds CR-F013-03 (convergence feedback 1).
 
+In PR feedback 1: `contracts/records-bff.openapi.yaml` (the `filter` description, B3; the `SearchRequest.fields`
+description, CR-F013-05), `change-requests.md` (CR-F013-04 to -06 and the T040 list) and `docs/runbook-f013.md` (the
+probe and the plan file). Another feature's contract: F-005's `record-store-webapi.openapi.yaml` (`x-secured` on
+`Issue.srih_description`, CR-F013-06). A person re-approves them at this gate.
+
 ## For a person
 
-- **At G5, decide PROPOSAL CR-F013-04** (one comparison in F-002's `connectors/shared/retry.ts`; see "Decisions taken by
-  default").
+- ~~At G5, decide PROPOSAL CR-F013-04~~ — decided: accepted (PR feedback 1, decision 1).
+- **At G7, the worth-fixing items carried by PR feedback 1** (decision 10): W2, W4 to W11 and W15 to W22. W1, W3, W12
+  and W14 were fixed in that round, and W13 with B8 (the probe test now expects exit 0). A person decides each carried
+  item at G7; see "PR feedback 1" below.
+- **Before G5: free ports 3000 and 5173, then run the e2e suite** (PR feedback 1, T040 condition 1). Another started
+  system holds them (Observed: `EADDRINUSE 127.0.0.1:3000` in global setup; "Port 5173 is already in use" in
+  `tests/integration/tls-web-dev-server.test.ts`). Find it with `lsof -i :3000 -i :5173`, stop it, then run
+  `npm run test:e2e` and `npx vitest run tests/integration/tls-web-dev-server.test.ts`. If any feature's e2e suite
+  fails to start through global setup, the `webServer` removal does not stand (decision 9).
 - **Secret scan:** `gitleaks` is not installed on this computer (Observed); run
   `gitleaks detect --source . --config .gitleaks.toml --no-banner` where it is.
 - **Edge:** run `SRIH_BROWSER_CHANNEL=msedge npm run test:e2e -- framework-` where Edge is installed (NFR-UX-02).
@@ -456,8 +560,9 @@ document changed in this stage; `change-requests.md` holds CR-F013-03 (convergen
 
 ## How to read this change
 
-All 37 tasks. One paragraph per pull request (a pull request per area below; one task per commit inside it). Each says
-what changed, where to start reading and which test proves it. Read them in this order: each builds on the one before.
+All 40 tasks (T001 to T040, the three convergence tasks included), and the PR feedback 1 fixes. One paragraph per pull
+request (a pull request per area below; one task per commit inside it). Each says what changed, where to start reading
+and which test proves it. Read them in this order: each builds on the one before.
 
 - **Contract check (T001 to T004).** Start with `scripts/local-system/served-contracts.ts`, which lists every contract the backend serves and every one it excludes, with the reason. Then read `tests/contract/record-door-conventions.test.ts`, which checks RDC-01 to RDC-12 on those contracts. F-006's change is three lines: `specs/006-access-model/contracts/access-bff.openapi.yaml` (door kind and two problem types) and `services/bff/src/api/problem.ts`, where `outcome_unknown` now carries its own type. Proven by `tests/unit/outcome-unknown-problem.test.ts`.
 - **Record store sort and one-table search (T005, T006; CR-F013-01).** Read the mock first: `mocks/record-store/odata-query.ts` (the one `$orderby` form, with the id as tie-breaker) and `search.ts`. Then `connectors/record-store/port.ts` and `record-store-connector.ts`. Proven by `tests/unit/records-mock-orderby-search.test.ts` and `tests/contract/record-store-orderby-search.test.ts`.
@@ -506,9 +611,45 @@ what changed, where to start reading and which test proves it. Read them in this
   performance suite waits out the identity mock's one-minute limit between parts (T034); `Shell.tsx` registers the
   proving extras only while a proving page is shown, so F-010's shell pages make no extra call (T037); the form spec
   resets the records mock after each test; and `tests/unit/f013-carried-requirements.test.ts` checks the hand-offs.
+- **Convergence (T038 to T040).** No new code of its own: T038 records CR-F013-04 (the `>=` in F-002's
+  `connectors/shared/retry.ts`) in `change-requests.md`; T039 is the palette entries in `RecordList.tsx` (next
+  paragraph); T040 lists every edit to another feature's file in `change-requests.md`, with its owner's decision.
+- **PR feedback 1 fixes.** Read in this order.
+  1. Start path (B6, W12): `startSteps` in `scripts/local-system/start-system.ts` (a part that is not ready is stopped;
+     each step races the time left). Proven by `tests/unit/start-steps.test.ts`.
+  2. Filter values (B3): `isFilterValueAccepted` and `literalOf` in `connectors/record-store/mapping.ts`, then the one
+     line in `checkedListInput` (`services/bff/src/api/record-doors.ts`). Proven by
+     `tests/contract/record-filter-values.test.ts` and `tests/system/record-door-limits.test.ts`.
+  3. Search and opinion fields (B4): the three lines after `checkedFields` in `searchRecordsDoor`. Proven by
+     `tests/system/record-doors.test.ts`.
+  4. Masking in the key (B7): `FRAMEWORK_HIDDEN_FIELDS` in `data/synthetic/framework-items.ts`, its use in
+     `access-settings-seed.ts`, the new `checkKey` rule in `framework-answer-key.ts`, `isSecured` in CON-08's mapping and
+     the `x-secured` mark in F-005's contract. Generated files changed by `npm run generate` only. Proven by
+     `tests/unit/framework-answer-key.test.ts`, `tests/system/record-doors.test.ts` and TS-19 in
+     `tests/e2e/framework-record-page.spec.ts`, all comparing with the key.
+  5. Saving (B5, W1): `apps/web/src/shared/records/save-indicator.ts`, then `keyFor` and `runCalls` in `useSave.ts`, and
+     the provider in `ProvingRecordPage.tsx`. Proven by `tests/unit/records/use-save.test.tsx` and the new in-place
+     throttled step in `tests/e2e/framework-form.spec.ts`.
+  6. List palette and masked names (T039, W3): `nameWords`, `openRecord` and the `useRegisterPaletteEntries` call in
+     `RecordList.tsx`. Proven by `tests/unit/records/record-registries.test.tsx` and TS-21 in
+     `tests/e2e/framework-list.spec.ts`.
+  7. The probe (B8, W13): `RecordDoorPlan`, `parseProbeArguments` and `runProbeCli` in
+     `mocks/ring-fence-probe/probe.ts`, and `writeRecordDoorPlan` in `tests/helpers/started-system.ts`. Proven by
+     `tests/system/access-probe-records.test.ts`.
+  8. F-010's test (B9): `signedIn()` in `tests/unit/shell/use-shell-session.test.tsx` ("Verification fix" below).
 
 ## Verification fix (fix-failures run)
 
 - **Observed:** `.sdd-verify/verify.log` had one failure, `tests/unit/shell/use-shell-session.test.tsx` > "calls at most once in 60 seconds when the window regains focus" (an F-010 test). It took 1017 ms, just over `waitFor`'s default 1000 ms limit, while the long `tests/system/record-door-problems.test.ts` runs loaded the machine. Run alone, the file passes 18/18 in 359 ms.
-- **Root cause (Inferred):** a timing limit that is too tight under full-suite load, not a behaviour fault. No F-013 production code is involved.
-- **Change:** that one `waitFor` now has `{ timeout: 5000 }`. The assertion (exactly 2 calls) and the rest of the test are unchanged. No test was skipped, deleted or weakened.
+- ~~Root cause (Inferred): a timing limit that is too tight under full-suite load.~~ **Withdrawn** (PR feedback 1,
+  decision 9): the 5 s widening is removed and the original `waitFor` restored.
+- **Root cause (Inferred, from how the test and the hook work):** the shell starts listening for `focus` in a
+  `useEffect` (`useShellSession.ts`). The sign-in answer renders while Testing Library's `waitFor` has switched React's
+  act environment off, so that effect runs from React's scheduler a moment after `hub-content` appears. Under load the
+  test's `focusWindow()` at 61 s could fire before the listener existed; that focus is lost and no wait brings it back,
+  so the `waitFor` timed out at its 1 s default (the 1017 ms in `verify.log`). A longer wait could not have helped.
+  Observed in this run: unloaded, the listener was attached when `hub-content` appeared in 40 of 40 renders, which is
+  why the failure is rare.
+- **Change (the cause, not the timeout):** `signedIn()` in `tests/unit/shell/use-shell-session.test.tsx` now waits until
+  the shell has added its `focus` listener before any test fires a focus event. No assertion, count or timeout changed;
+  F-010's hook is unchanged. Passes 18 of 18 (Observed); its full-suite run is under "Checks" below.

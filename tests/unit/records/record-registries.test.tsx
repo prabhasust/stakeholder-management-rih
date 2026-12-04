@@ -7,6 +7,9 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { CommandPalette } from "../../../apps/web/src/features/shell/components/CommandPalette";
 import { QuickCreate } from "../../../apps/web/src/shared/records/QuickCreate";
+import { RecordList } from "../../../apps/web/src/shared/records/RecordList";
+import type { RecordsClient, RecordView } from "../../../apps/web/src/shared/records/records-client";
+import { RecordsSessionProvider } from "../../../apps/web/src/shared/records/records-context";
 import { useRegisterPaletteEntries, type PaletteEntry } from "../../../apps/web/src/shared/records/palette-hook";
 import { allowedQuickCreates, registerQuickCreate, type QuickCreateEntry } from "../../../apps/web/src/shared/records/quick-create-registry";
 import { recordPageSlotsOf, registerRecordPageSlots } from "../../../apps/web/src/shared/records/record-page-slots";
@@ -59,6 +62,72 @@ describe("record page slots", () => {
     expect(recordPageSlotsOf("organisation").whyCanISeeThis).toBeUndefined();
     unregister();
     expect(recordPageSlotsOf("issue").whyCanISeeThis).toBeUndefined();
+  });
+});
+
+describe("T039 the list page's palette entries (FR-044, Story 3 scenario 10)", () => {
+  /** Two records as the list door returns them; the second has its name masked. */
+  function recordOf(id: string, title: string | null): RecordView {
+    return {
+      id, table: "issue", version: "1", displayName: title, state: "active", sensitivity: "general",
+      fields: { title }, maskedFields: title === null ? ["title"] : [], allowedActions: ["view"],
+    };
+  }
+  const shownPage = [recordOf("11111111-1111-4111-8111-111111111111", "An issue on the page"), recordOf("22222222-2222-4222-8222-222222222222", null)];
+
+  function listWith(records: RecordView[]) {
+    const client = {
+      listRecords: vi.fn(async () => ({ page: { records, count: records.length, pageSize: 25 }, startedAgain: false })),
+    } as unknown as RecordsClient;
+    return (
+      <RecordsSessionProvider session={{ client, userId: "user-1" }}>
+        <RecordList
+          listId="test-issues" table="issue" heading="Issues" columns={[{ field: "title", label: "Title" }]}
+          defaultSort={{ field: "title", order: "asc" }} views="table" emptyState={{ sentence: "Nothing." }}
+          recordPath={(id) => `/framework/records/issue/${id}`} searchLabel="Search issues"
+        />
+        <CommandPalette allowedKeys={[]} />
+      </RecordsSessionProvider>
+    );
+  }
+
+  it("fr_044 Ctrl+K on a list page lists Go to record for each record on the shown page", async () => {
+    render(listWith(shownPage));
+    await screen.findByText("An issue on the page");
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const names = screen.getAllByTestId("command-palette-option").map((option) => option.textContent);
+    expect(names).toEqual(expect.arrayContaining(["Go to record: An issue on the page", "Go to record: Hidden"]));
+    expect(names.filter((name) => name?.startsWith("Go to record"))).toHaveLength(2);
+  });
+
+  it("fr_019 W3: a masked name column shows Hidden with the lock, inside the row's link", async () => {
+    render(listWith(shownPage));
+    await screen.findByText("An issue on the page");
+    const row = document.querySelector(`[data-record-id='${shownPage[1].id}']`) as HTMLElement;
+    const link = row.querySelector("a") as HTMLAnchorElement;
+    expect(link.getAttribute("href")).toBe(`/framework/records/issue/${shownPage[1].id}`);
+    const masked = link.querySelector("[data-testid='masked-value']") as HTMLElement;
+    expect(masked.textContent).toContain("Hidden");
+    expect(masked.querySelectorAll("[data-icon='lock']")).toHaveLength(1);
+    expect(link.textContent).not.toContain("Open record");
+  });
+
+  it("fr_044 a Go to record entry opens the same address as the row's link", async () => {
+    window.history.replaceState({}, "", "/framework/lists/issue");
+    render(listWith(shownPage));
+    const link = await screen.findByRole("link", { name: "An issue on the page" });
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    fireEvent.click(screen.getByText("Go to record: An issue on the page", { selector: "[data-testid='command-palette-option']" }));
+    expect(window.location.pathname).toBe(link.getAttribute("href"));
+  });
+
+  it("fr_044 the entries go when the list page closes", async () => {
+    const { unmount } = render(listWith(shownPage));
+    await screen.findByText("An issue on the page");
+    unmount();
+    render(<CommandPalette allowedKeys={[]} />);
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    expect(screen.queryAllByTestId("command-palette-option")).toEqual([]);
   });
 });
 

@@ -102,7 +102,11 @@ function useFieldSave(fields: readonly DetailField[], shown: Record<string, stri
     if (empty.length > 0) return { emptyRequired: empty[0].field, allSaved: false, nothingChanged: false };
     const calls: SaveCall[] = fields
       .filter((field) => (values[field.field] ?? "") !== (shown[field.field] ?? ""))
-      .map((field) => ({ id: field.field, label: field.label, send: (key) => sendChange(field.field, values[field.field] ?? "", key) }));
+      .map((field) => {
+        const value = values[field.field] ?? "";
+        // The value goes with the call, so Save again with the same value reuses its key (FR-024, W1).
+        return { id: field.field, label: field.label, value, send: (key: string) => sendChange(field.field, value, key) };
+      });
     if (calls.length === 0) return { allSaved: true, nothingChanged: true };
     const done = await save(calls);
     return { allSaved: done !== undefined && done.every((entry) => entry.result.state === "saved"), nothingChanged: false };
