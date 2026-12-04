@@ -423,6 +423,29 @@ export function searchEntities(): string {
   return JSON.stringify(Object.keys(SEARCH_ENTITIES));
 }
 
+/**
+ * F-013 CR-F013-01: the `entities` text for chosen tables, each with the columns of the chosen fields. A table that
+ * search does not cover, or a field the table lacks, throws a FieldError naming `tables` or `fields`.
+ */
+export function searchEntitiesFor(tables: readonly TableName[], fields: readonly string[] | undefined): string {
+  return JSON.stringify(tables.map((table) => {
+    const name = Object.keys(SEARCH_ENTITIES).find((entityName) => SEARCH_ENTITIES[entityName] === table);
+    if (!name) throw new FieldError("tables", `${table} is not searched`);
+    if (fields === undefined) return { name };
+    const selectColumns = fields.map((field) => {
+      const column = vendorColumnOf(table, field);
+      if (!column) throw new FieldError("fields", `${table}.${field} cannot be read`);
+      return column;
+    });
+    return { name, selectColumns };
+  }));
+}
+
+/** The column of a table's record id, which every sort ends with (F-013 CR-F013-01). */
+export function idColumnOfTable(table: TableName): string {
+  return mappingOf(table).idColumn;
+}
+
 export function tableOfEntityName(entityName: string): TableName | undefined {
   return SEARCH_ENTITIES[entityName];
 }

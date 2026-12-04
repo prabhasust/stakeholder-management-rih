@@ -68,6 +68,11 @@ export interface ListQuery {
   /** 1 to 100. */
   pageSize?: number;
   cursor?: string;
+  /**
+   * F-013 CR-F013-01: sort by one canonical field. The connector always adds the record id ascending after it, so
+   * no record appears on two pages. A field hidden from the caller is refused by the store (bad_data, field named).
+   */
+  orderBy?: { field: string; direction: "asc" | "desc" };
 }
 
 export interface SearchOptions {
@@ -76,12 +81,18 @@ export interface SearchOptions {
   cursor?: string;
   /** Kept so a caller can ask for the count; it is always returned. */
   count?: boolean;
+  /** F-013 CR-F013-01: the tables to search, 1 to 5. Absent, every searched table, as before. */
+  tables?: TableName[];
+  /** F-013 CR-F013-01: canonical fields each hit carries, 1 to 60. Absent, a hit carries only its display value. */
+  fields?: string[];
 }
 
 export interface SearchHit {
   table: TableName;
   id: string;
   display: string;
+  /** Present only when `fields` was asked for; a field hidden from the caller is null, as for readRecord. */
+  fields?: RecordFields;
 }
 
 export type Relationship = "topics" | "consulted" | "informed";

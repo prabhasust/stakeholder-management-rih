@@ -5,7 +5,7 @@ import { canSeeRow, isColumnHiddenFrom } from "./access-rules";
 import { alternateKeyOf, columnNamesOf, idColumnOf } from "./columns";
 import { malformedPage, withDuplicateRow } from "./faults";
 import {
-  paginate, parseCounterToken, parseFilter, parsePrefer, parseSelect, QueryError,
+  paginate, parseCounterToken, parseFilter, parseOrderBy, parsePrefer, parseSelect, QueryError, sortRows,
   withQueryParameter, withoutQueryParameters, type PreferOptions, type RowPredicate,
 } from "./odata-query";
 import {
@@ -101,6 +101,28 @@ function pageReply(context: OperationContext, entitySet: string, entries: Column
   return { status: 200, body, headers: prefer.trackChanges ? { "Preference-Applied": "odata.track-changes" } : undefined };
 }
 
+/**
+ * The rows in the order `$orderby` asks for (F-013 CR-F013-01), or as saved when it is absent. A sort on a column
+ * hidden from the caller, in any row, is refused naming the rule and column, because the order would tell the value.
+ */
+function orderedRows(context: OperationContext, entitySet: string, rows: StoredRow[]): StoredRow[] {
+  const orderByText = context.query.get("$orderby");
+  if (orderByText === null) return rows;
+  const idColumn = idColumnOf(entitySet);
+  const orderBy = parseOrderBy(orderByText, idColumn);
+  if (!columnNamesOf(entitySet).includes(orderBy.column)) throw new QueryError(`Could not find a property named '${orderBy.column}'.`);
+  const hidden = isColumnHiddenFrom(context.user, entitySet, orderBy.column)
+    || rows.some((row) => isColumnHiddenFrom(context.user, entitySet, orderBy.column, row.columns));
+  if (hidden) throw new HiddenSortError(orderBy.column);
+  return sortRows(rows, (row, column) => (column === idColumn ? row.id : row.columns[column]), orderBy, idColumn);
+}
+
+class HiddenSortError extends Error {
+  public constructor(public readonly column: string) {
+    super(`SRIH:RS-10:${column} A sort on a column hidden from the caller is not allowed.`);
+  }
+}
+
 /** listRecords and listChangesSince: one page of rows the caller may see, or the changes since a delta token. */
 export function listRecords(context: OperationContext, entitySet: string): Reply {
   if (context.faultMode === "bad_data") return malformedPage(context.store.malformedFixture());
@@ -109,11 +131,11 @@ export function listRecords(context: OperationContext, entitySet: string): Reply
     const prefer = parsePrefer(headerText(context.headers.prefer));
     const deltaToken = context.query.get("$deltatoken");
     const entries = deltaToken === null
-      ? matchingRows(context, entitySet, false).map((row) => shapeRow(row, selected, context))
+      ? orderedRows(context, entitySet, matchingRows(context, entitySet, false)).map((row) => shapeRow(row, selected, context))
       : changeEntries(context, entitySet, selected, parseCounterToken(deltaToken));
     return pageReply(context, entitySet, entries, prefer);
   } catch (error) {
-    if (error instanceof QueryError) return badRequestReply(error.message);
+    if (error instanceof QueryError || error instanceof HiddenSortError) return badRequestReply(error.message);
     throw error;
   }
 }

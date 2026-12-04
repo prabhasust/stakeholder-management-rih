@@ -26,6 +26,8 @@ import {
 } from "./derive-seeded-hub-users";
 import { buildDirectory, recordGeneration, DirectoryStopped, type Directory, type DirectoryInputs, type DirectoryOptions, type GenerationLog, type IdentityAnswerKey } from "./directory/generate-directory";
 import { createHubRecordItems } from "./hub-records";
+import { ARCHIVED_STATECODE, createFrameworkItems } from "./framework-items";
+import { createFrameworkAnswerKey, type FrameworkAnswerKey, type FrameworkAnswerKeyInputs } from "./framework-answer-key";
 import { buildLocalCast } from "./local-cast";
 import { isRecordsItem, recordsConnectorTests, recordsFaultFixtureEntries, type RecordsKeyContext } from "./records-answer-key";
 import { PackCheckError, buildLocalInteractions, checkPackIntegrity, loadGenerationPlan, loadPhraseBanks } from "./local-interactions";
@@ -78,6 +80,8 @@ export interface BuiltPack {
   additions: PackAdditions;
   /** F-006: the seeded hub users file and the alias table (T031), written beside the pack. */
   access: { seededHubUsersFile: SeededHubUsersFile; aliases: Array<{ aliasId: string; hubUserId: string }>; answerKey: AccessAnswerKey };
+  /** F-013: the framework answer key and the inputs it was made from (so a test can make it again and compare). */
+  framework: { answerKey: FrameworkAnswerKey; inputs: FrameworkAnswerKeyInputs };
 }
 
 /** data/synthetic/generated/seeded-hub-users.json (data-model section 11). */
@@ -106,6 +110,9 @@ const STATIC_CONTENT_FILES = [
 ];
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
+
+// The invented-name list the directory draws from; F-013 builds its maximum-length organisation name from it.
+const INVENTED_NAMES_PATH = "data/synthetic/config/invented-names.json";
 
 /** Builds the whole Local pack in memory. Writes nothing. */
 export function buildLocalPack(options: BuildOptions): BuiltPack {
@@ -179,14 +186,23 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   });
   // F-005: the hub's own records of the other tables; the seed routing sends them to SYS-006 (rule R10).
   const hubItems = createHubRecordItems(access.seededHubUsers, accessSettingRows(access.settings)).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // F-013 (FR-041): the record screens framework's items, routed like the hub's own records.
+  const frameworkItems = createFrameworkItems({
+    people: access.seededHubUsers,
+    phrases,
+    list: list.entries,
+    resources: loadScreeningResources(inputs.screeningFixtures),
+    familyNames: readJson<{ familyNames: string[] }>(INVENTED_NAMES_PATH).familyNames,
+  }).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,
     packVersion: config.packVersion,
     fixedSeed: options.fixedSeed,
     calendarAnchorT: config.calendarAnchorT,
-    // The added documents go last, so no earlier item's answer-key position, writing-run number or question changes.
-    items: [...placed.items, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments],
+    // The added documents, then F-013's items, go last, so no earlier item's answer-key position, writing-run number or
+    // question changes.
+    items: [...placed.items, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments, ...frameworkItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -240,19 +256,34 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
 
   // F-006 (T033): the access answer key, from the records seed just derived; the records plants are re-pointed to
   // the seeded users it names (FR-022).
-  const accessKey = createAccessAnswerKey({
+  const recordsSeed = seeds.find((seed) => seed.targetSysId === "SYS-006") as MockSeed;
+  const accessKeyInputs = {
     packVersion: pack.packVersion,
     users: access.seededHubUsers,
     noHubGroupUserIds: directory.items.filter((item) => item.directory?.accountKind === "no_hub_group").map((item) => String(item.realInterfaceForm.id)),
     accountCounts: access.file.accountCounts,
     settings: access.settings,
-    records: (seeds.find((seed) => seed.targetSysId === "SYS-006") as MockSeed).records,
+    records: recordsSeed.records,
     recordsPlants: placed.plants.accessPlants.filter((plant) => plant.targetConId === "CON-08"),
-  });
+  };
+  // F-013: the access key lists the records a default list returns, and a default list leaves archived records out, so
+  // the key is made from the active rows only. The framework key also needs the archived rows' visibility, so the same
+  // rule is run once more on every row; the visibility rule stays written once (access-answer-key.ts).
+  const accessKey = createAccessAnswerKey({ ...accessKeyInputs, records: recordsSeed.records.filter((record) => record.mockSeedForm.statecode !== ARCHIVED_STATECODE) });
   const plants: PlantsFile = { ...placed.plants, accessPlants: repointRecordsPlants(placed.plants.accessPlants, accessKey.accessExpectations.accessPlants) };
+  const frameworkInputs: FrameworkAnswerKeyInputs = {
+    packId: pack.packId,
+    packVersion: pack.packVersion,
+    recordsSeedText: seedFileText(recordsSeed),
+    identitySeedText: seedFileText(seeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed),
+    recordVisibility: createAccessAnswerKey(accessKeyInputs).accessExpectations.recordVisibility,
+    aliases: access.aliases,
+  };
+  const frameworkKey = createFrameworkAnswerKey(frameworkInputs);
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
-  const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey)] });
+  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey)];
+  const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: safetyTexts });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   // The simulation items join the answer key after the question set is made, so every played and probe item has an
   // agreed answer (FR-032) without changing the questions F-048 asks.
@@ -262,7 +293,13 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     answerKey: [...answerKeyWithDocuments, ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
     writingAudit: createWritingAudit(pack.items), report, simulation, additions,
     access: { seededHubUsersFile: access.file, aliases: access.aliases, answerKey: accessKey },
+    framework: { answerKey: frameworkKey, inputs: frameworkInputs },
   };
+}
+
+/** A seed file's text exactly as `writeLocalPack` writes it, so the framework key hashes the bytes on disk. */
+function seedFileText(seed: MockSeed): string {
+  return `${canonicalJson(seed)}\n`;
 }
 
 /** The access settings, the seeded hub users and the alias table of a built directory (F-006 T030, T031). */
@@ -482,6 +519,8 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(places.outputPath, "seeded-user-aliases.json"), built.access.aliases);
   // The access answer key is a file of its own, so the F-003 answer key keeps its array shape (T033).
   file(join(places.answerKeyPath, "access-answer-key.json"), built.access.answerKey);
+  // F-013: the framework answer key, test material only (FR-040, FR-042).
+  file(join(places.answerKeyPath, "framework-answer-key.json"), built.framework.answerKey);
   // F-008: the SYS-011 and SYS-012 test inputs, the pack-additions file and the fault fixtures (FR-034, FR-036, FR-037).
   for (const addition of packAdditionFiles(built.additions, places)) file(addition.path, addition.value);
 }
