@@ -78,6 +78,9 @@ async function openForm(page: Page): Promise<void> {
 }
 
 const titleInput = (page: Page) => page.getByTestId("record-form").getByLabel(/^Title/);
+/** The form's Title field: its label, input, error and hint. */
+const titleField = (page: Page) => page.getByTestId("record-form").getByTestId("form-field")
+  .filter({ has: page.locator("label", { hasText: /^Title/ }) });
 const pressSave = (page: Page) => page.getByTestId("record-form").getByRole("button", { name: "Save", exact: true }).click();
 
 /** Every request the page sends to the proving door. */
@@ -113,14 +116,13 @@ test.describe("TS-25 the form's fields", () => {
   test("required is said in words, the hint shows with its field, and an empty required field makes no call and takes focus", async ({ page }) => {
     await openIssue(page);
     await openForm(page);
-    const titleField = page.getByTestId("record-form").getByTestId("form-field").filter({ has: titleInput(page) });
-    await expect(titleField.locator("label")).toHaveText("Title (Required)");
-    await expect(titleField.getByText("A short name people will recognise.")).toBeVisible();
+    await expect(titleField(page).locator("label")).toHaveText("Title (Required)");
+    await expect(titleField(page).getByText("A short name people will recognise.")).toBeVisible();
 
     const calls = doorCalls(page);
     await titleInput(page).fill("");
     await pressSave(page);
-    await expect(titleField.getByTestId("field-error")).toHaveText("Enter title. It is required.");
+    await expect(titleField(page).getByTestId("field-error")).toHaveText("Enter title. It is required.");
     await expect(titleInput(page)).toBeFocused();
     await expect(titleInput(page)).toHaveAttribute("aria-invalid", "true");
     expect(calls).toHaveLength(0);
@@ -142,8 +144,7 @@ test.describe("TS-25 the form's fields", () => {
     const tooLong = "t".repeat(201);
     await titleInput(page).fill(tooLong);
     await pressSave(page);
-    const titleField = page.getByTestId("record-form").getByTestId("form-field").filter({ has: titleInput(page) });
-    await expect(titleField.getByTestId("field-error")).toHaveText("The hub could not use this title. Check it and try again.");
+    await expect(titleField(page).getByTestId("field-error")).toHaveText("The hub could not use this title. Check it and try again.");
     await expectInputKeptAndNotSaved(page, tooLong);
     await expectRecordUnchanged(page, request, first);
   });
@@ -292,7 +293,7 @@ test.describe("TS-25 refusals the user can act on", () => {
   });
 
   test("a save after the session ended shows F-004's sign-in words and 'Your change was not saved.', with the input kept", async ({ page, request }) => {
-    const first = await openIssue(page);
+    await openIssue(page);
     await openForm(page);
     await titleInput(page).fill("Not saved after the session ended");
     // The backend's answer to a token it no longer accepts (F-004): 401 not_signed_in.
@@ -306,8 +307,9 @@ test.describe("TS-25 refusals the user can act on", () => {
     await expect(problem).toContainText(SIGN_IN_WORDS);
     await expect(problem).toContainText("Your change was not saved.");
     await expectInputKeptAndNotSaved(page, "Not saved after the session ended");
-    await page.unrouteAll();
-    await expectRecordUnchanged(page, request, first);
+    // The app has dropped its sign-in on the 401 (F-004, threat T-13), so this page cannot read the record again until
+    // the user signs in; the mock's log shows the change never reached the store.
+    expect(await appliedTitleChanges(request)).toBe(0);
   });
 
   test("several calls with one failing show each result, and Try again repeats only the failed call", async ({ page }) => {

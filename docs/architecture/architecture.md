@@ -2079,9 +2079,9 @@ Code: revert the merge commit. Deployed resources (by a person only): delete the
 | `specs/011-azure-hosting-as-code/plan.md` | G3 draft, revised after feedback 1 | Same change |
 | `governance/standards/azure-hosting-standard.md` | 2.7.0 | `956cd05f974a` |
 
-## 9. F-013 record screens framework and the started system (Proposal, plan stage)
+## 9. F-013 record screens framework and the started system (built; awaiting G5)
 
-**Source:** F-013 spec (G2 approved 2026-12-04, changed at the plan stage as G2 requires: `specs/013-record-screens-framework/checklists/spec-changes.md`) and plan (`specs/013-record-screens-framework/plan.md`). **Status:** Proposal for G3. ADR-F013-01 to ADR-F013-04 and CR-F013-01 are proposed. Nothing here is built yet.
+**Source:** F-013 spec (G2 approved 2026-12-04, changed at the plan stage as G2 requires: `specs/013-record-screens-framework/checklists/spec-changes.md`) and plan (`specs/013-record-screens-framework/plan.md`). **Status:** built in simulated mode, awaiting G5. ADR-F013-01 to ADR-F013-04, CR-F013-01 (F-005) and CR-F013-02 (F-006) were accepted at G3; CR-F013-03 under the G10 restart decision. §9.1 to §9.7 are as planned; §9.8 adds what the tasks and implement stages changed.
 
 ### 9.1 Context
 
@@ -2215,7 +2215,7 @@ Backend --> Form: 200 {version} -> status bar "Saved" (announced)
 
 Failure paths:
 Second press while in flight -> control disabled "Saving" -> no second call
-Throttled -> "The hub is busy right now. Your change was not saved. Try again in a minute." Input kept
+Throttled (429, Retry-After >= the time left in CON-08's 30 s budget: ends at once, see 9.8.5) -> 429 throttled -> "The hub is busy right now. Your change was not saved. Try again in a minute." Input kept
 Timeout -> outcome_unknown -> "The hub could not confirm the change." + "Open the record again..." Input kept
 Backend no answer -> "The hub is not available right now. Nothing you saved has been lost..." Input kept
 409 conflict -> "Someone changed this first. Nothing was changed." + Reload -> typed values offered to re-apply
@@ -2243,3 +2243,99 @@ F-013 would need reverting first.
 |---|---|---|
 | `specs/013-record-screens-framework/plan.md` | G3 draft | see the G3 pack |
 | `docs/architecture/architecture.md` | before this change | `57ef7e9a9aeb` |
+
+### 9.8 Added at the tasks and implement stages (T032)
+
+**Source:** `specs/013-record-screens-framework/tasks.md` (G4), `architecture/CR-F013-02-access-bff-door-kind-and-problem-types.md`,
+`implementation-notes.md`. Labels: **Source** where a task or CR says it; **Proposal** where noted.
+
+#### 9.8.1 CR-F013-02 on F-006's contract (Source: CR-F013-02, accepted at G3)
+
+Two additive changes to `specs/006-access-model/contracts/access-bff.openapi.yaml`: the scope-change door carries
+`x-srih-door-kind: write`, so the record-door convention check (RDC-01, RDC-03 to RDC-10, RDC-12) covers it; and the
+`Problem.type` list gains `urn:srih:problem:identity_unavailable` and `urn:srih:problem:outcome_unknown`.
+`services/bff/src/api/problem.ts` now sends `outcome_unknown` with its own type (503, same title). The web app reads the
+kind from `type` only (`apps/web/src/shared/records/problem-messages.ts`), never from the title.
+
+```text
+Backend -> CON-08: change (as user)
+CON-08 --> Backend: timeout (the store may have made the change)
+Backend --> Web app: 503 {type: urn:srih:problem:outcome_unknown}
+Web app -> Screen: "The hub could not confirm the change." + "Open the record again to see whether it changed before you try again."
+
+Failure paths:
+A problem type the web app does not know -> treated as unavailable -> nothing shown as saved or loaded
+Identity service down -> 503 {type: urn:srih:problem:identity_unavailable} -> F-004's sign-in service words
+```
+
+#### 9.8.2 The eight tests moved onto the start helper (Source: T014, T015)
+
+`tests/e2e/global-setup.ts`, `tests/integration/access-started-backend.test.ts`, `local-start-f008.test.ts`,
+`local-start-simulation-failure.test.ts`, `local-start-simulation.test.ts`, `local-start.test.ts`,
+`start-background.test.ts` and `tests/security/start-token.test.ts` now start the system only through
+`startSystem()` (`tests/helpers/started-system.ts`), which runs the same `startLocalSystem` as `npm run start:local`.
+Every assertion is kept (table in `implementation-notes.md`, "T015: moved tests"). `tests/unit/start-helper-guard.test.ts`
+(TS-39) fails if any test file starts a part another way. The e2e run starts the web app through the helper too
+(Playwright's `webServer` is gone), and with the test-only proving door (`provingWriteDoor: true`, boundary **D**).
+
+#### 9.8.3 The background service as a started part (Source: T011, research R-02)
+
+The start now includes F-012's background service after the flows mock. It is given a flows-mock run credential as its
+CON-09 key, made at each start and held in memory only. Its job-control interface checks every caller's token with the
+simulated mock-token verifier (from `tests/stand-ins/`, reachable only from the simulated start scripts), and decides job
+actions from the token's groups and the seeded access settings (F-006 FR-025). The command prints no bearer (TS-01); the
+helper gives tests `background.issueBearer`.
+
+```text
+start-system.ts -> flows-mock part: listen on loopback
+start-system.ts -> Mock run manager: createRun() -> run credential (MOCK-TOKEN-..., memory only)
+start-system.ts -> background-service part: startSimulatedBackground(port, con09Key = run credential, flowsUrl)
+background-service -> start-system.ts: listening
+start-system.ts -> background-service: GET liveness -> 200 -> local-start: part=background-service url=<url> result=ready
+Caller -> Job control: request (Bearer)
+Job control -> Mock-token verifier: check token (caller kind, user, groups)
+Job control -> Access decision: job action allowed for these groups?
+Job control --> Caller: 2xx
+
+Failure paths:
+Liveness answers other than 200 -> part=background-service result=failure -> every started part stopped -> exit 1
+No bearer, or a token the verifier refuses -> 401; groups without the job right -> 403; nothing is run
+CON09_MODE=live (or any live profile) -> refused before any part starts -> exit 1
+A flows-mock call with a credential of another run -> refused by the flows mock (credential is per run)
+```
+
+#### 9.8.4 The hosted cursor key hand-off to F-011 (Source: OI-F013-04, A-T019-4)
+
+The read doors bind every paging cursor to the caller, table and query with a key (`services/bff/src/api/record-cursor.ts`).
+In simulated mode the backend makes a new key at each start, so old cursors stop working after a restart (R-09). A
+hosted backend runs more than one instance, so they must share one key: F-011 supplies it as `cursorKey` to
+`createBackendServer` from its key store. Until it does, a hosted backend answers 503 on every read door (fail closed).
+
+```text
+F-011 hosting -> Key store: read the cursor key (managed identity)
+F-011 hosting -> createBackendServer({ cursorKey })
+List block -> Backend instance A: GET page 1 -> nextCursor (bound with the key)
+List block -> Backend instance B: GET with cursor -> same key -> page 2
+
+Failure paths:
+No cursorKey outside simulated mode -> 503 unavailable on every read door; nothing is listed
+A cursor bound to another caller, table or query, or made with another key -> 400 bad_request field=cursor -> the list shows page 1
+```
+
+#### 9.8.5 PROPOSAL CR-F013-04: a throttled call ends at once when Retry-After uses up the whole budget
+
+Found by T030 (Observed). F-002's `connectors/shared/retry.ts` ended a throttled call early only when Retry-After was
+greater than the time left; when the store answered 429 within the same millisecond with Retry-After equal to CON-08's
+30 s budget, it waited the whole budget and ended as `timeout`, which the user saw as "could not confirm" rather than
+"busy". The comparison is now "greater than or equal". CON-08 and the document-store connector use the option; their
+tests pass unchanged. A person accepts or rejects this at G5 (`implementation-notes.md`, PROPOSAL CR-F013-04).
+
+```text
+CON-08 -> Store: request (attempt 1)
+Store --> CON-08: 429, Retry-After 30 s (0 ms elapsed; 30 s left)
+CON-08 -> CON-08: Retry-After >= time left -> stop
+CON-08 --> Backend: throttled (Retry-After 30 s) -> 429 throttled -> "The hub is busy right now..."
+
+Failure path (before the change):
+CON-08 -> CON-08: 30 s > 30 s is false -> wait 30 s -> budget used -> timeout -> 503 outcome_unknown -> "could not confirm"
+```

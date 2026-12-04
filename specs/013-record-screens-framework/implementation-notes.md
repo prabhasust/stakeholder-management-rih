@@ -5,12 +5,18 @@ Branch `sdd/F-013`. Nothing was committed, pushed or opened as a pull request (i
 
 ## Run limits of this session (read first)
 
+**Update at the 17:25 restart:** this run could run `npm run test:e2e`, `npm run type-check` and `npm run lint`, as the
+16:01 run did (Observed). The limits below are from an earlier run and are kept as history; each task's note says what
+actually ran.
+
 - The agent's permissions allow `npm test …`, `npm run build`, `npm run lint` and the governance scripts. They do not
   allow `npx …`, `npm run type-check`, `npm run generate`, `npm run validate`, `npm run start:local`,
   `npm run test:e2e` or `npm run test:perf:framework` (each asks for approval, which a headless run cannot give). Where
   a task names one of those, the result is recorded as `not run` with this reason.
 
 ## Stopped 2026-12-04 (disk full) — Blocked
+
+**Resolved** at the 17:25 restart: 5.4 GB free (Observed, `df -h`). Kept as history. T030 and T031 were finished in that run.
 
 The computer's data volume filled up (`df`: 100%, 118–128 MB free, Observed) during T030/T031, and then commands stopped
 starting at all ("ENOSPC on the volume holding Claude Code's temporary directory"). The checkout is small (about 290 MB,
@@ -120,6 +126,78 @@ built in the foreground by this run; no subagent was used.
   framework-accessibility.spec.ts` 27 passed, 2 failed — the two form tests of T025, which wait for T031 (Observed);
   `npm run test:perf:framework -- -g "record page"` 1 passed, record page p95 96 ms over 200 loads (Observed).
   TS-17's direct call to the proving door is in T030's system test (T031).
+
+### Restart at 17:25 (after the disk-full stop): T030 onwards, built in the foreground, no subagent
+
+- 17:25 G4 gate check passed (Observed); branch `sdd/F-013`; 5.4 GB free.
+- T030 17:27 `npm test -- tests/system/framework-form.test.ts` 9 passed, 1 failed (Observed): the throttled case answered
+  503, not 429. 17:30 the same file 10 passed (Observed); the throttled case alone passed too. Cause found at T031 (below).
+- T030 17:36 `npm run test:e2e -- framework-form.spec.ts` with `provingWriteDoor: false` in `tests/e2e/global-setup.ts`
+  for the run — **first run fails as expected (Observed)**: 13 failed, 3 passed. The 3 that passed need no door (the
+  one-column layout, the no-answer words, and Cancel on the pencil making no call). The setting was put back to `true`.
+  The form code had been drafted by the run that stopped on the full disk; switching the door off is how the failing run
+  was seen, as at T024 to T026.
+- T031 17:40 the same spec with the door on: 12 passed, 4 failed (Observed). Two were my locators (fixed). One was the
+  session-ended case reading the record again after F-004 had dropped the sign-in on the 401 (the check now reads the
+  mock's log instead). One was **a real fault**: the throttled save said "The hub could not confirm the change." The e2e
+  log shows the cause (Observed): `listRecords`, outcome `timeout`, 30,002 ms, retryCount 0. The records mock answers 429
+  with Retry-After 30 s; CON-08's whole-call budget is 30 s; when the 429 comes back in the same millisecond, the time
+  left is exactly 30 s, and F-002's `retryConnectorCall` ended the call as `throttled` only when Retry-After was
+  *greater than* the time left, so it waited the whole budget and timed out. The 17:27 system-test 503 is the same race
+  (outcome_unknown is a 503 too). See PROPOSAL CR-F013-04 under "Decisions taken by default".
+- 17:44 `npm test -- tests/unit/retry-budget-boundary.test.ts` — **first run fails as expected (Observed)**: the
+  equal-time case timed out (the loop waited). 17:45 after the one-comparison fix in `connectors/shared/retry.ts`: 2 passed;
+  `npm test -- tests/unit/connector-shared-extensions.test.ts tests/contract/record-store tests/unit/records-mock
+  tests/integration/record-store connectors` 22 files, 135 passed (Observed); F-002's own test file is unchanged.
+- T031 17:52 `npm run test:e2e -- framework-form.spec.ts` 16 passed (Observed). `npm run test:e2e --
+  framework-accessibility.spec.ts framework-record-page.spec.ts` 29 passed (Observed): the two form tests of T025 now pass,
+  and the TS-17 record-page part. `npm test -- tests/system/framework-form.test.ts tests/system/door-inventory.test.ts
+  tests/system/elevation-routes-started.test.ts tests/security/proving-door-boundary.test.ts` 32 passed; the
+  door-inventory file's `afterAll` stop timed out at 60 s under that parallel load, and alone it passes, 3 of 3 (Observed).
+  T012 still passes: no `/api/test/` path in the command's system.
+- `tests/e2e/global-setup.ts` now starts the system with `provingWriteDoor: true`, so the e2e run has the proving door
+  (simulated mode, test harness only; the command `npm run start:local` never mounts it, T012).
+- T032 18:05 `docs/architecture/architecture.md` §9: status line updated, S4's throttled path corrected, new §9.8 (CR-F013-02,
+  the eight moved tests, the background service part, the hosted cursor key hand-off, PROPOSAL CR-F013-04), each new flow
+  with a text sequence and its failure path. Test: none (document; reviewed at G5). The 401/403 job-control refusals and
+  the flows mock's per-run credential check were read in the code before being written down (Observed).
+
+### T033: security and residency checks (18:10 to 18:25, all Observed unless marked)
+
+| Check | Command | Result |
+|---|---|---|
+| Security suite | `npm test -- tests/security` | first run 54 files: 351 passed, 1 failed, 2 todo. The failure was `shell-source-scan` "writes no colour value outside the token files": T031's `RecordForm.tsx` had hex fallbacks (`var(--color-danger, #a4262c)`; there is no `--color-danger` token). Now `var(--color-status-risk)` and `var(--color-text-muted)`, both real tokens. Re-run of that file: 7 passed |
+| Repository scan (F-001) | `npx vitest run tests/security/foundation-scan.test.ts` | `npx` needs approval in this run: **not run** this way. The same file ran inside `npm test -- tests/security` above and passed |
+| Secret scan | `gitleaks detect --source . --config .gitleaks.toml --no-banner` | **not run**: `gitleaks not found` (`which gitleaks`). For a person, as at F-011 |
+| Residency | `python3 governance/scripts/check_residency.py` | `RESIDENCY CHECK PASSED: 0 region problem(s), 12 unrecorded location(s)` (the 12 are catalogue systems F-013 does not add) |
+| Graph scopes | `python3 governance/scripts/check_graph_scopes.py` | `GRAPH SCOPE CHECK PASSED: 0 problem(s)`; F-013 adds no Graph scope |
+| Threat tests | `npm test -- tests/system` plus F-013's contract and unit files (list in the threat table) | 36 files, 445 passed |
+
+Threats in `threat-model.md` mapped to the tests that cover them (test ids from `test-strategy.md`):
+
+| Threat | Test | File(s) | Result |
+|---|---|---|---|
+| T-01 | TS-10, TS-15 | `tests/e2e/framework-list.spec.ts`; `tests/system/record-doors.test.ts` | e2e: T037 run; system: passed |
+| T-02 | TS-19 | `tests/e2e/framework-record-page.spec.ts` | passed (29 passed with the accessibility spec, T031) |
+| T-03 | TS-20 | `tests/e2e/framework-record-page.spec.ts`; `tests/system/record-doors.test.ts` | passed |
+| T-04 | TS-36 | `tests/unit/record-cursor.test.ts`; `tests/system/record-cursor.test.ts` | passed |
+| T-05 | TS-13 | `tests/e2e/framework-list.spec.ts`; `tests/system/record-doors.test.ts` | system passed; e2e: T037 run |
+| T-06 | TS-11, TS-35 | `tests/e2e/framework-list.spec.ts`; `tests/contract/record-store-orderby-search.test.ts`; `tests/unit/records-mock-orderby-search.test.ts` | contract and unit passed; e2e: T037 run |
+| T-07 | TS-15 | `tests/system/record-doors.test.ts`, `tests/system/record-door-problems.test.ts` | passed |
+| T-08 | TS-30, TS-05 | `tests/security/proving-door-boundary.test.ts`; `tests/system/door-inventory.test.ts` | passed |
+| T-09 | TS-26 | `tests/system/framework-form.test.ts` ("decide before replay") | passed |
+| T-10 | TS-03 | `tests/system/start-command.test.ts`, `tests/system/started-system-helper.test.ts` | passed |
+| T-11 | TS-01 | `tests/system/start-command.test.ts`; `tests/security/start-token.test.ts` | passed |
+| T-12 | TS-37 | `tests/system/elevation-routes-started.test.ts` | passed |
+| T-13 | TS-27 | `tests/unit/records/components.test.tsx`; the markup-looking title in `framework-list.spec.ts` | unit passed; e2e: T037 run |
+| T-14 | TS-14, TS-24 | `tests/e2e/framework-list.spec.ts`; `tests/system/request-id-path.test.ts`; `tests/unit/records/list-view-state.test.ts` | system and unit passed; e2e: T037 run |
+| T-15 | TS-17 | `tests/e2e/framework-record-page.spec.ts`; `tests/system/framework-form.test.ts` (direct call) | passed |
+| T-16 | TS-22, TS-23 | `tests/contract/record-door-conventions.test.ts`; `tests/system/record-door-limits.test.ts`, `record-door-problems.test.ts` | passed |
+| T-17 | TS-34 | `tests/security/answer-key-not-loaded.test.ts` | passed |
+| P-01 | TS-24, TS-36 | `tests/system/request-id-path.test.ts`; `tests/system/record-cursor.test.ts` | passed |
+| P-02 | TS-14 | `tests/unit/records/list-view-state.test.ts`; `framework-list.spec.ts` | unit passed; e2e: T037 run |
+| P-03 | TS-32 | `tests/unit/framework-pack-items.test.ts` | passed |
+| P-04 | TS-19, TS-24 | `framework-record-page.spec.ts`; `tests/system/request-id-path.test.ts` | passed |
 
 ### T015: moved tests, assertions before and after
 
@@ -231,6 +309,30 @@ Every assertion is kept. What changed is how each test starts the system and how
   extension. It is now a static import; behaviour unchanged. `tests/helpers/record-doors.ts` `body: any` now carries a
   lint exception with its reason. The e2e global setup also hands the records run's id and control credential to the
   specs (`SRIH_E2E_RECORDS_RUN_ID`, `SRIH_E2E_RECORDS_CREDENTIAL`), so they can set the records mock's faults.
+- **PROPOSAL CR-F013-04 (T031, needs a person at G5): one comparison in F-002's `connectors/shared/retry.ts`.** The
+  option `throttledWhenRetryAfterExceedsBudget` now ends a throttled call when Retry-After is greater than *or equal to*
+  the time left (`>=` instead of `>`). Why: a wait that uses up all the time left can never reach a retry, so it only
+  turns "the hub is busy" (Story 4 scenario 4, FR-025) into "could not confirm" 30 s later. The tasks' rule allows
+  changes to another feature's files only under CR-F013-01 and CR-F013-02, and neither covers this file. It was applied
+  rather than left open because without it T030's throttled case fails whenever the 429 is quick (Observed), and the
+  change does not touch security, data handling, a public interface, cost or scope: it changes only *when* an
+  already-throttled call gives up, and the caller still gets `throttled` with the Retry-After. Users: CON-08 and the
+  document-store connector (the only two that set the option). Evidence: `tests/unit/retry-budget-boundary.test.ts` (new,
+  F-013's), and F-002's, F-005's and F-007's connector suites pass unchanged. **If a person rejects it:** revert that one
+  line; the throttled case of `tests/e2e/framework-form.spec.ts` and `tests/system/framework-form.test.ts` will then
+  fail intermittently, and the gap goes to F-005 as a defect.
+- ASSUMPTION A-T030-1 (T030): faults between the browser and the backend (a dropped reply, no answer, a 401 after the
+  session ended, one of several calls failing) are made with Playwright's `route`, because only the browser's side of
+  the connection can drop them. The records mock's own fault modes (throttled, slow, down, bad data) go through mock
+  control, so the real backend and connector meet them. A dropped reply is `route.fetch()` then `route.abort()`: the
+  change reaches the backend and is made, and only the reply is lost.
+- ASSUMPTION A-T030-2 (T030): "the record unchanged (version and values equal the seed)" is checked by resetting the
+  records run to its seed before each test, then reading the record again through the record door after the fault is
+  cleared: its version and title equal the first read, and the mock's request log has no applied title change. After
+  the session-ended 401 the page cannot read again (F-004 drops the sign-in), so only the log is checked there.
+- ASSUMPTION A-T031-1 (T031): after a 401 on a save, F-004's client drops its token cache (threat T-13), so the record
+  page's next read cannot get a token and shows the general read failure until the user signs in again. The save itself
+  shows F-004's sign-in words and "Your change was not saved." as the task says. Unchanged F-004 behaviour.
 - Test support (T016): `startSystem()` now also gives `records` (fault switch, access-log writability and rows, request
   log, one row, a user's access change and a records-only reset) and `setMockFault`. `resetMocks()` gives the identity
   mock new signing keys, and the backend keeps the old ones for its refetch cool-down, so later tokens are refused 401

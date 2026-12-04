@@ -26,8 +26,9 @@ const requiredWords = (label: string) => `Enter ${label.toLowerCase()}. It is re
 const refusedWords = (label: string) => `The hub could not use this ${label.toLowerCase()}. Check it and try again.`;
 
 const fieldStyle: CSSProperties = { display: "flex", flexDirection: "column", gap: "var(--space-0, 4px)", minWidth: 0 };
-const errorStyle: CSSProperties = { color: "var(--color-danger, #a4262c)", margin: 0 };
-const hintStyle: CSSProperties = { color: "var(--color-text-muted, #4a4a4a)", margin: 0 };
+// Colours come only from the design tokens (NFR-ARC-10): a field error uses the risk colour, a hint the muted text.
+const errorStyle: CSSProperties = { color: "var(--color-status-risk)", margin: 0 };
+const hintStyle: CSSProperties = { color: "var(--color-text-muted)", margin: 0 };
 
 /** The failure of the last action, when exactly one kind of problem applies to the whole form. */
 function firstFailure(results: ReadonlyArray<{ result: CallResult }>): { kind: ProblemKind; field?: string } | undefined {

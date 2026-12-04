@@ -72,15 +72,29 @@ test.afterAll(() => {
 
 const reader = () => userWithMostRecords("issue");
 
-test("the proving list meets the page-load budget", async ({ page }) => {
+/**
+ * The identity mock limits token requests per minute, as the real identity service does (F-004), and each of a part's
+ * 200 full page loads asks it again. A part run straight after another is told "The sign-in service is busy. Please
+ * try again in 60 seconds." (Observed, T034). So every part after the first waits out that minute before it signs in.
+ * The wait is outside every measurement.
+ */
+const IDENTITY_MOCK_WINDOW_MS = 61_000;
+let aPartHasRun = false;
+async function signInForPart(page: Page): Promise<void> {
+  if (aPartHasRun) await page.waitForTimeout(IDENTITY_MOCK_WINDOW_MS);
+  aPartHasRun = true;
   await signInAsSeeded(page, reader().user);
+}
+
+test("the proving list meets the page-load budget", async ({ page }) => {
+  await signInForPart(page);
   const list = await measureLoads(page, "/framework/records/issue", (current) => waitForList(current));
   results.list = list;
   expect(list.p95Ms, "list: p95 page load").toBeLessThanOrEqual(BUDGET.p95PageLoadMs);
 });
 
 test("the proving record page meets the page-load budget", async ({ page }) => {
-  await signInAsSeeded(page, reader().user);
+  await signInForPart(page);
   const record = await measureLoads(page, `/framework/records/issue/${pageIds(reader(), 1)[0]}`, async (current) => {
     await expect(current.getByTestId("record-header")).toBeVisible();
   });
@@ -89,7 +103,7 @@ test("the proving record page meets the page-load budget", async ({ page }) => {
 });
 
 test("searches over the planned terms meet the search budget", async ({ page }) => {
-  await signInAsSeeded(page, reader().user);
+  await signInForPart(page);
   // The planned terms in turn, each typed into the list's box on one loaded page.
   const terms = frameworkKey().searchTerms.filter((term) => term.table === "issue").map((term) => term.term);
   await page.goto("/framework/records/issue");

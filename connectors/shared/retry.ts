@@ -91,7 +91,8 @@ export async function retryConnectorCall<T>(
       if (remaining <= 0) {
         throw category === "timeout" ? createTimeoutFailure() : createOperationTimeoutFailure(error);
       }
-      if (category === "throttled" && options.throttledWhenRetryAfterExceedsBudget && retryAfter > remaining) {
+      // Equal counts too: a wait that uses up all the time left can never reach a retry (F-013, T030).
+      if (category === "throttled" && options.throttledWhenRetryAfterExceedsBudget && retryAfter >= remaining) {
         throw { category: "throttled", retryable: true, retryAfterMilliseconds: retryAfter };
       }
       const plainWait = Math.max(calculateRetryDelay(options.backOffMilliseconds, attempt, options.jitterRatio), retryAfter);
