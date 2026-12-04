@@ -80,15 +80,19 @@ export function createFrameworkItems(inputs: FrameworkItemInputs): PackItem[] {
   // Background subjects carry no storyline, so reusing them adds no new claim to the pack.
   const [firstSubject, secondSubject, thirdSubject] = inputs.phrases.subjects.background;
   const networkOwner = recordOwnerFor("network", inputs.people);
+  const networkPlacement: Placement = { scope: "network", sensitivity: "general", responsiblePersonId: networkOwner.hubUserId, dateOffset: DATE_OFFSET_DAYS };
   return [
+    // Archived rows are left out of a default list, so in the retail-facing scope they do not change F-006's bulk read
+    // of exactly 101 retail-facing issues.
     issueItem(ARCHIVED_ISSUE_NUMBERS[0], firstSubject, ARCHIVED_STATECODE, placement),
     issueItem(ARCHIVED_ISSUE_NUMBERS[1], secondSubject, ARCHIVED_STATECODE, placement),
-    // A title that looks like markup, so the screens are seen to show it as text (FR-041).
-    issueItem(MARKUP_ISSUE_NUMBER, `<b>${thirdSubject}</b> & "quotes"`, ACTIVE_STATECODE, placement),
+    // A title that looks like markup, so the screens are seen to show it as text (FR-041). It is active, so it sits in
+    // the network scope to leave that retail-facing bulk read unchanged.
+    issueItem(MARKUP_ISSUE_NUMBER, `<b>${thirdSubject}</b> & "quotes"`, ACTIVE_STATECODE, networkPlacement),
     makeHubRecordItem("organisation", LONG_NAME_ORGANISATION_NUMBER, {
       name: maximumLengthOrganisationName(inputs), _srih_group_value: STAKEHOLDER_GROUP_ID, srih_organisationtype: "agency",
       srih_status: "active", srih_nextreviewdate: "2027-06-01", _srih_responsibleperson_value: networkOwner.hubUserId,
-    }, { scope: "network", sensitivity: "general", responsiblePersonId: networkOwner.hubUserId, dateOffset: DATE_OFFSET_DAYS }, "general"),
+    }, networkPlacement, "general"),
     makeHubRecordItem("setting", LIST_PAGE_SIZE_SETTING_NUMBER, {
       srih_key: LIST_PAGE_SIZE_SETTING.key, srih_value: LIST_PAGE_SIZE_SETTING.value,
       srih_description: "Records shown on one page of a list when the request gives no page size (DEC-F013-08)",

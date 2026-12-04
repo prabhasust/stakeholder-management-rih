@@ -26,7 +26,7 @@ import {
 } from "./derive-seeded-hub-users";
 import { buildDirectory, recordGeneration, DirectoryStopped, type Directory, type DirectoryInputs, type DirectoryOptions, type GenerationLog, type IdentityAnswerKey } from "./directory/generate-directory";
 import { createHubRecordItems } from "./hub-records";
-import { ARCHIVED_STATECODE, createFrameworkItems } from "./framework-items";
+import { createFrameworkItems } from "./framework-items";
 import { createFrameworkAnswerKey, type FrameworkAnswerKey, type FrameworkAnswerKeyInputs } from "./framework-answer-key";
 import { buildLocalCast } from "./local-cast";
 import { isRecordsItem, recordsConnectorTests, recordsFaultFixtureEntries, type RecordsKeyContext } from "./records-answer-key";
@@ -266,17 +266,16 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     records: recordsSeed.records,
     recordsPlants: placed.plants.accessPlants.filter((plant) => plant.targetConId === "CON-08"),
   };
-  // F-013: the access key lists the records a default list returns, and a default list leaves archived records out, so
-  // the key is made from the active rows only. The framework key also needs the archived rows' visibility, so the same
-  // rule is run once more on every row; the visibility rule stays written once (access-answer-key.ts).
-  const accessKey = createAccessAnswerKey({ ...accessKeyInputs, records: recordsSeed.records.filter((record) => record.mockSeedForm.statecode !== ARCHIVED_STATECODE) });
+  // F-006's key holds a visibility row for every row of the records seed, archived ones included: opening a record by
+  // id does not depend on its state. The framework key reads the same rows.
+  const accessKey = createAccessAnswerKey(accessKeyInputs);
   const plants: PlantsFile = { ...placed.plants, accessPlants: repointRecordsPlants(placed.plants.accessPlants, accessKey.accessExpectations.accessPlants) };
   const frameworkInputs: FrameworkAnswerKeyInputs = {
     packId: pack.packId,
     packVersion: pack.packVersion,
     recordsSeedText: seedFileText(recordsSeed),
     identitySeedText: seedFileText(seeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed),
-    recordVisibility: createAccessAnswerKey(accessKeyInputs).accessExpectations.recordVisibility,
+    recordVisibility: accessKey.accessExpectations.recordVisibility,
     aliases: access.aliases,
   };
   const frameworkKey = createFrameworkAnswerKey(frameworkInputs);

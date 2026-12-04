@@ -36,7 +36,7 @@ describe("TS-35 orderBy on CON-08 listRecords", () => {
   it("fr_010 sends $orderby with the column and direction, then the id column ascending", async () => {
     const { sender, sent } = recordingSender();
     const connector = new RecordStoreConnector({ ...DEFAULT_CONNECTOR_SETTINGS, baseUrl: "https://records.invalid" }, undefined, sender);
-    const context = { identity: { kind: "signed-in" as const, reference: "SEED-USER-001" }, userToken: "token", requestContext: createRequestContext() };
+    const context = { identity: { kind: "signed-in" as const, reference: "SEED-USER-001" }, userToken: "test-only-user-token", requestContext: createRequestContext() };
     await connector.listRecords(context, "interaction", { fields: ["subject"], orderBy: { field: "subject", direction: "desc" }, pageSize: 5 });
     expect(sent[0].query?.$orderby).toBe("srih_subject desc,srih_interactionid asc");
   });
@@ -74,7 +74,7 @@ describe("TS-35 orderBy on CON-08 listRecords", () => {
   it("fr_010 a sort on a field the table does not have is refused bad_data before anything is sent", async () => {
     const { sender, sent } = recordingSender();
     const connector = new RecordStoreConnector({ ...DEFAULT_CONNECTOR_SETTINGS, baseUrl: "https://records.invalid" }, undefined, sender);
-    const context = { identity: { kind: "signed-in" as const, reference: "SEED-USER-001" }, userToken: "token", requestContext: createRequestContext() };
+    const context = { identity: { kind: "signed-in" as const, reference: "SEED-USER-001" }, userToken: "test-only-user-token", requestContext: createRequestContext() };
     const result = await connector.listRecords(context, "interaction", { orderBy: { field: "noSuchField", direction: "asc" } });
     expect(result.status).toBe("failure");
     if (result.status === "failure") expect(result.error).toMatchObject({ category: "bad_data", fieldName: "orderBy" });
