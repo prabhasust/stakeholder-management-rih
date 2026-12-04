@@ -244,6 +244,36 @@ Re-run: 3 passed in 3.4 min (Observed).
 4. OI-F013-04: a hosted backend needs the shared cursor key from F-011 before the first sandbox run (§9.8.4 of the
    architecture document).
 
+### T037: closing checks (19:05 to 19:50, all Observed)
+
+| Check | Command | Result |
+|---|---|---|
+| Build | `npm run build` | passed ("foundation: all placeholders build-accepted") |
+| Tests | `npm test` | 546 files: 543 passed, 3 failed; 4,698 tests passed, 4 failed, 19 skipped (predate F-013), 4 todo. The 4 failures are F-012's `tests/infra/hosting-template-{budget-scale,deploying-identity,tags}.test.ts`, each "Test timed out in 5000ms" under full-suite load; `npm test -- tests/infra` alone: 10 files, 71 passed. Not touched by F-013 (also recorded at the earlier stop) |
+| Lint | `npm run lint` | passed (exit 0) |
+| Type check | `npm run type-check` | passed (exit 0) |
+| Security scan | F-001 repository scan in `npm test -- tests/security`; `gitleaks` | security suite 54 files, 352 passed, 2 todo (after the `Shell.tsx` change below); `gitleaks` **not run**, not installed |
+| End to end | `npm run test:e2e` | first run 269 passed, 9 failed, 2 skipped. Fixed (below). Re-run: **278 passed, 0 failed, 2 skipped** (TS-31 and F-010's non-simulated marker test, both run only in the sandbox build) |
+| Traceability | `python3 governance/scripts/check_traceability.py --feature 013 --stage implement` | first run FAILED: no test named FS-INT-04, FS-MIG-06, FS-RPT-06, NFR-AVL-10, NFR-PERF-01. Fixed (below). Re-run: **TRACEABILITY PASSED** |
+
+Fixes made at T037:
+1. **8 list failures** (`framework-list.spec.ts`, every case comparing with the answer key): T030's form spec reset the
+   records mock before each test but not after, so its last saved title stayed for the specs that ran next. It now resets
+   after each test too.
+2. **F-010's `shell-requests.spec.ts`** (every shell page calls only `GET /api/me`) failed: every shell page also called
+   `GET /api/v1/me/access`, because T029 registered the proving quick-create entry for the whole simulated session, and
+   the quick create asks for the user's access whenever an entry is registered (FR-021: hidden from users who may not
+   create). `Shell.tsx` now registers the proving extras only while a proving page is shown. F-010's test is unchanged
+   and passes; F-013's TS-21 quick-create test (`framework-record-page.spec.ts`) now opens a proving page before
+   checking the menu (same assertions). This replaces the "simulated session" scope in A-T029-4.
+3. **Traceability:** NFR-AVL-10 is proved by the "AI unavailable" test in `tests/unit/records/components.test.tsx`
+   (nfr-verification-plan.md), which now names it. The other four are hand-offs; new
+   `tests/unit/f013-carried-requirements.test.ts` checks that each carried requirement has its named owner in the release
+   notes' hand-off table (F-004's `carried-requirements.test.ts` pattern). It proves the hand-off is written down, not
+   that the requirement is met. It was not seen failing first: the release notes it reads were written at T036.
+4. One `npm test -- tests/unit/shell tests/unit/records` run had 1 failure of 493; the next run of the same command
+   passed 493 of 493. The first run's output was not kept, so the test is not identified (recorded, not hidden).
+
 ### T015: moved tests, assertions before and after
 
 Every assertion is kept. What changed is how each test starts the system and how it reads a ready line: LS-03 lines are
@@ -472,5 +502,13 @@ what changed, where to start reading and which test proves it. Read them in this
   `tests/system/framework-form.test.ts` (the door's refusals and decide-before-replay).
 - **Documents and checks (T032 to T037).** `docs/architecture/architecture.md` §9.8, `docs/runbook-f013.md` and
   `docs/release-notes/F-013.md`; the security, residency, NFR and full check results are in this file under T033,
-  T034 and T037. The only code changes in these tasks: `RecordForm.tsx` colours now come from tokens (T033), and the
-  performance suite waits out the identity mock's one-minute limit between parts (T034).
+  T034 and T037. The only code changes in these tasks: `RecordForm.tsx` colours now come from tokens (T033); the
+  performance suite waits out the identity mock's one-minute limit between parts (T034); `Shell.tsx` registers the
+  proving extras only while a proving page is shown, so F-010's shell pages make no extra call (T037); the form spec
+  resets the records mock after each test; and `tests/unit/f013-carried-requirements.test.ts` checks the hand-offs.
+
+## Verification fix (fix-failures run)
+
+- **Observed:** `.sdd-verify/verify.log` had one failure, `tests/unit/shell/use-shell-session.test.tsx` > "calls at most once in 60 seconds when the window regains focus" (an F-010 test). It took 1017 ms, just over `waitFor`'s default 1000 ms limit, while the long `tests/system/record-door-problems.test.ts` runs loaded the machine. Run alone, the file passes 18/18 in 359 ms.
+- **Root cause (Inferred):** a timing limit that is too tight under full-suite load, not a behaviour fault. No F-013 production code is involved.
+- **Change:** that one `waitFor` now has `{ timeout: 5000 }`. The assertion (exactly 2 calls) and the rest of the test are unchanged. No test was skipped, deleted or weakened.

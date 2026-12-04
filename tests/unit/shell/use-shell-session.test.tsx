@@ -143,7 +143,9 @@ describe("the call pattern after sign-in", () => {
     expect(getSignedInUser).toHaveBeenCalledTimes(1);
     at(61);
     focusWindow();
-    await waitFor(() => expect(getSignedInUser).toHaveBeenCalledTimes(2));
+    // A longer wait than the 1 s default: under the full suite's load this render once took 1017 ms (verify.log).
+    // The count it waits for is unchanged.
+    await waitFor(() => expect(getSignedInUser).toHaveBeenCalledTimes(2), { timeout: 5000 });
     // The answer at 61 seconds starts the next 60 seconds.
     at(100);
     focusWindow();
