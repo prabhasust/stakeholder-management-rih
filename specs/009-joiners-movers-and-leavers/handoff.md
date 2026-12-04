@@ -49,7 +49,23 @@ owner, through **F-036**. Evidence that the real services enforce them comes fro
 
 ## 2. Hand-off list for G5
 
-Filled in by T060.
+Each item is a person's: an agent may not write these files or take these decisions.
+
+| # | What | Who | Why / source | Before |
+|---|---|---|---|---|
+| 1 | Write the change-records review record `GEN-009` (and `GEN-009-R1`) | Data owner | FR-023; the loader refuses the change records until it exists | G5 |
+| 2 | Write the identity seed review record `GEN-010` (`governance/approvals/004-sign-in-with-entra/directory-review-GEN-010.yaml`) | Data owner | Pack 2.5.0 rewrote `sys-001.json`; until reviewed, 5 tests fail and the e2e message test (T035) cannot run (`implementation-notes.md`, Waiting for a person) | G5 |
+| 3 | Update the Graph permission register for P-04 (CON-01 reads `groups/{id}/members` and `users/{id}` with `$select=id,accountEnabled`; no new scope) | Security lead | P-04; `check_graph_scopes.py` passes with no new scope | G5 |
+| 4 | Add `directoryPickup` and `jobControl` to the profiles in `environments/` (start from `tests/fixtures/environment-profiles/simulated.json` and `sandbox.json`) | Tech lead | DEC-F009-07; the backend does not start without `directoryPickup` | G5 |
+| 5 | Confirm the Graph `$select=id,accountEnabled` behaviour against Microsoft's documentation and update the identity mock's `copiedOn` | Tech lead | DEC-F009-08; before the sandbox run (§1.1) | Sandbox |
+| 6 | Add the glossary terms: joiner, mover, leaver, acting role, access change, change record, outage | Product owner | `governance/harness/glossary.yaml` is human-owned | G5 |
+| 7 | Confirm the hosted private network for the job-control relay (the background service reachable only from the backend) | Security lead, with F-011 | Threat T-21 | Hosting (F-011) |
+| 8 | **Decide G03 (T046, T048):** F-043's cast lacks the pack's change users and support administrators, and `identity.change` has no actions for FR-019 items 6 to 8. Options (a) extend F-043 (recommended) or (b) narrow SC-009 | Product owner, tech lead | `implementation-notes.md`, Waiting for a person | G5 |
+| 9 | **Decide G02 (T052, T055):** F-009 FR-026 (elevated support administrator sees the elevation's scopes) against F-006 D5 (`support_admin` has no business view right). Options (a) F-006 adds a view-only grant while elevated (recommended), (b) add an existing role, (c) narrow FR-026 | Product owner, security lead | `implementation-notes.md`, Waiting for a person; 4 tests fail until decided | G5 |
+| 10 | Update F-008's PAM mock specification "Leaves out" (`specs/008-audit-labels-security-monitoring/mock-specifications.md`): the directory group change is now applied to the identity mock in simulated mode (F-009) | Tech lead | D15 delta row; not in T056's file list | G5 |
+| 11 | Re-approve the plan documents and F-004/F-006 files F-009 changed (`implementation-notes.md`, "Plan documents updated" and "Existing tests changed"), including the F-004 outbound-call test | Approvers at G5 | G3 and G4 show STALE for them | G5 |
+| 12 | Run the sandbox rows in §1 | A person with sandbox access | FR-018, NFR-INT-11 | Release (G7) |
+| 13 | Run the secret scan (gitleaks) in the pipeline | Pipeline / tech lead | Pipeline-only; not run by the agent | G5 |
 
 ## Sources used
 

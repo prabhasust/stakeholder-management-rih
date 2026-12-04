@@ -1882,7 +1882,7 @@ Simulated only: [SYS-012 PAM mock] --support-group change (mock to mock, never r
 | `connectors/entra-directory` (CON-01) | New reads `listGroupMemberAccounts` (refuses the support group, Q7) and `getUserAccount` |
 | `mocks/identity` | 1.1.0: change route, `users/{id}` account read, `identity.change` engine intake, members `$select=id,accountEnabled`, status lists |
 | `mocks/sys-012-privileged-access` | `onSupportGroupChange` hook; `pam.request` engine intake |
-| `scripts/start-local.ts` | Shares the run's simulated clock with the backend; registers engine job triggers `directory-pickup`, `directory-pickup-health`, `elevation-reconcile`, `security-event-dispatch`; one in-memory F-008 outbox and elevation store shared by the backend and the F-008 jobs; wires the PAM-to-identity hook; gives the backend the background service's loopback address |
+| `scripts/start-local.ts` | Shares the run's simulated clock with the backend; registers engine job triggers `directory-pickup`, `directory-pickup-health`, `elevation-reconcile`, `security-event-dispatch`; one in-memory F-008 outbox and elevation store shared by the backend and the F-008 jobs; wires the PAM-to-identity hook (`scripts/pam-identity-bridge.ts`); builds the relay's services (F-006 job-action decision, a persona's mock token) and starts the F-012 background service on loopback. The relay's target address is the profile's `jobControl.baseUrl` (a person adds it to `environments/`, DEC-F009-07); without it the relay routes do not exist |
 | `services/background` (F-012) | Unchanged; reached by people only through the backend's relay (F-012 contract) |
 | `apps/web` | One retry on `token_predates_change`; 503 message "We can't confirm your access right now. Try again in a few minutes." |
 
@@ -1922,10 +1922,11 @@ Sequence 2, a change played into the identity mock (FR-014, FR-017):
 Scenario engine -> mock-control: POST /v1/mock-runs/{runId}/engine-events (identity.change leaver {user})
 Identity mock intake -> sys-001-changes: find the one planned change (user, leaver)
 Identity mock -> run state: applyDirectoryChange(step) for each step; request log entry
-Identity mock --> engine: 202 {changeId, applied}
+Identity mock --> engine: 202 (request log: applyDirectoryChange applied | already_in_effect per step; identity.change played:<changeId>)
 Engine -> run report: expected vs actual
 
-Failure: no planned change, more than one, or mover scope mismatch -> 422 no_planned_change; reported as a mismatch
+Failure: no planned change, more than one, or mover scope mismatch -> 422 event_refused, reason no-planned-change (every step checked before the first is applied); reported as a mismatch
+Failure: change-records file refused (e.g. no GEN-009 review) -> 422 event_refused, reason change-records-refused
 Failure: control call with a non-mock or no token -> 401, nothing applied
 Reset -> run state returns to the seed
 ```
@@ -1982,6 +1983,13 @@ Failure: PAM removal_fails -> identity mock still shows membership; hub still re
 Failure: check throws -> 403 not_allowed (log: elevation_check_failed)
 Documents: the same check in the F-007 documents gateway before any CON-05 call
 ```
+
+As built (T053, T055; `services/bff/src/directory-access/support-access.ts` `applySupportAccess`): refused means the
+user's roles, scopes and clearance are emptied, so F-006 answers 403 `not_allowed`; elevated means scopes are replaced
+by the elevation's and clearance set per scope. **Open (G02, F-009 `implementation-notes.md`):** F-006's role rights
+(D5) give `support_admin` no business view right, so with elevation active F-006 still refuses; the "active" branch
+above does not yet reach a record. The PAM `pam.request` intake and the hook are built; the engine `identity.change`
+cast gap is a G03 note (T046, T048).
 
 Sequence 6, job-control action through the backend (DEC-F009-04 option (b); FR-001, FR-002; ADR-006):
 
