@@ -59,6 +59,11 @@ export interface StartedSystem {
 /** What a test may do to the records mock's run (F-013 T016, T017): the F-002 fault switch and F-006's test hooks. */
 export interface RecordsMockControls {
   runId: string;
+  /**
+   * The records run's own mock-control credential, for a test in another process (the end-to-end specs) that sets a
+   * fault through mock control's `PUT /v1/mock-runs/{runId}/fault`. A credential for a mock run on this computer only.
+   */
+  controlCredential: string;
   /** Sets one of the five F-002 fault modes on the run, or `none` to clear it. */
   setFault(mode: FaultMode): void;
   /** Makes the access log refuse writes (false) or accept them again (true). */
@@ -99,6 +104,7 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
   const { mock, runId } = recordStore;
   return {
     runId,
+    controlCredential: manager.getRun(runId)?.credential.credential ?? "",
     setFault: (mode) => { manager.setFault(runId, mode); },
     setAccessLogWritable: (writable) => { mock.setWritable(runId, ACCESS_LOG_ENTITY_SET, writable); },
     accessLogRows: () => mock.readRows(runId, ACCESS_LOG_ENTITY_SET),

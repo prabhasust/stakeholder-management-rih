@@ -1,6 +1,7 @@
 // The route guard (FR-003, FR-009, NFR-SEC-A12): nothing of the hub renders until sign-in has completed with a 200
 // from GET /api/me. Before that, and after any failure, only the sign-in page shows. Once signed in, the shell shows
 // (F-010 FR-001, FR-004).
+import { useCallback, useMemo } from "react";
 import { HubUnavailable } from "../features/shell/components/HubUnavailable";
 import { Shell } from "../features/shell/components/Shell";
 import { StatusStrip } from "../features/shell/components/StatusStrip";
@@ -10,6 +11,9 @@ import { useSessionTimeout } from "../features/sign-in/hooks/useSessionTimeout";
 import { useSignIn } from "../features/sign-in/hooks/useSignIn";
 import type { AppDeps } from "../features/sign-in/sign-in-deps";
 import type { SignedInUser } from "../shared/api/bff-client";
+import { clearListViewStates } from "../shared/records/list-view-state";
+import { createRecordsClient } from "../shared/records/records-client";
+import { RecordsSessionProvider } from "../shared/records/records-context";
 import type { Situation } from "../shared/situation";
 
 export type { AppDeps };
@@ -26,12 +30,26 @@ interface SignedInSessionProps {
 function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps) {
   useSessionTimeout({ timeoutMinutes: deps.settings.sessionTimeoutMinutes, onTimeout: () => onEnd() });
   const session = useShellSession(deps, user, onEnd);
+  // F-013: the record building blocks' client, over the same sign-in client; a 401 clears its cache as F-004's does.
+  const records = useMemo(
+    () => ({ client: createRecordsClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }), userId: user.objectId }),
+    [deps.client, user.objectId],
+  );
+  // Kept list views belong to this session only: sign-out drops them (F-013 FR-015, R-15).
+  const signOut = useCallback(() => {
+    clearListViewStates();
+    onSignOut();
+  }, [onSignOut]);
   if (session.status === "unavailable") {
     // The whole shell is replaced: no name, role or navigation from before (F-010 FR-012).
     return <HubUnavailable webMode={deps.settings.environmentMode} backendMode={undefined} onTryAgain={session.tryAgain} />;
   }
   const status = <StatusStrip webMode={deps.settings.environmentMode} backendMode={session.environmentMode} />;
-  return <Shell settings={deps.settings} session={session} onSignOut={onSignOut} status={status} />;
+  return (
+    <RecordsSessionProvider session={records}>
+      <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} />
+    </RecordsSessionProvider>
+  );
 }
 
 export function App({ deps }: { deps: AppDeps }) {

@@ -32,5 +32,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   const system = await startSystem({ ports: "settings", profilePath: writeE2eBackendProfile() });
   process.env.SRIH_E2E_CONTROL_URL = system.addresses["mock-control"];
   process.env.SRIH_E2E_CONTROL_CREDENTIAL = system.controlCredential;
+  // F-013: the records mock's run, so the framework specs can set its fault modes (TS-10, TS-25).
+  process.env.SRIH_E2E_RECORDS_RUN_ID = system.records.runId;
+  process.env.SRIH_E2E_RECORDS_CREDENTIAL = system.records.controlCredential;
   return () => system.stop();
 }

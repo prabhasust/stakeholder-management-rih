@@ -68,6 +68,23 @@ built in the foreground by this run; no subagent was used.
 - T013 the same three files with `tests/contract/served-contracts.test.ts` and `tests/contract/record-door-conventions.test.ts`:
   5 files, 19 passed (Observed). F-008's elevation contract moved to the served list; the inventory now calls its operations.
 
+### Restart at the 16:01 resume (G4 notes, 2026-12-04): T016 onwards, built in the foreground, no subagent
+
+- 16:05 G4 gate check passed (Observed); branch `sdd/F-013`.
+- T016, T017 16:12 `npm test -- tests/unit/record-cursor.test.ts tests/system/record-doors.test.ts tests/system/record-cursor.test.ts
+  tests/system/record-door-problems.test.ts tests/system/record-door-limits.test.ts tests/system/request-id-path.test.ts
+  tests/system/access-probe-records.test.ts` — **first run fails as expected (Observed)**: 7 files failed, 36 tests failed,
+  1 passed. The unit cursor suite could not load (no `record-cursor.ts`); every door call got a bare 404 (no route). The one
+  that passed is the flood case: the backend's existing rate limit runs before routing, so it already answered 429.
+- T018 16:14 `npm test -- tests/unit/record-cursor.test.ts` — 7 passed (Observed).
+- T019 16:28 `npm test --` the six system files above plus `tests/system/door-inventory.test.ts`,
+  `tests/system/elevation-routes-started.test.ts`, `tests/contract/` and `tests/security/`: 109 files, 848 passed (Observed);
+  `tests/system/record-door-problems.test.ts` alone: 14 passed (Observed). Regression: `npm test -- tests/integration
+  tests/unit tests/system` — 426 files, 3,778 passed, 19 skipped (the skips predate F-013), 0 failed (Observed).
+  `npm run generate:api-types` wrote `apps/web/src/shared/records/records-types.ts` and left `bff-types.ts` unchanged
+  (Observed). The door inventory now calls the three read doors and finds 0 unwired (T012 still passes); T001's
+  convention check passes with the records contract served.
+
 ### T015: moved tests, assertions before and after
 
 Every assertion is kept. What changed is how each test starts the system and how it reads a ready line: LS-03 lines are
@@ -117,6 +134,31 @@ Every assertion is kept. What changed is how each test starts the system and how
   needs the tool is refused (fail closed) rather than granted by a stand-in. Built only in simulated mode
   (`scripts/simulated-elevation-services.ts`). Wiring F-008's privileged-access mock behind the port is the most open
   option and is left to the architect (open question 2 in the status).
+
+- ASSUMPTION A-T019-1 (T019): the store's search cannot return a row version (F-005's search columns; Observed: asking
+  for `version` is refused `bad_data`), so a search hit's `version` is the empty string, which the contract allows. A
+  screen opens the record through `getRecord`, which returns its version, before anything is changed. Most restrictive
+  option that keeps search to one store call per page plus F-006's checks.
+- ASSUMPTION A-T019-2 (T019, R-17): the record doors are probed by `probeRecordDoors` in
+  `mocks/ring-fence-probe/door-registry.ts`, run by `runProbeCli` when it is given a started backend (`recordDoors`
+  option), and reported beside the probe report (`recordDoors=` and `recordReport=` on the result line). F-043's own 28
+  attempts are unchanged: their identities hold scenario-engine credentials, not backend tokens. The plain command with
+  no started backend prints no record-door part. A door no attempt could test fails the run (fail closed).
+- ASSUMPTION A-T019-3 (T019, R-10): when the store fails during F-006's settings read, F-006 gives the user no access
+  (AM-10) and refuses the read; the door then answers with the store's own failure (503 `unavailable`, or 429 `throttled`)
+  instead of 403 or `log_unavailable`, by watching that read. Nothing is shown either way. F-006's code is unchanged.
+- ASSUMPTION A-T019-4 (T019, OI-F013-04): a hosted backend that is not given the shared cursor key answers 503 on every
+  read door (fail closed). `createBackendServer` takes the key as `cursorKey`; F-011 supplies it.
+- ASSUMPTION A-T019-5 (T019): the list door checks a sort on a field hidden from the caller itself before the store is
+  asked (threat T-06), which costs one more settings read on a sorted request only. The store refuses it too.
+- ASSUMPTION A-T019-6 (T019): the tables the read doors offer and their filter, sort and search fields are in
+  `services/bff/src/records/record-door-fields.ts` (RDC-06): issue and commitment (the proving lists, with the answer key's
+  default orders), organisation, person, interaction, risk and position. Interaction offers `sentiment` for filter and
+  sort so a user who may see it can use it; for one who may not, it is refused naming the field (FR-010).
+- Test support (T016): `startSystem()` now also gives `records` (fault switch, access-log writability and rows, request
+  log, one row, a user's access change and a records-only reset) and `setMockFault`. `resetMocks()` gives the identity
+  mock new signing keys, and the backend keeps the old ones for its refetch cool-down, so later tokens are refused 401
+  for a while (Observed). Tests that change records use `records.reset()` instead.
 
 ## Stopped for a person (2026-12-04, before T009)
 

@@ -12,6 +12,7 @@ import type { Server as SecureServer } from "node:https";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pickWebSettings } from "../../apps/web/src/shared/config/web-settings";
 import { LocalVaultStandIn } from "../../connectors/shared/secret-store";
 import { createDocumentsMock, DEFAULT_DOCUMENTS_MOCK_PORT } from "../../mocks/document-store/server";
 import { startProxy } from "../../mocks/direct-call-proxy/proxy-server";
@@ -347,7 +348,6 @@ const webApp: SystemPart = {
   name: "web-app",
   async start(context) {
     const { createServer } = await import("vite");
-    const { pickWebSettings } = await import("../../apps/web/src/shared/config/web-settings");
     const webProfile = process.env.SRIH_PROFILE === undefined ? context.profilePath : resolve(process.env.SRIH_PROFILE);
     const settings = pickWebSettings(JSON.parse(readFileSync(webProfile, "utf8")), process.env.SRIH_BUILD_VERSION ?? "local");
     const server = await createServer({
