@@ -16,6 +16,13 @@ export const ARCHIVED_STATECODE = 1;
 export const ORGANISATION_NAME_MAX_LENGTH = 200;
 /** DEC-F013-08: the list page size, a setting row the list door reads when a request gives no page size. */
 export const LIST_PAGE_SIZE_SETTING = { key: "records.listPageSize", value: "25" } as const;
+/**
+ * A field of a proving table hidden from users without the column profile, added to `access.hiddenFields` (FR-041
+ * "one user without the column profile for a masked field"; PR feedback 1 B7). Without it no proving list masks
+ * anything, because every hidden field until now is an opinion field of other tables. Issue description is shown on
+ * the record page in its own section, is never edited there, and is of class sensitive.
+ */
+export const FRAMEWORK_HIDDEN_FIELDS: readonly string[] = ["issue.description"];
 
 // Row numbers kept clear of every range hub-records.ts uses (issues 1 to 26 and 1001 to 1101, organisations 1 to 6,
 // settings 1 to 14: seven FS 5.4 settings and seven access settings).

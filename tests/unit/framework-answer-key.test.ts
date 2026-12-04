@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { accessSettingsOfRows } from "../../data/synthetic/access-settings-seed";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { createFrameworkAnswerKey, type FrameworkAnswerKey } from "../../data/synthetic/framework-answer-key";
 import { buildLocalPack } from "../../data/synthetic/generate-pack";
@@ -34,6 +35,10 @@ const LISTS = {
   },
 };
 type ListId = keyof typeof LISTS;
+/** The canonical field of each searched column, as `access.hiddenFields` names it. */
+const SEARCHED_FIELD: Record<string, string> = {
+  srih_title: "title", srih_stateofplay: "stateOfPlay", srih_description: "description", srih_closurenote: "closureNote",
+};
 
 const committedKey = (): FrameworkAnswerKey => JSON.parse(readFileSync(KEY_FILE, "utf8")) as FrameworkAnswerKey;
 const sha256Of = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -144,10 +149,32 @@ describe.each(Object.keys(LISTS) as ListId[])("TS-33 %s agrees with the seeds un
     const table = listOf(listId).table;
     const terms = committedKey().searchTerms.filter((term) => term.table === table);
     expect(Object.keys(entry.searchHits).sort()).toEqual(terms.map((term) => term.termId).sort());
+    // A column `access.hiddenFields` names is never searched, for any user (F-005 RS-10 as changed).
+    const hidden = accessSettingsOfRows(recordsSeedRows())["access.hiddenFields"];
+    const searched = LISTS[listId].searched.filter((column) => !hidden.includes(`${table}.${SEARCHED_FIELD[column]}`));
     for (const term of terms) {
-      const holdsTerm = (id: string) => LISTS[listId].searched.some((column) => String(rows.get(id)?.[column] ?? "").toLowerCase().includes(term.term.toLowerCase()));
+      const holdsTerm = (id: string) => searched.some((column) => String(rows.get(id)?.[column] ?? "").toLowerCase().includes(term.term.toLowerCase()));
       expect([...entry.searchHits[term.termId]].sort(), term.termId).toEqual(entry.visible.map((row) => row.id).filter(holdsTerm).sort());
     }
+  });
+});
+
+describe("TS-33 masked fields in the key (FR-040, FR-041, SC-003; PR feedback 1 B7)", () => {
+  it("fr_041 the user without the column profile (SEED-USER-005) has issue.description masked on the issues list", () => {
+    expect(entryOf("LIST-issues", "SEED-USER-005").maskedFields).toEqual(["description"]);
+  });
+
+  it("fr_041 every alias user who holds the column profile has no masked field", () => {
+    const holders = builtLocalPack().access.aliases.filter((alias) => alias.aliasId !== "SEED-USER-005" && ALIAS_USERS.includes(alias.aliasId));
+    for (const list of committedKey().lists) {
+      for (const holder of holders) expect(list.users.find((entry) => entry.user === holder.aliasId)?.maskedFields, `${list.listId} ${holder.aliasId}`).toEqual([]);
+    }
+  });
+
+  it("fr_041 the build stops, naming the check, when no entry of the key has a masked field", () => {
+    const inputs = builtLocalPack().framework.inputs;
+    const nothingEmptied = inputs.recordVisibility.map((row) => ({ ...row, emptyFields: [] }));
+    expect(() => createFrameworkAnswerKey({ ...inputs, recordVisibility: nothingEmptied })).toThrow("framework-no-masked-field");
   });
 });
 

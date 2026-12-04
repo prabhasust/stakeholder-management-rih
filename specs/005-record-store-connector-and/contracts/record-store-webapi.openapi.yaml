@@ -718,7 +718,7 @@ components:
         _srih_category_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: category}
         "srih_category@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: category}
         srih_stateofplay: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: stateOfPlay}
-        srih_description: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: description}
+        srih_description: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-secured: true, x-canonical: description}
         srih_status: {type: string, maxLength: 50, x-data-class: general, x-canonical: status}
     Position:
       type: object

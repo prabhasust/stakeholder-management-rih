@@ -206,6 +206,8 @@ function checkKey(key: FrameworkAnswerKey): void {
   if (!key.searchTerms.some((term) => term.matchesOnlyHiddenFor.length > 0)) throw new PackCheckError("framework-no-hidden-only-search-term");
   const tooMany = key.lists.some((list) => list.users.some((entry) => Object.values(entry.searchHits).some((hits) => hits.length > MOST_HITS_PER_TERM)));
   if (tooMany) throw new PackCheckError("framework-search-term-has-more-than-100-hits");
+  // FR-041: one user without the column profile for a masked field, so the masking tests compare with the key (B7).
+  if (!key.lists.some((list) => list.users.some((entry) => entry.maskedFields.length > 0))) throw new PackCheckError("framework-no-masked-field");
 }
 
 /**

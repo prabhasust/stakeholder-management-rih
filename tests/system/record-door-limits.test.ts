@@ -59,6 +59,12 @@ describe("T-16 input limits of the read doors", () => {
     expectRefusedBeforeStore(await recordDoor(system, token, "issue", "not-a-uuid", ["title"]), "id", "id");
     expectRefusedBeforeStore(await listDoor(system, token, "issue", { fields: ["title"], cursor: "!!" }), "cursor", "cursor pattern");
     expectRefusedBeforeStore(await searchDoor(system, token, "issue", { keyword: "x".repeat(101), fields: ["title"] }), "keyword", "keyword");
+    // B3 (PR feedback 1): a lookup filter takes only an id, so no query syntax reaches the store's $filter.
+    const idWithQuery = "3f0c2a4e-8d1b-4c6a-9e2f-1a2b3c4d5e6f or contains(srih_description,'x')";
+    expectRefusedBeforeStore(await listDoor(system, token, "issue", { fields: ["title"], filter: { category: idWithQuery } }), "filter", "lookup with query syntax");
+    expectRefusedBeforeStore(await listDoor(system, token, "risk", { fields: ["title"], filter: { category: "community" } }), "filter", "lookup that is not an id");
+    const byId = await listDoor(system, token, "issue", { fields: ["title"], filter: { category: "3f0c2a4e-8d1b-4c6a-9e2f-1a2b3c4d5e6f" } });
+    expect(byId.status, "a lookup filter that is an id is taken").toBe(200);
     const queryOnSearch = await callBackend(system, token, "POST", `/api/v1/records/issue/search?${listQuery({ fields: ["title"] })}`, { body: { keyword: "bulk", fields: ["title"] } });
     expect(queryOnSearch.status).toBe(400);
   });

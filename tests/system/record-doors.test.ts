@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RecordStoreConnector } from "../../connectors/record-store/record-store-connector";
 import { DEFAULT_CONNECTOR_SETTINGS } from "../../connectors/record-store/settings";
 import { seededUsers } from "../../data/synthetic/seeded-users";
-import { frameworkKey, pageIds } from "../helpers/framework-key";
+import { frameworkKey, pageIds, provingList, userWithMaskedFields } from "../helpers/framework-key";
 import {
   allListPages, contractErrors, listDoor, recordDoor, searchDoor, userWithoutColumnProfile, type RecordView,
 } from "../helpers/record-doors";
@@ -137,6 +137,24 @@ describe("TS-13 search inside one table gives the answer key's hits", () => {
     }
   });
 
+  it("fr_032 an opinion field asked through search is refused 400 naming fields, even for a user who may see it, and nothing is returned", async () => {
+    // PR feedback 1 B4, CR-F013-05: F-006's search logs no opinion-field read, so the search door never returns one.
+    const withProfile = seededUsers().find((user) => user.holdsColumnProfile && user.roles.some((role) => role !== "hub_administrator"))!;
+    const token = await tokenOf(withProfile.hubUserId);
+    const subject = await listDoor(system, token, "interaction", { fields: ["subject", "notes"], pageSize: 1 });
+    expect(subject.status).toBe(200);
+    const record = (subject.body.records as RecordView[])[0];
+    expect(record.maskedFields, "the user may see the opinion field on a list or record page").not.toContain("notes");
+    for (const opinionField of ["notes", "stakeholderViews", "sentiment"]) {
+      const reply = await searchDoor(system, token, "interaction", { keyword: String(record.displayName).slice(0, 40), fields: ["subject", opinionField] });
+      expect(reply.status, opinionField).toBe(400);
+      expect(reply.body, opinionField).toMatchObject({ type: "urn:srih:problem:bad_request", field: "fields" });
+      expect(reply.body.records, opinionField).toBeUndefined();
+      const storeCalls = system.records.requestLog().filter((entry) => entry.requestIdentifier === reply.requestId);
+      expect(storeCalls, opinionField).toEqual([]);
+    }
+  });
+
   it("fr_032 each hit's fields are exactly the fields asked for", async () => {
     const term = frameworkKey().searchTerms[1];
     const entry = frameworkKey().lists.find((list) => list.table === term.table)!.users[0];
@@ -146,7 +164,29 @@ describe("TS-13 search inside one table gives the answer key's hits", () => {
 });
 
 describe("TS-19, TS-20 one record by id: masked fields, refused equals missing", () => {
-  it("fr_019 for a user without the column profile, each hidden field asked for is null and named in maskedFields", async () => {
+  it("fr_019 for the key's user without the column profile, each masked field asked for is null and named, as the key says", async () => {
+    // B7: compared with the framework answer key, never with hand-typed field names.
+    const entry = userWithMaskedFields("issue");
+    const token = await tokenOf(entry.user);
+    const asked = ["title", ...entry.maskedFields];
+    const listed = await listDoor(system, token, "issue", { fields: asked, pageSize: 25 });
+    expect(listed.status, JSON.stringify(listed.body)).toBe(200);
+    for (const record of listed.body.records as RecordView[]) {
+      expect([...record.maskedFields].sort(), record.id).toEqual(entry.maskedFields);
+      for (const field of entry.maskedFields) expect(record.fields[field], `${record.id} ${field}`).toBeNull();
+    }
+    const reply = await recordDoor(system, token, "issue", entry.visible[0].id, asked);
+    expect(reply.status).toBe(200);
+    expect(contractErrors("RecordView", reply.body)).toEqual([]);
+    expect([...reply.body.maskedFields].sort()).toEqual(entry.maskedFields);
+    for (const field of entry.maskedFields) expect(reply.body.fields[field]).toBeNull();
+    // Every other user of the key has no masked field, so the same request names none for them.
+    const holder = provingList("issue").users.find((candidate) => candidate.maskedFields.length === 0)!;
+    const shown = await recordDoor(system, await tokenOf(holder.user), "issue", holder.visible[0].id, asked);
+    expect(shown.body.maskedFields).toEqual([]);
+  });
+
+  it("fr_019 for a user without the column profile, the opinion fields of an interaction are null and named", async () => {
     const noProfile = userWithoutColumnProfile();
     const token = await tokenOf(noProfile.hubUserId);
     const page = await listDoor(system, token, "interaction", { fields: ["subject"], pageSize: 1 });
@@ -154,7 +194,6 @@ describe("TS-19, TS-20 one record by id: masked fields, refused equals missing",
     const id = (page.body.records as RecordView[])[0].id;
     const reply = await recordDoor(system, token, "interaction", id, ["subject", "notes", "sentiment"]);
     expect(reply.status).toBe(200);
-    expect(contractErrors("RecordView", reply.body)).toEqual([]);
     expect(reply.body.fields).toEqual({ subject: expect.any(String), notes: null, sentiment: null });
     expect([...reply.body.maskedFields].sort()).toEqual(["notes", "sentiment"]);
   });
@@ -204,21 +243,27 @@ describe("TS-15 access log: one entry per restricted read, fail closed, role-ste
     const listed = await listDoor(system, token, "issue", { fields: ["title"], pageSize: 100 });
     expect(listed.status).toBe(200);
     expect(entriesFor(listed.requestId)).toHaveLength(1);
+    // W14: the search finds the restricted record by its own title, so the log assertion always runs.
     const title = String(read.body.displayName);
-    const found = await searchDoor(system, token, "issue", { keyword: title.slice(0, 40), fields: ["title"] });
+    const found = await searchDoor(system, token, "issue", { keyword: title.slice(0, 40), fields: ["title"], pageSize: 100 });
     expect(found.status).toBe(200);
-    if ((found.body.records as RecordView[]).some((record) => record.id === id)) expect(entriesFor(found.requestId)).toHaveLength(1);
+    expect(ids(found.body.records)).toContain(id);
+    expect(entriesFor(found.requestId)).toHaveLength(1);
   });
 
   it("fs_acc_08 with the log unwritable the same restricted read is 503 log_unavailable with no value", async () => {
     const { entry, id } = restrictedReader();
     const token = await tokenOf(entry.user);
+    const title = String((await recordDoor(system, token, "issue", id, ["title"])).body.displayName);
+    expect(title.length).toBeGreaterThan(0);
     system.records.setAccessLogWritable(false);
     try {
       const reply = await recordDoor(system, token, "issue", id, ["title"]);
       expect(reply.status).toBe(503);
       expect(reply.body.type).toBe("urn:srih:problem:log_unavailable");
+      // W14: neither the record's id nor its value is in the refusal.
       expect(reply.text).not.toContain(id);
+      expect(reply.text).not.toContain(title);
     } finally {
       system.records.setAccessLogWritable(true);
     }

@@ -37,7 +37,12 @@ export function userWithMostRecords(table: string): FrameworkListUser {
   return [...provingList(table).users].sort((first, second) => second.visible.length - first.visible.length)[0];
 }
 
-/** A user with at least one masked field in the list (no column profile), if the key holds one. */
-export function userWithMaskedFields(table: string): FrameworkListUser | undefined {
-  return provingList(table).users.find((entry) => entry.maskedFields.length > 0);
+/**
+ * The key's user with at least one masked field in the list (no column profile). The generator refuses a key without
+ * one (`framework-no-masked-field`), so a missing user is a broken key and fails the test.
+ */
+export function userWithMaskedFields(table: string): FrameworkListUser {
+  const found = provingList(table).users.find((entry) => entry.maskedFields.length > 0);
+  if (!found) throw new Error(`The ${table} list has no user with a masked field.`);
+  return found;
 }

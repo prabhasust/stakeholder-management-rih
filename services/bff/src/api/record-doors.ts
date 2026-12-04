@@ -13,12 +13,12 @@
 import { decideAction, type Action } from "../../../../packages/access-model";
 import type { ListQuery, RecordFields } from "../../../../connectors/record-store/port";
 import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
-import { vendorColumnOf } from "../../../../connectors/record-store/mapping";
+import { isFilterValueAccepted, vendorColumnOf } from "../../../../connectors/record-store/mapping";
 import { TABLE_FIELDS, type TableName } from "../../../../packages/canonical-model/types";
 import { listRecords as readList, readOne, searchRecords as readSearch } from "../access/access-reads";
 import { createAccessRequest, userAccess, type AccessRequest } from "../access/access-request";
 import type { AccessSettingsReader } from "../access/access-settings-reader";
-import { factFieldsOf, factsOf, hiddenFieldsOf } from "../access/record-facts";
+import { factFieldsOf, factsOf, hiddenFieldsOf, opinionFieldsOf } from "../access/record-facts";
 import type { VerifiedClaims } from "../auth/token-verifier";
 import type { AccessDiagnostics } from "../logging/access-diagnostics";
 import { recordDoorFieldsOf, type RecordDoorFields, type SortOrder } from "../records/record-door-fields";
@@ -143,6 +143,8 @@ function checkedListInput(table: TableName, door: RecordDoorFields, query: URLSe
     }
     if (!NAME.test(filtered) || !door.filterable.includes(filtered) || Object.hasOwn(where, filtered)) return { refusal: refused("filter") };
     if (value.length < 1 || value.length > MAX_FILTER_VALUE) return { refusal: refused("filter") };
+    // A lookup takes only an id and a choice only a declared key, so no value reaches the store as query syntax (B3).
+    if (!isFilterValueAccepted(table, filtered, value)) return { refusal: refused("filter") };
     where[filtered] = value;
   }
   if (Object.keys(where).length > MAX_FILTERS) return { refusal: refused("filter") };
@@ -347,6 +349,10 @@ export async function searchRecordsDoor(services: RecordDoorServices, call: Reco
   if (typeof keyword !== "string" || keyword.length < 1 || keyword.length > MAX_KEYWORD) return refused("keyword");
   const fields = checkedFields(name, askedFields);
   if (fields.refusal) return fields.refusal;
+  // F-006's search logs no opinion-field read (a hit carries only its facts), so search never returns one; a screen
+  // opens the record through getRecord, which logs it (FR-032, DC-08; PR feedback 1 B4, CR-F013-05).
+  const opinionFields = opinionFieldsOf(name);
+  if (fields.value!.some((field) => opinionFields.includes(field))) return refused("fields");
   if (askedSize !== undefined && typeof askedSize !== "number") return refused("pageSize");
   const size = checkedPageSize(askedSize);
   if (size.refusal) return size.refusal;

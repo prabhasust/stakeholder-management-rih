@@ -15,6 +15,7 @@ import { loadEnvironmentProfile } from "../../services/bff/src/config/environmen
 import { createLocalCertificate } from "../create-local-certificate";
 import {
   settingsPorts, startFolder, systemDefinition, type PortPlan, type StartedPart, type SystemContext, type SystemPart,
+  type SystemStep,
 } from "./system-definition";
 
 export const LIVE_MODE_REFUSAL = "Live mode is not allowed in a simulation environment. Nothing was started.";
@@ -163,16 +164,80 @@ async function createContext(options: StartOptions, env: Record<string, string |
   };
 }
 
-/** Starts one part and waits for its readiness check. */
+/**
+ * Starts one part and waits for its readiness check. A part that started but failed its check is stopped here,
+ * because it never reaches the list of started parts that a failure stops (FR-002, PR feedback 1 B6).
+ */
 async function startPart(part: SystemPart, context: SystemContext): Promise<StartedPart> {
   const started = await part.start(context);
   if (started.url) context.addresses[part.name] = started.url;
-  await started.ready();
+  try {
+    await started.ready();
+  } catch (error) {
+    await started.stop().catch(() => undefined);
+    throw error;
+  }
   return started;
 }
 
 const resultLine = (name: string, url: string | undefined) => `local-start: part=${name}${url ? ` url=${url}` : ""} result=ready`;
 const failureLine = (name: string, reason: string) => `local-start: part=${name} result=failure reason="${reason}"`;
+
+const OUT_OF_TIME = "out_of_time";
+
+/** The work's result, or OUT_OF_TIME when the milliseconds run out first. The timer never outlives the race. */
+async function withinTime<T>(work: Promise<T>, milliseconds: number): Promise<T | typeof OUT_OF_TIME> {
+  let timer: NodeJS.Timeout | undefined;
+  const outOfTime = new Promise<typeof OUT_OF_TIME>((done) => { timer = setTimeout(() => done(OUT_OF_TIME), Math.max(0, milliseconds)); });
+  try {
+    return await Promise.race([work, outOfTime]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** What starting the steps left: every part that started and passed its check, and the first failure, if any. */
+export interface StepsOutcome {
+  started: StartedPart[];
+  failure?: { reason: string; part?: string };
+}
+
+/**
+ * Starts the steps in order, the parts of one step together, and stops at the first failure. Each step is raced
+ * against the time left (LS-05, PR feedback 1 W12), so a part that hangs fails the start instead of holding it.
+ * A part still starting when the time runs out is stopped as soon as it has started, so nothing is left running.
+ * The caller stops the parts in `started`.
+ */
+export async function startSteps(
+  steps: SystemStep[], context: SystemContext, write: (line: string) => void, timeLimitMilliseconds: number,
+): Promise<StepsOutcome> {
+  const deadline = Date.now() + timeLimitMilliseconds;
+  const started: StartedPart[] = [];
+  for (const step of steps) {
+    const parts = "together" in step ? step.together : [step];
+    const starting = parts.map((part) => startPart(part, context));
+    const outcomes = await withinTime(Promise.allSettled(starting), deadline - Date.now());
+    if (outcomes === OUT_OF_TIME) {
+      for (const start of starting) void start.then((part) => part.stop()).catch(() => undefined);
+      write(`local-start: result=failure reason="${TIME_LIMIT_REASON}"`);
+      return { started, failure: { reason: TIME_LIMIT_REASON } };
+    }
+    // Parts of one step start together; their lines are written afterwards in definition order, so the order is fixed.
+    let failure: StepsOutcome["failure"];
+    outcomes.forEach((outcome, index) => {
+      if (outcome.status === "fulfilled") {
+        started.push(outcome.value);
+        write(resultLine(parts[index].name, outcome.value.url));
+      } else {
+        const reason = plainReason(outcome.reason);
+        failure ??= { part: parts[index].name, reason };
+        write(failureLine(parts[index].name, reason));
+      }
+    });
+    if (failure) return { started, failure };
+  }
+  return { started };
+}
 
 /** Starts every part in order; on the first failing step stops all that started. Never throws after LS-01. */
 export async function startLocalSystem(options: StartOptions): Promise<StartResult> {
@@ -180,7 +245,7 @@ export async function startLocalSystem(options: StartOptions): Promise<StartResu
   const env = options.env ?? process.env;
   const startedAt = Date.now();
   const elapsed = () => (Date.now() - startedAt) / 1000;
-  const started: StartedPart[] = [];
+  let started: StartedPart[] = [];
   const stopAll = async () => { for (const part of started.splice(0).reverse()) await part.stop().catch(() => undefined); };
 
   let context: SystemContext;
@@ -201,27 +266,9 @@ export async function startLocalSystem(options: StartOptions): Promise<StartResu
     return { ok: false, exitCode: 1, reason, failedPart, elapsedSeconds: elapsed() };
   };
 
-  for (const step of systemDefinition()) {
-    const parts = "together" in step ? step.together : [step];
-    // Parts of one step start together; their lines are written afterwards in definition order, so the order is fixed.
-    const outcomes = await Promise.allSettled(parts.map((part) => startPart(part, context)));
-    let firstFailure: { part: string; reason: string } | undefined;
-    outcomes.forEach((outcome, index) => {
-      if (outcome.status === "fulfilled") {
-        started.push(outcome.value);
-        write(resultLine(parts[index].name, outcome.value.url));
-      } else {
-        const reason = plainReason(outcome.reason);
-        firstFailure ??= { part: parts[index].name, reason };
-        write(failureLine(parts[index].name, reason));
-      }
-    });
-    if (firstFailure) return fail(firstFailure.reason, firstFailure.part);
-    if (elapsed() > TIME_LIMIT_SECONDS) {
-      write(`local-start: result=failure reason="${TIME_LIMIT_REASON}"`);
-      return fail(TIME_LIMIT_REASON);
-    }
-  }
+  const outcome = await startSteps(systemDefinition(), context, write, TIME_LIMIT_SECONDS * 1000 - elapsed() * 1000);
+  started = outcome.started;
+  if (outcome.failure) return fail(outcome.failure.reason, outcome.failure.part);
 
   const readySeconds = Math.round(elapsed() * 100) / 100;
   // The time is written next to the machine it was measured on, so SC-001 can be read honestly.

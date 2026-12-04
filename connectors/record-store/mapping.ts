@@ -22,6 +22,8 @@ interface FieldMapping {
   writeColumn?: string;
   dataClass: string;
   isLookup: boolean;
+  /** The contract marks the column `x-secured`: the column security profile guards it, so it reads as null without it. */
+  isSecured?: boolean;
   /** For a choice column: the option numbers and the keys the hub uses for them. */
   choice?: { options: unknown[]; keys: string[] };
 }
@@ -94,6 +96,7 @@ function buildMapping(table: TableName): TableMapping {
     const referenced = referencedSchema(declared);
     const mapping = fields.get(field) ?? { field, dataClass: "general", isLookup: false };
     mapping.dataClass = (declared["x-data-class"] ?? referenced?.["x-data-class"] ?? mapping.dataClass) as string;
+    if (declared["x-secured"] === true) mapping.isSecured = true;
     if (referenced?.["x-enum-keys"]) mapping.choice = { options: referenced.enum as unknown[], keys: referenced["x-enum-keys"] as string[] };
     if (column.endsWith(BIND_SUFFIX)) {
       mapping.writeColumn = column;
@@ -278,15 +281,18 @@ export function fromRow(table: TableName, row: Json): Json {
 
 /**
  * The row without its secured columns that read as null. A user without the column profile gets null for
- * an opinion column (RS-10), which the contract's text allows but its column schemas do not list, so the
+ * a secured column (RS-10), which the contract's text allows but its column schemas do not list, so the
  * contract check is made on the row without them and the null is kept in the record the caller gets.
+ * Secured means the contract marks the column `x-secured` (every opinion column, and issue description since
+ * CR-F013-06), or its class follows another field's.
  */
 export function withoutSecuredNulls(table: TableName, row: Json): Json {
   const { byReadColumn } = mappingOf(table);
   const kept: Json = {};
   for (const [column, value] of Object.entries(row)) {
-    const dataClass = byReadColumn.get(column)?.dataClass;
-    const isSecured = dataClass === "opinion" || dataClass === "by-target-field";
+    const mapping = byReadColumn.get(column);
+    const dataClass = mapping?.dataClass;
+    const isSecured = mapping?.isSecured === true || dataClass === "opinion" || dataClass === "by-target-field";
     if (!(isSecured && value === null)) kept[column] = value;
   }
   return kept;
@@ -336,14 +342,33 @@ export function selectOf(table: TableName, fields: readonly string[]): string {
   return [...new Set([idColumn, ...columns])].join(",");
 }
 
+/**
+ * Whether a value can stand in an `eq` term for the field: a lookup takes only an id and a choice only one of its
+ * declared keys, because both are written without quotes. Any other value is quoted as text. Without this rule a
+ * lookup value could carry query syntax into the store's `$filter`, and an unknown choice key became `undefined`
+ * (F-013 PR feedback 1, B3).
+ */
+function acceptsValue(mapping: FieldMapping, value: unknown): boolean {
+  if (mapping.isLookup) return typeof value === "string" && ID_PATTERN.test(value);
+  if (mapping.choice) return mapping.choice.keys.includes(String(value));
+  return true;
+}
+
+/** Whether a filter value is taken for the table's field; the list door asks this before the store is asked. */
+export function isFilterValueAccepted(table: TableName, field: string, value: unknown): boolean {
+  const mapping = mappingOf(table).fields.get(field);
+  return mapping !== undefined && acceptsValue(mapping, value);
+}
+
 function literalOf(mapping: FieldMapping, value: unknown): string {
+  if (!acceptsValue(mapping, value)) throw new FieldError(mapping.field, `${mapping.field} cannot be compared with that value`);
   if (mapping.choice) return String(mapping.choice.options[mapping.choice.keys.indexOf(String(value))]);
   // An id is written without quotes; any other text is quoted, with a quote inside doubled.
   if (typeof value === "string" && !mapping.isLookup && !ID_PATTERN.test(value)) return `'${value.replaceAll("'", "''")}'`;
   return String(value);
 }
 
-/** One `eq` term of a `$filter` for a canonical field and value. */
+/** One `eq` term of a `$filter` for a canonical field and value. Throws FieldError for a value the field refuses. */
 export function equalsTerm(table: TableName, field: string, value: unknown): string {
   const mapping = fieldMappingOf(table, field);
   if (!mapping.readColumn) throw new Error(`${table}.${field} cannot be filtered`);

@@ -41,6 +41,9 @@ paths:
             Equality filters, all of them (FR-011): filter[field]=value. Only fields the table marks filterable
             (record-door-conventions.md RDC-06). A filter on a field hidden from the caller is refused 400 naming the
             field, because what it finds would tell the value (F-006 FR-010). Values are compared as plain text.
+            A filter on a link to another record (a lookup, such as category) takes only a record identifier (a
+            UUID), and a filter on a choice field takes only one of its declared keys; any other value is refused
+            400 naming `filter` before the store is asked (PR feedback 1, B3).
           schema:
             type: object
             maxProperties: 5
@@ -271,6 +274,11 @@ components:
           maxItems: 30
           uniqueItems: true
           items: {type: string, pattern: '^[a-zA-Z][a-zA-Z0-9]{0,59}$'}
+          description: >
+            The fields each hit carries. An opinion field (data class `opinion`, such as interaction notes,
+            stakeholderViews or sentiment) is refused 400 naming `fields`, even for a user who may see it: F-006's
+            search writes no opinion-field access-log entry, so a screen opens the record through getRecord to show
+            one (FR-032, DC-08; CR-F013-05).
           x-data-class: general
         pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
         cursor: {$ref: '#/components/schemas/Cursor'}

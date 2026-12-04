@@ -110,8 +110,14 @@ describe("the call pattern after sign-in", () => {
   async function signedIn(getSignedInUser: ReturnType<typeof vi.fn>) {
     const { deps } = depsFor(userWith(["engager"]));
     deps.bff = { getSignedInUser: getSignedInUser as unknown as AppDeps["bff"]["getSignedInUser"] };
+    const addListener = vi.spyOn(window, "addEventListener");
     render(<App deps={deps} />);
     await waitFor(() => expect(screen.getByTestId("hub-content")).toBeTruthy());
+    // The shell starts listening for focus in an effect React may run a moment after the shell shows (the sign-in
+    // answer renders outside act). A focus fired before that is lost, and no wait brings it back, so wait for the
+    // listener itself before any test fires one (F-013 PR feedback 1, item 9: the cause of the verify.log failure).
+    await waitFor(() => expect(addListener.mock.calls.some(([type]) => type === "focus")).toBe(true));
+    addListener.mockRestore();
     return deps;
   }
 
@@ -143,9 +149,7 @@ describe("the call pattern after sign-in", () => {
     expect(getSignedInUser).toHaveBeenCalledTimes(1);
     at(61);
     focusWindow();
-    // A longer wait than the 1 s default: under the full suite's load this render once took 1017 ms (verify.log).
-    // The count it waits for is unchanged.
-    await waitFor(() => expect(getSignedInUser).toHaveBeenCalledTimes(2), { timeout: 5000 });
+    await waitFor(() => expect(getSignedInUser).toHaveBeenCalledTimes(2));
     // The answer at 61 seconds starts the next 60 seconds.
     at(100);
     focusWindow();

@@ -2,7 +2,7 @@
 // block on the simulated-only proving record page of the started web app. What the page shows is checked against the
 // record door's own reply (captured from the network) and the seeds' answer keys, never against values typed here.
 import { expect, test, type Page, type Response } from "@playwright/test";
-import { frameworkKey, pageIds, provingList, userWithMostRecords } from "../helpers/framework-key";
+import { frameworkKey, pageIds, provingList, userWithMaskedFields, userWithMostRecords } from "../helpers/framework-key";
 import { userWithoutColumnProfile } from "../helpers/record-doors";
 import { moveTo, readerOf, seedRows, signInAsSeeded, webMode } from "./framework-support";
 
@@ -158,8 +158,33 @@ test.describe("TS-18 sensitivity", () => {
   });
 });
 
+/** The label the proving issue page gives each field it shows (ProvingRecordPage.tsx). */
+const ISSUE_FIELD_LABELS: Record<string, string> = { title: "Title", issueType: "Type", status: "Status", stateOfPlay: "State of play", description: "Description" };
+
 test.describe("TS-19 masked fields", () => {
-  test("for a user without the column profile each masked field shows Hidden, a lock and the sentence; the value never reaches the browser", async ({ page }) => {
+  test("Story 3 scenario 2: the key's user without the column profile sees each of the key's masked fields as Hidden, a lock and the sentence; the value never reaches the browser", async ({ page }) => {
+    // PR feedback 1 B7: the masked fields and the user come from the framework answer key, not from this file.
+    const entry = userWithMaskedFields("issue");
+    const rows = new Map(seedRows("srih_issues").map((row) => [String(row.srih_issueid), row]));
+    const id = entry.visible.map((row) => row.id).find((candidate) => typeof rows.get(candidate)?.srih_description === "string" && String(rows.get(candidate)?.srih_description).length > 8);
+    expect(id, "an issue with a description the key's user may see").toBeDefined();
+    const replies: string[] = [];
+    page.on("response", (response: Response) => {
+      if (new URL(response.url()).pathname.startsWith("/api/")) void response.text().then((text) => replies.push(text), () => undefined);
+    });
+    await signInAsSeeded(page, entry.user);
+    const record = await openRecord(page, "issue", id!);
+    expect([...record.maskedFields].sort()).toEqual(entry.maskedFields);
+    for (const field of entry.maskedFields) {
+      const shown = page.getByTestId("detail-field").filter({ hasText: ISSUE_FIELD_LABELS[field] });
+      await expect(shown.getByTestId("masked-value"), field).toContainText("Hidden");
+      await expect(shown.getByTestId("masked-value"), field).toContainText("You don't have access to this field.");
+      await expect(shown.locator("[data-icon='lock']"), field).toHaveCount(1);
+    }
+    for (const text of replies) expect(text).not.toContain(String(rows.get(id!)?.srih_description));
+  });
+
+  test("for a user without the column profile each masked opinion field shows Hidden, a lock and the sentence; the value never reaches the browser", async ({ page }) => {
     const user = userWithoutColumnProfile();
     const interaction = seedRows("srih_interactions").find((row) =>
       typeof row.srih_notes === "string" && row.srih_notes.length > 8 && readerOf(String(row.srih_interactionid), (candidate) => candidate.hubUserId === user.hubUserId) !== undefined);
