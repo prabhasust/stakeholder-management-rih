@@ -131,6 +131,37 @@ Result: the precondition holds, so implementation continues.
 - **ASSUMPTION (T018, mock operation name):** the identity mock logs the member read as `listGroupMembers` (the same
   route as F-004's); the contract calls the account form `listGroupMemberAccounts`. The tests count the route's name.
 
+- **ASSUMPTION (T031, decision signature):** `decideAuthOutcome` and `decideAuthOutcomeWithCaller` take one required
+  `membership: MembershipSource` (`record`, `clock`, `maxAgeMinutes`) rather than separate `membership` and `clock`
+  arguments: the record and the clock always travel together, and required means no caller can leave the directory out.
+- **ASSUMPTION (T031, F-006 access log):** a membership refusal is written once, to F-004's log, and not also to F-006's
+  access log (`logRefusal`). T031 says "nothing else". Every other refusal of a verified token is access-logged as before.
+- **ASSUMPTION (T031, startBackend):** the caller hands in CON-01's two reads (`pickupDirectory`) and an outbox
+  (`securityEvents`), because no backend file may import the connector (F-004 rule). `startBackend` returns
+  `{server, directoryPickup}` and starts the pick-up and its health timer only once the server listens; closing the
+  server stops both. The local start builds CON-01 in `scripts/simulated-pickup-directory.ts` with the pick-up's own
+  time limit and retry limit, and queues events in an in-process outbox, as F-006's local start already does.
+- **ASSUMPTION (T031, local support group):** the local start does not load F-008's security settings, so it passes no
+  support group and `refusedGroupIds` is empty there. The profile loader and CON-01 both refuse the support group when
+  one is given; a hosted start must pass it. Fail closed would be to refuse to start without it; that was not chosen
+  because no local profile names one and the local pick-up groups do not contain one (`tests/security/f009-support-group-not-read.test.ts`).
+- **ASSUMPTION (T031, older tests):** the tests written before F-009 that build the backend or call the decision use
+  `tests/support/agreeing-membership.ts`, a record that agrees with every token, so they check what they always checked.
+  F-009's own tests never use it. `startBackend` tests use `tests/support/pickup-with-no-directory.ts` (directory down).
+
+- **ASSUMPTION (T033, path):** `packages/access-model` keeps its files at the package root (there is no `src/`), so the
+  constant is in `packages/access-model/job-action-target.ts`, exported from the package index, rather than the
+  `packages/access-model/src/job-action-target.ts` the task names. Value unchanged.
+- **ASSUMPTION (T036, which strings):** T036 names `refused-message.ts`, but that file holds only the "needs a role"
+  page text and no 503 text. The shell's 503 page is `HubUnavailable`, whose words are in `shell-messages.ts`. So the
+  new words are one string in `sign-in-messages.ts` (situation `identity_unavailable`) and one new entry
+  `accessUnconfirmed` in `shell-messages.ts`; `HubUnavailable` shows it when the shell session's last call was a 503
+  `identity_unavailable`. A backend that gives no answer keeps F-010's hub-unavailable words. `refused-message.ts` is
+  unchanged. The sign-in service being down (`down`) keeps F-004's words.
+- **ASSUMPTION (T038, scope of the retry):** the web app's only backend call today is `GET /api/me`
+  (`bff-client.ts`), so that is where the one retry is. The decision is the header value only; the body is never read
+  for it. `onRefused` (clear the cache) runs only when the final reply is a 401, so the forced refresh is not undone.
+
 ## Existing tests changed (T007 to T018)
 
 No assertion was weakened. Each change keeps the test's meaning, "one seed per mock" or "the pack's version", for the
@@ -142,6 +173,12 @@ new pack.
 | `tests/unit/generator-access-pack.test.ts` | `NEW_PACK_VERSION` 2.5.0; seed list is the mock seeds | as above; the 24-seed count stays |
 | `tests/contract/connector-seed-contract.test.ts`, `tests/integration/connector-seed-fault.test.ts`, `tests/integration/mock-seed-loader.test.ts`, `tests/integration/records-seed-version.test.ts`, `tests/unit/flows-seed-reconcile.test.ts`, `tests/unit/f008-pack.test.ts`, `tests/integration/local-start-simulation.test.ts` | the seed list is `mockSeedFileNames(...)` | the change records are not a target's seed |
 | `tests/contract/identity-mock-contract.test.ts` (F-004) | the status test checks the unchanged part against the 1.0.0 schema, then mock version 1.1.0, two `cannotProve` lines, and no joiner/mover/leaver line in `leftOut` (it asserted that line was present) | F-009 FR-016 and ADR-005 change exactly these; the old assertion is the 1.0.0 behaviour F-009 replaces |
+| `tests/unit/auth-decision.test.ts` (F-004), `tests/unit/access-auth-caller.test.ts` (F-006), `tests/unit/f010-no-hub-role-decision.test.ts` (F-010) | pass `agreeingMembership()` as the new required fourth argument | T031 makes membership required; assertions unchanged |
+| `tests/helpers/backend-harness.ts` | optional `membership`, defaulting to `agreeingMembership()` | as above |
+| `tests/integration/placeholder.test.ts` (F-001), `tests/unit/environment-profile.test.ts` (TS-F009-HLT-04 case) | pass `pickupWithNoDirectory()`; the first reads `server` from the returned object | `startBackend` needs the pick-up's reads and returns `{server, directoryPickup}` |
+| `tests/integration/local-start.test.ts` (F-004), `tests/integration/access-started-backend.test.ts` (F-006) | the test identity seed also holds every group of the profile's `directoryPickup.groupIds`, with no member (`writeMiniIdentitySeed({withPickupGroups: true})`, `pickupGroupRecords`) | the started backend's pick-up reads every listed group and fails the whole read on one it cannot find (all or nothing). Assertions unchanged |
+| `tests/unit/sign-in-messages.test.ts` (F-004) | `identity_unavailable` expects "We can't confirm your access right now. Try again in a few minutes." | CR-F009-01 (product owner) replaces exactly this text |
+| `tests/e2e/shell-faults.spec.ts` (F-010) | a backend 503 `identity_unavailable` expects the CR-F009-01 words, at opening and after sign-in; "no answer" keeps F-010's words | as above. **Not run** here: e2e needs the reviewed identity seed |
 | `specs/006-access-model/contracts/access-answer-key.schema.json` | `packVersion` const 2.5.0 (was 2.4.0) | the same precedent as F-007 (2.3.0 → 2.4.0, F-006 pr feedback 1 item 1). F-006's approved contract: a person re-approves it at G5 |
 
 Product code that listed the seeds folder also uses `mockSeedFileNames`: `data/synthetic/validate-pack.ts`,
@@ -171,6 +208,11 @@ Each "Write failing test" task: the command and the failure seen before the code
 | T011 | `npm test` (full run, 11:14) | **Observed**: 11 of 12 cases in `tests/integration/identity-mock-changes.test.ts` failed (no `accountEnabled` in `$select`, no `/users/{id}` route, no change route, status 1.0.0). The 12th, the sandbox backend refusing a mock token, is F-004 behaviour and passed from the start. While building T013 the test's own `reset("default")` call was found to lack the persona argument (it returned false and reset nothing); the test now passes the persona and asserts the reset returned true. Assertions unchanged |
 | T012 | `npm test -- tests/integration/identity-engine-intake.test.ts` | **Observed**: 8 of 8 failed, `expected 501 to be 202` / `expected 501 to be 422` (no SYS-001 intake: "target not present") |
 | T015, T016, T017 | `npm test -- tests/contract/con-01-member-accounts.test.ts tests/integration/con-01-request-id.test.ts tests/integration/con-01-member-accounts-faults.test.ts tests/security/f009-support-group-not-read.test.ts tests/security/f009-directory-permissions.test.ts tests/security/web-no-directory-call.test.ts tests/security/mock-boundary.test.ts` | **Observed**: 30 failed, `TypeError: connector.listGroupMemberAccounts is not a function` / `connector.getUserAccount is not a function`. Passed from the start, as guards: `web-no-directory-call` (3; the web app never had a directory call) and the new T-20 case in `mock-boundary` (no product file names the change route) |
+| T029 (unit part) | `npm test -- tests/unit/auth-decision-membership.test.ts` | **Observed**: 7 of 10 failed, `expected { kind: 'allowed', … } to deeply equal { kind: 'refused', reason: 'membership_unconfirmed', status: 503 }` and the like (no step 5a yet). The 3 that passed are the order guards (guest and wrong audience refused before membership is asked) |
+| T029 (integration part), T030 | — | **P10 gap, stated plainly.** `tests/integration/f009-fail-closed.test.ts`, `tests/contract/f009-bff-access-change.test.ts` and `tests/security/f009-record-not-exposed.test.ts` were written after the seam code of T031 was in place, so no failing run was seen. Their first runs failed only on test faults (request ids that were not UUID v4, so F-004 answered 400); after that fix they passed. **Observed.** A reviewer may ask for them to be checked against the pre-seam code |
+| T035 (unit part) | `npm test -- apps/web/src/features/sign-in/access-refused.test.tsx` | **Observed**: 2 of 5 failed, `expected 'The sign-in service is not available …' to be 'We can't confirm your access right n…'` (sign-in) and `expected 'The hub is not available right now. N…'` (shell). The 3 that passed are the unchanged 401, 403 and "down" texts |
+| T037 | `npm test -- apps/web/src/shared/api/bff-client.test.ts` | **Observed**: 3 of 4 failed (no retry: `expected 'not_signed_in'` path, one fetch). "Any other 401 is not retried" passed from the start, as a guard |
+| T051 | `npm test -- tests/unit/support-access.test.ts` | **Observed**: the file failed to load, "Cannot find module '../../services/bff/src/directory-access/support-access'" |
 | T019, T020, T021 | — | **P10 gap.** An earlier run wrote these tests and the T022 to T024 code and was stopped before it recorded the first failing run. The order is visible only in file times (tests 10:23 to 10:25, code 10:25 to 10:26), which is **Inferred**, not Observed. On resuming, one case (TS-F009-CONF-08 "no read has succeeded yet") failed **Observed** because the test passed `undefined` to a helper whose default filled in a read time, so it never built a never-read record. The test was corrected to build the record directly; the assertion is unchanged |
 
 ## Progress
@@ -186,3 +228,8 @@ Each "Write failing test" task: the command and the failure seen before the code
 - T011, T013 — 2026-12-04 11:25 — `npm test -- tests/integration/identity-mock-changes.test.ts` ✔ (12 tests); `npm test -- tests/integration/identity tests/unit/identity tests/contract/identity tests/integration/con-01 tests/unit/con-01 tests/security` ✔ (73 files, 476 tests, after the F-004 status test update) — Observed
 - T012, T014 — 2026-12-04 11:35 — `npm test -- tests/integration/identity-engine-intake.test.ts` ✔ (8 tests); `npm run type-check` ✔ — Observed. `tests/helpers/identity-mock-harness.ts` now gives each test mock its own intake registry
 - T015 to T018 — 2026-12-04 11:50 — the seven T015–T017 files plus `tests/integration/con-01-faults.test.ts`, `tests/contract/con-01-contract.test.ts`, `tests/unit/con-01*` ✔ (12 files, 68 tests); `npm run type-check` ✔; `npm run lint` ✔ — Observed. `tests/integration/con-01-request-id.test.ts` (F-004) gained the E05 check 5 cases; its two F-004 cases are unchanged
+- T029, T030, T031 — 2026-12-04 11:45 — `npm test -- tests/unit/auth-decision-membership.test.ts tests/unit/auth-decision.test.ts tests/unit/access-auth-caller.test.ts tests/unit/f010-no-hub-role-decision.test.ts tests/integration/placeholder.test.ts tests/unit/environment-profile.test.ts` ✔ (6 files, 96 tests); `tests/integration/f009-fail-closed.test.ts` ✔ (5); `tests/contract/f009-bff-access-change.test.ts tests/security/f009-record-not-exposed.test.ts` ✔ (8); `tests/integration/local-start.test.ts tests/integration/access-started-backend.test.ts tests/unit/shell/use-shell-session.test.tsx` ✔ (33); `npm run type-check` ✔; `npm run lint` ✔ — Observed. T031 is ticked on T029 and T030; its acceptance against T025 to T028 waits for those tests (see Waiting for a person). `startBackend` now resolves after the first directory read; the two F-004/F-006 local-start tests give their test seed every pick-up group (`writeMiniIdentitySeed({withPickupGroups: true})`, `pickupGroupRecords`).
+- T033 — 2026-12-04 12:00 — `npm test -- tests/unit/background-access-decision.test.ts tests/security/access-one-decision.test.ts tests/integration/nothing-leaves.test.ts` ✔ (3 files, 9 tests) — Observed. Its T032 part waits for T032
+- T036 (and T035 unit part) — 2026-12-04 12:05 — `npm test -- apps/web/src/features/sign-in/access-refused.test.tsx tests/unit/sign-in-messages.test.ts tests/unit/shell tests/unit/bff-client.test.ts tests/unit/sign-in` ✔ — Observed. `tests/unit/shell/use-shell-session.test.tsx` failed once in two parallel runs on a 1-second wait (a different case each time, the first before any web change) and passed twice alone: a timing flake under load, not weakened. T035 stays open: its e2e part (`tests/e2e/f009-messages.spec.ts`, axe) is written and **not run** (needs the reviewed identity seed)
+- T037, T038 — 2026-12-04 12:10 — `npm test -- apps/web/src/shared/api/bff-client.test.ts tests/unit/bff-client.test.ts apps/web/src/features/sign-in/access-refused.test.tsx` ✔ (21 tests); `npm run type-check` ✔; `npm run lint` ✔ — Observed
+- T051, T054 — 2026-12-04 12:15 — `npm test -- tests/unit/support-access.test.ts` ✔ (5 tests); `npm run type-check` ✔ — Observed

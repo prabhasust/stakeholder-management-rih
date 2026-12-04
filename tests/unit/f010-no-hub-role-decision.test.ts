@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { decideAuthOutcome } from "../../services/bff/src/auth/auth-decision";
 import { parseEnvironmentProfile } from "../../services/bff/src/config/environment-profile";
 import type { TokenVerifier, VerifiedClaims } from "../../services/bff/src/auth/token-verifier";
+import { agreeingMembership } from "../support/agreeing-membership";
 
 const BOARD_READER_GROUP = "0e5a1000-0000-5000-8000-6392c06768ad";
 const ENGAGER_GROUP = "0e5a1000-0000-5000-8000-a954ece7383c";
@@ -24,7 +25,7 @@ const verifierFor = (claims: VerifiedClaims): TokenVerifier => ({
   isReady: async () => true,
 });
 
-const decide = (claims: VerifiedClaims) => decideAuthOutcome("Bearer a.b.c", verifierFor(claims), profile());
+const decide = (claims: VerifiedClaims) => decideAuthOutcome("Bearer a.b.c", verifierFor(claims), profile(), agreeingMembership());
 
 describe("step 9: an account whose hub groups grant no role", () => {
   it("refuses a board-reader account with 403 and the logged reason no_hub_role", async () => {

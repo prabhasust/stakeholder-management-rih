@@ -131,7 +131,7 @@ export class JoseTokenVerifier implements TokenVerifier {
   }
 
   private readClaims(payload: Record<string, unknown>): VerifiedClaims {
-    const { oid, tid, name, preferred_username: upn, scp, acct, groups } = payload;
+    const { oid, tid, name, preferred_username: upn, scp, acct, groups, iat } = payload;
     if (typeof oid !== "string" || typeof tid !== "string" || typeof name !== "string" || typeof upn !== "string") {
       throw new TokenRefused("token_malformed");
     }
@@ -140,6 +140,8 @@ export class JoseTokenVerifier implements TokenVerifier {
       scp: typeof scp === "string" ? scp : undefined,
       acct: typeof acct === "number" ? acct : undefined,
       groups: Array.isArray(groups) ? groups.filter((group): group is string => typeof group === "string") : undefined,
+      // F-009: with no usable `iat` a directory gain waits for a new token; nothing is widened (data-model §3 rule 4).
+      iat: typeof iat === "number" ? iat : undefined,
     };
   }
 

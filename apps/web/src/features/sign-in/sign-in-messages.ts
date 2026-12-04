@@ -7,6 +7,9 @@ export type { Situation };
 
 const noAccess = "Your account does not have access to the hub. Ask your administrator if you need access.";
 const serviceDown = "The sign-in service is not available right now. Please try again later.";
+// F-009 (CR-F009-01, product owner): the backend's 503 means it cannot confirm the person's access, not that sign-in is
+// down. The words are the shell's too (shell-messages.ts `accessUnconfirmed`).
+const cannotConfirmAccess = "We can't confirm your access right now. Try again in a few minutes.";
 const wentWrong = "Something went wrong while signing in. Please try again.";
 
 // When the identity service gives no wait time, the sentence says "a little while" rather than leave a hole.
@@ -23,8 +26,9 @@ export function messageFor(situation: Situation, options: { retryAfterSeconds?: 
     case "guest_account":
       return noAccess;
     case "down":
-    case "identity_unavailable":
       return serviceDown;
+    case "identity_unavailable":
+      return cannotConfirmAccess;
     case "throttled":
       return options.retryAfterSeconds === undefined
         ? noWaitTime

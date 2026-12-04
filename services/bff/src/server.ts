@@ -21,7 +21,7 @@ import {
 } from "./api/access-settings-routes";
 import { createIdempotentReplies } from "./api/idempotent-replies";
 import { decideMyAccess, sendMyAccess, type BackendAccessServices } from "./api/me-access-route";
-import { decideAuthOutcomeWithCaller } from "./auth/auth-decision";
+import { decideAuthOutcomeWithCaller, type AuthOutcome, type MembershipSource } from "./auth/auth-decision";
 import { JoseTokenVerifier } from "./auth/jose-token-verifier";
 import type { TokenVerifier } from "./auth/token-verifier";
 import { sendLiveness, sendReadiness } from "./api/health-routes";
@@ -46,6 +46,21 @@ export interface BackendOptions {
   trustedCertificate?: Buffer;
   /** F-006's access services. Without them every F-006 route replies 503 and no refusal is access-logged. */
   access?: BackendAccessServices;
+  /**
+   * F-009: the directory pick-up's membership record and the hub clock. Required: every request is decided on what
+   * the directory last said, so a backend with no pick-up confirms nobody (FR-010).
+   */
+  membership: MembershipSource;
+}
+
+/** The reasons `confirmMembership` gives (data-model §3). */
+const MEMBERSHIP_REASONS: readonly string[] = ["membership_unconfirmed", "account_disabled", "token_predates_change"];
+
+/** The problem reply for a refusal of the token checks. The reason itself goes to the log only. */
+function problemOfRefusal(outcome: Extract<AuthOutcome, { kind: "refused" }>): ProblemKind {
+  if (outcome.status === 503) return "identity_unavailable";
+  if (outcome.reason === "token_predates_change") return "token_predates_change";
+  return outcome.status === 401 ? "not_signed_in" : "not_allowed";
 }
 
 /** The routes served under /api. A path not listed, or sent with another method, is 404. */
@@ -132,13 +147,17 @@ export function createBackendServer(options: BackendOptions): Server {
       return;
     }
 
-    const { outcome, verifiedObjectId } = await decideAuthOutcomeWithCaller(authorization, verifier, profile);
+    const { outcome, verifiedObjectId } = await decideAuthOutcomeWithCaller(authorization, verifier, profile, options.membership);
     if (outcome.kind === "unavailable") return refuse(response, "identity_unavailable", "identity_unavailable", requestId);
     if (outcome.kind === "refused") {
       // Logging never depends on the caller's rights: a verified user with no hub group is logged like any refusal.
       // A refusal before verification names nobody: nothing an unverified token says is trusted.
-      if (access && verifiedObjectId !== undefined) await logRefusal(access, { objectId: verifiedObjectId, requestId, action: "read", receipt: "role" });
-      return refuse(response, outcome.status === 401 ? "not_signed_in" : "not_allowed", outcome.reason, requestId);
+      // F-009: a membership refusal is written once, with its data-model §3 reason, by `refuse` below, and nowhere
+      // else (T031: "nothing else"). F-006's access log keeps every other refusal of a verified token, as before.
+      if (access && verifiedObjectId !== undefined && !MEMBERSHIP_REASONS.includes(outcome.reason)) {
+        await logRefusal(access, { objectId: verifiedObjectId, requestId, action: "read", receipt: "role" });
+      }
+      return refuse(response, problemOfRefusal(outcome), outcome.reason, requestId);
     }
     // A route that takes no body refuses one: it could carry a role or a user, so it is refused, never read. A route
     // that takes one reads at most 4,000 characters of JSON.

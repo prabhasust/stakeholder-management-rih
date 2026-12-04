@@ -5,6 +5,7 @@ import { afterAll, expect, it } from "vitest";
 import * as backendEntry from "../../services/bff";
 import { startBackend } from "../../services/bff/src/start-backend";
 import { sendRequest } from "../helpers/identity-mock-harness";
+import { pickupWithNoDirectory } from "../support/pickup-with-no-directory";
 
 const certificatePath = ".local/tls/cert.pem";
 const keyPath = ".local/tls/key.pem";
@@ -23,11 +24,12 @@ it("the web entry is the real app, not the F-001 placeholder (T070; FR-002)", ()
 });
 
 it("startBackend loads the profile, listens with TLS and answers /health/live", async () => {
-  const server = await startBackend({
+  const { server } = await startBackend({
     profilePath: "tests/fixtures/environment-profiles/simulated.json",
     port: 0,
     certificatePath,
     keyPath,
+    ...pickupWithNoDirectory(),
   });
   servers.push(server);
   const port = (server.address() as AddressInfo).port;
@@ -38,6 +40,6 @@ it("startBackend loads the profile, listens with TLS and answers /health/live", 
 
 it("startBackend refuses to start when the profile file is missing, with a plain message", async () => {
   await expect(
-    startBackend({ profilePath: "tests/fixtures/environment-profiles/no-such-profile.json", port: 0, certificatePath, keyPath }),
+    startBackend({ profilePath: "tests/fixtures/environment-profiles/no-such-profile.json", port: 0, certificatePath, keyPath, ...pickupWithNoDirectory() }),
   ).rejects.toThrow(/environment profile file could not be read/);
 });

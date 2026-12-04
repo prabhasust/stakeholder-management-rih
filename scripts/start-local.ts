@@ -26,6 +26,8 @@ import { startBackend } from "../services/bff/src/start-backend";
 import { mockSeedFileNames } from "../data/synthetic/seed-files";
 import { createLocalCertificate } from "./create-local-certificate";
 import { createSimulatedAccessServices, type StartedRecordsMock } from "./simulated-access-services";
+import { createPickupDirectory } from "./simulated-pickup-directory";
+import { createInMemorySecurityEventOutbox } from "../tests/support/in-memory-elevation-store";
 export interface PlaceholderResult {
   name: string;
   success: boolean;
@@ -476,10 +478,14 @@ export async function startLocalSuite(options: LocalSuiteOptions = {}): Promise<
     const records = await startRecordsMock(manager, options.ports?.records ?? Number(process.env.RECORDS_MOCK_PORT ?? DEFAULT_RECORDS_PORT));
     started.push({ close: (done: () => void) => { void records.close().then(done); } });
 
-    const backend: SecureServer = await startBackend({
+    const { server: backend } = await startBackend({
       profilePath, port: options.ports?.backend ?? DEFAULT_BACKEND_PORT, certificatePath, keyPath,
       // Built for simulated mode only; any other mode gets none, and every F-006 route answers 503 (fail closed).
       access: createSimulatedAccessServices(profile.mode, records.connection),
+      // F-009 (T031): the pick-up reads the identity mock through CON-01, built here because the backend never
+      // imports the connector. Its events are queued in this process, like F-006's (simulated-access-services.ts).
+      pickupDirectory: createPickupDirectory(profile, secrets, readFileSync(certificatePath)),
+      securityEvents: createInMemorySecurityEventOutbox(),
     });
     started.push(backend);
     const backendUrl = `https://127.0.0.1:${(backend.address() as AddressInfo).port}`;

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadEnvironmentProfile, parseEnvironmentProfile } from "../../services/bff/src/config/environment-profile";
 import { startBackend } from "../../services/bff/src/start-backend";
+import { pickupWithNoDirectory } from "../support/pickup-with-no-directory";
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- test mutates nested fixture fields
 
@@ -295,7 +296,7 @@ describe("TS-F009-HLT-04 directory pick-up and job-control settings", () => {
     const profilePath = join(folder, "no-pickup.json");
     writeFileSync(profilePath, JSON.stringify(profile));
     await expect(startBackend({
-      profilePath, port: 0, certificatePath: ".local/tls/cert.pem", keyPath: ".local/tls/key.pem",
+      profilePath, port: 0, certificatePath: ".local/tls/cert.pem", keyPath: ".local/tls/key.pem", ...pickupWithNoDirectory(),
     })).rejects.toThrow(/directoryPickup/);
   });
 });

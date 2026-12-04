@@ -3,18 +3,13 @@
 // one question (T-ONE-01). A refusal is written to the access log by the service identity with
 // `door=background-service` and sent as access.denied (FR-035, DEC-F006-09), when a refusal log is given.
 import { randomUUID } from "node:crypto";
-import { accessOf, decideAction, refusal, type Decision, type RecordFacts } from "../../../../packages/access-model";
+import { accessOf, decideAction, JOB_ACTION_TARGET, refusal, type Decision } from "../../../../packages/access-model";
 import { createAccessSettingsReader, type SettingsListStore } from "../../../bff/src/access/access-settings-reader";
 import { logRefusal, type RefusalLogDependencies } from "../../../bff/src/access/refusal-log";
 import type { AccessDecisionSource } from "../domain/ports/access-decision-source";
 
-/**
- * What a job action is, for the decision: a change to the hub's configuration (A-09). It is hub-wide and general,
- * so the only question left is the role's right; no record's scope or level is involved.
- */
-const JOB_ACTION_TARGET: RecordFacts = {
-  table: "srih_settings", kindClass: "configuration", scope: "hub-wide", sensitivity: "general", hasParent: false, isLink: false,
-};
+// What a job action is (JOB_ACTION_TARGET) lives in packages/access-model, so F-009's job-control relay asks the same
+// question (F-009 T033).
 
 export interface AccessDecisionSourceDependencies {
   /** The settings rows, read for each decision (never cached): an administrator's change applies to the next one. */

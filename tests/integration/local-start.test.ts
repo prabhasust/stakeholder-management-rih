@@ -76,7 +76,8 @@ describe("F-004 local start", () => {
     const startedAt = Date.now();
     suite = await startLocalSuite({
       profilePath: writeProfileForPort(identityPort),
-      identitySeedPath: writeMiniIdentitySeed(),
+      // F-009: the started backend's pick-up reads every group of the profile, so the seed holds them all.
+      identitySeedPath: writeMiniIdentitySeed({ withPickupGroups: true }),
       // Every listening part on a free port, the records and documents mocks included: their fixed defaults (3443,
       // 3444) clash with other worktrees running mocks at the same time (convergence feedback 1, item 5).
       ports: { control: await freePort(), backend: await freePort(), flows: await freePort(), records: await freePort(), documents: await freePort() },

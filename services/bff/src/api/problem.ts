@@ -4,8 +4,10 @@ import type { ServerResponse } from "node:http";
 
 // F-006 adds not_found, unavailable, log_unavailable, conflict and incomplete_settings
 // (contracts/access-bff.openapi.yaml, Problem).
+// F-009 adds token_predates_change: the contract's not_signed_in, with one more word in its header (ADR-004).
 export type ProblemKind = "not_signed_in" | "not_allowed" | "bad_request" | "throttled" | "identity_unavailable"
-  | "not_found" | "unavailable" | "log_unavailable" | "conflict" | "incomplete_settings" | "outcome_unknown";
+  | "not_found" | "unavailable" | "log_unavailable" | "conflict" | "incomplete_settings" | "outcome_unknown"
+  | "token_predates_change";
 
 interface ProblemText {
   status: 400 | 401 | 403 | 404 | 409 | 422 | 429 | 503;
@@ -31,10 +33,15 @@ const PROBLEMS: Record<ProblemKind, ProblemText> = {
   // Nothing was done: the hub does not act when it cannot record the action (FR-017).
   log_unavailable: { status: 503, title: "The hub could not record this request.", detail: "Nothing was changed. Please try again later." },
   not_signed_in: { status: 401, title: "You are not signed in.", detail: "Please sign in again." },
+  // F-009 (FR-004): the token is older than a group the directory has since added. The body is not_signed_in's; only
+  // the WWW-Authenticate header says so, and the web app then asks for a new token once (contracts/bff-access-change).
+  token_predates_change: { status: 401, type: "not_signed_in", title: "You are not signed in.", detail: "Please sign in again." },
   not_allowed: { status: 403, title: "Your account does not have access.", detail: "Ask your administrator if you need access to the hub." },
   bad_request: { status: 400, title: "The request could not be understood.", detail: "Please try again." },
   throttled: { status: 429, title: "There are too many requests.", detail: "Please wait a moment and try again." },
-  identity_unavailable: { status: 503, title: "Sign-in is not available right now.", detail: "Please try again later." },
+  // F-009 (CR-F009-01, product owner): one text for every backend 503 identity_unavailable, whether the issuer's keys
+  // or the directory membership could not be confirmed.
+  identity_unavailable: { status: 503, title: "We can't confirm your access right now.", detail: "Try again in a few minutes." },
 };
 
 /** The status code a problem kind is sent with. */
@@ -53,6 +60,7 @@ export function sendProblem(response: ServerResponse, kind: ProblemKind, request
   response.setHeader("x-request-id", requestId);
   // A 401 tells a client to sign in; it carries no reason (the reason is only in the log).
   if (kind === "not_signed_in") response.setHeader("www-authenticate", 'Bearer error="invalid_token"');
+  if (kind === "token_predates_change") response.setHeader("www-authenticate", 'Bearer error="invalid_token", error_description="token_predates_change"');
   if (retryAfterSeconds !== undefined) response.setHeader("retry-after", String(retryAfterSeconds));
   const body: Record<string, unknown> = { type: `urn:srih:problem:${type ?? kind}`, title, status, detail, requestId };
   if (field !== undefined) body.field = field;
