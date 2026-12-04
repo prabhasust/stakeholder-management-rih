@@ -61,3 +61,16 @@ Not changed: the "Gate status" line (filled only by an approval record), and eve
 call context (CR-F014-01 part B, RS-19, TS-44) is design; it makes the DEC-F014-13 Clarifications line ("the raw
 history is shown to the SRIH Compliance Reviewer only") enforced rather than relied on, and leaves FR-012, FR-021,
 FR-025 and Story 3 sc. 9 as written.
+
+### Tasks gate feedback 1 (5 Dec 2026)
+
+`review/tasks-feedback-1.md` blocking item 1 records DEC-F014-15 (coordinator agent for the product owner). The
+changes it needs in `spec.md`:
+
+| # | Feedback item | Where in `spec.md` | Change |
+|---|---|---|---|
+| SCH-24 | Blocking 1 (DEC-F014-15) | Clarifications, new "Session 2026-12-05 (tasks gate feedback 1)" | Records the decision: "each person of the cast" in FR-029 is the government cast only (40, SYN 9.1); client staff become internal people only through the directory sync, one per identity-seed account; the Local people count reconciles on the government population |
+| SCH-25 | Blocking 1 (DEC-F014-15) | FR-029 | "one person record for each person of the government cast"; client staff not seeded as person records, internal people only through the sync (FR-023); src adds SYN 9.1 and DEC-F014-15 (**Agent wording** of the decision) |
+
+Not changed: FR-023, FR-011, SC-007 and SC-011 (they already say "exactly one" internal person per account, made by
+the sync, and "Local pack counts reconcile within 5%"), and every requirement not named above.

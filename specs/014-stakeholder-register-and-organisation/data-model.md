@@ -100,6 +100,10 @@ field (`retired_value`); records and links that hold it keep it and show it (FR-
 Sync outcome per account: `written` (an upsert keyed on `hubUser`) or `failed` (written again on the next run;
 nothing removed). An account that leaves is not changed here (F-031).
 
+Seed population (DEC-F014-15): the records seed holds one external person per government-cast person and no
+internal person of its own. The client-staff cast entries become internal people only as this sync's output on the
+identity seed, exactly one per account, upserted by `hubUser`.
+
 ## 3. Views returned by the register doors (not stored)
 
 | View | Fields | Requirement |
