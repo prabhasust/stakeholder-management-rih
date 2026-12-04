@@ -69,7 +69,7 @@ changes it needs in `spec.md`:
 
 | # | Feedback item | Where in `spec.md` | Change |
 |---|---|---|---|
-| SCH-24 | Blocking 1 (DEC-F014-15) | Clarifications, new "Session 2026-12-05 (tasks gate feedback 1)" | Records the decision: "each person of the cast" in FR-029 is the government cast only (40, SYN 9.1); client staff become internal people only through the directory sync, one per identity-seed account; the Local people count reconciles on the government population |
+| SCH-24 | Blocking 1 (DEC-F014-15) | Clarifications, new "Session 2026-12-05 (tasks gate feedback 1)" | Records the decision: "each person of the cast" in FR-029 is the government cast only (40, SYN 9.1); client staff become internal people only through the directory sync, one per hub user account in the identity seed (F-009's membership record); the Local people count reconciles on the government population |
 | SCH-25 | Blocking 1 (DEC-F014-15) | FR-029 | "one person record for each person of the government cast"; client staff not seeded as person records, internal people only through the sync (FR-023); src adds SYN 9.1 and DEC-F014-15 (**Agent wording** of the decision) |
 
 Not changed: FR-023, FR-011, SC-007 and SC-011 (they already say "exactly one" internal person per account, made by

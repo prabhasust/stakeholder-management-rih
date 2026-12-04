@@ -1,3 +1,31 @@
+# Impact of tasks feedback 1 — F-014 (5 Dec 2026)
+
+Tasks gate feedback 1 decides both blocking findings and every worth-fixing item of `reviews/tasks-review.md`. Still
+40 tasks. `spec.md`, `plan.md` and `data-model.md` change (blocking item 1 asks for DEC-F014-15 to be recorded where
+FR-029 can cite it), so G2 and G3 report STALE for them; they are re-approved with G4.
+
+| Feedback item | Artifacts changed |
+|---|---|
+| 1 DEC-F014-15 (FR-029 population) | `spec.md` Clarifications (new session) and FR-029 (SCH-24, SCH-25 in `checklists/spec-changes.md`); `plan.md` "Decisions and waivers" DEC-F014-15; `data-model.md` §2 seed-population note; `test-strategy.md` TS-37; `tasks.md` T013 (external persons = government cast, no seeded internal person, Local people count over the government population; new `register-pack-internal-people.test.ts`, one internal person per identity-seed account after a sync), T014, T031 (passes that test), Dependencies (US7 needs T014) |
+| 2 NFR-002 accessibility | `test-strategy.md` TS-40; `tasks.md` T015 (owner picker and flows, tree, move dialog, archive confirm, "Confirm record", each open; responsive pass at 1280, 1024, 375 px), T019, T022, T026, T029, T033 "passes" lines, T038 (named G5 reviewer check RC-F014-RL on the UI text list), Required task types, Coverage NFR-002 |
+| 3 Late read doors | `tasks.md` T015 (TS-03, TS-05 name them), T016 (501 until T019/T026), T019 and T026 (door registry; TS-03, TS-05 in "passes") |
+| 4 TS-02 "all 19" | `tasks.md` T034, T035 (claim removed), T016 and T040 (claim moved), Dependencies, Parallel examples |
+| 5 Move refusal, cross-scope move | `tasks.md` T025 |
+| 6 No-owner responsible person | `tasks.md` T020 (TS-17) |
+| 7 `getUserAccount` faults | `tasks.md` T004 |
+| 8 Request ids | `tasks.md` T003 (new `record-store-f014-request-id.test.ts`), T004, Required task types (Observability) |
+| 9 F-013 door-inventory test | `tasks.md` T015 ("confirm unchanged; edit only if it fails, record why") |
+| 10 Commit | **Reviewer note**: not done. `prompts/apply-feedback.md` rule 4 forbids this step to commit; the person or the sdd driver commits `tasks.md` and `traceability.md` before approving G4 (also in `tasks.md` and the G4 pack) |
+| 11 SC-010 pipeline step | `tasks.md` T038 (`pipeline/proposed/ci-f014-additions.yml`, `pipeline/proposed/F-014-handoff.md`), Coverage SC-010 |
+| "Anything else" (most restrictive) | A1: T034 observes the link pick through `listReferenceValues` (ASSUMPTION) |
+
+Also: `analysis.md` re-checked (status table; one critical count, 0) and copied to the pack folder;
+`traceability.md` regenerated (PASSED); G4 pack revision 2 with new hashes. Not changed: contracts, CRs, ADRs,
+`threat-model.md`, `nfr-verification-plan.md` (its NFR-002 row already names a reading review and axe on every new
+dialog).
+
+---
+
 # Impact of plan feedback 3 — F-014 (5 Dec 2026)
 
 Plan gate feedback 3 decides the one pass-3 blocking finding (change-history values reachable by business users).

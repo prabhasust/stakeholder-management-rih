@@ -11,7 +11,7 @@ DEC-F014-15 and every other finding; the edits it asked for are in `tasks.md`, `
 SCH-24, SCH-25), `plan.md` (DEC-F014-15 row), `data-model.md` §2 and `test-strategy.md` (TS-37, TS-40). The
 findings table below keeps each original finding and states how it was resolved.
 
-Inputs re-checked (SHA-256, first 12): `tasks.md` `b045f73b61b2` (working tree, **not yet committed**); `spec.md`
+Inputs re-checked (SHA-256, first 12): `tasks.md` `08f2fa9d7fc4` (working tree, **not yet committed**); `spec.md`
 `1e71128b6969`; `plan.md` `8d33847d4d4f`; `data-model.md` `9255715fe899`; `test-strategy.md` `495fc7706354`;
 `traceability.md` `70ce67d7a7de` (regenerated); constitution 1.4.0 `973481983343`.
 
@@ -66,7 +66,7 @@ match the plan and the G3 record.
 | Requirement | Has task? | Task IDs (build; test) | Notes |
 |---|---|---|---|
 | FR-001 | Yes | T012, T016, T017, T027; T011, T015, T025 | |
-| FR-002 | Yes | T016; T001, T015 | O1: two read doors join the probe and sweep later |
+| FR-002 | Yes | T016, T019, T026, T040; T001, T015 | O1 resolved: two read doors join the probe and sweep at T019 and T026; TS-02 all 19 at T040 |
 | FR-003 | Yes | T012, T016, T017; T011, T015 | |
 | FR-004 | Yes | T012, T016, T017; T011, T015 | |
 | FR-005 | Yes | T017; T015 (TS-08) | |
@@ -93,13 +93,13 @@ match the plan and the G3 record.
 | FR-026 | Yes | T035; T034 | A1 |
 | FR-027 | Yes | T017, T019, T022; T015, T018 | |
 | FR-028 | Yes | T002, T007, T008, T016, T036, T038; T001, T003, T004, T015 | C4 |
-| FR-029 | Yes | T014; T013 | U1 |
+| FR-029 | Yes | T014, T031; T013 | U1 resolved (DEC-F014-15) |
 | FR-030 | Yes | T014; T013 | |
 | FR-031 | Yes | T014; T013 | |
 | FR-032 | Yes | T014; T013 | |
 | FR-033 | Yes | T014; T013 | |
 | NFR-001 | Yes | T017, T038; T015 (TS-39) | |
-| NFR-002 | Yes | T017, T019, T022, T026; T015 (TS-40), T018 (TS-30) | C1 |
+| NFR-002 | Yes | T017, T019, T022, T026, T029, T033, T038; T015 (TS-40), T018 (TS-30) | C1 resolved (dialogs, responsive pass, RC-F014-RL at G5) |
 | NFR-003 | Yes | T037, T040; T013, T037 (TS-41) | |
 | SC-001 | Yes | T016; T015, T025 | |
 | SC-002 | Yes | T019; T018 | |
@@ -132,33 +132,31 @@ None. Every task T001–T040 names at least one FR, NFR or baseline ID.
 - Total requirements: 48 (FR 33, NFR 3, SC 12)
 - Total tasks: 40
 - Coverage: 100% (48 of 48 with at least one task)
-- Ambiguity count: 1
+- Ambiguity count: 0 (A1 resolved)
 - Duplication count: 0
-- Findings: HIGH 1, MEDIUM 4, LOW 6
+- Findings raised: HIGH 1, MEDIUM 4, LOW 7 (P3 added at the re-check). Open after tasks feedback 1: HIGH 0,
+  MEDIUM 0, LOW 3 (P1, P2, P3; all process)
 
 Critical Issues Count: 0
 
 ## Next actions
 
-- No CRITICAL finding, so G4 is not blocked by this report. The agent recommends deciding U1 (HIGH) at G4, before
-  T013 is written, because it affects the generated seed and the "exactly one internal person" tests.
-- O1, O2, C1, C2: small test-scope or order notes. Apply them during implement through `implementation-notes.md`
-  (tasks.md may only be ticked), or ask for a tasks revision with `/speckit-tasks` if you prefer them in the list.
-- LOW items may go ahead as notes.
-- Commit `tasks.md` and `traceability.md` before approving (P1).
-
-Would you like concrete remediation text for the top 5 findings (U1, O1, O2, C1, C2)? Nothing will be applied
-without your approval.
+- No CRITICAL or HIGH finding is open, so G4 is not blocked by this report.
+- Re-approve `spec.md`, `plan.md` and `data-model.md` with G4 (P3), and commit `tasks.md` and `traceability.md`
+  before approving (P1).
+- P2 stays expected: T002's plan-document edits are re-approved at the code gate.
 
 ## Sources used
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/014-stakeholder-register-and-organisation/spec.md` | as approved at G3 | `b6229c14b703` |
-| `specs/014-stakeholder-register-and-organisation/plan.md` | G3 | `f52ff07e23e0` |
-| `specs/014-stakeholder-register-and-organisation/tasks.md` | working tree, 2026-12-05 | `8f726e170351` |
-| `specs/014-stakeholder-register-and-organisation/test-strategy.md` | G3 | `7d51b2608da6` |
-| `specs/014-stakeholder-register-and-organisation/traceability.md` | generated, untracked | `483b3192af85` |
+| `specs/014-stakeholder-register-and-organisation/spec.md` | after tasks feedback 1 (SCH-24, SCH-25) | `1e71128b6969` |
+| `specs/014-stakeholder-register-and-organisation/plan.md` | after tasks feedback 1 (DEC-F014-15) | `8d33847d4d4f` |
+| `specs/014-stakeholder-register-and-organisation/data-model.md` | after tasks feedback 1 (§2 note) | `9255715fe899` |
+| `specs/014-stakeholder-register-and-organisation/tasks.md` | working tree, after tasks feedback 1 | `08f2fa9d7fc4` |
+| `specs/014-stakeholder-register-and-organisation/test-strategy.md` | after tasks feedback 1 (TS-37, TS-40) | `495fc7706354` |
+| `specs/014-stakeholder-register-and-organisation/traceability.md` | regenerated, untracked | `70ce67d7a7de` |
+| `specs/014-stakeholder-register-and-organisation/review/tasks-feedback-1.md` | 5 Dec 2026 | see G4 pack |
 | `.specify/memory/constitution.md` | 1.4.0 | `973481983343` |
 | `data/synthetic/local-cast.ts` | pack 2.5.0 (read to check U1) | not hashed |
 | `prompts/analyze-report.md` | unversioned | not hashed |
