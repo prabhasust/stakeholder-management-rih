@@ -195,6 +195,7 @@ Differentiators, ranked by value for cost (each with its carrier):
 - [ ] X6 Role-conflict prompt in the role lens (proposed): F-015. BI-01.
 - [ ] X9 "What this cannot prove" card per connector (proposed): F-047. BI-21, BI-08.
 - [ ] Access change receipt for movers (proposed, from F-009 spec feedback 1): F-032. BI-17.
+- [ ] Keyboard command palette (proposed, from F-013 spec review): Ctrl+K to go to any record the user may open and run any action the backend allows, with recent and pinned records; the hook is in F-013's list and record blocks, completed by F-034. BI-04, BI-17.
 - [ ] Revocation proof for leavers (proposed, from F-009 plan feedback 1): for each leaver, the time from the directory change to the hub's first refusal, shown as a measured "access removed within the hour" figure on the access dashboard and exportable for audit. F-027 (reads F-009's permission.change and refusal events). BI-17.
 
 ## Sequencing notes
