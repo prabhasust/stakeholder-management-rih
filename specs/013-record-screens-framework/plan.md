@@ -53,8 +53,8 @@ timeline moved to F-016 (G2).
 | Test (all Vitest suites, including `tests/security/` and the new `tests/system/`) | `npm test` |
 | Lint | `npm run lint` |
 | Type check | `npm run type-check` |
-| Security scan | stays as F-001 set it; this feature's security tests: `npm test -- tests/security` |
-| Contract check (first task) | `npm test -- tests/contract/records-bff-contract.test.ts tests/contract/record-door-conventions.test.ts` (parses the OpenAPI with its F-006 `$ref`s and the answer-key schema; Spectral not installed, F-008 OD-4) |
+| Security scan | `npx vitest run tests/security/foundation-scan.test.ts` (F-001's repository scan) and `gitleaks detect --source . --config .gitleaks.toml --no-banner` (`not run` with the reason if gitleaks is not installed; `package.json` has no scan script); this feature's security tests: `npm test -- tests/security` (T033, tasks feedback 1 W8) |
+| Contract check (first task) | `npm test -- tests/contract/records-bff-contract.test.ts tests/contract/record-door-conventions.test.ts tests/unit/outcome-unknown-problem.test.ts` (parses the OpenAPI with its F-006 `$ref`s and the answer-key schema; Spectral not installed, F-008 OD-4) |
 | Regenerate and validate pack and seeds | `npm run generate` then `npm run validate` |
 | Start everything | `npm run start:local` |
 | Door inventory | `npm test -- tests/system/door-inventory.test.ts` |

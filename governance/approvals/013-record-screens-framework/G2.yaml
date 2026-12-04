@@ -8,5 +8,5 @@ date: "2026-12-04"
 conditions: []
 artifacts:
   - path: specs/013-record-screens-framework/spec.md
-    sha256: "9eeda122bbe11ee7ad24c85ac917b4ae33d3c6546a8df83862d5d490e181c1ae"
-notes: "Spec refined by the checklist step; re-approved at the plan gate."
+    sha256: "46d06b2158a41f489a559ba58223444f317023806b8a2c8e76f3e5497ca2cd6f"
+notes: "Changed while the task list was revised; re-approved at the tasks gate."

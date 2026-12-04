@@ -1,184 +1,82 @@
 # Independent review: tasks gate
 
-Pass: 1
+Pass: 2
 
-Blocking findings: 3
+Blocking findings: 0
 
-Reviewed: `specs/013-record-screens-framework/tasks.md` (37 tasks) against `spec.md`, `test-strategy.md`,
-`threat-model.md`, the G3 record and `governance/prompts/reviews/E05-test-adequacy-review.prompt.md`, plus the
-"Tasks and analyze" items of `prompts/author-self-check.md`. `analysis.md` does not exist (see Worth fixing W1).
+Reviewed: `tasks.md` revision 2 (37 tasks) and the new `analysis.md`, against `review/tasks-feedback-1.md`, pass 1 of
+this review, `spec.md`, `test-strategy.md`, `threat-model.md`, `contracts/records-bff.openapi.yaml`,
+`contracts/record-door-conventions.md` and `governance/prompts/reviews/E05-test-adequacy-review.prompt.md`.
 
-**First item, expected and not a finding.** `check_gate.py --feature 013 --gate G3` fails (**Observed**). G2 is STALE
-for `spec.md`. G3 is STALE for `plan.md`, `data-model.md`, `research.md` and three contracts
-(`framework-answer-key.schema.json`, `record-door-conventions.md`, `records-bff.openapi.yaml`). The G3 record told
-the tasks stage to apply decisions 1 to 11 to these files, so a person re-approves them with this gate. The spec
-change is the Q2 Clarifications bullet ("scenarios 2 to 11", G3 item 4, SCH-19). I relied on the G3 record and did
-not ask for earlier packs.
+**First item, expected and not a finding.** `check_gate.py --feature 013 --gate G3` fails (**Observed**, this
+session). G2 is STALE for `spec.md`. G3 is STALE for `plan.md`, `data-model.md`, `research.md` and three contracts
+(`framework-answer-key.schema.json`, `record-door-conventions.md`, `records-bff.openapi.yaml`). These are the changes
+the G3 record and tasks feedback 1 ("option 2") told the run to make. A person re-approves them with this gate, along
+with `test-strategy.md` (changed at revision 2). I relied on the G2 and G3 records.
+
+## Earlier findings
+
+| Pass 1 finding | Status | What I checked |
+|---|---|---|
+| B1 T029/T028 and T027/T026 order | **Fixed** | T027: "the list part of T025 and the list part of T026 pass". T029: "T028 passes except the TS-17 direct door call, which passes at T031", plus the record-page parts. T031's done line adds the TS-17 door call and the form part of T025. Dependencies and TS-17 in `test-strategy.md:45` say the same |
+| B2 T030 records mock down and bad data | **Fixed** | T030 adds both modes. Each asserts the save-context `unavailable` message, which matches `record-door-conventions.md:46` word for word, the input kept, the record unchanged in the mock (version and values equal the seed) and no "Saved" |
+| B3 T-16 input limits and rate limit | **Fixed** | T017 adds `record-door-limits.test.ts` with `pageSize` 101, 31 fields, 6 filters, a body over 4,000, and the cursor past 10,000. Each must give 400 `bad_request` naming the field, with no store call in the mock log. A flood must give 429 `throttled` with `Retry-After` 1 to 60. Each limit is sent only to the doors that take it, which matches the contract (`records-bff.openapi.yaml:46, 127, 171, 180, 271`) |
+| W1 no analysis report | **Fixed** | `analysis.md` exists and holds the critical count in one place (0). It runs under feedback option 2 |
+| W2 A-T2 evidence; T002 had no failing test | **Fixed** | T001 adds `tests/unit/outcome-unknown-problem.test.ts`, which fails first on `type: "unavailable"` (`problem.ts:22`, Observed). T002 changes only line 292 of the skipped test and keeps the `describe.skip`. G4 pack A-T2 is corrected |
+| W3 only the fields asked for | **Fixed** | T016 checks the reply's keys against the fields asked for, for each door. T024 checks the captured `fields` against the columns shown |
+| W4 10,000 cap | **Fixed** | T016: no `nextCursor` at the cap. T017: beyond the cap → 400 `cursor`. Both run at unit level with a fixed key, and the task says why |
+| W5 FR-016 / FR-022 assertions | **Fixed** | T028 adds tabs, collapsible sections, two columns and the save indicator. T030 adds the hint, one column under 768 px, and the pencil edit with Cancel restoring the value |
+| W6 bad data and duplicate on record and search | **Fixed** | T017 |
+| W7 `provingWriteDoor` owner | **Fixed** | T031 lists `tests/helpers/started-system.ts` and the option |
+| W8 scan command | **Fixed** | T033 and T037 name `npx vitest run tests/security/foundation-scan.test.ts` and `gitleaks detect …`, with "not run" handling |
+| W9 `package.json` in T019 | **Fixed** | Listed |
+| W10 P-04 logs | **Fixed** | T017 / TS-24 |
+
+The fixes broke nothing I could find. Task count is still 37. The Coverage table, Dependencies and Parallel examples
+agree with the new split passes.
 
 ## Blocking
 
-- **`tasks.md` T029 / T028 and T027 / T026 (order).** Two build tasks say tests pass that cannot pass at that point.
-  - T029 says "T028 passes". But T028's TS-17 part checks that "the same user's direct call to the proving door's
-    edit is refused", and the proving write door (`tests/stand-ins/framework-write-door.ts`) is built in T031, which
-    comes after T029 (Dependencies: "US4 needs T029").
-  - T027 says "T026 passes". But T026 measures "200 list and record page loads", and no record page exists until
-    T029.
-
-  The implementer would be stuck, or tempted to weaken the test or build the write door early. **Fix:** split them
-  the way T025 is split. Say "T028 passes except the TS-17 door call, which passes at T031" and add that to T031's
-  done line. Say "the list part of T026 passes" at T027 and "the record-page part" at T029.
-
-- **`tasks.md` T030 (TS-25): the records mock's down and bad-data modes are missing.** These sources require a save
-  to be proved in each records-mock fault mode **(down, slow, throttled, bad data)** and with the backend-for-frontend
-  down:
-  - Story 4 "Independent Test" and scenario 12 ("with the mock in each fault mode").
-  - SC-005 ("In each of the records mock's fault modes (down, slow, throttled, bad data) and with the
-    backend-for-frontend down, 0 saves are reported as saved…").
-  - FR-025 ("unavailable").
-
-  T030 covers only throttled, slow (10 s) and backend down. If the store is down or returns bad data, nothing proves
-  that the user is not told "Saved", that the input stays on screen, and that the record is unchanged. **Fix:** add
-  the records mock `down` and `bad data` modes to T030. Assert the message for each mode (the read/save message in
-  `record-door-conventions.md`), the input kept on screen, the record unchanged in the mock, and no "Saved".
-
-- **`tasks.md` T016/T017 vs `threat-model.md` T-16 (input limits and rate limit on the read doors).** T-16's control
-  is `pageSize` ≤ 100, search ≤ 10,000, fields ≤ 30, filters ≤ 5, body ≤ 4,000 characters and a per-client rate
-  limit. It passes on "out-of-limit input → 400; over limit → 429" and points at TS-22 and TS-23. Neither covers it:
-  - TS-22 (T001) only checks that each contract *states* limits.
-  - TS-23 (T017) covers refusal, missing, throttled, slow, store down and identity down, but no out-of-limit input
-    and no flood.
-  - No task sends `pageSize` 101, 31 fields, 6 filters or a body over 4,000 characters to the three read doors, or
-    floods them. TS-37 floods only F-008's elevation routes.
-
-  A security control from the threat model therefore has no test that would fail if it were missing (E05 checks 1
-  and 3). T033 would find this only after the build. **Fix:** in T017 (or T016), add one over-limit call per input
-  limit to each read door (→ 400 `bad_request` naming the field, no store call in the mock log) and a flood (→ 429
-  with `Retry-After`).
+None.
 
 ## Worth fixing
 
-- **W1: no analysis report.** `/speckit.analyze` stopped on the stale G2 and G3 approvals
-  (`governance/stops/2026-12-04-013-analyze-g2-g3-stale.md`), so `analysis.md` does not exist and the G4 pack §4
-  says "not run". You would approve G4 without the cross-artifact analysis; this review covers test adequacy only.
-  Choose option 1 or 2 in the stop note and run analyze, or accept this review in its place and say so.
-
-- **W2: A-T2's evidence is wrong, and T002 changes behaviour without a failing test.**
-  - `G4-pack.md` §5 A-T2 says "No existing test asserts the old type (Observed: no test names `outcome_unknown`)".
-    But `tests/integration/access-scope-change.test.ts:282-292` asserts
-    `type: "urn:srih:problem:unavailable", title: /outcome is unknown/` for exactly this reply. The test is in a
-    `describe.skip` block (that skip predates this run), which is the only reason "F-006's suites pass unchanged"
-    holds after T002.
-  - T002 changes `services/bff/src/api/problem.ts`, which is behaviour. T001 tests only the contract enum and no
-    test fails first on the type the backend sends.
-
-  **Fix:** in T001, add an assertion that F-006's door replies with type `urn:srih:problem:outcome_unknown` for a
-  slow or throttled scope change. Have T002 update the expected type in the skipped test (CR-F013-02 part B allows
-  it) and note the existing skip in `implementation-notes.md`. Correct A-T2 in the pack.
-
-- **W3: FR-008 and FR-032 "only the fields asked for" is not tested.**
-  - T016 does not assert that a read door returns only the requested fields.
-  - T024 does not assert that the list asks the backend only for the columns it shows (NFR-PERF-10).
-
-  **Fix:** add both assertions: the reply's keys equal the requested fields, and the captured request's fields equal
-  the shown columns.
-
-- **W4: FR-012's 10,000-match cap ("past it no further page is offered") has no test.** **Fix:** add a unit or
-  system assertion in T016: a cursor at the cap gives no `nextCursor`, and anything beyond it gives 400 `cursor`.
-
-- **W5: FR-022 and FR-016 are only partly asserted.**
-  - T030 does not check one column under 768 px, the hint, or that the pencil action makes the field editable with
-    **Save** and **Cancel** and that **Cancel** restores the shown value (Story 4 scenario 11; only "makes no call"
-    is checked).
-  - T028 does not check the tabs, the collapsible detail sections, the two-column fields or the save indicator in
-    the status bar.
-
-  **Fix:** add these assertions to T030 and T028.
-
-- **W6: read doors and the five fault modes (CF-14: down, slow, throttled, bad data, duplicate).** Bad data and
-  duplicate are tested only for the list, in the browser (T024). The record and search doors have no bad-data or
-  duplicate case in T017. **Fix:** add both modes to T017 for `getRecord` and `searchRecords`.
-
-- **W7: `startSystem({ provingWriteDoor: true })` has no owning task.**
-  - T011 builds the helper without this option.
-  - T031 says the door is "mounted only through `testRoutes` by the helper" but does not list
-    `tests/helpers/started-system.ts` in its paths.
-
-  **Fix:** add the helper file and the option to T031.
-
-- **W8: the security scan command is not named.** T033 says "the repository's secret and dependency scan as F-001
-  set it", and T037 says "the security scan". `package.json` has no scan script, so the "scan ✔" evidence cannot be
-  reproduced. **Fix:** name the exact command in T033 and T037.
-
-- **W9: T019 extends `npm run generate:api-types` without listing `package.json`.** That script is in `package.json`
-  (`openapi-typescript … bff-me.openapi.yaml`), but T019's paths do not include the file. **Fix:** add `package.json`
-  to T019's paths.
-
-- **W10: P-04 "never in logs" (opinion fields) has no assertion.** TS-19 checks masking on screen and in network
-  replies only. **Fix:** add a check to T017 (TS-24) that no masked or opinion value appears in the backend, connector
-  or mock log lines.
+- **`tasks.md` T028 (TS-17 door call), the started system it runs against.** The direct call to the proving door's
+  edit only needs to be "refused". The proving door is mounted only by `startSystem({ provingWriteDoor: true })`,
+  which is off by default (T031). Neither T028 nor T031 says that the record-page suite's started system turns it
+  on. As written, an unmounted door's 404 would satisfy "refused", so the test could pass without F-006's edit
+  decision ever running. That defeats the refusal half of the access rule (E05 check 4). **Fix:** in T031's done line
+  (or an implementation note), run the TS-17 door call against `startSystem({ provingWriteDoor: true })`. Assert 403
+  `not_allowed` for the view-only user, and have a user allowed to edit get a success reply from the same door.
+- **`threat-model.md` T-16 and P-04 "Test" column** still name TS-22/TS-23 and TS-19 only (`analysis.md` I3). The
+  tests now exist (TS-23 limits, TS-24 logs) and T033 maps each threat to its test, so nothing is built wrongly.
+  The security lead may update the column at G5.
 
 ## Assumed defaults for the approver
 
-| Id | Default the tasks stage applied | Review view |
+| Id | Default | Review view |
 |---|---|---|
-| A-T1 | The door-kind change is held as CR-F013-02 part A (G3 item 1 called it CR-F013-01, which already names the F-005 change) | Sound: same F-006 file and owner; avoids a duplicate id |
-| A-T2 | `problem.ts` sends `outcome_unknown` with its own type | Consistent with G3 item 5, but its evidence is wrong (W2) |
-| DEC-F013-07 | Recommendation: reject moving five components; all are in T020 and T021 | Sound: 37 tasks, within the 40-task cap |
+| A-T1 | Door-kind change held as CR-F013-02 part A | Sound |
+| A-T2 | `problem.ts` sends `outcome_unknown` with its own type; one skipped F-006 test gets the new expected type | Sound. The evidence is now correct (Observed `access-scope-change.test.ts:282-292` and `problem.ts:22`) |
+| DEC-F013-07 | Recommendation: reject the move of five components | Sound. All are in T020/T021 within the cap |
 
 ## Checked and found sound
 
-- **Test-first order.** Every build task has a failing-test task before it, apart from the two ordering slips above.
-  Each test task states what a caller observes (a status, a problem type, words on screen, log entries, a byte
-  comparison), not that something exists.
-- **Access rules.** Each has a grant and a refusal:
-  - answer-key pages per user (T016, T024);
-  - hidden-field sort or filter → 400 (T005, T016);
-  - refused = missing (T017, T028);
-  - masked value absent from replies (T028);
-  - read logging and fail-closed `log_unavailable` (T016);
-  - role-step 403 (T016);
-  - refused idempotent repeat (T030);
-  - test-only door unreachable in product starts (T012).
-- **G3 decisions 1 to 11 each reach a task or a plan edit:**
-  - 1 → T001, T002
-  - 2 → T014, T015
-  - 3 → T002, T017
-  - 4 → spec and SCH-19
-  - 5 → T022
-  - 6 → G3 pack
-  - 7, 11 → OI rows and T018
-  - 8 → T010
-  - 9 → T008, T024
-  - 10 → T028
-
-  Checking the scope-change door against RDC-01 as well is consistent, because part A adds the door kind that
-  RDC-01 checks.
-- **T014's "eight files".** Exactly eight files under `tests/` import the old start functions (**Observed**, grep).
-  They match T015's list.
-- **Paths and commands exist (Observed).**
-  - Every existing path the tasks name: `problem.ts`, `server.ts`, `door-registry.ts`, `local-environment.ts`, the
-    record-store mock and connector files, the F-005 and F-006 contracts, `routing.ts`, `access-reads.ts`,
-    `name-screening.ts`, `block-outbound-network.ts`, `Header.tsx`, `CommandPalette.tsx`, and the three governance
-    scripts.
-  - The npm scripts `start:local`, `probe`, `generate`, `validate`, `test:e2e`, `build`, `lint` and `type-check`.
-  - Commands use `--feature 013`.
-- **Human-owned files.** No task writes one. The governance scripts are only run. A CI workflow is not needed. The
-  only edits outside `specs/013-…` are the F-005 and F-006 files that CR-F013-01 and CR-F013-02 allow.
-- **Coverage.**
-  - FR-001 to FR-044 (FR-029 handed to F-016), SC-001 to SC-011 and the cited NFR ids each have a task and a test
-    task.
-  - The hand-offs in T036 match the spec's out-of-scope list.
-  - The pack's traceability run passed (reported as Observed by the author; not re-run here).
-- **Data and modes.**
-  - Synthetic data only: pack items come from the generator and screened names, and nothing is made by hand.
-  - The answer key is never loaded into the hub (TS-34).
-  - Simulated mode only.
-  - The sandbox hand-off for a person is in T034 (E05 check 7).
-- **Pre-existing skip.** No test is skipped, weakened or deleted by these tasks. T015 keeps every assertion of the
-  moved files and lists them before and after. The one existing `describe.skip` is pre-existing (see W2).
-- **Size.** 37 tasks, within the 40-task cap.
-
-Not a finding, but for the approver: the worktree holds uncommitted edits to
-`governance/approvals/013-record-screens-framework/G2.yaml`. They are a hash update, a role spelling change, and the
-long notes cut to one line. The stop note infers that the person who approved at 11:58 made them. Please confirm
-that dropping the original G2 notes was intended; they remain in git at HEAD.
+- **`analysis.md`.**
+  - There is one critical count (0) in one place, and the G4 pack does not restate a different one.
+  - Its findings F1, E1 to E9, U1, U2, I1 and I2 match what revision 2 changed.
+  - It lists I3 as open.
+- **Pack hashes.** The G4 pack's hashes for `tasks.md` (`11a0e81de9e4`), `analysis.md` (`510862a6b3d6`), `plan.md`
+  (`9b1632e95216`) and `test-strategy.md` (`d2ac9ac3e1d0`) match the files (**Observed**).
+- **Messages.** The T024 read bad-data message, the T030 save `unavailable` and conflict messages, and the T022
+  `outcome_unknown` words all match `record-door-conventions.md` exactly.
+- **Rate limit exists to test.**
+  - `services/bff/src/server.ts:99,119` applies `ClientRateLimit` with `Retry-After` before any route, so T017's
+    flood case tests a real control.
+  - A 4,000-character body limit already exists in the backend (`access-request-validation.ts:15`). T019's "input
+    limits" step applies it to search.
+- **Test-first order.** Every build task follows its failing-test task, and each split pass is stated at the build
+  task, in Dependencies and in `test-strategy.md`.
+- **Human-owned files.** No task writes one. T002's edit to an F-006 test is the one change CR-F013-02 part B allows,
+  and it keeps the existing skip. The uncommitted `G2.yaml` edits noted in pass 1 no longer appear in the working tree.
+- **Out of scope.** Unchanged from pass 1: hand-offs in T036 and the sandbox note in T034 (E05 check 7).

@@ -289,7 +289,7 @@ describe.skip("the bound action is sent once and never repeated (tasks feedback 
 
     expect(reply.status).toBe(503);
     expect(validateSchema(CONTRACT, "Problem", reply.json())).toEqual([]);
-    expect(reply.json()).toMatchObject({ type: "urn:srih:problem:unavailable", title: expect.stringMatching(/outcome is unknown/i) });
+    expect(reply.json()).toMatchObject({ type: "urn:srih:problem:outcome_unknown", title: expect.stringMatching(/outcome is unknown/i) });
     expect(world.scopeChangeSends() - sendsBefore).toBe(1);
     expect(world.events.slice(eventsBefore)).toEqual([]);
   }, 30_000);

@@ -17,9 +17,9 @@ interface ProblemText {
 
 const PROBLEMS: Record<ProblemKind, ProblemText> = {
   // F-006 T077: a scope change that timed out or was throttled may or may not have been applied by the store, which is
-  // never asked twice. The contract's type stays `unavailable`; the title tells the caller to look before trying again.
+  // never asked twice. It has its own type (CR-F013-02 part B) so the web app recognises it by type, never by title.
   outcome_unknown: {
-    status: 503, type: "unavailable", title: "The hub could not confirm the change: the outcome is unknown.",
+    status: 503, title: "The hub could not confirm the change: the outcome is unknown.",
     detail: "Open the record again to see whether it changed before you try again.",
   },
   conflict: { status: 409, title: "Someone changed this first.", detail: "Nothing was changed. Reload and try again." },

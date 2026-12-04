@@ -1,0 +1,12 @@
+gate: G4
+feature: 013-record-screens-framework
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-04"
+conditions: []
+artifacts:
+  - path: specs/013-record-screens-framework/tasks.md
+    sha256: "11a0e81de9e4c634ffe50f4e9e96b3e043a04e3157c213e814ecc9d81999eb06"
+notes: "Approved (product owner, also architect, tech lead and security lead under WVR-001). Tasks pass 2 has no blocking finding; tasks feedback 1 items 1 to 6 are done. 37 tasks, within the 40 cap. analysis.md: 0 critical, 0 high. Re-approved as they now stand: spec.md (G2) and the six plan documents changed under the G2 and G3 conditions (G3).\n\nConfirmed: A-T1 (door-kind change held as CR-F013-02 part A), A-T2 (problem.ts sends outcome_unknown with its own type; the one skipped F-006 test gets the new expected type), DEC-F013-07 (the five components stay in F-013, in T020 and T021).\n\nCarry into implement (the coordinator checks this at the code gate):\n1. T028/T031, TS-17: run the direct call to the proving door's edit against startSystem({ provingWriteDoor: true }). Assert 403 not_allowed for the view-only user, and a success reply from the same door for a user allowed to edit, so a 404 from an unmounted door can never pass the test.\n2. threat-model.md T-16 and P-04 \"Test\" column: update to TS-23 (limits) and TS-24 (logs) when T033 maps each threat to its test."
