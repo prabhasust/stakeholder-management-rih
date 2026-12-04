@@ -1,97 +1,61 @@
-# Constitution Amendment Notes: Wave W1 Replanning
+# Constitution Amendment Notes: F-009 Replanning (Joiners, movers and leavers)
 
-**Ready for review.** **Decision: two MINOR amendments, 1.3.0 → 1.4.0 (P3 reuse rule, P10
-served-when-started rule).** `.specify/memory/constitution.md` was not edited. Before this run it
-was byte-identical to the draft (`diff` empty, **Observed**). The proposal is in
-`constitution.draft.md`. The two amendments are separate edits, so a person may accept one and
-reject the other. The text changes, so the gate cannot auto-approve.
+**Ready for review.** **Decision: no change. The constitution stays at 1.4.0.**
+`.specify/memory/constitution.md` and `constitution.draft.md` are unchanged and byte-identical
+(both SHA-256 `973481983343…`, **Observed**). That hash is the 1.4.0 text proposed at the W1
+replanning, so 1.4.0 is the version in force.
 
 ## Test applied
 
-`prompts/wave-replan.md` §1: amend only for a lesson that **recurred across more than one feature**
-(the same convergence gap, the same convention reinvented, the same review rejection).
-`prompts/replan.md`: default is no change, never loosen a MUST, follow Part C.
+`prompts/replan.md`: amend only for (a) a recurring failure the principles did not prevent, (b) a
+decision every later feature must follow, or (c) a principle that proved wrong or unworkable.
+Default is no change. Never loosen a MUST.
 
-## Evidence reviewed (wave W1: F-001 to F-008, F-010, F-011, F-012, F-043, F-048; F-009 moved to W2)
+## Timing that matters
 
-- Every `## Phase N: Convergence` section in `specs/0*/tasks.md` (**Observed**, one grep):
-  F-003 (T061, T062), F-006 (T117 to T124), F-007 (T096 to T100), F-010 (T108 to T112), F-011
-  (T080, T081), F-043 (T132 to T136), F-048 (T085 to T087).
-- `docs/roadmap.md` notes for each merged feature (its "Not run" and "deliberately leaves out").
-- `specs/006-access-model/implementation-notes.md` (door value, RS-14, hub-roles take-over).
-- `specs/008-audit-labels-security-monitoring/handoff.md` and `tasks.md` (start-local).
-- The 1.3.0 amendment notes (F-006 replanning), which set a threshold for the wiring lesson.
+F-009's spec, plan and tasks were approved up to G4 before 1.4.0 was adopted. Commit `6c5ee5a`
+(10:12) came before `6001a2a` (11:16), **Observed** from git log. The 1.4.0 log names F-009 as
+affected, but its G3 Constitution Check was done under 1.3.0. So F-009 shows how the build went
+without the 1.4.0 rules. It cannot show that those rules failed.
 
-## Amendment 1: P10, served when started
+## Evidence reviewed
 
-| Feature | Convergence task | What was built but not served |
+- `tasks.md` Phase 10: Convergence, which has one task, T061.
+- `review/convergence-feedback-1.md`, `review/pr-feedback-1.md` and `pr-feedback-2.md`, and
+  `reviews/pr-review.md`. The final pass has 0 blocking findings; the three earlier blocking findings are fixed.
+- `implementation-notes.md`: "First failing runs (P10 evidence)", "Existing tests changed" and
+  "Waiting for a person".
+
+## Lessons looked at and not amended
+
+| Lesson | Where | Why not a constitution change |
 |---|---|---|
-| F-007 | T098 | `npm run probe` ran none of the four document doors, so a document leak could not fail the probe |
-| F-006 | T120 | `start-backend.ts` passed no access services, so every F-006 route answered 503 outside tests; `startBackgroundService` refused every job action |
-| F-008 | (handoff) | **Not counted:** `handoff.md` says T098, T099, T102 and T112 wait because `start-local.ts` does not mount the mocks. `tasks.md` ticks all four, and the code now mounts `sys-010` to `sys-012` through F-043's `mocks/scenario-engine/local-environment.ts:66-68`, which `scripts/start-local.ts:18` starts (**Inferred**, read at W1 replanning). `handoff.md` is stale. A person confirms this |
-
-**Why it qualifies.** The same convergence gap occurred in two features. In both cases the tests
-passed, because each test wired the part by hand. G4 did not catch either one. The 1.3.0 notes
-proposed only a tasks-template line and said to "revisit the constitution if a third feature
-repeats it". With the wave-level threshold ("more than one feature") and the possible F-008 case,
-the lesson now earns a rule. It is close to an access rule: an unserved door is also an untested
-ring-fence surface (P7).
-
-**Change.** P10 adds: a new route, door, job or mock counts as built only when the system started
-by the one start command serves it in simulated mode. At least one test reaches it through that
-start path, and a door that returns records is also run by the access probe. Hand-wired-only
-parts are reported as gaps.
-
-## Amendment 2: P3, one definition per shared concept
-
-| Concept | First definition | Second definition | State |
-|---|---|---|---|
-| Group-to-role mapping | F-010 `services/bff/src/auth/hub-roles.ts` | F-006 `packages/access-model` `rolesOfGroups` | Two mapping rules exist (F-006 notes §5) |
-| Door value | F-008 door registry `bff` | F-006 / F-043 `backend-for-frontend` | Not reconciled (F-006 notes, round 4 item 2) |
-| Mock rule id | F-008 RS-14 (table privileges) | F-006 RS-14 (bound action) | CR-F006-02, moved to F-049 (T121) |
-| Fail-closed default | F-008 | F-012 | Each made the same decision separately (1.2.0 log row) |
-
-**Why it qualifies.** This is "the same convention reinvented", recurring across four features.
-Each was caught late, at convergence, at the PR review or at replanning. Each left a decision for
-a person. P3 says to avoid speculative layers, but no rule tells a plan to look for an existing
-definition first.
-
-**Change.** P3 adds: each shared concept has one definition. A plan reuses the merged one. A
-second definition, or a change to the first, goes through a change request on the owner's
-artifact. The Constitution Check names what was reused and what is new.
-
-**Version.** MINOR (Part C rule 2: materially new rules). Both only add restrictions. Mission and
-tech stack are unchanged. Security-lead consultation: not required by Part C rule 1, since neither
-amendment touches agent guardrails, tool governance or human approval.
-
-## Recurring lessons looked at and not amended
-
-| Lesson | Features | Why not a constitution change |
-|---|---|---|
-| Tests written after their code | F-004, F-005, F-006, F-007, F-008, F-010, F-011, F-043 | P10 1.1.1 already makes these reported gaps, and they were reported. The missing piece is a control (E06 reject rule, commit-order check, tasks-template wording), repeated as a W2 prerequisite |
-| Checks left "not run" (security scan, gitleaks, Spectral, `npm ci`, YAML parse) | F-004, F-005, F-006, F-007, F-011, F-043, F-048 (convergence tasks in F-006, F-011, F-043, F-048) | A6 rule 2 already forbids "done" without checks. The cause is tooling: there is no security scan command, and Spectral needs an ADR. This goes to the W2 foundation |
-| Edits to another feature's contract with no task | F-006, F-007, F-008, F-010 | Article 8 rule 2 already requires re-approval or a change request, and the change-request route caught each one. **PROPOSAL (repeated):** a CI check for edits under another feature's `specs/` folder; an API-standard rule that an additive change is a minor version |
-| Glossary terms left for a person | F-004, F-005, F-006, F-008, F-010, F-043, F-048 | Article 3 works as designed (the term owner approves). This is debt, carried to W2 |
-| Person-run sandbox evidence outstanding | every connector feature | P18 is working as written: an agent runs simulated mode, a person runs sandbox |
+| The default local start refused everyone. The default simulated profile held only the small seed's groups, and an e2e-only workaround in `global-setup.ts` hid this | PR review blocking 2; fixed under PR feedback 1 decision 2 | This is the third case of the P10 served-when-started gap (F-007 T098, F-006 T120, now F-009). P10 1.4.0 already covers it: "a part that works only when a test wires it by hand is reported as a gap". F-009 was planned before that rule existed. It is evidence that the rule was needed, not that it failed. **PROPOSAL (repeated from W1):** a shared start-path test helper, so the rule becomes a control and not only a review item |
+| The relay contract did not declare the backend's 400. A test excused six operations through `BACKEND_400_NOT_DECLARED` | Convergence T061; CR-F009-06 | P5 (contract first) and P10 ("do not weaken a test") already forbid this. The excuse list was written down in the open, and the change-request route closed it. `git log -S NOT_DECLARED` finds it only in F-009 commits (**Observed**), so it has happened once |
+| An elevated support administrator kept their other hub roles | PR review blocking 1; CR-F009-04 | P7 already requires "ring-fencing rules are not weakened". This is a bug in one module that F-009 owns (`support-access.ts`), and the fix is that module's rule. Later features reuse it under P3, so no new principle is needed |
+| Cross-feature changes to F-006's access model and F-043's engine | CR-F009-04, CR-F009-05 | P3 1.4.0 (a change request on the owning feature's artifact) and Article 8 rule 2 worked as written |
+| Tests written after their code (T019 to T021, T025 to T030, T042, T052) | `implementation-notes.md` P10 table | P10 1.1.1 already makes this a reported gap. Here it was reported, and in most cases a revert-and-rerun showed the test could fail. This keeps the W1 conclusion: it needs a control (E06 reject rule, commit-order check), not new wording |
+| A G02 conflict between FR-026 and F-006 D5 | Convergence feedback 1 decision 2 | Order of authority and A4 rule 4 worked: the agent raised the conflict and a person decided |
+| Checks not run (secret scan is pipeline-only) | Closing run | Same as W1: this is a tooling gap that was already handed to W2 |
 
 ## Outcome
 
-- `constitution.draft.md` is 1.4.0. Only the sync report, version line, P3, P10, two log rows and
-  three source rows changed.
-- Not fixed (patch-level, for a person): Part C rule 6 still says the roadmap "is not present in
-  this checkout"; it is (`docs/roadmap.md`).
-- `.specify/memory/constitution.md`, `features.yml`, `specs/` and all templates are unchanged.
-  `docs/roadmap.md` gained the W2 handoff section (proposed items only).
+- No version bump, no amendment log row, and no change to `constitution.draft.md`. `G1-pack.md`
+  is left as it is (it still describes the 1.4.0 round), as the no-change F-007 and F-010
+  replannings did.
+- Still open from earlier rounds: Part C rule 6 says the roadmap "is not present in this checkout",
+  but it is there (patch-level, for a person). The tasks template still says tests are "optional".
 
 ## Sources used
 
 | Path | Version | SHA-256 (first 12) |
 |---|---|---|
-| `prompts/wave-replan.md` | Unversioned | see G1 pack |
-| `prompts/replan.md`, `prompts/roadmap.md` | Unversioned | see G1 pack |
-| `.specify/memory/constitution.md` | 1.3.0 (current) | see G1 pack |
-| `specs/0*/tasks.md` Convergence sections | As merged (up to `008617e`) | not re-hashed |
-| `specs/006-access-model/implementation-notes.md` | As merged | `8528a64a8334` |
-| `specs/007-document-store-connector/tasks.md` | As merged | `610b6a5f47ed` |
-| `specs/008-audit-labels-security-monitoring/handoff.md`, `tasks.md` | As merged (`23b6202`) | not re-hashed |
-| `features.yml` (F-009 moved to W2) | As in `008617e` | not re-hashed |
+| `.specify/memory/constitution.md` | 1.4.0 (current) | `973481983343` |
+| `governance/packs/constitution/constitution.draft.md` | 1.4.0 (unchanged) | `973481983343` |
+| `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
+| `specs/009-joiners-movers-and-leavers/tasks.md` | As merged (`a513b3e`) | `167faa0d285e` |
+| `specs/009-joiners-movers-and-leavers/implementation-notes.md` | As merged | `afd7a71e80da` |
+| `specs/009-joiners-movers-and-leavers/review/convergence-feedback-1.md` | As merged | `54e3128419e1` |
+| `specs/009-joiners-movers-and-leavers/review/pr-feedback-1.md` | As merged | `3a73a78cff83` |
+| `specs/009-joiners-movers-and-leavers/reviews/pr-review.md` | As merged | `896487f78cef` |
+| `specs/009-joiners-movers-and-leavers/change-requests.md` | As merged | `0ad382ea82ed` |
