@@ -208,6 +208,70 @@ describe("TS-F009-ELV-02 CR-F009-04 view only: an elevated support administrator
   });
 });
 
+// PR feedback 1, decision 1 (CR-F009-04, FR-026): a support administrator who also holds a hub role with edit, export
+// and delete (here the data steward's) gets nothing from that role while elevated. Only the while-elevated view grant
+// applies, on the records path and on the documents path.
+describe("TS-F009-ELV-02 CR-F009-04 a support administrator who also holds a hub role is view only while elevated", () => {
+  const STEWARD_GROUPS = seededGroupsOfRole("data_steward", true);
+  const DUAL_GROUPS = [...new Set([...SUPPORT_GROUPS, ...STEWARD_GROUPS])];
+
+  function dualRoleRecords(administrator: string, check: ActiveElevationCheck) {
+    world.supportAccess = { check, clock };
+    return world.recordsFor({
+      objectId: administrator, tokenGroups: DUAL_GROUPS, requestId: randomUUID(),
+      signedInUser: { reference: administrator, token: `test-only-token-${administrator}` },
+    });
+  }
+
+  it("records path: view of the elevation's scopes is allowed; edit and delete are refused not_allowed, export is refused", async () => {
+    const entry = answerKeyEntry("ELV-SIM-001");
+    const during = entry.expectedDuring!;
+    minute = APPROVED_FROM + 20;
+    const records = dualRoleRecords(entry.directoryObjectId, windowCheck([windowOf(during)]));
+    const target = idsWhere(during.scopes, ["general"])[0];
+
+    const read = await records.read("interaction", target);
+    expect(read.status).toBe("success");
+    const version = read.status === "success" ? read.value.version : "1";
+
+    const edited = await records.update("interaction", target, version, { subject: "Synthetic changed subject" });
+    expect(edited.status === "failure" ? edited.error.category : "changed").toBe("not_allowed");
+    const deleted = await records.archive("interaction", target, version);
+    expect(deleted.status === "failure" ? deleted.error.category : "deleted").toBe("not_allowed");
+    // F-006's reply rule (AM-04): a refused export is a read, so it gets the missing-record reply, never rows.
+    const exported = await records.exportRows("interaction", {});
+    expect(exported.status === "failure" ? exported.error.category : "returned").toBe("not_found");
+    expect(world.events.filter((event) => event.actingUser === entry.directoryObjectId && event.outcome === "allowed" && event.action !== "read")).toEqual([]);
+  });
+
+  it("documents path: open in the elevation's scopes is allowed; store and move are refused not_allowed with 0 CON-05 writes", async () => {
+    const entry = answerKeyEntry("ELV-SIM-001");
+    const during = entry.expectedDuring!;
+    minute = APPROVED_FROM + 20;
+    const check = windowCheck([windowOf(during)]);
+    const parentId = idsWhere(during.scopes, ["general"])[0];
+    const documents = createDocumentsGateway({
+      documents: documentStore.port(), records: createRecordsGateway(world.store.port()),
+      sendSecurityEvent: () => undefined, raiseAlert: () => undefined, supportAccess: { check, clock },
+    }).forUser({ reference: entry.directoryObjectId, token: `test-only-token-${entry.directoryObjectId}`, groups: DUAL_GROUPS, confirmedGroups: DUAL_GROUPS }, randomUUID());
+
+    const inScope = documentStore.documents.find((document) => during.scopes.some((scope) => document.ref.itemId === `item-${scope}-general`))!;
+    expect((await documents.readDocumentDetails(inScope.ref)).status).toBe("success");
+
+    const callsBefore = documentStore.calls.length;
+    const stored = await documents.storeDocument({
+      parent: { table: "interaction", recordId: parentId }, fileName: "note.txt", title: "Synthetic note",
+      documentType: "note", documentDate: "2026-12-04", content: Buffer.from("synthetic"),
+    });
+    const moved = await documents.moveDocument({
+      hubDocumentId: randomUUID(), from: inScope.ref, parent: { table: "interaction", recordId: parentId },
+    });
+    expect(stored.status === "failure" ? stored.error.category : "stored").toBe("not_allowed");
+    expect(moved.status === "failure" ? moved.error.category : "moved").toBe("not_allowed");
+    expect(documentStore.calls.length - callsBefore).toBe(0);
+  });
+});
+
 describe("TS-F009-ELV-03 refused at once at the approved end and at an early end (FR-028)", () => {
   it("after the approved end every read is 403 not_allowed and no record.read is written", async () => {
     const entry = answerKeyEntry("ELV-SIM-001");

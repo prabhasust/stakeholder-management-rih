@@ -57,29 +57,14 @@ function expectDeclared(method: string, path: string, sent: SentRelay): void {
 }
 
 /**
- * CONTRACT GAP, recorded in implementation-notes.md for a change request (not fixed here: the contract is approved).
- * BadRequest's description says the backend answers its own 400 on any relay route whose input breaks a limit, but
- * only relayGetRun and relaySendBackHeldAsideItem list BadRequest (G3 carry-in 2). These operations list 400 only as
- * F-012's relayed Problem, or no 400 at all. Their backend 400 is checked against the backend's Problem instead, and
- * the list is exact: an operation that gains BadRequest must leave it, so the gap cannot hide.
+ * A backend 400 (an input limit broken before anything is forwarded). Every relay operation declares 400 as
+ * BadRequest (CR-F009-06, accepted in PR feedback 1), so each reply is checked as declared, with no exemption.
  */
-const BACKEND_400_NOT_DECLARED = [
-  "relayListJobs", "relayStartJobNow", "relayListRuns", "relayListHeldAsideItems", "relayDiscardHeldAsideItem", "relayReadHeldAsideContent",
-];
-const backendProblem = validatorFor("bff-access-change.openapi.yaml#/components/schemas/Problem", CONTRACT_FOLDER, relayContract);
-
-/** A backend 400: validated as declared where the contract lists BadRequest, else against the backend Problem (gap). */
 function expectBackend400(method: string, path: string, sent: SentRelay): void {
   expect(sent.reply.status).toBe(400);
   const operation = operationFor(method, `${RELAY_PREFIX}${path}`.replace(/\?.*$/, ""));
-  const declared = operation.responses["400"] as { $ref?: string } | undefined;
-  if (declared?.$ref === "#/components/responses/BadRequest") {
-    expect(BACKEND_400_NOT_DECLARED).not.toContain(operation.operationId);
-    expectDeclared(method, `${RELAY_PREFIX}${path}`, sent);
-    return;
-  }
-  expect(BACKEND_400_NOT_DECLARED, operation.operationId).toContain(operation.operationId);
-  expect(backendProblem(sent.reply.json()), JSON.stringify(sent.reply.json())).toBe(true);
+  expect(operation.responses["400"], operation.operationId).toEqual({ $ref: "#/components/responses/BadRequest" });
+  expectDeclared(method, `${RELAY_PREFIX}${path}`, sent);
 }
 
 const LEAVER_REMOVED = changesOfKind("leaver_removed")[0];

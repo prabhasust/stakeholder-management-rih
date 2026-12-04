@@ -56,9 +56,12 @@ export async function applySupportAccess(
   if (support.kind === "refused") return { ...user, roles: [], scopes: [], clearance: {}, hubWideClearance: "general" };
   const highest = [...LEVEL_ORDER].reverse().find((level) => support.clearance.includes(level)) ?? "general";
   const scopes = support.scopes as TeamScope[];
-  // The mark switches on F-006's view-only grant for this request (CR-F009-04); export, change and delete stay refused.
+  // The mark switches on F-006's view-only grant for this request (CR-F009-04). Only support_admin is kept, as in the
+  // refused branch: a hub role the person also holds (say a data steward's edit and export) must not apply inside
+  // the elevation's scopes (FR-026), so export, change and delete stay refused.
   return {
-    ...user, scopes, clearance: Object.fromEntries(scopes.map((scope) => [scope, highest])), hubWideClearance: highest,
+    ...user, roles: [SUPPORT_ROLE], scopes,
+    clearance: Object.fromEntries(scopes.map((scope) => [scope, highest])), hubWideClearance: highest,
     elevatedForSupport: true,
   };
 }

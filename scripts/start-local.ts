@@ -423,10 +423,15 @@ export interface RunningSuite {
   stop: () => Promise<void>;
 }
 
-const FIXTURE_PROFILE = "tests/fixtures/environment-profiles/simulated.json";
+/**
+ * The simulated profile `npm run start:local` uses when no profile is placed. Its hub and pick-up groups are the
+ * generated seed's (F-009 PR feedback 1, decision 2): the directory pick-up is all or nothing, so one group the seed
+ * does not hold would refuse every request. Tests that need the small test seed's groups pass their own profile.
+ */
+export const DEFAULT_LOCAL_PROFILE = "tests/fixtures/environment-profiles/simulated-local.json";
 // The profile a person places for the pilot (H2). The file name is an assumption: no approved source names it.
 const PLACED_PROFILE = "environments/ust-profile.json";
-const GENERATED_SEED = "data/synthetic/seeds/sys-001.json";
+export const GENERATED_SEED = "data/synthetic/seeds/sys-001.json";
 const DEFAULT_CONTROL_PORT = 3000;
 const DEFAULT_BACKEND_PORT = 4443;
 const DEFAULT_FLOWS_PORT = 3007;
@@ -462,7 +467,7 @@ export async function startLocalSuite(options: LocalSuiteOptions = {}): Promise<
   const startedAt = Date.now();
   assertSeedOptionAllowed(options.identitySeedPath);
 
-  const profilePath = options.profilePath ?? (existsSync(PLACED_PROFILE) ? PLACED_PROFILE : FIXTURE_PROFILE);
+  const profilePath = options.profilePath ?? (existsSync(PLACED_PROFILE) ? PLACED_PROFILE : DEFAULT_LOCAL_PROFILE);
   const profile = loadEnvironmentProfile(profilePath);
   const { certificatePath, keyPath } = createLocalCertificate();
   const tls = { cert: readFileSync(certificatePath), key: readFileSync(keyPath) };

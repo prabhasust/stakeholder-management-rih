@@ -1,7 +1,8 @@
 # Change requests — F-009 Joiners, movers and leavers
 
-**Ready for review.** Two change requests (F14, `governance/templates/F14-change-request.md` v2.1.0), each raised and
-accepted in convergence feedback 1 (`review/convergence-feedback-1.md`, items 2 and 3). Both are built on this branch.
+**Ready for review.** Three change requests (F14, `governance/templates/F14-change-request.md` v2.1.0). CR-F009-04 and
+CR-F009-05 were accepted in convergence feedback 1 (`review/convergence-feedback-1.md`, items 2 and 3); CR-F009-06 was
+accepted in PR feedback 1 (`review/pr-feedback-1.md`, item 3). All three are built on this branch.
 CR-F009-01 to CR-F009-03 were raised at plan stage and are recorded in `plan.md` and ADR-004/ADR-006. Labels:
 **Source** (with id), **Decision**, **Observed**, **Inferred**, **Assumption**.
 
@@ -33,6 +34,9 @@ CR-F009-01 to CR-F009-03 were raised at plan stage and are recorded in `plan.md`
   - No `export`, `create`, `edit`, `approve` or `delete` grant on the business class was added. Export by an elevated
     administrator gets F-006's missing-record reply (`not_found`), and storing or moving a document is refused
     `not_allowed` with 0 CON-05 calls.
+  - PR feedback 1 item 1 (2026-12-04): while elevated, the request keeps only `support_admin` as its role, as the
+    refused branch keeps none. A hub role the person also holds (for example a data steward's `edit`, `export` and
+    `delete`) does not apply inside the elevation's scopes (FR-026).
 - **Tests** (**Observed** passing, 2026-12-04): `tests/unit/access-support-elevation.test.ts` (7);
   `tests/integration/f009-elevation.test.ts` (17: elevated → the elevation's records and documents; not elevated,
   ended or never approved → 403 `not_allowed`, no `record.read`; export refused; the F-008 record and SIEM mock block);
@@ -70,4 +74,30 @@ CR-F009-01 to CR-F009-03 were raised at plan stage and are recorded in `plan.md`
   `tests/unit/simulation-cast.test.ts` (11), `tests/unit/f009-pack.test.ts` (25),
   `tests/integration/f009-every-change-kind.test.ts` (8: each of the five run reports 100% actual = expected, result
   `pass`). F-043's suites pass unchanged apart from the new cases (full `npm test`, 552 files).
+- **Files covered** (**Decision**, PR feedback 1, 2026-12-04): CR-F009-05 covers
+  `contracts/identity-mock-directory-changes.openapi.yaml` (the `planned` action), confirmed by the product owner.
 - **Gates to re-approve**: F-043 G3 (contracts) at the code gate; F-009 G5.
+
+---
+
+# Change request CR-F009-06 — every job-control relay operation declares the backend's 400 (T061)
+
+- **Raised by** and date: implementer agent session ("CONTRACT GAP" PROPOSAL in `implementation-notes.md`; review
+  blocking finding 3 in `reviews/pr-review.md`), 2026-12-04.
+- **What changes** (IDs, files): `contracts/bff-job-control-relay.openapi.yaml`, six operations;
+  `tests/contract/bff-job-control-relay.test.ts` (the `BACKEND_400_NOT_DECLARED` exemption is removed).
+- **Why**: the backend answers its own 400 (input limit broken, nothing forwarded) on every relay route, and the
+  `BadRequest` response already says so, but only `relayGetRun` and `relaySendBackHeldAsideItem` declared it.
+  TS-F009-JOB-04 ("every relay reply validates against the contract") was met only through a named exemption.
+- **Decision** (product owner, as the F-009 owner, PR feedback 1 item 3, 2026-12-04): accepted.
+- **Before**:
+  - `relayListJobs` and `relayReadHeldAsideContent`: no `400`.
+  - `relayStartJobNow`, `relayListRuns`, `relayListHeldAsideItems`, `relayDiscardHeldAsideItem`:
+    `"400": {$ref: "#/components/responses/Relayed"}` (F-012's Problem only).
+- **After**: all six declare `"400": {$ref: "#/components/responses/BadRequest"}`. `BadRequest` takes either the
+  backend's problem or F-012's relayed 400 (`AnyProblem`), so F-012's own 400 stays declared where it was before.
+  No request, success body or other status changes. The contract test checks every backend 400 as declared, with no
+  exemption.
+- **Tests** (**Observed**, 2026-12-04): `tests/contract/bff-job-control-relay.test.ts` failed on "the backend's 400
+  before anything is forwarded" once the exemption was removed, and passes (4 of 4) after the contract change.
+- **Gates to re-approve**: F-009 G3 (contract) at the code gate; F-009 G5.
