@@ -176,7 +176,7 @@ async function changeWithFault(fault: "throttled" | "slow" | "down" | "bad_data"
 describe("TS-25, TS-38 the records mock's fault modes", () => {
   it("fr_025 throttled: 429 throttled with Retry-After, record unchanged", async () => {
     const { reply, unchanged } = await changeWithFault("throttled");
-    expect(reply.status).toBe(429);
+    expect(reply.status, reply.text).toBe(429);
     expect(reply.body.type).toBe("urn:srih:problem:throttled");
     expect(Number(reply.headers["retry-after"])).toBeGreaterThanOrEqual(1);
     expect(unchanged).toBe(true);

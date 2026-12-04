@@ -29,7 +29,8 @@ function writeE2eBackendProfile(): string {
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
   assertReviewedIdentitySeed();
-  const system = await startSystem({ ports: "settings", profilePath: writeE2eBackendProfile() });
+  // F-013 T031: the test-only proving write door, so the form specs can save through the real backend (GAP-F013-01).
+  const system = await startSystem({ ports: "settings", profilePath: writeE2eBackendProfile(), provingWriteDoor: true });
   process.env.SRIH_E2E_CONTROL_URL = system.addresses["mock-control"];
   process.env.SRIH_E2E_CONTROL_CREDENTIAL = system.controlCredential;
   // F-013: the records mock's run, so the framework specs can set its fault modes (TS-10, TS-25).
