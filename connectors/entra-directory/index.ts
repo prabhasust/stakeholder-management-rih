@@ -29,10 +29,26 @@ export interface DirectoryMember {
   displayName: string;
 }
 
+/** A member's account state for the F-009 pick-up: the id and whether the account is enabled. No name, no address. */
+export interface DirectoryMemberAccount {
+  objectId: string;
+  accountEnabled: boolean;
+}
+
 export interface DirectoryConnector {
   listUsers: (context: RequestContext) => Promise<ConnectorResult<DirectoryUser[]>>;
   listGroups: (context: RequestContext) => Promise<ConnectorResult<DirectoryGroup[]>>;
   listGroupMembers: (groupObjectId: string, context: RequestContext) => Promise<ConnectorResult<DirectoryMember[]>>;
+  /**
+   * F-009: `GET /groups/{id}/members?$select=id,accountEnabled`, every page. All or nothing: a failure returns no
+   * partial list. A group in `refusedGroupIds` (the support group) is refused as `forbidden` and nothing is sent.
+   */
+  listGroupMemberAccounts: (groupObjectId: string, context: RequestContext) => Promise<ConnectorResult<DirectoryMemberAccount[]>>;
+  /**
+   * F-009: `GET /users/{id}?$select=id,accountEnabled`, for a user who left every pick-up group, so a disabled leaver
+   * is kept and refused 401 rather than 403 (data-model §1). An unknown user is `not_found`.
+   */
+  getUserAccount: (userObjectId: string, context: RequestContext) => Promise<ConnectorResult<DirectoryMemberAccount>>;
 }
 
 /** What each listing reports about itself: no payload, never a credential (FR-011, NFR-SEC-A06). */

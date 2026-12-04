@@ -89,9 +89,23 @@ export interface GenerationLogEntry {
   review: { recordPath: string; recordSha256: string | null; outcome: "pending" | "approved" | "rejected" };
 }
 
+/** F-009: one generation of the change records (`sys-001-changes.json`), reviewed like the identity seed. */
+export interface ChangeRecordGenerationEntry {
+  generationId: string;
+  generatedOn: string;
+  packVersion: string;
+  configHash: string;
+  recordCount: number;
+  regenerationOf: string | null;
+  seedSha256: string;
+  review: { recordPath: string; recordSha256: string | null; outcome: "pending" | "approved" | "rejected" };
+}
+
 export interface GenerationLog {
   logVersion: "1.0.0";
   entries: GenerationLogEntry[];
+  /** F-009: the generations of the change records, kept apart so the directory's own numbering is unchanged. */
+  changeRecordGenerations?: ChangeRecordGenerationEntry[];
 }
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
@@ -435,7 +449,11 @@ export const seedFileText = (seed: MockSeed): string => `${canonicalJson(seed)}\
 
 /** Reads the review record for its hash and outcome only. Its text, which holds a name, is never kept. */
 function readReview(reviewFolder: string, generationId: string): GenerationLogEntry["review"] {
-  const recordPath = join(reviewFolder, `directory-review-${generationId}.yaml`);
+  return readReviewAt(join(reviewFolder, `directory-review-${generationId}.yaml`));
+}
+
+/** The same, for a record at a given path (F-009's change-record reviews live in the F-009 approvals folder). */
+export function readReviewAt(recordPath: string): GenerationLogEntry["review"] {
   if (!existsSync(recordPath)) return { recordPath, recordSha256: null, outcome: "pending" };
   const bytes = readFileSync(recordPath);
   const outcome = /^outcome:\s*(approved|rejected)\s*$/m.exec(bytes.toString("utf8"))?.[1];

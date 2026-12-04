@@ -1,0 +1,12 @@
+gate: G4
+feature: 009-joiners-movers-and-leavers
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-04"
+conditions: []
+artifacts:
+  - path: specs/009-joiners-movers-and-leavers/tasks.md
+    sha256: "481c47686643801c2b441745c695a3470b927548395d4838c5ff438e399bfc8e"
+notes: "Approved (product owner, also security lead and architect under WVR-001). Tasks pass 2 has no blocking finding; tasks feedback 1 items 1 to 10 and the SC-007 reading are done (B1 to B3 and W1 to W11 fixed, Observed by the reviewer). 60 tasks, within the cap. Traceability passes.\n\nCarry into implement (no task text change; the implementer follows this):\n1. T029, T030, T031: the files also include services/bff/src/server.ts and services/bff/src/auth/token-verifier.ts. Decided: keep F-004's existing {kind: \"unavailable\"} path for the 503 and carry the reason membership_unconfirmed on it, so AuthOutcome's refused status stays 401 | 403; add the three new reasons to RefusalReason; server.ts sets the WWW-Authenticate header for token_predates_change (401).\n2. T028: ROLE-01 and ROLE-02 share the acting_role_* records, as decided; FR-006's lasting role-group change has no separate pack case. Note it in implementation-notes.md as a gap for a later pack.\n\nConfirmed: Q6 and Q7 defaults as decided at G2. Implement starts only after the coordinator has merged the base (with F-006 and F-007 merged) into sdd/F-009 (DEC-F009-06, T001's stop)."

@@ -25,6 +25,7 @@ import {
   type AccountCounts, type SeededHubUserEntry,
 } from "./derive-seeded-hub-users";
 import { buildDirectory, recordGeneration, DirectoryStopped, type Directory, type DirectoryInputs, type DirectoryOptions, type GenerationLog, type IdentityAnswerKey } from "./directory/generate-directory";
+import { buildDirectoryChanges, DirectoryChangesStopped, writeDirectoryChangeFiles, type BuiltDirectoryChanges } from "./directory/generate-directory-changes";
 import { createHubRecordItems } from "./hub-records";
 import { buildLocalCast } from "./local-cast";
 import { isRecordsItem, recordsConnectorTests, recordsFaultFixtureEntries, type RecordsKeyContext } from "./records-answer-key";
@@ -78,6 +79,8 @@ export interface BuiltPack {
   additions: PackAdditions;
   /** F-006: the seeded hub users file and the alias table (T031), written beside the pack. */
   access: { seededHubUsersFile: SeededHubUsersFile; aliases: Array<{ aliasId: string; hubUserId: string }>; answerKey: AccessAnswerKey };
+  /** F-009: the access-change answer key and the change records (written by `writeLocalPack`, key first). */
+  directoryChanges: Pick<BuiltDirectoryChanges, "answerKey" | "changeRecords">;
 }
 
 /** data/synthetic/generated/seeded-hub-users.json (data-model section 11). */
@@ -251,17 +254,31 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   });
   const plants: PlantsFile = { ...placed.plants, accessPlants: repointRecordsPlants(placed.plants.accessPlants, accessKey.accessExpectations.accessPlants) };
 
+  // F-009 (T009): the planned access changes, from the directory just built. The records seed names who owns records,
+  // so the answer key can name the records backend for a leaver or mover (FR-020, FR-021).
+  const recordsSeed = seeds.find((seed) => seed.targetSysId === "SYS-006") as MockSeed;
+  const directoryChanges = buildDirectoryChanges({
+    pack: { packId: pack.packId, packVersion: pack.packVersion, fixedSeed: options.fixedSeed, calendarAnchorT: config.calendarAnchorT },
+    directoryItems: directory.items,
+    groupIds: directory.groupIds,
+    othersGroupKey: directory.config.nonHubGroup.groupKey,
+    settings: access.settings,
+    recordOwnerIds: new Set(recordsSeed.records.map((record) => String(record.responsiblePersonId))),
+    log: generation.log,
+  });
+
   const report = renderNameScreenReport(pack, screening, cast.rejections);
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey)] });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   // The simulation items join the answer key after the question set is made, so every played and probe item has an
   // agreed answer (FR-032) without changing the questions F-048 asks.
   return {
-    pack, plants, seeds, directory: { answerKey: directory.answerKey, log: generation.log },
+    pack, plants, seeds, directory: { answerKey: directory.answerKey, log: directoryChanges.log },
     shellAnswerKey: buildShellAnswerKey(directory, { packId: config.packId, packVersion: config.packVersion }, directoryInputs.options.shellConfigPath),
     answerKey: [...answerKeyWithDocuments, ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
     writingAudit: createWritingAudit(pack.items), report, simulation, additions,
     access: { seededHubUsersFile: access.file, aliases: access.aliases, answerKey: accessKey },
+    directoryChanges: { answerKey: directoryChanges.answerKey, changeRecords: directoryChanges.changeRecords },
   };
 }
 
@@ -466,6 +483,8 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
     itemHashes: built.pack.items.map((item) => ({ itemId: item.itemId, hash: hashCanonicalJson(item) })),
   });
   for (const seed of built.seeds) file(join(places.seedsPath, `${seed.seedName}.json`), seed);
+  // F-009: the access-change answer key, then the change records it was written before (SYN-KEY-04).
+  writeDirectoryChangeFiles(built.directoryChanges, places, file);
   file(join(places.answerKeyPath, "answer-key.json"), built.answerKey);
   file(join(places.answerKeyPath, "question-set.json"), built.questionSet);
   file(join(places.answerKeyPath, "writing-audit.json"), built.writingAudit);
@@ -544,7 +563,8 @@ export function runGenerateCommand(argv: readonly string[], io: CommandIo, env: 
   } catch (error) {
     writePayloadFreeAudit(io, "generate-pack", 0, "failure");
     // Only fixed codes are printed; an error's own message or stack could quote the list.
-    const code = error instanceof PackCheckError || error instanceof NameScreeningError || error instanceof OfficeHolderListError || error instanceof DirectoryStopped ? error.message : "unexpected-error";
+    const code = error instanceof PackCheckError || error instanceof NameScreeningError || error instanceof OfficeHolderListError
+      || error instanceof DirectoryStopped || error instanceof DirectoryChangesStopped ? error.message : "unexpected-error";
     return refuse(io, 1, code);
   }
 }

@@ -179,13 +179,17 @@ export interface JobControlRelayDeps {
   baseUrl: URL;
   /** F-006 decision from packages/access-model, asked with the CONFIRMED groups (data-model §11). */
   mayTakeJobAction: (confirmedGroups: readonly string[], oid: string, action: "manual-trigger" | "send-back" | "discard") => Promise<Decision>;
+  /** The caller's identity in the form F-012 accepts (G3 carry-in 1): an on-behalf-of token for the background
+   *  service's audience when hosted (F-004's exchange), the persona's mock token in simulation. Never the backend's
+   *  own bearer unchanged; F-012's audience check is not widened. Called only after the decision allows. */
+  tokenFor: (caller: ConfirmedCaller) => Promise<string>;
   /** node fetch to the background service; time limit as F-004's backend calls. */
   send: (request: RelayedRequest) => Promise<RelayedReply>;
 }
 
 /** Runs after F-004 verification, confirmMembership, checkHubGroups and rolesHeldBy. Refuses with the backend's
- *  problem types (401, 403, 503) and sends nothing when the decision refuses; otherwise forwards the bearer,
- *  Idempotency-Key and X-Elevation-Ref unchanged and returns the background service's reply unchanged. */
+ *  problem types (401, 403, 503) and sends nothing when the decision refuses; otherwise forwards the identity from
+ *  tokenFor, with Idempotency-Key and X-Elevation-Ref unchanged, and returns the background service's reply unchanged. */
 export function relayJobControl(request: VerifiedApiRequest, confirmed: ConfirmedCaller, deps: JobControlRelayDeps): Promise<ApiReply>;
 ```
 

@@ -1,7 +1,10 @@
 // FR-005, FR-007, FR-009, FR-015, FR-016, FR-034, NFR-ARC-10, NFR-ARC-13, NFR-INT-05: profile loader start-up guards.
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadEnvironmentProfile, parseEnvironmentProfile } from "../../services/bff/src/config/environment-profile";
+import { startBackend } from "../../services/bff/src/start-backend";
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- test mutates nested fixture fields
 
@@ -187,5 +190,112 @@ describe("environment profile loader, version 1.1.0 (F-010)", () => {
     const profile = fixture("simulated");
     profile.simulatedDataMarker = false;
     expect(refusal(profile)).toMatch(/simulatedDataMarker/);
+  });
+});
+
+// F-009 (T005): profile 1.3.0 adds directoryPickup and jobControl. Each refusal names the setting, so the person
+// fixing the file knows where to look (FR-007, FR-025, FR-027, NFR-ARC-10, NFR-001).
+describe("TS-F009-HLT-04 directory pick-up and job-control settings", () => {
+  const SUPPORT_GROUP = "placeholder-ust-support";
+
+  const refusalOf = (profile: Json, supportGroupId?: string): string => {
+    try {
+      parseEnvironmentProfile(profile, { supportGroupId });
+    } catch (error) {
+      return (error as Error).message;
+    }
+    throw new Error("expected a refusal");
+  };
+
+  it("TS-F009-HLT-04 FR-007 loads the simulated fixture's directoryPickup with the decided values", () => {
+    const profile = parseEnvironmentProfile(fixture("simulated"), { supportGroupId: SUPPORT_GROUP });
+    expect(profile.directoryPickup).toMatchObject({
+      everyMinutes: 15, membershipMaxAgeMinutes: 60, alertAfterMinutes: 30, callTimeLimitSeconds: 20, retryLimit: 3,
+    });
+    expect(profile.directoryPickup?.groupIds).toEqual(expect.arrayContaining(profile.identity.hubGroupIds));
+  });
+
+  it("TS-F009-HLT-04 FR-007 refuses everyMinutes 31, naming the setting", () => {
+    const profile = fixture("simulated");
+    profile.directoryPickup.everyMinutes = 31;
+    expect(refusalOf(profile)).toMatch(/directoryPickup\.everyMinutes/);
+  });
+
+  it("TS-F009-HLT-04 NFR-001 refuses membershipMaxAgeMinutes 61, naming the setting", () => {
+    const profile = fixture("simulated");
+    profile.directoryPickup.membershipMaxAgeMinutes = 61;
+    expect(refusalOf(profile)).toMatch(/directoryPickup\.membershipMaxAgeMinutes/);
+  });
+
+  it("TS-F009-HLT-04 FR-025 refuses alertAfterMinutes equal to or above membershipMaxAgeMinutes", () => {
+    for (const alertAfterMinutes of [45, 50]) {
+      const profile = fixture("simulated");
+      profile.directoryPickup.membershipMaxAgeMinutes = 45;
+      profile.directoryPickup.alertAfterMinutes = alertAfterMinutes;
+      expect(refusalOf(profile), String(alertAfterMinutes)).toMatch(/directoryPickup\.alertAfterMinutes.*membershipMaxAgeMinutes/);
+    }
+  });
+
+  it("TS-F009-HLT-04 FR-007 refuses a hub group missing from groupIds, naming the setting and no group id", () => {
+    const profile = fixture("simulated");
+    const missing = profile.identity.hubGroupIds[0] as string;
+    profile.directoryPickup.groupIds = (profile.directoryPickup.groupIds as string[]).filter((id) => id !== missing);
+    const message = refusalOf(profile);
+    expect(message).toMatch(/directoryPickup\.groupIds.*identity\.hubGroupIds/);
+    expect(message).not.toContain(missing);
+  });
+
+  it("TS-F009-HLT-04 FR-007 refuses a hubGroupRoles group missing from groupIds, naming the setting", () => {
+    const profile = fixture("simulated");
+    // The role-granting group of the administrators: present in both identity lists, removed only from the pick-up.
+    const roleGroup = (profile.identity.hubGroupRoles as Array<{ groupId: string; roles: string[] }>)
+      .find((entry) => entry.roles.includes("hub_administrator"))!.groupId;
+    profile.directoryPickup.groupIds = (profile.directoryPickup.groupIds as string[]).filter((id) => id !== roleGroup);
+    expect(refusalOf(profile)).toMatch(/directoryPickup\.groupIds/);
+  });
+
+  it("TS-F009-HLT-04 FR-027 refuses F-008's support group inside groupIds (Q7)", () => {
+    const profile = fixture("simulated");
+    profile.directoryPickup.groupIds.push(SUPPORT_GROUP);
+    const message = refusalOf(profile, SUPPORT_GROUP);
+    expect(message).toMatch(/directoryPickup\.groupIds.*support group/);
+    expect(message).not.toContain(SUPPORT_GROUP);
+  });
+
+  it("TS-F009-HLT-04 FR-010 refuses retryLimit 6, naming the setting", () => {
+    const profile = fixture("simulated");
+    profile.directoryPickup.retryLimit = 6;
+    expect(refusalOf(profile)).toMatch(/directoryPickup\.retryLimit/);
+  });
+
+  it("TS-F009-HLT-04 NFR-ARC-10 refuses a loopback http jobControl.baseUrl in a non-simulated profile", () => {
+    const profile = fixture("sandbox");
+    profile.jobControl = { baseUrl: "http://127.0.0.1:3410" };
+    expect(refusalOf(profile)).toMatch(/jobControl\.baseUrl/);
+  });
+
+  it("TS-F009-HLT-04 NFR-ARC-10 refuses a jobControl.baseUrl outside the contract's pattern", () => {
+    for (const baseUrl of ["http://10.0.0.5:8080", "ftp://host", "http://localhost:3410"]) {
+      const profile = fixture("simulated");
+      profile.jobControl = { baseUrl };
+      expect(refusalOf(profile), baseUrl).toMatch(/jobControl\.baseUrl/);
+    }
+  });
+
+  it("TS-F009-HLT-04 FR-007 a profile with no directoryPickup still parses (optional in the schema)", () => {
+    const profile = fixture("simulated");
+    delete profile.directoryPickup;
+    expect(parseEnvironmentProfile(profile).directoryPickup).toBeUndefined();
+  });
+
+  it("TS-F009-HLT-04 FR-010 startBackend refuses to start with no directoryPickup (fail closed)", async () => {
+    const profile = fixture("simulated");
+    delete profile.directoryPickup;
+    const folder = mkdtempSync(join(tmpdir(), "f009-profile-"));
+    const profilePath = join(folder, "no-pickup.json");
+    writeFileSync(profilePath, JSON.stringify(profile));
+    await expect(startBackend({
+      profilePath, port: 0, certificatePath: ".local/tls/cert.pem", keyPath: ".local/tls/key.pem",
+    })).rejects.toThrow(/directoryPickup/);
   });
 });

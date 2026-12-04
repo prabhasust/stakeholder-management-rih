@@ -1,0 +1,188 @@
+# Implementation notes — F-009 Joiners, movers and leavers
+
+**Status**: in progress (implement stage, after G4). Labels: **Observed** (run and seen in this session),
+**Inferred** (reasoned), **Assumption**, **Proposal**.
+
+## How to read this change
+
+One paragraph per user story, filled in as its tasks finish. Read the foundation first: it is the one seam every story
+relies on.
+
+- **Foundation (Phase 2)**: _filled when T031 is done._
+- **Story 1, leaver**: _filled when T036 is done._
+- **Story 2, joiner**: _filled when T038 is done._
+- **Story 3, mover**: _filled when T041 is done._
+- **Story 4, role, acting role and clearance; events and health**: _filled when T044 is done._
+- **Story 5, simulation**: _filled when T049 is done._
+- **Story 6, support elevation**: _filled when T055 is done._
+
+## Plan documents updated
+
+Documents approved with the plan that the approved tasks told the implementer to change. The gate check reports G3
+as STALE for them; a person re-approves them at the code gate (G5).
+
+| File | Task | What changed |
+|---|---|---|
+| `specs/009-joiners-movers-and-leavers/data-model.md` | T002 | §1: re-enabled user with no group (401 until restart, then 403; both refuse) and a failed `getUserAccount` (run fails, old record kept, late event covers it) (carry-in 4). §11: identity forwarded from `tokenFor`, never the backend's bearer unchanged; F-012 audience not widened (carry-in 1). §11 moved to the end so sections run in order (carry-in 3) |
+| `specs/009-joiners-movers-and-leavers/contracts/directory-access-port.md` | T002 | §7a: `JobControlRelayDeps.tokenFor(caller)` added; doc comment says the identity comes from it (carry-in 1) |
+| `specs/009-joiners-movers-and-leavers/contracts/bff-job-control-relay.openapi.yaml` | T003 | `relayGetRun` and `relaySendBackHeldAsideItem` gain a 400 (`BadRequest` response, problem body) (carry-in 2) |
+
+## Out of scope or carried
+
+**Source**: `spec.md` "Scope coverage" and Assumptions; tasks.md "Coverage".
+
+| ID | Reason | Carrying feature |
+|---|---|---|
+| FS-DQ-03 | Stale flags for a person marked Moved or Left are not an access change; Q3 decided A (records stay unchanged), P-01 proposes the rest | F-031 |
+| NFR-SEC-A08 | Recertification is a client process (F-004 Q6) | F-036 (noted) |
+| FS-R2-18 | Handover brief on a leaver (IT-60) is Release 2 | Release 2 (not in this build) |
+| NFR-SEC-A13 | Licence flag only: no licensed identity governance feature is relied on (FS O22 open with the client); see `cost-model.md` | Client decision (FS O22) |
+| FS-ACC-05 | The access model itself (roles, scopes, clearance) is F-006's; F-009 consumes it unchanged and feeds it confirmed groups (A-01) | F-006 |
+
+## Precondition (T001, DEC-F009-06)
+
+**Observed** 2026-12-04 on `sdd/F-009` before any F-009 change:
+
+- Merge commits on the branch: `dc7845d Merge F-006: Access model`; `915bc11 Merge F-007: Document store connector`
+  (reached through `0a0c826`/`ec3d743` and the base-branch merge `5c6dedd`).
+- Present: `services/bff/src/access/access-controlled-records.ts`, `services/bff/src/documents/documents-gateway.ts`,
+  `packages/access-model/`, `services/background/src/adapters/access-decision-source.ts`,
+  `tests/security/ring-fencing-surfaces.ts`, `tests/security/access-ring-fencing-pack.test.ts`.
+- F-007's documents seed configuration: `data/synthetic/documents-seed.ts` (the `ADDED_DOCUMENTS` list; there is no
+  separate JSON configuration file). The F-007 documents gateway file is `services/bff/src/documents/documents-gateway.ts`.
+- `npm ci` then `npm run build` → "foundation: all placeholders build-accepted". `npm test` → 516 test files passed,
+  4380 tests passed, 19 skipped, 4 todo (duration 164.7 s).
+
+Result: the precondition holds, so implementation continues.
+
+## Decisions taken by default
+
+- **ASSUMPTION (T006, profile version):** `directoryPickup` and `jobControl` are optional properties that the schema
+  does not tie to `schemaVersion` 1.3.0. The contract says "optional in the schema so earlier profiles still validate"
+  and lists no version rule among the loader rules. So the version enum gains `1.3.0`, the repair-group rule accepts
+  `1.2.0` or `1.3.0`, and the shared fixtures keep their 1.1.0 version (F-010's and F-006's tests pin it) while
+  carrying both blocks. Option not taken: making the blocks require 1.3.0, which would make every fixture 1.3.0 and
+  break F-006's `raiseToRepairProfile` (1.2.0) and F-010's version tests. The rejected option is the stricter one,
+  but tying the blocks to a version adds no access safety: the backend refuses to start without `directoryPickup`
+  whatever the version says.
+- **ASSUMPTION (T005/T006, support group):** the profile loader reads F-008's `supportGroupId` through a new
+  `ProfileLoadOptions.supportGroupId` (passed by `startBackend` from its own option), because the support group
+  lives in F-008's security settings file, not in the profile. With no support group given, the Q7 rule has
+  nothing to compare and passes; CON-01's `refusedGroupIds` (T018) is the second line.
+- **ASSUMPTION (T006, fixtures):** the fixture `groupIds` are the 13 `hubGroupIds` plus F-006's 8 team groups
+  (`DIR-GROUP-013` to `DIR-GROUP-020` of `sys-001`), so scope and clearance groups can be confirmed. "SIM Others"
+  (`DIR-GROUP-012`) grants nothing and is not read. `web-mode-sandbox.json` gets the same loopback
+  `jobControl.baseUrl` as the simulated fixture, because F-010's test requires it to differ from the simulated
+  fixture only in its mode; it is a web-only fixture that the backend loader already refuses (loopback issuer).
+
+- **ASSUMPTION (T009, review id):** `GEN-009` is already taken in the generation log by F-004's approved 2.4.0
+  directory generation. The change records therefore use review id `GEN-009-R1` (allowed by the contract pattern
+  `^GEN-009(-R\d+)?$`), logged under a separate `changeRecordGenerations` list in the same log, so the directory's own
+  numbering is unchanged. Review record path: `governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R1.yaml`
+  (a person writes it). Two unreviewed drafts made during this run (R1, R2, both pending, never committed) were
+  removed from the log so the committed generation is the first, R1.
+- **ASSUMPTION (T010, FR-020 item 1):** "records whose responsible person is a leaver or mover" is met by picking
+  the people who already own records in `sys-006` as the leaver and mover subjects (CHG-SIM-004, -005, -006, -007,
+  -013), not by adding records. The pick is by persona and clearance, never by name. Fewer generated changes; the
+  same evidence.
+- **ASSUMPTION (T009, mover):** a mover swaps both the team group and the owning group, at the same clearance level.
+- **ASSUMPTION (T009, clearance loss):** `clearance_loss` steps down one level (restricted → sensitive), rather than
+  removing all clearance, so the change is a loss and not a leave.
+- **ASSUMPTION (T009, paired leaver):** the `leaver_disabled` paired with `joiner_reenabled` (CHG-SIM-013/-014) also
+  removes every group, so the re-enabled joiner is the "re-enabled with no group" case of data-model §1 (CONF-09).
+- **ASSUMPTION (T008, elevation support roles):** the four elevation entries use F-009's own support-role settings
+  (`f009-support-network`, `f009-support-retail-facing-general`), because F-008's simulation settings use
+  placeholder scopes.
+- **ASSUMPTION (T008, answer-key clearance):** "expected clearance" lists every level up to the highest held.
+- **ASSUMPTION (T007, seeds folder):** the plan puts `sys-001-changes.json` in `data/synthetic/seeds/` (plan.md,
+  data-model §2), beside the 24 mock seeds. It is not a mock seed. The readers that mean "one seed per mock" now use
+  `data/synthetic/seed-files.ts` (`sys-NNN.json` only). The readers that scan every file for safety (answer-key
+  isolation, ring-fencing, shell answer key, package boundary) still read it, which is stricter.
+
+- **ASSUMPTION (T013, faults on the change route):** a run's fault mode does not block `applyDirectoryChange`, as
+  it does not block the status page. Both are test control: a test sets `down` for CON-01's reads and must still be
+  able to change the directory. The credential check runs first on every call.
+- **ASSUMPTION (T013, member read with no `$select`):** it still returns `id` and `displayName` as in 1.0.0;
+  `accountEnabled` is returned only when asked for, so F-004's callers see no change.
+
+- **ASSUMPTION (T014, reply shape):** the contract's `x-engine-intake` describes a 202 body
+  `{changeId, applied: [...]}` and a 422 `urn:srih:mock:no_planned_change`, but also says F-043's schema is unchanged
+  (ADR-005). F-043's intake registry replies only `{requestIdentifier, outcome}` (202) or
+  `{category: event_refused, reason}` (422). The F-043 shape wins (higher, approved and merged). The change id and
+  each applied step go to the identity run's request log (`identity.change` → `played:CHG-SIM-…`,
+  `applyDirectoryChange` → `applied` / `already_in_effect`), and a refusal's reason (`no-planned-change`,
+  `change-records-refused`) reaches the run report through `outcomeOfReply`.
+- **ASSUMPTION (T014, review):** the intake reads the change records on each step. A file the review check refuses
+  refuses every step (`change-records-refused`) but never stops the identity mock from starting.
+- **ASSUMPTION (T014, `target-map.ts`):** no change was needed. F-043 already routes `identity.change` to SYS-001
+  (`event-catalogue.ts` `targetFor`) and `seedForSystem("SYS-001")` gives `sys-001`. Registering is done by the
+  identity mock on its run manager's intake registry, as the F-043 registry expects.
+
+- **ASSUMPTION (T016, timing):** times are scaled so the suite stays fast, keeping the ratios: `slow` 0.3 s against a
+  0.6 s call time limit (10 s against 20 s), Retry-After 1 s (30 s); `retryLimit` stays 3, so "1 + 3 requests" is
+  counted exactly. The 429-on-the-first-request-only case answers the first read in the test's HTTP client, because
+  the mock's `throttled` mode answers 429 every time.
+- **ASSUMPTION (T018, refused groups):** `refusedGroupIds` is an optional field of CON-01's settings (port §1 calls
+  them `DirectoryConnectorSettings`; the code's type is `DirectorySettings`). It is not a profile field: the backend
+  sets it from F-008's support group. The refusal also applies to F-004's `listGroupMembers`, which is stricter. Ids
+  are compared without regard to case.
+- **ASSUMPTION (T018, bad id):** `getUserAccount` with something that is not a directory object id is refused as
+  `bad_data` before any request: the id goes into the path, and F-002 has no "bad input" category.
+- **ASSUMPTION (T018, mock operation name):** the identity mock logs the member read as `listGroupMembers` (the same
+  route as F-004's); the contract calls the account form `listGroupMemberAccounts`. The tests count the route's name.
+
+## Existing tests changed (T007 to T018)
+
+No assertion was weakened. Each change keeps the test's meaning, "one seed per mock" or "the pack's version", for the
+new pack.
+
+| File | Change | Why |
+|---|---|---|
+| `tests/unit/all-seeds-pack-version.test.ts` | the expected version is 2.5.0 (was 2.4.0); title names F-009 | plan.md: F-009 raises the pack to 2.5.0 |
+| `tests/unit/generator-access-pack.test.ts` | `NEW_PACK_VERSION` 2.5.0; seed list is the mock seeds | as above; the 24-seed count stays |
+| `tests/contract/connector-seed-contract.test.ts`, `tests/integration/connector-seed-fault.test.ts`, `tests/integration/mock-seed-loader.test.ts`, `tests/integration/records-seed-version.test.ts`, `tests/unit/flows-seed-reconcile.test.ts`, `tests/unit/f008-pack.test.ts`, `tests/integration/local-start-simulation.test.ts` | the seed list is `mockSeedFileNames(...)` | the change records are not a target's seed |
+| `tests/contract/identity-mock-contract.test.ts` (F-004) | the status test checks the unchanged part against the 1.0.0 schema, then mock version 1.1.0, two `cannotProve` lines, and no joiner/mover/leaver line in `leftOut` (it asserted that line was present) | F-009 FR-016 and ADR-005 change exactly these; the old assertion is the 1.0.0 behaviour F-009 replaces |
+| `specs/006-access-model/contracts/access-answer-key.schema.json` | `packVersion` const 2.5.0 (was 2.4.0) | the same precedent as F-007 (2.3.0 → 2.4.0, F-006 pr feedback 1 item 1). F-006's approved contract: a person re-approves it at G5 |
+
+Product code that listed the seeds folder also uses `mockSeedFileNames`: `data/synthetic/validate-pack.ts`,
+`data/synthetic/reconcile-local-pack.ts`, `scripts/start-local.ts`. `services/bff/src/directory-access/directory-pickup.ts`
+now declares `DirectoryMemberAccount` itself: F-004's rule (`tests/unit/con-01-identity.test.ts`) says no backend file
+imports `connectors/entra-directory`. `ChangeRecordGenerationEntry` moved to `generate-directory.ts` to break an import
+cycle that dependency-cruiser found (`tests/security/mock-boundary.test.ts`).
+
+## Waiting for a person
+
+- **Identity seed review GEN-010.** Pack 2.5.0 rewrote `sys-001.json`, and only its version changed: the config hash
+  is the same as GEN-009's. That makes it generation GEN-010, which is pending review. Until a person writes
+  `governance/approvals/004-sign-in-with-entra/directory-review-GEN-010.yaml`, the shared loader refuses the identity
+  seed (F-004 FR-033). The tests that skip until review (`identitySeedIsReviewed`) skip; the tests that start every
+  seed (`records-seed-version` "starts a run from each seed") and the local start fail on that refusal. **Observed.**
+  This is not weakened or skipped here: the review is the control.
+- **Change-records review GEN-009-R1** (as above).
+
+## First failing runs (P10 evidence)
+
+Each "Write failing test" task: the command and the failure seen before the code was written.
+
+| Task | Command | Failure seen |
+|---|---|---|
+| T005 | `npm test -- tests/unit/environment-profile.test.ts` | 11 of 12 new TS-F009-HLT-04 cases failed: `expected undefined to match object { everyMinutes: 15, … }` (no `directoryPickup`); jobControl cases "expected 'The environment profile has a setting…' to match /jobControl\.baseUrl/" (schema did not know the property); `startBackend` resolved instead of refusing. The 12th ("a profile with no directoryPickup still parses") is a guard that passed from the start |
+| T007 | `npm test -- tests/unit/f009-pack.test.ts` | **Observed**: the file failed to load with "Cannot find module '../../data/synthetic/directory/generate-directory-changes'" (no generator yet). After T008–T009, GEN-04 failed **Observed** ("CHG-SIM-007 leaver_disabled: expected 0 to be greater than or equal to 1"), which led to the T010 subject picks |
+| T011 | `npm test` (full run, 11:14) | **Observed**: 11 of 12 cases in `tests/integration/identity-mock-changes.test.ts` failed (no `accountEnabled` in `$select`, no `/users/{id}` route, no change route, status 1.0.0). The 12th, the sandbox backend refusing a mock token, is F-004 behaviour and passed from the start. While building T013 the test's own `reset("default")` call was found to lack the persona argument (it returned false and reset nothing); the test now passes the persona and asserts the reset returned true. Assertions unchanged |
+| T012 | `npm test -- tests/integration/identity-engine-intake.test.ts` | **Observed**: 8 of 8 failed, `expected 501 to be 202` / `expected 501 to be 422` (no SYS-001 intake: "target not present") |
+| T015, T016, T017 | `npm test -- tests/contract/con-01-member-accounts.test.ts tests/integration/con-01-request-id.test.ts tests/integration/con-01-member-accounts-faults.test.ts tests/security/f009-support-group-not-read.test.ts tests/security/f009-directory-permissions.test.ts tests/security/web-no-directory-call.test.ts tests/security/mock-boundary.test.ts` | **Observed**: 30 failed, `TypeError: connector.listGroupMemberAccounts is not a function` / `connector.getUserAccount is not a function`. Passed from the start, as guards: `web-no-directory-call` (3; the web app never had a directory call) and the new T-20 case in `mock-boundary` (no product file names the change route) |
+| T019, T020, T021 | — | **P10 gap.** An earlier run wrote these tests and the T022 to T024 code and was stopped before it recorded the first failing run. The order is visible only in file times (tests 10:23 to 10:25, code 10:25 to 10:26), which is **Inferred**, not Observed. On resuming, one case (TS-F009-CONF-08 "no read has succeeded yet") failed **Observed** because the test passed `undefined` to a helper whose default filled in a read time, so it never built a never-read record. The test was corrected to build the record directly; the assertion is unchanged |
+
+## Progress
+
+- T001 — 2026-12-04 — `npm run build` ✔; `npm test` ✔ (516 files, 4380 tests) — Observed
+- T004 — 2026-12-04 — document only; no test
+- T002 — 2026-12-04 — documents only; checked by T032 and T034 (`tokenFor`)
+- T003 — 2026-12-04 — contract only; checked by T032 (TS-F009-JOB-04)
+- T005 — 2026-12-04 — `npm test -- tests/unit/environment-profile.test.ts` ✘ as expected (11 failed) — Observed
+- T006 — 2026-12-04 — `npm test -- profile shell f010 web` ✔ (57 files, 695 tests); `npm run type-check` ✔; `npm run lint` ✔ — Observed
+- T019 to T024 — 2026-12-04 — `npm test -- tests/unit/confirm-membership.test.ts tests/unit/diff-memberships.test.ts tests/unit/directory-pickup.test.ts tests/unit/access-change-events.test.ts tests/unit/pickup-health.test.ts` ✔ (5 files, 51 tests) after the CONF-08 test fix — Observed. First failing runs: P10 gap (see table)
+- T007 to T010 — 2026-12-04 11:20 — `npm run generate` ✔; `npm run validate` ✔; `npm test -- tests/unit/f009-pack.test.ts` ✔ (18 tests); the 14 earlier test files that list the seeds folder or pin pack 2.4.0 ✔ (see "Existing tests changed") — Observed. `records-seed-version` "starts a run from each seed" fails until a person reviews identity generation GEN-010 (see "Waiting for a person")
+- T011, T013 — 2026-12-04 11:25 — `npm test -- tests/integration/identity-mock-changes.test.ts` ✔ (12 tests); `npm test -- tests/integration/identity tests/unit/identity tests/contract/identity tests/integration/con-01 tests/unit/con-01 tests/security` ✔ (73 files, 476 tests, after the F-004 status test update) — Observed
+- T012, T014 — 2026-12-04 11:35 — `npm test -- tests/integration/identity-engine-intake.test.ts` ✔ (8 tests); `npm run type-check` ✔ — Observed. `tests/helpers/identity-mock-harness.ts` now gives each test mock its own intake registry
+- T015 to T018 — 2026-12-04 11:50 — the seven T015–T017 files plus `tests/integration/con-01-faults.test.ts`, `tests/contract/con-01-contract.test.ts`, `tests/unit/con-01*` ✔ (12 files, 68 tests); `npm run type-check` ✔; `npm run lint` ✔ — Observed. `tests/integration/con-01-request-id.test.ts` (F-004) gained the E05 check 5 cases; its two F-004 cases are unchanged

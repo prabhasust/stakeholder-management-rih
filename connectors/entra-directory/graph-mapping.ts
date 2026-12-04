@@ -1,11 +1,13 @@
 // The Graph-to-canonical mapping, in one place (FR-018, SIM-CON-07). A reply that does not have the expected shape is
 // refused here as bad data: nothing is guessed and no partial list is returned.
-import type { DirectoryGroup, DirectoryMember, DirectoryUser } from "./index";
+import type { DirectoryGroup, DirectoryMember, DirectoryMemberAccount, DirectoryUser } from "./index";
 
 /** The eight user fields asked for, and no others (FR-016, data minimisation). */
 export const USER_SELECT_FIELDS = ["id", "displayName", "givenName", "surname", "userPrincipalName", "mail", "jobTitle", "accountEnabled"] as const;
 export const GROUP_SELECT_FIELDS = ["id", "displayName"] as const;
 export const MEMBER_SELECT_FIELDS = ["id", "displayName"] as const;
+/** F-009: the pick-up asks for the id and whether the account may sign in, nothing else (P-03, data minimisation). */
+export const ACCOUNT_SELECT_FIELDS = ["id", "accountEnabled"] as const;
 
 /** The reply did not have the shape the contract gives. */
 export class BadGraphData extends Error {}
@@ -56,6 +58,35 @@ export function mapGraphMember(raw: unknown): DirectoryMember | undefined {
   const item = asObject(raw);
   if (item["@odata.type"] !== "#microsoft.graph.user") return undefined;
   return { objectId: requiredText(item, "id"), displayName: requiredText(item, "displayName") };
+}
+
+/** The two fields the pick-up keeps; anything else a reply carries is dropped here. */
+function accountOf(item: GraphObject): DirectoryMemberAccount {
+  if (typeof item.accountEnabled !== "boolean") throw new BadGraphData("An item has no usable accountEnabled.");
+  return { objectId: requiredText(item, "id"), accountEnabled: item.accountEnabled };
+}
+
+/** F-009: a member with its account state when it is a user, and undefined when it is another kind of object. */
+export function mapGraphMemberAccount(raw: unknown): DirectoryMemberAccount | undefined {
+  const item = asObject(raw);
+  if (item["@odata.type"] !== "#microsoft.graph.user") return undefined;
+  return accountOf(item);
+}
+
+/**
+ * F-009: the reply to `GET /users/{id}` for the user asked about. The same account sent twice (a duplicated reply)
+ * counts once; two different accounts, or an account for another user, are bad data.
+ */
+export function mapUserAccountReply(body: unknown, userObjectId: string): { account: DirectoryMemberAccount; duplicateCount: number } {
+  const replies = Array.isArray(body) ? body : [body];
+  if (replies.length === 0) throw new BadGraphData("The reply holds no account.");
+  const accounts = replies.map((reply) => accountOf(asObject(reply)));
+  const [account] = accounts;
+  if (accounts.some((other) => other.objectId !== account.objectId || other.accountEnabled !== account.accountEnabled)) {
+    throw new BadGraphData("The reply holds two different accounts.");
+  }
+  if (account.objectId.toLowerCase() !== userObjectId.toLowerCase()) throw new BadGraphData("The reply is for another user.");
+  return { account, duplicateCount: accounts.length - 1 };
 }
 
 /** One page of a Graph listing: its items and the address of the next page, if any. */

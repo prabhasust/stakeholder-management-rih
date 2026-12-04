@@ -2,7 +2,7 @@
 // F-004 adds `startLocalSuite`: one command starts mock-control, the identity mock, the backend and the flows mock,
 // with no tenant and no internet (FR-023, FR-033, NFR-004, SIM-MCK-14, SIM-PRN-12).
 import { randomBytes, randomUUID } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import type { Server as SecureServer } from "node:https";
 import type { AddressInfo } from "node:net";
@@ -23,6 +23,7 @@ import { createMockControlServer } from "../mocks/shared/mock-control-server";
 import { MockRunManager, SEEDLESS_BACKENDS, type SeedlessBackend } from "../mocks/shared/run-manager";
 import { loadEnvironmentProfile } from "../services/bff/src/config/environment-profile";
 import { startBackend } from "../services/bff/src/start-backend";
+import { mockSeedFileNames } from "../data/synthetic/seed-files";
 import { createLocalCertificate } from "./create-local-certificate";
 import { createSimulatedAccessServices, type StartedRecordsMock } from "./simulated-access-services";
 export interface PlaceholderResult {
@@ -175,7 +176,8 @@ export interface LocalSimulation {
 }
 
 const portOf = (url: string): number => Number(new URL(url).port);
-const seedNames = (): string[] => readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json")).map((name) => name.replace(".json", ""));
+// Mock seeds only: F-009's change records in the same folder are the identity mock's input, not a run's seed.
+const seedNames = (): string[] => mockSeedFileNames("data/synthetic/seeds").map((name) => name.replace(".json", ""));
 
 /** A mock is ready when a run can be made from its seed; the run is ended again at once. */
 async function checkMock(environment: SimulationEnvironment, seed: string): Promise<void> {
@@ -334,7 +336,7 @@ export async function runSmokeStart(
       server.listen(0, "127.0.0.1", resolve);
     });
     const packVersion = (JSON.parse(readFileSync(packPath, "utf8")) as { packVersion: string }).packVersion;
-    for (const fileName of readdirSync(seedFolder).filter((name) => name.endsWith(".json")).sort()) {
+    for (const fileName of mockSeedFileNames(seedFolder)) {
       const seedName = fileName.replace(/\.json$/, "");
       const seedVersion = (JSON.parse(readFileSync(`${seedFolder}/${fileName}`, "utf8")) as { packVersion?: string }).packVersion;
       if (seedVersion !== packVersion) {

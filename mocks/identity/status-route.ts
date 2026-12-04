@@ -4,13 +4,13 @@
 import type { MockRunManager } from "../shared/run-manager";
 import type { RequestContext } from "./request-context";
 
-export const MOCK_VERSION = "1.0.0";
+// 1.1.0 (F-009, ADR-005): the directory change operation and the account-state reads.
+export const MOCK_VERSION = "1.1.0";
 // The date the Microsoft identity platform v2.0 and Graph v1.0 shapes in the contract were copied (mock-specification-identity.md).
 export const INTERFACE_COPIED_ON = "2026-12-01";
 
 /** What this mock does not do, so nobody mistakes a pass here for proof about Entra ID (mock-specification-identity.md section 6). */
 export const LEFT_OUT: readonly string[] = [
-  "Joiner, mover or leaver change on request (SIM 5.16); confirmed by F-009",
   "Multi-factor authentication, Conditional Access and device rules; confirmed by IT-01 and a person",
   "Refresh tokens and silent renewal; confirmed by a person in sandbox",
   "Group-claim overage (large group counts); confirmed by a person in sandbox",
@@ -18,6 +18,12 @@ export const LEFT_OUT: readonly string[] = [
   "Delta queries, $filter, $search and $expand; CON-01 does not use them",
   "Consent prompts and admin consent; confirmed by the security lead in sandbox",
   "Guest (B2B) accounts in the seed; a guest token comes from issueTestToken with guestAccount",
+];
+
+/** What a pass here can never show about a real directory change (F-009 FR-016, SIM-MCK-07, SIM §13). */
+export const CANNOT_PROVE: readonly string[] = [
+  "How fast a real directory change reaches the platform (token issue, SharePoint and Dataverse group evaluation)",
+  "How platform teams tied to directory groups (Dataverse group teams, SharePoint groups) follow a change",
 ];
 
 export function getIdentityMockStatus(context: RequestContext, manager: MockRunManager): void {
@@ -32,6 +38,7 @@ export function getIdentityMockStatus(context: RequestContext, manager: MockRunM
       copiedOn: INTERFACE_COPIED_ON,
     },
     leftOut: [...LEFT_OUT],
+    cannotProve: [...CANNOT_PROVE],
     seed: {
       seedName: "sys-001",
       packVersion: state.packVersion,

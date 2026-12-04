@@ -25,6 +25,10 @@ export interface IdentityMockSettings {
   connectorClientId: string;
   connectorCredentialName: string;
   secrets: SecretStore;
+  /** F-009: the planned directory changes the engine intake may play. Absent: the pack's `sys-001-changes.json`. */
+  changeRecordsPath?: string;
+  /** Tests point the change records' review check at a temporary seeds folder and log. */
+  changeRecordsChecks?: { seedsFolder?: string; logPath?: string };
   /** Tests shorten the `slow` fault's delay; the real value is 10 seconds (SIM-MCK-05). */
   slowDelayMilliseconds?: number;
   /** Tests shorten the `throttled` fault's Retry-After; the real value is 30 seconds (SIM-MCK-05). */

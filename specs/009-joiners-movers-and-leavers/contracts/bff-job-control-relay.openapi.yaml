@@ -110,6 +110,7 @@ paths:
           content:
             application/json:
               schema: {$ref: "../../012-background-service-and-scheduled/contracts/job-control.openapi.yaml#/components/schemas/RunHistoryEntry"}
+        "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/NotSignedIn"}
         "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/Relayed"}
@@ -149,6 +150,7 @@ paths:
           content:
             application/json:
               schema: {$ref: "../../012-background-service-and-scheduled/contracts/job-control.openapi.yaml#/components/schemas/RunHistoryEntry"}
+        "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/NotSignedIn"}
         "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/Relayed"}
@@ -246,6 +248,15 @@ components:
       required: true
       schema: {type: string, minLength: 8, maxLength: 128}
   responses:
+    BadRequest:
+      description: |
+        Backend 400 (F-004 problem body): the request breaks an input limit before anything is forwarded, for example
+        a `runId` that is not a uuid, an `itemRef` outside its pattern, a missing or malformed `Idempotency-Key`, a
+        query string where the route takes none, or a body where the route takes none (G3 carry-in 2). Or F-012's 400,
+        relayed unchanged.
+      content:
+        application/problem+json:
+          schema: {$ref: "#/components/schemas/AnyProblem"}
     NotSignedIn:
       description: Backend 401 `not_signed_in` (F-004 refusal, F-009 account disabled or token predates a change), or F-012's 401 relayed unchanged.
       content:

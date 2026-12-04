@@ -7,7 +7,9 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { authoriseControl } from "./control-auth";
 import { applyFault, type OperationFamily } from "./faults";
-import { listGroupMembers, listGroups, listUsers } from "./graph-routes";
+import { applyDirectoryChangeRoute } from "./directory-change-route";
+import { getUserAccount, listGroupMembers, listGroups, listUsers } from "./graph-routes";
+import { registerIdentityIntake } from "./identity-engine-intake";
 import { readIdentitySeed, type IdentitySeed, type TenantKey } from "./identity-seed";
 import { IdentityRunState } from "./identity-run-state";
 import type { IdentityMockSettings } from "./identity-settings";
@@ -48,7 +50,10 @@ const ROUTES: readonly Route[] = [
   { method: "GET", pattern: new RegExp(`^/runs/${RUN}/graph/v1\\.0/users$`), operationId: "listUsers", family: "graph", handle: (c) => listUsers(c) },
   { method: "GET", pattern: new RegExp(`^/runs/${RUN}/graph/v1\\.0/groups$`), operationId: "listGroups", family: "graph", handle: (c) => listGroups(c) },
   { method: "GET", pattern: new RegExp(`^/runs/${RUN}/graph/v1\\.0/groups/([^/]+)/members$`), operationId: "listGroupMembers", family: "graph", handle: (c, m) => listGroupMembers(c, m[2]) },
+  { method: "GET", pattern: new RegExp(`^/runs/${RUN}/graph/v1\\.0/users/([^/]+)$`), operationId: "getUserAccount", family: "graph", handle: (c, m) => getUserAccount(c, m[2]) },
   { method: "POST", pattern: new RegExp(`^/runs/${RUN}/test-tokens$`), operationId: "issueTestToken", family: "control", handle: (c) => issueTestToken(c) },
+  // F-009: answered by dispatch itself, with its own credential check and problem body (directory-change-route.ts).
+  { method: "POST", pattern: new RegExp(`^/runs/${RUN}/directory-changes$`), operationId: "applyDirectoryChange", family: "control", handle: () => undefined },
   { method: "GET", pattern: new RegExp(`^/runs/${RUN}/status$`), operationId: "getIdentityMockStatus", family: "control", handle: () => undefined },
 ];
 
@@ -75,6 +80,12 @@ export function createIdentityMockServer(settings: IdentityMockSettings): Identi
   // A run going back to its seed rebuilds this mock's state too: data, codes, sessions, log and keys (SIM-MCK-06).
   manager.onReset((runId) => states.get(runId)?.reset());
   if (manager.getRun("default")) stateFor("default");
+  // F-009: the engine's `identity.change` steps reach this run state through mock-control (F-043 intake).
+  registerIdentityIntake(manager.intakeRegistry, {
+    stateFor,
+    changeRecordsPath: settings.changeRecordsPath,
+    changeRecordsChecks: settings.changeRecordsChecks,
+  });
 
   const server = createServer({ cert: settings.tls.cert, key: settings.tls.key, minVersion: "TLSv1.2" }, (request, response) => {
     void route(request, response).catch(() => {
@@ -126,6 +137,9 @@ export function createIdentityMockServer(settings: IdentityMockSettings): Identi
     if (!run || (hasTenant && !TENANT_KEYS.includes(match[2]))) return sendUnknown(response, candidate.family);
 
     const context = new RequestContext(request, response, url, runId, stateFor(runId), settings, baseUrl(), candidate.operationId);
+    // The change route is test control, like the status page: a fault mode set for CON-01's reads does not block it,
+    // and it checks the mock-control credential itself so a refusal has the contract's problem body.
+    if (candidate.operationId === "applyDirectoryChange") return applyDirectoryChangeRoute(context, manager);
     if (candidate.operationId !== "getIdentityMockStatus" && (await applyFault(context, candidate.family, run.faultMode))) return;
     if (candidate.family === "control" && !authoriseControl(context, manager)) return;
     if (candidate.operationId === "getIdentityMockStatus") return getIdentityMockStatus(context, manager);

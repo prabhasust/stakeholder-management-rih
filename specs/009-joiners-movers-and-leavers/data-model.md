@@ -43,6 +43,15 @@ dropped. A kept disabled entry is not read again. It leaves the record when the 
 nothing, with the same retries. At the baseline (first read after start) there is no previous record, so a user
 both disabled and removed before the process started is not kept and is refused 403 `not_allowed` (still refused).
 
+Two consequences, stated so nobody reads them as gaps (G3 carry-in 4):
+- **Re-enabled with no group.** A kept disabled entry is not read again, so a user whose account is re-enabled
+  while they are still in no pick-up group keeps getting 401 `not_signed_in` until the next process restart; after
+  the restart they are refused 403 `not_allowed`. Both outcomes refuse, so nothing is widened. When the user is
+  added back to a pick-up group, the group read supplies a fresh entry and the normal rules apply.
+- **`getUserAccount` fails.** A run whose `getUserAccount` call fails after its retries is a failed run (all or
+  nothing): the old record is kept unchanged (fail closed), and the health tracker counts the failure, so the late
+  pick-up event (§6) covers it if no later run succeeds.
+
 **Maximum age**: `directoryPickup.membershipMaxAgeMinutes` (≤ 60), measured from `readAt` (the run start). At or
 beyond it, the record confirms nothing (§3, FR-010). The IA-12 cache rule is met: per user, a named maximum age,
 never served to a user.
@@ -211,33 +220,6 @@ Profile 1.3.0 also adds one optional top-level property for the job-control rela
 Absent → the relay routes are not registered, and every `/api/job-control/…` request is 404 (nothing is
 forwarded).
 
-## 11. Job-control relay (DEC-F009-04 option (b); ADR-006)
-
-No stored data. The backend relays every F-012 job-control operation a person calls (all but the two health
-routes), after the full request chain of §3 on the **confirmed groups**. The three job-control actions the
-decision names are the first three rows. The read rows follow the same rule, because FR-002 refuses "every
-request" once the hour has passed.
-
-| Relay route (backend) | F-012 operation (background service) | Decision asked on confirmed groups before forwarding |
-|---|---|---|
-| `POST /api/job-control/v1/jobs/{jobId}/runs` | `startJobNow` (manual trigger) | F-006 job-action decision |
-| `POST /api/job-control/v1/held-aside-items/{itemRef}/send-back` | `sendBackHeldAsideItem` | F-006 job-action decision |
-| `POST /api/job-control/v1/held-aside-items/{itemRef}/discard` | `discardHeldAsideItem` | F-006 job-action decision |
-| `GET /api/job-control/v1/jobs`, `GET …/v1/jobs/{jobId}/runs`, `GET …/v1/runs/{runId}`, `GET …/v1/held-aside-items` | `listJobs`, `listRuns`, `getRun`, `listHeldAsideItems` | Confirmed roles hold `hub_administrator` or `support_admin` (F-012's allowed person callers `hub-administrator`, `ust-support`) |
-| `GET /api/job-control/v1/held-aside-items/{itemRef}/content` | `readHeldAsideContent` | As the row above; F-012 then requires its own approved elevation (unchanged) |
-
-The **F-006 job-action decision** is the one F-006's background door uses (**Observed** sdd/F-006
-`services/background/src/adapters/access-decision-source.ts`): `decideAction(accessOf(groups, settings, oid),
-"edit", JOB_ACTION_TARGET)` from `packages/access-model`, here with the confirmed groups instead of the token's.
-The constant `JOB_ACTION_TARGET` moves into `packages/access-model` so both doors share one definition (F-006
-extended, not forked).
-
-Order: §3 rules 1 to 5 → `checkHubGroups` → `rolesHeldBy` → the decision in the table → forward to the background
-service with the caller's bearer, `Idempotency-Key` and `X-Elevation-Ref` (when sent) unchanged. The background
-service decides again on its own (F-012 and F-006, unchanged), so the narrower of the two decisions applies. A
-refusal before the forward sends **no request** to the background service. The background service's reply
-(status, body, `Retry-After`) is passed back unchanged.
-
 ## 8. Answer-key entry (`answer-key/access-change-answer-key.json`; tests only)
 
 Schema: `contracts/access-change-answer-key.schema.json`. One entry per change record and per elevation scenario.
@@ -277,6 +259,37 @@ Elevation:   (F-008) requested → approved → active --approved or early end--
 
 A failed read keeps the previous record, so access does not change until the maximum age is passed. A read is
 all or nothing: a partial read is not applied, so one failing group cannot remove access.
+
+## 11. Job-control relay (DEC-F009-04 option (b); ADR-006)
+
+No stored data. The backend relays every F-012 job-control operation a person calls (all but the two health
+routes), after the full request chain of §3 on the **confirmed groups**. The three job-control actions the
+decision names are the first three rows. The read rows follow the same rule, because FR-002 refuses "every
+request" once the hour has passed.
+
+| Relay route (backend) | F-012 operation (background service) | Decision asked on confirmed groups before forwarding |
+|---|---|---|
+| `POST /api/job-control/v1/jobs/{jobId}/runs` | `startJobNow` (manual trigger) | F-006 job-action decision |
+| `POST /api/job-control/v1/held-aside-items/{itemRef}/send-back` | `sendBackHeldAsideItem` | F-006 job-action decision |
+| `POST /api/job-control/v1/held-aside-items/{itemRef}/discard` | `discardHeldAsideItem` | F-006 job-action decision |
+| `GET /api/job-control/v1/jobs`, `GET …/v1/jobs/{jobId}/runs`, `GET …/v1/runs/{runId}`, `GET …/v1/held-aside-items` | `listJobs`, `listRuns`, `getRun`, `listHeldAsideItems` | Confirmed roles hold `hub_administrator` or `support_admin` (F-012's allowed person callers `hub-administrator`, `ust-support`) |
+| `GET /api/job-control/v1/held-aside-items/{itemRef}/content` | `readHeldAsideContent` | As the row above; F-012 then requires its own approved elevation (unchanged) |
+
+The **F-006 job-action decision** is the one F-006's background door uses (**Observed** sdd/F-006
+`services/background/src/adapters/access-decision-source.ts`): `decideAction(accessOf(groups, settings, oid),
+"edit", JOB_ACTION_TARGET)` from `packages/access-model`, here with the confirmed groups instead of the token's.
+The constant `JOB_ACTION_TARGET` moves into `packages/access-model` so both doors share one definition (F-006
+extended, not forked).
+
+Order: §3 rules 1 to 5 → `checkHubGroups` → `rolesHeldBy` → the decision in the table → forward to the background
+service with the caller's identity **in the form F-012 accepts**, from `JobControlRelayDeps.tokenFor(caller)` (port
+§7a): an on-behalf-of token for the background service's audience when hosted (F-004's exchange, as F-005 obtains
+its delegated token), the persona's mock token in simulation. The backend's own bearer is **never forwarded
+unchanged**, and F-012's audience check is **not widened** (G3 carry-in 1). `Idempotency-Key` and
+`X-Elevation-Ref` (when sent) are forwarded unchanged. The background service decides again on its own (F-012 and
+F-006, unchanged), so the narrower of the two decisions applies. A refusal before the forward sends **no request**
+to the background service, and `tokenFor` is not called. The background service's reply (status, body,
+`Retry-After`) is passed back unchanged.
 
 ## Sources used
 

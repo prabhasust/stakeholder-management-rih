@@ -1,6 +1,7 @@
 // Integration test: one command starts the engine, the proxy, the probe and every mock offline.
 // FR-030, NFR-002, NFR-INT-09, SIM-MCK-14, SIM-TEN-08, SIM-PRN-12, SC-006, T-INT-START, NV-02.
-import { mkdtempSync, readdirSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
+import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +11,8 @@ import { startLocalSimulation, type LocalSimulation } from "../../scripts/start-
 let running: LocalSimulation | undefined;
 afterEach(async () => { vi.restoreAllMocks(); await running?.close(); running = undefined; });
 
-const seedNames = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json")).map((name) => name.replace(".json", ""));
+// Mock seeds only: F-009's sys-001-changes.json is the identity mock's input, not a mock of its own.
+const seedNames = mockSeedFileNames("data/synthetic/seeds").map((name) => name.replace(".json", ""));
 
 describe("F-043 local start", () => {
   it("FR-030 prints a ready line for each part with every non-loopback connection refused, then the elapsed seconds, and succeeds", async () => {

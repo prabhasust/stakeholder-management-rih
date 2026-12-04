@@ -1,15 +1,17 @@
 // T016: every seed still reconciles with the pack, and only the flows seed holds flow runs
 // (FR-018, SYN-CHK-15, SYN-CHK-16, SYN-PRN-07, SYN-PRN-09, SIM-DAT-04, DEC-F012-04, TS-37).
 // The pack version and the counts are read from the pack and its configuration, not fixed here.
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isFaultFixture, itemsForTarget, reconcileSeedWithPack } from "../../data/synthetic/derive-seeds";
+import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 import { buildPackFiles } from "../../data/synthetic/generate-pack";
 import type { MockSeed } from "../../data/synthetic/seed-access";
 import type { SyntheticDataPack } from "../../data/synthetic/types";
 
 const pack = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as SyntheticDataPack;
-const seedFiles = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json"));
+// Mock seeds only: F-009's sys-001-changes.json holds no pack item, so it has nothing to reconcile.
+const seedFiles = mockSeedFileNames("data/synthetic/seeds");
 const readSeed = (name: string): MockSeed => JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8")) as MockSeed;
 
 const config = JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")) as { packVersion: string };

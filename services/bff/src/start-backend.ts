@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import type { Server } from "node:https";
 import type { BackendAccessServices } from "./api/me-access-route";
-import { loadEnvironmentProfile } from "./config/environment-profile";
+import { loadEnvironmentProfile, ProfileError } from "./config/environment-profile";
 import { createBackendServer } from "./server";
 
 export interface StartBackendOptions {
@@ -18,11 +18,18 @@ export interface StartBackendOptions {
    * 503 (fail closed): the backend never builds a store token source of its own.
    */
   access?: BackendAccessServices;
+  /** F-008's support group (security settings), which the pick-up must never read (F-009 Q7). */
+  supportGroupId?: string;
 }
+
+const PICKUP_SETTINGS_MISSING =
+  "The environment profile has no directoryPickup settings, so the backend cannot confirm anyone's access and does not start.";
 
 /** Resolves when the server is listening. Rejects with a ProfileError when the settings file is not acceptable. */
 export async function startBackend(options: StartBackendOptions): Promise<Server> {
-  const profile = loadEnvironmentProfile(options.profilePath);
+  const profile = loadEnvironmentProfile(options.profilePath, { supportGroupId: options.supportGroupId });
+  // F-009 (FR-010, P7): with no pick-up settings no membership can be confirmed, so the backend does not start.
+  if (!profile.directoryPickup) throw new ProfileError(PICKUP_SETTINGS_MISSING);
   const certificate = readFileSync(options.certificatePath);
   const server = createBackendServer({
     profile,
