@@ -1,0 +1,9 @@
+generationId: GEN-009-R1
+outcome: approved
+seedSha256: 552e380fe3cf89f15a312591a6cf579f92990c0a4027ba9fab5f7edf780252cb
+feature: 009-joiners-movers-and-leavers
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the synthetic directory change records (FR-019, FR-020), under WVR-001"
+date: "2026-12-04"
+checked: "seeds/sys-001-changes.json holds 14 planned directory changes (2 mover, 2 leaver_disabled, 1 each of leaver_removed, joiner, joiner_reenabled, history_join, history_leave, acting_role_start, acting_role_end, scope_removal, clearance_gain, clearance_loss), each a before and after of accountEnabled and group ids for an existing synthetic account in the approved directory seed. The coordinator checked the file: only synthetic object ids from the 0e5a1000 range, no display names, no email addresses, no new people. Not cleared for a client showcase (manifest decision 5)."
