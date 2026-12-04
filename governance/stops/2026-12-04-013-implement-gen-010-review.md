@@ -37,3 +37,11 @@ Items 2 to 4 conflict with the task rule "Changes to another feature's files onl
 
 - Branch `sdd/F-013`. Nothing committed by this run (implement guardrails). The last safe state is the snapshot commit `4312720` plus this run's uncommitted changes: `data/synthetic/generate-pack.ts`, `framework-items.ts`, the regenerated pack files, `tests/contract/record-store-orderby-search.test.ts`, `tasks.md` (T007 and T008 ticked) and `implementation-notes.md`.
 - `npm run build` must be re-run at restart; the result is in the status block. The full test suite has 26 known failures (Observed at 12:47, before this run's fixes). After the fixes, the remaining ones are items 1 to 3 above, the environment failures listed in `implementation-notes.md`, and the guard `start-helper-guard`, which fails by design until T015.
+
+## Restart check (continuation run, 2026-12-04 12:56)
+
+**Still blocked.** G4 gate check passed (Observed). `directory-review-GEN-010.yaml` still does not exist, and the three
+2.4.0 pins are unchanged (Observed). The run did T022 and T023, which do not start the system: 100 unit tests pass
+(Observed). Still open and blocked by this note: T009 to T019, T024 to T031 and T034. The closing tasks T032, T033 and
+T035 to T037 describe or check the finished feature (the start path, the moved tests, the read doors), so they wait
+until the blocked tasks are done. Restart under G10 at T009 once option A is in place.
