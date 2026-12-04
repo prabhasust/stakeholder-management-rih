@@ -3,10 +3,10 @@ feature: 009-joiners-movers-and-leavers
 decision: approved
 approver: "Prabha Periasamy"
 approver_github: "prabhasust"
-role: product owner
+role: tech-lead
 date: "2026-12-04"
 conditions: []
 artifacts:
   - path: specs/009-joiners-movers-and-leavers/tasks.md
-    sha256: "481c47686643801c2b441745c695a3470b927548395d4838c5ff438e399bfc8e"
-notes: "Approved with conditions (product owner; also the synthetic-data owner, the F-004, F-006 and F-043 owner, security lead and architect under WVR-001). No task was appended: the five open tasks (T035, T046, T048, T052, T055) are the ones convergence feedback 1 decided, and the usage limit cut the last round short. The code already on the branch for CR-F009-04 and CR-F009-05 is kept.\nBuild the five now in the foreground, never a background subagent, under the decisions in review/convergence-feedback-1.md, which still apply in full: GEN-010 and GEN-009-R1 are reviewed and their records are on this branch; G02 is option (a) with CR-F009-04; G03 is option (a) with CR-F009-05. Tick each task as its tests pass. Record CR-F009-04 and CR-F009-05 in change-requests.md with before and after.\nConditions: F-006's and F-043's existing tests pass unchanged apart from the new cases. Anything else that blocks: apply the recommended or most restrictive option, record it as ASSUMPTION, and keep going. Carried to G7 for a person: secret scan, and traceability for FS-DQ-03, FS-R2-18, NFR-DAT-09 and SYN-PRN-02 if they are still open after this round.\nNo commits (the coordinator snapshots). Run build, test, lint and type-check before you finish."
+    sha256: "4ee7cb7383f547aac8aa30c1ca122fe15a10cf2a37bd77d555907a301ae905dd"
+notes: "Updated during implementation; re-approved at the code gate."

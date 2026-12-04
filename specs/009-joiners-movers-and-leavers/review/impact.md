@@ -49,3 +49,13 @@ Items outside this feature's files:
 | F-004 `connector-specification-con-01.md` and `mock-specification-identity.md` | Task T056 at implement | F-009 delta rows copied in, marked "Added by F-009"; re-approved at G5 | Tasks feedback 1 item 5 |
 | F-006 merge into `sdd/F-009` | Coordinator | Must also bring `access-decision-source.ts`, `ring-fencing-surfaces.ts` and `tests/security/access-ring-fencing-pack.test.ts` (T001 checks them) | Tasks feedback 1 item 9; DEC-F009-06 |
 | F-004 FR-011 refusal log | Task T031 at implement | `AuthOutcome` gains `status: 503`; the new reasons `membership_unconfirmed`, `account_disabled` and `token_predates_change` are logged | Tasks feedback 1 item 3 |
+
+## Impact of PR feedback 1 and 2 (2026-12-04)
+
+No change to `spec.md` or `plan.md`. One approved contract changed under CR-F009-06 (`contracts/bff-job-control-relay.openapi.yaml`, six operations gain `400 BadRequest`): F-009 G3 is re-approved at this gate (PR feedback 1, "Also confirmed"). Items outside this feature's code:
+
+| Item | Who acts | What changes | Why |
+|---|---|---|---|
+| `npm run start:local` with no placed profile | Developers | Uses `tests/fixtures/environment-profiles/simulated-local.json` (the generated seed's groups) instead of `simulated.json`; a seeded hub user now gets 200 from `/api/me`, not 503 | PR feedback 1 decision 2 |
+| `tests/e2e/global-setup.ts` (F-010 harness) | Next e2e run | Starts from the default local profile; only the rate limit is raised. `npm run test:e2e` was not run in PR feedback 2 (port 5173 in use) | PR feedback 1 decision 2 |
+| F-006 view-only grant while elevated | Security lead | A support administrator who also holds a hub role keeps only `support_admin` while elevated | PR feedback 1 decision 1 (CR-F009-04, FR-026) |

@@ -1,221 +1,120 @@
 # Independent review: pr gate
 
-Blocking findings: 3
+Blocking findings: 0
 
-Pass: 1. Reviewer: independent run (not the builder). Review prompt: `governance/prompts/reviews/E06-code-review.prompt.md`
-v2.4.0, plus the "Implement" items of `prompts/author-self-check.md`. Branch `sdd/F-009` at `134bf22` plus the working
-tree (uncommitted: `G6-pack.md`, `tasks.md` T061, `uat.md`), compared with the base branch `chore/sdd-factory-setup`.
+Pass: 2. Reviewer: independent run (not the builder). Review prompt: `governance/prompts/reviews/E06-code-review.prompt.md`
+v2.4.0. Branch `sdd/F-009` at `d356e81`, plus the uncommitted working tree (`implementation-notes.md`, `handoff.md`,
+`review/impact.md`, `docs/runbook-f009.md`, `test-results/**`). I compared it with pass 1's commit `134bf22` and read it
+against `review/pr-feedback-1.md` and `review/pr-feedback-2.md`, the decisions of record for this round.
 
-**Gate state (listed first, as the review prompt asks).** `check_gate.py --gate G4 --feature 009-joiners-movers-and-leavers`
-(**Observed**) reports these as STALE, and nothing else:
-- G3: `data-model.md`, `contracts/directory-access-port.md` (T002), `contracts/bff-job-control-relay.openapi.yaml` (T003).
-  The approved tasks told the implementer to update these. Expected.
-- G3: `contracts/identity-mock-directory-changes.openapi.yaml`. T048 does not name this file. The change (the `planned`
-  action) comes from CR-F009-05, which the product owner accepted in `review/convergence-feedback-1.md`. **The approver
-  confirms that CR-F009-05 covers this file.**
-- G4: `tasks.md`. All 60 boxes are ticked, and convergence pass 2 appended Phase 10 / T061, which is **unticked**. A
-  word-level diff against the approved version (`6c5ee5a`, sha `481c4768…`, **Observed**) shows only the 60 ticks plus
-  that appended block. No task text was changed.
-- `check_gate.py --baseline`: PASSED (**Observed**). G0 to G2 rely on their valid approval records.
+**Gate state (listed first).** I ran `check_gate.py --gate G4 --feature 009-joiners-movers-and-leavers` (**Observed**).
+It reports these as STALE, and nothing else:
+- G3: `data-model.md`, `contracts/directory-access-port.md`, `contracts/identity-mock-directory-changes.openapi.yaml`
+  and `contracts/bff-job-control-relay.openapi.yaml`. The approved tasks, CR-F009-05 and CR-F009-06 told the
+  implementer to change these files. PR feedback 1 ("Also confirmed") says a person re-approves them at this gate.
+- G4: `tasks.md`. Since pass 1, the only change is that T061 is ticked.
 
-**Checks.** I could not run build, test, lint or type-check: this session cannot run `npm`, `npx` or `python -c`
-without approval, and it is non-interactive. Their status is **not run** by this reviewer. The implementer reports them
-all passing at 16:19 (`implementation-notes.md`, "Closing checks"), and the convergence run reports 552 of 552 test
-files passing. Treat those results as the author's evidence, not mine. My findings come from reading the code, the
-tests and the generated output.
+`check_gate.py --baseline` passed (**Observed**). G0 to G2 rely on their valid approval records.
+
+**Checks.** This session cannot run `npm` without approval, so I did not run build, test, lint or type-check (**not run**
+by this reviewer). The implementer's evidence (`implementation-notes.md`, Progress, "PR feedback 2", 17:30) says:
+- passed: the full `npm test` (552 of 552 files), build, lint, type-check, validate, residency and graph scopes;
+- `npm run test:e2e` was **not run**, because port 5173 was in use.
+
+Each fix also has a recorded run that failed with the fix undone ("First failing runs", last row).
+
+## Earlier findings
+
+| Pass 1 finding | Status | Evidence |
+|---|---|---|
+| Blocking 1: elevated support administrator keeps other hub roles | **Fixed** | `support-access.ts:62–66`: the elevated branch sets `roles: [SUPPORT_ROLE]`. The new block in `f009-elevation.test.ts:211–273` (TS-F009-ELV-02, dual role with the data steward's groups) covers both paths. **Records path:** reading is allowed; editing and archiving are refused `not_allowed`; export is refused; no non-read action is `allowed`. **Documents path:** opening is allowed; store and move are refused `not_allowed`, with 0 CON-05 calls. The notes record that the records-path case fails with the fix removed (`expected 'changed' to be 'not_allowed'`). |
+| Blocking 2: the default local start refuses everyone | **Fixed** (option (a)) | `scripts/start-local.ts:431`: the new `DEFAULT_LOCAL_PROFILE` is `simulated-local.json`. I diffed it against `simulated.json` (**Observed**): it differs only in `profileId` and in removing the two small-seed groups `…c1`/`…c2` from `hubGroupIds`, `hubGroupRoles` and `directoryPickup.groupIds`. `simulated.json` is unchanged, so the F-004 and F-006 tests keep their own profile. `local-start.test.ts:196–254` checks that every group is in the generated seed. It also starts the suite with no `identitySeedPath`, issues a token for a seeded hub user and gets 200 from `/api/me`. The e2e workaround in `global-setup.ts` has been removed. |
+| Blocking 3: relay contract gap (T061) | **Fixed** | `bff-job-control-relay.openapi.yaml`: all eight operations now declare `"400": BadRequest`. `BadRequest` uses `AnyProblem` (backend Problem or F-012 Problem), so replacing `Relayed` on four operations still declares F-012's own relayed 400. `BACKEND_400_NOT_DECLARED` is gone, and `expectBackend400` now requires the `BadRequest` ref on every operation. CR-F009-06 in `change-requests.md` records the before and after and the decision. T061 is ticked. |
+| Worth fixing 1–6 (scenario expectations, `supportAccess` not wired at start, flattened overlap, `tokenFor` outside `try`, P10 mutation gaps, `listFolders` cast) | **Not fixed. Carried** by PR feedback 1 ("everything else in the review is carried forward") | `relay.ts`, `documents-gateway.ts`, the scenario generator and `start-local.ts` wiring are unchanged since pass 1. The approver should know these are still open. They are not raised again here. |
+| Worth fixing 7 (wip commits) | Approver's decision | Unchanged ("No commits (the coordinator snapshots)"). |
 
 ## Blocking
 
-- **`services/bff/src/directory-access/support-access.ts`, `applySupportAccess`, elevated branch (lines 57–63)**:
-  When a support administrator is elevated, the function returns `{ ...user, scopes, clearance, …, elevatedForSupport }`.
-  That keeps **every role the person's hub groups gave them**, not only `support_admin`.
-  - Failure case: a person who is in both the support group and, say, an engager or executive group gets that role's
-    `edit` and `export` grants on business records in the elevation's scopes, at up to the elevation's highest level,
-    for as long as the elevation lasts.
-  - What it breaks: CR-F009-04 ("view only; never export, change or delete") and FR-026 ("Membership of … any hub group
-    MUST NOT on its own give a support administrator any business record").
-  - The documents gateway blocks store and move through `viewOnly()`, but the records path (`access-request.ts`
-    `userAccess` → F-006 `decideAction`) has no such guard.
-  - The refused branch already handles the dual-role case (it sets `roles: []`), so the two branches disagree.
-  - `tests/integration/f009-elevation.test.ts` ELV-02 checks export only for an account whose only role is
-    `support_admin`, so no test covers this case.
-  - **Fix:** in the elevated branch set `roles: ["support_admin"]`, so only the `while-elevated` view grant can apply.
-    Add an ELV case for a support administrator who also holds a hub role with `edit` or `export`, and assert that
-    edit and export are refused during the elevation.
-
-- **`tests/fixtures/environment-profiles/simulated.json` with `scripts/start-local.ts` (default profile) — the
-  developer local start refuses everyone**:
-  - The fixture's `identity.hubGroupIds` includes `…0000000000c1` and `…0000000000c2`.
-  - The generated identity seed `data/synthetic/seeds/sys-001.json` holds neither: I counted 0 occurrences
-    (**Observed**).
-  - The profile loader requires `directoryPickup.groupIds` to contain every hub group (`pickup-settings.ts:54`).
-  - The pick-up is all or nothing (`directory-pickup.ts` step 4). So on `npm run start:local` with no placed profile
-    (the default, because `environments/ust-profile.json` does not exist), the first read fails on a missing group, the
-    record is never read, and **every `/api` request gets 503 `identity_unavailable`**.
-  - The implementer saw this (`implementation-notes.md` "Waiting for a person", first bullet: F-010 e2e 6 failed). They
-    patched only the e2e harness (`tests/e2e/global-setup.ts`) and left the shipped default broken.
-  - `quickstart.md` rows 7 and 10 tell a person to run exactly this command. Row 7 would still report "every actual =
-    expected", because the scenario expectations do not look at the hub (see "Worth fixing" 1), which hides the fault.
-  - **Fix:** make the default local start usable with the generated seed. Either:
-    - (a) `start-local` uses a profile whose hub and pick-up groups are the generated seed's, with the F-004 and F-006
-      tests that need the small seed's c1/c2 groups passing their own profile; or
-    - (b) a person decides that the fixture is not a supported start, and `quickstart.md` and the runbook say a placed
-      profile is required first.
-
-  Either way, add a test that starts the default local suite on the generated seed and gets a 200 from `/api/me` for a
-  seeded hub user.
-
-- **`specs/009-joiners-movers-and-leavers/tasks.md` Phase 10, T061, and
-  `tests/contract/bff-job-control-relay.test.ts:66` (`BACKEND_400_NOT_DECLARED`) — open contract gap**:
-  - Six relay operations answer the backend's own 400, which `contracts/bff-job-control-relay.openapi.yaml` does not
-    declare for them.
-  - The contract test exempts them by name, so TS-F009-JOB-04 ("every relay reply validates against the contract") is
-    not met as written.
-  - T061 is unticked and waits on a change request (F14) that only a person can accept.
-  - Approving G5 as it stands leaves the build out of line with its own approved contract, with the decision undecided.
-  - **Fix:** a person accepts or refuses the CR (the PROPOSAL in `implementation-notes.md`, "CONTRACT GAP"). If it is
-    accepted, T061 adds `400: BadRequest` to the six operations and removes the exemption list. If it is refused, the
-    relay must stop answering an undeclared 400 on those routes.
+None.
 
 ## Worth fixing
 
-1. **`tests/scenarios/f009/*.yaml` (generated by `data/synthetic/directory/generate-change-scenarios.ts`) — the run
-   reports prove that steps were delivered, not what the hub did.**
-   - Every expectation in the five files is `target_received`: 15 in `every-change-kind.yaml`, 2 in
-     `elevation-approved.yaml`.
-   - So "100% actual = expected" (SC-009) would still hold if the pick-up tick did nothing, or if the hub refused
-     everyone (see Blocking 2).
-   - `f009-every-change-kind.test.ts` adds a check of the identity run's after-state. That proves the directory
-     changed, not the hub's access.
-   - The hub outcomes are proven elsewhere (`f009-leaver`, `-joiner`, `-mover`, `-roles`, `f009-elevation`), so SC-009
-     is met as literally worded. The review prompt still asks for expectations that fail when the behaviour is missing.
-   - F-043's schema already offers expectations that would do this:
-     - `siem_event {type: permission.change, user}` after each pick-up tick;
-     - `siem_event {type: privilege.elevated, user}` for the elevation files;
-     - `event_outcome … played`.
-   - **Fix:** have the generator emit at least one hub-side `siem_event` per played change and per elevation, so the
-     report fails when the hub does not react.
+1. **`test-results/contrast-report-e2e-profile.json` is deleted in the working tree, and `test-results/.last-run.json` says
+   `"failed"`.**
+   - The e2e attempt that could not start (port 5173 in use) caused both changes.
+   - The deleted file is tracked. It is F-010's evidence (last committed in `d7a7203`, `wip(F-010)`), and this feature's
+     tasks do not own it.
+   - The next coordinator snapshot will commit the deletion, and a failed-run marker with it.
+   - **Fix:** restore both files from `HEAD` before the snapshot (`git checkout HEAD -- test-results/`). Or a person
+     decides whether `test-results/` should be tracked at all.
 
-2. **`services/bff/src/start-backend.ts` returns `supportAccess`, but nothing wires it in.**
-   - `startLocalSuite` builds `access` before `startBackend` and never passes `startedBackend.supportAccess` into it
-     (`scripts/start-local.ts:521–533`).
-   - In the started backend, the records path and the settings routes therefore run without the support step.
-   - Today this fails closed: no business record route exists yet, and without the mark `grantHeld` gives
-     `support_admin` no business view.
-   - But the T055 note "the backend always gives one (startBackend)" is not true of the running process. FR-026 is
-     proven only in test worlds.
-   - **Fix:** wire it at the start, or record in `handoff.md` §2 that F-024 must pass `startedBackend.supportAccess`
-     into the records services and the documents gateway.
-   - **Related:** when wired, the refused branch (`roles: []`) also removes `support_admin`'s F-006 `technical` and
-     `configuration` rights whenever no elevation is active. FR-026 restricts business records only. A person should
-     confirm this side effect is intended before F-024 wires it.
+2. **`npm run test:e2e` has not run since `tests/e2e/global-setup.ts` changed.**
+   - I compared the profiles (**Inferred**, from the diff). The new e2e profile (`simulated-local.json` with the rate
+     limit raised) matches the profile the removed filter used to build from `simulated.json`, apart from `profileId`.
+     So I expect no behaviour change.
+   - However, AGENTS.md asks for all checks before "done", and the notes say "Ready for the code gate".
+   - **Fix:** a person (or the next run) runs `npm run test:e2e` with port 5173 free and records the result before
+     approving G5.
 
-3. **`support-access.ts:57–61`, overlapping elevations are flattened.**
-   - The highest level of any elevation is applied to every scope of every elevation.
-   - Example: elevation A opens Network at restricted and elevation B opens Retail-facing at general. Together they
-     clear Retail-facing to restricted.
-   - FR-026 says "the union when elevations overlap", and F-008's `hasActiveElevation` returns flat lists, so this may
-     be F-008's interface limit.
-   - **Fix:** a person confirms that the union means scope × level pairs are not kept. If they must be kept, raise it
-     against F-008's check.
+3. **The G5 and G6 packs are stale.**
+   - `governance/packs/009-joiners-movers-and-leavers/G5-pack.md` still says "All 60 tasks are ticked". It does not
+     mention PR feedback 1/2, CR-F009-06 or T061.
+   - `G6-pack.md` still lists T061 as an open MEDIUM gap (F1, line 76) and FR-002 as "met, contract gap".
+   - `implementation-notes.md` and `review/impact.md` are current, but the packs are what the approver opens.
+   - **Fix:** regenerate the G5 pack for this round: 61 of 61 tasks, the three fixes, CR-F009-06, e2e not run, and the
+     stale G3/G4 files listed above.
 
-4. **`services/bff/src/job-control/relay.ts:276`, `tokenFor` failure.**
-   - A thrown `tokenFor` (for example a failed on-behalf-of exchange when hosted) is outside the `try`. It rises to
-     `server.ts:310`, which answers a bare 500 with no body and no log line.
-   - The contract's answer for "background service unavailable" is the 503 `dependency-unavailable` problem, and F-004
-     expects one log line per `/api` request (RD-23).
-   - **Fix:** move the `tokenFor` call inside the `try` (or give it its own), answer `dependencyUnavailable`, and log a
-     `job-control.relayed` line with status 503.
+4. **The export reply in the new ELV-02 case differs from the wording of decision 1.**
+   - PR feedback 1/2 decision 1 says edit, export and delete are "refused with 403 not_allowed".
+   - The test (`f009-elevation.test.ts:241–243`) expects export to return `not_found`. This follows F-006's approved
+     reply rule AM-04 (a refused export is a read, so it gets the missing-record reply) and the existing CR-F009-04
+     text in `change-requests.md`.
+   - The implementer applied the approved rule, which is the right order of authority. But the notes do not record
+     this as an ASSUMPTION or a departure from the decision text.
+   - It is also correct that the documents path has no delete or export operation (`documents-gateway.ts:80–86`), so
+     only store and move are tested there.
+   - **Fix:** add one line under "Decisions taken by default" in `implementation-notes.md`, so the approver sees that
+     export answers `not_found`, not 403, by F-006 AM-04.
 
-5. **P10 gaps without a mutation check.**
-   - The implementer states plainly that `tests/integration/f009-fail-closed.test.ts`,
-     `tests/contract/f009-bff-access-change.test.ts` and `tests/security/f009-record-not-exposed.test.ts` were written
-     after T031 and never seen failing.
-   - Unlike T025–T028, T042 and T052, they were not re-run against a swapped-out seam.
-   - **Fix:** run them once with the backend's membership set to `agreeingMembership()` and record the failures in the
-     P10 table.
-
-6. **`services/bff/src/documents/documents-gateway.ts` `listFolders`.**
-   - `access.scopes.includes(scope as "network")` casts to one literal scope to satisfy the type (RD-08, RD-21 spirit).
-   - The success result is also built inline on one 180-character line.
-   - **Fix:** cast to `TeamScope`, or narrow through the vocabulary, and split the line.
-
-7. **Commits.** The branch holds `wip(F-009)` snapshots, not one `T### [FR-###]` commit per task (AGENTS.md, RD-27).
-   The G4 approval says "No commits (the coordinator snapshots)", so this is the approver's decision and not a defect.
-   The approver should know that the merge will not show per-task history.
+5. **`support-access.ts:59–61`: one comment is slightly inaccurate.**
+   - The comment says "Only support_admin is kept, as in the refused branch". The refused branch keeps no role at all
+     (line 56).
+   - RD rule on comments that say why: the comment should not mislead.
+   - **Fix:** reword it to "Only support_admin is kept; the refused branch keeps none".
 
 ## Assumed defaults (for the approver)
 
 | Item | Default applied | Status |
 |---|---|---|
-| Q6 alert after | 30 minutes, a setting below 60 | Confirmed at G4 ("Q6 and Q7 defaults as decided at G2") |
-| Q7 / A-05 support group not read by CON-01 | CON-01 refuses it; it passes only between the two mocks | Confirmed at G4 |
-| Implementation ASSUMPTIONs (`implementation-notes.md` "Decisions taken by default") | About 50, each with the option not taken | None contradicts an approved source as I read it, apart from those raised above (T055 "backend always gives one"; T048/T046 expectations) |
+| Export by an elevated dual-role support administrator | `not_found` (F-006 AM-04), not 403 | Follows approved F-006 rule; not recorded as ASSUMPTION (Worth fixing 4) |
+| Documents path in ELV-02 | store and move only (the gateway has no delete or export) | Inferred from `documents-gateway.ts` interface |
+| Earlier defaults (Q6, Q7/A-05, implementation ASSUMPTIONs) | As in pass 1 | Unchanged |
 
 ## Checked and found sound
 
-- **Generated output, counted** (**Observed**, `data/synthetic/seeds/sys-001-changes.json`):
-  - 14 change records: 1 `history_leave` (−45 d), 1 `history_join` (−30 d), 1 `joiner`, 2 `mover` (Network→Retail-facing
-    and the reverse), 1 `leaver_removed`, 2 `leaver_disabled`, 1 `acting_role_start`, 1 `acting_role_end`, 1
-    `scope_removal`, 1 `clearance_gain`, 1 `clearance_loss`, 1 `joiner_reenabled`.
-  - This covers FR-019 items 1 to 9, at least one each (Q4 decided A).
-  - Only synthetic `0e5a1000…` object ids. No names or addresses.
-  - `generation.reviewRecordId: GEN-009-R1` matches the review record on the branch.
-  - The 4 elevation files cover FR-019 item 10: approved, overlap, removal-fails, never-approved.
-  - `every-change-kind.yaml` plays all 12 run-time records and traces the 2 history records.
-- **`confirm-membership.ts`**:
-  - Rules 1 to 5 in the order of data-model §3.
-  - The age is measured from the run's start, refused at ≥ 60 minutes. A never-read record refuses.
-  - Disabled → 401 before groups are looked at.
-  - Confirmed groups are the intersection of the token's and the directory's groups.
-  - The gain rule needs both `iat` and the groups claim, so nothing is widened.
-- **`auth-decision.ts`**:
-  - Step 5a sits after the scope and guest checks and before the hub-group check.
-  - The token's groups are replaced for every later step.
-  - `membership` is required, so no caller can leave out the directory.
-  - `server.ts` maps 503 / `token_predates_change` / 401 / 403 correctly and logs membership refusals once.
-- **`directory-pickup.ts`**:
-  - All or nothing.
-  - The previous record is kept on any failure.
-  - Disabled leavers are kept with no group (401, not 403). A 404 drops the user.
-  - Changes are queued after the record is replaced, so a full outbox never keeps old access.
-  - Log lines hold counts and categories only (P-01).
-- **`pickup-settings.ts` and the profile schema**:
-  - `everyMinutes` ≤ 30 and `membershipMaxAgeMinutes` ≤ 60 (FR-007).
-  - Alert before refusal.
-  - The support group is refused (Q7).
-  - A loopback `jobControl` address is refused outside simulated mode.
-  - The backend does not start without `directoryPickup`.
-- **`relay.ts`**:
-  - The path is rebuilt from validated values only. The patterns exclude `/`, `%`, `.` and spaces after decoding.
-  - Actions are decided by F-006's job-action decision on the confirmed groups. Reads need `hub_administrator` or
-    `support_admin`.
-  - A refusal sends nothing and never calls `tokenFor`.
-  - It never forwards the backend's own bearer.
-  - Its log lines hold no body, id or token (P-06).
-- **Web**:
-  - `bff-client.ts` retries once, only on the `token_predates_change` header. The body is never read for it.
-  - `msal-client.ts` `forceRefresh` is passed through.
-  - The 503 text is the CR-F009-01 wording.
-- **Identity mock**:
-  - The change route accepts only this run's `MOCK-TOKEN-` credential, a strict body (1024 bytes, no extra
-    properties) and a reset.
-  - The engine intake plays only planned records, checks every step before applying the first, and logs the change id,
-    never the person (T-17, P-01).
-- **CR-F009-04 in F-006**:
-  - `grantHeld` gates the `while-elevated` grant in `decideAction`, `areasFor` and `mayEverDo`. Only the support step
-    sets the mark; `accessOf` never does.
-  - (The dual-role gap is Blocking 1.)
-- **Graph and residency**:
-  - CON-01 still uses only `Directory.Read.All` (application, already in `graph-permission-register.yaml`). No new scope.
-  - No region, live connector, secret or real data in the code I read.
-  - The web app gains no directory call (`tests/security/web-no-directory-call.test.ts`).
-- **Protected files**:
-  - The run changed no `AGENTS.md`, `CLAUDE.md`, `.github/**`, `prompts/**` or `governance/{baseline,harness,standards,semantics,regulatory}/**`
-    file.
-  - The `governance/approvals/**` files on the branch (G2–G4, GEN-010, GEN-009-R1) name the person who approved them.
-    I relied on them and did not raise them.
-- **"How to read this change"**: present in `implementation-notes.md` and the G5 pack. It matches the diff's
-  structure (foundation, then one paragraph per story).
+- **Change matches the decisions and nothing more** (E06 check 1). Since pass 1, the code diff covers:
+  - `support-access.ts` (3 lines);
+  - `start-local.ts` (default profile constant, `GENERATED_SEED` exported);
+  - the new fixture profile;
+  - `global-setup.ts` (filter removed);
+  - the relay contract and its test;
+  - two new test blocks.
+
+  There is no other source change and no new dependency.
+- **The dual-role fix does not widen anything.** When elevated, `roles` holds only `support_admin`. Without the
+  `elevatedForSupport` mark, F-006 still gives `support_admin` no business grant. Scopes and clearance come only from
+  the elevation.
+- **The default-start test is real.** It runs the actual `startLocalSuite` on the generated seed. It moves only the
+  identity addresses to a free port, and it does not change the group ids. If the default profile still held c1/c2, it
+  would get 503 (recorded: `expected 503 to be 200`).
+- **The contract test is exact.** Any operation whose 400 is not `BadRequest` now fails
+  (`expect(operation.responses["400"]).toEqual(...)`). There is no exemption list left.
+- **The docs follow the new default.** `handoff.md` row 4 and the runbook's sources now name `simulated-local.json`.
+  `quickstart.md` rows 7 and 10 needed no change in wording, as decision 2 allowed.
+- **Protected files.** Since pass 1, the run changed no `AGENTS.md`, `CLAUDE.md`, `.github/**`, `prompts/**` or
+  `governance/**` file outside `governance/packs/`. `review/pr-feedback-1.md` and `-2.md` are the person's decision
+  records.
+- **Secrets, scopes, residency, real data.** The new fixture holds only synthetic `0e5a1000…` group ids and loopback
+  addresses. There is no new Graph scope and no region.
 
 INJECTION-SUSPECT: none found.

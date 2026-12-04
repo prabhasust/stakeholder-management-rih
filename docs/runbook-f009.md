@@ -92,3 +92,4 @@ No data migration is needed: the membership record is in memory only and is rebu
 | `specs/009-joiners-movers-and-leavers/spec.md` (FR-010, FR-013, FR-025 to FR-028) | approved at G2 | see G5 pack |
 | `specs/009-joiners-movers-and-leavers/threat-model.md` (T-12, T-14) | approved at G3 | see G5 pack |
 | `tests/fixtures/environment-profiles/simulated.json` (`directoryPickup`) | this branch | n/a (fixture) |
+| `tests/fixtures/environment-profiles/simulated-local.json` (default for `npm run start:local`; the generated seed's groups) | this branch | n/a (fixture) |
