@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:srih:schema:register-answer-key:1.0.0",
+  "title": "Register answer key (F-014 FR-031)",
+  "description": "Expected results for every FR-030 case and every seeded user who tests it. Written by data/synthetic/register-answer-key.ts before the items are generated. Test-only: never loaded by the hub or a mock. Ids are pack item ids or seed row ids; names are from the cast only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "generatedFrom", "simulatedMarking", "entries"],
+  "properties": {
+    "packVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "generatedFrom": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recordsSeedSha256", "identitySeedSha256"],
+      "properties": {
+        "recordsSeedSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "identitySeedSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "simulatedMarking": { "const": "SIMULATED DATA", "description": "The pack's marking (data/synthetic/simulated-markings.ts)." },
+    "entries": { "type": "array", "minItems": 1, "maxItems": 5000, "items": { "$ref": "#/$defs/entry" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "maxLength": 64, "pattern": "^[A-Za-z0-9-]+$" },
+    "idList": { "type": "array", "maxItems": 500, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+    "date": { "type": "string", "format": "date" },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "frItem", "seededUser", "backends"],
+      "properties": {
+        "caseId": { "type": "string", "pattern": "^REG-(1[01]|[1-9])-[0-9]{1,3}$" },
+        "frItem": { "type": "integer", "minimum": 1, "maximum": 11 },
+        "seededUser": { "type": "string", "maxLength": 40, "description": "Seeded user alias or persona key (data/synthetic/seeded-user-aliases.ts)." },
+        "search": {
+          "type": "array", "maxItems": 50,
+          "items": { "type": "object", "additionalProperties": false, "required": ["query", "expected"],
+            "properties": { "query": { "type": "string", "maxLength": 100 }, "kind": { "enum": ["person", "organisation"] }, "expected": { "$ref": "#/$defs/idList" } } }
+        },
+        "list": {
+          "type": "array", "maxItems": 50,
+          "items": { "type": "object", "additionalProperties": false, "required": ["filter", "expected"],
+            "properties": {
+              "filter": { "type": "object", "additionalProperties": false, "properties": {
+                "kind": { "enum": ["person", "organisation"] }, "organisation": { "$ref": "#/$defs/id" }, "owner": { "$ref": "#/$defs/id" },
+                "roleSeen": { "$ref": "#/$defs/id" }, "status": { "type": "string", "maxLength": 36 }, "includeArchived": { "type": "boolean" } } },
+              "expected": { "$ref": "#/$defs/idList" } } }
+        },
+        "rolesSeen": {
+          "type": "object", "additionalProperties": false, "required": ["person", "roles"],
+          "properties": { "person": { "$ref": "#/$defs/id" },
+            "roles": { "type": "array", "maxItems": 50, "items": { "type": "object", "additionalProperties": false, "required": ["roleId", "count", "lastDate", "retired"],
+              "properties": { "roleId": { "$ref": "#/$defs/id" }, "count": { "type": "integer", "minimum": 1 }, "lastDate": { "$ref": "#/$defs/date" }, "retired": { "type": "boolean" } } } } }
+        },
+        "record": {
+          "type": "object", "additionalProperties": false, "required": ["id", "lastContact", "commitments", "issues", "risks", "documents"],
+          "properties": { "id": { "$ref": "#/$defs/id" }, "found": { "type": "boolean", "description": "false: 404 by direct link (not found or may not open)." },
+            "lastContact": { "oneOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+            "commitments": { "$ref": "#/$defs/idList" }, "issues": { "$ref": "#/$defs/idList" }, "risks": { "$ref": "#/$defs/idList" }, "documents": { "$ref": "#/$defs/idList" },
+            "visibleOrganisation": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] } }
+        },
+        "tree": {
+          "type": "object", "additionalProperties": false, "required": ["focus", "ancestors", "descendants"],
+          "properties": { "focus": { "$ref": "#/$defs/id" }, "ancestors": { "$ref": "#/$defs/idList" },
+            "descendants": { "type": "object", "description": "Nested: id -> children object, visible nodes only.", "maxProperties": 500 } }
+        },
+        "duplicate": {
+          "type": "object", "additionalProperties": false, "required": ["input", "matches"],
+          "properties": { "input": { "$ref": "#/$defs/id", "description": "Pack item id of the duplicate test input." },
+            "matches": { "type": "array", "maxItems": 20, "items": { "type": "object", "additionalProperties": false, "required": ["id", "reason"],
+              "properties": { "id": { "$ref": "#/$defs/id" }, "reason": { "enum": ["same-work-email", "same-name-and-organisation", "same-organisation-name"] } } } } }
+        },
+        "owners": {
+          "type": "object", "additionalProperties": false, "required": ["stakeholder", "primary", "secondary", "ended"],
+          "properties": { "stakeholder": { "$ref": "#/$defs/id" }, "primary": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+            "secondary": { "$ref": "#/$defs/idList" }, "ended": { "$ref": "#/$defs/idList" },
+            "attempts": { "type": "array", "maxItems": 20, "items": { "type": "object", "additionalProperties": false, "required": ["action", "outcome"],
+              "properties": { "action": { "enum": ["create-naming-self", "create-naming-other", "change-primary", "add-secondary", "end-secondary", "update-as-secondary-only"] },
+                "outcome": { "enum": ["allowed", "refused", "conflict"] } } } } }
+        },
+        "history": {
+          "type": "array", "maxItems": 50,
+          "items": { "type": "object", "additionalProperties": false, "required": ["change", "earlier", "new"],
+            "properties": { "change": { "enum": ["created", "primary-owner-changed", "renamed", "moved", "confirmed", "archived"] },
+              "earlier": { "type": ["string", "null"], "maxLength": 200 }, "new": { "type": ["string", "null"], "maxLength": 200 }, "dateOffsetDays": { "type": "integer" } } }
+        },
+        "archive": {
+          "type": "object", "additionalProperties": false, "required": ["id", "inDefaultList", "inIncludeArchived", "archiveOutcome"],
+          "properties": { "id": { "$ref": "#/$defs/id" }, "inDefaultList": { "type": "boolean" }, "inIncludeArchived": { "type": "boolean" }, "archiveOutcome": { "enum": ["allowed", "refused"] } }
+        },
+        "unverified": {
+          "type": "object", "additionalProperties": false, "required": ["id", "badge", "confirmOutcome"],
+          "properties": { "id": { "$ref": "#/$defs/id" }, "badge": { "type": "boolean" }, "confirmOutcome": { "enum": ["allowed", "refused"] } }
+        },
+        "internalPerson": {
+          "type": "object", "additionalProperties": false,
+          "required": ["hubUser", "scope", "sensitivity", "responsiblePerson", "owners", "fields", "foundBySeededUser", "changeOutcome", "archiveOutcome"],
+          "properties": { "hubUser": { "$ref": "#/$defs/id" }, "scope": { "const": "hub-wide" }, "sensitivity": { "const": "general" },
+            "responsiblePerson": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] }, "owners": { "const": 0 },
+            "fields": { "type": "object", "additionalProperties": false, "properties": { "givenName": { "type": "string" }, "familyName": { "type": "string" }, "positionTitle": { "type": "string" }, "branch": { "type": "string" }, "workEmail": { "type": "string" }, "workPhone": { "type": "string" } } },
+            "foundBySeededUser": { "type": "boolean" }, "changeOutcome": { "const": "refused" }, "archiveOutcome": { "const": "refused" },
+            "afterDirectoryChange": { "type": "object", "additionalProperties": false, "properties": { "positionTitle": { "type": "string" } } } }
+        },
+        "backends": {
+          "type": "array", "minItems": 1, "maxItems": 2,
+          "items": { "type": "object", "additionalProperties": false, "required": ["system", "connector", "connectorTests"],
+            "properties": { "system": { "enum": ["SYS-006", "SYS-001"] }, "connector": { "enum": ["CON-08", "CON-01"] },
+              "connectorTests": { "type": "array", "maxItems": 20, "items": { "type": "object", "additionalProperties": false, "required": ["test", "expected"],
+                "properties": { "test": { "type": "string", "maxLength": 80 }, "expected": { "enum": ["pass", "refused", "conflict", "fault-handled"] } } } } } }
+        }
+      }
+    }
+  }
+}

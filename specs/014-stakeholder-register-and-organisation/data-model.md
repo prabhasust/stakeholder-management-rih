@@ -5,6 +5,15 @@
 part D, and defines the **views** the register doors return. Every identifier below is spelled the same way in
 `plan.md` and `contracts/register-bff.openapi.yaml`. Data classes come from the F-005 schemas.
 
+**Class `security` (the change history).** F-005 classes the store's change history `security`; the approved
+`data-classification-privacy-standard.md` v2.4.0 ("Handling by class") shows that class in the UI to compliance
+reviewers only. So the raw history door is readable by SRIH Compliance Reviewer only (DEC-F014-13, option (b)), and
+no business view carries a `security` value. FR-012, FR-021 and Story 3 sc. 9 are met for business users from the
+relationship assignments (§1.3, ended assignments with their dates) and from the organisation's stored earlier name
+(§1.2), each at its own class. The conflict between the standard and those requirements, and the other option (a
+business projection of the history at its own classes), is OI-F014-08 for the compliance owner (G02), who may later
+choose (a) by change request. F-005's audit is not changed.
+
 ## 1. Stored entities (F-005, reused)
 
 ### 1.1 Person (`contact`) — Source: FS 5.2; F-005 `person.schema.json`
@@ -17,7 +26,7 @@ part D, and defines the **views** the register doors return. Every identifier be
 | `positionTitle`, `branch`, `workEmail`, `workPhone` | string | general-personal | Searchable (FR-001; CR-F014-05 part B) |
 | `personType` | `external` \| `internal` | general | `internal` refused to every user write (CR-F014-04; FR-011) |
 | `personStatus` | `active` \| `moved` \| `left` | general | Status chip and filter (A-03) |
-| `source`, `verified` | string, boolean | general | `verified: false` → "Unverified" badge (FR-024) |
+| `source`, `verified` | string, boolean | general | `verified: false` → "Unverified" badge (FR-024). A record created through the register doors gets `verified: true`, `source: hub` (FR-024 "records created by hand are not flagged"); the doors never set `verified: false` |
 | `hubUser` | uuid | general-personal | Internal people only; one per hub user (RS-06) |
 
 No role field; no government, financial, health or personal-contact field (FR-007; D2).
@@ -27,7 +36,8 @@ No role field; no government, financial, health or personal-contact field (FR-00
 | Field | Type | Class | F-014 rule |
 |---|---|---|---|
 | common fields | as 1.1 | | as 1.1 |
-| `name` | string ≤ 200 | public | Required; audited (rename history, FR-021) |
+| `name` | string ≤ 200 | public | Required; audited in the raw change history (class `security`) |
+| `earlierName`, `nameChangedOn` | string ≤ 200, date | public, general | **New, optional** (CR-F014-01 part D, ADR-F014-06; DEC-F014-13). Set in the same write as a rename: the name before it and the date (Canberra time). Shows FR-021's earlier name and date to business users at the name's own class. Only the latest rename is held; earlier renames stay in the raw change history (**Assumption**, most restrictive) |
 | `group` | uuid → `srih_stakeholdergroup` | general | Required on create in the register (FR-007); retired value refused on new choice (RS-07) |
 | `parentOrganisation` | uuid → `account` | general | Hierarchy (FR-018). Never returned raw (§4). A move that would make the organisation its own ancestor is refused `would_make_own_ancestor` (FR-019) |
 | `organisationType` | string (category row id) | general | Value from the "Organisation type" category list (DEC-F014-05) |
@@ -37,7 +47,9 @@ No role field; no government, financial, health or personal-contact field (FR-00
 ### 1.3 Relationship assignment (`srih_relationshipassignment`) — Source: FS 5.2; F-005
 
 `stakeholder` (organisation or person), `internalUser` (hub user id), `assignmentType` (`primary-owner` \|
-`secondary`; `steward` is F-031's), `start`, `end`. Class general-personal.
+`secondary`; `steward` is F-031's), `start`, `end`. Class general-personal. Ended assignments are what business users
+see as owner history (`OwnersSection.ended`: who, start, end), meeting FR-012 "ended assignments ... visible on the
+record as history" and Story 3 sc. 9 at this table's own class (DEC-F014-13).
 
 **States** (per assignment): `current` (`end` empty) → `ended` (`end` set). Never deleted (FR-012).
 
@@ -80,29 +92,39 @@ field (`retired_value`); records and links that hold it keep it and show it (FR-
 | `personType` / `scope` / `sensitivity` / `source` / `verified` | fixed `internal` / `hub-wide` / `general` / `directory` / `true` | G2 decision 1 |
 | `organisation` | none | the client is not a stakeholder organisation (**Proposal**) |
 
-Sync outcome per account: `created`, `updated`, `unchanged`, `failed` (kept for the next run; nothing removed). An
-account that leaves is not changed here (F-031).
+Sync outcome per account: `written` (an upsert keyed on `hubUser`) or `failed` (written again on the next run;
+nothing removed). An account that leaves is not changed here (F-031).
 
 ## 3. Views returned by the register doors (not stored)
 
 | View | Fields | Requirement |
 |---|---|---|
-| `HubUserRef` | `id`, `displayName` | owners, history |
+| `HubUserRef` | `id`, `displayName` | owners |
 | `OrganisationRef` | `id`, `name` — the nearest organisation the user may open, or `null` | FR-020 |
-| `StakeholderCard` | `id`, `kind` (`person` \| `organisation`), `displayName`, `positionTitle` (person), `organisation` (`OrganisationRef`), `status` (`ReferenceValueRef` or person status), `lastContact` (date or `null`), `primaryOwner` (`HubUserRef` or `null`), `sensitivity`, `archived`, `unverified`, `personType` | FR-001, FR-005, FR-014 |
+| `ReferenceValueRef` | `id`, `name`, `retired` | FR-026 (a retired value still shows) |
+| `StakeholderCard` | `id`, `kind` (`person` \| `organisation`), `displayName`, `positionTitle` (person), `organisation` (`OrganisationRef`), `personStatus` (person) or `organisationStatus` (`ReferenceValueRef`, organisation), `lastContact` (date or `null`), `primaryOwner` (`HubUserRef` or `null`), `sensitivity`, `archived`, `unverified`, `personType`, `hubUser` (internal people only, the paired hub user's id for the owner picker, UI-05) | FR-001, FR-005, FR-014, FR-012 |
 | `OwnersSection` | `primary` (`OwnerAssignment` or `null`), `secondary[]`, `ended[]`; omitted for an internal person | FR-012, FR-014 |
-| `OwnerAssignment` | `assignmentId`, `user` (`HubUserRef`), `assignmentType`, `start`, `end` | FR-012 |
+| `OwnerAssignment` | `assignmentId`, `version`, `user` (`HubUserRef`), `assignmentType`, `start`, `end` | FR-012 |
 | `RoleSeen` | `roleId`, `roleName`, `retired`, `count`, `lastDate` | FR-016 |
 | `LinkedRecord` | `id`, `table`, `title`, `status` (stored, commitments/issues/risks), `documentType` and `documentDate` (documents), `date` | FR-003 |
-| `PersonRecordView` | `id`, `version`, `kind`, header (`displayName`, `positionTitle`, `organisation`, `status`, `sensitivity`, `archived`, `unverified`), `details`, `owners`, `rolesSeen[]`, `linked` (`commitments`, `issues`, `risks`, `documents`), `responsiblePerson` (internal only), `allowedActions`, `registerActions` | FR-003, FR-016 |
-| `OrganisationRecordView` | as person minus `rolesSeen`; plus `parent` (`OrganisationRef`), `group`, `organisationType`, `lastContact`; linked lists over the people of the organisation and its visible units (A-06) | FR-004 |
-| `TreeView` | `focus` id; `ancestors[]` (`OrganisationRef`, top first, visible only, adjacent); `descendants` (nested `TreeNode`: `id`, `name`, `children[]`, visible only) | FR-018, FR-020 |
-| `HistoryEntry` | `at`, `by` (`HubUserRef`), `change` (`created` \| `primary-owner-changed` \| `renamed` \| `moved` \| `confirmed` \| `archived`), `earlier`, `new` (text or ref) | FR-012, FR-021, FR-025 |
+| `PersonRecordView` | `id`, `version`, `displayName`, `organisation` (`OrganisationRef`), `sensitivity`, `archived`, `unverified`, `details` (`givenName`, `familyName`, `positionTitle`, `branch`, `workEmail`, `workPhone`, `personType`, `personStatus`), `maskedFields`, `owners` (absent for an internal person), `responsiblePerson` (internal only), `rolesSeen[]`, `linked` (`commitments`, `issues`, `risks`, `documents`, `more`), `allowedActions`, `registerActions` | FR-003, FR-016 |
+| `OrganisationRecordView` | `id`, `version`, `displayName`, `sensitivity`, `archived`, `unverified`, `details` (`name`, `earlierName`, `nameChangedOn`, `group`, `parent` (`OrganisationRef`), `organisationType`, `organisationStatus`), `maskedFields`, `owners`, `lastContact`, `linked` (over the people of the organisation and its visible units, A-06), `rollUpComplete`, `allowedActions`, `registerActions`; no `rolesSeen` | FR-004, FR-021 |
+| `TreeView` | `focus` id; `ancestors[]` (`OrganisationRef`, top first, visible only, adjacent); `descendants` (nested `TreeNode`: `id`, `name`, `children[]`, visible only); `truncated` (visible descendants left out to keep the cap). At most 500 nodes in total, filled breadth first from the focus | FR-018, FR-020 |
+| `HistoryEntry` | `at`, `by` (id and display name), `change` (`created` \| `primary-owner-changed` \| `renamed` \| `moved` \| `confirmed` \| `archived`), `earlier`, `new` (the audited values). Every field class `security`; returned to SRIH Compliance Reviewer only (DEC-F014-13) | FR-012, FR-025 (audit) |
 | `DuplicateMatch` | `id`, `kind`, `displayName`, `reason` (`same-work-email` \| `same-name-and-organisation` \| `same-organisation-name`) | FR-008 |
 | `ReferenceValue` | `id`, `list`, `name`, `active` | FR-026 |
 
-`registerActions` (booleans the screen uses to show buttons; every door decides again): `mayChangePrimaryOwner`,
-`mayChangeSecondaryOwners`, `mayArchive`, `mayConfirm`, `mayMove`.
+**Name mapping, contract ↔ store** (the only renames): `organisationStatus` ↔ `account.status`; `parent` (view) and
+`parentOrganisation` (request) ↔ `account.parentOrganisation`; `primaryOwner` (request) ↔ the `primary-owner`
+assignment's `internalUser` and the stakeholder's `responsiblePerson`; `archived` ↔ `state = archived`;
+`unverified` ↔ `verified = false`. The path parameter `kind` is plural (`people`, `organisations`, as path nouns,
+API-04); the body and card field `kind` is singular (`person`, `organisation`); `people` ↔ `person` ↔ `contact`,
+`organisations` ↔ `organisation` ↔ `account`. Every other field has the same name in the store, the views and the
+contract.
+
+`registerActions` (booleans the screen uses to show buttons; every door decides again): `mayEdit`,
+`mayChangePrimaryOwner`, `mayChangeSecondaryOwners`, `mayArchive`, `mayConfirm`, `mayMove`. Each is read from F-006
+(`decideAction`, `ROLE_RIGHTS`, `grantHeld`); none tests a role name.
 
 ## 4. `visible-organisation.ts` — the one place organisation references are shown (FR-020, FR-008)
 
@@ -112,19 +134,35 @@ account that leaves is not changed here (F-031).
   self when none is above it (Terms "top organisation").
 - Used by every register view and, through CR-F014-05 part A, by F-013's generic doors. No raw
   `parentOrganisation` or `organisation` id leaves the backend.
+- `requestedOrganisation(orgId, user)`: **every organisation id taken from a request** (`DuplicateCheckRequest.organisation`,
+  `PersonCreate.organisation`, `PersonChange.organisation`, `OrganisationCreate.parentOrganisation`,
+  `OrganisationChange.parentOrganisation`, the `listStakeholders` `organisation` filter) is first read **as the user**
+  (one F-006 read, the same store call whether the id is hidden, missing or visible). A hidden id is treated exactly
+  like an unknown id; the result is `found` (the visible row) or `unknown`. No hierarchy query is ever run on an
+  `unknown` id. Effects:
+  - duplicate check: `unknown` → no "same organisation" matching (work-email matching only), and a reply identical
+    to the reply for an unknown id;
+  - create and update person: `unknown` → 400 `bad_request` naming `organisation`, one body for hidden and missing
+    (`organisation_not_found`);
+  - create and move organisation: `unknown` → 400 naming `parentOrganisation`, one body for hidden and missing;
+  - list filter: `unknown` → an empty page.
+- If the store's hierarchy queries are not available (CR-F014-01: refused in non-simulated modes until OI-F014-01 is
+  confirmed), `nearestVisible` gives `null` for a reference the user may not open (reveals nothing), and the tree and
+  duplicate doors answer 503 with the standard body.
 
 ## 5. Refusal reasons (domain; for tests and logs only, never shown) → problem type
 
 | Reason | When | Problem |
 |---|---|---|
 | `directory_owned` | any user write to an internal person (CR-F014-04) | 403 `not_allowed` |
-| `primary_owner_by_scope_only` | primary-owner change by a user without an `any` edit grant (R-03) | 403 `not_allowed` |
-| `engager_names_self_only` | create naming another primary owner without an `any` create grant (F-006 `own`) | 403 `not_allowed` |
+| `primary_owner_by_scope_only` | a primary-owner change, **or a create naming anyone but the creating user as primary owner** (DEC-F014-12), by a user without an `edit` grant on `business` with condition `any` (R-03). Refuses SRIH Engager and SRIH Relationship Owner alike; they become primary owner only by naming themselves or no one | 403 `not_allowed` |
 | `owner_cannot_open` | named owner may not open the stakeholder (FR-015) | 400 `bad_request`, `field: owner` |
+| `organisation_not_found` | an organisation or parent id from a request that is unknown **or** that the user may not open (§4; one body for both) | 400 `bad_request`, `field: organisation` or `parentOrganisation` |
 | `primary_owner_required` | ending the primary without naming another | 400 `bad_request`, `field: owner` |
 | `would_make_own_ancestor` | move under itself or a descendant (FR-019) | 400 `bad_request`, `field: parentOrganisation` |
 | `retired_value` | a retired reference value on a new choice | 400 `bad_request`, field named |
-| `steward_only` | confirm by a user without `data_steward` (FR-025) | 403 `not_allowed` |
+| `confirm_not_allowed` | confirm by a user F-006 does not allow: `approve` with grant condition `unverified-stakeholder` (held only by SRIH Data Steward) plus `edit` on the record (FR-025; CR-F014-06 part A). No role name is tested in F-014 code | 403 `not_allowed` |
+| `history_not_allowed` | history read by a user without F-006 `view` on class `report` (the `audit` kind, CR-F014-06 part B; held only by SRIH Compliance Reviewer) | 403 `not_allowed` |
 | `archive_not_allowed` | archive without F-006 `delete` | 403 `not_allowed` |
 | store 412 | stale version | 412 `conflict` |
 

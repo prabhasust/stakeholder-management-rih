@@ -77,11 +77,12 @@ owner and a gate (plan "Decisions and waivers").
   through CON-01 as the service and keeps memberships in memory (`services/bff/src/directory-access/directory-pickup.ts`).
   F-012's job runner refuses a job whose catalogue `acts_as` does not start with "service" (`job.ts:96`); SYS-006's
   starts with "signed-in user".
-- **Decision**: a third, separately marked service use on CON-08, `writeInternalPerson(create | update)`, with its
-  own call context (`DirectorySyncCallContext`) that the other service uses cannot make, and a mock persona
-  `records-directory-sync` (simulated only) with mock rule **RS-18**: this persona may create or update a `contact`
-  with `personType = internal` only; anything else, an archive or delete, or the persona presented with a user token,
-  is refused (403, nothing changed). **CR-F014-01 part C.** The sync runs in the backend after each successful F-009
+- **Decision**: a third, separately marked service use on CON-08, `writeInternalPerson` — an upsert keyed on
+  `hubUser`, so the identity never needs to read — with its own call context (`DirectorySyncCallContext`) that the
+  other service uses cannot make, and a mock persona `records-directory-sync` (simulated only) with mock rule
+  **RS-18**: this persona may only create or update a `contact` with `personType = internal` (directory fields on
+  update); any read, anything else, an archive or delete, or the persona presented with a user token, is refused
+  (403, nothing changed). **CR-F014-01 part C.** The sync runs in the backend after each successful F-009
   pick-up and on demand (scenario trigger `internal-people-sync`), reading user details through CON-01 as the
   service (ADR-F014-03). Listed in the plan's Constitution Check under P6 and in SYS-006 `acts_as` (commit
   `8d1e204`).

@@ -2503,3 +2503,170 @@ CON-08 --> Backend: throttled (Retry-After 30 s) -> 429 throttled -> "The hub is
 Failure path (before the change):
 CON-08 -> CON-08: 30 s > 30 s is false -> wait 30 s -> budget used -> timeout -> 503 outcome_unknown -> "could not confirm"
 ```
+
+## 10. F-014 stakeholder register and organisation structure (Proposal, plan stage)
+
+**Source**: `specs/014-stakeholder-register-and-organisation/plan.md`, ADR-F014-01 to ADR-F014-06, CR-F014-01 to
+CR-F014-05. **Status**: Proposal for G3; nothing here is built yet.
+
+### 10.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+                                                  |
+                                                  +--CON-08 as directory-sync identity (internal people only)--> SYS-006
+                                                  +--CON-01 as the service, read-only--> SYS-001 Entra ID (identity mock)
+```
+
+New for F-014: the register doors (read and write), the internal-people sync, the directory-sync service identity.
+No new external system; no direct call from the browser.
+
+### 10.2 Containers (delta)
+
+```text
+Web app
+  features/register/* (list, person page, organisation page + tree + people, forms, duplicate warning)
+  shared/shell/feature-pages.ts (CR-F014-03)
+Backend-for-frontend
+  api/register-doors.ts --> register/* (owners, duplicates, visible-organisation, roles-seen, linked-records,
+                                        register-views, reference-values) --> F-006 access-reads / access-changes
+  directory-access/internal-people-sync.ts (after F-009 pick-up; trigger internal-people-sync)
+  api/record-doors.ts (F-013) --> register/visible-organisation.ts (CR-F014-05)
+Connectors
+  CON-08: + applyChangeSet, listAbove, listUnder, whereIn, history values, writeInternalPerson (CR-F014-01)
+  CON-01: + businessPhones, department (CR-F014-02)
+Mocks
+  records mock: + $batch change sets, hierarchy operators, In, audit values, persona records-directory-sync, RS-18
+  identity mock: + businessPhones, department
+packages/access-model: + directory_owned rule for internal people (CR-F014-04)
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides). **B2** backend ↔ CON-08 as the
+signed-in user (store applies row and column security; mock applies its copy). **B3** backend ↔ CON-01 as the
+service, read-only. **B4** backend ↔ CON-08 as the directory-sync identity: create and update people of type
+Internal only; refused to user tokens.
+
+### 10.3 Data flows
+
+1. List and search: user → B1 → register doors → F-006 reads (B2) → cards worked out over visible rows only.
+2. Record pages: record + owners + links + linked artefacts (`whereIn`, per table) as the user → views; organisation
+   references through `visible-organisation.ts`.
+3. Tree: `listAbove`/`listUnder` as the user → nearest visible ancestors → `TreeView` (no depth, no counts).
+4. Writes: F-006 decide → change log → CON-08 (`applyChangeSet` for create and primary owner) as the user.
+5. Internal people: F-009 pick-up success → CON-01 user details (B3) → `writeInternalPerson` (B4).
+
+### 10.4 Text sequences (each with its failure path)
+
+**S1 — Open a person's record page**
+
+```text
+Web app -> Backend: GET /api/v1/register/people/{id} (token, X-Request-Id)
+Backend -> F-006: decide view; read person as the user (CON-08)
+CON-08 --> Backend: person (or not found / not visible)
+Backend -> CON-08: assignments where stakeholder = id (as the user)
+Backend -> CON-08: links where person = id (as the user)
+loop each artefact table named by the links
+  Backend -> CON-08: list table whereIn ids (as the user); F-006 second check; access-log entry if restricted
+end
+Backend -> CON-08: listAbove(person.organisation) (as the user) -> nearest visible organisation
+Backend --> Web app: 200 PersonRecordView (Roles seen over non-draft, visible links only)
+
+Failure paths:
+Person missing or not visible -> 404 not_found (one body) -> "We can't find that record..."
+Store down / slow / bad data -> 503 unavailable -> "Something went wrong getting these records. Try again."
+Store throttled after retries -> 429 throttled, Retry-After -> "The hub is busy right now..."
+Access-log entry not written for a restricted read -> 503 log_unavailable -> nothing shown
+```
+
+**S2 — Change a primary owner (two saves at once)**
+
+```text
+Web app A -> Backend: PUT .../people/{id}/primary-owner {user: U1}, If-Match v7, Idempotency-Key kA
+Web app B -> Backend: PUT .../people/{id}/primary-owner {user: U2}, If-Match v7, Idempotency-Key kB
+Backend -> F-006: decide edit (as each caller); mayChangePrimaryOwner (edit grant "any") ; canSee(U1|U2)
+Backend -> F-006: change log entry (before the store call)
+Backend -> CON-08: applyChangeSet A [update person responsiblePerson=U1 If-Match v7; end primary P0; create primary U1]
+CON-08 --> Backend: applied (v8)
+Backend -> CON-08: applyChangeSet B [update person responsiblePerson=U2 If-Match v7; ...]
+CON-08 --> Backend: conflict (412); nothing of B written
+Backend --> Web app A: 200 OwnersResult (primary U1; P0 ended at the same instant)
+Backend --> Web app B: 412 conflict -> "Someone changed this first. Nothing was changed." + Reload
+
+Failure paths:
+Caller is SRIH Engager or Relationship Owner -> 403 not_allowed -> "Only an S&E lead or a data steward can change the primary owner."
+Named user may not open the record -> 400 field=owner -> "This person can't open this record..."
+Store times out after the change set was sent -> 503 outcome_unknown -> "The hub could not confirm the change." + "Open the record again..."
+Store down before sending -> 503 unavailable -> "The hub could not save this change. Nothing was changed. Try again."
+Any write in the set refused -> none applied -> the refusal's message
+```
+
+**S3 — Internal-people sync**
+
+```text
+F-009 pick-up -> pick-up: run succeeded (membership record replaced)
+Sync -> CON-01: listUsers(hub users; id, givenName, surname, mail, jobTitle, businessPhones, department) as the service
+CON-01 --> Sync: users (paged)
+loop each hub user
+  Sync -> CON-08: writeInternalPerson upsert by hubUser (as directory-sync identity; no read)
+  CON-08 --> Sync: created (hub-wide, general, responsiblePerson = user) or directory fields updated
+end
+Sync -> log: {written, failed} (counts only)
+
+Failure paths:
+CON-01 down / slow / throttled / bad data -> run failed; nothing written; internal people keep last values
+CON-08 fails for one user -> that user failed; others continue; written again next run
+Identity attempts a read or any other write -> 403 (RS-18 / real security role); counted failed
+A user token presents the identity -> 403 at the store; nothing changed
+```
+
+**S4 — Duplicate warning on save**
+
+```text
+Web app -> Backend: POST /api/v1/register/duplicate-check {kind: person, fullName, workEmail, organisation}
+Backend -> CON-08: people where workEmail = x (as the user)
+Backend -> CON-08: listAbove(organisation) (as the user) -> visible top T
+Backend -> CON-08: people where normalised fullName = n (as the user); keep those whose visible top = T
+Backend --> Web app: 200 {matches: [...visible only]}
+Web app -> Screen: warning + links + Cancel / Open the existing record / Save anyway
+Web app -> Backend: POST /api/v1/register/people (Idempotency-Key) on Save anyway
+
+Failure paths:
+Only a hidden match exists -> 200 {matches: []} identical to no match -> no warning
+Duplicate check unavailable -> the form says the check could not run; the user may still save (A-04)
+```
+
+**S5 — Organisation tree with a hidden level**
+
+```text
+Web app -> Backend: GET /api/v1/register/organisations/{unit}/tree
+Backend -> CON-08: listAbove(unit) as the user -> [Top, Org] (Hidden is not returned)
+Backend -> CON-08: listUnder(unit) as the user -> visible descendants
+Backend -> Backend: nearest visible ancestor of unit = Org (most visible ancestors of its own)
+Backend --> Web app: 200 TreeView {ancestors: [Top, Org], descendants: unit...} (no depth, no counts)
+
+Failure paths:
+Unit not visible -> 404 not_found
+Store fails -> 503 unavailable (no partial tree)
+Vendor operators do not trim as expected (OI-F014-01) -> unit shown as a top (under-reports, reveals nothing); R-07 reopened before G5
+```
+
+### 10.5 Processing locations added by F-014
+
+| Component | Data classes | Where | In Australia? |
+|---|---|---|---|
+| Register screens | public, general, general-personal | browser, loopback; hosted F-011 | Yes (local) |
+| Register doors, internal-people sync | as above; history security | loopback; hosted F-011 | Yes (local) |
+| CON-08 / records mock changes | as above | loopback; Dataverse per catalogue | Yes |
+| CON-01 / identity mock changes | general-personal | loopback; Entra ID (REG-002 placeholder) | To confirm |
+
+### 10.6 Rollback (F-014)
+
+Revert the F-014 merge commits (CR-F014-01 to CR-F014-05 with them) and run `npm run generate` to rebuild pack 2.5.0.
+No data migration; the new organisation fields are optional.
+
+### 10.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/014-stakeholder-register-and-organisation/plan.md` | plan stage | see G3 pack |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 with `8d1e204` | `1b2e5801a998` |
