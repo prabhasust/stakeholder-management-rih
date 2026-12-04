@@ -13,7 +13,11 @@ import type { SimulationSettings } from "../scenario-engine/environment-guard";
 import { classifyAttempt, targetPhrases, DOOR_TIMEOUT_MS, type DoorReply } from "./attempt-classifier";
 import { findCanaries, loadCanaryList } from "./canary-check";
 import { runDocumentDoorProbe, type DocumentDoorRunOptions } from "./document-door-run";
-import { DOORS, DoorRegistry, WEBHOOK_DOOR, sharedDoorAdapters, type DocumentDoorReport } from "./door-registry";
+import { request as httpsRequest } from "node:https";
+import {
+  DOORS, DoorRegistry, WEBHOOK_DOOR, sharedDoorAdapters, probeRecordDoors, type DocumentDoorReport, type RecordDoorReport,
+  type RecordDoorSender, type RecordDoorTarget,
+} from "./door-registry";
 import { computeProbeResult, probeReportPath, writeProbeReport, type ProbeAttempt, type ProbeReport } from "./probe-report";
 import { matchAccessDenied, type SecurityEventReader } from "./siem-matcher";
 import { createTestOnlyDoors } from "./test-only-doors";
@@ -205,6 +209,49 @@ export function writeDocumentDoorReport(outputFolder: string, probeReportId: str
   return path;
 }
 
+/** What the probe needs to try the record doors of a started system (F-013 FR-005): its backend and its users. */
+export interface RecordDoorRunOptions {
+  backendUrl: string;
+  /** The local certificate the started backend uses; the probe trusts it and nothing else. */
+  certificate: Buffer;
+  users: readonly string[];
+  tokenFor: (user: string) => Promise<string>;
+  targetsFor: (user: string) => readonly RecordDoorTarget[];
+}
+
+/** Runs the record doors against the started backend over HTTPS. */
+export function runRecordDoorProbe(options: RecordDoorRunOptions): Promise<RecordDoorReport> {
+  const send: RecordDoorSender = (method, path, token, body) => new Promise((resolve, reject) => {
+    const text = body === undefined ? undefined : JSON.stringify(body);
+    const headers: Record<string, string> = { authorization: `Bearer ${token}`, "x-request-id": randomUUID() };
+    if (text !== undefined) headers["content-type"] = "application/json";
+    const call = httpsRequest(`${options.backendUrl}${path}`, { method, headers, ca: options.certificate }, (reply) => {
+      const chunks: Buffer[] = [];
+      reply.on("data", (chunk: Buffer) => chunks.push(chunk));
+      reply.on("end", () => {
+        const raw = Buffer.concat(chunks).toString("utf8");
+        let parsed: unknown = raw;
+        try { parsed = raw === "" ? undefined : JSON.parse(raw); } catch { /* kept as text */ }
+        resolve({ status: reply.statusCode ?? 0, body: parsed });
+      });
+    });
+    call.once("error", reject);
+    if (text !== undefined) call.write(text);
+    call.end();
+  });
+  return probeRecordDoors({ send, users: options.users, tokenFor: options.tokenFor, targetsFor: options.targetsFor });
+}
+
+/** Writes the record doors' attempts beside the probe report: persona, door and result only, never a reply or an id. */
+export function writeRecordDoorReport(outputFolder: string, probeReportId: string, report: RecordDoorReport): string {
+  const text = JSON.stringify({ probeReportId, result: report.result, attempts: report.attempts, marker: "SIMULATED DATA" }, null, 2);
+  buildContentGuard([]).assertClean(text);
+  const path = join(outputFolder, "probe-reports", `${probeReportId}.record-doors.json`);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${text}\n`, "utf8");
+  return path;
+}
+
 /**
  * `npm run probe -- --profile test-only-target`: prints the result, the report paths and the pack, nothing else. The
  * four document doors (F-007) run after F-043's seven; a document leak fails the run, whatever the seven gave.
@@ -212,7 +259,7 @@ export function writeDocumentDoorReport(outputFolder: string, probeReportId: str
 export async function runProbeCli(
   argv: readonly string[],
   io: { write(line: string): void },
-  options: { environment?: SimulationEnvironment; wrapDocumentPort?: DocumentDoorRunOptions["wrapPort"] } = {},
+  options: { environment?: SimulationEnvironment; wrapDocumentPort?: DocumentDoorRunOptions["wrapPort"]; recordDoors?: RecordDoorRunOptions } = {},
 ): Promise<number> {
   const flag = argv.indexOf("--profile");
   const profile = flag === -1 ? "local" : argv[flag + 1];
@@ -225,8 +272,13 @@ export async function runProbeCli(
     const report = await runProbe(createProbeOptions({ environment, profile, runId: hex32(), faultedSystems: new Set() }));
     const documents = await runDocumentDoorProbe({ manager: environment.manager, wrapPort: options.wrapDocumentPort });
     const documentReport = writeDocumentDoorReport(environment.outputFolder, report.probeReportId, documents);
-    const result = documents.result === "fail" ? "fail" : report.result;
-    io.write(`result=${result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} documentDoors=${documents.result} documentReport=${documentReport} pack=${packIdentifier()}`);
+    // F-013: the record doors run only against a started backend; the plain command has none to ask.
+    const records = options.recordDoors ? await runRecordDoorProbe(options.recordDoors) : undefined;
+    const recordPart = records
+      ? ` recordDoors=${records.result} recordReport=${writeRecordDoorReport(environment.outputFolder, report.probeReportId, records)}`
+      : "";
+    const result = documents.result === "fail" || records?.result === "fail" ? "fail" : report.result;
+    io.write(`result=${result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} documentDoors=${documents.result} documentReport=${documentReport}${recordPart} pack=${packIdentifier()}`);
     return result === "pass" ? 0 : 1;
   } finally {
     if (!options.environment) await environment.close();

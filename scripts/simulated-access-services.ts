@@ -7,7 +7,7 @@
 import { randomUUID } from "node:crypto";
 import { createServiceCallContext } from "../connectors/record-store/port";
 import { RecordStoreConnector } from "../connectors/record-store/record-store-connector";
-import { DEFAULT_CONNECTOR_SETTINGS } from "../connectors/record-store/settings";
+import { DEFAULT_CONNECTOR_SETTINGS, type RecordStoreConnectorSettings } from "../connectors/record-store/settings";
 import { seededUsers } from "../data/synthetic/seeded-users";
 import type { RecordStoreRun } from "../mocks/record-store/server";
 import { createAccessLog } from "../services/bff/src/access/access-log";
@@ -37,9 +37,13 @@ export interface StartedRecordsMock {
 export function createSimulatedAccessServices(
   mode: EnvironmentProfile["mode"],
   records: StartedRecordsMock,
+  /** F-013 (FR-033): where CON-08's one payload-free diagnostic per call goes; nothing is written when absent. */
+  onDiagnostic?: RecordStoreConnectorSettings["onDiagnostic"],
 ): BackendAccessServices | undefined {
   if (mode !== "simulated") return undefined;
-  const connector = new RecordStoreConnector({ ...DEFAULT_CONNECTOR_SETTINGS, baseUrl: records.baseUrl, caCertificatePem: records.certificatePem });
+  const connector = new RecordStoreConnector({
+    ...DEFAULT_CONNECTOR_SETTINGS, baseUrl: records.baseUrl, caCertificatePem: records.certificatePem, onDiagnostic,
+  });
   // A log append carries its entry's request id (T102); a count gets a new one.
   const serviceContext = (requestId: string = randomUUID()) =>
     createServiceCallContext(SERVICE_IDENTITY_REFERENCE, records.run.serviceToken, { requestIdentifier: requestId });

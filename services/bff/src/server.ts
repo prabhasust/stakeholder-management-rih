@@ -25,6 +25,11 @@ import {
 import { createIdempotentReplies } from "./api/idempotent-replies";
 import { decideMyAccess, sendMyAccess, type BackendAccessServices } from "./api/me-access-route";
 import { createElevationRoutes, type ElevationRouteDependencies } from "./api/elevation-routes";
+import { createCursorKey, type CursorKey } from "./api/record-cursor";
+import {
+  getRecordDoor, listRecordsDoor, searchRecordsDoor, type RecordDoorCall, type RecordDoorOutcome, type RecordDoorServices,
+} from "./api/record-doors";
+import { createAccessDiagnostics } from "./logging/access-diagnostics";
 import { decideAuthOutcomeWithCaller } from "./auth/auth-decision";
 import { JoseTokenVerifier } from "./auth/jose-token-verifier";
 import type { TokenVerifier, VerifiedClaims } from "./auth/token-verifier";
@@ -61,6 +66,11 @@ export interface BackendOptions {
    * unless the mode is `simulated` and the test harness variable is set, so no other build can carry them (T-08).
    */
   testRoutes?: TestRoutes;
+  /**
+   * The read doors' cursor key (F-013 R-09, OI-F013-04). Simulated mode makes one at each start when none is given; a
+   * hosted backend must be given the key every instance shares, or every read door answers 503.
+   */
+  cursorKey?: CursorKey;
 }
 
 /** What a test route is given after the request steps passed: the caller, the request id and the parsed URL. */
@@ -96,10 +106,18 @@ const IMPACT_PATH = `${SETTINGS_PATH}/impact`;
 const SCOPE_CHANGE_PATH = /^\/api\/v1\/records\/([a-z][a-z-]{0,39})\/([^/]+)\/scope-change$/;
 const LOG_ENTRIES_PATH = "/api/v1/access-log/entries";
 const LOG_EXPORTS_PATH = "/api/v1/access-log/exports";
+// F-013's read doors. The table and the id are checked by the door itself against the contract's limits.
+const RECORD_LIST_PATH = /^\/api\/v1\/records\/([^/]+)$/;
+const RECORD_ONE_PATH = /^\/api\/v1\/records\/([^/]+)\/([^/]+)$/;
+const RECORD_SEARCH_PATH = /^\/api\/v1\/records\/([^/]+)\/search$/;
 
-type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export";
+type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
+  | "record-list" | "record-one" | "record-search";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
+  if (method === "POST" && RECORD_SEARCH_PATH.test(path)) return "record-search";
+  if (method === "GET" && RECORD_LIST_PATH.test(path)) return "record-list";
+  if (method === "GET" && RECORD_ONE_PATH.test(path)) return "record-one";
   if (method === "GET" && path === LOG_ENTRIES_PATH) return "log-entries";
   if (method === "POST" && path === LOG_EXPORTS_PATH) return "log-export";
   if (method === "POST" && SCOPE_CHANGE_PATH.test(path)) return "scope-change";
@@ -112,7 +130,9 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 }
 
 /** The routes that take a JSON body; every other route refuses one. */
-const BODY_ROUTES: readonly ApiRoute[] = ["setting-change", "impact", "scope-change", "log-export"];
+const BODY_ROUTES: readonly ApiRoute[] = ["setting-change", "impact", "scope-change", "log-export", "record-search"];
+/** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
+const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one"];
 
 /** The first value of a request header, or undefined when it was not sent. */
 /**
@@ -158,11 +178,15 @@ export function createBackendServer(options: BackendOptions): Server {
     },
   };
   const elevationRoutes = options.elevation ? createElevationRoutes({ ...options.elevation, authenticator: elevationAuthenticator }) : undefined;
+  // F-013's read doors: the cursor key is made here in simulated mode, so a restart makes old cursors invalid (R-09).
+  // A hosted backend is given its shared key (OI-F013-04, F-011); without one every read door answers 503.
+  const cursorKey = options.cursorKey ?? (profile.mode === "simulated" ? createCursorKey() : undefined);
+  const accessDiagnostics = createAccessDiagnostics();
 
   /** Ends the request with a problem reply and writes the one log line for it. */
-  function refuse(response: ServerResponse, kind: ProblemKind, reason: LogReason, requestId: string, retryAfterSeconds?: number): void {
+  function refuse(response: ServerResponse, kind: ProblemKind, reason: LogReason, requestId: string, retryAfterSeconds?: number, field?: string): void {
     authLog.write({ eventType: "request.refused", outcome: "refused", reason, requestId, mode: profile.mode });
-    sendProblem(response, kind, requestId, retryAfterSeconds);
+    sendProblem(response, kind, requestId, retryAfterSeconds, field);
   }
 
   async function handleApi(request: IncomingMessage, response: ServerResponse, url: URL): Promise<void> {
@@ -175,8 +199,9 @@ export function createBackendServer(options: BackendOptions): Server {
 
     const authorization = request.headers.authorization;
     const apiRoute = apiRouteOf(request.method, url.pathname);
-    // Only the log entries route takes a query string (its own input limits); on any other path one is refused.
-    const isQueryAllowed = apiRoute === "log-entries";
+    // Only the log entries route and the list and record doors take a query string (their own input limits); on any
+    // other path one is refused. Search keeps its keyword out of the address, so it takes none (FE-17, BE-20).
+    const isQueryAllowed = apiRoute !== undefined && QUERY_ROUTES.includes(apiRoute);
     if ((url.search !== "" && !isQueryAllowed) || (authorization !== undefined && authorization.length > MAX_AUTHORIZATION_CHARACTERS)) {
       return refuse(response, "bad_request", "bad_request", requestId);
     }
@@ -204,7 +229,8 @@ export function createBackendServer(options: BackendOptions): Server {
     let body: unknown;
     if (BODY_ROUTES.includes(apiRoute)) {
       const read = await readJsonBody(request, MAX_SETTINGS_BODY_CHARACTERS);
-      if (!read.ok) return refuse(response, "bad_request", "bad_request", requestId);
+      // The search door names its body when it is over the limit or not JSON (contract BadRequest, threat T-16).
+      if (!read.ok) return refuse(response, "bad_request", "bad_request", requestId, undefined, apiRoute === "record-search" ? "body" : undefined);
       body = read.value;
     } else if (apiRoute !== "me" && hasBody(request)) {
       return refuse(response, "bad_request", "bad_request", requestId);
@@ -214,6 +240,20 @@ export function createBackendServer(options: BackendOptions): Server {
     if (apiRoute === "me") return sendSignedInUser(response, buildSignedInUser(outcome.claims, outcome.roles, profile), requestId);
     if (!access) return sendProblem(response, "unavailable", requestId);
 
+    if (apiRoute === "record-list" || apiRoute === "record-one" || apiRoute === "record-search") {
+      const call: RecordDoorCall = { claims: outcome.claims, requestId, table: "", query: url.searchParams, body };
+      const services: RecordDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };
+      let served: RecordDoorOutcome;
+      if (apiRoute === "record-search") served = await searchRecordsDoor(services, { ...call, table: RECORD_SEARCH_PATH.exec(url.pathname)?.[1] ?? "" });
+      else if (apiRoute === "record-list") served = await listRecordsDoor(services, { ...call, table: RECORD_LIST_PATH.exec(url.pathname)?.[1] ?? "" });
+      else {
+        const [, table = "", id = ""] = RECORD_ONE_PATH.exec(url.pathname) ?? [];
+        served = await getRecordDoor(services, { ...call, table, id });
+      }
+      if (served.kind === "ok") return sendJson(response, served.body, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field);
+    }
     if (apiRoute === "my-access") {
       const decided = await decideMyAccess(access, settingsReader, outcome.claims, requestId);
       if (decided.kind === "allowed") return sendMyAccess(response, decided.body, requestId);

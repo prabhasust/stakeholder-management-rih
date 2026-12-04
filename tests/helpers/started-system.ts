@@ -9,7 +9,7 @@ import { startLocalSystem, type StartOptions } from "../../scripts/local-system/
 import type { PortPlan } from "../../scripts/local-system/system-definition";
 import type { StartedRecordsMock } from "../../scripts/simulated-access-services";
 import type { SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
-import type { RecordStoreMock } from "../../mocks/record-store/server";
+import type { RecordStoreMock, UserAccessChanges } from "../../mocks/record-store/server";
 import { ACCESS_LOG_ENTITY_SET, type ColumnValues } from "../../mocks/record-store/store";
 import type { FaultMode } from "../../mocks/shared/fault-modes";
 import type { MockRequestLogEntry } from "../../mocks/shared/request-log";
@@ -50,6 +50,8 @@ export interface StartedSystem {
   tokenFor(seededUserIdOrAlias: string): Promise<string>;
   /** Returns every mock run to its seed through mock control, with no restart (FR-007, LS-07). */
   resetMocks(): Promise<void>;
+  /** Sets an F-002 fault mode on any run of the one manager (`default` is the identity mock's run). */
+  setMockFault(runId: string, mode: FaultMode): void;
   readySeconds: number;
   stop(): Promise<void>;
 }
@@ -67,6 +69,13 @@ export interface RecordsMockControls {
   requestLog(): MockRequestLogEntry[];
   /** One row as stored, bypassing access rules. */
   readRow(entitySet: string, id: string): ColumnValues | undefined;
+  /** Changes a seeded user's access in the records mock for the rest of the run; `reset()` undoes it. */
+  changeUserAccess(hubUserId: string, changes: UserAccessChanges): void;
+  /**
+   * Returns the records run alone to its seed. Unlike `resetMocks()`, it leaves the identity mock's signing keys as
+   * they are, so tokens made before it still work.
+   */
+  reset(): void;
 }
 
 /** The thrown error of a start that did not succeed: the reason, and the part when one failed. */
@@ -95,6 +104,10 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
     accessLogRows: () => mock.readRows(runId, ACCESS_LOG_ENTITY_SET),
     requestLog: () => manager.status(runId)?.requestLog ?? [],
     readRow: (entitySet, id) => mock.readRow(runId, entitySet, id),
+    changeUserAccess: (hubUserId, changes) => { mock.changeUserAccess(runId, hubUserId, changes); },
+    reset: () => {
+      if (!mock.resetRun(runId)) throw new Error(`The records run ${runId} could not be reset.`);
+    },
   };
 }
 
@@ -130,6 +143,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     certificate: context.tls.cert,
     readySeconds: result.system.readySeconds,
     stop: result.system.stop,
+    setMockFault: (runId, mode) => { manager.setFault(runId, mode); },
 
     async tokenFor(seededUserIdOrAlias) {
       const hubUserId = resolveSeededUserId(seededUserIdOrAlias) ?? seededUserIdOrAlias;

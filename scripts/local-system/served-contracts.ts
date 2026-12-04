@@ -27,6 +27,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/008-audit-labels-security-monitoring/contracts/elevation-api.openapi.yaml", servedBy: "backend", feature: "F-008" },
   { path: "specs/010-web-app-shell/contracts/bff-me.openapi.yaml", servedBy: "backend", feature: "F-010" },
   { path: "specs/012-background-service-and-scheduled/contracts/job-control.openapi.yaml", servedBy: "background-service", feature: "F-012" },
+  // F-013 T019: the three read doors.
+  { path: "specs/013-record-screens-framework/contracts/records-bff.openapi.yaml", servedBy: "backend", feature: "F-013" },
 ];
 
 // Mock contracts describe a stand-in that the start runs, not a door of the hub; vendor contracts describe the other
@@ -42,8 +44,6 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   { path: "specs/008-audit-labels-security-monitoring/contracts/security-monitoring-mock.openapi.yaml", reason: "Mock contract: stands in for the security monitoring service." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/seedless-mock-runs.openapi.yaml", reason: "Mock contract: the run control of the seedless mocks." },
   { path: "specs/012-background-service-and-scheduled/contracts/power-automate-flows.openapi.yaml", reason: "Vendor interface: the Power Automate flows that the CON-09 connector calls." },
-  // F-013 task T019 wires the three read doors and moves this contract to the served list.
-  { path: "specs/013-record-screens-framework/contracts/records-bff.openapi.yaml", reason: "Routes not wired yet; F-013 task T019 wires them and lists it as served." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/direct-call-proxy.openapi.yaml", reason: "Simulation part: the direct-call proxy used in simulated mode only, not a hub door." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/mock-control-extensions.openapi.yaml", reason: "Mock contract: F-043's extensions to the mock control interface." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/scenario-engine.openapi.yaml", reason: "Simulation part: the scenario engine that plays test scenarios, not a hub door." },

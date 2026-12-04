@@ -289,7 +289,11 @@ const backend: SystemPart = {
   async start(context) {
     const server: SecureServer = await startBackend({
       profilePath: context.profilePath, port: context.ports.backend, certificatePath: context.tls.certificatePath, keyPath: context.tls.keyPath,
-      access: createSimulatedAccessServices(context.profile.mode, needed(context.recordsMock, "The records mock")),
+      // CON-08's diagnostics go to standard output beside the backend's own log lines, so one request id can be
+      // followed from the request to the store (F-013 FR-033). Names and numbers only, never a value.
+      access: createSimulatedAccessServices(context.profile.mode, needed(context.recordsMock, "The records mock"), (diagnostic) => {
+        process.stdout.write(`${JSON.stringify({ source: "record-store-connector", ...diagnostic })}\n`);
+      }),
       elevation: createSimulatedElevationServices(context.profile.mode),
       ...context.backendExtras,
     });
