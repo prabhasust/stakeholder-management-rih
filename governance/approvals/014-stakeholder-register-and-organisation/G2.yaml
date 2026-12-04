@@ -8,5 +8,5 @@ date: "2026-12-05"
 conditions: []
 artifacts:
   - path: specs/014-stakeholder-register-and-organisation/spec.md
-    sha256: "b6229c14b70336e6613cffdf2df66f26633b0746bb7ace3c05e5b818ee1b0a19"
-notes: "Spec refined by the checklist step; re-approved at the plan gate."
+    sha256: "80f19385b670b946278b1a4bb398ec4af5b5c3cb2102940bd201db5ca1ac9878"
+notes: "Changed while the task list was revised; re-approved at the tasks gate."

@@ -1,0 +1,12 @@
+gate: G4
+feature: 014-stakeholder-register-and-organisation
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-05"
+conditions: []
+artifacts:
+  - path: specs/014-stakeholder-register-and-organisation/tasks.md
+    sha256: "81d481d3db1f9cb7238f0bb7726d5b99e8344826ec92c64842772308df9f8db3"
+notes: "Approved with conditions. Tasks review pass 2: 1 blocking finding (internal people counted per identity-seed account instead of per hub user account), closed by the coordinator's wording fix in commit f37b115: T013, T030, TS-31, TS-37, data-model \u00a72, DEC-F014-15 now say \"hub user account in the identity seed (F-009's membership record)\", and T013 and T030 assert that government simulated mailboxes and accounts in no hub group get no internal person, and the leaver follows the answer key. This is a correction back to FR-023 and SC-007, not a new decision. tasks.md and traceability.md are committed, so the approved hash is in history. DEC-F014-15 (government cast only, 40) is confirmed. 40 tasks. Carried: Sources line for tasks-feedback-1.md gets its hash at implement; the coordinator runs a mid-build review at about half the tasks; RC-F014-RL (Year 8 reading level) is a person's check at G5."
