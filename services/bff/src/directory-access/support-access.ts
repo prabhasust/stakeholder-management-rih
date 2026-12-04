@@ -56,5 +56,9 @@ export async function applySupportAccess(
   if (support.kind === "refused") return { ...user, roles: [], scopes: [], clearance: {}, hubWideClearance: "general" };
   const highest = [...LEVEL_ORDER].reverse().find((level) => support.clearance.includes(level)) ?? "general";
   const scopes = support.scopes as TeamScope[];
-  return { ...user, scopes, clearance: Object.fromEntries(scopes.map((scope) => [scope, highest])), hubWideClearance: highest };
+  // The mark switches on F-006's view-only grant for this request (CR-F009-04); export, change and delete stay refused.
+  return {
+    ...user, scopes, clearance: Object.fromEntries(scopes.map((scope) => [scope, highest])), hubWideClearance: highest,
+    elevatedForSupport: true,
+  };
 }

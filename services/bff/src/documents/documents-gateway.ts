@@ -182,6 +182,12 @@ export function createDocumentsGateway(parts: DocumentsGatewayParts): DocumentsG
       const ifMayOpen = async <T>(operation: string, folder: { scope: string; sensitivity: SensitivityLevel }, send: () => Promise<ConnectorResult<T>>) =>
         (mayOpen(await confirmedAccess(), folder) ? send() : failure(operation, "not_found"));
 
+      /**
+       * CR-F009-04: an elevation opens documents to view only. A support administrator working under one never stores
+       * or moves a document; refused "not allowed" before the parent is read or CON-05 is called.
+       */
+      const viewOnly = async (): Promise<boolean> => (await confirmedAccess()).elevatedForSupport === true;
+
       /** Reads the parent's scope and sensitivity through CON-08 as the user (G2 note 3). */
       const readParent = async (parent: ParentReference): Promise<ConnectorResult<{ scope: string; sensitivity: SensitivityLevel }>> => {
         const read = await records.readRecord(parent.table as TableName, parent.recordId, ["scope", "sensitivity"]);
@@ -258,6 +264,7 @@ export function createDocumentsGateway(parts: DocumentsGatewayParts): DocumentsG
         storeDocument: (input) => noted("storeDocument", async () => {
           const problem = parentFieldProblem(input.parent);
           if (problem) return failure("storeDocument", "bad_data", problem);
+          if (await viewOnly()) return failure("storeDocument", "not_allowed");
           const parent = await readParent(input.parent);
           // A CON-08 failure sends nothing to SharePoint and is returned with CON-08's category.
           if (parent.status !== "success") return failure("storeDocument", parent.error.category, parent.error.fieldName);
@@ -277,6 +284,7 @@ export function createDocumentsGateway(parts: DocumentsGatewayParts): DocumentsG
         moveDocument: (input) => noted("moveDocument", async () => {
           const problem = parentFieldProblem(input.parent);
           if (problem) return failure("moveDocument", "bad_data", problem);
+          if (await viewOnly()) return failure("moveDocument", "not_allowed");
           const parent = await readParent(input.parent);
           if (parent.status !== "success") return failure("moveDocument", parent.error.category, parent.error.fieldName);
           if (!mayOpen(await confirmedAccess(), parent.value)) return failure("moveDocument", "not_found");

@@ -2,7 +2,8 @@
 // contracts/identity-mock-directory-changes.openapi.yaml `x-engine-intake`). A scenario says "this user joins, moves or
 // leaves"; the intake plays only what the pack planned for that user (`sys-001-changes.json`):
 //   1. find the user by the address the engine sends;
-//   2. find exactly one planned record for that user whose engine action is the step's action (a mover's scope too);
+//   2. find exactly one planned record for that user whose engine action is the step's action (a mover's scope too),
+//      or, for the action `planned` (CR-F009-05), the one record the step names by its change id;
 //   3. apply the record's steps through the same `applyDirectoryChange` the control route uses.
 // Anything else is refused with a short reason the run report shows, and changes nothing, so a scenario can never
 // make up a directory change (threat T-17). The reply shape is F-043's, unchanged (ADR-005).
@@ -29,6 +30,11 @@ const refused = (reason: string): IntakeReply => ({ outcome: "refused", reason }
  * change is meant, so the intake never guesses.
  */
 export function plannedRecordFor(file: ChangeRecordsFile, userId: string, event: EngineEvent): ChangeRecord | undefined {
+  // CR-F009-05: `planned` names the record by its change id; it must still be this user's and played at run time.
+  if (event.action === "planned") {
+    const named = file.changes.find((record) => record.changeId === event.details?.change);
+    return named?.playedAtRunTime && named.directoryObjectId === userId ? named : undefined;
+  }
   const matches = file.changes.filter((record) =>
     record.playedAtRunTime
     && record.directoryObjectId === userId
@@ -52,6 +58,12 @@ export function registerIdentityIntake(registry: EngineIntakeRegistry, options: 
     const address = event.people.find((person) => person.role === "user")?.address;
     const user = address === undefined ? undefined : state.findUserByPrincipalName(address);
     const record = user === undefined ? undefined : plannedRecordFor(file, user.id, event);
+    // FR-019 item 1: the history is already in the identity seed, so it is never played again; the reason says so.
+    const named = event.action === "planned" ? file.changes.find((candidate) => candidate.changeId === event.details?.change) : undefined;
+    if (!record && named !== undefined && !named.playedAtRunTime && named.directoryObjectId === user?.id) {
+      state.record({ requestIdentifier: event.requestIdentifier, operationId: "identity.change", outcome: "history_not_replayed" });
+      return refused("history-not-replayed");
+    }
     if (!record) {
       state.record({ requestIdentifier: event.requestIdentifier, operationId: "identity.change", outcome: "no_planned_change" });
       return refused("no-planned-change");

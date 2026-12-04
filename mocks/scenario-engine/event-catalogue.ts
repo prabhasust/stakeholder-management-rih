@@ -91,8 +91,10 @@ export const EVENT_CATALOGUE: Record<EventType, EventDefinition> = {
       joiner: { required: ["user"], optional: [] },
       mover: { required: ["user", "scope"], optional: [] },
       leaver: { required: ["user"], optional: [] },
+      // F-009 CR-F009-05 (additive): play the one change record the pack planned, named by its change id.
+      planned: { required: ["user", "change"], optional: [] },
     },
-    asksOfTarget: "Apply the joiner, mover or leaver change to the user.",
+    asksOfTarget: "Apply the joiner, mover or leaver change to the user, or the planned change record the step names.",
   },
   "pam.request": {
     eventType: "pam.request",

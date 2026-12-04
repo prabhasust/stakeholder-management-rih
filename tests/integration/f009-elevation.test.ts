@@ -153,7 +153,55 @@ describe("TS-F009-ELV-02 approved: exactly the check's scopes and levels; overla
   });
 });
 
+describe("TS-F009-ELV-02 CR-F009-04 view only: an elevated support administrator never exports or changes", () => {
+  // F-006's reply rule (access-logging-steps.ts `categoryOf`, AM-04): a role with no right to an operation that reads
+  // records (export is one) gets the missing-record reply, so nothing shows the records exist. Refused, no rows.
+  it("export of business records is refused during the elevation (F-006's not_found reply), with no export logged", async () => {
+    const entry = answerKeyEntry("ELV-SIM-001");
+    minute = APPROVED_FROM + 20;
+    world.supportAccess = { check: windowCheck([windowOf(entry.expectedDuring!)]), clock };
+    const records = world.recordsFor({
+      objectId: entry.directoryObjectId, tokenGroups: SUPPORT_GROUPS, requestId: randomUUID(),
+      signedInUser: { reference: entry.directoryObjectId, token: `test-only-token-${entry.directoryObjectId}` },
+    });
+    const exported = await records.exportRows("interaction", {});
+    expect(exported.status === "failure" ? exported.error.category : "returned").toBe("not_found");
+    expect(world.events.filter((event) => event.actingUser === entry.directoryObjectId && event.action === "export" && event.outcome === "allowed")).toEqual([]);
+  });
+
+  it("storing or moving a document is refused not_allowed during the elevation, with 0 CON-05 calls", async () => {
+    const entry = answerKeyEntry("ELV-SIM-001");
+    minute = APPROVED_FROM + 20;
+    const check = windowCheck([windowOf(entry.expectedDuring!)]);
+    const parentId = idsWhere(entry.expectedDuring!.scopes, ["general"])[0];
+    const documents = createDocumentsGateway({
+      documents: documentStore.port(), records: createRecordsGateway(world.store.port()),
+      sendSecurityEvent: () => undefined, raiseAlert: () => undefined, supportAccess: { check, clock },
+    }).forUser({ reference: entry.directoryObjectId, token: `test-only-token-${entry.directoryObjectId}`, groups: SUPPORT_GROUPS, confirmedGroups: SUPPORT_GROUPS }, randomUUID());
+    const callsBefore = documentStore.calls.length;
+    const stored = await documents.storeDocument({
+      parent: { table: "interaction", recordId: parentId }, fileName: "note.txt", title: "Synthetic note",
+      documentType: "note", documentDate: "2026-12-04", content: Buffer.from("synthetic"),
+    });
+    const moved = await documents.moveDocument({
+      hubDocumentId: randomUUID(), from: documentStore.documents[0].ref, parent: { table: "interaction", recordId: parentId },
+    });
+    expect(stored.status === "failure" ? stored.error.category : "stored").toBe("not_allowed");
+    expect(moved.status === "failure" ? moved.error.category : "moved").toBe("not_allowed");
+    expect(documentStore.calls.length - callsBefore).toBe(0);
+  });
+});
+
 describe("TS-F009-ELV-03 refused at once at the approved end and at an early end (FR-028)", () => {
+  it("after the approved end every read is 403 not_allowed and no record.read is written", async () => {
+    const entry = answerKeyEntry("ELV-SIM-001");
+    minute = APPROVED_END;
+    const reach = await reachOf(entry.directoryObjectId, windowCheck([windowOf(entry.expectedDuring!)]));
+    expect(reach.listRefused).toBe("not_allowed");
+    expect(new Set(reach.refusedReads)).toEqual(new Set(["not_allowed"]));
+    expect(recordReads(entry.directoryObjectId)).toEqual([]);
+  });
+
   it("at minute 69 the record opens; at minute 70 (approved end) and after an early end it is refused", async () => {
     const entry = answerKeyEntry("ELV-SIM-001");
     const during = entry.expectedDuring!;

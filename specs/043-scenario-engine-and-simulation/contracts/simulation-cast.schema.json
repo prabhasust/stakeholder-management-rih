@@ -83,10 +83,11 @@
         "address": {
           "type": "string",
           "maxLength": 120,
-          "pattern": "^(sim\\.[a-z-]+[0-9]{2}@evo-sim\\.example|official\\.[0-9]{3}@gov-sim\\.example)$",
+          "pattern": "^(sim\\.[a-z-]+[0-9]{2}@evo-sim\\.example|official\\.[0-9]{3}@gov-sim\\.example|[a-z]+(\\.[a-z]+)+@evo-sim\\.example)$",
+          "description": "The third form is F-009 CR-F009-05 (additive): an identity-seed account's own address, for a person added from the directory (role directory-change-user or support-administrator).",
           "x-data-class": "general-personal"
         },
-        "role": { "type": "string", "enum": ["engager", "approver", "support-administrator", "pam-approver", "retail-probe-user", "official"] },
+        "role": { "type": "string", "enum": ["engager", "approver", "support-administrator", "pam-approver", "retail-probe-user", "official", "directory-change-user"], "description": "directory-change-user: F-009 CR-F009-05 (additive), a directory account whose planned change a scenario plays." },
         "scope": { "type": "string", "pattern": "^[a-z]+:[a-z-]+$", "maxLength": 64 },
         "sensitivity": { "type": "string", "enum": ["general", "sensitive", "restricted"] },
         "personaId": { "type": "string", "pattern": "^MOCK-[A-Z0-9-]+$", "maxLength": 64 },

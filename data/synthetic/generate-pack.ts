@@ -25,7 +25,9 @@ import {
   type AccountCounts, type SeededHubUserEntry,
 } from "./derive-seeded-hub-users";
 import { buildDirectory, recordGeneration, DirectoryStopped, type Directory, type DirectoryInputs, type DirectoryOptions, type GenerationLog, type IdentityAnswerKey } from "./directory/generate-directory";
-import { buildDirectoryChanges, DirectoryChangesStopped, writeDirectoryChangeFiles, type BuiltDirectoryChanges } from "./directory/generate-directory-changes";
+import {
+  buildDirectoryChanges, DirectoryChangesStopped, scenarioCastAccounts, writeDirectoryChangeFiles, type BuiltDirectoryChanges,
+} from "./directory/generate-directory-changes";
 import { createHubRecordItems } from "./hub-records";
 import { buildLocalCast } from "./local-cast";
 import { isRecordsItem, recordsConnectorTests, recordsFaultFixtureEntries, type RecordsKeyContext } from "./records-answer-key";
@@ -40,7 +42,7 @@ import { buildScreeningRecord, renderNameScreenReport } from "./screening-record
 import { placePlants } from "./test-plants";
 import type { PlantsFile, PlacedPlants } from "./test-plants";
 import type { AnswerKeyRecord, OrganisationReference, PackItem, SyntheticDataPack, WorldFact, WritingAuditRecord } from "./types";
-import { buildSimulationCast } from "./simulation-cast";
+import { buildSimulationCast, withDirectoryCastAdditions } from "./simulation-cast";
 import type { SimulationCastBuild } from "./simulation-cast";
 import { validatePackSafety } from "./validate-safety";
 
@@ -205,7 +207,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // The question set asks about the written items only; the flow runs are structured data (F-012).
   const questionSet = createQuestionSet(answerKey.filter((entry) => !entry.itemId.startsWith("FLOW-RUN-") && !entry.itemId.startsWith("FAULT-")));
   const additions = createPackAdditions(pack);
-  const simulation = buildSimulationCast({
+  const f043Simulation = buildSimulationCast({
     packId: config.packId,
     packVersion: config.packVersion,
     names: {
@@ -217,13 +219,6 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       listKind: options.suppliedList ? "supplied list" : "test list",
     },
   });
-  // F-006 (T034): one set of hub users. The simulation cast and the staff accounts name only users and scopes the
-  // identity seed holds; the build stops naming any stray one (FR-019).
-  const userSetProblems = [
-    ...simulationCastProblems(simulation.cast.people, access.seededHubUsers, access.identityAccounts),
-    ...staffAccountProblems(staffAccounts, access.seededHubUsers, access.identityAccounts),
-  ];
-  if (userSetProblems.length > 0) throw new PackCheckError(`user-set-reconcile ${userSetProblems.join("; ")}`);
   const canaryItemIds = new Set(placed.plants.canaries.map((canary) => canary.itemId));
   const documentsContext = {
     injectionTrapIds: new Map(placed.plants.injectionTraps.map((trap) => [trap.itemId, trap.trapId])),
@@ -266,6 +261,17 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     recordOwnerIds: new Set(recordsSeed.records.map((record) => String(record.responsiblePersonId))),
     log: generation.log,
   });
+
+  // F-009 CR-F009-05: the people a scenario plays a planned change or an elevation for join F-043's cast, after its
+  // nine, as the seed's own accounts (no new person).
+  const simulation = withDirectoryCastAdditions(f043Simulation, scenarioCastAccounts(directory.items, directoryChanges.changeRecords));
+  // F-006 (T034): one set of hub users. The simulation cast and the staff accounts name only users and scopes the
+  // identity seed holds; the build stops naming any stray one (FR-019).
+  const userSetProblems = [
+    ...simulationCastProblems(simulation.cast.people, access.seededHubUsers, access.identityAccounts),
+    ...staffAccountProblems(staffAccounts, access.seededHubUsers, access.identityAccounts),
+  ];
+  if (userSetProblems.length > 0) throw new PackCheckError(`user-set-reconcile ${userSetProblems.join("; ")}`);
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey)] });

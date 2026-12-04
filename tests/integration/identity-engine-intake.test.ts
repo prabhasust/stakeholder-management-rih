@@ -50,6 +50,13 @@ function testChangeRecords(): ChangeRecordsFile {
         ],
         before: state(true, [HUB_GROUP_ID]), after: state(false, []),
       },
+      {
+        // History: already in the seed, never played at run time (FR-019 item 1).
+        changeId: "CHG-SIM-904", directoryObjectId: NO_HUB_GROUP_USER, changeKind: "history_join", engineAction: "none", offsetDays: -30,
+        playedAtRunTime: false, simulated: true,
+        steps: [{ directoryObjectId: NO_HUB_GROUP_USER, change: "add_membership", groupId: HUB_GROUP_ID }],
+        before: state(true, [NON_HUB_GROUP_ID]), after: state(true, [NON_HUB_GROUP_ID, HUB_GROUP_ID]),
+      },
     ],
   };
 }
@@ -132,6 +139,48 @@ describe("TS-F009-MCK-04 a step with no planned change is refused and changes no
 
   it("TS-F009-MCK-04 FR-017 refuses a step whose user is not in the directory", async () => {
     const reply = await play({ ...identityChange("joiner", 2), people: [{ role: "user", personId: "P-9", address: "nobody@evo-sim.example" }] });
+    expect(reply.status).toBe(422);
+    expect(reply.body.reason).toBe("no-planned-change");
+  });
+});
+
+/** CR-F009-05: an `identity.change` step with action `planned` names the change record to play by its change id. */
+function plannedChange(changeId: string, userNumber: number): EngineEvent {
+  return { ...identityChange("joiner", userNumber), action: "planned", details: { change: changeId } };
+}
+
+describe("TS-F009-MCK-04 CR-F009-05 a planned step plays one change record by its change id (FR-017, FR-019)", () => {
+  it("TS-F009-MCK-04 FR-019 plays the named record for its user and logs its change id", async () => {
+    const reply = await play(plannedChange("CHG-SIM-902", 1));
+    expect(reply.status).toBe(202);
+    expect(groupsOf(HUB_USER)).toEqual([OTHER_HUB_GROUP_ID]);
+    const lines = identity.mock.stateFor("default").readRequestLog().filter((line) => line.operationId === "identity.change");
+    expect(lines.map((line) => line.outcome)).toEqual(["played:CHG-SIM-902"]);
+  });
+
+  it("TS-F009-MCK-04 T-17 refuses a change id planned for another user, and changes nothing", async () => {
+    const reply = await play(plannedChange("CHG-SIM-902", 2));
+    expect(reply.status).toBe(422);
+    expect(reply.body.reason).toBe("no-planned-change");
+    expect(groupsOf(HUB_USER)).toEqual([HUB_GROUP_ID]);
+    expect(groupsOf(NO_HUB_GROUP_USER)).toEqual([NON_HUB_GROUP_ID]);
+  });
+
+  it("TS-F009-MCK-04 T-17 refuses a change id the pack does not hold", async () => {
+    const reply = await play(plannedChange("CHG-SIM-999", 1));
+    expect(reply.status).toBe(422);
+    expect(reply.body.reason).toBe("no-planned-change");
+  });
+
+  it("TS-F009-MCK-04 FR-019 item 1 refuses to replay a history record: it is already in the seed", async () => {
+    const reply = await play(plannedChange("CHG-SIM-904", 2));
+    expect(reply.status).toBe(422);
+    expect(reply.body.reason).toBe("history-not-replayed");
+    expect(groupsOf(NO_HUB_GROUP_USER)).toEqual([NON_HUB_GROUP_ID]);
+  });
+
+  it("TS-F009-MCK-04 a planned step with no change id is refused", async () => {
+    const reply = await play({ ...identityChange("joiner", 2), action: "planned" });
     expect(reply.status).toBe(422);
     expect(reply.body.reason).toBe("no-planned-change");
   });

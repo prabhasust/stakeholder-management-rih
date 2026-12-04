@@ -309,6 +309,11 @@ x-engine-intake:
     `applyDirectoryChange` and replies 202 with `{changeId, applied: [DirectoryChangeResult]}`. None or more than
     one planned change, or a scope mismatch: 422 `urn:srih:mock:no_planned_change` (the engine reports the step as
     not matching its expected result).
+    Added by CR-F009-05 (convergence feedback 1): the action `planned` with `details.change` names one record by its
+    `changeId`; it is played only when it is the event person's and `playedAtRunTime` is true. A history record
+    (`playedAtRunTime: false`, FR-019 item 1) is already in the seed and is refused with reason
+    `history-not-replayed`; any other mismatch is refused `no-planned-change`. As built, the reply shape is F-043's
+    (implementation-notes, T014 assumption).
   pamBridge: |
     The privileged access mock (F-008) calls `applyDirectoryChange` in-process through its optional
     `onSupportGroupChange` hook on approval (`add_membership`, support group) and on finish (`remove_membership`),

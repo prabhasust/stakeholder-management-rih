@@ -1,0 +1,11 @@
+# convergence gate feedback #1
+
+Convergence feedback 1 (product owner, also the synthetic-data owner, the F-004, F-006 and F-043 owner, security lead and architect under WVR-001). This is the written G10 restart decision for the GEN-010, GEN-009-R1, G02 and G03 items in implementation-notes.md. Build the five open tasks (T035, T046, T048, T052, T055) now, in the foreground, never a background subagent; tick each as its tests pass.
+
+Decided:
+1. GEN-010 (identity seed, only generationId and packVersion changed) and GEN-009-R1 (the 14 change records) are reviewed: the coordinator commits governance/approvals/004-sign-in-with-entra/directory-review-GEN-010.yaml and governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R1.yaml on this branch. Run npm run generate once after they are present so the log records both hashes; do not regenerate again unless a task needs a pack change. Then T035's e2e part and the GEN-010-dependent tests run.
+2. G02 (FR-026 vs F-006 D5): option (a), view only. Raise CR-F009-04 (I accept it as the F-006 owner): packages/access-model gains a business-class view grant for support_admin that applies only while F-009's support step answers elevated for that request, within the elevation's scopes and sensitivity levels, never export, change or delete. Tests first: elevated -> the records and documents of the elevation's scopes return; not elevated, expired or never approved -> 403 not_allowed with no record.read; export by an elevated support administrator -> refused. F-006's access tests pass unchanged apart from the new cases.
+3. G03 (SC-009 engine run): option (a). Raise CR-F009-05 (I accept it as the F-043 owner, additive): the generator adds the pack's change users and the seeded UST support administrators to F-043's generated simulation cast, and F-043's identity.change gains a "planned" action that plays a planned change record by changeId through the identity mock. Then T048 writes every-change-kind.yaml and the elevation files, and T046 asserts 100% actual = expected in each run report. F-043's tests pass unchanged apart from the new cases.
+4. Anything else that blocks: apply the recommended or most restrictive option, record it as ASSUMPTION, keep going.
+
+No commits (the coordinator snapshots). Run build, test, lint and type-check before you finish.
