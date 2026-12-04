@@ -14,7 +14,7 @@ are there.
 | E4 Duplicate check (`register/duplicates.ts`) | B1, B2 |
 | E5 Owner change sets (`register/owners.ts`) | B2 |
 | E6 Internal-people sync (`directory-access/internal-people-sync.ts`) | backend ↔ CON-01 as the service (B3); backend ↔ CON-08 as the directory-sync identity (B4) |
-| E7 CON-08 and records mock changes (CR-F014-01), new persona | B2, B4 |
+| E7 CON-08 and records mock changes (CR-F014-01), new persona, audit call context and `records-audit` (contract tests only) | B2, B4 |
 | E8 Pack, seeds and register answer key | build time only |
 | E9 Shell routing (CR-F014-03) | browser |
 
@@ -33,7 +33,7 @@ are there.
 | T-09 | E6/E7 | **Elevation**: the directory-sync identity writes anything else, or a user borrows it | separate call context type; RS-18 in the mock; real security role (OI-F014-04); refused to user tokens | TS-32 |
 | T-10 | E6 | **Tampering**: bad directory data writes junk or overwrites a person | CON-01 contract validation (`bad_data` → run failed, nothing written); the upsert changes directory fields only; `personType`, scope, level and pair never change (RS-18) | TS-32, TS-33 |
 | T-11 | E6 | **Information disclosure**: the sync logs people's names or ids | counts-only log lines (F-009 P-01 rule) | TS-33 |
-| T-12 | E2 | **Repudiation**: a primary-owner change or confirmation without who and when | change history values (CR-F014-01 B); F-006 change log before the store call | TS-15, TS-28 |
+| T-12 | E2 | **Repudiation**: a primary-owner change or confirmation without who and when | change history values (CR-F014-01 B), proved by the CON-08 history-values contract test; F-006 change log before the store call | TS-15, TS-28 |
 | T-13 | E2 | **Denial of service**: an unbounded tree, people list, organisation roll-up or Roles seen read | paged doors (≤ 100); `whereIn` ≤ 100; `TreeView` ≤ 500 nodes in total (ancestors and descendants), filled breadth first, with `truncated: true` when visible descendants were left out (the screen then offers the people list and each child's own tree); organisation roll-up ≤ 3 pages of 100 people with `rollUpComplete: false` beyond; rate limit | TS-01, TS-22, TS-39 |
 | T-14 | E2 | **Tampering**: a replayed `Idempotency-Key` gets a kept reply after access changed | F-006 decide-before-replay (P7 kept-reply rule) | TS-13, F-006 suite |
 | T-15 | E1 | **Information disclosure**: keyword or filter in the address or browser storage | POST search; view state in memory (F-013) | TS-36, TS-43 |
@@ -42,8 +42,9 @@ are there.
 | T-18 | E7 | **Spoofing**: the new persona is accepted outside simulated mode | persona accepted in simulated mode only (as the existing service persona) | TS-32 |
 | T-19 | E3, E4, E2 | **Information disclosure (existence and placement oracle)**: an organisation id taken from a request (duplicate check, person create and update, organisation create and move, list filter) is used for a hierarchy query or matching although the user may not open it | `requestedOrganisation` reads every request id as the user first (one store call whatever the id); a hidden id becomes `unknown`, exactly as a missing one; no hierarchy query on `unknown` (data-model §4; ADR-F014-04) | TS-12, TS-24 |
 | T-20 | E2 | **Elevation**: a user who is not a hub administrator writes configuration through the reference-value doors (`addReferenceValue`, `changeReferenceValue`), adding, renaming or retiring a group, role or classification | F-006 `create` and `edit` on class `configuration`, held only by `hub_administrator`; decided before the store call; the mock's copy of the rule as early warning | TS-29 |
-| T-21 | E2 | **Information disclosure**: the raw change history (class `security`) shown to a business user | the history door needs F-006 `view` on class `report` (the `audit` kind, CR-F014-06 part B), held only by SRIH Compliance Reviewer; refused at the role step before any record is read; business views carry ended assignments and the stored earlier name only (DEC-F014-13) | TS-15, TS-25 |
+| T-21 | E2 | **Information disclosure**: the raw change history (class `security`) shown to a business user | no register door returns the raw history (the history door was removed from F-014, plan feedback 2 item 1; the door inventory lists no history route); business views carry ended assignments and the stored earlier name only (DEC-F014-13). **Enforced by design, not only by "no door calls it"** (plan feedback 3): CON-08 fills `changes` only for an `AuditCallContext` (private mark, never given to any user route, CR-F014-01 part B); with a user's context `readChangeHistory` returns action, user and time only, so F-006's `access-reads.readChangeHistory` cannot pass values on whatever door calls it later; the mock's copy, RS-19, returns `changes` only to `records-audit` and to no persona; the audited values are read only by the CON-08 history-values contract test, as the audit call context | TS-02, TS-15, TS-25, TS-44 |
 | T-22 | E2, E5 | **Elevation**: a user without the edit-by-scope right creates a stakeholder owned by someone else (and so cannot then edit it, or hands "own" rights to another) | naming anyone but oneself as primary owner at create needs the same `edit` grant with condition `any` as `changePrimaryOwner` (DEC-F014-12); otherwise `primary_owner_by_scope_only`, nothing created | TS-18 |
+| T-23 | E7 | **Elevation/Spoofing**: a user route, or a user token, obtains the audit call context or presents `records-audit` and so reads class `security` values | `AuditCallContext` has its own private mark, made only by `createAuditCallContext`, which no module under `services/bff/src` or `apps/web/src` imports; it offers the history read only; RS-19: `records-audit` refused on user routes and on every other operation, simulated only; outside simulated mode the connector answers `unavailable` (CR-F014-01 part B) | TS-44 |
 
 ## LINDDUN (new flows)
 
@@ -52,7 +53,7 @@ are there.
 | P-01 | Links → Roles seen | **Identifying/profiling**: a summary of a named person's roles | work roles only, from links the viewer may open; no score or rank; D12 decides whether this is profiling (REG-004) | TS-20; `privacy-assessment.md` |
 | P-02 | Save → duplicate check | **Linking**: matching people across organisations | match only on work email and name within a visible top organisation; nothing stored | TS-12 |
 | P-03 | Directory → internal people | **Data minimisation**: more than work details copied | only name, title, unit, work email, work phone (FR-023); no personal contact (DC-06) | TS-31 |
-| P-04 | Owner changes → history | **Detecting**: who owned whom over time, and who changed it | the raw history (who changed it, when, earlier and new values) is class `security` and readable by SRIH Compliance Reviewer only (DEC-F014-13; CR-F014-06 part B); business users who may open the stakeholder see only the assignments (who owned it, start and end, class general-personal) and an organisation's latest earlier name (class public) | TS-15, TS-25, TS-05 |
+| P-04 | Owner changes → history | **Detecting**: who owned whom over time, and who changed it | the raw history (who changed it, when, earlier and new values) is class `security` and is returned by no F-014 door (DEC-F014-13; plan feedback 2 item 1: the compliance reviewer's read is designed with F-006 under OI-F014-08), and the values are filled only for the audit call context, never on a user's call (plan feedback 3; T-21); business users who may open the stakeholder see only the assignments (who owned it, start and end, class general-personal) and an organisation's latest earlier name (class public) | TS-15, TS-25, TS-05, TS-44 |
 | P-05 | Internal people readable hub-wide | **Disclosure**: staff work details visible across scopes | G2 decision 1 (decided); `general` only; directory fields only | TS-31 |
 
 ## Residual risks for the security lead
@@ -61,5 +62,7 @@ are there.
   returning (DEC-F014-08). Not accepted by plan feedback 1: it is the security lead's call, open item OI-F014-09,
   due before G5.
 - R-T09: RS-18 in the mock is early warning; the real store's refusal is sandbox evidence (OI-F014-04).
-- R-T02: the hidden-level behaviour depends on vendor hierarchy-query trimming (OI-F014-01). Until it is confirmed the
-  tree and duplicate doors answer 503 outside simulated mode (CR-F014-01), so nothing is revealed or under-reported.
+- R-T02: the hidden-level behaviour depends on vendor hierarchy-query trimming (OI-F014-01). Until it is confirmed every
+  door that calls `listAbove` or `listUnder` (tree, duplicate check, organisation page roll-up, organisation people,
+  the list's organisation filter) answers 503 outside simulated mode (CR-F014-01; plan feedback 2 item 3), so
+  nothing is revealed or under-reported (TS-24 non-simulated check).

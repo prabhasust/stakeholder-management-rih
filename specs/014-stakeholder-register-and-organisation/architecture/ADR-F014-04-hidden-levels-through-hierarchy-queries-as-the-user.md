@@ -29,7 +29,9 @@ and missing. So a caller cannot use a hidden id they hold to learn that it exist
 ## Consequences
 **One fallback, the most restrictive (plan feedback 1 item 8):** until OI-F014-01 confirms that the vendor operators
 return visible ancestors above a hidden row, the connector refuses the hierarchy queries outside simulated mode, and
-the tree and duplicate doors answer 503 with the standard body; any other organisation reference the user may not
+every door that calls `listAbove` or `listUnder` answers 503 with the standard body: the tree and duplicate doors
+and (plan feedback 2 item 3) the organisation page roll-up (`getOrganisationRecord`), `listOrganisationPeople` and
+the `listStakeholders` `organisation` filter (TS-24 non-simulated check); any other organisation reference the user may not
 open is shown as `null`. If OI-F014-01 finds the operators do not trim this way, that stays so and R-07 is reopened
 before G5. The doors never under-report as if it were the truth, and never over-reveal (rows come only from the
 user's reads). The same fallback is in CR-F014-01, `ring-fencing-residency.md` point 5 and OI-F014-01. The mock

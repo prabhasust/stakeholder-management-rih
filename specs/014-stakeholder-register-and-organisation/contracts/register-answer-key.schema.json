@@ -57,11 +57,14 @@
           "properties": { "id": { "$ref": "#/$defs/id" }, "found": { "type": "boolean", "description": "false: 404 by direct link (not found or may not open)." },
             "lastContact": { "oneOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
             "commitments": { "$ref": "#/$defs/idList" }, "issues": { "$ref": "#/$defs/idList" }, "risks": { "$ref": "#/$defs/idList" }, "documents": { "$ref": "#/$defs/idList" },
-            "visibleOrganisation": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] } }
+            "visibleOrganisation": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+            "earlierName": { "type": ["string", "null"], "maxLength": 200, "description": "Organisations: the stored earlier name (FR-021; DEC-F014-13)." },
+            "nameChangedOffsetDays": { "type": ["integer", "null"], "description": "Organisations: the rename date as a day offset, as the pack's other dates." },
+            "rollUpComplete": { "type": "boolean", "description": "Organisations: true for every Local pack organisation (NFR-001 roll-up cap)." } }
         },
         "tree": {
-          "type": "object", "additionalProperties": false, "required": ["focus", "ancestors", "descendants"],
-          "properties": { "focus": { "$ref": "#/$defs/id" }, "ancestors": { "$ref": "#/$defs/idList" },
+          "type": "object", "additionalProperties": false, "required": ["focus", "ancestors", "descendants", "truncated"],
+          "properties": { "focus": { "$ref": "#/$defs/id" }, "ancestors": { "$ref": "#/$defs/idList" }, "truncated": { "type": "boolean" },
             "descendants": { "type": "object", "description": "Nested: id -> children object, visible nodes only.", "maxProperties": 500 } }
         },
         "duplicate": {
@@ -80,6 +83,7 @@
         },
         "history": {
           "type": "array", "maxItems": 50,
+          "description": "The audited earlier and new values the CON-08 history-values contract test expects when it reads readChangeHistory as the audit call context (records-audit in the mock; TS-15, TS-25, TS-28; DEC-F014-13). No register door returns them (plan feedback 2 item 1), and no user's or persona's history read carries them (TS-44; plan feedback 3).",
           "items": { "type": "object", "additionalProperties": false, "required": ["change", "earlier", "new"],
             "properties": { "change": { "enum": ["created", "primary-owner-changed", "renamed", "moved", "confirmed", "archived"] },
               "earlier": { "type": ["string", "null"], "maxLength": 200 }, "new": { "type": ["string", "null"], "maxLength": 200 }, "dateOffsetDays": { "type": "integer" } } }

@@ -15,8 +15,9 @@ owner to confirm; they are settings the client may change (F-013 A-04 style).
 | `/stakeholders/organisations/{id}` | Organisation record page with tree and people | `getOrganisationRecord`, `getOrganisationTree`, `listOrganisationPeople`, writes |
 | quick create "Person", "Organisation" (F-013 registry) | Create forms | `checkDuplicates`, `createPerson`, `createOrganisation` |
 
-No register screen calls `getStakeholderHistory`: the raw change history is class `security`, the compliance
-reviewer's only (DEC-F014-13). Which feature adds it to the compliance reviewer's screens is part of OI-F014-08.
+No register screen shows the raw change history, and F-014 has no door that returns it: it is class `security`, the
+compliance reviewer's only (DEC-F014-13). Plan feedback 2 item 1 removed the history door; the feature named under
+OI-F014-08 designs the compliance reviewer's history read with F-006.
 
 Nothing but a record id is put in the address; filters and keywords stay in memory (F-013 `list-view-state.ts`).
 
@@ -41,7 +42,11 @@ Open the people list to see everyone." (**Proposal**). **Tree**: ancestors to th
 as a nested list with expand and collapse by keyboard (no level numbers, no counts of hidden nodes); when
 `truncated` is true: "Not every unit is shown here. Open a unit to see the units under it." (**Proposal**);
 **People**: people of the organisation and its visible units, each with its unit. No Roles seen. If the tree door
-answers 503, the tree section shows F-013's read message and the rest of the page still shows.
+answers 503, the tree section shows F-013's read message and the rest of the page still shows. If the page door
+(`getOrganisationRecord`) or the people door (`listOrganisationPeople`) answers 503 (as they do outside simulated
+mode until OI-F014-01, plan feedback 2 item 3), the page or the people section shows F-013's read message
+("Something went wrong getting these records. Try again."); no partial roll-up is shown. The same applies to the
+list when the organisation filter is set (UI-01). No new wording.
 
 ## UI-04 Forms (FR-006, FR-007, FR-008, FR-011, FR-014, FR-019)
 `RecordForm` + `useSave` (F-013): one `Idempotency-Key` per user action, reused by retries. Required fields marked in

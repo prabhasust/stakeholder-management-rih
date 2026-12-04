@@ -10,7 +10,7 @@ working (port parity suite unchanged).
 | Part | F-014 need | F-005 today | Gap |
 |---|---|---|---|
 | A | One primary owner even when two saves arrive together; create with its primary owner (FR-012, FR-014; R-02) | one row per call (`record-store-connector.ts`) | no all-or-nothing write of several rows |
-| B | Change history with who, when, earlier and new owner; earlier name (FR-012, FR-021) | mock audit keeps action, user, time only (`mocks/record-store/store.ts:159-224`) | no earlier and new values |
+| B | Change history with who, when, earlier and new owner; earlier name (FR-012, FR-021), audited (FR-025) | mock audit keeps action, user, time only (`mocks/record-store/store.ts:159-224`); F-006's `access-reads.readChangeHistory` passes the store's history to any user who may open the record (`services/bff/src/access/access-reads.ts:140-145`) | no earlier and new values; nothing would stop class `security` values reaching business users if the user path carried them (plan review pass 3) |
 | C | Internal people written with no user present, by a least-permission identity (FR-023, Q1 decided A) | `runAsService` for two operations only (access-log append, count) (`port.ts:21-43`) | no directory-sync use |
 | D | Unverified organisations (FR-024); an organisation's earlier name and the date it changed shown to business users at the name's own class (FR-021; DEC-F014-13) | `organisation.schema.json` has no `verified`, `source`, earlier name or rename date | fields missing |
 | E | Hidden levels collapsed without reading hidden records (FR-020, FR-008; R-07) | no hierarchy query | none |
@@ -23,11 +23,13 @@ working (port parity suite unchanged).
 | A | `connectors/record-store/port.ts` | `applyChangeSet(context, writes: ChangeSetWrite[])` (2 to 10 writes; each `create` with client id, `update` with `version`, or `end-assignment`); result: all applied with new versions, or none and one failure category (`conflict` when any `If-Match` fails). Signed-in user only |
 | A | connector | Dataverse OData `$batch` with one change set (**Inferred** vendor form, OI-F014-01); a time-out after sending → `outcome_unknown` |
 | A | records mock | `POST $batch`: applies every write under one lock or none; each write runs the mock's rules as for a single write (RS-01 to RS-17) |
-| B | port `readChangeHistory` | entries gain `changes?: { field, earlier, new }[]` for audited columns; the table's audited list: `account` (`name`, `parentOrganisation`, `responsiblePerson`, `verified`, `state`), `contact` (`responsiblePerson`, `verified`, `state`, `personType`) |
-| B | mock `store.ts` | keeps earlier and new values for those columns only (class `security`, F-005 decision). F-005's audit rules are not changed: the values are read only through the register's history door, by the compliance reviewer (DEC-F014-13; CR-F014-06 part B) |
+| B | port | **`AuditCallContext`** (plan feedback 3 (a)): its own private mark, set only by `createAuditCallContext`, the same pattern as `DirectorySyncCallContext`; not convertible from a user's `CallContext`, a `ServiceCallContext` or a `DirectorySyncCallContext` (`isAuditCallContext` is false for a cast). It is **never given to any user route**: no module under `services/bff/src` or `apps/web/src` imports `createAuditCallContext`; in F-014 only the CON-08 history-values contract tests make one. It offers `readChangeHistory` only: no other read and no write |
+| B | port `readChangeHistory` | with a user's `CallContext`: **unchanged**, `ChangeHistoryEntry[]` (action, user, time; no values), so F-006's `access-reads.readChangeHistory` and its `ChangeHistoryEntry` stay exactly as they are and no F-006 behaviour changes. With an `AuditCallContext` only: `AuditedChangeHistoryEntry[]`, the same entry plus `changes: { field, earlier, new }[]` for audited columns. The table's audited list: `account` (`name`, `parentOrganisation`, `responsiblePerson`, `verified`, `state`), `contact` (`responsiblePerson`, `verified`, `state`, `personType`). `changes` is filled only after the private-mark check, never from the type alone |
+| B | connector | fills `changes` only for an `AuditCallContext`. Outside simulated mode an `AuditCallContext` read returns `unavailable` without calling the store, until the feature named under OI-F014-08 designs the audit identity and its Dataverse privilege (no audit credential in F-014); the sandbox contract suite probes the column-audit values directly so a person can confirm them (OI-F014-01) |
+| B | mock `store.ts` | keeps earlier and new values for those columns only (class `security`, F-005 decision). F-005's audit rules are not changed. Identity **`records-audit`** (simulated only; the mock form of the audit call context, not a user persona) and rule **RS-19** (plan feedback 3 (b)): a history read returns `changes` only to `records-audit`; to every seeded persona's user call it returns entries with no `changes` (RS-09 still decides whether the persona may read the history at all); `records-audit` may make only the history read, so any other read, list, search or write → 403, nothing changed; any request on a user route presenting `records-audit` → 403 (as the existing service persona and `records-directory-sync`). No register door reads the values (plan feedback 2 removed the history door): in F-014 they are read only by the CON-08 history-values contract test, as the audit call context (TS-15, TS-25, TS-28). The compliance reviewer's history read is designed with F-006 by the feature named under OI-F014-08 |
 | C | port | `DirectorySyncCallContext` (its own private mark, not convertible from `ServiceCallContext`) and `writeInternalPerson(context, fields)`: an upsert keyed on `hubUser` (Dataverse alternate key `PATCH contacts(srih_hubuser=…)`, **Inferred**, OI-F014-01); no read operation is offered to this context |
 | C | records mock | persona `records-directory-sync` (simulated only); rule **RS-18**: this persona may only upsert a `contact` by `hubUser` whose `personType` is `internal`, creating it with the fixed values of `data-model.md` §2 or changing only its directory fields; any read, any other table, any `external` person, any archive or delete, any change to `scope`, `sensitivity`, `personType`, `hubUser` or `responsiblePerson` → 403, nothing changed; any request on a user route presenting this persona → 403 (as the existing service persona) |
-| C | `record-store-port.md` | service-use table lists three uses: access-log append, count (F-006), internal people (F-014) |
+| C | `record-store-port.md` | service-use table lists three uses: access-log append, count (F-006), internal people (F-014); and, apart from them, the audit call context of part B (history values; CON-08 contract tests only, never a user route) |
 | D | `packages/canonical-model/schemas/organisation.schema.json`, store contract, mock | optional `source` (string ≤ 100) and `verified` (boolean, default true) — same names and classes as `person`; optional `earlierName` (string ≤ 200, class public) and `nameChangedOn` (date, class general) (ADR-F014-06) |
 | E | port | `listAbove(context, table, id)` and `listUnder(context, table, id, { pageSize, cursor })` for `account`, as the user; result trimmed to rows the user may read |
 | E | connector | Dataverse `Microsoft.Dynamics.CRM.Above` / `Under` filter operators (**Inferred**, OI-F014-01). **Until OI-F014-01 records the trimming as confirmed, the connector's sandbox and live modes return `unavailable` for both operations without calling the store**; the sandbox contract suite probes the operators directly so a person can confirm them. Turning them on is a reviewed code change after that confirmation. Simulated mode (the mock) models the intended behaviour |
@@ -41,16 +43,28 @@ The `$batch` change-set form and its all-or-nothing behaviour, column-audit earl
 `In` operator, are taken from the vendor's public documentation as F-005 did (DEC-F005-15). A person (architect)
 confirms them in sandbox mode before G5. **One fallback, the most restrictive (plan feedback 1 item 8):** until that
 confirmation, and for good if `Above`/`Under` does not trim this way, the connector refuses the hierarchy queries
-outside simulated mode, so the tree door (`getOrganisationTree`) and the duplicate door (`checkDuplicates`) answer 503
-with the standard body, and every other organisation reference the user may not open is shown as `null`. Nothing
-under-reports as if it were the truth. If the operators do not trim this way, R-07 is reopened before G5. The same
+outside simulated mode, so every door that calls `listAbove` or `listUnder` answers 503 with the standard body: the
+tree door (`getOrganisationTree`), the duplicate door (`checkDuplicates`), and (plan feedback 2 item 3) the
+organisation page (`getOrganisationRecord`, its roll-up over visible units), `listOrganisationPeople` and
+`listStakeholders` with the `organisation` filter. Every other organisation reference the user may not open is shown
+as `null`. Nothing under-reports as if it were the truth. If the operators do not trim this way, R-07 is reopened before G5. The same
 fallback is stated in ADR-F014-04, `ring-fencing-residency.md` point 5 and OI-F014-01 (plan "Decisions and waivers").
 
 ## Tests (F-014 tasks, test first)
 
 - A: two change sets on one stakeholder version at once → one applied, the other `conflict`, nothing of it written;
   a failing third write → no write applied; mock and connector parity.
-- B: a primary change and a rename produce entries with earlier and new values; other columns carry none.
+- B (the CON-08 history-values contract test, under TS-15, TS-25 and TS-28): a primary change, a rename and a
+  confirmation, each read back through `readChangeHistory` as the audit call context (`records-audit` in the mock),
+  give entries with who, when, and the column's earlier and new values; other columns carry none.
+- B, negative (TS-44; plan feedback 3 (c)): a business user who may open the record calls F-006's
+  `access-reads.readChangeHistory` after the same three changes and gets entries with action, user and time and no
+  `changes` property; the mock returns no `changes` to any seeded persona (every persona in `seeded-hub-users.json`,
+  each on a record it may read); `records-audit` on any other operation → 403; a user route presenting
+  `records-audit` → 403; type test: a user `CallContext`, `ServiceCallContext` or `DirectorySyncCallContext` cannot
+  be passed as an `AuditCallContext`, and a cast is not accepted (`isAuditCallContext` false, no `changes`); import
+  scan: no file under `services/bff/src` or `apps/web/src` imports `createAuditCallContext`; outside simulated mode
+  an `AuditCallContext` read returns `unavailable` with no store call.
 - C: each write RS-18 forbids is 403 with nothing changed; a user token presenting the persona is 403; a
   `ServiceCallContext` cannot call `writeInternalPerson` (type test) and a `DirectorySyncCallContext` cannot append
   an access-log entry.

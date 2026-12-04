@@ -50,6 +50,13 @@ owner and a gate (plan "Decisions and waivers").
   holds a role whose `edit` grant on `business` has condition `any` (read from `ROLE_RIGHTS` with `grantHeld`). This
   reads F-006's one matrix; it defines no second rights table (P3). Secondary owners: `decideAction(user, "edit",
   stakeholderFacts)` only.
+- **At create (DEC-F014-12, plan feedback 1)**: naming anyone but oneself as primary owner uses the same test on the
+  proposed facts. A user without it (SRIH Engager, SRIH Relationship Owner) is refused `primary_owner_by_scope_only`.
+  Without this, a Relationship Owner (create `any`) could create a stakeholder owned by someone else and then not be
+  able to edit it (edit `owned-stakeholder`).
+- **Confirm (FR-025, plan feedback 1 item 13)**: the same principle applies, so the confirm right is carried in
+  F-006's matrix by **CR-F014-06 part A** (an `approve` grant with condition `unverified-stakeholder` for SRIH Data
+  Steward), not by a role-name test in F-014.
 - **Rejected**: a role-name list in F-014 (a second definition of rights, P3); a change to `decideAction`'s return
   type (a CR for something the exported matrix already answers).
 
@@ -121,6 +128,14 @@ owner and a gate (plan "Decisions and waivers").
   never leave the backend: `visible-organisation.ts` maps every organisation reference to the nearest visible one,
   or none (ADR-F014-04). F-013's generic doors return the same references today: **CR-F014-05 part A** routes them
   through the same function.
+- **Ids sent in a request (plan feedback 1 item 2)**: a caller can send the id of an organisation they may not open
+  (learnt elsewhere). Every organisation id taken from a request is first read as the user, and a hidden id is
+  treated exactly like an unknown id: no hierarchy query or matching is run on it, and the reply is the unknown id's
+  (data-model §4 `requestedOrganisation`; threats T-03, T-19).
+- **Fallback (plan feedback 1 item 8)**: until OI-F014-01 confirms the trimming, the connector refuses the hierarchy
+  queries outside simulated mode; every door that calls them answers 503 with the standard body: the tree and
+  duplicate doors and, under plan feedback 2 item 3, the organisation page roll-up, `listOrganisationPeople` and the
+  `listStakeholders` `organisation` filter (CR-F014-01; TS-24 non-simulated check).
 - **Rejected**: a denormalised ancestor path on each organisation (a move must rewrite descendants the mover may not
   open); a service-identity structure read (not a P6 use; needs a constitution amendment).
 
@@ -137,14 +152,34 @@ owner and a gate (plan "Decisions and waivers").
 - **Today (Observed)**: the records mock audit keeps action, user and time, no field values (`mocks/record-store/store.ts:159-224`).
 - **Decision**: **CR-F014-01 part B**: `readChangeHistory` returns, for the columns the table marks audited
   (`responsiblePerson`, `name`, `parentOrganisation`, `verified`, `state`), the earlier and new value, as Dataverse
-  column auditing keeps them (**Inferred**, OI-F014-01). The register's history door maps organisation references
-  through `visible-organisation.ts` and user ids to hub-user names. Class `security` (F-005 decision).
+  column auditing keeps them (**Inferred**, OI-F014-01). Class `security` (F-005 decision).
+- **Who sees it (DEC-F014-13, plan feedback 1 item 3)**: `data-classification-privacy-standard.md` v2.4.0 shows class
+  `security` in the UI to compliance reviewers only. Business users get FR-012's earlier owners from the ended
+  assignments and FR-021's earlier name from `earlierName` and `nameChangedOn` (R-10). The source conflict and the
+  other option are OI-F014-08 (compliance owner).
+- **No history door in F-014 (plan feedback 2 item 1)**: the earlier revision added a compliance reviewer's history
+  door (and CR-F014-06 part B). It left open whether scope and clearance apply to that read and whether it may carry
+  record content, which merged F-006 (D5, Story 1 sc. 11, Story 4) does not allow. It is removed. FR-012's and
+  FR-025's "audited" is proved at the connector level: a CON-08 history-values contract test reads
+  `readChangeHistory` as the audit call context (TS-15, TS-25, TS-28). The compliance reviewer's history
+  read is designed with F-006 by the feature named under OI-F014-08.
+- **Enforced by design (plan feedback 3)**: with the door gone, "no door calls it" was the only control, and F-006's
+  `access-reads.readChangeHistory` passes the store's history to any user who may open the record
+  (`services/bff/src/access/access-reads.ts:140-145`, **Observed** by the plan review pass 3). So `changes` is filled
+  only for a separate `AuditCallContext` (own private mark, the `DirectorySyncCallContext` pattern), never given to
+  any user route; a user's call keeps today's `ChangeHistoryEntry` (action, user, time). The mock's copy is RS-19
+  (`records-audit`). TS-44 proves business users and every persona get no `changes` (CR-F014-01 part B).
+- **Rejected**: keeping the door with the compliance owner deciding scope, clearance and content (the reviewer's
+  alternative): larger, and no F-014 screen needs it. Removing `changes` in F-006 unless the user's roles grant `view`
+  on class `security` (the review's other option): changes F-006's behaviour and adds a user-facing path; plan
+  feedback 3 chose the separate context.
 
 ## R-10 Organisations: verified and source (FR-024)
 
 - **Today (Observed)**: `person` has `source` and `verified`; `organisation` has neither.
 - **Decision**: **CR-F014-01 part D**: add optional `source` and `verified` to `organisation.schema.json`, the store
-  contract and the mock (additive; a schema change, so ADR-F014-06).
+  contract and the mock (additive; a schema change, so ADR-F014-06). Under DEC-F014-13 the same part adds optional
+  `earlierName` (class public) and `nameChangedOn` (class general), set by a rename (FR-021).
 
 ## R-11 Reference values: groups, roles and classifications (FR-026, A-07)
 
@@ -182,15 +217,18 @@ owner and a gate (plan "Decisions and waivers").
   the user, people with the same work email, and people with the same normalised full name (trim, lower case) whose
   visible top organisation (R-07) equals the new person's; organisations with the same normalised name. It returns
   links to matches the user may open only; the reply for "no visible match" is byte-for-byte the same whether or not
-  a hidden match exists (same status, body, headers; timing is not padded, see threat T-05). The save door does not
-  block (A-04).
+  a hidden match exists (same status, body, headers; timing is not padded, see threat T-04 and OI-F014-09). The
+  organisation sent is read as the user first; a hidden one is treated as unknown, with no "same organisation"
+  matching (R-07; T-19). The save door does not block (A-04).
 
 ## R-15 Pack version and generation (FR-029 to FR-033)
 
 - **Today (Observed)**: pack 2.5.0 (`data/synthetic/config/pack.json:4`); F-013's additions follow the pattern
   `framework-items.ts` + `framework-answer-key.ts`, appended last so no earlier answer-key position moves; organisation
-  reference file holds 12 organisations with units as strings; records seed has 7 accounts, 8 contacts, no hierarchy,
-  no assignments, no draft interaction, no retired value.
+  reference file holds 12 organisations with units as strings; records seed (`data/synthetic/seeds/sys-006.json`)
+  has **7 organisation rows** (7 distinct `accountid` values) and **8 person rows** (8 distinct `contactid` values),
+  counted in the feedback run; no hierarchy, no assignments, no draft interaction, no retired value. Spec A-01 now
+  says the same (SCH-23).
 - **Decision (DEC-F014-06)**: pack **2.6.0** (additive minor). New `data/synthetic/register-items.ts` builds
   organisation and unit records with `parentOrganisation` from the reference file (units become records; new
   sections under branches come from `data/synthetic/config/register-plan.json`, names written under WVR-002 and

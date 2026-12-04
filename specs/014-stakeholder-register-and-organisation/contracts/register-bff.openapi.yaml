@@ -4,10 +4,11 @@ info:
   version: 1.0.0
   description: >
     F-014 FR-001 to FR-027. The doors the stakeholder register's screens use: list and search people and
-    organisations, one person or organisation record page, an organisation's tree and people, a record's change
-    history, the duplicate check, reference values, and the writes (create, update, move, archive, confirm, owners,
-    reference values). Served by services/bff (research R-01, ADR-F014-01). Every door follows F-013's record-door
-    conventions RDC-01 to RDC-13 (specs/013-record-screens-framework/contracts/record-door-conventions.md), reused, not
+    organisations, one person or organisation record page, an organisation's tree and people, the duplicate check,
+    reference values, and the writes (create, update, move, archive, confirm, owners, reference values). No door
+    returns the store's raw change history (class security): plan feedback 2 removed that door from F-014, and the
+    compliance reviewer's history read is designed with F-006 by the feature named under OI-F014-08. Served by
+    services/bff (research R-01, ADR-F014-01). Every door follows F-013's record-door conventions RDC-01 to RDC-13 (specs/013-record-screens-framework/contracts/record-door-conventions.md), reused, not
     copied. Every request is decided by F-006's access decision against the current settings; reads run F-006's read
     sequence and writes F-006's change sequence (decide, log, store call as the signed-in user), failing closed with
     log_unavailable. A record the user may not open is 404, the same as a missing one (FS-ACC-04). No organisation
@@ -42,7 +43,7 @@ paths:
         - name: organisation
           in: query
           required: false
-          description: People of this organisation and of every unit below it the user may open; for kind organisation, its visible units (A-06). An organisation the user may not open gives an empty page, never 404 (no existence signal).
+          description: People of this organisation and of every unit below it the user may open; for kind organisation, its visible units (A-06). An organisation the user may not open gives an empty page, never 404 (no existence signal). The units below come from the store's hierarchy query (listUnder) run as the user; until the vendor's hierarchy trimming is confirmed (OI-F014-01) the connector's non-simulated modes refuse it, and every request with this filter answers 503 with the standard body, whatever the id (visible, hidden or missing), before the id is read (CR-F014-01; plan feedback 2 item 3).
           schema: {type: string, format: uuid, x-data-class: general}
         - name: owner
           in: query
@@ -247,6 +248,12 @@ paths:
     get:
       operationId: getOrganisationRecord
       summary: One organisation's record page; linked lists and last contact over its people and its visible units' people (FR-004, A-06)
+      description: >
+        The roll-up over its visible units uses the store's hierarchy query (listUnder) run as the user. Until the
+        vendor's hierarchy trimming is confirmed (OI-F014-01) the connector's non-simulated modes refuse it, and this
+        door answers 503 with the standard body rather than a page that leaves the units' people out (CR-F014-01;
+        plan feedback 2 item 3). The 503 is given only after the organisation itself is found as the user, so a
+        hidden or missing id is still 404 with one body.
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
       parameters:
@@ -339,6 +346,12 @@ paths:
     get:
       operationId: listOrganisationPeople
       summary: The people of the organisation and of every unit below it the user may open, each with its visible unit (FR-004, A-06)
+      description: >
+        The units below come from the store's hierarchy query (listUnder) run as the user. Until the vendor's hierarchy
+        trimming is confirmed (OI-F014-01) the connector's non-simulated modes refuse it, and this door answers 503
+        with the standard body rather than a list that leaves the units' people out (CR-F014-01; plan feedback 2
+        item 3). The 503 is given only after the organisation itself is found as the user, so a hidden or missing id
+        is still 404 with one body.
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
       parameters:
@@ -356,42 +369,6 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/CardPage'}
-        '400': {$ref: '#/components/responses/BadRequest'}
-        '401': {$ref: '#/components/responses/NotSignedIn'}
-        '403': {$ref: '#/components/responses/NotAllowed'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '429': {$ref: '#/components/responses/Throttled'}
-        '503': {$ref: '#/components/responses/Unavailable'}
-  /api/v1/register/{kind}/{id}/history:
-    get:
-      operationId: getStakeholderHistory
-      summary: The record's raw change history - owner changes, renames, moves, confirmation, archive; SRIH Compliance Reviewer only (FR-012, FR-025; DEC-F014-13)
-      description: >
-        The change history is class security (F-005; data-classification-privacy-standard v2.4.0 "Handling by class":
-        shown in UI to compliance reviewers only). The role step asks F-006 for view on the report class (the audit
-        kind, CR-F014-06 part B), which only SRIH Compliance Reviewer holds; every other user is 403 not_allowed at
-        that step, before any record is read, so the reply says nothing about the id. The store's history is read as
-        the reviewer. A missing id is 404. Business users see owners over time from OwnersSection.ended and an
-        organisation's earlier name from OrganisationDetails.earlierName (FR-012, FR-021). The open conflict between
-        the standard and FR-021, FR-012 and Story 3 sc. 9 is OI-F014-08 (compliance owner, G02). No F-014 screen
-        calls this door.
-      x-srih-door-kind: read
-      x-srih-access-probe: records-interface
-      parameters:
-        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Kind'
-        - $ref: '#/components/parameters/Id'
-        - $ref: '#/components/parameters/PageSize'
-        - $ref: '#/components/parameters/Cursor'
-      responses:
-        '200':
-          description: Newest first. earlier and new are the audited values (a hub user's display name, a name, an organisation record id, a flag or a state).
-          headers:
-            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
-            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/HistoryPage'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/NotSignedIn'}
         '403': {$ref: '#/components/responses/NotAllowed'}
@@ -989,32 +966,6 @@ components:
           maxItems: 50
           items: {$ref: '#/components/schemas/OrganisationRef'}
         descendants: {$ref: '#/components/schemas/TreeNode'}
-    HistoryEntry:
-      type: object
-      additionalProperties: false
-      description: The raw change history, class security; returned to SRIH Compliance Reviewer only (DEC-F014-13).
-      required: [at, by, change, earlier, new]
-      properties:
-        at: {type: string, format: date-time, x-data-class: security}
-        by:
-          description: Who made the change (class security in this view).
-          type: object
-          additionalProperties: false
-          required: [id, displayName]
-          properties:
-            id: {type: string, format: uuid, x-data-class: security}
-            displayName: {type: string, maxLength: 200, x-data-class: security}
-        change: {type: string, enum: [created, primary-owner-changed, renamed, moved, confirmed, archived], x-data-class: security}
-        earlier: {type: [string, 'null'], maxLength: 200, description: The audited earlier value - owner display name, name, organisation record id, flag or state., x-data-class: security}
-        new: {type: [string, 'null'], maxLength: 200, x-data-class: security}
-    HistoryPage:
-      type: object
-      additionalProperties: false
-      required: [entries, pageSize]
-      properties:
-        entries: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/HistoryEntry'}}
-        pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
-        nextCursor: {$ref: '#/components/schemas/Cursor'}
     PersonCreate:
       type: object
       additionalProperties: false
@@ -1168,8 +1119,7 @@ components:
       description: >
         The role or action is not allowed (F-006), an internal person is written by a user (directory_owned), a
         primary owner changed or named at create by a user without an edit right by scope
-        (primary_owner_by_scope_only), a confirm without F-006's approve on an unverified stakeholder, a history read
-        without view on the report class. Logged like every refusal (AM-13). Type urn:srih:problem:not_allowed. A
+        (primary_owner_by_scope_only), a confirm without F-006's approve on an unverified stakeholder. Logged like every refusal (AM-13). Type urn:srih:problem:not_allowed. A
         record the user may not open is never 403: it is 404.
       headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
       content:

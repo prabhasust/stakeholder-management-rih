@@ -13,11 +13,24 @@ request organisation ids read as the user (data-model §4), DEC-F014-13 (change 
 CR-F014-06 (confirm right and history class in F-006's matrix), and worth-fixing items 4 to 16. What changed is listed
 in `review/impact.md`.
 
+**Plan feedback 2 (5 Dec 2026)** applied in this revision: the history door `getStakeholderHistory` is removed with
+`HistoryEntry`, `HistoryPage`, sequence S6, CR-F014-06 part B and `history_not_allowed`; FR-012's and FR-025's
+"audited" is proved by a CON-08 history-values contract test (TS-15, TS-25, TS-28); the D14 confirmation (FR-020) is
+due at G3, in the G3 approval record (OI-F014-10); every door that calls `listUnder` takes the same 503 fallback as
+the tree and duplicate doors (TS-24); `earlierName` (latest rename only) is listed among the approver's assumed
+defaults (G3 pack §5). Nothing else changed.
+
+**Plan feedback 3 (5 Dec 2026)** applied in this revision: the change-history values (class `security`) are enforced
+by design. CON-08 fills `changes` only for a separate `AuditCallContext`, never given to any user route; F-006's
+`access-reads.readChangeHistory` and `ChangeHistoryEntry` are unchanged; the mock's copy is RS-19 (`records-audit`);
+the CON-08 history-values test reads as the audit call context, and TS-44 is the negative test (CR-F014-01 part B,
+T-21, T-23, DEC-F014-13). Nothing else changed.
+
 ## Summary
 
 **Source**: F-014 FR-001 to FR-033, NFR-001 to NFR-003, SC-001 to SC-012; G2 decisions 1 to 4 (2026-12-04).
 
-1. **Register doors** (ADR-F014-01): one contract, `register-bff.openapi.yaml`, 9 read and 11 write doors in the
+1. **Register doors** (ADR-F014-01): one contract, `register-bff.openapi.yaml`, 8 read and 11 write doors in the
    backend-for-frontend over F-006's read and change operations, following F-013's record-door conventions. They
    are the hub's first business-record write doors, so they also close GAP-F013-01.
 2. **Owners** (ADR-F014-02): every primary-owner change and every create is one all-or-nothing change set,
@@ -28,9 +41,13 @@ in `review/impact.md`.
    organisation" are worked out from hierarchy queries run as the user. One module maps every organisation
    reference to the nearest one the user may open (also for F-013's doors, CR-F014-05), and reads every organisation
    id sent in a request as the user first, treating a hidden id exactly as an unknown one.
-3a. **Change history** (DEC-F014-13): the raw history is class `security` and readable by SRIH Compliance Reviewer
-   only. Business users see earlier owners from the assignments and an organisation's earlier name from a stored
-   field (ADR-F014-06). The source conflict is open item OI-F014-08 for the compliance owner.
+3a. **Change history** (DEC-F014-13): the raw history is class `security`, the compliance reviewer's only, and no
+   F-014 door returns it (plan feedback 2). Business users see earlier owners from the assignments and an
+   organisation's earlier name from a stored field (ADR-F014-06). The values are filled only for a separate audit
+   call context that no user route is given (plan feedback 3; CR-F014-01 part B, RS-19), so a user's history read
+   never carries them. "Audited" (FR-012, FR-025) is proved by a CON-08 history-values contract test read as that
+   context, and TS-44 proves business users get none. The source conflict, and the feature that designs the compliance reviewer's
+   history read with F-006, are open item OI-F014-08 for the compliance owner.
 4. **Internal people** (ADR-F014-03): synced after F-009's directory pick-up, written by a listed directory-sync
    identity that may create and update people of type Internal only. They carry the existing `hub-wide` scope and
    level `general`, and F-006 refuses every user write to them (CR-F014-04; G2 decision 1).
@@ -56,7 +73,7 @@ Six change requests are on merged features' artifacts (CR-F014-01 to CR-F014-06)
 | Project type | Web screens + backend doors + backend sync + connector/mock change + generator extension |
 | Performance goals | pages ≤ 3 s, search ≤ 5 s at the 95th percentile (NFR-PERF-02, -03; NFR-001) |
 | Constraints | Simulated only; live refused; no secret in code; no record kept by a custom component; no direct call; WCAG 2.1 AA |
-| Scale and scope | 20 doors; 1 sync; 4 screens + 2 forms; Local pack (10 organisations plus units, cast of 52, about 44 seeded users) |
+| Scale and scope | 19 doors; 1 sync; 4 screens + 2 forms; Local pack (10 organisations plus units, cast of 52, about 44 seeded users) |
 
 ### Commands (exact)
 
@@ -86,12 +103,12 @@ Every principle (constitution 1.4.0), its control in `governance/gates/gate-cata
 |---|---|---|---|---|
 | P1 Traceable requirements | GTE-SPEC-01, GTE-SPEC-02 | Pass (plan) | Every FR, NFR and SC maps to a component and a test | "Requirement-to-design map"; `test-strategy.md` |
 | P2 Readable by the human pair | GTE-READ-01 | Pass (plan) | Small modules named for their job (`owners.ts`, `duplicates.ts`, `visible-organisation.ts`, `roles-seen.ts`), glossary terms, "How to read this change" per PR | "Project structure" |
-| P3 Simplest solution; one definition | none in catalogue (E06) | Pass (plan) | **Reused**: F-006 rights matrix (`ROLE_RIGHTS`, `grantHeld`; no second rights table, R-03), `hub-wide` scope (R-04), read and change sequences, `Problem` list, `RequestId`, `IdempotencyKey`, `Sensitivity`, `Action`; F-013 conventions RDC-01 to RDC-13, cursor, `PageSize`, `Cursor`, page-size setting, blocks, messages; F-009 membership record; F-043 door ids; category table for classifications. **First definitions**: `IfMatch` parameter, register views, `visible-organisation.ts`, refusal reasons of `data-model.md` §5, RS-18, `register-answer-key` schema. **Changes to others' artifacts by CR only**: CR-F014-01 (F-005), -02 (F-004), -03 (F-010), -04 and -06 (F-006), -05 (F-013). No F-014 code tests a role name: the confirm right and the history read are F-006 grants (CR-F014-06) | "Cross-feature dependencies"; "Simplicity check" |
+| P3 Simplest solution; one definition | none in catalogue (E06) | Pass (plan) | **Reused**: F-006 rights matrix (`ROLE_RIGHTS`, `grantHeld`; no second rights table, R-03), `hub-wide` scope (R-04), read and change sequences, `Problem` list, `RequestId`, `IdempotencyKey`, `Sensitivity`, `Action`; F-013 conventions RDC-01 to RDC-13, cursor, `PageSize`, `Cursor`, page-size setting, blocks, messages; F-009 membership record; F-043 door ids; category table for classifications. **First definitions**: `IfMatch` parameter, register views, `visible-organisation.ts`, refusal reasons of `data-model.md` §5, RS-18, RS-19, `AuditCallContext`, `register-answer-key` schema. **Changes to others' artifacts by CR only**: CR-F014-01 (F-005), -02 (F-004), -03 (F-010), -04 and -06 (F-006), -05 (F-013). No F-014 code tests a role name: the confirm right is an F-006 grant (CR-F014-06 part A) | "Cross-feature dependencies"; "Simplicity check" |
 | P4 Deliberate system boundaries | GTE-ARCH-01, GTE-INT-05 | Pass | Web → backend only; backend → CON-08 and CON-01; no direct call | "Integration decisions"; architecture §10 |
-| P5 Contracts before implementation | GTE-ARCH-03 | **Open** (first task) | `register-bff.openapi.yaml`, `internal-people-sync.md`, `register-screens-ui.md`, `register-answer-key.schema.json` and the CR contract changes written before code. **The contract has not yet been machine-parsed**: no tool in the author's or the reviewer's run could parse the 20-operation file or resolve its cross-file `$ref`s into F-006 and F-013 (a parser needed a permission neither run had; tried again in the feedback run, refused). The approver is approving a contract checked by reading only. **TS-01 is the first task**: it parses the contract and resolves every cross-file `$ref`, and the tasks stage keeps it first; any finding is fixed before any other task | `contracts/*`; TS-01 |
-| P6 Identity and security by default | GTE-SEC-01, GTE-SEC-02, GTE-SEC-04, GTE-INT-05 | Pass (plan) | Every business read and write as the signed-in user. **Service identity uses listed**: (1) existing F-006 access-log append and count-only (unchanged); (2) **new: directory sync** — CON-08 `writeInternalPerson`, an upsert by `hubUser` that creates or updates a `contact` with `personType = internal` only (directory fields on update), no read, nothing else, refused to user tokens (SYS-006 `acts_as`, commit `8d1e204`; RS-18; ADR-F014-03); (3) existing CON-01 directory read as the service, new fields, no new scope. No secret in browser code | `connector-impact.md`; T-09; TS-32 |
-| P7 One access rule on every surface | GTE-RF-01 | Pass (early warning only); FR-020 confirmation **Open** (OI-F014-10) | F-006 decision on every door; internal-people rule, confirm right and history class added to F-006, not beside it (CR-F014-04, CR-F014-06); hidden levels never read; organisation ids from requests read as the user, hidden = unknown; F-013 doors' organisation references fixed (CR-F014-05); kept replies decided first (F-006) | `ring-fencing-residency.md`; TS-03, TS-05, TS-12, TS-24 |
-| P8 Privacy and accountable AI | GTE-PRV-01 | Pass (plan) for privacy; AI not applicable (no AI runs); history class conflict **Open** (OI-F014-08) | D12 drafted; work details only; no score or opinion; `security` history shown to compliance reviewers only (DEC-F014-13) | `privacy-assessment.md`; P-01 to P-05 |
+| P5 Contracts before implementation | GTE-ARCH-03 | **Open** (first task) | `register-bff.openapi.yaml`, `internal-people-sync.md`, `register-screens-ui.md`, `register-answer-key.schema.json` and the CR contract changes written before code. **The contract has not yet been machine-parsed**: no tool in the author's or the reviewer's run could parse the 19-operation file or resolve its cross-file `$ref`s into F-006 and F-013 (a parser needed a permission neither run had; tried again in the feedback run, refused). The approver is approving a contract checked by reading only. **TS-01 is the first task**: it parses the contract and resolves every cross-file `$ref`, and the tasks stage keeps it first; any finding is fixed before any other task | `contracts/*`; TS-01 |
+| P6 Identity and security by default | GTE-SEC-01, GTE-SEC-02, GTE-SEC-04, GTE-INT-05 | Pass (plan) | Every business read and write as the signed-in user. **Service identity uses listed**: (1) existing F-006 access-log append and count-only (unchanged); (2) **new: directory sync** — CON-08 `writeInternalPerson`, an upsert by `hubUser` that creates or updates a `contact` with `personType = internal` only (directory fields on update), no read, nothing else, refused to user tokens (SYS-006 `acts_as`, commit `8d1e204`; RS-18; ADR-F014-03); (3) existing CON-01 directory read as the service, new fields, no new scope. **Not a user route and not a service use**: the audit call context (CR-F014-01 part B), made only in CON-08 contract tests, history read only, simulated only (`unavailable` outside it; no audit credential in F-014) (plan feedback 3). No secret in browser code | `connector-impact.md`; T-09, T-23; TS-32, TS-44 |
+| P7 One access rule on every surface | GTE-RF-01 | Pass (early warning only); FR-020 confirmation **Open**, due at G3: the compliance owner and the security lead record it in the G3 approval record (OI-F014-10; plan feedback 2 item 2) | F-006 decision on every door; internal-people rule and confirm right added to F-006, not beside it (CR-F014-04, CR-F014-06 part A); no door returns the raw change history (plan feedback 2 item 1), and a user's history read through F-006 cannot carry its values (only the audit call context gets them; plan feedback 3), so no new surface is left undecided; hierarchy-query fallback on every door that calls `listAbove`/`listUnder`; hidden levels never read; organisation ids from requests read as the user, hidden = unknown; F-013 doors' organisation references fixed (CR-F014-05); kept replies decided first (F-006) | `ring-fencing-residency.md`; TS-03, TS-05, TS-12, TS-24 |
+| P8 Privacy and accountable AI | GTE-PRV-01 | Pass (plan) for privacy; AI not applicable (no AI runs); history class conflict **Open** (OI-F014-08) | D12 drafted; work details only; no score or opinion; `security` history returned by no F-014 door (DEC-F014-13; plan feedback 2 item 1) | `privacy-assessment.md`; P-01 to P-05 |
 | P9 Data stays in Australia | GTE-RES-01 | Pass (local only) | Loopback; hosting F-011; SYS-001 residency placeholder is REG-002 (compliance owner) | "Processing location" |
 | P10 Test first, synthetic, served when started | GTE-DATA-01, GTE-TEST-01, GTE-SPEC-02, GTE-ARCH-03 | Pass (plan) | Failing test first per TS; pack by script; every door and the sync reached through `startSystem`; read doors probed; GAP-F013-01 closed by TS-26 | `test-strategy.md`; TS-02, TS-03, TS-26 |
 | P11 Resilience and clear failure | none in catalogue (E04/G6) | Pass (plan) | Change sets never half applied; plain messages; sync keeps last values | "Performance and reliability"; TS-33, TS-42 |
@@ -100,7 +117,7 @@ Every principle (constitution 1.4.0), its control in `governance/gates/gate-cata
 | P14 Cost is a design input | GTE-COST-01 | Pass | Zero new licence and cloud cost with the reason; owner named | `cost-model.md` |
 | P15 Approved technology only | GTE-ARCH-04 | Pass | No new package or service | Technical Context |
 | P16 Client-neutral core | GTE-ARCH-02 | Pass | Organisation types and statuses, groups, roles are reference rows (settings); words are settings | ADR-F014-05 |
-| P17 Architecture artefacts current | none in catalogue (E02/G3) | Pass | `docs/architecture/architecture.md` §10: context, containers, trust boundaries, flows, five sequences with failure paths | architecture §10 |
+| P17 Architecture artefacts current | none in catalogue (E02/G3) | Pass | `docs/architecture/architecture.md` §10: context, containers, trust boundaries, flows, six sequences with failure paths (the compliance reviewer's history door, once S6, removed under plan feedback 2; S5's failure paths state the hierarchy-query fallback for every door that calls `listUnder`; the new S6 shows a user's history read and the audit call context, plan feedback 3) | architecture §10 |
 | P18 Connector and mock for every backend | GTE-INT-01, GTE-INT-02, GTE-INT-03, GTE-INT-06 | Pass | No new backend; CON-08/records mock and CON-01/identity mock changed together; live refused | `connector-impact.md` |
 | P19 Nothing leaves on its own | GTE-INT-04 | Pass | No send or notification (owner-changed notice is F-032) | — |
 | P20 Records in approved homes | GTE-ARCH-02 | Pass | No record kept by the backend or web; the sync writes only to Dataverse | `data-model.md` |
@@ -108,8 +125,8 @@ Every principle (constitution 1.4.0), its control in `governance/gates/gate-cata
 Additional controls: **GTE-SEC-03** (`threat-model.md`), **GTE-AGT-01** (approved tools only; no web access),
 **GTE-AGT-02** (no human-owned file edited; agent-context update skipped as `AGENTS.md` requires).
 
-**Post-design re-check** (after plan feedback 1): no breach, no waiver needed. Open and not marked passed: P5 (first
-task), the DEC-F014 rows still "Open" in "Decisions and waivers", OI-F014-01 to OI-F014-10.
+**Post-design re-check** (after plan feedback 3): no breach, no waiver needed. Open and not marked passed: P5 (first
+task), the DEC-F014 rows still "Open" in "Decisions and waivers", OI-F014-01 to OI-F014-10 (OI-F014-10 due at G3).
 
 ## Cross-feature dependencies
 
@@ -120,7 +137,7 @@ catalogue commit `8d1e204` merged at `a25dae0`: the G2 conditions, **Observed** 
 |---|---|---|
 | F-004 | CON-01, identity mock, seed, request steps | no phone or department: **CR-F014-02** |
 | F-005 | CON-08 port, connector, records mock, canonical schemas, `If-Match`, client-made ids | no change set, history values, hierarchy queries, set filter, organisation `verified`/`source`, directory-sync use: **CR-F014-01** parts A to F |
-| F-006 | `access-reads.ts`, `access-changes.ts`, `decideAction`, `ROLE_RIGHTS`, `grantHeld`, `canSee`, `accessOf`, access log, idempotent replies, `Problem`, `hub-wide` scope, ring-fencing registry | internal people changeable by users: **CR-F014-04** (part B widens the registry's `builtBy`); no grant for confirming an unverified record and no class for the store's change history: **CR-F014-06** |
+| F-006 | `access-reads.ts`, `access-changes.ts`, `decideAction`, `ROLE_RIGHTS`, `grantHeld`, `canSee`, `accessOf`, access log, idempotent replies, `Problem`, `hub-wide` scope, ring-fencing registry | internal people changeable by users: **CR-F014-04** (part B widens the registry's `builtBy`); no grant for confirming an unverified record: **CR-F014-06** (part A only; part B removed by plan feedback 2) |
 | F-009 | directory pick-up, membership record, scenario triggers | additive `afterSuccessfulPickup` listener (no definition changed) |
 | F-010 | shell, navigation catalogue (`stakeholders`, `organisations` items), tokens | no feature page or sub-path: **CR-F014-03** |
 | F-013 | record-door conventions, `records-bff` `PageSize`/`Cursor`, blocks, `problem-messages.ts`, quick-create registry, `startSystem`, served contracts, door inventory | F-013 doors return raw organisation ids; person search covers names only: **CR-F014-05**. GAP-F013-01: closed here (TS-26). F-013's door-inventory "no writes" assertion is scoped to F-013 operations (test change, no definition change) |
@@ -169,7 +186,7 @@ specs/014-stakeholder-register-and-organisation/
 ```text
 services/bff/src/
 ├── server.ts                          # mount register routes (BODY_ROUTES/QUERY_ROUTES as F-013)
-├── api/register-doors.ts              # 20 handlers: input limits → domain → F-006 → views
+├── api/register-doors.ts              # 19 handlers: input limits → domain → F-006 → views
 ├── api/register-problems.ts           # domain refusal → F-006 problem type (data-model §5)
 ├── register/
 │   ├── visible-organisation.ts        # nearestVisible, visibleTop (ADR-F014-04)
@@ -177,7 +194,7 @@ services/bff/src/
 │   ├── duplicates.ts                  # FR-008 matching
 │   ├── roles-seen.ts                  # FR-016 from links
 │   ├── linked-records.ts              # FR-003/FR-004 lists, last contact
-│   ├── register-views.ts              # cards, pages, tree, history
+│   ├── register-views.ts              # cards, pages, tree
 │   └── reference-values.ts            # lists, retire rule (ADR-F014-05)
 └── directory-access/internal-people-sync.ts   # ADR-F014-03
 
@@ -215,7 +232,7 @@ The web feature folder registers its pages through CR-F014-03 and its quick crea
 
 | Touchpoint | Target | Connector | Pattern | Matrix row (IA-01) | Mock exists? | Sandbox | Contract file | Sequence |
 |---|---|---|---|---|---|---|---|---|
-| Register reads (list, search, pages, tree, people, history, duplicates, reference values) | SYS-006 | CON-08 | BFF + connector, as the user | "hub access rules applied to the result?" yes; "ring-fenced?" yes | Yes (records mock) | UST tenant, a person | `register-bff.openapi.yaml`; F-005 store contract | §10.4 S1, S4 |
+| Register reads (list, search, pages, tree, people, duplicates, reference values) | SYS-006 | CON-08 | BFF + connector, as the user | "hub access rules applied to the result?" yes; "ring-fenced?" yes | Yes (records mock) | UST tenant, a person | `register-bff.openapi.yaml`; F-005 store contract | §10.4 S1, S4 |
 | Register writes (create, update, move, archive, confirm, owners, reference values) | SYS-006 | CON-08 (`applyChangeSet`, CR-F014-01) | BFF + connector, as the user | same | Yes, changed by the CR | a person | same | §10.4 S2 |
 | Internal people writes | SYS-006 | CON-08 `writeInternalPerson` | BFF + connector, directory-sync service identity | "application-only permission?" yes | Yes (persona, RS-18) | a person (OI-F014-04) | `internal-people-sync.md`; store contract | §10.4 S3 |
 | Directory read for the sync | SYS-001 | CON-01 (CR-F014-02) | BFF + connector, as the service | "application-only permission?" yes | Yes (identity mock) | a person | F-004 CON-01 spec | §10.4 S3 |
@@ -230,7 +247,7 @@ None. The web app calls only the backend-for-frontend.
 | Component | Catalogue or radar entry | Data classes | Region | In Australia? |
 |---|---|---|---|---|
 | Register screens | radar frontend React + TypeScript | public, general, general-personal | browser, loopback; hosted F-011 | Yes (local) |
-| Register doors, internal-people sync | radar backend runtime | as above; history `security` | loopback; hosted F-011 | Yes (local) |
+| Register doors, internal-people sync | radar backend runtime | as above (no door returns the `security` history) | loopback; hosted F-011 | Yes (local) |
 | CON-08, records mock | SYS-006 | as above | loopback; Dataverse per catalogue | Yes |
 | CON-01, identity mock | SYS-001 | general-personal | loopback; Entra ID per catalogue (residency placeholder, REG-002) | To confirm (compliance owner) |
 | Pack, answer key, CI | F-001 pipeline | synthetic | as approved at F-001 | As approved |
@@ -244,8 +261,17 @@ None. The web app calls only the backend-for-frontend.
   as the user, and a hidden id is treated exactly like an unknown id: no hierarchy query or "same organisation"
   matching on it, a duplicate reply identical to an unknown id's, a 400 naming the field with one body for hidden and
   missing (data-model §4; T-03, T-19).
-- **Change history**: raw history (class `security`) only to SRIH Compliance Reviewer, through F-006 `view` on class
-  `report` (CR-F014-06 part B), decided before any record is read (DEC-F014-13).
+- **Change history**: no register door returns the raw history (class `security`; DEC-F014-13). The history door
+  and CR-F014-06 part B were removed by plan feedback 2 item 1; the compliance reviewer's history read, with its
+  scope, clearance and export rules, is designed with F-006 by the feature named under OI-F014-08. The audited values
+  are filled only for the audit call context (`AuditCallContext`, never given to any user route; mock RS-19,
+  `records-audit`) and read only by the CON-08 history-values contract test, as that context (TS-15, TS-25, TS-28).
+  A user's history read through F-006's unchanged `access-reads.readChangeHistory` gets action, user and time only
+  (TS-44; plan feedback 3).
+- **Hierarchy-query fallback** (OI-F014-01): outside simulated mode, until the vendor's trimming is confirmed, every
+  door that calls `listAbove` or `listUnder` answers 503 with the standard body: `getOrganisationTree`,
+  `checkDuplicates`, `getOrganisationRecord` (roll-up), `listOrganisationPeople` and `listStakeholders` with the
+  `organisation` filter (plan feedback 2 item 3; data-model §4; TS-24).
 - **Writes**: F-006 `decideAction` per action (`create`, `edit`, `delete` = archive) on facts read as the user, and
   on the proposed facts for a create; change logged before the store call; `If-Match`; one `Idempotency-Key` per
   action, decided before replay.
@@ -261,7 +287,7 @@ Surface list and FR-020 assessment: `ring-fencing-residency.md`.
 
 ## Threat model summary
 
-`threat-model.md`: nine elements, twenty-two STRIDE threats, five LINDDUN flows. The main ones are:
+`threat-model.md`: nine elements, twenty-three STRIDE threats, five LINDDUN flows. The main ones are:
 - a hidden organisation revealed by an id or by the tree's shape (T-02; ADR-F014-04, CR-F014-05; TS-24);
 - a duplicate reply that differs when only a hidden match exists, or a hidden id sent in a request used as an
   existence and placement oracle (T-03, T-19; TS-12, TS-24);
@@ -270,10 +296,12 @@ Surface list and FR-020 assessment: `ring-fencing-residency.md`.
 - two primaries after a race (T-06; TS-16);
 - the directory-sync identity writing beyond internal people (T-09; RS-18; TS-32);
 - a non-administrator writing reference values (T-20; TS-29); the `security` history shown to business users
-  (T-21; TS-15, TS-25).
+  (T-21: no door returns it, and the values are filled only for the audit call context; TS-02, TS-15, TS-25, TS-44);
+  a user route obtaining the audit call context (T-23; TS-44).
 
 Residual risks for the security lead: duplicate timing (T-04; OI-F014-09, before G5) and the mock-only proof of
-RS-18 and of hierarchy trimming (the tree and duplicate doors answer 503 outside simulated mode until OI-F014-01).
+RS-18 and of hierarchy trimming (every door that calls `listAbove`/`listUnder` answers 503 outside simulated mode
+until OI-F014-01).
 
 ## Performance and reliability
 
@@ -324,18 +352,18 @@ RS-18 and of hierarchy trimming (the tree and duplicate doors answer 503 outside
 | DEC-F014-10 | Internal person mapping: department → `branch`, no `organisation` (R-06) | product owner | **Decided** as proposed (plan feedback 1) |
 | DEC-F014-11 | Message wording in `register-screens-ui.md` UI-04, UI-06, UI-07 | product owner | **Decided** as proposed (plan feedback 1). The wording added in this revision (UI-03 earlier name, roll-up and tree notes; UI-04 duplicate check unavailable; UI-07 organisation not found) is **Proposal**, confirmed with G3 |
 | DEC-F014-12 | Naming anyone other than oneself as primary owner at create needs the same "edit by scope" grant as `changePrimaryOwner` (FR-012 "assign"). A user without it (SRIH Engager, SRIH Relationship Owner) is refused with the same reason (`primary_owner_by_scope_only`) and becomes primary owner only by naming themselves or no one. Applied in data-model §5, `createPerson`/`createOrganisation`, UI-04, TS-18, spec Clarifications | product owner | **Decided** 5 Dec 2026 (plan feedback 1 item 1) |
-| DEC-F014-13 | Change history class: option (b), the most restrictive. The raw history door stays `security` and is readable by SRIH Compliance Reviewer only. FR-021, FR-012 and Story 3 sc. 9 are met from the assignments (ended, with dates) and a stored earlier name (`earlierName`, `nameChangedOn`, in ADR-F014-06 and CR-F014-01 part D); F-005's audit unchanged. The source conflict and option (a) stay open as OI-F014-08 | product owner | **Decided** 5 Dec 2026 (plan feedback 1 item 3) |
-| DEC-F014-14 | Approve CR-F014-06 (F-006: confirm right as an `approve` grant on unverified stakeholders for SRIH Data Steward; change history as class `report`) | product owner as F-006 owner, security lead | **Open**, G3 |
-| OI-F014-01 | Confirm Dataverse `$batch` change sets, column-audit values, `Above`/`Under` trimming, `In` against the vendor's documentation and in sandbox; also the compliance reviewer's audit-read privilege. **Fallback until confirmed, and for good if not (one fallback everywhere):** the connector refuses `listAbove`/`listUnder` outside simulated mode, so the tree and duplicate doors answer 503 with the standard body and any other hidden reference is `null` (CR-F014-01, ADR-F014-04, D14 point 5) | architect (F-005 owner) | Open, before G5 |
+| DEC-F014-13 | Change history class: option (b), the most restrictive. The raw history stays `security`, the compliance reviewer's only; under plan feedback 2 item 1 no F-014 door returns it, and "audited" is proved by the CON-08 history-values contract test (TS-15, TS-25, TS-28). **Enforced by design (plan feedback 3)**: `changes` is filled only for a separate audit call context (`AuditCallContext`, the `DirectorySyncCallContext` pattern) that is never given to any user route; F-006's `access-reads.readChangeHistory` and `ChangeHistoryEntry` stay as they are (action, user, time; no values); the mock's RS-19 returns `changes` only to `records-audit`, never to a persona's user call; the history-values test reads as the audit call context and TS-44 proves business users and every persona get none (CR-F014-01 part B). FR-021, FR-012 and Story 3 sc. 9 are met from the assignments (ended, with dates) and a stored earlier name (`earlierName`, `nameChangedOn`, in ADR-F014-06 and CR-F014-01 part D); F-005's audit unchanged. The source conflict and option (a) stay open as OI-F014-08 | product owner | **Decided** 5 Dec 2026 (plan feedback 1 item 3); enforcement decided 5 Dec 2026 (plan feedback 3, option "separate audit call context") |
+| DEC-F014-14 | Approve CR-F014-06 part A (F-006: confirm right as an `approve` grant on unverified stakeholders for SRIH Data Steward). Part B (change history as class `report`) removed by plan feedback 2 item 1 | product owner as F-006 owner, security lead | **Open**, G3 |
+| OI-F014-01 | Confirm Dataverse `$batch` change sets, column-audit values, `Above`/`Under` trimming, `In` against the vendor's documentation and in sandbox. **Fallback until confirmed, and for good if not (one fallback everywhere):** the connector refuses `listAbove`/`listUnder` outside simulated mode, so every door that calls them answers 503 with the standard body — the tree and duplicate doors, and (plan feedback 2 item 3) the organisation page roll-up, `listOrganisationPeople` and the `listStakeholders` `organisation` filter — and any other hidden reference is `null` (CR-F014-01, ADR-F014-04, D14 point 5; TS-24) | architect (F-005 owner) | Open, before G5 |
 | OI-F014-02 | `graph-permission-register.yaml` `Directory.Read.All`: add the internal-people use to `reason`, `requirement_ids` (human-owned) | security lead (register owner) | Open, before G5 |
 | OI-F014-03 | If `sys-001.json` changes, a person records a new directory review (F-004 FR-033) before the start test passes | synthetic-data owner | Open, before G5 |
 | OI-F014-04 | Hosted directory-sync managed identity and its Dataverse security role (create/update contacts of type Internal only) | architect with F-011 | Open, before the first sandbox run |
 | OI-F014-05 | SIM 3.2 inventory text names the directory-sync use (baseline, human-owned) | SIM 3.2 owner | Open, G7 (carried from spec) |
 | OI-F014-06 | Proposed glossary terms (stakeholder, organisation, person, relationship owner, roles seen, unit, top organisation) | glossary owner | Open, G7 batch (G2 condition) |
 | OI-F014-07 | E09 check that pack content adds no agent-written prose beyond logged names (the D14 part moved to OI-F014-10) | reviewer | Open, G3 (G2 condition) |
-| OI-F014-08 | **G02 source conflict**: `data-classification-privacy-standard.md` v2.4.0 shows class `security` to compliance reviewers only; FR-021, FR-012 and Story 3 sc. 9 ask that users see an earlier name and earlier owners as "history". Options: (a) the register's history view projects business fields (owner names, earlier name, dates) at their own classes, raw audit stays `security`; (b) the history door is the compliance reviewer's only and the requirements are met from assignments and a stored earlier name (**applied**, DEC-F014-13). Also: which feature adds the history to the compliance reviewer's screens. Recommendation: keep (b) | compliance owner | Open; (a) only by a later change request |
+| OI-F014-08 | **G02 source conflict**: `data-classification-privacy-standard.md` v2.4.0 shows class `security` to compliance reviewers only; FR-021, FR-012 and Story 3 sc. 9 ask that users see an earlier name and earlier owners as "history". Options: (a) the register's history view projects business fields (owner names, earlier name, dates) at their own classes, raw audit stays `security`; (b) the raw history is the compliance reviewer's only and the requirements are met from assignments and a stored earlier name (**applied**, DEC-F014-13; F-014 has no history door, plan feedback 2 item 1). Also: name the feature that designs the compliance reviewer's history read with F-006 (scope, clearance, content and export), and the audit identity and Dataverse privilege behind the audit call context (CR-F014-01 part B; until then `unavailable` outside simulated mode). Recommendation: keep (b) | compliance owner | Open; (a) only by a later change request |
 | OI-F014-09 | Duplicate-check timing residual (T-04): accept without padding, or require padding or a fixed reply time | security lead | Open, before G5 |
-| OI-F014-10 | D14 confirmation (FR-020) that the hidden-level rule and the duplicate warning, as corrected (request ids, one fallback), reveal nothing under FS-ACC-03 and FS-ACC-04. Not given by plan feedback 1. **Reviewer note**: FR-020 as approved at G2 says D14 "MUST confirm before G3"; plan feedback 1 item 16 sets "before G5". Approving G3 with this open accepts that change; otherwise record the confirmation with the G3 approval | compliance owner, security lead | Open, before G5 (plan feedback 1) |
+| OI-F014-10 | D14 confirmation (FR-020) that the hidden-level rule and the duplicate warning, as corrected (request ids, one fallback), reveal nothing under FS-ACC-03 and FS-ACC-04. FR-020 stays as written ("MUST confirm before G3"): the compliance owner and the security lead record the D14 confirmation in the G3 approval record (plan feedback 2 item 2, option (a)); no agent rework. Plan feedback 1 item 16 did not move it to G5 | compliance owner, security lead | **Open, due at G3** (G3 approval record) |
 | GAP-F013-01 | Closed by TS-26 (F-013 Story 4 sc. 2 to 11 through `updatePerson`) | product owner | To close at G5 |
 | WVR-001 | Single approver (existing) | — | In force to 2027-03-31 |
 
@@ -346,10 +374,16 @@ on. At most 40 tasks; one CR per task (CR-F014-01 to CR-F014-06); TS-01 (contrac
 - ASSUMPTION: the create form shows the primary owner read-only for every user; a user with the scope right names
   another owner after saving through "Change primary owner". No new door or field tells the screen who holds the
   right (UI-04).
-- ASSUMPTION: only the latest rename is held in `earlierName`/`nameChangedOn`; earlier renames stay in the raw
-  history (ADR-F014-06).
-- ASSUMPTION: the history door shows the audited values as stored (an organisation by its record id, not a name the
-  reviewer could not otherwise open).
+- ASSUMPTION: only the latest rename is held in `earlierName`/`nameChangedOn`, so business users see only the latest
+  rename; earlier renames stay in the raw history (data-model §1.2, ADR-F014-06; in the approver's assumed defaults,
+  G3 pack §5, plan feedback 2 item 4).
+- Replaced by plan feedback 3 (no longer an assumption, a decided design): the CON-08 history-values contract test
+  reads as the **audit call context** (`AuditCallContext`; in the mock the identity `records-audit` under RS-19), not
+  as any business persona. It is made only in CON-08 contract tests and never given to any user route
+  (CR-F014-01 part B; TS-44).
+- ASSUMPTION: outside simulated mode an `AuditCallContext` read returns `unavailable` with no store call, and F-014
+  adds no audit credential; the audit identity and its Dataverse privilege are designed by the feature named under
+  OI-F014-08 (most restrictive; CR-F014-01 part B).
 - ASSUMPTION: the organisation page roll-up stops at 3 pages of 100 people (and the first 100 visible units) and says
   so in words; a complete roll-up for larger organisations is carried to F-036.
 - ASSUMPTION: the tree is capped at 500 nodes in total, filled breadth first from the focus.
@@ -363,9 +397,9 @@ on. At most 40 tasks; one CR per task (CR-F014-01 to CR-F014-06); TS-01 (contrac
 | `owners.ts` + change sets (CR-F014-01 A) | FR-012 to FR-014 | separate writes: two primaries after a crash |
 | `duplicates.ts` + `checkDuplicates` door | FR-008, FR-009 | check inside the save: a warning cannot then be overridden cleanly (A-04) |
 | `roles-seen.ts`, `linked-records.ts`, `whereIn` (CR-F014-01 F) | FR-003, FR-004, FR-016 | one read per artefact: slow, one log entry each |
-| History values (CR-F014-01 B) | FR-012, FR-025 (audit) | a new history table: duplicates the store's audit |
+| History values (CR-F014-01 B), filled only for the audit call context and proved by a CON-08 contract test only | FR-012, FR-025 (audit) | a new history table: duplicates the store's audit; a history door: removed by plan feedback 2 (an undecided ring-fence surface no F-014 screen needs); values on every history read with a class check in F-006: changes F-006's behaviour (plan feedback 3 chose the separate context) |
 | `earlierName`, `nameChangedOn` (CR-F014-01 D) | FR-021 under DEC-F014-13 | show the `security` history to business users: breaks the data-classification standard |
-| Confirm right and history class in F-006 (CR-F014-06) | FR-025; DEC-F014-13 | a role-name check in F-014: a second rights definition (P3) |
+| Confirm right in F-006 (CR-F014-06 part A) | FR-025 | a role-name check in F-014: a second rights definition (P3) |
 | `personType` filter and `hubUser` on internal cards | FR-012 owner picker (UI-05) | a new user-search door: a second way to read internal people |
 | Tree cap and `truncated`; roll-up cap and `rollUpComplete` | T-13; NFR-001 | no cap: unbounded replies and store calls |
 | Hierarchy queries (CR-F014-01 E) | FR-020 | stored ancestor path: unmaintainable across hidden rows |
@@ -394,7 +428,7 @@ on. At most 40 tasks; one CR per task (CR-F014-01 to CR-F014-06); TS-01 (contrac
 | FR-009 | `checkDuplicates` reply rule | TS-12, TS-05 |
 | FR-010 | `Idempotency-Key`, `If-Match` | TS-13, TS-26 |
 | FR-011 | domain refusal; CR-F014-04 | TS-14 |
-| FR-012 | `owners.ts`; `changePrimaryOwner`, secondary doors; ended assignments; history values (compliance reviewer); owner picker | TS-15, TS-16, TS-21 |
+| FR-012 | `owners.ts`; `changePrimaryOwner`, secondary doors; ended assignments; history values (CON-08 history-values contract test, audit call context only); owner picker | TS-15, TS-16, TS-21, TS-44 |
 | FR-013 | change set writes `responsiblePerson` | TS-17 |
 | FR-014 | create change set; naming another needs the scope right (DEC-F014-12); "No primary owner"; internal people without owners | TS-18 |
 | FR-015 | `canSee` on the named user's access | TS-19 |
@@ -403,11 +437,11 @@ on. At most 40 tasks; one CR per task (CR-F014-01 to CR-F014-06); TS-01 (contrac
 | FR-018 | `getOrganisationTree`; `listAbove`/`listUnder` | TS-22 |
 | FR-019 | `updateOrganisation` move; own-ancestor check | TS-23 |
 | FR-020 | `visible-organisation.ts` (including request ids); CR-F014-05 A; D14 (OI-F014-10) | TS-24, TS-12 |
-| FR-021 | `earlierName`, `nameChangedOn` (DEC-F014-13; ADR-F014-06); history `renamed` (compliance reviewer) | TS-25 |
+| FR-021 | `earlierName`, `nameChangedOn` (DEC-F014-13; ADR-F014-06); rename audited (CON-08 history-values contract test) | TS-25, TS-44 |
 | FR-022 | `archiveStakeholder`; `includeArchived` | TS-27 |
 | FR-023 | `internal-people-sync.ts`; CR-F014-01 C; CR-F014-02; CR-F014-04 | TS-31, TS-32, TS-33 |
 | FR-024 | `unverified` in views; CR-F014-01 D | TS-08, TS-28 |
-| FR-025 | `confirmStakeholder`; CR-F014-06 part A | TS-28 |
+| FR-025 | `confirmStakeholder`; CR-F014-06 part A; confirmation audited (CON-08 history-values contract test) | TS-28, TS-44 |
 | FR-026 | reference-value doors | TS-11, TS-29 |
 | FR-027 | `register-messages.ts`, F-013 messages, date format | TS-30, TS-42 |
 | FR-028 | served contracts, inventory, probe, contract and fault tests | TS-01, TS-02, TS-34, TS-35, TS-42 |
@@ -450,6 +484,12 @@ No constitution exception. No waiver requested.
 | `specs/014-stakeholder-register-and-organisation/review/spec-feedback-1.md` | Feedback 1 | `d26a9bf24fa2` |
 | `specs/014-stakeholder-register-and-organisation/review/plan-feedback-1.md` | Plan feedback 1 (5 Dec 2026) | `098a609f8ece` |
 | `specs/014-stakeholder-register-and-organisation/reviews/plan-review.md` | Pass 1 | `c59d36995e5d` |
+| `specs/014-stakeholder-register-and-organisation/review/plan-feedback-2.md` | Plan feedback 2 (5 Dec 2026) | `e436e707053d` |
+| `specs/014-stakeholder-register-and-organisation/reviews/plan-review.md` | Pass 2 (the pass 1 row above is its earlier hash) | `b18457f57ac3` |
+| `specs/014-stakeholder-register-and-organisation/reviews/plan-review.md` | Pass 3 (the file now holds pass 3) | `70d5ad31c1b1` |
+| `specs/014-stakeholder-register-and-organisation/review/plan-feedback-3.md` | Plan feedback 3 (5 Dec 2026) | `f118efc5c5cb` |
+| `services/bff/src/access/access-reads.ts` | merged F-006 (unchanged by plan feedback 3) | `80cc7d64ada7` |
+| `connectors/record-store/mapping.ts` | merged F-005 (`ChangeHistoryEntry`, unchanged) | `82cd5d722a3e` |
 | `governance/standards/data-classification-privacy-standard.md` | 2.4.0 | `d4356d34f448` |
 | `packages/access-model/role-rights.ts` | merged F-006 | `c5274422bee1` |
 | `packages/access-model/kind-classes.ts` | merged F-006 | `29f422ea3dfa` |

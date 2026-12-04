@@ -29,4 +29,35 @@ Where the agent chose wording beyond the decision's text, the line says **Agent 
 | SCH-17 | Decision 4 | Actors and access rows Engager, Relationship owner, S&E lead, Data steward | Who may change a primary owner, and who may add or end secondary owners |
 | SCH-18 | Decisions 1 and 4 | Scope coverage rows FS-REG-05, FS-REG-06 | Scenario ranges and decision references updated |
 
+### Plan gate feedback 1 (5 Dec 2026)
+
+`review/plan-feedback-1.md` records decisions for the coordinator agent acting for the product owner. The changes it
+needs in `spec.md`:
+
+| # | Feedback item | Where in `spec.md` | Change |
+|---|---|---|---|
+| SCH-19 | Item 1 (DEC-F014-12), item 3 (DEC-F014-13) | Clarifications, new "Session 2026-12-05 (plan gate feedback 1)" | Records both decisions and where each is applied; says FR-012, FR-021 and Story 3 sc. 9 text is unchanged and how they are met |
+| SCH-20 | Item 1 | FR-014 | Only a user who may assign a primary owner under FR-012 may name another at create; any other user, including SRIH Engager and SRIH Relationship Owner, names only themselves (**Agent wording** of the decision) |
+| SCH-21 | Item 1 | Story 3 sc. 7; SC-003; Actors and access row Relationship owner | Sc. 7 refuses an SRIH Engager or SRIH Relationship Owner naming another at create; SC-003 counts that as 0; the Actors row says the Relationship Owner names only themselves |
+| SCH-22 | Item 3 | Data and classification, new row | Organisation earlier name (public) and date of rename (general), a new field |
+| SCH-23 | Item 14 | A-01 | Records seed count corrected to 7 organisation rows and 8 person rows, counted from `data/synthetic/seeds/sys-006.json` (distinct ids), the same count as research R-15 |
+
 Not changed: the "Gate status" line (filled only by an approval record), and every requirement not named above.
+
+### Plan gate feedback 2 (5 Dec 2026)
+
+`review/plan-feedback-2.md` needs **no change** to `spec.md`:
+- FR-020 stays as written ("MUST confirm before G3"). The compliance owner and the security lead record the D14
+  confirmation in the G3 approval record (item 2, option (a)); plan OI-F014-10 is due at G3. The earlier note here,
+  that plan feedback 1 item 16 moved the confirmation to G5, is withdrawn.
+- Removing the history door (item 1) leaves FR-012, FR-021, FR-025 and Story 3 sc. 9 as written: they are met from
+  the owner assignments, the stored earlier name and the CON-08 history-values contract test. The Clarifications
+  line for DEC-F014-13 ("the raw history is shown to the SRIH Compliance Reviewer only") still holds: no other user
+  sees it, and no F-014 door returns it.
+
+### Plan gate feedback 3 (5 Dec 2026)
+
+`review/plan-feedback-3.md` needs **no change** to `spec.md`. Filling the history values only for a separate audit
+call context (CR-F014-01 part B, RS-19, TS-44) is design; it makes the DEC-F014-13 Clarifications line ("the raw
+history is shown to the SRIH Compliance Reviewer only") enforced rather than relied on, and leaves FR-012, FR-021,
+FR-025 and Story 3 sc. 9 as written.

@@ -1,0 +1,30 @@
+gate: G3
+feature: 014-stakeholder-register-and-organisation
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: product owner; compliance owner and security lead under WVR-001
+date: "2026-12-05"
+conditions: []
+artifacts:
+  - path: specs/014-stakeholder-register-and-organisation/cost-model.md
+    sha256: "714e64a149785d802e10572f64f6e1a9d9a0c751dab2a39d54a50f7b51b780b2"
+  - path: specs/014-stakeholder-register-and-organisation/data-model.md
+    sha256: "fed0069455148de196fa352f4aa42946412da8e7886a97fbd036680c16c949e2"
+  - path: specs/014-stakeholder-register-and-organisation/plan.md
+    sha256: "f52ff07e23e0994d2a40b1b6b526718866127a729dd32844d04046a0ba07dd7a"
+  - path: specs/014-stakeholder-register-and-organisation/quickstart.md
+    sha256: "5580bcd92365607dd77763e55b6146c0ff786838b98746e302a8e51d59c31b6e"
+  - path: specs/014-stakeholder-register-and-organisation/research.md
+    sha256: "673b05e987dd9e33779b31a5ea11c9f41961852e9b9e83960b826d4e505917a6"
+  - path: specs/014-stakeholder-register-and-organisation/threat-model.md
+    sha256: "11f91938523415a5d43247a7b649c99648363d82fd550fec60260e129a79c2df"
+  - path: specs/014-stakeholder-register-and-organisation/contracts/internal-people-sync.md
+    sha256: "07272f36f71c2c15b051b548bb95998f60019077eb90177cdc2ce6dbc1fa214f"
+  - path: specs/014-stakeholder-register-and-organisation/contracts/register-answer-key.schema.json
+    sha256: "d1ebd13c2015e630833b7f791e55fdaaad7038f7550c032d1620c519f4af0124"
+  - path: specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml
+    sha256: "1225110917035dd234d21725899d6f1e4a71bf74ee20d3b44e5caf774be7a768"
+  - path: specs/014-stakeholder-register-and-organisation/contracts/register-screens-ui.md
+    sha256: "7ac2574bcfdca6683ef20d3fac586afd6fa0e9d9e4a14ec5fbc77bbaaaef1dfc"
+notes: "Approved with conditions. Independent review pass 4: 0 blocking. This approval also re-approves spec.md as changed at the plan stage (G2 decisions 1 to 4).\nDecided at G3: DEC-F014-01 (CR-F014-01 on F-005, parts A to F), DEC-F014-09 (CR-F014-05 on F-013) and DEC-F014-14 (CR-F014-06 part A on F-006) are approved. The defaults in the review's table are confirmed as proposed, including the audit call context and the single 503 fallback outside simulated mode.\nD14 confirmation (FR-020, OI-F014-10): the compliance owner and the security lead confirm that the hidden-level rule and the duplicate warning reveal nothing, on the design as fixed by plan feedback 1 to 3 (hidden organisation ids treated as unknown; change-history values only through the audit call context).\nStill open: OI-F014-09 (duplicate-check timing residual), security lead, before G5.\nTasks stage, first tasks: make the createAuditCallContext check transitive (dependency-cruiser rule, or export it only from a test-support entry point); records-audit uses the run-bound simulated-only token; correct the P17 row wording for S6. Keep tasks to 40 or fewer, one CR per task, TS-01 first."

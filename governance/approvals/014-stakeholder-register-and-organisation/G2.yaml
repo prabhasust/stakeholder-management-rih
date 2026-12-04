@@ -1,12 +1,12 @@
 gate: G2
 feature: 014-stakeholder-register-and-organisation
 decision: approved
-approver: "Prabha Periasamy"
+approver: "Prabhakaran"
 approver_github: "prabhasust"
-role: product owner
-date: "2026-12-04"
+role: product-owner
+date: "2026-12-05"
 conditions: []
 artifacts:
   - path: specs/014-stakeholder-register-and-organisation/spec.md
-    sha256: "58622277dd988033d46cad14ee53ac2a5e209f44691d525b3b88f25351b53289"
-notes: "Approved with conditions (product owner; also security lead and architect under WVR-001). Spec feedback 1 is applied, and pass 2 confirms every earlier finding is fixed. The two new pass-2 findings are decisions, made here; the plan stage writes them into spec.md (FR-006, FR-008, FR-012, FR-014, FR-023, FR-030, FR-031, A-08) as its first step, before designing, and lists spec.md under \"Plan documents updated\".\n\nDecided:\n1. Internal people (FR-023, FR-006, FR-014). The directory sync gives each internal person sensitivity \"general\" and the hub-wide internal scope that every signed-in hub user may read but not change, holding only directory fields (name, job title, unit, work email and work phone), so any user can link a colleague to an interaction (FS-DM-02). If F-006 has no such scope, the plan raises a change request against F-006 instead of inventing one. Internal people are not stakeholders for FR-012 to FR-014: they have no primary owner or relationship assignment, and FR-014 says so. Their responsible person is the paired hub user (FS-DM-09); until a pair exists, none. Add the case to FR-030 item 10 and its expected result to FR-031.\n2. Duplicate rule and hidden organisations (FR-008, A-08). Work out \"top organisation\" over the organisations the user may open, as FR-020 shows them: the root of the visible hierarchy. Add a duplicate case to FR-030 item 5 whose only shared ancestor is hidden (expected: no warning), and include the duplicate warning in the D14 confirmation FR-020 already requires.\n3. A-08 note: settled. Keep feedback item 4 with decision 2 above; remove the \"may instead\" line.\n4. FR-012: an SRIH Engager may not change a stakeholder's primary owner. Only a user whose update right covers the record by scope (FS 2.2) may reassign it, and the change is audited.\n\nConditions: the plan gate waits until F-013 has merged and the base (with catalogue commit 8d1e204) is merged into this branch. The ring-fencing assessment (D14) confirms FR-020 and the duplicate warning reveal no hidden level. Proposed glossary terms go to the glossary owner in the G7 batch. The SIM 3.2 baseline text is updated at the next baseline refresh (G7)."
+    sha256: "b6229c14b70336e6613cffdf2df66f26633b0746bb7ace3c05e5b818ee1b0a19"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

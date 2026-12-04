@@ -7,8 +7,13 @@ part D, and defines the **views** the register doors return. Every identifier be
 
 **Class `security` (the change history).** F-005 classes the store's change history `security`; the approved
 `data-classification-privacy-standard.md` v2.4.0 ("Handling by class") shows that class in the UI to compliance
-reviewers only. So the raw history door is readable by SRIH Compliance Reviewer only (DEC-F014-13, option (b)), and
-no business view carries a `security` value. FR-012, FR-021 and Story 3 sc. 9 are met for business users from the
+reviewers only. So no business view carries a `security` value (DEC-F014-13, option (b)), and F-014 has **no door**
+that returns the raw history (plan feedback 2 item 1: the compliance reviewer's history read is designed with F-006
+by the feature named under OI-F014-08). FR-012's and FR-025's "audited" is proved at the connector level by the CON-08
+history-values contract test, read as the audit call context (CR-F014-01 part B; TS-15, TS-25, TS-28). The values
+(`changes: { field, earlier, new }[]`) are filled only for that context (`AuditCallContext`, never given to a user
+route; mock rule RS-19); a user's history entry stays F-006's `ChangeHistoryEntry` (action, user, time; no values)
+(plan feedback 3; TS-44). FR-012, FR-021 and Story 3 sc. 9 are met for business users from the
 relationship assignments (§1.3, ended assignments with their dates) and from the organisation's stored earlier name
 (§1.2), each at its own class. The conflict between the standard and those requirements, and the other option (a
 business projection of the history at its own classes), is OI-F014-08 for the compliance owner (G02), who may later
@@ -37,7 +42,7 @@ No role field; no government, financial, health or personal-contact field (FR-00
 |---|---|---|---|
 | common fields | as 1.1 | | as 1.1 |
 | `name` | string ≤ 200 | public | Required; audited in the raw change history (class `security`) |
-| `earlierName`, `nameChangedOn` | string ≤ 200, date | public, general | **New, optional** (CR-F014-01 part D, ADR-F014-06; DEC-F014-13). Set in the same write as a rename: the name before it and the date (Canberra time). Shows FR-021's earlier name and date to business users at the name's own class. Only the latest rename is held; earlier renames stay in the raw change history (**Assumption**, most restrictive) |
+| `earlierName`, `nameChangedOn` | string ≤ 200, date | public, general | **New, optional** (CR-F014-01 part D, ADR-F014-06; DEC-F014-13). Set in the same write as a rename: the name before it and the date (Canberra time). Shows FR-021's earlier name and date to business users at the name's own class. Only the latest rename is held, so business users see only the latest rename; earlier renames stay in the raw change history (**Assumption**, most restrictive; listed in the approver's assumed defaults, G3 pack §5, under plan feedback 2 item 4) |
 | `group` | uuid → `srih_stakeholdergroup` | general | Required on create in the register (FR-007); retired value refused on new choice (RS-07) |
 | `parentOrganisation` | uuid → `account` | general | Hierarchy (FR-018). Never returned raw (§4). A move that would make the organisation its own ancestor is refused `would_make_own_ancestor` (FR-019) |
 | `organisationType` | string (category row id) | general | Value from the "Organisation type" category list (DEC-F014-05) |
@@ -110,7 +115,6 @@ nothing removed). An account that leaves is not changed here (F-031).
 | `PersonRecordView` | `id`, `version`, `displayName`, `organisation` (`OrganisationRef`), `sensitivity`, `archived`, `unverified`, `details` (`givenName`, `familyName`, `positionTitle`, `branch`, `workEmail`, `workPhone`, `personType`, `personStatus`), `maskedFields`, `owners` (absent for an internal person), `responsiblePerson` (internal only), `rolesSeen[]`, `linked` (`commitments`, `issues`, `risks`, `documents`, `more`), `allowedActions`, `registerActions` | FR-003, FR-016 |
 | `OrganisationRecordView` | `id`, `version`, `displayName`, `sensitivity`, `archived`, `unverified`, `details` (`name`, `earlierName`, `nameChangedOn`, `group`, `parent` (`OrganisationRef`), `organisationType`, `organisationStatus`), `maskedFields`, `owners`, `lastContact`, `linked` (over the people of the organisation and its visible units, A-06), `rollUpComplete`, `allowedActions`, `registerActions`; no `rolesSeen` | FR-004, FR-021 |
 | `TreeView` | `focus` id; `ancestors[]` (`OrganisationRef`, top first, visible only, adjacent); `descendants` (nested `TreeNode`: `id`, `name`, `children[]`, visible only); `truncated` (visible descendants left out to keep the cap). At most 500 nodes in total, filled breadth first from the focus | FR-018, FR-020 |
-| `HistoryEntry` | `at`, `by` (id and display name), `change` (`created` \| `primary-owner-changed` \| `renamed` \| `moved` \| `confirmed` \| `archived`), `earlier`, `new` (the audited values). Every field class `security`; returned to SRIH Compliance Reviewer only (DEC-F014-13) | FR-012, FR-025 (audit) |
 | `DuplicateMatch` | `id`, `kind`, `displayName`, `reason` (`same-work-email` \| `same-name-and-organisation` \| `same-organisation-name`) | FR-008 |
 | `ReferenceValue` | `id`, `list`, `name`, `active` | FR-026 |
 
@@ -147,8 +151,11 @@ contract.
   - create and move organisation: `unknown` → 400 naming `parentOrganisation`, one body for hidden and missing;
   - list filter: `unknown` → an empty page.
 - If the store's hierarchy queries are not available (CR-F014-01: refused in non-simulated modes until OI-F014-01 is
-  confirmed), `nearestVisible` gives `null` for a reference the user may not open (reveals nothing), and the tree and
-  duplicate doors answer 503 with the standard body.
+  confirmed), `nearestVisible` gives `null` for a reference the user may not open (reveals nothing), and every door
+  that calls `listAbove` or `listUnder` answers 503 with the standard body: the tree and duplicate doors, and (plan
+  feedback 2 item 3) the organisation page's roll-up (`getOrganisationRecord`, after the organisation itself is found
+  as the user), `listOrganisationPeople` (likewise) and the `listStakeholders` `organisation` filter (whatever the
+  id, before it is read). None of them answers with a page that leaves units' people out.
 
 ## 5. Refusal reasons (domain; for tests and logs only, never shown) → problem type
 
@@ -162,7 +169,6 @@ contract.
 | `would_make_own_ancestor` | move under itself or a descendant (FR-019) | 400 `bad_request`, `field: parentOrganisation` |
 | `retired_value` | a retired reference value on a new choice | 400 `bad_request`, field named |
 | `confirm_not_allowed` | confirm by a user F-006 does not allow: `approve` with grant condition `unverified-stakeholder` (held only by SRIH Data Steward) plus `edit` on the record (FR-025; CR-F014-06 part A). No role name is tested in F-014 code | 403 `not_allowed` |
-| `history_not_allowed` | history read by a user without F-006 `view` on class `report` (the `audit` kind, CR-F014-06 part B; held only by SRIH Compliance Reviewer) | 403 `not_allowed` |
 | `archive_not_allowed` | archive without F-006 `delete` | 403 `not_allowed` |
 | store 412 | stale version | 412 `conflict` |
 
@@ -171,8 +177,8 @@ Problem types are F-006's list (`access-bff.openapi.yaml`, with CR-F013-02); F-0
 ## 6. Register answer-key entry (test only; FR-031) — `contracts/register-answer-key.schema.json`
 
 One entry per (case, seeded user): `caseId` (`REG-<item>-<n>`, FR-030 item number), `seededUser`, and the expected
-`search`, `list`, `rolesSeen`, `record` (linked lists, last contact), `tree`, `duplicate`, `owners` and `history`,
-`archive`, `unverified`, `internalPerson`, `backends` (`SYS-006`, `SYS-001`) with each connector test's expected
+`search`, `list`, `rolesSeen`, `record` (linked lists, last contact), `tree`, `duplicate`, `owners`, `history` (the
+audited values the CON-08 history-values contract test expects; no door returns them), `archive`, `unverified`, `internalPerson`, `backends` (`SYS-006`, `SYS-001`) with each connector test's expected
 result. Never loaded by the hub or a mock (FR-031).
 
 ## 7. Settings
