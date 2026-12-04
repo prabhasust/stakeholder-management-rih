@@ -8,13 +8,30 @@
 One paragraph per user story, filled in as its tasks finish. Read the foundation first: it is the one seam every story
 relies on.
 
-- **Foundation (Phase 2)**: _filled when T031 is done._
-- **Story 1, leaver**: _filled when T036 is done._
-- **Story 2, joiner**: _filled when T038 is done._
-- **Story 3, mover**: _filled when T041 is done._
-- **Story 4, role, acting role and clearance; events and health**: _filled when T044 is done._
-- **Story 5, simulation**: _filled when T049 is done._
-- **Story 6, support elevation**: _filled when T055 is done._
+- **Foundation (Phase 2, done).** Start at `services/bff/src/auth/auth-decision.ts`, step 5a. After the token is
+  verified and the scope and guest checks pass, `confirmMembership` (`directory-access/confirm-membership.ts`, pure)
+  compares the token with the membership record and the hub clock. Too old or never read → 503; disabled → 401; a
+  group the directory added after the token was issued → 401 with `token_predates_change`; otherwise the token's groups
+  are replaced by the groups both hold, so every later step and route sees the directory's answer. The record comes
+  from `directory-access/directory-pickup.ts`, which reads every pick-up group through CON-01 (all or nothing) on a
+  schedule. `start-backend.ts` wires it: the caller hands in CON-01's two reads (the backend never imports the
+  connector) and F-008's outbox; the start waits for the first read. `server.ts` turns each refusal into one F-004 log
+  line and the contract's problem (`api/problem.ts`). Then read the CON-01 reads (`connectors/entra-directory/`) and
+  the identity mock's change route (`mocks/identity/`). The tests that tell the story:
+  `tests/unit/auth-decision-membership.test.ts`, `tests/integration/f009-fail-closed.test.ts`,
+  `tests/contract/f009-bff-access-change.test.ts`.
+- **Story 1, leaver (partly done).** The web app's 503 words: `sign-in-messages.ts` and the shell's
+  `HubUnavailable` (`shell-messages.ts` `accessUnconfirmed`). The job-control relay (T032, T034) is not built yet.
+- **Story 2, joiner (code done).** `apps/web/src/shared/api/bff-client.ts`: one forced token refresh and one retry
+  on `token_predates_change`, decided by the header only. The pack-user tests (T026) wait for the identity seed review.
+- **Story 3, mover**: not started (T039 to T041).
+- **Story 4, role, acting role and clearance; events and health**: the events and health code exists (T021 to T024)
+  and the start already builds it on the outbox and runs the health timer apart from the pick-up; T042 to T044 are
+  not done.
+- **Story 5, simulation**: the identity mock's change route and engine intake are done (T011 to T014); T045 to T049
+  are not.
+- **Story 6, support elevation (rule only).** `directory-access/support-access.ts` (`supportAccessFor`) is built
+  and unit-tested; it is not yet called from the records path or the documents gateway (T055).
 
 ## Plan documents updated
 
@@ -177,6 +194,7 @@ new pack.
 | `tests/helpers/backend-harness.ts` | optional `membership`, defaulting to `agreeingMembership()` | as above |
 | `tests/integration/placeholder.test.ts` (F-001), `tests/unit/environment-profile.test.ts` (TS-F009-HLT-04 case) | pass `pickupWithNoDirectory()`; the first reads `server` from the returned object | `startBackend` needs the pick-up's reads and returns `{server, directoryPickup}` |
 | `tests/integration/local-start.test.ts` (F-004), `tests/integration/access-started-backend.test.ts` (F-006) | the test identity seed also holds every group of the profile's `directoryPickup.groupIds`, with no member (`writeMiniIdentitySeed({withPickupGroups: true})`, `pickupGroupRecords`) | the started backend's pick-up reads every listed group and fails the whole read on one it cannot find (all or nothing). Assertions unchanged |
+| `tests/integration/local-smoke-start.test.ts` (NFR-001) | the "24 seeds" count uses `mockSeedFileNames` | as the other seven tests: the change records are not a mock's seed |
 | `tests/unit/sign-in-messages.test.ts` (F-004) | `identity_unavailable` expects "We can't confirm your access right now. Try again in a few minutes." | CR-F009-01 (product owner) replaces exactly this text |
 | `tests/e2e/shell-faults.spec.ts` (F-010) | a backend 503 `identity_unavailable` expects the CR-F009-01 words, at opening and after sign-in; "no answer" keeps F-010's words | as above. **Not run** here: e2e needs the reviewed identity seed |
 | `specs/006-access-model/contracts/access-answer-key.schema.json` | `packVersion` const 2.5.0 (was 2.4.0) | the same precedent as F-007 (2.3.0 → 2.4.0, F-006 pr feedback 1 item 1). F-006's approved contract: a person re-approves it at G5 |
@@ -233,3 +251,4 @@ Each "Write failing test" task: the command and the failure seen before the code
 - T036 (and T035 unit part) — 2026-12-04 12:05 — `npm test -- apps/web/src/features/sign-in/access-refused.test.tsx tests/unit/sign-in-messages.test.ts tests/unit/shell tests/unit/bff-client.test.ts tests/unit/sign-in` ✔ — Observed. `tests/unit/shell/use-shell-session.test.tsx` failed once in two parallel runs on a 1-second wait (a different case each time, the first before any web change) and passed twice alone: a timing flake under load, not weakened. T035 stays open: its e2e part (`tests/e2e/f009-messages.spec.ts`, axe) is written and **not run** (needs the reviewed identity seed)
 - T037, T038 — 2026-12-04 12:10 — `npm test -- apps/web/src/shared/api/bff-client.test.ts tests/unit/bff-client.test.ts apps/web/src/features/sign-in/access-refused.test.tsx` ✔ (21 tests); `npm run type-check` ✔; `npm run lint` ✔ — Observed
 - T051, T054 — 2026-12-04 12:15 — `npm test -- tests/unit/support-access.test.ts` ✔ (5 tests); `npm run type-check` ✔ — Observed
+- Closing run — 2026-12-04 12:20 — `npm test` (full): 536 files, 4537 passed, 7 failed, 28 skipped, 4 todo — Observed. Fixed after it: `tests/security/foundation-scan.test.ts` flagged the fake token strings in my new `bff-client.test.ts` (renamed to plain labels; scan rule unchanged), and `tests/integration/local-smoke-start.test.ts` counted the seeds folder (now `mockSeedFileNames`, as the other seven tests); both pass on rerun — Observed. The 5 failures left all stop on 'The seed GEN-010 has no review record yet': `records-seed-version` 'starts a run from each seed', `records-offline` (runs that suite), `local-start-simulation` (2), `local-start-f008`. Not weakened: the review is the control. `npm run build` ✔, `npm run lint` ✔, `npm run type-check` ✔, `npm run validate` ✔, `check_residency.py` ✔ (0 region problems, 12 unrecorded locations, warnings only), `check_graph_scopes.py` ✔ (0 problems), `check_traceability.py --feature 009 --stage implement` ✘ (4 ids with no test yet: FS-DQ-03, FS-R2-18, NFR-DAT-09, SYN-PRN-02). Secret scan: not run (gitleaks is pipeline-only).

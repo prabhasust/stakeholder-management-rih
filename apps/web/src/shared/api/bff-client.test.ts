@@ -19,7 +19,10 @@ const ok = () => new Response(JSON.stringify(user), { status: 200 });
 /** A client whose replies come from the list in order, with spies on the token source and the fetch. */
 function clientAnswering(...replies: Array<() => Response>) {
   const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => (replies.shift() ?? ok)());
-  const getToken = vi.fn(async (options?: { forceRefresh?: boolean }) => (options?.forceRefresh ? "fresh-token" : "cached-token"));
+  // Two labels, not tokens: they only show which of the two the client sent.
+  const FRESH = "label-after-refresh";
+  const CACHED = "label-from-cache";
+  const getToken = vi.fn(async (options?: { forceRefresh?: boolean }) => (options?.forceRefresh ? FRESH : CACHED));
   const onRefused = vi.fn();
   const client = createBffClient({ getToken, onRefused, fetchImpl: fetchMock as unknown as typeof fetch });
   const sentTokens = () => fetchMock.mock.calls.map((call) => (call[1].headers as Record<string, string>).Authorization);
@@ -31,7 +34,7 @@ describe("TS-F009-MSG-02 one retry on token_predates_change", () => {
     const { client, getToken, onRefused, sentTokens } = clientAnswering(() => unauthorised(PREDATES), ok);
     expect(await client.getSignedInUser()).toEqual(user);
     expect(getToken.mock.calls.filter(([options]) => options?.forceRefresh === true)).toHaveLength(1);
-    expect(sentTokens()).toEqual(["Bearer cached-token", "Bearer fresh-token"]);
+    expect(sentTokens()).toEqual(["Bearer label-from-cache", "Bearer label-after-refresh"]);
     expect(onRefused).not.toHaveBeenCalled();
   });
 
