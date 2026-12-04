@@ -26,21 +26,14 @@ import { startBackend } from "../services/bff/src/start-backend";
 import { mockSeedFileNames } from "../data/synthetic/seed-files";
 import { createLocalCertificate } from "./create-local-certificate";
 import { createSimulatedAccessServices, type StartedRecordsMock } from "./simulated-access-services";
+import { DEFAULT_LOCAL_PROFILE, startLocalSystem } from "./local-system/start-system";
 import { createPickupDirectory } from "./simulated-pickup-directory";
 import { createInMemoryElevationRecordStore, createInMemorySecurityEventOutbox } from "../tests/support/in-memory-elevation-store";
 import { sharedJobTriggers, type JobTriggerRegistry } from "../mocks/scenario-engine/target-map";
-import type { ElevationRecordStore, SecurityEventOutbox } from "../packages/security-domain/src/ports";
-import type { StartedBackend } from "../services/bff/src/start-backend";
-import { createJobActionDecision, type JobControlServices } from "../services/bff/src/job-control/relay";
-import { createMockTokenCallerVerifier } from "../tests/stand-ins/mock-token-caller-verifier";
-import { seededSettingsStore } from "../tests/support/seeded-access-settings";
-import { registerHubJobs, type HubJobs } from "./hub-job-triggers";
-import { createLocalHubClock, type LocalHubClock } from "./local-hub-clock";
-import { localSecurityJobs } from "./local-security-jobs";
-import { bridgeSupportGroupToIdentity } from "./pam-identity-bridge";
-import type { IdentityRunState } from "../mocks/identity/identity-run-state";
+import type { JobControlServices } from "../services/bff/src/job-control/relay";
+import { registerHubJobs, type LocalHub } from "./hub-job-triggers";
+import { createLocalHubClock } from "./local-hub-clock";
 import type { SupportGroupChange } from "../mocks/sys-012-privileged-access";
-import { startBackgroundSimulated } from "./start-background-simulated";
 export interface PlaceholderResult {
   name: string;
   success: boolean;
@@ -392,19 +385,9 @@ export interface LocalSuiteOptions {
   jobControl?: JobControlServices;
 }
 
-/** The hub's shared parts the simulation's jobs also use (F-009 T047). */
-export interface LocalHub {
-  clock: LocalHubClock;
-  /** F-008's outbox: the backend's access-change and late pick-up events, and the elevation events. */
-  securityEvents: SecurityEventOutbox;
-  /** F-008's elevation store, shared by `elevation-reconcile` and the backend's active-elevation check (T055). */
-  elevationStore: ElevationRecordStore;
-  /** The identity mock's `default` run, the directory the pick-up reads; the PAM bridge applies changes to it (T053). */
-  identityRun: () => IdentityRunState;
-  directoryPickup: StartedBackend["directoryPickup"];
-  pickupHealth: StartedBackend["pickupHealth"];
-  jobs: HubJobs;
-}
+// The hub's shared parts (F-009 T047) are described beside the job triggers, so this file and the one start
+// (scripts/local-system/) both name them without importing each other.
+export type { LocalHub };
 
 export interface RunningSuite {
   controlUrl: string;
@@ -423,12 +406,8 @@ export interface RunningSuite {
   stop: () => Promise<void>;
 }
 
-/**
- * The simulated profile `npm run start:local` uses when no profile is placed. Its hub and pick-up groups are the
- * generated seed's (F-009 PR feedback 1, decision 2): the directory pick-up is all or nothing, so one group the seed
- * does not hold would refuse every request. Tests that need the small test seed's groups pass their own profile.
- */
-export const DEFAULT_LOCAL_PROFILE = "tests/fixtures/environment-profiles/simulated-local.json";
+// The default local profile (F-009) is defined beside the one start (F-013), and named here too for older callers.
+export { DEFAULT_LOCAL_PROFILE };
 // The profile a person places for the pilot (H2). The file name is an assumption: no approved source names it.
 const PLACED_PROFILE = "environments/ust-profile.json";
 export const GENERATED_SEED = "data/synthetic/seeds/sys-001.json";
@@ -570,7 +549,7 @@ export async function startLocalSuite(options: LocalSuiteOptions = {}): Promise<
 }
 
 /** Reads `--profile <path>` and `--identity-seed <path>` from the command line. */
-function readCommandLine(argv: string[]): LocalSuiteOptions {
+function readCommandLine(argv: string[]): { profilePath?: string; identitySeedPath?: string } {
   const valueOf = (flag: string) => {
     const at = argv.indexOf(flag);
     return at >= 0 ? argv[at + 1] : undefined;
@@ -579,8 +558,9 @@ function readCommandLine(argv: string[]): LocalSuiteOptions {
 }
 
 /**
- * `--smoke` runs the NFR-001 smoke start and exits. Otherwise one command starts everything and runs until stopped:
- * the sign-in suite (F-004, with the flows mock of F-012) and the whole simulation (F-043).
+ * `--smoke` runs the NFR-001 smoke start and exits. Otherwise one command starts everything built and runs until
+ * stopped (F-013 FR-001): the one system definition, on the settings ports, through the same `startLocalSystem` the
+ * test helper calls (`scripts/local-system/`).
  */
 async function main(): Promise<void> {
   if (process.argv.includes("--smoke")) {
@@ -589,43 +569,11 @@ async function main(): Promise<void> {
     process.stdout.write(`local-start: smoke seeds=${result.seeds} elapsedMs=${result.elapsedMs} result=${result.success ? "success" : "failure"}\n`);
     process.exit(result.success ? 0 : 1);
   }
-  try {
-    // F-009 (T047): the relay mints its mock token with the same verifier the background service checks, so the
-    // two share one process. The token carries the caller's confirmed groups, which F-006's job decision reads.
-    const verifier = createMockTokenCallerVerifier();
-    const jobControl: JobControlServices = {
-      mayTakeJobAction: createJobActionDecision(seededSettingsStore()),
-      tokenFor: async (caller) => verifier.issueToken(caller.roles.includes("support_admin") ? "ust-support" : "hub-administrator", caller.oid, caller.confirmedGroups),
-    };
-    const suite = await startLocalSuite({ ...readCommandLine(process.argv.slice(2)), jobControl });
-    // The suite's mock-control service already holds port 3000, so the simulation's own mock control takes a free port.
-    // The engine and the proxy keep their settings (3001, 3002); the engine reads the mock-control address it was given.
-    // F-009 (T053): an elevation's support-group change in the PAM mock reaches the identity mock, mock to mock.
-    const simulation = await startLocalSimulation({ ports: { mockControl: 0 }, onSupportGroupChange: bridgeSupportGroupToIdentity(suite.hub.identityRun) });
-    // F-008's dispatch and reconcile jobs on the simulation's monitoring and privileged access mocks (T047).
-    if (simulation.environment) {
-      registerHubJobs(sharedJobTriggers, {
-        clock: suite.hub.clock, directoryPickup: suite.hub.directoryPickup, pickupHealth: suite.hub.pickupHealth,
-        extra: localSecurityJobs(simulation.environment, { outbox: suite.hub.securityEvents, elevationStore: suite.hub.elevationStore, clock: suite.hub.clock }),
-      });
-    }
-    // The background service the relay forwards to (profile `jobControl.baseUrl`). Without it the relay answers 503.
-    const background = await startBackgroundSimulated(process.env, verifier).catch((error: unknown) => {
-      process.stderr.write(`local-start: part=background-service result=failure ${(error as Error).message}\n`);
-      return undefined;
-    });
-    const stopAll = async () => { await background?.stop(); await simulation.close(); await suite.stop(); };
-    if (!simulation.ok) {
-      await stopAll();
-      process.exit(1);
-    }
-    const shutdown = () => { void stopAll().then(() => process.exit(0)); };
-    process.once("SIGINT", shutdown);
-    process.once("SIGTERM", shutdown);
-  } catch (error) {
-    process.stderr.write(`local-start: failed. ${(error as Error).message}\n`);
-    process.exit(1);
-  }
+  const result = await startLocalSystem({ ports: "settings", ...readCommandLine(process.argv.slice(2)) });
+  if (!result.ok) process.exit(1);
+  const shutdown = () => { void result.system.stop().then(() => process.exit(0)); };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
 }
 
 if (process.argv[1]?.endsWith("start-local.ts")) {

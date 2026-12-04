@@ -14,7 +14,7 @@ import { loadMockSeed } from "../../mocks/shared/seed-loader";
 import { PACK_CONFIG } from "../helpers/directory-build";
 import { identitySeedIsReviewed, REAL_IDENTITY_SEED, SKIPPED_UNTIL_REVIEWED } from "../helpers/real-identity-seed";
 
-// F-006 wrote this at 2.4.0; F-009 raises the pack to 2.5.0 (F-009 plan.md) and every seed must follow.
+// F-006 wrote this at 2.4.0; F-009 and F-013 both raise the pack to 2.5.0 (F-009 plan.md; F-013 GEN-010) and every seed must follow.
 const NEW_PACK_VERSION = "2.5.0";
 const SEEDS = "data/synthetic/seeds";
 const ACCESS_KEYS = [

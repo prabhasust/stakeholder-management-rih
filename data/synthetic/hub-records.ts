@@ -465,6 +465,12 @@ export function createHubRecordItems(people: readonly RecordPerson[] = loadedPeo
   ];
 }
 
+// F-013 (T008): framework-items.ts adds its rows with the same builders, so they take the same shape as the rows above.
+export type { HubKind, Placement };
+export {
+  makeItem as makeHubRecordItem, ownerFor as recordOwnerFor, referencePlacement as referenceRowPlacement, STAKEHOLDER_GROUP_ID,
+};
+
 // ---------------------------------------------------------------------------------------------
 // The SYS-006 seed: hub-only items are rows already; the pack's own items become rows of the same tables
 

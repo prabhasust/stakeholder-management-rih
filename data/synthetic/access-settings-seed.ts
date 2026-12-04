@@ -3,6 +3,7 @@
 // marked as a placeholder until client compliance supplies the rules (FS O3, A-02, A-03). The rows are pack items of
 // kind `setting`, so the seed routing sends them to SYS-006 (rule R10) like the other settings.
 import type { AccessPlacementConfig } from "./directory/directory-checks";
+import { FRAMEWORK_HIDDEN_FIELDS } from "./framework-items";
 import { loadTableSchema, mergedProperties } from "../../packages/canonical-model/schemas";
 import { TABLE_NAMES } from "../../packages/canonical-model/types";
 import type { MockSeed } from "./seed-access";
@@ -65,7 +66,8 @@ export function createAccessSettingValues(groupIds: Readonly<Record<string, stri
     "identity.hubGroupScopes": access.scopeTeams.map((team) => ({ groupId: idOf(team.groupKey), scope: team.scope })),
     "identity.hubGroupClearances": access.owningTeams.map((team) => ({ groupId: idOf(team.groupKey), scope: team.scope, level: team.level })),
     "access.ringFencedScopes": [...RING_FENCED_SCOPES],
-    "access.hiddenFields": opinionFields(),
+    // Every opinion field must be hidden (FR-010); F-013 hides one proving-table field too, so masking is proved (B7).
+    "access.hiddenFields": [...opinionFields(), ...FRAMEWORK_HIDDEN_FIELDS],
     "access.columnProfileRoles": [...COLUMN_PROFILE_ROLES],
     "access.sensitivityLevels": [...SENSITIVITY_LEVELS],
   };

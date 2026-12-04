@@ -2,18 +2,21 @@
 // NFR-INT-09, NFR-INT-10, SIM-TEN-08, SIM-MCK-02, SIM-MCK-03,
 // SIM-MCK-14, SIM-PRN-04 and SIM-PRN-12.
 // F-004 additions: FR-023, FR-033, NFR-004, SIM-MCK-14, SIM-PRN-12 (SC-006): one command starts every mock, the identity mock and the backend.
+// F-013 T015: every start goes through the shared helper, which starts what `npm run start:local` starts (one
+// definition), on free ports. Its ready lines are `local-start: part=<name> url=<url> result=ready` (LS-03), and the one
+// mock control is F-043's loopback server (R-12), so it is called over plain HTTP on 127.0.0.1.
 import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readIdentitySeed } from "../../mocks/identity/identity-seed";
-import {
-  DEFAULT_LOCAL_PROFILE, GENERATED_SEED, startLocalMockSuite, startLocalPlaceholders, startLocalSuite, stopLocalMockSuite, type RunningSuite,
-} from "../../scripts/start-local";
-import { bearer, simulatedProfileJson } from "../helpers/backend-harness";
+import { DEFAULT_LOCAL_PROFILE, startLocalSystem } from "../../scripts/local-system/start-system";
+import { GENERATED_SEED, startLocalPlaceholders } from "../../scripts/start-local";
+import { bearer } from "../helpers/backend-harness";
 import { sendRequest } from "../helpers/identity-mock-harness";
 import { writeMiniIdentitySeed } from "../helpers/mini-identity-seed";
+import { startSystem, SystemStartFailed, type StartedSystem } from "../helpers/started-system";
 
 describe("F-001 local start", () => {
   it("reports a tenant-free placeholder result", () => {
@@ -22,53 +25,20 @@ describe("F-001 local start", () => {
   });
 });
 
-/** A port nothing is listening on right now. */
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const probe = net.createServer();
-    probe.listen(0, "127.0.0.1", () => {
-      const { port } = probe.address() as net.AddressInfo;
-      probe.close(() => resolve(port));
-    });
-  });
-}
-
-/** A copy of the simulated fixture profile whose identity addresses use the given port. */
-function writeProfileForPort(identityPort: number): string {
-  const profile = simulatedProfileJson();
-  const base = `https://127.0.0.1:${identityPort}/runs/default`;
-  profile.identity.trustedIssuer = `${base}/evo-sim/v2.0`;
-  profile.identity.metadataUrl = `${base}/evo-sim/v2.0/.well-known/openid-configuration`;
-  profile.directoryConnector.tokenUrl = `${base}/evo-sim/oauth2/v2.0/token`;
-  profile.directoryConnector.graphBaseUrl = `${base}/graph/v1.0`;
-  const path = join(mkdtempSync(join(tmpdir(), "srih-start-profile-")), "profile.json");
-  writeFileSync(path, JSON.stringify(profile));
-  return path;
-}
+const readyLine = (part: string) => new RegExp(`^local-start: part=${part} url=\\S+ result=ready$`);
 
 describe("F-004 local start", () => {
   const written: string[] = [];
-  const realWrite = process.stderr.write;
-  let suite: RunningSuite | undefined;
-  const hadHarness = process.env.SRIH_TEST_HARNESS;
+  let suite: StartedSystem | undefined;
 
-  beforeEach(() => {
-    written.length = 0;
-    process.stderr.write = ((text: string) => { written.push(text); return true; }) as typeof process.stderr.write;
-    // Only files under tests/ set this variable; the next test proves it.
-    process.env.SRIH_TEST_HARNESS = "1";
-  });
   afterEach(async () => {
-    process.stderr.write = realWrite;
-    if (hadHarness === undefined) delete process.env.SRIH_TEST_HARNESS;
-    else process.env.SRIH_TEST_HARNESS = hadHarness;
+    written.length = 0;
     await suite?.stop();
     suite = undefined;
     vi.restoreAllMocks();
   });
 
   async function start() {
-    const identityPort = await freePort();
     const connections: string[] = [];
     const realConnect = net.Socket.prototype.connect;
     vi.spyOn(net.Socket.prototype, "connect").mockImplementation(function (this: net.Socket, ...args: unknown[]) {
@@ -77,44 +47,34 @@ describe("F-004 local start", () => {
       return (realConnect as (...rest: unknown[]) => net.Socket).apply(this, args);
     } as never);
     const startedAt = Date.now();
-    suite = await startLocalSuite({
-      profilePath: writeProfileForPort(identityPort),
-      // F-009: the started backend's pick-up reads every group of the profile, so the seed holds them all.
-      identitySeedPath: writeMiniIdentitySeed({ withPickupGroups: true }),
-      // Every listening part on a free port, the records and documents mocks included: their fixed defaults (3443,
-      // 3444) clash with other worktrees running mocks at the same time (convergence feedback 1, item 5).
-      ports: { control: await freePort(), backend: await freePort(), flows: await freePort(), records: await freePort(), documents: await freePort() },
-    });
+    // F-009: the started backend's pick-up reads every group of the profile, so the seed holds them all.
+    suite = await startSystem({ write: (line) => written.push(line), identitySeedPath: writeMiniIdentitySeed({ withPickupGroups: true }) });
     return { elapsedSeconds: (Date.now() - startedAt) / 1000, connections };
   }
 
   it("reports ready for mock-control, the identity mock and the backend, in under five minutes", async () => {
     const { elapsedSeconds } = await start();
-    const output = written.join("");
-    expect(output).toMatch(/local-start: mock-control url=\S+ result=ready/);
-    expect(output).toMatch(/local-start: identity-mock url=\S+ result=ready/);
-    expect(output).toMatch(/local-start: backend url=\S+ result=ready/);
+    for (const part of ["mock-control", "identity-mock", "backend"]) expect(written.some((line) => readyLine(part).test(line)), part).toBe(true);
     expect(elapsedSeconds).toBeLessThan(5 * 60);
   });
 
   it("writes the time taken next to the operating system, processor count and memory of the machine", async () => {
     await start();
-    const line = written.join("").split("\n").find((entry) => entry.includes("ready-in-seconds="));
+    const line = written.find((entry) => entry.includes("ready-in-seconds="));
     expect(line).toMatch(/ready-in-seconds=\d+(\.\d+)? os=\S+ \S+ cpus=\d+ memory-gb=\d+/);
-    // Echoed to the real stderr so the measured time is in the test output for the implementation notes (T056).
-    realWrite.call(process.stderr, `${line}\n`);
+    // Echoed to stderr so the measured time is in the test output for the implementation notes (T056).
+    process.stderr.write(`${line}\n`);
   });
 
   it("a fixture hub user can be issued a token and the backend accepts it, with every connection on this computer", async () => {
     const { connections } = await start();
-    const certificate = readFileSync(".local/tls/cert.pem");
-    const issued = await sendRequest(certificate, `${suite?.identityUrl}/runs/default/test-tokens`, {
+    const issued = await sendRequest(suite!.certificate, `${suite?.addresses["identity-mock"]}/runs/default/test-tokens`, {
       method: "POST",
       headers: { authorization: `Bearer ${suite?.controlCredential}`, "content-type": "application/json" },
       body: JSON.stringify({ userPrincipalName: "test.user01@evo-sim.example" }),
     });
     expect(issued.status).toBe(201);
-    const reply = await sendRequest(certificate, `${suite?.backendUrl}/api/me`, { headers: bearer(issued.json()["accessToken"]) });
+    const reply = await sendRequest(suite!.certificate, `${suite?.addresses.backend}/api/me`, { headers: bearer(issued.json()["accessToken"]) });
     expect(reply.status).toBe(200);
     expect(reply.json().userPrincipalName).toBe("test.user01@evo-sim.example");
     for (const host of connections) expect(["127.0.0.1", "localhost", "::1"]).toContain(host);
@@ -123,47 +83,39 @@ describe("F-004 local start", () => {
   it("the identity mock does not report ready when its seed is invalid, and says why in plain words", async () => {
     const badSeed = join(mkdtempSync(join(tmpdir(), "srih-bad-seed-")), "sys-001.json");
     writeFileSync(badSeed, JSON.stringify({ seedName: "sys-001" }));
-    await expect(
-      startLocalSuite({ profilePath: writeProfileForPort(await freePort()), identitySeedPath: badSeed, ports: { control: await freePort(), backend: await freePort() } }),
-    ).rejects.toThrow(/identity seed/);
-    const output = written.join("");
-    expect(output).toMatch(/local-start: identity-mock result=failure/);
-    expect(output).not.toMatch(/identity-mock url=\S+ result=ready/);
+    const failure = await startSystem({ write: (line) => written.push(line), identitySeedPath: badSeed }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(SystemStartFailed);
+    expect((failure as SystemStartFailed).message).toMatch(/identity seed/);
+    expect(written.some((line) => /^local-start: part=identity-mock result=failure reason="[^"]+"$/.test(line))).toBe(true);
+    expect(written.some((line) => readyLine("identity-mock").test(line))).toBe(false);
   });
 
   it("refuses --identity-seed from a caller that is not a test harness, and starts nothing", async () => {
-    delete process.env.SRIH_TEST_HARNESS;
-    const controlPort = await freePort();
-    await expect(
-      startLocalSuite({ profilePath: writeProfileForPort(await freePort()), identitySeedPath: writeMiniIdentitySeed(), ports: { control: controlPort, backend: await freePort() } }),
-    ).rejects.toThrow(/only for tests/);
-    // Nothing started: the control port is still free to bind.
-    const bind = await new Promise<boolean>((resolve) => {
-      const probe = net.createServer();
-      probe.once("error", () => resolve(false));
-      probe.listen(controlPort, "127.0.0.1", () => probe.close(() => resolve(true)));
-    });
-    expect(bind).toBe(true);
-    expect(written.join("")).not.toMatch(/result=ready/);
+    // The command's own start function, with no harness variable in its environment.
+    const result = await startLocalSystem({ ports: "free", identitySeedPath: writeMiniIdentitySeed(), write: (line) => written.push(line), env: {} });
+    expect(result.ok).toBe(false);
+    expect(result.ok ? "" : result.reason).toMatch(/only for tests/);
+    expect(written.some((line) => line.includes("result=ready"))).toBe(false);
+    expect(written.some((line) => line.startsWith("local-start: part="))).toBe(false);
   });
 
   // One run manager for every mock (pr feedback #2): mock-control reaches the flows mock as well as the identity mock.
   it("a mock-control fault and reset on a flows run reach the flows mock of the full start", async () => {
     await start();
-    const certificate = readFileSync(".local/tls/cert.pem");
-    const created = await sendRequest(certificate, `${suite?.controlUrl}/v1/mock-runs`, {
+    const controlUrl = suite!.addresses["mock-control"];
+    const created = await fetch(`${controlUrl}/v1/mock-runs`, {
       method: "POST",
       headers: { authorization: `Bearer ${suite?.controlCredential}`, "content-type": "application/json" },
       body: JSON.stringify({ personaId: "MOCK-BACKGROUND-SERVICE-PERSONA", seedName: "sys-007" }),
     });
     expect(created.status).toBe(201);
-    const { runId, credential } = created.json() as { runId: string; credential: string };
+    const { runId, credential } = await created.json() as { runId: string; credential: string };
 
     const listRuns = () => fetch(
-      `${suite?.flowsUrl}/providers/Microsoft.ProcessSimple/environments/Default-synthetic/flows/synthetic-reminder-flow/runs?api-version=2016-11-01`,
+      `${suite?.addresses["flows-mock"]}/providers/Microsoft.ProcessSimple/environments/Default-synthetic/flows/synthetic-reminder-flow/runs?api-version=2016-11-01`,
       { headers: { authorization: `Bearer ${credential}`, "x-ms-client-request-id": "00000000-0000-4000-8000-000000000001" } },
     );
-    const control = (method: string, operation: string, body?: object) => sendRequest(certificate, `${suite?.controlUrl}/v1/mock-runs/${runId}/${operation}`, {
+    const control = (method: string, operation: string, body?: object) => fetch(`${controlUrl}/v1/mock-runs/${runId}/${operation}`, {
       method,
       headers: { authorization: `Bearer ${credential}`, "content-type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
@@ -195,14 +147,13 @@ describe("F-004 local start", () => {
 
 // F-009 PR feedback 1, decision 2: `npm run start:local` with no placed profile must let a seeded hub user in. The
 // default profile's hub and pick-up groups are the generated seed's, so the directory pick-up reads every group and the
-// backend answers 200, not 503 identity_unavailable. Only the identity addresses move to a free port, so this test
-// cannot clash with a hub already running on this computer; the group ids under test are the default's own.
+// backend answers 200, not 503 identity_unavailable. The shared helper starts on free ports and moves only the
+// identity addresses to its identity port, so this test cannot clash with a hub already running on this computer; the
+// group ids under test are the default's own (F-013 T015: started through the helper, with no profile given).
 describe("F-009 default local start on the generated seed", () => {
-  const realWrite = process.stderr.write;
-  let suite: RunningSuite | undefined;
+  let suite: StartedSystem | undefined;
 
   afterEach(async () => {
-    process.stderr.write = realWrite;
     await suite?.stop();
     suite = undefined;
   });
@@ -215,21 +166,10 @@ describe("F-009 default local start on the generated seed", () => {
   });
 
   it("GET /api/me gives 200 to a seeded hub user", async () => {
-    process.stderr.write = (() => true) as typeof process.stderr.write;
     const profile = JSON.parse(readFileSync(DEFAULT_LOCAL_PROFILE, "utf8"));
-    const base = `https://127.0.0.1:${await freePort()}/runs/default`;
-    profile.identity.trustedIssuer = `${base}/evo-sim/v2.0`;
-    profile.identity.metadataUrl = `${base}/evo-sim/v2.0/.well-known/openid-configuration`;
-    profile.directoryConnector.tokenUrl = `${base}/evo-sim/oauth2/v2.0/token`;
-    profile.directoryConnector.graphBaseUrl = `${base}/graph/v1.0`;
-    const profilePath = join(mkdtempSync(join(tmpdir(), "srih-default-profile-")), "profile.json");
-    writeFileSync(profilePath, JSON.stringify(profile));
-
-    // No identitySeedPath: the start reads the generated, reviewed seed, as `npm run start:local` does.
-    suite = await startLocalSuite({
-      profilePath,
-      ports: { control: await freePort(), backend: await freePort(), flows: await freePort(), records: await freePort(), documents: await freePort() },
-    });
+    // No identitySeedPath and no profile: the start reads the generated, reviewed seed and the default profile, as
+    // `npm run start:local` does.
+    suite = await startSystem({ write: () => undefined });
 
     const seed = readIdentitySeed(GENERATED_SEED);
     const roleGroups = new Set(
@@ -241,14 +181,13 @@ describe("F-009 default local start on the generated seed", () => {
       .find((user) => seed.memberships.some((membership) => membership.memberObjectId === user.id && roleGroups.has(membership.groupObjectId)));
     expect(hubUser).toBeDefined();
 
-    const certificate = readFileSync(".local/tls/cert.pem");
-    const issued = await sendRequest(certificate, `${suite.identityUrl}/runs/default/test-tokens`, {
+    const issued = await sendRequest(suite.certificate, `${suite.addresses["identity-mock"]}/runs/default/test-tokens`, {
       method: "POST",
       headers: { authorization: `Bearer ${suite.controlCredential}`, "content-type": "application/json" },
       body: JSON.stringify({ userPrincipalName: hubUser!.userPrincipalName }),
     });
     expect(issued.status).toBe(201);
-    const reply = await sendRequest(certificate, `${suite.backendUrl}/api/me`, { headers: bearer(issued.json()["accessToken"]) });
+    const reply = await sendRequest(suite.certificate, `${suite.addresses.backend}/api/me`, { headers: bearer(issued.json()["accessToken"]) });
     expect(reply.status).toBe(200);
   });
 });
@@ -258,12 +197,7 @@ describe("F-009 default local start on the generated seed", () => {
 describe("F-012 local start with the flows mock", () => {
   it("reports the flows mock ready within 300 seconds with the network blocked", async () => {
     const reported: string[] = [];
-    const writeStderr = process.stderr.write;
     const realFetch = globalThis.fetch;
-    process.stderr.write = ((text: string) => {
-      reported.push(text);
-      return true;
-    }) as typeof process.stderr.write;
     // "Network blocked": any request that leaves the loopback address fails.
     globalThis.fetch = ((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
       if (!String(input).startsWith("http://127.0.0.1")) return Promise.reject(new Error("network blocked"));
@@ -271,22 +205,21 @@ describe("F-012 local start with the flows mock", () => {
     }) as typeof fetch;
 
     const startedAt = performance.now();
+    let system: StartedSystem | undefined;
     try {
-      const succeeded = await startLocalMockSuite(undefined, 0, 0);
+      system = await startSystem({ write: (line) => reported.push(line) });
       const elapsedSeconds = (performance.now() - startedAt) / 1000;
 
-      expect(succeeded).toBe(true);
       expect(elapsedSeconds).toBeLessThan(300);
-      const readyLine = reported.find((line) => line.startsWith("local-start: flows-mock url=") && line.includes("result=ready"));
-      expect(readyLine).toBeDefined();
-      expect(reported.some((line) => line.startsWith("local-start: mock-control url=") && line.includes("result=ready"))).toBe(true);
+      const readyFlowsLine = reported.find((line) => readyLine("flows-mock").test(line));
+      expect(readyFlowsLine).toBeDefined();
+      expect(reported.some((line) => readyLine("mock-control").test(line))).toBe(true);
 
-      const flowsUrl = /url=(http:\/\/127\.0\.0\.1:\d+)/.exec(readyLine as string)?.[1] as string;
+      const flowsUrl = /url=(http:\/\/127\.0\.0\.1:\d+)/.exec(readyFlowsLine as string)?.[1] as string;
       const unauthenticated = await fetch(`${flowsUrl}/providers/Microsoft.ProcessSimple/environments/Default-synthetic/flows/synthetic-reminder-flow/runs?api-version=2016-11-01`);
       expect(unauthenticated.status).toBe(401);
     } finally {
-      await stopLocalMockSuite();
-      process.stderr.write = writeStderr;
+      await system?.stop();
       globalThis.fetch = realFetch;
     }
   });

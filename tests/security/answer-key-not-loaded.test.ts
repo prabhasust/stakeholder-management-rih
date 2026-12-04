@@ -69,3 +69,28 @@ describe("T-KEY-02 no product or mock source names the answer key", () => {
     }
   });
 });
+
+// F-013 (T007, TS-34; FR-042, NFR-SEC-D07): the framework answer key is test material only.
+const SEEDS_FOLDER = "data/synthetic/seeds";
+// Keys and ids only the framework answer key holds; a seed that held one would hand a mock the expected answers.
+const FRAMEWORK_KEY_ONLY_VALUES = /"sortedBy"|"searchTerms"|"searchHits"|"matchesOnlyHiddenFor"|"mayNotOpen"|"archivedVisibleWithOption"|TERM-0[0-9]{2}|framework-answer-key/;
+
+describe("TS-34 the framework answer key is never loaded by the hub or a mock (FR-042)", () => {
+  it.each(["services", "apps", "mocks", "connectors"])("fr_042 no module under %s names framework-answer-key", (directory) => {
+    for (const file of sourceFiles(directory)) {
+      expect(readFileSync(file, "utf8"), file).not.toMatch(/framework-answer-key/);
+    }
+  });
+
+  it("fr_042 the committed framework answer key exists, so the checks below look at a real file", () => {
+    expect(existsSync("data/synthetic/answer-key/framework-answer-key.json")).toBe(true);
+  });
+
+  it("fr_042 no seed a mock loads holds an answer-key-only key or value", () => {
+    const seedFiles = readdirSync(SEEDS_FOLDER).filter((name) => name.endsWith(".json"));
+    expect(seedFiles.length).toBeGreaterThan(0);
+    for (const name of seedFiles) {
+      expect(readFileSync(join(SEEDS_FOLDER, name), "utf8"), name).not.toMatch(FRAMEWORK_KEY_ONLY_VALUES);
+    }
+  });
+});

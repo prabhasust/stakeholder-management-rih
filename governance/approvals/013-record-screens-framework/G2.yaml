@@ -1,0 +1,12 @@
+gate: G2
+feature: 013-record-screens-framework
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-04"
+conditions: []
+artifacts:
+  - path: specs/013-record-screens-framework/spec.md
+    sha256: "46d06b2158a41f489a559ba58223444f317023806b8a2c8e76f3e5497ca2cd6f"
+notes: "Changed while the task list was revised; re-approved at the tasks gate."

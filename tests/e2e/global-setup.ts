@@ -1,12 +1,14 @@
-// Starts the local mocks and the backend once for the whole end-to-end run, with the same code `npm run start:local`
-// uses, and gives the specs the mock-control address and credential so they can switch a fault mode on.
-// Done in this process (not by a command) because the run's credential is made fresh at each start and is only
-// known here. It is a credential for a mock run on this computer, kept in memory and in the environment of this run.
+// Starts the whole system once for the end-to-end run through the shared helper (F-013 FR-004, T015), which starts what
+// `npm run start:local` starts, the web app included, on the command's settings ports (the specs use
+// https://127.0.0.1:5173 and the identity mock on 3101). It gives the specs the mock-control address and credential so
+// they can switch a fault mode on. Done in this process because the run's credential is made fresh at each start and is
+// only known here. It is a credential for a mock run on this computer, kept in memory and in the environment of this run.
 //
 // T042: the run uses the generated, reviewed identity seed (no --identity-seed option), so the specs sign in as the
 // seeded accounts the shell answer key describes.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { DEFAULT_LOCAL_PROFILE, startLocalSuite } from "../../scripts/start-local";
+import { DEFAULT_LOCAL_PROFILE } from "../../scripts/local-system/start-system";
+import { startSystem } from "../helpers/started-system";
 import { assertReviewedIdentitySeed } from "./e2e-seed";
 
 const E2E_BACKEND_PROFILE = ".local/e2e/backend-profile.json";
@@ -28,8 +30,12 @@ function writeE2eBackendProfile(): string {
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
   assertReviewedIdentitySeed();
-  const suite = await startLocalSuite({ profilePath: writeE2eBackendProfile() });
-  process.env.SRIH_E2E_CONTROL_URL = suite.controlUrl;
-  process.env.SRIH_E2E_CONTROL_CREDENTIAL = suite.controlCredential;
-  return () => suite.stop();
+  // F-013 T031: the test-only proving write door, so the form specs can save through the real backend (GAP-F013-01).
+  const system = await startSystem({ ports: "settings", profilePath: writeE2eBackendProfile(), provingWriteDoor: true });
+  process.env.SRIH_E2E_CONTROL_URL = system.addresses["mock-control"];
+  process.env.SRIH_E2E_CONTROL_CREDENTIAL = system.controlCredential;
+  // F-013: the records mock's run, so the framework specs can set its fault modes (TS-10, TS-25).
+  process.env.SRIH_E2E_RECORDS_RUN_ID = system.records.runId;
+  process.env.SRIH_E2E_RECORDS_CREDENTIAL = system.records.controlCredential;
+  return () => system.stop();
 }

@@ -216,6 +216,50 @@ class FilterParser {
   }
 }
 
+// ----- $orderby (F-013 CR-F013-01) -----
+
+export type SortDirection = "asc" | "desc";
+
+export interface OrderBy {
+  column: string;
+  direction: SortDirection;
+}
+
+const ORDER_BY = /^([a-z_0-9]+) (asc|desc),([a-z_0-9]+) asc$/;
+
+/**
+ * Reads the one `$orderby` form the contract allows: `<column> <asc|desc>,<id column> asc`. The id comes last so no
+ * row appears on two pages. Any other form is refused, as the mock refuses all OData it does not copy.
+ */
+export function parseOrderBy(text: string, idColumn: string): OrderBy {
+  const match = ORDER_BY.exec(text);
+  if (!match || match[3] !== idColumn) throw new QueryError(`$orderby must be '<column> asc|desc,${idColumn} asc'.`);
+  return { column: match[1], direction: match[2] as SortDirection };
+}
+
+/**
+ * The store's order of two values: nothing (null) is lowest, numbers by size, true after false, text without regard
+ * to case by character code. Exported because the framework answer key states the expected order by this same rule.
+ */
+export function compareSortValues(left: unknown, right: unknown): number {
+  const a = normalise(left ?? null);
+  const b = normalise(right ?? null);
+  if (a === b) return 0;
+  if (a === null) return -1;
+  if (b === null) return 1;
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  if (typeof a === "boolean" && typeof b === "boolean") return a ? 1 : -1;
+  return String(a) < String(b) ? -1 : 1;
+}
+
+/** Sorts rows by one column, then by the id ascending, so the order is total and pages never overlap. */
+export function sortRows<T>(rows: readonly T[], valueOf: (row: T, column: string) => unknown, orderBy: OrderBy, idColumn: string): T[] {
+  const sign = orderBy.direction === "asc" ? 1 : -1;
+  return [...rows].sort((first, second) =>
+    sign * compareSortValues(valueOf(first, orderBy.column), valueOf(second, orderBy.column))
+    || compareSortValues(String(valueOf(first, idColumn)), String(valueOf(second, idColumn))));
+}
+
 /** Reads a `$filter`. Throws QueryError for anything outside the subset. */
 export function parseFilter(text: string): RowPredicate {
   return new FilterParser(tokenize(text)).parse();

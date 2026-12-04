@@ -4,7 +4,7 @@
 // `restricted` free text, never an archived record.
 // It returns only records the caller may see, and `Count` counts only those (RS-09, T-ACC-06).
 import type { SeededHubUser } from "../shared/persona";
-import { canSeeRow, isHiddenField } from "./access-rules";
+import { canSeeRow, isColumnHiddenFrom, isHiddenField } from "./access-rules";
 import { columnClass, RESTRICTED_CLASS } from "./columns";
 import { accessOf, ARCHIVED_STATE, type RecordStore, type StoredRow } from "./store";
 
@@ -40,6 +40,11 @@ export interface SearchQuery {
   text: string;
   /** Logical table names, for example `srih_interaction`. */
   entityNames: string[];
+  /**
+   * F-013 CR-F013-01: per logical table, the columns a hit carries. Absent for a table, the hit carries its one
+   * display column as before. A column hidden from the caller reads null, as in a record read (RS-10).
+   */
+  selectColumns?: Record<string, string[]>;
   top: number;
   skip: number;
 }
@@ -56,7 +61,7 @@ export interface SearchResult {
 }
 
 // A logical table name is the entity set without its final "s" (`srih_interactions` is `srih_interaction`).
-const entitySetOf = (entityName: string): string => `${entityName}s`;
+export const entitySetOf = (entityName: string): string => `${entityName}s`;
 export const entityNameOf = (entitySet: string): string => entitySet.slice(0, -1);
 
 /** Whether the service searches this logical table. */
@@ -82,12 +87,20 @@ function isFindableBy(user: SeededHubUser, row: StoredRow): boolean {
   return row.columns.statecode !== ARCHIVED_STATE && canSeeRow(user, accessOf(row));
 }
 
-function hitFor(row: StoredRow): SearchHit {
+function hitFor(row: StoredRow, user: SeededHubUser, selectColumns: string[] | undefined): SearchHit {
+  const entityName = entityNameOf(row.entitySet);
+  if (selectColumns) {
+    const attributes: Record<string, unknown> = {};
+    for (const column of selectColumns) {
+      attributes[column] = isColumnHiddenFrom(user, row.entitySet, column, row.columns) ? null : row.columns[column] ?? null;
+    }
+    return { Id: row.id, EntityName: entityName, Attributes: attributes };
+  }
   const displayColumn = DISPLAY_COLUMN[row.entitySet];
   const value = row.columns[displayColumn];
   return {
     Id: row.id,
-    EntityName: entityNameOf(row.entitySet),
+    EntityName: entityName,
     Attributes: value === undefined ? {} : { [displayColumn]: value },
   };
 }
@@ -108,7 +121,7 @@ export function searchRecords(store: RecordStore, user: SeededHubUser, query: Se
     const matching = store.rowsOf(entitySetOf(entityName)).filter((row) => isFindableBy(user, row) && matchesText(row, lowerCaseText));
     for (const row of matching) {
       const shown = resultRow(store, user, row);
-      if (shown) hits.set(`${shown.entitySet}:${shown.id}`, hitFor(shown));
+      if (shown) hits.set(`${shown.entitySet}:${shown.id}`, hitFor(shown, user, query.selectColumns?.[entityNameOf(shown.entitySet)]));
     }
   }
   const all = [...hits.values()];

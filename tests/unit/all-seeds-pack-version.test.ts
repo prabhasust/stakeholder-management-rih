@@ -16,8 +16,9 @@ describe("pack version of every seed", () => {
     }
   });
 
-  // F-007 raised 2.3.0 to 2.4.0 (rule D4, DEC-F007-02); F-009 raises it one more minor version (F-009 plan.md, pack 2.5.0).
-  it("is F-009's pack version: F-007's 2.4.0 raised by one minor version (rule D4, F-009 plan)", () => {
+  // F-007 raised 2.3.0 to 2.4.0 (rule D4, DEC-F007-02); F-009 and F-013 each raise it one more minor version to the
+  // same 2.5.0 (F-009 plan.md; F-013 GEN-010, CR-F013-03), so after their merge it is one shared 2.5.0.
+  it("is F-009's and F-013's shared pack version: F-007's 2.4.0 raised by one minor version (rule D4)", () => {
     expect(currentPackVersion()).toBe("2.5.0");
   });
 

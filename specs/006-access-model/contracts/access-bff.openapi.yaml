@@ -175,6 +175,8 @@ paths:
   /api/v1/records/{table}/{id}/scope-change:
     post:
       operationId: changeRecordScopeAndSensitivity
+      # CR-F013-02 part A (accepted at G3): a record door under F-013's conventions (RDC-01).
+      x-srih-door-kind: write
       summary: Change a record's scope or sensitivity with its children and links, in one step (se_lead only; FR-013, FR-014).
       description: >-
         AM-07 decides first. A record that belongs to a parent, or a link, is refused 400 naming the field (Story 3
@@ -551,6 +553,9 @@ components:
             - urn:srih:problem:throttled
             - urn:srih:problem:unavailable
             - urn:srih:problem:log_unavailable
+            # CR-F013-02 part B (accepted at G3): types the backend already sends.
+            - urn:srih:problem:identity_unavailable
+            - urn:srih:problem:outcome_unknown
           x-data-class: general
         title: {type: string, maxLength: 200, x-data-class: general}
         status: {type: integer, x-data-class: general}

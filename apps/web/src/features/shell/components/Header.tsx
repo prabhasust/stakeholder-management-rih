@@ -4,6 +4,8 @@
 // Inside a Teams tab, Teams shows its own header, so this becomes a slim bar: the status strip and the user menu only.
 import type { ReactNode } from "react";
 import type { ShellWebSettings } from "../../../shared/config/web-settings";
+import { QuickCreate } from "../../../shared/records/QuickCreate";
+import { useOptionalRecordsSession } from "../../../shared/records/records-context";
 import type { ShellHost } from "../../../shared/shell/teams-host";
 import type { ShellUserView } from "../../../shared/shell/shell-user-view";
 import { UserMenu } from "./UserMenu";
@@ -20,6 +22,7 @@ interface HeaderProps {
 }
 
 export function Header({ shell, view, onSignOut, status, host = "browser" }: HeaderProps) {
+  const records = useOptionalRecordsSession();
   if (host === "teams") {
     return (
       <header className="shell-header teams-bar" data-testid="teams-bar">
@@ -36,6 +39,8 @@ export function Header({ shell, view, onSignOut, status, host = "browser" }: Hea
       {RESERVED_PLACES.map((name) => (
         <div key={name} className="header-place" data-testid={`header-place-${name}`} aria-hidden="true" />
       ))}
+      {/* F-013 FR-021: the quick create (+), shown only when a feature registered an action the user may use. */}
+      <QuickCreate getMyAccess={records?.client.getMyAccess} />
       <UserMenu view={view} onSignOut={onSignOut} />
     </header>
   );
