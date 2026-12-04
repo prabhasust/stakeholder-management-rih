@@ -334,7 +334,11 @@ components:
       name: $orderby
       in: query
       required: false
-      schema: {type: string, maxLength: 200}
+      description: >
+        F-013 CR-F013-01: one column and its direction, then the table's id column ascending, so paging never shows a
+        record twice. A column hidden from the caller is refused 400 (SRIH:RS-10:<column>). Any other form is 400.
+        [Confirm, OI-F013-01] Dataverse $orderby with paging.
+      schema: {type: string, maxLength: 200, pattern: "^[a-z_0-9]+ (asc|desc),[a-z_0-9]+ asc$"}
     DeltaToken:
       name: $deltatoken
       in: query
@@ -555,7 +559,10 @@ components:
         entities:
           type: string
           maxLength: 2000
-          description: JSON array naming the seven searchable tables (FR-002)
+          description: >
+            JSON array naming the seven searchable tables (FR-002). F-013 CR-F013-01: an item may instead be
+            {"name": "<table>", "selectColumns": ["<column>", ...]} (1 to 60 columns the table declares), so the
+            hit carries those columns. [Confirm, OI-F013-01] the vendor's per-entity selectColumns.
           x-data-class: general
         top: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
         skip: {type: integer, minimum: 0, maximum: 10000, x-data-class: general}
@@ -578,7 +585,12 @@ components:
               EntityName: {type: string, enum: [srih_interaction, srih_commitment, srih_issue, srih_risk, contact, account, srih_position, srih_positionversion], x-data-class: general}
               Attributes:
                 type: object
-                additionalProperties: false
+                description: >
+                  The hit's one display column; with selectColumns (F-013 CR-F013-01), exactly the columns asked for,
+                  a column hidden from the caller as null (RS-10). The connector checks those against the table's row
+                  schema.
+                maxProperties: 60
+                additionalProperties: {type: [string, number, boolean, "null"], maxLength: 4000}
                 properties:
                   name: {$ref: "#/components/schemas/Text200", x-data-class: public}
                   fullname: {$ref: "#/components/schemas/Text200", x-data-class: general-personal}
@@ -706,7 +718,7 @@ components:
         _srih_category_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: category}
         "srih_category@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: category}
         srih_stateofplay: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: stateOfPlay}
-        srih_description: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: description}
+        srih_description: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-secured: true, x-canonical: description}
         srih_status: {type: string, maxLength: 50, x-data-class: general, x-canonical: status}
     Position:
       type: object

@@ -1,0 +1,355 @@
+openapi: 3.1.0
+info:
+  title: SRIH record read doors (backend-for-frontend)
+  version: 1.0.0
+  description: >
+    F-013 FR-030, FR-032, FR-012, FR-013, FR-017, FR-019, FR-020. Three generic read doors over the record tables
+    the record store holds: a paged list, one record by identifier, and a keyword search inside one table. Served by
+    services/bff. No operation here creates, changes or archives a record (FR-028). Every request is decided by
+    F-006's access decision against the current settings and runs F-006's read sequence (decide, store call as the
+    signed-in user, canSee and masking, loggedReadOf, AccessLog.write); a restricted, ring-fenced or opinion-field
+    read writes one access-log entry and fails closed with log_unavailable when it cannot (FS-ACC-08, DC-08, G2
+    condition 1). The caller's identity and roles come only from the validated token (BE-08, BE-09). Problem replies,
+    the request identifier and the security scheme are F-006's definitions, referenced, not copied (FR-031,
+    constitution P3). Scope is never returned (FS 9.6). Conventions every record door follows:
+    record-door-conventions.md.
+  x-srih-feature: F-013
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
+  F-004). Over the limit: 429 throttled with Retry-After of 1 to 60 seconds and no hub data.
+paths:
+  /api/v1/records/{table}:
+    get:
+      operationId: listRecords
+      summary: One page of the records of one table the signed-in user may see
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Table'
+        - $ref: '#/components/parameters/Fields'
+        - name: filter
+          in: query
+          required: false
+          style: deepObject
+          explode: true
+          description: >
+            Equality filters, all of them (FR-011): filter[field]=value. Only fields the table marks filterable
+            (record-door-conventions.md RDC-06). A filter on a field hidden from the caller is refused 400 naming the
+            field, because what it finds would tell the value (F-006 FR-010). Values are compared as plain text.
+            A filter on a link to another record (a lookup, such as category) takes only a record identifier (a
+            UUID), and a filter on a choice field takes only one of its declared keys; any other value is refused
+            400 naming `filter` before the store is asked (PR feedback 1, B3).
+          schema:
+            type: object
+            maxProperties: 5
+            propertyNames: {pattern: '^[a-zA-Z][a-zA-Z0-9]{0,59}$'}
+            additionalProperties: {type: string, minLength: 1, maxLength: 100}
+            x-data-class: general
+        - name: sort
+          in: query
+          required: false
+          description: One field the table marks sortable (FR-010). Absent, the table's default order. The record id is always the tie-breaker, so no record appears twice across pages (FR-009).
+          schema: {type: string, pattern: '^[a-zA-Z][a-zA-Z0-9]{0,59}$', x-data-class: general}
+        - name: order
+          in: query
+          required: false
+          schema: {type: string, enum: [asc, desc], default: asc, x-data-class: general}
+        - name: includeArchived
+          in: query
+          required: false
+          description: FR-013. False by default; archived records are then left out.
+          schema: {type: boolean, default: false, x-data-class: general}
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page. Records the user may not see are not in it and are not counted (FS-ACC-03).
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/records/{table}/{id}:
+    get:
+      operationId: getRecord
+      summary: One record by its identifier, as the signed-in user may see it
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Table'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid, x-data-class: general}
+        - $ref: '#/components/parameters/Fields'
+      responses:
+        '200':
+          description: The record. A field the user may not see is null and named in maskedFields (FR-019); its value is not in the reply.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/records/{table}/search:
+    post:
+      operationId: searchRecords
+      summary: Keyword search inside one table, over the fields the table marks searchable
+      description: >
+        FR-012. POST keeps the keyword, which may hold a name (general-personal), out of the address, proxy logs and
+        browser history (FE-17, BE-20). This operation changes nothing and takes no Idempotency-Key. Every character
+        of the keyword is searched as plain text. Hits are only records the user may see; count is the visible hits
+        of this page; when the page dropped a hit the user may not see, nextCursor is left out, so "more follow"
+        never hints at a hidden match (F-006 decision 14). Search reaches at most the first 10,000 matches (F-005
+        cursor limit).
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Table'
+      requestBody:
+        required: true
+        description: At most 4,000 characters of JSON (the backend's body limit, F-006).
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SearchRequest'}
+      responses:
+        '200':
+          description: One page of hits.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SearchPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+components:
+  securitySchemes:
+    HubUserToken:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'
+  parameters:
+    Table:
+      name: table
+      in: path
+      required: true
+      description: >
+        A business record table of the canonical model (packages/canonical-model TABLE_NAMES whose kind class is
+        business, F-006 kindClassOf). Any other value is 400 naming `table`.
+      schema: {type: string, pattern: '^[a-z][a-z-]{0,39}$', x-data-class: general}
+    Fields:
+      name: fields
+      in: query
+      required: true
+      description: >
+        The canonical fields the screen shows, comma-separated, 1 to 30 names (FR-008, NFR-PERF-10). The id,
+        version, display name, state and sensitivity always come back. A name the table does not have is 400 naming
+        `fields`.
+      style: form
+      explode: false
+      schema:
+        type: array
+        minItems: 1
+        maxItems: 30
+        uniqueItems: true
+        items: {type: string, pattern: '^[a-zA-Z][a-zA-Z0-9]{0,59}$'}
+        x-data-class: general
+    PageSize:
+      name: pageSize
+      in: query
+      required: false
+      description: 1 to 100 (F-005 port). Absent, the list page size setting (25 by default, FR-009).
+      schema: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema: {$ref: '#/components/schemas/Cursor'}
+  schemas:
+    Cursor:
+      type: string
+      minLength: 1
+      maxLength: 2048
+      pattern: '^[A-Za-z0-9_-]+$'
+      description: >
+        Opaque. Bound to the query it came from; carries no query text (no keyword, filter value or field value).
+        A cursor used with another query, or after the backend restarted, is 400 naming `cursor` (research R-09).
+      x-data-class: general
+    Action:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Action'
+    Sensitivity:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Sensitivity'
+    RecordView:
+      type: object
+      additionalProperties: false
+      required: [id, table, version, displayName, state, sensitivity, fields, maskedFields, allowedActions]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        table: {type: string, pattern: '^[a-z][a-z-]{0,39}$', x-data-class: general}
+        version:
+          type: string
+          maxLength: 100
+          description: The row version, for If-Match on a later write by a feature's own door.
+          x-data-class: general
+        displayName:
+          type: [string, 'null']
+          maxLength: 200
+          description: The record's name field (for example organisation `name`, issue `title`, maxLength 200 in the canonical model); null and listed in maskedFields when the user may not see it.
+          x-data-class: as-field
+        state: {type: string, enum: [active, archived], x-data-class: general}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        fields:
+          type: object
+          maxProperties: 30
+          description: >
+            Exactly the fields asked for (canonical names). A masked field is null and named in maskedFields. Each
+            value's data class is its field's class in the canonical model.
+          propertyNames: {pattern: '^[a-zA-Z][a-zA-Z0-9]{0,59}$'}
+          additionalProperties:
+            type: [string, number, boolean, 'null']
+            maxLength: 4000
+          x-data-class: as-field
+        maskedFields:
+          type: array
+          maxItems: 31
+          uniqueItems: true
+          description: The asked fields (and displayName) the user may not see (FR-019). Never empty-looking on screen.
+          items: {type: string, maxLength: 60}
+          x-data-class: general
+        allowedActions:
+          type: array
+          maxItems: 6
+          uniqueItems: true
+          description: >
+            The actions F-006 allows this user on this record now (FR-017). Guides the action bar only; every door
+            decides again on the server.
+          items: {$ref: '#/components/schemas/Action'}
+          x-data-class: general
+    RecordPage:
+      type: object
+      additionalProperties: false
+      required: [records, pageSize]
+      properties:
+        records:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/RecordView'}
+        pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+    SearchRequest:
+      type: object
+      additionalProperties: false
+      required: [keyword, fields]
+      properties:
+        keyword:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Searched as plain text (FR-012). Never logged (BE-20).
+          x-data-class: general-personal
+        fields:
+          type: array
+          minItems: 1
+          maxItems: 30
+          uniqueItems: true
+          items: {type: string, pattern: '^[a-zA-Z][a-zA-Z0-9]{0,59}$'}
+          description: >
+            The fields each hit carries. An opinion field (data class `opinion`, such as interaction notes,
+            stakeholderViews or sentiment) is refused 400 naming `fields`, even for a user who may see it: F-006's
+            search writes no opinion-field access-log entry, so a screen opens the record through getRecord to show
+            one (FR-032, DC-08; CR-F013-05).
+          x-data-class: general
+        pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        cursor: {$ref: '#/components/schemas/Cursor'}
+    SearchPage:
+      type: object
+      additionalProperties: false
+      required: [records, count, pageSize]
+      properties:
+        records:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/RecordView'}
+        count:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: The visible hits of this page only (F-006 Q7); never a total that could include hidden records.
+          x-data-class: general
+        pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+    Problem:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'
+  responses:
+    BadRequest:
+      description: >
+        Input outside its limits, an unknown table or field, a filter or sort on a field that is not filterable or
+        sortable or is hidden from the caller, a cursor of another query, a query string on search, or a body over
+        4,000 characters. `field` names the parameter or field, never its value. Type urn:srih:problem:bad_request.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotSignedIn:
+      description: No token, or a token that fails F-004's checks. Type urn:srih:problem:not_signed_in, WWW-Authenticate Bearer, no reason given.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAllowed:
+      description: >
+        The caller holds no hub role, or no role that may view this table's kind class (F-006 role step). Logged by
+        the service identity like every refusal (AM-13). Type urn:srih:problem:not_allowed. A single record the user
+        may not see is never 403: it is 404, the same as a missing one.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: >
+        One body for a record that does not exist and one the user may not see (FS-ACC-04, AM-04, FR-020). Type
+        urn:srih:problem:not_found. The refusal is logged alike for both.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Throttled:
+      description: The backend's own limit, or the record store throttled and the connector's retries ran out. Type urn:srih:problem:throttled.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Retry-After: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RetryAfter'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: >
+        urn:srih:problem:unavailable when the record store is down, timed out or gave a reply that fails its contract
+        (nothing partial is returned), or when the access services were not started; urn:srih:problem:log_unavailable
+        when the access-log entry this read needs could not be written (the read is refused, no value returned);
+        urn:srih:problem:identity_unavailable when the identity service cannot check the token (in F-006's type
+        list by CR-F013-02 part B, accepted at G3).
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

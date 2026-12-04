@@ -65,7 +65,9 @@ describe("T-DM-13 a fresh run holds the nine FS section 5.4 defaults and no clie
     // F-006 (T030) adds the seven access settings rows of its data-model section 5; they are checked by T028.
     const accessKeys: readonly string[] = ACCESS_SETTING_KEYS;
     expect(allSettings.filter((setting) => accessKeys.includes(String(setting.key))).map((setting) => setting.key).sort()).toEqual([...accessKeys].sort());
-    const settings = allSettings.filter((setting) => !accessKeys.includes(String(setting.key)));
+    // F-013 (DEC-F013-08, CR-F013-03) adds `records.listPageSize`; F-013's own tests check it, so it is left out here.
+    const otherFeatureKeys: readonly string[] = [...accessKeys, "records.listPageSize"];
+    const settings = allSettings.filter((setting) => !otherFeatureKeys.includes(String(setting.key)));
     expect(Object.fromEntries(settings.map((setting) => [setting.key, setting.value]))).toEqual({
       "statusRating.scale": "Strong, Steady, Cooling, At risk",
       "sentiment.scale": "Positive, Neutral, Negative",

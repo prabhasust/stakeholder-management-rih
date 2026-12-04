@@ -3,7 +3,8 @@
 import { API_BASE, canSeeStoredRow, type OperationContext } from "./operation-context";
 import { QueryError } from "./odata-query";
 import { badRequestReply, notFoundReply, type Reply } from "./reply";
-import { entityNameOf, isSearchableEntityName, MAX_SEARCH_RESULTS, searchRecords, type SearchQuery } from "./search";
+import { columnNamesOf } from "./columns";
+import { entityNameOf, entitySetOf, isSearchableEntityName, MAX_SEARCH_RESULTS, searchRecords, type SearchQuery } from "./search";
 import type { AuditAction, AuditRecord, ColumnValues } from "./store";
 
 const AUDIT_FILTER = /^_objectid_value eq ([0-9a-f-]{36})$/;
@@ -53,17 +54,40 @@ function integerWithin(value: unknown, fallback: number, minimum: number, maximu
   return value;
 }
 
-function tablesToSearch(entities: unknown): string[] {
-  let names: unknown;
+const ENTITY_FIELDS = ["name", "selectColumns"];
+const MAX_SELECT_COLUMNS = 60;
+
+/** One `entities` item: a table name (F-005's form) or `{ name, selectColumns }` (F-013 CR-F013-01). */
+function readEntity(item: unknown): { name: string; selectColumns?: string[] } {
+  if (typeof item === "string") {
+    if (!isSearchableEntityName(item)) throw new QueryError("entities must be a JSON array naming the tables to search.");
+    return { name: item };
+  }
+  if (item === null || typeof item !== "object" || Object.keys(item).some((field) => !ENTITY_FIELDS.includes(field))) {
+    throw new QueryError("Each entities item must be a table name or { name, selectColumns }.");
+  }
+  const { name, selectColumns } = item as { name?: unknown; selectColumns?: unknown };
+  if (typeof name !== "string" || !isSearchableEntityName(name)) throw new QueryError("entities must be a JSON array naming the tables to search.");
+  if (selectColumns === undefined) return { name };
+  if (!Array.isArray(selectColumns) || selectColumns.length < 1 || selectColumns.length > MAX_SELECT_COLUMNS
+    || !selectColumns.every((column) => typeof column === "string" && columnNamesOf(entitySetOf(name)).includes(column))) {
+    throw new QueryError(`selectColumns must name 1 to ${MAX_SELECT_COLUMNS} columns the table declares.`);
+  }
+  return { name, selectColumns: selectColumns as string[] };
+}
+
+function tablesToSearch(entities: unknown): { entityNames: string[]; selectColumns: Record<string, string[]> } {
+  let items: unknown;
   try {
-    names = typeof entities === "string" ? JSON.parse(entities) : undefined;
+    items = typeof entities === "string" ? JSON.parse(entities) : undefined;
   } catch {
-    names = undefined;
+    items = undefined;
   }
-  if (!Array.isArray(names) || names.length === 0 || !names.every((name) => typeof name === "string" && isSearchableEntityName(name))) {
-    throw new QueryError("entities must be a JSON array naming the tables to search.");
-  }
-  return names as string[];
+  if (!Array.isArray(items) || items.length === 0) throw new QueryError("entities must be a JSON array naming the tables to search.");
+  const read = items.map(readEntity);
+  const selectColumns: Record<string, string[]> = {};
+  for (const entity of read) if (entity.selectColumns) selectColumns[entity.name] = entity.selectColumns;
+  return { entityNames: read.map((entity) => entity.name), selectColumns };
 }
 
 function readSearchRequest(body: ColumnValues): SearchQuery {
@@ -75,7 +99,7 @@ function readSearchRequest(body: ColumnValues): SearchQuery {
   }
   return {
     text,
-    entityNames: tablesToSearch(body.entities),
+    ...tablesToSearch(body.entities),
     top: integerWithin(body.top, MAX_SEARCH_RESULTS, 1, MAX_SEARCH_RESULTS, "top"),
     skip: integerWithin(body.skip, 0, 0, MAX_SEARCH_SKIP, "skip"),
   };

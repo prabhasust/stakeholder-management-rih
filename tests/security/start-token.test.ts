@@ -1,17 +1,18 @@
 // Security tests: the control credential file and the running environment. FR-030, FR-031, NFR-006, NFR-INT-10,
 // NFR-SEC-D07, SIM-ENV-05, SIM-PRN-01, SIM-PRN-13, SIM-MCK-18, TM-03, research R15.
+// F-013 T015: the system is started through the shared helper, which starts what `npm run start:local` starts.
 import { readFileSync, statSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { startLocalSimulation, type LocalSimulation } from "../../scripts/start-local";
+import { startSystem, type StartedSystem } from "../helpers/started-system";
 
-let running: LocalSimulation | undefined;
-afterEach(async () => { await running?.close(); running = undefined; });
+let running: StartedSystem | undefined;
+afterEach(async () => { await running?.stop(); running = undefined; });
 
 async function start(lines: string[] = []): Promise<{ folder: string }> {
   const folder = mkdtempSync(join(tmpdir(), "f043-start-"));
-  running = await startLocalSimulation({ write: (line) => lines.push(line), outputFolder: folder, ports: { mockControl: 0, engine: 0, proxy: 0 } });
+  running = await startSystem({ write: (line) => lines.push(line), outputFolder: folder });
   return { folder };
 }
 
@@ -33,17 +34,17 @@ describe("F-043 start credentials", () => {
 
   it("SIM-ENV-05 the running environment holds synthetic data only and no credential for a tenant or real system", async () => {
     await start();
-    const environment = running!.environment!;
+    const { environment, engineUrl } = running!.simulation;
     expect(JSON.stringify(environment.settings)).not.toMatch(/MOCK-TOKEN-|bearer|password|secret|eyJ/i);
     expect(environment.mockControlUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
-    expect(running!.engineUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    expect(engineUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     expect(environment.proxyUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
   });
 
   it("FR-031 the environment accepts only environment mode simulated", async () => {
     await start();
-    const refused = await fetch(`${running!.engineUrl}/v1/scenario-runs`, {
-      method: "POST", headers: { authorization: `Bearer ${running!.environment!.controlCredential}`, "content-type": "application/json" },
+    const refused = await fetch(`${running!.simulation.engineUrl}/v1/scenario-runs`, {
+      method: "POST", headers: { authorization: `Bearer ${running!.simulation.environment.controlCredential}`, "content-type": "application/json" },
       body: JSON.stringify({ scenarioId: "samples/tick", environmentMode: "live" }),
     });
     expect(refused.status).toBe(422);

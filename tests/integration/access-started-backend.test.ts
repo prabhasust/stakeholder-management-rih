@@ -1,53 +1,31 @@
 // T120 (FR-011, US6; quickstart §4): a backend started the way `npm run start:local` starts it serves F-006's routes
-// in simulated mode. The suite is started with `startLocalSuite`, no shell. The identity seed is a test seed: the
-// generated one is refused until a person records its review (GEN-009, FR-033), so the test seed holds the mini seed's
+// in simulated mode. The system is started in this process, no shell. The identity seed is a test seed, written when
+// the generated one was refused for want of a review (GEN-009, FR-033); the test seed holds the mini seed's
 // accounts plus one seeded hub user with the groups the identity seed gives that user. Its object id is the user's
 // hub user id, so the records mock holds a token for it. Also covers the background service's simulated start (T120,
 // implementation-notes round 5 item 15): its job actions are decided by F-006, not refused for want of a source.
 // Synthetic data only.
+// F-013 T015: the backend and the background service are started through the shared helper, which starts what
+// `npm run start:local` starts; the helper moves the profile's identity addresses to its free identity port itself.
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import net from "node:net";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { seededGroupsOfRole } from "../support/seeded-access-settings";
 import { seededUsers, type SeededUser } from "../../data/synthetic/seeded-users";
-import { startBackgroundSimulated } from "../../scripts/start-background-simulated";
-import { startLocalSuite, type RunningSuite } from "../../scripts/start-local";
 import { createSimulatedAccessServices } from "../../scripts/simulated-access-services";
 import type { VerifiedClaims } from "../../services/bff/src/auth/token-verifier";
-import { bearer, simulatedProfileJson } from "../helpers/backend-harness";
+import { bearer } from "../helpers/backend-harness";
 import { sendRequest } from "../helpers/identity-mock-harness";
 import { buildMiniIdentitySeed, pickupGroupRecords } from "../helpers/mini-identity-seed";
+import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { startRecordsMock, type RunningRecordsMock } from "../support/records-mock-client";
 
 /** The mini seed's account with no hub group (account 2). */
 const NO_HUB_GROUP_ADDRESS = "test.user02@evo-sim.example";
 /** The address the test seed gives the seeded hub user. */
 const SEEDED_USER_ADDRESS = "test.user05@evo-sim.example";
-
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const probe = net.createServer();
-    probe.listen(0, "127.0.0.1", () => {
-      const { port } = probe.address() as net.AddressInfo;
-      probe.close(() => resolve(port));
-    });
-  });
-}
-
-/** A copy of the simulated fixture profile whose identity addresses use the given port (as local-start.test.ts does). */
-function writeProfileForPort(identityPort: number): string {
-  const profile = simulatedProfileJson();
-  const base = `https://127.0.0.1:${identityPort}/runs/default`;
-  profile.identity.trustedIssuer = `${base}/evo-sim/v2.0`;
-  profile.identity.metadataUrl = `${base}/evo-sim/v2.0/.well-known/openid-configuration`;
-  profile.directoryConnector.tokenUrl = `${base}/evo-sim/oauth2/v2.0/token`;
-  profile.directoryConnector.graphBaseUrl = `${base}/graph/v1.0`;
-  const path = join(mkdtempSync(join(tmpdir(), "srih-access-start-profile-")), "profile.json");
-  writeFileSync(path, JSON.stringify(profile));
-  return path;
-}
 
 type SeedRecord = Record<string, unknown> & { itemId: string; itemKind: string; mockSeedForm: Record<string, unknown>; realInterfaceForm: Record<string, unknown> };
 
@@ -77,41 +55,28 @@ function writeSeedWithSeededUser(user: SeededUser): string {
 }
 
 describe("T120 a started backend serves F-006's routes in simulated mode (FR-011, quickstart §4)", () => {
-  const realWrite = process.stderr.write;
-  const hadHarness = process.env.SRIH_TEST_HARNESS;
   const engager = seededUsers().find((user) => user.roles.includes("engager")) as SeededUser;
-  let suite: RunningSuite | undefined;
+  let suite: StartedSystem | undefined;
 
-  beforeEach(() => {
-    process.stderr.write = (() => true) as typeof process.stderr.write;
-    // Only files under tests/ set this variable; it lets the start take a test identity seed.
-    process.env.SRIH_TEST_HARNESS = "1";
-  });
+  beforeEach(() => { suite = undefined; });
   afterEach(async () => {
-    process.stderr.write = realWrite;
-    if (hadHarness === undefined) delete process.env.SRIH_TEST_HARNESS;
-    else process.env.SRIH_TEST_HARNESS = hadHarness;
     await suite?.stop();
     suite = undefined;
   });
 
-  async function startSuite(): Promise<RunningSuite> {
-    return startLocalSuite({
-      profilePath: writeProfileForPort(await freePort()),
-      identitySeedPath: writeSeedWithSeededUser(engager),
-      ports: { control: await freePort(), backend: await freePort(), flows: await freePort(), records: await freePort(), documents: await freePort() },
-    });
+  async function startSuite(): Promise<StartedSystem> {
+    // The helper is the test harness, so it may take a test identity seed.
+    return startSystem({ write: () => undefined, identitySeedPath: writeSeedWithSeededUser(engager) });
   }
 
-  async function myAccessAs(running: RunningSuite, address: string) {
-    const certificate = readFileSync(".local/tls/cert.pem");
-    const issued = await sendRequest(certificate, `${running.identityUrl}/runs/default/test-tokens`, {
+  async function myAccessAs(running: StartedSystem, address: string) {
+    const issued = await sendRequest(running.certificate, `${running.addresses["identity-mock"]}/runs/default/test-tokens`, {
       method: "POST",
       headers: { authorization: `Bearer ${running.controlCredential}`, "content-type": "application/json" },
       body: JSON.stringify({ userPrincipalName: address }),
     });
     expect(issued.status).toBe(201);
-    return sendRequest(certificate, `${running.backendUrl}/api/v1/me/access`, { headers: bearer(issued.json()["accessToken"]) });
+    return sendRequest(running.certificate, `${running.addresses.backend}/api/v1/me/access`, { headers: bearer(issued.json()["accessToken"]) });
   }
 
   it("fr_011 GET /api/v1/me/access gives 200 and the seeded user's roles", async () => {
@@ -159,21 +124,19 @@ describe("T120 the simulated access services (P6, fail closed)", () => {
 });
 
 describe("T120 the simulated background service decides job actions with F-006 (FR-025)", () => {
-  it("fr_025 the hub administrator token the start prints passes F-006's job-action decision (not 401 or 403)", async () => {
-    const written: string[] = [];
-    vi.spyOn(process.stderr, "write").mockImplementation(((text: string) => { written.push(text); return true; }) as typeof process.stderr.write);
-    const service = await startBackgroundSimulated({ JOB_CONTROL_PORT: String(await freePort()) });
-    vi.restoreAllMocks();
+  it("fr_025 a hub administrator mock bearer of the started service passes F-006's job-action decision (not 401 or 403)", async () => {
+    // The command prints no bearer (F-013 TS-01); the helper hands the test the same bearer `start:background` prints.
+    const system = await startSystem({ write: () => undefined });
     try {
-      const administratorBearer = /hub-administrator bearer=(\S+)/.exec(written.join(""))?.[1] as string;
-      const reply = await fetch(`http://127.0.0.1:${service.port}/v1/jobs/synthetic-test-job/runs`, {
+      const administratorBearer = system.background.issueBearer("hub-administrator", "user-admin-1", seededGroupsOfRole("hub_administrator"));
+      const reply = await fetch(`${system.addresses["background-service"]}/v1/jobs/synthetic-test-job/runs`, {
         method: "POST", headers: { authorization: `Bearer ${administratorBearer}`, "idempotency-key": `t120-${randomUUID()}` },
       });
       // 202 starts a run; 409 run-active means the start-up schedule already holds one. Both come only after the
       // decision allowed the caller; a refusal is 403 not-hub-administrator (routes.ts startJob).
       expect([202, 409]).toContain(reply.status);
     } finally {
-      await service.halt();
+      await system.stop();
     }
   });
 });

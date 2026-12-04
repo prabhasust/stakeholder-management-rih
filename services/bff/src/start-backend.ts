@@ -18,7 +18,7 @@ import type { HubClock } from "./directory-access/membership-record";
 import { createPickupHealth, type PickupHealth } from "./directory-access/pickup-health";
 import { createPickupHealthTimer, type PickupHealthTimer } from "./directory-access/pickup-health-timer";
 import type { JobControlServices } from "./job-control/relay";
-import { createBackendServer } from "./server";
+import { createBackendServer, type BackendOptions } from "./server";
 
 export interface StartBackendOptions {
   profilePath: string;
@@ -31,6 +31,10 @@ export interface StartBackendOptions {
    * 503 (fail closed): the backend never builds a store token source of its own.
    */
   access?: BackendAccessServices;
+  /** F-008's elevation services (F-013 DEC-F013-03), built by the caller for the profile's mode; absent, `/bff/` is 503. */
+  elevation?: BackendOptions["elevation"];
+  /** Test only (F-013 LS-08); `createBackendServer` refuses them outside a simulated test harness. */
+  testRoutes?: BackendOptions["testRoutes"];
   /** F-008's support group (security settings), which the pick-up must never read (F-009 Q7). */
   supportGroupId?: string;
   /** F-009: CON-01's two reads, built by the caller with the support group refused. */
@@ -103,6 +107,8 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
     // The local certificate is trusted for reading the identity mock's keys, in simulated mode only.
     trustedCertificate: certificate,
     access: options.access,
+    elevation: options.elevation,
+    testRoutes: options.testRoutes,
     jobControl: options.jobControl,
     membership: { record: () => directoryPickup.record(), clock, maxAgeMinutes: settings.membershipMaxAgeMinutes },
   });

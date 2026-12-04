@@ -75,7 +75,7 @@ export function masked<Row extends RecordFields>(row: Row, hidden: readonly stri
 }
 
 /** The opinion fields of one table (FR-010), as field names without the table prefix. */
-function opinionFieldsOf(table: TableName): string[] {
+export function opinionFieldsOf(table: TableName): string[] {
   const prefix = hiddenFieldPrefixOf(table);
   return opinionFieldsOfCanonicalModel().filter((field) => field.startsWith(prefix)).map((field) => field.slice(prefix.length));
 }

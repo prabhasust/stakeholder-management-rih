@@ -1,0 +1,12 @@
+gate: G4
+feature: 013-record-screens-framework
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-04"
+conditions: []
+artifacts:
+  - path: specs/013-record-screens-framework/tasks.md
+    sha256: "e293b4318c71812b046bd7cb658b1b8b59058ea03a4cfd22fd28b9d6feb71a68"
+notes: "Updated during implementation; re-approved at the code gate."

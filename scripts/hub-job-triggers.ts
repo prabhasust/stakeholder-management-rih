@@ -5,13 +5,29 @@
 //
 // A trigger cannot be awaited by the engine (F-043's registry calls it and returns), so each one is tracked here and
 // `settled()` waits for all of them; a failed job is logged by the job itself and never stops the engine.
+import type { IdentityRunState } from "../mocks/identity/identity-run-state";
 import type { JobTriggerRegistry } from "../mocks/scenario-engine/target-map";
+import type { ElevationRecordStore, SecurityEventOutbox } from "../packages/security-domain/src/ports";
 import type { StartedBackend } from "../services/bff/src/start-backend";
 import type { LocalHubClock } from "./local-hub-clock";
 
 export interface HubJobs {
   /** Resolves when every job a tick has started so far has finished. */
   settled(): Promise<void>;
+}
+
+/** The hub's shared parts the simulation's jobs also use (F-009 T047). */
+export interface LocalHub {
+  clock: LocalHubClock;
+  /** F-008's outbox: the backend's access-change and late pick-up events, and the elevation events. */
+  securityEvents: SecurityEventOutbox;
+  /** F-008's elevation store, shared by `elevation-reconcile` and the backend's active-elevation check (T055). */
+  elevationStore: ElevationRecordStore;
+  /** The identity mock's `default` run, the directory the pick-up reads; the PAM bridge applies changes to it (T053). */
+  identityRun: () => IdentityRunState;
+  directoryPickup: StartedBackend["directoryPickup"];
+  pickupHealth: StartedBackend["pickupHealth"];
+  jobs: HubJobs;
 }
 
 /** A job the local landscape adds besides the pick-up's two (F-008's dispatch and reconcile jobs, T047). */

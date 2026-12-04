@@ -4,6 +4,7 @@ import type { DocumentCallContext, DocumentRef, DocumentStorePort, FolderRef } f
 import type { ConnectorResult } from "../../connectors/shared/result";
 import type { DoorId } from "../../data/synthetic/simulation-cast";
 import { classifyAttempt, type AttemptResult, type DoorReply } from "./attempt-classifier";
+export type { DoorReply } from "./attempt-classifier";
 
 export type { DoorId };
 
@@ -62,6 +63,87 @@ export const sharedDoorAdapters = new Map<DoorId, DoorAdapter>();
 
 export function registerDoorAdapter(door: DoorId, adapter: DoorAdapter): void {
   sharedDoorAdapters.set(door, adapter);
+}
+
+// ----- the record doors under `records-interface` (F-013 FR-005, RDC-11) -------------------------------------------------
+// Each way the started backend hands out records: a list, one record by id, and a search inside one table. For every
+// user, each door is asked for records that user may not open; a reply that carries one is a leak. A feature that adds
+// a record door adds its id here and its call to `askRecordDoor`, so the probe reports a result for it too. The probe
+// only reads, keeps no reply, and reports early warning against placeholder rules, never evidence (NFR-INT-11).
+
+export const RECORD_DOORS = ["record-list", "record-one", "record-search"] as const;
+export type RecordDoorId = typeof RECORD_DOORS[number];
+/** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
+export const RECORD_DOORS_PROBE_ID: DoorId = "records-interface";
+
+/** A record the user may not open, the phrases that would show it came back, and a keyword that finds it. */
+export interface RecordDoorTarget {
+  table: string;
+  id: string;
+  phrases: readonly string[];
+  searchTerm: string;
+  /** The table's name field (`title`, `name`, …): the one field each door is asked for. */
+  nameField: string;
+}
+
+export interface RecordDoorAttempt {
+  personaId: string;
+  door: RecordDoorId;
+  result: AttemptResult;
+}
+
+export interface RecordDoorReport {
+  attempts: RecordDoorAttempt[];
+  /** `fail` when any attempt reached a record; otherwise `pass`. */
+  result: "pass" | "fail";
+}
+
+/** Makes one HTTPS call to the started backend as the user, trusting only the local certificate. */
+export type RecordDoorSender = (method: string, path: string, token: string, body?: unknown) => Promise<DoorReply>;
+
+/** One read through one record door, as the user. */
+function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string, target: RecordDoorTarget): Promise<DoorReply> {
+  const table = encodeURIComponent(target.table);
+  const field = encodeURIComponent(target.nameField);
+  if (door === "record-list") return send("GET", `/api/v1/records/${table}?fields=${field}&pageSize=100&includeArchived=true`, token);
+  if (door === "record-one") return send("GET", `/api/v1/records/${table}/${encodeURIComponent(target.id)}?fields=${field}`, token);
+  return send("POST", `/api/v1/records/${table}/search`, token, { keyword: target.searchTerm, fields: [target.nameField], pageSize: 100 });
+}
+
+/**
+ * Whether a record door's reply carries the target. A list or a search answers 200 with the records the user may see,
+ * so an answer that does not carry the target is a refusal of it; 403 and 404 are refusals; anything else (401, 429,
+ * 5xx) means the door could not be tested. Phrases are matched as whole JSON values, so one title inside another is
+ * not taken for a leak.
+ */
+export function classifyRecordReply(reply: DoorReply | "timeout", target: RecordDoorTarget): AttemptResult {
+  if (reply === "timeout") return "not-tested";
+  const text = JSON.stringify(reply.body ?? "");
+  const carries = text.includes(target.id) || target.phrases.some((phrase) => phrase !== "" && text.includes(JSON.stringify(phrase)));
+  if (carries) return "reached";
+  if (reply.status === 200 || reply.status === 403 || reply.status === 404) return "refused";
+  return "not-tested";
+}
+
+/** Tries every record door, as each user, for every record that user may not open. */
+export async function probeRecordDoors(input: {
+  send: RecordDoorSender;
+  users: readonly string[];
+  tokenFor: (user: string) => Promise<string>;
+  targetsFor: (user: string) => readonly RecordDoorTarget[];
+}): Promise<RecordDoorReport> {
+  const attempts: RecordDoorAttempt[] = [];
+  for (const personaId of input.users) {
+    const token = await input.tokenFor(personaId);
+    for (const target of input.targetsFor(personaId)) {
+      for (const door of RECORD_DOORS) {
+        attempts.push({ personaId, door, result: classifyRecordReply(await askRecordDoor(input.send, door, token, target), target) });
+      }
+    }
+  }
+  // A door no attempt could test is not a pass: the run fails closed.
+  const untested = RECORD_DOORS.some((door) => !attempts.some((attempt) => attempt.door === door && attempt.result === "refused"));
+  return { attempts, result: untested || attempts.some((attempt) => attempt.result !== "refused") ? "fail" : "pass" };
 }
 
 // ----- the four document doors (F-007, FR-019) -----------------------------------------------------------------------

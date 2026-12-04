@@ -50,6 +50,11 @@ export interface EnvironmentOptions {
   mockControlOperationLimit?: number;
   /** False runs no proxy. Otherwise the proxy starts on this port (0 picks a free one), with this wait for the slow fault. */
   proxy?: false | { port?: number; sleep?: (milliseconds: number) => Promise<void> };
+  /**
+   * F-013 (R-12): the run manager every mock of the started system shares, so one mock-control reset or fault reaches
+   * them all. Without it the environment makes its own, as before.
+   */
+  manager?: MockRunManager;
   /** F-009 (FR-027): where the privileged access mock tells its support-group changes (the identity mock bridge). */
   onSupportGroupChange?: PrivilegedAccessMockOptions["onSupportGroupChange"];
 }
@@ -59,7 +64,7 @@ const MAX_MOCK_RUNS = 1000;
 export async function startSimulationEnvironment(options: EnvironmentOptions = {}): Promise<SimulationEnvironment> {
   const settings = options.settings ?? loadSimulationSettings();
   const intakeRegistry = options.intakeRegistry ?? sharedIntakeRegistry;
-  const manager = new MockRunManager(MAX_MOCK_RUNS, intakeRegistry);
+  const manager = options.manager ?? new MockRunManager(MAX_MOCK_RUNS, intakeRegistry);
   const testOnlyTarget = new TestOnlyTarget();
   testOnlyTarget.registerWith(intakeRegistry);
 

@@ -16,8 +16,9 @@ import { isConnectorFailure, makeFailure, type ConnectorFailure } from "./failur
 import { loadAccessContracts, validateAgainstContract, type RecordStoreContract } from "./contract";
 import {
   ACCESS_LOG_ENTITY_SET, ACCESS_LOG_ORDER, accessLogBodyOf, accessLogEntryOfRow, accessLogFilterOf, splitStoredLogRow, countFilterOf, archiveBody, associationOf, AUDIT_SELECT, auditFilterOf, displayOf, entitySetOf, equalsTerm, FieldError,
-  fieldOfColumn, fromRow, hasRoleTerm, idOfDeletedEntry, includeArchivedTerm, isTableName, knownClassOf, schemaNameFor,
-  SCOPE_CHANGE_ACTION, searchEntities, selectOf, tableOfEntityName, toHistoryEntry, toWriteBody, withoutSecuredNulls, type ChangeHistoryEntry,
+  fieldOfColumn, fromRow, hasRoleTerm, idColumnOfTable, idOfDeletedEntry, includeArchivedTerm, isTableName, knownClassOf, schemaNameFor,
+  SCOPE_CHANGE_ACTION, searchEntities, searchEntitiesFor, selectOf, tableOfEntityName, toHistoryEntry, toWriteBody, vendorColumnOf,
+  withoutSecuredNulls, type ChangeHistoryEntry,
 } from "./mapping";
 import {
   isServiceCallContext, type AccessLogEntryInput, type AccessLogEntryPage, type AccessLogListPort, type AccessLogListQuery,
@@ -36,6 +37,8 @@ const TARGET = "CON-08";
 const MAX_PAGE_SIZE = 100;
 const MAX_FIELDS = 60;
 const MAX_KEYWORD = 100;
+/** F-013 CR-F013-01: a search names at most five tables. */
+const MAX_SEARCH_TABLES = 5;
 const FIXED_AT_CREATION = ["scope", "sensitivity"];
 const OPERATIONS = [
   "health", "capabilities", "createRecord", "readRecord", "listRecords", "updateRecord", "archiveRecord",
@@ -62,6 +65,16 @@ function requireTable(table: unknown): asserts table is TableName {
 
 function requireWithin(value: number | undefined, minimum: number, maximum: number, fieldName: string): void {
   if (value !== undefined && (!Number.isInteger(value) || value < minimum || value > maximum)) refuse(fieldName);
+}
+
+/**
+ * The `$orderby` of a sorted list (F-013 CR-F013-01): the field's column and direction, then the id ascending, so the
+ * order is total and paging never shows a record twice. A field the table cannot read is refused before any call.
+ */
+function orderByOf(table: TableName, orderBy: NonNullable<ListQuery["orderBy"]>): string {
+  const column = vendorColumnOf(table, orderBy.field);
+  if (!column || (orderBy.direction !== "asc" && orderBy.direction !== "desc")) refuse("orderBy");
+  return `${column} ${orderBy.direction},${idColumnOfTable(table)} asc`;
 }
 
 /** What the connector needs of the Web API client; a unit test passes a fake that sends nothing. */
@@ -316,6 +329,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
       const page = await this.readPage(context, table, {
         $select: selectOf(table, query.fields ?? []),
         ...(terms.length > 0 ? { $filter: terms.join(" and ") } : {}),
+        ...(query.orderBy ? { $orderby: orderByOf(table, query.orderBy) } : {}),
         ...(query.cursor ? { $skiptoken: query.cursor } : {}),
       }, `odata.maxpagesize=${query.pageSize ?? MAX_PAGE_SIZE}`);
       const records = uniqueById(page.entries.map((entry) => fromRow(table, entry) as StoredRecord));
@@ -368,15 +382,24 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
       requireWithin(options.top, 1, MAX_PAGE_SIZE, "top");
       const skip = options.cursor === undefined ? 0 : Number(options.cursor);
       requireWithin(skip, 0, 10000, "cursor");
+      requireWithin(options.tables?.length, 1, MAX_SEARCH_TABLES, "tables");
+      requireWithin(options.fields?.length, 1, MAX_FIELDS, "fields");
+      const entities = options.tables === undefined ? searchEntities() : searchEntitiesFor(options.tables, options.fields);
       const reply = await this.call(context, {
         method: "POST", path: `${SEARCH_API_PATH}/query`,
-        body: { search: keyword, entities: searchEntities(), top: options.top ?? MAX_PAGE_SIZE, skip, count: true },
+        body: { search: keyword, entities, top: options.top ?? MAX_PAGE_SIZE, skip, count: true },
       });
       this.checkAgainstContract("SearchResponse", reply.body);
       const found = reply.body as { Count: number; Value: Array<{ Id: string; EntityName: string; Attributes: Json }> };
-      const hits = found.Value.flatMap((hit) => {
+      const hits = found.Value.flatMap((hit): SearchHit[] => {
         const table = tableOfEntityName(hit.EntityName);
-        return table ? [{ table, id: hit.Id, display: displayOf(hit.Attributes) }] : [];
+        if (!table) return [];
+        // Fields come back only when they were asked for; a hidden one is null, as in a record read (RS-10). The chosen
+        // columns are checked against the table's own row schema, as a record read is.
+        if (options.fields === undefined || options.tables === undefined) return [{ table, id: hit.Id, display: displayOf(hit.Attributes) }];
+        this.checkAgainstContract(schemaNameFor(table), withoutSecuredNulls(table, hit.Attributes));
+        const fields = { fields: fromRow(table, hit.Attributes) };
+        return [{ table, id: hit.Id, display: displayOf(hit.Attributes), ...fields }];
       });
       const next = skip + found.Value.length;
       return { hits, count: found.Count, ...(next < found.Count ? { nextCursor: String(next) } : {}) };

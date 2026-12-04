@@ -1,0 +1,14 @@
+gate: G5
+feature: 013-record-screens-framework
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-04"
+conditions: []
+artifacts:
+  - path: specs/013-record-screens-framework/tasks.md
+    sha256: "e293b4318c71812b046bd7cb658b1b8b59058ea03a4cfd22fd28b9d6feb71a68"
+  - path: governance/packs/013-record-screens-framework/G5-pack.md
+    sha256: "167d80cd370f5d77207fea736cac6f312bf196959fb0a89ddf241ffab3aafbec"
+notes: "Approved with conditions (product owner; also the F-002, F-004, F-005, F-006, F-010 and F-012 owner, security lead, architect and tech lead under WVR-001). Independent review pass 2 confirms B1 to B8 and W1, W3, W12, W13, W14 and W21 fixed; its one blocking finding (e2e not run because another local start held ports 3000 and 5173) is closed by the coordinator's runs on snapshot 6879015 with the ports free (Observed, 2026-12-04): npm run test:e2e 284 passed, 2 skipped, 0 failed, every feature's e2e suite starting through global-setup; npm test 586 of 586 files, 5041 tests passed, 19 skipped; tests/unit/shell/use-shell-session.test.tsx 18 of 18. Decision 9 condition 1 is therefore met: removing Playwright's webServer block is accepted.\nRe-approved at this gate: contracts/records-bff.openapi.yaml (B3 filter text, CR-F013-05), tasks.md (T038 to T040), the plan documents listed in implementation-notes.md, and F-005's record-store-webapi.openapi.yaml x-secured change under CR-F013-06. Accepted CRs: CR-F013-04 (F-002 retry boundary), CR-F013-05, CR-F013-06, and the eight cross-feature edits listed for T040. The base merge f625948 (F-009) and its three choices (background port from jobControl.baseUrl, membership check on elevation routes, bff-access-change served) are accepted.\nCarried to G7 for a person: secret scan (gitleaks), Spectral contract lint, dependency-cruiser rules, the performance suite against the pilot environment, worth-fixing items W2, W4 to W11, W15 to W20 and W22, and a re-approval of F-005's approval record if it reads STALE."
