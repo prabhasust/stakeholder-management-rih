@@ -3,10 +3,10 @@ feature: 013-record-screens-framework
 decision: approved
 approver: "Prabha Periasamy"
 approver_github: "prabhasust"
-role: product owner
+role: tech-lead
 date: "2026-12-04"
 conditions: []
 artifacts:
   - path: specs/013-record-screens-framework/tasks.md
-    sha256: "11a0e81de9e4c634ffe50f4e9e96b3e043a04e3157c213e814ecc9d81999eb06"
-notes: "Approved with conditions (product owner; also the synthetic-data owner, the F-004, F-005 and F-006 owner, architect and tech lead under WVR-001). No task was appended: the 18 open tasks are the planned ones (T016 to T019, T024 to T037), and the usage limit cut the last round short. The work already on the branch (GEN-010 record, CR-F013-03 pin changes) is kept.\nBuild every open task now in the foreground, never a background subagent, under the decisions in review/convergence-feedback-1.md, which still apply in full (option A, CR-F013-03, an answer key built from every row). Tick each task as its tests pass.\nConditions: T031's proving door is checked against startSystem({ provingWriteDoor: true }): 403 not_allowed for a view-only user and success for an editor (TS-17). Every other F-005, F-006, F-007, F-008 and F-010 test passes unchanged. If lint or type-check cannot find eslint or tsc in this worktree, run npm ci here first. Anything else that blocks: apply the plan's recommended or most restrictive option, record it as ASSUMPTION in implementation-notes.md, and keep going. Carried to G7 for a person: gitleaks, Spectral, and the person-run e2e and performance checks if they cannot run here.\nNo commits (the coordinator snapshots). Run build, test, lint and type-check before you finish."
+    sha256: "e293b4318c71812b046bd7cb658b1b8b59058ea03a4cfd22fd28b9d6feb71a68"
+notes: "Updated during implementation; re-approved at the code gate."

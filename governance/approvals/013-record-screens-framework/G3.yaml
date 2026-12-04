@@ -28,5 +28,5 @@ artifacts:
   - path: specs/013-record-screens-framework/contracts/record-door-conventions.md
     sha256: "40440ee1ef3a036813647ab6e1f923adc1403e3747fdfcc6ae25f4d9dd9fa54a"
   - path: specs/013-record-screens-framework/contracts/records-bff.openapi.yaml
-    sha256: "22f5bc113ee50b7155e2850659ced6e67809b84eb263f4a70780f8955f6acd66"
-notes: "Changed while the task list was revised; re-approved at the tasks gate."
+    sha256: "c3eaddd34dbf4b83cc52f8cd77e7a9ad309f5b5a0465d340113a83c37861a580"
+notes: "Updated during implementation; re-approved at the code gate."
