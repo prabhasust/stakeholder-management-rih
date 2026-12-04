@@ -25,9 +25,10 @@ import {
   type AccountCounts, type SeededHubUserEntry,
 } from "./derive-seeded-hub-users";
 import { buildDirectory, recordGeneration, DirectoryStopped, type Directory, type DirectoryInputs, type DirectoryOptions, type GenerationLog, type IdentityAnswerKey } from "./directory/generate-directory";
+import { buildDirectoryChanges, DirectoryChangesStopped, writeDirectoryChangeFiles, type BuiltDirectoryChanges } from "./directory/generate-directory-changes";
 import {
-  buildDirectoryChanges, DirectoryChangesStopped, scenarioCastAccounts, writeDirectoryChangeFiles, type BuiltDirectoryChanges,
-} from "./directory/generate-directory-changes";
+  buildChangeScenarios, SCENARIO_FOLDER, scenarioCastAccounts, writeChangeScenarioFiles,
+} from "./directory/generate-change-scenarios";
 import { createHubRecordItems } from "./hub-records";
 import { buildLocalCast } from "./local-cast";
 import { isRecordsItem, recordsConnectorTests, recordsFaultFixtureEntries, type RecordsKeyContext } from "./records-answer-key";
@@ -83,6 +84,8 @@ export interface BuiltPack {
   access: { seededHubUsersFile: SeededHubUsersFile; aliases: Array<{ aliasId: string; hubUserId: string }>; answerKey: AccessAnswerKey };
   /** F-009: the access-change answer key and the change records (written by `writeLocalPack`, key first). */
   directoryChanges: Pick<BuiltDirectoryChanges, "answerKey" | "changeRecords">;
+  /** F-009 (T048): the engine scenario files of FR-019, by file name (written by `writeLocalPack`). */
+  changeScenarios: Map<string, string>;
 }
 
 /** data/synthetic/generated/seeded-hub-users.json (data-model section 11). */
@@ -285,6 +288,11 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     writingAudit: createWritingAudit(pack.items), report, simulation, additions,
     access: { seededHubUsersFile: access.file, aliases: access.aliases, answerKey: accessKey },
     directoryChanges: { answerKey: directoryChanges.answerKey, changeRecords: directoryChanges.changeRecords },
+    // F-009 (T048): the engine scenario files, built from the records and the answer key just made.
+    changeScenarios: buildChangeScenarios({
+      changeRecords: directoryChanges.changeRecords, answerKey: directoryChanges.answerKey,
+      directoryItems: directory.items, castPeople: simulation.cast.people,
+    }),
   };
 }
 
@@ -466,14 +474,16 @@ export interface OutputPlaces {
   directoryLogPath: string;
   /** F-008: the test inputs of the monitoring and privileged access mocks, which have no seed. */
   inputsPath: string;
+  /** F-009 (T048): where the engine scenario files of FR-019 go. */
+  scenariosPath: string;
 }
 
 /** Where outputs go. The committed build (test list, `data/synthetic/generated`) writes seeds and the answer key to their usual folders; any other build keeps everything under its output folder. */
 export function outputPlaces(outputPath: string): OutputPlaces {
   const isCommittedBuild = resolve(outputPath) === resolve("data/synthetic/generated");
   return isCommittedBuild
-    ? { outputPath, seedsPath: "data/synthetic/seeds", answerKeyPath: "data/synthetic/answer-key", directoryLogPath: "data/synthetic/directory/generation-log.json", inputsPath: "data/synthetic/inputs" }
-    : { outputPath, seedsPath: join(outputPath, "seeds"), answerKeyPath: join(outputPath, "answer-key"), directoryLogPath: join(outputPath, "directory", "generation-log.json"), inputsPath: join(outputPath, "inputs") };
+    ? { outputPath, seedsPath: "data/synthetic/seeds", answerKeyPath: "data/synthetic/answer-key", directoryLogPath: "data/synthetic/directory/generation-log.json", inputsPath: "data/synthetic/inputs", scenariosPath: SCENARIO_FOLDER }
+    : { outputPath, seedsPath: join(outputPath, "seeds"), answerKeyPath: join(outputPath, "answer-key"), directoryLogPath: join(outputPath, "directory", "generation-log.json"), inputsPath: join(outputPath, "inputs"), scenariosPath: join(outputPath, "scenarios") };
 }
 
 /** Writes a built pack. Called only after every check has passed. */
@@ -491,6 +501,9 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   for (const seed of built.seeds) file(join(places.seedsPath, `${seed.seedName}.json`), seed);
   // F-009: the access-change answer key, then the change records it was written before (SYN-KEY-04).
   writeDirectoryChangeFiles(built.directoryChanges, places, file);
+  // F-009 (T048): the engine scenario files that play those records and the elevations.
+  mkdirSync(places.scenariosPath, { recursive: true });
+  writeChangeScenarioFiles(built.changeScenarios, (path, text) => writeFileSync(path, text, "utf8"), places.scenariosPath);
   file(join(places.answerKeyPath, "answer-key.json"), built.answerKey);
   file(join(places.answerKeyPath, "question-set.json"), built.questionSet);
   file(join(places.answerKeyPath, "writing-audit.json"), built.writingAudit);

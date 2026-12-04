@@ -14,6 +14,8 @@ import type { AccessChangeAnswerKey } from "../../data/synthetic/directory/acces
 import type { MockSeed } from "../../data/synthetic/seed-access";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { loadChangeRecords } from "../../mocks/identity/change-records";
+import { parseScenarioText } from "../../mocks/scenario-engine/scenario-file";
+import { validateScenario } from "../../mocks/scenario-engine/scenario-validator";
 import { SeedReviewRefused } from "../../mocks/shared/seed-review-check";
 import { builtDirectoryPack, temporaryFolder } from "../helpers/directory-build";
 
@@ -276,5 +278,77 @@ describe("TS-F009-GEN-06 the F-004 directory is unchanged (FR-035, FR-036)", () 
     expect(countKinds(seedOf("sys-001").records)).toEqual(expected);
     const built = builtDirectoryPack().seeds.find((seed) => seed.seedName === "sys-001")!;
     expect(countKinds(built.records)).toEqual(expected);
+  });
+});
+
+// T048 (TS-F009-GEN-02 for the scenario files; FR-017, FR-019, SC-009, SIM-RT-06): the engine scenario files are
+// generated from the change records and the answer key, never written by hand, and together cover every change kind
+// of FR-019 (items 1 to 9 in one file, item 10 one file per elevation kind).
+describe("TS-F009-GEN-02 T048 the generated engine scenario files (FR-017, FR-019, SC-009)", () => {
+  const SCENARIOS = "tests/scenarios/f009";
+  const ELEVATION_FILES = ["elevation-approved.yaml", "elevation-overlap.yaml", "elevation-removal-fails.yaml", "elevation-never-approved.yaml"];
+  const scenarioText = (name: string) => readFileSync(join(SCENARIOS, name), "utf8");
+  const parsed = (name: string) => validateScenario(parseScenarioText(scenarioText(name)));
+  const fileOf = (change: string) => `${change.replace(/_/g, "-")}.yaml`;
+
+  it("TS-F009-GEN-02 T048 the folder holds exactly every-change-kind.yaml and the four elevation files", () => {
+    expect(readdirSync(SCENARIOS).sort()).toEqual(["every-change-kind.yaml", ...ELEVATION_FILES].sort());
+  });
+
+  it("TS-F009-GEN-02 FR-023 each committed file is byte for byte what the generator builds", () => {
+    const built = builtDirectoryPack().changeScenarios;
+    expect([...built.keys()].sort()).toEqual(readdirSync(SCENARIOS).sort());
+    for (const [name, text] of built) expect(scenarioText(name), name).toBe(text);
+  });
+
+  it("TS-F009-GEN-02 FR-019 items 1 to 9: one planned step per change record, by change id, covering all 12 change kinds", () => {
+    const scenario = parsed("every-change-kind.yaml");
+    const played = scenario.steps.filter((step) => step.event === "identity.change");
+    expect(played.every((step) => step.action === "planned")).toBe(true);
+    expect(played.map((step) => step.change).sort()).toEqual(changeRecords().changes.map((record) => record.changeId).sort());
+    const kindOf = new Map(changeRecords().changes.map((record) => [record.changeId, record.changeKind]));
+    expect([...new Set(played.map((step) => kindOf.get(step.change!)))].sort()).toEqual([...CHANGE_KINDS].sort());
+    const ticks = scenario.steps.filter((step) => step.event === "tick");
+    expect(ticks.length).toBeGreaterThan(0);
+    expect(ticks.every((step) => step.job === "directory-pickup")).toBe(true);
+  });
+
+  it("TS-F009-GEN-02 SC-009 every step has an expectation, so the run report gives an expected and actual result for each", () => {
+    for (const name of ["every-change-kind.yaml", ...ELEVATION_FILES]) {
+      const scenario = parsed(name);
+      const expected = new Set((scenario.expect ?? []).map((expectation) => {
+        const value = expectation as Record<string, { step?: string } | undefined>;
+        return (value.target_received ?? value.event_outcome)?.step;
+      }));
+      for (const step of scenario.steps) expect(expected.has(step.id), `${name} ${step.id}`).toBe(true);
+    }
+  });
+
+  it("TS-F009-GEN-02 FR-019 item 1: the history records are expected to be refused, as they are already in the seed", () => {
+    const scenario = parsed("every-change-kind.yaml");
+    const history = changeRecords().changes.filter((record) => !record.playedAtRunTime).map((record) => record.changeId.toLowerCase());
+    expect(history).toHaveLength(2);
+    for (const id of history) expect(scenario.expect).toContainEqual({ event_outcome: { step: id, outcome: "target-refused" } });
+  });
+
+  it("TS-F009-GEN-02 FR-019 item 10: one file per elevation kind, each carrying its answer-key item id", () => {
+    for (const entry of answerKey().entries.filter((candidate) => ELEVATION_KINDS.includes(candidate.change))) {
+      const name = fileOf(entry.change);
+      const scenario = parsed(name);
+      expect(scenario.trace, name).toContain(entry.itemId);
+      expect(scenario.steps.every((step) => step.event === "pam.request"), name).toBe(true);
+      const approvals = scenario.steps.filter((step) => step.action === "approve").length;
+      const requests = scenario.steps.filter((step) => (step.action ?? "request") === "request").length;
+      expect(approvals, name).toBe(entry.change === "elevation_never_approved" ? 0 : requests);
+      if (entry.change === "elevation_overlap") expect(requests, name).toBe(2);
+    }
+  });
+
+  it("TS-F009-GEN-02 CR-F009-05 each elevation file names its administrator at the identity-seed address", () => {
+    const users = seededAccounts();
+    for (const entry of answerKey().entries.filter((candidate) => candidate.itemId.startsWith("ELV-"))) {
+      const address = String(users.get(entry.directoryObjectId)!.user.mockSeedForm.userPrincipalName);
+      expect(parsed(fileOf(entry.change)).steps[0].user).toBe(address);
+    }
   });
 });

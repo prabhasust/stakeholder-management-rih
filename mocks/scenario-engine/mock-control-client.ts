@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { assertLoopbackUrl } from "./environment-guard";
 import type { EngineEvent } from "../shared/engine-event";
+import { isSeedlessBackend } from "../shared/run-manager";
 
 export interface MockRunHandle {
   runId: string;
@@ -41,7 +42,11 @@ export class MockControlClient {
 
   /** A run for one persona on one seed, or undefined when the mock has no such seed. */
   public async createRun(personaId: string, seedName: string, systemId: string): Promise<MockRunHandle | undefined> {
-    const reply = await this.call("POST", "/v1/mock-runs", ENGINE_CREDENTIAL, { personaId, seedName }, randomUUID(), DEFAULT_TIMEOUT_MS);
+    // F-009 (T046): the monitoring and privileged access mocks have no seed (F-008 D-Q11), so their runs are made
+    // seedless, as F-008's own tests make them. Every other system gets a run on its seed, as before.
+    const reply = isSeedlessBackend(seedName)
+      ? await this.call("POST", "/v1/seedless-mock-runs", ENGINE_CREDENTIAL, { personaId, backend: seedName }, randomUUID(), DEFAULT_TIMEOUT_MS)
+      : await this.call("POST", "/v1/mock-runs", ENGINE_CREDENTIAL, { personaId, seedName }, randomUUID(), DEFAULT_TIMEOUT_MS);
     if (reply === "timeout" || reply.status !== 201) return undefined;
     return { runId: reply.body.runId as string, credential: reply.body.credential as string, personaId, systemId };
   }
