@@ -39,6 +39,12 @@ Nothing here is the agent's own decision: each line names the G2 item it applies
 | SCH-17 | "Why can I see this?" slot in the action bar (roadmap X2, BI-17) | FR-043 (new); Story 3 scenario 9 (new); Assumptions row P-01; coverage row BI-17 | Slot only; content by a later feature |
 | SCH-18 | Keyboard command palette hook (Ctrl+K) (roadmap X1, BI-04) | FR-044 (new); Story 3 scenario 10 (new); Assumptions row P-02; coverage row BI-04 | Hook only; capture actions by F-034 or later |
 
+## Changes made at the tasks stage (G3 decisions)
+
+| # | G3 item | Where | Change |
+|---|---|---|---|
+| SCH-19 | Item 4 (DEC-F013-01): Story 4 proof widened to scenarios 2 to 11 through the records mock, accepted | Clarifications, "G2 decisions" Q2 bullet | "scenarios 9 and 11" made "scenarios 2 to 11", matching FR-028 and Story 4 scenario 12. This widening was the plan's reading of G2; the approver accepted it at G3 |
+
 ## Defaults confirmed (no text change beyond the Clarifications session)
 
 Q1 A, Q3 A, Q4 A, Q5 A, A-03 and A-04 are confirmed by the product owner at G2. The Clarifications section records

@@ -82,9 +82,24 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["user", "visible", "maskedFields", "searchHits", "mayNotOpen", "archivedVisibleWithOption"],
+            "required": ["user", "visible", "sortedBy", "maskedFields", "searchHits", "mayNotOpen", "archivedVisibleWithOption"],
             "properties": {
               "user": { "$ref": "#/$defs/userAlias" },
+              "sortedBy": {
+                "type": "array",
+                "maxItems": 20,
+                "description": "G3 item 9: for each sortable column and direction of this list, the visible active ids in that order (id ascending as the tie-breaker). TS-11 compares with this; it never computes an order.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["field", "order", "ids"],
+                  "properties": {
+                    "field": { "type": "string", "maxLength": 60 },
+                    "order": { "enum": ["asc", "desc"] },
+                    "ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/$defs/recordId" } }
+                  }
+                }
+              },
               "visible": {
                 "type": "array",
                 "maxItems": 1000,

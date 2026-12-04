@@ -28,7 +28,12 @@ devDependency): no new package.
 
 - A merged feature adds a part or a door by one line in the definition or in `served-contracts.ts`; the door
   inventory fails until it is wired (FR-003).
-- Existing tests that start parts by hand keep working; tests added from F-013 on use the helper (FR-004). Moving the
-  older tests is not in scope (no requirement); `implementation-notes.md` lists them for later features.
+- FR-004 applies to every test that needs the running system (G3 item 2). The eight files that start parts by hand
+  today move onto `startSystem()`, keeping what each asserts: `tests/security/start-token.test.ts`,
+  `tests/integration/local-start.test.ts`, `local-start-f008.test.ts`, `local-start-simulation.test.ts`,
+  `local-start-simulation-failure.test.ts`, `access-started-backend.test.ts`, `start-background.test.ts` and
+  `tests/e2e/global-setup.ts`. A guard test (TS-39) fails if any test imports `startLocalMockSuite`,
+  `startLocalSuite`, `startLocalSimulation` or `startBackgroundSimulated`. A test that runs the command itself as a
+  process (for example `local-start-failure.test.ts`) is testing the command, not starting parts by hand, and stays.
 - Option 2 was rejected because it keeps two run managers (reset cannot reach every mock) and three code paths.
   Option 3 was rejected: a new tool on the radar, and tests would lose in-process access to addresses and credentials.

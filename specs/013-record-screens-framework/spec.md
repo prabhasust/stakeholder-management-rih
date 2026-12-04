@@ -25,7 +25,7 @@ No person was available to answer. Five questions were found. For each, the defa
 Recorded in `governance/approvals/013-record-screens-framework/G2.yaml`; each change is listed in `checklists/spec-changes.md`.
 
 - Q1, Q3, Q4, Q5, A-03 and A-04: the defaults above are **confirmed** by the product owner.
-- Q2: **option (a)**. No generic write door (default A confirmed). The form and the save conventions (FR-022 to FR-027) are proved end to end only where a merged write door can show them. Story 4 scenarios 9 and 11 are proved through the started system's records mock at the backend-for-frontend level and recorded as a P10 gap carried to F-014's first write door. F-006's scope-change door is not used as the form's proving ground (FR-028).
+- Q2: **option (a)**. No generic write door (default A confirmed). The form and the save conventions (FR-022 to FR-027) are proved end to end only where a merged write door can show them. Story 4 scenarios 2 to 11 are proved through the started system's records mock at the backend-for-frontend level and recorded as a P10 gap carried to F-014's first write door (G2 named scenarios 9 and 11; the widening to 2 to 11 was accepted at G3, item 4; `checklists/spec-changes.md` SCH-19). F-006's scope-change door is not used as the form's proving ground (FR-028).
 - Blocking 1: each read door runs F-006's merged read sequence and writes the access-log entry it requires, failing closed with `log_unavailable` (FR-032, Story 6 scenario 6).
 - Smaller feature: User Story 5 (timeline) and FR-029 move to F-016 Interaction history; the record page keeps a timeline slot (FR-016).
 - Carried in as accepted proposals: a "Why can I see this?" slot in the action bar (FR-043) and a keyboard command palette hook (FR-044).

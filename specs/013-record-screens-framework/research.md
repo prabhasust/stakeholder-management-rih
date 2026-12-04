@@ -150,7 +150,8 @@ from the routing code), which is the failure F-006 T120 found late.
 
 - **Decision**: the door's `cursor` is opaque: base64url of `{ v: 1, s: <store cursor>, q: <binding> }`, where the
   binding is HMAC-SHA-256 over the canonical query (table, fields, filters, sort, archived option, page size, and for
-  search the keyword) with a key made at each backend start and held only in memory. A cursor whose binding does not
+  search the keyword) with a key made at each backend start and held only in memory in simulated mode; in hosted
+  mode one key shared by every instance is read from configuration (F-011 Key Vault; OI-F013-04, G3 item 11). A cursor whose binding does not
   match the request is refused `400 bad_request` naming `cursor`. The store cursor is F-005's `$skiptoken` or search
   `skip` (Observed: `record-store-connector.ts` takes only the token, never the next link's query). A restart makes
   old cursors invalid; the list then starts again at page 1 (the web app handles `400 cursor` by reloading page 1).
@@ -164,7 +165,9 @@ from the routing code), which is the failure F-006 T120 found late.
   `not_allowed`, `bad_request`, `throttled`, `identity_unavailable`, `not_found`, `unavailable`, `log_unavailable`,
   `conflict`, `incomplete_settings`, `outcome_unknown` (sent with type `unavailable`), as `urn:srih:problem:<type>`
   with `title`, `status`, `detail`, `requestId` and optional `field`.
-- **Decision**: no new problem type (FR-031). The read doors map connector failures in one new helper,
+- **G3 decision (items 3 and 5)**: CR-F013-02 part B adds `identity_unavailable` and `outcome_unknown` to F-006's
+  `Problem` type list; `outcome_unknown` is then sent with its own type and recognised by type, never by title.
+- **Decision**: F-013 defines no problem type of its own (FR-031). The read doors map connector failures in one new helper,
   `services/bff/src/api/record-door-problems.ts`: `not_found`/refused → `not_found` (one body, FR-020);
   `throttled` → `throttled` with `Retry-After`; `timeout`, `unavailable`, `bad_data` from the store → `unavailable`;
   a hidden-field filter (`bad_data` with a field, F-006) → `bad_request` naming the field; a role-step refusal →

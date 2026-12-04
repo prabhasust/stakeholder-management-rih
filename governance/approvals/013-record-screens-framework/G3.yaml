@@ -1,0 +1,32 @@
+gate: G3
+feature: 013-record-screens-framework
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-04"
+conditions: []
+artifacts:
+  - path: specs/013-record-screens-framework/cost-model.md
+    sha256: "5639b2d8b6f5b4a953863470d2a88192bf5bde116fb331d17d4f3b5546fd0db9"
+  - path: specs/013-record-screens-framework/data-model.md
+    sha256: "022327ab5572e510105026cbaac6ba238d23a9d01e372e3f4e942c30117f5a1c"
+  - path: specs/013-record-screens-framework/plan.md
+    sha256: "d2a2b012ceffe35c6d7cd3f300c778102d7f53485c4427bb2ef67cc791b4c36b"
+  - path: specs/013-record-screens-framework/quickstart.md
+    sha256: "dc4d26255f80bd520050bb00b72485fd09cefaf73a2506d7c98f1e5afbca7fb3"
+  - path: specs/013-record-screens-framework/research.md
+    sha256: "05538dd26ea498f75930689e262f99bf83a832f78c9155bd2c8b3d7feb8b0f62"
+  - path: specs/013-record-screens-framework/threat-model.md
+    sha256: "222cb78afba8d34b5a682bf230b558a9f84ea3686678b438298bae4278ffcc0c"
+  - path: specs/013-record-screens-framework/contracts/building-blocks-ui.md
+    sha256: "59faf3de666ee341ba6802adcc943aabcf108f361936f5f4a20505d7c4015f44"
+  - path: specs/013-record-screens-framework/contracts/framework-answer-key.schema.json
+    sha256: "b7fd2378735052be5912b0cf6e3321553c9dbf57850e823329426ee5c3bf1aa7"
+  - path: specs/013-record-screens-framework/contracts/local-system.md
+    sha256: "49186cf0f1e2e057cb3760bdb33a296cb3c95c03c7565ecc663aac4f05143d83"
+  - path: specs/013-record-screens-framework/contracts/record-door-conventions.md
+    sha256: "ae47bf873477497fbcd2cf47919a84773f9f71cbab926b825a71eb2152ac650d"
+  - path: specs/013-record-screens-framework/contracts/records-bff.openapi.yaml
+    sha256: "c49ac895aa619cad563538c7d8acaecfd160b04ef16694d621233547e4cd64b9"
+notes: "Approved with mandatory conditions (product owner, also architect, tech lead and security lead under WVR-001; also the F-006 owner under WVR-001). The spec as changed by the G2 conditions is re-approved. Plan pass 1 raised three blocking findings; each is a missing decision, decided below. The tasks stage applies them to the plan documents first (expected G3 STALE for those files) and tasks them. Foreground only, never a background subagent. Keep tasks.md within 40 tasks.\n\nBlocking, decided:\n1. Convention check vs F-006's scope-change door: option (a). Raise CR-F013-01 (additive, on F-006's access-bff.openapi.yaml): add x-srih-door-kind: write to changeRecordScopeAndSensitivity, and check that operation against RDC-03 to RDC-10 and RDC-12. I accept CR-F013-01 as the F-006 owner at this gate; F-006's tests must pass unchanged. SC-010 stays \"0 findings\" for every served record door.\n2. FR-004 stands as written: every test that needs the running system uses startSystem(). Move the eight files (start-token, the four local-start tests, access-started-backend, start-background, e2e global-setup) onto the helper, keep what each asserts, and add a test that fails if any test imports the old start functions. Correct ADR-F013-01's Consequences.\n3. identity_unavailable: raise CR-F013-02 (additive, on F-006's Problem schema): add urn:srih:problem:identity_unavailable to the type enum, and in the same CR add urn:srih:problem:outcome_unknown (see item 5). I accept CR-F013-02 as the F-006 owner. Make data-model section 4, RDC-07 and records-bff.openapi.yaml agree.\n\nWorth fixing, decided:\n4. Story 4 proof widened to scenarios 2 to 11 through the records mock: accepted; make the Clarifications bullet match FR-028 and list it in spec-changes.md under DEC-F013-01 as decided here.\n5. outcome_unknown is recognised by its problem type (CR-F013-02), never by title text; add a test that fails if the type mapping breaks.\n6. G3 pack section 4: report G2 as STALE with the reason.\n7. OI-F013-01: owner architect (F-005 owner), due at G5.\n8. TS-09 opens every page registered in the shell's page list.\n9. TS-11: add each proving list's sort order per sortable column to the answer key (FR-042); the test compares, never computes.\n10. TS-21 asserts the palette entry and the button send the same request.\n11. Cursor HMAC key: simulated keeps a per-start key; hosted mode reads one key shared by all instances from configuration (F-011 Key Vault); record as OI-F013-04, owner architect, before the first sandbox run. No new secret in browser code.\n\nAlignment: the plan keeps one start path and one set of record conventions that every MVP screen reuses (BI-03, BI-04), with F-006's access decision and read logging on every new door (BI-17). No drift."

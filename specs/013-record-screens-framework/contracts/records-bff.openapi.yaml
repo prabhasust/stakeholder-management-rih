@@ -338,7 +338,9 @@ components:
       description: >
         urn:srih:problem:unavailable when the record store is down, timed out or gave a reply that fails its contract
         (nothing partial is returned), or when the access services were not started; urn:srih:problem:log_unavailable
-        when the access-log entry this read needs could not be written (the read is refused, no value returned).
+        when the access-log entry this read needs could not be written (the read is refused, no value returned);
+        urn:srih:problem:identity_unavailable when the identity service cannot check the token (in F-006's type
+        list by CR-F013-02 part B, accepted at G3).
       headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
       content:
         application/problem+json:

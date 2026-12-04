@@ -2078,3 +2078,168 @@ Code: revert the merge commit. Deployed resources (by a person only): delete the
 | `specs/011-azure-hosting-as-code/spec.md` | Edited after G2 by G3 feedback 1, 2026-12-01 | `9847645c67e2` |
 | `specs/011-azure-hosting-as-code/plan.md` | G3 draft, revised after feedback 1 | Same change |
 | `governance/standards/azure-hosting-standard.md` | 2.7.0 | `956cd05f974a` |
+
+## 9. F-013 record screens framework and the started system (Proposal, plan stage)
+
+**Source:** F-013 spec (G2 approved 2026-12-04, changed at the plan stage as G2 requires: `specs/013-record-screens-framework/checklists/spec-changes.md`) and plan (`specs/013-record-screens-framework/plan.md`). **Status:** Proposal for G3. ADR-F013-01 to ADR-F013-04 and CR-F013-01 are proposed. Nothing here is built yet.
+
+### 9.1 Context
+
+```text
+ Hub user (browser) --HTTPS, bearer--> Web app (apps/web): list, record page, form building blocks; proving page (simulated only)
+                                           |
+                                           v  /api/* and /bff/v1/* (same request steps)
+                               Backend-for-frontend (services/bff)
+                               - F-013 read doors: listRecords, getRecord, searchRecords (records-bff.openapi.yaml)
+                               - F-006 access decision + read sequence + access log (reused, unchanged)
+                               - F-008 elevation routes, now mounted (DEC-F013-03)
+                                           |  as the signed-in user
+                                           v
+                               CON-08 record store connector (F-005; + sort and one-table search, CR-F013-01)
+                                           |
+                       simulated: records mock (loopback)    sandbox (person): SYS-006 Dataverse    live: refused here
+```
+
+The web app calls only the backend-for-frontend (NFR-INT-06): no direct call is added.
+
+### 9.2 Containers of the started system (one definition, ADR-F013-01)
+
+```text
+ npm run start:local  ----+                         +---- tests/helpers/started-system.ts (startSystem, free ports)
+                          v                         v
+              scripts/local-system/start-system.ts  (startLocalSystem: refuse live, start in order, ready, lines, stop all)
+                          |  reads
+              scripts/local-system/system-definition.ts (ordered parts)    scripts/local-system/served-contracts.ts
+                          |
+  +----------+----------+------------+--------------+------------------+-----------------+--------------+----------+
+  |          |          |            |              |                  |                 |              |
+ mock-     identity-  record-store document-store simulation parts:  backend (BFF)    background-    web-app
+ control   mock       mock         mock           proxy, engine,     F-004/006/008/   service        (Vite dev
+ (ONE run  (F-004)    (F-005)      (F-007)        probe readiness,   010/013 doors    (F-012; CON-09 server,
+ manager)                                         mock-SYS-* (F-043,                  key from the   F-010 shell)
+  ^ reset: resetMockRun on every run              F-003, F-008)                       flows mock)
+  +-- flows-mock (F-012) on the same manager
+```
+
+Trust boundaries: **A** browser → backend (TLS, token checked on every request, per-client rate limit); **B** backend
+→ CON-08 → records mock or Dataverse (as the signed-in user; the access log written by the service identity, P6);
+**C** developer workstation → parts (loopback only; live refused before any part starts); **D** test process →
+backend `testRoutes` (simulated and `SRIH_TEST_HARNESS=1` only; the test-only proving door, DEC-F013-01).
+
+### 9.3 Data flows
+
+1. The start command (or the helper) checks every mode is simulated, starts the parts in order, waits for each to be ready, prints one line per part and the total time; any failure stops all parts.
+2. The list block asks `GET /api/v1/records/{table}` for the shown fields; the backend runs F-006's read sequence; the page, `maskedFields` and `allowedActions` return; the browser keeps the view state in memory.
+3. The search block sends `POST /api/v1/records/{table}/search` with the keyword in the body; the backend searches one table through CON-08 (CR-F013-01), keeps only visible hits, logs, and returns them.
+4. The record page asks `GET /api/v1/records/{table}/{id}`; a refused record and a missing one get the same 404.
+5. One request identifier travels browser → backend → CON-08 → mock, and is in each log.
+
+### 9.4 Text sequences (each with its failure path)
+
+**S1 — start everything**
+
+```text
+Person -> start-local.ts: npm run start:local
+start-local.ts -> start-system.ts: startLocalSystem(ports settings)
+start-system.ts -> Mode check: profile mode, every connector mode, environment guard
+Mode check --> start-system.ts: all simulated
+loop each part in system-definition order
+  start-system.ts -> Part: start(context)
+  Part --> start-system.ts: listening (url)
+  start-system.ts -> Part: ready()
+  start-system.ts -> stdout: local-start: part=<name> url=<url> result=ready
+end
+start-system.ts -> stdout: local-start: ready-in-seconds=<n> (< 300)
+
+Failure paths:
+Mode check --> start-system.ts: a mode is live -> refused "Live mode is not allowed in a simulation environment. Nothing was started." -> exit 1, no part started
+Part --> start-system.ts: start or ready throws (e.g. a seed of another pack version)
+start-system.ts -> stdout: local-start: part=<name> result=failure reason="<plain words>"
+start-system.ts -> started parts (reverse order): stop()
+start-system.ts -> Person: exit 1; no ready line
+Elapsed >= 300 s -> failure line "The start took longer than 5 minutes." -> stop all -> exit 1
+```
+
+**S2 — list a page (S2b search, S2c one record)**
+
+```text
+List block -> Backend: GET /api/v1/records/issue?fields=...&sort=title&order=asc&pageSize=25 (Bearer, X-Request-Id)
+Backend -> Backend: request id, rate limit, input limits (fields, filters, sort, cursor binding), token checks
+Backend -> F-006 access-reads.listRecords: role step (view, business)
+F-006 -> Settings reader (as user): access settings (never cached)
+F-006 -> CON-08 (as user): listRecords(issue, {fields + facts, where, orderBy, pageSize, cursor})
+CON-08 -> Records mock: GET srih_issues?$select&$filter&$orderby=<column> asc,<id> asc&$top (x-ms-client-request-id)
+Records mock --> CON-08: rows the user may see (RS-09), hidden columns null (RS-10)
+F-006 -> F-006: second check canSee per row; mask hidden fields
+F-006 -> Access log (service identity): one entry if restricted, ring-fenced or opinion fields (loggedReadOf)
+Backend --> List block: 200 RecordPage {records[RecordView], pageSize, nextCursor (bound)}
+List block -> Screen: "Showing 1 to 25", Next; focus to the heading on a page change
+
+Failure paths:
+F-006 role step refuses -> refusal logged -> 403 not_allowed -> "You don't have access to this."
+Records mock throttled (429), retries exhausted -> 429 throttled + Retry-After -> busy message, no partial page
+Records mock slow (10 s) -> timeout -> 503 unavailable -> "Something went wrong getting these records. Try again."
+Records mock down or bad data -> 503 unavailable -> same message; no partial page shown as complete
+Access log not writable -> 503 log_unavailable -> no record value returned
+Cursor of another query, or after a restart -> 400 bad_request field=cursor -> list reloads page 1
+Hidden-field filter or sort -> 400 bad_request field=<name>
+S2b search: POST .../search {keyword}; a dropped hidden hit -> count = visible hits, no nextCursor; hidden-only term -> empty state, no count
+S2c one record: store 404 or hub second check refuses -> 404 not_found (same body) -> "We can't find that record..."
+```
+
+**S3 — the door inventory**
+
+```text
+Inventory test -> startSystem(): started system (free ports)
+Inventory test -> served-contracts.ts: contracts served by the backend and the background service
+loop each operation
+  Inventory test -> Identity mock: sign in as the allowed seeded user (PKCE); mock token for job control
+  Inventory test -> Part: smallest valid request
+  Part --> Inventory test: a declared status -> pass
+end
+
+Failure paths:
+Part --> Inventory test: 404 on a declared path / 501 / 503 with no fault set -> fail naming METHOD path (operationId)
+An OpenAPI file neither served nor excluded -> the guard test fails naming the file
+A /api/test/ path answers in the command's system -> fail (T-08)
+```
+
+**S4 — a save through the test-only proving door (tests only; GAP-F013-01)**
+
+```text
+Form (useSave) -> Backend testRoutes: PATCH /api/test/records/issue/{id} (If-Match, Idempotency-Key, X-Request-Id)
+Backend -> F-006 access request: decide (edit) against current settings; replay only if allowed
+Backend -> CON-08 (as user): updateRecord(version, changes)
+CON-08 -> Records mock: PATCH (If-Match)
+Backend --> Form: 200 {version} -> status bar "Saved" (announced)
+
+Failure paths:
+Second press while in flight -> control disabled "Saving" -> no second call
+Throttled -> "The hub is busy right now. Your change was not saved. Try again in a minute." Input kept
+Timeout -> outcome_unknown -> "The hub could not confirm the change." + "Open the record again..." Input kept
+Backend no answer -> "The hub is not available right now. Nothing you saved has been lost..." Input kept
+409 conflict -> "Someone changed this first. Nothing was changed." + Reload -> typed values offered to re-apply
+Repeat key after access removed -> decided first -> 404 + log entry (no kept reply)
+```
+
+### 9.5 Processing locations added by F-013
+
+| Component | Data classes | Where (F-013) | In Australia? |
+|---|---|---|---|
+| Web app building blocks and proving page | general, general-personal, sensitive, restricted, opinion (masked unless allowed); view state general-personal, memory only | browser on the developer workstation (loopback) | Yes (local); hosted by F-011 in an Australian region |
+| Backend read doors | as above; cursor general | loopback | Yes (local); hosted by F-011 |
+| Start command and helper | mock credentials (memory, 0600 file) | developer workstation | Yes (local) |
+| Framework answer key | general-personal (invented people) | repository; never loaded | n/a (not hub data) |
+
+### 9.6 Rollback (F-013)
+
+Revert the F-013 merge commits (CR-F013-01's commits with them), then `npm run generate` to rebuild the previous
+pack and seeds. No data migration, cloud resource or tenant change. Features built on the building blocks after
+F-013 would need reverting first.
+
+### 9.7 Sources
+
+| Path | Version | SHA-256 (first 12) |
+|---|---|---|
+| `specs/013-record-screens-framework/plan.md` | G3 draft | see the G3 pack |
+| `docs/architecture/architecture.md` | before this change | `57ef7e9a9aeb` |
