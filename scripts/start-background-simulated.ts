@@ -28,6 +28,11 @@ export interface SimulatedBackgroundOptions {
   con09Key?: string;
   /** The flows mock's address; without it, CON09_BASE_URL from `env`, then F-012's default. */
   flowsUrl?: string;
+  /**
+   * F-009 (T047): the verifier the backend's job-control relay mints its tokens with, so the relay's calls are
+   * accepted here. Without it the service makes its own.
+   */
+  verifier?: MockTokenCallerVerifier;
 }
 
 export interface SimulatedBackground {
@@ -39,7 +44,7 @@ export interface SimulatedBackground {
 /** Starts the background service in simulated mode and prints nothing. */
 export async function startSimulatedBackground(options: SimulatedBackgroundOptions = {}): Promise<SimulatedBackground> {
   const env = options.env ?? process.env;
-  const verifier = createMockTokenCallerVerifier();
+  const verifier = options.verifier ?? createMockTokenCallerVerifier();
   const limits = JSON.parse(readFileSync("tests/fixtures/con-09-test-limits.json", "utf8")) as TargetLimits;
   // The key is read through the same local-store path a real credential takes (SIM-MCK-04); here the store is this map.
   const keyStore: Record<string, string | undefined> = { [CON09_KEY_NAME]: options.con09Key ?? env[CON09_KEY_NAME] };
@@ -63,8 +68,16 @@ export async function startSimulatedBackground(options: SimulatedBackgroundOptio
   return { service, issueBearer: (callerKind, userId, groups) => verifier.issueToken(callerKind, userId, groups) };
 }
 
-export async function startBackgroundSimulated(env: Record<string, string | undefined> = process.env): Promise<BackgroundService> {
-  const { service, issueBearer } = await startSimulatedBackground({ env });
+/**
+ * Starts the background service and prints its address and two mock bearers for trying it by hand.
+ * `verifier`: F-009 (T047) passes the one the backend's job-control relay mints its tokens with, when `start:local`
+ * runs this service in its own process. Alone, the script makes its own.
+ */
+export async function startBackgroundSimulated(
+  env: Record<string, string | undefined> = process.env,
+  verifier: MockTokenCallerVerifier = createMockTokenCallerVerifier(),
+): Promise<BackgroundService> {
+  const { service, issueBearer } = await startSimulatedBackground({ env, verifier });
   // Mock bearers for trying the interface by hand. They only work against this process.
   process.stderr.write(`start-background: url=http://127.0.0.1:${service.port} result=ready\n`);
   process.stderr.write(`start-background: scenario-engine bearer=${issueBearer("scenario-engine")}\n`);

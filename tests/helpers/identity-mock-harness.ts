@@ -6,6 +6,7 @@ import { request as httpsRequest } from "node:https";
 import type { AddressInfo } from "node:net";
 import { LocalVaultStandIn } from "../../connectors/shared/secret-store";
 import { createIdentityMockServer, type IdentityMockServer } from "../../mocks/identity/identity-mock-server";
+import { EngineIntakeRegistry } from "../../mocks/shared/engine-intake-registry";
 import { MockRunManager } from "../../mocks/shared/run-manager";
 import { createLocalCertificate } from "../../scripts/create-local-certificate";
 import { writeMiniIdentitySeed } from "./mini-identity-seed";
@@ -47,13 +48,20 @@ export interface IdentityMockHarness {
 
 /** `{ certificate }` is read once; the certificate is the repository's local one under .local/tls. */
 export async function startIdentityMockForTest(
-  overrides: { seedPath?: string; slowDelayMilliseconds?: number; throttleRetryAfterSeconds?: number; now?: () => Date } = {},
+  overrides: {
+    seedPath?: string; slowDelayMilliseconds?: number; throttleRetryAfterSeconds?: number; now?: () => Date;
+    changeRecordsPath?: string; changeRecordsChecks?: { seedsFolder?: string; logPath?: string };
+  } = {},
 ): Promise<IdentityMockHarness> {
   const { certificatePath, keyPath } = createLocalCertificate();
   const certificate = readFileSync(certificatePath);
   // The default run's seed is only a label here: the identity data comes from `seedPath`. The real sys-001 is refused
   // until a person has recorded the review (FR-033), so the run is made on a seed that has no review.
-  const manager = new MockRunManager(100, { defaultRun: { personaId: "MOCK-TEST-PERSONA", seedName: "sys-002" } });
+  // Each test mock has its own intake registry, so one test's SYS-001 intake never answers another's (F-009).
+  const manager = new MockRunManager(100, {
+    defaultRun: { personaId: "MOCK-TEST-PERSONA", seedName: "sys-002" },
+    intakeRegistry: new EngineIntakeRegistry(),
+  });
   const mock = createIdentityMockServer({
     manager,
     tls: { cert: certificate, key: readFileSync(keyPath) },
@@ -70,6 +78,8 @@ export async function startIdentityMockForTest(
     slowDelayMilliseconds: overrides.slowDelayMilliseconds,
     throttleRetryAfterSeconds: overrides.throttleRetryAfterSeconds,
     now: overrides.now,
+    changeRecordsPath: overrides.changeRecordsPath,
+    changeRecordsChecks: overrides.changeRecordsChecks,
   });
   await new Promise<void>((resolve) => mock.server.listen(0, "127.0.0.1", resolve));
   const port = (mock.server.address() as AddressInfo).port;

@@ -1,7 +1,8 @@
 // SYS/CON seed contract tests for FR-007 and FR-008.
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { reconcileCatalogueSeeds } from "../../data/synthetic/reconcile-seeds";
+import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 
 describe("FR-007 SYS and CON seed mapping", () => {
   it("keeps SYS-006 and CON-08 aligned in the generated seed", () => {
@@ -11,9 +12,8 @@ describe("FR-007 SYS and CON seed mapping", () => {
   });
 
   it("FR-008 reconciles every generated seed against the pack and catalogue", () => {
-    const seedPaths = readdirSync("data/synthetic/seeds")
-      .filter((name) => name.endsWith(".json"))
-      .map((name) => `data/synthetic/seeds/${name}`);
+    // Mock seeds only: F-009's sys-001-changes.json is the identity mock's input, checked by validate-pack.
+    const seedPaths = mockSeedFileNames("data/synthetic/seeds").map((name) => `data/synthetic/seeds/${name}`);
     const reconciliation = reconcileCatalogueSeeds(
       "governance/semantics/integration-catalogue.yaml",
       seedPaths,

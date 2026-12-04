@@ -13,7 +13,8 @@ import { signInAs, signInButtonName, signInToShell, webOrigin } from "./support"
 
 const engager = singleRoleUser("engager");
 const HUB_UNAVAILABLE = "The hub is not available right now. Nothing you saved has been lost. Try again in a few minutes.";
-const SIGN_IN_SERVICE_DOWN = "The sign-in service is not available right now. Please try again later.";
+// F-009 CR-F009-01 (product owner): a backend 503 identity_unavailable has these words, at sign-in and in the shell.
+const CANNOT_CONFIRM = "We can't confirm your access right now. Try again in a few minutes.";
 
 const backendDown = (route: Route) => route.fulfill({ status: 503, contentType: "application/problem+json", body: JSON.stringify({ type: "urn:srih:problem:identity_unavailable", title: "Sign-in is not available right now.", status: 503 }) });
 const noAnswer = (route: Route) => route.abort("connectionrefused");
@@ -58,7 +59,7 @@ test("backend down at opening: F-004's sign-in message (accepted, T108), no name
   await page.route("**/api/me", backendDown);
   await page.goto("/");
   await signInAs(page, engager.userPrincipalName);
-  await expect(page.getByText(SIGN_IN_SERVICE_DOWN)).toBeVisible();
+  await expect(page.getByText(CANNOT_CONFIRM)).toBeVisible();
   await expect(page.getByRole("button", { name: signInButtonName })).toBeVisible();
   await expect(page.getByTestId("hub-content")).toHaveCount(0);
   await expectNoIdentityOrNavigation(page);
@@ -67,14 +68,14 @@ test("backend down at opening: F-004's sign-in message (accepted, T108), no name
   expect(new Set(calls)).toEqual(new Set(["GET /api/me"]));
 });
 
-for (const [fault, handler] of [["answers 503", backendDown], ["gives no answer", noAnswer]] as const) {
-  test(`backend ${fault} after sign-in: a focus 61 seconds later shows the hub-unavailable message and nothing else of the hub`, async ({ page }) => {
+for (const [fault, handler, words] of [["answers 503", backendDown, CANNOT_CONFIRM], ["gives no answer", noAnswer, HUB_UNAVAILABLE]] as const) {
+  test(`backend ${fault} after sign-in: a focus 61 seconds later shows the hub-unavailable page and nothing else of the hub`, async ({ page }) => {
     await page.clock.install();
     await signInToShell(page, engager);
     await page.route("**/api/me", handler);
     await regainFocusAfter61Seconds(page);
     await expect(page.getByTestId("hub-unavailable")).toBeVisible();
-    await expect(page.getByText(HUB_UNAVAILABLE)).toBeVisible();
+    await expect(page.getByText(words)).toBeVisible();
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
     await expect(page.getByTestId("simulated-data-marker")).toBeVisible();
     await expectNoIdentityOrNavigation(page);
@@ -98,7 +99,7 @@ test("Try again after the backend recovers shows the shell again", async ({ page
   await signInToShell(page, engager);
   await page.route("**/api/me", backendDown);
   await regainFocusAfter61Seconds(page);
-  await expect(page.getByText(HUB_UNAVAILABLE)).toBeVisible();
+  await expect(page.getByText(CANNOT_CONFIRM)).toBeVisible();
   await page.unroute("**/api/me");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByTestId("hub-content")).toBeVisible();

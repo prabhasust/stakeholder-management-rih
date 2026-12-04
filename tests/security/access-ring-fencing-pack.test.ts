@@ -12,7 +12,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { tableOfEntitySet } from "../../connectors/record-store/mapping";
 import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
-import { accessOf, areasFor, type RoleId } from "../../packages/access-model";
+import { accessOf, areasFor, canSee, decideAction, JOB_ACTION_TARGET, type RoleId, type UserAccess } from "../../packages/access-model";
 import type { TableName } from "../../packages/canonical-model/types";
 import { createAccessSettingsReader } from "../../services/bff/src/access/access-settings-reader";
 import { storeTableOf } from "../../services/bff/src/access/access-controlled-records";
@@ -21,6 +21,8 @@ import { startAccessRecords, type AccessRecordsWorld } from "../support/access-b
 import { createFakePort, createHarness, queuedEvents, REQUESTER, settingsFixture, storeRequest, storeStep } from "../support/elevation-fixtures";
 import { seededSettingsStore } from "../support/seeded-access-settings";
 import { createTestAuthenticator } from "../support/test-authenticator";
+import { answerKeyEntry, changesOfKind, startChangeWorld, type ChangeWorld } from "../support/f009-change-world";
+import { documentReach, StaleTokenDocumentStore } from "../support/f009-documents-world";
 import { LATER_SURFACES_RULE, RING_FENCING_SURFACES, seededUsersPerScope } from "./ring-fencing-surfaces";
 
 interface SeedRecord { itemId: string; mockSeedForm: Record<string, unknown> }
@@ -256,4 +258,122 @@ describe("T-RFP-02 F-008's end early: only the requester (tasks feedback 1 item 
     }
     expect((await end(request.requestId, "requester")).status).toBe(200);
   });
+});
+
+// ----- F-009 T040 (TS-F009-RFP-01; FR-005, NFR-RF-01): a mover case for every surface -----
+// The pack's two movers (change records CHG-SIM-004 and -005) play their change; after the next directory read, with
+// a new token, every surface is asked on the groups the backend confirmed. A surface that shows an item of the old
+// scope fails the test. Records come from F-006's access world (tests/support/f009-change-world.ts), whose change
+// feed returns every record so the second check is what drops the old scope. Each surface in the list must have a
+// mover check here: a surface added later without one fails "every surface has a mover case".
+
+type MoverCheck = (mover: MoverWorld) => Promise<string[]>;
+interface MoverWorld { world: ChangeWorld; token: string; oldScopes: string[]; oldIds: string[]; access: UserAccess }
+
+/** The ids the records surfaces returned that belong to the old scope. */
+const oldOf = (mover: MoverWorld, ids: string[]) => ids.filter((id) => mover.oldIds.includes(id));
+
+async function recordsOf(mover: MoverWorld) {
+  const asked = await mover.world.recordsFor(mover.token);
+  if ("refused" in asked) throw new Error("the mover's new token was refused");
+  return asked.records;
+}
+
+/** A role-gated surface: the mover's confirmed roles must not hold any role that opens it. */
+const roleGated = (roles: readonly RoleId[]): MoverCheck => async (mover) =>
+  mover.access.roles.filter((role) => roles.includes(role)).map((role) => `holds ${role}`);
+
+const MOVER_CHECKS: Record<string, MoverCheck> = {
+  read: async (mover) => {
+    const records = await recordsOf(mover);
+    const opened: string[] = [];
+    for (const id of mover.oldIds) if ((await records.read("interaction", id)).status === "success") opened.push(id);
+    return opened;
+  },
+  "direct-identifier": async (mover) => {
+    const records = await recordsOf(mover);
+    const answers = await Promise.all(mover.oldIds.map((id) => records.read("interaction", id)));
+    // The reply for an old-scope id must be the missing-record reply (AM-04), never the record.
+    return answers.flatMap((answer, index) => (answer.status === "failure" && answer.error.category === "not_found" ? [] : [mover.oldIds[index]]));
+  },
+  list: async (mover) => {
+    const listed = await (await recordsOf(mover)).list("interaction", {});
+    return oldOf(mover, listed.status === "success" ? listed.value.records.map((record) => record.id) : []);
+  },
+  search: async (mover) => {
+    const found = await (await recordsOf(mover)).search("SyntheticF009");
+    return oldOf(mover, found.status === "success" ? found.value.hits.map((hit) => hit.id) : []);
+  },
+  "change-feed": async (mover) => {
+    const changed = await (await recordsOf(mover)).changesSince("interaction");
+    return oldOf(mover, changed.status === "success" ? changed.value.changed.map((record) => record.id) : []);
+  },
+  export: async (mover) => {
+    const rows = await (await recordsOf(mover)).exportRows("interaction", {});
+    return oldOf(mover, rows.status === "success" ? rows.value.rows.map((record) => record.id) : []);
+  },
+  // The areas answer names areas, never a scope or a record; it must equal the areas of the mover's confirmed roles.
+  "allowed-areas": async (mover) => {
+    const areas = [...areasFor(mover.access).areas];
+    return areas.filter((area) => mover.oldScopes.some((scope) => area.includes(scope)));
+  },
+  "access-log": roleGated(["compliance_reviewer"]),
+  "access-report-export": roleGated(["compliance_reviewer"]),
+  settings: roleGated(["hub_administrator"]),
+  "impact-preview": roleGated(["hub_administrator"]),
+  // A held move is visible only to someone who sees both its old and new scope: the mover now sees no level of the old one.
+  "held-document-moves": async (mover) =>
+    mover.oldScopes.flatMap((scope) => (["general", "sensitive", "restricted"] as const).filter((level) => canSee(mover.access, scope as "network", level)).map((level) => `${scope} ${level}`)),
+  "background-job-actions": async (mover) => (decideAction(mover.access, "edit", JOB_ACTION_TARGET).allowed ? ["job action allowed"] : []),
+  "f008-elevation": roleGated(["support_admin"]),
+  "f008-access-report": roleGated(["compliance_reviewer"]),
+  // Ending an elevation is the requester's alone (T-RFP-02 above); a move gives no elevation to end.
+  "f008-end-early": roleGated(["support_admin"]),
+};
+
+describe("TS-F009-RFP-01 FR-005 NFR-RF-01 a mover case for every ring-fencing surface", () => {
+  it("TS-F009-RFP-01 every surface in the list has a mover check", () => {
+    expect(Object.keys(MOVER_CHECKS).sort()).toEqual(RING_FENCING_SURFACES.map((surface) => surface.id).sort());
+  });
+
+  for (const change of changesOfKind("mover")) {
+    it(`TS-F009-RFP-01 FR-005 ${change.changeId}: after the next read no surface returns an item of the old scope (documents included)`, async () => {
+      const world = await startChangeWorld({ changes: [change] });
+      try {
+        world.accessWorld.store.changeFeedReturnsAll = true;
+        world.at(0);
+        expect((await world.pickup.runNow()).kind).toBe("succeeded");
+        const expected = answerKeyEntry(change.changeId);
+        const oldScopes = expected.expectedBefore.scopes.filter((scope) => !expected.expectedAfterHour!.scopes.includes(scope));
+        const oldIds = world.records.filter((record) => oldScopes.includes(record.scope)).map((record) => record.id);
+        world.at(5);
+        await world.playThenRead(change);
+        world.at(16);
+        const token = world.tokenFor(change.directoryObjectId);
+        const asked = await world.recordsFor(token);
+        if ("refused" in asked) throw new Error("the mover's new token was refused");
+        const read = await createAccessSettingsReader().read(seededSettingsStore());
+        if (read.kind !== "complete") throw new Error(`seeded settings should be complete, got ${read.kind}`);
+        const mover: MoverWorld = { world, token, oldScopes, oldIds, access: accessOf(asked.confirmedGroups, read, change.directoryObjectId) };
+
+        const leaks: Record<string, string[]> = {};
+        for (const surface of RING_FENCING_SURFACES) {
+          const found = await MOVER_CHECKS[surface.id](mover);
+          if (found.length > 0) leaks[surface.id] = found;
+        }
+        // Documents: F-007's gateway is a surface too (LATER_SURFACES_RULE), checked on the confirmed groups.
+        const store = new StaleTokenDocumentStore();
+        const documents = await documentReach(world, store, token);
+        const oldDocuments = store.idsIn(oldScopes);
+        const documentLeaks = [...documents.listed, ...documents.opened, ...documents.downloaded].filter((id) => oldDocuments.includes(id));
+        if (documentLeaks.length > 0) leaks.documents = documentLeaks;
+        expect(leaks).toEqual({});
+        // Not vacuous: the new scope's records still come back on the record surfaces.
+        expect((await (await recordsOf(mover)).list("interaction", {})).status).toBe("success");
+        expect(mover.access.scopes).toEqual(expected.expectedAfterHour!.scopes);
+      } finally {
+        await world.close();
+      }
+    });
+  }
 });

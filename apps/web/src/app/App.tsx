@@ -42,7 +42,12 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
   }, [onSignOut]);
   if (session.status === "unavailable") {
     // The whole shell is replaced: no name, role or navigation from before (F-010 FR-012).
-    return <HubUnavailable webMode={deps.settings.environmentMode} backendMode={undefined} onTryAgain={session.tryAgain} />;
+    return (
+      <HubUnavailable
+        webMode={deps.settings.environmentMode} backendMode={undefined}
+        accessUnconfirmed={session.accessUnconfirmed} onTryAgain={session.tryAgain}
+      />
+    );
   }
   const status = <StatusStrip webMode={deps.settings.environmentMode} backendMode={session.environmentMode} />;
   return (

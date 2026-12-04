@@ -2,7 +2,8 @@
 // FR-030, NFR-002, NFR-INT-09, SIM-MCK-14, SIM-TEN-08, SIM-PRN-12, SC-006, T-INT-START, NV-02.
 // F-013 T015: started through the shared helper. Its result lines carry the part's address (LS-03), so a ready line
 // is matched by part name and `result=ready`.
-import { mkdtempSync, readdirSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
+import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,7 +13,8 @@ import { startSystem, type StartedSystem } from "../helpers/started-system";
 let running: StartedSystem | undefined;
 afterEach(async () => { vi.restoreAllMocks(); await running?.stop(); running = undefined; });
 
-const seedNames = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json")).map((name) => name.replace(".json", ""));
+// Mock seeds only: F-009's sys-001-changes.json is the identity mock's input, not a mock of its own.
+const seedNames = mockSeedFileNames("data/synthetic/seeds").map((name) => name.replace(".json", ""));
 const readyLine = (part: string) => new RegExp(`^local-start: part=${part}( url=\\S+)? result=ready$`);
 const start = (lines: string[] = []) => startSystem({ write: (line) => lines.push(line), outputFolder: mkdtempSync(join(tmpdir(), "f043-start-")) });
 

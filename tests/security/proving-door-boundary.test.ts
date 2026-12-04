@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadEnvironmentProfile } from "../../services/bff/src/config/environment-profile";
 import { createBackendServer, type BackendOptions } from "../../services/bff/src/server";
+import { agreeingMembership } from "../support/agreeing-membership";
 
 const simulatedProfile = () => loadEnvironmentProfile("tests/fixtures/environment-profiles/simulated.json");
 
@@ -22,6 +23,8 @@ function sourcesUnder(folder: string): string[] {
 
 const tls = { cert: readFileSync(".local/tls/cert.pem"), key: readFileSync(".local/tls/key.pem") };
 const testRoutes: BackendOptions["testRoutes"] = async () => false;
+// F-009: the backend needs a membership source; this test is about test routes, so the directory agrees with every token.
+const membership = agreeingMembership();
 const hadHarness = process.env.SRIH_TEST_HARNESS;
 afterEach(() => {
   if (hadHarness === undefined) delete process.env.SRIH_TEST_HARNESS;
@@ -37,16 +40,16 @@ describe("TS-30 the proving write door stays in tests", () => {
 
   it("fr_028 the backend refuses test routes at start without the harness variable", () => {
     delete process.env.SRIH_TEST_HARNESS;
-    expect(() => createBackendServer({ profile: simulatedProfile(), tls, testRoutes })).toThrow(/test routes/i);
+    expect(() => createBackendServer({ profile: simulatedProfile(), tls, testRoutes, membership })).toThrow(/test routes/i);
   });
 
   it("fr_028 the backend refuses test routes at start in a mode other than simulated, even with the harness variable", () => {
     process.env.SRIH_TEST_HARNESS = "1";
-    expect(() => createBackendServer({ profile: { ...simulatedProfile(), mode: "sandbox" }, tls, testRoutes })).toThrow(/test routes/i);
+    expect(() => createBackendServer({ profile: { ...simulatedProfile(), mode: "sandbox" }, tls, testRoutes, membership })).toThrow(/test routes/i);
   });
 
   it("fr_028 the backend takes test routes in simulated mode with the harness variable", () => {
     process.env.SRIH_TEST_HARNESS = "1";
-    expect(() => createBackendServer({ profile: simulatedProfile(), tls, testRoutes })).not.toThrow();
+    expect(() => createBackendServer({ profile: simulatedProfile(), tls, testRoutes, membership })).not.toThrow();
   });
 });

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createDocumentsGateway, type DocumentsGatewayLogEntry } from "../../services/bff/src/documents/documents-gateway";
 import { createRecordsGateway } from "../../services/bff/src/records/records-gateway";
 import { startConnectorHarness, storeRequestFor, type ConnectorHarness } from "../helpers/document-store-harness";
-import { recordStoreStandIn } from "../helpers/record-store-stand-in";
+import { groupsClearedForEveryFolder, recordStoreStandIn } from "../helpers/record-store-stand-in";
 
 describe("T069 the request id through gateway, connector, mock and CON-12", () => {
   let harness: ConnectorHarness;
@@ -23,7 +23,7 @@ describe("T069 the request id through gateway, connector, mock and CON-12", () =
       log: (entry) => gatewayLog.push(entry),
     });
     const context = harness.as("SEED-USER-001");
-    const user = { reference: "SEED-USER-001", token: context.userToken, groups: context.userGroups };
+    const user = { reference: "SEED-USER-001", token: context.userToken, groups: context.userGroups, confirmedGroups: groupsClearedForEveryFolder() };
 
     const detailsId = "rid-details-0001";
     const details = await gateway.forUser(user, detailsId).readDocumentDetails(stored.value.pointer.ref);

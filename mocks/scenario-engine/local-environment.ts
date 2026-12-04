@@ -6,7 +6,7 @@ import { EngineIntakeRegistry, sharedIntakeRegistry } from "../shared/engine-int
 import { BackendRouter } from "../shared/backend-router";
 import { createMockControlServer } from "../shared/mock-control-server";
 import { mountAuditLabelsMock } from "../sys-010-audit-labels";
-import { mountPrivilegedAccessMock } from "../sys-012-privileged-access";
+import { mountPrivilegedAccessMock, type PrivilegedAccessMockOptions } from "../sys-012-privileged-access";
 import { mountSecurityMonitoringMock } from "../sys-011-security-monitoring";
 import { MockRunManager } from "../shared/run-manager";
 import { startProxy } from "../direct-call-proxy/proxy-server";
@@ -55,6 +55,8 @@ export interface EnvironmentOptions {
    * them all. Without it the environment makes its own, as before.
    */
   manager?: MockRunManager;
+  /** F-009 (FR-027): where the privileged access mock tells its support-group changes (the identity mock bridge). */
+  onSupportGroupChange?: PrivilegedAccessMockOptions["onSupportGroupChange"];
 }
 
 const MAX_MOCK_RUNS = 1000;
@@ -70,7 +72,7 @@ export async function startSimulationEnvironment(options: EnvironmentOptions = {
   const backendRouter = new BackendRouter();
   mountAuditLabelsMock(backendRouter, manager);
   mountSecurityMonitoringMock(backendRouter, manager);
-  mountPrivilegedAccessMock(backendRouter, manager);
+  mountPrivilegedAccessMock(backendRouter, manager, { onSupportGroupChange: options.onSupportGroupChange });
 
   const server = createMockControlServer({ manager, intakeRegistry, operationLimit: options.mockControlOperationLimit, backendRouter });
   await new Promise<void>((resolve, reject) => {

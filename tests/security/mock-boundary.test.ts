@@ -45,6 +45,17 @@ describe("F-004 identity mock boundary", () => {
     expect(reaching.map((module) => module.source)).toEqual([]);
   });
 
+  // F-009 T017 (T-20): the directory change route and the engine intake can change who has access in a run. They are
+  // test control only: nothing that ships may reach them, by import or by name.
+  it("T-20 no product file reaches the identity mock's change route or engine intake", () => {
+    for (const folder of ["apps", "services", "connectors", "packages"]) {
+      for (const path of sourceFiles(folder)) {
+        const text = readFileSync(path, "utf8");
+        expect(text, path).not.toMatch(/directory-change-route|identity-engine-intake|applyDirectoryChangeRoute|registerIdentityIntake/);
+      }
+    }
+  });
+
   describe("the built web app", () => {
     let built: string;
     beforeAll(async () => {

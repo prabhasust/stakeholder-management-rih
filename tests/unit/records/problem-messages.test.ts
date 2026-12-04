@@ -5,6 +5,10 @@ import { describe, expect, it } from "vitest";
 import { problemMessage, type ProblemKind } from "../../../apps/web/src/shared/records/problem-messages";
 import { problemFromReply } from "../../../apps/web/src/shared/records/records-client";
 
+// The conventions table gives `identity_unavailable` F-004's message. F-009 (CR-F009-01, product owner) changed that
+// message: the backend's 503 means it cannot confirm the person's access, not that sign-in is down.
+const IDENTITY_UNAVAILABLE = "We can't confirm your access right now. Try again in a few minutes.";
+
 const everyKind: ProblemKind[] = [
   "bad_request",
   "not_signed_in",
@@ -28,7 +32,7 @@ const readMessages: Partial<Record<ProblemKind, string[]>> = {
   throttled: ["The hub is busy right now. Try again in a minute."],
   unavailable: ["Something went wrong getting these records. Try again."],
   log_unavailable: ["The hub could not record this request, so nothing is shown. Try again later."],
-  identity_unavailable: ["The sign-in service is not available right now. Please try again later."],
+  identity_unavailable: [IDENTITY_UNAVAILABLE],
   no_answer: ["The hub is not available right now. Try again in a few minutes."],
 };
 
@@ -44,7 +48,7 @@ const saveMessages: Partial<Record<ProblemKind, string[]>> = {
     "Open the record again to see whether it changed before you try again.",
   ],
   log_unavailable: ["The hub could not record this change. Nothing was changed. Try again later."],
-  identity_unavailable: ["The sign-in service is not available right now. Please try again later."],
+  identity_unavailable: [IDENTITY_UNAVAILABLE],
   no_answer: ["The hub is not available right now. Nothing you saved has been lost. Try again in a few minutes."],
 };
 

@@ -5,6 +5,8 @@
 //   6 the route
 // Each request to /api/* writes exactly one log line (FR-011). Nothing is remembered between requests:
 // the token is checked again every time (Story 2 scenario 3).
+// F-009: when the profile names the background service (`jobControl`), the job-control relay routes join step 6:
+// their input limits are checked before step 4, and the relay decides on the confirmed groups (job-control/relay.ts).
 // F-006: a 403 of step 4 for a verified token (no hub group, no groups claim) is also written to the access log by the
 // service identity and sent as access.denied (AM-13); the decision itself is F-004's and unchanged.
 // F-013: F-008's elevation routes are served at `/bff/v1/…` (DEC-F013-03) after steps 1 to 3, with F-004's token checks
@@ -30,7 +32,7 @@ import {
   getRecordDoor, listRecordsDoor, searchRecordsDoor, type RecordDoorCall, type RecordDoorOutcome, type RecordDoorServices,
 } from "./api/record-doors";
 import { createAccessDiagnostics } from "./logging/access-diagnostics";
-import { decideAuthOutcomeWithCaller } from "./auth/auth-decision";
+import { decideAuthOutcomeWithCaller, type AuthOutcome, type MembershipSource } from "./auth/auth-decision";
 import { JoseTokenVerifier } from "./auth/jose-token-verifier";
 import type { TokenVerifier, VerifiedClaims } from "./auth/token-verifier";
 import type { CallerAuthenticator } from "../../../packages/security-domain/src/ports";
@@ -40,6 +42,9 @@ import { sendProblem, type ProblemKind } from "./api/problem";
 import { ClientRateLimit } from "./api/rate-limit";
 import { resolveRequestId } from "./api/request-id";
 import type { EnvironmentProfile } from "./config/environment-profile";
+import {
+  matchRelayRoute, MAX_RELAY_BODY_CHARACTERS, relayJobControl, type JobControlServices, type RelayedReply, type RelayRoute,
+} from "./job-control/relay";
 import type { AuthLog, LogReason } from "./logging/auth-log";
 import { StdoutAuthLog } from "./logging/stdout-auth-log";
 
@@ -71,6 +76,16 @@ export interface BackendOptions {
    * hosted backend must be given the key every instance shares, or every read door answers 503.
    */
   cursorKey?: CursorKey;
+  /**
+   * F-009: the directory pick-up's membership record and the hub clock. Required: every request is decided on what
+   * the directory last said, so a backend with no pick-up confirms nobody (FR-010).
+   */
+  membership: MembershipSource;
+  /**
+   * F-009 (T034): what the job-control relay needs. The relay routes exist only when the profile has `jobControl`;
+   * with the routes there but no services given, every relayed request gets the contract's 503 (fail closed).
+   */
+  jobControl?: JobControlServices;
 }
 
 /** What a test route is given after the request steps passed: the caller, the request id and the parsed URL. */
@@ -94,6 +109,48 @@ function assertTestRoutesAllowed(options: BackendOptions): void {
   if (options.profile.mode !== "simulated" || process.env.SRIH_TEST_HARNESS !== "1") {
     throw new Error("The backend refuses test routes outside a simulated test harness.");
   }
+}
+
+/** The background service's reply, passed back unchanged: status, body, content type and Retry-After. */
+function sendRelayed(response: ServerResponse, reply: RelayedReply, requestId: string): void {
+  response.statusCode = reply.status;
+  response.setHeader("x-request-id", requestId);
+  response.setHeader("cache-control", "no-store");
+  if (reply.contentType !== undefined) response.setHeader("content-type", reply.contentType);
+  if (reply.retryAfter !== undefined) response.setHeader("retry-after", reply.retryAfter);
+  response.end(reply.body);
+}
+
+/**
+ * The relay body rule: none, optional or required JSON within the input limit. A value of undefined means no body.
+ * The body is read even where none is taken, because a client may send an empty POST body in chunks: empty is none.
+ */
+async function readRelayBody(request: IncomingMessage, route: RelayRoute): Promise<{ ok: true; value: unknown } | { ok: false }> {
+  let text = "";
+  if (hasBody(request)) {
+    request.setEncoding("utf8");
+    for await (const chunk of request) {
+      text += String(chunk);
+      if (text.length > MAX_RELAY_BODY_CHARACTERS) return { ok: false };
+    }
+  }
+  if (text === "") return route.body === "required" ? { ok: false } : { ok: true, value: undefined };
+  if (route.body === "none") return { ok: false };
+  try {
+    return { ok: true, value: JSON.parse(text) as unknown };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** The reasons `confirmMembership` gives (data-model §3). */
+const MEMBERSHIP_REASONS: readonly string[] = ["membership_unconfirmed", "account_disabled", "token_predates_change"];
+
+/** The problem reply for a refusal of the token checks. The reason itself goes to the log only. */
+function problemOfRefusal(outcome: Extract<AuthOutcome, { kind: "refused" }>): ProblemKind {
+  if (outcome.status === 503) return "identity_unavailable";
+  if (outcome.reason === "token_predates_change") return "token_predates_change";
+  return outcome.status === 401 ? "not_signed_in" : "not_allowed";
 }
 
 /** The routes served under /api. A path not listed, or sent with another method, is 404. */
@@ -169,11 +226,12 @@ export function createBackendServer(options: BackendOptions): Server {
   const idempotentReplies = createIdempotentReplies();
   // The access report export (T089): its per-user call limit, continuation tokens and kept CSV replies.
   const reportExport = { exporter: createAccessReportExport(), replies: createIdempotentReplies<ExportOutcome>() };
-  // F-008's elevation routes (DEC-F013-03). Who is calling is decided by F-004's token checks, as on /api/*.
+  // F-008's elevation routes (DEC-F013-03). Who is calling is decided by F-004's token checks, as on /api/*, with
+  // F-009's membership check from the last directory read (FR-010): the same decision as every other route.
   const elevationAuthenticator: CallerAuthenticator = {
     async authenticate(bearerToken) {
       if (bearerToken === undefined) return undefined;
-      const { outcome } = await decideAuthOutcomeWithCaller(`Bearer ${bearerToken}`, verifier, profile);
+      const { outcome } = await decideAuthOutcomeWithCaller(`Bearer ${bearerToken}`, verifier, profile, options.membership);
       return outcome.kind === "allowed" ? { directoryId: outcome.claims.oid, roles: outcome.roles } : undefined;
     },
   };
@@ -199,24 +257,37 @@ export function createBackendServer(options: BackendOptions): Server {
 
     const authorization = request.headers.authorization;
     const apiRoute = apiRouteOf(request.method, url.pathname);
-    // Only the log entries route and the list and record doors take a query string (their own input limits); on any
-    // other path one is refused. Search keeps its keyword out of the address, so it takes none (FE-17, BE-20).
-    const isQueryAllowed = apiRoute !== undefined && QUERY_ROUTES.includes(apiRoute);
+    // F-009: the job-control relay routes exist only when the profile names the background service (T034). Their
+    // path values, query and Idempotency-Key are checked here, before the token (contract order: input limits first).
+    const relayMatch = profile.jobControl
+      ? matchRelayRoute(request.method, url, { idempotencyKey: headerOf(request, "idempotency-key"), elevationRef: headerOf(request, "x-elevation-ref") })
+      : undefined;
+    if (relayMatch?.kind === "bad_request") return refuse(response, "bad_request", "bad_request", requestId);
+    const relayRoute = relayMatch?.route;
+    // Only the log entries route, the list and record doors and the relay's list routes take a query string, each with
+    // its own input limits; on any other path one is refused. Search keeps its keyword out of the address, so it takes
+    // none (FE-17, BE-20).
+    const isQueryAllowed = (apiRoute !== undefined && QUERY_ROUTES.includes(apiRoute)) || relayRoute !== undefined;
     if ((url.search !== "" && !isQueryAllowed) || (authorization !== undefined && authorization.length > MAX_AUTHORIZATION_CHARACTERS)) {
       return refuse(response, "bad_request", "bad_request", requestId);
     }
     // A test route exists only when the test harness mounted one (LS-08); the command's backend has none.
     const isTestRoute = options.testRoutes !== undefined && url.pathname.startsWith(TEST_PATH_PREFIX);
-    if (apiRoute === undefined && !isTestRoute) return sendNotFound(response, requestId);
+    if (apiRoute === undefined && relayRoute === undefined && !isTestRoute) return sendNotFound(response, requestId);
 
-    const { outcome, verifiedObjectId } = await decideAuthOutcomeWithCaller(authorization, verifier, profile);
+    const { outcome, verifiedObjectId } = await decideAuthOutcomeWithCaller(authorization, verifier, profile, options.membership);
     if (outcome.kind === "unavailable") return refuse(response, "identity_unavailable", "identity_unavailable", requestId);
     if (outcome.kind === "refused") {
       // Logging never depends on the caller's rights: a verified user with no hub group is logged like any refusal.
       // A refusal before verification names nobody: nothing an unverified token says is trusted.
-      if (access && verifiedObjectId !== undefined) await logRefusal(access, { objectId: verifiedObjectId, requestId, action: "read", receipt: "role" });
-      return refuse(response, outcome.status === 401 ? "not_signed_in" : "not_allowed", outcome.reason, requestId);
+      // F-009: a membership refusal is written once, with its data-model §3 reason, by `refuse` below, and nowhere
+      // else (T031: "nothing else"). F-006's access log keeps every other refusal of a verified token, as before.
+      if (access && verifiedObjectId !== undefined && !MEMBERSHIP_REASONS.includes(outcome.reason)) {
+        await logRefusal(access, { objectId: verifiedObjectId, requestId, action: "read", receipt: "role" });
+      }
+      return refuse(response, problemOfRefusal(outcome), outcome.reason, requestId);
     }
+    if (relayRoute !== undefined) return serveRelay(request, response, relayRoute, outcome, requestId);
     if (apiRoute === undefined) {
       // Only a test route gets here. It reads its own body; every step above has already run for it.
       authLog.write({ eventType: "sign_in.succeeded", outcome: "succeeded", requestId, objectId: outcome.claims.oid, mode: profile.mode });
@@ -317,6 +388,32 @@ export function createBackendServer(options: BackendOptions): Server {
     request.url = `${url.pathname.slice(ELEVATION_BASE.length)}${url.search}`;
     const handled = await elevationRoutes(request, response);
     if (!handled) sendNotFound(response, requestId);
+  }
+
+  /**
+   * F-009 (T034, data-model §11): a job-control request whose token and membership passed. The relay decides on the
+   * confirmed groups and roles the decision left in `outcome`; a refusal is 403 and nothing is sent.
+   */
+  async function serveRelay(
+    request: IncomingMessage, response: ServerResponse, relayRoute: RelayRoute,
+    outcome: Extract<AuthOutcome, { kind: "allowed" }>, requestId: string,
+  ): Promise<void> {
+    const read = await readRelayBody(request, relayRoute);
+    if (!read.ok) return refuse(response, "bad_request", "bad_request", requestId);
+    authLog.write({ eventType: "sign_in.succeeded", outcome: "succeeded", requestId, objectId: outcome.claims.oid, mode: profile.mode });
+    const settings = profile.jobControl!;
+    const timeLimitMilliseconds = profile.identity.keyFetchTimeLimitSeconds * 1000;
+    if (!options.jobControl) {
+      // Routes without the services to relay: the contract's "does not answer" 503, nothing sent (fail closed).
+      return sendRelayed(response, {
+        status: 503, contentType: "application/problem+json",
+        body: JSON.stringify({ type: "urn:srih:problem:dependency-unavailable", title: "The background service is not available.", status: 503, correlationId: requestId }),
+      }, requestId);
+    }
+    const caller = { oid: outcome.claims.oid, confirmedGroups: outcome.claims.groups ?? [], roles: outcome.roles, requestId };
+    const relayed = await relayJobControl(relayRoute, read.value, caller, { baseUrl: settings.baseUrl, timeLimitMilliseconds }, options.jobControl);
+    if (relayed.kind === "refused") return sendProblem(response, "not_allowed", requestId);
+    return sendRelayed(response, relayed.reply, requestId);
   }
 
   async function route(request: IncomingMessage, response: ServerResponse): Promise<void> {

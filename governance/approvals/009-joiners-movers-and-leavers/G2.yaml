@@ -1,0 +1,12 @@
+gate: G2
+feature: 009-joiners-movers-and-leavers
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-04"
+conditions: []
+artifacts:
+  - path: specs/009-joiners-movers-and-leavers/spec.md
+    sha256: "78b6708d75b20f50b021a5f7db590512d4a17efed9fcc5c3d9d4d50c85d95a4c"
+notes: "Approved (product owner, also security lead and architect under WVR-001). Pass 3 has no blocking finding. Approved now, before F-006 merges, so F-009's plan and tasks run in parallel with F-006's build.\n\nPlan against F-006's approved spec, plan and contracts in specs/006-access-model/ (A-01), not against F-006 code that is still being built. Where F-006's revise round changes an interface, the coordinator merges F-006 into sdd/F-009 before implement and raises any difference at the tasks gate. F-009 implement does not start until F-006 is merged.\n\nAssumed defaults confirmed: Q1 to Q5 as decided in spec feedback 1; Q6 (flow.failed after 30 minutes without a successful pick-up, a setting below one hour); Q7 (CON-01 does not read support-group membership; the change passes from the privileged access mock to the identity mock only).\n\nCarry to the plan (worth fixing, pass 3):\n1. FR-027 / A-05 / SYS-001 row: keep CON-01 within general-personal; say in the plan how that is enforced and tested.\n2. FR-029 and IT-24, IT-36, IT-74: follow the Integration Simulation Specification v1.5 section 9 suite modes exactly (IT-36 is \"Both, but only ...\"); correct the \"simulated only\" wording in the plan's test strategy.\n3. FR-025 with F-012: F-012 FR-005 raises one support alert per failing item after the retry limit; design the pick-up as one item per run so an outage gives one support alert, or state the real count. Do not change F-012.\n4. SYS-012 to SYS-001 touchpoint: align the connector column with F-008's touchpoint table (CON-01, identity mock)."

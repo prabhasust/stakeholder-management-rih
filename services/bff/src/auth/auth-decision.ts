@@ -5,6 +5,8 @@
 //   3 signature, issuer and tenant, audience, times        (the verifier)
 //   4 scope access_as_user
 //   5 guest account
+//   5a F-009: membership confirmed by the last directory read (confirmMembership); from here on the token's groups
+//      are replaced by the confirmed groups, so every later step, and every route, sees what the directory says
 //   6 hub group
 //   9 hub role: the hub groups must grant at least one role (F-010, a board-reader account has none)
 // (The F-004 plan numbers the steps above 1 to 8, with the verifier's checks counted separately.)
@@ -12,6 +14,8 @@
 // around it are plain functions with no network, which is what the unit tests rely on.
 import type { EnvironmentProfile } from "../config/environment-profile";
 import type { HubRoleId } from "../../../../packages/navigation-catalogue";
+import { confirmMembership, type MembershipDecision } from "../directory-access/confirm-membership";
+import type { HubClock, MembershipRecord } from "../directory-access/membership-record";
 import { checkHubGroups, hubGroupsHeldBy } from "./hub-groups";
 import { rolesHeldBy } from "./hub-roles";
 import {
@@ -25,8 +29,21 @@ import {
 
 export type AuthOutcome =
   | { kind: "allowed"; claims: VerifiedClaims; roles: HubRoleId[] }
-  | { kind: "refused"; reason: RefusalReason; status: 401 | 403 }
+  // 503 is F-009's: membership that cannot be confirmed is "we can't confirm your access", never access (FR-010).
+  | { kind: "refused"; reason: RefusalReason; status: 401 | 403 | 503 }
   | { kind: "unavailable" };
+
+/**
+ * F-009 (port §3): where the decision reads the membership record and the time. Required, so no caller can leave the
+ * directory out of the decision: a backend with no membership confirms nobody.
+ */
+export interface MembershipSource {
+  /** The record the pick-up holds now. */
+  record: () => MembershipRecord;
+  clock: HubClock;
+  /** The profile's `directoryPickup.membershipMaxAgeMinutes`. */
+  maxAgeMinutes: number;
+}
 
 /**
  * The outcome and, when the token was verified, the caller's object id (F-006, AM-13: a refusal after verification is
@@ -40,7 +57,12 @@ export interface AuthOutcomeWithCaller {
 const REQUIRED_SCOPE = "access_as_user";
 const MOCK_KEY_PREFIX = "MOCK-KEY-";
 
-const refuse = (reason: RefusalReason, status: 401 | 403): AuthOutcome => ({ kind: "refused", reason, status });
+const refuse = (reason: RefusalReason, status: 401 | 403 | 503): AuthOutcome => ({ kind: "refused", reason, status });
+
+/** A membership refusal as the backend's outcome: data-model §3 names the reason and the problem. */
+function refusalOf(decision: Exclude<MembershipDecision, { kind: "confirmed" }>): AuthOutcome {
+  return refuse(decision.reason, decision.problem === "identity_unavailable" ? 503 : 401);
+}
 
 /** Reads the token from `Authorization: Bearer <token>`. Undefined when there is none. */
 function bearerToken(authorization: string | undefined): string | undefined {
@@ -60,11 +82,23 @@ export function looksLikeMockToken(unverified: UnverifiedToken): boolean {
 }
 
 /** Steps 4 to 6 and 9, for a token the verifier has already accepted. */
-export function decideAfterVerification(claims: VerifiedClaims, profile: EnvironmentProfile): AuthOutcome {
+export function decideAfterVerification(verified: VerifiedClaims, profile: EnvironmentProfile, membership: MembershipSource): AuthOutcome {
   // A token for a different service has the wrong audience, or the wrong scope for this one.
-  if (!(claims.scp ?? "").split(" ").includes(REQUIRED_SCOPE)) return refuse("token_wrong_audience", 401);
+  if (!(verified.scp ?? "").split(" ").includes(REQUIRED_SCOPE)) return refuse("token_wrong_audience", 401);
   // A guest is refused before groups are read, so a guest is never judged by its groups (FR-037).
-  if (claims.acct === 1) return refuse("guest_account", 403);
+  if (verified.acct === 1) return refuse("guest_account", 403);
+
+  // Step 5a (F-009): the groups the token claims count only where the last directory read agrees.
+  const decision = confirmMembership(
+    { oid: verified.oid, groups: verified.groups, iat: verified.iat },
+    membership.record(),
+    membership.clock.now(),
+    { membershipMaxAgeMinutes: membership.maxAgeMinutes },
+  );
+  if (decision.kind === "refused") return refusalOf(decision);
+  // With no groups claim F-004's own refusal applies below, so the absence is kept rather than made an empty list.
+  const claims: VerifiedClaims = verified.groups === undefined ? verified : { ...verified, groups: [...decision.groups] };
+
   const hubGroups = checkHubGroups(claims.groups, profile.identity.hubGroupIds);
   if (hubGroups === "group_claim_missing") return refuse("group_claim_missing", 403);
   if (hubGroups === "no_hub_group") return refuse("no_hub_group", 403);
@@ -79,8 +113,9 @@ export async function decideAuthOutcome(
   authorization: string | undefined,
   verifier: TokenVerifier,
   profile: EnvironmentProfile,
+  membership: MembershipSource,
 ): Promise<AuthOutcome> {
-  return (await decideAuthOutcomeWithCaller(authorization, verifier, profile)).outcome;
+  return (await decideAuthOutcomeWithCaller(authorization, verifier, profile, membership)).outcome;
 }
 
 /**
@@ -91,11 +126,12 @@ export async function decideAuthOutcomeWithCaller(
   authorization: string | undefined,
   verifier: TokenVerifier,
   profile: EnvironmentProfile,
+  membership: MembershipSource,
 ): Promise<AuthOutcomeWithCaller> {
   const steps = await verifiedClaimsOrOutcome(authorization, verifier, profile);
   if (steps.ended) return { outcome: steps.outcome };
   // The token is verified here, so its object id can name the refused user in F-006's access log.
-  return { outcome: decideAfterVerification(steps.claims, profile), verifiedObjectId: steps.claims.oid };
+  return { outcome: decideAfterVerification(steps.claims, profile, membership), verifiedObjectId: steps.claims.oid };
 }
 
 /**

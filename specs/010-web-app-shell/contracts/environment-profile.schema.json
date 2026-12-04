@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["schemaVersion", "profileId", "mode", "environment", "identity", "backend", "signIn", "session", "directoryConnector", "simulatedDataMarker", "shell"],
   "properties": {
-    "schemaVersion": {"type": "string", "enum": ["1.1.0", "1.2.0"], "description": "1.2.0 (F-006 DEC-F006-10) is 1.1.0 plus the optional identity.repairAdministratorGroupId; a 1.1.0 profile is still valid, a 1.0.0 profile is not"},
+    "schemaVersion": {"type": "string", "enum": ["1.1.0", "1.2.0", "1.3.0"], "description": "1.2.0 (F-006 DEC-F006-10) is 1.1.0 plus the optional identity.repairAdministratorGroupId; 1.3.0 (F-009 CR-F009-02) is 1.2.0 plus the optional directoryPickup and jobControl; a 1.1.0 profile is still valid, a 1.0.0 profile is not"},
     "profileId": {"type": "string", "pattern": "^[a-z0-9-]{3,64}$"},
     "mode": {"type": "string", "enum": ["simulated", "sandbox", "live"]},
     "environment": {"type": "string", "enum": ["developer", "simulation", "sandbox", "client"]},
@@ -89,6 +89,30 @@
         "approvedDataClasses": {"type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": {"type": "string", "enum": ["public", "general", "general-personal", "opinion", "sensitive", "restricted", "security"]}}
       }
     },
+    "directoryPickup": {
+      "description": "New in 1.3.0 (F-009, CR-F009-02; specs/009-joiners-movers-and-leavers/contracts/environment-profile-directory-pickup.schema.json). Optional in the schema; the backend refuses to start without it (fail closed). The profile loader also checks: every identity.hubGroupIds entry and every identity.hubGroupRoles[].groupId is in groupIds; F-008's supportGroupId is not (Q7); alertAfterMinutes is less than membershipMaxAgeMinutes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["groupIds", "everyMinutes", "anchor", "membershipMaxAgeMinutes", "alertAfterMinutes", "callTimeLimitSeconds", "retryLimit"],
+      "properties": {
+        "groupIds": {"type": "array", "minItems": 1, "maxItems": 200, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 64}},
+        "everyMinutes": {"type": "integer", "minimum": 1, "maximum": 30, "default": 15},
+        "anchor": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$", "default": "00:00:00Z"},
+        "membershipMaxAgeMinutes": {"type": "integer", "minimum": 1, "maximum": 60, "default": 60},
+        "alertAfterMinutes": {"type": "integer", "minimum": 1, "maximum": 59, "default": 30},
+        "callTimeLimitSeconds": {"type": "integer", "minimum": 11, "maximum": 60, "default": 20},
+        "retryLimit": {"type": "integer", "minimum": 0, "maximum": 5, "default": 3}
+      }
+    },
+    "jobControl": {
+      "description": "New in 1.3.0 (F-009, DEC-F009-04 option (b), ADR-006). Optional: absent, the job-control relay routes are not registered. The profile loader refuses a loopback address outside simulated mode.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseUrl"],
+      "properties": {
+        "baseUrl": {"type": "string", "format": "uri", "maxLength": 256, "pattern": "^(http://127\\.0\\.0\\.1:[0-9]{2,5}|https://[A-Za-z0-9.-]{1,200}(:[0-9]{2,5})?)/?$"}
+      }
+    },
     "simulatedDataMarker": {"type": "boolean", "description": "SIM §3.1 marker switch. Must be true whenever mode is not live (1.1.0 rule below). The web app decides from the mode, fail safe (data-model.md 1.4); this field cannot hide the marker outside live mode."},
     "shell": {
       "description": "New in 1.1.0. The web app shell's settings (F-010). Copied by the web build into the browser; holds no group id, no secret and nothing about a person.",
@@ -149,8 +173,8 @@
   "allOf": [
     {
       "if": {"properties": {"identity": {"required": ["repairAdministratorGroupId"]}}, "required": ["identity"]},
-      "then": {"properties": {"schemaVersion": {"const": "1.2.0"}}},
-      "description": "1.2.0 (F-006 DEC-F006-10): only a 1.2.0 profile may name the repair group"
+      "then": {"properties": {"schemaVersion": {"enum": ["1.2.0", "1.3.0"]}}},
+      "description": "1.2.0 (F-006 DEC-F006-10): only a 1.2.0 profile, or a 1.3.0 profile (which is 1.2.0 plus F-009's settings), may name the repair group"
     },
     {"if":{"properties": {"mode": {"enum": ["simulated", "sandbox"]}}, "required": ["mode"]}, "then": {"properties": {"simulatedDataMarker": {"const": true}}}, "description": "1.1.0: the marker switch cannot be off outside live mode (decision D3, FR-010)"},
     {

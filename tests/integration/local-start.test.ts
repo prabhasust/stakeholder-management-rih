@@ -10,8 +10,9 @@ import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { startLocalSystem } from "../../scripts/local-system/start-system";
-import { startLocalPlaceholders } from "../../scripts/start-local";
+import { readIdentitySeed } from "../../mocks/identity/identity-seed";
+import { DEFAULT_LOCAL_PROFILE, startLocalSystem } from "../../scripts/local-system/start-system";
+import { GENERATED_SEED, startLocalPlaceholders } from "../../scripts/start-local";
 import { bearer } from "../helpers/backend-harness";
 import { sendRequest } from "../helpers/identity-mock-harness";
 import { writeMiniIdentitySeed } from "../helpers/mini-identity-seed";
@@ -46,7 +47,8 @@ describe("F-004 local start", () => {
       return (realConnect as (...rest: unknown[]) => net.Socket).apply(this, args);
     } as never);
     const startedAt = Date.now();
-    suite = await startSystem({ write: (line) => written.push(line), identitySeedPath: writeMiniIdentitySeed() });
+    // F-009: the started backend's pick-up reads every group of the profile, so the seed holds them all.
+    suite = await startSystem({ write: (line) => written.push(line), identitySeedPath: writeMiniIdentitySeed({ withPickupGroups: true }) });
     return { elapsedSeconds: (Date.now() - startedAt) / 1000, connections };
   }
 
@@ -140,6 +142,53 @@ describe("F-004 local start", () => {
       try { walk(folder); } catch { /* the folder does not exist yet */ }
     }
     for (const path of sources) expect(readFileSync(path, "utf8"), path).not.toMatch(/SRIH_TEST_HARNESS\s*=/);
+  });
+});
+
+// F-009 PR feedback 1, decision 2: `npm run start:local` with no placed profile must let a seeded hub user in. The
+// default profile's hub and pick-up groups are the generated seed's, so the directory pick-up reads every group and the
+// backend answers 200, not 503 identity_unavailable. The shared helper starts on free ports and moves only the
+// identity addresses to its identity port, so this test cannot clash with a hub already running on this computer; the
+// group ids under test are the default's own (F-013 T015: started through the helper, with no profile given).
+describe("F-009 default local start on the generated seed", () => {
+  let suite: StartedSystem | undefined;
+
+  afterEach(async () => {
+    await suite?.stop();
+    suite = undefined;
+  });
+
+  it("with no placed profile the default holds only groups the generated seed holds", () => {
+    const seededGroups = new Set(readIdentitySeed(GENERATED_SEED).groups.map((group) => group.id));
+    const profile = JSON.parse(readFileSync(DEFAULT_LOCAL_PROFILE, "utf8"));
+    const missing = [...profile.identity.hubGroupIds, ...profile.directoryPickup.groupIds].filter((id: string) => !seededGroups.has(id));
+    expect(missing).toEqual([]);
+  });
+
+  it("GET /api/me gives 200 to a seeded hub user", async () => {
+    const profile = JSON.parse(readFileSync(DEFAULT_LOCAL_PROFILE, "utf8"));
+    // No identitySeedPath and no profile: the start reads the generated, reviewed seed and the default profile, as
+    // `npm run start:local` does.
+    suite = await startSystem({ write: () => undefined });
+
+    const seed = readIdentitySeed(GENERATED_SEED);
+    const roleGroups = new Set(
+      (profile.identity.hubGroupRoles as Array<{ groupId: string; roles: string[] }>).filter((entry) => entry.roles.length > 0).map((entry) => entry.groupId),
+    );
+    const homeTenant = seed.tenants.find((tenant) => tenant.tenantId === profile.identity.tenantId)?.tenantKey;
+    const hubUser = seed.users
+      .filter((user) => user.accountEnabled && user.tenantKey === homeTenant && user.leftOffsetDays === null && (user.joinedOffsetDays ?? 0) <= 0)
+      .find((user) => seed.memberships.some((membership) => membership.memberObjectId === user.id && roleGroups.has(membership.groupObjectId)));
+    expect(hubUser).toBeDefined();
+
+    const issued = await sendRequest(suite.certificate, `${suite.addresses["identity-mock"]}/runs/default/test-tokens`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${suite.controlCredential}`, "content-type": "application/json" },
+      body: JSON.stringify({ userPrincipalName: hubUser!.userPrincipalName }),
+    });
+    expect(issued.status).toBe(201);
+    const reply = await sendRequest(suite.certificate, `${suite.addresses.backend}/api/me`, { headers: bearer(issued.json()["accessToken"]) });
+    expect(reply.status).toBe(200);
   });
 });
 

@@ -1,6 +1,7 @@
 // F-003 pack validation entry point for FR-004, FR-006 and FR-010, with the F-008 additions checks (FR-036, FR-037).
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { mockSeedFileNames } from "./seed-files";
 import Ajv2020 from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 import { parse } from "yaml";
@@ -103,16 +104,31 @@ function sys010PlantProblems(pack: SyntheticDataPack): string[] {
   return found === planned ? [] : [`expected ${planned} access plants for SYS-010, found ${found}`];
 }
 
+const CHANGE_RECORDS_PATH = "data/synthetic/seeds/sys-001-changes.json";
+const CHANGE_RECORDS_SCHEMA = "specs/009-joiners-movers-and-leavers/contracts/directory-change-records.schema.json";
+
+/** F-009: the change records match their contract and the pack's version (FR-019, FR-024). */
+function changeRecordsProblems(packVersion: string): string[] {
+  if (!existsSync(CHANGE_RECORDS_PATH)) return ["missing change records: sys-001-changes.json"];
+  const records = readJson<{ packVersion?: string }>(CHANGE_RECORDS_PATH);
+  const ajv = new Ajv2020({ strict: true, strictTypes: false, strictRequired: false });
+  addFormats(ajv);
+  if (!ajv.compile(readJson<object>(CHANGE_RECORDS_SCHEMA))(records)) return ["change records do not match their contract"];
+  return records.packVersion === packVersion ? [] : [`change records are at ${records.packVersion}, the pack at ${packVersion}`];
+}
+
 /** Validates a generated pack and catalogue reconciliation. */
 export function validatePack(packPath: string, cataloguePath: string): { isValid: boolean; reasons: string[] } {
   if (!existsSync(packPath)) return { isValid: false, reasons: ["pack path is missing"] };
   const pack = JSON.parse(readFileSync(packPath, "utf8")) as SyntheticDataPack;
   const safety = validatePackSafety(pack);
+  // The catalogue targets' mock seeds only. F-009's change records sit beside them but are the identity mock's run-time
+  // input, not a seed of their own target, so they are checked against their own contract below.
   const seedPaths = existsSync("data/synthetic/seeds")
-    ? readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json")).map((name) => `data/synthetic/seeds/${name}`)
+    ? mockSeedFileNames("data/synthetic/seeds").map((name) => `data/synthetic/seeds/${name}`)
     : [];
   const reconciliation = reconcileCatalogueSeeds(cataloguePath, seedPaths);
-  const reasons = [...safety.reasons, ...sys010PlantProblems(pack)];
+  const reasons = [...safety.reasons, ...sys010PlantProblems(pack), ...changeRecordsProblems(pack.packVersion)];
   if (!reconciliation.isReconciled) reasons.push(`missing seeds: ${reconciliation.missingTargets.join(", ")}`);
   if (reconciliation.mismatchedTargets.length > 0) {
     reasons.push(`mismatched seeds: ${reconciliation.mismatchedTargets.join(", ")}`);

@@ -29,9 +29,13 @@ export function seedForSystem(systemId: string): string {
 
 /** Scheduled jobs a `tick` can trigger. A feature that owns a job registers it; an unregistered job is "target not present". */
 export class JobTriggerRegistry {
-  private readonly jobs = new Map<string, () => void>();
+  private readonly jobs = new Map<string, (simulatedTime?: Date) => void>();
 
-  public register(job: string, trigger: () => void = () => undefined): void {
+  /**
+   * F-009 (R-08): a trigger may take the tick step's simulated time, so a job that runs on the hub clock (the
+   * directory pick-up) runs at the scenario's time. Triggers that ignore it are unchanged.
+   */
+  public register(job: string, trigger: (simulatedTime?: Date) => void = () => undefined): void {
     this.jobs.set(job, trigger);
   }
 
@@ -40,10 +44,10 @@ export class JobTriggerRegistry {
   }
 
   /** Runs the job; false when nothing registered it. */
-  public trigger(job: string): boolean {
+  public trigger(job: string, simulatedTime?: Date): boolean {
     const trigger = this.jobs.get(job);
     if (!trigger) return false;
-    trigger();
+    trigger(simulatedTime);
     return true;
   }
 }

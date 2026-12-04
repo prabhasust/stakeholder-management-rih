@@ -17,6 +17,9 @@ import type { MockRunManager } from "../../mocks/shared/run-manager";
 import { createFrameworkWriteDoor } from "../stand-ins/framework-write-door";
 import { sendRequest } from "./identity-mock-harness";
 
+/** The fixture profile whose hub groups are F-004's small test seed's (`writeMiniIdentitySeed`). */
+const TEST_SEED_PROFILE = "tests/fixtures/environment-profiles/simulated.json";
+
 export interface SystemOptions {
   /** `free` (default): the computer picks every port. `settings`: the command's ports (the end-to-end run, F-010). */
   ports?: "free" | "settings";
@@ -123,6 +126,15 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
   };
 }
 
+/**
+ * F-009: the default profile's hub and pick-up groups are the generated seed's. A test that gives F-004's small test
+ * seed needs that seed's groups instead, so it gets the fixture profile that holds them (F-009 PR feedback 1,
+ * decision 2: "tests that need the small test seed's groups pass their own profile"). Undefined keeps the default.
+ */
+function profileForSeed(identitySeedPath: string | undefined): string | undefined {
+  return identitySeedPath === undefined ? undefined : TEST_SEED_PROFILE;
+}
+
 /** Starts the whole system for a test. Rejects with a SystemStartFailed when it is refused or a part fails. */
 export async function startSystem(options: SystemOptions = {}): Promise<StartedSystem> {
   // The backend runs in this process and checks the harness marker in this process's environment before it mounts a
@@ -132,7 +144,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     ports: options.ports ?? "free",
     portOverrides: options.portOverrides,
     write: options.write,
-    profilePath: options.profilePath,
+    profilePath: options.profilePath ?? profileForSeed(options.identitySeedPath),
     identitySeedPath: options.identitySeedPath,
     outputFolder: options.outputFolder,
     backendExtras: options.provingWriteDoor === true

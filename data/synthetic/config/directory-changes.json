@@ -1,0 +1,33 @@
+{
+  "source": "F-009 change-record generator configuration (T008; FR-019, FR-020, FR-021; data-model.md sections 2, 8 and 9). Keys, picks and offsets only: a user is picked by account kind, persona, storyline role, role or clearance, and `nth` counts matches in the identity seed's account order. No name is written here. The movers, the two leavers and the hub administrator are the seeded owners of hub records, so each owns at least one record (FR-020 item 1). The elevation support roles open the hub's own scopes, because the F-008 simulation settings hold placeholder scopes only.",
+  "configVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "reviewRecordId": "GEN-009-R1",
+  "reviewFolder": "governance/approvals/009-joiners-movers-and-leavers",
+  "changes": [
+    {"changeId": "CHG-SIM-001", "changeKind": "history_leave", "offsetDays": -45, "pick": {"accountKind": "disabled_leaver"}},
+    {"changeId": "CHG-SIM-002", "changeKind": "history_join", "offsetDays": -30, "pick": {"storylineRole": "new-starter"}, "addGroups": ["engager"]},
+    {"changeId": "CHG-SIM-003", "changeKind": "joiner", "offsetDays": 0, "pick": {"accountKind": "no_hub_group"}, "addGroups": ["engager"]},
+    {"changeId": "CHG-SIM-004", "changeKind": "mover", "offsetDays": 0, "pick": {"role": "engager", "clearance": {"network": "restricted"}}, "targetScope": "Retail-facing"},
+    {"changeId": "CHG-SIM-005", "changeKind": "mover", "offsetDays": 0, "pick": {"role": "engager", "clearance": {"retail-facing": "restricted"}}, "targetScope": "Network"},
+    {"changeId": "CHG-SIM-006", "changeKind": "leaver_removed", "offsetDays": 0, "pick": {"role": "hub_administrator"}},
+    {"changeId": "CHG-SIM-007", "changeKind": "leaver_disabled", "offsetDays": 0, "pick": {"personaKey": "executive", "clearance": {"network": "restricted", "retail-facing": "restricted"}}},
+    {"changeId": "CHG-SIM-008", "changeKind": "acting_role_start", "offsetDays": 1, "pick": {"personaKey": "engager", "clearance": {"network": "general"}, "nth": 0}, "addGroups": ["approver"]},
+    {"changeId": "CHG-SIM-009", "changeKind": "acting_role_end", "offsetDays": 2, "sameUserAs": "CHG-SIM-008", "removeGroups": ["approver"]},
+    {"changeId": "CHG-SIM-010", "changeKind": "scope_removal", "offsetDays": 0, "pick": {"personaKey": "strategy-and-engagement-lead", "clearance": {"network": "sensitive", "retail-facing": "sensitive"}}, "removeScope": "retail-facing"},
+    {"changeId": "CHG-SIM-011", "changeKind": "clearance_gain", "offsetDays": 0, "pick": {"personaKey": "engager", "clearance": {"network": "general"}, "nth": 1}, "addGroups": ["owning-network-sensitive"]},
+    {"changeId": "CHG-SIM-012", "changeKind": "clearance_loss", "offsetDays": 0, "pick": {"personaKey": "engager", "clearance": {"network": "restricted"}, "nth": 1}, "removeGroups": ["owning-network-restricted"], "addGroups": ["owning-network-sensitive"]},
+    {"changeId": "CHG-SIM-013", "changeKind": "leaver_disabled", "offsetDays": 0, "pick": {"personaKey": "executive", "clearance": {"network": "restricted", "retail-facing": "sensitive"}}, "removeAllGroups": true},
+    {"changeId": "CHG-SIM-014", "changeKind": "joiner_reenabled", "offsetDays": 1, "sameUserAs": "CHG-SIM-013"}
+  ],
+  "supportRoles": [
+    {"roleId": "f009-support-network", "scopes": ["network"], "levels": ["general", "sensitive", "restricted"]},
+    {"roleId": "f009-support-retail-facing-general", "scopes": ["retail-facing"], "levels": ["general"]}
+  ],
+  "elevations": [
+    {"itemId": "ELV-SIM-001", "elevationKind": "elevation_approved", "pick": {"personaKey": "ust-support-administrator", "nth": 0}, "roles": ["f009-support-network"]},
+    {"itemId": "ELV-SIM-002", "elevationKind": "elevation_overlap", "pick": {"personaKey": "ust-support-administrator", "nth": 1}, "roles": ["f009-support-network", "f009-support-retail-facing-general"]},
+    {"itemId": "ELV-SIM-003", "elevationKind": "elevation_removal_fails", "pick": {"personaKey": "ust-support-administrator", "nth": 0}, "roles": ["f009-support-network"]},
+    {"itemId": "ELV-SIM-004", "elevationKind": "elevation_never_approved", "pick": {"personaKey": "ust-support-administrator", "nth": 1}, "roles": ["f009-support-network"]}
+  ]
+}

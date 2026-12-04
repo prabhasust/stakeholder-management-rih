@@ -14,7 +14,8 @@ const ROLE_FIELDS: Array<[EngineEventPerson["role"], keyof ScenarioStep]> = [
   ["user", "user"], ["person", "person"], ["responder", "responder"], ["approver", "approver"],
 ];
 
-const DETAIL_FIELDS = ["host_side", "scope", "reason", "minutes", "job", "service"] as const;
+// `change`: F-009 CR-F009-05, the change id of an `identity.change` `planned` step.
+const DETAIL_FIELDS = ["host_side", "scope", "reason", "minutes", "job", "service", "change"] as const;
 
 export interface BuildEventInput {
   step: ScenarioStep;

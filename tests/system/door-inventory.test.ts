@@ -69,7 +69,9 @@ async function bearerFor(contract: ServedContract, path: string): Promise<string
 
 /** The base address of the part that serves a contract, with the contract's own base path (`/bff` for F-008). */
 function baseOf(contract: ServedContract, document: Json): string {
-  const serverUrl = ((document.servers as Array<{ url: string }> | undefined)?.[0]?.url) ?? "";
+  const server = (document.servers as Array<{ url: string; variables?: Record<string, { default: string }> }> | undefined)?.[0];
+  // A server address may hold OpenAPI variables, such as F-009's `{port}`; each takes its default. Only the path is used.
+  const serverUrl = (server?.url ?? "").replace(/\{(\w+)\}/g, (_, name: string) => server?.variables?.[name]?.default ?? "0");
   const basePath = serverUrl === "" ? "" : new URL(serverUrl).pathname.replace(/\/$/, "");
   return `${system.addresses[contract.servedBy]}${basePath}`;
 }

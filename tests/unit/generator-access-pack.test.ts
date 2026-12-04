@@ -3,16 +3,18 @@
 // setting rows, every mock's seed loader accepts its seed, F-003's safety checks pass and generation is repeatable.
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildPackFiles } from "../../data/synthetic/generate-pack";
+import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 import type { MockSeed } from "../../data/synthetic/seed-access";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { loadMockSeed } from "../../mocks/shared/seed-loader";
 import { PACK_CONFIG } from "../helpers/directory-build";
 import { identitySeedIsReviewed, REAL_IDENTITY_SEED, SKIPPED_UNTIL_REVIEWED } from "../helpers/real-identity-seed";
 
+// F-006 wrote this at 2.4.0; F-009 and F-013 both raise the pack to 2.5.0 (F-009 plan.md; F-013 GEN-010) and every seed must follow.
 const NEW_PACK_VERSION = "2.5.0";
 const SEEDS = "data/synthetic/seeds";
 const ACCESS_KEYS = [
@@ -20,14 +22,15 @@ const ACCESS_KEYS = [
   "access.hiddenFields", "access.columnProfileRoles", "access.sensitivityLevels",
 ];
 
-const seedNames = () => readdirSync(SEEDS).filter((name) => name.endsWith(".json"));
+// The 24 mock seeds. F-009's sys-001-changes.json sits beside them; its version is checked by f009-pack.test.ts.
+const seedNames = () => mockSeedFileNames(SEEDS);
 const seedOf = (name: string) => JSON.parse(readFileSync(join(SEEDS, name), "utf8")) as MockSeed;
 
 /** The seeds left at another version, named, so a failure says which file. */
 const seedsNotAt = (version: string, seeds: Array<{ name: string; packVersion: string }>) =>
   seeds.filter((seed) => seed.packVersion !== version).map((seed) => seed.name);
 
-describe("T-GEN-04 pack version 2.4.0 (FR-023)", () => {
+describe("T-GEN-04 pack version 2.5.0 (F-006 FR-023, raised by F-009)", () => {
   it("is the version of pack.json and of all 24 seeds", () => {
     const pack = JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")) as { packVersion: string };
     expect(pack.packVersion).toBe(NEW_PACK_VERSION);
@@ -35,7 +38,7 @@ describe("T-GEN-04 pack version 2.4.0 (FR-023)", () => {
     expect(seedsNotAt(NEW_PACK_VERSION, seedNames().map((name) => ({ name, packVersion: seedOf(name).packVersion })))).toEqual([]);
   });
 
-  it("names a seed left at F-008's 2.3.0", () => {
+  it("names a seed left at an older version", () => {
     expect(seedsNotAt(NEW_PACK_VERSION, [{ name: "sys-002.json", packVersion: "2.3.0" }])).toEqual(["sys-002.json"]);
   });
 });

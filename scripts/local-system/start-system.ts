@@ -20,7 +20,12 @@ import {
 export const LIVE_MODE_REFUSAL = "Live mode is not allowed in a simulation environment. Nothing was started.";
 const TIME_LIMIT_SECONDS = 300;
 const TIME_LIMIT_REASON = "The start took longer than 5 minutes.";
-const FIXTURE_PROFILE = "tests/fixtures/environment-profiles/simulated.json";
+/**
+ * The simulated profile `npm run start:local` uses when no profile is placed. Its hub and pick-up groups are the
+ * generated seed's (F-009 PR feedback 1, decision 2): the directory pick-up is all or nothing, so one group the seed
+ * does not hold would refuse every request. Tests that need the small test seed's groups pass their own profile.
+ */
+export const DEFAULT_LOCAL_PROFILE = "tests/fixtures/environment-profiles/simulated-local.json";
 // The profile a person places for the pilot (F-004 H2). The file name is an assumption: no approved source names it.
 const PLACED_PROFILE = "environments/ust-profile.json";
 /** A connector mode setting is an environment variable named like `CON09_MODE` (F-012 settings). */
@@ -32,7 +37,7 @@ export interface StartOptions {
   /** Test harness only: single ports to use instead, to make one part fail on purpose. */
   portOverrides?: Partial<PortPlan>;
   write?: (line: string) => void;
-  /** Default: environments/ust-profile.json once a person places it, else the fixture profile. */
+  /** Default: environments/ust-profile.json once a person places it, else `DEFAULT_LOCAL_PROFILE`. */
   profilePath?: string;
   /** Test harness only (F-004): an identity seed other than the generated one. */
   identitySeedPath?: string;
@@ -96,20 +101,27 @@ function assertHarnessOptionsAllowed(options: StartOptions, env: Record<string, 
   }
 }
 
-/** The profile for a start on free ports: the identity addresses moved to the chosen identity port. */
-function profileForIdentityPort(profilePath: string, identityPort: number): string {
+/**
+ * The profile for a start on free ports: the identity addresses moved to the chosen identity port, and F-009's
+ * job-control relay pointed at the chosen background service port.
+ */
+function profileForFreePorts(profilePath: string, ports: Pick<PortPlan, "identity" | "background">): string {
   const profile = JSON.parse(readFileSync(profilePath, "utf8"));
-  const base = `https://127.0.0.1:${identityPort}/runs/default`;
+  const base = `https://127.0.0.1:${ports.identity}/runs/default`;
   profile.identity.trustedIssuer = `${base}/evo-sim/v2.0`;
   profile.identity.metadataUrl = `${base}/evo-sim/v2.0/.well-known/openid-configuration`;
   profile.directoryConnector.tokenUrl = `${base}/evo-sim/oauth2/v2.0/token`;
   profile.directoryConnector.graphBaseUrl = `${base}/graph/v1.0`;
+  if (profile.jobControl) profile.jobControl.baseUrl = `http://127.0.0.1:${ports.background}`;
   const path = join(startFolder(), "profile.json");
   writeFileSync(path, JSON.stringify(profile));
   return path;
 }
 
-/** A port nothing listens on now. The identity mock and the web app need theirs before they start (R-03). */
+/**
+ * A port nothing listens on now. The identity mock and the web app need theirs before they start (R-03), and the
+ * background service needs its own before the backend's relay is given its address (F-009).
+ */
 async function freePort(): Promise<number> {
   const net = await import("node:net");
   return new Promise((done) => {
@@ -124,12 +136,15 @@ async function freePort(): Promise<number> {
 /** The context every part starts from. */
 async function createContext(options: StartOptions, env: Record<string, string | undefined>): Promise<SystemContext> {
   const settings = loadSimulationSettings();
-  const chosenProfile = options.profilePath ?? (existsSync(PLACED_PROFILE) ? PLACED_PROFILE : FIXTURE_PROFILE);
+  const chosenProfile = options.profilePath ?? (existsSync(PLACED_PROFILE) ? PLACED_PROFILE : DEFAULT_LOCAL_PROFILE);
   let ports = settingsPorts(settings, loadEnvironmentProfile(chosenProfile), env);
   let profilePath = chosenProfile;
   if (options.ports === "free") {
-    ports = { mockControl: 0, identity: await freePort(), records: 0, documents: 0, proxy: 0, engine: 0, backend: 0, flows: 0, background: 0, web: await freePort() };
-    profilePath = profileForIdentityPort(chosenProfile, ports.identity);
+    ports = {
+      mockControl: 0, identity: await freePort(), records: 0, documents: 0, proxy: 0, engine: 0, backend: 0, flows: 0,
+      background: await freePort(), web: await freePort(),
+    };
+    profilePath = profileForFreePorts(chosenProfile, ports);
   }
   ports = { ...ports, ...options.portOverrides };
   const { certificatePath, keyPath } = createLocalCertificate();
@@ -170,7 +185,7 @@ export async function startLocalSystem(options: StartOptions): Promise<StartResu
 
   let context: SystemContext;
   try {
-    assertSimulatedOnly(options.profilePath ?? (existsSync(PLACED_PROFILE) ? PLACED_PROFILE : FIXTURE_PROFILE), env);
+    assertSimulatedOnly(options.profilePath ?? (existsSync(PLACED_PROFILE) ? PLACED_PROFILE : DEFAULT_LOCAL_PROFILE), env);
     assertHarnessOptionsAllowed(options, env);
     context = await createContext(options, env);
   } catch (error) {

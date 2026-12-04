@@ -16,6 +16,11 @@ export interface UserAccess {
   hubWideClearance: Sensitivity;
   /** Fields returned as null to this user, as `table.field`. */
   hiddenFields: string[];
+  /**
+   * Set only by F-009's support step when F-008's check answers that an approved elevation is active for this
+   * request (CR-F009-04). It switches on the `while-elevated` grants; `accessOf` never sets it.
+   */
+  elevatedForSupport?: true;
 }
 
 const LOWEST_LEVEL: Sensitivity = "general";

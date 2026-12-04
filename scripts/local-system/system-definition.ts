@@ -5,15 +5,21 @@
 //
 // One `MockRunManager` serves every mock (R-12): the flows mock makes it, and mock-control, the identity, records and
 // documents mocks and F-043's simulation environment all take it, so one mock-control reset or fault reaches them all.
+//
+// F-009 (T031, T047, T053, T055): the backend reads the identity mock through CON-01 (the directory pick-up), shares one
+// hub clock, security event outbox and elevation store with the simulation's jobs, and relays job control to the
+// background service with a mock token from the one verifier both share. An elevation's support-group change in the
+// privileged access mock reaches the identity mock, mock to mock.
 import { randomUUID } from "node:crypto";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { request as httpsRequest } from "node:https";
 import type { Server as SecureServer } from "node:https";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 import { pickWebSettings } from "../../apps/web/src/shared/config/web-settings";
-import { LocalVaultStandIn } from "../../connectors/shared/secret-store";
+import { LocalVaultStandIn, type SecretStore } from "../../connectors/shared/secret-store";
 import { createDocumentsMock, DEFAULT_DOCUMENTS_MOCK_PORT } from "../../mocks/document-store/server";
 import { startProxy } from "../../mocks/direct-call-proxy/proxy-server";
 import { createFlowsMock, type FlowsMock } from "../../mocks/flows/server";
@@ -27,9 +33,19 @@ import { loadMockControlContract, loadMockControlExtensionContract } from "../..
 import { SEEDLESS_BACKENDS, type MockRunManager, type SeedlessBackend } from "../../mocks/shared/run-manager";
 import type { EnvironmentProfile } from "../../services/bff/src/config/environment-profile";
 import { startBackend } from "../../services/bff/src/start-backend";
+import { createJobActionDecision, type JobControlServices } from "../../services/bff/src/job-control/relay";
+import { sharedJobTriggers } from "../../mocks/scenario-engine/target-map";
+import { createInMemoryElevationRecordStore, createInMemorySecurityEventOutbox } from "../../tests/support/in-memory-elevation-store";
+import { seededSettingsStore } from "../../tests/support/seeded-access-settings";
+import { createMockTokenCallerVerifier, type MockTokenCallerVerifier } from "../../tests/stand-ins/mock-token-caller-verifier";
+import { registerHubJobs, type LocalHub } from "../hub-job-triggers";
+import { createLocalHubClock } from "../local-hub-clock";
+import { localSecurityJobs } from "../local-security-jobs";
+import { bridgeSupportGroupToIdentity } from "../pam-identity-bridge";
 import { startSimulatedBackground, type SimulatedBackground } from "../start-background-simulated";
 import { createSimulatedAccessServices, type StartedRecordsMock } from "../simulated-access-services";
 import { createSimulatedElevationServices } from "../simulated-elevation-services";
+import { createPickupDirectory } from "../simulated-pickup-directory";
 
 const MOCK_CONTROL_CONTRACT = "specs/002-connector-framework-and-mock/contracts/mock-control.openapi.yaml";
 const SEEDS_FOLDER = "data/synthetic/seeds";
@@ -73,6 +89,12 @@ export interface SystemContext {
   manager?: MockRunManager;
   environment?: SimulationEnvironment;
   identity?: IdentityMockServer;
+  /** The local stand-in for the key vault; holds the CON-01 credential the identity mock and the pick-up share. */
+  secrets?: SecretStore;
+  /** F-009 (T047): the verifier the job-control relay mints tokens with and the background service checks them with. */
+  jobVerifier?: MockTokenCallerVerifier;
+  /** F-009: the hub clock, shared stores and job handles the simulation's jobs use too. */
+  hub?: LocalHub;
   recordsMock?: StartedRecordsMock;
   /** The records mock itself and its run id, for the test helper's fault, log and request-log controls (F-013 T016). */
   recordStore?: { mock: RecordStoreMock; runId: string };
@@ -117,9 +139,12 @@ function closeServer(server: { close: (done: () => void) => unknown; closeAllCon
 
 const portOf = (server: { address: () => unknown }) => (server.address() as AddressInfo).port;
 
-/** The seed names under data/synthetic/seeds/, one `mock-SYS-…` part each. */
+/**
+ * The mock seed names under data/synthetic/seeds/, one `mock-SYS-…` part each. F-009's planned changes in the same
+ * folder are the identity mock's input, not a run's seed, so they are left out.
+ */
 function seedNames(): string[] {
-  return readdirSync(SEEDS_FOLDER).filter((name) => name.endsWith(".json")).map((name) => name.replace(".json", "")).sort();
+  return mockSeedFileNames(SEEDS_FOLDER).map((name) => name.replace(".json", ""));
 }
 
 /** An HTTPS GET that trusts only the local certificate; resolves with the status. */
@@ -157,6 +182,8 @@ const mockControl: SystemPart = {
     const environment = await startSimulationEnvironment({
       settings: context.settings, outputFolder: context.outputFolder, controlCredential: context.simulationCredential,
       proxy: false, mockControlPort: context.ports.mockControl, manager: flows.manager,
+      // F-009 (T053): the identity mock starts after this part, so its run is looked up when a change arrives.
+      onSupportGroupChange: bridgeSupportGroupToIdentity(() => needed(context.identity, "The identity mock").stateFor("default")),
     });
     writeCredentialFile(context.outputFolder, context.simulationCredential);
     Object.assign(context, { flows, manager: flows.manager, environment });
@@ -186,7 +213,7 @@ const identityMock: SystemPart = {
     await listenOnLoopback(identity.server, context.ports.identity);
     const url = `https://127.0.0.1:${portOf(identity.server)}`;
     identity.setBaseUrl(url);
-    context.identity = identity;
+    Object.assign(context, { identity, secrets });
     return { name: "identity-mock", url, ready: nothingToCheck, stop: () => closeServer(identity.server) };
   },
 };
@@ -284,11 +311,32 @@ function seedlessMock(backend: SeedlessBackend): SystemPart {
   };
 }
 
-/** The backend-for-frontend, with F-006's access services built over the records mock (simulated mode only). */
+/**
+ * F-009 (T047): the job-control relay's services. The relay mints its mock token with the verifier the background
+ * service checks, and the token carries the caller's confirmed groups, which F-006's job decision reads.
+ */
+function jobControlServices(verifier: MockTokenCallerVerifier): JobControlServices {
+  return {
+    mayTakeJobAction: createJobActionDecision(seededSettingsStore()),
+    tokenFor: async (caller) => verifier.issueToken(caller.roles.includes("support_admin") ? "ust-support" : "hub-administrator", caller.oid, caller.confirmedGroups),
+  };
+}
+
+/**
+ * The backend-for-frontend, with F-006's access services built over the records mock (simulated mode only), F-009's
+ * directory pick-up over the identity mock and the job-control relay. Its pick-up and F-008's two jobs become the
+ * engine's job triggers, so a scenario's `tick` runs them (F-009 FR-013, T047).
+ */
 const backend: SystemPart = {
   name: "backend",
   async start(context) {
-    const server: SecureServer = await startBackend({
+    const environment = needed(context.environment, "Mock control");
+    // One hub clock, one outbox and one elevation store for the backend and the simulation's jobs (F-009 T047, T055).
+    const clock = createLocalHubClock();
+    const securityEvents = createInMemorySecurityEventOutbox();
+    const elevationStore = createInMemoryElevationRecordStore();
+    const jobVerifier = createMockTokenCallerVerifier();
+    const startedBackend = await startBackend({
       profilePath: context.profilePath, port: context.ports.backend, certificatePath: context.tls.certificatePath, keyPath: context.tls.keyPath,
       // CON-08's diagnostics go to standard output beside the backend's own log lines, so one request id can be
       // followed from the request to the store (F-013 FR-033). Names and numbers only, never a value.
@@ -296,8 +344,24 @@ const backend: SystemPart = {
         process.stdout.write(`${JSON.stringify({ source: "record-store-connector", ...diagnostic })}\n`);
       }),
       elevation: createSimulatedElevationServices(context.profile.mode),
+      // F-009 (T031): the pick-up reads the identity mock through CON-01, built here because the backend never
+      // imports the connector. Its events are queued in this process, like F-006's.
+      pickupDirectory: createPickupDirectory(context.profile, needed(context.secrets, "The identity mock"), context.tls.cert),
+      securityEvents,
+      clock,
+      jobControl: jobControlServices(jobVerifier),
+      // F-009 (T055): the elevation store `elevation-reconcile` fills is the one the active-elevation check reads.
+      elevationStore,
       ...context.backendExtras,
     });
+    const server: SecureServer = startedBackend.server;
+    const { directoryPickup, pickupHealth } = startedBackend;
+    const jobs = registerHubJobs(sharedJobTriggers, {
+      clock, directoryPickup, pickupHealth,
+      extra: localSecurityJobs(environment, { outbox: securityEvents, elevationStore, clock }),
+    });
+    const identityRun = () => needed(context.identity, "The identity mock").stateFor("default");
+    Object.assign(context, { jobVerifier, hub: { clock, securityEvents, elevationStore, identityRun, directoryPickup, pickupHealth, jobs } });
     const url = `https://127.0.0.1:${portOf(server)}`;
     return {
       name: "backend", url, stop: () => closeServer(server),
@@ -320,13 +384,15 @@ const flowsMock: SystemPart = {
   },
 };
 
-/** F-012's background service, given a flows-mock run credential as its CON-09 key (R-02). */
+/** F-012's background service, given a flows-mock run credential as its CON-09 key (R-02) and the relay's verifier (F-009). */
 const backgroundService: SystemPart = {
   name: "background-service",
   async start(context) {
     const flows = needed(context.flows, "Mock control");
     const background = await startSimulatedBackground({
       port: context.ports.background, con09Key: flows.createRun().credential, flowsUrl: context.addresses["flows-mock"],
+      // F-009 (T047): the verifier the backend's job-control relay mints its tokens with.
+      verifier: needed(context.jobVerifier, "The backend"),
     });
     context.background = background;
     const url = `http://127.0.0.1:${background.service.port}`;
@@ -399,6 +465,15 @@ export function startFolder(): string {
   return mkdtempSync(join(tmpdir(), "srih-local-system-"));
 }
 
+/**
+ * The background service's port. When the profile names it for F-009's job-control relay (`jobControl.baseUrl`), the
+ * service listens there, so the relay reaches it; otherwise JOB_CONTROL_PORT, then F-012's default 3100.
+ */
+function backgroundPort(profile: EnvironmentProfile, env: Record<string, string | undefined>): number {
+  if (profile.jobControl) return Number(new URL(profile.jobControl.baseUrl).port);
+  return Number(env.JOB_CONTROL_PORT ?? 3100);
+}
+
 /** The settings ports (the command) or free ones (the helper) for every part. */
 export function settingsPorts(settings: SimulationSettings, profile: EnvironmentProfile, env: Record<string, string | undefined>): PortPlan {
   return {
@@ -410,7 +485,7 @@ export function settingsPorts(settings: SimulationSettings, profile: Environment
     engine: settings.scenarioEnginePort,
     backend: 4443,
     flows: Number(env.FLOWS_MOCK_PORT ?? 3007),
-    background: Number(env.JOB_CONTROL_PORT ?? 3100),
+    background: backgroundPort(profile, env),
     web: 5173,
   };
 }

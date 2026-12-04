@@ -1,7 +1,7 @@
 // The access decision for one action on one record (AM-01 to AM-04; FR-003 to FR-006, FR-038). Pure.
 // The order is fixed: no role first (before the record is looked at), then visibility, then own draft, then the
 // role-rights table. Every refusal carries the receipt of the dimension that decided it.
-import { POSITION_TABLES, POSITION_VERSION_TABLE, ROLE_RIGHTS, STAKEHOLDER_TABLES, type Grant } from "./role-rights";
+import { grantHeld, POSITION_TABLES, POSITION_VERSION_TABLE, ROLE_RIGHTS, STAKEHOLDER_TABLES, type Grant } from "./role-rights";
 import type { UserAccess } from "./user-access";
 import { canSee } from "./visibility";
 import { receiptFor, type Action, type KindClass, type Receipt, type RefusalReason, type Scope, type Sensitivity } from "./vocabulary";
@@ -57,7 +57,7 @@ function isOwnDraft(user: UserAccess, action: Action, record: RecordFacts): bool
 }
 
 function grantApplies(grant: Grant, user: UserAccess, record: RecordFacts): boolean {
-  if (grant.kindClass !== record.kindClass) return false;
+  if (grant.kindClass !== record.kindClass || !grantHeld(grant, user)) return false;
   const isOwn = record.responsiblePerson !== undefined && record.responsiblePerson === user.hubUserId;
   switch (grant.condition) {
     case "any": return true;
@@ -65,5 +65,6 @@ function grantApplies(grant: Grant, user: UserAccess, record: RecordFacts): bool
     case "owned-stakeholder": return isOwn && STAKEHOLDER_TABLES.includes(record.table);
     case "in-review": return POSITION_TABLES.includes(record.table) && record.status === "in-review";
     case "position-version": return record.table === POSITION_VERSION_TABLE;
+    case "while-elevated": return true; // the mark was checked above; visibility already limits it to the elevation
   }
 }

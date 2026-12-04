@@ -10,6 +10,15 @@ export default defineConfig({
     setupFiles: ["tests/support/offline-setup.ts"],
     include: [
       "tests/**/record-*.test.ts", "tests/**/records-*.test.ts", "tests/performance/record-*.test.ts",
+      // F-009 (T057, TS-F009-OFF-01; NFR-003, NFR-INT-09): every F-009 suite runs with no network beyond loopback.
+      "tests/**/f009-*.test.ts", "tests/integration/identity-mock-changes.test.ts",
+      "tests/integration/identity-engine-intake.test.ts", "tests/**/con-01-member-accounts*.test.ts",
+      "tests/integration/pam-identity-bridge.test.ts", "tests/**/bff-job-control-relay.test.ts",
+      "tests/unit/confirm-membership.test.ts", "tests/unit/diff-memberships.test.ts",
+      "tests/unit/directory-pickup.test.ts", "tests/unit/access-change-events.test.ts",
+      "tests/unit/pickup-health*.test.ts", "tests/unit/auth-decision-membership.test.ts",
+      "tests/unit/support-access.test.ts", "apps/web/src/features/sign-in/access-refused.test.tsx",
+      "apps/web/src/shared/api/bff-client.test.ts",
     ],
   },
   esbuild: { jsx: "automatic" },

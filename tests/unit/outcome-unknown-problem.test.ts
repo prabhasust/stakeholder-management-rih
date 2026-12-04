@@ -13,6 +13,7 @@ const REQUEST_ID = "00000000-0000-4000-8000-0000000000aa";
 const EVERY_KIND = {
   not_signed_in: true, not_allowed: true, bad_request: true, throttled: true, identity_unavailable: true,
   not_found: true, unavailable: true, log_unavailable: true, conflict: true, incomplete_settings: true, outcome_unknown: true,
+  token_predates_change: true,
 } satisfies Record<ProblemKind, true>;
 
 interface CapturedReply {

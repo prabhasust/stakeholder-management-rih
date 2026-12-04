@@ -255,6 +255,11 @@ def unmet_before_start(f: dict) -> list[str]:
     mine = ids.index(f["wave"]) if f.get("wave") in ids else 0
     unmet += [wid for wid in ids[:mine] if not wave_closed(wid)]
     deps = [d for d in f.get("deps_all", f["depends_on"]) if not load_state(d).get("closed")]
+    if f.get("start_early"):
+        # A person allowed this feature to start its spec while the wave's foundation is still
+        # being built. Its own dependencies still block. The foundation must be merged before its
+        # plan gate is approved (the coordinator merges the base in first).
+        deps = [d for d in deps if d in f["depends_on"]]
     unmet += deps
     if not f.get("foundation") and not deps and f.get("wave") and not entry_passed(f["wave"]):
         unmet.append("entry-check")
@@ -380,7 +385,7 @@ def feature_dir(wt: Path, number=None) -> Path | None:
 
 
 # The most tasks one feature may approve at the tasks gate; more than this does not finish in one build run.
-MAX_TASKS = 60
+MAX_TASKS = 40  # lowered from 60 (product owner, 2026-12-04): smaller features finish faster
 
 
 def task_counts(text: str) -> tuple[int, int]:

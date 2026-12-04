@@ -31,7 +31,8 @@ export interface ShellSession {
 
 export type ShellSessionState =
   | ({ status: "ready"; tryAgain: () => void } & ShellSession)
-  | { status: "unavailable"; tryAgain: () => void };
+  // F-009: `accessUnconfirmed` is true when the backend answered 503 identity_unavailable (FR-008, CR-F009-01).
+  | { status: "unavailable"; accessUnconfirmed: boolean; tryAgain: () => void };
 
 function isRefusal(result: UserResult): boolean {
   return result.kind === "failed" && REFUSALS.includes(result.situation);
@@ -48,6 +49,8 @@ export function useShellSession(
   // After a 429: no call before this time (milliseconds since 1970), even on Try again.
   const waitUntil = useRef(0);
   const calling = useRef(false);
+  // Why the hub is unavailable, kept only to choose the words of the unavailable page.
+  const [accessUnconfirmed, setAccessUnconfirmed] = useState(false);
 
   const ask = useCallback(async () => {
     if (calling.current) return;
@@ -70,6 +73,7 @@ export function useShellSession(
     if (result.situation === "throttled" && result.retryAfterSeconds !== undefined) {
       waitUntil.current = Date.now() + result.retryAfterSeconds * 1000;
     }
+    setAccessUnconfirmed(result.situation === "identity_unavailable");
     setUser(null);
   }, [deps.bff, onRefused]);
 
@@ -91,7 +95,7 @@ export function useShellSession(
 
   const navigation = deps.settings.shell.navigation;
   return useMemo((): ShellSessionState => {
-    if (user === null) return { status: "unavailable", tryAgain };
+    if (user === null) return { status: "unavailable", accessUnconfirmed, tryAgain };
     return {
       status: "ready",
       tryAgain,
@@ -99,5 +103,5 @@ export function useShellSession(
       allowedItemKeys: allowedItemKeys(user.roles, navigation),
       environmentMode: user.environmentMode,
     };
-  }, [navigation, tryAgain, user]);
+  }, [accessUnconfirmed, navigation, tryAgain, user]);
 }

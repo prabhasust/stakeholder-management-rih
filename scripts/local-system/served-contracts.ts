@@ -25,6 +25,9 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/006-access-model/contracts/access-bff.openapi.yaml", servedBy: "backend", feature: "F-006" },
   // F-013 T013 (DEC-F013-03): served at the contract's own base, `/bff/v1/…`.
   { path: "specs/008-audit-labels-security-monitoring/contracts/elevation-api.openapi.yaml", servedBy: "backend", feature: "F-008" },
+  // F-009: the refusals added to every /api route (an overlay that adds no route) and the job-control relay routes.
+  { path: "specs/009-joiners-movers-and-leavers/contracts/bff-access-change.openapi.yaml", servedBy: "backend", feature: "F-009" },
+  { path: "specs/009-joiners-movers-and-leavers/contracts/bff-job-control-relay.openapi.yaml", servedBy: "backend", feature: "F-009" },
   { path: "specs/010-web-app-shell/contracts/bff-me.openapi.yaml", servedBy: "backend", feature: "F-010" },
   { path: "specs/012-background-service-and-scheduled/contracts/job-control.openapi.yaml", servedBy: "background-service", feature: "F-012" },
   // F-013 T019: the three read doors.
@@ -43,6 +46,7 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   { path: "specs/008-audit-labels-security-monitoring/contracts/privileged-access-mock.openapi.yaml", reason: "Mock contract: stands in for the privileged access tool." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/security-monitoring-mock.openapi.yaml", reason: "Mock contract: stands in for the security monitoring service." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/seedless-mock-runs.openapi.yaml", reason: "Mock contract: the run control of the seedless mocks." },
+  { path: "specs/009-joiners-movers-and-leavers/contracts/identity-mock-directory-changes.openapi.yaml", reason: "Mock contract: F-009's additions to the identity mock, which stands in for Microsoft Entra ID." },
   { path: "specs/012-background-service-and-scheduled/contracts/power-automate-flows.openapi.yaml", reason: "Vendor interface: the Power Automate flows that the CON-09 connector calls." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/direct-call-proxy.openapi.yaml", reason: "Simulation part: the direct-call proxy used in simulated mode only, not a hub door." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/mock-control-extensions.openapi.yaml", reason: "Mock contract: F-043's extensions to the mock control interface." },

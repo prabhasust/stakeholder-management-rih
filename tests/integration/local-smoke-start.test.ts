@@ -1,12 +1,13 @@
 // Smoke start of the Local mocks for NFR-001 (NV-01, TS-07, SIM-TEN-08) and SYN-SEED-04 (a seed from another pack
 // version is refused): one command, 24 seeds, no outside connection.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 import { loadMockSeed } from "../../mocks/shared/seed-loader";
 import { PACK_VERSION } from "../helpers/pack-config";
 
@@ -115,7 +116,8 @@ describe("NFR-001 smoke start", () => {
     const seed = JSON.parse(readFileSync(seedPath, "utf8")) as { packVersion: string };
     seed.packVersion = "9.9.9";
     writeFileSync(seedPath, JSON.stringify(seed));
-    expect(readdirSync(join(folder, "data/synthetic/seeds")).length).toBe(24);
+    // F-009: the folder also holds the change records (sys-001-changes.json), which are not a mock's seed.
+    expect(mockSeedFileNames(join(folder, "data/synthetic/seeds")).length).toBe(24);
     const { run } = runSmoke(folder, join(folder, "guard.log"));
     expect(run.status).toBe(1);
     const output = `${run.stdout}${run.stderr}`;

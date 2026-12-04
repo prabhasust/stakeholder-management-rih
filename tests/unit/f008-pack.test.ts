@@ -7,6 +7,7 @@ import { isFaultFixture, reconcileSeedWithPack } from "../../data/synthetic/deri
 import { buildPackFiles, createPackAdditions, outputPlaces, packAdditionFiles } from "../../data/synthetic/generate-pack";
 import { loadMockSeed } from "../../mocks/shared/seed-loader";
 import { reconcileCatalogueSeeds } from "../../data/synthetic/reconcile-seeds";
+import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 import type { MockSeed } from "../../data/synthetic/seed-access";
 import { staffAccountsOfPackItems } from "../../data/synthetic/staff-accounts";
 import type { PackItem } from "../../data/synthetic/types";
@@ -222,7 +223,8 @@ describe("TS-PACK-01, TS-PACK-03, TS-PACK-04 the SYS-010 seed (FR-033, FR-036)",
       seedFile as unknown as MockSeed,
     );
     expect(reconciled).toBe(true);
-    const seedPaths = readdirSync("data/synthetic/seeds").map((name) => `data/synthetic/seeds/${name}`);
+    // Mock seeds only: F-009's sys-001-changes.json is the identity mock's input, not a target's seed.
+    const seedPaths = mockSeedFileNames("data/synthetic/seeds").map((name) => `data/synthetic/seeds/${name}`);
     expect(reconcileCatalogueSeeds("governance/semantics/integration-catalogue.yaml", seedPaths).isReconciled).toBe(true);
   });
 });

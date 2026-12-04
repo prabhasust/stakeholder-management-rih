@@ -47,13 +47,27 @@ export function seededUserOfCastPerson(person: SimulationPerson, users: readonly
   return holders[Number(address[2]) - 1];
 }
 
+/**
+ * F-009 CR-F009-05: a person added to the cast from the directory is named by its identity-seed account's address. A
+ * directory change user needs only that account; a support administrator's account must also be a seeded hub user who
+ * holds the support administrator role.
+ */
+function isDirectoryAddition(person: SimulationPerson, users: readonly SeededHubUserEntry[], accounts: readonly IdentityAccount[]): boolean {
+  const account = accounts.find((candidate) => candidate.mail === person.address);
+  if (!account) return false;
+  if (person.role === "directory-change-user") return true;
+  if (person.role !== "support-administrator") return false;
+  return users.some((user) => user.hubUserId === account.objectId && user.roles.includes("support_admin"));
+}
+
 /** What is wrong with the simulation cast against the identity seed: a person with no account, or a scope label outside D1. */
 export function simulationCastProblems(people: readonly SimulationPerson[], users: readonly SeededHubUserEntry[], accounts: readonly IdentityAccount[]): string[] {
   const mailboxes = accounts.filter((account) => account.accountKind === "gov_sim_mailbox").length;
   const problems: string[] = [];
   for (const person of people) {
     if (!(person.scope in SIMULATION_SCOPE_LABELS)) problems.push(`scope label outside the vocabulary ${person.scope} (${person.personId})`);
-    if (person.side === "client" && !seededUserOfCastPerson(person, users)) problems.push(`no seeded hub user for ${person.personId} (${person.role})`);
+    const reconciles = seededUserOfCastPerson(person, users) !== undefined || isDirectoryAddition(person, users, accounts);
+    if (person.side === "client" && !reconciles) problems.push(`no seeded hub user for ${person.personId} (${person.role})`);
     if (person.side === "government") {
       const number = OFFICIAL_ADDRESS.exec(person.address);
       if (!number || Number(number[1]) > mailboxes) problems.push(`no Gov-Sim mailbox account for ${person.personId}`);

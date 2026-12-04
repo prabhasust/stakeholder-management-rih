@@ -19,12 +19,20 @@ function sourcesUnder(directory: string): string[] {
 }
 
 describe("backend-for-frontend outbound calls", () => {
-  it("has one file that can make an outbound call: the identity key reader", () => {
+  // F-009 (ADR-006, CR-F009-03) adds the job-control relay, which forwards to the profile's `jobControl.baseUrl` only.
+  it("has two files that can make an outbound call: the identity key reader and the job-control relay", () => {
     const callers = sourcesUnder("services/bff").filter((path) => {
       const text = readFileSync(path, "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
       return OUTBOUND.test(text);
     });
-    expect(callers).toEqual(["services/bff/src/auth/fetch-json.ts"]);
+    expect(callers).toEqual(["services/bff/src/auth/fetch-json.ts", "services/bff/src/job-control/relay.ts"]);
+  });
+
+  it("F-009: the relay builds its one target address from the profile's jobControl.baseUrl, nothing else", () => {
+    const text = readFileSync("services/bff/src/job-control/relay.ts", "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    const addresses = text.match(/new URL\([^;]*/g) ?? [];
+    expect(addresses).toHaveLength(1);
+    expect(addresses[0]).toContain("settings.baseUrl");
   });
 
   describe("when the verifier reads the issuer's keys", () => {

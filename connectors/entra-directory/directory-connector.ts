@@ -6,6 +6,8 @@
 //      `@odata.nextLink` only to the same address;
 //   4. keeps one item per id, skips members that are not users, and refuses a reply of the wrong shape as bad data.
 // It acts as the service and sends the request identifier as `client-request-id` (FR-017).
+// F-009 adds the pick-up's two reads, account state only: every member of a group, and one user (port §1). Only a
+// time-out, 429, 503 or 504 is retried; bad data and "not found" are reported at once. There is no write operation.
 import { CircuitBreaker } from "../shared/circuit-breaker";
 import { filterDataClasses } from "../shared/data-class-filter";
 import { selectConnectorMode } from "../shared/mode";
@@ -19,10 +21,10 @@ import {
 } from "../shared/types";
 import { createHttpClient, type HttpClient } from "./graph-http";
 import {
-  BadGraphData, GROUP_SELECT_FIELDS, MEMBER_SELECT_FIELDS, USER_SELECT_FIELDS,
-  mapGraphGroup, mapGraphMember, mapGraphUser, readPage,
+  ACCOUNT_SELECT_FIELDS, BadGraphData, GROUP_SELECT_FIELDS, MEMBER_SELECT_FIELDS, USER_SELECT_FIELDS,
+  mapGraphGroup, mapGraphMember, mapGraphMemberAccount, mapGraphUser, mapUserAccountReply, readPage,
 } from "./graph-mapping";
-import type { DirectoryConnector, DirectoryDiagnostic } from "./index";
+import type { DirectoryConnector, DirectoryDiagnostic, DirectoryMemberAccount } from "./index";
 import { createServiceTokenProvider } from "./service-token";
 
 /** The profile's `directoryConnector` settings (environment-profile.schema.json). Times are in seconds. */
@@ -39,6 +41,11 @@ export interface DirectorySettings {
   rateLimit: TargetLimits["rateLimit"];
   processingLocation: "Australia";
   approvedDataClasses: string[];
+  /**
+   * F-009 (port §1, Q7): groups CON-01 must never read, refused as `forbidden` before anything is sent. The backend
+   * sets F-008's support group here; it is not a profile field.
+   */
+  refusedGroupIds?: readonly string[];
 }
 
 export interface DirectoryConnectorOptions {
@@ -56,7 +63,8 @@ export interface DirectoryConnectorOptions {
 // What each value sent to the target is. Field names and the request identifier are metadata, not record values; the
 // connector specification (§5) lets every approved target receive them (assumption DG-25, for the security lead).
 const METADATA_CLASSES = ["general", "security"];
-const OUTBOUND_CLASSES = { requestIdentifier: "security", selectFieldNames: "general", groupObjectId: "general-personal" };
+const OUTBOUND_CLASSES = { requestIdentifier: "security", selectFieldNames: "general", groupObjectId: "general-personal", userObjectId: "general-personal" };
+const DIRECTORY_OBJECT_ID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 // A reply can name a wait; this is the longest wait the retry budget has room for.
 const LONGEST_RETRY_AFTER_MILLISECONDS = 60_000;
@@ -149,45 +157,85 @@ export function createDirectoryConnector(options: DirectoryConnectorOptions): Di
     } catch { return false; }
   }
 
-  async function list<T>(listing: Listing<T>, context: RequestContext): Promise<ConnectorResult<T[]>> {
+  /**
+   * One call's bookkeeping: the counts its diagnostic reports, and `fail` / `succeed`, which write that diagnostic
+   * once and build the result. Shared by the listings and the single-user read.
+   */
+  function startCall(operation: string, context: RequestContext) {
     const startedAt = Date.now();
-    let retryCount = 0;
-    let skippedMemberCount = 0;
-    let duplicateCount = 0;
-    let pageCount = 0;
+    const counts = { retryCount: 0, skippedMemberCount: 0, duplicateCount: 0, pageCount: 0 };
     let omittedFieldNames: string[] = [];
 
     const finish = (outcome: string) => options.onDiagnostic({
       ...createPayloadFreeDiagnostic({
-        target: "CON-01", operation: listing.operation, outcome, durationMilliseconds: Date.now() - startedAt, retryCount,
+        target: "CON-01", operation, outcome, durationMilliseconds: Date.now() - startedAt, retryCount: counts.retryCount,
         omittedFieldNames, requestIdentifier: context.requestIdentifier, correlationIdentifier: context.correlationIdentifier,
       }),
-      identity, skippedMemberCount, duplicateCount, pageCount,
+      identity, skippedMemberCount: counts.skippedMemberCount, duplicateCount: counts.duplicateCount, pageCount: counts.pageCount,
     });
     const fail = (category: SharedErrorCategory, retryAfterMilliseconds?: number) => {
       finish(category);
       return createFailureResult({
-        operation: listing.operation, category, durationMilliseconds: Date.now() - startedAt, retryCount, retryAfterMilliseconds,
+        operation, category, durationMilliseconds: Date.now() - startedAt, retryCount: counts.retryCount, retryAfterMilliseconds,
         omittedFieldNames: omittedFieldNames.length > 0 ? omittedFieldNames : undefined,
       });
     };
+    const succeed = <T>(value: T) => {
+      circuit.recordSuccess();
+      finish("success");
+      return createSuccessResult({ operation, value, durationMilliseconds: Date.now() - startedAt, retryCount: counts.retryCount });
+    };
 
-    // 1. Only what the target is approved for goes out (FR-016).
-    const outbound = {
+    /** Steps 1 and 2: only approved values go out (FR-016), and nothing is called while the circuit is open (FR-014). */
+    const refusalBeforeSending = (outbound: Record<string, string>): SharedErrorCategory | undefined => {
+      const filtered = filterDataClasses({
+        value: outbound, approvedDataClasses: OUTBOUND_CLASSES, targetApprovedDataClasses: allowedClasses, processingLocation: settings.processingLocation,
+      });
+      if (filtered.omittedFieldNames.length > 0) {
+        omittedFieldNames = filtered.omittedFieldNames;
+        return "forbidden";
+      }
+      return circuit.canPass() ? undefined : "unavailable";
+    };
+
+    /** A failure thrown while reading, as the result the caller gets. The circuit counts the service being out of reach. */
+    const failFrom = (error: unknown) => {
+      if (error instanceof BadGraphData) return fail("bad_data");
+      const category = (error as { category?: SharedErrorCategory }).category ?? "unavailable";
+      if (category === "unavailable" || category === "timeout") circuit.recordFailure();
+      return fail(category, (error as { retryAfterMilliseconds?: number }).retryAfterMilliseconds);
+    };
+
+    return { counts, fail, succeed, failFrom, refusalBeforeSending };
+  }
+
+  /** One address read with its time limit and retries (F-002 `retryConnectorCall`). Throws the shared category. */
+  async function readWithRetries(url: string, context: RequestContext, counts: { retryCount: number }): Promise<unknown> {
+    let tries = 0;
+    try {
+      return await retryConnectorCall(
+        () => withTimeout(() => { tries += 1; return fetchPageOnce(url, context); }, limits.timeoutMilliseconds),
+        { retryLimit: limits.retryLimit, backOffMilliseconds: limits.backOffMilliseconds, timeoutMilliseconds: retryBudget },
+      );
+    } finally {
+      // The tries after the first are the retries, whether or not the read succeeded in the end.
+      counts.retryCount += Math.max(0, tries - 1);
+    }
+  }
+
+  /** F-009 Q7: the support group is never read. Ids are compared without regard to case, as Entra ID does. */
+  const refusedGroups = new Set((settings.refusedGroupIds ?? []).map((groupId) => groupId.toLowerCase()));
+
+  async function list<T>(listing: Listing<T>, context: RequestContext): Promise<ConnectorResult<T[]>> {
+    const call = startCall(listing.operation, context);
+    if (listing.groupObjectId !== undefined && refusedGroups.has(listing.groupObjectId.toLowerCase())) return call.fail("forbidden");
+
+    const refusal = call.refusalBeforeSending({
       requestIdentifier: context.requestIdentifier,
       selectFieldNames: listing.selectFields.join(","),
       ...(listing.groupObjectId ? { groupObjectId: listing.groupObjectId } : {}),
-    };
-    const filtered = filterDataClasses({
-      value: outbound, approvedDataClasses: OUTBOUND_CLASSES, targetApprovedDataClasses: allowedClasses, processingLocation: settings.processingLocation,
     });
-    if (filtered.omittedFieldNames.length > 0) {
-      omittedFieldNames = filtered.omittedFieldNames;
-      return fail("forbidden");
-    }
-
-    // 2. While the circuit is open, nothing is called (FR-014).
-    if (!circuit.canPass()) return fail("unavailable");
+    if (refusal) return call.fail(refusal);
 
     // 3 and 4. Read the pages.
     const items = new Map<string, T>();
@@ -195,26 +243,15 @@ export function createDirectoryConnector(options: DirectoryConnectorOptions): Di
     let url: string | undefined = firstPageUrl(listing);
     try {
       while (url) {
-        if (!rateLimiter.tryAcquire()) return fail("throttled", 1000);
-        const pageUrl: string = url;
-        let tries = 0;
-        let body: unknown;
-        try {
-          body = await retryConnectorCall(
-            () => withTimeout(() => { tries += 1; return fetchPageOnce(pageUrl, context); }, limits.timeoutMilliseconds),
-            { retryLimit: limits.retryLimit, backOffMilliseconds: limits.backOffMilliseconds, timeoutMilliseconds: retryBudget },
-          );
-        } finally {
-          // The tries after the first are the retries, whether or not the page was read in the end.
-          retryCount += Math.max(0, tries - 1);
-        }
-        pageCount += 1;
+        if (!rateLimiter.tryAcquire()) return call.fail("throttled", 1000);
+        const body = await readWithRetries(url, context, call.counts);
+        call.counts.pageCount += 1;
         const page = readPage(body);
         for (const raw of page.items) {
           const item = listing.mapItem(raw);
-          if (item === undefined) { skippedMemberCount += 1; continue; }
+          if (item === undefined) { call.counts.skippedMemberCount += 1; continue; }
           const id = listing.idOf(item);
-          if (items.has(id)) duplicateCount += 1;
+          if (items.has(id)) call.counts.duplicateCount += 1;
           else items.set(id, item);
         }
         // A next link to another address would send the service token there: refused.
@@ -222,15 +259,30 @@ export function createDirectoryConnector(options: DirectoryConnectorOptions): Di
         url = page.nextLink;
       }
     } catch (error) {
-      if (error instanceof BadGraphData) return fail("bad_data");
-      const category = (error as { category?: SharedErrorCategory }).category ?? "unavailable";
-      // The listing has failed all its tries: when the service is out of reach, stop calling it for a while.
-      if (category === "unavailable" || category === "timeout") circuit.recordFailure();
-      return fail(category, (error as { retryAfterMilliseconds?: number }).retryAfterMilliseconds);
+      return call.failFrom(error);
     }
-    circuit.recordSuccess();
-    finish("success");
-    return createSuccessResult({ operation: listing.operation, value: [...items.values()], durationMilliseconds: Date.now() - startedAt, retryCount });
+    return call.succeed([...items.values()]);
+  }
+
+  /** F-009: one user's account state. No paging; the same retries, circuit and diagnostics as a listing. */
+  async function getUserAccount(userObjectId: string, context: RequestContext): Promise<ConnectorResult<DirectoryMemberAccount>> {
+    const call = startCall("getUserAccount", context);
+    // The id goes into the path, so anything but a directory object id is refused before a request is made.
+    if (!DIRECTORY_OBJECT_ID.test(userObjectId)) return call.fail("bad_data");
+    const refusal = call.refusalBeforeSending({
+      requestIdentifier: context.requestIdentifier, selectFieldNames: ACCOUNT_SELECT_FIELDS.join(","), userObjectId,
+    });
+    if (refusal) return call.fail(refusal);
+    if (!rateLimiter.tryAcquire()) return call.fail("throttled", 1000);
+    try {
+      const body = await readWithRetries(`${settings.graphBaseUrl}/users/${userObjectId}?$select=${ACCOUNT_SELECT_FIELDS.join(",")}`, context, call.counts);
+      call.counts.pageCount = 1;
+      const { account, duplicateCount } = mapUserAccountReply(body, userObjectId);
+      call.counts.duplicateCount = duplicateCount;
+      return call.succeed(account);
+    } catch (error) {
+      return call.failFrom(error);
+    }
   }
 
   return {
@@ -238,5 +290,8 @@ export function createDirectoryConnector(options: DirectoryConnectorOptions): Di
     listGroups: (context) => list({ operation: "listGroups", path: "/groups", selectFields: GROUP_SELECT_FIELDS, mapItem: mapGraphGroup, idOf: (group) => group.objectId }, context),
     listGroupMembers: (groupObjectId, context) =>
       list({ operation: "listGroupMembers", path: "/groups", selectFields: MEMBER_SELECT_FIELDS, groupObjectId, mapItem: mapGraphMember, idOf: (member) => member.objectId }, context),
+    listGroupMemberAccounts: (groupObjectId, context) =>
+      list({ operation: "listGroupMemberAccounts", path: "/groups", selectFields: ACCOUNT_SELECT_FIELDS, groupObjectId, mapItem: mapGraphMemberAccount, idOf: (member) => member.objectId }, context),
+    getUserAccount,
   };
 }

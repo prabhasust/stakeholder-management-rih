@@ -18,7 +18,7 @@ import { createSimulatedAccessServices } from "../../scripts/simulated-access-se
 import type { VerifiedClaims } from "../../services/bff/src/auth/token-verifier";
 import { bearer } from "../helpers/backend-harness";
 import { sendRequest } from "../helpers/identity-mock-harness";
-import { buildMiniIdentitySeed } from "../helpers/mini-identity-seed";
+import { buildMiniIdentitySeed, pickupGroupRecords } from "../helpers/mini-identity-seed";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { startRecordsMock, type RunningRecordsMock } from "../support/records-mock-client";
 
@@ -46,6 +46,9 @@ function writeSeedWithSeededUser(user: SeededUser): string {
     added.push({ ...firstOfKind("group"), itemId: `DIR-GROUP-${number}`, mockSeedForm: groupForm, realInterfaceForm: groupForm });
     added.push({ ...firstOfKind("membership"), itemId: `DIR-MEMBER-${number}`, mockSeedForm: memberForm, realInterfaceForm: memberForm });
   });
+  // F-009: the backend's pick-up reads every group the profile lists; those not named above are added with no member.
+  const held = [...records, ...added].filter((record) => record.itemKind === "group").map((record) => String(record.mockSeedForm.id));
+  added.push(...(pickupGroupRecords(held) as SeedRecord[]));
   const path = join(mkdtempSync(join(tmpdir(), "srih-access-start-seed-")), "sys-001.json");
   writeFileSync(path, JSON.stringify({ ...seed, records: [...records, ...added] }));
   return path;

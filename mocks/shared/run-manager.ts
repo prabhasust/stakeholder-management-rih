@@ -46,6 +46,9 @@ const systemClock: RunClock = { now: () => new Date() };
 export const SEEDLESS_BACKENDS = ["sys-011", "sys-012"] as const;
 export type SeedlessBackend = typeof SEEDLESS_BACKENDS[number];
 
+/** The seed name of a seedless run starts with this, as in `seedless-sys-012`. */
+const SEEDLESS_SEED_PREFIX = "seedless-";
+
 export function isSeedlessBackend(value: string): value is SeedlessBackend {
   return (SEEDLESS_BACKENDS as readonly string[]).includes(value);
 }
@@ -53,9 +56,12 @@ export function isSeedlessBackend(value: string): value is SeedlessBackend {
 /** Builds a backend mock's per-run state from the seed. */
 export type BackendStateFactory = (seed: MockSeed, simulationNow: Date) => unknown;
 
-/** The system a mock run stands for: `sys-002` is SYS-002, the test-only target is its own system. */
+/**
+ * The system a mock run stands for: `sys-002` is SYS-002, the test-only target is its own system. A seedless run
+ * (`seedless-sys-012`) stands for the same system as a seeded one would, so the engine's events reach its intake.
+ */
 export function systemIdForSeed(seedName: string): string {
-  const match = /^sys-(\d{3})$/.exec(seedName);
+  const match = /^(?:seedless-)?sys-(\d{3})$/.exec(seedName);
   if (match) return `SYS-${match[1]}`;
   return seedName === "sim-test-only-target" ? "test-only-target" : seedName;
 }
@@ -198,7 +204,7 @@ export class MockRunManager {
       throw new Error("Unknown synthetic persona");
     }
     if (!isSeedlessBackend(backend)) throw new Error("This backend has a seed; use create");
-    const seedName = `seedless-${backend}`;
+    const seedName = `${SEEDLESS_SEED_PREFIX}${backend}`;
     return this.addRun(randomUUID().replaceAll("-", ""), personaId, seedName, { seedName, records: [] }, this.time.now());
   }
 
@@ -238,7 +244,9 @@ export class MockRunManager {
     run.clock.clear();
     run.engineReceipts = [];
     this.intakeRegistry.clearRun(runId);
-    run.seed = loadMockSeed(run.seedName);
+    // A seedless run has no seed file: it returns to the empty start it was made with (FR-034). F-009's local security
+    // jobs keep one open for each seedless backend, so a reset of every run reaches them.
+    run.seed = run.seedName.startsWith(SEEDLESS_SEED_PREFIX) ? { seedName: run.seedName, records: [] } : loadMockSeed(run.seedName);
     // A backend mock's state is built again from the reloaded seed (F-005).
     run.backendState = this.stateFactories.get(run.seedName)?.(run.seed, run.simulationNow);
     this.requestLog.destroy(runId);

@@ -1,0 +1,12 @@
+gate: G4
+feature: 009-joiners-movers-and-leavers
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-04"
+conditions: []
+artifacts:
+  - path: specs/009-joiners-movers-and-leavers/tasks.md
+    sha256: "4ee7cb7383f547aac8aa30c1ca122fe15a10cf2a37bd77d555907a301ae905dd"
+notes: "Updated during implementation; re-approved at the code gate."

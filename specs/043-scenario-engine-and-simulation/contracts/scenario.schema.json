@@ -91,7 +91,8 @@
         "system": { "type": "string", "pattern": "^(SYS-0[0-9]{2}|direct-call-proxy)$" },
         "fault": { "$ref": "#/$defs/FaultName" },
         "job": { "type": "string", "pattern": "^[a-z0-9-]{1,64}$" },
-        "service": { "type": "string", "pattern": "^[a-z0-9-]{1,64}$" }
+        "service": { "type": "string", "pattern": "^[a-z0-9-]{1,64}$" },
+        "change": { "type": "string", "pattern": "^CHG-SIM-[0-9]{3}$", "description": "F-009 CR-F009-05 (additive): the change id of the planned change record an identity.change planned step plays (sys-001-changes.json)." }
       }
     },
     "Expectation": {
@@ -144,7 +145,7 @@
     "user.action": { "lodge-submission": "user, item", "direct-call": "user, service", "test-action": "user [item]" },
     "directory.change": { "role-change": "person, item", "move": "person, item", "departure": "person [item]" },
     "policy.publish": { "-": "item [closes_at]" },
-    "identity.change": { "joiner": "user", "mover": "user, scope", "leaver": "user" },
+    "identity.change": { "joiner": "user", "mover": "user, scope", "leaver": "user", "planned": "user, change" },
     "pam.request": { "request": "user, reason, minutes", "approve": "approver, request", "refuse": "approver, request" },
     "probe.attempt": { "-": "" },
     "fault.set": { "set": "system, fault", "clear": "system" },

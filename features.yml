@@ -248,6 +248,7 @@ features:
     wave: W2
     risk: medium
     depends_on: []
+    start_early: true  # spec may start before F-013 merges; plan gate waits for F-013 (2026-12-04)
     description: FS section 6.1. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-015
@@ -262,7 +263,7 @@ features:
     wave: W2
     risk: medium
     depends_on: [F-014]
-    description: FS section 6.3. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
+    description: FS section 6.3. Also the shared timeline building block moved here from F-013 (F-013 spec approval item 3; FS 9.4 S7) - "Upcoming and overdue" then "History", each entry with type icon, date, subject, people and role chips - which the record page's timeline slot shows and later features reuse. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
 
   - id: F-017
     title: Outlook mail and calendar connectors

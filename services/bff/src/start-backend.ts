@@ -1,10 +1,23 @@
 // Starts the backend: checks the settings file first, so a bad one stops the start with a plain message (FR-005, NFR-002).
 // Listens on the loopback address unless the caller says otherwise; hosted addresses are set by F-011.
 // F-006 (T120, FR-011): the caller passes the access services it built for the profile's mode, or none.
+// F-009 (T031, port §3): the backend starts the directory pick-up and decides every request on its membership record.
+// The caller builds CON-01 and hands in its two reads, because the backend never imports the identity connector.
+// F-009 (T044, FR-011, FR-025): access changes and the late pick-up event go to the F-008 outbox the caller shares; the
+// health timer runs apart from the read timer, so a stopped pick-up still raises its event.
 import { readFileSync } from "node:fs";
 import type { Server } from "node:https";
+import { hasActiveElevation } from "../../../packages/security-domain/src/elevation/active-check";
+import type { ElevationRecordStore, SecurityEventOutbox } from "../../../packages/security-domain/src/ports";
+import type { ActiveElevationCheck, SupportAccessDependency } from "./directory-access/support-access";
 import type { BackendAccessServices } from "./api/me-access-route";
-import { loadEnvironmentProfile } from "./config/environment-profile";
+import { loadEnvironmentProfile, ProfileError } from "./config/environment-profile";
+import { createAccessChangeEvents } from "./directory-access/access-change-events";
+import { createDirectoryPickup, type DirectoryPickup, type PickupDirectory, type PickupLogLine } from "./directory-access/directory-pickup";
+import type { HubClock } from "./directory-access/membership-record";
+import { createPickupHealth, type PickupHealth } from "./directory-access/pickup-health";
+import { createPickupHealthTimer, type PickupHealthTimer } from "./directory-access/pickup-health-timer";
+import type { JobControlServices } from "./job-control/relay";
 import { createBackendServer, type BackendOptions } from "./server";
 
 export interface StartBackendOptions {
@@ -22,11 +35,71 @@ export interface StartBackendOptions {
   elevation?: BackendOptions["elevation"];
   /** Test only (F-013 LS-08); `createBackendServer` refuses them outside a simulated test harness. */
   testRoutes?: BackendOptions["testRoutes"];
+  /** F-008's support group (security settings), which the pick-up must never read (F-009 Q7). */
+  supportGroupId?: string;
+  /** F-009: CON-01's two reads, built by the caller with the support group refused. */
+  pickupDirectory: PickupDirectory;
+  /** F-009: F-008's security event outbox, where access changes and the late pick-up event go. */
+  securityEvents: SecurityEventOutbox;
+  /** The hub clock. Defaults to the system clock; the scenario engine and tests move it. */
+  clock?: HubClock;
+  /** Where pick-up log lines go (counts and categories only). Defaults to standard output. */
+  pickupLog?: (line: PickupLogLine) => void;
+  /** F-009 (T034, T047): the job-control relay's services. Absent, every relay route answers 503 (fail closed). */
+  jobControl?: JobControlServices;
+  /**
+   * F-009 (T055, FR-026, FR-028): F-008's active-elevation check, asked on the hub clock for each support
+   * administrator's request. Default: F-008's `hasActiveElevation` on `elevationStore`; with neither, no elevation is
+   * ever active, so a support administrator is refused (fail closed, P7).
+   */
+  elevationCheck?: ActiveElevationCheck;
+  /** F-008's elevation store, shared with the reconcile job (T047). */
+  elevationStore?: ElevationRecordStore;
 }
 
+export interface StartedBackend {
+  server: Server;
+  /** The running pick-up, so the scenario engine can run it on demand (FR-013). */
+  directoryPickup: DirectoryPickup;
+  /**
+   * The pick-up health check on its own timer (FR-025): stopping the pick-up leaves it running. `checkNow` is the job
+   * trigger `directory-pickup-health` (FR-013); `snapshot` shows the last success and whether its event was sent.
+   */
+  pickupHealth: PickupHealthTimer & Pick<PickupHealth, "snapshot">;
+  /** The support step every records path and the documents gateway take (T055): the check on the hub clock. */
+  supportAccess: SupportAccessDependency;
+}
+
+/** No store and no check given: nobody is ever elevated, so support administrators are refused (fail closed). */
+const NO_ELEVATION: ActiveElevationCheck = async () => ({ active: false, scopes: [], levels: [] });
+
+function elevationCheckOf(options: Pick<StartBackendOptions, "elevationCheck" | "elevationStore">): ActiveElevationCheck {
+  if (options.elevationCheck) return options.elevationCheck;
+  const store = options.elevationStore;
+  return store ? (directoryId, at) => hasActiveElevation(store, directoryId, at) : NO_ELEVATION;
+}
+
+const PICKUP_SETTINGS_MISSING =
+  "The environment profile has no directoryPickup settings, so the backend cannot confirm anyone's access and does not start.";
+
+const SYSTEM_CLOCK: HubClock = { now: () => new Date() };
+
+const writePickupLine = (line: PickupLogLine) => { process.stdout.write(`${JSON.stringify(line)}\n`); };
+
 /** Resolves when the server is listening. Rejects with a ProfileError when the settings file is not acceptable. */
-export async function startBackend(options: StartBackendOptions): Promise<Server> {
-  const profile = loadEnvironmentProfile(options.profilePath);
+export async function startBackend(options: StartBackendOptions): Promise<StartedBackend> {
+  const profile = loadEnvironmentProfile(options.profilePath, { supportGroupId: options.supportGroupId });
+  // F-009 (FR-010, P7): with no pick-up settings no membership can be confirmed, so the backend does not start.
+  if (!profile.directoryPickup) throw new ProfileError(PICKUP_SETTINGS_MISSING);
+  const settings = profile.directoryPickup;
+  const clock = options.clock ?? SYSTEM_CLOCK;
+
+  const events = createAccessChangeEvents({ outbox: options.securityEvents, clock });
+  const health = createPickupHealth({ events, settings, processStartedAt: clock.now() });
+  const directoryPickup = createDirectoryPickup({
+    directory: options.pickupDirectory, settings, clock, events, health, log: options.pickupLog ?? writePickupLine,
+  });
+
   const certificate = readFileSync(options.certificatePath);
   const server = createBackendServer({
     profile,
@@ -36,10 +109,24 @@ export async function startBackend(options: StartBackendOptions): Promise<Server
     access: options.access,
     elevation: options.elevation,
     testRoutes: options.testRoutes,
+    jobControl: options.jobControl,
+    membership: { record: () => directoryPickup.record(), clock, maxAgeMinutes: settings.membershipMaxAgeMinutes },
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(options.port, options.host ?? "127.0.0.1", resolve);
   });
-  return server;
+
+  // Started only once the server listens, and stopped with it, so a failed start leaves no timer behind.
+  const healthTimer = createPickupHealthTimer({ health, clock });
+  directoryPickup.start();
+  healthTimer.start();
+  server.once("close", () => { directoryPickup.stop(); healthTimer.stop(); });
+  // The start resolves once the first read has finished, so a started backend has read the directory. If that read
+  // failed, the backend still starts and refuses every /api request with 503 until a read succeeds (FR-010).
+  await directoryPickup.runNow();
+  return {
+    server, directoryPickup, pickupHealth: { ...healthTimer, snapshot: () => health.snapshot() },
+    supportAccess: { check: elevationCheckOf(options), clock },
+  };
 }
