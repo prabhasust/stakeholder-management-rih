@@ -23,7 +23,12 @@ import { decideAuthOutcome, type AuthOutcome, type MembershipSource } from "../.
 import {
   createDirectoryPickup, type DirectoryMemberAccount, type DirectoryPickup, type PickupDirectory,
 } from "../../services/bff/src/directory-access/directory-pickup";
-import type { AccessChange } from "../../services/bff/src/directory-access/membership-record";
+import type { SecurityEventOutbox } from "../../packages/security-domain/src/ports";
+import { createAccessChangeEvents } from "../../services/bff/src/directory-access/access-change-events";
+import type { AccessChange, HubClock } from "../../services/bff/src/directory-access/membership-record";
+import { createPickupHealth } from "../../services/bff/src/directory-access/pickup-health";
+import { createPickupHealthTimer, type PickupHealthTimer } from "../../services/bff/src/directory-access/pickup-health-timer";
+import type { JobControlServices } from "../../services/bff/src/job-control/relay";
 import { startBackendForTest, type BackendHarness } from "../helpers/backend-harness";
 import type { TestResponse } from "../helpers/identity-mock-harness";
 import { FakeClaimsVerifier, fakeTokenFor } from "./access-backend";
@@ -114,6 +119,10 @@ const notFound = (): ConnectorResult<never> => ({
   status: "failure", operation: "test", error: { category: "not_found", retryable: false }, durationMilliseconds: 0, retryCount: 0,
 });
 
+const unavailable = (): ConnectorResult<never> => ({
+  status: "failure", operation: "test", error: { category: "unavailable", retryable: true }, durationMilliseconds: 0, retryCount: 0,
+});
+
 /** The directory as CON-01's two reads see it, starting from each user's state before their first change. */
 export class ScriptedDirectory {
   private readonly accounts = new Map<string, { accountEnabled: boolean; groupIds: Set<string> }>();
@@ -153,9 +162,17 @@ export class ScriptedDirectory {
     return this.accounts.get(directoryObjectId)?.accountEnabled === true;
   }
 
+  /**
+   * An outage for T043: `unavailable` is what CON-01 returns when the identity mock is `down` (proved by T016);
+   * `never_answers` is a read whose promise never settles. Undefined: the directory answers.
+   */
+  outage: "unavailable" | "never_answers" | undefined;
+
   reads(): PickupDirectory {
     return {
       listGroupMemberAccounts: async (groupId: string, _context: RequestContext) => {
+        if (this.outage === "never_answers") return new Promise<never>(() => undefined);
+        if (this.outage === "unavailable") return unavailable();
         this.groupReads.push(groupId);
         const members: DirectoryMemberAccount[] = [...this.accounts.entries()]
           .filter(([, account]) => account.groupIds.has(groupId))
@@ -193,7 +210,13 @@ export interface ChangeWorldOptions {
   /** The owners of the placed records; defaults to each change's user. */
   recordOwners?: readonly string[];
   /** Where observed access changes go (T042); dropped by default. */
-  recordChanges?: (changes: readonly AccessChange[]) => Promise<void>;
+  recordChanges?: (changes: readonly AccessChange[], readSlot: Date) => Promise<void>;
+  /** The job-control relay's services (T032). */
+  jobControl?: JobControlServices;
+  /** The profile's `jobControl.baseUrl`: a URL to relay to, null to remove `jobControl`, absent to keep the fixture's. */
+  jobControlBaseUrl?: string | null;
+  /** F-008's outbox (T043): the world then builds the real access-change events and pick-up health check on it. */
+  securityEvents?: SecurityEventOutbox;
 }
 
 export interface ChangeWorld {
@@ -203,6 +226,10 @@ export interface ChangeWorld {
   accessWorld: AccessWorld;
   records: readonly PlacedRecord[];
   membership: MembershipSource;
+  /** The hub clock the pick-up and the backend share. */
+  clock: HubClock;
+  /** The health check's own timer, when the world was given an outbox; a test runs one check per simulated minute. */
+  healthTimer?: PickupHealthTimer;
   /** Sets the hub clock to WORLD_START plus these simulated minutes. */
   at(minutes: number, seconds?: number): void;
   /** Applies a change record to the directory, then runs one pick-up (the "next read"). */
@@ -258,15 +285,24 @@ export async function startChangeWorld(options: ChangeWorldOptions): Promise<Cha
   const backend = await startBackendForTest({
     verifier: new FakeClaimsVerifier(),
     membership,
-    // Every test sends many requests from one address; F-004's own tests prove the limit.
-    changeProfile: (profile) => { profile.backend.rateLimit = { requests: 10_000, unit: "minute" }; },
+    jobControl: options.jobControl,
+    changeProfile: (profile) => {
+      // Every test sends many requests from one address; F-004's own tests prove the limit.
+      profile.backend.rateLimit = { requests: 10_000, unit: "minute" };
+      if (options.jobControlBaseUrl === null) delete profile.jobControl;
+      else if (options.jobControlBaseUrl !== undefined) profile.jobControl = { baseUrl: options.jobControlBaseUrl };
+    },
   });
+  const settings = backend.profile.directoryPickup!;
+  // With an outbox (T043), the real events and health check, built as startBackend builds them; without, both are off.
+  const events = options.securityEvents ? createAccessChangeEvents({ outbox: options.securityEvents, clock }) : undefined;
+  const health = events ? createPickupHealth({ events, settings, processStartedAt: clock.now() }) : undefined;
   pickup = createDirectoryPickup({
     directory: directory.reads(),
-    settings: backend.profile.directoryPickup!,
+    settings,
     clock,
-    events: { recordChanges: options.recordChanges ?? (async () => undefined) },
-    health: { onSuccess: () => undefined, onFailure: () => undefined, check: async () => undefined },
+    events: events ?? { recordChanges: options.recordChanges ?? (async () => undefined) },
+    health: health ?? { onSuccess: () => undefined, onFailure: () => undefined, check: async () => undefined },
     log: () => undefined,
   });
   const running = pickup;
@@ -275,7 +311,8 @@ export async function startChangeWorld(options: ChangeWorldOptions): Promise<Cha
   if (settingsRead.kind !== "complete") throw new Error(`The seeded access settings should be complete, got ${settingsRead.kind}.`);
 
   const world: ChangeWorld = {
-    directory, pickup: running, backend, accessWorld, records, membership,
+    directory, pickup: running, backend, accessWorld, records, membership, clock,
+    healthTimer: health ? createPickupHealthTimer({ health, clock }) : undefined,
     at: (minutes, seconds = 0) => { time = WORLD_START + minutes * MINUTE + seconds * 1000; },
     playThenRead: async (change) => {
       directory.apply(change);

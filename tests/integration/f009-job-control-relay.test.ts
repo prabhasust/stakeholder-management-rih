@@ -119,7 +119,8 @@ describe("TS-F009-JOB-03 FR-006 the decision is on the confirmed groups", () => 
       const arrived = started.arrivals.slice(arrivalsBefore);
       expect(arrived, operation.name).toHaveLength(1);
       const [arrival] = arrived;
-      expect(arrival.path).toBe(`/v1${operation.path}`);
+      // The item ref is sent with `:` as `%3A`; the backend checks the decoded value and forwards it as checked.
+      expect(arrival.path).toBe(`/v1${decodeURIComponent(operation.path)}`);
       // The identity forwarded is tokenFor's, never the backend's own bearer.
       const identity = started.identities.slice(identitiesBefore);
       expect(identity).toHaveLength(1);
@@ -128,7 +129,7 @@ describe("TS-F009-JOB-03 FR-006 the decision is on the confirmed groups", () => 
       expect([...identity[0].caller.confirmedGroups].sort()).toEqual([...expectedGroups].sort());
       if (operation.method === "POST") expect(arrival.headers["idempotency-key"]).toBe(sent.idempotencyKey);
       expect(sent.reply.status, operation.name).toBe(arrival.status);
-      expect(sent.reply.body).toBe(arrival.body);
+      expect(sent.reply.text).toBe(arrival.body);
     }
     expect(manualTriggers(started).length).toBeGreaterThan(0);
   });
@@ -146,7 +147,7 @@ describe("TS-F009-JOB-03 FR-006 the decision is on the confirmed groups", () => 
     expect(arrival.status).toBe(429);
     expect(arrival.retryAfter).toBeDefined();
     expect(throttled!.reply.headers["retry-after"]).toBe(arrival.retryAfter);
-    expect(throttled!.reply.body).toBe(arrival.body);
+    expect(throttled!.reply.text).toBe(arrival.body);
   });
 
   it("TS-F009-JOB-03 a profile without jobControl: every relay route is 404 and nothing is forwarded", async () => {

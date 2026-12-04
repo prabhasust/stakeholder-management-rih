@@ -192,6 +192,43 @@ Result: the precondition holds, so implementation continues.
 - **ASSUMPTION (T028, clearance loss):** the pack's `clearance_loss` adds the sensitive group as it removes the restricted
   one, so the old token is refused (`token_predates_change`) and reaches nothing; a new token reaches no restricted record.
 
+- **ASSUMPTION (T034, services):** the relay's needs come in as `BackendOptions.jobControl` (`JobControlServices`:
+  `mayTakeJobAction`, `tokenFor`, optional `send` and `log`); the base address comes from the profile. Routes that the
+  profile names but with no services given answer the contract's 503 `dependency-unavailable` and send nothing (fail
+  closed). `createJobActionDecision(settingsStore)` asks F-006's job-action decision exactly as the background door does.
+- **ASSUMPTION (T034, time limit):** "time limit as F-004's backend calls": the profile has no backend call limit, so
+  the relay uses F-004's `identity.keyFetchTimeLimitSeconds`, the time limit of the backend's one outbound call.
+- **ASSUMPTION (T034, path values):** a path value is decoded (a client may send `:` as `%3A`), then checked against the
+  contract's pattern, which allows no `/`, `%` or space; only the checked value is put in the F-012 path.
+- **ASSUMPTION (T034, refusal log):** a relay refusal writes the F-004 `sign_in.succeeded` line (the token was good) and
+  one relay line `job-control.refused` (operation, 403, request id only, P-06), as F-006's routes do for their own 403s.
+- **ASSUMPTION (T041, a second field):** F-007's `GatewayUser.groups` is the token's `groups` claim, which DS-10 compares
+  with SharePoint folder groups. Confirmed groups hold pick-up groups only, so putting them in `groups` would break
+  DS-10. The gateway therefore gains a required `confirmedGroups` field for the folder check; a caller that gives none
+  gets nothing (required in the type, and empty groups give no role). F-024, which adds the document routes, passes
+  the backend decision's confirmed groups there. This is an addition to an internal BFF interface of F-007, not a
+  public API.
+- **ASSUMPTION (T041, documents by reference):** research R-10 says "before any CON-05 call", but a document named by
+  reference (`readDocumentDetails`, `downloadDocument`) has no folder until CON-05's details are read. So the details
+  are read first, the folder is checked, and neither the details nor any content are returned (and no download is
+  asked) when the user may not see it: the reply is `not_found`, as for a missing document. Folder calls
+  (`listDocuments`, `previewAudience`, `storeDocument`, `moveDocument`, and `listFolders` for a scope the user does not
+  hold) make no CON-05 call when refused.
+- **ASSUMPTION (T040, where):** the mover case uses the change world's records (F-006's own access world, as T027) and
+  F-007's real gateway, not the records mock: the records mock's scope codes and seeded users are F-005's, and the
+  pack's movers are checked there by T027's answer-key comparison. The access world's store gains an opt-in
+  `changeFeedReturnsAll` (off by default, so earlier suites are unchanged) so the change-feed surface is not vacuous.
+  Documents are checked as an extra surface: F-007 did not add them to `ring-fencing-surfaces.ts`, and that list is
+  F-006's to change (LATER_SURFACES_RULE).
+- **CONTRACT GAP (T032, for a change request; not changed here):** `bff-job-control-relay.openapi.yaml` lists the
+  backend's own 400 (`BadRequest`) only on `relayGetRun` and `relaySendBackHeldAsideItem` (carry-in 2).
+  `relayStartJobNow`, `relayListRuns`, `relayListHeldAsideItems` and `relayDiscardHeldAsideItem` list 400 only as F-012's
+  relayed Problem, and `relayListJobs` and `relayReadHeldAsideContent` list no 400, although `BadRequest`'s description
+  covers a backend 400 on any relay route. The backend answers its own 400 there (as `BadRequest` describes; fail
+  closed). `tests/contract/bff-job-control-relay.test.ts` names the six operations in `BACKEND_400_NOT_DECLARED`
+  and checks their 400 against the backend Problem. **PROPOSAL:** add `"400": {$ref: "#/components/responses/BadRequest"}`
+  to those six operations (BadRequest already allows F-012's Problem too).
+
 ## Existing tests changed (T007 to T018)
 
 No assertion was weakened. Each change keeps the test's meaning, "one seed per mock" or "the pack's version", for the
@@ -210,6 +247,10 @@ new pack.
 | `tests/integration/local-smoke-start.test.ts` (NFR-001) | the "24 seeds" count uses `mockSeedFileNames` | as the other seven tests: the change records are not a mock's seed |
 | `tests/unit/sign-in-messages.test.ts` (F-004) | `identity_unavailable` expects "We can't confirm your access right now. Try again in a few minutes." | CR-F009-01 (product owner) replaces exactly this text |
 | `tests/e2e/shell-faults.spec.ts` (F-010) | a backend 503 `identity_unavailable` expects the CR-F009-01 words, at opening and after sign-in; "no answer" keeps F-010's words | as above. **Not run** here: e2e needs the reviewed identity seed |
+| `tests/helpers/record-store-stand-in.ts` (F-007) | `listRecords` of the setting table lists the seeded settings rows; new `groupsClearedForEveryFolder()` | T041: the gateway reads the access settings as the user to check each folder |
+| `tests/integration/documents-gateway.test.ts`, `documents-gateway-move.test.ts`, `document-store-audit.test.ts`, `document-store-diagnostics.test.ts`, `document-store-request-id.test.ts` (F-007) | each gateway user also passes `confirmedGroups: groupsClearedForEveryFolder()` | T041 makes `confirmedGroups` required; these tests check request ids, audit, moves and logs, not access, so their user may open every folder. Assertions unchanged |
+| `tests/support/access-world.ts` (F-006) | opt-in `changeFeedReturnsAll` on the in-memory store | T040; off by default |
+| `tests/security/access-ring-fencing-pack.test.ts` (F-006) | appended the TS-F009-RFP-01 mover case | T040 names this file |
 | `specs/006-access-model/contracts/access-answer-key.schema.json` | `packVersion` const 2.5.0 (was 2.4.0) | the same precedent as F-007 (2.3.0 → 2.4.0, F-006 pr feedback 1 item 1). F-006's approved contract: a person re-approves it at G5 |
 
 Product code that listed the seeds folder also uses `mockSeedFileNames`: `data/synthetic/validate-pack.ts`,
@@ -245,6 +286,9 @@ Each "Write failing test" task: the command and the failure seen before the code
 | T037 | `npm test -- apps/web/src/shared/api/bff-client.test.ts` | **Observed**: 3 of 4 failed (no retry: `expected 'not_signed_in'` path, one fetch). "Any other 401 is not retried" passed from the start, as a guard |
 | T051 | `npm test -- tests/unit/support-access.test.ts` | **Observed**: the file failed to load, "Cannot find module '../../services/bff/src/directory-access/support-access'" |
 | T025 to T028 | `npm test -- tests/integration/f009-leaver.test.ts tests/integration/f009-joiner.test.ts tests/integration/f009-mover.test.ts tests/integration/f009-roles.test.ts` | **P10 gap, with a check against no seam.** Written after T031, so they passed on first run. To show they test the seam, the world's membership was swapped for `agreeingMembership()` (the directory agrees with every token, as before F-009) and the four files run: **Observed** 13 of 15 failed (`expected 403 to be 401`, `/api/me: expected 200 to be 403`, `expected 200 to be 401`, `expected undefined to match object { status: 401 … }`, `expected { roles: ['approver', …] } to match object { roles: ['engager', …] }`). The 2 that passed are guards (JNR-03 non-hub group, MOV-04 records unchanged). The swap was reverted and all 15 pass |
+| T032 | `npm test -- tests/contract/bff-job-control-relay.test.ts tests/integration/f009-job-control-relay.test.ts` | **Observed**: both files failed to load, "Cannot find module '../../services/bff/src/job-control/relay'" (no relay yet). After T034 the first runs failed on three things, each fixed in the code or the test and none weakened: a bodiless POST sent in chunks was refused as having a body (code fixed: empty is none); an item ref sent with `%3A` was refused (code fixed: decode, then check the pattern); F-012 rate-limits per bearer and the test's `tokenFor` minted a new token per call (test fixed: one identity per caller and groups, as an on-behalf-of token is kept) |
+| T039 | `npm test -- tests/integration/f009-mover-documents.test.ts` | **Observed**: 2 of 3 failed, `expected [ 'item-network-general', …(5) ] to deeply equal [ 'item-network-general', …(2) ]` (the gateway gave all six documents, old scope included). The third (old token refused before the gateway, 0 CON-05 calls) passed from the start: the seam (T031) already refuses it |
+| T040 | `npm test -- tests/security/access-ring-fencing-pack.test.ts -t TS-F009-RFP-01` | **Observed**: both mover cases failed only on documents, `expected { documents: [ …(9) ] } to deeply equal {}`; every record surface was already clean (seam). "Every surface has a mover check" passed from the start, as a guard |
 | T019, T020, T021 | — | **P10 gap.** An earlier run wrote these tests and the T022 to T024 code and was stopped before it recorded the first failing run. The order is visible only in file times (tests 10:23 to 10:25, code 10:25 to 10:26), which is **Inferred**, not Observed. On resuming, one case (TS-F009-CONF-08 "no read has succeeded yet") failed **Observed** because the test passed `undefined` to a helper whose default filled in a read time, so it never built a never-read record. The test was corrected to build the record directly; the assertion is unchanged |
 
 ## Progress
@@ -266,4 +310,6 @@ Each "Write failing test" task: the command and the failure seen before the code
 - T037, T038 — 2026-12-04 12:10 — `npm test -- apps/web/src/shared/api/bff-client.test.ts tests/unit/bff-client.test.ts apps/web/src/features/sign-in/access-refused.test.tsx` ✔ (21 tests); `npm run type-check` ✔; `npm run lint` ✔ — Observed
 - T051, T054 — 2026-12-04 12:15 — `npm test -- tests/unit/support-access.test.ts` ✔ (5 tests); `npm run type-check` ✔ — Observed
 - T025 to T028 — 2026-12-04 (continuation run) — `npm test -- tests/integration/f009-leaver.test.ts tests/integration/f009-joiner.test.ts tests/integration/f009-mover.test.ts tests/integration/f009-roles.test.ts` ✔ (15 passed, 2 skipped until the GEN-010 review); `npm run type-check` ✔; `npm run lint` ✔ — Observed. T031's acceptance against T025 to T028 is now met
+- T032, T034 — 2026-12-04 (continuation run) — `npm test -- tests/contract/bff-job-control-relay.test.ts tests/integration/f009-job-control-relay.test.ts` ✔ (12); `npm test -- tests/contract tests/integration/f009 tests/integration/access tests/integration/placeholder.test.ts tests/integration/local-start.test.ts tests/security/f009 tests/unit/auth-decision` ✔ (74 files, 679 passed, 19 skipped); `npm run type-check` ✔; `npm run lint` ✔ — Observed
+- T039 to T041 — 2026-12-04 (continuation run) — `npm test -- tests/integration/f009-mover-documents.test.ts tests/security/access-ring-fencing-pack.test.ts` and the five F-007 gateway suites ✔ (7 files, 29 tests); `npm run type-check` ✔; `npm run lint` ✔ — Observed
 - Closing run — 2026-12-04 12:20 — `npm test` (full): 536 files, 4537 passed, 7 failed, 28 skipped, 4 todo — Observed. Fixed after it: `tests/security/foundation-scan.test.ts` flagged the fake token strings in my new `bff-client.test.ts` (renamed to plain labels; scan rule unchanged), and `tests/integration/local-smoke-start.test.ts` counted the seeds folder (now `mockSeedFileNames`, as the other seven tests); both pass on rerun — Observed. The 5 failures left all stop on 'The seed GEN-010 has no review record yet': `records-seed-version` 'starts a run from each seed', `records-offline` (runs that suite), `local-start-simulation` (2), `local-start-f008`. Not weakened: the review is the control. `npm run build` ✔, `npm run lint` ✔, `npm run type-check` ✔, `npm run validate` ✔, `check_residency.py` ✔ (0 region problems, 12 unrecorded locations, warnings only), `check_graph_scopes.py` ✔ (0 problems), `check_traceability.py --feature 009 --stage implement` ✘ (4 ids with no test yet: FS-DQ-03, FS-R2-18, NFR-DAT-09, SYN-PRN-02). Secret scan: not run (gitleaks is pipeline-only).

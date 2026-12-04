@@ -8,7 +8,7 @@ import { createDocumentsGateway, type DocumentsGatewayLogEntry } from "../../ser
 import { createRecordsGateway } from "../../services/bff/src/records/records-gateway";
 import { moveRequestFor } from "../helpers/document-move-checks";
 import { newRequestId, startConnectorHarness, storeRequestFor, type ConnectorHarness } from "../helpers/document-store-harness";
-import { recordStoreStandIn } from "../helpers/record-store-stand-in";
+import { groupsClearedForEveryFolder, recordStoreStandIn } from "../helpers/record-store-stand-in";
 
 const FILE_NAME = "diagnostics-probe-file.txt";
 const CONTENT_MARKER = "DIAGNOSTICS-CONTENT-MARKER";
@@ -35,7 +35,7 @@ describe("T082 payload-free diagnostics", () => {
       log: (entry) => gatewayLog.push(entry),
     });
     const context = harness.as("SEED-USER-004");
-    const user = { reference: "SEED-USER-004", token: context.userToken, groups: context.userGroups };
+    const user = { reference: "SEED-USER-004", token: context.userToken, groups: context.userGroups, confirmedGroups: groupsClearedForEveryFolder() };
 
     // Store, read, download, list, a refused read and a move: successes and failures both.
     const request = storeRequestFor("network", "sensitive", { fileName: FILE_NAME, content: Buffer.from(`${CONTENT_MARKER}\n`, "utf8") });

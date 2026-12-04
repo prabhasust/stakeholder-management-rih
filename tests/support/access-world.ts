@@ -52,6 +52,11 @@ class InMemoryRecordStore {
   searchMatchesOnLaterPages = 0;
   /** When set, the search page says more pages follow, with this cursor (pr feedback 2, decision 14). */
   searchNextCursor: string | undefined = undefined;
+  /**
+   * F-009 (T040): when set, the change feed returns every record of the table as changed, so a test can show the
+   * second check drops what the user may not see. Off by default: the earlier suites keep their empty feed.
+   */
+  changeFeedReturnsAll = false;
 
   put(table: TableName, fields: RecordFields): string {
     const id = randomUUID();
@@ -123,7 +128,12 @@ class InMemoryRecordStore {
         const nextCursor = this.searchNextCursor === undefined ? {} : { nextCursor: this.searchNextCursor };
         return ok({ operation: "searchRecords", value: { hits, count: hits.length + this.searchMatchesOnLaterPages, ...nextCursor } });
       },
-      listChangesSince: async () => ok({ operation: "listChangesSince", value: { changed: [], nextChangeToken: FIRST_CHANGE_POINT } }),
+      listChangesSince: async (_context, table) => {
+        const changed = this.changeFeedReturnsAll
+          ? [...this.records.entries()].filter(([, record]) => record.table === table).map(([id, record]) => this.stored(id, record.fields))
+          : [];
+        return ok({ operation: "listChangesSince", value: { changed, nextChangeToken: FIRST_CHANGE_POINT } });
+      },
       readChangeHistory: async () => ok({ operation: "readChangeHistory", value: [] }),
     };
   }

@@ -75,6 +75,8 @@ export async function startRelayWorld(changes: ChangeRecord[], options: RelayWor
   const proxy = await startRecordingProxy(background.baseUrl);
   const identities: RelayWorld["identities"] = [];
   const relayLog: RelayLogLine[] = [];
+  // One identity per caller and confirmed groups, kept for reuse as an on-behalf-of token is kept for its life.
+  const issued = new Map<string, string>();
   const world = await startChangeWorld({
     changes,
     jobControlBaseUrl: options.withoutJobControl ? null : proxy.url,
@@ -83,7 +85,9 @@ export async function startRelayWorld(changes: ChangeRecord[], options: RelayWor
       tokenFor: async (caller) => {
         // The persona follows the confirmed roles: F-012's allowed person callers (data-model §11).
         const persona = caller.roles.includes("hub_administrator") ? "hub-administrator" : "ust-support";
-        const token = background.verifier.issueToken(persona, caller.oid, caller.confirmedGroups);
+        const key = `${caller.oid}|${[...caller.confirmedGroups].sort().join(",")}`;
+        const token = issued.get(key) ?? background.verifier.issueToken(persona, caller.oid, caller.confirmedGroups);
+        issued.set(key, token);
         identities.push({ caller, token });
         return token;
       },

@@ -3,6 +3,8 @@
 // F-006 (T120, FR-011): the caller passes the access services it built for the profile's mode, or none.
 // F-009 (T031, port §3): the backend starts the directory pick-up and decides every request on its membership record.
 // The caller builds CON-01 and hands in its two reads, because the backend never imports the identity connector.
+// F-009 (T044, FR-011, FR-025): access changes and the late pick-up event go to the F-008 outbox the caller shares; the
+// health timer runs apart from the read timer, so a stopped pick-up still raises its event.
 import { readFileSync } from "node:fs";
 import type { Server } from "node:https";
 import type { SecurityEventOutbox } from "../../../packages/security-domain/src/ports";
@@ -11,8 +13,8 @@ import { loadEnvironmentProfile, ProfileError } from "./config/environment-profi
 import { createAccessChangeEvents } from "./directory-access/access-change-events";
 import { createDirectoryPickup, type DirectoryPickup, type PickupDirectory, type PickupLogLine } from "./directory-access/directory-pickup";
 import type { HubClock } from "./directory-access/membership-record";
-import { createPickupHealth } from "./directory-access/pickup-health";
-import { createPickupHealthTimer } from "./directory-access/pickup-health-timer";
+import { createPickupHealth, type PickupHealth } from "./directory-access/pickup-health";
+import { createPickupHealthTimer, type PickupHealthTimer } from "./directory-access/pickup-health-timer";
 import { createBackendServer } from "./server";
 
 export interface StartBackendOptions {
@@ -42,6 +44,11 @@ export interface StartedBackend {
   server: Server;
   /** The running pick-up, so the scenario engine can run it on demand (FR-013). */
   directoryPickup: DirectoryPickup;
+  /**
+   * The pick-up health check on its own timer (FR-025): stopping the pick-up leaves it running. `checkNow` is the job
+   * trigger `directory-pickup-health` (FR-013); `snapshot` shows the last success and whether its event was sent.
+   */
+  pickupHealth: PickupHealthTimer & Pick<PickupHealth, "snapshot">;
 }
 
 const PICKUP_SETTINGS_MISSING =
@@ -87,5 +94,5 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
   // The start resolves once the first read has finished, so a started backend has read the directory. If that read
   // failed, the backend still starts and refuses every /api request with 503 until a read succeeds (FR-010).
   await directoryPickup.runNow();
-  return { server, directoryPickup };
+  return { server, directoryPickup, pickupHealth: { ...healthTimer, snapshot: () => health.snapshot() } };
 }
