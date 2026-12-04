@@ -60,9 +60,10 @@ group the directory added (the web app then refreshes it once).
 
 A UST support administrator reaches business records only while F-008's elevation check says an elevation is active,
 and is refused at once at its approved or early end (no hour). If the check fails, they are refused (fail closed).
-**Run**: `tests/integration/f009-elevation.test.ts` ELV-01, ELV-04, ELV-06, ELV-07. **Open:** with an elevation
-active they still reach nothing, because F-006 gives `support_admin` no business view right (G02 in
-`implementation-notes.md`, "Waiting for a person").
+While the elevation is active they may view, never export, change or delete, the records and documents in the
+elevation's scopes and levels (CR-F009-04). **Run**: `tests/integration/f009-elevation.test.ts` ELV-01 to ELV-08,
+including the start and end events at the SIEM mock and exactly one restricted-read alert; the engine run of the four
+elevation files is `tests/integration/f009-every-change-kind.test.ts`.
 
 ## Job control
 

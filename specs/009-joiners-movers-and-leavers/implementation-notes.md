@@ -1,6 +1,6 @@
 # Implementation notes — F-009 Joiners, movers and leavers
 
-**Status**: in progress (implement stage, after G4). Labels: **Observed** (run and seen in this session),
+**Status**: all 60 tasks ticked (implement stage, after G4; convergence round 2026-12-04). Ready for the code gate (G5). Labels: **Observed** (run and seen in this session),
 **Inferred** (reasoned), **Assumption**, **Proposal**.
 
 ## How to read this change
@@ -37,12 +37,16 @@ relies on.
   then `scripts/hub-job-triggers.ts` (`directory-pickup`, `directory-pickup-health`), then `scripts/start-local.ts`
   (`LocalHub`: one outbox, elevation store and clock shared by the backend and F-008's jobs) and
   `scripts/pam-identity-bridge.ts`. F-043's registry passes each trigger the tick's time (`mocks/scenario-engine/`).
-  Tests: `f009-on-demand.test.ts`, `pam-identity-bridge.test.ts`. The pack's scenario files (T046, T048) are
-  **Blocked** (G03).
+  Tests: `f009-on-demand.test.ts`, `pam-identity-bridge.test.ts`. The pack's scenario files (T048, CR-F009-05): read
+  `data/synthetic/directory/generate-change-scenarios.ts` (one `identity.change planned` step per run-time change
+  record, a pick-up tick per day, one `pam.request` file per elevation kind), then `tests/support/f009-scenario-landscape.ts`
+  and `tests/integration/f009-every-change-kind.test.ts` (T046: each run report is 100% actual = expected).
+  `change-requests.md` gives the before and after of F-043's cast and event catalogue.
 - **Story 6, support elevation.** `directory-access/support-access.ts`: `supportAccessFor` (the rule) and
-  `applySupportAccess` (refused → no role; elevated → the elevation's scopes and levels), called from
-  `access/access-request.ts` and the documents gateway. Test: `f009-elevation.test.ts`; 4 cases fail on the **G02**
-  conflict (Waiting for a person).
+  `applySupportAccess` (refused → no role; elevated → the elevation's scopes and levels, plus the `elevatedForSupport`
+  mark), called from `access/access-request.ts` and the documents gateway. The mark switches on F-006's one view-only
+  grant (`packages/access-model/role-rights.ts`, `while-elevated`, CR-F009-04). Test: `f009-elevation.test.ts`. Its
+  last block runs F-008's own elevation record, the privileged access mock and the SIEM mock.
 - **Documents.** `docs/runbook-f009.md`, `docs/release-notes/f-009.md`, `handoff.md` (sandbox run and the hand-off
   list), the F-004 specification copies (T056) and the architecture section.
 
@@ -59,6 +63,8 @@ as STALE for them; a person re-approves them at the code gate (G5).
 | `docs/architecture/architecture.md` ("F-009 joiners, movers and leavers") | T056 | Checked against the code. Corrected: `scripts/start-local.ts` row (the relay's address is the profile's `jobControl.baseUrl`, a person's change to `environments/`; start-local builds the relay's services and starts the background service); sequence 2 replies (202 with request-log outcomes; 422 `event_refused` with reason `no-planned-change` or `change-records-refused`); an "as built" note under sequence 5 (refused = no role → 403 `not_allowed`; the elevated branch is open on G02; T046/T048 on G03). Sequences 1, 3, 4 and 6 match the code |
 | `specs/004-sign-in-with-entra/connector-specification-con-01.md` (F-004) | T056 | Every row of `connector-specification-con-01-f009.md` copied into its section as an "Added by F-009" block with the delta as source (§3, §5, §6, §7, §9, §12) |
 | `specs/004-sign-in-with-entra/mock-specification-identity.md` (F-004) | T056 | Every row of `mock-specification-identity-f009.md` copied as "Added by F-009" blocks (version 1.1.0; §2 operations; §3 seed and behaviour; §5 faults; §6 joiner/mover/leaver row struck through as removed, cannot-prove items, PAM D15 row). **Differs from the delta, as built:** the delta says the five fault modes also apply to the change route; the code treats `applyDirectoryChange` as test control (like the status page), so a fault set for CON-01's reads does not block it (`mocks/identity/identity-mock-server.ts`). The copied block states the code's behaviour. The F-008 PAM file (`specs/008-audit-labels-security-monitoring/mock-specifications.md`, "Leaves out") is not in T056's list and is not edited; listed in the hand-off (T060) |
+| `specs/009-joiners-movers-and-leavers/contracts/identity-mock-directory-changes.openapi.yaml` | T048 (CR-F009-05) | `identity.change` action `planned` with `details.change` (`^CHG-SIM-[0-9]{3}$`); history refused `history-not-replayed`, any other mismatch `no-planned-change` |
+| `specs/043-scenario-engine-and-simulation/contracts/scenario.schema.json`, `simulation-cast.schema.json`, `mock-control-extensions.openapi.yaml` (F-043) | T048 (CR-F009-05, accepted by the F-043 owner) | Additive only: the step field `change`; the `planned` action; the cast's third address form and role `directory-change-user`. F-043's G3 goes stale for these; re-approved at the code gate |
 | `connectors/entra-directory/README.md` | T056 | Port line and the section "F-009: the two reads of the directory pick-up" (`listGroupMemberAccounts`, `getUserAccount`, `refusedGroupIds`) |
 
 ## Out of scope or carried
@@ -287,6 +293,35 @@ Result: the precondition holds, so implementation continues.
   own suites) keeps F-006's decision unchanged; the backend always gives one (`startBackend`), and with no elevation
   store it answers "not active" (fail closed).
 
+Convergence round (convergence feedback 1 item 4: "apply the recommended or most restrictive option, record it as
+ASSUMPTION, keep going"):
+
+- **ASSUMPTION (T048, history records):** FR-019 item 1 (CHG-SIM-001, -002, before T) is named in
+  `every-change-kind.yaml`'s `trace` and not played as a step. The earlier draft played them and expected
+  `target-refused`. F-043's `computeRunResult` counts any refused step as a failed run, so that report could never
+  pass (**Observed**: `1 target-refused history-not-replayed`, `2 …`). The seed already holds their after-state, which
+  TS-F009-GEN-01 checks. Option not taken: changing F-043's result rule, which is F-043's interface.
+- **ASSUMPTION (T048, file place):** the scenario writer is its own module,
+  `data/synthetic/directory/generate-change-scenarios.ts`, called by `generate-pack.ts` next to
+  `generate-directory-changes.ts` (the file T048 names), so each file does one job. It runs from the same
+  `npm run generate`.
+- **ASSUMPTION (T046, sandbox dry run):** F-043 refuses `sandbox` mode in this build (FR-017,
+  `environment-guard.ts`). So the sandbox half of T046 is (1) each file parses and validates unchanged and names no
+  address, run id or mode of the local landscape, and (2) asking to play it in sandbox is refused before any step
+  runs. A person runs the real sandbox play (T049, `handoff.md` §1).
+- **ASSUMPTION (T046, privileged access roster):** F-043 has no step that sets the privileged access mock's groups
+  or its `removal_fails` mode. The landscape sets them after the engine makes the run (first step), as F-008's local
+  jobs do (T047). The group ids `sim-elevation-approvers` and `sim-ust-support` are test labels. The members are the
+  cast's person ids, because the mock's contract refuses addresses (**Observed** 400 before the fix).
+- **ASSUMPTION (T052, ELV-03 and ELV-05 with F-008's record):** whether the administrator is elevated comes from F-008's
+  real `hasActiveElevation` on the elevation record that F-008's reconcile wrote from the privileged access mock.
+  What the elevation opens comes from the answer key's scopes and levels, because F-008's fixture role opens a
+  placeholder scope. The role-to-scope mapping is client settings, outside this feature.
+- **Fix (CR-F009-05 path):** `systemIdForSeed` in `mocks/shared/run-manager.ts` now maps `seedless-sys-012` to
+  `SYS-012`. Without it every engine `pam.request` was `target-not-present` (501, **Observed**). Its only caller is the
+  engine-event intake of mock control. A new case in `f009-engine-seedless-run.test.ts` failed first (**Observed**
+  `expected 'seedless-sys-012' to be 'SYS-012'`).
+
 ## Existing tests changed (T007 to T018)
 
 No assertion was weakened. Each change keeps the test's meaning, "one seed per mock" or "the pack's version", for the
@@ -309,6 +344,8 @@ new pack.
 | `tests/integration/documents-gateway.test.ts`, `documents-gateway-move.test.ts`, `document-store-audit.test.ts`, `document-store-diagnostics.test.ts`, `document-store-request-id.test.ts` (F-007) | each gateway user also passes `confirmedGroups: groupsClearedForEveryFolder()` | T041 makes `confirmedGroups` required; these tests check request ids, audit, moves and logs, not access, so their user may open every folder. Assertions unchanged |
 | `tests/support/access-world.ts` (F-006) | opt-in `changeFeedReturnsAll` on the in-memory store | T040; off by default |
 | `tests/security/access-ring-fencing-pack.test.ts` (F-006) | appended the TS-F009-RFP-01 mover case | T040 names this file |
+| `tests/e2e/global-setup.ts` (F-010 harness) | the e2e backend profile keeps only the hub groups and pick-up groups the generated identity seed holds | Convergence round. F-009's all-or-nothing pick-up met two fixture groups that only F-004's small seed holds, so every e2e request got 503 (**Observed**: `shell-faults.spec.ts` 6 failed). After: `npm run test:e2e` 200 passed, 1 skipped. No spec assertion changed |
+| `tests/integration/f009-elevation.test.ts` (this feature, T052) | the header no longer says the scenario files are blocked; ELV-01 starts from `elevation-never-approved.yaml`; a block added for ELV-03 (SIEM start and end) and ELV-05 (exactly 1 alert) | T052's own text; earlier cases unchanged |
 | `tests/integration/bff-outbound-calls.test.ts` (F-004, T-11) | the exact list of backend files that can call out is the identity key reader **and** `services/bff/src/job-control/relay.ts`; a new case checks that the relay builds its one address from the profile's `jobControl.baseUrl` | Found by T057's full run (**Observed** `expected [ …(2) ] to deeply equal [ Array(1) ]`). The relay's call to F-012 is approved (DEC-F009-04 option (b), ADR-006, CR-F009-03). The rule stays exact (no pattern loosened) and still says "only addresses in the profile"; a reviewer should confirm |
 | `specs/006-access-model/contracts/access-answer-key.schema.json` | `packVersion` const 2.5.0 (was 2.4.0) | the same precedent as F-007 (2.3.0 → 2.4.0, F-006 pr feedback 1 item 1). F-006's approved contract: a person re-approves it at G5 |
 
@@ -355,10 +392,10 @@ and the security run), except where the row says otherwise.
 - [X] T-12 — EVT-01, EVT-03 (`f009-events`, `access-change-events`)
 - [X] T-13 — **accepted decision, DEC-F009-03** (no test)
 - [X] T-14 — HLT-01 (down, stopped, never returns), HLT-02, HLT-05 (`f009-pickup-health`)
-- [ ] T-15 — ELV-01, ELV-04, ELV-06, ELV-07 pass (no record through a hub group; refused when the check fails or is
-  not active). ELV-03 **fails** on its "record opens at minute 69" step (G02, Waiting for a person), so its "refused at
-  the approved end" step is not reached in that test; nothing opens under elevation, so the refusal holds
-  (**Inferred**). Left unticked until G02 is decided
+- [X] T-15 — ELV-01, ELV-03, ELV-04, ELV-06, ELV-07 pass (**Observed**, convergence round, after CR-F009-04): no
+  record through a hub group; refused when the check fails or is not active. The record opens at minute 69 and is
+  refused at the approved end (70) and at an early end, both with the window check and with F-008's own elevation
+  record. Export, store and move are refused during an elevation
 - [X] T-16 — MCK-02 (`identity-mock-changes`)
 - [X] T-17 — MCK-04 (`identity-engine-intake`)
 - [X] T-18 — `tests/contract/f009-bff-access-change.test.ts`
@@ -376,6 +413,26 @@ and the security run), except where the row says otherwise.
 - [X] P-06 — `f009-job-control-relay.test.ts` (no body text, `oid` or token in relay log lines)
 
 ## Waiting for a person
+
+Status after the convergence round (2026-12-04): **no task is blocked.** What is left for a person:
+
+- **Developer start with no placed profile (Inferred, not a test failure).** `npm run start:local` uses
+  `environments/ust-profile.json` once a person places it, and the fixture profile until then. The fixture's hub
+  groups include the two groups of F-004's small test seed (`…0000000000c1`, `…c2`), which the generated identity
+  seed does not hold. The pick-up reads all or nothing, so a local start on the fixture profile answers 503
+  `identity_unavailable` to everyone (**Observed** in the e2e run before the harness fix: F-010 `shell-faults.spec.ts`
+  6 failed). The e2e harness now keeps only seeded groups (`tests/e2e/global-setup.ts`). **Recommended** for a
+  person: the placed profile lists only groups the directory holds. Option not taken: changing the fixture, which
+  F-004's and F-006's local-start tests use with the small seed.
+- **G4 carry item 2:** ROLE-01 and ROLE-02 share the `acting_role_*` records (as decided), so FR-006's lasting
+  role-group change has no case of its own in the pack. This is a gap for a later pack.
+- **Carried to G7 (G4 conditions):** secret scan (gitleaks is pipeline-only, **not run**). Traceability still lists
+  FS-DQ-03 and FS-R2-18, both out of scope (see "Out of scope or carried"). NFR-DAT-09 and SYN-PRN-02 now trace.
+
+### Resolved in the convergence round (kept as the record)
+
+The GEN-010 and GEN-009-R1 reviews are on the branch. G02 was decided as option (a), CR-F009-04, and G03 as option
+(a), CR-F009-05 (convergence feedback 1; `change-requests.md`). The text below is how the stops read at the time.
 
 - **Identity seed review GEN-010.** Pack 2.5.0 rewrote `sys-001.json`, and only its version changed: the config hash
   is the same as GEN-009's. That makes it generation GEN-010, which is pending review. Until a person writes
@@ -446,6 +503,10 @@ Each "Write failing test" task: the command and the failure seen before the code
 | T045 | `npm test -- tests/integration/f009-on-demand.test.ts` | **Observed**: `Cannot find module '../../scripts/hub-job-triggers'` (no triggers, no local hub clock). The engine's optional time argument was added just before the test was written, so it has no failing run of its own; its effect is asserted by this test (the read runs at the step's time) |
 | T052 | `npm test -- tests/integration/f009-elevation.test.ts` | **Observed** before T055: 8 of 11 failed (never-approved list answered `not_found`, not a refusal; elevated reached nothing; the check was never asked). The 3 that passed need no support step (the fail-closed check, and the two membership/ended cases). After T055: 7 pass; the 4 left fail on the G02 conflict above. Two expectations said `forbidden`; the port says 403 `not_allowed`, the category this codebase uses for 403, so they were corrected to it (not weakened) |
 | T050 | `npm test -- tests/integration/pam-identity-bridge.test.ts tests/security/f009-support-group-not-read.test.ts` | **Observed**: both files failed to load, `Cannot find module '../../scripts/pam-identity-bridge'`, before T053 |
+| T046 | `npm test -- tests/integration/f009-every-change-kind.test.ts` | **Observed**: 6 of 8 failed. every-change-kind: `1 target-refused history-not-replayed`, `2 …` (history replayed, then generator fixed, see Decisions). Each elevation file: first `The privileged access mock refused /pam/groups: 400` (test roster used addresses; fixed to person ids), then `ask-1`/`approve-1` `target-not-present` with `source-not-in-run` (the `systemIdForSeed` fix). Coverage case: `CHG-SIM-001: expected [ true, true ] to deeply equal [ true, false ]`. The 2 sandbox dry-run cases passed from the start, as guards |
+| T048 | (as T046) | The scenario files and their generator were in place from the earlier run. The history change was driven by T046's failure above; TS-F009-GEN-02's two cases were rewritten to it in the same task (not an approved test) |
+| T052 (F-008 block, ELV-01 source) | `npm test -- tests/integration/f009-elevation.test.ts` | Written after T055's code, so they passed at once. To show they can fail, the support step was removed from the block's helper (`world.supportAccess = undefined`): **Observed** 3 of 3 failed, `expected 'not_found' to be 'returned'`. Reverted; 17 of 17 pass |
+| T035 (e2e part) | `npm run test:e2e -- f009-messages.spec.ts` | Written in the earlier run and **not run** until the GEN-010 review; passed at its first run (3), since T036's words were already built. The unit part's failing run is above |
 | T043, T044 | `npm test -- tests/integration/f009-pickup-health.test.ts` | **Observed**: HLT-05 failed, `Cannot read properties of undefined (reading 'snapshot')` (no `pickupHealth` from `startBackend`); 6 passed. HLT-01, HLT-02, HLT-03 and PRF-01 passed at once because the health check (T023) and timer were built and unit-tested earlier (T021); what was new for T044 was the returned handle |
 
 ## Progress
@@ -483,3 +544,9 @@ Each "Write failing test" task: the command and the failure seen before the code
 - T060 — 2026-12-04 14:40 — documents only: `docs/release-notes/f-009.md`; "How to read this change" above; `handoff.md` §2 (13 items, including the GEN-010 review and the G02 and G03 decisions)
 - Continuation re-check (T035, T046, T048, T052, T055) — 2026-12-04 — no new record in `governance/approvals/` or `governance/decisions/` for GEN-010, G02 or G03. `npm test -- tests/integration/f009-elevation.test.ts apps/web/src/features/sign-in/access-refused.test.tsx`: 12 passed, the same 4 G02 cases fail (`expected [] to deeply equal [ …(3) ]`) — Observed. `support_admin` still has no business `view` grant (`packages/access-model/role-rights.ts:92`) and the F-043 cast still holds 9 people (`PERSON-001` to `-009`) — Observed. Every option for each blocker changes another feature's interface, security or scope, so none is applied by default. All five stay **Blocked**, unticked
 - Fix-failures attempt (verification run 12:59) — 2026-12-04 — `.sdd-verify/verify.log`: 9 failed tests in 5 files, two root causes, both already listed under "Waiting for a person". (1) **GEN-010 review missing**: `records-seed-version` "starts a run from each seed", `local-start-simulation` (2), `local-start-f008` and the inner run of `records-offline` all stop on "The seed GEN-010 has no review record yet". The fix is a human-owned record (`governance/approvals/004-sign-in-with-entra/directory-review-GEN-010.yaml`, data owner); the review is the control, so it is not bypassed. (2) **G02 conflict**: `f009-elevation` ELV-02 (×2), ELV-03 (open half), ELV-05 get `[]` because `support_admin` has no business `view` grant (F-006 D5); a fix needs a person's choice among options (a)–(c) above. Re-ran `npm test -- tests/integration/f009-elevation.test.ts tests/integration/records-seed-version.test.ts`: the same 5 fail for the same reasons, 11 pass — Observed. **No code or test changed**; nothing was skipped or weakened.
+- T055 — 2026-12-04 16:05 (convergence round; code built in the earlier run under CR-F009-04) — `npm test -- tests/integration/f009-elevation.test.ts tests/unit/access-support-elevation.test.ts` ✔ (14 + 7) — Observed
+- T052 — 2026-12-04 16:07 — `npm test -- tests/integration/f009-elevation.test.ts` ✔ (17; the 3 new cases failed with the support step removed, then passed) — Observed
+- T048 — 2026-12-04 16:12 — `npm run generate` ✔ (GEN-010 and GEN-009-R1 reviewed); `npm test -- tests/unit/f009-pack.test.ts` ✔ (25) — Observed
+- T046 — 2026-12-04 16:14 — `npm test -- tests/integration/f009-every-change-kind.test.ts tests/integration/f009-engine-seedless-run.test.ts` ✔ (8 + 3; each of the five run reports: 100% actual = expected, result `pass`) — Observed
+- T035 — 2026-12-04 16:15 — `npm run test:e2e -- f009-messages.spec.ts` ✔ (3, 0 axe violations); unit part ✔ (5) — Observed
+- Closing checks — 2026-12-04 16:19 — `npm test` (full) ✔ 552 of 552 files; `npm run test:e2e` ✔ 200 passed, 1 skipped (after the `global-setup.ts` fix); `npm run build` ✔; `npm run lint` ✔; `npm run type-check` ✔; `npm run validate` ✔; `check_residency.py` ✔ (0 region problems, 12 unrecorded locations); `check_graph_scopes.py` ✔ (0 problems); `check_traceability.py --feature 009 --stage implement` ✘ (FS-DQ-03 and FS-R2-18 only: out of scope, carried to G7); secret scan **not run** (pipeline only) — Observed

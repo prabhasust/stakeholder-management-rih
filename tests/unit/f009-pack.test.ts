@@ -301,13 +301,15 @@ describe("TS-F009-GEN-02 T048 the generated engine scenario files (FR-017, FR-01
     for (const [name, text] of built) expect(scenarioText(name), name).toBe(text);
   });
 
-  it("TS-F009-GEN-02 FR-019 items 1 to 9: one planned step per change record, by change id, covering all 12 change kinds", () => {
+  it("TS-F009-GEN-02 FR-019 items 1 to 9: one planned step per run-time record, and all 12 change kinds named in trace", () => {
     const scenario = parsed("every-change-kind.yaml");
     const played = scenario.steps.filter((step) => step.event === "identity.change");
     expect(played.every((step) => step.action === "planned")).toBe(true);
-    expect(played.map((step) => step.change).sort()).toEqual(changeRecords().changes.map((record) => record.changeId).sort());
+    const runTime = changeRecords().changes.filter((record) => record.playedAtRunTime);
+    expect(played.map((step) => step.change).sort()).toEqual(runTime.map((record) => record.changeId).sort());
     const kindOf = new Map(changeRecords().changes.map((record) => [record.changeId, record.changeKind]));
-    expect([...new Set(played.map((step) => kindOf.get(step.change!)))].sort()).toEqual([...CHANGE_KINDS].sort());
+    const tracedKinds = scenario.trace.filter((id) => kindOf.has(id)).map((id) => kindOf.get(id));
+    expect([...new Set(tracedKinds)].sort()).toEqual([...CHANGE_KINDS].sort());
     const ticks = scenario.steps.filter((step) => step.event === "tick");
     expect(ticks.length).toBeGreaterThan(0);
     expect(ticks.every((step) => step.job === "directory-pickup")).toBe(true);
@@ -324,11 +326,14 @@ describe("TS-F009-GEN-02 T048 the generated engine scenario files (FR-017, FR-01
     }
   });
 
-  it("TS-F009-GEN-02 FR-019 item 1: the history records are expected to be refused, as they are already in the seed", () => {
+  it("TS-F009-GEN-02 FR-019 item 1: the history records are named in trace and never played, as the seed already holds them", () => {
     const scenario = parsed("every-change-kind.yaml");
-    const history = changeRecords().changes.filter((record) => !record.playedAtRunTime).map((record) => record.changeId.toLowerCase());
+    const history = changeRecords().changes.filter((record) => !record.playedAtRunTime).map((record) => record.changeId);
     expect(history).toHaveLength(2);
-    for (const id of history) expect(scenario.expect).toContainEqual({ event_outcome: { step: id, outcome: "target-refused" } });
+    for (const id of history) {
+      expect(scenario.trace).toContain(id);
+      expect(scenario.steps.some((step) => step.change === id), id).toBe(false);
+    }
   });
 
   it("TS-F009-GEN-02 FR-019 item 10: one file per elevation kind, each carrying its answer-key item id", () => {

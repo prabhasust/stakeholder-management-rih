@@ -1986,10 +1986,11 @@ Documents: the same check in the F-007 documents gateway before any CON-05 call
 
 As built (T053, T055; `services/bff/src/directory-access/support-access.ts` `applySupportAccess`): refused means the
 user's roles, scopes and clearance are emptied, so F-006 answers 403 `not_allowed`; elevated means scopes are replaced
-by the elevation's and clearance set per scope. **Open (G02, F-009 `implementation-notes.md`):** F-006's role rights
-(D5) give `support_admin` no business view right, so with elevation active F-006 still refuses; the "active" branch
-above does not yet reach a record. The PAM `pam.request` intake and the hook are built; the engine `identity.change`
-cast gap is a G03 note (T046, T048).
+by the elevation's and clearance set per scope, and the request's access carries the `elevatedForSupport` mark. The
+mark switches on F-006's one view-only grant for `support_admin` on business records (`role-rights.ts`,
+`while-elevated`; CR-F009-04). Export, change and delete stay refused. The PAM `pam.request` intake and the hook are
+built. The engine plays the pack's planned change records through `identity.change` action `planned` (CR-F009-05),
+and the generated scenario files in `tests/scenarios/f009/` run with 100% actual = expected (T046).
 
 Sequence 6, job-control action through the backend (DEC-F009-04 option (b); FR-001, FR-002; ADR-006):
 

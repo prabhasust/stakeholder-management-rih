@@ -1,7 +1,8 @@
 // The engine scenario files of the planned access changes (T048; FR-017, FR-019, SC-009, SIM-RT-06; CR-F009-05).
 // Built by script from the change records and the access-change answer key, never by hand (SYN-SEED-01):
-//   - `every-change-kind.yaml`: FR-019 items 1 to 9. One `identity.change` step with action `planned` per change
-//     record, by change id, in day order, and a `tick {job: directory-pickup}` at the end of each day;
+//   - `every-change-kind.yaml`: FR-019 items 1 to 9. One `identity.change` step with action `planned` per run-time
+//     change record, by change id, in day order, and a `tick {job: directory-pickup}` at the end of each day; the
+//     history records (item 1) are named in `trace` only, as the seed already holds them;
 //   - `elevation-<kind>.yaml`: FR-019 item 10, one file per elevation of the answer key, with `pam.request` steps.
 // Each file names its records or answer-key item ids in `trace`, and each step has an expectation, so the run report
 // gives an expected and an actual result for every step (SC-009). The same inputs always give the same bytes.
@@ -81,16 +82,20 @@ const received = (stepId: string, event: string) => `target_received: { step: ${
 
 // --- every-change-kind.yaml (FR-019 items 1 to 9) ---
 
-/** The weekday a record plays on: history (before T) plays first, on Mon; a run-time record on Mon + its offset. */
+/** The weekday a run-time record plays on: Mon + its offset from T. */
 function dayOf(record: ChangeRecord): number {
-  return record.playedAtRunTime ? Math.max(0, record.offsetDays) : 0;
+  return Math.max(0, record.offsetDays);
 }
 
 const clock = (hour: number, minute: number) => `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 
+/**
+ * History (FR-019 item 1, before T) is already in the identity seed, so it is named in `trace` and never played: the
+ * intake would refuse a replay (history-not-replayed), and F-043 counts any refused step as a failed run.
+ */
 export function everyChangeKindScenario(changeRecords: ChangeRecordsFile, addressOf: (directoryObjectId: string) => string): string {
-  const ordered = [...changeRecords.changes].sort((first, second) =>
-    dayOf(first) - dayOf(second) || Number(first.playedAtRunTime) - Number(second.playedAtRunTime) || first.changeId.localeCompare(second.changeId));
+  const ordered = changeRecords.changes.filter((record) => record.playedAtRunTime)
+    .sort((first, second) => dayOf(first) - dayOf(second) || first.changeId.localeCompare(second.changeId));
   const steps: StepFields[] = [];
   const expectations: string[] = [];
   const days = [...new Set(ordered.map(dayOf))];
@@ -101,8 +106,7 @@ export function everyChangeKindScenario(changeRecords: ChangeRecordsFile, addres
         ["id", id], ["at", `${DAYS[day]} ${clock(9 + Math.floor(index / 6), (index % 6) * 10)}`], ["event", "identity.change"],
         ["action", "planned"], ["user", addressOf(record.directoryObjectId)], ["change", record.changeId],
       ]);
-      // History is already in the identity seed: the intake refuses to play it again (reason history-not-replayed).
-      expectations.push(record.playedAtRunTime ? received(id, "identity.change") : `event_outcome: { step: ${id}, outcome: target-refused }`);
+      expectations.push(received(id, "identity.change"));
     });
     const tick = `pickup-${DAYS[day].toLowerCase()}`;
     steps.push([["id", tick], ["at", `${DAYS[day]} 18:00`], ["event", "tick"], ["job", "directory-pickup"]]);
@@ -110,7 +114,8 @@ export function everyChangeKindScenario(changeRecords: ChangeRecordsFile, addres
   }
   return scenarioText(
     [GENERATED, `Source: ${changeRecords.seedName}.json, pack ${changeRecords.packVersion}, review ${changeRecords.generation.reviewRecordId}.`,
-      "FR-019 items 1 to 9: every planned change record, by change id, then the hub's pick-up at the end of each day."],
+      "FR-019 items 2 to 9: every run-time change record, by change id, then the hub's pick-up at the end of each day.",
+      "FR-019 item 1 (history before T) is already in the identity seed: named in trace, not played."],
     "F-009 every change kind (FR-019 items 1 to 9)", steps, expectations,
     ["FR-017", "FR-019", "SC-009", ...changeRecords.changes.map((record) => record.changeId)],
   );

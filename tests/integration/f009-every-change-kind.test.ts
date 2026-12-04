@@ -20,7 +20,6 @@ import { playScenarioById } from "../../mocks/scenario-engine/run-controller";
 import { parseScenarioText } from "../../mocks/scenario-engine/scenario-file";
 import { validateScenario } from "../../mocks/scenario-engine/scenario-validator";
 import type { RunReport } from "../../mocks/scenario-engine/types";
-import { identitySeedIsReviewed } from "../helpers/identity-seed-review";
 import { TODAY } from "../helpers/simulation-harness";
 import { answerKeyEntry, changeRecords } from "../support/f009-change-world";
 import { startScenarioLandscape, type PamRoster, type ScenarioLandscape } from "../support/f009-scenario-landscape";
@@ -69,21 +68,25 @@ async function playToEnd(name: string, afterFirstStep?: (before: Set<string>) =>
 function expectAllMatched(name: string, report: RunReport): void {
   const mismatches = report.expectations.filter((expectation) => expectation.outcome !== "pass")
     .map((expectation) => `${expectation.expected} -> ${expectation.actual ?? expectation.reason ?? expectation.outcome}`);
-  expect(mismatches, name).toEqual([]);
+  const notPlayed = report.events.filter((event) => event.outcome !== "played").map((event) => `${event.stepIndex} ${event.outcome} ${event.reason ?? ""}`);
+  expect({ mismatches, notPlayed }, name).toEqual({ mismatches: [], notPlayed: [] });
   expect(report.expectations.length, name).toBeGreaterThan(0);
-  expect(report.events.filter((event) => event.outcome !== "played").map((event) => `${event.stepIndex} ${event.outcome} ${event.reason ?? ""}`), name).toEqual([]);
   expect(report.result, name).toBe("pass");
 }
 
-/** The roster the privileged access mock needs for an elevation file: its requester and the cast's approver. */
+/**
+ * The roster the privileged access mock needs for an elevation file: its requester and the cast's approver, by the
+ * cast's person id (the id the engine sends the mock; the mock's contract refuses an address).
+ */
 function rosterFor(name: ElevationFile): PamRoster {
-  const scenario = parsed(name);
-  const requester = scenario.steps.find((step) => step.event === "pam.request" && step.action === undefined)!.user!;
-  const approver = landscape!.cast.people.find((person) => person.role === "pam-approver")!.address;
+  const people = landscape!.cast.people;
+  const requesterAddress = parsed(name).steps.find((step) => step.event === "pam.request" && step.action === undefined)!.user!;
+  const requester = people.find((person) => person.address === requesterAddress)!.personId;
+  const approver = people.find((person) => person.role === "pam-approver")!.personId;
   return { approverGroupId: "sim-elevation-approvers", approverMembers: [approver], supportGroupId: "sim-ust-support", supportMembers: [requester] };
 }
 
-describe.skipIf(!identitySeedIsReviewed())("TS-F009-SIM/02 every change kind through the engine (SC-009)", () => {
+describe("TS-F009-SIM/02 every change kind through the engine (SC-009)", () => {
   it("every-change-kind.yaml: 100% actual = expected; the identity run ends with each played record's after-state", async () => {
     const report = await playToEnd("every-change-kind");
     expectAllMatched("every-change-kind", report);
