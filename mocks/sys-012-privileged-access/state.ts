@@ -58,7 +58,20 @@ export type Decision =
 
 export type DenyDecision = { kind: "denied"; request: StoredRequest } | { kind: "forbidden" } | { kind: "conflict" };
 
+/**
+ * F-009 (FR-027, R-06): a change the elevation makes to the support group, told to whoever listens (the local
+ * landscape bridges it to the identity mock, mock to mock). Ids only.
+ */
+export interface SupportGroupChange {
+  user: string;
+  supportGroupId: string;
+  change: "add_membership" | "remove_membership";
+}
+
 export class PamState {
+  /** Called after an approval adds the requester, and after a finish removes them; never when removal fails. */
+  public constructor(private readonly onSupportGroupChange?: (change: SupportGroupChange) => void) {}
+
   private requests = new Map<string, StoredRequest>();
   private idsByKey = new Map<string, string>();
   private attempts: Attempt[] = [];
@@ -175,7 +188,10 @@ export class PamState {
     request.approverId = approverId;
     request.approverGroups = this.groupsOf(approverId);
     request.decidedAt = now;
-    if (this.roster.supportGroupId !== undefined) this.elevatedMembers.add(request.user);
+    if (this.roster.supportGroupId !== undefined) {
+      this.elevatedMembers.add(request.user);
+      this.onSupportGroupChange?.({ user: request.user, supportGroupId: this.roster.supportGroupId, change: "add_membership" });
+    }
     this.changes.push(request.id);
     return { kind: "approved", request };
   }
@@ -267,6 +283,9 @@ export class PamState {
     } else {
       request.removal = "done";
       this.elevatedMembers.delete(request.user);
+      if (this.roster.supportGroupId !== undefined) {
+        this.onSupportGroupChange?.({ user: request.user, supportGroupId: this.roster.supportGroupId, change: "remove_membership" });
+      }
     }
     this.changes.push(request.id);
   }

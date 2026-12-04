@@ -8,6 +8,7 @@ import type { ScopeChangePort } from "../../../../connectors/record-store/port";
 import {
   accessOf, refusal, ROLE_RIGHTS, type AccessSettings, type Action, type Decision, type KindClass, type UserAccess,
 } from "../../../../packages/access-model";
+import { applySupportAccess, type SupportAccessDependency } from "../directory-access/support-access";
 import type { AccessDiagnostics } from "../logging/access-diagnostics";
 import type { RecordsGateway, SignedInUser, UserRecordStore } from "../records/records-gateway";
 import type { AccessSettingsReader } from "./access-settings-reader";
@@ -32,6 +33,11 @@ export interface AccessControlledRecordsDependencies extends RefusalLogDependenc
   diagnostics: AccessDiagnostics;
   /** CON-08's bound scope-change action (port section 4). Absent, a scope change fails closed as unavailable. */
   scopeChanges?: ScopeChangePort;
+  /**
+   * F-009 (T055): F-008's active-elevation check on the hub clock. The backend always gives it (startBackend);
+   * absent, F-006's decision is unchanged, as F-006's own suites build it.
+   */
+  supportAccess?: SupportAccessDependency;
 }
 
 /** The caller, the store as the caller, and what this request's latest settings read gave. */
@@ -57,7 +63,9 @@ export async function userAccess(request: AccessRequest): Promise<UserAccess> {
   // Settings the store could not give are unusable: no access at all (AM-10, fail closed).
   const checked = read.kind === "store-unavailable" ? { kind: "unusable" as const, problems: [] } : read;
   request.settings = checked.kind === "complete" ? checked.settings : undefined;
-  request.user = accessOf(request.caller.tokenGroups, checked, request.caller.objectId);
+  const fromGroups = accessOf(request.caller.tokenGroups, checked, request.caller.objectId);
+  // F-009 (T055, FR-026): a support administrator gets what an active elevation opens, asked now, before the store.
+  request.user = await applySupportAccess(fromGroups, request.caller.objectId, request.dependencies.supportAccess);
   return request.user;
 }
 

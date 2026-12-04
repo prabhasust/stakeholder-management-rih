@@ -2,7 +2,8 @@
 // elevation is active, and only what it opens. The hour-based membership rule does not apply to them: the hub asks
 // F-008's active-elevation check on every request, so access starts and ends with the elevation (Story 6).
 // Fail closed: a check that cannot answer refuses, never grants.
-import type { RoleId, Sensitivity } from "../../../../packages/access-model";
+import type { RoleId, Sensitivity, TeamScope, UserAccess } from "../../../../packages/access-model";
+import type { HubClock } from "./membership-record";
 
 export type SupportAccess =
   /** The caller holds no support_admin role: F-006's decision applies unchanged. */
@@ -31,4 +32,29 @@ export async function supportAccessFor(
   }
   if (!answer.active) return { kind: "refused", reason: "elevation_not_active" };
   return { kind: "elevated", scopes: [...answer.scopes], clearance: [...answer.levels] };
+}
+
+/** The support step a records path or the documents gateway takes (T055): the check and the hub clock it is asked on. */
+export interface SupportAccessDependency {
+  check: ActiveElevationCheck;
+  clock: HubClock;
+}
+
+const LEVEL_ORDER: readonly Sensitivity[] = ["general", "sensitive", "restricted"];
+
+/**
+ * The user's access for this request after the support step (FR-026, FR-028). Not a support administrator, or no
+ * check given: unchanged (F-006's decision). Elevated: the elevation's scopes and levels replace the user's own.
+ * Refused: no role at all, so every records and documents step refuses "not allowed" before the store is asked.
+ */
+export async function applySupportAccess(
+  user: UserAccess, directoryObjectId: string, dependency: SupportAccessDependency | undefined,
+): Promise<UserAccess> {
+  if (dependency === undefined) return user;
+  const support = await supportAccessFor(user.roles, directoryObjectId, dependency.clock.now(), dependency.check);
+  if (support.kind === "not_support_admin") return user;
+  if (support.kind === "refused") return { ...user, roles: [], scopes: [], clearance: {}, hubWideClearance: "general" };
+  const highest = [...LEVEL_ORDER].reverse().find((level) => support.clearance.includes(level)) ?? "general";
+  const scopes = support.scopes as TeamScope[];
+  return { ...user, scopes, clearance: Object.fromEntries(scopes.map((scope) => [scope, highest])), hubWideClearance: highest };
 }

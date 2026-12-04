@@ -9,12 +9,18 @@ import { createAccessDecisionSource } from "../services/background/src/adapters/
 import { startBackgroundService, type BackgroundService } from "../services/background/src/main";
 import { seededGroupsOfRole, seededSettingsStore } from "../tests/support/seeded-access-settings";
 import { createAuditLogDouble, createCon13Double } from "../tests/stand-ins/con-13-and-audit-log-double";
-import { createMockTokenCallerVerifier } from "../tests/stand-ins/mock-token-caller-verifier";
+import { createMockTokenCallerVerifier, type MockTokenCallerVerifier } from "../tests/stand-ins/mock-token-caller-verifier";
 import { createTestElevation } from "../tests/stand-ins/test-elevation";
 import { createTestHubUserList } from "../tests/stand-ins/test-hub-user-list";
 
-export async function startBackgroundSimulated(env: Record<string, string | undefined> = process.env): Promise<BackgroundService> {
-  const verifier = createMockTokenCallerVerifier();
+/**
+ * `verifier`: F-009 (T047) passes the one the backend's job-control relay mints its tokens with, when `start:local`
+ * runs this service in its own process. Alone, the script makes its own.
+ */
+export async function startBackgroundSimulated(
+  env: Record<string, string | undefined> = process.env,
+  verifier: MockTokenCallerVerifier = createMockTokenCallerVerifier(),
+): Promise<BackgroundService> {
   const limits = JSON.parse(readFileSync("tests/fixtures/con-09-test-limits.json", "utf8")) as TargetLimits;
 
   const service = await startBackgroundService({

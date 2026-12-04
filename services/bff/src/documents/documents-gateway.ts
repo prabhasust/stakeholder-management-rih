@@ -22,6 +22,7 @@ import type { TableName } from "../../../../packages/canonical-model/types";
 import { createAccessSettingsReader } from "../access/access-settings-reader";
 import { buildSecurityEvent } from "../../../../packages/security-domain/src/events/security-event";
 import type { SecurityEvent, SecurityEventType } from "../../../../packages/security-domain/src/ports/records";
+import { applySupportAccess, type SupportAccessDependency } from "../directory-access/support-access";
 import type { RecordsGateway } from "../records/records-gateway";
 
 /** The signed-in user, as the gateway receives them from the validated sign-in (F-004). */
@@ -108,6 +109,8 @@ export interface DocumentsGatewayParts {
    */
   raiseAlert: (alert: HeldMoveAlert) => void | Promise<void>;
   log?: (entry: DocumentsGatewayLogEntry) => void;
+  /** F-009 (T055): F-008's active-elevation check on the hub clock. Absent, F-006's decision is unchanged. */
+  supportAccess?: SupportAccessDependency;
 }
 
 /** The event's flow name: a document move (detail grammar of F-008, data-model §3). */
@@ -150,24 +153,30 @@ export function createDocumentsGateway(parts: DocumentsGatewayParts): DocumentsG
         userGroups: user.groups,
         requestContext: { requestIdentifier },
       };
-      // The request id passes through unchanged; one log line per call, with its outcome.
-      const noted = async <T>(operation: string, send: () => Promise<ConnectorResult<T>>): Promise<ConnectorResult<T>> => {
-        const result = await send();
-        log({ operation, requestIdentifier, outcome: result.status === "success" ? "success" : result.error.category });
-        return result;
-      };
-
       const records = parts.records.forUser({ reference: user.reference, token: user.recordsToken ?? user.token }, requestIdentifier);
 
       /**
        * F-009: the user's access from the confirmed groups and the access settings, read once per request as the user.
-       * Settings that cannot be read give no access (AM-10, fail closed).
+       * Settings that cannot be read give no access (AM-10, fail closed). Then the support step (T055, FR-026): a support
+       * administrator gets what an active elevation opens, or nothing; `supportRefused` marks the "nothing".
        */
-      let access: Promise<UserAccess> | undefined;
-      const confirmedAccess = (): Promise<UserAccess> => {
-        access ??= settingsReader.read(records).then((read) =>
-          accessOf(user.confirmedGroups, read.kind === "store-unavailable" ? { kind: "unusable", problems: [] } : read, user.reference));
+      let access: Promise<{ user: UserAccess; supportRefused: boolean }> | undefined;
+      const confirmed = () => {
+        access ??= settingsReader.read(records).then(async (read) => {
+          const fromGroups = accessOf(user.confirmedGroups, read.kind === "store-unavailable" ? { kind: "unusable", problems: [] } : read, user.reference);
+          const withSupport = await applySupportAccess(fromGroups, user.reference, parts.supportAccess);
+          return { user: withSupport, supportRefused: fromGroups.roles.length > 0 && withSupport.roles.length === 0 };
+        });
         return access;
+      };
+      const confirmedAccess = async (): Promise<UserAccess> => (await confirmed()).user;
+
+      // The request id passes through unchanged; one log line per call, with its outcome. A support administrator with
+      // no active elevation is refused here, before any CON-05 call, whatever the operation (FR-026, NFR-RF-03).
+      const noted = async <T>(operation: string, send: () => Promise<ConnectorResult<T>>): Promise<ConnectorResult<T>> => {
+        const result = (await confirmed()).supportRefused ? failure(operation, "not_allowed") : await send();
+        log({ operation, requestIdentifier, outcome: result.status === "success" ? "success" : result.error.category });
+        return result;
       };
       /** Runs `send` only when the user may see the folder; otherwise answers as a missing document, with no CON-05 call. */
       const ifMayOpen = async <T>(operation: string, folder: { scope: string; sensitivity: SensitivityLevel }, send: () => Promise<ConnectorResult<T>>) =>

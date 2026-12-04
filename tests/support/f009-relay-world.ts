@@ -1,7 +1,7 @@
 // The job-control relay world (T032): F-012's real background service (tests/support/background-harness.ts) behind a
 // recording proxy, and the F-009 change world's backend relaying to it. The proxy is the background service's door:
 // every request that arrives is recorded with the reply it got, so "0 requests" means nothing arrived.
-// In simulation the identity F-012 accepts is a persona's mock token: `tokenFor` asks F-012's mock-token verifier for
+// In simulation F-012 accepts a persona's mock bearer, so the relay's `tokenFor` asks F-012's mock-token verifier for
 // one carrying the confirmed groups, as the local landscape does. Synthetic data only.
 import { createServer, request as httpRequest, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";

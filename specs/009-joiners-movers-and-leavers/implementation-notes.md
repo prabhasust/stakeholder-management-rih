@@ -228,6 +228,39 @@ Result: the precondition holds, so implementation continues.
   closed). `tests/contract/bff-job-control-relay.test.ts` names the six operations in `BACKEND_400_NOT_DECLARED`
   and checks their 400 against the backend Problem. **PROPOSAL:** add `"400": {$ref: "#/components/responses/BadRequest"}`
   to those six operations (BadRequest already allows F-012's Problem too).
+- **ASSUMPTION (T043, case a):** "identity mock `down`" is played as the scripted directory answering `unavailable`,
+  the category CON-01 returns for the mock's `down` fault (proved by T016). The health check sees only the category,
+  so the real mock adds nothing here; it also keeps the 60-minute timeline free of CON-01's retry waits.
+- **ASSUMPTION (T043, HLT-03):** "0 F-012 support alerts" is shown two ways: no pick-up file (or `start-backend.ts`)
+  refers to F-012's background service or its support alerts, and during an outage the monitoring mock's only alert
+  is `flow_failure`. F-012's support alerts go through its own outbox and CON-13, which the pick-up never reaches.
+- **ASSUMPTION (T044, shape):** `startBackend` returns `pickupHealth` as the health timer (`checkNow`, `start`,
+  `stop`) plus `snapshot`. `checkNow` is what the job trigger `directory-pickup-health` calls (T047).
+- **ASSUMPTION (T045, T047, hub clock in the local landscape):** R-08 says the hub clock is "the run's
+  SimulatedClock", but the engine sets clocks only on the mock runs it made, and a scenario of `tick` steps makes
+  none. So F-043's job registry now hands each trigger the tick step's simulated time (an optional argument; every
+  existing trigger ignores it, and F-043's 10 engine suites pass unchanged, **Observed**). The local hub clock
+  (`scripts/local-hub-clock.ts`) is the real clock until the first hub tick, then moves to each tick's time and runs
+  on in real time; it never goes back. A sign-in token from the identity mock carries the mock run's time, so in
+  the local landscape a token's `iat` and the hub clock may differ; the hour is proved on the hub clock (T025 to T028).
+- **ASSUMPTION (T047, relay and background service):** F-012's mock-token verifier lives in one process, so
+  `start:local` now starts the background service in its own process (`startBackgroundSimulated` takes the verifier)
+  and the relay's `tokenFor` mints with the same verifier. If the background service cannot start, the line
+  `part=background-service result=failure` is written and the relay answers 503 (fail closed). `start:local` now
+  imports two test stand-ins (the mock-token verifier and the seeded settings), as `start-background-simulated.ts`
+  already did; neither is under `services/`.
+- **ASSUMPTION (T047, F-008 jobs):** `security-event-dispatch` and `elevation-reconcile` run F-008's own jobs,
+  unchanged, against one seedless run each on the simulation's monitoring and privileged access mocks, with the
+  pack's elevation groups (`data/synthetic/inputs/sys-012-requests.json` `groupSetup`). The mock runs' credentials
+  are on real time, so a local landscape left running past their lifetime needs a restart.
+- **ASSUMPTION (T053, bridge):** the PAM mock tells its listener the tool's `user` as the directory object id; the
+  bridge (`scripts/pam-identity-bridge.ts`) applies it to the identity mock's `default` run, the directory the
+  pick-up reads, and logs `applyDirectoryChange` with the outcome (`refused:unknown_user` when the id is not a
+  directory user). The PAM mock's "sends nothing to any other mock" rule (D-Q11) still holds for the mock itself: it
+  calls a function it was given, and only the local landscape gives one (F-008's boundary suite passes, **Observed**).
+- **ASSUMPTION (T053, intake):** F-043's `pam.request` step carries no role, so a request an engine step makes is
+  held under the role `engine-played-request`. Its tool id comes from the step's request id (the same idempotency
+  rule as over HTTP), so an `approve` or `refuse` step finds it through `references.request`.
 
 ## Existing tests changed (T007 to T018)
 
@@ -268,6 +301,24 @@ cycle that dependency-cruiser found (`tests/security/mock-boundary.test.ts`).
   seed (`records-seed-version` "starts a run from each seed") and the local start fail on that refusal. **Observed.**
   This is not weakened or skipped here: the review is the control.
 - **Change-records review GEN-009-R1** (as above).
+- **Blocked (G03 change request): T046 and T048, and T052's use of T048's elevation files.** Status: **Blocked**.
+  The pack's scenario files cannot be played through F-043's engine as the tasks describe, for three reasons, two
+  of them F-043 interfaces this feature may not change on its own:
+  1. *F-043 cast.* The validator refuses a step whose `user` is not in `data/synthetic/generated/simulation/simulation-cast.json`
+     (`unknown-person`). The cast holds 9 people, none of them the pack's change users (for example the joiner of
+     CHG-SIM-003) or the seeded UST support administrators the elevations name. **Observed** (cast read; 0 matches).
+  2. *F-043 event catalogue.* `identity.change` has only `joiner`, `mover` and `leaver`. FR-019 items 6 to 8 (acting
+     role, scope removal, clearance gain and loss) have `engineAction: none` in the change records, so no engine step
+     can play them, and the identity intake must not make one up (threat T-17). T046 asks that the runs together cover
+     every change kind.
+  3. *GEN-010 review.* The engine makes a `sys-001` run for an `identity.change` step; the shared seed loader refuses
+     it until the GEN-010 review is recorded (above).
+  **Options for a person:** (a) F-043 adds the pack's change users and support administrators to its generated cast,
+  and an `identity.change` action that plays a planned record by `changeId` (an F-043 contract change); (b) SC-009's
+  engine run covers items 2 to 5 and 9 only, and items 6 to 8 stay proved by T027 and T028 through the identity
+  mock's change route (a spec change to SC-009 and FR-017). **Recommended: (a)**, because it keeps SC-009 as approved.
+  Nothing was generated or written for T048 meanwhile: a scenario file the validator refuses would only fail later.
+  T045 and T047 (the on-demand triggers and the landscape wiring the files need) are built and tested.
 
 ## First failing runs (P10 evidence)
 
@@ -290,6 +341,10 @@ Each "Write failing test" task: the command and the failure seen before the code
 | T039 | `npm test -- tests/integration/f009-mover-documents.test.ts` | **Observed**: 2 of 3 failed, `expected [ 'item-network-general', …(5) ] to deeply equal [ 'item-network-general', …(2) ]` (the gateway gave all six documents, old scope included). The third (old token refused before the gateway, 0 CON-05 calls) passed from the start: the seam (T031) already refuses it |
 | T040 | `npm test -- tests/security/access-ring-fencing-pack.test.ts -t TS-F009-RFP-01` | **Observed**: both mover cases failed only on documents, `expected { documents: [ …(9) ] } to deeply equal {}`; every record surface was already clean (seam). "Every surface has a mover check" passed from the start, as a guard |
 | T019, T020, T021 | — | **P10 gap.** An earlier run wrote these tests and the T022 to T024 code and was stopped before it recorded the first failing run. The order is visible only in file times (tests 10:23 to 10:25, code 10:25 to 10:26), which is **Inferred**, not Observed. On resuming, one case (TS-F009-CONF-08 "no read has succeeded yet") failed **Observed** because the test passed `undefined` to a helper whose default filled in a read time, so it never built a never-read record. The test was corrected to build the record directly; the assertion is unchanged |
+| T042 | `npm test -- tests/integration/f009-events.test.ts` | Passed at its first run: T031 had already given `startBackend` the outbox and built the events on it. To show the test can fail, the events passed to the pick-up in `start-backend.ts` were swapped for a no-op, run, and reverted: **Observed** `expected [] to deeply equal [ …(32) ]` |
+| T045 | `npm test -- tests/integration/f009-on-demand.test.ts` | **Observed**: `Cannot find module '../../scripts/hub-job-triggers'` (no triggers, no local hub clock). The engine's optional time argument was added just before the test was written, so it has no failing run of its own; its effect is asserted by this test (the read runs at the step's time) |
+| T050 | `npm test -- tests/integration/pam-identity-bridge.test.ts tests/security/f009-support-group-not-read.test.ts` | **Observed**: both files failed to load, `Cannot find module '../../scripts/pam-identity-bridge'`, before T053 |
+| T043, T044 | `npm test -- tests/integration/f009-pickup-health.test.ts` | **Observed**: HLT-05 failed, `Cannot read properties of undefined (reading 'snapshot')` (no `pickupHealth` from `startBackend`); 6 passed. HLT-01, HLT-02, HLT-03 and PRF-01 passed at once because the health check (T023) and timer were built and unit-tested earlier (T021); what was new for T044 was the returned handle |
 
 ## Progress
 
@@ -313,3 +368,8 @@ Each "Write failing test" task: the command and the failure seen before the code
 - T032, T034 — 2026-12-04 (continuation run) — `npm test -- tests/contract/bff-job-control-relay.test.ts tests/integration/f009-job-control-relay.test.ts` ✔ (12); `npm test -- tests/contract tests/integration/f009 tests/integration/access tests/integration/placeholder.test.ts tests/integration/local-start.test.ts tests/security/f009 tests/unit/auth-decision` ✔ (74 files, 679 passed, 19 skipped); `npm run type-check` ✔; `npm run lint` ✔ — Observed
 - T039 to T041 — 2026-12-04 (continuation run) — `npm test -- tests/integration/f009-mover-documents.test.ts tests/security/access-ring-fencing-pack.test.ts` and the five F-007 gateway suites ✔ (7 files, 29 tests); `npm run type-check` ✔; `npm run lint` ✔ — Observed
 - Closing run — 2026-12-04 12:20 — `npm test` (full): 536 files, 4537 passed, 7 failed, 28 skipped, 4 todo — Observed. Fixed after it: `tests/security/foundation-scan.test.ts` flagged the fake token strings in my new `bff-client.test.ts` (renamed to plain labels; scan rule unchanged), and `tests/integration/local-smoke-start.test.ts` counted the seeds folder (now `mockSeedFileNames`, as the other seven tests); both pass on rerun — Observed. The 5 failures left all stop on 'The seed GEN-010 has no review record yet': `records-seed-version` 'starts a run from each seed', `records-offline` (runs that suite), `local-start-simulation` (2), `local-start-f008`. Not weakened: the review is the control. `npm run build` ✔, `npm run lint` ✔, `npm run type-check` ✔, `npm run validate` ✔, `check_residency.py` ✔ (0 region problems, 12 unrecorded locations, warnings only), `check_graph_scopes.py` ✔ (0 problems), `check_traceability.py --feature 009 --stage implement` ✘ (4 ids with no test yet: FS-DQ-03, FS-R2-18, NFR-DAT-09, SYN-PRN-02). Secret scan: not run (gitleaks is pipeline-only).
+- T042 to T044 — 2026-12-04 12:35 — `npm test -- tests/integration/f009-pickup-health.test.ts tests/integration/f009-events.test.ts tests/integration/placeholder.test.ts tests/unit/environment-profile.test.ts` ✔ (4 files, 61 tests); `npm run type-check` ✔; `npm run lint` ✔ — Observed
+- T045, T047 — 2026-12-04 13:05 — `npm test -- tests/integration/f009-on-demand.test.ts` ✔ (2); F-043 engine suites (10 files, 85 tests) ✔; `npm test -- tests/integration/local-start.test.ts tests/integration/access-started-backend.test.ts tests/integration/local-smoke-start.test.ts tests/integration/background` ✔ (16 files, 57 tests with T045); `tests/security/foundation-scan.test.ts` ✔ after rewording a comment in `tests/support/f009-relay-world.ts` that read as a secret assignment (rule unchanged); `npm run type-check` ✔; `npm run lint` ✔; `npm run validate` ✔ — Observed. T047's T046 part is blocked (see Waiting for a person)
+- T046, T048 — 2026-12-04 13:05 — **Blocked**, not built: G03 change request recorded under Waiting for a person
+- T049 — 2026-12-04 13:10 — document only (`specs/009-joiners-movers-and-leavers/handoff.md` §1); test: none (a person's sandbox run)
+- T050, T053 — 2026-12-04 13:25 — `npm test -- tests/integration/pam-identity-bridge.test.ts tests/security/f009-support-group-not-read.test.ts` ✔ (7); F-008 PAM, elevation, engine-intake and boundary suites ✔ (12 files, 144 tests); `npm run type-check` ✔; `npm run lint` ✔ — Observed. T053's T046 part (elevation run reports) is blocked with T046

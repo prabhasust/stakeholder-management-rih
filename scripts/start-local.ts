@@ -27,7 +27,20 @@ import { mockSeedFileNames } from "../data/synthetic/seed-files";
 import { createLocalCertificate } from "./create-local-certificate";
 import { createSimulatedAccessServices, type StartedRecordsMock } from "./simulated-access-services";
 import { createPickupDirectory } from "./simulated-pickup-directory";
-import { createInMemorySecurityEventOutbox } from "../tests/support/in-memory-elevation-store";
+import { createInMemoryElevationRecordStore, createInMemorySecurityEventOutbox } from "../tests/support/in-memory-elevation-store";
+import { sharedJobTriggers, type JobTriggerRegistry } from "../mocks/scenario-engine/target-map";
+import type { ElevationRecordStore, SecurityEventOutbox } from "../packages/security-domain/src/ports";
+import type { StartedBackend } from "../services/bff/src/start-backend";
+import { createJobActionDecision, type JobControlServices } from "../services/bff/src/job-control/relay";
+import { createMockTokenCallerVerifier } from "../tests/stand-ins/mock-token-caller-verifier";
+import { seededSettingsStore } from "../tests/support/seeded-access-settings";
+import { registerHubJobs, type HubJobs } from "./hub-job-triggers";
+import { createLocalHubClock, type LocalHubClock } from "./local-hub-clock";
+import { localSecurityJobs } from "./local-security-jobs";
+import { bridgeSupportGroupToIdentity } from "./pam-identity-bridge";
+import type { IdentityRunState } from "../mocks/identity/identity-run-state";
+import type { SupportGroupChange } from "../mocks/sys-012-privileged-access";
+import { startBackgroundSimulated } from "./start-background-simulated";
 export interface PlaceholderResult {
   name: string;
   success: boolean;
@@ -165,6 +178,8 @@ export interface LocalSimulationOptions {
   /** 0 picks a free port; each defaults to its setting (3000, 3001, 3002). */
   ports?: { mockControl?: number; engine?: number; proxy?: number };
   settings?: SimulationSettings;
+  /** F-009 (T053): where the simulation's privileged access mock tells its support-group changes. */
+  onSupportGroupChange?: (change: SupportGroupChange) => void;
 }
 
 export interface LocalSimulation {
@@ -239,6 +254,7 @@ export async function startLocalSimulation(options: LocalSimulationOptions = {})
     loadMockControlExtensionContract();
     const created = await startSimulationEnvironment({
       settings, outputFolder, controlCredential: credential, proxy: false, mockControlPort: options.ports?.mockControl ?? portOf(settings.mockControlUrl),
+      onSupportGroupChange: options.onSupportGroupChange,
     });
     closers.push(created.close);
     writeCredentialFile(outputFolder, credential);
@@ -370,6 +386,24 @@ export interface LocalSuiteOptions {
   /** For tests only: a seed other than the generated one (see `assertSeedOptionAllowed`). */
   identitySeedPath?: string;
   ports?: { control?: number; backend?: number; flows?: number; records?: number; documents?: number };
+  /** F-009 (T047): where the hub's job triggers go. Default: the registry the `local` engine profile uses. */
+  jobs?: JobTriggerRegistry;
+  /** F-009 (T034, T047): the job-control relay's services. Absent, every relay route answers 503 (fail closed). */
+  jobControl?: JobControlServices;
+}
+
+/** The hub's shared parts the simulation's jobs also use (F-009 T047). */
+export interface LocalHub {
+  clock: LocalHubClock;
+  /** F-008's outbox: the backend's access-change and late pick-up events, and the elevation events. */
+  securityEvents: SecurityEventOutbox;
+  /** F-008's elevation store, shared by `elevation-reconcile` and the backend's active-elevation check (T055). */
+  elevationStore: ElevationRecordStore;
+  /** The identity mock's `default` run, the directory the pick-up reads; the PAM bridge applies changes to it (T053). */
+  identityRun: () => IdentityRunState;
+  directoryPickup: StartedBackend["directoryPickup"];
+  pickupHealth: StartedBackend["pickupHealth"];
+  jobs: HubJobs;
 }
 
 export interface RunningSuite {
@@ -383,6 +417,8 @@ export interface RunningSuite {
   controlCredential: string;
   /** The local stand-in for the key vault; holds the CON-01 service credential made at this start. */
   secrets: SecretStore;
+  /** F-009: the hub clock, shared stores and job handles. */
+  hub: LocalHub;
   readySeconds: number;
   stop: () => Promise<void>;
 }
@@ -478,16 +514,32 @@ export async function startLocalSuite(options: LocalSuiteOptions = {}): Promise<
     const records = await startRecordsMock(manager, options.ports?.records ?? Number(process.env.RECORDS_MOCK_PORT ?? DEFAULT_RECORDS_PORT));
     started.push({ close: (done: () => void) => { void records.close().then(done); } });
 
-    const { server: backend } = await startBackend({
+    // F-009 (T047): one hub clock, one outbox and one elevation store for the backend and the simulation's jobs.
+    const clock = createLocalHubClock();
+    const securityEvents = createInMemorySecurityEventOutbox();
+    const elevationStore = createInMemoryElevationRecordStore();
+    const startedBackend = await startBackend({
       profilePath, port: options.ports?.backend ?? DEFAULT_BACKEND_PORT, certificatePath, keyPath,
       // Built for simulated mode only; any other mode gets none, and every F-006 route answers 503 (fail closed).
       access: createSimulatedAccessServices(profile.mode, records.connection),
       // F-009 (T031): the pick-up reads the identity mock through CON-01, built here because the backend never
       // imports the connector. Its events are queued in this process, like F-006's (simulated-access-services.ts).
       pickupDirectory: createPickupDirectory(profile, secrets, readFileSync(certificatePath)),
-      securityEvents: createInMemorySecurityEventOutbox(),
+      securityEvents,
+      clock,
+      jobControl: options.jobControl,
+      // F-009 (T055): the elevation store `elevation-reconcile` fills is the one the active-elevation check reads.
+      elevationStore,
     });
+    const backend = startedBackend.server;
     started.push(backend);
+    // A scenario's `tick {job: directory-pickup}` and `tick {job: directory-pickup-health}` run them on demand (FR-013).
+    const hubJobs = registerHubJobs(options.jobs ?? sharedJobTriggers, {
+      clock, directoryPickup: startedBackend.directoryPickup, pickupHealth: startedBackend.pickupHealth,
+    });
+    const hub: LocalHub = {
+      clock, securityEvents, elevationStore, identityRun: () => identity.stateFor("default"), directoryPickup: startedBackend.directoryPickup, pickupHealth: startedBackend.pickupHealth, jobs: hubJobs,
+    };
     const backendUrl = `https://127.0.0.1:${(backend.address() as AddressInfo).port}`;
     process.stderr.write(`local-start: backend url=${backendUrl} result=ready\n`);
 
@@ -505,7 +557,7 @@ export async function startLocalSuite(options: LocalSuiteOptions = {}): Promise<
     process.stderr.write(
       `local-start: ready-in-seconds=${readySeconds} os=${platform()} ${release()} cpus=${cpus().length} memory-gb=${Math.round(totalmem() / 1024 ** 3)}\n`,
     );
-    return { controlUrl, identityUrl, backendUrl, flowsUrl, recordStore: records.recordStore, controlCredential: manager.getRun("default")?.credential.credential ?? "", secrets, readySeconds, stop };
+    return { controlUrl, identityUrl, backendUrl, flowsUrl, recordStore: records.recordStore, controlCredential: manager.getRun("default")?.credential.credential ?? "", secrets, hub, readySeconds, stop };
   } catch (error) {
     await stop();
     throw error;
@@ -533,11 +585,31 @@ async function main(): Promise<void> {
     process.exit(result.success ? 0 : 1);
   }
   try {
-    const suite = await startLocalSuite(readCommandLine(process.argv.slice(2)));
+    // F-009 (T047): the relay mints its mock token with the same verifier the background service checks, so the
+    // two share one process. The token carries the caller's confirmed groups, which F-006's job decision reads.
+    const verifier = createMockTokenCallerVerifier();
+    const jobControl: JobControlServices = {
+      mayTakeJobAction: createJobActionDecision(seededSettingsStore()),
+      tokenFor: async (caller) => verifier.issueToken(caller.roles.includes("support_admin") ? "ust-support" : "hub-administrator", caller.oid, caller.confirmedGroups),
+    };
+    const suite = await startLocalSuite({ ...readCommandLine(process.argv.slice(2)), jobControl });
     // The suite's mock-control service already holds port 3000, so the simulation's own mock control takes a free port.
     // The engine and the proxy keep their settings (3001, 3002); the engine reads the mock-control address it was given.
-    const simulation = await startLocalSimulation({ ports: { mockControl: 0 } });
-    const stopAll = async () => { await simulation.close(); await suite.stop(); };
+    // F-009 (T053): an elevation's support-group change in the PAM mock reaches the identity mock, mock to mock.
+    const simulation = await startLocalSimulation({ ports: { mockControl: 0 }, onSupportGroupChange: bridgeSupportGroupToIdentity(suite.hub.identityRun) });
+    // F-008's dispatch and reconcile jobs on the simulation's monitoring and privileged access mocks (T047).
+    if (simulation.environment) {
+      registerHubJobs(sharedJobTriggers, {
+        clock: suite.hub.clock, directoryPickup: suite.hub.directoryPickup, pickupHealth: suite.hub.pickupHealth,
+        extra: localSecurityJobs(simulation.environment, { outbox: suite.hub.securityEvents, elevationStore: suite.hub.elevationStore, clock: suite.hub.clock }),
+      });
+    }
+    // The background service the relay forwards to (profile `jobControl.baseUrl`). Without it the relay answers 503.
+    const background = await startBackgroundSimulated(process.env, verifier).catch((error: unknown) => {
+      process.stderr.write(`local-start: part=background-service result=failure ${(error as Error).message}\n`);
+      return undefined;
+    });
+    const stopAll = async () => { await background?.stop(); await simulation.close(); await suite.stop(); };
     if (!simulation.ok) {
       await stopAll();
       process.exit(1);

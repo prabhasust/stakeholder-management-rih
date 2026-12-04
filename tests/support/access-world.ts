@@ -16,6 +16,7 @@ import { createAccessSettingsReader } from "../../services/bff/src/access/access
 import type { AccessEventFacts } from "../../services/bff/src/access/security-events";
 import { createAccessDiagnostics } from "../../services/bff/src/logging/access-diagnostics";
 import { createRecordsGateway } from "../../services/bff/src/records/records-gateway";
+import type { SupportAccessDependency } from "../../services/bff/src/directory-access/support-access";
 
 const SETTING_ROWS = accessSettingRows(readSeededAccessSettings(JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as MockSeed));
 
@@ -185,8 +186,12 @@ export class AccessWorld {
     diagnostic: (name) => this.logDiagnostics.push(name),
   });
 
+  /** F-009 (T052): the support access step the records path takes; absent, F-006's decision is unchanged. */
+  supportAccess: SupportAccessDependency | undefined = undefined;
+
   recordsFor(caller: AccessCaller): AccessControlledRecords {
     return createAccessControlledRecords({
+      supportAccess: this.supportAccess,
       gateway: createRecordsGateway(this.store.port()),
       settingsReader: createAccessSettingsReader(),
       accessLog: this.accessLog,

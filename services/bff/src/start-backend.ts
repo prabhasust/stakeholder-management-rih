@@ -7,7 +7,9 @@
 // health timer runs apart from the read timer, so a stopped pick-up still raises its event.
 import { readFileSync } from "node:fs";
 import type { Server } from "node:https";
-import type { SecurityEventOutbox } from "../../../packages/security-domain/src/ports";
+import { hasActiveElevation } from "../../../packages/security-domain/src/elevation/active-check";
+import type { ElevationRecordStore, SecurityEventOutbox } from "../../../packages/security-domain/src/ports";
+import type { ActiveElevationCheck, SupportAccessDependency } from "./directory-access/support-access";
 import type { BackendAccessServices } from "./api/me-access-route";
 import { loadEnvironmentProfile, ProfileError } from "./config/environment-profile";
 import { createAccessChangeEvents } from "./directory-access/access-change-events";
@@ -15,6 +17,7 @@ import { createDirectoryPickup, type DirectoryPickup, type PickupDirectory, type
 import type { HubClock } from "./directory-access/membership-record";
 import { createPickupHealth, type PickupHealth } from "./directory-access/pickup-health";
 import { createPickupHealthTimer, type PickupHealthTimer } from "./directory-access/pickup-health-timer";
+import type { JobControlServices } from "./job-control/relay";
 import { createBackendServer } from "./server";
 
 export interface StartBackendOptions {
@@ -38,6 +41,16 @@ export interface StartBackendOptions {
   clock?: HubClock;
   /** Where pick-up log lines go (counts and categories only). Defaults to standard output. */
   pickupLog?: (line: PickupLogLine) => void;
+  /** F-009 (T034, T047): the job-control relay's services. Absent, every relay route answers 503 (fail closed). */
+  jobControl?: JobControlServices;
+  /**
+   * F-009 (T055, FR-026, FR-028): F-008's active-elevation check, asked on the hub clock for each support
+   * administrator's request. Default: F-008's `hasActiveElevation` on `elevationStore`; with neither, no elevation is
+   * ever active, so a support administrator is refused (fail closed, P7).
+   */
+  elevationCheck?: ActiveElevationCheck;
+  /** F-008's elevation store, shared with the reconcile job (T047). */
+  elevationStore?: ElevationRecordStore;
 }
 
 export interface StartedBackend {
@@ -49,6 +62,17 @@ export interface StartedBackend {
    * trigger `directory-pickup-health` (FR-013); `snapshot` shows the last success and whether its event was sent.
    */
   pickupHealth: PickupHealthTimer & Pick<PickupHealth, "snapshot">;
+  /** The support step every records path and the documents gateway take (T055): the check on the hub clock. */
+  supportAccess: SupportAccessDependency;
+}
+
+/** No store and no check given: nobody is ever elevated, so support administrators are refused (fail closed). */
+const NO_ELEVATION: ActiveElevationCheck = async () => ({ active: false, scopes: [], levels: [] });
+
+function elevationCheckOf(options: Pick<StartBackendOptions, "elevationCheck" | "elevationStore">): ActiveElevationCheck {
+  if (options.elevationCheck) return options.elevationCheck;
+  const store = options.elevationStore;
+  return store ? (directoryId, at) => hasActiveElevation(store, directoryId, at) : NO_ELEVATION;
 }
 
 const PICKUP_SETTINGS_MISSING =
@@ -79,6 +103,7 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
     // The local certificate is trusted for reading the identity mock's keys, in simulated mode only.
     trustedCertificate: certificate,
     access: options.access,
+    jobControl: options.jobControl,
     membership: { record: () => directoryPickup.record(), clock, maxAgeMinutes: settings.membershipMaxAgeMinutes },
   });
   await new Promise<void>((resolve, reject) => {
@@ -94,5 +119,8 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
   // The start resolves once the first read has finished, so a started backend has read the directory. If that read
   // failed, the backend still starts and refuses every /api request with 503 until a read succeeds (FR-010).
   await directoryPickup.runNow();
-  return { server, directoryPickup, pickupHealth: { ...healthTimer, snapshot: () => health.snapshot() } };
+  return {
+    server, directoryPickup, pickupHealth: { ...healthTimer, snapshot: () => health.snapshot() },
+    supportAccess: { check: elevationCheckOf(options), clock },
+  };
 }
