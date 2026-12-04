@@ -1,29 +1,34 @@
 <!--
 Sync impact report
-- Version: 1.2.0 -> proposed 1.3.0 (MINOR; replanning after F-006).
-- Modified principles: P7 (One access rule on every surface) gains a rule for kept replies. Every
-  request is decided against the current access settings. A kept reply (for example the first
-  reply to a repeated Idempotency-Key) or a cached result goes only to a caller that this decision
-  allows. No other check can lead to a kept reply without that decision. A refused repeat is
-  refused and logged like a first call. Nothing is loosened; P7's title is unchanged.
-- Earlier (1.2.0, after F-008): P7 fail-closed rule; P6 rule for system-owned records.
-- Added sections: none (one amendment-log row). Removed: none.
-- Templates reviewed: plan-template ✅ (its Constitution Check cites the constitution and needs
-  no change); spec-template ✅; tasks-template ⚠ still says tests are "optional" / "if included"
-  (pending since 1.1.0). No template edits were made (governance step 3: only on a person's
-  request).
+- Version: 1.3.0 -> proposed 1.4.0 (MINOR; wave W1 replanning).
+- Modified principles (titles unchanged, nothing loosened):
+  - P3 (The simplest approved solution) gains a reuse rule. A plan reuses the mapping, value
+    list, identifier list or shared rule that a merged feature already defines. A second
+    definition needs a change request on the owning feature's artifact, and the plan's
+    Constitution Check names what it reused. Earned by four instances across F-006, F-008, F-010
+    and F-012.
+  - P10 (Test first) gains a "served when started" rule. A route, door, job or mock a feature
+    adds counts as built only when the system started by the project's one start command serves
+    it in simulated mode. At least one test reaches it through that start path. Earned by
+    convergence gaps in F-007 (T098) and F-006 (T120).
+- Earlier: 1.3.0 P7 kept-reply rule (F-006); 1.2.0 P7 fail-closed and P6 system-owned records
+  (F-008); 1.1.1 P10 failing-run evidence.
+- Added sections: none (two amendment-log rows). Removed: none.
+- Templates reviewed: plan-template ✅ (its Constitution Check is "[Gates determined based on
+  constitution file]" and needs no change); spec-template ✅; tasks-template ⚠ still says tests are
+  "optional" (pending since 1.1.0), and it could add a "served when started" test task per new
+  route (PROPOSAL). No template edits were made (governance step 3: only on a person's request).
 - Command files: none under .specify/templates/commands/.
 - Runtime guidance: README.md and AGENTS.md need no change.
-- Affected open features: F-049 and every later feature that keeps replies apply it from their
-  G3 Constitution Check. F-006 (merged) conforms. F-012 (merged) does not (Inferred:
-  services/background/src/api/routes.ts:54-61 returns a kept reply before its decision); it needs a
-  backlog fix. F-008's elevation route checks the caller's token role before its replay (Inferred
-  conforming; reviewer to confirm).
+- Affected open features: F-013, F-049, F-009 and every later W2 feature apply both rules from
+  their G3 Constitution Check. Merged W1 features are not re-opened. The known duplicate
+  definitions (two group-to-role mappings, door value `bff` against `backend-for-frontend`, RS-14)
+  are already on the roadmap as decisions for people.
 - Deferred: ratification date must be taken from the G1 approval record.
 -->
 # Stakeholder Relationship Intelligence Hub (SRIH) Constitution
 
-**Version:** 1.3.0 | **Ratified:** 2026-11-30: set from the G1 approval record | **Last amended:** 2026-12-04
+**Version:** 1.4.0 | **Ratified:** 2026-11-30: set from the G1 approval record | **Last amended:** 2026-12-04
 **Owners:** Tech lead and architect (G1 approvers); security lead (consulted)
 
 **Status:** Proposal for G1 review. This draft does not constitute approval.
@@ -56,8 +61,16 @@ Unresolved choices are marked as proposals or TODOs; this draft makes no approva
   The standard and GTE-READ-01 are proposed; its lint control is not fully deployed.)*
 - **P3. The simplest approved solution.** Build only what the approved specification requires.
   Prefer supported platform capabilities where they meet that requirement; do not add speculative
-  features or layers. *(Source: BI-20, NFR-MNT-02; checked in the plan review and E06. The gate
-  catalogue has no dedicated simplicity control.)*
+  features or layers. Each shared concept has one definition. Before a plan defines a mapping
+  (for example groups to roles), a value list (for example door names), an identifier list (for
+  example mock rule ids) or a shared rule, it looks for one in the merged features and reuses it.
+  A second definition, or a change to the existing one, goes through a change request on the
+  owning feature's artifact. The plan's Constitution Check names what it reused and what it
+  defines for the first time. *(Source: BI-20, NFR-MNT-02. The reuse rule comes from the wave W1
+  replanning: F-010 and F-006 each built a group-to-role mapping, F-008 and F-006 used different
+  door values and the same rule id RS-14 (CR-F006-02), and F-008 and F-012 each chose a
+  fail-closed default. Checked in the plan review and E06. The gate catalogue has no dedicated
+  simplicity or reuse control.)*
 - **P4. Deliberate system boundaries.** Core components include a React and TypeScript
   single-page app in `apps/web/`, a backend-for-frontend in `services/bff/`, a background service
   in `services/`, connectors in `connectors/`, mock services in `mocks/`, Microsoft Entra ID, and
@@ -115,8 +128,15 @@ Unresolved choices are marked as proposals or TODOs; this draft makes no approva
   test written after its code, or never seen to fail, does not meet this principle: report it as a
   P10 gap for the code gate to decide, never as a pass. Use only synthetic or approved
   masked data in tests. Build each connector against its contract and mock service in simulated
-  mode. *(Source: AGENTS.md, NFR-SEC-D07, NFR-INT-07, NFR-INT-09 and NFR-INT-10; checked by
-  GTE-SPEC-02, GTE-DATA-01, GTE-ARCH-03 and GTE-TEST-01; E06 reviews test-first evidence.)*
+  mode. A route, door, job or mock that a feature adds counts as built only when the system
+  started by the project's one start command serves it in simulated mode. At least one test
+  reaches it through that start path, and a door that returns records is also run by the access
+  probe. A part that works only when a test wires it by hand is reported as a gap, never as done.
+  *(Source: AGENTS.md, NFR-SEC-D07, NFR-INT-07, NFR-INT-09 and NFR-INT-10. The served-when-started
+  rule comes from the wave W1 replanning: F-007 convergence T098 (`npm run probe` ran none of the
+  document doors) and F-006 convergence T120 (the started backend answered 503 on every F-006
+  route, and the background service refused every job action). Checked by GTE-SPEC-02,
+  GTE-DATA-01, GTE-ARCH-03 and GTE-TEST-01; E06 reviews test-first and start-path evidence.)*
 - **P11. Resilience and clear failure.** If AI or a service is unavailable, preserve confirmed
   records, tell users what failed, and retain the manual work the baseline requires. Retry
   background work without losing items. *(Source: NFR-AVL-10 to NFR-AVL-12; test evidence is
@@ -260,6 +280,8 @@ Unresolved choices are marked as proposals or TODOs; this draft makes no approva
 | 1.2.0 | 2026-12-03 | P7 gains a fail-closed rule: an unknown or unreadable sensitivity is treated as most restrictive, and a missing access setting grants nothing. Earned by F-008. Its forwarded audit events defaulted to `general`. G4 and four convergence rounds did not catch this; the PR review did. F-008 and F-012 each made the same decision separately | None in progress | G3 (Constitution Check) of each later feature |
 | 1.2.0 | 2026-12-03 | P6 clarified for system-owned records: audit events, access-log entries and the security-event outbox are written by a listed service identity with create-only rights, and a count-only query with no record content may use it. Each use is listed in the plan's Constitution Check and refused to user tokens; business records are still read and written as the signed-in user. Earned by F-008 (CR-F008-03, RS-14) and F-006 plan feedback 1 item 2 (AM-13) | F-006; F-008 (merged, now conforming) | F-006: G3 (Constitution Check); F-008: none |
 | 1.3.0 | 2026-12-04 | P7 gains a kept-reply rule: every request, a repeat included, is decided against the current access settings. A kept or cached reply goes only to a caller that this decision allows, and a refused repeat is refused and logged. Earned by F-006: a repeated Idempotency-Key skipped the access decision (PR review pass 2 blocking 3). The first fix still let a failed input check reach the kept reply (pass 3 blocking 1). F-012's merged background service has the same pattern (Inferred). BE-13 and API-08 make every later write route keep replies | F-049 (not started); F-012 (merged, Inferred non-conforming); F-006 and F-008 (merged, conforming) | F-049 and later: G3 (Constitution Check); F-012: G3 of the backlog fix's carrier |
+| 1.4.0 | 2026-12-04 | P3 gains a reuse rule: one definition per shared concept, reused from merged features. A second definition goes through a change request, and the Constitution Check names what was reused. Earned across wave W1: two group-to-role mappings (F-010, F-006), two door values and one rule id used twice, RS-14 (F-008, F-006), and two separate fail-closed choices (F-008, F-012) | F-013, F-049, F-009 and later W2 features; merged duplicates stay as roadmap decisions | G3 (Constitution Check) of each W2 feature |
+| 1.4.0 | 2026-12-04 | P10 gains a served-when-started rule: a new route, door, job or mock is built only when the started system serves it in simulated mode and a test reaches it through the start path. Record doors are also run by the access probe. Earned across wave W1: F-007 T098 and F-006 T120 were both convergence gaps of this kind | F-013, F-049, F-009 and later W2 features | G4 (tasks name the start-path test); G5 evidence |
 
 ## Sources used
 
@@ -272,6 +294,9 @@ Unresolved choices are marked as proposals or TODOs; this draft makes no approva
 | `specs/006-access-model/review/pr-feedback-2.md` (item 1) and `pr-feedback-3.md` (item 1 and decision) | As merged in `e38e2d4` | see git `e38e2d4` |
 | `specs/006-access-model/reviews/pr-review.md` (pass 3) and `implementation-notes.md` (revise rounds 2 and 3) | As merged in `e38e2d4` | see git `e38e2d4` |
 | `services/background/src/api/routes.ts` (lines 54-61, F-012) | As merged | see git `dc7845d` |
+| `prompts/wave-replan.md`, `prompts/replan.md` | Unversioned | see `amendment-notes.md` |
+| `specs/007-document-store-connector/tasks.md` (T098) | As merged in `915bc11` | `610b6a5f47ed` |
+| `specs/006-access-model/tasks.md` (T120, T121) and `implementation-notes.md` (door value, RS-14, hub-roles) | As merged in `e38e2d4` | `54690420476a`, `8528a64a8334` |
 | `AGENTS.md` | A2 2.7.0 | `11f4e7fbbbf2` |
 | `governance/baseline/BASELINE-MANIFEST.md` | Unversioned | `32138aa29f9a` |
 | `governance/baseline/business-intent.md` | 1.0 | `387784909ee6` |
