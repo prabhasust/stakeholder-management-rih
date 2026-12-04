@@ -28,6 +28,7 @@ import type { EnvironmentProfile } from "../../services/bff/src/config/environme
 import { startBackend } from "../../services/bff/src/start-backend";
 import { startSimulatedBackground, type SimulatedBackground } from "../start-background-simulated";
 import { createSimulatedAccessServices, type StartedRecordsMock } from "../simulated-access-services";
+import { createSimulatedElevationServices } from "../simulated-elevation-services";
 
 const MOCK_CONTROL_CONTRACT = "specs/002-connector-framework-and-mock/contracts/mock-control.openapi.yaml";
 const SEEDS_FOLDER = "data/synthetic/seeds";
@@ -286,6 +287,7 @@ const backend: SystemPart = {
     const server: SecureServer = await startBackend({
       profilePath: context.profilePath, port: context.ports.backend, certificatePath: context.tls.certificatePath, keyPath: context.tls.keyPath,
       access: createSimulatedAccessServices(context.profile.mode, needed(context.recordsMock, "The records mock")),
+      elevation: createSimulatedElevationServices(context.profile.mode),
       ...context.backendExtras,
     });
     const url = `https://127.0.0.1:${portOf(server)}`;

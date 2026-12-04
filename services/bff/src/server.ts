@@ -7,6 +7,9 @@
 // the token is checked again every time (Story 2 scenario 3).
 // F-006: a 403 of step 4 for a verified token (no hub group, no groups claim) is also written to the access log by the
 // service identity and sent as access.denied (AM-13); the decision itself is F-004's and unchanged.
+// F-013: F-008's elevation routes are served at `/bff/v1/…` (DEC-F013-03) after steps 1 to 3, with F-004's token checks
+// as their authenticator. A test harness may add routes under `/api/test/` (the proving write door, DEC-F013-01); the
+// server refuses to start with them outside simulated mode or without the harness variable (LS-08).
 import { createServer, type Server } from "node:https";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createAccessSettingsReader } from "./access/access-settings-reader";
@@ -21,9 +24,11 @@ import {
 } from "./api/access-settings-routes";
 import { createIdempotentReplies } from "./api/idempotent-replies";
 import { decideMyAccess, sendMyAccess, type BackendAccessServices } from "./api/me-access-route";
+import { createElevationRoutes, type ElevationRouteDependencies } from "./api/elevation-routes";
 import { decideAuthOutcomeWithCaller } from "./auth/auth-decision";
 import { JoseTokenVerifier } from "./auth/jose-token-verifier";
-import type { TokenVerifier } from "./auth/token-verifier";
+import type { TokenVerifier, VerifiedClaims } from "./auth/token-verifier";
+import type { CallerAuthenticator } from "../../../packages/security-domain/src/ports";
 import { sendLiveness, sendReadiness } from "./api/health-routes";
 import { buildSignedInUser, sendSignedInUser } from "./api/me-route";
 import { sendProblem, type ProblemKind } from "./api/problem";
@@ -46,6 +51,39 @@ export interface BackendOptions {
   trustedCertificate?: Buffer;
   /** F-006's access services. Without them every F-006 route replies 503 and no refusal is access-logged. */
   access?: BackendAccessServices;
+  /**
+   * F-008's elevation services (F-013 DEC-F013-03). The routes are served at the contract's own base, `/bff/v1/…`; the
+   * caller comes from F-004's token checks. Without them every `/bff/` call replies 503.
+   */
+  elevation?: Omit<ElevationRouteDependencies, "authenticator">;
+  /**
+   * Test only (F-013 DEC-F013-01, LS-08): routes under `/api/test/`, such as the proving write door. Refused at start
+   * unless the mode is `simulated` and the test harness variable is set, so no other build can carry them (T-08).
+   */
+  testRoutes?: TestRoutes;
+}
+
+/** What a test route is given after the request steps passed: the caller, the request id and the parsed URL. */
+export interface TestRouteCall {
+  claims: VerifiedClaims;
+  roles: readonly string[];
+  requestId: string;
+  url: URL;
+  access?: BackendAccessServices;
+}
+
+/** Handles a request under `/api/test/`; resolves false when the path is not one of its own (then 404). */
+export type TestRoutes = (request: IncomingMessage, response: ServerResponse, call: TestRouteCall) => Promise<boolean>;
+
+const TEST_PATH_PREFIX = "/api/test/";
+const ELEVATION_BASE = "/bff";
+
+/** LS-08: test routes only in simulated mode, and only when the test harness started the backend. */
+function assertTestRoutesAllowed(options: BackendOptions): void {
+  if (options.testRoutes === undefined) return;
+  if (options.profile.mode !== "simulated" || process.env.SRIH_TEST_HARNESS !== "1") {
+    throw new Error("The backend refuses test routes outside a simulated test harness.");
+  }
 }
 
 /** The routes served under /api. A path not listed, or sent with another method, is 404. */
@@ -86,12 +124,20 @@ function isFinalOutcome(routed: RouteOutcome): boolean {
   return routed.kind !== "problem" || !RETRY_PROBLEMS.includes(routed.problem);
 }
 
+/** A path the backend does not serve: 404 with the request id and no body. */
+function sendNotFound(response: ServerResponse, requestId: string): void {
+  response.statusCode = 404;
+  response.setHeader("x-request-id", requestId);
+  response.end();
+}
+
 function headerOf(request: IncomingMessage, name: string): string | undefined {
   const value = request.headers[name];
   return typeof value === "string" ? value : undefined;
 }
 
 export function createBackendServer(options: BackendOptions): Server {
+  assertTestRoutesAllowed(options);
   const { profile } = options;
   const verifier = options.verifier
     ?? new JoseTokenVerifier(profile, { trustedCertificate: profile.mode === "simulated" ? options.trustedCertificate : undefined });
@@ -103,6 +149,15 @@ export function createBackendServer(options: BackendOptions): Server {
   const idempotentReplies = createIdempotentReplies();
   // The access report export (T089): its per-user call limit, continuation tokens and kept CSV replies.
   const reportExport = { exporter: createAccessReportExport(), replies: createIdempotentReplies<ExportOutcome>() };
+  // F-008's elevation routes (DEC-F013-03). Who is calling is decided by F-004's token checks, as on /api/*.
+  const elevationAuthenticator: CallerAuthenticator = {
+    async authenticate(bearerToken) {
+      if (bearerToken === undefined) return undefined;
+      const { outcome } = await decideAuthOutcomeWithCaller(`Bearer ${bearerToken}`, verifier, profile);
+      return outcome.kind === "allowed" ? { directoryId: outcome.claims.oid, roles: outcome.roles } : undefined;
+    },
+  };
+  const elevationRoutes = options.elevation ? createElevationRoutes({ ...options.elevation, authenticator: elevationAuthenticator }) : undefined;
 
   /** Ends the request with a problem reply and writes the one log line for it. */
   function refuse(response: ServerResponse, kind: ProblemKind, reason: LogReason, requestId: string, retryAfterSeconds?: number): void {
@@ -125,12 +180,9 @@ export function createBackendServer(options: BackendOptions): Server {
     if ((url.search !== "" && !isQueryAllowed) || (authorization !== undefined && authorization.length > MAX_AUTHORIZATION_CHARACTERS)) {
       return refuse(response, "bad_request", "bad_request", requestId);
     }
-    if (apiRoute === undefined) {
-      response.statusCode = 404;
-      response.setHeader("x-request-id", requestId);
-      response.end();
-      return;
-    }
+    // A test route exists only when the test harness mounted one (LS-08); the command's backend has none.
+    const isTestRoute = options.testRoutes !== undefined && url.pathname.startsWith(TEST_PATH_PREFIX);
+    if (apiRoute === undefined && !isTestRoute) return sendNotFound(response, requestId);
 
     const { outcome, verifiedObjectId } = await decideAuthOutcomeWithCaller(authorization, verifier, profile);
     if (outcome.kind === "unavailable") return refuse(response, "identity_unavailable", "identity_unavailable", requestId);
@@ -139,6 +191,13 @@ export function createBackendServer(options: BackendOptions): Server {
       // A refusal before verification names nobody: nothing an unverified token says is trusted.
       if (access && verifiedObjectId !== undefined) await logRefusal(access, { objectId: verifiedObjectId, requestId, action: "read", receipt: "role" });
       return refuse(response, outcome.status === 401 ? "not_signed_in" : "not_allowed", outcome.reason, requestId);
+    }
+    if (apiRoute === undefined) {
+      // Only a test route gets here. It reads its own body; every step above has already run for it.
+      authLog.write({ eventType: "sign_in.succeeded", outcome: "succeeded", requestId, objectId: outcome.claims.oid, mode: profile.mode });
+      const handled = await options.testRoutes?.(request, response, { claims: outcome.claims, roles: outcome.roles, requestId, url, access });
+      if (!handled) sendNotFound(response, requestId);
+      return;
     }
     // A route that takes no body refuses one: it could carry a role or a user, so it is refused, never read. A route
     // that takes one reads at most 4,000 characters of JSON.
@@ -201,9 +260,29 @@ export function createBackendServer(options: BackendOptions): Server {
     sendJson(response, routed.body, requestId);
   }
 
+  /**
+   * F-008's elevation routes at `/bff/v1/…` (DEC-F013-03), through the same first steps as /api/*: request
+   * identifier, rate limit and input limits. The token checks are F-004's, run by the routes' authenticator.
+   */
+  async function handleElevation(request: IncomingMessage, response: ServerResponse, url: URL): Promise<void> {
+    const { requestId, invalid } = resolveRequestId(request.headers["x-request-id"]);
+    response.setHeader("x-content-type-options", "nosniff");
+    if (invalid) return refuse(response, "bad_request", "bad_request", requestId);
+    const clientAddress = request.socket.remoteAddress ?? "unknown";
+    if (!rateLimit.allow(clientAddress)) return refuse(response, "throttled", "throttled", requestId, rateLimit.retryAfterSeconds());
+    const authorization = request.headers.authorization;
+    if (authorization !== undefined && authorization.length > MAX_AUTHORIZATION_CHARACTERS) return refuse(response, "bad_request", "bad_request", requestId);
+    if (!elevationRoutes) return sendProblem(response, "unavailable", requestId);
+    // The routes match the contract's paths, which are written without the `/bff` base.
+    request.url = `${url.pathname.slice(ELEVATION_BASE.length)}${url.search}`;
+    const handled = await elevationRoutes(request, response);
+    if (!handled) sendNotFound(response, requestId);
+  }
+
   async function route(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? "/", "https://localhost");
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) return handleApi(request, response, url);
+    if (url.pathname.startsWith(`${ELEVATION_BASE}/`)) return handleElevation(request, response, url);
     if (request.method === "GET" && url.pathname === "/health/live") return sendLiveness(response);
     if (request.method === "GET" && url.pathname === "/health/ready") return sendReadiness(response, verifier);
     response.statusCode = 404;

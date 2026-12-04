@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import type { Server } from "node:https";
 import type { BackendAccessServices } from "./api/me-access-route";
 import { loadEnvironmentProfile } from "./config/environment-profile";
-import { createBackendServer } from "./server";
+import { createBackendServer, type BackendOptions } from "./server";
 
 export interface StartBackendOptions {
   profilePath: string;
@@ -18,6 +18,10 @@ export interface StartBackendOptions {
    * 503 (fail closed): the backend never builds a store token source of its own.
    */
   access?: BackendAccessServices;
+  /** F-008's elevation services (F-013 DEC-F013-03), built by the caller for the profile's mode; absent, `/bff/` is 503. */
+  elevation?: BackendOptions["elevation"];
+  /** Test only (F-013 LS-08); `createBackendServer` refuses them outside a simulated test harness. */
+  testRoutes?: BackendOptions["testRoutes"];
 }
 
 /** Resolves when the server is listening. Rejects with a ProfileError when the settings file is not acceptable. */
@@ -30,6 +34,8 @@ export async function startBackend(options: StartBackendOptions): Promise<Server
     // The local certificate is trusted for reading the identity mock's keys, in simulated mode only.
     trustedCertificate: certificate,
     access: options.access,
+    elevation: options.elevation,
+    testRoutes: options.testRoutes,
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);

@@ -61,6 +61,12 @@ built in the foreground by this run; no subagent was used.
   the helper, web app included).
 - T015 13:23 `npm test --` the guard and the seven moved Vitest files: 8 files, 33 passed (Observed). T014's guard
   (TS-39) passes. Assertions before and after: see "T015: moved tests" below.
+- T012 `npm test -- tests/system/door-inventory.test.ts tests/system/elevation-routes-started.test.ts
+  tests/security/proving-door-boundary.test.ts` — **first run fails as expected (Observed)**: the elevation tests get 404
+  (no `/bff/` routes) and the boundary test finds `createBackendServer` accepts test routes in every mode. The door
+  inventory passes for the contracts already served (a regression check).
+- T013 the same three files with `tests/contract/served-contracts.test.ts` and `tests/contract/record-door-conventions.test.ts`:
+  5 files, 19 passed (Observed). F-008's elevation contract moved to the served list; the inventory now calls its operations.
 
 ### T015: moved tests, assertions before and after
 
@@ -106,6 +112,11 @@ Every assertion is kept. What changed is how each test starts the system and how
   `ready-in-seconds`, and on a failure too, because F-043's moved tests read that line. It is not a ready line (LS-04).
 - ASSUMPTION A-T011-3 (T011, LS-08): the options that change what is started (`--identity-seed`, extra backend options,
   fixed test ports) are refused unless `SRIH_TEST_HARNESS=1`, as F-004 already did for `--identity-seed`.
+- ASSUMPTION A-T013-1 (T013, DEC-F013-03): in the started system F-008's elevation services use an in-memory store and
+  outbox and a privileged-access port that is never reached: every call to it fails `unavailable`, so a request that
+  needs the tool is refused (fail closed) rather than granted by a stand-in. Built only in simulated mode
+  (`scripts/simulated-elevation-services.ts`). Wiring F-008's privileged-access mock behind the port is the most open
+  option and is left to the architect (open question 2 in the status).
 
 ## Stopped for a person (2026-12-04, before T009)
 

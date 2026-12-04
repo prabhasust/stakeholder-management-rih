@@ -23,6 +23,8 @@ export interface ExcludedContract {
 export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/004-sign-in-with-entra/contracts/bff-auth.openapi.yaml", servedBy: "backend", feature: "F-004" },
   { path: "specs/006-access-model/contracts/access-bff.openapi.yaml", servedBy: "backend", feature: "F-006" },
+  // F-013 T013 (DEC-F013-03): served at the contract's own base, `/bff/v1/…`.
+  { path: "specs/008-audit-labels-security-monitoring/contracts/elevation-api.openapi.yaml", servedBy: "backend", feature: "F-008" },
   { path: "specs/010-web-app-shell/contracts/bff-me.openapi.yaml", servedBy: "backend", feature: "F-010" },
   { path: "specs/012-background-service-and-scheduled/contracts/job-control.openapi.yaml", servedBy: "background-service", feature: "F-012" },
 ];
@@ -36,8 +38,6 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   { path: "specs/006-access-model/contracts/record-store-access.openapi.yaml", reason: "Vendor interface: F-006's overlay on the Dataverse Web API slice, called by the connector." },
   { path: "specs/007-document-store-connector/contracts/document-store-graph.openapi.yaml", reason: "Vendor interface: the Microsoft Graph slice that the document store connector calls." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/audit-labels-mock.openapi.yaml", reason: "Mock contract: stands in for the audit and labels service." },
-  // F-013 T013 mounts the elevation routes and moves this contract to the served list.
-  { path: "specs/008-audit-labels-security-monitoring/contracts/elevation-api.openapi.yaml", reason: "Not mounted on the backend yet; F-013 task T013 mounts it and lists it as served." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/privileged-access-mock.openapi.yaml", reason: "Mock contract: stands in for the privileged access tool." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/security-monitoring-mock.openapi.yaml", reason: "Mock contract: stands in for the security monitoring service." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/seedless-mock-runs.openapi.yaml", reason: "Mock contract: the run control of the seedless mocks." },
