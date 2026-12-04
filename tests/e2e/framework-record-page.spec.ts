@@ -198,8 +198,10 @@ test.describe("TS-20 refused and missing", () => {
 
 test.describe("TS-21 quick create, why I can see this, and the palette", () => {
   test("quick create lists the allowed create actions and is hidden with none", async ({ page }) => {
-    const access = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/me/access");
     await signInAsSeeded(page, reader().user);
+    // The proving entry is registered only while a proving page is shown, so open one.
+    const access = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/me/access");
+    await openRecord(page, "issue", pageIds(reader(), 1)[0]);
     const body = await (await access).json() as { actions: Record<string, string[]> };
     const mayCreate = body.actions.business?.includes("create") === true;
     await expect(page.getByTestId("quick-create")).toHaveCount(mayCreate ? 1 : 0);

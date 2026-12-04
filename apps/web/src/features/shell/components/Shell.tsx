@@ -97,8 +97,11 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   const [moreOpen, setMoreOpen] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
 
-  // F-013 DEC-F013-02: the proving pages' quick-create entry and record-page slots, in simulated mode only.
-  useEffect(() => (settings.environmentMode === "simulated" ? registerProvingExtras() : undefined), [settings.environmentMode]);
+  // F-013 DEC-F013-02: the proving pages' quick-create entry and record-page slots, only while a proving page is shown
+  // (so simulated mode only). On every other page nothing is registered, so the shell asks the backend for nothing more
+  // than F-010's `GET /api/me` (F-010 shell-requests test).
+  const onProvingPage = proving !== undefined;
+  useEffect(() => (onProvingPage ? registerProvingExtras() : undefined), [onProvingPage]);
 
   // The browser tab names the page and the app (FR-020).
   useEffect(() => {

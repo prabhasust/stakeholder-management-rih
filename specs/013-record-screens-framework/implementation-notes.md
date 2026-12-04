@@ -161,6 +161,11 @@ built in the foreground by this run; no subagent was used.
   the eight moved tests, the background service part, the hosted cursor key hand-off, PROPOSAL CR-F013-04), each new flow
   with a text sequence and its failure path. Test: none (document; reviewed at G5). The 401/403 job-control refusals and
   the flows mock's per-run credential check were read in the code before being written down (Observed).
+- T033 18:25 and T034 18:45: see the two sections below.
+- T035 18:55 `docs/runbook-f013.md`. Test: none (document; its steps are those TS-01 to TS-08 exercise). The part order,
+  line formats, credential file (`.sim-output/simulation-control-token`, 0600), `default` run id and reset route were
+  read in the code (Observed).
+- T036 19:00 `docs/release-notes/F-013.md`, with every hand-off the task names. Test: none (document).
 
 ### T033: security and residency checks (18:10 to 18:25, all Observed unless marked)
 
@@ -198,6 +203,46 @@ Threats in `threat-model.md` mapped to the tests that cover them (test ids from 
 | P-02 | TS-14 | `tests/unit/records/list-view-state.test.ts`; `framework-list.spec.ts` | unit passed; e2e: T037 run |
 | P-03 | TS-32 | `tests/unit/framework-pack-items.test.ts` | passed |
 | P-04 | TS-19, TS-24 | `framework-record-page.spec.ts`; `tests/system/request-id-path.test.ts` | passed |
+
+### T034: NFR verification (D05), 18:30 to 18:45
+
+Machine: this developer laptop, Darwin 25.6.0 (Observed); 8 CPUs and 16 GB as recorded at T027 (not re-read: `sysctl`
+needs approval in this run). Simulated mode, Local pack 2.5.0, web app on the development server `startSystem()` starts.
+
+`npm run test:perf:framework` as one run first: the list part passed, then the record-page and search parts failed at
+sign-in, "The sign-in service is busy. Please try again in 60 seconds." (Observed): the identity mock's per-minute token
+limit (F-004) after the list part's 200 full loads. Fixed in F-013's own `tests/performance/framework-pages.perf.ts`:
+each part after the first waits 61 s before it signs in, outside every measurement. No budget or assertion changed.
+Re-run: 3 passed in 3.4 min (Observed).
+
+| NFR | Target | Measured / result | Test | Evidence |
+|---|---|---|---|---|
+| NFR-PERF-02 | p95 page load ≤ 3 s | list p95 **154 ms**, record page p95 **96 ms**, 200 loads each | TS-29 | Observed, simulated; at 200 users and year-3 volumes: F-036 |
+| NFR-PERF-03 | p95 search ≤ 5 s | p95 **63 ms**, 200 searches over the planned terms | TS-29 | Observed, simulated |
+| NFR-PERF-11 (Proposed) | LCP 2.5 s, input 200 ms (reported only) | largest LCP list 120 ms, record page 136 ms; longest click or key response 0 ms (none over 16 ms) | TS-29 | Observed, reported only (P12) |
+| NFR-PERF-10 | only the fields shown; requests reported | the doors ask `fields` exactly (TS-10, `record-doors.test.ts` passed); 118 browser requests per full load on the development server (Vite serves each module separately; a production build bundles them) | TS-10, TS-29 | Observed; usage report F-036 |
+| NFR-UX-01, -04, -05, -06 | WCAG 2.1 AA, zoom, 320 px | `framework-accessibility.spec.ts` passed (29 with the record-page spec) | TS-27, TS-28 | Observed in Chrome; independent audit F-010 OI-01 |
+| NFR-UX-02 | Edge, Chrome, Teams | Chrome Observed; Edge **not run** (not installed, A-T025-1) | TS-28 | in part; for a person with `SRIH_BROWSER_CHANNEL=msedge` |
+| NFR-UX-07 | theme tokens only | `shell-source-scan` passed after the T033 fix (no colour value outside the token files) | TS-27 | Observed |
+| NFR-UX-09, -10 | plain words, what and next | `problem-messages.test.ts` passed; form words in `framework-form.spec.ts` (16 passed) | TS-23, TS-25 | Observed |
+| NFR-AVL-10 | AI unavailable said | `components.test.tsx` and the record-page "AI unavailable" state passed | TS-27 | Observed |
+| NFR-AVL-12, NFR-INT-03 | nothing lost; same change once | `framework-form.spec.ts` 16 passed; `framework-form.test.ts` 10 passed | TS-25, TS-26 | Observed through the test-only door; GAP-F013-01 to F-014 |
+| NFR-INT-02, -10 | no live; synthetic only | `start-command.test.ts` (live refused, exit 1, no part) and `framework-pack-items.test.ts` passed | TS-03, TS-32 | Observed |
+| NFR-INT-09 | one start, no tenant, < 5 min | `start-command.test.ts` passed: the real `npm run start:local` with outbound network blocked, `ready-in-seconds` under 300 | TS-01 | Observed |
+| NFR-INT-11 | access-rule evidence from real services | — | sandbox hand-off below | **not run** by the agent (sandbox, a person) |
+| NFR-RF-01, -04 | every new surface probed | `access-probe-records.test.ts` passed: each of the three read doors reported | TS-07 | Observed, early warning only |
+| NFR-SEC-D06 | no generic write door | `door-inventory.test.ts` passed: no F-013 door accepts create, change or archive; no `/api/test/` path in the command's system | TS-05 | Observed |
+| NFR-SEC-D07 | synthetic test data | `framework-pack-items`, `framework-answer-key`, `answer-key-not-loaded` passed | TS-32 to TS-34 | Observed |
+| NFR-SEC-D08 | text shown as text | `components.test.tsx` passed (markup-looking title shown as characters) | TS-27 | Observed; CSP F-004, F-011 |
+
+**Sandbox note for a person (not run by the agent):**
+1. NFR-INT-11: run F-006's T107 sandbox hand-off extended with F-013's three read doors (`listRecords`, `getRecord`,
+   `searchRecords`) against the UST tenant's Dataverse, as each seeded role, and compare with the access answer key.
+2. CR-F013-01 parity against Dataverse: `$orderby` with the id tie-breaker, and one-table search with `selectColumns`,
+   give the same order and hits as the mock; confirm the store's collation (ASSUMPTION T006, OI-F013-01).
+3. OI-F013-01 (architect, G5): the sort rule and collation decision above.
+4. OI-F013-04: a hosted backend needs the shared cursor key from F-011 before the first sandbox run (§9.8.4 of the
+   architecture document).
 
 ### T015: moved tests, assertions before and after
 
@@ -363,17 +408,69 @@ At the tasks stage (listed in `tasks.md` Prerequisites; a person re-approves at 
 `contracts/framework-answer-key.schema.json`, `test-strategy.md`, `architecture/ADR-F013-01`,
 `architecture/CR-F013-02-access-bff-door-kind-and-problem-types.md`, `spec.md` (Clarifications Q2 bullet).
 
+At the implement stage: `docs/architecture/architecture.md` §9 (T032 told the implementer to update it). No other plan
+document changed in this stage; `change-requests.md` holds CR-F013-03 (convergence feedback 1).
+
 ## For a person
 
+- **At G5, decide PROPOSAL CR-F013-04** (one comparison in F-002's `connectors/shared/retry.ts`; see "Decisions taken by
+  default").
+- **Secret scan:** `gitleaks` is not installed on this computer (Observed); run
+  `gitleaks detect --source . --config .gitleaks.toml --no-banner` where it is.
+- **Edge:** run `SRIH_BROWSER_CHANNEL=msedge npm run test:e2e -- framework-` where Edge is installed (NFR-UX-02).
+- **Sandbox:** the hand-off under T034.
+- *History (resolved, kept for the record):* the two items below were true at 12:35; by the 16:01 and 17:25 runs
+  `npm run lint`, `npm run type-check`, `npm run test:e2e` and `npm run test:perf:framework` all ran (Observed).
 - **Lint and type check cannot run in this worktree** (Observed 12:35): `npm run lint` and `npm run type-check` exit 1 with no output, because `scripts/run-quality-checks.ts` spawns `./node_modules/.bin/eslint` and `./node_modules/.bin/tsc`, and this worktree's `node_modules` has neither (Vitest resolves from the main checkout). The same cause makes `tests/integration/access-offline.test.ts` and `tests/integration/records-offline.test.ts` fail (they spawn `node_modules/vitest/vitest.mjs`). Run `npm ci` in the worktree, or run these checks where `node_modules` is complete, before G5. `npm run build` passes (Observed 12:35).
 - **`not run` here, by permission**: `npx …` (Spectral is not installed anyway), `npm run start:local`, `npm run test:e2e`, `npm run test:perf:framework`, `gitleaks`.
 
 ## How to read this change
 
-The work so far, T001 to T008, T014 and T020 to T023. T037 completes this section.
+All 37 tasks. One paragraph per pull request (a pull request per area below; one task per commit inside it). Each says
+what changed, where to start reading and which test proves it. Read them in this order: each builds on the one before.
 
 - **Contract check (T001 to T004).** Start with `scripts/local-system/served-contracts.ts`, which lists every contract the backend serves and every one it excludes, with the reason. Then read `tests/contract/record-door-conventions.test.ts`, which checks RDC-01 to RDC-12 on those contracts. F-006's change is three lines: `specs/006-access-model/contracts/access-bff.openapi.yaml` (door kind and two problem types) and `services/bff/src/api/problem.ts`, where `outcome_unknown` now carries its own type. Proven by `tests/unit/outcome-unknown-problem.test.ts`.
 - **Record store sort and one-table search (T005, T006; CR-F013-01).** Read the mock first: `mocks/record-store/odata-query.ts` (the one `$orderby` form, with the id as tie-breaker) and `search.ts`. Then `connectors/record-store/port.ts` and `record-store-connector.ts`. Proven by `tests/unit/records-mock-orderby-search.test.ts` and `tests/contract/record-store-orderby-search.test.ts`.
 - **Pack 2.5.0 and the framework answer key (T007, T008).** Read `data/synthetic/framework-items.ts`, which holds the five new rows and why each is placed where it is. Then read `data/synthetic/framework-answer-key.ts` and the F-013 lines in `generate-pack.ts`. Every file under `data/synthetic/generated/`, `seeds/` and `answer-key/` is generator output: do not review it by hand. Proven by `tests/unit/framework-pack-items.test.ts` and `tests/unit/framework-answer-key.test.ts`, and by `tests/security/answer-key-not-loaded.test.ts`, which checks that no product code or mock loads the answer key.
 - **Shared components (T020, T021).** `apps/web/src/shared/components/`, one small file per component, and `apps/web/src/shared/format/date-time.ts`. Proven by `tests/unit/records/components.test.tsx` and `date-time.test.ts`.
 - **Records client, problem messages and list view state (T022, T023).** Start with `apps/web/src/shared/records/problem-messages.ts`, which is the conventions table as code, keyed by problem type and context. Then read `records-client.ts`: `send` puts the token and a new request id on every call, `problemFromReply` reads the kind from `type` only, and `withPageOneOnStaleCursor` handles a refused cursor. Last, `list-view-state.ts` (memory only). Proven by `tests/unit/records/records-client.test.ts`, `problem-messages.test.ts` (including TS-38, the `outcome_unknown` title swap) and `list-view-state.test.ts`.
+- **One start for everything (T009 to T015).** Start with `scripts/local-system/system-definition.ts`: the ordered list
+  of parts at its foot is the whole system, and each part above it is a small `start` that returns its address, a
+  readiness check and a `stop`. Then `start-system.ts` (`startLocalSystem`): refuse `live`, start in order, write one line
+  per part, stop everything on any failure. `scripts/start-local.ts` (`main`) and `tests/helpers/started-system.ts`
+  (`startSystem`) both call it; the helper only adds test controls (records faults, request log, reset, tokens). The
+  eight moved tests are listed with their assertions before and after under "T015" above. Proven by
+  `tests/system/start-command.test.ts` (the real command, offline), `started-system-helper.test.ts`,
+  `tests/unit/start-helper-guard.test.ts` (no other way to start a part) and the moved tests themselves.
+- **Mounted routes and the door inventory (T012, T013).** `services/bff/src/server.ts`: F-008's elevation routes now go
+  through the same request steps as `/api/*`, and `testRoutes` is refused unless the mode is simulated and the harness
+  marker is set. Proven by `tests/system/door-inventory.test.ts`, `elevation-routes-started.test.ts` and
+  `tests/security/proving-door-boundary.test.ts`.
+- **The three read doors (T016 to T019).** Start with `services/bff/src/api/record-doors.ts`: one function per door,
+  each checking input limits, then running F-006's read sequence, then shaping the reply. `record-cursor.ts` binds a
+  cursor to the caller, table and query; `record-door-problems.ts` turns a connector failure into the declared problem;
+  `services/bff/src/records/record-door-fields.ts` lists the tables and the fields each may filter, sort and search.
+  Proven by the `tests/system/record-*.test.ts` files, `request-id-path.test.ts`, `access-probe-records.test.ts` and
+  `tests/unit/record-cursor.test.ts`.
+- **The list (T024 to T027).** `apps/web/src/shared/records/RecordList.tsx` is the block; `ListPager.tsx`,
+  `ListFilterBar.tsx`, `ListSearch.tsx` and `ViewToggle.tsx` are its parts, each small. The proving list is in
+  `apps/web/src/features/framework-proving/`, registered by `Shell.tsx` only in simulated mode (A-T027-1). Proven by
+  `tests/e2e/framework-list.spec.ts` (against the answer key), `framework-accessibility.spec.ts` and the list part of
+  `tests/performance/framework-pages.perf.ts`.
+- **The record page (T028, T029).** `RecordPage.tsx` reads the record with exactly the fields it shows and lays it out;
+  `RecordHeader.tsx`, `ActionBar.tsx` (only allowed actions), `DetailSections.tsx`, `StatusBar.tsx` and
+  `NotFoundRecord.tsx` are its parts; `record-page-slots.ts` and `quick-create-registry.ts` are where later features
+  plug in. Proven by `tests/e2e/framework-record-page.spec.ts` and `tests/unit/records/record-registries.test.tsx`.
+- **The form, and the test-only proving door (T030, T031).** Start with `useSave.ts` (about 100 lines): one key per call
+  per user action, a second press ignored, a dropped reply sent once more with the same key, nothing queued. Then
+  `RecordForm.tsx`: `useFieldSave` is shared by the form and the in-place field; the form adds the required check,
+  field errors and the conflict's **Reload**; `MultiCallResults.tsx` shows each call's result. The door that the tests
+  save through is `tests/stand-ins/framework-write-door.ts` (never in a product start): input limits, then F-006's edit
+  decision, then a kept reply, then the change. **Also read** the one-line change in `connectors/shared/retry.ts`
+  (PROPOSAL CR-F013-04, a person decides at G5) and its test `tests/unit/retry-budget-boundary.test.ts`. Proven by
+  `tests/e2e/framework-form.spec.ts` (16 tests: every Story 4 scenario in the browser) and
+  `tests/system/framework-form.test.ts` (the door's refusals and decide-before-replay).
+- **Documents and checks (T032 to T037).** `docs/architecture/architecture.md` §9.8, `docs/runbook-f013.md` and
+  `docs/release-notes/F-013.md`; the security, residency, NFR and full check results are in this file under T033,
+  T034 and T037. The only code changes in these tasks: `RecordForm.tsx` colours now come from tokens (T033), and the
+  performance suite waits out the identity mock's one-minute limit between parts (T034).

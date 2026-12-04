@@ -109,7 +109,8 @@ async function expectRecordUnchanged(page: Page, request: APIRequestContext, fir
 test.beforeEach(async ({ request }) => { await resetRecords(request); });
 test.afterEach(async ({ page, request }) => {
   await page.unrouteAll({ behavior: "ignoreErrors" });
-  await setRecordsFault(request, "none");
+  // Back to the seed after each test too: the specs that run after this one compare with the answer key.
+  await resetRecords(request);
 });
 
 test.describe("TS-25 the form's fields", () => {

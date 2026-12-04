@@ -202,6 +202,7 @@ describe("MaskedValue (FR-019)", () => {
   });
 });
 
+// NFR-AVL-10 (tell users when AI is unavailable) is proved by the AI-unavailable test below (nfr-verification-plan.md).
 describe("states (FR-014, Story 7 scenario 7)", () => {
   it("fr_014 AI unavailable state says so in words and the rest of the page still works", () => {
     const onClick = vi.fn();
