@@ -3,16 +3,26 @@
 // opens; access ends at the approved or early end, whatever the directory still says.
 //
 // Source of each case: the pack's elevation items in the answer key (`ELV-SIM-001` approved, `-002` overlap, `-003`
-// removal fails, `-004` never approved; FR-019 item 10). The generated scenario files that carry these item ids are
-// blocked (T048, implementation-notes "Waiting for a person"), so the cases read the answer key directly.
+// removal fails, `-004` never approved; FR-019 item 10). ELV-01 starts from the generated scenario file that carries
+// its item id (T048, `tests/scenarios/f009/elevation-never-approved.yaml`); the engine run of every elevation file
+// is T046's.
 //
 // What runs: F-006's AccessControlledRecords over the in-memory store (tests/support/access-world.ts) and F-007's
 // documents gateway over the counting document store (tests/support/f009-documents-world.ts), each given the support
-// access step (T055). F-008's active-elevation check is played by a window check built from the answer key: F-008's
-// own tests prove `hasActiveElevation`; here the point is what the hub does with its answer. Synthetic data only.
+// access step (T055). In most cases F-008's active-elevation check is played by a window check built from the answer
+// key, so each case can stand at any minute. The last block (ELV-03 events, ELV-05 alert) uses F-008's own elevation
+// record, `hasActiveElevation`, the privileged access mock and the monitoring mock (tests/support/elevation-world.ts).
+// Synthetic data only.
 import { randomUUID } from "node:crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { parseScenarioText } from "../../mocks/scenario-engine/scenario-file";
+import { validateScenario } from "../../mocks/scenario-engine/scenario-validator";
 import type { Sensitivity } from "../../packages/access-model";
+import { hasActiveElevation } from "../../packages/security-domain/src/elevation/active-check";
+import { endElevationEarly } from "../../packages/security-domain/src/elevation/end-early";
+import { createOutboxSecurityEventSender } from "../../services/bff/src/access/security-event-outbox-sender";
+import { sendAccessEvents } from "../../services/bff/src/access/security-events";
 import { createDocumentsGateway } from "../../services/bff/src/documents/documents-gateway";
 import { confirmMembership } from "../../services/bff/src/directory-access/confirm-membership";
 import type { MembershipRecord } from "../../services/bff/src/directory-access/membership-record";
@@ -21,6 +31,7 @@ import { createRecordsGateway } from "../../services/bff/src/records/records-gat
 import { AccessWorld } from "../support/access-world";
 import { answerKeyEntry, SEARCH_WORD, type ExpectedAccess } from "../support/f009-change-world";
 import { StaleTokenDocumentStore } from "../support/f009-documents-world";
+import { APPROVER, createElevationWorld, GROUPS, validBody, type ElevationWorld } from "../support/elevation-world";
 import { seededGroupsOfRole } from "../support/seeded-access-settings";
 
 const SCOPES = ["network", "retail-facing"] as const;
@@ -120,7 +131,12 @@ const recordReads = (administrator: string) =>
 
 describe("TS-F009-ELV-01 never approved: refused everywhere (FS-ACC-10, NFR-RF-03)", () => {
   it("403 on general and restricted records and their documents; 0 records, 0 CON-05 calls, 0 record.read", async () => {
-    const entry = answerKeyEntry("ELV-SIM-004");
+    // The source is the generated scenario file: a request is made and no approval follows.
+    const scenario = validateScenario(parseScenarioText(readFileSync("tests/scenarios/f009/elevation-never-approved.yaml", "utf8")));
+    expect(scenario.steps.filter((step) => step.event === "pam.request" && step.action === undefined)).toHaveLength(1);
+    expect(scenario.steps.filter((step) => step.action === "approve")).toEqual([]);
+    const itemId = scenario.trace.find((id) => id.startsWith("ELV-SIM-"))!;
+    const entry = answerKeyEntry(itemId);
     expect(entry.change).toBe("elevation_never_approved");
     minute = 30;
     const reach = await reachOf(entry.directoryObjectId, windowCheck([]));
@@ -296,5 +312,107 @@ describe("TS-F009-ELV-08 a leaver during an elevation loses access at whichever 
     const entry = answerKeyEntry("ELV-SIM-001");
     minute = APPROVED_END;
     expect((await reachOf(entry.directoryObjectId, windowCheck([windowOf(entry.expectedDuring!)]))).opened).toEqual([]);
+  });
+});
+
+// ELV-03 (events) and ELV-05 (alert) through F-008's own pieces: the request is made and approved in the privileged
+// access mock, F-008's reconcile writes the elevation record, and `hasActiveElevation` on that record says whether the
+// administrator is elevated now. What an elevation opens comes from the elevation's role in the client's settings;
+// the answer key's scopes and levels stand in for that mapping here (F-008's fixture role opens a placeholder scope).
+// The hub's events reach the monitoring mock through F-008's outbox and dispatch job.
+describe("TS-F009-ELV-03 and ELV-05 with F-008's elevation record and the SIEM mock", () => {
+  let elevation: ElevationWorld;
+  const entry = answerKeyEntry("ELV-SIM-001");
+  const administrator = entry.directoryObjectId;
+  const during = entry.expectedDuring!;
+  const hubClock = { now: () => elevation.clock.now() };
+
+  /** F-008's real answer for "active now?"; when active, it opens the answer key's scopes and levels. */
+  const realCheck: ActiveElevationCheck = async (directoryObjectId, at) => {
+    const answer = await hasActiveElevation(elevation.deps.store, directoryObjectId, at);
+    return answer.active
+      ? { active: true, scopes: during.scopes, levels: during.clearance as Sensitivity[] }
+      : { active: false, scopes: [], levels: [] };
+  };
+
+  beforeEach(async () => {
+    elevation = await createElevationWorld();
+    await elevation.pamCall("PUT", "/pam/groups", { ...GROUPS, supportMembers: [administrator] });
+  });
+  afterEach(async () => {
+    await elevation.stop();
+  });
+
+  /** Request at minute 0, approval at minute 10 (60 minutes asked, so the approved end is minute 70). */
+  async function approvedElevation(): Promise<string> {
+    const outcome = await elevation.submit(validBody, administrator);
+    if (outcome.kind !== "accepted") throw new Error(`The request was not accepted: ${outcome.kind}`);
+    elevation.goToMinute(10);
+    expect((await elevation.approve(outcome.requestId, APPROVER)).status).toBe(200);
+    await elevation.reconcile();
+    return outcome.requestId;
+  }
+
+  /** One direct read of a record by the administrator now, through the records path with the support step. */
+  async function readAsAdministrator(recordId: string) {
+    world.supportAccess = { check: realCheck, clock: hubClock };
+    const records = world.recordsFor({
+      objectId: administrator, tokenGroups: SUPPORT_GROUPS, requestId: randomUUID(),
+      signedInUser: { reference: administrator, token: `test-only-token-${administrator}` },
+    });
+    return records.read("interaction", recordId);
+  }
+
+  const categoryOf = (reply: Awaited<ReturnType<typeof readAsAdministrator>>) => (reply.status === "failure" ? reply.error.category : "returned");
+
+  it("ELV-03: open at minute 69, refused at once at the approved end (70); the SIEM mock holds the start and the end", async () => {
+    const requestId = await approvedElevation();
+    const target = idsWhere(during.scopes, ["general"])[0];
+
+    elevation.goToMinute(69);
+    expect(categoryOf(await readAsAdministrator(target))).toBe("returned");
+    elevation.goToMinute(70);
+    expect(categoryOf(await readAsAdministrator(target))).toBe("not_allowed");
+
+    await elevation.reconcile();
+    await elevation.dispatch();
+    const seen = (await elevation.siemStatus()).elevations.find((item) => item.elevationRequestId === requestId);
+    expect(seen).toMatchObject({ startedAt: "2026-12-01T09:10:00.000Z", endedAt: "2026-12-01T10:10:00.000Z" });
+  });
+
+  it("ELV-03: an early end at minute 30 refuses at once; the SIEM mock holds the start and the early end", async () => {
+    const requestId = await approvedElevation();
+    const target = idsWhere(during.scopes, ["general"])[0];
+
+    elevation.goToMinute(30);
+    expect(categoryOf(await readAsAdministrator(target))).toBe("returned");
+    expect(await endElevationEarly(elevation.deps, elevation.pam, requestId, administrator)).toEqual({ kind: "ended" });
+    expect(categoryOf(await readAsAdministrator(target))).toBe("not_allowed");
+
+    await elevation.dispatch();
+    const seen = (await elevation.siemStatus()).elevations.find((item) => item.elevationRequestId === requestId);
+    expect(seen).toMatchObject({ startedAt: "2026-12-01T09:10:00.000Z", endedAt: "2026-12-01T09:30:00.000Z" });
+  });
+
+  it("ELV-05: one restricted read under elevation gives record.read with adminRole=support_admin and exactly 1 alert", async () => {
+    await approvedElevation();
+    elevation.goToMinute(20);
+    const restricted = idsWhere(during.scopes, ["restricted"])[0];
+    expect(categoryOf(await readAsAdministrator(restricted))).toBe("returned");
+
+    const reads = recordReads(administrator);
+    expect(reads).toHaveLength(1);
+    expect(reads[0].adminRole).toBe("support_admin");
+    // The hub's own path to F-008's outbox, then F-008's dispatch job to the monitoring mock.
+    const sender = createOutboxSecurityEventSender(elevation.deps.outbox, elevation.clock);
+    for (const facts of reads) await sendAccessEvents({ sender, clock: elevation.clock, writeDiagnostic: () => undefined }, facts);
+    await elevation.dispatch();
+
+    const received = await elevation.received();
+    expect(received.filter((event) => event.type === "record.read" && event.user === administrator)).toEqual([
+      expect.objectContaining({ sensitivity: "restricted", detail: expect.stringContaining("adminRole=support_admin") }),
+    ]);
+    const alerts = (await elevation.alerts()).filter((alert) => alert.rule === "admin_restricted_read");
+    expect(alerts).toHaveLength(1);
   });
 });
