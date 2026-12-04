@@ -179,6 +179,19 @@ Result: the precondition holds, so implementation continues.
   (`bff-client.ts`), so that is where the one retry is. The decision is the header value only; the body is never read
   for it. `onRefused` (clear the cache) runs only when the final reply is a 401, so the forced refresh is not undone.
 
+- **ASSUMPTION (T025 to T028, records path):** the backend has no records list, search or read route yet (F-006 built
+  `AccessControlledRecords`, which later routes use). So "0 records on list, search and direct link" is checked by
+  calling the backend's own `decideAuthOutcome` with the same membership source the server uses, then F-006's records
+  path on the groups it confirmed (`tests/support/f009-change-world.ts`). `/api/me` and `/api/v1/me/access` are asked
+  over HTTPS. The directory is a scripted copy of CON-01's two reads, started from the change records' `before` states.
+- **ASSUMPTION (T025, T026, identity mock parts):** the CONF-02 new sign-in (50057) and the JNR-02 engine-intake sign-in
+  need the real identity seed, which the mock refuses until GEN-010's review is recorded. They are written with
+  `skipIf(!identitySeedIsReviewed())`, as F-004's real-seed tests are; the access part of each runs now.
+- **ASSUMPTION (T028, the action):** the approver role's one approve right is on a Position Version (F-006
+  `role-rights.ts`), so ROLE-01/02 approve a Position Version in review submitted by someone else.
+- **ASSUMPTION (T028, clearance loss):** the pack's `clearance_loss` adds the sensitive group as it removes the restricted
+  one, so the old token is refused (`token_predates_change`) and reaches nothing; a new token reaches no restricted record.
+
 ## Existing tests changed (T007 to T018)
 
 No assertion was weakened. Each change keeps the test's meaning, "one seed per mock" or "the pack's version", for the
@@ -231,6 +244,7 @@ Each "Write failing test" task: the command and the failure seen before the code
 | T035 (unit part) | `npm test -- apps/web/src/features/sign-in/access-refused.test.tsx` | **Observed**: 2 of 5 failed, `expected 'The sign-in service is not available …' to be 'We can't confirm your access right n…'` (sign-in) and `expected 'The hub is not available right now. N…'` (shell). The 3 that passed are the unchanged 401, 403 and "down" texts |
 | T037 | `npm test -- apps/web/src/shared/api/bff-client.test.ts` | **Observed**: 3 of 4 failed (no retry: `expected 'not_signed_in'` path, one fetch). "Any other 401 is not retried" passed from the start, as a guard |
 | T051 | `npm test -- tests/unit/support-access.test.ts` | **Observed**: the file failed to load, "Cannot find module '../../services/bff/src/directory-access/support-access'" |
+| T025 to T028 | `npm test -- tests/integration/f009-leaver.test.ts tests/integration/f009-joiner.test.ts tests/integration/f009-mover.test.ts tests/integration/f009-roles.test.ts` | **P10 gap, with a check against no seam.** Written after T031, so they passed on first run. To show they test the seam, the world's membership was swapped for `agreeingMembership()` (the directory agrees with every token, as before F-009) and the four files run: **Observed** 13 of 15 failed (`expected 403 to be 401`, `/api/me: expected 200 to be 403`, `expected 200 to be 401`, `expected undefined to match object { status: 401 … }`, `expected { roles: ['approver', …] } to match object { roles: ['engager', …] }`). The 2 that passed are guards (JNR-03 non-hub group, MOV-04 records unchanged). The swap was reverted and all 15 pass |
 | T019, T020, T021 | — | **P10 gap.** An earlier run wrote these tests and the T022 to T024 code and was stopped before it recorded the first failing run. The order is visible only in file times (tests 10:23 to 10:25, code 10:25 to 10:26), which is **Inferred**, not Observed. On resuming, one case (TS-F009-CONF-08 "no read has succeeded yet") failed **Observed** because the test passed `undefined` to a helper whose default filled in a read time, so it never built a never-read record. The test was corrected to build the record directly; the assertion is unchanged |
 
 ## Progress
@@ -251,4 +265,5 @@ Each "Write failing test" task: the command and the failure seen before the code
 - T036 (and T035 unit part) — 2026-12-04 12:05 — `npm test -- apps/web/src/features/sign-in/access-refused.test.tsx tests/unit/sign-in-messages.test.ts tests/unit/shell tests/unit/bff-client.test.ts tests/unit/sign-in` ✔ — Observed. `tests/unit/shell/use-shell-session.test.tsx` failed once in two parallel runs on a 1-second wait (a different case each time, the first before any web change) and passed twice alone: a timing flake under load, not weakened. T035 stays open: its e2e part (`tests/e2e/f009-messages.spec.ts`, axe) is written and **not run** (needs the reviewed identity seed)
 - T037, T038 — 2026-12-04 12:10 — `npm test -- apps/web/src/shared/api/bff-client.test.ts tests/unit/bff-client.test.ts apps/web/src/features/sign-in/access-refused.test.tsx` ✔ (21 tests); `npm run type-check` ✔; `npm run lint` ✔ — Observed
 - T051, T054 — 2026-12-04 12:15 — `npm test -- tests/unit/support-access.test.ts` ✔ (5 tests); `npm run type-check` ✔ — Observed
+- T025 to T028 — 2026-12-04 (continuation run) — `npm test -- tests/integration/f009-leaver.test.ts tests/integration/f009-joiner.test.ts tests/integration/f009-mover.test.ts tests/integration/f009-roles.test.ts` ✔ (15 passed, 2 skipped until the GEN-010 review); `npm run type-check` ✔; `npm run lint` ✔ — Observed. T031's acceptance against T025 to T028 is now met
 - Closing run — 2026-12-04 12:20 — `npm test` (full): 536 files, 4537 passed, 7 failed, 28 skipped, 4 todo — Observed. Fixed after it: `tests/security/foundation-scan.test.ts` flagged the fake token strings in my new `bff-client.test.ts` (renamed to plain labels; scan rule unchanged), and `tests/integration/local-smoke-start.test.ts` counted the seeds folder (now `mockSeedFileNames`, as the other seven tests); both pass on rerun — Observed. The 5 failures left all stop on 'The seed GEN-010 has no review record yet': `records-seed-version` 'starts a run from each seed', `records-offline` (runs that suite), `local-start-simulation` (2), `local-start-f008`. Not weakened: the review is the control. `npm run build` ✔, `npm run lint` ✔, `npm run type-check` ✔, `npm run validate` ✔, `check_residency.py` ✔ (0 region problems, 12 unrecorded locations, warnings only), `check_graph_scopes.py` ✔ (0 problems), `check_traceability.py --feature 009 --stage implement` ✘ (4 ids with no test yet: FS-DQ-03, FS-R2-18, NFR-DAT-09, SYN-PRN-02). Secret scan: not run (gitleaks is pipeline-only).
