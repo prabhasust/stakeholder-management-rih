@@ -10,6 +10,22 @@ Branch `sdd/F-013`. Nothing was committed, pushed or opened as a pull request (i
   `npm run test:e2e` or `npm run test:perf:framework` (each asks for approval, which a headless run cannot give). Where
   a task names one of those, the result is recorded as `not run` with this reason.
 
+## Stopped 2026-12-04 (disk full) — Blocked
+
+The computer's data volume filled up (`df`: 100%, 118–128 MB free, Observed) during T030/T031, and then commands stopped
+starting at all ("ENOSPC on the volume holding Claude Code's temporary directory"). The checkout is small (about 290 MB,
+almost all `node_modules`), so the space is used outside it, where this run may not read or delete. Tests, the e2e run and
+the scans cannot run, so no further task can be ticked. Where the run stopped:
+
+- Written, **not yet tested**: `apps/web/src/shared/records/useSave.ts`, `MultiCallResults.tsx`, `RecordForm.tsx`
+  (form and pencil in-place edit), and the proving form wired to Edit on `ProvingRecordPage.tsx`. `npm run type-check`
+  passed once after this, before the disk filled again (Observed).
+- `tests/system/framework-form.test.ts` passes, 10 of 10 (Observed earlier this run). `tests/e2e/framework-form.spec.ts`
+  is not written yet.
+- T030 and T031 are left open. T032 to T037, the self-check and the G5 pack are not started.
+- Next human action: free disk space on this computer, then restart the run. The next run should re-run the
+  framework-form system test and the T025/T028 form e2e tests, write the T030 e2e spec, and carry on from T030.
+
 ## Progress
 
 - T001 2026-12-04 12:26 `npm test -- tests/contract/records-bff-contract.test.ts tests/unit/outcome-unknown-problem.test.ts tests/contract/record-door-conventions.test.ts` — **first run fails as expected (Observed)**: 4 failed, 18 passed, 1 suite failed to load. Failures: `served-contracts.ts` missing; `identity_unavailable` and `outcome_unknown` not on F-006's `Problem.type` list; `outcome_unknown` sent as `urn:srih:problem:unavailable`. Spectral: `not run` (not installed, F-008 OD-4).
@@ -96,6 +112,14 @@ built in the foreground by this run; no subagent was used.
   200% zoom; 320 px), and the keyboard walk passes up to opening the record (Observed);
   `npm run test:perf:framework -- -g "proving list|searches"` 2 passed: list p95 158 ms, search p95 63 ms over 200 runs
   each (Observed, developer laptop: darwin 25.6.0, 8 CPUs, 16 GB). `npm run type-check` and `npm run lint` pass (Observed).
+- T028 16:57 — **first run fails as expected (Observed)**: `npm test -- tests/unit/records/record-registries.test.tsx`
+  could not load (no `QuickCreate.tsx`); `npm run test:e2e -- framework-record-page.spec.ts --max-failures=3` 3 failed
+  (no record header; the proving record page was an empty place-holder).
+- T029 17:00 `npm test -- tests/unit/records tests/unit/shell` 44 files, 493 passed (F-010's Header and CommandPalette
+  tests unchanged and passing) (Observed); `npm run test:e2e -- framework-record-page.spec.ts
+  framework-accessibility.spec.ts` 27 passed, 2 failed — the two form tests of T025, which wait for T031 (Observed);
+  `npm run test:perf:framework -- -g "record page"` 1 passed, record page p95 96 ms over 200 loads (Observed).
+  TS-17's direct call to the proving door is in T030's system test (T031).
 
 ### T015: moved tests, assertions before and after
 
@@ -176,6 +200,20 @@ Every assertion is kept. What changed is how each test starts the system and how
 - ASSUMPTION A-T027-3 (T027): the search door takes no filter or sort (contract SearchRequest), so while a keyword is in
   use the filter bar, sort and **Show archived** are not offered, and the list says "Showing records that match …".
   "Returning from a record opened on page 3 of a filtered search" is tested on page 3 of a filtered list.
+- ASSUMPTION A-T029-1 (T029, TS-19): only interaction holds fields hidden from users without the column profile
+  (F-006 `access.hiddenFields`), so the proving record page also opens interactions; issue, organisation and commitment
+  are the other proving record pages. Interaction has no proving list.
+- ASSUMPTION A-T029-2 (T029, FR-021): the records client gains `getMyAccess()` (F-006's `GET /api/v1/me/access`) for
+  the quick create. It is called only when a feature has registered a create entry; in a non-simulated build nothing is
+  registered yet, so nothing is asked. The proving entry ("New issue (proving)") opens the proving issue list, because
+  F-013 builds no create door (FR-028).
+- ASSUMPTION A-T029-3 (T029, FR-044): "Go to record" moves focus to the record's header on the page on screen. A
+  record action's `run` gets the record and a `reload`, so Refresh reads the record again; the palette and the button
+  call the same function, so they send the same request (TS-21, checked on the browser's own request log).
+- ASSUMPTION A-T029-4 (T029): the proving pages' quick-create entry and the issue page's "Why can I see this?", timeline
+  and assistant (AI unavailable) slots are registered by the shell in simulated mode only
+  (`features/framework-proving/proving-registrations.tsx`); the words are proving content, the real ones are F-020,
+  F-016 and F-022's. Export on the proving page shows "Export is not part of the proving page." in the status bar.
 - ASSUMPTION A-T024-1 (T024, TS-31): a sandbox or live web build against the mocks fails closed at sign-in (F-010), so
   the shell never opens there. TS-31's browser part (run by `npm run test:e2e:mode-sandbox`, to which
   `framework-list.spec.ts` was added) checks that the proving addresses show no list and send no record request; the

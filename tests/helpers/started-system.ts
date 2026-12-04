@@ -14,6 +14,7 @@ import { ACCESS_LOG_ENTITY_SET, type ColumnValues } from "../../mocks/record-sto
 import type { FaultMode } from "../../mocks/shared/fault-modes";
 import type { MockRequestLogEntry } from "../../mocks/shared/request-log";
 import type { MockRunManager } from "../../mocks/shared/run-manager";
+import { createFrameworkWriteDoor } from "../stand-ins/framework-write-door";
 import { sendRequest } from "./identity-mock-harness";
 
 export interface SystemOptions {
@@ -27,6 +28,11 @@ export interface SystemOptions {
   outputFolder?: string;
   /** Extra backend options; the proving write door (T031) is mounted through these. */
   backendExtras?: Record<string, unknown>;
+  /**
+   * Mounts the test-only proving write door (F-013 DEC-F013-01, T031) under `/api/test/records/…`, through the
+   * backend's `testRoutes`. Off by default; the backend accepts it only in simulated mode under the test harness.
+   */
+  provingWriteDoor?: boolean;
 }
 
 export interface StartedSystem {
@@ -119,6 +125,9 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
 
 /** Starts the whole system for a test. Rejects with a SystemStartFailed when it is refused or a part fails. */
 export async function startSystem(options: SystemOptions = {}): Promise<StartedSystem> {
+  // The backend runs in this process and checks the harness marker in this process's environment before it mounts a
+  // test route (LS-08). Only this test helper sets it, and only for the proving door.
+  if (options.provingWriteDoor === true) process.env.SRIH_TEST_HARNESS = "1";
   const startOptions: StartOptions = {
     ports: options.ports ?? "free",
     portOverrides: options.portOverrides,
@@ -126,7 +135,9 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     profilePath: options.profilePath,
     identitySeedPath: options.identitySeedPath,
     outputFolder: options.outputFolder,
-    backendExtras: options.backendExtras,
+    backendExtras: options.provingWriteDoor === true
+      ? { ...options.backendExtras, testRoutes: createFrameworkWriteDoor() }
+      : options.backendExtras,
     // Only files under tests/ set this; it is what lets the harness options through (LS-08).
     env: { ...process.env, SRIH_TEST_HARNESS: "1" },
   };

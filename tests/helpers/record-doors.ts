@@ -72,11 +72,11 @@ export function listQuery(parameters: ListParameters): string {
 /** One call to the started backend. A new request id is sent unless the test gives one. */
 export async function callBackend(
   system: StartedSystem, token: string | undefined, method: string, pathAndQuery: string,
-  options: { body?: unknown; rawBody?: string; requestId?: string } = {},
+  options: { body?: unknown; rawBody?: string; requestId?: string; headers?: Record<string, string> } = {},
 ): Promise<DoorReply> {
   const requestId = options.requestId ?? randomUUID();
   const body = options.rawBody ?? (options.body === undefined ? undefined : JSON.stringify(options.body));
-  const headers: Record<string, string> = { "x-request-id": requestId };
+  const headers: Record<string, string> = { ...options.headers, "x-request-id": requestId };
   if (token !== undefined) headers.authorization = `Bearer ${token}`;
   if (body !== undefined) headers["content-type"] = "application/json";
   const reply = await sendRequest(system.certificate, `${system.addresses.backend}${pathAndQuery}`, { method, headers, body });

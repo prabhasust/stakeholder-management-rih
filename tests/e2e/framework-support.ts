@@ -100,9 +100,11 @@ export function seedRows(entitySet: string): SeedRow[] {
 
 /** A seeded user with business view who may see the record, from F-006's access answer key; undefined if none. */
 export function readerOf(recordId: string, wanted: (user: SeededUser) => boolean = () => true): string | undefined {
-  const key = JSON.parse(readFileSync(ACCESS_KEY, "utf8")) as { recordVisibility: Array<{ hubUserId: string; recordId: string; visible: boolean }> };
+  const key = JSON.parse(readFileSync(ACCESS_KEY, "utf8")) as {
+    accessExpectations: { recordVisibility: Array<{ hubUserId: string; recordId: string; visible: boolean }> };
+  };
   const users = new Map(seededUsers().map((user) => [user.hubUserId, user]));
-  return key.recordVisibility.find((row) => {
+  return key.accessExpectations.recordVisibility.find((row) => {
     const user = users.get(row.hubUserId);
     return row.recordId === recordId && row.visible && user !== undefined
       && user.roles.some((role) => BUSINESS_VIEW_ROLES.includes(role)) && wanted(user);

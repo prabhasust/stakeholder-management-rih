@@ -9,6 +9,7 @@ import { NAVIGATION_CATALOGUE } from "../../../../../../packages/navigation-cata
 import type { WebSettings } from "../../../shared/config/web-settings";
 import { provingPage } from "../../framework-proving/ProvingPage";
 import { provingRouteOf } from "../../framework-proving/proving-routes";
+import { registerProvingExtras } from "../../framework-proving/proving-registrations";
 import { decideRoute, type RouteDecision } from "../../../shared/shell/route-decision";
 import { navigate } from "../../../shared/shell/routing";
 import { readTeamsHost } from "../../../shared/shell/teams-host";
@@ -95,6 +96,9 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   const { collapsed, toggle } = useNavigationCollapse();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
+
+  // F-013 DEC-F013-02: the proving pages' quick-create entry and record-page slots, in simulated mode only.
+  useEffect(() => (settings.environmentMode === "simulated" ? registerProvingExtras() : undefined), [settings.environmentMode]);
 
   // The browser tab names the page and the app (FR-020).
   useEffect(() => {
