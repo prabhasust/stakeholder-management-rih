@@ -37,7 +37,11 @@ export interface DoorReply {
   status: number;
   headers: Record<string, string | string[] | undefined>;
   text: string;
-  /** The parsed body, or undefined when there is none. */
+  /**
+   * The parsed body, or undefined when there is none. Left untyped on purpose: the tests read a page, a record or a
+   * problem from it, and each is checked against the contract's schema by `contractErrors`, not by this type.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body: any;
   requestId: string;
 }

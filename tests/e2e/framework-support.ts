@@ -3,7 +3,7 @@
 // mock control. Test material only.
 import { expect, type APIRequestContext, type Page, type Request } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { resolveSeededUserId } from "../../data/synthetic/seeded-users";
+import { resolveSeededUserId, seededUsers, type SeededUser } from "../../data/synthetic/seeded-users";
 import { signInToShell } from "./support";
 
 const IDENTITY_SEED = "data/synthetic/seeds/sys-001.json";
@@ -83,6 +83,30 @@ export function captureRecordRequests(page: Page): Request[] {
     if (new URL(request.url()).pathname.startsWith("/api/v1/records/")) captured.push(request);
   });
   return captured;
+}
+
+const RECORDS_SEED = "data/synthetic/seeds/sys-006.json";
+const ACCESS_KEY = "data/synthetic/answer-key/access-answer-key.json";
+/** The roles that may read business records (F-006 role rights): a reader must hold one. */
+const BUSINESS_VIEW_ROLES = ["engager", "relationship_owner", "executive", "approver", "data_steward", "se_lead"];
+
+export type SeedRow = Record<string, unknown>;
+
+/** Every seeded row of one store table (entity set), as the records seed holds it. */
+export function seedRows(entitySet: string): SeedRow[] {
+  const seed = JSON.parse(readFileSync(RECORDS_SEED, "utf8")) as { records: Array<{ mockSeedForm: SeedRow }> };
+  return seed.records.map((record) => record.mockSeedForm).filter((row) => row["@srih.entitySet"] === entitySet);
+}
+
+/** A seeded user with business view who may see the record, from F-006's access answer key; undefined if none. */
+export function readerOf(recordId: string, wanted: (user: SeededUser) => boolean = () => true): string | undefined {
+  const key = JSON.parse(readFileSync(ACCESS_KEY, "utf8")) as { recordVisibility: Array<{ hubUserId: string; recordId: string; visible: boolean }> };
+  const users = new Map(seededUsers().map((user) => [user.hubUserId, user]));
+  return key.recordVisibility.find((row) => {
+    const user = users.get(row.hubUserId);
+    return row.recordId === recordId && row.visible && user !== undefined
+      && user.roles.some((role) => BUSINESS_VIEW_ROLES.includes(role)) && wanted(user);
+  })?.hubUserId;
 }
 
 /** Sets the records mock's fault mode through mock control, with the records run's own credential. */

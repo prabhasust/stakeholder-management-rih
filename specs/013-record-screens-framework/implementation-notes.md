@@ -84,6 +84,18 @@ built in the foreground by this run; no subagent was used.
   `npm run generate:api-types` wrote `apps/web/src/shared/records/records-types.ts` and left `bff-types.ts` unchanged
   (Observed). The door inventory now calls the three read doors and finds 0 unwired (T012 still passes); T001's
   convention check passes with the records contract served.
+- T024, T025, T026 16:38 to 16:50 — **first runs fail as expected (Observed)**, each with the proving route switched off in
+  `Shell.tsx` for the run and switched back on after (the code had been drafted first; the switch is how the failing run
+  was seen): `npm run test:e2e -- framework-list.spec.ts --max-failures=3` 3 failed (no list on the page);
+  `npm run test:e2e -- framework-accessibility.spec.ts -g "the list:|of the list"` 3 failed; `npm run test:perf:framework
+  -- -g "proving list"` 1 failed. The record-page and form parts of T025 and T026 fail until T029 and T031 (no record
+  page yet). `npm test -- tests/unit/records/proving-routes.test.ts` (TS-31 decision) 7 passed.
+- T027 16:50 `npm run test:e2e -- framework-list.spec.ts` 34 passed, 1 skipped (TS-31, which runs in the sandbox build)
+  (Observed); `npm run test:e2e:mode-sandbox` 14 passed, TS-31 included (Observed);
+  `npm run test:e2e -- framework-accessibility.spec.ts` list parts 3 passed (axe in loading, filled, empty and error;
+  200% zoom; 320 px), and the keyboard walk passes up to opening the record (Observed);
+  `npm run test:perf:framework -- -g "proving list|searches"` 2 passed: list p95 158 ms, search p95 63 ms over 200 runs
+  each (Observed, developer laptop: darwin 25.6.0, 8 CPUs, 16 GB). `npm run type-check` and `npm run lint` pass (Observed).
 
 ### T015: moved tests, assertions before and after
 
@@ -155,6 +167,32 @@ Every assertion is kept. What changed is how each test starts the system and how
   `services/bff/src/records/record-door-fields.ts` (RDC-06): issue and commitment (the proving lists, with the answer key's
   default orders), organisation, person, interaction, risk and position. Interaction offers `sentiment` for filter and
   sort so a user who may see it can use it; for one who may not, it is refused naming the field (FR-010).
+- ASSUMPTION A-T027-1 (T027, DEC-F013-02): F-010's `routing.ts` holds only the History API helpers, with no page list.
+  The proving pages are therefore registered where the shell decides a page: `Shell.tsx` asks `provingRouteOf` (in
+  `features/framework-proving/proving-routes.ts`) only when F-010's `decideRoute` says "not found", and that function
+  answers only when the web settings' mode is exactly `simulated`. F-010's decision and catalogue are unchanged.
+- ASSUMPTION A-T027-2 (T027): the list's records open through a link (`recordPath`) rather than an `onOpen` callback, so
+  a keyboard user and a "open in new tab" both work; the contract's `onOpen` becomes `recordPath`.
+- ASSUMPTION A-T027-3 (T027): the search door takes no filter or sort (contract SearchRequest), so while a keyword is in
+  use the filter bar, sort and **Show archived** are not offered, and the list says "Showing records that match …".
+  "Returning from a record opened on page 3 of a filtered search" is tested on page 3 of a filtered list.
+- ASSUMPTION A-T024-1 (T024, TS-31): a sandbox or live web build against the mocks fails closed at sign-in (F-010), so
+  the shell never opens there. TS-31's browser part (run by `npm run test:e2e:mode-sandbox`, to which
+  `framework-list.spec.ts` was added) checks that the proving addresses show no list and send no record request; the
+  shell's "not found" decision for them in each non-simulated mode is `tests/unit/records/proving-routes.test.ts`.
+- ASSUMPTION A-T024-2 (T024): no seeded user sees an empty commitment list in pack 2.5.0, so the empty-state case uses a
+  keyword no record holds. "A list of exactly 25 has no Next" is checked as "the last page of every user's list has no
+  Next", which covers a list ending on exactly 25.
+- ASSUMPTION A-T025-1 (T025): Edge is not available to this run; the suite runs in the run's browser (Chrome). The same
+  suite with `SRIH_BROWSER_CHANNEL=msedge` is listed for a person.
+- ASSUMPTION A-T026-1 (T026): the performance suite is three tests (list, record page, search) so each part can pass at
+  its own task; the figures are written together to `test-results/framework-performance.json`. The web app is the
+  development server `startSystem()` starts (the task's "global setup through startSystem()"), not a production build.
+- Fix outside the task list, found by `npm run type-check` at T027: `scripts/local-system/system-definition.ts` loaded
+  the web settings reader with a dynamic `import()`, which the root TypeScript project refuses without a file
+  extension. It is now a static import; behaviour unchanged. `tests/helpers/record-doors.ts` `body: any` now carries a
+  lint exception with its reason. The e2e global setup also hands the records run's id and control credential to the
+  specs (`SRIH_E2E_RECORDS_RUN_ID`, `SRIH_E2E_RECORDS_CREDENTIAL`), so they can set the records mock's faults.
 - Test support (T016): `startSystem()` now also gives `records` (fault switch, access-log writability and rows, request
   log, one row, a user's access change and a records-only reset) and `setMockFault`. `resetMocks()` gives the identity
   mock new signing keys, and the backend keeps the old ones for its refetch cool-down, so later tokens are refused 401

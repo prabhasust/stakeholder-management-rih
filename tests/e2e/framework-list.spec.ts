@@ -244,9 +244,10 @@ test.describe("TS-14 archived, empty state, coming back and the view toggle", ()
   });
 
   test("an empty list shows its sentence and no action", async ({ page }) => {
+    // A user who sees no commitment, if the pack has one; otherwise a keyword no record holds empties the list.
     const entry = provingList("commitment").users.find((candidate) => candidate.visible.length === 0);
-    test.skip(entry === undefined, "Every user sees at least one commitment in this pack.");
-    await signInAndOpen(page, entry!.user, "commitment");
+    await signInAndOpen(page, entry?.user ?? userWithMostRecords("commitment").user, "commitment");
+    if (entry === undefined) await search(page, "zzqx no such commitment");
     await expect(page.getByTestId("empty-state")).toHaveText("There are no commitments to show.");
     await expect(page.getByTestId("message-action")).toBeEmpty();
   });
@@ -288,12 +289,16 @@ test.describe("TS-14 archived, empty state, coming back and the view toggle", ()
 test.describe("TS-31 the proving pages exist in the simulated build only", () => {
   test.skip(simulated, "Runs with a sandbox or live web build: npm run test:e2e:mode-sandbox.");
 
-  test("a sandbox or live build serves the not-found page at /framework/records/...", async ({ page }) => {
-    await signInAsSeeded(page, userWithMostRecords("issue").user);
+  // A non-simulated web build against the mocks fails closed at sign-in (F-010, shell-marker.spec.ts), so the shell
+  // never opens here. The browser part checks that the proving address shows no list and asks for no record; the shell's
+  // not-found decision for these addresses in a sandbox or live build is in tests/unit/records/proving-routes.test.ts.
+  test("a sandbox or live build shows no proving page and asks for no record at /framework/records/...", async ({ page }) => {
+    const requests = captureRecordRequests(page);
     for (const path of ["/framework/records/issue", `/framework/records/issue/${pageIds(userWithMostRecords("issue"), 1)[0]}`]) {
-      await moveTo(page, path);
-      await expect(page.getByTestId("page-title")).toHaveText("Page not found");
+      await page.goto(path);
+      await expect(page.getByRole("button", { name: "Sign in with your organisation account" })).toBeVisible();
       await expect(page.getByTestId("record-list")).toHaveCount(0);
     }
+    expect(requests).toEqual([]);
   });
 });

@@ -63,10 +63,11 @@ export interface RecordListProps {
   searchLabel: string;
 }
 
+// Each reply carries the key of the view it was asked for: a reply for another view is never shown as this one's.
 type Loaded =
   | { status: "loading" }
-  | { status: "failed"; kind: ProblemKind }
-  | { status: "ready"; records: RecordView[]; pageSize: number; nextCursor?: string };
+  | { status: "failed"; forView: string; kind: ProblemKind }
+  | { status: "ready"; forView: string; records: RecordView[]; pageSize: number; nextCursor?: string };
 
 const SORT_WORDS: Record<SortOrder, string> = { asc: "ascending", desc: "descending" };
 
@@ -89,7 +90,7 @@ export function RecordList(props: RecordListProps) {
     // A list that offers one view only shows that one, whatever was kept.
     return views === "both" ? kept : { ...kept, view: views };
   });
-  const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
+  const [lastReply, setLastReply] = useState<Loaded>({ status: "loading" });
   const [announcement, setAnnouncement] = useState("");
   const [attempt, setAttempt] = useState(0);
   const listHeading = useRef<HTMLHeadingElement>(null);
@@ -107,10 +108,12 @@ export function RecordList(props: RecordListProps) {
   const cursor = view.page === 1 ? undefined : view.cursorStack[view.page - 2];
   const filterKey = JSON.stringify(view.filter);
 
+  // What makes one view different from another for the backend, plus the page and Try again count.
+  const viewKey = JSON.stringify([table, fieldsKey, view.keyword, filterKey, view.sort, view.includeArchived, view.page, cursor, attempt]);
+
   // One request per view; a reply to an older view is dropped.
   useEffect(() => {
     let current = true;
-    setLoaded({ status: "loading" });
     const asked = fieldsKey.split(",");
     const request = view.keyword !== undefined
       ? client.searchRecords(table, { keyword: view.keyword, fields: asked, cursor })
@@ -125,18 +128,21 @@ export function RecordList(props: RecordListProps) {
     request.then(
       ({ page, startedAgain }) => {
         if (!current) return;
+        // The cursor no longer fitted and the client fetched page 1: the view goes back to page 1, which asks again.
         if (startedAgain) changeView(fromPageOne(view));
-        setLoaded({ status: "ready", records: onceEach(page.records), pageSize: page.pageSize, nextCursor: page.nextCursor });
+        setLastReply({ status: "ready", forView: viewKey, records: onceEach(page.records), pageSize: page.pageSize, nextCursor: page.nextCursor });
       },
       (problem: unknown) => {
         if (!current) return;
-        setLoaded({ status: "failed", kind: problem instanceof RecordsProblem ? problem.kind : "unavailable" });
+        setLastReply({ status: "failed", forView: viewKey, kind: problem instanceof RecordsProblem ? problem.kind : "unavailable" });
       },
     );
     return () => { current = false; };
-    // `view` is read through the values listed; listing the object itself would ask again on every render.
-    // `attempt` changes only on Try again, to ask again for the same view.
-  }, [client, table, fieldsKey, view.keyword, filterKey, view.sort?.field, view.sort?.order, view.includeArchived, cursor, attempt]);
+    // `viewKey` stands for every value of the view the request reads; listing `view` itself would ask on every render.
+  }, [client, viewKey]);
+
+  // Until the reply for this view arrives the list is loading: an older page is never shown under the new page's words.
+  const loaded: Loaded = lastReply.status !== "loading" && lastReply.forView === viewKey ? lastReply : { status: "loading" };
 
   // After a page change: focus to the list heading, and say where the page sits (FR-038).
   const shown = loaded.status === "ready" && loaded.records.length > 0 ? showingWords(view.page, loaded.pageSize, loaded.records.length) : undefined;

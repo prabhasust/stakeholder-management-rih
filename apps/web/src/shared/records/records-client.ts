@@ -101,8 +101,15 @@ export interface WriteRequest {
   ifMatch?: string;
 }
 
+/** F-006's `GET /api/v1/me/access` actions, per record-kind class (contract MyAccess): a guide for menus only. */
+export interface MyAccessActions {
+  actions: Partial<Record<"business" | "report" | "configuration" | "technical", string[]>>;
+}
+
 export interface RecordsClient {
   listRecords: (table: string, query: ListQuery) => Promise<PageResult<RecordPage>>;
+  /** The actions the user's roles allow somewhere, for the header's quick create (FR-021). */
+  getMyAccess: () => Promise<MyAccessActions>;
   getRecord: (table: string, id: string, fields: string[]) => Promise<RecordView>;
   searchRecords: (table: string, query: SearchQuery) => Promise<PageResult<SearchPage>>;
   newWriteAction: () => WriteAction;
@@ -222,6 +229,12 @@ export function createRecordsClient(options: RecordsClientOptions): RecordsClien
     });
   }
 
+  async function getMyAccess(): Promise<MyAccessActions> {
+    const body = (await send("/api/v1/me/access", { method: "GET" })) as Partial<MyAccessActions>;
+    // A reply without actions allows nothing: the quick create stays hidden.
+    return { actions: typeof body?.actions === "object" && body.actions !== null ? body.actions : {} };
+  }
+
   function newWriteAction(): WriteAction {
     return { idempotencyKey: crypto.randomUUID() };
   }
@@ -236,5 +249,5 @@ export function createRecordsClient(options: RecordsClientOptions): RecordsClien
     return send(request.path, { method: request.method, headers, body: JSON.stringify(request.body) });
   }
 
-  return { listRecords, getRecord, searchRecords, newWriteAction, sendWrite };
+  return { listRecords, getRecord, searchRecords, getMyAccess, newWriteAction, sendWrite };
 }

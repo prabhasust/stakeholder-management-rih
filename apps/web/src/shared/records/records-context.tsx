@@ -16,6 +16,11 @@ export function RecordsSessionProvider({ session, children }: { session: Records
   return <RecordsSessionContext.Provider value={session}>{children}</RecordsSessionContext.Provider>;
 }
 
+/** The session's records client and user id, or undefined outside a signed-in session (the header in a unit test). */
+export function useOptionalRecordsSession(): RecordsSession | undefined {
+  return useContext(RecordsSessionContext);
+}
+
 /** The session's records client and user id. A block used outside a signed-in session is a programming error. */
 export function useRecordsSession(): RecordsSession {
   const session = useContext(RecordsSessionContext);

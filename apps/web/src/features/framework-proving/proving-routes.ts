@@ -11,8 +11,11 @@ export type ProvingRoute =
 export const PROVING_LIST_TABLES = ["issue", "commitment"] as const;
 export type ProvingListTable = (typeof PROVING_LIST_TABLES)[number];
 
-/** The tables with a proving record page (research R-16). */
-export const PROVING_RECORD_TABLES = ["issue", "organisation", "commitment"] as const;
+/**
+ * The tables with a proving record page: issue and organisation (research R-16), commitment (its list opens it), and
+ * interaction, the table with fields hidden from users without the column profile, so masking can be shown (TS-19).
+ */
+export const PROVING_RECORD_TABLES = ["issue", "organisation", "commitment", "interaction"] as const;
 export type ProvingRecordTable = (typeof PROVING_RECORD_TABLES)[number];
 
 const PROVING_PREFIX = "/framework/records/";
