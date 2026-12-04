@@ -10,13 +10,15 @@ import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { startLocalSimulation, type LocalSimulation } from "../../scripts/start-local";
+import { startSystem, type StartedSystem } from "../helpers/started-system";
 
+// F-013 T015: started through the shared helper. Its ready lines carry the part's address (LS-03).
 const FIVE_MINUTES_SECONDS = 300;
 const LOOPBACK = ["127.0.0.1", "::1", "localhost"];
+const readyLine = (part: string) => new RegExp(`^local-start: part=${part}( url=\\S+)? result=ready$`);
 
-let running: LocalSimulation | undefined;
-afterEach(async () => { vi.restoreAllMocks(); await running?.close(); running = undefined; });
+let running: StartedSystem | undefined;
+afterEach(async () => { vi.restoreAllMocks(); await running?.stop(); running = undefined; });
 
 /** Starts the simulation with every connection that leaves this machine refused. Returns the lines and the hosts tried. */
 async function startOffline(): Promise<{ lines: string[]; attempted: string[] }> {
@@ -30,7 +32,7 @@ async function startOffline(): Promise<{ lines: string[]; attempted: string[] }>
     return (connect as (...inner: unknown[]) => net.Socket).apply(this, args);
   } as never);
   const lines: string[] = [];
-  running = await startLocalSimulation({ write: (line) => lines.push(line), outputFolder: mkdtempSync(join(tmpdir(), "f008-start-")), ports: { mockControl: 0, engine: 0, proxy: 0 } });
+  running = await startSystem({ write: (line) => lines.push(line), outputFolder: mkdtempSync(join(tmpdir(), "f008-start-")) });
   return { lines, attempted };
 }
 
@@ -38,14 +40,14 @@ describe("TS-MOCK-06 FR-029 SIM-MCK-14: one start command brings up mock control
   it("prints a ready line for mock control and for sys-010, sys-011 and sys-012, and reaches nothing outside this machine", async () => {
     const { lines, attempted } = await startOffline();
 
-    expect(lines).toContain("local-start: part=mock-control result=ready");
-    for (const mock of ["SYS-010", "SYS-011", "SYS-012"]) expect(lines, mock).toContain(`local-start: part=mock-${mock} result=ready`);
+    expect(lines.some((line) => readyLine("mock-control").test(line))).toBe(true);
+    for (const mock of ["SYS-010", "SYS-011", "SYS-012"]) expect(lines.some((line) => readyLine(`mock-${mock}`).test(line)), mock).toBe(true);
     expect(attempted.filter((host) => !LOOPBACK.includes(host))).toEqual([]);
   });
 
   it("each of the three mocks answers on the server the command started (SIM-MCK-13)", async () => {
     await startOffline();
-    const environment = running!.environment!;
+    const { environment } = running!.simulation;
     const credential = "MOCK-TOKEN-start-test";
     const start = async (path: string, body: unknown): Promise<{ runId: string; credential: string }> => {
       const reply = await fetch(`${environment.mockControlUrl}${path}`, {
@@ -72,16 +74,17 @@ describe("TS-MOCK-06 FR-029 SIM-MCK-14: one start command brings up mock control
   it("SC-006 T112: the start is ready inside five minutes on this machine", async () => {
     const { lines } = await startOffline();
 
-    expect(running!.elapsedSeconds).toBeLessThan(FIVE_MINUTES_SECONDS);
+    expect(running!.readySeconds).toBeLessThan(FIVE_MINUTES_SECONDS);
     // Written next to the measurement, so the time can be read with the machine it was taken on (recorded in the build log).
-    process.stderr.write(`f008 start measured: elapsed-seconds=${running!.elapsedSeconds.toFixed(1)} lines=${lines.length}\n`);
+    process.stderr.write(`f008 start measured: elapsed-seconds=${running!.readySeconds.toFixed(1)} lines=${lines.length}\n`);
   });
 
-  // Needs the whole start to succeed, which needs the identity seed's review (GEN-003) to be recorded by a person.
+  // Needs the whole start to succeed, which needs the identity seed's review to be recorded by a person.
   it("the whole start succeeds with every part ready (passes once the identity seed has its review)", async () => {
     const { lines } = await startOffline();
 
-    expect(lines.filter((line) => line.endsWith("result=failure"))).toEqual([]);
-    expect(running!.ok).toBe(true);
+    // The helper resolves only when every part is ready; a failure line would have made it reject.
+    expect(lines.filter((line) => line.includes("result=failure"))).toEqual([]);
+    expect(running).toBeDefined();
   });
 });

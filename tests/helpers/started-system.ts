@@ -1,0 +1,122 @@
+// The shared test helper (F-013 FR-004, contracts/local-system.md): every test that needs the running system starts
+// it here. It calls the same `startLocalSystem` over the same definition as `npm run start:local`, with free ports
+// (two helpers at once do not collide, LS-09) and SRIH_TEST_HARNESS=1. A test can only add what the harness allows:
+// another identity seed (F-004), the test-only proving write door (LS-08, T031) and fixed ports to make a part fail.
+import { readFileSync } from "node:fs";
+import { resolveSeededUserId } from "../../data/synthetic/seeded-users";
+import type { SimulatedBackground } from "../../scripts/start-background-simulated";
+import { startLocalSystem, type StartOptions } from "../../scripts/local-system/start-system";
+import type { PortPlan } from "../../scripts/local-system/system-definition";
+import type { StartedRecordsMock } from "../../scripts/simulated-access-services";
+import type { SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
+import { sendRequest } from "./identity-mock-harness";
+
+export interface SystemOptions {
+  /** `free` (default): the computer picks every port. `settings`: the command's ports (the end-to-end run, F-010). */
+  ports?: "free" | "settings";
+  /** Single ports to use instead, to make one part fail on purpose. */
+  portOverrides?: Partial<PortPlan>;
+  write?: (line: string) => void;
+  profilePath?: string;
+  identitySeedPath?: string;
+  outputFolder?: string;
+  /** Extra backend options; the proving write door (T031) is mounted through these. */
+  backendExtras?: Record<string, unknown>;
+}
+
+export interface StartedSystem {
+  /** Every listening part's loopback address, by part name. */
+  addresses: Record<string, string>;
+  /** The parts that started, in start order. */
+  partNames: string[];
+  /** The mock-control credential of the `default` run (the identity mock's test-token door takes it). Never printed. */
+  controlCredential: string;
+  /** F-043's simulation environment (mock control, engine, proxy) and the folder its credential file is in. */
+  simulation: { environment: SimulationEnvironment; engineUrl: string; outputFolder: string };
+  /** The records mock's address, certificate and run, for tests that call the store directly. */
+  recordsMock: StartedRecordsMock;
+  /** The background service and the mock bearers it accepts. */
+  background: SimulatedBackground;
+  /** The local certificate every HTTPS part uses. */
+  certificate: Buffer;
+  /** Signs in through the identity mock as a seeded user (hub user id or alias) and returns a backend bearer token. */
+  tokenFor(seededUserIdOrAlias: string): Promise<string>;
+  /** Returns every mock run to its seed through mock control, with no restart (FR-007, LS-07). */
+  resetMocks(): Promise<void>;
+  readySeconds: number;
+  stop(): Promise<void>;
+}
+
+/** The thrown error of a start that did not succeed: the reason, and the part when one failed. */
+export class SystemStartFailed extends Error {
+  /** The exit code `npm run start:local` gives for the same failure (LS-04). */
+  public readonly exitCode = 1;
+  public constructor(message: string, public readonly failedPart?: string) {
+    super(message);
+  }
+}
+
+/** The account name of a seeded hub user in the identity seed the start used (its object id is the hub user id). */
+function accountNameOf(hubUserId: string, identitySeedPath: string): string {
+  const seed = JSON.parse(readFileSync(identitySeedPath, "utf8")) as { records: Array<{ itemKind: string; mockSeedForm: { id?: string; userPrincipalName?: string } }> };
+  const account = seed.records.find((record) => record.itemKind === "user" && record.mockSeedForm.id === hubUserId);
+  if (!account?.mockSeedForm.userPrincipalName) throw new Error(`The identity seed has no account for ${hubUserId}.`);
+  return account.mockSeedForm.userPrincipalName;
+}
+
+/** Starts the whole system for a test. Rejects with a SystemStartFailed when it is refused or a part fails. */
+export async function startSystem(options: SystemOptions = {}): Promise<StartedSystem> {
+  const startOptions: StartOptions = {
+    ports: options.ports ?? "free",
+    portOverrides: options.portOverrides,
+    write: options.write,
+    profilePath: options.profilePath,
+    identitySeedPath: options.identitySeedPath,
+    outputFolder: options.outputFolder,
+    backendExtras: options.backendExtras,
+    // Only files under tests/ set this; it is what lets the harness options through (LS-08).
+    env: { ...process.env, SRIH_TEST_HARNESS: "1" },
+  };
+  const result = await startLocalSystem(startOptions);
+  if (!result.ok) throw new SystemStartFailed(result.reason, result.failedPart);
+
+  const { context } = result.system;
+  const manager = context.manager as NonNullable<typeof context.manager>;
+  const identitySeedPath = options.identitySeedPath ?? "data/synthetic/seeds/sys-001.json";
+  const controlCredential = manager.getRun("default")?.credential.credential ?? "";
+
+  return {
+    addresses: { ...context.addresses },
+    partNames: result.system.parts.map((part) => part.name),
+    controlCredential,
+    simulation: { environment: context.environment as SimulationEnvironment, engineUrl: context.engineUrl ?? "", outputFolder: context.outputFolder },
+    recordsMock: context.recordsMock as StartedRecordsMock,
+    background: context.background as SimulatedBackground,
+    certificate: context.tls.cert,
+    readySeconds: result.system.readySeconds,
+    stop: result.system.stop,
+
+    async tokenFor(seededUserIdOrAlias) {
+      const hubUserId = resolveSeededUserId(seededUserIdOrAlias) ?? seededUserIdOrAlias;
+      const reply = await sendRequest(context.tls.cert, `${context.addresses["identity-mock"]}/runs/default/test-tokens`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${controlCredential}`, "content-type": "application/json" },
+        body: JSON.stringify({ userPrincipalName: accountNameOf(hubUserId, identitySeedPath) }),
+      });
+      if (reply.status !== 201) throw new Error(`The identity mock gave no token for ${seededUserIdOrAlias} (status ${reply.status}).`);
+      return reply.json().accessToken as string;
+    },
+
+    async resetMocks() {
+      // Every run of the one manager, through mock control's resetMockRun, each with its own run credential.
+      for (const runId of manager.runIds()) {
+        const run = manager.getRun(runId);
+        if (!run) continue;
+        const reply = await fetch(`${context.addresses["mock-control"]}/v1/mock-runs/${runId}/reset`, {
+          method: "POST", headers: { authorization: `Bearer ${run.credential.credential}` },
+        });
+        if (reply.status !== 204) throw new Error(`Mock control did not reset run ${runId} (status ${reply.status}).`);
+      }
+    },
+  };
+}

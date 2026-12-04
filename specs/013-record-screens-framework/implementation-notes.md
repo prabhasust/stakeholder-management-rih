@@ -37,6 +37,49 @@ Branch `sdd/F-013`. Nothing was committed, pushed or opened as a pull request (i
   - `start-helper-guard`: fails by design until T011 and T015, which item 1 blocks.
   Changing the pins or the other features' tests here would weaken another feature's tests without an accepted CR, and the GEN-010 review is a human-owned approval. The test command was not re-run because nothing changed. Next: a person records the GEN-010 directory review and a CR (or an extension of CR-F013-02) for items 2 to 4, then restarts under G10 at T009.
 
+### Restart under G10 (convergence feedback 1, 2026-12-04)
+
+`review/convergence-feedback-1.md` is the written G10 decision for both stop notes (option A). Every task below was
+built in the foreground by this run; no subagent was used.
+
+- 13:11 `governance/approvals/004-sign-in-with-entra/directory-review-GEN-010.yaml` is present (Observed). `npm run generate`
+  run once (Observed: "Generated srih-local-pack 2.5.0", `count` 849); it changed only `data/synthetic/directory/generation-log.json`,
+  which now records GEN-010's hash. Not regenerated again.
+- 13:12 CR-F013-03 applied (feedback item 2), recorded with before and after in `change-requests.md`. `npm test --` the
+  three pin files, T-DM-13, T-MCK-02, `records-seed-version`, `local-start-f008`, `local-start-simulation`: 8 files,
+  48 passed (Observed). The access answer key stays built from every row (item 3).
+- T009 13:17 `npm test -- tests/system/start-command.test.ts tests/system/started-system-helper.test.ts` — **first run fails
+  as expected (Observed)**: both files fail to load (`scripts/local-system/system-definition.ts` and the helper did not exist).
+- T010 13:17 same run, same cause (Observed). `tests/e2e/framework-started-system.spec.ts` is new with it.
+- T011 13:20 `npm test -- tests/system/started-system-helper.test.ts` 4 passed; 13:20 `tests/system/start-command.test.ts`
+  4 passed (Observed): the real `npm run start:local` as a child process with outbound network blocked writes one ready
+  line per part of the definition, in LS-02 order, `ready-in-seconds` and no `MOCK-TOKEN-` or bearer; a stale identity seed gives one
+  `part=identity-mock result=failure` line, exit 1 and every started port free; a live profile and `CON09_MODE=live`
+  each give exit 1 and the refusal sentence with no part line. 13:21 a fifth test proves the block is in force in the child
+  (a connect to 192.0.2.1 throws "Outbound network is blocked", Observed). 13:24 `npm run test:e2e --
+  framework-started-system.spec.ts sign-in-faults.spec.ts`: 8 passed (Observed; the e2e setup now starts the system through
+  the helper, web app included).
+- T015 13:23 `npm test --` the guard and the seven moved Vitest files: 8 files, 33 passed (Observed). T014's guard
+  (TS-39) passes. Assertions before and after: see "T015: moved tests" below.
+
+### T015: moved tests, assertions before and after
+
+Every assertion is kept. What changed is how each test starts the system and how it reads a ready line: LS-03 lines are
+`local-start: part=<name> url=<url> result=ready`, so exact-string checks became a pattern on the part name and
+`result=ready`; and the one mock control is F-043's loopback HTTP server (ASSUMPTION A-T011-1 below), so calls to it use
+`fetch` instead of the HTTPS helper.
+
+| File | Before | After |
+|---|---|---|
+| `tests/security/start-token.test.ts` | `startLocalSimulation` with an output folder; 4 tests (0600 file, never printed, synthetic settings and loopback addresses, `live` refused 422) | `startSystem({ outputFolder })`; the same 4 tests on `system.simulation` |
+| `tests/integration/local-start.test.ts` | F-001 placeholder; F-004 `startLocalSuite` with the mini seed on free ports (ready lines, time line, token and `/api/me` with loopback-only connections, bad seed fails, `--identity-seed` refused without the harness, flows fault and reset through mock control, harness variable only under tests/); F-012 `startLocalMockSuite` with fetch blocked | Same 9 tests. Starts through `startSystem({ identitySeedPath })`; the bad seed makes the helper reject with `SystemStartFailed` naming "identity seed" and a `part=identity-mock result=failure` line; the non-harness refusal calls the command's own `startLocalSystem` with an empty environment and checks no part line was written; the F-012 test starts through the helper with fetch blocked |
+| `tests/integration/local-start-f008.test.ts` | `startLocalSimulation` offline: ready lines for mock control and SYS-010 to 012, three mocks answer, under 300 s, whole start succeeds | Same 4 tests through `startSystem`; `elapsedSeconds` is the helper's `readySeconds`; "whole start succeeds" is the helper resolving with no failure line |
+| `tests/integration/local-start-simulation.test.ts` | ready line per part and seed, elapsed line last, loopback only; engine health; time reported; a sample plays | Same 4 tests through `startSystem` |
+| `tests/integration/local-start-simulation-failure.test.ts` | engine or proxy port taken: failure line, other parts still reported, exit code 1 | Same 3 tests; the taken port is a test-only `portOverrides`; exit code is `SystemStartFailed.exitCode` (1, the command's) |
+| `tests/integration/access-started-backend.test.ts` | `startLocalSuite` with a test identity seed: `/api/v1/me/access` 200 and 403; `startBackgroundSimulated` printed a hub-administrator bearer that passes the job decision | Same 6 tests; the helper's `background.issueBearer` gives the same bearer the script prints (the command prints none, TS-01) |
+| `tests/integration/start-background.test.ts` | `startBackgroundSimulated({ JOB_CONTROL_PORT })`: listens on that port, liveness 200; script in package.json | Same 2 tests; the port is the helper's `portOverrides.background` |
+| `tests/e2e/global-setup.ts` | `startLocalSuite` (no web app; Playwright's `webServer` ran `npm run dev:web`) | `startSystem({ ports: "settings" })`, which starts the web app too; `webServer` removed from `tests/e2e/playwright.config.ts` |
+
 ## Delegations
 
 - T020, T021 to the `implementer` role (G09). Inputs: the two task lines, `building-blocks-ui.md`, spec FR-014, FR-019, FR-035 to FR-037, TS-27; write access only to the two test files, `apps/web/src/shared/components/**` and `apps/web/src/shared/format/**`. **Verified** by the parent: the 32 tests pass on re-run; no unsafe HTML; `MaskedValue.tsx` and `date-time.ts` read. **Not checked**: the delegate's report of the first failing run (its own transcript). Its first attempt stopped because compound shell commands were refused; it was restarted with the allowed single-command forms.
@@ -54,7 +97,20 @@ Branch `sdd/F-013`. Nothing was committed, pushed or opened as a pull request (i
 - ASSUMPTION (T023): "cleared at sign-out". `list-view-state.ts` exports `clearListViewStates()`. It also keeps views for one user id only, and drops them all when a different user reads or saves one. That covers a session timeout followed by another user signing in, without editing F-004's `useSignIn.ts`, which is another feature's file with no CR. The list (T027) calls `clearListViewStates()` when the signed-in session ends. Sign-out itself leaves the page for the identity service, which also discards the memory.
 - ASSUMPTION (T023): a cursor refused with 400 naming `cursor` makes the client ask once more without a cursor, and the result carries `startedAgain: true` so the list resets its cursor stack and shows page 1. A 400 naming another field is not retried.
 
+- ASSUMPTION A-T011-1 (T011, R-12): "one mock-control and one `MockRunManager`". The one mock control is F-043's
+  loopback server from `startSimulationEnvironment` (plain HTTP on 127.0.0.1, F-002's contract), because it already hosts
+  the SYS-010 to SYS-012 mocks and F-043's engine calls it over HTTP. F-004's second, HTTPS mock control is no longer
+  started. F-004's NFR-002 names the web app, the backend and the identity service; those three stay on TLS 1.2 or
+  higher. The architect confirms at G5 (open question 1 in the status).
+- ASSUMPTION A-T011-2 (T011): the start writes `local-start: elapsed-seconds=<n>` as its last line after
+  `ready-in-seconds`, and on a failure too, because F-043's moved tests read that line. It is not a ready line (LS-04).
+- ASSUMPTION A-T011-3 (T011, LS-08): the options that change what is started (`--identity-seed`, extra backend options,
+  fixed test ports) are refused unless `SRIH_TEST_HARNESS=1`, as F-004 already did for `--identity-seed`.
+
 ## Stopped for a person (2026-12-04, before T009)
+
+**Resolved** by convergence feedback 1 (G10 restart decision, option A): items 1 to 4 below are closed by the GEN-010
+review and CR-F013-03. Kept as history.
 
 Stop note: `governance/stops/2026-12-04-013-implement-gen-010-review.md`. Summary:
 

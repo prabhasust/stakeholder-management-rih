@@ -2,6 +2,9 @@
 // It sets the simulation profile and hands the service the mock-token verifier from tests/stand-ins/.
 // This script is the one place outside tests that imports a stand-in. It is not part of the service package,
 // so a deployed service can never carry it (T-21). Start the mocks first with `npm run start:local`.
+// F-013 (FR-001, R-02): `npm run start:local` now starts the service too, through `startSimulatedBackground`, with the
+// flows-mock run credential as its CON-09 key. That start prints no bearer; this script still does, for trying the
+// interface by hand.
 import { readFileSync } from "node:fs";
 import { createLocalStoreCredentialSource } from "../connectors/power-automate";
 import type { TargetLimits } from "../connectors/shared/types";
@@ -9,13 +12,37 @@ import { createAccessDecisionSource } from "../services/background/src/adapters/
 import { startBackgroundService, type BackgroundService } from "../services/background/src/main";
 import { seededGroupsOfRole, seededSettingsStore } from "../tests/support/seeded-access-settings";
 import { createAuditLogDouble, createCon13Double } from "../tests/stand-ins/con-13-and-audit-log-double";
-import { createMockTokenCallerVerifier } from "../tests/stand-ins/mock-token-caller-verifier";
+import { createMockTokenCallerVerifier, type MockTokenCallerVerifier } from "../tests/stand-ins/mock-token-caller-verifier";
 import { createTestElevation } from "../tests/stand-ins/test-elevation";
 import { createTestHubUserList } from "../tests/stand-ins/test-hub-user-list";
 
-export async function startBackgroundSimulated(env: Record<string, string | undefined> = process.env): Promise<BackgroundService> {
+/** The name of the local store value CON-09 reads its mock key from (SIM-MCK-04). */
+const CON09_KEY_NAME = "CON09_MOCK_KEY";
+
+export interface SimulatedBackgroundOptions {
+  /** The settings source; the simulation profile and trigger rule are always set over it. */
+  env?: Record<string, string | undefined>;
+  /** Overrides JOB_CONTROL_PORT; 0 picks a free port. */
+  port?: number;
+  /** The flows-mock run credential CON-09 calls with. Without it, CON-09 reads CON09_MOCK_KEY from `env`. */
+  con09Key?: string;
+  /** The flows mock's address; without it, CON09_BASE_URL from `env`, then F-012's default. */
+  flowsUrl?: string;
+}
+
+export interface SimulatedBackground {
+  service: BackgroundService;
+  /** A mock bearer for one caller kind, accepted only by this process (for tests and for trying the interface by hand). */
+  issueBearer: MockTokenCallerVerifier["issueToken"];
+}
+
+/** Starts the background service in simulated mode and prints nothing. */
+export async function startSimulatedBackground(options: SimulatedBackgroundOptions = {}): Promise<SimulatedBackground> {
+  const env = options.env ?? process.env;
   const verifier = createMockTokenCallerVerifier();
   const limits = JSON.parse(readFileSync("tests/fixtures/con-09-test-limits.json", "utf8")) as TargetLimits;
+  // The key is read through the same local-store path a real credential takes (SIM-MCK-04); here the store is this map.
+  const keyStore: Record<string, string | undefined> = { [CON09_KEY_NAME]: options.con09Key ?? env[CON09_KEY_NAME] };
 
   const service = await startBackgroundService({
     verifier,
@@ -26,15 +53,22 @@ export async function startBackgroundSimulated(env: Record<string, string | unde
     // F-006 (FR-025): job actions are decided from the token's groups and the seeded access settings.
     access: createAccessDecisionSource({ settingsStore: seededSettingsStore() }),
     // The simulation profile is set here, so a developer cannot start this script as a client environment.
-    env: { ...env, ENVIRONMENT_PROFILE: "simulation", JOB_TRIGGER_RULE: env.JOB_TRIGGER_RULE ?? "simulation" },
-    // The mock key comes from the local store that stands in for the key vault: set CON09_MOCK_KEY to the credential of a flows mock run.
-    con09: { limits, credentialSource: createLocalStoreCredentialSource("CON09_MOCK_KEY") },
+    env: {
+      ...env, ENVIRONMENT_PROFILE: "simulation", JOB_TRIGGER_RULE: env.JOB_TRIGGER_RULE ?? "simulation",
+      CON09_BASE_URL: options.flowsUrl ?? env.CON09_BASE_URL,
+    },
+    port: options.port,
+    con09: { limits, credentialSource: createLocalStoreCredentialSource(CON09_KEY_NAME, (name) => keyStore[name]) },
   });
+  return { service, issueBearer: (callerKind, userId, groups) => verifier.issueToken(callerKind, userId, groups) };
+}
 
+export async function startBackgroundSimulated(env: Record<string, string | undefined> = process.env): Promise<BackgroundService> {
+  const { service, issueBearer } = await startSimulatedBackground({ env });
   // Mock bearers for trying the interface by hand. They only work against this process.
   process.stderr.write(`start-background: url=http://127.0.0.1:${service.port} result=ready\n`);
-  process.stderr.write(`start-background: scenario-engine bearer=${verifier.issueToken("scenario-engine")}\n`);
-  process.stderr.write(`start-background: hub-administrator bearer=${verifier.issueToken("hub-administrator", "user-admin-1", seededGroupsOfRole("hub_administrator"))}\n`);
+  process.stderr.write(`start-background: scenario-engine bearer=${issueBearer("scenario-engine")}\n`);
+  process.stderr.write(`start-background: hub-administrator bearer=${issueBearer("hub-administrator", "user-admin-1", seededGroupsOfRole("hub_administrator"))}\n`);
   return service;
 }
 

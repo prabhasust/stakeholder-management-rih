@@ -25,6 +25,7 @@ import { loadEnvironmentProfile } from "../services/bff/src/config/environment-p
 import { startBackend } from "../services/bff/src/start-backend";
 import { createLocalCertificate } from "./create-local-certificate";
 import { createSimulatedAccessServices, type StartedRecordsMock } from "./simulated-access-services";
+import { startLocalSystem } from "./local-system/start-system";
 export interface PlaceholderResult {
   name: string;
   success: boolean;
@@ -505,7 +506,7 @@ export async function startLocalSuite(options: LocalSuiteOptions = {}): Promise<
 }
 
 /** Reads `--profile <path>` and `--identity-seed <path>` from the command line. */
-function readCommandLine(argv: string[]): LocalSuiteOptions {
+function readCommandLine(argv: string[]): { profilePath?: string; identitySeedPath?: string } {
   const valueOf = (flag: string) => {
     const at = argv.indexOf(flag);
     return at >= 0 ? argv[at + 1] : undefined;
@@ -514,8 +515,9 @@ function readCommandLine(argv: string[]): LocalSuiteOptions {
 }
 
 /**
- * `--smoke` runs the NFR-001 smoke start and exits. Otherwise one command starts everything and runs until stopped:
- * the sign-in suite (F-004, with the flows mock of F-012) and the whole simulation (F-043).
+ * `--smoke` runs the NFR-001 smoke start and exits. Otherwise one command starts everything built and runs until
+ * stopped (F-013 FR-001): the one system definition, on the settings ports, through the same `startLocalSystem` the
+ * test helper calls (`scripts/local-system/`).
  */
 async function main(): Promise<void> {
   if (process.argv.includes("--smoke")) {
@@ -524,23 +526,11 @@ async function main(): Promise<void> {
     process.stdout.write(`local-start: smoke seeds=${result.seeds} elapsedMs=${result.elapsedMs} result=${result.success ? "success" : "failure"}\n`);
     process.exit(result.success ? 0 : 1);
   }
-  try {
-    const suite = await startLocalSuite(readCommandLine(process.argv.slice(2)));
-    // The suite's mock-control service already holds port 3000, so the simulation's own mock control takes a free port.
-    // The engine and the proxy keep their settings (3001, 3002); the engine reads the mock-control address it was given.
-    const simulation = await startLocalSimulation({ ports: { mockControl: 0 } });
-    const stopAll = async () => { await simulation.close(); await suite.stop(); };
-    if (!simulation.ok) {
-      await stopAll();
-      process.exit(1);
-    }
-    const shutdown = () => { void stopAll().then(() => process.exit(0)); };
-    process.once("SIGINT", shutdown);
-    process.once("SIGTERM", shutdown);
-  } catch (error) {
-    process.stderr.write(`local-start: failed. ${(error as Error).message}\n`);
-    process.exit(1);
-  }
+  const result = await startLocalSystem({ ports: "settings", ...readCommandLine(process.argv.slice(2)) });
+  if (!result.ok) process.exit(1);
+  const shutdown = () => { void result.system.stop().then(() => process.exit(0)); };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
 }
 
 if (process.argv[1]?.endsWith("start-local.ts")) {

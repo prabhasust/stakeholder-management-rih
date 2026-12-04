@@ -1,0 +1,143 @@
+// T012 (TS-05; FR-003, FR-028, NFR-SEC-D06): on the started system, every operation of every served contract answers
+// a status its contract declares when called as a seeded user allowed to use it. An operation is unwired when it
+// answers 501, 503 with no fault set, or a bare 404 (no problem body) on a path the contract declares. Each finding is
+// named `METHOD path (operationId)`. Also: no F-013 operation creates, changes or archives, and no `/api/test/` path
+// answers in the command's system (the proving write door is test-only, DEC-F013-01).
+import { randomUUID } from "node:crypto";
+import { request as httpsRequest } from "node:https";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { seededUsers } from "../../data/synthetic/seeded-users";
+import { SERVED_CONTRACTS, type ServedContract } from "../../scripts/local-system/served-contracts";
+import { dereference, loadContractFile, operationsOf, type Json } from "../helpers/openapi-refs";
+import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { seededGroupsOfRole } from "../support/seeded-access-settings";
+
+let system: StartedSystem;
+beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
+afterAll(async () => { await system?.stop(); }, 60_000);
+
+interface Reply { status: number; contentType: string }
+
+/** One HTTP(S) call to a started part; HTTPS trusts only the local certificate. */
+function call(url: string, method: string, headers: Record<string, string>, body?: string): Promise<Reply> {
+  if (url.startsWith("http://")) {
+    return fetch(url, { method, headers, body }).then(async (reply) => {
+      await reply.arrayBuffer();
+      return { status: reply.status, contentType: reply.headers.get("content-type") ?? "" };
+    });
+  }
+  return new Promise((done, fail) => {
+    const outgoing = httpsRequest(url, { method, headers, ca: system.certificate }, (incoming) => {
+      incoming.resume();
+      incoming.on("end", () => done({ status: incoming.statusCode ?? 0, contentType: String(incoming.headers["content-type"] ?? "") }));
+    });
+    outgoing.on("error", fail);
+    if (body !== undefined) outgoing.write(body);
+    outgoing.end();
+  });
+}
+
+/** A value for one path or query parameter, from its name and schema. */
+function sampleValue(name: string, schema: Json): string {
+  if (Array.isArray(schema.enum)) return String(schema.enum[0]);
+  const samples: Record<string, string> = { table: "issue", key: "access.hiddenFields", jobId: "synthetic-test-job", itemRef: "item-0001" };
+  if (samples[name]) return samples[name];
+  if (schema.format === "uuid" || /id$/i.test(name)) return randomUUID();
+  if (schema.format === "date-time") return new Date().toISOString();
+  if (schema.type === "integer" || schema.type === "number") return String(schema.minimum ?? 1);
+  if (schema.type === "boolean") return "false";
+  return "sample";
+}
+
+/** The seeded user, by role, a backend operation is called as: one allowed to use it. */
+function roleFor(path: string): string {
+  if (path.startsWith("/api/v1/access/settings") || path.includes("/scope-change")) return "hub_administrator";
+  if (path.startsWith("/api/v1/access-log")) return "compliance_reviewer";
+  if (path.startsWith("/v1/elevation-requests") || path.startsWith("/v1/security")) return "support_admin";
+  return "engager";
+}
+
+async function bearerFor(contract: ServedContract, path: string): Promise<string> {
+  if (contract.servedBy === "background-service") {
+    return system.background.issueBearer("hub-administrator", "user-admin-1", seededGroupsOfRole("hub_administrator"));
+  }
+  const role = roleFor(path);
+  const user = seededUsers().find((candidate) => candidate.roles.includes(role));
+  if (!user) throw new Error(`No seeded user holds ${role}.`);
+  return system.tokenFor(user.hubUserId);
+}
+
+/** The base address of the part that serves a contract, with the contract's own base path (`/bff` for F-008). */
+function baseOf(contract: ServedContract, document: Json): string {
+  const serverUrl = ((document.servers as Array<{ url: string }> | undefined)?.[0]?.url) ?? "";
+  const basePath = serverUrl === "" ? "" : new URL(serverUrl).pathname.replace(/\/$/, "");
+  return `${system.addresses[contract.servedBy]}${basePath}`;
+}
+
+interface Finding { operation: string; status: number; why: string }
+
+async function inventory(): Promise<{ checked: number; findings: Finding[] }> {
+  const findings: Finding[] = [];
+  let checked = 0;
+  for (const contract of SERVED_CONTRACTS) {
+    const document = loadContractFile(contract.path);
+    for (const { method, path, operation } of operationsOf(document)) {
+      const resolved = dereference(contract.path, operation) as Json;
+      const pathItem = dereference(contract.path, (document.paths as Record<string, Json>)[path]) as Json;
+      const parameters = [...((pathItem.parameters ?? []) as Json[]), ...((resolved.parameters ?? []) as Json[])];
+      let filled = path;
+      const query = new URLSearchParams();
+      for (const parameter of parameters) {
+        const value = sampleValue(String(parameter.name), (parameter.schema ?? {}) as Json);
+        if (parameter.in === "path") filled = filled.replace(`{${String(parameter.name)}}`, encodeURIComponent(value));
+        if (parameter.in === "query" && parameter.required === true) query.set(String(parameter.name), value);
+      }
+      const url = `${baseOf(contract, document)}${filled}${query.size > 0 ? `?${query}` : ""}`;
+      const takesBody = resolved.requestBody !== undefined;
+      const headers: Record<string, string> = {
+        authorization: `Bearer ${await bearerFor(contract, path)}`, "x-request-id": randomUUID(),
+        "idempotency-key": randomUUID(), "if-match": "\"1\"",
+        ...(takesBody ? { "content-type": "application/json" } : {}),
+      };
+      const reply = await call(url, method, headers, takesBody ? "{}" : undefined);
+      checked += 1;
+      const declared = Object.keys((resolved.responses ?? {}) as Json);
+      const name = `${method} ${path} (${String(resolved.operationId)})`;
+      const isProblemBody = /json/.test(reply.contentType);
+      if (reply.status === 501) findings.push({ operation: name, status: 501, why: "not implemented" });
+      else if (reply.status === 503) findings.push({ operation: name, status: 503, why: "unavailable with no fault set" });
+      else if (reply.status === 404 && !isProblemBody) findings.push({ operation: name, status: 404, why: "no route on a declared path" });
+      else if (!declared.includes(String(reply.status)) && !declared.includes("default")) {
+        findings.push({ operation: name, status: reply.status, why: `status not declared (${declared.join(", ")})` });
+      }
+    }
+  }
+  return { checked, findings };
+}
+
+describe("TS-05 door inventory of the started system", () => {
+  it("fr_003 every operation of every served contract answers a declared status: 0 unwired", async () => {
+    const { checked, findings } = await inventory();
+    expect(checked).toBeGreaterThan(0);
+    expect(findings.map((finding) => `${finding.operation} → ${finding.status} ${finding.why}`)).toEqual([]);
+  }, 120_000);
+
+  it("fr_028 no F-013 operation creates, changes or archives a record", async () => {
+    const records = loadContractFile("specs/013-record-screens-framework/contracts/records-bff.openapi.yaml");
+    const changing = operationsOf(records).filter(({ method, path }) => method !== "GET" && !(method === "POST" && path.endsWith("/search")));
+    expect(changing.map(({ method, path }) => `${method} ${path}`)).toEqual([]);
+    const token = await system.tokenFor(seededUsers().find((user) => user.roles.includes("engager"))!.hubUserId);
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      const reply = await call(`${system.addresses.backend}/api/v1/records/issue/${randomUUID()}`, method, { authorization: `Bearer ${token}`, "x-request-id": randomUUID() });
+      expect(reply.status, method).toBeGreaterThanOrEqual(400);
+    }
+  });
+
+  it("nfr_sec_d06 no /api/test/ path answers in the command's system", async () => {
+    const token = await system.tokenFor(seededUsers().find((user) => user.roles.includes("engager"))!.hubUserId);
+    for (const method of ["GET", "PATCH", "POST"]) {
+      const reply = await call(`${system.addresses.backend}/api/test/framework/records/issue/${randomUUID()}`, method, { authorization: `Bearer ${token}`, "x-request-id": randomUUID() });
+      expect(reply.status, method).toBe(404);
+    }
+  });
+});
