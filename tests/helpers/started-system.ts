@@ -9,6 +9,11 @@ import { startLocalSystem, type StartOptions } from "../../scripts/local-system/
 import type { PortPlan } from "../../scripts/local-system/system-definition";
 import type { StartedRecordsMock } from "../../scripts/simulated-access-services";
 import type { SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
+import type { RecordStoreMock } from "../../mocks/record-store/server";
+import { ACCESS_LOG_ENTITY_SET, type ColumnValues } from "../../mocks/record-store/store";
+import type { FaultMode } from "../../mocks/shared/fault-modes";
+import type { MockRequestLogEntry } from "../../mocks/shared/request-log";
+import type { MockRunManager } from "../../mocks/shared/run-manager";
 import { sendRequest } from "./identity-mock-harness";
 
 export interface SystemOptions {
@@ -35,6 +40,8 @@ export interface StartedSystem {
   simulation: { environment: SimulationEnvironment; engineUrl: string; outputFolder: string };
   /** The records mock's address, certificate and run, for tests that call the store directly. */
   recordsMock: StartedRecordsMock;
+  /** Test controls of the records mock's run: a fault mode, the access log's writability, its rows and its request log. */
+  records: RecordsMockControls;
   /** The background service and the mock bearers it accepts. */
   background: SimulatedBackground;
   /** The local certificate every HTTPS part uses. */
@@ -45,6 +52,21 @@ export interface StartedSystem {
   resetMocks(): Promise<void>;
   readySeconds: number;
   stop(): Promise<void>;
+}
+
+/** What a test may do to the records mock's run (F-013 T016, T017): the F-002 fault switch and F-006's test hooks. */
+export interface RecordsMockControls {
+  runId: string;
+  /** Sets one of the five F-002 fault modes on the run, or `none` to clear it. */
+  setFault(mode: FaultMode): void;
+  /** Makes the access log refuse writes (false) or accept them again (true). */
+  setAccessLogWritable(writable: boolean): void;
+  /** Every access log row the run holds, as stored. */
+  accessLogRows(): ColumnValues[];
+  /** The run's request log (latest 100 entries): payload-free names, outcome and the caller's request id. */
+  requestLog(): MockRequestLogEntry[];
+  /** One row as stored, bypassing access rules. */
+  readRow(entitySet: string, id: string): ColumnValues | undefined;
 }
 
 /** The thrown error of a start that did not succeed: the reason, and the part when one failed. */
@@ -62,6 +84,18 @@ function accountNameOf(hubUserId: string, identitySeedPath: string): string {
   const account = seed.records.find((record) => record.itemKind === "user" && record.mockSeedForm.id === hubUserId);
   if (!account?.mockSeedForm.userPrincipalName) throw new Error(`The identity seed has no account for ${hubUserId}.`);
   return account.mockSeedForm.userPrincipalName;
+}
+
+function recordsControls(manager: MockRunManager, recordStore: { mock: RecordStoreMock; runId: string }): RecordsMockControls {
+  const { mock, runId } = recordStore;
+  return {
+    runId,
+    setFault: (mode) => { manager.setFault(runId, mode); },
+    setAccessLogWritable: (writable) => { mock.setWritable(runId, ACCESS_LOG_ENTITY_SET, writable); },
+    accessLogRows: () => mock.readRows(runId, ACCESS_LOG_ENTITY_SET),
+    requestLog: () => manager.status(runId)?.requestLog ?? [],
+    readRow: (entitySet, id) => mock.readRow(runId, entitySet, id),
+  };
 }
 
 /** Starts the whole system for a test. Rejects with a SystemStartFailed when it is refused or a part fails. */
@@ -91,6 +125,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     controlCredential,
     simulation: { environment: context.environment as SimulationEnvironment, engineUrl: context.engineUrl ?? "", outputFolder: context.outputFolder },
     recordsMock: context.recordsMock as StartedRecordsMock,
+    records: recordsControls(manager, context.recordStore as NonNullable<typeof context.recordStore>),
     background: context.background as SimulatedBackground,
     certificate: context.tls.cert,
     readySeconds: result.system.readySeconds,

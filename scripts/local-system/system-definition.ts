@@ -17,7 +17,7 @@ import { createDocumentsMock, DEFAULT_DOCUMENTS_MOCK_PORT } from "../../mocks/do
 import { startProxy } from "../../mocks/direct-call-proxy/proxy-server";
 import { createFlowsMock, type FlowsMock } from "../../mocks/flows/server";
 import { createIdentityMockServer, type IdentityMockServer } from "../../mocks/identity/identity-mock-server";
-import { createRecordStoreMock } from "../../mocks/record-store/server";
+import { createRecordStoreMock, type RecordStoreMock } from "../../mocks/record-store/server";
 import { probeReady } from "../../mocks/ring-fence-probe/probe";
 import type { SimulationSettings } from "../../mocks/scenario-engine/environment-guard";
 import { startEngineServer } from "../../mocks/scenario-engine/engine-server";
@@ -73,6 +73,8 @@ export interface SystemContext {
   environment?: SimulationEnvironment;
   identity?: IdentityMockServer;
   recordsMock?: StartedRecordsMock;
+  /** The records mock itself and its run id, for the test helper's fault, log and request-log controls (F-013 T016). */
+  recordStore?: { mock: RecordStoreMock; runId: string };
   engineUrl?: string;
   background?: SimulatedBackground;
   addresses: Record<string, string>;
@@ -196,6 +198,7 @@ const recordStore: SystemPart = {
     const run = mock.createRun("SEED-USER-004");
     const listening = await mock.listen(context.ports.records);
     context.recordsMock = { baseUrl: listening.url, certificatePem: listening.certificatePem, run };
+    context.recordStore = { mock, runId: run.runId };
     return {
       name: "record-store", url: listening.url, stop: listening.close,
       ready: async () => { if (!mock.seedSummary(run.runId)) throw new Error("The records mock has no seed loaded."); },
