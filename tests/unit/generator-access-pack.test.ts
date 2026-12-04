@@ -13,7 +13,7 @@ import { loadMockSeed } from "../../mocks/shared/seed-loader";
 import { PACK_CONFIG } from "../helpers/directory-build";
 import { identitySeedIsReviewed, REAL_IDENTITY_SEED, SKIPPED_UNTIL_REVIEWED } from "../helpers/real-identity-seed";
 
-const NEW_PACK_VERSION = "2.4.0";
+const NEW_PACK_VERSION = "2.5.0";
 const SEEDS = "data/synthetic/seeds";
 const ACCESS_KEYS = [
   "identity.hubGroupRoles", "identity.hubGroupScopes", "identity.hubGroupClearances", "access.ringFencedScopes",

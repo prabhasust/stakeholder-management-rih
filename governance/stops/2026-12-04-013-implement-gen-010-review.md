@@ -45,3 +45,10 @@ Items 2 to 4 conflict with the task rule "Changes to another feature's files onl
 (Observed). Still open and blocked by this note: T009 to T019, T024 to T031 and T034. The closing tasks T032, T033 and
 T035 to T037 describe or check the finished feature (the start path, the moved tests, the read doors), so they wait
 until the blocked tasks are done. Restart under G10 at T009 once option A is in place.
+
+## Restart check (continuation run, 2026-12-04 13:00)
+
+**Still blocked.** G4 gate check passed (Observed). `directory-review-GEN-010.yaml` still does not exist, no CR or
+G10 restart decision has been recorded, and the three 2.4.0 pins are unchanged (Observed).
+`tests/integration/local-start-f008.test.ts` still fails with `part=mock-SYS-001 result=failure` (Observed). No task
+could be done in order, so this run made no code change. Restart under G10 at T009 once option A is in place.

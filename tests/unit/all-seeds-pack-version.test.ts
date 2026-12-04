@@ -17,7 +17,7 @@ describe("pack version of every seed", () => {
   });
 
   it("is F-007's pack version: the base 2.3.0 raised by one minor version (rule D4, DEC-F007-02)", () => {
-    expect(currentPackVersion()).toBe("2.4.0");
+    expect(currentPackVersion()).toBe("2.5.0");
   });
 
   it("is the version in the generated pack", () => {

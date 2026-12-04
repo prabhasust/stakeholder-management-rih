@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["packVersion", "seededHubUsers", "accessExpectations"],
   "properties": {
-    "packVersion": { "type": "string", "const": "2.4.0", "description": "The pack version T035 generates (2.4.0, shared with F-007 after the merge; pr feedback 1 item 1)" },
+    "packVersion": { "type": "string", "const": "2.5.0", "description": "The pack version T035 generates (2.4.0, shared with F-007 after the merge; pr feedback 1 item 1)" },
     "seededHubUsers": { "type": "array", "minItems": 39, "maxItems": 100, "items": { "$ref": "#/$defs/SeededHubUser" } },
     "accessExpectations": {
       "type": "object",

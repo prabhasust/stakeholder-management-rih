@@ -112,13 +112,25 @@ describe("T-MCK-02 RS-10 (changed): hidden fields from access.hiddenFields and a
 const ID_COLUMN_SUFFIX = "id";
 const entitySets = [...new Set(seed.records.map((record) => record.mockSeedForm["@srih.entitySet"]))].filter((set): set is string => typeof set === "string");
 
+// A table's id column is its singular name plus `id` (`srih_interactions` holds `srih_interactionid`).
+const idColumnOfSet = (entitySet: string) => `${entitySet.slice(0, -1)}${ID_COLUMN_SUFFIX}`;
+
+// CR-F013-03: F-013's pack holds archived records (FR-041). The default list leaves them out (RS-12), so the default
+// list is compared with the active rows only, and a second list that asks about the state covers the archived rows.
+const ARCHIVED_STATE = 1;
+const archivedRecordIds = new Set(seed.records
+  .filter((record) => record.mockSeedForm.statecode === ARCHIVED_STATE)
+  .map((record) => String(record.mockSeedForm[idColumnOfSet(String(record.mockSeedForm["@srih.entitySet"]))])));
+// A filter that names `statecode` keeps archived rows in the list (RS-12); `ge 0` keeps every state.
+const EVERY_STATE_FILTER = `&$filter=${encodeURIComponent("statecode ge 0")}`;
+
 /** Every row a user is given by the list route of every seeded table, following each next link. */
-async function rowsSeenBy(running: RunningRecordsMock, hubUserId: string): Promise<Map<string, Record<string, unknown>>> {
+async function rowsSeenBy(running: RunningRecordsMock, hubUserId: string, includeArchived = false): Promise<Map<string, Record<string, unknown>>> {
   const seen = new Map<string, Record<string, unknown>>();
   for (const entitySet of entitySets) {
-    // A table's id column is its singular name plus `id` (`srih_interactions` holds `srih_interactionid`).
-    const idColumn = `${entitySet.slice(0, -1)}${ID_COLUMN_SUFFIX}`;
-    let path: string | undefined = `${API}/${entitySet}?$select=${[idColumn, ...hiddenColumnsOf(entitySet)].join(",")}`;
+    const idColumn = idColumnOfSet(entitySet);
+    const stateFilter = includeArchived ? EVERY_STATE_FILTER : "";
+    let path: string | undefined = `${API}/${entitySet}?$select=${[idColumn, ...hiddenColumnsOf(entitySet)].join(",")}${stateFilter}`;
     while (path) {
       const reply = await running.call(hubUserId, "GET", path, { headers: { Prefer: "odata.maxpagesize=100" } });
       const rows = (reply.body.value ?? []) as Array<Record<string, unknown>>;
@@ -141,16 +153,33 @@ describe("T-MCK-02 the mock's replies equal recordVisibility for every seeded us
   beforeAll(async () => { running = await startRecordsMock(); });
   afterAll(async () => { await running.close(); });
 
-  it("lists exactly the visible records, and returns every emptyFields field as null", async () => {
+  /** Each difference between one user's list and recordVisibility, for the rows `inScope` keeps. */
+  function differences(hubUserId: string, seen: Map<string, Record<string, unknown>>, inScope: (recordId: string) => boolean): string[] {
+    const wrong: string[] = [];
+    for (const row of key.accessExpectations.recordVisibility.filter((candidate) => candidate.hubUserId === hubUserId && inScope(candidate.recordId))) {
+      const reply = seen.get(row.recordId);
+      if ((reply !== undefined) !== row.visible) wrong.push(`${hubUserId} ${row.recordId} visible=${row.visible}`);
+      const shown = row.emptyFields.filter((field) => reply !== undefined && reply[columnOfField(field)] !== null);
+      if (shown.length > 0) wrong.push(`${hubUserId} ${row.recordId} shows ${shown.join(",")}`);
+    }
+    return wrong;
+  }
+
+  it("lists exactly the visible active records by default, and returns every emptyFields field as null", async () => {
     const wrong: string[] = [];
     for (const user of key.seededHubUsers) {
       const seen = await rowsSeenBy(running, user.hubUserId);
-      for (const row of key.accessExpectations.recordVisibility.filter((candidate) => candidate.hubUserId === user.hubUserId)) {
-        const reply = seen.get(row.recordId);
-        if ((reply !== undefined) !== row.visible) wrong.push(`${user.hubUserId} ${row.recordId} visible=${row.visible}`);
-        const shown = row.emptyFields.filter((field) => reply !== undefined && reply[columnOfField(field)] !== null);
-        if (shown.length > 0) wrong.push(`${user.hubUserId} ${row.recordId} shows ${shown.join(",")}`);
-      }
+      wrong.push(...differences(user.hubUserId, seen, (recordId) => !archivedRecordIds.has(recordId)));
+    }
+    expect(wrong.length, wrong.slice(0, 10).join("\n")).toBe(0);
+  }, 300_000);
+
+  it("lists exactly the visible records of every state when the list asks for archived rows too", async () => {
+    expect(archivedRecordIds.size).toBeGreaterThanOrEqual(2);
+    const wrong: string[] = [];
+    for (const user of key.seededHubUsers) {
+      const seen = await rowsSeenBy(running, user.hubUserId, true);
+      wrong.push(...differences(user.hubUserId, seen, () => true));
     }
     expect(wrong.length, wrong.slice(0, 10).join("\n")).toBe(0);
   }, 300_000);
