@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain (1 remains, by design: FR-020, Q3; see Notes)
+- [x] No clarification markers remain (Q3 decided in spec feedback 1; FR-020 and FR-039)
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -39,7 +39,21 @@
   - NFR-PRV-01 was marked Partial against "Governance flags", which is not a requirement. Marked out of scope as a feature requirement, with the reason and where it is carried.
   - Two lines mentioned the marker text, so a grep counted three markers. Reworded so there is exactly one marker, in FR-020.
   - OI-05 now records that `features.yml` already makes F-032 depend on F-017. It also records the SIM §3.2 versus catalogue difference on the sending identity as a source conflict that is raised, not chosen (A4 rule 4).
-- **Iteration 2**: every item passes except the marker item.
-- **Marker item, unchecked on purpose**: Q3 (FR-020) is left open under `prompts/clarify-headless.md` step 3. Two approved sources conflict (IT-06 expects a restricted letter on government mail; the SYS-002 catalogue entry lists no `restricted`), and every option that resolves it changes the human-owned catalogue or the pack design. The roadmap requires it to be settled by the catalogue owner before F-017 reaches G3 (F-043 item S1).
+- **Iteration 2**: every item passed except the marker item (Q3, then open).
+- **Iteration 3** (after spec feedback 1, 2026-12-04): the feedback decided Q1 to Q8 and every finding in `reviews/spec-review.md`. All items now pass:
+  - Q3 is decided (nothing above `sensitive` for mail, nothing above `general-personal` for calendar). The marker in FR-020 is removed. FR-039 and Story 4 scenario 25 add the check on every seed item.
+  - Q2 is decided: no calendar call without the signed-in user's own token. The D12/D19/NFR-SEC-A11 versus NFR-SEC-A07/register/SIM §3.2 conflict is OI-08. The D12, D19 and NFR-SEC-A11 rows are Partial, and they are no longer cited for "never a service identity".
+  - The connector is stateless (CF-04). FR-009, FR-010, Story 3 scenarios 1 to 3 and 6, SC-004 and the edge cases now check only values the caller supplies. Each outcome is observable at the connector.
+  - FR-035 and Story 4 scenario 13 now require exactly half of the engagers to be opted in, with the count taken from the answer key. The IT-109 row is marked model only. Q8 no longer cites Microsoft's documentation (P-05). The calendar event classification basis is the permission register.
+  - Self-check fix: Story 7 scenario 11 pointed at FR-007 for the calendar operations. It now points at FR-006.
+  - No default awaiting review is left in the spec. Details not decided by the feedback are recorded as assumptions A-05 to A-08, each the most restrictive option.
+- **Iteration 4** (after spec feedback 2, 2026-12-05). Feedback 2 restates feedback 1 word for word. Every point was re-checked and holds. The independent review's pass 2 and the author self-check found the following, now fixed. All items pass.
+  - **Blocking (review pass 2)**: Decision Q3 drops IT-06 and the restricted part of SIM §5.5 "Correspondence", and the spec did not show it. It is now shown in Q3, FR-020, FR-039, the edge cases and new coverage rows (IT-06, Correspondence). A-05 is withdrawn and replaced by OI-09, for the catalogue owner and the product owner.
+  - Story 4 scenario 5 and two coverage rows called decisions "defaults". Reworded.
+  - The labels line now says that approving G2 confirms the delegated decisions.
+  - FR-010 and Story 3 scenario 6 now cover a failed removal at opt-out (P-06).
+  - The "CF-01 to CF-22 Covered" row claimed CF-02 and CF-05 with no requirement. Both are now in FR-015 and FR-017, with Story 7 scenarios 8 and 1. The row is split by id, and CF-07 is Partial.
+  - MS-30 had no requirement. It now maps to NFR-003, with Story 4 scenario 1.
+  - Manifest decision 5 and SYN-SAF-01, 02, 06 and 09 were not applied to the invented names in mail and calendar items. They are now in FR-038 and Story 4 scenario 24, with A-09 as the most restrictive assumption.
 - **Technical terms kept on purpose**: HTTP 429, TLS 1.2, the 10-second slow mode and the five-minute start come from the baseline (SIM-MCK-05, SIM-M365-02, NFR-SEC-D01, SIM-MCK-14) and are restated as the author self-check asks. The permission names `Mail.Read` and `Calendars.Read` are governance terms from the permission register, not design choices. File paths appear only in **Observed** notes.
-- Seven defaults (Q1, Q2, Q4 to Q8) are applied and marked **(assumed - pending review)**. They are listed in `clarifications-pending.md` and in the G2 pack, for a person to confirm or change at G2.
+- All eight questions (Q1 to Q8) are decisions from spec feedback 1, restated unchanged in spec feedback 2. They are recorded in `clarifications-pending.md` and in the G2 pack.

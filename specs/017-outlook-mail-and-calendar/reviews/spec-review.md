@@ -1,94 +1,61 @@
 # Independent review: spec gate
 
-Pass: 1
+Pass: 4
 
-Blocking findings: 2
+Blocking findings: 0
 
-Reviewed: `specs/017-outlook-mail-and-calendar/spec.md` (SHA-256 `4b32a71b2146…`), `clarifications-pending.md` (`f7cb111fa185…`), `checklists/requirements.md` (`4692122cddca…`) and `governance/packs/017-outlook-mail-and-calendar/G2-pack.md`. I checked them against E01 (`governance/prompts/reviews/E01-spec-review.prompt.md` v2.7.0) and the specify list in `prompts/author-self-check.md`.
+Reviewed: `specs/017-outlook-mail-and-calendar/spec.md` (SHA-256 `fe2a8e593cfb…`), `clarifications-pending.md` (`41d41c11f6a3…`), `checklists/requirements.md` (`c5c8cc7d128a…`), `review/spec-feedback-3.md` (`958050ad0644…`) and `governance/packs/017-outlook-mail-and-calendar/G2-pack.md`. I checked them against my pass-3 review, E01 and the rules in `prompts/independent-review.md` for later passes.
 
 **Observed** in this session:
-- `check_gate.py --gate G0 --gate G1` passed. I relied on those approval records.
-- `check_gate.py --baseline` passed.
-- The hashes of all three files match the pack.
-- `spec.md` has exactly 1 `[NEEDS CLARIFICATION]` marker.
+- `check_gate.py --gate G0 --gate G1` passed, and so did `check_gate.py --baseline` (waiver WVR-001 noted). I relied on those approval records.
+- All three file hashes in pack section 1 (lines 13–15) match the files as they are now.
+- `spec.md` has 0 `[NEEDS CLARIFICATION]` markers and 0 "assumed - pending review" lines. By count it has 7 user stories, 69 Given scenarios, 39 FRs, 4 NFRs and 13 SCs, which matches pack lines 22 and 70. `checklists/requirements.md` has no unticked item.
+- Since the run's start commit (`335fc20`), the only human-owned path the run changed is its own G2 pack.
 
 I did not run the G2 gate check, because G2 is the gate under review.
 
+## Earlier findings (pass 3)
+
+| # | Pass-3 finding | Status |
+|---|---|---|
+| W1 | The pack's `spec.md` hash was stale | **Fixed.** Pack line 13 is `fe2a8e593cfb…`, which matches the file. The `clarifications-pending.md` hash (line 15) also matches. The counts still match. |
+| W2 | `spec-feedback-3.md` missing from the Sources tables and from pack line 5 | **Fixed.** It is in spec.md line 600 and in clarifications-pending.md line 168, with the correct hash `958050ad0644`. Pack line 5 says that the pack follows feedback 3. |
+| W3 | Option B "Effect" in clarifications-pending.md still left IT-06 to F-018 | **Fixed.** Line 74 now says "IT-06 and the restricted part of the Correspondence row cannot be met through mail (OI-09)". |
+
+The fixes broke nothing that changes what gets built. No FR, scenario, decision, scope, class or open item changed. The spec gained the "Session 2026-12-05 (spec feedback 3)" block (lines 39–45) and one Sources row. Both are consistent with feedback 3, which asked for "Change nothing else". Two small text problems came with the fixes; they are listed below.
+
 ## Blocking
 
-- **`spec.md` Clarifications Q2, FR-005, User Story 2 scenario 5, edge case "delegated access has lapsed", coverage row D19; `clarifications-pending.md` Q2.** The Q2 default (background calendar reads use the absent user's own delegated permission) has two problems.
-  - **It settles a conflict between approved sources without raising it, and cites one of those sources for the opposite of what it says.**
-    - D19 (FS v1.5) says "Work with no user present … uses a service identity with the least permission, listed with its reason in the connector inventory".
-    - NFR-SEC-A11 (NFR v1.5) says the same, and so does D12 (FS v1.5): "work with no user present uses a listed service identity".
-    - Calendar matching after a meeting is exactly that kind of work (D18). Yet FR-005, Story 2 scenario 5 and the coverage row cite D19 as a *source* for "never a service identity", and mark D19 "Covered … No service identity in this feature".
-    - On the other side: NFR-SEC-A07 and MS-07 (no application-wide calendar read), the register (`Calendars.Read` in `banned_application_scopes`), CON-03's absence from the SIM §3.2 service-identity table, and FS-CAP-03's "[Confirm: runs on each user's own connection]".
-    - The default may well be the right answer. But this is a conflict between approved sources (A4 rule 4), and the spec presents it as settled by the sources. The clarifications file never mentions D19, D12 or NFR-SEC-A11, so the approver is not shown the conflict they are deciding.
-  - **It needs a mechanism that no source approves and the spec does not name.** Reading "as the user" with the user absent means a standing delegated grant (offline access, with a long-lived token) is held for every opted-in user between their sign-ins.
-    - The register has no such entry. MS-06 says every Graph scope is listed with its approver and consent record before code uses it.
-    - The spec does not say who holds the token: the connector (FR-012 allows only "tokens" between calls), F-004 or F-012.
-    - Holding a standing credential per user is a security and data-handling decision for the security lead, and the spec leaves it unstated.
-
-  Fix:
-  1. Record the D12/D19/NFR-SEC-A11 versus NFR-SEC-A07/register/SIM §3.2 conflict as an open item with both texts and their IDs, owned by the security lead. Add it to Q2's "Why it matters".
-  2. Remove D19 (and D12, where it is used for this point) as a *source* for "never a service identity", and re-mark the D19 coverage row Partial with the conflict as its reason.
-  3. Name the standing delegated grant, and say who holds the token, as an open item for the security lead under MS-06, due before G3. OI-01 can be extended to cover it.
-
-- **`spec.md` FR-009, FR-010, User Story 3 scenarios 2 and 6, SC-004.** Under these requirements the connector itself must refuse notifications that name "a subscription the hub did not make" or that arrive "for that user after stop", and must make a later read "only if the caller asks again after a new opt-in".
-  - To do that, the connector has to hold a record of the subscriptions it made, their client state values and which users have been stopped. That is state between calls and a decision about whether to act.
-  - CF-04 (Connector framework standard v2.7.0) says: "A connector holds no business rule, no access decision and no state between calls other than tokens and paging cursors." The spec cites CF-04 itself, for putting the opt-in check with the caller.
-  - So FR-009/FR-010 as written either build a stateful connector that the standard forbids, or leave open where the subscription register, the client state values and the stopped-user list live. The plan cannot decide that without changing what F-017 and F-018 each build.
-
-  Fix: say which component holds the subscription records, the client state values and the stopped-user list (for example, the calling service F-018 or the background service F-012, which passes the expected client state to the connector on each notification). Then reword FR-009, FR-010 and Story 3 scenarios 2 and 6 so that the connector checks against values its caller supplies. Alternatively, raise the CF-04 exception for a person to decide.
+None.
 
 ## Worth fixing
 
-- **`spec.md` FR-035 against User Story 4 scenario 13.** FR-035 requires half of the engagers to be opted in to calendar matching and half not (SIM §6.2). The only scenario requires just "at least one … opted in and one … not", so no test would catch a 1-in-20 split. Fix: add to scenario 13 (or a new scenario) a count check that half the seeded engagers are marked opted in, within one when the number is odd.
-- **`spec.md` coverage row IT-109; FR-033; SC-001; Story 4 scenario 11.** IT-109 (SIM v1.5 §9) is "Records as the user", against CON-08 and the records mock. It is not a mail or calendar test. SYN §9.6 cites it only as the model for the access-plant tests. Marking IT-109 "Covered … For the mail and calendar mocks" claims a test this feature does not own. Fix: cite SYN §9.6 and SIM-MCK-16 for the plants, and either drop the IT-109 row or mark it "pattern of IT-109 (CON-08's test, F-005)".
-- **`clarifications-pending.md` Q8; `spec.md` FR-027, User Story 4 scenario 3.** The default has the mocks throttle at limits "copied from Microsoft's documentation, with its date". Microsoft's documentation is not an approved input in the manifest. Option B is rejected because "the agent would be choosing a number that no approved source records", and the default does the same thing for the mocks. Fix: make the mocks' throttle limit a setting, with a test value, and leave its documented value and source to be recorded by a person (OI-07). Or say plainly that the plan must cite the page, its version and its date, and that a person confirms it at G3.
-- **`spec.md` User Story 3 scenario 6.** "Any later read for that user is made only if the caller asks again after a new opt-in" reads as a connector behaviour that no test can observe at the connector. It overlaps the blocking CF-04 finding above. Fix: reword it as the caller's obligation (F-018), or drop it.
-- **`spec.md` Data and classification, "Calendar event: subject, times …" row.** The basis is given as "Catalogue", but the register entry for `Calendars.Read` lists only `general-personal`, while SYS-021 lists `general` and `general-personal`. That does not change what is built, but the basis column should name both and note the difference for the compliance owner's DC-02 confirmation.
+1. **`spec.md` lines 39–47, Clarifications.** The new "Session 2026-12-05 (spec feedback 3)" block was inserted directly above the Q1–Q8 decision bullets (line 47 onward), with no heading between them. A reader now sees Q1–Q8 filed under the feedback 3 session, but they were decided in feedback 1 (2026-12-04). The text of each bullet is correct, so nothing built changes. Fix: put a heading such as "### Decisions (spec feedback 1, 2026-12-04)" before line 47, or move the session blocks below the Q bullets.
+2. **G2 pack line 71.** It still says "**Not run**: an independent E-review of this revision (pass 3)". Pass 3 did run (0 blocking, 3 worth fixing), and this file is pass 4. Fix: say that pass 3 found 0 blocking and 3 worth fixing, all fixed, and point to this pass-4 review.
 
-## Assumed defaults (for the approver to confirm)
+Note, not a finding against the author: line 3 of `review/spec-feedback-3.md` calls itself "Spec feedback 2". This is a human-provided decision file, so the author correctly did not change it. The file name, the heading "#3" and its content make clear that it is feedback 3.
 
-| Q | Default applied | Reviewer note |
+## Decisions applied (for the approver to confirm)
+
+No "(assumed - pending review)" defaults are left. Approving G2 confirms these decisions. The coordinator agent wrote them under the delegation of 4–5 December 2026, which is not recorded in `governance/approvals/` or `governance/decisions/` (the spec says this at line 11 and the pack at line 7).
+
+| Q | Decision | Reviewer note |
 |---|---|---|
-| Q1 | Read one chosen message by reference, with attachments; no list, search, category pick-up or mail notifications | Sound; least access; consistent with SYS-002 and the register |
-| Q2 | Background calendar reads use the absent user's own delegated permission; "not signed in" when it has lapsed; opt-in check in F-018 | **Blocking as written** (see above): it conflicts with D12, D19 and NFR-SEC-A11, and needs an unregistered standing grant |
-| Q4 | No send in F-017; notification mail to hub users moves to F-032 (OI-05) | Sound; matches the brief and leaves the SIM §3.2 versus catalogue identity question raised, not chosen |
-| Q5 | Skip private, confidential and personal events on every route; count only | Sound; more restrictive than FS-CAP-05 |
-| Q6 | File attachments and inline images with content; attached items and links "not read" | Sound; no extra permission |
-| Q7 | Minimum counts per kind (Story 4 scenarios 12 and 13), plus plants, fixtures, traps and canaries | Sound; follows F-005 Q1 and F-007 Q6 |
-| Q8 | Own limiter tested with a test-only limit; headroom at F-036 | Sound in principle; see the worth-fixing item on where the mock limit comes from |
+| Q1 | Read one chosen message by reference, with attachments; no list, search or notifications | Sound; least access |
+| Q2 | No calendar read without the signed-in user's token; the conflict is raised as OI-08 | Sound; takes neither side |
+| Q3 | Mail nothing above `sensitive`, calendar nothing above `general-personal`; kept by feedback 3 | Sound for this build. **Approving it accepts OI-09**: IT-06, the restricted part of SIM §5.5 "Correspondence" and F-043 Story 3 scenario 3 are not met through mail until the catalogue owner and the product owner choose (a) or (b), before F-018's spec gate |
+| Q4 | No send in F-017; F-032 (OI-05) | Sound |
+| Q5 | Skip private, confidential and personal events; count only | Sound; more restrictive than FS-CAP-05 |
+| Q6 | File attachments and inline images with content; others marked "not read" | Sound |
+| Q7 | Minimum counts per kind; exactly half opted in (A-07 for an odd number) | Sound |
+| Q8 | Own limiter with a test-only limit; mock limit is a setting with a Proposal value; headroom at F-036 | Sound |
+| FB-2 | Stateless connector; state held by F-018 through F-012 | Sound; meets CF-04 |
+| P-06 | Failed removal at opt-out: error to the caller, later "opted out" notifications refused | Proposal for the security lead at G3 |
 
 ## Checked and found sound
 
-- **Earlier gates and baseline:** G0 and G1 pass, the baseline hashes match, and the pack hashes, story count (7), scenario count (68), FR count (38), NFR count (4) and SC count (13) match the files.
-- **Observed seed facts re-checked:**
-  - pack 2.5.0, with 25 seed files;
-  - `sys-002.json` has 1 restricted item; `sys-021.json` has 12 sensitive and 5 restricted items;
-  - `plants.json` has 3 CON-02 and 2 CON-03 access plants, naming `MOCK-TEST-PERSONA` and `MOCK-READONLY-PERSONA`, plus 2 fault fixtures each for SYS-002 and SYS-021;
-  - there is no mail or calendar mock in `mocks/`.
-- **Source texts verified against the spec's use of them:**
-  - CON-02 and CON-03 (SIM §3.2) and their IT mapping;
-  - SIM §5.16 Mail and Calendar rows; SIM-MCK-05, 10, 14, 16, 18; SIM-M365-01 to 06; SIM-DAT-06, 07, 09, 10; SIM §6.2 (half opt in);
-  - SIM §7.2 `mail.send`, `calendar.invite` and `calendar.end`; accept, decline and reschedule are actions of existing types, as F-043 decided in D-08;
-  - IT-06 to 09, IT-101, 103, 104, 114, 120, 125 to 127;
-  - SYN-SEED-01 to 06; SYN-SEED-06 is the assistant seed, so placing it out of scope (F-019) is correct even though the brief's range names it;
-  - SYN §8 content types 1, 2, 3, 7, 22 and 23; SYN §8.4 rows; SYN §9.6 (20 plants, 40 canaries); SYN-KEY-04 and 06;
-  - FS-CAP-01 to 05, D5, D16, D18, D20, BRU-13; NFR-SEC-A07, NFR-PRV-01 to 03, NFR-INT-13;
-  - MS-02, 06, 07, 09 to 12, 23, 30, 31; CF-04, 06, 07, 09 to 17, 19 to 22; DC-05 to 08;
-  - the SYS-002 and SYS-021 catalogue entries; and the `Mail.Read` and `Calendars.Read` register entries and banned lists.
-- **Q3 (FR-020) left open:** this is legitimate. Two approved sources conflict (IT-06 against SYS-002 `data_classes`), every option touches a human-owned file, and `docs/roadmap.md` lines 131 and 173 set the deadline as "before F-017 reaches G3", the same way F-043 was approved with S1 open. It is a hard prerequisite for G3, not for G2.
-- **Scope:**
-  - nothing brings in a customer CRM, media tools or an external portal;
-  - neither connector can send anything (FR-022; Story 7 scenario 12; IT-127);
-  - no list, search, write or delete operation is offered;
-  - no application permission is used;
-  - no connector is set to live.
-- **Technology:** no technology choices. HTTP 429, TLS 1.2, 10 seconds and five minutes are baseline numbers, restated. `Mail.Read` and `Calendars.Read` are register terms.
-- **Governance flags:** all are answered. Each "Yes" names its assessment (D14 ring-fencing and residency, privacy, E09, regulatory candidates REG-001, 002, 003 and 009, left for the compliance owner to decide). The AI flag is correctly Yes for build-time content under WVR-002 (manifest decision 4) and for the injection traps.
-- **Actors, data classes and touchpoints:** actors with their scope and sensitivity, the data classes per field and the integration touchpoints by `SYS-` and `CON-` ID are filled in.
-- **Terms:** the glossary holds placeholders only (version 2.2.0). Terms are taken from the baseline and listed in "Terms used".
-- **Labelling:** assumptions, proposals and open items are labelled, owned and dated. Defaults are marked "(assumed - pending review)" and are never presented as decisions.
-- **Human-owned files:** the run added only untracked files under `specs/017-…` and `governance/packs/017-…`. No human-owned file was changed.
-- **Injection:** INJECTION-SUSPECT: none found in the inputs read.
+- **Feedback 3 applied in full and nothing more.** Each of items 1–4 is applied: the split Correspondence row (spec lines 389–391), OI-09 replacing A-05 (lines 341, 535 and 556), the F-043 effect in `impact.md`, and the same text in Q3's "Why it matters" (clarifications lines 62–69) and the pack (lines 7, 25, 81 and 104).
+- **Q3's effect agrees across the files:** spec (Q3, FR-020, FR-039, edge case line 234, coverage rows SYS-002, IT-06, Correspondence; OI-02, OI-09), `clarifications-pending.md` (Q3 option table and decision), and the pack (sections 2, 3 and 5).
+- **The pack's hashes, counts and trace table** match the files as they are now.
+- **Unchanged since pass 3 and still sound:** OI-08, data classes, scope (read only; no list, search, send, write or delete; no application permission, service identity or offline token; nothing set to live), the rest of the coverage table, labelling, terms and governance flags (E01 checks 1–9).
+- INJECTION-SUSPECT: none found in the inputs read.

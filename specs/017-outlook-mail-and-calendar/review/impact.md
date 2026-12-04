@@ -1,0 +1,33 @@
+# Impact of spec feedback 1, 2 and 3 on downstream artifacts — F-017
+
+**Ready for review.**
+
+**Observed** (2026-12-04): this feature folder holds only `spec.md`, `clarifications-pending.md`, `checklists/requirements.md`, `review/` and `reviews/`. There is no `plan.md`, `research.md`, `data-model.md`, `contracts/`, `quickstart.md` or `tasks.md` yet. No downstream artifact in this feature needs to change.
+
+## What the plan (G3) must take from this round
+
+| Change in `spec.md` | What the plan must reflect |
+|---|---|
+| Decision Q2: no calendar call without the signed-in user's own token; no service identity, standing grant or offline token (FR-005; Story 2 scenario 5) | No token store and no offline-access scope in the design. The connector specification (FR-014) says reads with no user present are not built (OI-08) |
+| Feedback decision 2: the connector is stateless; F-018 (through F-012) holds subscription records, client state values, change points, opt-in state and the stopped-user list (FR-009, FR-010, FR-012; Story 3; SC-004) | The contracts carry the expected client state, the change point and the opt-in state as inputs on each calendar call and notification. Subscription set-up returns its reference, expiry and client state to the caller. There is no "stop for a user" operation; removal is by subscription reference |
+| Decision Q3: nothing above `sensitive` for mail, nothing above `general-personal` for calendar (FR-020, FR-039; Story 4 scenario 25) | The pack generator change in F-017 replaces the restricted item in `sys-002` and the sensitive and restricted items in `sys-021` (**Observed** in pack 2.5.0). The data-class check covers every seed item |
+| Feedback decision 4: exactly half of engagers opted in (FR-035; Story 4 scenario 13; A-07) | The answer key records the opted-in and not-opted-in counts |
+| Decision Q8: mock self-throttle limit is a setting with a Proposal value (FR-027; P-05) | The plan proposes the value with its reason; it cites no Microsoft documentation |
+| Feedback 2 round and review pass 2: removal at opt-out may fail (FR-010; Story 3 scenario 6; P-06) | The remove-subscription contract returns the shared errors ("not signed in", "throttled", "unavailable") and never reports removal on failure |
+| Self-check after feedback 2: CF-02, CF-05 (FR-015, FR-017; Story 7 scenarios 1, 8) | The contracts take and return the hub's own form only. The plan says where any credential of the connector's own comes from in each mode, and adds no credential beyond the user's delegated token towards Outlook |
+| Self-check after feedback 2: manifest decision 5, SYN-SAF (FR-038; Story 4 scenario 24; A-09) | The generator change names only people from the pack's cast, and the seed check confirms it. The pack records how its names were screened |
+| Review pass 2: Q3's effect on IT-06 and SIM §5.5 "Correspondence" (OI-09) | Letters attached to seeded emails carry no restricted marking. The plan does not invent another route for IT-06 |
+
+**Observed** (2026-12-05): spec feedback 2 restates spec feedback 1 word for word. Its round changes the spec text as listed in the last four rows above. No decision changed. There is still no plan, data model, contract or task file in this feature.
+
+**Observed** (2026-12-05): spec feedback 3 keeps Q3 for this build and changes text only. The SIM §5.5 "Correspondence" coverage row is split: the letters are Covered, and the restricted part is Out of scope with Decision Q3 as the reason. OI-09 is due before F-018's spec gate. The plan takes nothing new from this round beyond the last row of the table above. There is still no downstream file in this feature to change.
+
+## Other features affected (for replanning; a person decides)
+
+| Feature | Effect |
+|---|---|
+| F-018 (capture) | Owns the opt-in record, its check, the stopped-user list, the subscription records and the change points. It must handle a failed subscription removal at opt-out (P-06). It cannot meet IT-06 while Q3 stands, because the restricted letter has no route through mail; OI-09 must be settled before F-018's spec gate. It must also settle FS-CAP-03's 30-minute measure for users who are not signed in, after OI-08 |
+| F-012 (background service) | Runs F-018's scheduled work. That work makes no calendar read with no user present until OI-08 is settled |
+| F-043 (scenario engine, merged) | Under Decision Q3, F-043 Story 3 scenario 3 (a restricted letter played as an attachment to a government email) loses its input: the mail mock accepts nothing above `sensitive`. Q3 does not close item S1. S1's owner, the catalogue owner, must accept this loss. That acceptance is part of the same open item, OI-09 (catalogue owner and product owner, before F-018's spec gate), whose choices are (a) reverse Q3 for SYS-002 by catalogue change, or (b) retire or reword IT-06 by baseline change request |
+| Baseline (SIM v1.5) | IT-06 and the restricted part of SIM §5.5 "Correspondence" cannot be met through mail while Q3 stands. One of OI-09's choices needs either a catalogue and register change or a baseline change request. A person decides |
+| F-036 | Measures the 50% headroom (Decision Q8; OI-07) |
