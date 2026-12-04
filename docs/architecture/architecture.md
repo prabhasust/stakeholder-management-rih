@@ -21,6 +21,8 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **F-010 (built, awaiting G5):** F-010 adds the web app shell (the frame every screen sits in) in place of F-004's signed-in page, `GET /api/me` 1.1.0 with the caller's hub role names and environment mode, environment profile 1.1.0 (shell settings and the group-to-role mapping), and the shared design-token package `packages/design-tokens/`. It adds no service, connector, mock, store, region or direct call. See "F-010 web app shell" below.
 
+**Proposal (F-017, plan stage):** F-017 adds the Outlook mail connector CON-02 and calendar connector CON-03 (`connectors/outlook-mail/`, `connectors/outlook-calendar/`), their Graph-copying mocks on loopback 3445 and 3446 in place of the generic `mock-SYS-002` and `mock-SYS-021` parts, two BFF gateways with no route, scenario-engine intakes for mail and calendar events, and five ring-fence probe sub-doors. Every call that reaches Outlook acts as the signed-in user on `/me` paths; no service identity, no store, no region and no direct call are added. See "10. F-017 Outlook mail and calendar connectors" below.
+
 ## 2. Repository layout
 
 **Proposal:** The repository uses the following work areas:

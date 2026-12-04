@@ -1,0 +1,54 @@
+# Contract: `MailPort` 1.0.0 and `CalendarPort` 1.0.0 (in-process)
+
+**Ready for review (G3).** The two in-process interfaces the backend-for-frontend gateways (and later F-018 and F-020) call. Written before code (P5). Types are those of `data-model.md` §1 to §3; spellings are the same in the plan, the OpenAPI files and `docs/architecture/architecture.md` §10. Every operation returns F-002's `ConnectorResult<T>` (`status: "success" | "failure"`, `operation`, `durationMilliseconds`, `retryCount`); a failure carries one shared category (research R-08) and, where stated, a `ruleId`. Every operation emits one payload-free diagnostic (target, operation, outcome, duration, retries, request id; FR-023) and never logs a token, a body, an attachment or an event.
+
+**Common refusals, checked in this order before any request leaves the connector** (one order on every operation; T-ORD-01):
+
+1. Mode is `live`, or the target's processing location is not `Australia` → the connector cannot be built (factory error; FR-017, FR-018).
+2. `identity.kind` is not `signed-in`, or `userToken` is missing or empty → `unauthorised` ("not signed in"; FR-001, FR-005).
+3. Calendar only: `optInState` missing or `opted_out` (where the operation requires it) → `forbidden`, `ruleId: "opted_out"` (FR-010).
+4. An input outside its limits (below) → `bad_data`, `fieldName` set.
+5. The per-user limiter is full → `throttled` with `retryAfterMilliseconds` (NFR-002).
+6. The breaker is open → `unavailable`.
+
+**After the request** (both connectors): 401 → `unauthorised`; 403 → `forbidden`; 404 → `not_found` (one answer for missing and another user's item, P-01); 429 → `throttled` after the retries (waits at least `Retry-After`); 502/503/504 or refused → `unavailable`; no reply in 8,000 ms → `timeout`; a reply that fails the contract → `bad_data` and nothing of it is passed on (FR-013). The caller is never told an item was read when it was not (FR-012).
+
+## `MailPort` (CON-02; `connectors/outlook-mail/port.ts`)
+
+| Operation | Input (limits) | Success value | Failures (besides the common ones) | Requirement |
+|---|---|---|---|---|
+| `readSavedMessage(context, messageRef)` | `messageRef`: 1 to 512 characters, `[A-Za-z0-9=+/_-]` | `SavedMessage` | `not_found`; `bad_data` (malformed message, duplicate-mode reply with differing content) | FR-002, FR-003, FR-004; IT-103, IT-125 |
+| `readAttachment(context, messageRef, attachmentRef)` | both as above | `AttachmentContent` (`kind: file` only) | `forbidden` `ruleId: "not_read"` for `attached_item` and `link` (no request for content is made); `not_found` | FR-004; Q6 |
+| `health()` | none | `{state: "available" \| "unavailable", breaker: "closed" \| "open"}` from a TLS connect to the configured address; no mailbox read | none (reports `unavailable` as a value) | FR-011 |
+| `capabilities()` | none | exactly `["readSavedMessage", "readAttachment", "health", "capabilities"]` | none | FR-002, FR-011 |
+
+No other operation exists: no list, search, send, reply, forward, change, move, mark or delete, and no parameter names a mailbox (FR-002; Story 1 scenario 3; T-OPS-01 reads the port's members and the contract's paths).
+
+## `CalendarPort` (CON-03; `connectors/outlook-calendar/port.ts`)
+
+| Operation | Input (limits) | Success value | Failures (besides the common ones) | Requirement |
+|---|---|---|---|---|
+| `listEvents(context, {window, optInState, pageSize?, cursor?})` | `window` ≤ 31 days, `end` > `start`; `pageSize` 1 to 100 (default 50); `cursor` ≤ 2,048, bound to the same window | `EventPage` (`skippedCount`, `rejectedCount`) | `bad_data` (window, cursor of another window) | FR-006, FR-007, FR-008, FR-013 |
+| `readEvent(context, {eventRef, optInState})` | `eventRef` 1 to 512 | `CalendarEvent` | `not_found` (also for a privacy-marked event: the caller learns only that nothing is returned, Q5), `bad_data` | FR-006, FR-008 |
+| `readChanges(context, {window, changePoint, optInState, cursor?})` | `changePoint` `null` (first read; `window` required) or ≤ 2,048 decoding to `{deltaToken, window}` | `ChangePage` (`nextChangePoint` on the last page) | `bad_data` (`ruleId: "change_point_invalid"`; `ruleId: "delta_expired"` on Graph 410, the caller starts a first read again, DEC-F017-20) | FR-006, FR-009, FR-013; IT-104, IT-114 |
+| `setUpSubscription(context, {optInState})` | none beyond the context; the receiving address is the setting `CON03_NOTIFICATION_ADDRESS` | `SubscriptionGrant {subscriptionRef, expiresAt, clientState}` | `bad_data` `ruleId: "address_check_failed"` (service answered 400 `ValidationError`; nothing made) | FR-009; SIM-M365-03 |
+| `renewSubscription(context, {subscriptionRef, optInState})` | `subscriptionRef` UUID | `SubscriptionGrant` without `clientState` | `not_found` (expired, removed or another user's) | FR-009; A-06 |
+| `removeSubscription(context, {subscriptionRef})` | `subscriptionRef` UUID; **no** opt-in state (this is the opt-out step) | `{removed: true}` | `unauthorised`, `throttled`, `unavailable`, `timeout`, `not_found`; never reports `removed` after a failure (P-06) | FR-010 |
+| `answerAddressCheck(validationToken)` | 1 to 1,024 characters of `[A-Za-z0-9 ._~:+/=-]` | `{echo: string}` (the same token, for the route to send as `text/plain` with 200) | `bad_data` | FR-009; MS-11 |
+| `takeNotification({notification, expectedClientState, optInState})` | `notification`: a `NotificationCollection` body (≤ 65,536 bytes, ≤ 100 entries, contract-validated); `expectedClientState`: string ≤ 128 or `null` | `NotificationOutcome {items[{subscriptionRef, changeType, eventRef}], refusedCount}` | `forbidden` `ruleId: "client_state_mismatch"` when any entry's `clientState` differs from the expected value (constant-time compare) or the expected value is `null`; `forbidden` `ruleId: "opted_out"`; `bad_data` for a body that fails the contract. A refused notification passes nothing on and is reported (diagnostic) | FR-009, FR-010; MS-11; SC-004 |
+| `health()` | none | as `MailPort.health` | none | FR-011 |
+| `capabilities()` | none | exactly `["listEvents", "readEvent", "readChanges", "setUpSubscription", "renewSubscription", "removeSubscription", "answerAddressCheck", "takeNotification", "health", "capabilities"]` | none | FR-006, FR-011 |
+
+`takeNotification` and `answerAddressCheck` make no request to the calendar service and need no user token: a notification arrives with no user present, and the connector only checks it against what the caller supplies (decision 2). Reading the changed event afterwards is a `readEvent` or `readChanges` call, which needs the user's own token in their session (Q2). Every other calendar operation needs it.
+
+No operation creates, changes, accepts, declines or deletes an event, and no parameter names a calendar (FR-006; T-OPS-02).
+
+**What the connector keeps between calls**: nothing but its breaker state and the per-user limiter counts (FR-012; SC-004; T-STL-01 inspects the connector object after a run).
+
+## Gateways (backend-for-frontend; no HTTP route)
+
+`services/bff/src/outlook/mail-gateway.ts` and `calendar-gateway.ts`: `forUser(user: SignedInUser {reference, token}, requestIdentifier)` returns the port with the context filled in. In simulated mode the gateway maps `reference` (the F-004 `oid`) to that user's run token on the mail or calendar mock (DEC-F017-16, the records-gateway pattern). F-017 adds no route; F-018 adds the save and capture routes and the notification receiving route (DEC-F017-04).
+
+## Versioning
+
+`MailPort` and `CalendarPort` start at 1.0.0. A breaking change is a new version and a change request (IA-14).
