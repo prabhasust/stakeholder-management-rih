@@ -234,6 +234,11 @@ features:
       and search components in the web app, and the matching conventions for the backend's
       record interfaces (paging, errors, idempotent writes), so each MVP feature adds content
       rather than plumbing.
+      Also (R-W1 decision, constitution 1.4.0 P10 "served when started"): one start command that
+      serves everything built. `npm run start:local` mounts every mock and starts the
+      backend-for-frontend and the background service with every merged route wired, and a shared
+      test helper starts the system the same way, so each MVP feature's screens and routes are
+      reachable in simulated mode from day one.
       Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
     out_of_scope: Any specific record type.
     tech_approach: Follow governance/baseline/design-reference.md.
