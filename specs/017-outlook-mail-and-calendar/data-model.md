@@ -40,7 +40,7 @@ Type name: `CallContext`, the same shape as F-005's (`identity`, `userToken`, `r
 | `isInline` | boolean | |
 | `contentStatus` | `available` \| `not_read` | `not_read` for `attached_item` and `link` (FR-004) |
 
-`AttachmentContent` (returned by `readAttachment` for `kind: file` only): the summary plus `content` (bytes, base64 in the contract) — class `sensitive` at most. `readAttachment` on `attached_item` or `link` → `forbidden`, `ruleId: "not_read"`, no content.
+`AttachmentContent` (returned by `readAttachment` for `kind: file` only): the summary plus `content` (bytes, base64 in the contract) — class `sensitive` at most; `sizeBytes` and the decoded `content` are each at most the attachment ceiling (§4, DEC-F017-19). `readAttachment` on `attached_item` or `link` → `forbidden`, `ruleId: "not_read"`, no content and no `getAttachment` request. Above the ceiling → `bad_data`, `ruleId: "attachment_too_large"`, nothing returned. The request sequence is in `contracts/outlook-ports.md`.
 
 ## 3. Calendar values (CON-03, `CalendarPort`)
 
@@ -68,7 +68,7 @@ Type name: `CallContext`, the same shape as F-005's (`identity`, `userToken`, `r
 | `isCancelled` | boolean | general | FR-007, IT-104 |
 | `body` | `{format, content}` | general-personal at most | FR-007, Q3 |
 
-`privacyMarking` (`none`, `personal`, `private`, `confidential`) is read from Graph `sensitivity` inside the connector, used only to skip, and **never returned** (FR-008, DEC-F017-08). A missing or unknown value is treated as not `none` and skipped (P7).
+`privacyMarking` (`none`, `personal`, `private`, `confidential`) is read from Graph `sensitivity` inside the connector, used only to skip, and **never returned** (FR-008, DEC-F017-08). A missing or unknown value is treated as not `none` and skipped (P7, fail closed). **One exception (DEC-F017-21)**: a `removed` change (§3.3) has no event and so no marking; it bypasses the skip and carries only `eventRef` and `changeType`, the same data a `deleted` notification already carries through `takeNotification`. A `created` or `updated` change with a missing or unknown marking is still skipped.
 
 ### 3.3 Pages and changes
 
@@ -76,7 +76,7 @@ Type name: `CallContext`, the same shape as F-005's (`identity`, `userToken`, `r
 |---|---|
 | `EventPage` (`listEvents`) | `events: CalendarEvent[]`, `skippedCount` (privacy-marked, Q5), `rejectedCount` (malformed, FR-013), `nextCursor` (opaque, bound to the same window; ≤ 2,048) or `null` |
 | `ChangePage` (`readChanges`) | `changes: EventChange[]`, `skippedCount`, `rejectedCount`, `nextChangePoint` (when the read is complete) or `nextCursor` (more pages) |
-| `EventChange` | `changeType: created \| updated \| removed`, `eventRef`, `event: CalendarEvent \| null` (`null` for `removed`); a cancelled event is `updated` with `isCancelled: true` |
+| `EventChange` | `changeType: created \| updated \| removed`, `eventRef`, `event: CalendarEvent \| null` (`null` for `removed`); a cancelled event is `updated` with `isCancelled: true`. A `removed` change bypasses the privacy-marking skip and carries `eventRef` and `changeType` only (DEC-F017-21); `created` and `updated` pass the skip |
 
 Duplicates (same `eventRef` twice in one read, fault mode `duplicate`) are returned once (FR-013).
 
@@ -86,8 +86,11 @@ Duplicates (same `eventRef` twice in one read, fault mode `duplicate`) are retur
 |---|---|---|
 | `SubscriptionGrant` (`setUpSubscription`, `renewSubscription`) | `subscriptionRef` (≤ 512), `expiresAt`, `clientState` (43 characters, base64url; only on set-up) | No (CF-04) |
 | `RemovalResult` (`removeSubscription`) | `removed: true` on success only; any failure is a `ConnectorFailureResult` | No |
-| `IncomingNotification` (`takeNotification` input) | `notification` (the body as received, ≤ 65,536 bytes), `expectedClientState` (string or `null`), `optInState` | No |
-| `NotificationOutcome` (`takeNotification` output) | `items: {subscriptionRef, changeType, eventRef}[]` for each accepted entry; `refusedCount` | No |
+| `IncomingNotification` (`takeNotification` input) | `notification` (the body as received, ≤ 65,536 bytes, 1 to 100 entries), `lookup` (the caller's function: `subscriptionRef` → `ExpectedSubscription` or `null`) | No |
+| `ExpectedSubscription` (what `lookup` returns, per subscription) | `clientState` (string ≤ 128), `optInState` (`opted_in` \| `opted_out`) | No (looked up per call; F-018 holds it) |
+| `NotificationOutcome` (`takeNotification` output) | `items: {subscriptionRef, changeType, eventRef}[]` for each accepted entry; `refusedCount`; `refused: {subscriptionRef, ruleId}[]` with `ruleId` ∈ `unknown_subscription`, `client_state_mismatch`, `opted_out` | No |
+
+**Each notification entry is checked on its own** (plan feedback 2 decision 1): an entry is accepted only if `lookup` finds its subscription, its `clientState` equals the looked-up one (constant-time) and the looked-up `optInState` is `opted_in`. Other entries in the same body are refused and counted, with one diagnostic each; they never cause an accepted entry to be refused. Order and rule ids: `contracts/outlook-ports.md`.
 
 **States of a subscription** (as the caller sees them; the connector holds none): `requested` → (address check passes) `active` → `renewed` (back to `active`) → `expired` or `removed`. Address check fails → `not_made` (`bad_data`, `ruleId: "address_check_failed"`). The mock holds the same states per run (`mock-specifications/calendar-mock.md`).
 
@@ -103,6 +106,7 @@ Duplicates (same `eventRef` twice in one read, fault mode `duplicate`) are retur
 | CA certificate | `CON02_SIMULATED_CA_PATH` | `CON03_SIMULATED_CA_PATH` | `.local/tls` certificate |
 | Receiving address | — | `CON03_NOTIFICATION_ADDRESS` | a loopback HTTPS address (tests) |
 | Subscription lifetime | — | `CON03_SUBSCRIPTION_LIFETIME_MINUTES` | 4,230 (DEC-F017-10) |
+| Attachment ceiling | `CON02_ATTACHMENT_CEILING_BYTES` | — | 4,194,304 (4 MiB), also the maximum: a lower value is accepted, a higher one stops the factory. **Proposal** (DEC-F017-19): no approved source gives a value; 4 MiB is CON-05's document ceiling, so the connector never reads content the hub could not store. The architect confirms or changes it before G5 |
 
 The connectors hold **no credential of their own** (FR-017): the user's delegated token is the only identity towards Outlook. The F-002 `SecretStore` is still the path for any later one; a test proves no credential is in code or settings.
 

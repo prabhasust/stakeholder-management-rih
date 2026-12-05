@@ -39,7 +39,8 @@ None in F-017: no score, rank, sentiment or opinion about a person is made or ke
 |---|---|---|---|
 | PR-01 | Calendar reads with no user present are wanted later (FS-CAP-03's 30 minutes) | Not built (Q2); source conflict OI-08 | Security lead, before F-018 |
 | PR-02 | A restricted letter can arrive by email in real use, while SYS-002 is approved to `sensitive` only | Dropped by the class filter if marked; IT-06 unmet (OI-09) | Catalogue owner, product owner |
-| PR-03 | Large attachments may hold more personal data than needed | F-018 decides what it stores (DEC-F017-19) | Architect |
+| PR-03 | Large attachments may hold more personal data than needed | `readAttachment` refuses content above a 4 MiB ceiling (**Proposal** value, DEC-F017-19; architect confirms before G5); F-018 decides what it stores below it | Architect |
+| PR-04 | The reference of a deleted private event is passed on by a change read | Only `eventRef` and `changeType`, the same data a `deleted` notification carries (DEC-F017-21) | Security lead (confirm before G5) |
 
 ## Sources used
 

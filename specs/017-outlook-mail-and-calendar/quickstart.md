@@ -34,7 +34,7 @@ npm test -- tests/security/outlook    # tokens, TLS, change-point SSRF, deployme
 npm run probe                         # ring-fence probe including the five mail and calendar sub-doors
 ```
 
-Expected: all pass. Key observations: another user's message gives `not_found` with the same body as a missing one (T-ACC-02); private, confidential and personal events never appear (T-PRV-01); a notification with the wrong client state is refused `forbidden` (T-SUB-02); a call with no user token never reaches a mock (T-ID-01, T-ID-03).
+Expected: all pass. Key observations: another user's message gives `not_found` with the same body as a missing one (T-ACC-02); private, confidential and personal events never appear (T-PRV-01); a notification entry with the wrong client state is refused and counted while a matching entry in the same body is accepted (T-SUB-02); a call with no user token never reaches a mock (T-ID-01, T-ID-03).
 
 ## 4. Play government mail and meetings
 

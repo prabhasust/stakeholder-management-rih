@@ -22,16 +22,24 @@
 - Pattern: BFF + connector (IA-01: data `sensitive`; hub access rules on the result; the target throttles).
 - Port: `MailPort` 1.0.0 (`contracts/outlook-ports.md`).
 - Called by: `services/bff/src/outlook/mail-gateway.ts` (F-017, no route); later F-018 (save an email) and F-020 (AI capture).
-- Settings: `CON02_MODE`, `CON02_SIMULATED_URL`, `CON02_SANDBOX_URL`, `CON02_PROCESSING_LOCATION`, `CON02_REQUEST_LIMIT_PER_SECOND`, `CON02_SIMULATED_CA_PATH` (data-model §4).
+- Settings: `CON02_MODE`, `CON02_SIMULATED_URL`, `CON02_SANDBOX_URL`, `CON02_PROCESSING_LOCATION`, `CON02_REQUEST_LIMIT_PER_SECOND`, `CON02_SIMULATED_CA_PATH`, `CON02_ATTACHMENT_CEILING_BYTES` (data-model §4).
 
 ## 3. Operations
 
 | Operation | Direction | Graph v1.0 call (`operationId`) | Sync or async | Idempotent? |
 |---|---|---|---|---|
 | Read a saved message | read | `getMessage` | sync | Yes (same `stableIdentity` each time) |
-| Read an attachment | read | `getAttachment` (file attachments only) | sync | Yes |
+| Read an attachment | read | `getMessage` with `$expand=attachments($select=id,name,contentType,size,isInline)`, then `getAttachment` (file attachments within the ceiling only) | sync | Yes |
 | Health | — | TLS connect to the address | sync | Yes |
 | List of operations | — | none | sync | Yes |
+
+**Read an attachment, request sequence** (the connector is stateless, so it learns the kind and size from Outlook first; `contracts/outlook-ports.md`):
+
+1. Common refusals (mode, location, identity, input limits, limiter, breaker), before any request.
+2. `getMessage` with the `$expand` above. 404, or the `attachmentRef` is not in the list → `not_found`.
+3. Kind `attached_item` (`itemAttachment`) or `link` (`referenceAttachment`) → `forbidden`, `ruleId: "not_read"`. **No `getAttachment` request.**
+4. Listed `size` above `CON02_ATTACHMENT_CEILING_BYTES` → `bad_data`, `ruleId: "attachment_too_large"`. **No `getAttachment` request**; nothing returned (DEC-F017-19).
+5. `getAttachment`. A reply that is not a `fileAttachment`, fails the contract, or whose decoded content is above the ceiling → `bad_data`; nothing passed on.
 
 Not offered (Q1, Q4): list, search, send, reply, forward, change, move, mark, delete, mail change notifications, any operation naming a mailbox.
 
@@ -64,12 +72,15 @@ Classes the target may receive: `general`, `general-personal`, `sensitive`. The 
 | Retries and back-off | 2; 500 ms doubling with jitter; never sooner than `Retry-After` (429, 503); ends at once when `Retry-After` uses the whole budget |
 | Circuit breaker | 5 calls in a row `unavailable` or `timeout` → open 30,000 ms |
 | Input limits | references 1 to 512 characters |
+| Attachment ceiling | 4,194,304 bytes (4 MiB), setting `CON02_ATTACHMENT_CEILING_BYTES`, may be lowered, never raised. **Proposal** (DEC-F017-19): no approved source gives a value; 4 MiB is CON-05's document ceiling, so nothing is read that the hub could not store. The architect confirms or changes it before G5 |
 
 ## 7. Errors
 
 | Vendor response | Shared category | What the hub does |
 |---|---|---|
 | 400 `ErrorInvalidRequest`; a reply that fails the contract | `bad_data` | Nothing passed on |
+| Attachment above the ceiling (listed size or decoded content) | `bad_data` (`attachment_too_large`) | Nothing returned; no `getAttachment` when the listed size is already above |
+| Attachment kind `attached_item` or `link` | `forbidden` (`not_read`) | No `getAttachment` request |
 | 401 | `unauthorised` | The user signs in again (F-004) |
 | 403 | `forbidden` | Report |
 | 404 `ErrorItemNotFound` | `not_found` | One answer for missing and another user's message |

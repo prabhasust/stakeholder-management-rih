@@ -2522,8 +2522,8 @@ CON-08 -> CON-08: 30 s > 30 s is false -> wait 30 s -> budget used -> timeout ->
                                            |  as the signed-in user (simulated: oid -> mock run token; sandbox: delegated token)
                          +-----------------+------------------+
                          v                                    v
-             CON-02 outlook-mail                  CON-03 outlook-calendar (stateless: caller passes
-             (read chosen message,                 opt-in state, change point, expected client state)
+             CON-02 outlook-mail                  CON-03 outlook-calendar (stateless: caller passes opt-in state,
+             (read chosen message,                 change point, and a per-subscription lookup for notifications)
               read file attachment)                           |
                          |                                    |
  simulated: mail mock 127.0.0.1:3445          simulated: calendar mock 127.0.0.1:3446 --notifications--> receiving
@@ -2547,7 +2547,7 @@ No direct call from the web app is added (NFR-INT-06). Gov-Sim is simulated insi
 | B2 connector → Outlook or mock | references, windows, delta token, subscription fields (`general`) | TLS ≥ 1.2; `/me` paths; F-002 class filter; same-origin links; payload-free diagnostics |
 | B3 engine / tests → mocks | engine events, mock tokens | Loopback; mock-issued tokens only; class ceiling at intake |
 | B4 calendar mock → receiving address | `validationToken`; notifications with references only | Loopback HTTPS only in simulated mode |
-| B5 Outlook → hub receiving address (sandbox) | notifications | Client state compared by `takeNotification` against the caller's value |
+| B5 Outlook → hub receiving address (sandbox) | notifications (one body may hold entries for several subscriptions and users) | `takeNotification` checks each entry on its own against the caller's `lookup(subscriptionRef)`: client state (constant-time) and that user's opt-in state; refused entries counted and reported |
 
 Flows: (1) save-read a message; (2) list events; (3) change read and recovery; (4) subscription set-up; (5) notification take-in; (6) opt-out removal; (7) engine intake. One request id travels gateway → connector → mock log (FR-019).
 
@@ -2564,12 +2564,19 @@ Mail mock -> Mail mock: OM-02 token, OM-01 own mailbox, OM-06 self-throttle
 Mail mock --> CON-02: 200 Message
 CON-02 -> CON-02: validate against contract; map to SavedMessage; attachments listed (file | attached_item | link)
 CON-02 --> Caller: success SavedMessage (stableIdentity = internetMessageId)
-Caller -> CON-02: readAttachment(ref, attRef) for kind file -> GET .../attachments/{id} -> contentBytes -> AttachmentContent
+Caller -> CON-02: readAttachment(ref, attRef)
+CON-02 -> Mail mock / Graph: GET /me/messages/{ref}?$select&$expand=attachments($select=id,name,contentType,size,isInline)
+CON-02 -> CON-02: find attRef in the list; kind file and size <= CON02_ATTACHMENT_CEILING_BYTES (4 MiB, Proposal DEC-F017-19)
+CON-02 -> Mail mock / Graph: GET /me/messages/{ref}/attachments/{attRef} -> fileAttachment contentBytes (decoded size checked again)
+CON-02 --> Caller: AttachmentContent
 
 Failure paths:
 No token or a service identity -> unauthorised, no request sent
 Another user's message or a missing one -> 404 ErrorItemNotFound -> not_found (same body)
-readAttachment on attached_item or link -> forbidden not_read, no request sent
+attRef not in the message's attachment list -> not_found
+readAttachment on attached_item or link -> forbidden not_read after getMessage; no getAttachment request
+Listed size above the ceiling -> bad_data attachment_too_large; no getAttachment request; nothing returned
+Decoded content above the ceiling -> bad_data attachment_too_large; nothing returned
 429 Retry-After -> wait >= Retry-After, retry (2) -> success once, or throttled
 No reply in 8,000 ms -> timeout; 503/refused -> unavailable; 5 in a row -> breaker open 30,000 ms
 Reply fails the contract (bad-data mode) -> bad_data, nothing passed on
@@ -2600,17 +2607,18 @@ Caller -> CON-03: readChanges({window, changePoint: null, optInState})
 CON-03 -> Calendar mock: GET /me/calendarView/delta?startDateTime&endDateTime
 Calendar mock --> CON-03: pages ... last page @odata.deltaLink ($deltatoken=D1)
 CON-03 --> Caller: ChangePage {changes, nextChangePoint = enc{D1, window}}   (caller keeps it; connector keeps nothing)
-Engine -> Calendar mock (down mode): new, reschedule, cancel -> change log records them, no delivery
+Engine -> Calendar mock (down mode): new, reschedule, cancel (+ test harness deletes one event in the store) -> change log records them, no delivery
 Calendar mock: back up
 Caller -> CON-03: readChanges({changePoint: enc{D1, window}})
 CON-03 -> CON-03: decode; rebuild URL from CON03 address + $deltatoken=D1
 CON-03 -> Calendar mock: GET /me/calendarView/delta?$deltatoken=D1
-Calendar mock --> CON-03: the 3 changes (cancelled: isCancelled true), deltaLink D2
-CON-03 --> Caller: exactly 3 changes, nextChangePoint enc{D2}
+Calendar mock --> CON-03: the 4 changes (cancelled: isCancelled true; deleted: @removed with id only), deltaLink D2
+CON-03 -> CON-03: privacy skip on created/updated (missing or unknown marking -> skipped); @removed bypasses it (DEC-F017-21)
+CON-03 --> Caller: exactly 4 changes (removed: eventRef + changeType only), nextChangePoint enc{D2}
 
 Failure paths:
-Tampered change point -> bad_data change_point_invalid, no request
-410 SyncStateNotFound -> bad_data delta_expired -> caller starts a first read of the window (residual C-03)
+Tampered change point, or one naming another window -> bad_data change_point_invalid, no request
+410 SyncStateNotFound -> bad_data delta_expired, nothing passed on -> caller re-reads the window (DEC-F017-20; residual C-03, security lead accepts before G5)
 Mock still down -> unavailable; caller keeps D1 and tries later (nothing lost)
 ```
 
@@ -2636,19 +2644,22 @@ Renewal: PATCH /subscriptions/{id} before expiry; after expiry -> not_found -> c
 **S5 — notification take-in**
 
 ```text
-Engine -> Calendar mock: reschedule meeting M for attendee U (subscribed)
-Calendar mock -> Receiving address: POST {value: [{subscriptionId, clientState, changeType updated, resource, resourceData.id}]}
-Receiving address (F-018 route; test receiver here) -> its records: expectedClientState and U's opt-in state
-Receiving address -> CON-03: takeNotification({notification, expectedClientState, optInState})
-CON-03 -> CON-03: contract-validate; size limits; constant-time compare per entry
-CON-03 --> Receiving address: {items: [{subscriptionRef, changeType, eventRef}], refusedCount: 0}
+Engine -> Calendar mock: reschedule meeting M for attendees U and W (both subscribed, same receiving address)
+Calendar mock -> Receiving address: POST {value: [{subscriptionId S_U, clientState, changeType updated, resource, resourceData.id},
+                                                  {subscriptionId S_W, clientState, ...}]}   (one body, two entries)
+Receiving address (F-018 route; test receiver here) -> CON-03: takeNotification({notification, lookup})
+CON-03 -> CON-03: contract-validate; size limits
+CON-03 -> Receiving address's records: lookup(S_U) -> {clientState, optInState opted_in}; lookup(S_W) -> {clientState, optInState}
+CON-03 -> CON-03: per entry: found? constant-time clientState compare; opted_in?
+CON-03 --> Receiving address: {items: [accepted entries {subscriptionRef, changeType, eventRef}], refusedCount, refused: [{subscriptionRef, ruleId}]}
 Receiving address --> Calendar mock: 202
-Caller (in U's session) -> CON-03: readEvent / readChanges with U's token (privacy skip applies)
+Caller (in each user's own session) -> CON-03: readEvent / readChanges with that user's token (privacy skip applies)
 
-Failure paths:
-clientState differs, or expectedClientState null -> forbidden client_state_mismatch, nothing passed on, reported
-optInState opted_out -> forbidden opted_out, nothing passed on
-Body > 65,536 bytes or > 100 entries, or fails the contract -> bad_data
+Failure paths (each refuses that entry only; other entries are still checked and accepted if they pass):
+lookup(S) null or rejects -> entry refused unknown_subscription, counted, one diagnostic
+clientState differs or is null -> entry refused client_state_mismatch, counted, one diagnostic
+looked-up optInState opted_out -> entry refused opted_out, counted, one diagnostic
+Body > 65,536 bytes or > 100 entries, or fails the contract -> bad_data for the whole body, no lookup, nothing passed on
 A notification for a private event -> only its reference; the follow-up read returns nothing of it
 ```
 
@@ -2664,7 +2675,7 @@ Engine -> Calendar mock: change for U -> no delivery (removed)
 
 Failure paths:
 No token (U not signed in) -> unauthorised; throttled -> throttled; down -> unavailable; never "removed"
-Later notifications from that subscription, passed with opted_out -> forbidden opted_out until it expires (P-06)
+Later notification entries from that subscription: the caller's lookup answers opted_out -> entry refused opted_out until it expires (P-06)
 404 -> not_found (already expired or removed)
 ```
 

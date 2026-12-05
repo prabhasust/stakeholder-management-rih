@@ -22,7 +22,7 @@
 - Pattern: BFF + connector (IA-01: hub rules on the result; the target throttles; personal data).
 - Port: `CalendarPort` 1.0.0 (`contracts/outlook-ports.md`).
 - Called by: `services/bff/src/outlook/calendar-gateway.ts` (F-017, no route); later F-018 (matching in the user's session; its notification receiving route; through F-012 for scheduled work, which makes no calendar read with no user present).
-- State: none between calls (CF-04; ADR-F017-03). The caller supplies `optInState`, `changePoint`, `expectedClientState`; the connector returns `nextChangePoint`, `subscriptionRef`, `expiresAt`, `clientState`.
+- State: none between calls (CF-04; ADR-F017-03). The caller supplies `optInState` and `changePoint` on each call, and for `takeNotification` a `lookup(subscriptionRef) → {clientState, optInState} | null` checked per entry (plan feedback 2 decision 1); the connector returns `nextChangePoint`, `subscriptionRef`, `expiresAt`, `clientState`.
 - Settings: `CON03_MODE`, `CON03_SIMULATED_URL`, `CON03_SANDBOX_URL`, `CON03_PROCESSING_LOCATION`, `CON03_REQUEST_LIMIT_PER_SECOND`, `CON03_SIMULATED_CA_PATH`, `CON03_NOTIFICATION_ADDRESS`, `CON03_SUBSCRIPTION_LIFETIME_MINUTES`.
 
 ## 3. Operations
@@ -39,7 +39,7 @@
 | Take in a notification | — | none | No | Yes |
 | Health, list of operations | — | none | No | Yes |
 
-Not offered: create, change, accept, decline or delete an event; any operation naming a calendar. Every event from any read route passes the privacy-marking skip (`private`, `confidential`, `personal`, or missing/unknown → skipped and counted; FR-008, Q5).
+Not offered: create, change, accept, decline or delete an event; any operation naming a calendar. Every event from any read route passes the privacy-marking skip (`private`, `confidential`, `personal`, or missing/unknown → skipped and counted; FR-008, Q5). **One exception, DEC-F017-21** (owner: security lead; recorded by the coordinator at plan feedback 2 for the security lead to confirm before G5): a `removed` change from `readChanges` has no event and no marking; it bypasses the skip and carries only `eventRef` and `changeType`, the same data a `deleted` notification already carries. A `created` or `updated` change with a missing or unknown marking is still skipped (fail closed).
 
 ## 4. Authentication and permissions
 
@@ -79,9 +79,13 @@ Classes the target may receive: `general`, `general-personal`; the F-002 filter 
 |---|---|---|
 | No token or a service identity | `unauthorised` | Refused before any request; reported |
 | Opt-in state `opted_out` or missing | `forbidden` (`opted_out`) | Refused before any request |
-| Client state differs or none supplied | `forbidden` (`client_state_mismatch`) | Nothing passed on; reported |
+| Notification entry: lookup finds no subscription | entry refused (`unknown_subscription`) | That entry passed nowhere; counted in `refusedCount`; one diagnostic; other entries still checked |
+| Notification entry: client state differs or is `null` | entry refused (`client_state_mismatch`) | as above |
+| Notification entry: looked-up opt-in state not `opted_in` | entry refused (`opted_out`) | as above |
+| Notification body fails the contract | `bad_data` | Nothing passed on |
 | 400 `ValidationError` on set-up | `bad_data` (`address_check_failed`) | No subscription |
-| 410 `SyncStateNotFound` | `bad_data` (`delta_expired`) | Caller starts a first read again |
+| 410 `SyncStateNotFound` | `bad_data` (`delta_expired`) | Nothing passed on; caller re-reads the window (DEC-F017-20) |
+| Change point does not decode, or names another window | `bad_data` (`change_point_invalid`) | No request sent |
 | A malformed event in a page | — | Rejected, counted in `rejectedCount`, reported; the good ones returned |
 | 401 / 403 / 404 / 429 / 5xx / no reply | as CON-02 §7 | as CON-02 |
 | Same event twice in a read | — | Returned once |
@@ -104,7 +108,7 @@ That a delegated token reaches only the user's own calendar on real Exchange Onl
 
 ## 11. Operations
 
-Down: `unavailable`; nothing queued or kept; missed changes are recovered by `readChanges` from the caller's last point. Opt-out: the caller removes the subscription; if removal fails the caller gets the shared error and keeps refusing notifications passed as `opted_out` until expiry (P-06). Diagnostics: one payload-free diagnostic per call and per refused notification.
+Down: `unavailable`; nothing queued or kept; missed changes are recovered by `readChanges` from the caller's last point. Opt-out: the caller removes the subscription; if removal fails the caller gets the shared error and keeps answering `opted_out` from its lookup, so that user's notification entries are refused until expiry (P-06). Diagnostics: one payload-free diagnostic per call and per refused notification entry.
 
 ## 12. Certification checklist
 

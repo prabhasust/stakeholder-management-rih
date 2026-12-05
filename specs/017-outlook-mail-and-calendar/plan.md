@@ -1,6 +1,6 @@
 # Implementation Plan: Outlook Mail and Calendar Connectors
 
-**Branch**: `sdd/F-017` | **Date**: 2026-12-05 | **Spec**: [spec.md](./spec.md) (approved at G2 at `fe2a8e593cfb`; **unchanged** at this stage, see "G2 approval note")
+**Branch**: `sdd/F-017` | **Date**: 2026-12-05 | **Spec**: [spec.md](./spec.md) (approved at G2 at `fe2a8e593cfb`; one heading added at plan feedback 2, re-approved with G3, see "G2 approval note")
 
 **Input**: Feature specification from `specs/017-outlook-mail-and-calendar/spec.md`. Depends on: none in `features.yml` (`depends_on: []`); reuses merged F-002, F-003, F-004, F-005 (patterns), F-006 (seeded users), F-007 (patterns), F-012, F-013 (started system) and F-043 (see "Cross-feature dependencies").
 
@@ -10,7 +10,7 @@
 
 `governance/approvals/017-outlook-mail-and-calendar/G2.yaml` asks for two edits at the plan stage's first step:
 
-1. **A heading between the feedback 3 session and the Q1 to Q8 bullets in `spec.md`.** **Not applied, by a person's choice.** **Observed**: an earlier run added it, which made G2 stale (stop note `governance/stops/2026-12-05-017-plan-g2-stale.md`); `spec.md` now hashes to the approved `fe2a8e593cfb` again, so the heading was removed (the stop note's option 2). Re-adding it would make G2 stale and stop this stage. It is listed as open item OI-F017-01 for the product owner: add it with the G3 re-approval of the spec, or drop the request.
+1. **A heading between the feedback 3 session and the Q1 to Q8 bullets in `spec.md`.** **Applied at plan feedback 2 (decision 8, OI-F017-01).** An earlier run added it, which made G2 stale (stop note `governance/stops/2026-12-05-017-plan-g2-stale.md`), and it was removed. The coordinator has now decided to add it and have G3 re-approve the spec, so `spec.md` no longer hashes to the G2-approved `fe2a8e593cfb`; G2 is **stale by design** for this one heading (no requirement changed; `checklists/spec-changes.md`).
 2. **Correct G2-pack line 71** to say pass 3 ran (0 blocking, 3 worth fixing, all fixed). **Observed**: already in `governance/packs/017-outlook-mail-and-calendar/G2-pack.md` line 71.
 
 The approval note's carried items stay open with their owners: OI-09 (IT-06 / Correspondence; catalogue owner and product owner, before F-018's spec gate) and OI-08 (D19 vs NFR-SEC-A07; security lead, before any feature adds matching with no user present).
@@ -20,7 +20,7 @@ The approval note's carried items stay open with their owners: OI-09 (IT-06 / Co
 **Source**: FR-001 to FR-039, NFR-001 to NFR-004; CON-02, CON-03; FS-CAP-01 to FS-CAP-05; Decisions Q1 to Q8 and feedback decision 2. F-017 adds:
 
 1. **CON-02** `connectors/outlook-mail/`: read one saved message by reference, with its attachment list, and read a file attachment's content, as the signed-in user from their own mailbox; nothing else (Q1, Q4).
-2. **CON-03** `connectors/outlook-calendar/`: list events in a window, read one, report changes since a caller-supplied point, set up, renew and remove a change subscription, answer the address check and take in a notification; stateless, with the opt-in state, change point and expected client state supplied by the caller on each call (feedback decision 2, ADR-F017-03); private, confidential and personal events skipped on every route (Q5); no read without the user's own token (Q2).
+2. **CON-03** `connectors/outlook-calendar/`: list events in a window, read one, report changes since a caller-supplied point, set up, renew and remove a change subscription, answer the address check and take in a notification; stateless, with the opt-in state and change point supplied by the caller on each call, and for notifications a caller lookup giving each subscription's client state and opt-in state, checked per entry (feedback decision 2, ADR-F017-03, plan feedback 2 decision 1); private, confidential and personal events skipped on every route, with deletions passed as a reference only (Q5, DEC-F017-21); no read without the user's own token (Q2).
 3. **Two mocks** `mocks/outlook-mail/` (3445) and `mocks/outlook-calendar/` (3446) copying the Graph v1.0 slices from the same contract files (ADR-F017-01), applying rules OM-01 to OM-08, throttling with a retry time, taking in the scenario engine's mail and calendar events, started by `npm run start:local` in place of the generic `mock-SYS-002` and `mock-SYS-021` parts (ADR-F017-02).
 4. **Two thin BFF gateways** `services/bff/src/outlook/` that carry the user's token and request id (no HTTP route; F-018 adds routes).
 5. **The mail and calendar seeds and answer-key entries**, by extending F-003's generator: content types 1, 2, 3, 22, 23 with attachments (type 7 letters), owners from a fixed cast-to-hub-user mapping (ADR-F017-04), privacy markings, calendar opt-in marks (10 of 20 engagers), Graph-shaped real-interface forms, classes capped by Q3; pack `2.5.0` → `2.6.0` and all 25 seed files re-derived.
@@ -46,7 +46,7 @@ The approval note's carried items stay open with their owners: OI-09 (IT-06 / Co
 
 **Scale/Scope**: 43 seeded hub users (20 engagers); seed minimums of data-model §8; 25 seed files re-derived.
 
-**Base pack version (FR-032)**: **Observed** `2.5.0` in `data/synthetic/config/pack.json` at the base commit `335fc20` (Merge R-F-013) and at this branch's tip `8d8e1e0`. F-017 takes **2.6.0** (DEC-F017-14; T001 re-reads the base before changing it).
+**Base pack version (FR-032)**: **Observed** `2.5.0` in `data/synthetic/config/pack.json` at the base commit `335fc20` (Merge R-F-013). This branch's tip moves with the driver's WIP snapshots (`8d8e1e0`, then `d3421a5`, and later); **Observed** none of them changes `pack.json` (`git diff 335fc20 HEAD -- data/synthetic/config/pack.json` is empty). F-017 takes **2.6.0** (DEC-F017-14); T001 re-reads the base before changing it, so no tip commit is relied on.
 
 **Commands** (all existing, **Observed** in `package.json`; F-017 adds none):
 
@@ -76,7 +76,7 @@ The approval note's carried items stay open with their owners: OI-09 (IT-06 / Co
 | P2 Readable by the pair | GTE-READ-01 | One folder per connector and mock; one mapping file each; rule ids OM-01 to OM-08 and the spec's words for states and errors in code and tests | Project Structure; data-model §6, §7 | PASS at plan; confirmed at G5 |
 | P3 Simplest approved solution (with the reuse rule) | No catalogue control | **Reused, not redefined**: F-002's nine error categories (R-08), retry, timeout, breaker, request context, data-class filter, mode selection, per-user limiter, `SecretStore`, `MockRunManager`, fault modes, request log, status view, seed loader, contract loader; F-005's `CallContext` shape; F-007's limits (DEC-F007-08) and `x-mock-token-kind` convention (F-008); F-013's started system; F-043's intake registry and door registry; F-003's generator, seed schema and answer-key shape. **Defined for the first time**: rule ids OM-01 to OM-08 (no merged Outlook mock rules exist), the hub forms `SavedMessage`, `CalendarEvent` and their kin, `privacyMarking`, five probe sub-door names, the `castToHubUser` mapping and the `calendarOptIn` mark. The generic `mock-SYS-002`/`mock-SYS-021` parts are removed so one seed has one serving part | "Simplicity check"; ADR-F017-02 | PASS (reviewed by E06) |
 | P4 Deliberate boundaries | GTE-ARCH-01, GTE-INT-05 | BFF + connector for SYS-002 and SYS-021 (catalogue pattern); no direct call; Graph names stay inside `connectors/outlook-*` | "Integration decisions"; architecture §10 | PASS |
-| P5 Contracts before implementation | GTE-ARCH-03 | Two Graph slices, the port contract and two seed schema profiles written before code | `contracts/` | **NOT RUN (contract lint)**: Spectral is not installed in this checkout (**Observed** absent from `package.json`), so the two OpenAPI files and two JSON schemas are not linted; P5 is **not** marked passed. Owner: tech lead; by G5 (the F-007 precedent). A YAML/JSON parse result is in the G3 pack §7 |
+| P5 Contracts before implementation | GTE-ARCH-03 | Two Graph slices, the port contract and two seed schema profiles written before code | `contracts/` | **NOT RUN (contract lint)**: Spectral is not installed in this checkout (**Observed** absent from `package.json`), so the two OpenAPI files and two JSON schemas are not linted; P5 is **not** marked passed. Owner: tech lead; Spectral lint by G5 (the F-007 precedent). **Parse (plan feedback 2 decision 3)**: the first task of the tasks stage (T-CTR-00) loads both OpenAPI files with F-002's `loadOpenApiContract` and compiles both seed schemas with the schema validator, and fixes any error before other work |
 | P6 Identity and security by default | GTE-SEC-01, GTE-SEC-02, GTE-SEC-04 | Every call that reaches Outlook acts as the signed-in user with their own delegated token; **no service identity is used by F-017** (no work without a user: Q2), so no service-identity use is listed; no secret in code; no scope string in code while proposed | `contracts/outlook-ports.md`; `threat-model.md` S-01 to S-07; T-ID-01 to T-ID-04 | **Condition**: the two delegated scopes are `proposed` (OI-01, security lead) and no on-behalf-of exchange exists (OI-F017-03); simulated mode needs neither |
 | P7 One access rule on every surface; fail closed | GTE-RF-01 | Own mailbox and calendar on every route; one `not_found` for hidden and missing; unknown privacy marking skipped; missing opt-in refused; no kept reply or cache exists | `ring-fencing-residency.md`; T-ACC-*, T-PRV-02, T-OPT-01, T-RFP-01 | **Condition**: simulated early warning only (CF-21); real evidence is sandbox |
 | P8 Privacy and accountable AI | GTE-PRV-01, GTE-RF-01, GTE-INT-06 | Only the chosen message; own calendar after opt-in; private events never read in; work details only; no AI runs; build-time writing under WVR-002 | `privacy-assessment.md` | PASS for G3 evidence; compliance owner decides |
@@ -200,18 +200,18 @@ tests/helpers/outlook-harness.ts, tests/support/notification-receiver.ts
 | FR-001 | `MailPort` identity rule; gateway; mock OM-02 | T-ID-01, T-ID-02 |
 | FR-002 | `MailPort` operations; contract `/me` only | T-OPS-01 |
 | FR-003 | `mapping.ts`; one `not_found` | T-ACC-01, T-ACC-02, T-DUP-01 |
-| FR-004 | attachment kinds; `readAttachment` refusal | T-ATT-01, T-ATT-02 |
+| FR-004 | attachment kinds; `readAttachment` sequence (`getMessage` first, refusal before any `getAttachment`); ceiling (DEC-F017-19) | T-ATT-01, T-ATT-02, T-ATT-03 |
 | FR-005 | `CalendarPort` identity rule; no token → `unauthorised` | T-ID-03, T-ID-04, T-ACC-03 |
-| FR-006 | `CalendarPort` operations | T-OPS-02, T-CHG-01 |
+| FR-006 | `CalendarPort` operations; `removed` changes passed (DEC-F017-21) | T-OPS-02, T-CHG-01 |
 | FR-007 | calendar `mapping.ts` | T-EVT-01, T-MAP-02 |
-| FR-008 | `privacy-skip.ts` on every route | T-PRV-01, T-PRV-02 |
-| FR-009 | `notifications.ts`, `change-point.ts`, subscriptions (ADR-F017-03) | T-SUB-01 to T-SUB-05, T-CHG-01 |
-| FR-010 | opt-in refusal; `removeSubscription` failure path (P-06) | T-OPT-01, T-OPT-02 |
+| FR-008 | `privacy-skip.ts` on every route; `removed` bypass (DEC-F017-21) | T-PRV-01, T-PRV-02 |
+| FR-009 | `notifications.ts` (per-entry lookup), `change-point.ts`, subscriptions (ADR-F017-03) | T-SUB-01 to T-SUB-05, T-CHG-01, T-CHG-03, T-CHG-04 |
+| FR-010 | opt-in refusal; per-entry opt-in on notifications; `removeSubscription` failure path (P-06) | T-OPT-01, T-OPT-02, T-SUB-02 |
 | FR-011 | `health()`, `capabilities()`, shared errors | T-HLT-01, T-OPS-* |
 | FR-012 | retry, timeout, breaker (R-09); no state | T-FLT-01 to T-FLT-03, T-STL-01 |
 | FR-013 | contract validation; duplicate removal | T-FLT-04, T-FLT-05, T-DUP-01 |
 | FR-014 | `connector-specifications/CON-02.md`, `CON-03.md` | Review E12 |
-| FR-015 | one contract file each; mapping files | T-CTR-01, T-CTR-02, T-MAP-01, T-MAP-02 |
+| FR-015 | one contract file each; mapping files | T-CTR-00, T-CTR-01, T-CTR-02, T-MAP-01, T-MAP-02 |
 | FR-016 | fault, filter and request-id tests; parity by a person | T-FLT-*, T-DCF-01, T-RID-01, T-PAR-01 |
 | FR-017 | `index.ts` factory; `selectConnectorMode`; no credential | T-MODE-01, T-MODE-02 |
 | FR-018 | `settings.ts` location | T-LOC-01 |
@@ -285,9 +285,10 @@ None. The web app calls no Microsoft service in this feature.
 
 - **Own account, structurally**: every contract path is `/me/...` or `/subscriptions`; no operation takes a user, mailbox or calendar name.
 - **One answer for hidden and missing**: another user's message or event and a missing one both give `not_found` with the same body (P-01).
-- **Privacy marking**: one skip function on every calendar route; unknown or missing marking skipped (P7 fail closed); a single read of a marked event gives `not_found`; lists give a count only.
-- **Opt-in**: every calendar operation that reads or subscribes refuses `opted_out` or a missing state before any request.
-- **Notifications**: refused unless the entry's client state equals the caller's expected value (constant-time); content never carried.
+- **Privacy marking**: one skip function on every calendar route; unknown or missing marking skipped (P7 fail closed); a single read of a marked event gives `not_found`; lists give a count only. **Deletions (DEC-F017-21; owner security lead, recorded by the coordinator at plan feedback 2, the security lead confirms before G5)**: a `removed` change has no event and no marking; it bypasses the skip and carries only `eventRef` and `changeType`, the same data a `deleted` notification already carries. Every other entry with a missing or unknown marking is still skipped.
+- **Opt-in**: every calendar operation that reads or subscribes refuses `opted_out` or a missing state before any request; notification entries are checked against each user's own looked-up opt-in state.
+- **Notifications**: each entry is checked on its own against the caller's `lookup(subscriptionRef)`: accepted only if the subscription is found, its client state equals the looked-up one (constant-time) and the user is `opted_in`; refused entries are counted and reported, and never refuse another entry; content never carried.
+- **Attachments**: kind and size are learned by `getMessage` first; `attached_item`, `link` and anything above the 4 MiB ceiling are refused before any `getAttachment` (DEC-F017-19).
 - **Identity**: the user's own token on every Outlook call; no fallback; real-platform evidence comes from the sandbox suite (NFR-INT-11, CF-21).
 
 Detail: `ring-fencing-residency.md`.
@@ -300,11 +301,12 @@ Full model: `threat-model.md`. Top items:
 |---|---|---|
 | Wider identity reads and filters (S-01), read with no user present (S-02) | `/me` only; signed-in identity only; no token store | T-ID-01, T-ID-03, T-OPS-* |
 | Change point or vendor link leaks the token to another host (S-06) | Delta token + window only; URL rebuilt; same-origin links | T-CHG-02 |
-| Forged notification (S-04) | Client state compare; reads need the user's token | T-SUB-02 |
-| Private event leaks by any route (I-02) | One skip; reference-only notifications | T-PRV-01, T-SUB-05 |
+| Forged notification (S-04), or one user's state applied to another's entry (S-08) | Per-entry lookup: client state compare and that user's opt-in; reads need the user's token | T-SUB-02 |
+| Private event leaks by any route (I-02) | One skip; reference-only notifications; `removed` passes `eventRef` and `changeType` only (DEC-F017-21) | T-PRV-01, T-PRV-02, T-SUB-05 |
+| Large attachment exhausts memory (D-03) | 4 MiB ceiling checked before `getAttachment` and on the content (DEC-F017-19) | T-ATT-03 |
 | Another user's item or its existence revealed (I-01) | One `not_found` | T-ACC-02, T-ACC-04, T-CAN-01 |
 | Content in logs or status views (I-03) | Payload-free diagnostics; counts only | T-LOG-01, T-MCK-06 |
-| Delta token expired at Outlook (C-03, residual) | `delta_expired`; caller re-reads the window | sandbox check (DEC-F017-11, DEC-F017-20) |
+| Delta token expired at Outlook (C-03, residual) | `delta_expired`, nothing passed on; caller re-reads the window | T-CHG-03 (stubbed 410); real lifetime: sandbox check (DEC-F017-11, DEC-F017-20) |
 
 ## Performance and reliability
 
@@ -321,7 +323,7 @@ Full model: `threat-model.md`. Top items:
 | Outlook slow | Nothing reported read | `timeout` |
 | Outlook down | Breaker opens 30,000 ms; nothing queued or kept; changes recovered later by change read | `unavailable` |
 | Receiving address down (set-up) | No subscription made | `bad_data` `address_check_failed` |
-| Delta token unknown at Outlook | First read of the window again | `bad_data` `delta_expired` |
+| Delta token unknown at Outlook | Nothing passed on; the caller re-reads the window | `bad_data` `delta_expired` |
 | A mock not ready | Start fails; every started part stopped | `npm run start:local` exits 1 |
 
 ## Cost, run and support impact
@@ -341,7 +343,7 @@ Owners are roles; under WVR-001 the product owner holds the tech lead, architect
 | Q1 to Q8, D-FB-2 | Spec decisions (feedback 1 to 3), confirmed by approving G2 | Product owner; security lead | 2026-12-05 (G2) | **Decided**, applied |
 | ADR-F017-01 / DEC-F017-01 | Graph v1.0 slices, `/me` paths only, `node:https` | Architect | G3 | Proposed |
 | ADR-F017-02 / DEC-F017-02 | Dedicated mocks on 3445 and 3446; generic `mock-SYS-002`/`mock-SYS-021` removed | Tech lead | G3 | Proposed |
-| ADR-F017-03 / DEC-F017-03 | Stateless calendar connector; caller-held state; random 43-character client state | Architect | G3 | Proposed (principle **Decided**, feedback decision 2) |
+| ADR-F017-03 / DEC-F017-03 | Stateless calendar connector; caller-held state; random 43-character client state; per-entry notification check through a caller lookup (DEC-F017-22) | Architect | G3 | Proposed (principle **Decided**, feedback decision 2; lookup **Decided**, plan feedback 2) |
 | DEC-F017-04 | Receiving address is a setting; the receiving route is F-018's; F-017 adds `answerAddressCheck` and `takeNotification`, no route; mock delivers to loopback only | Architect | G3 | Proposed |
 | DEC-F017-05 | Limits reused from DEC-F007-08: 8,000 ms attempt, 30,000 ms call, 2 retries, 500 ms back-off, breaker 5 / 30,000 ms | Architect | G3 | Proposed (reuse) |
 | DEC-F017-06 | P-05 mock self-throttle: 30 requests per user per 1,000 ms, `Retry-After: 1` | Tech lead | G3 | Proposed |
@@ -351,22 +353,31 @@ Owners are roles; under WVR-001 the product owner holds the tech lead, architect
 | DEC-F017-10 | Subscription lifetime asked 4,230 minutes [Confirm]; mock caps at the same | Architect | G3 | Proposed |
 | DEC-F017-11 | [Confirm] vendor facts (research R-02, R-03, R-06) checked by a person; each stays marked until then | Architect (a person confirms) | Before the first sandbox run | Open |
 | DEC-F017-12 / ADR-F017-04 | Owners through a fixed cast-to-hub-user mapping; plants name two seeded engagers | Test lead; architect | G3 | Proposed |
-| DEC-F017-13 | "Engagers" for the opt-in half = the 20 seeded users with `personaKey` `engager`; 10 opted in | Product owner | G3 | Proposed |
+| DEC-F017-13 | "Engagers" for the opt-in half = the 20 seeded users with `personaKey` `engager`; 10 opted in, 10 not | Product owner | G3 | **Decided** (plan feedback 2 decision 10) |
 | DEC-F017-14 | Pack `2.5.0` (base `335fc20`) → `2.6.0`; T001 re-reads the base and takes the next minor if another feature merges first (**Observed**: F-014, F-019, F-034, F-037, F-049 branches are also at 2.5.0) | Product owner (rule D4, merge order) | Before implement | Proposed |
 | DEC-F017-15 | Generator class changes under Q3: restricted mail item → `sensitive`; 12 sensitive + 5 restricted calendar items → `general-personal`; canaries only on Retail-facing items (A-08) | Compliance owner | G3 | Proposed (Q3 **Decided**) |
 | DEC-F017-16 | Simulated identity: the gateway maps the F-004 `oid` to that user's mail or calendar mock run token (the records-gateway pattern); `x-mock-token-kind: delegated` | Tech lead | G3 | Proposed |
 | DEC-F017-17 | No Graph scope string in code while the scopes are `proposed` (`check_graph_scopes.py`); mocks check token kind and user, not a scope claim (listed as left out) | Security lead | G3; ends when OI-01 is approved | Proposed |
 | DEC-F017-18 | Five probe sub-doors under `connector-endpoints`: `mail-message`, `mail-attachment`, `calendar-events`, `calendar-event`, `calendar-changes` | Tech lead | G3 | Proposed |
-| DEC-F017-19 | No attachment size ceiling in F-017 (FR-004 needs the content); F-018 decides its storage ceiling against CON-05's 4 MiB | Architect | G3 | **Open** (residual D-03) |
-| DEC-F017-20 | Delta token unknown at Outlook (410) → `bad_data` `delta_expired`; the caller starts a first read again; residual C-03 | Security lead | G3 | **Open** (accept or not) |
-| OI-F017-01 | G2 note item 1: the spec heading (not applied; adding it makes G2 stale) | Product owner | G3 (with the spec re-approval) or drop | **Open** |
-| OI-F017-02 | F-043 S1 "must be settled before F-017 reaches G3": the catalogue owner accepts that Q3 leaves F-043 Story 3 scenario 3 without input, as part of OI-09 | Catalogue owner | This gate | **Open** |
+| DEC-F017-19 | Attachment ceiling: `readAttachment` refuses content above it (`bad_data` `attachment_too_large`, nothing returned), checked on the listed size before any `getAttachment` and on the decoded content. Value **Proposal**: 4,194,304 bytes (4 MiB, CON-05's document ceiling; no approved source gives a value), setting `CON02_ATTACHMENT_CEILING_BYTES`, lowered but never raised | Architect | Principle G3; value confirmed or changed before G5 | **Decided** (most restrictive option, plan feedback 2 decision 6); value open for the architect |
+| DEC-F017-20 | Delta token unknown at Outlook (410 `SyncStateNotFound`) → `bad_data` `delta_expired`; nothing is passed on; the caller re-reads the window. Residual C-03 | Security lead | Behaviour G3; residual accepted before G5 | **Decided** (plan feedback 2 decision 11); residual acceptance **Open** for the security lead |
+| DEC-F017-21 | Deletions and the privacy skip: a `removed` change bypasses the marking skip and carries only `eventRef` and `changeType` (the data a `deleted` notification already carries); every other entry with a missing or unknown marking is skipped (fail closed) | Security lead | Recorded G3 by the coordinator (plan feedback 2 decision 2); the security lead confirms before G5 | **Decided** (coordinator); confirmation **Open** |
+| DEC-F017-22 | `takeNotification` takes a per-subscription `lookup(subscriptionRef) → {clientState, optInState} \| null`; each entry is checked on its own (`unknown_subscription`, `client_state_mismatch`, `opted_out`); refused entries counted with one diagnostic each; the connector stays stateless | Architect | G3 | **Decided** (plan feedback 2 decision 1) |
+| OI-F017-01 | G2 note item 1: the spec heading between the feedback 3 session and the Q1 to Q8 bullets | Product owner | G3 (spec re-approved with it) | **Decided** (plan feedback 2 decision 8): heading added to `spec.md`; G2 becomes stale and G3 re-approves the spec |
+| OI-F017-02 | F-043 S1 "must be settled before F-017 reaches G3": Q3 leaves F-043 Story 3 scenario 3 without input | Catalogue owner | Before F-018's spec gate | **Decided** (plan feedback 2 decision 9): stays with the catalogue owner as part of OI-09 |
 | OI-F017-03 | No on-behalf-of exchange exists (F-004); needed before any sandbox run of CON-02/CON-03 | F-004 owner; security lead | Before the first sandbox run | **Open** |
 | OI-01, OI-03, OI-04, OI-05, OI-07, OI-08, OI-09 | Spec open items, unchanged | as spec | as spec | **Open** |
 | WVR-001 | Single approver (to 2027-03-31) | — | — | In force |
 | WVR-002 | Build-time writing of synthetic content by the coding agent | — | — | In force |
 
 No new waiver is requested.
+
+### Decided now for the tasks stage (plan feedback 2)
+
+- At most 40 tasks.
+- The first task is the contract parse (T-CTR-00): both OpenAPI files and both seed schemas, any error fixed before other work.
+- One change request per task: no task carries more than one of CR-F017-01, CR-F017-02 and the new port interfaces.
+- **Assumption** (plan feedback 2: "anything else, apply the most restrictive option"): where the tasks stage meets a choice this plan leaves open, it takes the most restrictive option and records it as an assumption in `tasks.md`. Two such choices are already taken here: (1) the deleted event for T-CHG-01 is made through the calendar mock's in-process store, not a new HTTP control route, so F-002's control contract is unchanged; (2) the 410 test (T-CHG-03) uses a stubbed reply, so the mock gets no token-expiry control.
 
 ## Change requests (schema and public interface)
 
@@ -402,7 +413,9 @@ No constitution violation; nothing to justify.
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/017-outlook-mail-and-calendar/spec.md` | G2-approved | `fe2a8e593cfb` |
+| `specs/017-outlook-mail-and-calendar/spec.md` | G2-approved, plus the plan feedback 2 changes (`checklists/spec-changes.md`) | `fe2a8e593cfb` → `75e5dc642c22` |
+| `specs/017-outlook-mail-and-calendar/review/plan-feedback-2.md` | Plan feedback 2 (coordinator, 2026-12-05; same decisions as plan feedback 1, `372434f5e2be`) | `a9d35c72bcd8` |
+| `specs/017-outlook-mail-and-calendar/reviews/plan-review.md` | Pass 1 | `39f0ad935573` |
 | `specs/017-outlook-mail-and-calendar/clarifications-pending.md` | 2026-12-05 | `41d41c11f6a3` |
 | `specs/017-outlook-mail-and-calendar/review/spec-feedback-1.md` | Feedback 1 | `019092bb3c24` |
 | `specs/017-outlook-mail-and-calendar/review/spec-feedback-2.md` | Feedback 2 | `d74e8cd9d815` |

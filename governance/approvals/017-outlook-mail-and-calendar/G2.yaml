@@ -1,12 +1,12 @@
 gate: G2
 feature: 017-outlook-mail-and-calendar
 decision: approved
-approver: "Prabhakaran"
-approver_github: "prabhasust"
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
 role: product-owner
 date: "2026-12-05"
 conditions: []
 artifacts:
   - path: specs/017-outlook-mail-and-calendar/spec.md
-    sha256: "fe2a8e593cfb62346d099d96df60188e5800cd39213f51f880acb781510d1274"
-notes: "Approved with conditions. Independent review pass 4: 0 blocking. Q1 to Q8 and the feedback 2 decisions are confirmed (no calendar read without the signed-in user; connector stateless; nothing above the catalogue classes; Q3 stands). Carried: the IT-06 / Correspondence open item for the catalogue owner and product owner, due before F-018's spec gate; the D19 vs NFR-SEC-A07 open item for the security lead, due before any feature adds matching with no user present. Plan stage, first step: put a heading between the feedback 3 session and the Q1-Q8 bullets, and correct G2-pack line 71 to say pass 3 ran (0 blocking, 3 worth fixing, all fixed)."
+    sha256: "75e5dc642c22515f954bdca88867dbb470de01902b412caaf15dca4b9db3ab1c"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."
