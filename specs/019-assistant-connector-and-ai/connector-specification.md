@@ -9,7 +9,7 @@
 | Connector | CON-11 "Copilot Studio" (SIM v1.5 §3.2) |
 | Target | SYS-009 Copilot Studio assistant (catalogue 2.7.0, `kind: ai`, `status: baseline`) |
 | Folder | `connectors/assistant/` (production code); mock `mocks/assistant/` (test-only) |
-| Version | 1.0.0; copies the interface in `contracts/assistant-copilot-studio.openapi.yaml` 1.0.0 **[Confirm]** |
+| Version | 1.0.0; copies the interface in `contracts/assistant-copilot-studio.openapi.yaml` 1.1.0 **[Confirm]** |
 | Owner | Tech lead |
 
 ## 2. Pattern and port
@@ -36,10 +36,12 @@ No operation creates, changes or deletes a record, sends a message, or reaches a
 
 | Direction | Fields | Classes |
 |---|---|---|
-| Out | question text; request id (`x-ms-client-request-id`) | question treated as `restricted` (A-05); id `general` |
-| In | message text; citation URLs; event name | answer up to `restricted`; never `opinion` (SF1 OI-03) |
+| Out | question text (`activity.text`); request id (`x-ms-client-request-id`); fixed values (`activity.type`, `textFormat`, `api-version`, agent name); the mock run header when the settings hold it | question `restricted` (A-05); every other field `general` |
+| In | message text; citation name and URL; activity id, type and event name; error code | text, citation name and URL `restricted`; ids, types, names and error code `general`; never `opinion` (SF1 OI-03) |
 
-The F-002 filter (`filterDataClasses`) runs before every send with SYS-009's approved classes (`general`, `general-personal`, `sensitive`, `restricted`). No field is taken from a hub record (FR-015).
+**Where the classes come from (API-09, plan feedback 2 item 1).** Every field of `contracts/assistant-copilot-studio.openapi.yaml` carries `x-data-class`. `connectors/assistant/mapping.ts` builds the data-class map for the filter from those values when it loads the contract, as F-005's `connectors/record-store/mapping.ts` does (`buildMapping` reads `x-data-class`, **Observed** line 98). No class is written a second time in code; a field without `x-data-class` fails the load (T-DCF-01).
+
+The F-002 filter (`filterDataClasses`) runs before every send with SYS-009's approved classes (`general`, `general-personal`, `sensitive`, `restricted`). No field is taken from a hub record (FR-015). **Location passed to the filter (plan feedback 2 item 3):** in simulated mode `index.ts` passes `"Australia"`, because the mock is on loopback on the same machine (as F-005 does for its mock); in sandbox it passes the value of `CON11_PROCESSING_LOCATION`, and anything other than `Australia` makes the filter refuse every send (and the factory refuses sandbox first, §8). See `data-model.md` §12.
 
 ## 6. Limits and behaviour (all **Proposal**, DEC-F019-06)
 
@@ -47,11 +49,11 @@ The F-002 filter (`filterDataClasses`) runs before every send with SYS-009's app
 |---|---|
 | Attempt time limit | 20,000 ms (setting `CON11_ATTEMPT_TIMEOUT_MS`, 1,000 to 25,000; the slow-mode test uses 8,000) |
 | Question budget | 28,000 ms |
-| Retries | 1, only for `timeout`, `unavailable`, `throttled`, and only while budget remains; a new conversation each time |
+| Retries | 1, and only while budget remains; a new conversation each time. Retried: a time-out of the attempt, 429, 502, 503, 504. **Not retried**: 400, 401, 403, 404, 500, a malformed reply, connection refused or reset (IA-09, CF-10, plan feedback 2 item 2; connection refused is an **Assumption**, most restrictive). F-002's default `isEligibleRetryCategory` would retry every `unavailable`, so the connector passes its own `isEligible` check (`assistant-port.md`, "Retry rule") |
 | Back-off | 500 ms doubling, 20% jitter |
-| Retry-After | honoured; when ≥ time left → `throttled` at once |
-| Breaker | opens after 5 failed questions in a row, for 30,000 ms; while open → `unavailable` at once (BFF: `ai_unavailable`) |
-| Request limit | simulation-only 1,000 per second; sandbox value set by a person (NFR-PERF-10 headroom F-036) |
+| Retry-After | honoured, in seconds or as an HTTP date mapped to the seconds left (F-002 `parseRetryAfter`, **Observed** `connectors/shared/retry.ts:35`; plan feedback 2 item 11); when ≥ time left → `throttled` at once |
+| Breaker | opens after 5 failed questions in a row, for 30,000 ms; while open → `unavailable` at once (BFF: `ai_unavailable`). **Counts only** questions that end in `timeout`, `unavailable` or `throttled` (IA-10, plan feedback 2 item 5); `bad_data`, `unauthorised`, `forbidden` and successes do not count, and a success sets the count back to zero (T-FLT-08) |
+| Request limit | F-002 `createPerUserRateLimiter` (**Observed** `connectors/shared/rate-limiter.ts:36`; 50% of the configured limit per user, CF-07, plan feedback 2 item 8), built in `index.ts` from setting `CON11_REQUEST_LIMIT`. Simulated value: 1,000 per second (simulation only). Sandbox value: set by a person from the vendor's published Copilot Studio limits **[Confirm]** before the first sandbox run, and recorded in the sandbox evidence (NFR-PERF-10 headroom, F-036). Over the limit → `throttled` with the wait, no call made |
 | Input | question 1 to 2,000 characters; ≤ 50 citations; answer ≤ 20,000 characters |
 | TLS | 1.2 or higher; https only |
 
@@ -62,33 +64,36 @@ The F-002 filter (`filterDataClasses`) runs before every send with SYS-009's app
 | 400 | `bad_data` | No |
 | 401 (for example an expired on-behalf-of token) | `unauthorised`; the BFF answers `200 ai_unavailable` (data-model §1) | No |
 | 403 (the user may not invoke the agent) | `forbidden`; the BFF answers `200 ai_unavailable` (data-model §1) | No |
-| 404 (agent or conversation) | `unavailable` | Yes, once |
-| 429 + Retry-After | `throttled` | Within budget |
-| 500, 502, 503, 504, connection refused | `unavailable` | Yes, once |
+| 404 (agent or conversation) | `unavailable`; the BFF answers `200 ai_unavailable` | **No** (IA-09, plan feedback 2 item 2) |
+| 429 + Retry-After (seconds or HTTP date) | `throttled` | Within budget |
+| 500 | `unavailable` | **No** (IA-09, plan feedback 2 item 2) |
+| 502, 503, 504 | `unavailable` | Yes, once |
+| Connection refused or reset | `unavailable` | No (**Assumption**, most restrictive) |
 | No complete reply in the attempt | `timeout` | Yes, once |
 | Stream not parsable, no end event, or an activity that fails the contract | `bad_data` | No |
-| The same message activity twice | de-duplicated by activity id (or identical text and citations); one answer | — |
-| Message with no citation, or no message | `no_sources_found` (success) | — |
+| The same message activity twice | de-duplicated by activity id (or identical text and citations); one message | — |
+| A message activity | `message` (success): text and the citations `mapping.ts` maps, 0 to 50. The connector does not decide what a message with no citation means; the BFF's `answer-view.ts` answers `no_sources_found` for it (plan feedback 2 item 10, CF-04) | — |
+| No message activity | `no_message` (success); the BFF answers `no_sources_found` | — |
 | Event `srih.writeRefused` | `write_refused` (success) | — |
-| Any other activity, suggested action or card action | dropped; counted in the diagnostic | — |
+| Any other activity type (the contract's `type` is an open string, plan feedback 2 item 4), any other event, suggested action or card action | dropped by `reply-reader.ts`; counted in the diagnostic | — |
 
 ## 8. Modes
 
 | Mode | Address | Allowed when |
 |---|---|---|
 | simulated | `CON11_SIMULATED_URL` (`https://127.0.0.1:3445`) | always (the build's mode) |
-| sandbox | `CON11_SANDBOX_URL` | a person sets it, and all of: processing location `Australia` (OI-02, FR-015), permission approved (OI-01, FR-023), AI spend cap in force (OI-05, FR-014, A-11). Each missing condition is named in the refusal |
+| sandbox | `CON11_SANDBOX_URL` | a person sets it, and all of: processing location `Australia` (OI-02, FR-015), **data movement across regions confirmed off** for the agent's environment (OI-02, MS-27, NFR-AI-01; plan feedback 2 item 12), permission approved (OI-01, FR-023), AI spend cap in force (OI-05, FR-014, A-11). Each missing condition is named in the refusal. Each flag is recorded in the sandbox evidence with the person who set it and the record entry it rests on (`data-model.md` §12; plan feedback 2 item 16) |
 | live | — | refused in every simulation environment (F-002 `selectConnectorMode`); never set by this feature |
 
 Same code in every mode; only settings change (FR-014, IA-19).
 
 ## 9. Tests
 
-Contract tests in simulated mode (sandbox by a person, IT-115); one test per fault type (down; slow, 10 s; throttled, 429; bad data; duplicate); data-class filter test; request-id test (FR-013). Detail: `test-strategy.md` T-CTR-01, T-FLT-01 to T-FLT-06, T-DCF-01, T-RID-01, T-MODE-01 to T-MODE-03.
+Contract tests in simulated mode (sandbox by a person, IT-115); one test per fault type (down; slow, 10 s; throttled, 429; bad data; duplicate); data-class filter test; request-id test (FR-013). Retry rule (T-FLT-09), breaker failure set (T-FLT-08), Retry-After date form (T-FLT-10), per-user request limit (T-FLT-11), extra headers from settings (T-HDR-01). Detail: `test-strategy.md` T-CTR-01, T-FLT-01 to T-FLT-11, T-HDR-01, T-DCF-01, T-RID-01, T-MODE-01 to T-MODE-03; by a person T-SBX-00, T-SBX-01, T-WRT-03.
 
 ## 10. What the simulation cannot prove
 
-Answer content and quality (IT-38); the real assistant's permission trimming and column security in answers (IT-33, OI-04, NFR open item N2); resistance to injection (IT-37); processing location (NFR-AI-01, OI-02); the real citation and stream shapes (DEC-F019-10). Evidence for these comes only from the sandbox suite, run by a person (NFR-INT-11, CF-21), which A-11 holds back until a cap is in force (OI-09).
+Answer content and quality (IT-38); the real assistant's permission trimming and column security in answers (IT-33, OI-04, NFR open item N2); resistance to injection (IT-37); processing location and cross-region data movement (NFR-AI-01, MS-27, OI-02); the real citation and stream shapes (DEC-F019-10); **answer text drawn from uncited content** (plan feedback 2 item 18; NFR-AI-05, FS-ACC-06): the hub's source check proves only that every *cited* source may be opened by the user, not that the text came only from those sources, so text the real agent drew from a source it did not cite passes the check; the mock cannot show this because its answers are built only from their cited parts; the platform-side tools and actions configured on the real agent (LLM06, threat A-08). Evidence for these comes only from the sandbox suite, run by a person (NFR-INT-11, CF-21), which A-11 holds back until a cap is in force (OI-09).
 
 ## 11. Operations
 
@@ -96,7 +101,15 @@ Payload-free diagnostic per call (operation, outcome, duration, retries, dropped
 
 ## 12. Certification checklist (for a person before live, NFR-INT-12)
 
-Permission approved (OI-01); location recorded Australia (OI-02); cap in force (OI-05); vendor facts confirmed (DEC-F019-10); sandbox contract tests and the 50 × 4 permission pack passed; E09 review; NFR-AI-11 and NFR-AI-12 approvals.
+- Permission approved (OI-01).
+- Location recorded Australia, and data movement across regions confirmed off for the agent's environment (OI-02, MS-27; plan feedback 2 item 12).
+- Cap in force (OI-05).
+- The agent has **no tools, actions or connectors except the change-request topic** that emits `srih.writeRefused` (threat A-08, LLM06; plan feedback 2 item 13), checked in the agent's configuration.
+- Each `CON11_*` flag recorded in the sandbox evidence with who set it and the record entry it rests on (plan feedback 2 item 16).
+- Vendor facts confirmed (DEC-F019-10); the sandbox request limit set from the vendor's published limits.
+- Sandbox contract tests and the 50 × 4 permission pack passed, with the permission-pack criteria including **answer text drawn from uncited content** (§10; a reviewer reads each sandbox answer against its cited sources and fails any claim no cited source supports, T-SBX-01); the five write-attempt questions refused with the sandbox Dataverse unchanged (T-WRT-03).
+- T-OBO-01 passed (security lead).
+- E09 review; NFR-AI-11 and NFR-AI-12 approvals.
 
 ## Sources used
 
@@ -105,3 +118,8 @@ Permission approved (OI-01); location recorded Australia (OI-02); cap in force (
 | `governance/standards/connector-framework-standard.md` | 2.7.0 | `9ec22835bc2e` |
 | `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `1b2e5801a998` |
+| `specs/019-assistant-connector-and-ai/review/plan-feedback-2.md` (items 1 to 13, 16, 18) | 2026-12-05 | `1465d6ad0a49` |
+| `governance/packs/019-assistant-connector-and-ai/reviews/E12-integration-connector-review.md` | 2026-12-05 | `ead73edf09d9` |
+| `connectors/record-store/mapping.ts` (data-class map from the contract, observed only) | F-005 | `82cd5d722a3e` |
+| `connectors/shared/retry.ts` (observed only) | F-002 | `32e3f5ef86fb` |
+| `connectors/shared/rate-limiter.ts` (observed only) | F-002 | `3aa95822eba0` |

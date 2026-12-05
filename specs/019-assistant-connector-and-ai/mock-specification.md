@@ -1,6 +1,6 @@
 # Mock specification (D15) — assistant mock (SYS-009)
 
-**Ready for review (G3).** Source: SIM §5.16 Assistant row, SIM-MCK-01 to SIM-MCK-18, SIM-M365-01 to SIM-M365-05; FR-024 to FR-027. Folder `mocks/assistant/`; version 1.0.0; copies `contracts/assistant-copilot-studio.openapi.yaml` 1.0.0. Test-only; never deployed; holds synthetic data only.
+**Ready for review (G3).** Source: SIM §5.16 Assistant row, SIM-MCK-01 to SIM-MCK-18, SIM-M365-01 to SIM-M365-05; FR-024 to FR-027. Folder `mocks/assistant/`; version 1.0.0; copies `contracts/assistant-copilot-studio.openapi.yaml` 1.1.0 (plan feedback 2: data classes, open activity type, Retry-After date form, the `x-srih-mock-run` header declared). The mock reads the run credential from `x-srih-mock-run` (AST-01); the connector sends it from its settings, never by a mode check. Test-only; never deployed; holds synthetic data only.
 
 **Hosting**: HTTPS on `127.0.0.1:3445` (DEC-F019-08), the shared local certificate, F-002's run manager (one run state per run). Started by `npm run start:local` as part `assistant-mock` (FR-027). Ready when its seed is loaded; refuses a seed of another pack version (AST-10, F-002 `assertSeedPackVersion`).
 
@@ -10,7 +10,7 @@ The seed (questions, parts, sources and their access fields), the request log (F
 
 ## Business rules it applies
 
-AST-01 to AST-10 (`data-model.md` §10.2): token and run credential; exact question match; per-part access copy from the seed (`userMaySee`); "no sources found" when nothing remains, with no added delay; scripted write refusal (`srih.writeRefused`); no hidden field; field logging without text; no model, no outside address, no change notifications; F-002 fault modes; pack-version check.
+AST-01 to AST-11 (`data-model.md` §10.2): token and run credential (an expired mock JWT gets 401; a mock JWT without the agent-invoke permission gets 403, AST-11); exact question match; per-part access copy from the seed (`userMaySee`); "no sources found" when nothing remains, with no added delay; scripted write refusal (`srih.writeRefused`); no hidden field; field logging without text; no model, no outside address, no change notifications; F-002 fault modes; pack-version check.
 
 ## Routes
 
@@ -27,9 +27,9 @@ Request log and status view are read through F-002's mock-control for the run (s
 
 | Mode | Behaviour |
 |---|---|
-| `down` | 503 on every call |
+| `down` | 503 on every call (retried once by the connector). 404 and 500, which are not retried, are tested against a stub client (T-FLT-09): F-002's fault modes have no such mode |
 | `slow` | 10,000 ms before the reply |
-| `throttled` | 429 with `Retry-After` (30 s default; a run setting may set 1 s) |
+| `throttled` | 429 with `Retry-After` in seconds (30 s default; a run setting may set 1 s). The HTTP-date form is tested against a stub client (T-FLT-10), not the mock |
 | `bad_data` | a stream that does not parse and has no end event |
 | `duplicate` | the message activity twice |
 
@@ -48,4 +48,5 @@ Generative answers and answer quality; real permission trimming and column secur
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
-| `mocks/shared/fault-modes.ts` | F-002 | read 2026-12-05 |
+| `mocks/shared/fault-modes.ts` | F-002 | `38fa4789be25` |
+| `specs/019-assistant-connector-and-ai/review/plan-feedback-2.md` (items 2, 6, 11) | 2026-12-05 | `1465d6ad0a49` |

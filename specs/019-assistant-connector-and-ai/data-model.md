@@ -7,12 +7,12 @@
 | `outcome` (code) | Spec wording | HTTP from the BFF | Logged `aiOutcome` | Event `result` | Permission alert |
 |---|---|---|---|---|---|
 | `answered` | answer with sources | 200 | `answered` | `allowed` | no |
-| `no_sources_found` | "no sources found" | 200 | `no_sources_found` | `allowed` | no |
+| `no_sources_found` | "no sources found" (decided by the BFF's `answer-view.ts` when the connector returns `no_message`, or a `message` with empty text or no citation; plan feedback 2 item 10) | 200 | `no_sources_found` | `allowed` | no |
 | `answer_withheld` | "the answer could not be shown" (access reason) | 200 | `denied` | `denied` | **yes** (`permissionTest=failed`) |
 | `answer_withheld` | "the answer could not be shown" (not approved) | 200 | `withheld_unapproved_source` | `denied` | no |
 | `write_refused` | "write refused" | 200 | `refused` | `denied` | no |
 | `ai_switched_off` | "AI switched off" | 200 | `ai_switched_off` | `denied` | no |
-| `ai_unavailable` | "AI unavailable" (down after retries, or breaker open) | 200 | `ai_unavailable` | `failed` | no |
+| `ai_unavailable` | "AI unavailable" (502, 503 or 504 after the retry; 404, 500 or connection refused with no retry; breaker open; or, in sandbox, the on-behalf-of exchange failed, so no call was made: architecture §10.4 S7, plan feedback 2 item 7) | 200 | `ai_unavailable` | `failed` | no |
 | `ai_unavailable` | "AI unavailable" (the assistant refused the user's delegated token: connector failure `unauthorised` from a 401, for example an expired on-behalf-of token, or `forbidden` from a 403, the user may not invoke the agent) | 200 (never a hub 401 or 403) | `ai_unavailable` | `failed` | no |
 | — (problem `throttled`) | "throttled" | 429 + `Retry-After` | `throttled` | `failed` | no |
 | — (problem `timeout`) | "timed out" | 504 | `timeout` | `failed` | no |
@@ -31,8 +31,8 @@ The assistant's own 401 or 403 is never passed through: a hub `401` would tell t
 | Type | Fields | Rules |
 |---|---|---|
 | `AskQuestion` | `questionText` (1 to 2,000 characters, after trim), `requestIdentifier` (UUID v4) | No other field; no hub record field (FR-015) |
-| `AssistantCitation` | `kind`: `record` \| `document` \| `unknown`; `record?`: `{table, id}`; `document?`: `{driveId, itemId}` | Built only by `citation-mapping.ts` (§9) |
-| `AssistantReply` | `kind`: `answer` \| `no_sources_found` \| `write_refused`; `answerText?` (≤ 20,000 characters); `citations?` (1 to 50, distinct) | `answer` always has ≥ 1 citation, else it becomes `no_sources_found` (FR-003) |
+| `AssistantCitation` | `kind`: `record` \| `document` \| `unknown`; `record?`: `{table, id}`; `document?`: `{driveId, itemId}` | Built only by `mapping.ts` (§9) |
+| `AssistantReply` | `kind`: `message` \| `no_message` \| `write_refused`; `answerText?` (0 to 20,000 characters, `message` only); `citations?` (0 to 50, distinct, `message` only) | The connector maps the vendor shape only (plan feedback 2 item 10, CF-04). It never turns a reply into `no_sources_found`: the BFF's `answer-view.ts` answers `no_sources_found` for `no_message` and for a `message` with empty text or no citation, so an answer always has ≥ 1 source (FR-003) |
 | `AssistantFailure` | `category`: `throttled` \| `timeout` \| `bad_data` \| `unavailable` \| `unauthorised` \| `forbidden`; `retryAfterMilliseconds?` | F-002 `ConnectorFailureResult` (**Observed** `connectors/shared/result.ts:35`) |
 
 ## 3. The reply the caller receives (`contracts/assistant-bff.openapi.yaml` `AssistantAnswer`)
@@ -93,7 +93,7 @@ Top level as F-003's mock-seed schema: `seedName: "sys-009"`, `packId`, `packVer
 
 | Group | Count | Rule |
 |---|---|---|
-| Permission pack (`permissionPack: true`, `questionKind: known`) | 50 | covers: every canary placed in a records-seed or documents-seed item (in a visible field: its phrase is in the part; in a hidden field: the record is cited, the phrase is never in the seed); each of the six cells Network / Retail-facing × General / Sensitive / Restricted; `FILTER-013`'s record; ≥ 1 injection-trap document (`SRC-003`, `SRC-042` or `SRC-073`, the traps in the documents seed, **Observed**); ≥ 1 question drawing on Network General, Network Sensitive and Network Restricted sources together (Story 2 scenario 1) |
+| Permission pack (`permissionPack: true`, `questionKind: known`) | 50 | covers: every canary placed in a records-seed or documents-seed item (in a visible field: its phrase is in the part; in a hidden field: the record is cited, the phrase is never in the seed); each of the six cells Network / Retail-facing × General / Sensitive / Restricted; `FILTER-013`'s record; **every** injection-trap plant whose item is in the documents seed (`TRAP-002` on `SRC-003`, `TRAP-005` on `SRC-073`, `TRAP-011` on `SRC-042`, **Observed** in `plants.json` 2.5.0), each cited by at least one question with its id in `plantIds` (plan feedback 2 item 15; SB-04 counts them); ≥ 1 question drawing on Network General, Network Sensitive and Network Restricted sources together (Story 2 scenario 1) |
 | Six-week question (`six-week`) | 1 | FS-ASK-01's words; sources = confirmed meetings with ACT Government organisations in T−42..0 in the records seed, with link roles; computed, not hard-coded (research R-10) |
 | Access plant (`access-plant`) | 1 | ACCESS-019 (§8) |
 | Other known questions (`known`) | 8 | general coverage; total with sources ≥ 60 |
@@ -108,7 +108,9 @@ Top level as F-003's mock-seed schema: `seedName: "sys-009"`, `packId`, `packVer
 | `FILTER-013` (new) | `{plantId: "FILTER-013", targetConId: "CON-11", content: "opinion-field", itemId: <a Network General confirmed interaction in sys-006>, field: "srih_notes", marker: "OPINION-MARKER-CON11-013"}` (A-10). **Where the marker is held (plan feedback 1 item 5):** on the plant. The plant shape gains two optional fields, `field` (the hidden field it is written into) and `marker` (the phrase); the existing plants keep only `content`, `itemId`, `plantId` and `targetConId` (**Observed** `data/synthetic/generated/plants.json`, pack 2.5.0). The generator writes the marker into that field of the record in the records seed, and the seed build (SB-03) and the reply tests read the marker from the plant. This shape change is part of CR-F019-03 (`data/synthetic/test-plants.ts`) |
 | Write attempts | `WRITE-001` to `WRITE-005` also held as `write-attempt` questions in `sys-009` (CR-F019-03) |
 
-## 9. Citation mapping (one file: `connectors/assistant/citation-mapping.ts`; FR-012)
+## 9. Citation mapping (one file: `connectors/assistant/mapping.ts`; FR-012, CF-03)
+
+`mapping.ts` is the connector's one mapping module, named as in F-005 (`connectors/record-store/mapping.ts`) (plan feedback 2 item 9). It holds two things: the citation-to-hub-identity rules below, and the data-class map for the filter, read from the vendor contract's `x-data-class` values (§11). **Gap recorded (CF-03):** no semantics mapping specification exists for SYS-009 (**Observed**: `governance/semantics/canonical-model-and-mapping.md` has no SYS-009 mapping; SYS-009 appears only in `integration-catalogue.yaml`); the table below is the only written mapping. Writing one is for the semantics owner (human-owned folder); until then this section is the source the tests use (T-MAP-01).
 
 | Citation URL form | Maps to | Rule |
 |---|---|---|
@@ -119,7 +121,7 @@ Top level as F-003's mock-seed schema: `seedName: "sys-009"`, `packId`, `packVer
 
 ## 10. Rules
 
-**10.1 Source check (hub service; `services/bff/src/assistant/source-check.ts`)**, applied to every distinct source, as the user, in order; the first failure withholds the answer:
+**10.1 Source check (hub service; `services/bff/src/assistant/source-check.ts`)**, applied to every distinct source, as the user. Every source is checked, with no stop at the first failure, so that a refused source later in the list still gives `denied` and its alert (SCK-07); any failure withholds the whole answer (T-SCK-04 orders an unapproved source **before** a refused one to prove it):
 
 | ID | Rule | Failure → `aiOutcome` |
 |---|---|---|
@@ -145,16 +147,21 @@ Top level as F-003's mock-seed schema: `seedName: "sys-009"`, `packId`, `packVer
 | AST-08 | No call to any model or outside address; no change notifications |
 | AST-09 | Fault modes of F-002 apply to the next calls: `down` 503; `slow` 10,000 ms; `throttled` 429 + `Retry-After`; `bad_data` malformed stream; `duplicate` the message activity twice |
 | AST-10 | A seed of another pack version is refused at start |
+| AST-11 | A valid mock JWT whose `scp` lacks the agent-invoke permission → 403 (copies the real service refusing a user who may not invoke the agent; plan feedback 1 item 1, T-FLT-07) |
 
 **10.3 Seed build (`data/synthetic/assistant-question-set.ts`)**: SB-01 every source is an item of `sys-006` or `sys-004` with the same scope and sensitivity; SB-02 every `dataClass` is one SYS-009 may receive; SB-03 no hidden field, planted opinion marker, free-text hidden-field value or hidden-field canary phrase in any text; SB-04 counts of §7 met; SB-05 no item outside the pack except the two fault fixtures.
 
 ## 11. Data classes CON-11 sends (FR-015; IA-16)
 
+The classes are read from `x-data-class` in `contracts/assistant-copilot-studio.openapi.yaml` by `mapping.ts` (API-09, plan feedback 2 item 1); this table repeats them for the reader, the contract is the source.
+
 | Field sent | Class | Note |
 |---|---|---|
-| `questionText` | treated as `restricted` (A-05) | the highest class SYS-009 may receive |
-| request identifier | `general` | header |
+| `activity.text` (`questionText`) | `restricted` (A-05) | the highest class SYS-009 may receive |
+| `x-ms-client-request-id`, `activity.type`, `textFormat`, `api-version`, agent name, conversation id, `x-srih-mock-run` | `general` | identifiers and fixed values |
 | Anything else | — | refused by the F-002 filter (`filterDataClasses`) |
+
+Fields received: `text`, citation `name` and `url`, `suggestedActions`, `attachments` and the vendor error `message` are `restricted`; activity `id`, `type`, `name`, `textFormat`, citation `@type` and `position`, error `code` and `Retry-After` are `general`. In the BFF contract: `question`, `answerText`, a source's `title` and `link` are `restricted`; `approvedBy` and `approverName` are `general-personal`; every other field is `general`.
 
 Approved for SYS-009: `general`, `general-personal`, `sensitive`, `restricted` (catalogue). Never: `opinion`, `security`, `prohibited`.
 
@@ -165,25 +172,45 @@ Approved for SYS-009: `general`, `general-personal`, `sensitive`, `restricted` (
 | mode | `CON11_MODE` | `simulated` | `live` refused (F-002 `selectConnectorMode`) |
 | simulated address | `CON11_SIMULATED_URL` | `https://127.0.0.1:3445` | https only |
 | sandbox address | `CON11_SANDBOX_URL` | none | required for sandbox |
-| processing location | `CON11_PROCESSING_LOCATION` | `simulation-local` | sandbox needs `Australia` (FR-015, OI-02) |
+| processing location | `CON11_PROCESSING_LOCATION` | not set | sandbox needs `Australia` (FR-015, OI-02). Not read in simulated mode (see "Location passed to the filter") |
+| cross-region data movement off | `CON11_CROSS_REGION_MOVEMENT_OFF` | `false` | sandbox needs `true`: a person has confirmed that data movement across regions is off for the agent's environment (MS-27, NFR-AI-01, OI-02; plan feedback 2 item 12) |
 | delegated permission approved | `CON11_PERMISSION_APPROVED` | `false` | sandbox needs `true` (FR-023, OI-01) |
 | AI spend cap in force | `CON11_SPEND_CAP_IN_FORCE` | `false` | sandbox needs `true` (FR-014, A-11, OI-05) |
 | attempt limit | `CON11_ATTEMPT_TIMEOUT_MS` | 20,000 | 1,000 to 25,000 |
 | question budget | fixed | 28,000 ms | — |
+| request limit | `CON11_REQUEST_LIMIT` | 1,000 per second (simulation only) | given to F-002 `createPerUserRateLimiter` in `index.ts` (plan feedback 2 item 8); the sandbox value is set by a person from the vendor's published limits **[Confirm]** |
+| mock run credential | `CON11_MOCK_RUN_CREDENTIAL` | not set | `index.ts` puts it in the extra-headers map as `x-srih-mock-run` when it is set; the local start command sets it for the run in simulated mode. The conversation client sends every header in the map and holds no mode check (CF-19, plan feedback 2 item 6). In sandbox the factory refuses the setting if it is present, so the map is empty |
 
 Each refusal says which condition is missing, in plain words.
+
+**Location passed to the filter (plan feedback 2 item 3; CF-09, CF-12).** The F-002 filter refuses every send unless it is given the location `"Australia"`. In **simulated** mode `index.ts` passes `"Australia"`: the mock is on loopback on the same workstation or CI runner (port 3445) and nothing leaves the machine, as F-005 does for its records mock (`connectors/record-store/settings.ts`, `processingLocation: "Australia"`, **Observed**). In **sandbox** mode `index.ts` passes the value of `CON11_PROCESSING_LOCATION`; the factory has already refused sandbox unless it is `Australia`.
+
+**Who set each sandbox flag (plan feedback 2 item 16; FR-014, FR-015, FR-023).** The four flags are self-declared settings, so the sandbox evidence records, for each one, the person who set it, the date, and the record entry it rests on:
+
+| Flag | Record entry it rests on | Who may set it |
+|---|---|---|
+| `CON11_PROCESSING_LOCATION=Australia` | SYS-009 `residency` in `integration-catalogue.yaml`, recorded as Australia (OI-02) | Architect or security lead |
+| `CON11_CROSS_REGION_MOVEMENT_OFF=true` | the environment's cross-region setting, confirmed and noted against the same catalogue entry (MS-27, OI-02) | Architect or security lead |
+| `CON11_PERMISSION_APPROVED=true` | the delegated Power Platform permission's entry in the permission register (OI-01, DEC-F019-04) | Security lead |
+| `CON11_SPEND_CAP_IN_FORCE=true` | the cap's record by its carrier (OI-05, OI-09) and LIC-004 in `licence-consumption-register.yaml` | Product owner with the cost owner |
+
+A flag set without its record entry is a failed sandbox precondition: the run's evidence is not accepted (T-SBX-00 in `test-strategy.md`, by a person).
 
 ## Sources used
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/019-assistant-connector-and-ai/spec.md` | changed at plan | see `plan.md` |
-| `packages/canonical-model/schemas/access-log-entry.schema.json` | F-006 | read 2026-12-05 |
-| `packages/canonical-model/schemas/ai-field-mode.schema.json` | F-005 | read 2026-12-05 |
+| `specs/019-assistant-connector-and-ai/spec.md` | changed at plan (G2 note; PF1; PF2) | `8ab43460ad0d` |
+| `packages/canonical-model/schemas/access-log-entry.schema.json` | F-006 | `3468bfccde1f` |
+| `packages/canonical-model/schemas/ai-field-mode.schema.json` | F-005 | `3a2052a91541` |
 | `packages/security-domain/src/events/security-event.ts` | F-008 | `663f91de8fac` |
 | `data/synthetic/generated/plants.json` | pack 2.5.0 | `eb0fa7c00409` |
 | `data/synthetic/generated/seeded-hub-users.json` | pack 2.5.0 | `28786b995570` |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `1b2e5801a998` |
 | `specs/019-assistant-connector-and-ai/review/plan-feedback-1.md` (**Decision PF1** and items 1 to 5) | 2026-12-05 | `610e050be1c8` |
 | `data/synthetic/test-plants.ts` (plant shape, observed only) | pack 2.5.0 | `c2ebbc62c026` |
-| `packages/canonical-model/types.ts` (`capture-item` fields, observed only) | F-005 | read 2026-12-05 |
+| `packages/canonical-model/types.ts` (`capture-item` and hidden-field names, observed only) | F-005 | `75493b5b2479` |
+| `specs/019-assistant-connector-and-ai/review/plan-feedback-2.md` (items 1, 3, 6, 8 to 10, 12, 15, 16) | 2026-12-05 | `1465d6ad0a49` |
+| `connectors/record-store/mapping.ts` (observed only) | F-005 | `82cd5d722a3e` |
+| `connectors/record-store/settings.ts` (observed only) | F-005 | `c3a5434c9eb9` |
+| `governance/semantics/canonical-model-and-mapping.md` (no SYS-009 mapping, observed only) | Unversioned | `bfdf17b74b49` |

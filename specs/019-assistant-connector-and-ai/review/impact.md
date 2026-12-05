@@ -72,3 +72,25 @@ criterion changes. What this touches downstream:
   how this item was settled.
 - The plan keeps the FR-014 block (A-11); nothing new is added.
 - No other feature artifact exists yet, so nothing else needs re-checking.
+
+## Plan feedback 1 (Decision PF1, plan gate)
+
+Plan feedback 1 (`review/plan-feedback-1.md`, 2026-12-05) decides the plan review's blocking
+finding on the fail-closed side: a cited source not found as the user (record or document, deleted
+or hidden) is `denied` and raises the AI permission test failure alert. An archived record the user
+may still open stays `withheld_unapproved_source` with no alert. This changes the approved spec
+(FR-004, the deleted-or-archived edge case, Story 2 scenario 6, SC-012, A-12), listed in
+`checklists/spec-changes.md` rows 5 to 10 for re-approval at G3. What this touches:
+
+| Artifact | Change | State |
+|---|---|---|
+| `plan.md`, `data-model.md` (SCK-02 to SCK-04), ADR-F019-02, `research.md` R-03 | Aligned with PF1; DEC-F019-05 decided (security lead, confirmed before G5) | Done in this revision |
+| `test-strategy.md` | T-SCK-03 names the archived-but-openable record; new T-SCK-06 for a deleted record and a deleted document; SC-012 mapping updated | Done |
+| `docs/architecture/architecture.md` §10.4 S1, S2, S3; boundary 3 | Not-found = denied; the assistant's 401/403 → `ai_unavailable`; refusals before a valid question; field list; on-behalf-of exchange | Done |
+| `threat-model.md` | S-03 (on-behalf-of exchange), I-09, E-03; boundary coverage line (GTE-SEC-03) | Done |
+| `contracts/` | `AnswerSource` kind rule; ask-route text for 401/403/429 and `ai_unavailable`; field-mode path limited to the AI-enabled field list | Done; not parsed by a tool (DEC-F019-11) |
+| `clarifications-pending.md` | A-12 row marked as changed by PF1 | Done |
+| `governance/packs/019-assistant-connector-and-ai/G3-pack.md` | Hashes, §4 G2 statement, decisions | Done |
+| `tasks.md` (not yet written) | 40 tasks or fewer; no task edits `spec.md` (DEC-F019-14); the first implement task parses the contracts (DEC-F019-11) | At the tasks stage |
+| F-006 (merged) | None: PF1 reuses F-006's existing "not found" answer | — |
+| F-028 (later) | The real agent will raise the alert for sources deleted in Dataverse or SharePoint after indexing; the security lead triages them | At F-028's spec gate |

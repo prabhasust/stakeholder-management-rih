@@ -28,13 +28,13 @@
 
 ## R-05 Time limits, retries, breaker (FR-008, FR-009)
 
-- **Decision (DEC-F019-06, Proposal)**: attempt 20,000 ms (setting; the slow-mode test sets 8,000 ms, as FR-008 allows); question budget 28,000 ms (< 30 s); 1 retry (only while budget remains); back-off 500 ms doubling with 20% jitter; Retry-After honoured and, when Retry-After ≥ the time left, `throttled` at once (F-002 `throttledWhenRetryAfterExceedsBudget`, **Observed** `connectors/shared/retry.ts:47`); breaker opens after 5 failed questions in a row for 30,000 ms, then answers `ai_unavailable` at once; each retry starts a new conversation (reads only, safe to repeat).
+- **Decision (DEC-F019-06, Proposal; retry set and breaker set decided in plan feedback 2 items 2 and 5)**: attempt 20,000 ms (setting; the slow-mode test sets 8,000 ms, as FR-008 allows); question budget 28,000 ms (< 30 s); 1 retry (only while budget remains), **only for a time-out of the attempt, 429, 502, 503 and 504**: 404 and 500 are not retried (IA-09, CF-10), nor is connection refused (**Assumption**, most restrictive). F-002's default `isEligibleRetryCategory` retries every `unavailable` (**Observed** `connectors/shared/retry.ts:5`), so the connector passes its own `isEligible` check; back-off 500 ms doubling with 20% jitter; Retry-After honoured, in seconds or as an HTTP date (F-002 `parseRetryAfter` already maps a date, **Observed** `retry.ts:35`), and, when Retry-After ≥ the time left, `throttled` at once (F-002 `throttledWhenRetryAfterExceedsBudget`, **Observed** `connectors/shared/retry.ts:47`); breaker opens after 5 failed questions in a row for 30,000 ms, counting only `timeout`, `unavailable` and `throttled` (IA-10), then answers `ai_unavailable` at once; each retry starts a new conversation (reads only, safe to repeat); per-user request limit through F-002 `createPerUserRateLimiter` (CF-07).
 - **Rationale**: a real generative answer can take longer than CON-08's 8,000 ms; NFR-PERF-05 is 30 s for 90%. The mock's 30-second default Retry-After (`mocks/shared/fault-modes.ts:47`, **Observed**) is ≥ the budget, so the throttled test sees `throttled` at once; a second test sets 1 second to see the retry.
-- **Alternatives**: CON-08's 8,000 ms attempt (too short for real answers); no retry (loses a cheap second chance).
+- **Alternatives**: CON-08's 8,000 ms attempt (too short for real answers); no retry (loses a cheap second chance); retrying 404 and 500 (refused by plan feedback 2 item 2: a missing agent or conversation or a server fault is not cured by asking again, and each retry spends AI budget).
 
 ## R-06 Citations to hub identities (FR-012)
 
-- **Decision**: one mapping module `connectors/assistant/citation-mapping.ts` turns each citation URL into `record {table, id}`, `document {driveId, itemId}` or `unknown`. Known forms: (a) a hub record link `<hubOrigin>/records/<table>/<id>`; (b) a Dataverse record address of the SYS-006 environment naming an `srih_` table and a GUID **[Confirm form]**; (c) a SharePoint item address of the hub site with drive and item ids **[Confirm form]**. Anything else, including a web page, is `unknown` and the answer is withheld as `withheld_unapproved_source` (Edge cases; Story 2 scenario 5). Repeated sources are listed once.
+- **Decision**: one mapping module `connectors/assistant/mapping.ts` (named as F-005's, plan feedback 2 item 9; it also builds the data-class map from the contract) turns each citation URL into `record {table, id}`, `document {driveId, itemId}` or `unknown`. Known forms: (a) a hub record link `<hubOrigin>/records/<table>/<id>`; (b) a Dataverse record address of the SYS-006 environment naming an `srih_` table and a GUID **[Confirm form]**; (c) a SharePoint item address of the hub site with drive and item ids **[Confirm form]**. Anything else, including a web page, is `unknown` and the answer is withheld as `withheld_unapproved_source` (Edge cases; Story 2 scenario 5). Repeated sources are listed once. The connector only maps; whether a message with no citation is `no_sources_found` is decided by the BFF's `answer-view.ts` (plan feedback 2 item 10, CF-04). No semantics mapping specification exists for SYS-009 (gap recorded in `data-model.md` §9).
 - **Alternatives**: trust a title or a free-text reference (refused: not checkable).
 
 ## R-07 Write attempts and action requests (FR-021, Story 4 scenario 18)
@@ -72,14 +72,16 @@
 
 ## R-12 Tokens the mock accepts (FR-025)
 
-- **Decision**: the user's bearer is a mock JWT checked with F-002 `verifyMockToken` (`mocks/shared/mock-token-verifier.ts:39`: `MOCK-KEY-` key id, run issuer, `simulated: true`), and the mock also requires the run credential (`MOCK-TOKEN-…`, `isMockCredentialAccepted`) in `x-srih-mock-run`. A real Entra token fails both (401).
+- **Decision**: the user's bearer is a mock JWT checked with F-002 `verifyMockToken` (`mocks/shared/mock-token-verifier.ts:39`: `MOCK-KEY-` key id, run issuer, `simulated: true`), and the mock also requires the run credential (`MOCK-TOKEN-…`, `isMockCredentialAccepted`) in `x-srih-mock-run`. A real Entra token fails both (401). The connector sends the header only because `index.ts` puts it in an extra-headers map built from settings (`CON11_MOCK_RUN_CREDENTIAL`); the conversation client has no mode check (CF-19, plan feedback 2 item 6).
 - **Alternatives**: the documents mock's own token map (not tied to seeded hub users' identities, which AST-03 needs).
 
 ## Sources used
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/019-assistant-connector-and-ai/spec.md` | G2-approved `af7864da241b`, changed at plan (spec-changes) | see `plan.md` |
+| `specs/019-assistant-connector-and-ai/spec.md` | G2-approved `af7864da241b`, changed at plan (spec-changes; PF1; PF2) | `8ab43460ad0d` |
+| `specs/019-assistant-connector-and-ai/review/plan-feedback-2.md` (items 2, 5, 6, 8 to 11) | 2026-12-05 | `1465d6ad0a49` |
+| `connectors/shared/retry.ts`, `connectors/shared/rate-limiter.ts` (observed only) | F-002 | `32e3f5ef86fb`, `3aa95822eba0` |
 | `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
 | `governance/baseline/nfr-spec.md` | v1.5 | `aa7beebf95af` |
 | `governance/baseline/synthetic-data-spec.md` | v1.3 | `dcb73641ab2f` |

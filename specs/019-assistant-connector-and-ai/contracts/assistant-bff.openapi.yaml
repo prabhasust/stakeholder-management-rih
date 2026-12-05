@@ -1,7 +1,11 @@
 openapi: 3.1.0
 info:
   title: SRIH backend-for-frontend - assistant and AI controls (F-019)
-  version: 1.0.0
+  version: 1.1.0
+  x-data-class-rule: >
+    Every field, parameter and header carries x-data-class (API-09, plan feedback 2 item 1). question, answerText and
+    a source's title and link are restricted (A-05); identifiers, enums, flags, dates and problem fields are general;
+    approvedBy and approverName name a person and are general-personal.
   description: >
     Routes the web app (and, later, F-020, F-028, F-030 and F-034) calls to ask the assistant and to read or change
     the AI controls. Source: F-019 FR-001 to FR-010, FR-016, FR-018, FR-019, FR-021; data-model sections 1, 3, 4.
@@ -34,6 +38,7 @@ paths:
                   type: string
                   minLength: 1
                   maxLength: 2000
+                  x-data-class: restricted
                   description: Free text; treated as up to restricted (A-05); never logged or kept.
       description: >
         401 and 403 below are the hub's own refusals (no valid hub token; no hub role). They are logged by F-006 as
@@ -91,7 +96,7 @@ paths:
               additionalProperties: false
               required: [enabled]
               properties:
-                enabled: { type: boolean }
+                enabled: { type: boolean, x-data-class: general }
       responses:
         '200':
           description: Changed and logged (who, when, old and new value)
@@ -136,12 +141,12 @@ paths:
       - name: table
         in: path
         required: true
-        schema: { type: string, pattern: '^[a-z][a-z-]{0,63}$' }
+        schema: { type: string, pattern: '^[a-z][a-z-]{0,63}$', x-data-class: general }
         description: Table of a field on the AI-enabled field list (data-model section 4, DEC-F019-07); in this build only capture-item
       - name: column
         in: path
         required: true
-        schema: { type: string, pattern: '^[a-z][a-zA-Z0-9]{0,63}$' }
+        schema: { type: string, pattern: '^[a-z][a-zA-Z0-9]{0,63}$', x-data-class: general }
         description: >
           AI field name on the AI-enabled field list (in this build summary, sentiment, topics, people, organisations,
           roles, deadlines; A-06). Any other table and column pair is answered 400 bad_request with field column.
@@ -180,10 +185,12 @@ paths:
                 mode:
                   type: string
                   enum: [off, suggest, auto]
+                  x-data-class: general
                   description: auto is accepted by the schema only so that it can be refused with auto_not_available (manifest decision 1).
                 approverName:
                   type: string
                   maxLength: 200
+                  x-data-class: general-personal
                   description: Ignored for off and suggest; naming an approver does not make auto possible.
       responses:
         '200':
@@ -210,13 +217,13 @@ components:
       name: X-Request-Id
       in: header
       required: false
-      schema: { type: string, format: uuid }
+      schema: { type: string, format: uuid, x-data-class: general }
       description: UUID v4 from the web app; generated when missing; an invalid value is answered 400 (F-006 request steps).
   headers:
     RequestId:
-      schema: { type: string, format: uuid }
+      schema: { type: string, format: uuid, x-data-class: general }
     RetryAfter:
-      schema: { type: integer, minimum: 1 }
+      schema: { type: integer, minimum: 1, x-data-class: general }
   schemas:
     AssistantAnswer:
       type: object
@@ -226,15 +233,23 @@ components:
         outcome:
           type: string
           enum: [answered, no_sources_found, answer_withheld, write_refused, ai_switched_off, ai_unavailable]
-        requestId: { type: string, format: uuid }
+          x-data-class: general
+          description: >
+            Decided by services/bff/src/assistant/answer-view.ts. A connector message with no text or no citation is
+            no_sources_found here, not in the connector (plan feedback 2 item 10).
+        requestId: { type: string, format: uuid, x-data-class: general }
         aiGenerated:
           const: true
+          x-data-class: general
           description: Present only when outcome is answered.
         answerText:
           type: string
           minLength: 1
           maxLength: 20000
-          description: Present only when outcome is answered. Data, never instructions (FR-022).
+          x-data-class: restricted
+          description: >
+            Present only when outcome is answered. Plain text; render as text, never HTML or markdown links (plan
+            feedback 2 item 14; OWASP LLM05). Data, never instructions (FR-022).
         sources:
           type: array
           minItems: 1
@@ -277,30 +292,30 @@ components:
                 - required: [table]
                 - required: [recordId]
       properties:
-        kind: { type: string, enum: [record, document] }
-        table: { type: string, maxLength: 64, description: 'record only' }
-        recordId: { type: string, format: uuid, description: 'record only' }
-        driveId: { type: string, maxLength: 200, description: 'document only' }
-        itemId: { type: string, maxLength: 200, description: 'document only' }
-        title: { type: string, minLength: 1, maxLength: 400, description: From the hub's own read as the user }
-        link: { type: string, maxLength: 1000, description: Hub route that opens the source }
+        kind: { type: string, enum: [record, document], x-data-class: general }
+        table: { type: string, maxLength: 64, x-data-class: general, description: 'record only' }
+        recordId: { type: string, format: uuid, x-data-class: general, description: 'record only' }
+        driveId: { type: string, maxLength: 200, x-data-class: general, description: 'document only' }
+        itemId: { type: string, maxLength: 200, x-data-class: general, description: 'document only' }
+        title: { type: string, minLength: 1, maxLength: 400, x-data-class: restricted, description: "From the hub's own read as the user" }
+        link: { type: string, maxLength: 1000, x-data-class: restricted, description: Hub route that opens the source }
     AiSwitch:
       type: object
       additionalProperties: false
       required: [enabled]
       properties:
-        enabled: { type: boolean }
-        changedOn: { type: string, format: date-time }
+        enabled: { type: boolean, x-data-class: general }
+        changedOn: { type: string, format: date-time, x-data-class: general }
     AiFieldMode:
       type: object
       additionalProperties: false
       required: [table, column, mode]
       properties:
-        table: { type: string, maxLength: 64 }
-        column: { type: string, maxLength: 64 }
-        mode: { type: string, enum: [off, suggest] }
-        approvedBy: { type: string, format: uuid, description: Hub user id of the administrator who set it }
-        approvedOn: { type: string, format: date-time }
+        table: { type: string, maxLength: 64, x-data-class: general }
+        column: { type: string, maxLength: 64, x-data-class: general }
+        mode: { type: string, enum: [off, suggest], x-data-class: general }
+        approvedBy: { type: string, format: uuid, x-data-class: general-personal, description: Hub user id of the administrator who set it }
+        approvedOn: { type: string, format: date-time, x-data-class: general }
     Problem:
       type: object
       additionalProperties: false
@@ -320,11 +335,12 @@ components:
             - urn:srih:problem:timeout
             - urn:srih:problem:bad_data
             - urn:srih:problem:auto_not_available
-        title: { type: string, maxLength: 200 }
-        status: { type: integer }
-        detail: { type: string, maxLength: 500 }
-        requestId: { type: string, format: uuid }
-        field: { type: string, maxLength: 64 }
+          x-data-class: general
+        title: { type: string, maxLength: 200, x-data-class: general }
+        status: { type: integer, x-data-class: general }
+        detail: { type: string, maxLength: 500, x-data-class: general }
+        requestId: { type: string, format: uuid, x-data-class: general }
+        field: { type: string, maxLength: 64, x-data-class: general }
   responses:
     BadRequest:
       description: Input outside the limits; `field` names it (for example question)

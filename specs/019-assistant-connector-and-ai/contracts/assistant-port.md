@@ -1,6 +1,8 @@
-# Contract: `AssistantPort` 1.0.0 (in-process; CON-11)
+# Contract: `AssistantPort` 1.1.0 (in-process; CON-11)
 
 **Ready for review (G3).** The only way hub code reaches the assistant (FR-001, FR-002). Implemented by `connectors/assistant/assistant-connector.ts`; created only by `createAssistantConnector(options)` in `connectors/assistant/index.ts`, the only place the mode is read. Types are in `data-model.md` §2. Errors are F-002's `ConnectorResult` (`connectors/shared/result.ts`).
+
+Version 1.1.0 (plan feedback 2): the connector maps the vendor's reply shape only and no longer decides `no_sources_found` (item 10: `answer-view.ts` in the BFF decides it); 404 and 500 are not retried (item 2, IA-09); Retry-After in date form is accepted (item 11).
 
 ```ts
 interface AssistantCallContext {
@@ -24,13 +26,19 @@ interface AssistantPort {
 | No user, or `identity.kind` other than `signed-in` | failure `forbidden`; no call made |
 | `questionText` empty or over 2,000 characters | failure `bad_data`, `fieldName: "questionText"`; no call made |
 | Breaker open | failure `unavailable` at once; no call made |
-| Reply with a message and ≥ 1 mapped citation | success `answer` |
-| Reply with no message text, or a message with no citation | success `no_sources_found` |
+| Reply with a message activity | success `message` with `answerText` (may be empty) and `citations` (0 to 50, each mapped by `mapping.ts`). The connector does not judge the message: the BFF's `answer-view.ts` turns a message with no text or no citation into `no_sources_found` (plan feedback 2 item 10) |
+| Reply with no message activity and no `srih.writeRefused` event | success `no_message` (the BFF answers `no_sources_found`) |
 | Reply with event `srih.writeRefused` | success `write_refused` |
-| Retry-After ≥ time left in the 28,000 ms budget | failure `throttled` with `retryAfterMilliseconds`, at once |
+| Retry-After (seconds, or an HTTP date mapped to the seconds left, F-002 `parseRetryAfter`) ≥ time left in the 28,000 ms budget | failure `throttled` with `retryAfterMilliseconds`, at once |
 | No complete reply inside the budget | failure `timeout` |
 | Malformed stream or a reply that fails the contract | failure `bad_data` |
-| 503, connection refused, after the retry | failure `unavailable` |
+| 502, 503 or 504, after the one retry | failure `unavailable` |
+| 404 or 500 from the assistant | failure `unavailable` **at once, no retry** (IA-09, plan feedback 2 item 2): a missing agent or conversation, or a server fault, is not cured by asking again. The BFF answers `200 ai_unavailable` |
+| Connection refused or reset | failure `unavailable`, no retry (**Assumption**, most restrictive, plan feedback 2 "anything else": only time-outs, 429, 502, 503 and 504 are retried) |
 | 401 / 403 from the assistant | failure `unauthorised` / `forbidden` (no retry). The BFF maps both to `200 ai_unavailable` and the AI query entry records `ai_unavailable`; never a hub 401 or 403 (data-model §1; T-FLT-07) |
+
+**Retry rule (IA-09, DEC-F019-06).** The connector passes F-002's `retryConnectorCall` an `isEligible` check that looks at what happened on the wire, not only at the shared category: retried once, while budget remains, are a time-out of the attempt, 429, 502, 503 and 504. Nothing else is retried. 404 and 500 share the category `unavailable` with 502 to 504 but are marked not retryable by `vendor-errors.ts`.
+
+**Breaker rule (IA-10, plan feedback 2 item 5).** A question counts as a breaker failure only when it ends in `timeout`, `unavailable` or `throttled`. `bad_data`, `unauthorised`, `forbidden` and every success (`message`, `no_message`, `write_refused`) do not count; a success sets the count back to zero.
 
 Health in simulated mode calls the mock's `GET /_srih/health`; in sandbox mode it only checks that the host answers TLS and a 401 to an unauthenticated `startConversation` **[Confirm]** (no question is sent).

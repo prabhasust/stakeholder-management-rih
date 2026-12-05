@@ -1,6 +1,6 @@
 # Threat model (D04): Assistant Connector and AI Controls (F-019)
 
-**Ready for review (G3).** A draft for the security lead: STRIDE for security, LINDDUN for privacy, connector cases, and the OWASP Top 10 for LLM applications (SC-24, SC-25; the independent E09 review is still to run). Each threat has a control and a test; pass and fail criteria are in `test-strategy.md`. Elements and flows are those of `docs/architecture/architecture.md` section 10.
+**Ready for review (G3).** A draft for the security lead: STRIDE for security, LINDDUN for privacy, connector cases, and the OWASP Top 10 for LLM applications (SC-24, SC-25). The independent E09 review ran on 5 Dec 2026 (0 blocking; `governance/packs/019-assistant-connector-and-ai/reviews/E09-ai-feature-safety-review.md`); plan feedback 2 items 12 to 19 are applied here (A-03, A-08, D-02, A-05). Each threat has a control and a test; pass and fail criteria are in `test-strategy.md`. Elements and flows are those of `docs/architecture/architecture.md` section 10.
 
 ## Elements and trust boundaries
 
@@ -29,7 +29,7 @@ Boundaries: B1 browser → BFF (F-004 token, rate limit); B2 connector → assis
 | I-07 | E7, E8 | The answer key loaded into the hub or the mock | Mock reads its seed only; file-access guard | T-KEY-03 |
 | I-08 | E1 | A title from the assistant reveals a record | Titles from the hub's own read as the user | T-ASK-01, T-SCK-01 |
 | D-01 | E3 | Assistant slow, throttled or down; callers hang | Attempt limit, budget, Retry-After, breaker; record doors unaffected | T-FLT-01 to T-FLT-05, T-CTL-07 |
-| D-02 | E1 | One user floods the assistant | BFF per-client limit (F-006); connector request limit | T-FLT-02 |
+| D-02 | E1 | One user floods the assistant | BFF per-client limit (F-006); connector per-user request limit (F-002 `createPerUserRateLimiter`, 50% of the configured limit) | T-LOG-03 (the BFF's 429 over its per-client limit, plan feedback 2 item 17); T-FLT-02 (the assistant's own 429) |
 | E-01 | E2 | Sandbox or live used without permission, location or cap | Factory refuses with the missing condition | T-MODE-02, T-MODE-03 |
 | E-02 | E3 | The mock shipped to a client | Separate folders; dependency rules; not in the inventory | T-MCK-09 |
 
@@ -37,13 +37,14 @@ Boundaries: B1 browser → BFF (F-004 token, rate limit); B2 connector → assis
 
 | ID | OWASP item | Threat here | Control | Test |
 |---|---|---|---|---|
-| A-01 | LLM01 Prompt injection | A question, a trap document or an answer holds instructions | Text is data; passed unchanged; the hub and connector parse no instruction; no tool or write path exists | T-INJ-01 |
+| A-01 | LLM01 Prompt injection | A question, a trap document or an answer holds instructions | Text is data; passed unchanged; the hub and connector parse no instruction; no tool or write path exists | T-INJ-01 (every trap document in the seed, and a question-text injection case; plan feedback 2 item 15) |
 | A-02 | LLM02 Sensitive information disclosure | The assistant reveals ring-fenced, restricted or opinion content | Assistant trimming + hub source check; no hidden field given to SYS-009; canary sweep | T-PERM-01, T-CAN-01, T-OPN-01 |
-| A-03 | LLM05 Improper output handling | Answer text rendered or executed | Returned as plain data; the web app (F-028) renders it as text (cross-feature need) | T-INJ-01 |
-| A-04 | LLM06 Excessive agency | The assistant asks the hub to write, send or act | No write operation; `srih.writeRefused` only; all other actions dropped | T-WRT-01, T-WRT-02 |
-| A-05 | LLM09 Misinformation | An answer without a checkable source | No answer without ≥ 1 source; every source checked; AI-generated marker | T-ASK-01, T-ASK-03 |
+| A-03 | LLM05 Improper output handling | Answer text rendered or executed | Returned as plain data; the BFF contract states on `answerText` "plain text; render as text, never HTML or markdown links" (plan feedback 2 item 14); the web app (F-028) renders it so, carried by open item OI-11 | T-INJ-01; T-CTR-01 (the contract text); F-028's own test (OI-11) |
+| A-04 | LLM06 Excessive agency (hub side) | The assistant asks the hub to write, send or act | No write operation; `srih.writeRefused` only; all other actions dropped | T-WRT-01, T-WRT-02 |
+| A-08 | LLM06 Excessive agency (**platform side**, plan feedback 2 item 13) | The real agent is configured with tools, actions, Power Automate flows or connectors of its own, so it writes to Dataverse or sends something on the platform side without the hub ever seeing a write request; the hub's "no write path" control does not reach it | Certification checklist (`connector-specification.md` §12): the agent has **no tools, actions or connectors except the change-request topic** that emits `srih.writeRefused`, checked in its configuration by a person before sandbox; F-028 configures the agent so (OI-11). Simulated mode cannot show this (connector spec §10) | **By a person, sandbox**: T-WRT-03 (the five write-attempt questions → `write_refused`, and the sandbox Dataverse is unchanged: row counts and last-modified times of the hub tables equal before and after); the configuration check in §12 |
+| A-05 | LLM09 Misinformation | An answer without a checkable source; or answer text drawn from content the agent did not cite (plan feedback 2 item 18) | No answer without ≥ 1 source (`answer-view.ts`); every cited source checked; AI-generated marker. Uncited content passes the source check and cannot be shown in simulation (connector spec §10); it is a sandbox permission-pack criterion | T-ASK-01, T-ASK-03; **by a person**: T-SBX-01 |
 | A-06 | LLM10 Unbounded consumption | Uncapped AI usage cost | Sandbox and live refused until an AI spend cap is in force (A-11); rate limits | T-MODE-03 |
-| A-07 | LLM03, LLM04, LLM07, LLM08 | Supply chain, data poisoning, system-prompt leakage, vector weaknesses | Platform-side (F-028, F-036); out of the hub's code here; listed for E09 | Review E09 |
+| A-07 | LLM03, LLM04, LLM07, LLM08 | Supply chain, data poisoning, system-prompt leakage, vector weaknesses | Platform-side (F-028, F-036); out of the hub's code here. Hidden fields out of knowledge sources, web search off and versioned prompts are carried by F-028 (OI-11) | Review E09 (run, 0 blocking); F-028 (OI-11) |
 | C-01 | Connector | Duplicate reply shown twice | De-duplicated | T-FLT-04 |
 | C-02 | Connector | Unknown citation form treated as a hub record | Unknown → withheld as unapproved | T-MAP-01, T-SCK-02 |
 
@@ -51,7 +52,7 @@ Boundaries: B1 browser → BFF (F-004 token, rate limit); B2 connector → assis
 
 | ID | Flow | Threat | Control | Test |
 |---|---|---|---|---|
-| L-01 | Question → SYS-009 | Disclosure: personal details typed in a question leave the region | Sandbox refused until SYS-009 is recorded Australia (OI-02) | T-MODE-03 |
+| L-01 | Question → SYS-009 | Disclosure: personal details typed in a question leave the region | Sandbox refused until SYS-009 is recorded Australia **and** data movement across regions is confirmed off (OI-02, MS-27; plan feedback 2 item 12); each flag recorded with who set it (data-model §12) | T-MODE-03; T-SBX-00 (by a person) |
 | L-02 | Answer → user | Disclosure of opinion about a named person | No opinion class to or from SYS-009 for anyone (SF1 OI-03) | T-OPN-01 |
 | L-03 | Logs | Detectability: question or answer text kept | Text-free entries; payload-free diagnostics | T-LOG-01, T-NOC-01 |
 | L-04 | Hub components | Non-compliance: hub keeps a copy of answers about people | No store, cache or history (FR-006, NFR-ARC-01) | T-NOC-01 |
@@ -66,5 +67,7 @@ Boundaries: B1 browser → BFF (F-004 token, rate limit); B2 connector → assis
 | `governance/standards/data-classification-privacy-standard.md` | 2.4.0 | `d4356d34f448` |
 | `docs/architecture/architecture.md` (section 10) | after this plan | see `G3-pack.md` |
 | `specs/019-assistant-connector-and-ai/review/plan-feedback-1.md` (PF1; items 1, 6) | 2026-12-05 | `610e050be1c8` |
+| `specs/019-assistant-connector-and-ai/review/plan-feedback-2.md` (items 12 to 18) | 2026-12-05 | `1465d6ad0a49` |
+| `governance/packs/019-assistant-connector-and-ai/reviews/E09-ai-feature-safety-review.md` | 2026-12-05 | `52ae4bad420f` |
 
-Coverage of trust boundaries (GTE-SEC-03): B1 (S-01, T-02, T-03, D-02, E-03), B2 (S-02, S-03, T-01, I-06, D-01, E-01, A-01 to A-06), B3 (I-01, I-08, I-09), B4 (S-02, E-02). The AI assistant (A-01 to A-07), the connector (C-01, C-02) and admin access (T-02, T-03) are each covered. Capture flows are not part of F-019 (F-018, F-020).
+Coverage of trust boundaries (GTE-SEC-03): B1 (S-01, T-02, T-03, D-02, E-03), B2 (S-02, S-03, T-01, I-06, D-01, E-01, A-01 to A-06, A-08), B3 (I-01, I-08, I-09), B4 (S-02, E-02). The AI assistant (A-01 to A-08), the connector (C-01, C-02) and admin access (T-02, T-03) are each covered. Capture flows are not part of F-019 (F-018, F-020).

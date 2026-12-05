@@ -2564,8 +2564,8 @@ The web app calls only the backend-for-frontend; no direct call is added (NFR-IN
 **Data flows**
 
 1. The web app posts the question with a request id; the BFF checks token, rate limit and input, and reads `ai.enabled` as the user.
-2. The BFF calls CON-11 with the user's token; CON-11 starts a new conversation and sends the one message; it reads the whole reply, drops action activities, maps citations, and returns an answer, `no_sources_found` or `write_refused`.
-3. The BFF checks every distinct source as the user (SCK-01 to SCK-07); one failure withholds the whole answer.
+2. The BFF calls CON-11 with the user's token (in sandbox, the token from the on-behalf-of exchange, S7); CON-11 starts a new conversation and sends the one message; it reads the whole reply, drops every activity other than a message and the `srih.writeRefused` event, maps citations (`mapping.ts`), and returns `message`, `no_message` or `write_refused`. It maps the vendor shape only.
+3. The BFF's `answer-view.ts` turns `no_message`, or a message with empty text or no citation, into `no_sources_found`; otherwise it checks every distinct source as the user (SCK-01 to SCK-07); one failure withholds the whole answer.
 4. The BFF writes one `ai.query` event and one `ai-query` access-log entry (no text), then replies. Nothing is cached or kept.
 5. The hub administrator changes the AI switch or a field mode through the BFF; the change is written as the user through F-006's configuration grant and logged as `settings-change`.
 
@@ -2584,8 +2584,9 @@ BFF -> CON-08 (as U): read setting ai.enabled            => true
 BFF -> CON-11: askQuestion(question, token(U), R)
 CON-11 -> Assistant: POST .../conversations (x-ms-client-request-id R)           => 200, x-ms-conversationid C
 CON-11 -> Assistant: POST .../conversations/C {activity: message}                 => event stream ... end
-CON-11 -> CON-11: validate, de-duplicate, drop actions, map citations
-CON-11 --> BFF: answer {text, citations [record a, document d]}
+CON-11 -> CON-11: validate, de-duplicate, drop every other activity type, map citations (mapping.ts)
+CON-11 --> BFF: message {text, citations [record a, document d]}
+BFF -> answer-view: message has text and >= 1 citation                            => check sources
 BFF -> Source check: SCK-01..07 for a, d as U (S2)                                 => all pass
 BFF -> Access log (service writer): ai-query, recordIds a,d, aiOutcome=answered
 BFF -> Outbox: ai.query, step=answered;door=assistant;requestId=R;rows=2
@@ -2598,8 +2599,11 @@ Question empty or > 2000 chars -> 400 bad_request field=question; nothing sent; 
 Assistant answers 401 (on-behalf-of token expired) or 403 (user may not invoke the agent)
   -> CON-11 unauthorised / forbidden, no retry -> 200 ai_unavailable (never a hub 401/403); entry ai_unavailable
 ai.enabled false, missing or not a boolean -> 200 ai_switched_off; nothing sent; entry ai_switched_off
-Unknown question, or no part the user may open -> 200 no_sources_found (same body)
+Unknown question, or no part the user may open -> CON-11 no_message, or message with no citation
+  -> answer-view (BFF) decides 200 no_sources_found (same body)
 Reply event srih.writeRefused -> 200 write_refused; entry refused; nothing changed
+Assistant answers 404 or 500 -> CON-11 unavailable at once, no retry -> 200 ai_unavailable; entry ai_unavailable
+Over the connector's per-user request limit (createPerUserRateLimiter) -> throttled, no call -> 429 throttled
 Access log or outbox not writable -> 503 unavailable; no answer shown
 ```
 
@@ -2660,10 +2664,12 @@ Elapsed >= 300 s -> start fails
 ```text
 Scenario engine -> mock-control: PUT /v1/mock-runs/{run}/fault {mode}
 slow (10 s): attempt limit -> timeout -> one retry (new conversation) -> timeout -> 504 timeout; never a partial answer
-throttled (Retry-After >= time left) -> 429 throttled at once; (Retry-After 1 s) -> wait >= 1 s -> retry -> answer
-bad_data: stream does not parse -> 502 bad_data; nothing from it returned
+throttled (Retry-After >= time left, seconds or HTTP date) -> 429 throttled at once; (Retry-After 1 s) -> wait >= 1 s -> retry -> answer
+bad_data: stream does not parse -> 502 bad_data; nothing from it returned; not counted by the breaker
 duplicate: message twice -> one answer, once
-down: 503 -> retry -> 503 -> 200 ai_unavailable; 5 failed questions -> breaker open 30 s -> ai_unavailable at once, no call
+down: 503 -> retry -> 503 -> 200 ai_unavailable; 5 questions in a row ending timeout, unavailable or throttled
+  -> breaker open 30 s -> ai_unavailable at once, no call (bad_data, 401, 403 are not counted)
+404 or 500 (stub client, not a mock fault mode) -> no retry -> 200 ai_unavailable
 Mock back -> next question answered; no restart
 Every case -> exactly one AI query entry; record doors keep working
 ```
@@ -2671,14 +2677,44 @@ Every case -> exactly one AI query entry; record doors keep working
 **S6 — mode selection**
 
 ```text
-createAssistantConnector(CON11_MODE=simulated) -> mock address -> created
-CON11_MODE=sandbox, location Australia, permission approved, spend cap in force -> sandbox address -> created (a person only)
+createAssistantConnector(CON11_MODE=simulated) -> mock address; filter location "Australia" (loopback);
+  extra headers {x-srih-mock-run: CON11_MOCK_RUN_CREDENTIAL} -> created
+CON11_MODE=sandbox, location Australia, cross-region data movement off, permission approved, spend cap in force
+  -> sandbox address; filter location = CON11_PROCESSING_LOCATION; extra headers {} -> created (a person only)
 
 Failure paths:
 CON11_MODE=live (any simulation environment) -> refused at construction; start exits 1
-CON11_MODE=sandbox and any of: location not Australia (OI-02), permission not approved (OI-01), no AI spend cap in force (OI-05, A-11)
+CON11_MODE=sandbox and any of: location not Australia (OI-02), cross-region data movement not confirmed off (OI-02, MS-27),
+  permission not approved (OI-01), no AI spend cap in force (OI-05, A-11), a mock run credential set
   -> refused, naming each missing condition; nothing started
 ```
+
+**S7 — sign-in to the assistant: on-behalf-of exchange (sandbox only; plan feedback 2 item 7)**
+
+```text
+Web app -> BFF: POST /api/v1/assistant/questions (Bearer hub token U, X-Request-Id R)
+BFF -> BFF: validate hub token (F-004), hub role, ai.enabled (S1)
+BFF -> Token cache (BFF process memory, key = U's oid + Power Platform API audience): exchanged token?
+  hit and now < exp                                                    => use it
+  miss, or exp reached
+    BFF -> Entra ID: on-behalf-of request (assertion = hub token U, BFF confidential-client credential
+                     from the key store, scope = Power Platform API, the one approved delegated permission)
+    Entra ID --> BFF: access token T (aud Power Platform API, scp = that permission, exp)
+    BFF -> Token cache: hold T in memory until exp at most; never on disk, in a log, a diagnostic or the browser
+BFF -> CON-11: askQuestion(question, T, R)   (CON-11 never sees the hub token or the credential)
+CON-11 -> SYS-009: POST .../conversations (Bearer T) -> S1 continues
+
+Failure paths:
+Exchange refused (consent missing, permission not granted, user not allowed), Entra ID unreachable or timed out
+  -> no call to the assistant -> 200 ai_unavailable; AI query entry aiOutcome=ai_unavailable, event result=failed;
+     diagnostic names the exchange failure without any token; never a hub 401 or 403
+T expires between the cache read and the call -> assistant 401 -> CON-11 unauthorised, no retry -> 200 ai_unavailable;
+  the cache entry is dropped so the next question exchanges again
+Credential missing from the key store -> sandbox refused at start (nothing started), as S6
+Simulated mode: no exchange; the identity mock issues a mock JWT for U and the mock checks it (AST-01, AST-11)
+```
+
+Checked by a person before the first sandbox run: T-OBO-01 (security lead; threat S-03).
 
 ### 10.5 Rollback (F-019)
 

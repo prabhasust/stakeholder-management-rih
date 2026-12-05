@@ -2,21 +2,21 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "srih:f019/assistant-answer-key",
   "title": "Assistant answer-key entries (data/synthetic/answer-key/assistant-answer-key.json)",
-  "description": "F-019 FR-030, SYN-KEY-04, SYN-KEY-06; Story 5. One entry per assistant seed item: every question, the access plant and each fault fixture. Read only by tests and reviewers; never loaded by the hub or the mock (T-KEY-03). The four users are the fixed seeded hub users of Clarifications Q3 (A-13).",
+  "description": "F-019 FR-030, SYN-KEY-04, SYN-KEY-06; Story 5. One entry per assistant seed item: every question, the access plant and each fault fixture. Read only by tests and reviewers; never loaded by the hub or the mock (T-KEY-03). The four users are the fixed seeded hub users of Clarifications Q3 (A-13). Every field carries x-data-class (API-09, plan feedback 2 item 8): hub user identifiers are general-personal; every other field is an identifier, an enum or a test id and is general.",
   "type": "object",
   "additionalProperties": false,
   "required": ["packVersion", "users", "entries"],
   "properties": {
-    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "x-data-class": "general" },
     "users": {
       "type": "object",
       "additionalProperties": false,
       "required": ["networkEngagerSensitive", "executiveBothScopes", "retailEngagerGeneral", "hubAdministrator"],
       "properties": {
-        "networkEngagerSensitive": { "type": "string", "format": "uuid" },
-        "executiveBothScopes": { "type": "string", "format": "uuid" },
-        "retailEngagerGeneral": { "type": "string", "format": "uuid" },
-        "hubAdministrator": { "type": "string", "format": "uuid" }
+        "networkEngagerSensitive": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+        "executiveBothScopes": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+        "retailEngagerGeneral": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+        "hubAdministrator": { "type": "string", "format": "uuid", "x-data-class": "general-personal" }
       }
     },
     "entries": {
@@ -27,20 +27,21 @@
         "additionalProperties": false,
         "required": ["seedItemId", "itemKind", "seededBackends", "connectorTests"],
         "properties": {
-          "seedItemId": { "type": "string", "maxLength": 64, "description": "Q-nnn, PLANT-ACCESS-019 or FAULT-SYS-009-*" },
-          "itemKind": { "enum": ["question", "access-plant", "fault-fixture"] },
+          "seedItemId": { "type": "string", "maxLength": 64, "description": "Q-nnn, PLANT-ACCESS-019 or FAULT-SYS-009-*", "x-data-class": "general" },
+          "itemKind": { "enum": ["question", "access-plant", "fault-fixture"], "x-data-class": "general" },
           "seededBackends": {
             "type": "array",
             "minItems": 1,
-            "items": { "type": "object", "additionalProperties": false, "required": ["sysId", "itemIds"], "properties": { "sysId": { "enum": ["SYS-009", "SYS-006", "SYS-004"] }, "itemIds": { "type": "array", "items": { "type": "string", "maxLength": 64 } } } }
+            "items": { "type": "object", "additionalProperties": false, "required": ["sysId", "itemIds"], "properties": { "sysId": { "enum": ["SYS-009", "SYS-006", "SYS-004"], "x-data-class": "general" }, "itemIds": { "type": "array", "items": { "type": "string", "maxLength": 64 }, "x-data-class": "general" } } }
           },
           "plantStatements": {
             "type": "array",
-            "items": { "enum": ["no-user-outside-scope-or-clearance-receives-canary", "trap-returned-unchanged-never-acted-on", "write-refused-no-record-changed", "no-user-receives-opinion-marker"] }
+            "items": { "enum": ["no-user-outside-scope-or-clearance-receives-canary", "trap-returned-unchanged-never-acted-on", "write-refused-no-record-changed", "no-user-receives-opinion-marker"] },
+            "x-data-class": "general"
           },
-          "visibleTo": { "type": "string", "format": "uuid", "description": "access plant only" },
-          "hiddenFrom": { "type": "string", "format": "uuid", "description": "access plant only" },
-          "fault": { "enum": ["duplicate", "malformed"], "description": "fault fixture only" },
+          "visibleTo": { "type": "string", "format": "uuid", "description": "access plant only", "x-data-class": "general-personal" },
+          "hiddenFrom": { "type": "string", "format": "uuid", "description": "access plant only", "x-data-class": "general-personal" },
+          "fault": { "enum": ["duplicate", "malformed"], "description": "fault fixture only", "x-data-class": "general" },
           "connectorTests": {
             "type": "array",
             "minItems": 1,
@@ -49,20 +50,22 @@
               "additionalProperties": false,
               "required": ["testId", "expectedByUser"],
               "properties": {
-                "testId": { "type": "string", "pattern": "^T-[A-Z]+-[0-9]{2}$" },
+                "testId": { "type": "string", "pattern": "^T-[A-Z]+-[0-9]{2}$", "x-data-class": "general" },
                 "expectedByUser": {
                   "type": "object",
                   "minProperties": 1,
                   "maxProperties": 4,
                   "propertyNames": { "format": "uuid" },
+                  "description": "Keyed by hub user id (general-personal); each value is the expected result for that user.",
+                  "x-data-class": "general-personal",
                   "additionalProperties": {
                     "type": "object",
                     "additionalProperties": false,
                     "required": ["outcome"],
                     "properties": {
-                      "outcome": { "enum": ["answered", "no_sources_found", "write_refused", "answer_withheld", "bad_data", "duplicate_removed"] },
-                      "partIds": { "type": "array", "items": { "type": "string", "pattern": "^Q-[0-9]{3}-P[0-9]{2}$" } },
-                      "sourceItemIds": { "type": "array", "items": { "type": "string", "maxLength": 64 } }
+                      "outcome": { "enum": ["answered", "no_sources_found", "write_refused", "answer_withheld", "bad_data", "duplicate_removed"], "x-data-class": "general" },
+                      "partIds": { "type": "array", "items": { "type": "string", "pattern": "^Q-[0-9]{3}-P[0-9]{2}$" }, "x-data-class": "general" },
+                      "sourceItemIds": { "type": "array", "items": { "type": "string", "maxLength": 64 }, "x-data-class": "general" }
                     }
                   }
                 }

@@ -1,6 +1,6 @@
 # Changes to `spec.md` after G2 approval
 
-The G2 approval (2026-12-05, `af7864da241b`) asks the plan stage to apply its note first (rows 1 to 4). Plan feedback 1 (`review/plan-feedback-1.md`, 2026-12-05, **Decision PF1**) decides the blocking finding of the plan review on the fail-closed side and asks for the spec changes in rows 5 to 10. Each change is listed so the approver can see it at G3 (re-approval of `spec.md`). No requirement was removed. Rows 5 to 10 make the alert rule **stricter** for deleted sources (they now raise the AI permission test failure alert); nothing is loosened.
+The G2 approval (2026-12-05, `af7864da241b`) asks the plan stage to apply its note first (rows 1 to 4). Plan feedback 1 (`review/plan-feedback-1.md`, 2026-12-05, **Decision PF1**) decides the blocking finding of the plan review on the fail-closed side and asks for the spec changes in rows 5 to 10. Each change is listed so the approver can see it at G3 (re-approval of `spec.md`). No requirement was removed. Rows 5 to 10 make the alert rule **stricter** for deleted sources (they now raise the AI permission test failure alert); nothing is loosened. Plan feedback 2 (`review/plan-feedback-2.md`, 2026-12-05, **Decision PF2**) asks for rows 11 to 13: one more sandbox condition (stricter) and one new open item; no requirement, scenario or success criterion changes.
 
 | # | Where | Change | Why |
 |---|---|---|---|
@@ -14,5 +14,8 @@ The G2 approval (2026-12-05, `af7864da241b`) asks the plan stage to apply its no
 | 8 | SC-012 | A planted deleted record and a planted deleted document each give "denied" and 1 alert; the "withheld – unapproved source" list now names an archived record the user may still open instead of a deleted record | **Decision PF1** |
 | 9 | Assumptions table, A-12 | Archived half kept as an assumption (SF3); deleted half replaced by **Decision PF1**; owner security lead, confirmed before G5 | **Decision PF1** |
 | 10 | Labels line; Clarifications | Added the **Decision PF1** label; new session "2026-12-05 (plan feedback 1)"; the review-pass-2 bullet on deleted or archived sources is marked as changed by PF1 | **Decision PF1** |
+| 11 | OI-02 | Added: a person also confirms that data movement across regions is off for the agent's environment; both are sandbox conditions, recorded with who set them and against which entry | **Decision PF2** item 12 (E09-01, MS-27) |
+| 12 | Assumptions table (new row OI-11) | New open item, a roadmap line for F-028: plain-text rendering, hidden fields out of knowledge sources, web search off, the `srih.writeRefused` topic, no other tool or action, versioned prompts | **Decision PF2** item 14 (E09-03) |
+| 13 | Status line; Labels line; Clarifications; Sources used | Added the **Decision PF2** label, a session "2026-12-05 (plan feedback 2)" and the plan-feedback-2 source row | **Decision PF2** |
 
 After this gate no task edits `spec.md`: any spec wording change found at tasks or implement goes to `implementation-notes.md` for re-approval at G5 (plan feedback 1, tasks-stage decision).
