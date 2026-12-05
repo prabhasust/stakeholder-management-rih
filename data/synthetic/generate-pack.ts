@@ -21,8 +21,9 @@ import { buildShellAnswerKey, type ShellAnswerKey } from "./shell/generate-shell
 import { createAccessAnswerKey, repointRecordsPlants, type AccessAnswerKey } from "./access-answer-key";
 import { createAccessSettingValues, accessSettingRows } from "./access-settings-seed";
 import {
-  AI_ENABLED_SETTING_ROW, buildAssistantQuestionSet, plantOpinionMarker, repointAssistantAccessPlant, type AssistantQuestion,
+  buildAssistantQuestionSet, createAiSwitchItem, plantOpinionMarker, repointAssistantAccessPlant, type AssistantQuestion,
 } from "./assistant-question-set";
+import { buildAssistantAnswerKey, type AssistantAnswerKey } from "./assistant-answer-key";
 import {
   SIM_62_ACCOUNTS, SYN_53_ACCOUNTS, deriveSeededHubUsers, directoryRecordsOfItems, hubWideClearanceOf, resolveSeededUserAliases,
   type AccountCounts, type SeededHubUserEntry,
@@ -80,6 +81,8 @@ export interface BuiltPack {
   answerKey: Array<AnswerKeyRecord | ConnectorAnswerKeyEntry>;
   /** The assistant's question set (F-019), as the sys-009 seed holds it. */
   questionSet: AssistantQuestion[];
+  /** The assistant answer key (F-019 T017), one entry per assistant seed item. */
+  assistantAnswerKey: AssistantAnswerKey;
   writingAudit: WritingAuditRecord[];
   report: string;
   /** F-043's simulation cast: the probe identity, its users and the sample scenario items (FR-032). */
@@ -202,6 +205,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-019: FILTER-013's opinion marker goes in one interaction's hidden notes (CR-F019-03).
   const opinionMarker = plantOpinionMarker(createHubRecordItems(access.seededHubUsers, accessSettingRows(access.settings)));
   const hubItems = opinionMarker.items.map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // F-019: the AI switch, on, in the records seed (data-model section 4).
+  const aiSwitchItem = createAiSwitchItem(access.seededHubUsers);
+  const aiSwitch = { ...aiSwitchItem, seedTargets: routeItem(aiSwitchItem, routing) };
   const placed: PlacedPlants = {
     ...placedBeforeF019,
     items: repointed.items,
@@ -223,7 +229,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     calendarAnchorT: config.calendarAnchorT,
     // The added documents, then F-013's items, go last, so no earlier item's answer-key position, writing-run number or
     // question changes.
-    items: [...placed.items, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments, ...frameworkItems],
+    // F-019's AI switch row goes last of all, for the same reason (data-model section 4).
+    items: [...placed.items, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments, ...frameworkItems, aiSwitch],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -333,6 +340,12 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     pack, plants, seeds, directory: { answerKey: directory.answerKey, log: directoryChanges.log },
     shellAnswerKey: buildShellAnswerKey(directory, { packId: config.packId, packVersion: config.packVersion }, directoryInputs.options.shellConfigPath),
     answerKey: [...answerKeyWithDocuments, ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
+    assistantAnswerKey: buildAssistantAnswerKey({
+      packVersion: pack.packVersion, questionSet, users: access.loadedForm,
+      assistantSeed: seeds.find((seed) => seed.targetSysId === "SYS-009") as MockSeed,
+      recordsSeed: seeds.find((seed) => seed.targetSysId === "SYS-006") as MockSeed,
+      documentsSeed: seeds.find((seed) => seed.targetSysId === "SYS-004") as MockSeed,
+    }),
     writingAudit: createWritingAudit(pack.items), report, simulation, additions,
     access: { seededHubUsersFile: access.file, aliases: access.aliases, answerKey: accessKey },
     framework: { answerKey: frameworkKey, inputs: frameworkInputs },
@@ -548,6 +561,7 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   writeChangeScenarioFiles(built.changeScenarios, (path, text) => writeFileSync(path, text, "utf8"), places.scenariosPath);
   file(join(places.answerKeyPath, "answer-key.json"), built.answerKey);
   file(join(places.answerKeyPath, "question-set.json"), built.questionSet);
+  file(join(places.answerKeyPath, "assistant-answer-key.json"), built.assistantAnswerKey);
   file(join(places.answerKeyPath, "writing-audit.json"), built.writingAudit);
   // The F-043 simulation files sit beside the pack; the `sim-` seeds are loaded from here (FR-032).
   const simulationFolder = join(places.outputPath, "simulation");

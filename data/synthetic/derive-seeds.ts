@@ -223,7 +223,6 @@ export function reconcileSeedWithPack(pack: Pick<SyntheticDataPack, "packId" | "
   if (!Array.isArray(seed.records)) return false;
   const routed = itemsForTarget(seed.targetSysId, pack.items);
   const found = seed.records.filter((record) => !isFaultFixture(record));
-  if (seed.seedName === "sys-006") process.stderr.write(`DEBUG ${seed.seedName} found=${found.length} routed=${routed.length} bad=${routed.filter((item) => { const r = found.find((x) => x.itemId === item.itemId); const e = seed.targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item, recordsContext) : item; return !r || canonicalJson(r.mockSeedForm) !== canonicalJson(e.mockSeedForm) || canonicalJson(r.realInterfaceForm) !== canonicalJson(e.realInterfaceForm); }).map((item) => item.itemId).join(",")}\n`);
   if (found.length !== routed.length) return false;
   const byId = new Map(found.map((record) => [record.itemId, record]));
   if (byId.size !== found.length) return false;

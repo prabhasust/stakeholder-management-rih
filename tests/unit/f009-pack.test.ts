@@ -17,9 +17,11 @@ import { loadChangeRecords } from "../../mocks/identity/change-records";
 import { parseScenarioText } from "../../mocks/scenario-engine/scenario-file";
 import { validateScenario } from "../../mocks/scenario-engine/scenario-validator";
 import { SeedReviewRefused } from "../../mocks/shared/seed-review-check";
-import { builtDirectoryPack, temporaryFolder } from "../helpers/directory-build";
+import type { BuiltPack } from "../../data/synthetic/generate-pack";
+import { builtDirectoryPack, buildWithLog, temporaryFolder } from "../helpers/directory-build";
 
-const PACK_VERSION = "2.5.0";
+// The current pack version: 2.5.0 at F-009, 2.6.0 since F-019 (the assistant seed).
+const PACK_VERSION = "2.6.0";
 const SEEDS = "data/synthetic/seeds";
 const CHANGES_PATH = `${SEEDS}/sys-001-changes.json`;
 const ANSWER_KEY_PATH = "data/synthetic/answer-key/access-change-answer-key.json";
@@ -37,6 +39,12 @@ const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) 
 const sha256 = (bytes: Buffer | string): string => createHash("sha256").update(bytes).digest("hex");
 const changeRecords = () => readJson<ChangeRecordsFile>(CHANGES_PATH);
 const answerKey = () => readJson<AccessChangeAnswerKey>(ANSWER_KEY_PATH);
+
+// The committed files name the revision the committed log reached (GEN-009-R2 since F-019 raised the pack to 2.6.0).
+// A build from an empty log always names R1, so the byte-for-byte checks build from the committed log. The build only
+// reads the log; writing it is the pack writer's job.
+let fromCommittedLog: BuiltPack | undefined;
+const builtFromCommittedLog = (): BuiltPack => (fromCommittedLog ??= buildWithLog({ logPath: GENERATION_LOG }));
 const seedOf = (name: string) => readJson<MockSeed>(join(SEEDS, `${name}.json`));
 
 function validatorFor(schemaFile: string) {
@@ -119,7 +127,7 @@ describe("TS-F009-GEN-01 the change records (FR-019, FR-022, SYN-SEED-01 to -03,
 
 describe("TS-F009-GEN-02 the build is repeatable (FR-023, SYN-SEED-05)", () => {
   it("TS-F009-GEN-02 FR-023 two builds give byte-identical change records and answer key, equal to the committed files", () => {
-    const first = builtDirectoryPack().directoryChanges;
+    const first = builtFromCommittedLog().directoryChanges;
     const text = (value: unknown) => `${canonicalJson(value)}\n`;
     expect(text(first.changeRecords)).toBe(readFileSync(CHANGES_PATH, "utf8"));
     expect(text(first.answerKey)).toBe(readFileSync(ANSWER_KEY_PATH, "utf8"));
@@ -296,7 +304,7 @@ describe("TS-F009-GEN-02 T048 the generated engine scenario files (FR-017, FR-01
   });
 
   it("TS-F009-GEN-02 FR-023 each committed file is byte for byte what the generator builds", () => {
-    const built = builtDirectoryPack().changeScenarios;
+    const built = builtFromCommittedLog().changeScenarios;
     expect([...built.keys()].sort()).toEqual(readdirSync(SCENARIOS).sort());
     for (const [name, text] of built) expect(scenarioText(name), name).toBe(text);
   });

@@ -460,8 +460,9 @@ function sixWeekDraft(inputs: QuestionSetInputs, byId: ReadonlyMap<string, Candi
     const names = attendance.map(({ person, role }) => `${String(person?.mockSeedForm.fullname ?? "an attendee")} (${String(role?.mockSeedForm.srih_name ?? "no role")})`);
     const sources = [meeting, ...attendance.flatMap(({ link, person, role }) => [link, person, role])].map(source);
     const distinct = sources.filter((candidate, index) => sources.findIndex((other) => other.itemId === candidate.itemId) === index);
+    const daysBefore = -(meeting.dateOffset ?? 0);
     return {
-      text: `${String(meeting.mockSeedForm.srih_subject)}, ${-(meeting.dateOffset ?? 0)} days before T: attended by ${names.join(", ")}.`,
+      text: `${String(meeting.mockSeedForm.srih_subject)}, ${daysBefore} day${daysBefore === 1 ? "" : "s"} before T: attended by ${names.join(", ")}.`,
       sources: distinct,
       plantIds: [],
     };
@@ -477,9 +478,14 @@ function accessPlantDraft(byId: ReadonlyMap<string, Candidate>, canaries: readon
   return { kind: "access-plant", permissionPack: false, parts: [{ ...made, plantIds: [ACCESS_019.plantId] }] };
 }
 
-/** Eight more known questions on active confirmed records not used above, one table after another (general coverage). */
+/**
+ * Eight more known questions on active confirmed records not used above, one table after another (general coverage).
+ * Only ring-fenced items: a hub-wide reference row (a role, a setting) is open to any role holder, and T-PERM-04 needs
+ * the hub administrator, who holds no scope, to find no source for any known question (ASSUMPTION, implementation-notes.md).
+ */
 function otherKnownDrafts(candidates: readonly Candidate[], used: ReadonlySet<string>, canaries: readonly PlacedCanary[], hiddenPhrases: ReadonlySet<string>): Draft[] {
   const unused = candidates.filter((candidate) => !used.has(candidate.source.itemId) && candidate.source.state === "active"
+    && candidate.source.scope !== "hub-wide"
     && (candidate.source.status === undefined || candidate.source.status === "confirmed" || candidate.source.status === "active"));
   const tables = [...new Set(unused.map((candidate) => candidate.source.table ?? "document"))];
   const picked: Candidate[] = [];

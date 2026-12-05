@@ -3,6 +3,7 @@
 // simulation-domain only.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { AI_ENABLED_SETTING } from "../../data/synthetic/assistant-question-set";
 import { FRAMEWORK_ITEM_IDS } from "../../data/synthetic/framework-items";
 import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/name-screening";
 import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
@@ -29,8 +30,9 @@ function activeIssuesSeenPerUser(): number[] {
 }
 
 describe("TS-32 the pack holds every FR-041 item", () => {
-  it("fr_041 is pack version 2.5.0 (DEC-F013-05)", () => {
-    expect(builtLocalPack().pack.packVersion).toBe("2.5.0");
+  // DEC-F013-05 raised the pack to 2.5.0; F-019 raised it again to 2.6.0 (the assistant seed).
+  it("fr_041 is the current pack version, 2.6.0 since F-019 (DEC-F013-05)", () => {
+    expect(builtLocalPack().pack.packVersion).toBe("2.6.0");
   });
 
   it("fr_041 has a proving list (issues) in which one seeded user sees more than 100 active records", () => {
@@ -77,8 +79,12 @@ describe("TS-32 the pack holds every FR-041 item", () => {
   });
 
   it("syn_seed_01 adds the new items last, routed to the records seed, so no earlier answer-key position changes", () => {
+    // F-019 later adds one item after these, its `ai.enabled` setting row (SYN-SEED-01: added last again), so the
+    // framework items are the block just before it.
     const items = builtLocalPack().pack.items;
-    expect(items.slice(-FRAMEWORK_ITEM_IDS.length).map((item) => item.itemId)).toEqual([...FRAMEWORK_ITEM_IDS]);
+    const afterFramework = items.slice(-1);
+    expect(afterFramework.map((item) => item.realInterfaceForm.srih_key)).toEqual([AI_ENABLED_SETTING.key]);
+    expect(items.slice(-FRAMEWORK_ITEM_IDS.length - 1, -1).map((item) => item.itemId)).toEqual([...FRAMEWORK_ITEM_IDS]);
     expect(frameworkItems().map((item) => item.seedTargets)).toEqual(FRAMEWORK_ITEM_IDS.map(() => ["SYS-006"]));
   });
 });

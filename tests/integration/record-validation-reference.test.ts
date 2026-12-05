@@ -66,7 +66,9 @@ describe("T-DM-13 a fresh run holds the nine FS section 5.4 defaults and no clie
     const accessKeys: readonly string[] = ACCESS_SETTING_KEYS;
     expect(allSettings.filter((setting) => accessKeys.includes(String(setting.key))).map((setting) => setting.key).sort()).toEqual([...accessKeys].sort());
     // F-013 (DEC-F013-08, CR-F013-03) adds `records.listPageSize`; F-013's own tests check it, so it is left out here.
-    const otherFeatureKeys: readonly string[] = [...accessKeys, "records.listPageSize"];
+    // F-019 adds `ai.enabled`, seeded true so the simulated suite can ask (F-019 data-model section 4).
+    expect(allSettings.filter((setting) => setting.key === "ai.enabled").map((setting) => setting.value)).toEqual(["true"]);
+    const otherFeatureKeys: readonly string[] = [...accessKeys, "records.listPageSize", "ai.enabled"];
     const settings = allSettings.filter((setting) => !otherFeatureKeys.includes(String(setting.key)));
     expect(Object.fromEntries(settings.map((setting) => [setting.key, setting.value]))).toEqual({
       "statusRating.scale": "Strong, Steady, Cooling, At risk",

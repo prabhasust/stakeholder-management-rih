@@ -102,13 +102,18 @@ describe("T-SEED-02 nothing hidden reaches the seed (SB-03)", () => {
     }
   });
 
-  // Each case plants one hidden thing in the first permission-pack part and expects the build's check to fail.
-  const plantedCases: Array<[string, (records: MockSeed) => string]> = [
-    ["a hidden field", () => "\"srih_notes\""],
+  it("a seed with a hidden field planted on a source fails the build", () => {
+    const questionSet = structuredClone(assistantSeed().questionSet);
+    Object.assign(questionSet[0].answerParts[0].sources[0], { srih_notes: "planted" });
+    expect(assistantSeedProblems(questionSet, inputs())).toContain("SB-03 hidden field srih_notes");
+  });
+
+  // Each case plants one hidden text in the first permission-pack part and expects the build's check to fail.
+  const plantedTexts: Array<[string, (records: MockSeed) => string]> = [
     ["a planted opinion marker", () => FILTER_013.marker],
     ["a hidden free-text value", (records) => String(records.records.find((record) => typeof record.mockSeedForm.srih_notes === "string")?.mockSeedForm.srih_notes)],
   ];
-  it.each(plantedCases)("a seed with %s planted fails the build", (_name, plantOf) => {
+  it.each(plantedTexts)("a seed with %s planted fails the build", (_name, plantOf) => {
     const given = inputs();
     const questionSet = structuredClone(assistantSeed().questionSet);
     questionSet[0].answerParts[0].text += ` ${plantOf(given.recordsSeed)}`;
