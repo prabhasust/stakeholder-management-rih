@@ -21,6 +21,9 @@ import { buildShellAnswerKey, type ShellAnswerKey } from "./shell/generate-shell
 import { createAccessAnswerKey, repointRecordsPlants, type AccessAnswerKey } from "./access-answer-key";
 import { createAccessSettingValues, accessSettingRows } from "./access-settings-seed";
 import {
+  AI_ENABLED_SETTING_ROW, buildAssistantQuestionSet, plantOpinionMarker, repointAssistantAccessPlant, type AssistantQuestion,
+} from "./assistant-question-set";
+import {
   SIM_62_ACCOUNTS, SYN_53_ACCOUNTS, deriveSeededHubUsers, directoryRecordsOfItems, hubWideClearanceOf, resolveSeededUserAliases,
   type AccountCounts, type SeededHubUserEntry,
 } from "./derive-seeded-hub-users";
@@ -75,7 +78,8 @@ export interface BuiltPack {
   shellAnswerKey: ShellAnswerKey;
   /** The pack items' entries, then F-043's, then F-008's, which give each connector test and its result as a pair. */
   answerKey: Array<AnswerKeyRecord | ConnectorAnswerKeyEntry>;
-  questionSet: Array<Record<string, unknown>>;
+  /** The assistant's question set (F-019), as the sys-009 seed holds it. */
+  questionSet: AssistantQuestion[];
   writingAudit: WritingAuditRecord[];
   report: string;
   /** F-043's simulation cast: the probe identity, its users and the sample scenario items (FR-032). */
@@ -159,7 +163,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const staffAccounts = createStaffAccounts(access.seededHubUsers, access.identityAccounts);
 
   const interactionItems = buildLocalInteractions({ fixedSeed: options.fixedSeed, plan, persons: cast.persons, routing, phrases });
-  const placed = placePlants({
+  const placedBeforeF019 = placePlants({
     staffAccounts,
     fixedSeed: options.fixedSeed,
     items: interactionItems,
@@ -175,14 +179,16 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     packId: config.packId,
     packVersion: config.packVersion,
   });
-  checkPackIntegrity(placed.items, cast.persons);
+  // F-019 (DEC-F019-03): ACCESS-019 is re-pointed to two seeded users and also routed to the documents store.
+  const repointed = repointAssistantAccessPlant(placedBeforeF019.items, placedBeforeF019.plants, access.loadedForm);
+  checkPackIntegrity(repointed.items, cast.persons);
 
   // F-008: the SYS-010 audit events and document labels, derived from the routed pack documents and routed to SYS-010
   // through the seed routing table (F-008 convergence feedback 1, decision 7).
   // F-007: the documents the pack adds so every folder of the documents seed holds a file. They are routed documents,
   // so SYS-010 labels them too (F-008's rule); they come last, so no earlier label id (DOC-LABEL-nnn) changes.
   const addedDocuments = createAddedDocumentItems((item) => routeItem(item, routing));
-  const routedDocuments = ordinaryDocuments([...placed.items, ...addedDocuments]);
+  const routedDocuments = ordinaryDocuments([...repointed.items, ...addedDocuments]);
   const sys010Items = [...createAuditItems(routedDocuments, staffAccounts, routing), ...createDocumentLabelItems(routedDocuments, routing)];
 
   const screening = buildScreeningRecord({
@@ -193,7 +199,14 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     entriesWithNoOrganisation: list.entriesWithNoOrganisation,
   });
   // F-005: the hub's own records of the other tables; the seed routing sends them to SYS-006 (rule R10).
-  const hubItems = createHubRecordItems(access.seededHubUsers, accessSettingRows(access.settings)).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // F-019: FILTER-013's opinion marker goes in one interaction's hidden notes (CR-F019-03).
+  const opinionMarker = plantOpinionMarker(createHubRecordItems(access.seededHubUsers, accessSettingRows(access.settings)));
+  const hubItems = opinionMarker.items.map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  const placed: PlacedPlants = {
+    ...placedBeforeF019,
+    items: repointed.items,
+    plants: { ...repointed.plants, filterPlants: [...repointed.plants.filterPlants, opinionMarker.plant] },
+  };
   // F-013 (FR-041): the record screens framework's items, routed like the hub's own records.
   const frameworkItems = createFrameworkItems({
     people: access.seededHubUsers,
@@ -223,8 +236,6 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // RS-09, decided by the mock's rule and checked against the answer key (hub-records.ts, pr feedback 1 item 7).
   const recordsKey: RecordsKeyContext = { users: access.loadedForm, recordsContext: { people: access.seededHubUsers } };
   const answerKey = createAnswerKey(pack, placed, recordsKey);
-  // The question set asks about the written items only; the flow runs are structured data (F-012).
-  const questionSet = createQuestionSet(answerKey.filter((entry) => !entry.itemId.startsWith("FLOW-RUN-") && !entry.itemId.startsWith("FAULT-")));
   const additions = createPackAdditions(pack);
   const f043Simulation = buildSimulationCast({
     packId: config.packId,
@@ -243,12 +254,19 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     injectionTrapIds: new Map(placed.plants.injectionTraps.map((trap) => [trap.itemId, trap.trapId])),
     sensitivityLabelIds: SENSITIVITY_LABEL_IDS,
   };
-  const derivedSeeds = targets.map((target) => attachQuestionSet(
+  const seedsWithoutQuestions = targets.map((target) => attachWriteAttempts(
     deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds, recordsKey.recordsContext, documentsContext),
     target.sysId,
-    questionSet,
     placed.plants,
   ));
+  // F-019: the assistant's 65 questions are built from the records and documents seeds just derived (FR-028, FR-029).
+  const questionSet = buildAssistantQuestionSet({
+    recordsSeed: seedsWithoutQuestions.find((seed) => seed.targetSysId === "SYS-006") as MockSeed,
+    documentsSeed: seedsWithoutQuestions.find((seed) => seed.targetSysId === "SYS-004") as MockSeed,
+    plants: placed.plants,
+    users: access.loadedForm,
+  });
+  const derivedSeeds = seedsWithoutQuestions.map((seed) => (seed.targetSysId === "SYS-009" ? { ...seed, questionSet } : seed));
   // The identity seed is the one the routing derived for SYS-001, with its generation id and tenants added.
   const generation = recordGeneration(directoryInputs, directory, derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed);
   const seeds = derivedSeeds.map((seed) => (seed.targetSysId === "SYS-001" ? generation.seed : seed));
@@ -362,8 +380,8 @@ export function buildPackFiles(options: BuildOptions): Omit<BuiltPack, "seeds"> 
   };
 }
 
-function attachQuestionSet(seed: MockSeed, sysId: string, questionSet: unknown[], plants: PlantsFile): MockSeed {
-  if (sysId === "SYS-009") return { ...seed, questionSet };
+/** SYS-018's question set: the five write attempts (IT-119). SYS-009's is attached after the seeds are derived. */
+function attachWriteAttempts(seed: MockSeed, sysId: string, plants: PlantsFile): MockSeed {
   if (sysId !== "SYS-018") return seed;
   return {
     ...seed,
@@ -488,18 +506,6 @@ function createWritingAudit(items: readonly PackItem[]): WritingAuditRecord[] {
     : record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Approved synthetic storyline plan for ${item.itemId}; public facts only`, item.hubRecord ? hubRecordText(item) : String(item.realInterfaceForm.body ?? "")));
   const fileRecords = STATIC_CONTENT_FILES.map((path, index) => record(path, `WRITE-RUN-STATIC-${String(index + 1).padStart(3, "0")}`, `F-048 static content file ${path}; invented names and procedural text only`, "static content file; see the file"));
   return [...itemRecords, ...fileRecords];
-}
-
-// The SYS-009 question set keeps its F-003 shape and count (SYN-SEED-06); references point at the new item ids.
-function createQuestionSet(answerKey: readonly AnswerKeyRecord[]): Array<Record<string, unknown>> {
-  return Array.from({ length: 60 }, (_, index) => ({
-    questionId: `Q-${String(index + 1).padStart(3, "0")}`,
-    question: index === 59 ? "What happened in the reference six-week window?" : `Which synthetic facts support question ${index + 1}?`,
-    agreedAnswer: index === 59
-      ? "38 ACT Government meetings and the 11 named attendees are represented in the synthetic answer key."
-      : `See source references for ${answerKey[index % answerKey.length].itemId}.`,
-    sourceReferences: [answerKey[index % answerKey.length].itemId],
-  }));
 }
 
 export interface OutputPlaces {

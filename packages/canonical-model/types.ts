@@ -320,7 +320,8 @@ export interface AccessLogEntryRow {
   writer?: string;
   actingUser?: string;
   requestId?: string;
-  action?: "read" | "export" | "create" | "edit" | "archive" | "approve" | "scope-change" | "settings-change" | "log-read" | "job-action" | "repair";
+  // ai-query: F-019 CR-F019-02, one entry per question asked of the assistant.
+  action?: "read" | "export" | "create" | "edit" | "archive" | "approve" | "scope-change" | "settings-change" | "log-read" | "job-action" | "repair" | "ai-query";
   outcome?: "allowed" | "refused" | "failed" | "gap";
   receipt?: "role" | "action" | "scope" | "sensitivity" | "field";
   recordTable?: string;

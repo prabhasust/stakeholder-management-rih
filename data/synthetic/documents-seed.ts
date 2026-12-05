@@ -127,7 +127,9 @@ function parentOf(item: PackItem, allItems: readonly PackItem[]): PackItem {
 }
 
 function plantOf(item: PackItem, context: DocumentsSeedContext): DocumentPlant | undefined {
-  if (item.plant?.plantKind === "access") return { kind: "access-plant", id: item.plant.plantId };
+  // Only an access plant whose home is this store is a documents plant. ACCESS-019 is the assistant's plant (CON-11,
+  // F-019 DEC-F019-03), routed here as well only so the assistant can cite a hub document.
+  if (item.plant?.plantKind === "access") return item.seedTargets[0] === DOCUMENTS_TARGET ? { kind: "access-plant", id: item.plant.plantId } : undefined;
   const canary = ADDED_BY_ID.get(item.itemId)?.canary;
   if (canary) return { kind: "canary", id: canary.id };
   const trapId = context.injectionTrapIds.get(item.itemId);
@@ -154,7 +156,7 @@ export function deriveDocumentsSeedItems(documents: readonly PackItem[], allItem
       sensitivity: item.sensitivity,
       // A document's data class is its folder's level (Q4).
       dataClass: item.sensitivity,
-      responsiblePersonId: item.plant?.plantKind === "access" ? "MOCK-TEST-PERSONA" : "MOCK-READONLY-PERSONA",
+      responsiblePersonId: item.plant?.plantKind === "access" ? item.responsiblePersonId ?? "MOCK-TEST-PERSONA" : "MOCK-READONLY-PERSONA",
       permittedViewers: item.permittedViewers,
       driveId: `drive-${item.scope}`,
       folderPath: `/${item.sensitivity}`,

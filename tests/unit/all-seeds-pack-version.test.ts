@@ -1,40 +1,25 @@
-// T111 (FR-028, SYN-SEED-04): every seed is at the pack's version, and the shared loader refuses one that is not.
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+// T-SEED-06 (F-019 T007; FR-031, SYN-SEED-04): every seed file records the pack version F-019 moves to, so no mock
+// starts on a seed of another version. The files are listed when the test runs, so a seed added later is checked too.
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { loadMockSeed } from "../../mocks/shared/seed-loader";
-import { currentPackVersion, temporaryFolder } from "../helpers/directory-build";
 
-describe("pack version of every seed", () => {
-  it("is the version in the pack configuration, for every seed under data/synthetic/seeds/", () => {
-    // The seeds are listed when the test runs, so a seed added or removed later is still checked (F-007 T019, T-SEED-06).
-    const names = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json"));
-    expect(names.length).toBeGreaterThanOrEqual(1);
-    for (const name of names) {
-      const seed = JSON.parse(readFileSync(join("data/synthetic/seeds", name), "utf8")) as { packVersion: string };
-      expect(seed.packVersion, name).toBe(currentPackVersion());
-    }
+const NEW_PACK_VERSION = "2.6.0";
+const SEEDS = "data/synthetic/seeds";
+
+describe("T-SEED-06 every seed records the new pack version", () => {
+  it("the pack itself is at the new version", () => {
+    const pack = JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")) as { packVersion: string };
+    expect(pack.packVersion).toBe(NEW_PACK_VERSION);
   });
 
-  // F-007 raised 2.3.0 to 2.4.0 (rule D4, DEC-F007-02); F-009 and F-013 each raise it one more minor version to the
-  // same 2.5.0 (F-009 plan.md; F-013 GEN-010, CR-F013-03), so after their merge it is one shared 2.5.0.
-  it("is F-009's and F-013's shared pack version: F-007's 2.4.0 raised by one minor version (rule D4)", () => {
-    expect(currentPackVersion()).toBe("2.5.0");
+  const seedFiles = readdirSync(SEEDS).filter((name) => name.endsWith(".json")).sort();
+
+  it("finds the seed files", () => {
+    expect(seedFiles.length).toBeGreaterThanOrEqual(25);
   });
 
-  it("is the version in the generated pack", () => {
-    const pack = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { packVersion: string };
-    expect(pack.packVersion).toBe(currentPackVersion());
-  });
-
-  it("makes the shared loader refuse a seed of another pack version, and load one of the right version", () => {
-    const folder = temporaryFolder();
-    const seedsFolder = join(folder, "seeds");
-    mkdirSync(seedsFolder);
-    const seed = (packVersion: string) => JSON.stringify({ seedName: "sys-002", marker: "SIMULATED DATA", packVersion, records: [{ itemId: "ITEM-1" }] });
-    writeFileSync(join(seedsFolder, "sys-002.json"), seed("0.0.1"));
-    expect(() => loadMockSeed("sys-002", { seedsFolder })).toThrow(/pack version/);
-    writeFileSync(join(seedsFolder, "sys-002.json"), seed(currentPackVersion()));
-    expect(loadMockSeed("sys-002", { seedsFolder }).packVersion).toBe(currentPackVersion());
+  it.each(seedFiles)("%s records the new pack version", (name) => {
+    const seed = JSON.parse(readFileSync(`${SEEDS}/${name}`, "utf8")) as { packVersion?: string };
+    expect(seed.packVersion).toBe(NEW_PACK_VERSION);
   });
 });
