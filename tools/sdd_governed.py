@@ -27,6 +27,21 @@ from pathlib import Path
 CONSTITUTION = ".specify/memory/constitution.md"
 DRAFT = "governance/packs/constitution/constitution.draft.md"
 APPROVALS = "governance/approvals"
+DELEGATION = "governance/decisions/agent-delegation.yaml"
+
+
+def delegated_agent(login: str, repo: Path) -> bool:
+    """True while the product owner's written delegation (DLG-001) names this agent login and has not
+    expired. The same rule as is_delegated_agent in check_gate.py."""
+    path = Path(repo) / DELEGATION
+    if not path.is_file():
+        return False
+    text = path.read_text()
+    who = re.search(r'^delegate_github:\s*"?([^"\n]+?)"?\s*$', text, re.M)
+    until = re.search(r'^expires:\s*"?(\d{4}-\d{2}-\d{2})"?\s*$', text, re.M)
+    if not who or not until or until.group(1) < dt.date.today().isoformat():
+        return False
+    return who.group(1).strip().lower() == login.lower()
 
 # sdd gate -> library gate, and the role the library expects to approve it.
 LIBRARY_GATE = {"constitution": "G1", "spec": "G2", "plan": "G3", "tasks": "G4", "convergence": "G4", "pr": "G5"}
@@ -98,7 +113,7 @@ def approver(by: str | None, name: str | None, repo: Path) -> tuple[str, str]:
     if not login:
         raise Problem("this repository is governed: an approval needs your GitHub login.\n"
                       "  Pass --by <login> (and --name \"Full Name\"), or export SDD_APPROVER_GITHUB.")
-    if BOT.search(login):
+    if BOT.search(login) and not delegated_agent(login, repo):
         raise Problem(f"'{login}' looks like a bot or agent account; a person must approve.")
     if not full:
         raise Problem("an approval needs your full name: pass --name or export SDD_APPROVER_NAME.")
