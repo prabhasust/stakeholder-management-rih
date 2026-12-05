@@ -1,0 +1,190 @@
+openapi: 3.1.0
+info:
+  title: Copilot Studio agent conversation interface - slice used by CON-11 (F-019)
+  version: 1.0.0
+  x-copies-interface: Power Platform API, Copilot Studio published-agent conversations, api-version 2022-03-01-preview [Confirm]
+  description: >
+    The part of the real assistant's interface the hub uses (ADR-F019-01, research R-01). Read by the connector
+    (connectors/assistant) to validate every reply and by the assistant mock (mocks/assistant) to serve the same
+    addresses, fields and errors (SIM-CON-03, SIM-MCK-01, SIM-M365-01). Every vendor fact marked [Confirm] is checked
+    by a person against Microsoft's documentation before the first sandbox run (DEC-F019-10); a difference is a new
+    version of this file. Vendor field names keep the vendor's spelling (activity schema), so they do not follow the
+    hub's naming rules. One conversation per question; nothing is kept between questions (FR-006). The mock also
+    requires the run credential header x-srih-mock-run; the real service ignores it [Confirm] and the connector sends
+    it only in simulated mode.
+servers:
+  - url: https://127.0.0.1:3445
+    description: assistant mock (simulated mode)
+  - url: https://{environmentHost}
+    description: sandbox (run by a person); host of the simulation tenant's Power Platform environment [Confirm]
+    variables:
+      environmentHost: { default: example.environment.api.powerplatform.com }
+security:
+  - userBearer: []
+paths:
+  /copilotstudio/dataverse-backed/authenticated/bots/{agentSchemaName}/conversations:
+    parameters:
+      - $ref: '#/components/parameters/AgentSchemaName'
+      - $ref: '#/components/parameters/ApiVersion'
+      - $ref: '#/components/parameters/ClientRequestId'
+    post:
+      operationId: startConversation
+      summary: Start a new conversation as the signed-in user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                emitStartConversationEvent: { type: boolean, const: false }
+      responses:
+        '200':
+          description: Conversation started; the stream may hold no activity
+          headers:
+            x-ms-conversationid:
+              required: true
+              schema: { type: string, minLength: 1, maxLength: 200 }
+          content:
+            text/event-stream:
+              schema: { $ref: '#/components/schemas/ActivityStream' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /copilotstudio/dataverse-backed/authenticated/bots/{agentSchemaName}/conversations/{conversationId}:
+    parameters:
+      - $ref: '#/components/parameters/AgentSchemaName'
+      - name: conversationId
+        in: path
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 200 }
+      - $ref: '#/components/parameters/ApiVersion'
+      - $ref: '#/components/parameters/ClientRequestId'
+    post:
+      operationId: askInConversation
+      summary: Send one message activity (the question) and read the reply activities until the stream ends
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [activity]
+              properties:
+                activity:
+                  type: object
+                  additionalProperties: false
+                  required: [type, text]
+                  properties:
+                    type: { const: message }
+                    text: { type: string, minLength: 1, maxLength: 2000 }
+                    textFormat: { const: plain }
+      responses:
+        '200':
+          description: Reply activities, then the end event
+          content:
+            text/event-stream:
+              schema: { $ref: '#/components/schemas/ActivityStream' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    userBearer:
+      type: http
+      scheme: bearer
+      description: >
+        The signed-in user's delegated token for the Power Platform API (on behalf of the user; permission proposed
+        for the register, OI-01) [Confirm]. In simulated mode a mock JWT from the identity mock for the run.
+  parameters:
+    AgentSchemaName:
+      name: agentSchemaName
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9_]{1,100}$' }
+    ApiVersion:
+      name: api-version
+      in: query
+      required: true
+      schema: { type: string, const: 2022-03-01-preview }
+    ClientRequestId:
+      name: x-ms-client-request-id
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+      description: The hub's request identifier (FR-016, IA-15) [Confirm the real service records it].
+  headers:
+    RetryAfter:
+      schema: { type: integer, minimum: 1, maximum: 3600 }
+  schemas:
+    ActivityStream:
+      type: string
+      description: >
+        Server-sent events [Confirm]. Each event is `event: activity` with `data:` one Activity as JSON, and the stream
+        ends with `event: end`. The connector reads the whole stream before returning anything (no partial answer); a
+        stream that does not parse, has no end event, or holds an Activity that does not match the schema is bad_data.
+      x-srih-event-schema: '#/components/schemas/Activity'
+    Activity:
+      type: object
+      required: [type]
+      description: >
+        Bot Framework activity [Confirm]. Only the fields below are read; any other field is ignored and never acted
+        on. message with text and citations is an answer; event srih.writeRefused is the write refusal (ADR-F019-05);
+        every other type (typing, invoke, handoff, other events) is dropped.
+      properties:
+        id: { type: string, maxLength: 200 }
+        type: { type: string, enum: [message, event, typing, invoke, handoff, endOfConversation] }
+        name: { type: string, maxLength: 100 }
+        text: { type: string, maxLength: 20000 }
+        textFormat: { type: string }
+        entities:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/CitationEntity' }
+        suggestedActions: { type: object, description: Dropped, never acted on }
+        attachments: { type: array, description: Dropped, never acted on }
+    CitationEntity:
+      type: object
+      required: ['@type']
+      description: '[Confirm] the shape the agent emits for a cited knowledge source.'
+      properties:
+        '@type': { type: string }
+        position: { type: integer, minimum: 1 }
+        appearance:
+          type: object
+          properties:
+            name: { type: string, maxLength: 400 }
+            url: { type: string, maxLength: 2000 }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code]
+          properties:
+            code: { type: string, maxLength: 100 }
+            message: { type: string, maxLength: 1000 }
+  responses:
+    Error:
+      description: Vendor error body [Confirm]; mapped by connectors/assistant/vendor-errors.ts (connector-specification section 7)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Throttled:
+      description: Too many requests; Retry-After in seconds
+      headers:
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

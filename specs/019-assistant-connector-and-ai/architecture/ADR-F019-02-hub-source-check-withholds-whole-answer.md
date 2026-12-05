@@ -1,0 +1,7 @@
+# ADR-F019-02: The hub checks every cited source as the user and withholds the whole answer on any failure
+
+**Status:** Proposed (architect; security lead confirms DEC-F019-05). **Date:** 2026-12-05. **Source:** FR-004, FR-005; FS-ACC-06; SF1 Q2 and item 7; A-12; P7; research R-03.
+
+**Decision.** After CON-11 returns an answer, `services/bff/src/assistant/source-check.ts` applies rules SCK-01 to SCK-07 (`data-model.md` §10.1) to every distinct source, reusing F-006's `readOne` for records and F-007's documents gateway for documents, both as the user. One failure withholds the whole answer (`answer_withheld`). A source refused **or not found** as the user is an access failure (`denied`, AI permission test failure alert): the hub never hard-deletes (archive only), and F-006 answers hidden and missing the same way, so "not found" fails closed. An archived, draft, unconfirmed, unverified, superseded-position or non-hub source is `withheld_unapproved_source`, without the alert.
+
+**Consequences.** Titles and links come from the hub's own read, never from the assistant. A fault in the assistant's own trimming cannot leak a ring-fenced or restricted record through the hub. A deletion outside the hub (for example a row removed in Dataverse directly) would raise the alert; that is the safe side, and the security lead confirms it (DEC-F019-05). No second access rule is defined (P3): F-006's decision is reused.

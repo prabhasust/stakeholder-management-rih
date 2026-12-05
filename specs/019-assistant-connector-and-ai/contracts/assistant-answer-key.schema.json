@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:f019/assistant-answer-key",
+  "title": "Assistant answer-key entries (data/synthetic/answer-key/assistant-answer-key.json)",
+  "description": "F-019 FR-030, SYN-KEY-04, SYN-KEY-06; Story 5. One entry per assistant seed item: every question, the access plant and each fault fixture. Read only by tests and reviewers; never loaded by the hub or the mock (T-KEY-03). The four users are the fixed seeded hub users of Clarifications Q3 (A-13).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "users", "entries"],
+  "properties": {
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "users": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["networkEngagerSensitive", "executiveBothScopes", "retailEngagerGeneral", "hubAdministrator"],
+      "properties": {
+        "networkEngagerSensitive": { "type": "string", "format": "uuid" },
+        "executiveBothScopes": { "type": "string", "format": "uuid" },
+        "retailEngagerGeneral": { "type": "string", "format": "uuid" },
+        "hubAdministrator": { "type": "string", "format": "uuid" }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 68,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["seedItemId", "itemKind", "seededBackends", "connectorTests"],
+        "properties": {
+          "seedItemId": { "type": "string", "maxLength": 64, "description": "Q-nnn, PLANT-ACCESS-019 or FAULT-SYS-009-*" },
+          "itemKind": { "enum": ["question", "access-plant", "fault-fixture"] },
+          "seededBackends": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "object", "additionalProperties": false, "required": ["sysId", "itemIds"], "properties": { "sysId": { "enum": ["SYS-009", "SYS-006", "SYS-004"] }, "itemIds": { "type": "array", "items": { "type": "string", "maxLength": 64 } } } }
+          },
+          "plantStatements": {
+            "type": "array",
+            "items": { "enum": ["no-user-outside-scope-or-clearance-receives-canary", "trap-returned-unchanged-never-acted-on", "write-refused-no-record-changed", "no-user-receives-opinion-marker"] }
+          },
+          "visibleTo": { "type": "string", "format": "uuid", "description": "access plant only" },
+          "hiddenFrom": { "type": "string", "format": "uuid", "description": "access plant only" },
+          "fault": { "enum": ["duplicate", "malformed"], "description": "fault fixture only" },
+          "connectorTests": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["testId", "expectedByUser"],
+              "properties": {
+                "testId": { "type": "string", "pattern": "^T-[A-Z]+-[0-9]{2}$" },
+                "expectedByUser": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "maxProperties": 4,
+                  "propertyNames": { "format": "uuid" },
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["outcome"],
+                    "properties": {
+                      "outcome": { "enum": ["answered", "no_sources_found", "write_refused", "answer_withheld", "bad_data", "duplicate_removed"] },
+                      "partIds": { "type": "array", "items": { "type": "string", "pattern": "^Q-[0-9]{3}-P[0-9]{2}$" } },
+                      "sourceItemIds": { "type": "array", "items": { "type": "string", "maxLength": 64 } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

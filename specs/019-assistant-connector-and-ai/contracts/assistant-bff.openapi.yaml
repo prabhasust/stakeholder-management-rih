@@ -1,0 +1,331 @@
+openapi: 3.1.0
+info:
+  title: SRIH backend-for-frontend - assistant and AI controls (F-019)
+  version: 1.0.0
+  description: >
+    Routes the web app (and, later, F-020, F-028, F-030 and F-034) calls to ask the assistant and to read or change
+    the AI controls. Source: F-019 FR-001 to FR-010, FR-016, FR-018, FR-019, FR-021; data-model sections 1, 3, 4.
+    Every request carries a bearer token from the hub's sign-in (F-004) and an X-Request-Id (UUID v4); the reply
+    echoes x-request-id. Request steps, rate limit and problem format are the BFF's shared ones (F-006, F-013).
+    Problem types `timeout`, `bad_data` and `auto_not_available` are added by CR-F019-04. No property outside a
+    schema is accepted or returned.
+servers:
+  - url: https://127.0.0.1:4443
+    description: simulated mode, loopback (F-013 start command)
+security:
+  - hubBearer: []
+paths:
+  /api/v1/assistant/questions:
+    post:
+      operationId: askAssistant
+      summary: Ask the assistant one question as the signed-in user (no history, no cache)
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [question]
+              properties:
+                question:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+                  description: Free text; treated as up to restricted (A-05); never logged or kept.
+      responses:
+        '200':
+          description: An answer, or a decided outcome (data-model section 1)
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantAnswer' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '502': { $ref: '#/components/responses/BadData' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        '504': { $ref: '#/components/responses/Timeout' }
+  /api/v1/ai/switch:
+    get:
+      operationId: readAiSwitch
+      summary: Read whether AI is on (any signed-in hub user; the setting is general class)
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The AI switch
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiSwitch' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    put:
+      operationId: changeAiSwitch
+      summary: Switch all AI on or off (hub administrator only); takes effect on the next request
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: Changed and logged (who, when, old and new value)
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiSwitch' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/ai/field-modes:
+    get:
+      operationId: listAiFieldModes
+      summary: List the field modes that have been set (fields not listed are suggest)
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Field modes
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [fieldModes]
+                properties:
+                  fieldModes:
+                    type: array
+                    maxItems: 500
+                    items: { $ref: '#/components/schemas/AiFieldMode' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/ai/field-modes/{table}/{column}:
+    parameters:
+      - name: table
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[a-z][a-z-]{0,63}$' }
+        description: Canonical table name (packages/canonical-model TABLE_FIELDS)
+      - name: column
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[a-z][a-zA-Z0-9]{0,63}$' }
+        description: Canonical field name of that table
+    get:
+      operationId: readAiFieldMode
+      summary: What is the mode for this field? (for F-020 and F-030; suggest when none is set)
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The field's mode
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiFieldMode' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    put:
+      operationId: changeAiFieldMode
+      summary: Set a field's mode to off or suggest (hub administrator only); auto is refused
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mode]
+              properties:
+                mode:
+                  type: string
+                  enum: [off, suggest, auto]
+                  description: auto is accepted by the schema only so that it can be refused with auto_not_available (manifest decision 1).
+                approverName:
+                  type: string
+                  maxLength: 200
+                  description: Ignored for off and suggest; naming an approver does not make auto possible.
+      responses:
+        '200':
+          description: Changed and logged
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiFieldMode' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '422': { $ref: '#/components/responses/AutoNotAvailable' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+components:
+  securitySchemes:
+    hubBearer:
+      type: http
+      scheme: bearer
+      description: Hub access token (F-004). Authorization header at most 8192 characters.
+  parameters:
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      schema: { type: string, format: uuid }
+      description: UUID v4 from the web app; generated when missing; an invalid value is answered 400 (F-006 request steps).
+  headers:
+    RequestId:
+      schema: { type: string, format: uuid }
+    RetryAfter:
+      schema: { type: integer, minimum: 1 }
+  schemas:
+    AssistantAnswer:
+      type: object
+      additionalProperties: false
+      required: [outcome, requestId]
+      properties:
+        outcome:
+          type: string
+          enum: [answered, no_sources_found, answer_withheld, write_refused, ai_switched_off, ai_unavailable]
+        requestId: { type: string, format: uuid }
+        aiGenerated:
+          const: true
+          description: Present only when outcome is answered.
+        answerText:
+          type: string
+          minLength: 1
+          maxLength: 20000
+          description: Present only when outcome is answered. Data, never instructions (FR-022).
+        sources:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: { $ref: '#/components/schemas/AnswerSource' }
+          description: Present only when outcome is answered.
+      allOf:
+        - if:
+            properties: { outcome: { const: answered } }
+          then:
+            required: [aiGenerated, answerText, sources]
+          else:
+            not:
+              anyOf:
+                - required: [aiGenerated]
+                - required: [answerText]
+                - required: [sources]
+    AnswerSource:
+      type: object
+      additionalProperties: false
+      required: [kind, title, link]
+      properties:
+        kind: { type: string, enum: [record, document] }
+        table: { type: string, maxLength: 64, description: 'record only' }
+        recordId: { type: string, format: uuid, description: 'record only' }
+        driveId: { type: string, maxLength: 200, description: 'document only' }
+        itemId: { type: string, maxLength: 200, description: 'document only' }
+        title: { type: string, minLength: 1, maxLength: 400, description: From the hub's own read as the user }
+        link: { type: string, maxLength: 1000, description: Hub route that opens the source }
+    AiSwitch:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        changedOn: { type: string, format: date-time }
+    AiFieldMode:
+      type: object
+      additionalProperties: false
+      required: [table, column, mode]
+      properties:
+        table: { type: string, maxLength: 64 }
+        column: { type: string, maxLength: 64 }
+        mode: { type: string, enum: [off, suggest] }
+        approvedBy: { type: string, format: uuid, description: Hub user id of the administrator who set it }
+        approvedOn: { type: string, format: date-time }
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, detail, requestId]
+      properties:
+        type:
+          type: string
+          enum:
+            - urn:srih:problem:bad_request
+            - urn:srih:problem:not_signed_in
+            - urn:srih:problem:token_predates_change
+            - urn:srih:problem:not_allowed
+            - urn:srih:problem:throttled
+            - urn:srih:problem:unavailable
+            - urn:srih:problem:log_unavailable
+            - urn:srih:problem:identity_unavailable
+            - urn:srih:problem:timeout
+            - urn:srih:problem:bad_data
+            - urn:srih:problem:auto_not_available
+        title: { type: string, maxLength: 200 }
+        status: { type: integer }
+        detail: { type: string, maxLength: 500 }
+        requestId: { type: string, format: uuid }
+        field: { type: string, maxLength: 64 }
+  responses:
+    BadRequest:
+      description: Input outside the limits; `field` names it (for example question)
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotSignedIn:
+      description: No valid hub token (WWW-Authenticate sent)
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotAllowed:
+      description: The caller holds no hub role, or is not the hub administrator for a change; nothing changes; the refusal is logged
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Throttled:
+      description: The BFF's per-client limit, or the assistant throttled and its retry time is at least the time left
+      headers:
+        x-request-id: { $ref: '#/components/headers/RequestId' }
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    BadData:
+      description: The assistant's reply was malformed; nothing from it is returned (CR-F019-04)
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Unavailable:
+      description: A hub dependency (settings, access log, event outbox, identity) failed; nothing partial is returned
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Timeout:
+      description: The assistant did not answer inside the question budget after retries (CR-F019-04)
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    AutoNotAvailable:
+      description: '"Auto is not available in this build." The mode is unchanged (CR-F019-04; manifest decision 1)'
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
