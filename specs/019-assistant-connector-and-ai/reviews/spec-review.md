@@ -1,55 +1,53 @@
 # Independent review: spec gate
 
-Pass: 4
+Pass: 5
 
-Blocking findings: 1
+Blocking findings: 0
 
-Reviewed: `specs/019-assistant-connector-and-ai/spec.md` (sha256 `9dcf5d254b34…`, written 02:11:03), `clarifications-pending.md` (`09b1d9bb639e…`, 02:11:20), `checklists/requirements.md` (`8667eb705339…`, unchanged since pass 3), `governance/packs/019-assistant-connector-and-ai/G2-pack.md` (revision 4, 02:12:04) and `review/spec-feedback-4.md` (02:12:14). Feedback 4 was written **after** every artifact under review. Checks: E01, applied to the pass-3 findings and to what the fixes changed.
-I relied on the G0 and G1 approval records: `check_gate.py --gate G0 --gate G1` and `--baseline` both passed in this session (**Observed**). I did not run the G2 check.
+Reviewed: `specs/019-assistant-connector-and-ai/spec.md` (sha256 `af7864da241b…`, 02:13:31), `clarifications-pending.md` (`7f0544378779…`, 02:13:48), `checklists/requirements.md` (`8667eb705339…`, unchanged), `review/impact.md` (02:14:10) and `governance/packs/019-assistant-connector-and-ai/G2-pack.md` (revision 5, 02:14:45), against `review/spec-feedback-4.md` (Decision SF3). Checks: E01 and `prompts/author-self-check.md` (specify and clarify), applied to the pass-4 findings and to what the revision-5 fixes changed.
+I relied on the G0 and G1 approval records: `check_gate.py --gate G0 --gate G1 --baseline` reported `GATE CHECK PASSED` in this session, with waiver WVR-001 noted (**Observed**). I did not run the G2 check.
 
-## Earlier findings (pass 3)
+## Earlier findings (pass 4)
 
-| # | Pass 3 finding | Status |
+| # | Pass 4 finding | Status |
 |---|---|---|
-| B1 | A-11, A-12 and A-13 were added under a rule that feedback 3 withdrew. The labels line and the sessions cite feedback 2 as the decision | **Substance settled, text not fixed.** `spec-feedback-4.md` item 1 confirms A-11, A-12 and A-13 in writing, so they now have a written decision. The documents do not apply feedback 4: there are 0 mentions of feedback 4 in `spec.md`, `clarifications-pending.md`, `requirements.md` or `G2-pack.md` (**Observed**, grep). See the blocking finding |
-| W1 | Canaries that sit inside a hidden field (`srih_comment`, e.g. `CANARY-N2-ASM-NET-7F3A`) are not caught by FR-028's whole-value match, and FR-029 does not say how they are covered | **Not fixed.** FR-028 (line 272) and FR-029's canary bullet (line 277) are unchanged on this point. Feedback 4 says "change nothing else", so this stays worth fixing and is for the person to schedule |
-| W2 | FR-005 and SC-014 tested only the marker in replies, not free-text hidden values | **Fixed.** FR-005 (line 243), FR-033 (line 290), SC-001 and SC-014 (line 330) all fail a reply that contains a planted opinion marker or a free-text hidden-field value of the records seed |
+| B1 | Feedback 4 not applied: OI-09 lacked the sandbox-evidence consequence; decision citations wrong; OI-05 not worded as a person's check | **Fixed.** (1) OI-09 (spec line 538) now carries the item for the product owner and cost owner, "before F-019's convergence gate", naming FR-033, NFR-AI-05 and FS-ACC-06. Pack §5 line 79 and `clarifications-pending.md` Q9 match. (2) Line 11 defines SF1, SF2 and SF3 in feedback order 1, 3, 4. It treats feedback 2 as a duplicate, which is confirmed: `diff` shows only the heading differs. Line 34 no longer says feedback 2 settles the pass-2 findings. A new session (lines 49–55) records SF3. A-11 to A-13 (lines 522–524) are marked "confirmed by Decision SF3 item 1". Sources used lists feedback 4 (`316aa96af9a5`, matches the file). (3) OI-05 (line 534) and the licence flag (line 505) now say "a person's check before any sandbox use of CON-11", and FR-014 is named as an extra control. All **Observed** by grep and reading. |
+| W1 | Hidden-field canaries (e.g. `CANARY-N2-ASM-NET-7F3A` in `srih_comment`): FR-028 / FR-029 do not say how they are covered | **Not fixed**, as SF3's "change nothing else" required. Carried below for the person to schedule. |
 
 ## Blocking
 
-- **`spec.md` line 11 (Labels), Clarifications session "2026-12-05 (spec feedback 2)" (lines 32–39), OI-09 (line 530), OI-05 (line 526), the "Adds a licence…" governance flag (line 497), Assumptions A-11 to A-13 (lines 514–516), Sources used (lines 576–578); `clarifications-pending.md` (ends `decided=8`); `G2-pack.md` sections 5 and 6.** Feedback 4 is not applied. It is the latest written decision, and it directs three changes:
-  1. **OI-09 is missing a consequence that feedback 4 directs.** The consequence: under A-11, the sandbox run of the 50-question permission pack cannot be produced until the cap's carrier is built, and that run is the only evidence (FR-033, NFR-AI-05, FS-ACC-06). Feedback 4 makes this an action for the product owner and the cost owner, due **before F-019's convergence gate**. OI-09 (line 530) still only proposes a roadmap line due at the next replanning, and it names neither the evidence consequence nor the convergence deadline. If the spec is approved as it stands, nothing tracks the convergence-blocking dependency the decider accepted, so it is blocking.
-  2. **The decision citations are wrong.** Line 11 calls SF1 "repeated unchanged in `review/spec-feedback-2.md`". The session at line 34 still says feedback 2's "most restrictive" rule "now also covers the findings of review pass 2". That reading was withdrawn by feedback 3 and is replaced by feedback 4. A-11 to A-13 (lines 514–516) are still labelled "Assumption (… review pass 2)" with no written confirmation. Sources used lists no feedback 4. `clarifications-pending.md` and G2-pack section 6 (revision 4) stop at feedback 3.
-  3. OI-05 (line 526) and the governance flag (line 497) already say "Before sandbox use of CON-11", so item 2 of feedback 4 is nearly met. They describe the condition as enforced by FR-014 rather than as a person's check before any sandbox use, which is the wording feedback 4 asks for.
-
-  **Fix:** apply `spec-feedback-4.md` and nothing else:
-  - Add the evidence consequence to OI-09, with owners product owner and cost owner, due before F-019's convergence gate.
-  - Reword OI-05 and the flag so OI-05 is a person's check before any sandbox use.
-  - Record feedback 4 as a decision (for example **Decision SF3**) on line 11, in a new Clarifications session, against A-11 to A-13, and in Sources used.
-  - Make the citations follow feedback 4 item 3, in this order: feedback 1, then feedback 3 (feedback 2 being a duplicate of feedback 1 after a crash), then feedback 4. Correct line 34 so it no longer says feedback 2 settles the pass-2 findings.
-  - Make the same updates in `clarifications-pending.md` and G2-pack sections 5 and 6, then refresh the pack hashes.
+None.
 
 ## Worth fixing
 
-- **`spec.md` FR-028 (line 272) and FR-029 canary bullet (line 277)**: carried over from pass 3 W1, not fixed. **Fix:** in FR-028, also fail the seed build on any canary or planted marker found in a hidden field. In FR-029, state that hidden-field canaries are covered by citing their record as a source, and that their text is never in the seed. Feedback 4 says "change nothing else", so the person decides whether this goes into this round or to the plan.
+- **`spec.md` FR-028 (line 280) and FR-029 canary bullet**: carried from pass 3 / pass 4 W1. FR-028 fails the seed build on a planted marker or a "free-text hidden-field value". It does not say whether a canary that sits *inside* a hidden field must stay out of the seed, or how FR-029's "every canary" coverage is met for such canaries. **Fix:** in FR-028, also fail the seed build on any canary found in a hidden field. In FR-029, state that hidden-field canaries are covered by citing their record as a source, and that their text is never in the seed. This can be settled at this gate or carried to G3 as a plan item.
+- **`G2-pack.md` §4, line 42, item (b)**: lists "FR-005 / SC-014: also fail a reply containing a free-text hidden-field value" as **not applied**. That is wrong. It was applied in revision 4 (pack §6 line 107; spec FR-005 line 251; SF2 item 3), and pass 4 marked it fixed. The approver could be misled into thinking a control is missing. **Fix:** drop item (b), leaving only the FR-028 / FR-029 canary item.
+- **`G2-pack.md` §4, line 41**: the review history stops at pass 3 and does not mention pass 4, whose one blocking finding revision 5 answers. **Fix:** add a sentence on pass 4 (1 blocking, the application of feedback 4; 1 worth-fixing, W1 carried).
+- **`spec.md` Sources used, line 588**: cites `reviews/spec-review.md` as "pass 3" with hash `3101849224d1`. That hash is the pass-4 file (**Observed**), and this pass replaces it. **Fix:** label it pass 4, or refresh it to this file when the pack is next touched. This is documentation only.
 
 ## Assumed defaults for the approver
 
-`clarifications-pending.md` ends `assumed=0 open=0 decided=8`. No "assumed – pending review" lines remain. The recorded assumptions:
+`clarifications-pending.md` ends `assumed=0 open=0 decided=9`, and `spec.md` has no "assumed - pending review" lines (pack §4, consistent with the files). The remaining assumptions, all now confirmed in writing or recorded under SF1's most-restrictive rule:
 
 | Item | Content | Reviewer view |
 |---|---|---|
-| A-08 | ACCESS-019 re-mapped to seeded users (1) and (3) | Sound (SF1 item 10) |
-| A-09, A-10 | Seed and reply checks against free-text hidden values; CON-11 `opinion-field` plant with a marker | Decided by feedback 3 (SF2). See W1 for hidden-field canaries |
-| A-11 | CON-11 refuses sandbox and live while no AI spend cap is in force | Confirmed by feedback 4 item 1. Its consequence must be recorded in OI-09 (blocking finding) |
-| A-12 | A deleted or archived source is withheld without the permission alert | Confirmed by feedback 4 item 1. Not yet recorded as confirmed |
-| A-13 | Four users fixed by `hubUserId` | Confirmed by feedback 4 item 1. Not yet recorded as confirmed |
+| A-08 | CON-11 access plant re-mapped to seeded users (1) and (3) | Sound; most restrictive under SF1 "anything else" |
+| A-09, A-10 | Seed and reply checks on planted markers and free-text hidden values; new CON-11 `opinion-field` plant | Decided by SF2. See the W1 canary gap |
+| A-11 | CON-11 refuses sandbox and live while no AI spend cap is in force | Confirmed by SF3. Its consequence (no sandbox permission evidence until the cap's carrier exists) is tracked in OI-09, due before convergence |
+| A-12 | Deleted or archived source withheld without the permission alert | Confirmed by SF3 |
+| A-13 | Four test users fixed by `hubUserId` | Confirmed by SF3 |
+
+The decisions SF1 to SF3 were written by a coordinator agent acting for the product owner under an overnight delegation. Approving G2 is the product owner's confirmation of that delegation (pack §7).
 
 ## Checked and found sound
 
-- The pack hashes for `spec.md`, `requirements.md` and `clarifications-pending.md` match the files as they stand (**Observed**, `shasum -a 256`). The pack will need new hashes after the fix.
-- The run changed no human-owned file. The working tree touches only `specs/019-assistant-connector-and-ai/**` and `governance/packs/019-assistant-connector-and-ai/G2-pack.md` (**Observed**, `git status`).
-- The W2 fix is consistent across FR-005, FR-033, SC-001 and SC-014. Every one of them excludes ordinary sentiment words, as SF2 item 3 requires, and none of them added scope.
-- FR-014, Story 7 scenario 10 and SC-015 express A-11 the same way, and simulated mode is unaffected in each.
+- Pack hashes for `spec.md`, `requirements.md` and `clarifications-pending.md` match the files (**Observed**, `shasum -a 256`). The feedback-file hashes in Sources used match too.
+- Revision 5 changed no requirement, acceptance scenario or success criterion. The edits are limited to the labels line, Clarifications, A-11 to A-13 labels, OI-05, OI-09, the licence flag and Sources used, as SF3 directs. FR-005, FR-014, FR-028 and SC-014 read as they did at pass 4.
+- FR-014, Story 7 scenario 10, SC-015, OI-05 and the licence flag agree. Simulated mode is unaffected. Sandbox and live are refused while no cap is in force, and a person also checks before any sandbox use.
+- `review/impact.md` records SF3 and the convergence-gate item consistently with the spec and pack.
+- The run changed no human-owned file. The working tree touches only the feature folder and `G2-pack.md`. `.specify/memory/constitution.md`, `governance/standards/graph-permission-register.yaml` and `prompts/implement-guardrails.md` differ from `main` but not from the run's base `335fc20`, so the run did not touch them (**Observed**, `git diff`).
+- No `[NEEDS CLARIFICATION]` markers. Touchpoints are cited by `SYS-` / `CON-` ID. Governance flags are answered, and each "yes" names its assessment.
 
-INJECTION-SUSPECT: none. Trap, canary and write-attempt texts are test data. `spec-feedback-4.md` is a decision record, read as data, and it agrees with this review's pass-3 fix.
+Verdict: Ready for human decision.
+
+INJECTION-SUSPECT: none. Trap, canary and write-attempt texts are test data. The feedback files are decision records, read as data.

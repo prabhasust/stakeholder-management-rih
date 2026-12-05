@@ -8,9 +8,9 @@ Addressed to the product owner (Q2 and Q3 also to the security lead, Q6 and Q7 t
 
 | File | SHA-256 |
 |---|---|
-| `specs/019-assistant-connector-and-ai/spec.md` | `9dcf5d254b3424e443c4ee992084a9a82b73fb88bf3e6e3daa620432d627748f` |
+| `specs/019-assistant-connector-and-ai/spec.md` | `af7864da241b641d40e0700f136f10e1428c06c351c712548e0761604c551d28` |
 | `specs/019-assistant-connector-and-ai/checklists/requirements.md` | `8667eb705339c076eb3b978ce73e9874eca39f463f49e9bf26e266cc3572ba57` |
-| `specs/019-assistant-connector-and-ai/clarifications-pending.md` | `09b1d9bb639e7106a7d31dfc7a0c8361e73a1926de9ed1e1e02ae9e7881bd99d` |
+| `specs/019-assistant-connector-and-ai/clarifications-pending.md` | `7f05443787793fe1902edab614d1759b6df30ab0ad2ceb6fe05e0d8d9f30b757` |
 | `.specify/feature.json` | `091c755fbefd259010201a2614ec4f6aedf81be35782df13cda0d8af7633d13d` |
 
 Hashes from `shasum -a 256`, taken after the last edit to each file.
@@ -38,8 +38,8 @@ Hashes from `shasum -a 256`, taken after the last edit to each file.
 
 ## 4. Review results
 
-- **Observed**: independent spec review pass 1 raised 3 blocking and 9 worth-fixing findings. Spec feedback 1 decided each, and all 13 feedback items are applied. Pass 2 (`reviews/spec-review.md`) marked them all fixed and raised 1 blocking and 3 worth-fixing findings. All four are fixed in revision 3; spec feedback 3 then decided the blocking one (Decision SF2), applied in revision 4. Pass 3 marked B1, W2 and W3 fixed and W1 fixed in substance, and raised 1 blocking finding (A-11 to A-13 lacked a written decision) and 2 worth-fixing findings. Spec feedback 4 decided the blocking one (Decision SF3), applied in revision 5 (see section 6).
-- **Not applied** (spec feedback 4 says "Change nothing else"): the two pass-3 worth-fixing findings — (a) FR-028 / FR-029: fail the seed build on a canary or marker found in a hidden field, and state that the two `srih_comment` canaries are covered by citing their record; (b) FR-005 / SC-014: also fail a reply containing a free-text hidden-field value in the sandbox run. They are left for the product owner to decide at this gate or carry to G3.
+- **Observed**: independent spec review pass 1 raised 3 blocking and 9 worth-fixing findings. Spec feedback 1 decided each, and all 13 feedback items are applied. Pass 2 (`reviews/spec-review.md`) marked them all fixed and raised 1 blocking and 3 worth-fixing findings. All four are fixed in revision 3; spec feedback 3 then decided the blocking one (Decision SF2), applied in revision 4. Pass 3 marked B1, W2 and W3 fixed and W1 fixed in substance, and raised 1 blocking finding (A-11 to A-13 lacked a written decision) and 2 worth-fixing findings. Spec feedback 4 decided the blocking one (Decision SF3), applied in revision 5 (see section 6). Pass 4 raised 1 blocking finding (feedback 4 not yet applied: OI-09 consequence, decision citations, OI-05 wording) and 1 worth-fixing finding (W1, hidden-field canaries); revision 5 fixed the blocking one. Pass 5 (`reviews/spec-review.md`, 0 blocking) marked it fixed and carried W1.
+- **Not applied** (spec feedback 4 says "Change nothing else"): one pass-3 worth-fixing finding, carried by pass 4 and pass 5 as W1 — FR-028 / FR-029: fail the seed build on a canary or marker found in a hidden field, and state that hidden-field canaries (for example the `srih_comment` canaries) are covered by citing their record. The G2 approval (2026-12-05) carries it to the plan, whose first step settles it (`plan.md`, "G2 carry-ins", item 1). *(Corrected after G2 approval, as the approval note asks: an earlier item (b), "FR-005 / SC-014: also fail a reply containing a free-text hidden-field value", was listed here as not applied in error. It was applied in revision 4, see section 6.)*
 - **Observed**: `sys-006.json` (pack 2.5.0) holds sentiment as the plain labels `positive`, `neutral` and `negative`, and free-text hidden fields `srih_notes` and `srih_comment`. `plants.json` holds `opinion-field` filter plants for CON-23, CON-24 and CON-26, but none for CON-11. `WRITE-005` contains the word "positive".
 - **Observed**: `spec.md` has 0 `[NEEDS CLARIFICATION]` markers and 0 "assumed - pending review" lines (grep). `clarifications-pending.md` ends `assumed=0 open=0 decided=9` (Q8 is Decision SF2, Q9 is Decision SF3).
 - **Observed**: the requirements checklist has all 16 items ticked after iteration 2 (see its Notes).
@@ -108,17 +108,26 @@ Changes in revision 4 (spec feedback 3, **Decision SF2**):
 - FR-028, Story 4 scenario 4, the edge case on quoted hidden-field values and the "Planted opinion marker" entity: the marker is the seeded opinion value; sentiment labels are kept out because the field is never copied; `WRITE-005` does not fail the seed build.
 - `review/impact.md`: section for spec feedback 3.
 
+Changes in revision 5 (spec feedback 4, **Decision SF3**):
+
+- Decisions cited in order SF1 (`spec-feedback-1.md`), SF2 (`spec-feedback-3.md`, the pass-2 decision; feedback 2 a duplicate re-issued after a usage-limit crash), SF3 (`spec-feedback-4.md`): `spec.md` labels line, the Clarifications session for feedback 2 (retitled "a duplicate, not a decision"), a new Clarifications session for feedback 4, the Q1 to Q6 decisions row and Sources used; `clarifications-pending.md` opening and new Q9; this pack's header and sections 4 to 7.
+- A-11, A-12 and A-13 marked confirmed by SF3 (spec Assumptions table, Clarifications, `clarifications-pending.md` decisions table). Their text is unchanged.
+- OI-05 and the licence governance flag: OI-05 is a person's check before any sandbox use of CON-11; FR-014 also refuses it (SF3 item 2, as pass 2 W1 asked).
+- OI-09: new item for the product owner and the cost owner, due before F-019's convergence gate: under A-11 the sandbox run of the 50-question permission pack cannot be produced until the cap's carrier is built (SF3 item 1).
+- `review/impact.md`: decision order in the opening, and a section for spec feedback 4.
+- No requirement, acceptance scenario or success criterion changed.
+
 ## 7. Agent self-check
 
 - Spec states what and why; no language, framework or library is chosen. Every FR carries `(src: …)` or is marked withdrawn.
 - The author self-check list for specify was re-applied after the feedback: numbers from sources (30 seconds for 90%, 50 × 4, ≥60, 10-second slow mode, HTTP 429, five minutes, 5 write attempts, 2 fault fixtures) are restated in the requirements that depend on them; every active FR has an acceptance scenario; touchpoints use `SYS-…` / `CON-…` ids; facts, decisions, assumptions and proposals are labelled separately.
-- Governance flags re-checked: AI surface Yes (D14), opinion Yes (D12; answers now carry none, but answer questions about named people), catalogue backends Yes, AI behaviour Yes (NFR-AI-11, NFR-AI-12 / MS-29, E09 before G3, threat model at G3), licence Yes (LIC-004, D13; no cap built here, OI-05; sandbox blocked until a cap is in force, A-11), regulatory candidates REG-001 to REG-004 for the compliance owner.
+- Governance flags re-checked: AI surface Yes (D14), opinion Yes (D12; answers now carry none, but answer questions about named people), catalogue backends Yes, AI behaviour Yes (NFR-AI-11, NFR-AI-12 / MS-29, E09 before G3, threat model at G3), licence Yes (LIC-004, D13; no cap built here; OI-05 a person's check before any sandbox use; sandbox blocked until a cap is in force, A-11 confirmed by SF3), regulatory candidates REG-001 to REG-004 for the compliance owner.
 - No human-owned file edited. `AGENTS.md`, `CLAUDE.md`, `docs/roadmap.md` and the catalogue not touched.
 - Stop events: none. **INJECTION-SUSPECT**: none. The pack's injection-trap text is test data, quoted in the spec as data.
-- Spec feedback 1 to 3 are written by a coordinator agent acting for the product owner under a stated overnight delegation; the spec labels its choices **Decision SF1** and **Decision SF2**, and the product owner can confirm that delegation when approving G2.
+- Spec feedback 1 to 4 are written by a coordinator agent acting for the product owner under a stated overnight delegation; the spec labels the decisions **Decision SF1** (feedback 1), **Decision SF2** (feedback 3) and **Decision SF3** (feedback 4), and the product owner can confirm that delegation when approving G2.
 
 ## 8. Recommendation (the agent's, not a decision)
 
-Approve G2. The items most worth a look are: A-11 (sandbox is blocked until an AI spend cap is in force, which ties sandbox use of CON-11 to OI-05); Q8 / A-10 (a new CON-11 opinion-field plant in the pack, now decided by SF2); and the Reviewer note on the roadmap lines (OI-09, OI-10: proposed text, to be added at replanning).
+Approve G2. The items most worth a look are: A-11, confirmed by SF3 (sandbox is blocked until an AI spend cap is in force, so the sandbox permission evidence waits for the cap's carrier; OI-09 item due before convergence); the two pass-3 worth-fixing findings not applied under "Change nothing else" (section 4); Q8 / A-10 (a new CON-11 opinion-field plant in the pack, now decided by SF2); and the Reviewer note on the roadmap lines (OI-09, OI-10: proposed text, to be added at replanning).
 
 Waiting for human decision on G2.

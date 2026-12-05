@@ -1,0 +1,12 @@
+gate: G2
+feature: 019-assistant-connector-and-ai
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-05"
+conditions: []
+artifacts:
+  - path: specs/019-assistant-connector-and-ai/spec.md
+    sha256: "af7864da241b641d40e0700f136f10e1428c06c351c712548e0761604c551d28"
+notes: "Approved with conditions. Independent review pass 5: 0 blocking. Decisions SF1 to SF3 (written by the coordinator agent under the product owner's overnight delegation) are confirmed, including A-11: CON-11 refuses sandbox and live while no AI spend cap is in force. Carried: OI-09 (spend cap carrier and the sandbox permission-evidence consequence) for the product owner and cost owner, due before F-019's convergence gate; NFR-AI-13 retention carried by F-028. Plan stage, first step: state that a canary inside a hidden field stays out of the assistant seed like every hidden value (FR-028, FR-029); correct G2-pack \u00a74 (FR-005/SC-014 item applied; add pass 4 and 5) and the Sources line for the review pass and hash."
