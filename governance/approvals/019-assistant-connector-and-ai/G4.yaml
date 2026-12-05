@@ -1,0 +1,12 @@
+gate: G4
+feature: 019-assistant-connector-and-ai
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-05"
+conditions: []
+artifacts:
+  - path: specs/019-assistant-connector-and-ai/tasks.md
+    sha256: "951fd7c4cd865fad004fca46ef22e3b3d4e417595221afef8268ef105d45d408"
+notes: "Approved with conditions by the coordinator agent under DLG-001 and the product owner's batch instruction (5 Dec 2026). Tasks review pass 2: 0 blocking, 39 tasks; both pass-1 blockers verified fixed by the reviewer (listAiFieldModes built and tested; grant and refusal tests for reading AI controls). Committed at 868205b.\nPlan documents not hashed in G3, recorded here so drift before G5 is visible (first 12 characters of SHA-256): test-strategy.md a6d5fe2e7916; connector-specification.md b78551a30b84; mock-specification.md 146d85124394; architecture/change-requests.md a528ee34e31a; ADR-F019-01 7499f1a9d515; ADR-F019-02 5278c21bf421; ADR-F019-03 4716195102da; ADR-F019-04 50e4454bec8f; ADR-F019-05 9bc3e58b685e.\nConditions: Spectral lint result due by G5 for the tech lead (T001 parses and validates; Spectral \"not run\" if not installed); the coordinator's mid-build review stops at the Phase 5 checkpoint after T022; DEC-F019-05 and the Spectral vendor-contract rule stay open for the security lead and tech lead before G5."

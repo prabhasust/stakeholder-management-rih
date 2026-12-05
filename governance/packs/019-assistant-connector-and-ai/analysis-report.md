@@ -1,26 +1,29 @@
-# Analysis report — 019-assistant-connector-and-ai (run 1)
+# Analysis report — 019-assistant-connector-and-ai (run 1, re-checked after tasks feedback 1)
 
-**Ready for review.** Summary of `specs/019-assistant-connector-and-ai/analysis.md` (SHA-256 `ce55848560701b9398f56746a89dccaab3d079f06343a2e8dbaa74c56e16cd1f`), which holds the full findings table, coverage table and metrics. Prepared 2026-12-05 by the analyze agent (role B07). `spec.md`, `plan.md` and `tasks.md` were not changed.
+**Ready for review.** Summary of `specs/019-assistant-connector-and-ai/analysis.md` (SHA-256 `d33feedeab6d532999374e36a25b59977ecbd7a07cc1f2f15c2d7934cb6c5138`), which holds the full findings table, the re-check table after tasks feedback 1 (Decision TF1, 2026-12-05), the coverage table and metrics. Run 1 prepared 2026-12-05 by the analyze agent (role B07); `tasks.md` revised in place under TF1 and the report re-checked against it. `spec.md` and `plan.md` were not changed.
 
 Critical Issues Count: 0
 
-| ID | Severity | Summary | What a person decides or does |
+| ID | Severity | Summary | State after TF1 |
 |---|---|---|---|
-| H1 | HIGH | G3 condition (2) asks T001 to parse **and lint** the contracts; T001 parses and validates, and lints only if Spectral is installed. P5 stays not passed. | Accept the lint at G5 by the tech lead (DEC-F019-11) as a G4 condition, or make Spectral available before implement. |
-| M1 | MEDIUM | Edge case "AI switched off while a question is in flight" (P-03) has no test. | Add a case to T028, or accept the gap. |
-| M2 | MEDIUM | Edge case "a UST support administrator asks" (FS-ACC-10) has no test, though the pack holds two such users. | Add a case to T024, or accept coverage through U4 by analogy. |
-| M3 | MEDIUM | The start-path "five routes" part of T-START-01 is written after the routes (T035); P10 risk, mitigated by T019, T020, T028 running through `startSystem()` first. | Note at G5; no change needed now. |
-| M4 | MEDIUM | G3 note asks the coordinator to review at about half the tasks; no checkpoint says so. | Condition: stop at the Phase 5 checkpoint (after T022). |
-| M5 | MEDIUM | `G3.yaml` hashes 11 files; tasks also build from `spec.md`, `test-strategy.md`, the connector and mock specifications, the CRs and ADRs, which only the G3 pack hashes. **Observed**: all unchanged. | List them in the G4 approval record. |
-| L1–L7 | LOW | Record field `conditions: []`; "bad data" vs `bad_request` wording; T-ASK-05 detail in T020; T001 may pass at once; web-app hop of the request id is F-028's; NFR-001/003 restate FRs; `[P]` on T016. | None required. |
+| Review B1 | blocking | `listAiFieldModes` neither built nor tested; T-START-01 checked five routes | Resolved: T029 builds, T028 T-CTL-13 tests, T-START-01 checks six operations |
+| Review B2 | blocking | Read rule for the AI controls had no grant or refusal test | Resolved: T028 T-CTL-12 (U1 grant, U5 refusal 403 logged) |
+| H1 | HIGH | T001 parses and validates; lints only if Spectral is installed | Decided: written G4 condition, lint due by G5 for the tech lead |
+| M1 | MEDIUM | In-flight AI switch edge case had no test | Resolved: T028 T-CTL-11 |
+| M2 | MEDIUM | UST support administrator edge case had no test | Resolved: T024 T-PERM-05 (U6) |
+| M3 | MEDIUM | Start-path routes part written after the routes | Resolved: first-failing row points to T019, T020, T028 |
+| M4 | MEDIUM | No stop for the coordinator's mid-build review | Resolved: STOP after T022 |
+| M5 | MEDIUM | Plan-stage files not hashed in an approval record | Decided: the coordinator lists them in the G4 record |
+| L1–L7 | LOW | See the analysis report | L2, L3, L5 applied; L1 human-owned; others no action |
 
-**Coverage**: 37 of 37 active requirements and 15 of 15 success criteria have tasks; FR-020 is withdrawn and carried by T037. `check_traceability.py --stage tasks` **Observed** PASSED.
+**Coverage**: 37 of 37 active requirements and 15 of 15 success criteria have tasks; FR-020 is withdrawn and carried by T037. `check_traceability.py --feature 019 --stage tasks` **Observed** PASSED after the revision. 39 tasks.
 
 ## Sources used
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/019-assistant-connector-and-ai/analysis.md` | run 1 | `ce5584856070` |
-| `specs/019-assistant-connector-and-ai/tasks.md` | tasks stage | `fbbd32f30563` |
+| `specs/019-assistant-connector-and-ai/analysis.md` | run 1, re-checked after TF1 | `d33feedeab6d` |
+| `specs/019-assistant-connector-and-ai/tasks.md` | revised after TF1 | `951fd7c4cd86` |
+| `specs/019-assistant-connector-and-ai/review/tasks-feedback-1.md` | Decision TF1 | `7cb7b98e89b3` |
 | `specs/019-assistant-connector-and-ai/spec.md` | re-approved at G3 | `8ab43460ad0d` |
 | `specs/019-assistant-connector-and-ai/plan.md` | G3-approved | `c208ad21735d` |
