@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadMockSeed } from "../../mocks/shared/seed-loader";
 import { currentPackVersion, temporaryFolder } from "../helpers/directory-build";
+import { recordedNewPackVersion } from "../support/outlook-seed-files";
 
 describe("pack version of every seed", () => {
   it("is the version in the pack configuration, for every seed under data/synthetic/seeds/", () => {
@@ -18,8 +19,10 @@ describe("pack version of every seed", () => {
 
   // F-007 raised 2.3.0 to 2.4.0 (rule D4, DEC-F007-02); F-009 and F-013 each raise it one more minor version to the
   // same 2.5.0 (F-009 plan.md; F-013 GEN-010, CR-F013-03), so after their merge it is one shared 2.5.0.
-  it("is F-009's and F-013's shared pack version: F-007's 2.4.0 raised by one minor version (rule D4)", () => {
-    expect(currentPackVersion()).toBe("2.5.0");
+  // F-017 raises it by one more minor version (DEC-F017-14, "next minor at merge"). The expected version is the one
+  // F-017's implementation notes record, re-read from the base before generation, so it is read here at run time.
+  it("is F-017's pack version: the base's version raised by one minor version (rule D4, DEC-F017-14)", () => {
+    expect(currentPackVersion()).toBe(recordedNewPackVersion());
   });
 
   it("is the version in the generated pack", () => {

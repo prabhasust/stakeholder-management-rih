@@ -39,12 +39,15 @@ The gate check is expected to report G3 STALE for these plan documents only (tas
 
 | Value | T004 (Observed) | Re-read before T016 |
 |---|---|---|
-| Base branch | `chore/sdd-factory-setup` (the branch merged into `sdd/F-017` as `9dd5fec`; holds `335fc20`). Local `main` is at `3f2852e` (2026-12-02, pack 2.1.0) and predates the merged features, so it is not the base | |
-| `packVersion` on the base | 2.5.0 → new version **2.6.0** (no sibling branch F-014, F-019, F-034, F-037, F-049 is higher) | |
-| Seed files in `data/synthetic/seeds/` | 25 | |
-| CON-02 access plants | 3 (ACCESS-002 to 004) | |
-| CON-03 access plants | 2 (ACCESS-005, 006) | |
-| Engagers (`personaKey` `engager`) | 20 (DEC-F017-13: 10 opted in, 10 not) | |
+| Base branch | `chore/sdd-factory-setup` (the branch merged into `sdd/F-017` as `9dd5fec`; holds `335fc20`). Local `main` is at `3f2852e` (2026-12-02, pack 2.1.0) and predates the merged features, so it is not the base | unchanged: tip `12f6da4` (2026-12-05 19:40) |
+| `packVersion` on the base | 2.5.0 → new version **2.6.0** (no sibling branch F-014, F-019, F-034, F-037, F-049 is higher) | 2.5.0 on the base and on F-014, F-019, F-034, F-037 to F-042, F-049 → **2.6.0** |
+| Seed files in `data/synthetic/seeds/` | 25 | 25 |
+| CON-02 access plants | 3 (ACCESS-002 to 004) | 3 |
+| CON-03 access plants | 2 (ACCESS-005, 006) | 2 |
+| Engagers (`personaKey` `engager`) | 20 (DEC-F017-13: 10 opted in, 10 not) | 20 |
+
+Base commit for the seed comparison (T011, re-read before T016): `12f6da4042b87cc9fee9aa3d9af9b1e57eb5b1af` (the tip of
+`chore/sdd-factory-setup`, pack 2.5.0). `tests/integration/outlook-mock-seed.test.ts` reads it from this line.
 
 `package.json` adds no dependency (plan: "F-017 adds no package").
 

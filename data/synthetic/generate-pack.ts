@@ -47,7 +47,11 @@ import type { PlantsFile, PlacedPlants } from "./test-plants";
 import type { AnswerKeyRecord, OrganisationReference, PackItem, SyntheticDataPack, WorldFact, WritingAuditRecord } from "./types";
 import { buildSimulationCast, withDirectoryCastAdditions } from "./simulation-cast";
 import type { SimulationCastBuild } from "./simulation-cast";
-import { validatePackSafety } from "./validate-safety";
+import { outlookAddressProblems, validatePackSafety } from "./validate-safety";
+import {
+  applyOutlookClassCaps, calendarOptInOf, castToHubUserProblems, createOutlookPackItems, isOutlookTarget,
+  type OutlookConfig, type OutlookSeedContext,
+} from "./mail-calendar-forms";
 
 export interface SuppliedList {
   entries: OfficeHolderEntry[];
@@ -101,6 +105,8 @@ interface PackConfig {
   packVersion: string;
   calendarAnchorT: string;
   inputs: Record<string, string>;
+  /** F-017: the fixed map from an Evoenergy cast person to the seeded hub user whose mailbox and calendar it stands for. */
+  outlook: OutlookConfig;
 }
 
 // Static content written by the build-time coding agent; each file is audited as pending review (NFR-AI-11, NFR-AI-12).
@@ -176,6 +182,12 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     packVersion: config.packVersion,
   });
   checkPackIntegrity(placed.items, cast.persons);
+  // F-017 (DEC-F017-15): mail is capped at sensitive and calendar at general-personal. This runs after the plants are
+  // placed, so no canary or trap moves; a canary whose item loses its restriction moves to Retail-facing (A-08).
+  const canaryItemIds = new Set(placed.plants.canaries.map((canary) => canary.itemId));
+  const placedItems = applyOutlookClassCaps(placed.items, canaryItemIds);
+  const outlookProblems = castToHubUserProblems(config.outlook.castToHubUser, access.seededHubUsers, cast.persons);
+  if (outlookProblems.length > 0) throw new PackCheckError(`outlook-cast-to-hub-user ${outlookProblems.join("; ")}`);
 
   // F-008: the SYS-010 audit events and document labels, derived from the routed pack documents and routed to SYS-010
   // through the seed routing table (F-008 convergence feedback 1, decision 7).
@@ -210,7 +222,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     calendarAnchorT: config.calendarAnchorT,
     // The added documents, then F-013's items, go last, so no earlier item's answer-key position, writing-run number or
     // question changes.
-    items: [...placed.items, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments, ...frameworkItems],
+    // F-017's mail and calendar items go after them for the same reason.
+    items: [...placedItems, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments, ...frameworkItems, ...createOutlookPackItems()],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -238,13 +251,19 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       listKind: options.suppliedList ? "supplied list" : "test list",
     },
   });
-  const canaryItemIds = new Set(placed.plants.canaries.map((canary) => canary.itemId));
   const documentsContext = {
     injectionTrapIds: new Map(placed.plants.injectionTraps.map((trap) => [trap.itemId, trap.trapId])),
     sensitivityLabelIds: SENSITIVITY_LABEL_IDS,
   };
+  const outlookContext: OutlookSeedContext = {
+    calendarAnchorT: config.calendarAnchorT,
+    persons: cast.persons,
+    castToHubUser: config.outlook.castToHubUser,
+    canaryIds: new Map(placed.plants.canaries.map((canary) => [canary.itemId, canary.canaryId])),
+    trapIds: documentsContext.injectionTrapIds,
+  };
   const derivedSeeds = targets.map((target) => attachQuestionSet(
-    deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds, recordsKey.recordsContext, documentsContext),
+    deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds, recordsKey.recordsContext, documentsContext, outlookContext),
     target.sysId,
     questionSet,
     placed.plants,
@@ -252,7 +271,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // The identity seed is the one the routing derived for SYS-001, with its generation id and tenants added.
   const generation = recordGeneration(directoryInputs, directory, derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed);
   const seeds = derivedSeeds.map((seed) => (seed.targetSysId === "SYS-001" ? generation.seed : seed));
-  for (const seed of seeds) if (!reconcileSeedWithPack(pack, seed, recordsKey.recordsContext)) throw new PackCheckError(`seed-reconciliation ${seed.seedName}`);
+  for (const seed of seeds) if (!reconcileSeedWithPack(pack, seed, recordsKey.recordsContext, outlookContext)) throw new PackCheckError(`seed-reconciliation ${seed.seedName}`);
   const answerKeyWithDocuments = addDocumentsAnswerKey(answerKey, seeds, sys010Items);
 
   // F-006 (T033): the access answer key, from the records seed just derived; the records plants are re-pointed to
@@ -270,7 +289,16 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-006's key holds a visibility row for every row of the records seed, archived ones included: opening a record by
   // id does not depend on its state. The framework key reads the same rows.
   const accessKey = createAccessAnswerKey(accessKeyInputs);
-  const plants: PlantsFile = { ...placed.plants, accessPlants: repointRecordsPlants(placed.plants.accessPlants, accessKey.accessExpectations.accessPlants) };
+  const recordsRepointed = repointRecordsPlants(placed.plants.accessPlants, accessKey.accessExpectations.accessPlants);
+  // F-017: the mail and calendar plants sit in EVO-001's mailbox and calendar and are hidden from EVO-002's (FR-033).
+  const outlookOwner = config.outlook.castToHubUser["EVO-001"];
+  const outlookOther = config.outlook.castToHubUser["EVO-002"];
+  const plants: PlantsFile = {
+    ...placed.plants,
+    accessPlants: recordsRepointed.map((plant) => (plant.targetConId === "CON-02" || plant.targetConId === "CON-03"
+      ? { ...plant, visibleTo: outlookOwner, hiddenFrom: outlookOther }
+      : plant)),
+  };
   const frameworkInputs: FrameworkAnswerKeyInputs = {
     packId: pack.packId,
     packVersion: pack.packVersion,
@@ -309,6 +337,15 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey)];
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: safetyTexts });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
+  // F-017 (SYN-SAF-02): every address in the mail and calendar seeds is on one of the two simulation domains.
+  const addressProblems = seeds.filter((seed) => isOutlookTarget(seed.targetSysId)).flatMap((seed) => outlookAddressProblems(JSON.stringify(seed)));
+  if (addressProblems.length > 0) throw new PackCheckError(`safety-scan ${addressProblems.join(",")}`);
+  // F-017 (DEC-F017-13): the calendar opt-in mark on each engager, for the seed and the answer key only.
+  const optIn = calendarOptInOf(access.seededHubUsers);
+  const seededHubUsersFile: SeededHubUsersFile = {
+    ...access.file,
+    seededHubUsers: access.file.seededHubUsers.map((user) => (optIn.has(user.hubUserId) ? { ...user, calendarOptIn: optIn.get(user.hubUserId) } : user)),
+  };
   // The simulation items join the answer key after the question set is made, so every played and probe item has an
   // agreed answer (FR-032) without changing the questions F-048 asks.
   return {
@@ -316,7 +353,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     shellAnswerKey: buildShellAnswerKey(directory, { packId: config.packId, packVersion: config.packVersion }, directoryInputs.options.shellConfigPath),
     answerKey: [...answerKeyWithDocuments, ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
     writingAudit: createWritingAudit(pack.items), report, simulation, additions,
-    access: { seededHubUsersFile: access.file, aliases: access.aliases, answerKey: accessKey },
+    access: { seededHubUsersFile, aliases: access.aliases, answerKey: accessKey },
     framework: { answerKey: frameworkKey, inputs: frameworkInputs },
     directoryChanges: { answerKey: directoryChanges.answerKey, changeRecords: directoryChanges.changeRecords },
     // F-009 (T048): the engine scenario files, built from the records and the answer key just made.

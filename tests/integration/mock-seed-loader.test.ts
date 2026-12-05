@@ -45,4 +45,15 @@ describe("FR-008 F-002 seed-loader integration", () => {
       expect(run.seed.records?.length, seedName).toBeGreaterThan(0);
     }
   });
+
+  // F-017 (ADR-F017-02): sys-002 and sys-021 are served by the outlook-mail and outlook-calendar parts, whose stores read
+  // each record's owner; a record without one would be in nobody's mailbox or calendar.
+  it("gives every sys-002 and sys-021 record an owner, the shape the Outlook mocks serve", () => {
+    for (const seedName of ["sys-002", "sys-021"]) {
+      const records = (loadMockSeed(seedName).records ?? []) as Array<{ itemId: string; ownerUserId?: string }>;
+      const ordinary = records.filter((record) => !record.itemId.startsWith("FAULT-"));
+      expect(ordinary.length, seedName).toBeGreaterThan(0);
+      for (const record of ordinary) expect(record.ownerUserId, record.itemId).toEqual(expect.any(String));
+    }
+  });
 });
