@@ -30,7 +30,7 @@
 |---|---|---|---|---|
 | Read a saved message | read | `getMessage` | sync | Yes (same `stableIdentity` each time) |
 | Read an attachment | read | `getMessage` with `$expand=attachments($select=id,name,contentType,size,isInline)`, then `getAttachment` (file attachments within the ceiling only) | sync | Yes |
-| Health | — | TLS connect to the address | sync | Yes |
+| Health | — | TLS connect to the address (no token, no mailbox read); `available` only when it succeeds and the breaker is closed | sync | Yes |
 | List of operations | — | none | sync | Yes |
 
 **Read an attachment, request sequence** (the connector is stateless, so it learns the kind and size from Outlook first; `contracts/outlook-ports.md`):
@@ -66,7 +66,7 @@ Classes the target may receive: `general`, `general-personal`, `sensitive`. The 
 
 | Item | Value |
 |---|---|
-| Rate limit | Per-user limiter (F-002), test-only limit; headroom F-036 (Q8, OI-07) |
+| Rate limit | Per-user limiter (F-002) at half the configured limit, one count per request (an attachment read is two), checked before the breaker; a full limiter refuses `throttled` with the wait, and nothing is sent. Test-only limit; headroom F-036 (Q8, OI-07) |
 | Time limit per attempt | 8,000 ms (< 10 s slow mode) |
 | Budget per call | 30,000 ms |
 | Retries and back-off | 2; 500 ms doubling with jitter; never sooner than `Retry-After` (429, 503); ends at once when `Retry-After` uses the whole budget |
@@ -85,6 +85,7 @@ Classes the target may receive: `general`, `general-personal`, `sensitive`. The 
 | 403 | `forbidden` | Report |
 | 404 `ErrorItemNotFound` | `not_found` | One answer for missing and another user's message |
 | 429 + `Retry-After` | `throttled` | Wait, retry within budget |
+| The per-user limiter is full | `throttled` (with the wait) | Refused before any request; nothing sent |
 | 502, 503, 504, refused, breaker open | `unavailable` | Back off; breaker |
 | No reply in 8,000 ms | `timeout` | Retry (reads are safe) within budget |
 | Same message twice (duplicate mode) | — | Same `stableIdentity`; the caller makes one capture item |
@@ -107,7 +108,7 @@ That a delegated token reaches only the user's own mailbox on real Exchange Onli
 
 ## 11. Operations
 
-Down or throttled: callers get `unavailable`, `timeout` or `throttled`; nothing is queued or kept (D12). Diagnostics: one payload-free diagnostic per call. The user's save is retried by the user (F-018).
+Down or throttled: callers get `unavailable`, `timeout` or `throttled`; nothing is queued or kept (D12). Diagnostics: one payload-free diagnostic per call (target `CON-02`, operation, outcome `success` or the category, duration, retries, the caller's request id, sent to Outlook as `client-request-id` on every request of the call). The user's save is retried by the user (F-018).
 
 ## 12. Certification checklist
 

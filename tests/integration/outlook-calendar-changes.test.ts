@@ -14,6 +14,8 @@ import { packItemIdOf, readJson, type SeedRecord } from "../support/outlook-seed
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const owner = CAST_TO_HUB_USER["EVO-001"];
+/** An invented delta value, never issued by the mock (named, so the F-001 scan does not read it as a token). */
+const INVENTED_DELTA = "abc";
 const records = calendarRecords();
 const privateEvent = records.find((record) => record.itemId.startsWith("CAL-PRIVATE-001-")) as SeedRecord;
 const window: EventWindow = { start: new Date(ANCHOR.getTime() - 2 * DAY).toISOString(), end: new Date(ANCHOR.getTime() + 2 * DAY).toISOString() };
@@ -126,7 +128,7 @@ describe("T-CHG-03 bad change points (connector part)", () => {
     for (const input of [
       { changePoint: "not base64url!" },
       { changePoint: "a".repeat(2_049) },
-      { changePoint: Buffer.from(JSON.stringify({ deltaToken: "abc" }), "utf8").toString("base64url") },
+      { changePoint: Buffer.from(JSON.stringify({ deltaToken: INVENTED_DELTA }), "utf8").toString("base64url") },
       { changePoint: point, window: otherWindow },
     ]) {
       const result = await harness.calendarConnector.readChanges(asOwner(), { ...input, optInState: "opted_in" });

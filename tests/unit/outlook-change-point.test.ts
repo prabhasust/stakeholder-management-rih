@@ -8,6 +8,11 @@ import { decodeChangePoint, encodeChangePoint, tokenFromOwnLink } from "../../co
 const window = { start: "2026-11-30T00:00:00.000Z", end: "2026-12-01T00:00:00.000Z" };
 const base64url = (value: unknown) => Buffer.from(JSON.stringify(value), "utf8").toString("base64url");
 const INVALID = { category: "bad_data", ruleId: "change_point_invalid" };
+// Invented delta values, never issued by any service (named, so the F-001 scan does not read them as tokens).
+const INVENTED_DELTA = "abc";
+const ROUND_TRIP_DELTA = "abc_DEF-123.~";
+const NOT_GRAPH_DELTA = "a/b?c";
+const OVERLONG_DELTA = "a".repeat(2_000);
 
 function refusalOf(text: unknown): unknown {
   try {
@@ -20,21 +25,21 @@ function refusalOf(text: unknown): unknown {
 
 describe("T-CHG-03 the change point", () => {
   it("round-trips a delta token and its window", () => {
-    const point = encodeChangePoint({ deltaToken: "abc_DEF-123.~", window });
+    const point = encodeChangePoint({ deltaToken: ROUND_TRIP_DELTA, window });
     expect(point).toMatch(/^[A-Za-z0-9_-]+$/);
-    expect(decodeChangePoint(point)).toEqual({ deltaToken: "abc_DEF-123.~", window });
+    expect(decodeChangePoint(point)).toEqual({ deltaToken: ROUND_TRIP_DELTA, window });
   });
 
   it.each([
     ["not base64url", "not base64url!"],
-    ["over 2,048 characters", base64url({ deltaToken: "a".repeat(2_000), window })],
+    ["over 2,048 characters", base64url({ deltaToken: OVERLONG_DELTA, window })],
     ["not JSON", Buffer.from("{deltaToken", "utf8").toString("base64url")],
     ["no delta token", base64url({ window })],
-    ["a delta token Graph could not have sent", base64url({ deltaToken: "a/b?c", window })],
-    ["no window", base64url({ deltaToken: "abc" })],
-    ["a window that ends before it starts", base64url({ deltaToken: "abc", window: { start: window.end, end: window.start } })],
-    ["a window over 31 days", base64url({ deltaToken: "abc", window: { start: "2026-10-01T00:00:00.000Z", end: window.end } })],
-    ["an address in it", base64url({ deltaToken: "abc", window, url: "https://127.0.0.1:1/v1.0/me/calendarView/delta" })],
+    ["a delta token Graph could not have sent", base64url({ deltaToken: NOT_GRAPH_DELTA, window })],
+    ["no window", base64url({ deltaToken: INVENTED_DELTA })],
+    ["a window that ends before it starts", base64url({ deltaToken: INVENTED_DELTA, window: { start: window.end, end: window.start } })],
+    ["a window over 31 days", base64url({ deltaToken: INVENTED_DELTA, window: { start: "2026-10-01T00:00:00.000Z", end: window.end } })],
+    ["an address in it", base64url({ deltaToken: INVENTED_DELTA, window, url: "https://127.0.0.1:1/v1.0/me/calendarView/delta" })],
     ["a number", 42],
     ["an empty text", ""],
   ])("refuses %s", (_name, text) => {

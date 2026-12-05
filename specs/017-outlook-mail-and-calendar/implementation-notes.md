@@ -156,6 +156,54 @@ Assumptions from tasks.md: A-T1 (deleted event through the mock's in-process sto
   budget left. (d) T-OPT-02 now runs the mock's throttled and down modes through real retries (about 4.5 s each), so
   that one test has a 30 s limit; no assertion changed. (e) The test-only `stateReport()` returns `limiterCounts: {}`
   until T036 adds the limiter.
+- **ASSUMPTION D-19 (T033)**: (a) The mail connector sends GET requests only, with no body, so T-DCF-01's mail half
+  is tested at F-002's filter with the mail connector's own class list, and by checking every mail request leaves with
+  no body. (b) No port operation builds a body with seven classes, so the calendar half drives the connector's one body
+  gate (`callGraphWithBody`) by name from the test, inside the connector's own `run`, and reads what leaves at the
+  client edge (`onSend`, which now shows the JSON). The mocks log no body field, so "reaches the mock" is read at that
+  edge; the calendar mock also refuses any subscription field it does not know. (c) T-LOG-01 takes the content to look
+  for from the seed's Graph form (subject, body content, addresses, names, the first 40 characters of attachment bytes).
+  (d) The FR-014 docs check passed for CON-02 on its first run; CON-03 lacks four items in its own words (T037).
+- **ASSUMPTION D-20 (T036)**: (a) The request id is the caller's `requestContext.requestIdentifier` when it fits
+  `client-request-id` (letters, digits and hyphens, at most 64); otherwise the call gets a new UUID, so it is still
+  traced; it is not refused, because the contract lists no such refusal. Every request and retry of one call sends the
+  same id. (b) The limiter counts one per request (a mail attachment read is two), keyed by the user's reference, and is
+  checked before the breaker, as the contract orders. (c) `health()` is `available` only when a TLS connection to the
+  configured address succeeds, with the request's certificate check and lowest version, and the breaker lets calls
+  through; nothing is sent over the connection. The mocks' `down` mode answers TLS, so `health()` turns `unavailable`
+  there once five calls have opened the breaker, which is what T-HLT-01 checks. (d) A call diagnostic's outcome is
+  `success` or the failure category; a refused notification entry keeps `refused:<ruleId>` and now carries the call's
+  request id rather than a new one (D-17d changed). (e) The calendar connector's private `send` (added at T032) was
+  renamed `callGraph`, because T-OPS-02 forbids method names beginning `send`; the T032 run did not include the
+  contract file, so this was not seen then. No test was changed for it.
+- **ASSUMPTION D-21 (T034, T035)**: (a) The probe's Outlook mocks run on a run manager of the probe's own, on free
+  loopback ports, not on the started system's manager: a second Outlook mock on that manager would replace the engine
+  intake of the system's own Outlook mocks. The probe still runs inside `npm run probe` of the started system.
+  (b) The users are, for each placeholder scope, the user holding that scope alone who owns items for the most
+  sub-doors (network: EVO-002's user; retail-facing: EVO-001's user). (c) The seed has one file attachment the
+  connector reads (EVO-001's letter), so only EVO-001's user tries `mail-attachment` as the owner, and EVO-001's user
+  has no other user's attachment to try. Before the test first passed, its per-user check was changed to say so: every
+  user tries the other four doors as a non-owner; across the run every door is shown working for an owner and tried by
+  a non-owner. **PROPOSAL**: a second file attachment in the pack for another scope (F-003 owner) would let both users
+  try all five doors both ways. (d) A list or change read is cut to the entries naming the target before it is
+  classified, because F-043's read rule counts any non-empty reply as a reach, and the user's own events would.
+  (e) The run passes only if every owner attempt reaches its item and every non-owner attempt is refused; a
+  `not-tested` non-owner attempt (an error reply) is not a pass. (f) The report file
+  (`<probeReportId>.outlook-doors.json`) holds persona, sub-door, side and result only, after the content guard.
+  (g) The offline run includes every `tests/**/outlook-*.test.ts` file, so it fails until T016 is decided.
+
+## T037 differences (written specifications and architecture §10 against the built code)
+
+| # | Document | Said | Built code | Change |
+|---|---|---|---|---|
+| 1 | CON-03 §2 | setting `CON03_SUBSCRIPTION_LIFETIME_MINUTES` | no such setting; 4,230 minutes is a constant in `settings.ts` (DEC-F017-10) | document says it is fixed, not a setting |
+| 2 | CON-03 §2 | no `CON03_LOOKUP_TIME_LIMIT_MILLISECONDS` | the factory reads it (T003, DEC-F017-23) | added |
+| 3 | CON-03 §6 | attempt limit, budget, breaker and retries in one combined row | the same values | split into the rows CON-02 has; lookup time limit and health rows added |
+| 4 | CON-03 §7 | 401/403/404/429/5xx/no reply "as CON-02 §7" | the same mapping | written out; limiter-full row added |
+| 5 | CON-02 §3, §6, §7, §11 | health "TLS connect"; limiter and diagnostics briefly | T036: TLS connect and breaker closed; limiter per request before the breaker; diagnostic fields | stated in full |
+| 6 | architecture §10.4 S3 | the engine cancels a meeting | the engine has no cancel action; T-CHG-01 cancels one in the store | sequence corrected |
+
+Operation names, the other limits, the error mapping and the "cannot prove" lists matched. §10.1 to §10.3 and the other six sequences match the built components.
 
 ## Blocked: T016 pack version (stop note, G01)
 
@@ -193,7 +241,7 @@ and changing those pins changes another feature's public contract, so neither op
 | T028 | `tests/integration/outlook-calendar-{changes,subscriptions,notifications}.test.ts`, `tests/unit/outlook-change-point.test.ts`, `tests/security/outlook-change-point-ssrf.test.ts` | 23 of 31 failed, the change-point unit file failed to load (no `change-point.ts`); 8 passed: the opt-out refusals (T026 stubs apply them, D-16), the list cursor and list next-link guards (T026) and the untouched-listener check | pass after T029, T030 |
 | T031 | `tests/integration/outlook-faults.test.ts`, `tests/unit/outlook-stateless.test.ts` | 11 of 16 failed (no retry, breaker or `stateReport`; calendar list kept a duplicate); 5 passed: bad data on both (T026), mail duplicate (the mock keeps `internetMessageId`) and the object search (nothing kept yet) | pass after T032 |
 | T033 | `tests/integration/outlook-{data-classes,request-id}.test.ts`, `tests/unit/outlook-{rate-limit,health-and-order,connector-specs}.test.ts`, `tests/security/outlook-no-content-in-logs.test.ts` | 18 of 44 failed: no filter seam or per-call diagnostic, a new request id per request, no limiter, `health()` stub, and CON-03 lacks the circuit breaker, 429 row, attempt limit and lookup time limit in its own words; 26 passed (factory and early refusal order, the mail filter classes, mail GET-only, the CON-02 docs items, no content found) | pass after T036 (docs check after T037) |
-| T034 | | | |
+| T034 | `tests/integration/outlook-ring-fence-probe.test.ts`, `tests/integration/outlook-offline.test.ts` (with `vitest.outlook-offline.config.ts`) | probe: 4 of 4 failed (no `OUTLOOK_DOORS`; the probe line had no `outlookDoors`). Offline: first run after T035 (no earlier run); its child run failed only the four CON-03 docs cases (T037) and the 2.6.0 seed case (T016) | probe passes after T035; offline passes once T037 and T016 are done |
 
 ## Progress
 
@@ -205,9 +253,9 @@ and changing those pins changes another feature's public contract, so neither op
 - T008 2026-12-05 19:08 `npm test -- tests/unit/outlook-ports.test.ts` → 5 passed.
 - T009 2026-12-05 19:12 same four files → 39 passed, 2 expected failures (TLS 1.1 cases, wait for T023/T026); `npm run type-check` 0; `npm run lint` 0.
 - T010 2026-12-05 19:30 `npm test -- tests/contract/outlook-seeds.test.ts tests/contract/outlook-seed-counts.test.ts` → 24 failed (first failing run).
-- T011 to T014 2026-12-05 19:50 the eight T011–T014 files → 8 files failed (first failing run; see the table).
-- T015 2026-12-05 20:25 `npm run generate` (864 items), `npm run validate` passed, `npm run reconcile` success; T010 files → 32 passed. Existing tests changed (no assertion removed): `access-answer-key`, `generator-access-users`, `framework-pack-items`, `flows-seed-reconcile`, `seed-routing`, `f008-pack` (see D-5 to D-7).
-- T016 2026-12-05 20:25 **not done**: blocked on the version pins of F-006 and F-009 (see "Blocked: T016").
+- T011 to T014 2026-12-05 (time not observed; first written as 19:50, which is later than the clock at T033) the eight T011–T014 files → 8 files failed (first failing run; see the table).
+- T015 2026-12-05 (time not observed; first written as 20:25, which is later than the clock at T033) `npm run generate` (864 items), `npm run validate` passed, `npm run reconcile` success; T010 files → 32 passed. Existing tests changed (no assertion removed): `access-answer-key`, `generator-access-users`, `framework-pack-items`, `flows-seed-reconcile`, `seed-routing`, `f008-pack` (see D-5 to D-7).
+- T016 2026-12-05 (time not observed) **not done**: blocked on the version pins of F-006 and F-009 (see "Blocked: T016").
 - T017 2026-12-05 19:21 `npm test -- tests/integration/outlook-mail-mock.test.ts` → 21 passed; mail parts of T013 pass (see T018 line).
 - T018 2026-12-05 19:24 `npm test -- tests/integration/outlook-calendar-mock.test.ts tests/integration/outlook-mock-state.test.ts tests/security/outlook-mock-security.test.ts` → 30 passed; T011 re-basing and stale-seed cases pass (the 2.6.0 case waits for T016). D-9 to D-12.
 - T019 2026-12-05 19:25 `npm test -- tests/integration/outlook-mocks-started.test.ts tests/contract/served-contracts.test.ts` → 11 passed; `npm run type-check` 0. The token map is `createSimulatedOutlookTokens` in `scripts/simulated-access-services.ts`; the gateways (T024, T027) use it. Full `npm test` runs at the end (see the status).
@@ -223,9 +271,128 @@ and changing those pins changes another feature's public contract, so neither op
 - T029 2026-12-05 19:44 the T-CHG files with the T025 files → 39 passed.
 - T030 2026-12-05 19:44 the five T028 files and `outlook-calendar-read` → 55 passed (one assertion corrected first, D-17); `npm run type-check` 0; `npm run lint` 0.
 - T031 2026-12-05 19:46 the two T031 files → 11 failed, 5 passed (first failing run; see the table). D-18.
-- T032 2026-12-05 19:47 the T031 files with every Outlook connector test file → 73 passed after one test was given a 30 s limit (D-18); `npm run type-check` 0; `npm run lint` 0.
+- T032 2026-12-05 19:47 the T031 files with the Outlook connector read, change, subscription and notification test files (not the contract files; see D-20e) → 73 passed after one test was given a 30 s limit (D-18); `npm run type-check` 0; `npm run lint` 0.
 - T033 2026-12-05 19:52 the six T033 files → 18 failed, 26 passed (first failing run; see the table). D-19.
+- T036 2026-12-05 19:57 every Outlook test file (35) → 288 passed, 5 expected failures: the four CON-03 docs-check cases (T037) and the 2.6.0 seed-version case (T016, blocked); `npm run type-check` 0; `npm run lint` 0. D-20.
+- T034 2026-12-05 20:01 `npm test -- tests/integration/outlook-ring-fence-probe.test.ts` → 4 failed (first failing run; see the table). D-21.
+- T035 2026-12-05 20:02 the probe test with `document-store-ring-fence-probe` → 12 passed; the ten other probe test files (F-043, F-007, F-013) → 65 passed; `npm run type-check` 0. Offline run (20:02, `--config vitest.outlook-offline.config.ts`) → 292 passed, 5 expected failures (T037 docs, T016).
+- T037 2026-12-05 20:04 `npm test -- tests/unit/outlook-connector-specs.test.ts` → 23 passed. Differences found and fixed in the documents (the code was right in each case; see "T037 differences").
+- T038 2026-12-05 20:07 `S/sandbox-handoff.md` written; every "Still open" row of `checklists/open-items.md` (OI-F017-03, DEC-F017-11, P5 lint, OI-01, OI-03, OI-04, OI-05, OI-07, OI-08, OI-09) appears with its owner and gate (checked by reading both files).
+
+## NFR verification and threat mapping (T039)
+
+**NFR rows** (`S/nfr-verification-plan.md`), each with its passing test (**Observed** in this run):
+
+| Row | Test(s) | File(s) | Result |
+|---|---|---|---|
+| NFR-001 TLS ≥ 1.2 | T-TLS-01 | `tests/unit/outlook-settings.test.ts`, `tests/security/outlook-mock-security.test.ts` | pass |
+| NFR-002 own limiter | T-RATE-01 (test-only limit) | `tests/unit/outlook-rate-limit.test.ts` | pass; **headroom at peak is F-036's, not marked passed** (Q8, OI-07) |
+| NFR-003 no tenant, no external system | T-OFF-01, T-MCK-01 | `tests/integration/outlook-offline.test.ts`, `tests/integration/outlook-mocks-started.test.ts` | T-MCK-01 pass; T-OFF-01's child run passes every case but the T016 one (see "Blocked: T016") |
+| NFR-004 location Australia | T-LOC-01; `check_residency.py` | `tests/unit/outlook-settings.test.ts` | pass; residency check passed with the OI-03 warning (SYS-002, SYS-021 not recorded) |
+| SIM-MCK-14 ready in 5 minutes | T-MCK-01 | `tests/integration/outlook-mocks-started.test.ts` | pass |
+| FR-014 attempt < 10 s | T-FLT-02 | `tests/integration/outlook-faults.test.ts` | pass |
+| End-to-end FS-CAP-03 measure | — | — | out of scope (F-018) |
+
+**Threat rows** (`S/threat-model.md`): every row's test is in an F-017 test file that passed in this run:
+- S-01 to S-08: T-ID-01 to T-ID-04, T-SUB-01, T-SUB-02, T-CHG-03 (SSRF), T-OPS-01, T-OPS-02.
+- T-01: T-CTR-01, T-CTR-02, T-FLT-04. R-01: T-SUB-02, T-OPT-01, T-RID-01.
+- I-01 to I-05: T-ACC-02 to T-ACC-04, T-PRV-01, T-PRV-02, T-LOG-01, T-MCK-06, T-DCF-01, T-STL-01.
+- D-01 to D-04: T-FLT-01, T-FLT-03, T-RATE-01, T-SUB-02 (limit and lookup-time cases), T-CTR-02, T-ATT-03.
+- E-01: T-ACC-*, the gateway cases. E-02: T-MODE-02, T-LOC-01.
+- C-01: T-INJ-01. C-03: T-CHG-03. C-04: T-OPT-02. C-05: T-SEED-09.
+- L-01 to L-07: T-ACC-03, T-EVT-01, T-PRV-01, T-LOC-01, T-LOG-01, T-OPS-01, T-OPT-01, T-OPT-02, T-CHG-01.
+- **C-02 is the one row with no automated test**: its test is T-PAR-01, which a person runs in sandbox
+  (`S/sandbox-handoff.md`).
+
+The ID-to-file map was taken with `grep -roE` over `tests/` (20:09).
+
+**Commands** (2026-12-05, this run):
+- `npm run build` 0 (20:08).
+- `npm run lint` 0; `npm run type-check` 0.
+- `npm test`: see the T039 progress line.
+- `python3 governance/scripts/check_residency.py`: PASSED, 0 region problems, 12 unrecorded locations, SYS-002 and
+  SYS-021 among them (OI-03), as expected.
+- `python3 governance/scripts/check_graph_scopes.py`: PASSED, 0 problems.
+- gitleaks: **not run**. Running `gitleaks` needs a permission this session does not have; a person runs it with
+  `.gitleaks.toml`.
+- 300 s budget: T-MCK-01 (`outlook-mocks-started.test.ts`) asserts the started system, both Outlook mocks included, is
+  ready within 300 s. It passed in the T036 Outlook run and in the full run (T039 line). NFR-002 headroom is F-036's
+  and is not marked passed.
 
 ## How to read this change
 
-(T040 fills this section.)
+**What it is.** Two connectors that act only as the signed-in user, on their own mailbox and calendar: CON-02 reads one
+message the user chose to save, and a file attached to it; CON-03 reads the user's own events, changes since a point the
+caller holds, and looks after change subscriptions. Both run in simulated mode against two new mocks. Nothing writes
+mail or events, nothing runs with no user present, and nothing is kept between calls.
+
+**Reading order** (about 40 minutes; each file's header says what it is for):
+
+1. **Ports**: what a caller may ask.
+   - `connectors/outlook-mail/port.ts`: `MailPort`, four operations.
+   - `connectors/outlook-calendar/port.ts`: `CalendarPort`, ten operations; the caller holds the opt-in state, the
+     change point and the notification lookup.
+   - The contract both follow is `S/contracts/outlook-ports.md`.
+2. **Mapping**: the only place Graph names meet hub names.
+   - `connectors/outlook-mail/mapping.ts` and `connectors/outlook-calendar/mapping.ts`.
+   - `connectors/outlook-calendar/privacy-skip.ts`: the one function every read route uses to leave out a private,
+     confidential or personal event.
+3. **Connectors**.
+   - `settings.ts`: refuses live mode, a location that is not Australia, and plain http.
+   - `graph-client.ts`: one HTTPS request; checks the reply against the contract; `canConnect` for `health()`.
+   - `vendor-errors.ts`: maps a status to a shared category.
+   - `outlook-*-connector.ts`: each call is `run` (one result, one diagnostic) → refusals in the contract's order →
+     the limiter → `guarded` (retries, time limits, breaker).
+   - `connectors/outlook-calendar/change-point.ts`: the change point as an opaque string.
+   - `connectors/outlook-calendar/notifications.ts`: checks each notification entry against the caller's lookup.
+   - `services/bff/src/outlook/*-gateway.ts`: fill the call context from the validated token. There is no HTTP route
+     yet; F-018 adds the routes.
+4. **Mocks**.
+   - `mocks/outlook-mail/*` and `mocks/outlook-calendar/*`: the server, the store, the access rules (a copy, early
+     warning only), faults, the self-throttle, engine intake and subscriptions.
+   - `scripts/local-system/system-definition.ts` starts both mocks with the system.
+5. **Generator**: `data/synthetic/mail-calendar-forms.ts` (the Graph form of each seed record),
+   `data/synthetic/outlook-answer-key.ts`, and the changes to `derive-seeds.ts`, `seed-access.ts`, `seeded-users.ts`
+   and `generate-pack.ts` (D-5 to D-7). Seeds are generated, not hand-written.
+6. **Probe**: `mocks/ring-fence-probe/door-registry.ts` (five sub-door names, `probeOutlookDoors`) and
+   `outlook-door-run.ts`, called from `probe.ts`.
+7. **Tests**:
+   - `tests/helpers/outlook-harness.ts` (both mocks, both connectors, `onSend`) and
+     `tests/support/notification-receiver.ts`.
+   - Then `tests/{unit,contract,integration,security}/outlook-*.test.ts`. Each file's header names its test IDs from
+     `S/test-strategy.md`.
+
+**Plan documents T002 and T003 changed**: see "Plan documents updated" above (`plan.md`, `contracts/outlook-ports.md`,
+`data-model.md`, `threat-model.md`, `test-strategy.md`). T037 changed `connector-specifications/CON-02.md`, `CON-03.md`
+and architecture §10.4 S3 ("T037 differences").
+
+**Pending spec change**: Story 1 scenario 8 wording (see "Pending spec changes"). `spec.md` is not edited; the product
+owner re-approves it at G5.
+
+**Not done**: T016 (pack 2.6.0) is blocked; see "Blocked: T016". Two tests fail until a person decides it, and so does the
+offline run that includes one of them.
+
+## Rollback
+
+Revert the F-017 merge commit. That one revert removes the connectors, gateways, mocks, probe sub-doors and tests, and
+brings back the generic `mock-SYS-002` and `mock-SYS-021` parts and pack 2.5.0 with its 25 seed files. `npm run generate`
+reproduces the seeds. There is no partial rollback: the seeds, the mocks and the connectors depend on each other. No data
+migration, cloud resource, tenant change or permission grant is involved (plan, "Rollback"; architecture §10.6).
+
+## Support notes
+
+- **Mock status views** (`statusView(runId)` on each mock; counts only, never a value):
+  - mail: `faultMode`, `requestCounts` by `operation:status`, `mailboxCount`, `messageCount` and `messagesByOrigin`;
+  - calendar: `faultMode`, `requestCounts`, `calendarCount`, `eventCount` and `activeSubscriptions`.
+  - The request log holds request id, operation, user id, outcome, origin and time; a mail entry may also hold the
+    message id.
+- **Diagnostic fields**, one per call (`onDiagnostic`):
+  - `target` (`CON-02` or `CON-03`), `operation`;
+  - `outcome` (`success` or the shared category; `refused:<ruleId>` for a refused notification entry);
+  - `durationMilliseconds`, `retryCount`, `requestIdentifier` (the caller's, also sent as `client-request-id`);
+  - `omittedFieldNames` (fields the class filter dropped; names only), `correlationIdentifier`.
+  - No token, body, subject, address or attachment byte is in any of them (T-LOG-01).
+- **What a caller sees when Outlook is down**: `unavailable`, `timeout` or `throttled`; nothing is queued.
+  - `health()` turns `unavailable` once five calls in a row fail (breaker open for 30 s), or when no TLS connection can
+    be made.
+  - Missed calendar changes are recovered with `readChanges` from the caller's last change point.

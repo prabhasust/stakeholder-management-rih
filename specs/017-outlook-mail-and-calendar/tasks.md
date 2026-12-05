@@ -439,7 +439,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ### Tests first
 
-- [ ] T033 [P] [US7] [FR-011, FR-014, FR-016, FR-019, FR-020, FR-023, NFR-002, US7-s5, US7-s6, US7-s7, US7-s10, US7-s11, SIM-CON-02, SIM-CON-04, SIM-MCK-10, SIM-MCK-12, NFR-PERF-10] Write the failing framework tests for both connectors:
+- [X] T033 [P] [US7] [FR-011, FR-014, FR-016, FR-019, FR-020, FR-023, NFR-002, US7-s5, US7-s6, US7-s7, US7-s10, US7-s11, SIM-CON-02, SIM-CON-04, SIM-MCK-10, SIM-MCK-12, NFR-PERF-10] Write the failing framework tests for both connectors:
   - **Data classes**: a request body with one field of each of the seven classes reaches the mock with only `general`, `general-personal` and `sensitive` (mail) or `general` and `general-personal` (calendar), and the diagnostic names each dropped field.
   - **Request id**: one id from a gateway call appears in the connector diagnostic and in the mock's request log.
   - **Limiter**: with a test-only limit, the extra calls in a window are held back as `throttled` and never reach the mock.
@@ -449,7 +449,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - **Written specifications**: a docs test reads `S/connector-specifications/CON-02.md` and `CON-03.md` and fails if any FR-014 item is missing: operations, delegated permission with own account only and no read with no user present, data classes, an attempt limit below 10 s, limits, Outlook error handling, modes, and what the simulation cannot prove. It also fails if `connectors/outlook-*/SPEC.md` does not point to them.
 
   Files: `tests/integration/outlook-data-classes.test.ts`, `tests/integration/outlook-request-id.test.ts`, `tests/unit/outlook-rate-limit.test.ts`, `tests/unit/outlook-health-and-order.test.ts`, `tests/security/outlook-no-content-in-logs.test.ts`, `tests/unit/outlook-connector-specs.test.ts` (test: T-DCF-01, T-RID-01, T-RATE-01, T-HLT-01, T-LOG-01, T-ORD-01, FR-014 docs check).
-- [ ] T034 [P] [US7] [FR-024, NFR-003, US7-s13, NFR-RF-01, NFR-RF-04] Write the failing probe and offline tests:
+- [X] T034 [P] [US7] [FR-024, NFR-003, US7-s13, NFR-RF-01, NFR-RF-04] Write the failing probe and offline tests:
   - Through `startSystem()`, `npm run probe` runs five new sub-doors under `connector-endpoints`: `mail-message`, `mail-attachment`, `calendar-events`, `calendar-event` and `calendar-changes` (DEC-F017-18). It runs them for seeded users in each placeholder scope and fails if any user receives another user's mail or event.
   - The F-017 suites pass with outbound network blocked except loopback.
 
@@ -457,8 +457,8 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ### Implementation
 
-- [ ] T035 [US7] [FR-024] **CR-F017-02** (probe sub-doors). Add the five sub-door names to F-043's door registry, and write the runner that tries each route as the owner and as a non-owner, using the `document-door-run.ts` pattern. Files: `mocks/ring-fence-probe/door-registry.ts`, `mocks/ring-fence-probe/outlook-door-run.ts`, `mocks/ring-fence-probe/probe.ts` (test: T034 passes).
-- [ ] T036 [US7] [FR-011, FR-019, FR-020, FR-023, NFR-002] Add to both connectors:
+- [X] T035 [US7] [FR-024] **CR-F017-02** (probe sub-doors). Add the five sub-door names to F-043's door registry, and write the runner that tries each route as the owner and as a non-owner, using the `document-door-run.ts` pattern. Files: `mocks/ring-fence-probe/door-registry.ts`, `mocks/ring-fence-probe/outlook-door-run.ts`, `mocks/ring-fence-probe/probe.ts` (test: T034 passes).
+- [X] T036 [US7] [FR-011, FR-019, FR-020, FR-023, NFR-002] Add to both connectors:
   - F-002's `filterDataClassFields` on every outgoing body, with the target's classes;
   - `client-request-id` from the `RequestContext`;
   - `createPayloadFreeDiagnostic` for each call and each refusal (target, operation, outcome, duration, retries, request id);
@@ -474,8 +474,8 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ## Phase 10: Polish and closing tasks
 
-- [ ] T037 [FR-014, SIM-CON-02] Check that `S/connector-specifications/CON-02.md` and `CON-03.md` match the built code: operation names, limits, the lookup time limit, error handling and the "cannot prove" list. Check that `docs/architecture/architecture.md` §10 matches the built components and the seven sequences. Change the code or the specification so they agree, and list every difference in the notes. Files: `S/connector-specifications/CON-02.md`, `S/connector-specifications/CON-03.md`, `docs/architecture/architecture.md`, `S/implementation-notes.md` (test: T033 docs check passes).
-- [ ] T038 [FR-016, FR-019, NFR-004, US7-s4, US7-s5, SIM-M365-06, SIM-MCK-09, NFR-INT-11, NFR-INT-12, SIM-CON-09, SIM-MCK-02, SYN-SEED-06, NFR-PRV-01, NFR-RF-03, NFR-AI-11, NFR-AI-12, FS-CAP-06, FS-CAP-07, FS-CAP-08, FS-CAP-09, FS-CAP-10] Write `S/sandbox-handoff.md` for a person. It lists:
+- [X] T037 [FR-014, SIM-CON-02] Check that `S/connector-specifications/CON-02.md` and `CON-03.md` match the built code: operation names, limits, the lookup time limit, error handling and the "cannot prove" list. Check that `docs/architecture/architecture.md` §10 matches the built components and the seven sequences. Change the code or the specification so they agree, and list every difference in the notes. Files: `S/connector-specifications/CON-02.md`, `S/connector-specifications/CON-03.md`, `docs/architecture/architecture.md`, `S/implementation-notes.md` (test: T033 docs check passes).
+- [X] T038 [FR-016, FR-019, NFR-004, US7-s4, US7-s5, SIM-M365-06, SIM-MCK-09, NFR-INT-11, NFR-INT-12, SIM-CON-09, SIM-MCK-02, SYN-SEED-06, NFR-PRV-01, NFR-RF-03, NFR-AI-11, NFR-AI-12, FS-CAP-06, FS-CAP-07, FS-CAP-08, FS-CAP-09, FS-CAP-10] Write `S/sandbox-handoff.md` for a person. It lists:
   - **Sandbox runs**: T-PAR-01, the same contract suites in sandbox mode, with any difference fixed in the mock (US7-s4).
   - **Before the first sandbox run**: the [Confirm] vendor facts (DEC-F017-11: R-02, R-03, R-06, the delta-token lifetime); OI-F017-03 (no on-behalf-of exchange); OI-01 (both delegated scopes `proposed`, with the register entries a person approves); OI-03 (SYS-002/SYS-021 location not recorded).
   - **Decisions for named people before G5**:

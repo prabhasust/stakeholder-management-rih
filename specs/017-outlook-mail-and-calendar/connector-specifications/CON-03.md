@@ -23,7 +23,7 @@
 - Port: `CalendarPort` 1.0.0 (`contracts/outlook-ports.md`).
 - Called by: `services/bff/src/outlook/calendar-gateway.ts` (F-017, no route); later F-018 (matching in the user's session; its notification receiving route; through F-012 for scheduled work, which makes no calendar read with no user present).
 - State: none between calls (CF-04; ADR-F017-03). The caller supplies `optInState` and `changePoint` on each call, and for `takeNotification` a `lookup(subscriptionRef) → {clientState, optInState} | null` checked per entry (plan feedback 2 decision 1); the connector returns `nextChangePoint`, `subscriptionRef`, `expiresAt`, `clientState`.
-- Settings: `CON03_MODE`, `CON03_SIMULATED_URL`, `CON03_SANDBOX_URL`, `CON03_PROCESSING_LOCATION`, `CON03_REQUEST_LIMIT_PER_SECOND`, `CON03_SIMULATED_CA_PATH`, `CON03_NOTIFICATION_ADDRESS`, `CON03_SUBSCRIPTION_LIFETIME_MINUTES`.
+- Settings: `CON03_MODE`, `CON03_SIMULATED_URL`, `CON03_SANDBOX_URL`, `CON03_PROCESSING_LOCATION`, `CON03_REQUEST_LIMIT_PER_SECOND`, `CON03_SIMULATED_CA_PATH`, `CON03_NOTIFICATION_ADDRESS`, `CON03_LOOKUP_TIME_LIMIT_MILLISECONDS`. The subscription lifetime asked for is fixed at 4,230 minutes in `settings.ts` (DEC-F017-10, [Confirm]), not a setting (T037).
 
 ## 3. Operations
 
@@ -65,9 +65,13 @@ Classes the target may receive: `general`, `general-personal`; the F-002 filter 
 
 | Item | Value |
 |---|---|
-| Rate limit | Per-user limiter, test-only limit; headroom F-036 |
-| Time limit per attempt / budget per call | 8,000 ms / 30,000 ms |
-| Retries, back-off, breaker | 2; 500 ms doubling with jitter, `Retry-After` honoured; 5 in a row → open 30,000 ms |
+| Rate limit | Per-user limiter (F-002) at half the configured limit, one count per request, checked before the breaker; a full limiter refuses `throttled` with the wait, and nothing is sent. Test-only limit; headroom F-036 |
+| Time limit per attempt | 8,000 ms (< 10 s slow mode) |
+| Budget per call | 30,000 ms |
+| Retries and back-off | 2; 500 ms doubling with jitter; never sooner than `Retry-After`; ends at once when `Retry-After` uses the whole budget. Every request is retried, the subscription requests included (D-18b) |
+| Circuit breaker | 5 calls in a row `unavailable` or `timeout` → open 30,000 ms |
+| Lookup time limit (notifications) | 1,000 ms per `lookup` call, setting `CON03_LOOKUP_TIME_LIMIT_MILLISECONDS`, may be lowered, never raised; a lookup not settled in time refuses that entry `unknown_subscription`. **Proposal** (DEC-F017-23): the architect confirms it before G5 |
+| Health | A TLS connection to the configured address (no token, no calendar read) and the breaker closed |
 | Window | ≤ 31 days |
 | Page size | 1 to 100, default 50 |
 | Subscription lifetime asked for | 4,230 minutes [Confirm] |
@@ -87,7 +91,13 @@ Classes the target may receive: `general`, `general-personal`; the F-002 filter 
 | 410 `SyncStateNotFound` | `bad_data` (`delta_expired`) | Nothing passed on; caller re-reads the window (DEC-F017-20) |
 | Change point does not decode, or names another window | `bad_data` (`change_point_invalid`) | No request sent |
 | A malformed event in a page | — | Rejected, counted in `rejectedCount`, reported; the good ones returned |
-| 401 / 403 / 404 / 429 / 5xx / no reply | as CON-02 §7 | as CON-02 |
+| 401 | `unauthorised` | The user signs in again (F-004) |
+| 403 | `forbidden` | Report |
+| 404 | `not_found` | One answer for a missing event, another user's, and a privacy-marked one |
+| 429 + `Retry-After` | `throttled` | Wait, retry within budget |
+| The per-user limiter is full | `throttled` (with the wait) | Refused before any request; nothing sent |
+| 502, 503, 504, refused, breaker open | `unavailable` | Back off; breaker |
+| No reply in 8,000 ms | `timeout` | Retry within budget |
 | Same event twice in a read | — | Returned once |
 
 ## 8. Modes
@@ -108,7 +118,7 @@ That a delegated token reaches only the user's own calendar on real Exchange Onl
 
 ## 11. Operations
 
-Down: `unavailable`; nothing queued or kept; missed changes are recovered by `readChanges` from the caller's last point. Opt-out: the caller removes the subscription; if removal fails the caller gets the shared error and keeps answering `opted_out` from its lookup, so that user's notification entries are refused until expiry (P-06). Diagnostics: one payload-free diagnostic per call and per refused notification entry.
+Down: `unavailable`; nothing queued or kept; missed changes are recovered by `readChanges` from the caller's last point. Opt-out: the caller removes the subscription; if removal fails the caller gets the shared error and keeps answering `opted_out` from its lookup, so that user's notification entries are refused until expiry (P-06). Diagnostics: one payload-free diagnostic per call (target `CON-03`, operation, outcome `success` or the category, duration, retries, the caller's request id, the names of fields the class filter dropped) and one per refused notification entry (outcome `refused:<ruleId>`, the call's request id).
 
 ## 12. Certification checklist
 

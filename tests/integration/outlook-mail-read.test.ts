@@ -1,6 +1,7 @@
 // F-017 T022 (T-ID-01, T-ACC-01, T-ACC-02, T-ATT-01, T-ATT-02, T-DUP-01, T-CTR-01 connector part, T-INJ-01): the mail
 // connector reads one message the signed-in user chose to save, from their own mailbox only, with its attachments, and
-// the mail gateway reaches the mock with that user's own run token.
+// the mail gateway reaches the mock with that user's own run token. Requirements: FS-CAP-01 (the connector's part: read
+// the one message the user chose to save; the capture item is F-018's).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AttachmentSummary, CallContext } from "../../connectors/outlook-mail/port";
 import type { ConnectorResult } from "../../connectors/shared/result";
@@ -133,11 +134,11 @@ describe("mail gateway (T024)", () => {
   it("reaches the mock with the signed-in user's own run token, mapped from the F-004 reference", async () => {
     const gateway = createMailGateway(harness.mailConnector, (claims) => harness.mail.run.tokens[claims.oid]);
     const before = harness.mailLog().length;
-    const read = await gateway.forUser({ reference: owner, token: "validated-f004-token" }, "gateway-read-1").readSavedMessage(graphIdOf(letter));
+    const read = await gateway.forUser({ reference: owner, token: "test-only-validated-f004-token" }, "gateway-read-1").readSavedMessage(graphIdOf(letter));
     expect(read.status).toBe("success");
     expect(harness.mailLog().slice(before).map((entry) => entry.userId)).toEqual([owner]);
     // A user the map does not know gets no token, so the call fails closed before any request.
-    const unknown = await gateway.forUser({ reference: "not-a-seeded-user", token: "validated-f004-token" }, "gateway-read-2").readSavedMessage(graphIdOf(letter));
+    const unknown = await gateway.forUser({ reference: "not-a-seeded-user", token: "test-only-validated-f004-token" }, "gateway-read-2").readSavedMessage(graphIdOf(letter));
     expect(unknown.status === "failure" && unknown.error.category).toBe("unauthorised");
     expect(harness.mailLog().length).toBe(before + 1);
   });

@@ -1,6 +1,8 @@
 // F-017 T025 (T-ID-03, T-ACC-03, T-EVT-01, T-PRV-01 list and read parts, T-CTR-02 connector part): the calendar
 // connector reads the signed-in, opted-in user's own events only, never a private, confidential or personal one, and
-// the calendar gateway reaches the mock with that user's own run token.
+// the calendar gateway reaches the mock with that user's own run token. Requirements: FS-CAP-02 (own calendar only),
+// FS-CAP-03 (the read F-017 provides; the 30-minute measure is F-018's), FS-CAP-05 (private and confidential events
+// are never returned).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CallContext, EventPage, EventWindow } from "../../connectors/outlook-calendar/port";
 import type { ConnectorResult } from "../../connectors/shared/result";
@@ -121,11 +123,11 @@ describe("calendar gateway (T027)", () => {
   it("reaches the mock with the signed-in user's own run token, mapped from the F-004 reference", async () => {
     const gateway = createCalendarGateway(harness.calendarConnector, (claims) => harness.calendar.run.tokens[claims.oid]);
     const before = harness.calendarLog().length;
-    const read = await gateway.forUser({ reference: ended.ownerUserId, token: "validated-f004-token" }, "gateway-read-1")
+    const read = await gateway.forUser({ reference: ended.ownerUserId, token: "test-only-validated-f004-token" }, "gateway-read-1")
       .readEvent({ eventRef: graphIdOf(ended), optInState: "opted_in" });
     expect(read.status).toBe("success");
     expect(harness.calendarLog().slice(before).map((entry) => entry.userId)).toEqual([ended.ownerUserId]);
-    const unknown = await gateway.forUser({ reference: "not-a-seeded-user", token: "validated-f004-token" }, "gateway-read-2")
+    const unknown = await gateway.forUser({ reference: "not-a-seeded-user", token: "test-only-validated-f004-token" }, "gateway-read-2")
       .readEvent({ eventRef: graphIdOf(ended), optInState: "opted_in" });
     expect(unknown.status === "failure" && unknown.error.category).toBe("unauthorised");
     expect(harness.calendarLog().length).toBe(before + 1);

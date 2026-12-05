@@ -19,10 +19,10 @@ describe("T-RID-01 one request id from gateway to mock", () => {
     if (!letter) throw new Error("The seed has no letter for the owner.");
     const requestIdentifier = newRequestId("rid-mail");
     const gateway = createMailGateway(harness.mailConnector, (claims) => harness.mail.run.tokens[claims.oid]);
-    const message = await gateway.forUser({ reference: owner, token: "validated-f004-token" }, requestIdentifier).readSavedMessage(graphIdOf(letter));
+    const message = await gateway.forUser({ reference: owner, token: "test-only-validated-f004-token" }, requestIdentifier).readSavedMessage(graphIdOf(letter));
     expect(message.status).toBe("success");
     const file = message.status === "success" ? message.value.attachments.find((attachment) => attachment.kind === "file") : undefined;
-    if (file) await gateway.forUser({ reference: owner, token: "validated-f004-token" }, requestIdentifier).readAttachment(graphIdOf(letter), file.attachmentRef);
+    if (file) await gateway.forUser({ reference: owner, token: "test-only-validated-f004-token" }, requestIdentifier).readAttachment(graphIdOf(letter), file.attachmentRef);
 
     const logged = harness.mailLog().filter((entry) => entry.requestId === requestIdentifier);
     expect(logged.length).toBeGreaterThanOrEqual(file ? 3 : 1);
@@ -35,7 +35,7 @@ describe("T-RID-01 one request id from gateway to mock", () => {
     const requestIdentifier = newRequestId("rid-cal");
     const gateway = createCalendarGateway(harness.calendarConnector, (claims) => harness.calendar.run.tokens[claims.oid]);
     const window = { start: new Date(ANCHOR.getTime() - 7 * DAY).toISOString(), end: ANCHOR.toISOString() };
-    const page = await gateway.forUser({ reference: owner, token: "validated-f004-token" }, requestIdentifier).listEvents({ window, optInState: "opted_in" });
+    const page = await gateway.forUser({ reference: owner, token: "test-only-validated-f004-token" }, requestIdentifier).listEvents({ window, optInState: "opted_in" });
     expect(page.status).toBe("success");
 
     expect(harness.calendarLog().filter((entry) => entry.requestId === requestIdentifier).length).toBeGreaterThanOrEqual(1);

@@ -1,6 +1,8 @@
 // F-017 T031 (T-STL-01; FR-012, SC-004, SC-005): after a full mail and calendar run, each connector holds nothing but
 // its breaker state and limiter counts: no message, attachment, event, subscription reference, client state, change
 // point, opt-in state or token. The test-only state report says what is held; the connector object is searched too.
+// Requirements, the connectors' part: FS-CAP-04 and BRU-002 (the connectors keep and save nothing; confirming and
+// dismissing capture items is F-018's).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { OutlookCalendarConnector } from "../../connectors/outlook-calendar";
 import type { OutlookMailConnector } from "../../connectors/outlook-mail";

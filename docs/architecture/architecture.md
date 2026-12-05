@@ -2607,7 +2607,7 @@ Caller -> CON-03: readChanges({window, changePoint: null, optInState})
 CON-03 -> Calendar mock: GET /me/calendarView/delta?startDateTime&endDateTime
 Calendar mock --> CON-03: pages ... last page @odata.deltaLink ($deltatoken=D1)
 CON-03 --> Caller: ChangePage {changes, nextChangePoint = enc{D1, window}}   (caller keeps it; connector keeps nothing)
-Engine -> Calendar mock (down mode): new, reschedule, cancel (+ test harness deletes one event in the store) -> change log records them, no delivery
+Engine -> Calendar mock (down mode): new, reschedule (+ test harness cancels one and deletes one event in the store; the engine has no cancel action) -> change log records them, no delivery
 Calendar mock: back up
 Caller -> CON-03: readChanges({changePoint: enc{D1, window}})
 CON-03 -> CON-03: decode; rebuild URL from CON03 address + $deltatoken=D1

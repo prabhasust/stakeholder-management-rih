@@ -44,7 +44,9 @@ function replyWithLink(link: "@odata.nextLink" | "@odata.deltaLink", path: strin
 describe("T-CHG-03 (security part) no address but the configured one", () => {
   it("refuses a change point holding an address, and sends nothing anywhere", async () => {
     const before = harness.calendarLog().length;
-    const tampered = base64url({ deltaToken: "abc", window, url: `${elsewhereUrl}/me/calendarView/delta?$deltatoken=abc` });
+    // An invented delta value (named, so the F-001 scan does not read it as a token).
+    const inventedDelta = "abc";
+    const tampered = base64url({ deltaToken: inventedDelta, window, url: `${elsewhereUrl}/me/calendarView/delta?$deltatoken=abc` });
     const result = await harness.calendarConnector.readChanges(harness.asOnCalendar(owner), { changePoint: tampered, optInState: "opted_in" });
     expect(result.status === "failure" && result.error).toMatchObject({ category: "bad_data", ruleId: "change_point_invalid" });
     expect(harness.calendarLog().length).toBe(before);

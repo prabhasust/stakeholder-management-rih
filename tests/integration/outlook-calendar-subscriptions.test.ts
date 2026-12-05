@@ -1,6 +1,7 @@
 // F-017 T028 (T-SUB-01 connector part, T-SUB-03, T-OPT-01, T-OPT-02; FR-009, FR-010, SIM-M365-03): subscriptions are
 // made only after the receiving address echoes the check, are renewed before they expire and send nothing after, and
 // opting out refuses every read at once; removing a subscription never reports `removed` after a failure.
+// Requirement NFR-PRV-03 ("Opt-out shall stop reads at once"): T-OPT-01 and T-OPT-02.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { CallContext, EventWindow, SubscriptionGrant } from "../../connectors/outlook-calendar/port";
 import type { ConnectorResult } from "../../connectors/shared/result";
