@@ -42,7 +42,7 @@ const CATEGORY_OF_STATUS: Readonly<Record<number, SharedErrorCategory>> = {
   401: "unauthorised",
   403: "forbidden",
   404: "not_found",
-  // SyncStateNotFound: the delta token is no longer known (DEC-F017-20); readChanges names the rule.
+  // SyncStateNotFound: the delta token is no longer known (DEC-F017-20).
   410: "bad_data",
   429: "throttled",
 };
@@ -59,5 +59,7 @@ export function failureOfReply(reply: VendorReply): CalendarFailure | undefined 
   if (reply.status >= 200 && reply.status < 300) return undefined;
   const category = CATEGORY_OF_STATUS[reply.status] ?? (reply.status >= 500 ? "unavailable" : "bad_data");
   if (category === "throttled" || category === "unavailable") return makeFailure(category, { retryAfterMilliseconds: retryAfterOf(reply.headers) });
+  // The contract's only 410 is the delta read's SyncStateNotFound: the caller re-reads the window (DEC-F017-20).
+  if (reply.status === 410) return makeFailure(category, { ruleId: "delta_expired" });
   return makeFailure(category);
 }

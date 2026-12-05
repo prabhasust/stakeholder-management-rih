@@ -7,6 +7,8 @@
 // client (one connector may not import another), with the methods the subscription operations need.
 import { readFileSync } from "node:fs";
 import { request as httpsRequest } from "node:https";
+import { isIP } from "node:net";
+import { connect as tlsConnect } from "node:tls";
 import Ajv2020, { type ValidateFunction } from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 import { parse } from "yaml";
@@ -63,19 +65,7 @@ export class GraphClient {
     if (this.base.protocol !== "https:") throw new Error("The Outlook calendar address must be https; plain http is refused.");
   }
 
-  /**
-   * True when a link Graph gave out (a next or delta link) points under the configured address. The connector follows
-   * no other link (same origin only), so a reply cannot send the user's token anywhere else.
-   */
-  public isOwnLink(link: string): boolean {
-    try {
-      const address = new URL(link);
-      return address.origin === this.base.origin && address.pathname.startsWith(`${this.base.pathname}/`);
-    } catch {
-      return false;
-    }
-  }
-
+  /** The full address of a path. Only a relative path under the configured address is accepted (same origin only). */
   private addressOf(request: GraphRequest): URL {
     if (!request.path.startsWith("/")) throw makeFailure("bad_data");
     const address = new URL(`${this.base.origin}${this.base.pathname}${request.path}${queryString(request.query)}`);
@@ -139,6 +129,31 @@ export class GraphClient {
       outgoing.on("error", () => finish(() => reject(makeFailure("unavailable"))));
       if (payload) outgoing.write(payload);
       outgoing.end();
+    });
+  }
+
+  /**
+   * True when a TLS connection to the configured address is made in time, with the same certificate check and lowest
+   * version as a request (FR-011). Nothing is sent over it: no token, no path, no calendar read.
+   */
+  public canConnect(timeoutMilliseconds: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      const socket = tlsConnect({
+        host: this.base.hostname,
+        port: Number(this.base.port || 443),
+        // An IP address is checked against the certificate's IP entries; a name is sent as the server name.
+        servername: isIP(this.base.hostname) ? undefined : this.base.hostname,
+        ca: this.settings.caCertificatePem,
+        minVersion: this.settings.minTlsVersion,
+      });
+      const settle = (reachable: boolean): void => {
+        clearTimeout(timer);
+        socket.destroy();
+        resolve(reachable);
+      };
+      const timer = setTimeout(() => settle(false), timeoutMilliseconds);
+      socket.once("secureConnect", () => settle(socket.authorized));
+      socket.once("error", () => settle(false));
     });
   }
 }

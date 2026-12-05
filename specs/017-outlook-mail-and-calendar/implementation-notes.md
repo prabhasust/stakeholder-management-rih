@@ -136,6 +136,26 @@ Assumptions from tasks.md: A-T1 (deleted event through the mock's in-process sto
   `unavailable`, so T025's "no token → `unauthorised` on every calendar-reaching operation" holds from T026 on. They
   send nothing. A list cursor is base64url JSON of Graph's skip token and the window; on another window it is
   `bad_data` naming `cursor`.
+- **ASSUMPTION D-17 (T028 to T030)**: (a) The engine has no cancel action, so T-CHG-01 cancels an event through the
+  mock's in-process store, as A-T1 deletes one; such a change is read back by `readChanges` but not notified.
+  (b) The only 410 in the calendar contract is the delta read's `SyncStateNotFound`, so the vendor table maps 410 to
+  `bad_data` `delta_expired` directly. (c) `setUpSubscription` reads the Graph error **code** (an enum the contract
+  declares, never the message) to tell `address_check_failed` from another 400. (d) A refused notification entry's
+  diagnostic has outcome `refused:<ruleId>` and a fresh request id (a notification carries none until F-018).
+  (e) Client states are compared as SHA-256 digests with `timingSafeEqual`, so length does not show in the timing.
+  (f) A delta page with neither a next link nor a delta link is `bad_data`. (g) Correction to a T028 test before it
+  passed: the set-up case first asserted `expiresAt` after the wall clock; the run starts at anchor T and the mock
+  measures expiry on the run's simulated time (D-10), so it now asserts after T. No assertion was removed.
+- **ASSUMPTION D-18 (T031, T032)**: (a) T-FLT-01 to T-FLT-03 time the connector with faked `setTimeout`, `clearTimeout`
+  and `Date`, and give the 429, the 10,000 ms reply and the 503 at the connector's edge (`onSend`), so each wait is
+  exact; the mocks' own fault modes are tested in T012/T013 and used, on the real clock, in T-CHG-04 and T-OPT-02.
+  (b) Every request is retried as DEC-F017-05 says, the subscription POST, PATCH and DELETE included, as T032 says
+  ("every Outlook request"). A repeated set-up after a lost reply could leave a second subscription the caller never
+  learns of; it expires within 4,230 minutes and what it sends is refused `unknown_subscription`. (c) The breaker counts
+  per request, as F-005 and F-007 do, with jitter on the back-off and `throttled` when `Retry-After` is longer than the
+  budget left. (d) T-OPT-02 now runs the mock's throttled and down modes through real retries (about 4.5 s each), so
+  that one test has a 30 s limit; no assertion changed. (e) The test-only `stateReport()` returns `limiterCounts: {}`
+  until T036 adds the limiter.
 
 ## Blocked: T016 pack version (stop note, G01)
 
@@ -170,9 +190,9 @@ and changing those pins changes another feature's public contract, so neither op
 | T020 | `tests/contract/outlook-answer-key.test.ts`, `tests/security/outlook-answer-key-isolation.test.ts` | 12 of 12 key tests failed (no Outlook entries); the isolation scan passed (a guard: nothing reads the key yet) | pass after T021 |
 | T022 | `tests/integration/outlook-mail-read.test.ts`, `tests/unit/outlook-mail-attachment-ceiling.test.ts`, `tests/contract/outlook-mail-contract.test.ts`, `tests/integration/outlook-access-plants.test.ts` | 4 files failed (no `createOutlookMailConnector`, no `mail-gateway`); the contract-paths case passed (the contract was already right) | pass after T023, T024 |
 | T025 | `tests/integration/outlook-calendar-read.test.ts`, `tests/unit/outlook-calendar-privacy-skip.test.ts`, `tests/contract/outlook-calendar-contract.test.ts`, `tests/integration/outlook-access-plants.test.ts` (calendar part) | 4 files failed (no calendar connector, `privacy-skip.ts` or `calendar-gateway`); the contract-paths case passed | pass after T026, T027 |
-| T028 | | | |
-| T031 | | | |
-| T033 | | | |
+| T028 | `tests/integration/outlook-calendar-{changes,subscriptions,notifications}.test.ts`, `tests/unit/outlook-change-point.test.ts`, `tests/security/outlook-change-point-ssrf.test.ts` | 23 of 31 failed, the change-point unit file failed to load (no `change-point.ts`); 8 passed: the opt-out refusals (T026 stubs apply them, D-16), the list cursor and list next-link guards (T026) and the untouched-listener check | pass after T029, T030 |
+| T031 | `tests/integration/outlook-faults.test.ts`, `tests/unit/outlook-stateless.test.ts` | 11 of 16 failed (no retry, breaker or `stateReport`; calendar list kept a duplicate); 5 passed: bad data on both (T026), mail duplicate (the mock keeps `internetMessageId`) and the object search (nothing kept yet) | pass after T032 |
+| T033 | `tests/integration/outlook-{data-classes,request-id}.test.ts`, `tests/unit/outlook-{rate-limit,health-and-order,connector-specs}.test.ts`, `tests/security/outlook-no-content-in-logs.test.ts` | 18 of 44 failed: no filter seam or per-call diagnostic, a new request id per request, no limiter, `health()` stub, and CON-03 lacks the circuit breaker, 429 row, attempt limit and lookup time limit in its own words; 26 passed (factory and early refusal order, the mail filter classes, mail GET-only, the CON-02 docs items, no content found) | pass after T036 (docs check after T037) |
 | T034 | | | |
 
 ## Progress
@@ -196,9 +216,15 @@ and changing those pins changes another feature's public contract, so neither op
 - T022 2026-12-05 19:31 the four T022 files → 4 files failed (first failing run; see the table). D-14.
 - T023 2026-12-05 19:32 same four files → all pass but `outlook-mail-read` (no gateway yet); `tests/unit/outlook-settings.test.ts` mail TLS 1.1 case passes (the calendar case waits for T026).
 - T024 2026-12-05 19:33 the four T022 files → 15 passed; `npm run type-check` 0.
-- T025 2026-12-05 19:40 the four T025 files → 4 files failed (first failing run; see the table).
-- T026 2026-12-05 19:44 T025 files with `outlook-settings` and `outlook-ports` → all pass but the gateway case; both TLS 1.1 cases pass. D-15, D-16.
-- T027 2026-12-05 19:45 the same six files → 44 passed; `npm run type-check` 0; `npm run lint` 0.
+- T025 2026-12-05 (between 19:33 and 19:44) the four T025 files → 4 files failed (first failing run; see the table).
+- T026 2026-12-05 (between 19:33 and 19:44) built with T027; see the T027 line. D-15, D-16.
+- T027 2026-12-05 (between 19:33 and 19:44) T025 files with `outlook-settings` and `outlook-ports` → 44 passed, both TLS 1.1 cases included; `npm run type-check` 0; `npm run lint` 0.
+- T028 2026-12-05 19:44 the five T028 files → 23 failed, 8 passed (first failing run; see the table). D-17.
+- T029 2026-12-05 19:44 the T-CHG files with the T025 files → 39 passed.
+- T030 2026-12-05 19:44 the five T028 files and `outlook-calendar-read` → 55 passed (one assertion corrected first, D-17); `npm run type-check` 0; `npm run lint` 0.
+- T031 2026-12-05 19:46 the two T031 files → 11 failed, 5 passed (first failing run; see the table). D-18.
+- T032 2026-12-05 19:47 the T031 files with every Outlook connector test file → 73 passed after one test was given a 30 s limit (D-18); `npm run type-check` 0; `npm run lint` 0.
+- T033 2026-12-05 19:52 the six T033 files → 18 failed, 26 passed (first failing run; see the table). D-19.
 
 ## How to read this change
 

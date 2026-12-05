@@ -35,6 +35,8 @@ export interface SentRequest {
   method: string;
   path: string;
   requestIdentifier: string;
+  /** The JSON body, after the connector's data-class filter; only subscription requests have one. */
+  json?: unknown;
 }
 
 export interface OutlookHarness {

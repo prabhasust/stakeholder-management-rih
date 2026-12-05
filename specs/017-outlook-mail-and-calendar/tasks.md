@@ -361,7 +361,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ### Tests first
 
-- [ ] T028 [P] [US3] [FR-006, FR-009, FR-010, FR-012, FR-013, FR-033, US2-s3, US3-s1, US3-s2, US3-s3, US3-s4, US3-s5, US3-s6, NFR-PRV-03, NFR-INT-03, SIM-M365-03] Write `tests/support/notification-receiver.ts`, built only from `answerAddressCheck` and `takeNotification` (DEC-F017-04), then the failing tests:
+- [X] T028 [P] [US3] [FR-006, FR-009, FR-010, FR-012, FR-013, FR-033, US2-s3, US3-s1, US3-s2, US3-s3, US3-s4, US3-s5, US3-s6, NFR-PRV-03, NFR-INT-03, SIM-M365-03] Write `tests/support/notification-receiver.ts`, built only from `answerAddressCheck` and `takeNotification` (DEC-F017-04), then the failing tests:
   - **Changes**: after a first `readChanges` and one new, one rescheduled, one cancelled and one deleted event (deleted through the mock store, A-T1), the next read returns exactly those four, with the cancelled one `updated` with `isCancelled: true`, the deleted one `removed` with `eventRef` only, and a new change point. A privacy-marked event changed in between gives nothing. An event sent twice in duplicate mode appears once. Through `readChanges`, each CON-03 plant reaches its owner and nothing of it reaches the named non-owner, and no canary reaches another user.
   - **Delta token expired**: a stubbed 410 `SyncStateNotFound` → `bad_data` `delta_expired`, with no `changes` and no `nextChangePoint`.
   - **Bad change point**: one that is not base64url, is over 2,048 characters, has the wrong shape or names another window → `bad_data` `change_point_invalid`, and no request leaves.
@@ -386,13 +386,13 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ### Implementation
 
-- [ ] T029 [US3] [FR-006, FR-009, FR-013] Build `change-point.ts` (DEC-F017-09):
+- [X] T029 [US3] [FR-006, FR-009, FR-013] Build `change-point.ts` (DEC-F017-09):
   - encode and decode base64url `{deltaToken, window}` up to 2,048 characters;
   - rebuild the URL from the setting;
   - accept same-origin links only.
 
   Then build `readChanges`: first read with `null`; duplicate entries returned once; `@removed` handled through the privacy skip's bypass; 410 → `delta_expired` with nothing passed on (DEC-F017-20). Files: `connectors/outlook-calendar/change-point.ts`, `connectors/outlook-calendar/outlook-calendar-connector.ts` (test: the T-CHG cases of T028 pass).
-- [ ] T030 [US3] [FR-009, FR-010] Build the subscriptions and notifications:
+- [X] T030 [US3] [FR-009, FR-010] Build the subscriptions and notifications:
   - `setUpSubscription`, with a random 43-character base64url client state, returned and not kept;
   - `renewSubscription`;
   - `removeSubscription`, which takes no opt-in state and never reports `removed` after a failure (P-06);
@@ -413,7 +413,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ### Tests first
 
-- [ ] T031 [P] [US6] [FR-012, FR-013, FR-016, US1-s6, US6-s1, US6-s2, US6-s3, US6-s4, US6-s5, NFR-INT-03, NFR-AVL-11, SIM-CON-05, SIM-CON-08, SIM-MCK-05, FS-CAP-04, BRU-02] Write the failing fault and statelessness tests, for both connectors and each mode:
+- [X] T031 [P] [US6] [FR-012, FR-013, FR-016, US1-s6, US6-s1, US6-s2, US6-s3, US6-s4, US6-s5, NFR-INT-03, NFR-AVL-11, SIM-CON-05, SIM-CON-08, SIM-MCK-05, FS-CAP-04, BRU-02] Write the failing fault and statelessness tests, for both connectors and each mode:
   - **Throttled**: the connector waits at least `Retry-After` (fake timers) before retrying; a later success returns the item once; spent retries → `throttled`, never a success.
   - **Slow**: with the 8,000 ms attempt limit against the 10,000 ms delay → `timeout`.
   - **Down**: the breaker opens after 5 failures and the caller gets `unavailable`. A calendar change made meanwhile is recovered later by `readChanges`.
@@ -425,7 +425,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ### Implementation
 
-- [ ] T032 [US6] [FR-012, FR-013] Wrap every Outlook request in both connectors with F-002's `retryConnectorCall`, `withTimeout` and `CircuitBreaker`, using the limits of DEC-F017-05: 8,000 ms per attempt, 30,000 ms per call, 2 retries, 500 ms back-off, breaker 5 / 30,000 ms. Honour `Retry-After` on 429 and 503. Add the test-only state report. No queue, cache or copy. Files: `connectors/outlook-mail/outlook-mail-connector.ts`, `connectors/outlook-calendar/outlook-calendar-connector.ts` (test: T031 passes).
+- [X] T032 [US6] [FR-012, FR-013] Wrap every Outlook request in both connectors with F-002's `retryConnectorCall`, `withTimeout` and `CircuitBreaker`, using the limits of DEC-F017-05: 8,000 ms per attempt, 30,000 ms per call, 2 retries, 500 ms back-off, breaker 5 / 30,000 ms. Honour `Retry-After` on 429 and 503. Add the test-only state report. No queue, cache or copy. Files: `connectors/outlook-mail/outlook-mail-connector.ts`, `connectors/outlook-calendar/outlook-calendar-connector.ts` (test: T031 passes).
 
 **Checkpoint**: SC-005 and SC-006 tests pass.
 

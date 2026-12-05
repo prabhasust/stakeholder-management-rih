@@ -8,6 +8,8 @@
 // connector's client (F-007), cut down to what mail needs: GET only, and only addresses under the configured one.
 import { readFileSync } from "node:fs";
 import { request as httpsRequest } from "node:https";
+import { isIP } from "node:net";
+import { connect as tlsConnect } from "node:tls";
 import Ajv2020, { type ValidateFunction } from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 import { parse } from "yaml";
@@ -126,6 +128,31 @@ export class GraphClient {
       }, request.attemptTimeoutMilliseconds);
       outgoing.on("error", () => finish(() => reject(makeFailure("unavailable"))));
       outgoing.end();
+    });
+  }
+
+  /**
+   * True when a TLS connection to the configured address is made in time, with the same certificate check and lowest
+   * version as a request (FR-011). Nothing is sent over it: no token, no path, no mailbox read.
+   */
+  public canConnect(timeoutMilliseconds: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      const socket = tlsConnect({
+        host: this.base.hostname,
+        port: Number(this.base.port || 443),
+        // An IP address is checked against the certificate's IP entries; a name is sent as the server name.
+        servername: isIP(this.base.hostname) ? undefined : this.base.hostname,
+        ca: this.settings.caCertificatePem,
+        minVersion: this.settings.minTlsVersion,
+      });
+      const settle = (reachable: boolean): void => {
+        clearTimeout(timer);
+        socket.destroy();
+        resolve(reachable);
+      };
+      const timer = setTimeout(() => settle(false), timeoutMilliseconds);
+      socket.once("secureConnect", () => settle(socket.authorized));
+      socket.once("error", () => settle(false));
     });
   }
 }

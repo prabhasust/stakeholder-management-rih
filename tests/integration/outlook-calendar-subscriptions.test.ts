@@ -47,7 +47,8 @@ describe("with the real clock", () => {
       const before = harness.calendar.mock.statusView(harness.calendar.run.runId).activeSubscriptions;
       const grant = valueOf(await harness.calendarConnector.setUpSubscription(as(), { optInState: "opted_in" }));
       expect(grant.subscriptionRef).toMatch(UUID);
-      expect(Date.parse(grant.expiresAt)).toBeGreaterThan(Date.now());
+      // The run starts at anchor T, and the mock measures expiry on the run's simulated time (D-10).
+      expect(Date.parse(grant.expiresAt)).toBeGreaterThan(ANCHOR.getTime());
       expect(grant.clientState).toMatch(/^[A-Za-z0-9_-]{43}$/);
       const again = valueOf(await harness.calendarConnector.setUpSubscription(as(), { optInState: "opted_in" }));
       expect(again.clientState).not.toBe(grant.clientState);
@@ -123,7 +124,9 @@ describe("with the real clock", () => {
       expect(outcomes.flatMap((outcome) => outcome.items)).toEqual([]);
       const refusals = outcomes.flatMap((outcome) => outcome.refused).filter((refusal) => refusal.subscriptionRef === grant.subscriptionRef);
       expect(refusals).toEqual([{ subscriptionRef: grant.subscriptionRef, ruleId: "opted_out" }]);
-    });
+      // The mock's own throttled and down modes are retried on the real clock (DEC-F017-05: two retries with back-off,
+      // never sooner than Retry-After 1 s), about 4.5 s each, so this test needs more than the default 5 s.
+    }, 30_000);
   });
 });
 
