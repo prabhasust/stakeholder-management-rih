@@ -31,6 +31,6 @@ interface AssistantPort {
 | No complete reply inside the budget | failure `timeout` |
 | Malformed stream or a reply that fails the contract | failure `bad_data` |
 | 503, connection refused, after the retry | failure `unavailable` |
-| 401 / 403 from the assistant | failure `unauthorised` / `forbidden` (no retry) |
+| 401 / 403 from the assistant | failure `unauthorised` / `forbidden` (no retry). The BFF maps both to `200 ai_unavailable` and the AI query entry records `ai_unavailable`; never a hub 401 or 403 (data-model §1; T-FLT-07) |
 
 Health in simulated mode calls the mock's `GET /_srih/health`; in sandbox mode it only checks that the host answers TLS and a 401 to an unauthenticated `startConversation` **[Confirm]** (no question is sent).

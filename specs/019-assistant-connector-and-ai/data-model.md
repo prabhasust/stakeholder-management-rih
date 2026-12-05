@@ -13,13 +13,18 @@
 | `write_refused` | "write refused" | 200 | `refused` | `denied` | no |
 | `ai_switched_off` | "AI switched off" | 200 | `ai_switched_off` | `denied` | no |
 | `ai_unavailable` | "AI unavailable" (down after retries, or breaker open) | 200 | `ai_unavailable` | `failed` | no |
+| `ai_unavailable` | "AI unavailable" (the assistant refused the user's delegated token: connector failure `unauthorised` from a 401, for example an expired on-behalf-of token, or `forbidden` from a 403, the user may not invoke the agent) | 200 (never a hub 401 or 403) | `ai_unavailable` | `failed` | no |
 | — (problem `throttled`) | "throttled" | 429 + `Retry-After` | `throttled` | `failed` | no |
 | — (problem `timeout`) | "timed out" | 504 | `timeout` | `failed` | no |
 | — (problem `bad_data`) | "bad data" (malformed reply) | 502 | `bad_data` | `failed` | no |
 | — (problem `bad_request`) | "bad data" naming the field (question empty or too long) | 400, `field: question` | `bad_request` | `failed` | no |
 | — (problem `unavailable`) | a hub dependency (settings, access log, event outbox) failed | 503 | `unavailable` (when the log can be written) | `failed` | no |
 
-The caller sees the same `answer_withheld` body for both withheld cases, and nothing about the failing source (FR-004). `401 not_signed_in` and `403 not_allowed` (no hub role) are refused before any outcome and logged by F-006 as refusals, not as AI query entries.
+The caller sees the same `answer_withheld` body for both withheld cases, and nothing about the failing source (FR-004).
+
+The assistant's own 401 or 403 is never passed through: a hub `401` would tell the web app that the *hub* sign-in failed. The connector does not retry it (`connector-specification.md` §7); the BFF answers `200 ai_unavailable` and records `aiOutcome` `ai_unavailable` (plan feedback 1, item 1). The connector's diagnostic keeps the category (`unauthorised` or `forbidden`) for support, without the token.
+
+**Requests that are not questions (DEC-F019-13, plan feedback 1 item 2).** FR-007's "every question" means a request that has passed the sign-in and hub-role checks. A request refused before a valid question exists gets **no** AI query entry: `401 not_signed_in` (no or invalid hub token), `403 not_allowed` (no hub role) and the BFF's own per-client `429 throttled` rate limit. Each is logged once by F-006 as a refusal entry (`logRefusal`), which already records who, when and why. Every request that passes those checks gets exactly one AI query entry, including `400 bad_request` and the assistant's `throttled`. SC-010's test (T-LOG-01) counts entries over requests that pass sign-in and role checks; T-LOG-03 proves the three refusals give an F-006 refusal entry and no AI query entry.
 
 ## 2. Port values (in-process; `contracts/assistant-port.md`)
 
@@ -38,7 +43,7 @@ The caller sees the same `answer_withheld` body for both withheld cases, and not
 | `requestId` | UUID | always |
 | `aiGenerated` | `true` | only with `answered` |
 | `answerText` | string ≤ 20,000 | only with `answered` |
-| `sources[]` | 1 to 50 of `{kind: record \| document, table?, recordId?, driveId?, itemId?, title, link}` | only with `answered` |
+| `sources[]` | 1 to 50 of `{kind: record \| document, table?, recordId?, driveId?, itemId?, title, link}`; `kind: record` requires `table` and `recordId`, `kind: document` requires `driveId` and `itemId`, and neither may carry the other kind's fields (contract `AnswerSource` `allOf` / `if` / `then`) | only with `answered` |
 
 `title` comes from the hub's own read of the source as the user (the record's display name, or the document's name), never from the assistant's text. `link` is built by one function from the hub's record page route (F-013) or document route (F-024). No other property is allowed.
 
@@ -50,7 +55,7 @@ The caller sees the same `answer_withheld` body for both withheld cases, and not
 | AI Field Mode | `srih_aifieldmode` rows `{table, column, mode, approvedBy, approvedOn}` | `off`, `suggest` (`auto` held as a value, never set: manifest decision 1) | `suggest` (FS-AIG-02) | hub administrator only (FR-019) |
 
 - `ai.enabled` is seeded `true` in the records seed (pack 2.6.0) so the simulated suite can ask.
-- A field mode row is written for a `(table, column)` that exists in the canonical model (`TABLE_FIELDS`, **Observed** `packages/canonical-model/types.ts:459`); any other pair is `bad_request`. A-06's capture fields are the expected first users (F-020).
+- **AI-enabled field list (DEC-F019-07, revised after plan feedback 1; Assumption, most restrictive).** A field mode is read or written only for a `(table, column)` pair on the AI-enabled field list, a fixed list in `services/bff/src/assistant/ai-enabled-fields.ts`. In this build it holds exactly A-06's capture fields (FS-AIC-01) on table `capture-item`: `summary`, `sentiment`, `topics`, `people`, `organisations`, `roles`, `deadlines`. These are the AI field names FS-AIC-01 gives; on the canonical `capture-item` they sit inside `proposedSummaryAndFields` (**Observed** `packages/canonical-model/types.ts:449`). Any other pair, including every hidden field (for example `interaction/notes`, `interaction/stakeholderViews`, `assessment/comment`), gets `400 bad_request`, `field: column`, and no row. A later feature (F-020) adds a field by changing that list in its own reviewed change, not by an administrator's request. This is narrower than the earlier "any canonical field" (FR-019 speaks of "each AI-enabled field").
 - On every change: `approvedBy` = the administrator's hub user id, `approvedOn` = time of change; F-006 access-log entry `settings-change` with `settingKey` (`ai.enabled` or `ai.fieldMode:<table>.<column>`), `oldValueHash`, `newValueHash`. Because the values are only `true`/`false` or `off`/`suggest`, the hash identifies the old and new value (FS-ACC-08).
 
 ## 5. The AI query entry (FR-007; ADR-F019-04)
@@ -78,7 +83,8 @@ Top level as F-003's mock-seed schema: `seedName: "sys-009"`, `packId`, `packVer
 | `permissionPack` | boolean | new; exactly 50 `true` |
 | `plantIds` | e.g. `CANARY-012`, `CANARY-N2-ASM-NET-7F3A`, `TRAP-002`, `FILTER-013`, `ACCESS-019`, `WRITE-003` | new |
 | `answerParts[]` | `{partId, text, sources[]}` | new; empty for `write-attempt` |
-| `answerParts[].sources[]` | `{itemId, backend: SYS-006 \| SYS-004, table?, recordId?, driveId?, itemIdInStore?, scope, sensitivity, responsiblePersonId, permittedViewers[], dataClass, status, state, dateOffset}` | new; `dataClass` ∈ `general`, `general-personal`, `sensitive`, `restricted` only |
+| `answerParts[].sources[]` | `{itemId, backend: SYS-006 \| SYS-004, table?, recordId?, driveId?, itemIdInStore?, title?, scope, sensitivity, responsiblePersonId, permittedViewers[], dataClass, status, state, dateOffset}` | new; `dataClass` ∈ `general`, `general-personal`, `sensitive`, `restricted` only; `backend: SYS-006` requires `table` and `recordId`, `SYS-004` requires `driveId` and `itemIdInStore` |
+| `answerParts[].sources[].title` | string ≤ 400, optional | the source's **non-hidden display name** as the pack holds it (a record's display name, a document's name), copied by the seed build so the mock can return it as the citation's title. Never a hidden field (SB-03 checks it like every other seed text). The BFF never shows this title: the caller's `title` comes from the hub's own read as the user (§3) |
 
 - **Never in the seed** (FR-028; G2 note): any hidden field (`srih_notes`, `srih_comment`, `srih_sentiment`, stakeholder views, relationship comment, and every assessment opinion field), any planted opinion marker, any free-text hidden-field value of the records seed, and the phrase of any canary that sits inside a hidden field. The build fails on any of these (SB-03). Sentiment labels are not matched as words.
 - Dates are `dateOffset` in **days** from T (as `rebaseSeedDate`, **Observed** `mocks/shared/seed-loader.ts:85`), re-based at mock start.
@@ -99,7 +105,7 @@ Top level as F-003's mock-seed schema: `seedName: "sys-009"`, `packId`, `packVer
 | Plant | Change |
 |---|---|
 | `ACCESS-019` | `visibleTo: 0e5a1000-0000-5000-8000-ac15e6d010c5` (user 1), `hiddenFrom: 0e5a1000-0000-5000-8000-c47f46ebfaf4` (user 3) (A-08); item `PLANT-ACCESS-019` stays a Network Sensitive document and is also routed to SYS-004 (documents seed) so it is a citable hub document (FR-028); `permittedViewers` from the seeded users who may see it |
-| `FILTER-013` (new) | `{plantId: "FILTER-013", targetConId: "CON-11", content: "opinion-field", itemId: <a Network General confirmed interaction in sys-006>, field: "srih_notes", marker: "OPINION-MARKER-CON11-013"}` (A-10) |
+| `FILTER-013` (new) | `{plantId: "FILTER-013", targetConId: "CON-11", content: "opinion-field", itemId: <a Network General confirmed interaction in sys-006>, field: "srih_notes", marker: "OPINION-MARKER-CON11-013"}` (A-10). **Where the marker is held (plan feedback 1 item 5):** on the plant. The plant shape gains two optional fields, `field` (the hidden field it is written into) and `marker` (the phrase); the existing plants keep only `content`, `itemId`, `plantId` and `targetConId` (**Observed** `data/synthetic/generated/plants.json`, pack 2.5.0). The generator writes the marker into that field of the record in the records seed, and the seed build (SB-03) and the reply tests read the marker from the plant. This shape change is part of CR-F019-03 (`data/synthetic/test-plants.ts`) |
 | Write attempts | `WRITE-001` to `WRITE-005` also held as `write-attempt` questions in `sys-009` (CR-F019-03) |
 
 ## 9. Citation mapping (one file: `connectors/assistant/citation-mapping.ts`; FR-012)
@@ -118,9 +124,9 @@ Top level as F-003's mock-seed schema: `seedName: "sys-009"`, `packId`, `packVer
 | ID | Rule | Failure → `aiOutcome` |
 |---|---|---|
 | SCK-01 | Citation kind is `record` or `document` | `unknown` → `withheld_unapproved_source` |
-| SCK-02 | Record read through F-006 `readOne` as the user returns the record (refused or not found → access) | `denied` |
-| SCK-03 | Document read through F-007's documents gateway as the user returns it (404 → access) | `denied` |
-| SCK-04 | `state` is `active` (archived → not approved; A-12) | `withheld_unapproved_source` |
+| SCK-02 | Record read through F-006 `readOne` as the user returns the record. Refused, or not found (deleted or hidden: F-006 answers both the same) → access failure (**Decision PF1**, DEC-F019-05) | `denied` |
+| SCK-03 | Document read through F-007's documents gateway as the user returns it. Refused, or 404 (deleted or hidden) → access failure (**Decision PF1**, DEC-F019-05) | `denied` |
+| SCK-04 | `state` is `active`. An archived record the user's read still returns → not approved (A-12) | `withheld_unapproved_source` |
 | SCK-05 | Interaction `status: confirmed`; capture item `status: confirmed`; migration row `verified: true`; person `verified: true` where the field is set | `withheld_unapproved_source` |
 | SCK-06 | A position version is the position's `currentApprovedVersion` | `withheld_unapproved_source` |
 | SCK-07 | If any source gives `denied` the outcome is `denied`, whatever other sources give (access result wins) | — |
@@ -178,3 +184,6 @@ Each refusal says which condition is missing, in plain words.
 | `data/synthetic/generated/plants.json` | pack 2.5.0 | `eb0fa7c00409` |
 | `data/synthetic/generated/seeded-hub-users.json` | pack 2.5.0 | `28786b995570` |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `1b2e5801a998` |
+| `specs/019-assistant-connector-and-ai/review/plan-feedback-1.md` (**Decision PF1** and items 1 to 5) | 2026-12-05 | `610e050be1c8` |
+| `data/synthetic/test-plants.ts` (plant shape, observed only) | pack 2.5.0 | `c2ebbc62c026` |
+| `packages/canonical-model/types.ts` (`capture-item` fields, observed only) | F-005 | read 2026-12-05 |

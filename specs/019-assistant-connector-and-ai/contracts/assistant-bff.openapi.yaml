@@ -35,9 +35,18 @@ paths:
                   minLength: 1
                   maxLength: 2000
                   description: Free text; treated as up to restricted (A-05); never logged or kept.
+      description: >
+        401 and 403 below are the hub's own refusals (no valid hub token; no hub role). They are logged by F-006 as
+        refusal entries and give no AI query entry, as does the BFF's own per-client 429 (DEC-F019-13). Every
+        request that passes sign-in and role checks gives exactly one AI query entry. When the assistant itself
+        refuses the user's delegated token (its 401, for example an expired on-behalf-of token, or its 403, the user
+        may not invoke the agent), the BFF never passes that on as a hub 401 or 403: it answers 200 with outcome
+        ai_unavailable, and the AI query entry records aiOutcome ai_unavailable (data-model section 1).
       responses:
         '200':
-          description: An answer, or a decided outcome (data-model section 1)
+          description: >
+            An answer, or a decided outcome (data-model section 1). Includes ai_unavailable when the assistant is down,
+            the breaker is open, or the assistant refused the user's delegated token (its 401 or 403).
           headers:
             x-request-id: { $ref: '#/components/headers/RequestId' }
           content:
@@ -128,12 +137,14 @@ paths:
         in: path
         required: true
         schema: { type: string, pattern: '^[a-z][a-z-]{0,63}$' }
-        description: Canonical table name (packages/canonical-model TABLE_FIELDS)
+        description: Table of a field on the AI-enabled field list (data-model section 4, DEC-F019-07); in this build only capture-item
       - name: column
         in: path
         required: true
         schema: { type: string, pattern: '^[a-z][a-zA-Z0-9]{0,63}$' }
-        description: Canonical field name of that table
+        description: >
+          AI field name on the AI-enabled field list (in this build summary, sentiment, topics, people, organisations,
+          roles, deadlines; A-06). Any other table and column pair is answered 400 bad_request with field column.
     get:
       operationId: readAiFieldMode
       summary: What is the mode for this field? (for F-020 and F-030; suggest when none is set)
@@ -245,6 +256,26 @@ components:
       type: object
       additionalProperties: false
       required: [kind, title, link]
+      description: >
+        A record source names its table and record id; a document source names its drive id and item id (FR-003).
+        Neither kind may carry the other kind's identity fields.
+      allOf:
+        - if:
+            properties: { kind: { const: record } }
+          then:
+            required: [table, recordId]
+            not:
+              anyOf:
+                - required: [driveId]
+                - required: [itemId]
+        - if:
+            properties: { kind: { const: document } }
+          then:
+            required: [driveId, itemId]
+            not:
+              anyOf:
+                - required: [table]
+                - required: [recordId]
       properties:
         kind: { type: string, enum: [record, document] }
         table: { type: string, maxLength: 64, description: 'record only' }
