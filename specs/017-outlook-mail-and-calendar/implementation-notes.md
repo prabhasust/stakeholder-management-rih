@@ -32,6 +32,7 @@ Evidence is **Observed** (run in this session) unless marked **Inferred** or **n
 | `S/data-model.md` | T003 | §4: `CON03_LOOKUP_TIME_LIMIT_MILLISECONDS`, maximum 1,000 |
 | `S/threat-model.md` | T003 | D-04 control "time limit per lookup", test T-SUB-02 (b) and (g) |
 | `S/test-strategy.md` | T003 | T-SUB-02 case (g); "Sources used" `spec.md` row → `75e5dc642c22` (not bound by an approval record) |
+| `S/contracts/outlook-ports.md` | mid-build decision 1 | `MailPort.health` and `CalendarPort.health`: `unavailable` when the TLS connect fails **or** the breaker is open |
 
 The gate check is expected to report G3 STALE for these plan documents only (tasks.md "Stale approvals").
 
@@ -202,6 +203,26 @@ Assumptions from tasks.md: A-T1 (deleted event through the mock's in-process sto
   only to the new outcome, removing no assertion") applied to a test that T014 did not list. T019's full
   `npm test` was not run at T019 (see its line), so the conflict was first seen here.
 
+## Mid-build decisions applied (`S/review/midbuild-decisions.md`, coordinator under DLG-001, G10)
+
+The decisions were written at 20 of 40 tasks. This run found them unrecorded at T039 and applied them then (2026-12-05, between 20:21 and 20:27; the single times were not observed):
+
+| # | Decision | What was done | Evidence (**Observed**) |
+|---|---|---|---|
+| 1 | Health: `unavailable` when the TLS connect fails or the breaker is open | Built at T036 (D-20c); `contracts/outlook-ports.md` lines 22 and 47 now say so; D-9 stays a **PROPOSAL** for G5 | T-HLT-01 passes |
+| 2 | Pack version not decided mid-build; keep 2.5.0, raise no pin | Kept. T019's "`npm test` passes in full" is **not met**: `tests/unit/all-seeds-pack-version.test.ts` and `tests/integration/outlook-mock-seed.test.ts` ("puts both Outlook seeds at the pack version the notes record") fail, and `outlook-offline` with them | full run, T039 line |
+| 3a | Read `CON03_SUBSCRIPTION_LIFETIME_MINUTES` (max 4,230) | `settings.ts` `checkedLifetime`, `index.ts` reads it; CON-03 §2 and §6 name the setting (reverses T037 row 1) | new case in `outlook-settings.test.ts` failed first (1 of 21), then 21 passed |
+| 3b | `run.time.now()` for the self-throttle | both mock servers | `outlook-{mail,calendar}-mock` 38 passed |
+| 3c | Clear or unref the 10 s subscription timer | `addressEchoes` clears it in `finally` | as 3b |
+| 3d | OM-02 tokens and OM-05 assertions in the calendar mock test | added the mail test's token cases (none, JWT, F-004 style, another run, `ErrorAccessDenied`) and OM-05: lifetime under the cap kept, renewal by another user 404, one body with one entry per subscription with exactly the six fields, `http://` refused, `localhost` accepted | passed on first run: they cover built behaviour. The `http://` case first asserted 403; the contract's `^https://` pattern makes it 400, so the assertion was corrected before it passed |
+| 3e | Replace the git-commit and notes-table reads with the generator's derivation | `outlook-mock-seed.test.ts` compares the other seeds with `buildPackFiles` in memory (leaving out `packVersion` and the identity seed's run counter `generationId`); `outlook-seeds.test.ts` counts engagers from the identity seed through `directoryRecordsOfSeed`. **ASSUMPTION D-23**: the version read (`recordedNewPackVersion`) stays, because decision 2 keeps the two version tests failing until the coordinator decides; replacing it would make them pass with no decision | 6 of 7 pass; the one failure is decision 2's |
+| 3f | Guard `applyOutlookClassCaps` against items with another target | such an item now stops the generator, naming the item and target | `tests/unit/outlook-class-caps.test.ts`: 2 of 4 failed first, then 4 passed; the in-memory build still derives every seed |
+| 3g | `Object.hasOwn` for two plain-object lookups | `createSimulatedOutlookTokens` (`oid` → run token) and `seededUserOfPerson` (engine person id → user) | `tests/unit/outlook-own-key-lookups.test.ts`: 8 of 8 failed first (`constructor` and kin found a value), then 8 passed |
+| 3h | Times; failing-first runs for T020's scan and T014's T-MODE-02 | Times corrected earlier (T011–T016 lines). Mutation checks: a temporary file under `mocks/outlook-mail/` naming `answer-key.json` made T-KEY-02 fail (1 of 2), removed, 2 passed; `CONNECTOR_MODE_SETTING` temporarily skipping `CON03` made T-MODE-02 fail, restored, passed | both runs in the same window |
+| 3i | List `start-system.ts` under T019 | see the T019 progress line | — |
+| 3j | Split long files and nested ternaries, or give reasons | the one nested ternary (`applyOutlookClassCaps`) is now two named functions; the reasons for the three files over 300 lines are under "How to read this change" | lint 0 |
+| 4 | Continuing past T016 was acceptable | noted | — |
+
 ## T037 differences (written specifications and architecture §10 against the built code)
 
 | # | Document | Said | Built code | Change |
@@ -268,7 +289,7 @@ and changing those pins changes another feature's public contract, so neither op
 - T016 2026-12-05 (time not observed) **not done**: blocked on the version pins of F-006 and F-009 (see "Blocked: T016").
 - T017 2026-12-05 19:21 `npm test -- tests/integration/outlook-mail-mock.test.ts` → 21 passed; mail parts of T013 pass (see T018 line).
 - T018 2026-12-05 19:24 `npm test -- tests/integration/outlook-calendar-mock.test.ts tests/integration/outlook-mock-state.test.ts tests/security/outlook-mock-security.test.ts` → 30 passed; T011 re-basing and stale-seed cases pass (the 2.6.0 case waits for T016). D-9 to D-12.
-- T019 2026-12-05 19:25 `npm test -- tests/integration/outlook-mocks-started.test.ts tests/contract/served-contracts.test.ts` → 11 passed; `npm run type-check` 0. The token map is `createSimulatedOutlookTokens` in `scripts/simulated-access-services.ts`; the gateways (T024, T027) use it. Full `npm test` runs at the end (see the status).
+- T019 2026-12-05 19:25 `npm test -- tests/integration/outlook-mocks-started.test.ts tests/contract/served-contracts.test.ts` → 11 passed; `npm run type-check` 0. The token map is `createSimulatedOutlookTokens` in `scripts/simulated-access-services.ts`; the gateways (T024, T027) use it. Files also changed: `scripts/local-system/start-system.ts` (the two Outlook ports in the free-port plan; mid-build decision 3i). T019's "`npm test` passes in full" is **not met** (mid-build decision 2): the two version tests wait for T016, and F-043's `local-start-simulation` needed D-22 (found at T039).
 - T020 2026-12-05 19:27 `npm test -- tests/contract/outlook-answer-key.test.ts tests/security/outlook-answer-key-isolation.test.ts` → 12 failed (first failing run).
 - T021 2026-12-05 19:28 `npm run generate` (864 items), `npm run validate` passed; the two T020 files and nine other answer-key test files → 129 passed. D-13.
 - T022 2026-12-05 19:31 the four T022 files → 4 files failed (first failing run; see the table). D-14.
@@ -298,10 +319,22 @@ and changing those pins changes another feature's public contract, so neither op
   (20:21, 12 files, 77 passed), so they are **Inferred** to be load timing: each Bicep case takes about 2.7 s even
   alone. Before the run, D-22's two fixes; `foundation-scan` and `local-start-simulation` pass (20:11, 20:12). Start
   time: `local-start: elapsed-seconds=1.2` in the started system, against the 300 s budget.
+  **Final run after the mid-build decisions** (2026-12-05 20:27–20:31): `npm run type-check` 0, `npm run lint` 0,
+  `npm run build` 0. Full `npm test` (625 files, 184 s) → 5,354 passed, **3 failed**, 19 skipped, 4 todo; the 3 are
+  the T016 ones only (`all-seeds-pack-version`, the `outlook-mock-seed` version case, `outlook-offline`). The
+  load-timing failures of the earlier run did not recur. Offline run (`--config vitest.outlook-offline.config.ts`,
+  38 files) → 313 passed, 1 failed, the T016 version case. T039 stays unticked for the same reason.
 - T040 2026-12-05 20:22 **not ticked**: "How to read this change", "Rollback", "Support notes" and
   `S/release-notes-draft.md` are written (each section present), but the task's test, `check_traceability.py
   --stage implement`, fails on five IDs F-017 does not close: FS-CAP-06, FS-CAP-07, FS-CAP-09, FS-CAP-10 (F-018) and
   NFR-PRV-01 (privacy review), all carried in `S/sandbox-handoff.md` (same handling as F-007's T040).
+- Continuation run 2026-12-05 (after 20:32): re-checked the three open tasks; nothing changed. `npm run build`,
+  `npm run lint`, `npm run type-check` exit 0. Full `npm test`: 622 files passed, 3 failed, the same three T016 tests
+  (`all-seeds-pack-version`, the `outlook-mock-seed` version case, `outlook-offline`). `check_residency.py` PASSED
+  (12 unrecorded, OI-03); `check_graph_scopes.py` PASSED. `check_traceability.py --stage implement` fails on the same
+  five IDs (FS-CAP-06, -07, -09, -10, NFR-PRV-01). T016 stays blocked by mid-build decision 2 (the coordinator decides
+  the version and the F-006/F-009 pins at G5). T039 and T040 stay unticked: their tests are not met, and adding tests
+  only to name IDs that F-018 and the privacy review carry would claim coverage that does not exist.
 
 ## NFR verification and threat mapping (T039)
 
@@ -333,7 +366,7 @@ The ID-to-file map was taken with `grep -roE` over `tests/` (20:09).
 **Commands** (2026-12-05, this run):
 - `npm run build` 0 (20:08).
 - `npm run lint` 0; `npm run type-check` 0.
-- `npm test`: 5,330 passed, 10 failed (3 expected for T016, the rest pass when run alone); see the T039 progress line.
+- `npm test` (final run, 20:27): 5,354 passed, 3 failed, all three waiting for T016; see the T039 progress line.
 - `python3 governance/scripts/check_residency.py`: PASSED, 0 region problems, 12 unrecorded locations, SYS-002 and
   SYS-021 among them (OI-03), as expected.
 - `python3 governance/scripts/check_graph_scopes.py`: PASSED, 0 problems.
@@ -388,6 +421,18 @@ mail or events, nothing runs with no user present, and nothing is kept between c
    - Older tests changed to the new outcome, with no assertion removed: the F-008, F-013 and F-043 tests in D-5 to
      D-7, T014's F-043 intake tests, and `tests/integration/local-start-simulation.test.ts`, where `sys-002` and
      `sys-021` are now served by `outlook-mail` and `outlook-calendar` (D-22).
+
+**Files over the 300-line target (RD-04), with reasons** (mid-build decision 3j):
+- `connectors/outlook-calendar/outlook-calendar-connector.ts` (about 560 lines): one class holds the ten
+  `CalendarPort` operations, so the refusal order, the limiter and the one diagnostic per call stay in one place a
+  reviewer can check against the port contract. The helpers that could stand alone already do (`change-point.ts`,
+  `notifications.ts`, `privacy-skip.ts`, `mapping.ts`). **PROPOSAL**: move the three subscription operations into a
+  `subscription-operations.ts` after G5, if the reviewer prefers.
+- `data/synthetic/mail-calendar-forms.ts` (about 530 lines): the Graph forms of the mail and calendar seed records, the
+  class caps and the added items, kept together so a seed record and the item it comes from are written side by side.
+- `mocks/outlook-calendar/server.ts` (about 415 lines): the routes of one mock, in the order of the contract file.
+Splitting them this late would change many tested lines with no behaviour change, so they are left for the reviewer
+to decide.
 
 **Plan documents T002 and T003 changed**: see "Plan documents updated" above (`plan.md`, `contracts/outlook-ports.md`,
 `data-model.md`, `threat-model.md`, `test-strategy.md`). T037 changed `connector-specifications/CON-02.md`, `CON-03.md`

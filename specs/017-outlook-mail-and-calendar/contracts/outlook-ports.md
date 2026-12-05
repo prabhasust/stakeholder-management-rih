@@ -19,7 +19,7 @@
 |---|---|---|---|---|
 | `readSavedMessage(context, messageRef)` | `messageRef`: 1 to 512 characters, `[A-Za-z0-9=+/_-]` | `SavedMessage` | `not_found`; `bad_data` (malformed message, duplicate-mode reply with differing content) | FR-002, FR-003, FR-004; IT-103, IT-125 |
 | `readAttachment(context, messageRef, attachmentRef)` | both as above | `AttachmentContent` (`kind: file` only; `sizeBytes` ≤ the attachment ceiling) | `forbidden` `ruleId: "not_read"` for `attached_item` and `link` (no `getAttachment` request is made); `bad_data` `ruleId: "attachment_too_large"` above the ceiling (nothing returned; DEC-F017-19); `not_found` | FR-004; Q6 |
-| `health()` | none | `{state: "available" \| "unavailable", breaker: "closed" \| "open"}` from a TLS connect to the configured address; no mailbox read | none (reports `unavailable` as a value) | FR-011 |
+| `health()` | none | `{state: "available" \| "unavailable", breaker: "closed" \| "open"}`; `unavailable` when a TLS connect to the configured address fails **or** the circuit breaker is open (mid-build decision 1); no mailbox read | none (reports `unavailable` as a value) | FR-011 |
 | `capabilities()` | none | exactly `["readSavedMessage", "readAttachment", "health", "capabilities"]` | none | FR-002, FR-011 |
 
 **`readAttachment` request sequence** (the connector is stateless, so it learns the attachment's kind and size from Outlook before it asks for content):
@@ -44,7 +44,7 @@ No other operation exists: no list, search, send, reply, forward, change, move, 
 | `removeSubscription(context, {subscriptionRef})` | `subscriptionRef` UUID; **no** opt-in state (this is the opt-out step) | `{removed: true}` | `unauthorised`, `throttled`, `unavailable`, `timeout`, `not_found`; never reports `removed` after a failure (P-06) | FR-010 |
 | `answerAddressCheck(validationToken)` | 1 to 1,024 characters of `[A-Za-z0-9 ._~:+/=-]` | `{echo: string}` (the same token, for the route to send as `text/plain` with 200) | `bad_data` | FR-009; MS-11 |
 | `takeNotification({notification, lookup})` | `notification`: a `NotificationCollection` body (≤ 65,536 bytes, 1 to 100 entries, contract-validated); `lookup`: the caller's function `lookup(subscriptionRef) → Promise<ExpectedSubscription {clientState, optInState} \| null>` | `NotificationOutcome {items[{subscriptionRef, changeType, eventRef}], refusedCount, refused[{subscriptionRef, ruleId}]}` — each entry is checked **on its own** (see below) | `bad_data` only for a body that fails the contract (nothing passed on). A refused **entry** is not a failure of the call: it is left out of `items`, counted in `refusedCount`, listed in `refused` with its `ruleId`, and reported by one payload-free diagnostic per refused entry | FR-009, FR-010; MS-11; SC-004 |
-| `health()` | none | as `MailPort.health` | none | FR-011 |
+| `health()` | none | as `MailPort.health`: `unavailable` when the TLS connect fails or the breaker is open | none | FR-011 |
 | `capabilities()` | none | exactly `["listEvents", "readEvent", "readChanges", "setUpSubscription", "renewSubscription", "removeSubscription", "answerAddressCheck", "takeNotification", "health", "capabilities"]` | none | FR-006, FR-011 |
 
 **`takeNotification`, one entry at a time** (plan feedback 2 decision 1). One body can carry entries for several subscriptions, and so for several users, because every subscription uses the one receiving address. The caller therefore gives a lookup, not one value, and never parses the Graph body itself (FR-015, CF-03). For each entry, in this order:
