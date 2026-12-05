@@ -1,6 +1,7 @@
 // Deterministic Local pack and seed generator for FR-001 to FR-020 (extends the F-003 generator, research R1).
 // F-012 adds content type 26 (flow-run) and the flows answer-key entries.
 // The whole pack is built in memory first. Files are written only after every check has passed (FR-012).
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { canonicalJson, hashCanonicalJson } from "./canonical-json";
@@ -31,6 +32,8 @@ import {
 } from "./directory/generate-change-scenarios";
 import { createHubRecordItems } from "./hub-records";
 import { createFrameworkItems } from "./framework-items";
+import { createRegisterItems, loadRegisterInputs, registerInventedNameItemIds } from "./register-items";
+import { createRegisterAnswerKey, type RegisterAnswerKey } from "./register-answer-key";
 import { createFrameworkAnswerKey, type FrameworkAnswerKey, type FrameworkAnswerKeyInputs } from "./framework-answer-key";
 import { buildLocalCast } from "./local-cast";
 import { isRecordsItem, recordsConnectorTests, recordsFaultFixtureEntries, type RecordsKeyContext } from "./records-answer-key";
@@ -90,7 +93,12 @@ export interface BuiltPack {
   directoryChanges: Pick<BuiltDirectoryChanges, "answerKey" | "changeRecords">;
   /** F-009 (T048): the engine scenario files of FR-019, by file name (written by `writeLocalPack`). */
   changeScenarios: Map<string, string>;
+  /** F-014: the register answer key, written before the register items, and the log of that order (SYN-GEN-03). */
+  register: { answerKey: RegisterAnswerKey; generationLog: RegisterGenerationLog };
 }
+
+/** data/synthetic/generated/register-generation-log.json: each register step, in the order written, with its hash. */
+export interface RegisterGenerationLog { packVersion: string; entries: Array<{ step: "register-answer-key" | "register-items"; order: number; sha256: string }> }
 
 /** data/synthetic/generated/seeded-hub-users.json (data-model section 11). */
 export interface SeededHubUsersFile { packVersion: string; accountCounts: AccountCounts; seededHubUsers: SeededHubUserEntry[] }
@@ -118,6 +126,8 @@ const STATIC_CONTENT_FILES = [
 ];
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
+/** The SHA-256 of a file's text, as `sha256sum` gives it for the bytes written. */
+const sha256Of = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 
 // The invented-name list the directory draws from; F-013 builds its maximum-length organisation name from it.
 const INVENTED_NAMES_PATH = "data/synthetic/config/invented-names.json";
@@ -202,6 +212,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     resources: loadScreeningResources(inputs.screeningFixtures),
     familyNames: readJson<{ familyNames: string[] }>(INVENTED_NAMES_PATH).familyNames,
   }).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // F-014 (FR-029, FR-030): the register's organisations, people and cases, from the reference file and this cast.
+  const registerInputs = loadRegisterInputs(cast.persons);
+  const registerItems = createRegisterItems(access.seededHubUsers, registerInputs).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,
@@ -209,8 +222,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     fixedSeed: options.fixedSeed,
     calendarAnchorT: config.calendarAnchorT,
     // The added documents, then F-013's items, go last, so no earlier item's answer-key position, writing-run number or
-    // question changes.
-    items: [...placed.items, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments, ...frameworkItems],
+    // question changes. F-014's register items go just before F-013's, which its tests keep last.
+    items: [...placed.items, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments, ...registerItems, ...frameworkItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -281,6 +294,27 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   };
   const frameworkKey = createFrameworkAnswerKey(frameworkInputs);
 
+  // F-014 (FR-031): the register answer key, over the seeds just derived; writeLocalPack writes it before the items.
+  const registerKey = createRegisterAnswerKey({
+    packVersion: pack.packVersion,
+    recordsSeedSha256: sha256Of(frameworkInputs.recordsSeedText),
+    identitySeedSha256: sha256Of(frameworkInputs.identitySeedText),
+    users: access.seededHubUsers,
+    registerItems,
+    register: registerInputs,
+    hubAccounts: directory.items.filter((item) => item.directory?.itemKind === "user" && item.directory.accountKind === "hub_user_active").map((item) => {
+      const form = item.realInterfaceForm;
+      return { id: String(form.id), givenName: String(form.givenName), surname: String(form.surname), jobTitle: String(form.jobTitle), mail: String(form.mail), ...(form.department ? { department: String(form.department) } : {}) };
+    }).sort((first, second) => first.id.localeCompare(second.id)),
+  });
+  const registerGenerationLog: RegisterGenerationLog = {
+    packVersion: pack.packVersion,
+    entries: [
+      { step: "register-answer-key", order: 1, sha256: sha256Of(`${canonicalJson(registerKey)}\n`) },
+      { step: "register-items", order: 2, sha256: hashCanonicalJson(registerItems) },
+    ],
+  };
+
   // F-009 (T009): the planned access changes, from the directory just built. The records seed names who owns records,
   // so the answer key can name the records backend for a leaver or mover (FR-020, FR-021). It is the records seed
   // F-006's key read above.
@@ -306,7 +340,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   if (userSetProblems.length > 0) throw new PackCheckError(`user-set-reconcile ${userSetProblems.join("; ")}`);
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
-  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey)];
+  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey)];
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: safetyTexts });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   // The simulation items join the answer key after the question set is made, so every played and probe item has an
@@ -315,7 +349,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     pack, plants, seeds, directory: { answerKey: directory.answerKey, log: directoryChanges.log },
     shellAnswerKey: buildShellAnswerKey(directory, { packId: config.packId, packVersion: config.packVersion }, directoryInputs.options.shellConfigPath),
     answerKey: [...answerKeyWithDocuments, ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
-    writingAudit: createWritingAudit(pack.items), report, simulation, additions,
+    writingAudit: createWritingAudit(pack.items, new Set(registerInventedNameItemIds(access.seededHubUsers, registerInputs))), report, simulation, additions,
+    register: { answerKey: registerKey, generationLog: registerGenerationLog },
     access: { seededHubUsersFile: access.file, aliases: access.aliases, answerKey: accessKey },
     framework: { answerKey: frameworkKey, inputs: frameworkInputs },
     directoryChanges: { answerKey: directoryChanges.answerKey, changeRecords: directoryChanges.changeRecords },
@@ -468,14 +503,15 @@ function hubRecordText(item: PackItem): string {
 
 // The hub-record text is written at build time by the coding agent under WVR-002. No AI service
 // is added to the hub, the connector or the mock (NFR-AI-11, NFR-AI-12).
-function createWritingAudit(items: readonly PackItem[]): WritingAuditRecord[] {
+// F-014 (FR-033): an item carrying a name the coding agent wrote into the register plan is recorded under WVR-002.
+function createWritingAudit(items: readonly PackItem[], inventedNameItemIds: ReadonlySet<string> = new Set()): WritingAuditRecord[] {
   const record = (itemId: string, run: string, promptText: string, generatedOutput: string, modelSetting = "build-time coding agent; outside hub; static output"): WritingAuditRecord => ({
     itemId,
     writingRunId: run,
     promptText,
     modelSetting,
     sourceFactIds: ["WF-ACT-001", "WF-EVO-001"],
-    safetyDecisionIds: ["SYN-SAF-01", "SYN-SAF-06", "SYN-SAF-10"],
+    safetyDecisionIds: inventedNameItemIds.has(itemId) ? ["SYN-SAF-01", "SYN-SAF-06", "SYN-SAF-10", "WVR-002"] : ["SYN-SAF-01", "SYN-SAF-06", "SYN-SAF-10"],
     generatedOutput,
     handEdit: "none",
     actorId: null,
@@ -527,6 +563,10 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   const file = (path: string, value: unknown) => writeFileSync(path, `${canonicalJson(value)}\n`, "utf8");
   for (const folder of [places.outputPath, places.seedsPath, places.answerKeyPath, places.inputsPath, dirname(places.directoryLogPath)]) mkdirSync(folder, { recursive: true });
   for (const name of readdirSync(places.seedsPath)) if (name.endsWith(".json")) rmSync(join(places.seedsPath, name));
+  // F-014 (FR-031, SYN-KEY-01): the register answer key is written before the items it describes (the pack and seeds),
+  // and the log says so; the log holds order and hashes only, so two builds stay byte-identical.
+  file(join(places.answerKeyPath, "register-answer-key.json"), built.register.answerKey);
+  file(join(places.outputPath, "register-generation-log.json"), built.register.generationLog);
   file(join(places.outputPath, "pack.json"), built.pack);
   file(join(places.outputPath, "plants.json"), built.plants);
   writeFileSync(join(places.outputPath, "name-screen-report.md"), built.report, "utf8");

@@ -325,6 +325,9 @@ export function createAccessAnswerKey(inputs: AccessAnswerKeyInputs): AccessAnsw
 }
 
 /** The pack's plants with each records plant (CON-08) re-pointed to the seeded users the key names (FR-022). */
+// F-014 (T014): the register answer key judges each seeded user's view of the register with this same rule.
+export { sees as userSeesRecord };
+
 export function repointRecordsPlants<T extends { plantId: string; visibleTo: string; hiddenFrom: string }>(plants: readonly T[], keyed: readonly AccessPlantKey[]): T[] {
   return plants.map((plant) => {
     const entry = keyed.find((candidate) => candidate.plantId === plant.plantId);
