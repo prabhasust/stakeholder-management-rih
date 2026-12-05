@@ -38,7 +38,7 @@ interface AssistantAnswerKey { packVersion: string; users: Record<string, string
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
 const key = () => readJson<AssistantAnswerKey>(KEY_PATH);
-const assistantSeed = () => readJson<MockSeed & { questionSet: AssistantQuestion[] }>(`${SEEDS}/sys-009.json`);
+const assistantSeed = () => readJson<Omit<MockSeed, "questionSet"> & { questionSet: AssistantQuestion[] }>(`${SEEDS}/sys-009.json`);
 const entryOf = (seedItemId: string) => key().entries.find((entry) => entry.seedItemId === seedItemId);
 const testOf = (entry: KeyEntry | undefined, testId: string) => entry?.connectorTests.find((test) => test.testId === testId);
 

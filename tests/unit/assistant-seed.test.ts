@@ -19,7 +19,7 @@ const NEW_PACK_VERSION = "2.6.0";
 const SEEDS = "data/synthetic/seeds";
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
-const assistantSeed = () => readJson<MockSeed & { questionSet: AssistantQuestion[] }>(`${SEEDS}/sys-009.json`);
+const assistantSeed = () => readJson<Omit<MockSeed, "questionSet"> & { questionSet: AssistantQuestion[] }>(`${SEEDS}/sys-009.json`);
 const recordsSeed = () => readJson<MockSeed>(`${SEEDS}/sys-006.json`);
 const documentsSeed = () => readJson<MockSeed>(`${SEEDS}/sys-004.json`);
 const plants = () => readJson<PlantsFile>("data/synthetic/generated/plants.json");

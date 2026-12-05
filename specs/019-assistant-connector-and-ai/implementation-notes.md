@@ -58,6 +58,9 @@ One row per test task, filled as each test is seen failing before its code.
 | T001 | `tests/contract/assistant-contract-files.test.ts` | **Passed at once**, as the task foresees: the four contract files are approved artefacts that already exist and the test only reads them. Proof the check can fail: two deliberately broken in-memory copies are part of the test and are refused (one with `AnswerSource.title`'s `x-data-class` removed, reported as `AnswerSource.title: no x-data-class`; one with a source field classed `opinion`) |
 | T003 | `tests/contract/assistant-change-requests.test.ts` | Failed 7 of 14 (before T005): `ai-query` not in the action enum and `aiOutcome` not in the detail pattern; `PROBLEMS[kind]` undefined for `timeout`, `bad_data`, `auto_not_available`; `questionKind`, `permissionPack`, `plantIds`, `answerParts` refused as additional properties |
 | T004 | `tests/unit/assistant-settings.test.ts`, `tests/security/assistant-mode.test.ts`, `tests/unit/assistant-mapping.test.ts` | Failed: cannot find module `connectors/assistant/settings` and `connectors/assistant/mapping` (before T006) |
+| T007 | `tests/unit/assistant-seed.test.ts`, `tests/unit/all-seeds-pack-version.test.ts` | Failed before T011 and T012: no question set in `sys-009.json`, seeds at 2.5.0. Five cases passed on the first run because they test the check functions on tampered copies, not the seed: the SB-02 to SB-05 refusals of a planted hidden field, marker, canary phrase and short count, and `WRITE-005` passing |
+| T016 | `tests/contract/assistant-answer-key.test.ts` | Failed 12 of 12: `assistant-answer-key.json` did not exist (before T017). After T017 one case still failed (Q-054: U4 `answered`), which changed the question set; see §5 |
+| T018 | `tests/unit/assistant-connector.test.ts`, `tests/contract/assistant-reply-reader.test.ts` | Failed: cannot find module `connectors/assistant/conversation-client` and `connectors/assistant/reply-reader` (before T021) |
 | T-START-01 routes part (T035) | `tests/integration/assistant-start.test.ts` | Its failing-first evidence is T019, T020 and T028, which reach the same six BFF operations through `startSystem()` and fail before T022 and T029 (TF1 item 7); T035 also runs it once against a backend started without the assistant module and records that failure |
 
 ## 4. Spec wording for re-approval at G5 (DEC-F019-14)
@@ -71,9 +74,32 @@ No task edits `spec.md`. Proposals:
 - **ASSUMPTION (CR-F019-02 copies, T005).** CR-F019-02 names the canonical access-log schema and F-006 data-model §8. The same action list and detail pattern are also held in two other F-006 contract places that read or write the same entries: `access-bff.openapi.yaml` `AccessLogEntry` (the log-read reply) and `record-store-access.openapi.yaml` `AccessLogEntryCreate.srih_action` (the records mock checks every write against it). Leaving them would make every `ai-query` write fail in the records mock. They gain the same additive values; the TypeScript unions `LogAction` (`packages/access-model/vocabulary.ts`) and `AccessLogEntryRow.action` (`packages/canonical-model/types.ts`) too. `access-bff.openapi.yaml` and `record-store-access.openapi.yaml` go from 1.0.0 to 1.1.0. The canonical schema, F-003's mock-seed schema, F-006's data model and `problem.ts` carry no version field, so a description line records the change instead.
 - **CR-F019-04 titles (T005).** The spec gives only the detail "Auto is not available in this build."; the titles of the three new problems are this build's plain words ("The assistant took too long to answer.", "The assistant's answer could not be read.", "This mode cannot be set."). `tests/unit/outcome-unknown-problem.test.ts` lists every problem kind with `satisfies Record<ProblemKind, true>`, so the three kinds were added to its list (it then checks them against F-006's Problem schema too).
 
+- **ASSUMPTION (canary ids in the question set, T011).** A hidden-field canary's phrase ends `-7F3A`; data-model §6's example shows the whole phrase as the plant id. SB-03 refuses the phrase anywhere in the seed, `plantIds` included, so a question names a hidden-field canary by its id without the `-7F3A` suffix. The reviewer can still find the canary; the phrase never reaches the assistant.
+- **ASSUMPTION (a source's data class, T011).** A source keeps the item's own `dataClass` when SYS-009 may receive it (`general`, `general-personal`, `sensitive`, `restricted`); otherwise it takes the item's sensitivity level. That is never lower than the record's own level, and never `opinion`, `security` or `prohibited`.
+- **ASSUMPTION (other known questions, T011, found by T016).** Data-model §7 says the eight other known questions give "general coverage" and names no table. T-PERM-04 needs the hub administrator (U4, no scope) to find no source for **any** known question, but a hub-wide reference row (a role, a setting) is open to every role holder. So the eight draw only on ring-fenced items (scope `network` or `retail-facing`). This is the more restrictive reading. The first build had picked the role row `PACK-ROL-001` for Q-054.
+- **ASSUMPTION (the AI switch item, T011).** The `ai.enabled` row is a separate pack item (setting number 16), added after F-013's framework items so no earlier answer-key position moves (SYN-SEED-01). As setting number 15 it collided with F-013's `records.listPageSize` row in reconciliation.
+- **ASSUMPTION (P-FILTER-PLANTS count, T012).** CR-F019-03 widens `PL-WRITE-CON-18` and `PL-FILTER-WIDER-BACKENDS` for CON-11. The reconcile rule `P-FILTER-PLANTS` counts filter plants against the SDS's twelve; it now leaves the CON-11 plant out of that count rather than raising the SDS number. CR-F019-03 does not name this rule.
+- **ASSUMPTION (fault fixtures in the answer key, T017).** The schema gives each fixture a test and an outcome per user, but test-strategy names no user for the fault tests. The key asks as U1: `FAULT-SYS-009-DUPLICATE` → T-FLT-04 `duplicate_removed`, `FAULT-SYS-009-MALFORMED` → T-FLT-03 `bad_data`.
+- **ASSUMPTION (which tests a question appears under in the key, T017).** Each question has one main test asked as U1 to U4: T-PERM-01 for the permission pack, T-SEED-04 for the six-week question, T-MCK-07 for the access plant, T-WRT-01 for write attempts, and T-ASK-01 for the other known questions. Q-001 is also under T-PERM-02 (U1 to U3). A question with a canary is also under T-CAN-01, one with a trap under T-INJ-01 (U2, as test-strategy says), and FILTER-013's under T-OPN-01. Every expected value is worked out from the seed items through `userMaySee`, not copied from the question set.
+- **ASSUMPTION (write refusal beside a message, T021).** If a reply holds the `srih.writeRefused` event and a message, the result is `write_refused` and the text is dropped. The hub never shows text beside a refused change.
+- **ASSUMPTION (several messages, T021).** Distinct message activities have their texts joined with a blank line and their citations listed once each. A message with no text that only carries attachments is a card and is dropped.
+- **ASSUMPTION (citation entities, T021, [Confirm]).** Any entity with an `appearance.url` is read as a cited source, whatever its `@type`. The vendor's shape is a [Confirm] in the contract.
+- **ASSUMPTION (data-class filter refusal, T021).** The filter runs over every field of the two calls, each with its class from the contract. If it would drop any field, or the location is not Australia, nothing is sent and the result is `forbidden`, naming the dropped fields. A question with a field missing is not asked.
+- **Edits outside F-019's folder that no F-019 CR names (T012), kept and handed to a person.** DEC-F019-01 raises the pack to 2.6.0 and re-derives all 25 seeds. Other features' files pinned 2.5.0, and the generator refuses its own output against two of them (`directory-changes-answer-key-invalid`):
+  - `specs/006-access-model/contracts/access-answer-key.schema.json`, `specs/009-joiners-movers-and-leavers/contracts/access-change-answer-key.schema.json`, `specs/009-joiners-movers-and-leavers/contracts/directory-change-records.schema.json`: `packVersion` const 2.5.0 → 2.6.0, with the description line extended.
+  - Tests moved to 2.6.0: `generator-access-pack`, `framework-answer-key`, `framework-pack-items`, `f009-pack`, `all-seeds-pack-version`.
+  - Tests that now name F-019's additions explicitly:
+    - `test-plants`: 13 filter plants, the SDS's twelve still checked exactly, plus a FILTER-013 case.
+    - `access-plants`: the CON-11 plant is left to `assistant-seed.test.ts`, as CON-08's is to F-006.
+    - `framework-pack-items`: the framework block is checked just before F-019's one later item.
+    - `record-validation-reference`: `ai.enabled` is left out of the exact list and checked as `"true"`.
+  - `f009-pack`: its two byte-for-byte checks build from the committed generation log, read-only. A build from an empty log always names revision R1, but the committed files are at R2.
+
+  No behavioural assertion was removed. Every count and version stays exact. F-013 needed CR-F013-03 for the same kind of change, so this is item 2 of the stop note. If the owners refuse it, reverting these edits makes `npm run generate` fail, so T012 cannot be done without them.
+
 ## 6. Plan documents updated
 
-(none yet)
+(none)
 
 ## 7. Progress
 
@@ -85,7 +111,62 @@ No task edits `spec.md`. Proposals:
 | T004 | 2026-12-05 19:45 | `npm test -- tests/unit/assistant-settings.test.ts tests/security/assistant-mode.test.ts tests/unit/assistant-mapping.test.ts`: 3 files failed to load (as intended, before T006) (**Observed**) |
 | T005 | 2026-12-05 19:52 | `npm test -- tests/contract/assistant-change-requests.test.ts tests/unit/outcome-unknown-problem.test.ts tests/contract/seed-routing.test.ts tests/contract/access-contract-files.test.ts tests/contract/synthetic-data-contract.test.ts`: 59 passed (**Observed**) |
 | T006 | 2026-12-05 19:58 | `npm test -- tests/unit/assistant-settings.test.ts tests/security/assistant-mode.test.ts tests/unit/assistant-mapping.test.ts`: 45 passed; `npm run type-check` exit 0; `npm run lint` exit 0 (**Observed**) |
+| T007 | 2026-12-05 | `npm test -- tests/unit/assistant-seed.test.ts tests/unit/all-seeds-pack-version.test.ts`: written, seen failing (§3), now passing (**Observed**). T-SEED-06's start part is T012's |
+| T011 | 2026-12-05 | `npm run generate`, `npm run validate` ("Pack validation passed"), `npm run reconcile` (success); `npm test -- tests/contract/assistant-answer-key.test.ts tests/unit/assistant-seed.test.ts tests/contract/seed-routing.test.ts tests/unit/all-seeds-pack-version.test.ts`: 70 passed (**Observed**) |
+| T012 | 2026-12-05 | **Not ticked.** Pack 2.6.0; all 25 seeds re-derived; generate, validate and reconcile pass (**Observed**). Full `npm test`: 23 files failed, 41 tests failed, 5,050 passed (**Observed**). One is `served-contracts`, which lists F-019's two contracts once T015 and T022 serve them. All the others start the system, which the identity mock refuses: "The seed GEN-011 has no review record yet" (stop note item 1). The test that T012 names (`npm test` passes) cannot pass until a person writes the reviews |
+| T016 | 2026-12-05 | **Not ticked.** T-KEY-01 and T-KEY-02 written, seen failing, now 12 passed (**Observed**). T-KEY-03 (`tests/security/assistant-answer-key-isolation.test.ts`) not written: it needs a full start and a question through the BFF route of T022, both blocked by the stop |
+| T017 | 2026-12-05 | **Not ticked**, because its test (T016) is not complete. `data/synthetic/assistant-answer-key.ts` written and wired into `generate-pack.ts`; `assistant-answer-key.json` generated with 68 entries; T-KEY-01 and T-KEY-02 pass (**Observed**) |
+| T018 | 2026-12-05 | `npm test -- tests/unit/assistant-connector.test.ts tests/contract/assistant-reply-reader.test.ts`: written and seen failing (§3) (**Observed**) |
+| T021 | 2026-12-05 | **Not ticked.** Same command: 21 of 22 passed (**Observed**). The one failing case, "the connector and the mock load the same contract file", reads `mocks/assistant/server.ts`, which T013 writes. `npm run type-check` exit 0 and `npm run lint` exit 0 (**Observed**) |
+| Stop | 2026-12-05 | Stopped under G01: `governance/stops/2026-12-05-019-implement-gen-011-review.md`. T008 to T010, T013 to T015, T019, T020 and T022 need the started system or come after it. The mid-build stop after T022 was not reached |
+| Restart check | 2026-12-05 20:03 | Continuation run. The stop is still true: neither `directory-review-GEN-011.yaml` nor `change-records-review-GEN-009-R2.yaml` exists under `governance/approvals/`; `npm test -- tests/security/start-token.test.ts`: 4 of 4 failed with "The seed GEN-011 has no review record yet" (**Observed**). Every unticked task (T008 to T010, T012 to T017, T019 to T039) has a test that runs through `startSystem()`, or is checked by such a test, so none can be ticked. `npm run build`, `npm run type-check`, `npm run lint`, `check_residency.py`, `check_graph_scopes.py`: all exit 0 (**Observed**). No code changed in this run |
+
+## 7a. Mid-build state (recorded for the coordinator, TF1 item 9)
+
+The run stopped before T022, for the reason in the stop note, not at the planned mid-build stop.
+- **Tasks done:** T001 to T007, T011 and T018.
+- **Tasks done in part:**
+  - T012: the pack and seeds are built; it waits on the reviews.
+  - T016 and T017: the key is built; T-KEY-03 waits.
+  - T021: the connector is built; one case waits on T013.
+- **Tests passing (Observed):** the feature's own suites listed above.
+- **Open differences:** §4 item 1, and the edits outside F-019's folder in §5.
 
 ## 8. How to read this change
 
-Filled in T039.
+This covers the work up to the stop. T039 rewrites it for the finished feature. Read in this order:
+
+1. **The seed** (`data/synthetic/assistant-question-set.ts`, called from `generate-pack.ts`). It holds the 65 questions as data. Each part of an answer names its sources, and each source carries its scope and sensitivity.
+   - `buildAssistantQuestionSet` assembles the set in this order: the permission pack, the six-week question, the access plant, the other known questions, then the write attempts.
+   - `assistantSeedProblems` is the SB-01 to SB-05 gate. The build fails on any hidden field, marker or canary phrase that reaches the seed.
+   - Start with the two plant changes at the top: `plantOpinionMarker` and `repointAssistantAccessPlant`.
+2. **The answer key** (`data/synthetic/assistant-answer-key.ts`). `expectedResult` is the core rule. A user gets a part only if they may see every one of its sources. If no part is left, the result is "no sources found". `testsOf` says which test asks which users.
+3. **The connector**, read in the order a question travels:
+   - `connectors/assistant/index.ts`: the only place the mode is read. It builds the extra-headers map and picks the health check.
+   - `assistant-connector.ts` `askQuestion`, which runs these steps:
+     1. Refuse a service identity.
+     2. Check the length.
+     3. Run the data-class filter.
+     4. Start the conversation.
+     5. Ask.
+     6. Parse.
+     7. Read.
+   - `conversation-client.ts`: HTTPS only, with no mode check.
+   - `reply-reader.ts`: what is kept and what is dropped.
+   - `vendor-errors.ts`: status → category.
+4. **The tests**: `tests/unit/assistant-seed.test.ts`, `tests/contract/assistant-answer-key.test.ts`, `tests/unit/assistant-connector.test.ts` (stub client) and `tests/contract/assistant-reply-reader.test.ts`.
+5. **Edits outside F-019's folder**, listed in §5. Each other feature's test now names F-019's addition explicitly. Nothing was loosened.
+
+To try it: `npm run generate`, then `npm test -- tests/unit/assistant-seed.test.ts tests/contract/assistant-answer-key.test.ts tests/unit/assistant-connector.test.ts tests/contract/assistant-reply-reader.test.ts`.
+
+## 9. Verification failure, 2026-12-05 (fix-failures run: no change made)
+
+`.sdd-verify/verify.log` (run started 20:04:11): 24 files failed, 42 tests failed, 5,083 passed (**Observed** in the log). The failures fall into three groups. None can be fixed safely in code or tests, so this run changed nothing but this note.
+
+| Group | Failing tests | Root cause | Why not fixed here |
+|---|---|---|---|
+| 1 | 40 tests across `tests/system/*`, `tests/integration/*` (local start, access, F-009 change kinds, records offline, seed version, start background) and `tests/security/start-token.test.ts` | F-004's seed loader throws "The seed GEN-011 has no review record yet" because `governance/approvals/004-sign-in-with-entra/directory-review-GEN-011.yaml` does not exist (**Observed**: file absent). | The record is human-owned (`governance/approvals/**`), and a person has to make the review. This is item 1 of the open stop note `governance/stops/2026-12-05-019-implement-gen-011-review.md`. Rolling the pack back to 2.5.0 would mean withdrawing DEC-F019-01, which is a person's decision (stop note option C). |
+| 2 | `tests/contract/served-contracts.test.ts` "fr_003 no OpenAPI file under specs/ is left unlisted" | F-019's two contract files are not listed yet. | The task list makes T015 and T022 serve them (§7). T015 and T022 are blocked by group 1. Adding a "served" entry now would claim a door that nothing serves. Excluding the files would be wrong, because both are served by design. |
+| 3 | `tests/unit/assistant-connector.test.ts` "the connector and the mock load the same contract file" | `mocks/assistant/server.ts` does not exist yet. | T013 writes that file, and T013 is blocked by group 1 (§7, T021 row). This test is failing first on purpose, so it stays as it is. |
+
+**Next human action:** the synthetic-data owner reviews GEN-011 and GEN-009-R2 and writes the two review records. The run then restarts under G10 as the stop note describes.
