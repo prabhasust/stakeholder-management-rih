@@ -9,6 +9,9 @@ import { SERVED_CONTRACTS } from "../../scripts/local-system/served-contracts";
 import { dereference, followRef, loadContractFile, operationsOf, resolveIn, type Json } from "../helpers/openapi-refs";
 
 const RECORDS_CONTRACT = "specs/013-record-screens-framework/contracts/records-bff.openapi.yaml";
+// F-014 T001 (TS-01): the register contract is read always too, served or not yet, so its doors are held to the
+// conventions from the first task, before any register door is built.
+const REGISTER_CONTRACT = "specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml";
 const F006_FILE = /006-access-model\/contracts\/access-bff\.openapi\.yaml$/;
 
 interface Door {
@@ -23,10 +26,10 @@ function nameOf(door: Door): string {
   return `${door.method} ${door.path} (${String(door.operation.operationId)})`;
 }
 
-/** The contracts to check: every one the backend serves, and the records contract always. */
+/** The contracts to check: every one the backend serves, and the records and register contracts always. */
 function contractsToCheck(): string[] {
   const served = SERVED_CONTRACTS.filter((contract) => contract.servedBy === "backend").map((contract) => contract.path);
-  return [...new Set([...served, RECORDS_CONTRACT])];
+  return [...new Set([...served, RECORDS_CONTRACT, REGISTER_CONTRACT])];
 }
 
 function recordDoorsOf(file: string): Door[] {
@@ -241,6 +244,12 @@ describe("TS-22 record door conventions RDC-01 to RDC-12", () => {
   it("fr_030 the check finds the three read doors and F-006's scope-change door", () => {
     const names = contractsToCheck().flatMap(recordDoorsOf).map((door) => door.operation.operationId).sort();
     expect(names).toEqual(expect.arrayContaining(["changeRecordScopeAndSensitivity", "getRecord", "listRecords", "searchRecords"]));
+  });
+
+  it("fr_028 the check reads the register contract's 19 doors and finds nothing (F-014 TS-01)", () => {
+    const registerDoors = recordDoorsOf(REGISTER_CONTRACT);
+    expect(registerDoors).toHaveLength(19);
+    expect(registerDoors.flatMap((door) => findingsFor(door))).toEqual([]);
   });
 
   it("fr_031 F-006's scope-change door is a write door under the conventions (CR-F013-02 part A)", () => {
