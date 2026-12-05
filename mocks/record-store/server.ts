@@ -7,14 +7,19 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { resolveSeededUserId, seededUserAliasIds } from "../../data/synthetic/seeded-users";
 import { getFaultBehavior } from "../shared/fault-modes";
-import { findSeededUser, listSeededUsers, RECORDS_SERVICE_PERSONA_ID, RECORDS_SERVICE_WRITER_ID, type SeededHubUser } from "../shared/persona";
+import {
+  findSeededUser, listSeededUsers, RECORDS_AUDIT_PERSONA_ID, RECORDS_DIRECTORY_SYNC_PERSONA_ID, RECORDS_SERVICE_PERSONA_ID,
+  RECORDS_SERVICE_WRITER_ID, type SeededHubUser,
+} from "../shared/persona";
+import { applyChangeSet } from "./change-set";
+import { upsertInternalPerson } from "./directory-sync";
 import { callerRequestIdentifier } from "../shared/request-log";
 import type { MockRunManager } from "../shared/run-manager";
 import { withSettingsAccess } from "./access-rules";
 import { columnClass, isKnownEntitySet } from "./columns";
 import { describeRecordStoreMock, type RecordStoreMockDescription } from "./description";
 import { replyForFault } from "./faults";
-import { searchOperation, readChangeHistory } from "./lookups";
+import { readAuditedChangeHistory, searchOperation, readChangeHistory } from "./lookups";
 import { listAccessLogEntries } from "./access-log-list";
 import {
   associateRecords, countRecordsByScope, createAccessLogEntry, deleteRecord, listRecords, readRecord, writeRecord,
@@ -39,6 +44,8 @@ export const RECORD_STORE_MOCK_ROUTES: readonly string[] = [
   "/{entitySet}({id})/{navigationProperty}/$ref",
   "/audits",
   "/query",
+  "/$batch",
+  "/contacts(srih_hubuser={hubUser})",
 ];
 
 const ID = "[0-9a-fA-F-]{36}";
@@ -51,6 +58,9 @@ const LOG_ENTRY_ROUTE = new RegExp(`^${API_BASE}/${ACCESS_LOG_ENTITY_SET}\\((${I
 const COUNT_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)/\\$count$`);
 // F-006's bound action (RS-14). A user route: the backend service identity is refused it like every other.
 const SCOPE_CHANGE_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)\\((${ID})\\)/Microsoft\\.Dynamics\\.CRM\\.srih_ChangeScopeAndSensitivity$`);
+// F-014: a change set (a user route), and the directory sync's upsert by hub user (its only route, RS-18).
+const BATCH_ROUTE = new RegExp(`^${API_BASE}/\\$batch$`);
+const UPSERT_ROUTE = new RegExp(`^${API_BASE}/contacts\\(srih_hubuser=(${ID})\\)$`);
 
 export interface RecordStoreMockOptions {
   manager: MockRunManager;
@@ -101,6 +111,10 @@ export interface RecordStoreRun {
   tokens: Record<string, string>;
   /** The backend service persona's token for this run (F-006): it may append an access log entry, nothing else yet. */
   serviceToken: string;
+  /** F-014: the directory sync's token for this run (RS-18). Accepted in simulated mode only. */
+  directorySyncToken: string;
+  /** F-014: the audit call context's token for this run (RS-19). Accepted in simulated mode only; contract tests only. */
+  auditToken: string;
 }
 
 export interface ListeningRecordStoreMock {
@@ -140,11 +154,17 @@ export interface RecordStoreMock {
 
 interface Operation {
   name: string;
-  run: (context: OperationContext, body: ColumnValues) => Reply;
+  /** `recordWrite` logs one store write inside the call: each write of a change set is logged (SIM-CON-08). */
+  run: (context: OperationContext, body: ColumnValues, recordWrite: (status: number) => void) => Reply;
 }
 
 // Which operation a call is, from its method and address. Nothing else is served.
 function findOperation(method: string, pathname: string): Operation | undefined {
+  if (method === "POST" && BATCH_ROUTE.test(pathname)) return { name: "applyChangeSet", run: applyChangeSet };
+  if (method === "PATCH" && UPSERT_ROUTE.test(pathname)) {
+    // Served only to the directory sync, which `handle` routes before any user operation; a user is refused.
+    return { name: "writeInternalPerson", run: () => forbiddenReply("SRIH:RS-18 Only the directory sync may use this route.") };
+  }
   const audits = AUDITS_ROUTE.test(pathname);
   const list = LIST_ROUTE.exec(pathname);
   const record = RECORD_ROUTE.exec(pathname);
@@ -274,6 +294,9 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
     const token = bearerToken(request);
     const found = token?.startsWith("MOCK-TOKEN-") ? manager.findRunByCredential(token) : undefined;
     const isServiceIdentity = found?.personaId === RECORDS_SERVICE_PERSONA_ID && mode === "simulated";
+    // F-014: the directory sync (RS-18) and the audit call context (RS-19), each accepted in simulated mode only.
+    const isDirectorySync = found?.personaId === RECORDS_DIRECTORY_SYNC_PERSONA_ID && mode === "simulated";
+    const isAuditIdentity = found?.personaId === RECORDS_AUDIT_PERSONA_ID && mode === "simulated";
     const seededUser = found && found.run.seedName === SEED_NAME ? findSeededUser(found.personaId) : undefined;
     // A test may have changed this user's access in this run; it is read on every call, so no decision is cached.
     // Changes are keyed by hub user id, so a change made through an alias applies whichever id the user calls with.
@@ -282,7 +305,7 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
       ? withChanges(withSettingsAccess(seededUser), userChanges.get(`${found.run.runId}:${seededUser.personaId}`))
       : undefined;
     const store = found ? storeOf(found.run.runId) : undefined;
-    if (!found || !store || (!user && !isServiceIdentity)) {
+    if (!found || !store || (!user && !isServiceIdentity && !isDirectorySync && !isAuditIdentity)) {
       return sendReply(response, errorReply(401, ERROR_CODES.unauthorised, "The access token is missing or not accepted."));
     }
     const { run } = found;
@@ -318,8 +341,22 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
     // still apply such a change, which is why repeating a timed-out save is safe only because a repeat is one call.
     if (request.socket.destroyed) return;
 
-    // 4a. An access log route, judged by RS-15 for the service identity or the user.
     const origin = `https://${request.headers.host ?? "127.0.0.1"}`;
+    // 4. F-014: the directory sync may use its upsert and nothing else (RS-18); the audit identity may read a change
+    // history with its values and nothing else (RS-19). Every other route is refused to them with nothing changed.
+    const upsertHubUser = request.method === "PATCH" ? UPSERT_ROUTE.exec(url.pathname)?.[1]?.toLowerCase() : undefined;
+    if (isDirectorySync) {
+      return finish(upsertHubUser
+        ? upsertInternalPerson(store, upsertHubUser, request.headers, body, origin)
+        : forbiddenReply("SRIH:RS-18 The directory sync may only upsert an internal person."));
+    }
+    if (isAuditIdentity) {
+      return finish(operation?.name === "readChangeHistory"
+        ? readAuditedChangeHistory(store, url.searchParams, origin, run.faultMode)
+        : forbiddenReply("SRIH:RS-19 The audit identity may only read a change history."));
+    }
+
+    // 4a. An access log route, judged by RS-15 for the service identity or the user.
     if (logOperation) {
       const caller: AccessLogCaller = {
         store, isServiceIdentity, writerId: isServiceIdentity ? RECORDS_SERVICE_WRITER_ID : "", origin, groupIds: user?.groupIds,
@@ -342,7 +379,11 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
       query: url.searchParams,
       headers: request.headers,
       faultMode: run.faultMode,
-    }, body));
+    }, body, (status) => {
+      manager.recordRequest(run.runId, {
+        requestIdentifier: callerRequestIdentifier(request.headers), fieldNames: [], dataClasses: [], outcome: `${operationName}:write:${status}`,
+      });
+    }));
   }
 
   return {
@@ -356,7 +397,9 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
         if (issued) tokens[id] = issued.credential;
       }
       const serviceToken = manager.issueFixedPersonaCredential(run.runId, RECORDS_SERVICE_PERSONA_ID)?.credential ?? "";
-      return { runId: run.runId, tokens, serviceToken };
+      const directorySyncToken = manager.issueFixedPersonaCredential(run.runId, RECORDS_DIRECTORY_SYNC_PERSONA_ID)?.credential ?? "";
+      const auditToken = manager.issueFixedPersonaCredential(run.runId, RECORDS_AUDIT_PERSONA_ID)?.credential ?? "";
+      return { runId: run.runId, tokens, serviceToken, directorySyncToken, auditToken };
     },
     changeUserAccess(runId, personaId, changes) {
       userChanges.set(`${runId}:${hubUserIdOf(personaId)}`, changes);

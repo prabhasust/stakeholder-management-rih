@@ -19,12 +19,15 @@ import {
   fieldOfColumn, fromRow, hasRoleTerm, idColumnOfTable, idOfDeletedEntry, includeArchivedTerm, isTableName, knownClassOf, schemaNameFor,
   SCOPE_CHANGE_ACTION, searchEntities, searchEntitiesFor, selectOf, tableOfEntityName, toHistoryEntry, toWriteBody, vendorColumnOf,
   withoutSecuredNulls, type ChangeHistoryEntry,
+  AUDIT_SELECT_WITH_VALUES, hierarchyTerm, inTerm, isRecordId, toAuditedHistoryEntry, withStoredDefaults, type AuditedChangeHistoryEntry,
 } from "./mapping";
 import {
   isServiceCallContext, type AccessLogEntryInput, type AccessLogEntryPage, type AccessLogListPort, type AccessLogListQuery,
   type CallContext, type CountCell, type ListQuery, type RecordFields,
   type RecordStorePort, type Relationship, type ScopeChangePort, type ScopeChangeResult, type SearchHit, type SearchOptions,
   type ServiceCallContext, type StoredRecord,
+  isAuditCallContext, isDirectorySyncCallContext, type AuditCallContext, type ChangeSetResult, type ChangeSetWrite,
+  type DirectorySyncCallContext, type HierarchyPageQuery, type InternalPersonFields, type RegisterStorePort,
 } from "./port";
 import type { RecordStoreConnectorSettings } from "./settings";
 import { interpretVendorReply, type VendorReply } from "./vendor-errors";
@@ -40,6 +43,9 @@ const MAX_KEYWORD = 100;
 /** F-013 CR-F013-01: a search names at most five tables. */
 const MAX_SEARCH_TABLES = 5;
 const FIXED_AT_CREATION = ["scope", "sensitivity"];
+/** F-014 (ADR-F014-02): a change set holds 2 to 10 writes. */
+const MIN_CHANGE_SET_WRITES = 2;
+const MAX_CHANGE_SET_WRITES = 10;
 const OPERATIONS = [
   "health", "capabilities", "createRecord", "readRecord", "listRecords", "updateRecord", "archiveRecord",
   "associate", "searchRecords", "listChangesSince", "readChangeHistory",
@@ -80,7 +86,7 @@ function orderByOf(table: TableName, orderBy: NonNullable<ListQuery["orderBy"]>)
 /** What the connector needs of the Web API client; a unit test passes a fake that sends nothing. */
 export type WebApiSender = Pick<WebApiClient, "originText" | "send">;
 
-export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort {
+export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort {
   private readonly client: WebApiSender;
   private readonly contract: RecordStoreContract;
 
@@ -268,7 +274,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
       method: "GET", path: `${DATA_API_PATH}/${entitySetOf(table)}(${id})`, query: { $select: selectOf(table, fields) },
     }, table);
     this.checkAgainstContract(schemaNameFor(table), withoutSecuredNulls(table, reply.body as Json));
-    return fromRow(table, reply.body as Json) as StoredRecord;
+    return withStoredDefaults(table, fields, fromRow(table, reply.body as Json)) as StoredRecord;
   }
 
   // ----- operations -----
@@ -325,6 +331,8 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
         ...Object.entries(query.where ?? {}).map(([field, value]) => equalsTerm(table, field, value)),
         ...(query.hasRole ? [hasRoleTerm(query.hasRole)] : []),
         ...(query.includeArchived ? [includeArchivedTerm()] : []),
+        // F-014: 1 to 100 values, checked here, so a longer list is refused before anything is sent.
+        ...(query.whereIn ? [inTerm(table, query.whereIn.field, query.whereIn.values)] : []),
       ];
       const page = await this.readPage(context, table, {
         $select: selectOf(table, query.fields ?? []),
@@ -332,7 +340,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
         ...(query.orderBy ? { $orderby: orderByOf(table, query.orderBy) } : {}),
         ...(query.cursor ? { $skiptoken: query.cursor } : {}),
       }, `odata.maxpagesize=${query.pageSize ?? MAX_PAGE_SIZE}`);
-      const records = uniqueById(page.entries.map((entry) => fromRow(table, entry) as StoredRecord));
+      const records = uniqueById(page.entries.map((entry) => withStoredDefaults(table, query.fields ?? [], fromRow(table, entry)) as StoredRecord));
       return { records, ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}) };
     });
   }
@@ -426,7 +434,38 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     });
   }
 
-  public async readChangeHistory(context: CallContext, table: TableName, id: string): Promise<ConnectorResult<ChangeHistoryEntry[]>> {
+  /**
+   * The change history of one record. As the signed-in user: action, user and time only. As the audit call context
+   * (F-014 DEC-F014-13; contract tests only): also each audited column's earlier and new value. The values are asked
+   * for only after the private-mark check, so a cast or any other context follows the user path (and a service
+   * identity there is refused). Outside simulated mode the audited read answers `unavailable` and sends nothing.
+   */
+  public readChangeHistory(context: AuditCallContext, table: TableName, id: string): Promise<ConnectorResult<AuditedChangeHistoryEntry[]>>;
+  public readChangeHistory(context: CallContext, table: TableName, id: string): Promise<ConnectorResult<ChangeHistoryEntry[]>>;
+  public async readChangeHistory(
+    context: CallContext | AuditCallContext, table: TableName, id: string,
+  ): Promise<ConnectorResult<ChangeHistoryEntry[]> | ConnectorResult<AuditedChangeHistoryEntry[]>> {
+    if (isAuditCallContext(context)) return this.readAuditedChangeHistory(context, table, id);
+    return this.readUserChangeHistory(context as CallContext, table, id);
+  }
+
+  private async readAuditedChangeHistory(context: AuditCallContext, table: TableName, id: string): Promise<ConnectorResult<AuditedChangeHistoryEntry[]>> {
+    const refusal = this.settings.mode === "simulated" ? undefined : makeFailure("unavailable");
+    return this.runChecked("readChangeHistory", context, refusal, async () => {
+      requireTable(table);
+      if (!isRecordId(id)) refuse("id");
+      const sender: CallContext = { identity: context.identity, userToken: context.auditToken, requestContext: context.requestContext };
+      const reply = await this.call(sender, {
+        method: "GET", path: `${DATA_API_PATH}/audits`, query: { $filter: auditFilterOf(id), $select: AUDIT_SELECT_WITH_VALUES },
+      }, table);
+      const rows = (reply.body as { value?: unknown })?.value;
+      if (!Array.isArray(rows)) refuse();
+      for (const row of rows) this.checkAgainstContract("AuditEntry", row);
+      return rows.flatMap((row) => toAuditedHistoryEntry(table, row as Json) ?? []);
+    });
+  }
+
+  private async readUserChangeHistory(context: CallContext, table: TableName, id: string): Promise<ConnectorResult<ChangeHistoryEntry[]>> {
     return this.run("readChangeHistory", context, async () => {
       requireTable(table);
       const reply = await this.call(context, {
@@ -436,6 +475,133 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
       if (!Array.isArray(rows)) refuse();
       for (const row of rows) this.checkAgainstContract("AuditEntry", row);
       return rows.flatMap((row) => toHistoryEntry(row as Json) ?? []);
+    });
+  }
+
+  // ----- F-014 CR-F014-01: change sets, the hierarchy and the directory sync -----
+
+  /**
+   * Applies 2 to 10 writes as one change set, all or none, as the signed-in user (ADR-F014-02). Two change sets made
+   * on one version cannot both be applied: the second is refused `conflict` and none of its writes is kept. Repeated
+   * only when the store did not apply it (503, 429); a timeout comes back as `timeout`.
+   */
+  public async applyChangeSet(context: CallContext, writes: ChangeSetWrite[]): Promise<ConnectorResult<ChangeSetResult>> {
+    return this.run("applyChangeSet", context, async () => {
+      if (!Array.isArray(writes) || writes.length < MIN_CHANGE_SET_WRITES || writes.length > MAX_CHANGE_SET_WRITES) refuse("writes");
+      const requests = writes.map((write, index) => this.changeSetRequestOf(write, index));
+      const reply = await this.guarded(isRepeatableForWrite, () => this.attempt(context, {
+        method: "POST", path: `${DATA_API_PATH}/$batch`, body: { requests },
+      }));
+      this.checkAgainstContract("ChangeSetResponse", reply.body);
+      const responses = (reply.body as { responses: Array<{ headers?: { ETag?: string } }> }).responses;
+      if (responses.length !== writes.length) refuse();
+      return {
+        written: writes.map((write, index) => ({
+          table: write.action === "end-assignment" ? "relationship-assignment" as const : write.table, id: write.id, version: responses[index].headers?.ETag ?? "",
+        })),
+      };
+    });
+  }
+
+  /** One write of a change set as a `$batch` request: the same body and version header a single write sends. */
+  private changeSetRequestOf(write: ChangeSetWrite, index: number): Json {
+    if (!isRecordId(write?.id)) refuse("id");
+    const table: TableName = write.action === "end-assignment" ? "relationship-assignment" : write.table;
+    requireTable(table);
+    refuseAccessLogChange(table);
+    let headers: Record<string, string>;
+    let body: Json;
+    if (write.action === "create") {
+      headers = { "If-None-Match": "*" };
+      body = toWriteBody(table, this.approvedFields(table, write.fields));
+    } else if (write.action === "update") {
+      for (const field of FIXED_AT_CREATION) if (field in write.changes) throw makeFailure("bad_data", { fieldName: field, ruleId: "RS-13" });
+      headers = { "If-Match": write.version };
+      body = toWriteBody(table, this.approvedFields(table, write.changes));
+    } else if (write.action === "end-assignment") {
+      headers = { "If-Match": write.version };
+      body = toWriteBody(table, { end: write.end });
+    } else {
+      return refuse("action");
+    }
+    return {
+      id: String(index + 1), atomicityGroup: "change-set", method: "PATCH",
+      url: `${DATA_API_PATH}/${entitySetOf(table)}(${write.id})`, headers, body,
+    };
+  }
+
+  /**
+   * The organisations above one that the user may see (FR-020), from the store's `Above` operator. A level the user
+   * may not see is left out and nothing says how many were. Outside simulated mode: `unavailable`, no call, until
+   * OI-F014-01 confirms the real operator.
+   */
+  public async listAbove(context: CallContext, table: "organisation", id: string, fields: string[]): Promise<ConnectorResult<{ records: StoredRecord[] }>> {
+    return this.runSimulatedOnly("listAbove", context, async () => {
+      if (table !== "organisation") refuse("table");
+      requireWithin(fields?.length, 1, MAX_FIELDS, "fields");
+      // One page of 100 is more levels than any hierarchy holds; a reply with a next page is not one this store gives.
+      const page = await this.readPage(context, table, {
+        $select: selectOf(table, fields), $filter: hierarchyTerm("Above", id),
+      }, `odata.maxpagesize=${MAX_PAGE_SIZE}`);
+      if (page.nextCursor) refuse();
+      return { records: uniqueById(page.entries.map((entry) => withStoredDefaults(table, fields, fromRow(table, entry)) as StoredRecord)) };
+    });
+  }
+
+  /** One page of the organisations under one that the user may see (FR-024), from `Under`; otherwise as listAbove. */
+  public async listUnder(
+    context: CallContext, table: "organisation", id: string, query: HierarchyPageQuery,
+  ): Promise<ConnectorResult<{ records: StoredRecord[]; nextCursor?: string }>> {
+    return this.runSimulatedOnly("listUnder", context, async () => {
+      if (table !== "organisation") refuse("table");
+      requireWithin(query.pageSize, 1, MAX_PAGE_SIZE, "pageSize");
+      requireWithin(query.fields?.length, 1, MAX_FIELDS, "fields");
+      const fields = query.fields ?? [];
+      const page = await this.readPage(context, table, {
+        $select: selectOf(table, fields), $filter: hierarchyTerm("Under", id), ...(query.cursor ? { $skiptoken: query.cursor } : {}),
+      }, `odata.maxpagesize=${query.pageSize ?? MAX_PAGE_SIZE}`);
+      const records = uniqueById(page.entries.map((entry) => withStoredDefaults(table, fields, fromRow(table, entry)) as StoredRecord));
+      return { records, ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}) };
+    });
+  }
+
+  /** A user operation that F-014 allows in simulated mode only (OI-F014-01). */
+  private async runSimulatedOnly<T>(operation: string, context: CallContext, work: () => Promise<T>): Promise<ConnectorResult<T>> {
+    const refusal = context.identity.kind !== "signed-in" ? makeFailure("forbidden")
+      : this.settings.mode !== "simulated" ? makeFailure("unavailable") : undefined;
+    return this.runChecked(operation, context, refusal, work);
+  }
+
+  /**
+   * The directory sync's upsert of one hub user's internal person (FR-023, RS-18; ADR-F014-03). It first creates the
+   * person with the fixed values; if the hub user already has one (412), it changes the directory fields only. Any
+   * context but one made by createDirectorySyncCallContext is refused `not_allowed` before a request is built.
+   */
+  public async writeInternalPerson(context: DirectorySyncCallContext, person: InternalPersonFields): Promise<ConnectorResult<{ id: string; version: string }>> {
+    const refusal = isDirectorySyncCallContext(context) ? undefined : makeFailure("not_allowed");
+    return this.runChecked("writeInternalPerson", context, refusal, async () => {
+      if (!isRecordId(person?.hubUser)) refuse("hubUser");
+      const sender: CallContext = { identity: context.identity, userToken: context.directorySyncToken, requestContext: context.requestContext };
+      const path = `${DATA_API_PATH}/${entitySetOf("person")}(srih_hubuser=${person.hubUser})`;
+      const directory = toWriteBody("person", this.approvedFields("person", directoryFieldsOf(person)));
+      const fixed = toWriteBody("person", {
+        personType: "internal", scope: "hub-wide", sensitivity: "general", source: "directory", verified: true,
+        responsiblePerson: person.hubUser, hubUser: person.hubUser,
+      });
+      const send = (headers: Record<string, string>, body: Json): Promise<VendorReply> =>
+        this.guarded(isRepeatableForWrite, () => this.attempt(sender, { method: "PATCH", path, headers, body }, "person"));
+      let reply: VendorReply;
+      try {
+        reply = await send({ "If-None-Match": "*" }, { ...directory, ...fixed });
+      } catch (error) {
+        // 412: the hub user already has an internal person, so this is a change of its directory fields.
+        if (!isConnectorFailure(error) || error.category !== "conflict") throw error;
+        reply = await send({ "If-Match": "*" }, directory);
+      }
+      const id = /\(([0-9a-f-]{36})\)$/i.exec(String(reply.headers["odata-entityid"] ?? ""))?.[1];
+      const version = reply.headers.etag;
+      if (!id || typeof version !== "string") return refuse();
+      return { id, version };
     });
   }
 
@@ -612,6 +778,15 @@ function tokenOf(link: unknown, name: string): string | undefined {
 function changeEntryOf(table: TableName, entry: Json): StoredRecord {
   const removedId = idOfDeletedEntry(entry);
   return removedId ? ({ id: removedId, version: "" } as StoredRecord) : (fromRow(table, entry) as StoredRecord);
+}
+
+/** The directory fields of an internal person (RS-18), by canonical name, leaving out any the directory did not give. */
+function directoryFieldsOf(person: InternalPersonFields): RecordFields {
+  const fields: RecordFields = {
+    givenName: person.givenName, familyName: person.familyName, positionTitle: person.positionTitle,
+    branch: person.branch, workEmail: person.workEmail, workPhone: person.workPhone,
+  };
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 }
 
 /** A page returns each record once, even if the store sent a row twice. */

@@ -17,7 +17,7 @@ describe("CR-F014-01 D the four organisation fields round-trip", () => {
   it("fr_025 an unverified organisation from an import keeps source, verified, earlierName and nameChangedOn", async () => {
     const seeded = canonicalFieldsOf("organisation", seededOrganisation());
     const fields = {
-      name: `${String(seeded.name)} (imported copy)`, scope: seeded.scope, sensitivity: seeded.sensitivity,
+      name: `${String(seeded.name)} (imported copy)`, scope: seeded.scope, sensitivity: seeded.sensitivity, responsiblePerson: seeded.responsiblePerson,
       source: "import", verified: false, earlierName: String(seeded.name), nameChangedOn: "2026-11-30",
     };
     const created = await harness.connector.createRecord(harness.as(LEAD), "organisation", fields);

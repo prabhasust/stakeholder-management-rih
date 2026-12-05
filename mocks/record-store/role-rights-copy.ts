@@ -67,6 +67,15 @@ export function rolesOfGroups(groupIds: readonly string[]): string[] {
 }
 
 /**
+ * F-014 CR-F014-04 (FR-023): the mock's own reading of "an internal person is owned by the directory". A create, edit
+ * or delete (archive) of an internal person is refused for every role; only the directory sync writes one (RS-18).
+ * Viewing is judged as for any person. Written here again, not imported, so the comparison test can catch a mistake.
+ */
+export function refusesDirectoryOwnedChange(action: string, personType: unknown): boolean {
+  return personType === "internal" && (action === "create" || action === "edit" || action === "delete");
+}
+
+/**
  * Whether a user with these roles may view rows of this entity set: business rows need a role that views business,
  * configuration rows need any role, and any other table is not judged here (true).
  */

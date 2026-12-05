@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008";
+  builtBy: "F-006" | "F-008" | "F-014";
   /** The test that runs it. */
   checkedBy: string;
 }

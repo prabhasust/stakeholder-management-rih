@@ -47,6 +47,35 @@ function selectedColumns(context: OperationContext, entitySet: string): string[]
   return selected;
 }
 
+/**
+ * F-014 (`Above`, `Under`): the ancestors or descendants of an organisation over the whole table, worked out once per
+ * call. Visibility is not applied here; `matchingRows` applies it afterwards, so a hidden middle level is left out
+ * while the visible levels beyond it are still found (FR-020, FR-024). A loop in the parents stops, never repeats.
+ */
+function hierarchyReader(store: RecordStore): (direction: "Above" | "Under", id: string) => ReadonlySet<string> {
+  const parentOf = new Map(store.rowsOf("accounts").map((row) => [row.id, row.columns._parentaccountid_value as string | undefined]));
+  const found = new Map<string, ReadonlySet<string>>();
+  return (direction, id) => {
+    const key = `${direction}:${id}`;
+    const cached = found.get(key);
+    if (cached) return cached;
+    const result = new Set<string>();
+    if (direction === "Above") {
+      for (let parent = parentOf.get(id); parent && !result.has(parent); parent = parentOf.get(parent)) result.add(parent);
+    } else {
+      const waiting = [id];
+      while (waiting.length > 0) {
+        const current = waiting.pop() as string;
+        for (const [child, parent] of parentOf) {
+          if (parent === current && !result.has(child)) { result.add(child); waiting.push(child); }
+        }
+      }
+    }
+    found.set(key, result);
+    return result;
+  };
+}
+
 // The caller's rows that the filter keeps. A filter is read before any row is looked at.
 function matchingRows(context: OperationContext, entitySet: string, includeArchived: boolean): StoredRow[] {
   const filterText = context.query.get("$filter");
@@ -58,6 +87,7 @@ function matchingRows(context: OperationContext, entitySet: string, includeArchi
     linksOf: (row: ColumnValues) => context.store.linksOfArtefact(row[idColumn] as string)
       .filter((link) => canSeeRow(context.user, accessOf(link)))
       .map((link) => viewOf(link, context)),
+    hierarchyOf: entitySet === "accounts" ? hierarchyReader(context.store) : undefined,
   };
   return context.store.rowsOf(entitySet)
     .filter((row) => canSeeStoredRow(context, row))

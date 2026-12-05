@@ -10,7 +10,8 @@ import { TABLE_RULES } from "../../../../packages/canonical-model/table-rules";
 import { TABLE_FIELDS, type TableName } from "../../../../packages/canonical-model/types";
 
 /** The fields a decision reads about a record; never a value it shows (port section 1). */
-const FACT_FIELDS = ["scope", "sensitivity", "responsiblePerson", "status", "submittedBy"];
+// F-014 CR-F014-04: `personType`, so an internal person's create, edit and delete are refused (directory_owned).
+const FACT_FIELDS = ["scope", "sensitivity", "responsiblePerson", "status", "submittedBy", "personType"];
 
 /** The store's own table name (`srih_interaction`), which the access model's tables are keyed by. */
 export function storeTableOf(table: TableName): string {
@@ -48,6 +49,7 @@ export function factsOf(table: TableName, record: RecordFields): RecordFacts {
     status: text(record.status),
     hasParent: false,
     isLink: table === "link",
+    personType: text(record.personType),
   };
 }
 

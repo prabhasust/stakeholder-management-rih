@@ -60,7 +60,8 @@ describe("CR-F014-01 E listAbove and listUnder leave out what the user may not s
     expect(ids).toContain(idOf(chain.unit));
     expect(ids).not.toContain(idOf(chain.middle));
     for (const id of ids) expect(expectedViewers(seedRowsOf("accounts").find((record) => idOf(record) === id) as SeedRecord)).toContain(chain.viewer);
-    expect(JSON.stringify(under.value)).not.toMatch(/count|hidden|omitted/i);
+    // Only the records and a cursor: no count, and nothing about what was left out.
+    for (const key of Object.keys(under.value)) expect(["records", "nextCursor"]).toContain(key);
   });
 
   it("fr_020 the records mock's Above and Under replies carry no count", async () => {
