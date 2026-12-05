@@ -118,3 +118,15 @@ Plan feedback 2 (`review/plan-feedback-2.md`, 2026-12-05) decides every finding 
 | F-002 (merged) | None: `parseRetryAfter`, `createPerUserRateLimiter` and `retryConnectorCall` are used as they are (non-retryable failures are returned, not thrown, so the retry loop never sees them) | — |
 | F-028 (later) | OI-11 roadmap line: plain-text rendering, hidden fields out of knowledge sources, web search off, the write-refusal topic, no other tool or action, versioned prompts | Next replanning; before F-028's spec gate |
 | Roadmap (`docs/roadmap.md`, human-owned at replanning) | OI-11 line proposed, not written | Next replanning |
+
+## Tasks feedback 1 (Decision TF1, tasks gate)
+
+Tasks feedback 1 (`review/tasks-feedback-1.md`, 2026-12-05) decides the two blocking findings and every worth-fixing item of `reviews/tasks-review.md`. No requirement, scenario, success criterion, plan document or contract changes. What this touches:
+
+| Artifact | Change | State |
+|---|---|---|
+| `tasks.md` | T028 (T-CTL-11 in-flight switch, T-CTL-12 read rule grant U1 / refusal U5, T-CTL-13 `listAiFieldModes`); T029 builds `listAiFieldModes` and the read rule; T010, T035 six operations; T019 (T-INJ-01 counts and trap guard, T-ID-01 both calls, T-ASK-05 entry); T024 T-PERM-05 (U6); T030, T032 breaker clock seam; Phase 5 STOP; T001, T035 first-failing pointer; T037 F-028 carrier and G4 lint condition; T039 new test ids; users U5, U6 named by A-13. Still 39 tasks | Done |
+| `analysis.md` | Re-check table after TF1; critical count still 0 | Done |
+| `test-strategy.md` (G3) | Not edited. New ids T-CTL-11 to T-CTL-13, T-PERM-05 and the six-operation T-START-01 part are listed by T039 for the strategy's next revision | At G5 or the next plan revision (a person) |
+| `governance/approvals/019-assistant-connector-and-ai/G4.yaml` | Lists `test-strategy.md`, `connector-specification.md`, `mock-specification.md`, `architecture/change-requests.md`, ADR-F019-01 to 05 with hashes; records the Spectral lint condition (due by G5) | The coordinator, when approving G4 |
+| `governance/packs/019-assistant-connector-and-ai/G4-pack.md` | Hashes, findings states, recommendation | Done by the agent |

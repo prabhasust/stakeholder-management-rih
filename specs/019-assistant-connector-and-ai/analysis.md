@@ -4,6 +4,27 @@
 
 Critical Issues Count: 0
 
+**Re-check after tasks feedback 1** (`review/tasks-feedback-1.md`, Decision TF1, 2026-12-05). `tasks.md` was revised in place (now `951fd7c4cd86`); this report was re-checked against it and the count above still holds. Finding states now:
+
+| ID | State after TF1 |
+|---|---|
+| Review blocking 1 (`listAiFieldModes` not built or tested) | **Resolved**: T029 builds it, T028 tests it (T-CTL-13), T-START-01 checks all six contract operations (T010, T035) |
+| Review blocking 2 (read rule for the AI controls without grant or refusal test) | **Resolved**: T028 T-CTL-12 (U1 grant on three reads; U5, no hub role, 403 and logged on each) |
+| H1 | **Decided** (TF1 item 11): written G4 condition; lint result due by G5 for the tech lead (T001, T037). P5 still not passed until a person lints |
+| M1 | **Resolved**: T028 T-CTL-11 |
+| M2 | **Resolved**: T024 T-PERM-05 (U6, first `ust-support-administrator` in file order) |
+| M3 | **Resolved**: T001 and T035 point the start-path routes' first-failing row to T019, T020, T028 |
+| M4 | **Resolved**: STOP after T022 at the Phase 5 checkpoint |
+| M5 | **Decided** (TF1 item 10): the coordinator lists the hashes in the G4 record; no task |
+| L1 | Open, human-owned record (`G3.yaml`) |
+| L2 | **Applied**: T001 seeds the G5 wording proposal in `implementation-notes.md` |
+| L3 | **Applied**: T019 T-ASK-05 names the `bad_request` entry |
+| L5 | **Applied**: T037 names F-028 as carrier for the web-app hop |
+| L4, L6, L7 | Unchanged; no action |
+| Review worth-fixing: T-INJ-01 counts and trap guard; T-ID-01 both calls; T-FLT-05 clock | **Applied** in T019 and T030 (F-002 `CircuitBreaker` clock seam, T032 passes the clock) |
+
+Task count after TF1: 39 (G3 limit 40). New test ids not in `test-strategy.md` (`T-CTL-11` to `T-CTL-13`, `T-PERM-05`) are listed for the strategy's next revision by T039; approved plan documents were not edited (assumption, most restrictive option).
+
 ## Inputs checked
 
 | Check | Result |
@@ -56,7 +77,7 @@ Critical Issues Count: 0
 | FR-015 | Yes | T004, T006, T033, T034, T036 | |
 | FR-016 | Yes | T019, T021, T022, T038 | See L5 |
 | FR-017 | Yes | T033, T034 | |
-| FR-018 | Yes | T028, T029 | See M1 |
+| FR-018 | Yes | T028, T029 | M1 closed by T-CTL-11 |
 | FR-019 | Yes | T003, T005, T028, T029 | |
 | FR-020 | Withdrawn | T037 | Carrier recorded (OI-05, OI-09, F-034) |
 | FR-021 | Yes | T012, T018, T019, T021, T022 | |
@@ -92,13 +113,13 @@ No principle is breached. Conditions, not breaches: P5 lint not run (H1); P10 st
 - Coverage: 100% (37 of 37 active requirements have at least one task; FR-020 carried by T037); 15 of 15 success criteria mapped to test tasks
 - Ambiguity count: 1 (L2)
 - Duplication count: 1 (L6)
-- Critical issues count: 0
+- Critical issues: see the count at the top of this report (the only place it is stated)
 
 ## Next actions
 
 - No CRITICAL finding: implement may start once G4 is approved.
-- For the G4 approver: decide H1 (accept the Spectral lint at G5 as a condition), M4 (mid-point coordinator review), M5 (hash list in the G4 record).
-- M1 and M2: either a tasks revision adds the two cases to T028 and T024 (run `/speckit-tasks` with that feedback), or the approver records them as accepted gaps.
+- H1, M4 and M5 are decided by TF1 (see the re-check table): the G4 record carries the Spectral condition (due by G5) and the hash list; `tasks.md` carries the Phase 5 stop.
+- M1 and M2 are closed by the tasks revision (T028 T-CTL-11, T024 T-PERM-05).
 
 ## Sources used
 
@@ -106,7 +127,8 @@ No principle is breached. Conditions, not breaches: P5 lint not run (H1); P10 st
 |---|---|---|
 | `specs/019-assistant-connector-and-ai/spec.md` | re-approved at G3 | `8ab43460ad0d` |
 | `specs/019-assistant-connector-and-ai/plan.md` | G3-approved | `c208ad21735d` |
-| `specs/019-assistant-connector-and-ai/tasks.md` | tasks stage, unapproved | `fbbd32f30563` |
+| `specs/019-assistant-connector-and-ai/tasks.md` | run 1 read `fbbd32f30563`; revised after TF1 | `951fd7c4cd86` |
+| `specs/019-assistant-connector-and-ai/review/tasks-feedback-1.md` | Decision TF1, 2026-12-05 | `7cb7b98e89b3` |
 | `specs/019-assistant-connector-and-ai/data-model.md` | G3-approved | `f6b9c6df9588` |
 | `specs/019-assistant-connector-and-ai/test-strategy.md` | G3 pack | `a6d5fe2e7916` |
 | `specs/019-assistant-connector-and-ai/architecture/change-requests.md` | G3 pack | `a528ee34e31a` |
