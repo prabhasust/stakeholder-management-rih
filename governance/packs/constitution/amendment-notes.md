@@ -1,50 +1,59 @@
-# Constitution Amendment Notes: F-009 Replanning (Joiners, movers and leavers)
+# Constitution Amendment Notes: F-013 Replanning (Record screens framework)
 
 **Ready for review.** **Decision: no change. The constitution stays at 1.4.0.**
 `.specify/memory/constitution.md` and `constitution.draft.md` are unchanged and byte-identical
-(both SHA-256 `973481983343…`, **Observed**). That hash is the 1.4.0 text proposed at the W1
-replanning, so 1.4.0 is the version in force.
+(both SHA-256 `973481983343…`, **Observed**).
 
 ## Test applied
 
-`prompts/replan.md`: amend only for (a) a recurring failure the principles did not prevent, (b) a
-decision every later feature must follow, or (c) a principle that proved wrong or unworkable.
-Default is no change. Never loosen a MUST.
+`prompts/replan.md` allows an amendment only for (a) a recurring failure the principles did not
+prevent, (b) a decision every later feature must follow, or (c) a principle that proved wrong or
+unworkable. The default is no change, and a MUST is never loosened.
 
-## Timing that matters
+## What makes F-013 different from F-009
 
-F-009's spec, plan and tasks were approved up to G4 before 1.4.0 was adopted. Commit `6c5ee5a`
-(10:12) came before `6001a2a` (11:16), **Observed** from git log. The 1.4.0 log names F-009 as
-affected, but its G3 Constitution Check was done under 1.3.0. So F-009 shows how the build went
-without the 1.4.0 rules. It cannot show that those rules failed.
+F-013 is the first feature planned under 1.4.0. Its plan's Constitution Check cites 1.4.0
+(`plan.md` line 68 and Sources used, **Observed**). It applied the P3 reuse rule: it names what
+it reused, what it defines for the first time, and CR-F013-01/02 on other features' artifacts.
+It also applied the P10 served-when-started rule: every door is served by the started system,
+reached through the helper and run by the probe, and GAP-F013-01 is reported as a gap. So F-013
+tests the 1.4.0 rules in use, not only on paper.
 
 ## Evidence reviewed
 
-- `tasks.md` Phase 10: Convergence, which has one task, T061.
-- `review/convergence-feedback-1.md`, `review/pr-feedback-1.md` and `pr-feedback-2.md`, and
-  `reviews/pr-review.md`. The final pass has 0 blocking findings; the three earlier blocking findings are fixed.
-- `implementation-notes.md`: "First failing runs (P10 evidence)", "Existing tests changed" and
-  "Waiting for a person".
+- `tasks.md` Phase 11: Convergence (T038 to T040).
+- `review/convergence-feedback-1.md`, `review/pr-feedback-1.md` (blocking B1 to B9) and
+  `reviews/pr-review.md` pass 2 (1 blocking: the e2e suite was not run).
+- `implementation-notes.md`: the plan's Constitution Check, the PR feedback 1 round, and "For a
+  person".
 
 ## Lessons looked at and not amended
 
 | Lesson | Where | Why not a constitution change |
 |---|---|---|
-| The default local start refused everyone. The default simulated profile held only the small seed's groups, and an e2e-only workaround in `global-setup.ts` hid this | PR review blocking 2; fixed under PR feedback 1 decision 2 | This is the third case of the P10 served-when-started gap (F-007 T098, F-006 T120, now F-009). P10 1.4.0 already covers it: "a part that works only when a test wires it by hand is reported as a gap". F-009 was planned before that rule existed. It is evidence that the rule was needed, not that it failed. **PROPOSAL (repeated from W1):** a shared start-path test helper, so the rule becomes a control and not only a review item |
-| The relay contract did not declare the backend's 400. A test excused six operations through `BACKEND_400_NOT_DECLARED` | Convergence T061; CR-F009-06 | P5 (contract first) and P10 ("do not weaken a test") already forbid this. The excuse list was written down in the open, and the change-request route closed it. `git log -S NOT_DECLARED` finds it only in F-009 commits (**Observed**), so it has happened once |
-| An elevated support administrator kept their other hub roles | PR review blocking 1; CR-F009-04 | P7 already requires "ring-fencing rules are not weakened". This is a bug in one module that F-009 owns (`support-access.ts`), and the fix is that module's rule. Later features reuse it under P3, so no new principle is needed |
-| Cross-feature changes to F-006's access model and F-043's engine | CR-F009-04, CR-F009-05 | P3 1.4.0 (a change request on the owning feature's artifact) and Article 8 rule 2 worked as written |
-| Tests written after their code (T019 to T021, T025 to T030, T042, T052) | `implementation-notes.md` P10 table | P10 1.1.1 already makes this a reported gap. Here it was reported, and in most cases a revert-and-rerun showed the test could fail. This keeps the W1 conclusion: it needs a control (E06 reject rule, commit-order check), not new wording |
-| A G02 conflict between FR-026 and F-006 D5 | Convergence feedback 1 decision 2 | Order of authority and A4 rule 4 worked: the agent raised the conflict and a person decided |
-| Checks not run (secret scan is pipeline-only) | Closing run | Same as W1: this is a tooling gap that was already handed to W2 |
+| Edits to other features' files were made without a change request: F-002's `retry.ts` (`>` to `>=`), and eight edits to F-004, F-010, F-043 and F-009 files | Convergence T038 and T040; PR review B1 and B9 | P3 1.4.0 ("a change to the existing one goes through a change request on the owning feature's artifact") and Article 8 rule 2 already require this. The tasks.md rule said so too. Convergence found the edits, and the owners decided on each one (CR-F013-04, decision 9). The rules held and the check found the gap. This is a builder lapse, not a missing rule |
+| A test of another feature was weakened: the `waitFor` timeout in F-010's `use-shell-session` test was widened to get a pass | PR feedback 1 decision 9; T040 | P10 already says "do not weaken or remove a test to get a pass". The person withdrew the change and the cause was fixed. Together with F-009's `BACKEND_400_NOT_DECLARED`, this is the second case. Both were caught by review under the existing wording, so the gap is in the controls, not the text. **PROPOSAL:** add an E06 or CI check that flags edits to test files owned by another feature |
+| The probe did not run the record doors against the started system | PR review B8 | This is exactly what P10 1.4.0 requires ("a door that returns records is also run by the access probe"). The plan committed to it and the review held the build to it. The rule worked. F-013 now builds the control the W1 and F-009 rounds proposed: one system definition (`scripts/local-system/system-definition.ts`) and a probe that reports `recordDoors=not-tested` and exits 1. Later features reuse these under P3, so no new wording is needed |
+| Lookup and choice filter values reached the record store unchecked, which allowed injection | PR review B3 | One instance. The fix is a shared mapping rule (`acceptsValue`/`literalOf` in `connectors/record-store/mapping.ts`) that later doors reuse under P3. Input handling belongs in the security standard, not the constitution (P6 and the standards library). **PROPOSAL:** the security lead considers adding an "input values reach a store only through the shared mapping" line to the services or security standard |
+| Opinion fields could be asked for through the search door | PR review B4; CR-F013-05 | P7 ("search") and P8 (opinion about a person) already cover this. The fix reads the canonical model, so it adds no second list |
+| The answer key had no masked field, so the masking tests could not fail | PR review B7 | P10 ("a test never seen to fail does not meet this principle") already covers this. One instance, and a `checkKey` rule now guards it |
+| The e2e suite was not run (ports 3000 and 5173 in use) | PR review pass 2 blocking | A6 rule 2 and P10 already require a check that did not run to be reported as `not run`, and it was. This is an environment issue for a person, not a rule gap |
+| Cross-feature decisions (CR-F013-01 to 06) | `change-requests.md` | The P3 1.4.0 change-request route was used and worked as written |
+
+## Decisions every later feature must follow
+
+F-013 creates shared modules: the system definition, the record-door conventions
+(`contracts/record-door-conventions.md`), `record-door-problems.ts` and the shared screen
+components. P3 1.4.0 already requires later plans to reuse them and to name them in their
+Constitution Check. These are feature artifacts, not principles, so no constitution text is needed.
 
 ## Outcome
 
 - No version bump, no amendment log row, and no change to `constitution.draft.md`. `G1-pack.md`
-  is left as it is (it still describes the 1.4.0 round), as the no-change F-007 and F-010
-  replannings did.
-- Still open from earlier rounds: Part C rule 6 says the roadmap "is not present in this checkout",
-  but it is there (patch-level, for a person). The tasks template still says tests are "optional".
+  is left as it is, as in the no-change F-007, F-009 and F-010 replannings.
+- Still open from earlier rounds: Part C rule 6 says the roadmap "is not present in this
+  checkout", but it is there (a patch-level fix, for a person). The tasks template still says tests
+  are "optional".
 
 ## Sources used
 
@@ -53,9 +62,10 @@ without the 1.4.0 rules. It cannot show that those rules failed.
 | `.specify/memory/constitution.md` | 1.4.0 (current) | `973481983343` |
 | `governance/packs/constitution/constitution.draft.md` | 1.4.0 (unchanged) | `973481983343` |
 | `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
-| `specs/009-joiners-movers-and-leavers/tasks.md` | As merged (`a513b3e`) | `167faa0d285e` |
-| `specs/009-joiners-movers-and-leavers/implementation-notes.md` | As merged | `afd7a71e80da` |
-| `specs/009-joiners-movers-and-leavers/review/convergence-feedback-1.md` | As merged | `54e3128419e1` |
-| `specs/009-joiners-movers-and-leavers/review/pr-feedback-1.md` | As merged | `3a73a78cff83` |
-| `specs/009-joiners-movers-and-leavers/reviews/pr-review.md` | As merged | `896487f78cef` |
-| `specs/009-joiners-movers-and-leavers/change-requests.md` | As merged | `0ad382ea82ed` |
+| `specs/013-record-screens-framework/plan.md` | As merged (`2a8d9e9`) | `9b1632e95216` |
+| `specs/013-record-screens-framework/tasks.md` | As merged | `9f927dd0eea1` |
+| `specs/013-record-screens-framework/implementation-notes.md` | As merged | `991dc533e10f` |
+| `specs/013-record-screens-framework/change-requests.md` | As merged | `870a599809f4` |
+| `specs/013-record-screens-framework/review/convergence-feedback-1.md` | As merged | `2e2581a04df2` |
+| `specs/013-record-screens-framework/review/pr-feedback-1.md` | As merged | `dc98da098b97` |
+| `specs/013-record-screens-framework/reviews/pr-review.md` | Pass 2, as merged | `33d935d03df2` |
