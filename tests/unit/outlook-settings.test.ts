@@ -108,6 +108,16 @@ describe("T-ATT-03 (factory part) the attachment ceiling and lookup time limit m
     expect(() => buildOutlookCalendarSettings({ ...calendarSimulated, lookupTimeLimitMilliseconds: 1_001 })).toThrow(/CON03_LOOKUP_TIME_LIMIT_MILLISECONDS/);
   });
 
+  // Mid-build decision 3 (5 December 2026): the lifetime is the setting CON03_SUBSCRIPTION_LIFETIME_MINUTES, at most
+  // 4,230 minutes (DEC-F017-10); a lower value is accepted.
+  it("accepts a shorter subscription lifetime and refuses one above 4,230 minutes", () => {
+    expect(buildOutlookCalendarSettings({ ...calendarSimulated, subscriptionLifetimeMinutes: 60 }).subscriptionLifetimeMinutes).toBe(60);
+    expect(() => buildOutlookCalendarSettings({ ...calendarSimulated, subscriptionLifetimeMinutes: 4_231 })).toThrow(/CON03_SUBSCRIPTION_LIFETIME_MINUTES/);
+    expect(() => buildOutlookCalendarSettings({ ...calendarSimulated, subscriptionLifetimeMinutes: 0 })).toThrow(/CON03_SUBSCRIPTION_LIFETIME_MINUTES/);
+    const calendar = { CON03_MODE: "simulated", CON03_PROCESSING_LOCATION: "Australia", CON03_NOTIFICATION_ADDRESS: "https://127.0.0.1:3000/notifications" };
+    expect(calendarSettingsFromEnvironment({ ...calendar, CON03_SUBSCRIPTION_LIFETIME_MINUTES: "120" }, "developer").subscriptionLifetimeMinutes).toBe(120);
+  });
+
   it("reads both values from the environment, where a text that is not a whole number is refused", () => {
     const mail = { CON02_MODE: "simulated", CON02_SIMULATED_URL: mailSimulated.simulatedUrl, CON02_PROCESSING_LOCATION: "Australia" };
     expect(mailSettingsFromEnvironment({ ...mail, CON02_ATTACHMENT_CEILING_BYTES: "2048" }, "developer").attachmentCeilingBytes).toBe(2_048);

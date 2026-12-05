@@ -21,7 +21,11 @@ export const OUTLOOK_CALENDAR_LIMITS = {
 /** The data classes SYS-021 may receive (catalogue; Q3). Any other field is dropped and named in the diagnostic. */
 export const CALENDAR_APPROVED_DATA_CLASSES = ["general", "general-personal"] as const;
 
-/** The subscription lifetime asked for, in minutes (DEC-F017-10, [Confirm] by a person before sandbox). */
+/**
+ * The longest subscription lifetime the connector asks for, in minutes, and the value when the setting is left out
+ * (DEC-F017-10, [Confirm] by a person before sandbox). CON03_SUBSCRIPTION_LIFETIME_MINUTES may lower it, never raise
+ * it (mid-build decision 3).
+ */
 export const SUBSCRIPTION_LIFETIME_MINUTES = 4_230;
 
 /**
@@ -69,6 +73,8 @@ export interface OutlookCalendarOptions {
   notificationAddress: string;
   /** CON03_LOOKUP_TIME_LIMIT_MILLISECONDS; 1,000 when left out. */
   lookupTimeLimitMilliseconds?: number;
+  /** CON03_SUBSCRIPTION_LIFETIME_MINUTES; 4,230 when left out. */
+  subscriptionLifetimeMinutes?: number;
   caCertificatePem?: string;
   requestLimit?: TargetLimits["rateLimit"];
   onDiagnostic?: OutlookCalendarSettings["onDiagnostic"];
@@ -94,6 +100,14 @@ function checkedLookupLimit(value: number | undefined): number {
   return limit;
 }
 
+function checkedLifetime(value: number | undefined): number {
+  const minutes = value ?? SUBSCRIPTION_LIFETIME_MINUTES;
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > SUBSCRIPTION_LIFETIME_MINUTES) {
+    throw new Error(`CON03_SUBSCRIPTION_LIFETIME_MINUTES must be a whole number from 1 to ${SUBSCRIPTION_LIFETIME_MINUTES}; a higher value is refused.`);
+  }
+  return minutes;
+}
+
 /** Builds the settings for the mode, or refuses with an explicit error. */
 export function buildOutlookCalendarSettings(options: OutlookCalendarOptions): OutlookCalendarSettings {
   const mode = selectConnectorMode(options.environment, parseMode(options.mode));
@@ -117,7 +131,7 @@ export function buildOutlookCalendarSettings(options: OutlookCalendarOptions): O
     requestLimit: options.requestLimit ?? SIMULATION_ONLY_REQUEST_LIMIT,
     limits: OUTLOOK_CALENDAR_LIMITS,
     notificationAddress: assertHttps(options.notificationAddress, "CON03_NOTIFICATION_ADDRESS"),
-    subscriptionLifetimeMinutes: SUBSCRIPTION_LIFETIME_MINUTES,
+    subscriptionLifetimeMinutes: checkedLifetime(options.subscriptionLifetimeMinutes),
     lookupTimeLimitMilliseconds: checkedLookupLimit(options.lookupTimeLimitMilliseconds),
     onDiagnostic: options.onDiagnostic,
   };

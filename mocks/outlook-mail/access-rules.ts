@@ -32,8 +32,9 @@ export function seededUserOfPerson(person: Pick<EngineEventPerson, "personId" | 
   const castToHubUser = readOutlookConfig().castToHubUser;
   const users = listSeededUsers();
   if (users.some((user) => user.personaId === person.personId)) return person.personId;
-  const castId = castToHubUser[person.personId] ? person.personId : CAST_ADDRESS.exec(person.address)?.[1]?.toUpperCase();
-  if (castId && castToHubUser[castId]) return castToHubUser[castId];
+  // Own entries only: a person id such as `constructor` must match no cast person, not an inherited value.
+  const castId = Object.hasOwn(castToHubUser, person.personId) ? person.personId : CAST_ADDRESS.exec(person.address)?.[1]?.toUpperCase();
+  if (castId && Object.hasOwn(castToHubUser, castId)) return castToHubUser[castId];
   const engagerNumber = SIMULATION_ENGAGER_ADDRESS.exec(person.address)?.[1];
   if (engagerNumber) {
     // The persona key is on the pack-side user list only; the shared persona list does not carry it.

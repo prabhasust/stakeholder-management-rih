@@ -5,7 +5,7 @@ import addFormats from "ajv-formats";
 import { describe, expect, it } from "vitest";
 import { loadOpenApiContract } from "../../connectors/shared/openapi-contract";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
-import { isFixture, packItemIdOf, readJson, readSeed, recordedBaseValue, type SeedRecord } from "../support/outlook-seed-files";
+import { engagerAccountCount, isFixture, packItemIdOf, readJson, readSeed, type SeedRecord } from "../support/outlook-seed-files";
 
 const FEATURE = "specs/017-outlook-mail-and-calendar/contracts";
 const mailContract = loadOpenApiContract(`${FEATURE}/outlook-mail-graph.openapi.yaml`);
@@ -196,8 +196,8 @@ describe("T-SEED-09 class caps", () => {
 });
 
 describe("T-SEED-10 opt-in", () => {
-  it("marks the engagers opted in and not opted in by the counts the notes record", () => {
-    const engagerCount = recordedBaseValue("Engagers");
+  it("marks the engagers opted in and not opted in, by the engager count the identity seed gives", () => {
+    const engagerCount = engagerAccountCount();
     const engagers = users.filter((user) => user.personaKey === "engager");
     expect(engagers).toHaveLength(engagerCount);
     const optedIn = engagers.filter((user) => user.calendarOptIn === true).length;

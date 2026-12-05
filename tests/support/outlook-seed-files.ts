@@ -1,6 +1,8 @@
 // F-017 test support: reads the mail and calendar seeds, the pack and the values the implementation notes record, so
 // the seed tests take every expected count from a file at run time and never from a literal (tasks feedback 1 item 7).
 import { readFileSync } from "node:fs";
+import { directoryRecordsOfSeed } from "../../data/synthetic/derive-seeded-hub-users";
+import type { MockSeed } from "../../data/synthetic/seed-access";
 
 export const NOTES_PATH = "specs/017-outlook-mail-and-calendar/implementation-notes.md";
 
@@ -43,21 +45,26 @@ export function packItemIdOf(recordId: string): string {
   return recordId.replace(/-U\d{3}$/, "");
 }
 
+/** The hub account kinds the generator turns into seeded hub users (`derive-seeded-hub-users.ts`). */
+const HUB_ACCOUNT_KINDS = new Set(["hub_user_active", "no_hub_group"]);
+
 /**
- * A value from the "Base values" table of the implementation notes: the re-read column when T016 filled it, else
- * T004's. The first whole number in the cell is the value.
+ * The number of engager hub accounts, counted from the identity seed (`sys-001`) through the generator's own
+ * `directoryRecordsOfSeed`, the input the generator derives the seeded hub users from. Mid-build decision 3 replaced
+ * the read of the notes' "Base values" table with this.
  */
-export function recordedBaseValue(rowStart: string): number {
-  const row = readFileSync(NOTES_PATH, "utf8").split("\n").find((line) => line.startsWith(`| ${rowStart}`));
-  if (!row) throw new Error(`The notes have no base-value row "${rowStart}"`);
-  const [, , atT004, reRead] = row.split("|").map((cell) => cell.trim());
-  const cell = reRead && /\d/.test(reRead) ? reRead : atT004;
-  const match = /\d+/.exec(cell.replace(/`[^`]*`/g, ""));
-  if (!match) throw new Error(`The notes row "${rowStart}" holds no number`);
-  return Number(match[0]);
+export function engagerAccountCount(): number {
+  const identitySeed = readJson<MockSeed>("data/synthetic/seeds/sys-001.json");
+  return directoryRecordsOfSeed(identitySeed)
+    .filter((record) => record.itemKind === "user" && HUB_ACCOUNT_KINDS.has(record.accountKind ?? ""))
+    .filter((record) => (record.personaKey ?? record.storylineRole) === "engager").length;
 }
 
-/** The pack version the notes record for this feature (T004, refreshed before T016): the version after the arrow. */
+/**
+ * The pack version the notes record for this feature (T004, refreshed before T016): the version after the arrow.
+ * Kept as a notes read: mid-build decision 2 leaves the version to the coordinator at the code gate, and the two
+ * version tests that use it are to stay failing until then.
+ */
 export function recordedNewPackVersion(): string {
   const row = readFileSync(NOTES_PATH, "utf8").split("\n").find((line) => line.startsWith("| `packVersion` on the base"));
   if (!row) throw new Error("The notes have no packVersion row");

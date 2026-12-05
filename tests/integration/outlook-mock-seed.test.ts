@@ -1,28 +1,35 @@
 // F-017 T011 (T-SEED-02, T-SEED-04, T-SEED-06; SYN-SEED-03, SYN-SEED-04, SYN-TIM-01, SIM-MCK-14): the seeds' version,
 // the other seeds left as they were apart from their version, the mocks refusing a stale seed, and re-basing.
-import { execFileSync } from "node:child_process";
 import { cpSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { buildPackFiles } from "../../data/synthetic/generate-pack";
 import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 import { createOutlookCalendarMock } from "../../mocks/outlook-calendar/server";
 import { createOutlookMailMock } from "../../mocks/outlook-mail/server";
 import { MockRunManager } from "../../mocks/shared/run-manager";
 import { temporaryFolder } from "../helpers/directory-build";
-import { NOTES_PATH, isFixture, readSeed, recordedNewPackVersion } from "../support/outlook-seed-files";
+import { isFixture, readJson, readSeed, recordedNewPackVersion } from "../support/outlook-seed-files";
 
 const SEEDS = "data/synthetic/seeds";
+const CONFIG = "data/synthetic/config/pack.json";
 const anchorT = Date.parse(`${(JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { calendarAnchorT: string }).calendarAnchorT}T00:00:00Z`);
 
-/** The base commit the notes record (T004, re-read before T016). */
-function baseCommit(): string {
-  const match = /Base commit for the seed comparison[^`]*`([0-9a-f]{7,40})`/.exec(readFileSync(NOTES_PATH, "utf8"));
-  if (!match) throw new Error("The notes record no base commit for the seed comparison");
-  return match[1];
+/**
+ * Every seed file as the generator derives it now, by file name, built in memory from the committed configuration.
+ * Mid-build decision 3 replaced the earlier read of a base commit named in the notes with this.
+ */
+function seedsTheGeneratorDerives(): Map<string, string> {
+  const { fixedSeed } = readJson<{ fixedSeed: string }>(CONFIG);
+  return new Map(buildPackFiles({ fixedSeed, configPath: CONFIG }).seeds.map((seed) => [seed.fileName, seed.text]));
 }
 
+/**
+ * A seed without its pack version and without `generationId`: the identity seed's id counts the directory step's runs
+ * in its generation log (F-004), so an in-memory build, which reads no log, numbers itself GEN-001. Neither is content.
+ */
 function withoutVersion(text: string): unknown {
-  const { packVersion: _version, ...rest } = JSON.parse(text) as Record<string, unknown>;
+  const { packVersion: _version, generationId: _run, ...rest } = JSON.parse(text) as Record<string, unknown>;
   return rest;
 }
 
@@ -32,15 +39,16 @@ describe("T-SEED-02 versions", () => {
     expect(readSeed("sys-021").packVersion).toBe(recordedNewPackVersion());
   });
 
-  it("changes every other seed only in its pack version", () => {
-    const base = baseCommit();
-    const names = readdirSync(SEEDS).filter((name) => name.endsWith(".json") && name !== "sys-002.json" && name !== "sys-021.json");
+  it("holds every other seed exactly as the generator derives it, apart from its pack version", () => {
+    const derived = seedsTheGeneratorDerives();
+    const names = mockSeedFileNames(SEEDS).filter((name) => name !== "sys-002.json" && name !== "sys-021.json");
     expect(names.length).toBeGreaterThan(0);
     for (const name of names) {
-      const before = execFileSync("git", ["show", `${base}:${SEEDS}/${name}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
-      expect(withoutVersion(readFileSync(join(SEEDS, name), "utf8")), name).toEqual(withoutVersion(before));
+      const text = derived.get(name);
+      expect(text, `the generator derives no ${name}`).toBeDefined();
+      expect(withoutVersion(readFileSync(join(SEEDS, name), "utf8")), name).toEqual(withoutVersion(String(text)));
     }
-  });
+  }, 120_000);
 });
 
 describe("T-SEED-04 a stale seed is refused", () => {

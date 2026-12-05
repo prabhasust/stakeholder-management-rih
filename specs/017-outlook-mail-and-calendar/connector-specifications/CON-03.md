@@ -23,7 +23,7 @@
 - Port: `CalendarPort` 1.0.0 (`contracts/outlook-ports.md`).
 - Called by: `services/bff/src/outlook/calendar-gateway.ts` (F-017, no route); later F-018 (matching in the user's session; its notification receiving route; through F-012 for scheduled work, which makes no calendar read with no user present).
 - State: none between calls (CF-04; ADR-F017-03). The caller supplies `optInState` and `changePoint` on each call, and for `takeNotification` a `lookup(subscriptionRef) → {clientState, optInState} | null` checked per entry (plan feedback 2 decision 1); the connector returns `nextChangePoint`, `subscriptionRef`, `expiresAt`, `clientState`.
-- Settings: `CON03_MODE`, `CON03_SIMULATED_URL`, `CON03_SANDBOX_URL`, `CON03_PROCESSING_LOCATION`, `CON03_REQUEST_LIMIT_PER_SECOND`, `CON03_SIMULATED_CA_PATH`, `CON03_NOTIFICATION_ADDRESS`, `CON03_LOOKUP_TIME_LIMIT_MILLISECONDS`. The subscription lifetime asked for is fixed at 4,230 minutes in `settings.ts` (DEC-F017-10, [Confirm]), not a setting (T037).
+- Settings: `CON03_MODE`, `CON03_SIMULATED_URL`, `CON03_SANDBOX_URL`, `CON03_PROCESSING_LOCATION`, `CON03_REQUEST_LIMIT_PER_SECOND`, `CON03_SIMULATED_CA_PATH`, `CON03_NOTIFICATION_ADDRESS`, `CON03_LOOKUP_TIME_LIMIT_MILLISECONDS`, `CON03_SUBSCRIPTION_LIFETIME_MINUTES` (whole minutes, 1 to 4,230; 4,230 when left out; a higher value stops the factory; DEC-F017-10, [Confirm]; mid-build decision 3).
 
 ## 3. Operations
 
@@ -74,7 +74,7 @@ Classes the target may receive: `general`, `general-personal`; the F-002 filter 
 | Health | A TLS connection to the configured address (no token, no calendar read) and the breaker closed |
 | Window | ≤ 31 days |
 | Page size | 1 to 100, default 50 |
-| Subscription lifetime asked for | 4,230 minutes [Confirm] |
+| Subscription lifetime asked for | `CON03_SUBSCRIPTION_LIFETIME_MINUTES`, at most and by default 4,230 minutes [Confirm] |
 | Notification body | ≤ 65,536 bytes, ≤ 100 entries |
 
 ## 7. Errors

@@ -223,7 +223,8 @@ export function createOutlookMailMock(options: OutlookMockOptions): OutlookMailM
       return finish(graphError(403, "ErrorAccessDenied", "The token kind is not delegated."));
     }
     // OM-06: the mock's own throttle, per run and user.
-    if (!throttle.allow(`${run.runId}|${issued.userId}`, Date.now())) {
+    // The run's own clock, so a test that moves the run's time moves the throttle window too (mid-build decision 3).
+    if (!throttle.allow(`${run.runId}|${issued.userId}`, run.time.now().getTime())) {
       return finish(graphError(429, "ApplicationThrottled", "Too many requests.", { "Retry-After": String(SELF_THROTTLE.retryAfterSeconds) }));
     }
     const queryIsRight = route.operation === "getAttachment"

@@ -70,9 +70,17 @@ export async function addressEchoes(notificationUrl: string, certificatePem: str
   const validationToken = randomBytes(24).toString("base64url");
   const url = new URL(notificationUrl);
   url.searchParams.set("validationToken", validationToken);
-  const timeout = new Promise<{ status: number; text: string }>((resolve) => setTimeout(() => resolve({ status: 0, text: "" }), VALIDATION_TIMEOUT_MILLISECONDS));
-  const answer = await Promise.race([post(url.toString(), "", certificatePem, "text/plain"), timeout]);
-  return answer.status === 200 && answer.text === validationToken;
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<{ status: number; text: string }>((resolve) => {
+    timer = setTimeout(() => resolve({ status: 0, text: "" }), VALIDATION_TIMEOUT_MILLISECONDS);
+  });
+  try {
+    const answer = await Promise.race([post(url.toString(), "", certificatePem, "text/plain"), timeout]);
+    return answer.status === 200 && answer.text === validationToken;
+  } finally {
+    // Cleared at once, so a quick answer leaves no 10 s timer holding the process open (mid-build decision 3).
+    clearTimeout(timer);
+  }
 }
 
 /** Every subscription of every run, by run. A reset or an end of a run removes all of that run's subscriptions. */

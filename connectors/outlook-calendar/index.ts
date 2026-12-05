@@ -24,7 +24,7 @@ function wholeNumberSetting(environment: Record<string, string | undefined>, nam
 
 /**
  * Reads the CON03_* settings: mode, addresses, processing location, CA certificate path, request limit, receiving
- * address and lookup time limit. Missing required values are refused by `buildOutlookCalendarSettings`.
+ * address, lookup time limit and subscription lifetime. Missing required values are refused by `buildOutlookCalendarSettings`.
  */
 export function calendarSettingsFromEnvironment(
   environment: Record<string, string | undefined>,
@@ -42,5 +42,6 @@ export function calendarSettingsFromEnvironment(
     caCertificatePem: caPath ? readFileSync(caPath, "utf8") : undefined,
     requestLimit: requestsPerSecond === undefined ? undefined : { requests: requestsPerSecond, unit: "second" },
     lookupTimeLimitMilliseconds: wholeNumberSetting(environment, "CON03_LOOKUP_TIME_LIMIT_MILLISECONDS"),
+    subscriptionLifetimeMinutes: wholeNumberSetting(environment, "CON03_SUBSCRIPTION_LIFETIME_MINUTES"),
   });
 }

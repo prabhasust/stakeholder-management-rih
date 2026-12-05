@@ -104,20 +104,36 @@ export interface OutlookSeedRecord {
 const MAIL_SENSITIVITY_CAP: Record<string, PackItem["sensitivity"]> = { general: "general", sensitive: "sensitive", restricted: "sensitive" };
 const MAIL_CLASSES = new Set(["general", "general-personal", "sensitive"]);
 
+/** A mail item keeps a class mail may hold; anything higher becomes `sensitive`. */
+function cappedMailClass(dataClass: PackItem["dataClass"]): PackItem["dataClass"] {
+  if (MAIL_CLASSES.has(dataClass ?? "general")) return dataClass;
+  return "sensitive";
+}
+
+/** A calendar item keeps `general`; anything else becomes `general-personal`. */
+function cappedCalendarClass(dataClass: PackItem["dataClass"]): PackItem["dataClass"] {
+  if (dataClass === "general") return "general";
+  return "general-personal";
+}
+
 /**
  * Caps every mail item at `sensitive` and every calendar item at `general` sensitivity and `general-personal` class
  * (DEC-F017-15). A canary must stay in a ring-fenced item (PL-CANARIES-RESTRICTED-OR-RETAIL), so a canary item whose
  * restriction the cap removes moves to Retail-facing (A-08). Runs after the plants are placed, so no plant moves.
+ * An item that goes to mail or calendar and also to another target stops the generator: capping it would lower its
+ * sensitivity in the other target's seed too (mid-build decision 3).
  */
 export function applyOutlookClassCaps(items: readonly PackItem[], canaryItemIds: ReadonlySet<string>): PackItem[] {
   return items.map((item) => {
     const isMail = item.seedTargets.includes(MAIL_TARGET);
     const isCalendar = item.seedTargets.includes(CALENDAR_TARGET);
     if (!isMail && !isCalendar) return item;
+    const otherTargets = item.seedTargets.filter((target) => target !== MAIL_TARGET && target !== CALENDAR_TARGET);
+    if (otherTargets.length > 0) {
+      throw new Error(`Item ${item.itemId} goes to mail or calendar and also to ${otherTargets.join(", ")}; the class caps would change that target's seed.`);
+    }
     const sensitivity = isMail ? MAIL_SENSITIVITY_CAP[item.sensitivity] : "general";
-    const dataClass = isMail
-      ? (MAIL_CLASSES.has(item.dataClass ?? "general") ? item.dataClass : "sensitive")
-      : (item.dataClass === "general" ? "general" : "general-personal");
+    const dataClass = isMail ? cappedMailClass(item.dataClass) : cappedCalendarClass(item.dataClass);
     const lostRestriction = item.sensitivity === "restricted" && sensitivity !== "restricted";
     const scope = lostRestriction && canaryItemIds.has(item.itemId) ? "retail-facing" : item.scope;
     return { ...item, sensitivity, dataClass, scope };

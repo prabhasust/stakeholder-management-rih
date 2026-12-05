@@ -131,6 +131,26 @@ describe("T-ID-02 OM-02 and T-ID-04 OM-03", () => {
     expect((await get(`/me/calendarView?${WINDOW}&$select=${EVENT_SELECT}`, tokens[owner], "application")).status).toBe(403);
   });
 
+  // Mid-build decision 3: the same token cases as the mail mock's T-ID-02.
+  const jwt = (claims: object) => `${Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" })).toString("base64url")}.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.c2lnbmF0dXJl`;
+  it.each([
+    ["no token", undefined],
+    ["a real-looking JWT", jwt({ aud: "https://graph.microsoft.com", oid: "00000000-0000-4000-8000-000000000001" })],
+    ["an F-004 style token", jwt({ iss: "https://127.0.0.1:3441/simulated-identity", oid: "00000000-0000-4000-8000-000000000002" })],
+  ])("refuses %s with 401 InvalidAuthenticationToken", async (_name, token) => {
+    const reply = await get(`/me/calendarView?${WINDOW}&$select=${EVENT_SELECT}`, token);
+    expect(reply.status).toBe(401);
+    expect((reply.json as { error: { code: string } }).error.code).toBe("InvalidAuthenticationToken");
+  });
+
+  it("refuses another run's token with 401, and an application kind with 403 ErrorAccessDenied", async () => {
+    const secondRun = mock.createRun({ simulationNow: anchor });
+    mock.endRun(secondRun.runId);
+    expect((await get(`/me/calendarView?${WINDOW}&$select=${EVENT_SELECT}`, secondRun.tokens[owner])).status).toBe(401);
+    const application = await get(`/me/calendarView?${WINDOW}&$select=${EVENT_SELECT}`, tokens[owner], "application");
+    expect((application.json as { error: { code: string } }).error.code).toBe("ErrorAccessDenied");
+  });
+
   it("has no /users/ route and no write route on events", async () => {
     expect((await get(`/users/${owner}/calendarView?${WINDOW}`, tokens[owner])).status).toBe(404);
     for (const method of ["POST", "PATCH", "DELETE"]) {
@@ -160,7 +180,13 @@ describe("T-SUB-01 OM-05 subscriptions (mock part)", () => {
     receiver.echo = "yes";
     const outside = await subscribe(tokens[owner], "https://receiver.gov-sim.example/notifications");
     expect(outside.status).toBe(403);
+    // Mid-build decision 3: loopback over plain http is refused too, as an invalid request, because the contract's
+    // SubscriptionRequest pattern `^https://` is checked before the address rule. https on `localhost` is loopback.
+    expect((await subscribe(tokens[owner], receiver.url.replace("https://", "http://"))).status).toBe(400);
     expect(mock.statusView(runId).activeSubscriptions).toBe(before);
+    const onLocalhost = await subscribe(tokens[owner], receiver.url.replace("127.0.0.1", "localhost"));
+    expect(onLocalhost.status).toBe(201);
+    await callMock(baseUrl, certificatePem, { method: "DELETE", path: `/subscriptions/${(onLocalhost.json as { id: string }).id}`, token: tokens[owner] });
   });
 
   it("sends each change only the declared fields, and nothing after removal or expiry", async () => {
@@ -182,6 +208,28 @@ describe("T-SUB-01 OM-05 subscriptions (mock part)", () => {
     receiver.bodies.length = 0;
     await mock.removeEvent(run.runId, owner, eventId(records.filter(ownersOnly)[1]));
     expect(receiver.bodies).toHaveLength(0);
+
+    // Mid-build decision 3, the rest of OM-05.
+    // A lifetime under the cap is kept as asked, and the entry carries every declared field.
+    const second = (await subscribe(run.tokens[owner], receiver.url, 30)).json as { id: string; expirationDateTime: string };
+    expect(Date.parse(second.expirationDateTime)).toBe(now + 30 * 60_000);
+    const third = (await subscribe(run.tokens[owner], receiver.url, 30)).json as { id: string };
+    // Renewal by a user other than the maker is a 404.
+    const renewByOther = await callMock(baseUrl, certificatePem, {
+      method: "PATCH", path: `/subscriptions/${second.id}`, token: run.tokens[other], json: { expirationDateTime: new Date(now + 60 * 60_000).toISOString() },
+    });
+    expect(renewByOther.status).toBe(404);
+    // One change reaching two subscriptions with the same address is one body with one entry each.
+    receiver.bodies.length = 0;
+    await mock.removeEvent(run.runId, owner, eventId(records.filter(ownersOnly)[3]));
+    expect(receiver.bodies).toHaveLength(1);
+    const batched = receiver.bodies[0] as { value: Array<Record<string, unknown>> };
+    expect(batched.value.map((entry) => entry.subscriptionId).sort()).toEqual([second.id, third.id].sort());
+    for (const entry of batched.value) {
+      expect(Object.keys(entry).sort()).toEqual(["changeType", "clientState", "resource", "resourceData", "subscriptionExpirationDateTime", "subscriptionId"]);
+    }
+    for (const id of [second.id, third.id]) await callMock(baseUrl, certificatePem, { method: "DELETE", path: `/subscriptions/${id}`, token: run.tokens[owner] });
+    receiver.bodies.length = 0;
 
     // Expiry on the run's clock: a 30-minute subscription sends nothing an hour later.
     await subscribe(run.tokens[owner], receiver.url, 30);

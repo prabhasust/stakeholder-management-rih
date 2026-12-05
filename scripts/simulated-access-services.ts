@@ -66,8 +66,9 @@ export function createSimulatedOutlookTokens(mode: EnvironmentProfile["mode"], o
   if (mode !== "simulated") return undefined;
   return {
     tokenKind: "delegated",
-    mailTokenFor: (claims) => outlook.mail.tokens[claims.oid],
-    calendarTokenFor: (claims) => outlook.calendar.tokens[claims.oid],
+    // Own entries only: an `oid` such as `constructor` must find no token, not an inherited value.
+    mailTokenFor: (claims) => (Object.hasOwn(outlook.mail.tokens, claims.oid) ? outlook.mail.tokens[claims.oid] : undefined),
+    calendarTokenFor: (claims) => (Object.hasOwn(outlook.calendar.tokens, claims.oid) ? outlook.calendar.tokens[claims.oid] : undefined),
   };
 }
 

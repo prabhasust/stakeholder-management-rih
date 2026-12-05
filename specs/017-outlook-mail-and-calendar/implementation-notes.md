@@ -191,12 +191,22 @@ Assumptions from tasks.md: A-T1 (deleted event through the mock's in-process sto
   `not-tested` non-owner attempt (an error reply) is not a pass. (f) The report file
   (`<probeReportId>.outlook-doors.json`) holds persona, sub-door, side and result only, after the content guard.
   (g) The offline run includes every `tests/**/outlook-*.test.ts` file, so it fails until T016 is decided.
+- **ASSUMPTION D-22 (T039 full run)**: two older tests failed on F-017's own files in the first full run, and both
+  were fixed without removing an assertion. (a) F-001's `foundation-scan` reads `token: "<text>"` in any test as a
+  secret. F-017's tests held invented delta values (`deltaToken: "abc"`, `"a".repeat(2_000)`) and a gateway token
+  value. The delta values are now named constants (`INVENTED_DELTA` and kin), and the token value starts
+  `test-only-`, the scan's own allowance. The scan was not changed. (b) F-043's `local-start-simulation` expected a
+  `mock-<SEED>` ready line for every seed. CR-F017-02 (ADR-F017-02, approved at G3; T019) replaces the parts for
+  `sys-002` and `sys-021` with `outlook-mail` and `outlook-calendar`. The test now expects those two names for those
+  two seeds, so every seed still needs exactly one ready serving part. This is the T014 rule ("change the F-043 tests
+  only to the new outcome, removing no assertion") applied to a test that T014 did not list. T019's full
+  `npm test` was not run at T019 (see its line), so the conflict was first seen here.
 
 ## T037 differences (written specifications and architecture §10 against the built code)
 
 | # | Document | Said | Built code | Change |
 |---|---|---|---|---|
-| 1 | CON-03 §2 | setting `CON03_SUBSCRIPTION_LIFETIME_MINUTES` | no such setting; 4,230 minutes is a constant in `settings.ts` (DEC-F017-10) | document says it is fixed, not a setting |
+| 1 | CON-03 §2 | setting `CON03_SUBSCRIPTION_LIFETIME_MINUTES` | at T037 there was no such setting, so the document was first changed to "fixed". Mid-build decision 3 asks for the setting, so the code now reads it (1 to 4,230, default 4,230) | document names the setting again (corrected after T039) |
 | 2 | CON-03 §2 | no `CON03_LOOKUP_TIME_LIMIT_MILLISECONDS` | the factory reads it (T003, DEC-F017-23) | added |
 | 3 | CON-03 §6 | attempt limit, budget, breaker and retries in one combined row | the same values | split into the rows CON-02 has; lookup time limit and health rows added |
 | 4 | CON-03 §7 | 401/403/404/429/5xx/no reply "as CON-02 §7" | the same mapping | written out; limiter-full row added |
@@ -278,6 +288,20 @@ and changing those pins changes another feature's public contract, so neither op
 - T035 2026-12-05 20:02 the probe test with `document-store-ring-fence-probe` → 12 passed; the ten other probe test files (F-043, F-007, F-013) → 65 passed; `npm run type-check` 0. Offline run (20:02, `--config vitest.outlook-offline.config.ts`) → 292 passed, 5 expected failures (T037 docs, T016).
 - T037 2026-12-05 20:04 `npm test -- tests/unit/outlook-connector-specs.test.ts` → 23 passed. Differences found and fixed in the documents (the code was right in each case; see "T037 differences").
 - T038 2026-12-05 20:07 `S/sandbox-handoff.md` written; every "Still open" row of `checklists/open-items.md` (OI-F017-03, DEC-F017-11, P5 lint, OI-01, OI-03, OI-04, OI-05, OI-07, OI-08, OI-09) appears with its owner and gate (checked by reading both files).
+- T039 2026-12-05 20:12–20:21 **not ticked** (its test is "all commands exit 0, or a stop note is written"; `npm test`
+  does not exit 0 while T016 is blocked, and the stop note is "Blocked: T016"). `npm run build` 0, `npm run lint` 0,
+  `npm run type-check` 0 (20:12); `check_residency.py` PASSED (12 unrecorded, OI-03); `check_graph_scopes.py` PASSED;
+  gitleaks not run. Full `npm test` (20:17, 623 files, 221 s) → 5,330 passed, 10 failed, 19 skipped, 4 todo. Expected
+  (T016): `all-seeds-pack-version`, `outlook-mock-seed` 2.6.0 case, and `outlook-offline`, whose child run fails the
+  same case. Not F-017 (F-017 changes neither `infra/` nor the proxy log): six Bicep cases in `tests/infra/` and F-043's
+  `proxy-log` FR-028 case, plus `document-store-offline` in the earlier 20:12 run. All of them pass when run alone
+  (20:21, 12 files, 77 passed), so they are **Inferred** to be load timing: each Bicep case takes about 2.7 s even
+  alone. Before the run, D-22's two fixes; `foundation-scan` and `local-start-simulation` pass (20:11, 20:12). Start
+  time: `local-start: elapsed-seconds=1.2` in the started system, against the 300 s budget.
+- T040 2026-12-05 20:22 **not ticked**: "How to read this change", "Rollback", "Support notes" and
+  `S/release-notes-draft.md` are written (each section present), but the task's test, `check_traceability.py
+  --stage implement`, fails on five IDs F-017 does not close: FS-CAP-06, FS-CAP-07, FS-CAP-09, FS-CAP-10 (F-018) and
+  NFR-PRV-01 (privacy review), all carried in `S/sandbox-handoff.md` (same handling as F-007's T040).
 
 ## NFR verification and threat mapping (T039)
 
@@ -309,7 +333,7 @@ The ID-to-file map was taken with `grep -roE` over `tests/` (20:09).
 **Commands** (2026-12-05, this run):
 - `npm run build` 0 (20:08).
 - `npm run lint` 0; `npm run type-check` 0.
-- `npm test`: see the T039 progress line.
+- `npm test`: 5,330 passed, 10 failed (3 expected for T016, the rest pass when run alone); see the T039 progress line.
 - `python3 governance/scripts/check_residency.py`: PASSED, 0 region problems, 12 unrecorded locations, SYS-002 and
   SYS-021 among them (OI-03), as expected.
 - `python3 governance/scripts/check_graph_scopes.py`: PASSED, 0 problems.
@@ -361,6 +385,9 @@ mail or events, nothing runs with no user present, and nothing is kept between c
      `tests/support/notification-receiver.ts`.
    - Then `tests/{unit,contract,integration,security}/outlook-*.test.ts`. Each file's header names its test IDs from
      `S/test-strategy.md`.
+   - Older tests changed to the new outcome, with no assertion removed: the F-008, F-013 and F-043 tests in D-5 to
+     D-7, T014's F-043 intake tests, and `tests/integration/local-start-simulation.test.ts`, where `sys-002` and
+     `sys-021` are now served by `outlook-mail` and `outlook-calendar` (D-22).
 
 **Plan documents T002 and T003 changed**: see "Plan documents updated" above (`plan.md`, `contracts/outlook-ports.md`,
 `data-model.md`, `threat-model.md`, `test-strategy.md`). T037 changed `connector-specifications/CON-02.md`, `CON-03.md`
