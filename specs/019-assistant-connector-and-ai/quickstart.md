@@ -29,10 +29,10 @@ Data shapes: [data-model.md](./data-model.md). Tests: [test-strategy.md](./test-
 
 ## By a person (not the agent)
 
-Only after OI-01, OI-02 and OI-05 are closed (A-11): set sandbox settings, run the contract tests and the 50 × 4 permission pack against the real assistant in the simulation tenant, and record the result as evidence (IT-33, IT-115).
+Only after OI-01, OI-02 (location recorded Australia and data movement across regions confirmed off) and OI-05 are closed (A-11), and T-OBO-01 and T-SBX-00 have passed: set sandbox settings (recording, for each `CON11_*` flag, who set it and the record entry it rests on, `data-model.md` §12; and the request limit from the vendor's published limits), run the contract tests and the 50 × 4 permission pack against the real assistant in the simulation tenant, and record the result as evidence (IT-33, IT-115).
 
 ## Sources used
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `package.json` | Unversioned | read 2026-12-05 |
+| `package.json` | Unversioned | `9cfe529c501e` |

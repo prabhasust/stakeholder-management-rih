@@ -65,7 +65,7 @@ Boundaries: B1 browser → BFF (F-004 token, rate limit); B2 connector → assis
 | `governance/standards/security-standard.md` | 2.7.0 | `4b287bcff04c` |
 | `governance/standards/m365-power-platform-guardrails.md` | 2.7.0 | `8e4df2fc3e55` |
 | `governance/standards/data-classification-privacy-standard.md` | 2.4.0 | `d4356d34f448` |
-| `docs/architecture/architecture.md` (section 10) | after this plan | see `G3-pack.md` |
+| `docs/architecture/architecture.md` (section 10, with S7) | after plan feedback 2 | `1a8693300fdf` |
 | `specs/019-assistant-connector-and-ai/review/plan-feedback-1.md` (PF1; items 1, 6) | 2026-12-05 | `610e050be1c8` |
 | `specs/019-assistant-connector-and-ai/review/plan-feedback-2.md` (items 12 to 18) | 2026-12-05 | `1465d6ad0a49` |
 | `governance/packs/019-assistant-connector-and-ai/reviews/E09-ai-feature-safety-review.md` | 2026-12-05 | `52ae4bad420f` |

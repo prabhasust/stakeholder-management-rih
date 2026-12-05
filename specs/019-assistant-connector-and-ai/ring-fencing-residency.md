@@ -25,7 +25,7 @@ The assistant door uses F-006's decision for every source; a record a user canno
 
 ## 4. Findings
 
-1. SYS-009 residency must be recorded by a person before any sandbox use (OI-02).
+1. SYS-009 residency must be recorded by a person before any sandbox use, and data movement across regions confirmed off for the agent's environment (OI-02, MS-27; plan feedback 2 item 12). Both are connector sandbox conditions, each recorded with who set it and against which entry (`data-model.md` §12).
 2. Hidden-field content excluded for every user (stricter than DC handling; widening needs the catalogue owner and compliance owner).
 3. NFR open item N2 stays open until the sandbox proof (OI-04).
 

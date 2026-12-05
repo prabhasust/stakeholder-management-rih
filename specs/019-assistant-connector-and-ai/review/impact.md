@@ -94,3 +94,27 @@ may still open stays `withheld_unapproved_source` with no alert. This changes th
 | `tasks.md` (not yet written) | 40 tasks or fewer; no task edits `spec.md` (DEC-F019-14); the first implement task parses the contracts (DEC-F019-11) | At the tasks stage |
 | F-006 (merged) | None: PF1 reuses F-006's existing "not found" answer | — |
 | F-028 (later) | The real agent will raise the alert for sources deleted in Dataverse or SharePoint after indexing; the security lead triages them | At F-028's spec gate |
+
+## Plan feedback 2 (Decision PF2, plan gate)
+
+Plan feedback 2 (`review/plan-feedback-2.md`, 2026-12-05) decides every finding of the E12 review (2 blocking, W1 to W10) and the E09 review (E09-01 to E09-08). Two items change `spec.md` (OI-02 gains the cross-region condition; new OI-11 for F-028), listed in `checklists/spec-changes.md` rows 11 to 13 for re-approval at G3. No requirement, scenario or success criterion changes. What this touches:
+
+| Artifact | Change | State |
+|---|---|---|
+| `contracts/assistant-copilot-studio.openapi.yaml` (1.0.0 → 1.1.0) | `x-data-class` on every field; `Activity.type` open string; Retry-After seconds or date; `x-srih-mock-run` declared; 502, 504 declared; retry rule stated | Done; not parsed by a tool (DEC-F019-11) |
+| `contracts/assistant-bff.openapi.yaml` (1.0.0 → 1.1.0) | `x-data-class` on every field; plain-text rule on `answerText`; `outcome` decided by `answer-view.ts` | Done; not parsed by a tool |
+| `contracts/assistant-seed.schema.json`, `assistant-answer-key.schema.json` | `x-data-class` on every field (W8) | Done; the validator must register the keyword (DEC-F019-11) |
+| `contracts/assistant-port.md` (1.0.0 → 1.1.0) | `AssistantReply` kinds `message`, `no_message`, `write_refused`; retry rule; breaker rule; 404/500 not retried | Done |
+| `connector-specification.md` | §5 classes from the contract and location per mode; §6 retry set, breaker set, per-user limit, Retry-After date; §7 errors; §8 cross-region flag and who set it; §10 uncited content and platform tools; §12 checklist | Done |
+| `data-model.md` | §1 rows; §2 `AssistantReply`; §7 every trap document cited; §9 `mapping.ts` and the semantics gap; §10.1 lead-in (every source checked); §11 classes; §12 new settings, location per mode, who set each flag | Done |
+| `research.md` R-05, R-06, R-12; `mock-specification.md` | Retry and breaker sets; `mapping.ts`; header from settings; contract 1.1.0 | Done |
+| `threat-model.md` | A-08 (platform-side agency), A-03, A-05, A-07, D-02 (T-LOG-03), L-01; boundary coverage | Done |
+| `test-strategy.md` | T-ASK-03, T-SCK-04, T-WRT-02, T-INJ-01, T-DCF-01, T-MODE-03 changed; new T-FLT-08 to T-FLT-11, T-HDR-01; by a person T-OBO-01 (4), T-SBX-00, T-SBX-01, T-WRT-03 | Done |
+| `docs/architecture/architecture.md` §10 | Flows 2 and 3; S1, S5, S6 failure paths; new S7 sign-in sequence | Done |
+| `ring-fencing-residency.md`, `quickstart.md` | Cross-region condition; sandbox flag record | Done |
+| `plan.md` | "Plan feedback 2" table; Constitution Check P5, P8, P9, P17, P18; dependencies; structure (`mapping.ts`); map; decisions DEC-F019-06, 11, 15, 16, OI-11, E09 and E12 run | Done |
+| `governance/packs/019-assistant-connector-and-ai/G3-pack.md` | Revision 3: hashes, reviews, decisions | Done |
+| `tasks.md` (not yet written) | Tasks for T-FLT-08 to T-FLT-11, T-HDR-01, the changed T-DCF-01 and T-INJ-01; the first task also checks `x-data-class` on every property | At the tasks stage |
+| F-002 (merged) | None: `parseRetryAfter`, `createPerUserRateLimiter` and `retryConnectorCall` are used as they are (non-retryable failures are returned, not thrown, so the retry loop never sees them) | — |
+| F-028 (later) | OI-11 roadmap line: plain-text rendering, hidden fields out of knowledge sources, web search off, the write-refusal topic, no other tool or action, versioned prompts | Next replanning; before F-028's spec gate |
+| Roadmap (`docs/roadmap.md`, human-owned at replanning) | OI-11 line proposed, not written | Next replanning |
