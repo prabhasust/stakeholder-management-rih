@@ -11,6 +11,13 @@ interface PlantsFile {
 const plants = readJson<PlantsFile>("data/synthetic/generated/plants.json");
 const persons = readJson<{ syntheticPersons: Array<{ personId: string; personKind: string }> }>("data/synthetic/generated/pack.json").syntheticPersons;
 const governmentIds = new Set(persons.filter((person) => person.personKind === "government").map((person) => person.personId));
+// The plants listing keeps its two mock personas (F-048's plants contract); the seeded engagers who own each mail and
+// calendar plant, and the one it is hidden from, are EVO-001's and EVO-002's users (config pack.json `outlook`).
+const castToHubUser = readJson<{ outlook: { castToHubUser: Record<string, string> } }>("data/synthetic/config/pack.json").outlook.castToHubUser;
+const engagers = new Set(readJson<{ seededHubUsers: Array<{ hubUserId: string; personaKey: string }> }>("data/synthetic/generated/seeded-hub-users.json").seededHubUsers
+  .filter((user) => user.personaKey === "engager").map((user) => user.hubUserId));
+const plantOwner = castToHubUser["EVO-001"];
+const plantHiddenFrom = castToHubUser["EVO-002"];
 const anchorT = Date.parse(`${readJson<{ calendarAnchorT: string }>("data/synthetic/generated/pack.json").calendarAnchorT}T00:00:00Z`);
 
 const mailSeed = readSeed("sys-002");
@@ -57,9 +64,10 @@ describe("T-SEED-03 mail minimum counts", () => {
   it("holds the pack's CON-02 access plants, each in its owner's mailbox and naming who it is hidden from", () => {
     const expected = plants.accessPlants.filter((plant) => plant.targetConId === "CON-02");
     expect(expected.length).toBeGreaterThan(0);
+    expect([engagers.has(plantOwner), engagers.has(plantHiddenFrom), plantOwner !== plantHiddenFrom]).toEqual([true, true, true]);
     for (const plant of expected) {
       const copies = mail.filter((record) => record.plant?.kind === "access-plant" && packItemIdOf(record.itemId) === plant.itemId);
-      expect(copies.map((record) => [record.ownerUserId, record.plant?.hiddenFromUserId]), plant.itemId).toEqual([[plant.visibleTo, plant.hiddenFrom]]);
+      expect(copies.map((record) => [record.ownerUserId, record.plant?.hiddenFromUserId]), plant.itemId).toEqual([[plantOwner, plantHiddenFrom]]);
     }
     expect(distinctItems(mail.filter((record) => record.plant?.kind === "access-plant"))).toBe(expected.length);
   });
@@ -107,7 +115,7 @@ describe("T-SEED-03 calendar minimum counts", () => {
     expect(expected.length).toBeGreaterThan(0);
     for (const plant of expected) {
       const copies = calendar.filter((record) => record.plant?.kind === "access-plant" && packItemIdOf(record.itemId) === plant.itemId);
-      expect(copies.map((record) => [record.ownerUserId, record.plant?.hiddenFromUserId]), plant.itemId).toEqual([[plant.visibleTo, plant.hiddenFrom]]);
+      expect(copies.map((record) => [record.ownerUserId, record.plant?.hiddenFromUserId]), plant.itemId).toEqual([[plantOwner, plantHiddenFrom]]);
     }
     expect(calendarSeed.records.filter(isFixture)).toHaveLength(2);
     expect(calendar.filter((record) => record.plant?.kind === "canary").length).toBeGreaterThanOrEqual(1);

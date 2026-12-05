@@ -85,6 +85,54 @@ Assumptions from tasks.md: A-T1 (deleted event through the mock's in-process sto
 - **ASSUMPTION D-3 (T009)**: an unknown attendee response is mapped to `none` rather than failing the event, and an
   unknown attachment type to `link` (listed, never read): both the most restrictive readings.
 
+- **ASSUMPTION D-4 (T015, A-08)**: the six canary items that were network-scope and restricted lose `restricted` under
+  the class caps, so they move to Retail-facing; this keeps PL-CANARIES-RESTRICTED-OR-RETAIL true and moves no canary.
+- **ASSUMPTION D-5 (T015)**: the pack has no type-7 letter. The generator adds one, `MAIL-LETTER-DOC-001` (kind
+  `document`, routed to SYS-002 only), which `MAIL-LETTER-001` carries as its file attachment. It is not routed to the
+  documents store, so the SYS-004 and SYS-010 seeds do not change; F-008's two tests that count "routed documents"
+  now count documents routed to SYS-004 (the same set as before F-017).
+- **ASSUMPTION D-6 (T015)**: an Evoenergy cast person stands for one seeded hub user through the fixed `castToHubUser`
+  map in `data/synthetic/config/pack.json` (EVO-001 to EVO-008: the first eight engagers by user id; EVO-009 to
+  EVO-012: the strategy-and-engagement lead, regulatory manager, connections manager and gas transition lead). A copy's
+  record id is the item id plus the owner's cast number (`SRC-006-U003`). The opt-in mark is every second engager by
+  user id, starting with the first (EVO-001's user is opted in, EVO-002's is not).
+- **ASSUMPTION D-7 (T015)**: F-048's plants contract keeps the two mock personas on every non-records access plant,
+  so `plants.json` is unchanged for CON-02/CON-03. The seeded owner (EVO-001's user) and the user it is hidden from
+  (EVO-002's) are in each seed record (`ownerUserId`, `plant.hiddenFromUserId`) and the answer key.
+- **ASSUMPTION D-8 (T015)**: the added calendar items are dated on or before T (F-048's pack contract refuses a later
+  date). Times are held in UTC (`timeZone: "UTC"`); the mock re-bases by run start minus T.
+- **ASSUMPTION D-9 (T017, T018)**: fault mode `down` answers 503 `ServiceUnavailable` (Graph error body) instead of
+  refusing the connection, as the mock specifications say. One listener serves every run, and it cannot refuse a
+  connection before it reads the token that names the run. The connector sees the same `unavailable` outcome either
+  way. T013 tests the 503. **PROPOSAL**: a person updates the "Fault modes" rows of both mock specifications at G5.
+- **ASSUMPTION D-10 (T018)**: the calendar mock measures subscription expiry on the run's simulated time (the run's
+  start time plus the time passed on the run's clock), because the seed's events were moved to that start time.
+  Without a `Prefer: odata.maxpagesize` header a page holds up to 100 events, the contract's maximum.
+- **ASSUMPTION D-11 (T017, T018)**: the engine intakes put an item only in the mailbox or calendar of a seeded
+  **engager** (mail: people with role `to`; calendar: `organiser` and `attendee`), as the mock specifications say.
+  A person is matched by hub user id, by cast id (`EVO-nnn`, through `outlook.castToHubUser`) or by F-043's
+  `sim.engagerNN@` address. A new meeting starts at the played time and lasts 60 minutes; `calendar.end` sets the end
+  to the played time, never before the start. The rest are refused with a reason, never dropped.
+- **ASSUMPTION D-12 (T017, T018)**: each Outlook mock run is made for the fixed persona `MOCK-TEST-PERSONA`; the
+  seeded users act through the per-user tokens the mock issues on that run.
+
+## Blocked: T016 pack version (stop note, G01)
+
+**Blocked.** T016 sets `packVersion` to 2.6.0 (DEC-F017-14). Three approved contracts of other features pin the
+version: `specs/006-access-model/contracts/access-answer-key.schema.json` (`"const": "2.5.0"`),
+`specs/009-joiners-movers-and-leavers/contracts/access-change-answer-key.schema.json` and
+`directory-change-records.schema.json` (`{"const": "2.5.0"}`). With 2.6.0 the generator stops
+(`directory-changes-answer-key-invalid`). The implement guardrails forbid editing another feature's `specs/` folder,
+and changing those pins changes another feature's public contract, so neither option is mine to take.
+- **What I did**: generated every seed at **2.5.0** (written in this worktree, not committed) with F-017's changes, so all other tasks
+  could go on. `packVersion` in `config/pack.json` is 2.5.0. T016 is **not ticked**.
+- **What fails until a person decides**: `tests/unit/all-seeds-pack-version.test.ts` (expects the recorded 2.6.0) and
+  `tests/integration/outlook-mock-seed.test.ts` "puts both Outlook seeds at the pack version the notes record".
+- **PROPOSAL**: a change request like F-013's (`specs/013-record-screens-framework/change-requests.md`, rows 1 to 3)
+  raising the three pins to `"2.6.0"`, approved by F-006's and F-009's owners. Then set `packVersion` to 2.6.0 and run
+  `npm run generate` and `npm run validate`; the two tests above then pass with no other change.
+- **Who decides**: the tech lead and the owners of F-006 and F-009 (G5).
+
 ## First failing run
 
 | Test task | Test file(s) | First run result | Notes |
@@ -93,11 +141,11 @@ Assumptions from tasks.md: A-T1 (deleted event through the mock's in-process sto
 | T005 | `tests/unit/outlook-ports.test.ts` | file failed to load: `connectors/outlook-mail/port.ts` missing | passes after T008 |
 | T006 | `tests/unit/outlook-{mail,calendar}-mapping.test.ts` | both files failed to load: `mapping.ts` missing | pass after T009 |
 | T007 | `tests/unit/outlook-settings.test.ts` | file failed to load: `settings.ts` missing | passes after T009 except the two TLS 1.1 cases (no Graph client yet; T023, T026) |
-| T010 | | | |
-| T011 | | | |
-| T012 | | | |
-| T013 | | | |
-| T014 | | | |
+| T010 | `tests/contract/outlook-seeds.test.ts`, `outlook-seed-counts.test.ts` | 24 of 32 failed on the 2.5.0 seeds (no owner, no content type, restricted records, no opt-in) | pass after T015 |
+| T011 | `tests/integration/outlook-mock-seed.test.ts`, `tests/unit/all-seeds-pack-version.test.ts`, `tests/integration/mock-seed-loader.test.ts` | mock-seed file failed to load (no mocks); version test expects 2.6.0; owner test failed | the 2.6.0 cases wait for T016 (blocked, see below) |
+| T012 | `tests/integration/outlook-{mail,calendar}-mock.test.ts` | both files failed to load (no mocks) | pass after T017, T018 |
+| T013 | `tests/integration/outlook-mock-state.test.ts`, `tests/security/outlook-mock-security.test.ts` | both files failed to load (no mocks) | pass after T018 |
+| T014 | `tests/integration/outlook-mocks-started.test.ts` | 6 of 7 failed (no outlook parts; T-MODE-02 passed: F-012's generic `CON\d\d_MODE` refusal already covers CON03) | pass after T019 |
 | T020 | | | |
 | T022 | | | |
 | T025 | | | |
@@ -115,6 +163,13 @@ Assumptions from tasks.md: A-T1 (deleted event through the mock's in-process sto
 - T005 to T007 2026-12-05 19:05 `npm test -- tests/unit/outlook-ports.test.ts tests/unit/outlook-*-mapping.test.ts tests/unit/outlook-settings.test.ts` → 4 files failed to load (first failing run).
 - T008 2026-12-05 19:08 `npm test -- tests/unit/outlook-ports.test.ts` → 5 passed.
 - T009 2026-12-05 19:12 same four files → 39 passed, 2 expected failures (TLS 1.1 cases, wait for T023/T026); `npm run type-check` 0; `npm run lint` 0.
+- T010 2026-12-05 19:30 `npm test -- tests/contract/outlook-seeds.test.ts tests/contract/outlook-seed-counts.test.ts` → 24 failed (first failing run).
+- T011 to T014 2026-12-05 19:50 the eight T011–T014 files → 8 files failed (first failing run; see the table).
+- T015 2026-12-05 20:25 `npm run generate` (864 items), `npm run validate` passed, `npm run reconcile` success; T010 files → 32 passed. Existing tests changed (no assertion removed): `access-answer-key`, `generator-access-users`, `framework-pack-items`, `flows-seed-reconcile`, `seed-routing`, `f008-pack` (see D-5 to D-7).
+- T016 2026-12-05 20:25 **not done**: blocked on the version pins of F-006 and F-009 (see "Blocked: T016").
+- T017 2026-12-05 19:21 `npm test -- tests/integration/outlook-mail-mock.test.ts` → 21 passed; mail parts of T013 pass (see T018 line).
+- T018 2026-12-05 19:24 `npm test -- tests/integration/outlook-calendar-mock.test.ts tests/integration/outlook-mock-state.test.ts tests/security/outlook-mock-security.test.ts` → 30 passed; T011 re-basing and stale-seed cases pass (the 2.6.0 case waits for T016). D-9 to D-12.
+- T019 2026-12-05 19:25 `npm test -- tests/integration/outlook-mocks-started.test.ts tests/contract/served-contracts.test.ts` → 11 passed; `npm run type-check` 0. The token map is `createSimulatedOutlookTokens` in `scripts/simulated-access-services.ts`; the gateways (T024, T027) use it. Full `npm test` runs at the end (see the status).
 
 ## How to read this change
 

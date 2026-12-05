@@ -289,16 +289,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-006's key holds a visibility row for every row of the records seed, archived ones included: opening a record by
   // id does not depend on its state. The framework key reads the same rows.
   const accessKey = createAccessAnswerKey(accessKeyInputs);
-  const recordsRepointed = repointRecordsPlants(placed.plants.accessPlants, accessKey.accessExpectations.accessPlants);
-  // F-017: the mail and calendar plants sit in EVO-001's mailbox and calendar and are hidden from EVO-002's (FR-033).
-  const outlookOwner = config.outlook.castToHubUser["EVO-001"];
-  const outlookOther = config.outlook.castToHubUser["EVO-002"];
-  const plants: PlantsFile = {
-    ...placed.plants,
-    accessPlants: recordsRepointed.map((plant) => (plant.targetConId === "CON-02" || plant.targetConId === "CON-03"
-      ? { ...plant, visibleTo: outlookOwner, hiddenFrom: outlookOther }
-      : plant)),
-  };
+  // F-017: the mail and calendar plants keep the plants listing's two mock personas (F-048's plants contract); the
+  // seeded engagers who own them and may not see them are named in the seed records and the answer key (FR-033).
+  const plants: PlantsFile = { ...placed.plants, accessPlants: repointRecordsPlants(placed.plants.accessPlants, accessKey.accessExpectations.accessPlants) };
   const frameworkInputs: FrameworkAnswerKeyInputs = {
     packId: pack.packId,
     packVersion: pack.packVersion,

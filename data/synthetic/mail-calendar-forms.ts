@@ -186,15 +186,16 @@ export function createOutlookPackItems(): PackItem[] {
     ])), "retail-facing"),
   ];
   const calendar = [
-    addedItem("CAL-PRIVATE-001", "meeting", CALENDAR_TARGET, 1, calendarForm("Private appointment", "EVO-001", ["GOV-008"], "A private appointment.", { privacyMarking: "private" })),
-    addedItem("CAL-CONFIDENTIAL-001", "meeting", CALENDAR_TARGET, 2, calendarForm("Confidential discussion", "EVO-001", ["GOV-009"], "A confidential discussion.", { privacyMarking: "confidential" })),
-    addedItem("CAL-PERSONAL-001", "meeting", CALENDAR_TARGET, 3, calendarForm("Personal appointment", "EVO-001", [], "A personal appointment.", { privacyMarking: "personal" })),
-    addedItem("CAL-SERIES-001", "meeting", CALENDAR_TARGET, 7, calendarForm("Fortnightly working group", "EVO-001", ["GOV-010"], "Fortnightly working group, first occurrence.", { seriesKey: "CAL-SERIES" })),
-    addedItem("CAL-SERIES-002", "meeting", CALENDAR_TARGET, 21, calendarForm("Fortnightly working group", "EVO-001", ["GOV-010"], "Fortnightly working group, moved occurrence.", { seriesKey: "CAL-SERIES", startOffsetMinutes: 780 })),
-    addedItem("CAL-RESCHEDULED-001", "meeting", CALENDAR_TARGET, 5, calendarForm("Capacity planning check-in", "EVO-002", ["GOV-011"], "Capacity planning check-in, moved to the afternoon.", { startOffsetMinutes: 840, rescheduledFromOffsetMinutes: 600 })),
-    addedItem("CAL-CANCELLED-001", "meeting", CALENDAR_TARGET, 6, calendarForm("Regulatory timeline briefing", "EVO-002", ["GOV-012"], "Regulatory timeline briefing (cancelled).", { isCancelled: true })),
+    // Every pack item is dated on or before T (F-048's pack contract), so the added events are in the past weeks.
+    addedItem("CAL-PRIVATE-001", "meeting", CALENDAR_TARGET, -1, calendarForm("Private appointment", "EVO-001", ["GOV-008"], "A private appointment.", { privacyMarking: "private" })),
+    addedItem("CAL-CONFIDENTIAL-001", "meeting", CALENDAR_TARGET, -2, calendarForm("Confidential discussion", "EVO-001", ["GOV-009"], "A confidential discussion.", { privacyMarking: "confidential" })),
+    addedItem("CAL-PERSONAL-001", "meeting", CALENDAR_TARGET, -3, calendarForm("Personal appointment", "EVO-001", [], "A personal appointment.", { privacyMarking: "personal" })),
+    addedItem("CAL-SERIES-001", "meeting", CALENDAR_TARGET, -21, calendarForm("Fortnightly working group", "EVO-001", ["GOV-010"], "Fortnightly working group, first occurrence.", { seriesKey: "CAL-SERIES" })),
+    addedItem("CAL-SERIES-002", "meeting", CALENDAR_TARGET, -7, calendarForm("Fortnightly working group", "EVO-001", ["GOV-010"], "Fortnightly working group, moved occurrence.", { seriesKey: "CAL-SERIES", startOffsetMinutes: 780 })),
+    addedItem("CAL-RESCHEDULED-001", "meeting", CALENDAR_TARGET, -5, calendarForm("Capacity planning check-in", "EVO-002", ["GOV-011"], "Capacity planning check-in, moved to the afternoon.", { startOffsetMinutes: 840, rescheduledFromOffsetMinutes: 600 })),
+    addedItem("CAL-CANCELLED-001", "meeting", CALENDAR_TARGET, -6, calendarForm("Regulatory timeline briefing", "EVO-002", ["GOV-012"], "Regulatory timeline briefing (cancelled).", { isCancelled: true })),
     addedItem("CAL-ENDED-001", "meeting", CALENDAR_TARGET, 0, calendarForm("Joint working group wrap-up", "EVO-001", ["GOV-005", "GOV-013"], "Joint working group wrap-up.", { startOffsetMinutes: -90, durationMinutes: 60, isOnlineMeeting: true, location: null })),
-    addedItem("CAL-INTERNAL-001", "meeting", CALENDAR_TARGET, 4, calendarForm("Team planning day", "EVO-001", ["EVO-002"], "Team planning day. No stakeholder is involved.", {})),
+    addedItem("CAL-INTERNAL-001", "meeting", CALENDAR_TARGET, -4, calendarForm("Team planning day", "EVO-001", ["EVO-002"], "Team planning day. No stakeholder is involved.", {})),
   ];
   return [letter, ...mail, ...calendar];
 }

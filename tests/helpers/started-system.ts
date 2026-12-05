@@ -11,7 +11,7 @@ import { frameworkKey } from "./framework-key";
 import type { SimulatedBackground } from "../../scripts/start-background-simulated";
 import { startLocalSystem, type StartOptions } from "../../scripts/local-system/start-system";
 import type { PortPlan } from "../../scripts/local-system/system-definition";
-import type { StartedRecordsMock } from "../../scripts/simulated-access-services";
+import type { StartedOutlookMocks, StartedRecordsMock } from "../../scripts/simulated-access-services";
 import type { SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
 import type { RecordStoreMock, UserAccessChanges } from "../../mocks/record-store/server";
 import { ACCESS_LOG_ENTITY_SET, type ColumnValues } from "../../mocks/record-store/store";
@@ -55,6 +55,8 @@ export interface StartedSystem {
   recordsMock: StartedRecordsMock;
   /** Test controls of the records mock's run: a fault mode, the access log's writability, its rows and its request log. */
   records: RecordsMockControls;
+  /** F-017: the mail and calendar mocks, their runs and one delegated token per seeded hub user. */
+  outlook: StartedOutlookMocks;
   /** The background service and the mock bearers it accepts. */
   background: SimulatedBackground;
   /** The local certificate every HTTPS part uses. */
@@ -191,6 +193,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     simulation: { environment: context.environment as SimulationEnvironment, engineUrl: context.engineUrl ?? "", outputFolder: context.outputFolder },
     recordsMock: context.recordsMock as StartedRecordsMock,
     records: recordsControls(manager, recordStore),
+    outlook: context.outlook as StartedOutlookMocks,
     background: context.background as SimulatedBackground,
     certificate: context.tls.cert,
     readySeconds: result.system.readySeconds,

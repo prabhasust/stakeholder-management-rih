@@ -5,6 +5,10 @@ import { checkStructure } from "../../data/synthetic/check-structure";
 import { builtLocalPack } from "../helpers/built-local-pack";
 import { SEED_SCHEMA_PATH, schemaProblems } from "../helpers/documents-schemas";
 import { loadContractFile, validateAgainstSchema } from "../support/contract-shape";
+import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext } from "../../data/synthetic/mail-calendar-forms";
+
+const MAIL_SEED_SCHEMA_PATH = "specs/017-outlook-mail-and-calendar/contracts/mail-seed.schema.json";
+const CALENDAR_SEED_SCHEMA_PATH = "specs/017-outlook-mail-and-calendar/contracts/calendar-seed.schema.json";
 
 const seedSchema = JSON.parse(readFileSync("specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json", "utf8")) as Record<string, unknown>;
 // The flows seed (SYS-007) adds the flows list and the flow-run fields, so its contract extends F-003's (F-012).
@@ -35,7 +39,12 @@ describe("SYN-SEED-01 24 seeds from the catalogue", () => {
             // F-007: the documents seed has its own profile of the F-003 contract (data-model §6).
             : seed.targetSysId === "SYS-004"
               ? schemaProblems(SEED_SCHEMA_PATH)(written)
-              : checkStructure(seedSchema, written);
+              // F-017: the mail and calendar seeds have their own profiles of the F-003 contract (data-model §8).
+              : seed.targetSysId === "SYS-002"
+                ? schemaProblems(MAIL_SEED_SCHEMA_PATH)(written)
+                : seed.targetSysId === "SYS-021"
+                  ? schemaProblems(CALENDAR_SEED_SCHEMA_PATH)(written)
+                  : checkStructure(seedSchema, written);
       expect(errors, seed.seedName).toEqual([]);
       expect(seed).toMatchObject({ packId: pack.packId, packVersion: pack.packVersion });
     }
@@ -45,7 +54,11 @@ describe("SYN-SEED-01 24 seeds from the catalogue", () => {
 describe("FR-007 each seed holds the items routed to it", () => {
   it("holds non-fixture records equal to the items whose seedTargets name its system", () => {
     for (const seed of seeds) {
-      const expected = pack.items.filter((item) => item.seedTargets.includes(seed.targetSysId)).map((item) => item.itemId).sort();
+      const routed = pack.items.filter((item) => item.seedTargets.includes(seed.targetSysId));
+      // F-017: a mail or calendar seed holds one copy per owner of each routed message or meeting (`SRC-006-U003`).
+      const expected = (isOutlookTarget(seed.targetSysId)
+        ? deriveOutlookSeedRecords(seed.targetSysId, routed, loadOutlookSeedContext()).map((record) => record.itemId)
+        : routed.map((item) => item.itemId)).sort();
       const found = seed.records.filter((record) => !isFixture(record)).map((record) => record.itemId).sort();
       expect(found, seed.seedName).toEqual(expected);
     }
@@ -85,6 +98,18 @@ describe("FR-007 each seed holds the items routed to it", () => {
   it("gives every seed record the same scope, sensitivity and forms as its pack item", () => {
     const byId = new Map(pack.items.map((item) => [item.itemId, item]));
     for (const seed of seeds) {
+      // F-017: a mail or calendar record is the Graph form of its pack item for one owner, the only viewer of the copy;
+      // it must be exactly what the derivation gives, which carries the item's scope and capped sensitivity.
+      if (isOutlookTarget(seed.targetSysId)) {
+        const routed = pack.items.filter((item) => item.seedTargets.includes(seed.targetSysId));
+        const derived = deriveOutlookSeedRecords(seed.targetSysId, routed, loadOutlookSeedContext());
+        expect(JSON.parse(JSON.stringify(seed.records.filter((candidate) => !isFixture(candidate)))), seed.seedName).toEqual(JSON.parse(JSON.stringify(derived)));
+        for (const record of derived) {
+          const item = byId.get(record.itemId.replace(/-U\d{3}$/, ""));
+          expect([record.scope, record.sensitivity], record.itemId).toEqual([item?.scope, item?.sensitivity]);
+        }
+        continue;
+      }
       for (const record of seed.records.filter((candidate) => !isFixture(candidate))) {
         const item = byId.get(record.itemId);
         expect([record.scope, record.sensitivity, record.permittedViewers]).toEqual([item?.scope, item?.sensitivity, item?.permittedViewers]);

@@ -9,6 +9,8 @@ import { createServiceCallContext } from "../connectors/record-store/port";
 import { RecordStoreConnector } from "../connectors/record-store/record-store-connector";
 import { DEFAULT_CONNECTOR_SETTINGS, type RecordStoreConnectorSettings } from "../connectors/record-store/settings";
 import { seededUsers } from "../data/synthetic/seeded-users";
+import type { OutlookCalendarMock } from "../mocks/outlook-calendar/server";
+import type { OutlookMailMock } from "../mocks/outlook-mail/server";
 import type { RecordStoreRun } from "../mocks/record-store/server";
 import { createAccessLog } from "../services/bff/src/access/access-log";
 import { createOutboxSecurityEventSender } from "../services/bff/src/access/security-event-outbox-sender";
@@ -28,6 +30,45 @@ export interface StartedRecordsMock {
   certificatePem: string;
   /** The run made at start: one token per seeded hub user, and the backend service persona's token. */
   run: Pick<RecordStoreRun, "tokens" | "serviceToken">;
+}
+
+/** One started Outlook mock (F-017): the mock, its run, one delegated token per seeded hub user, and its address. */
+export interface StartedOutlookMock<Mock> {
+  mock: Mock;
+  runId: string;
+  tokens: Record<string, string>;
+  /** The Graph base address, ending in `/v1.0`. */
+  baseUrl: string;
+  /** The mock's throw-away certificate: the Outlook connectors trust this one server and nothing else. */
+  certificatePem: string;
+}
+
+/** What the start knows about the two Outlook mocks it started (F-017 T019). */
+export interface StartedOutlookMocks {
+  mail: StartedOutlookMock<OutlookMailMock>;
+  calendar: StartedOutlookMock<OutlookCalendarMock>;
+}
+
+/** The token a signed-in user's mail or calendar call carries in simulated mode, and the mock-only kind header. */
+export interface OutlookMockTokens {
+  /** Always `delegated`: the user's own access, never an application-wide one (DEC-F017-16, MS-03). */
+  tokenKind: "delegated";
+  mailTokenFor(claims: { oid: string }): string | undefined;
+  calendarTokenFor(claims: { oid: string }): string | undefined;
+}
+
+/**
+ * F-017 (DEC-F017-16): maps the F-004 token's `oid`, which is the seeded hub user id, to that user's own mail and
+ * calendar mock run token. A user with no token gets none, so the call fails closed. Undefined outside simulated mode,
+ * so no mock token can reach a sandbox or client service.
+ */
+export function createSimulatedOutlookTokens(mode: EnvironmentProfile["mode"], outlook: StartedOutlookMocks): OutlookMockTokens | undefined {
+  if (mode !== "simulated") return undefined;
+  return {
+    tokenKind: "delegated",
+    mailTokenFor: (claims) => outlook.mail.tokens[claims.oid],
+    calendarTokenFor: (claims) => outlook.calendar.tokens[claims.oid],
+  };
 }
 
 /**

@@ -156,7 +156,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ### Tests first
 
-- [ ] T010 [P] [US4] [FR-031, FR-032, FR-033, FR-034, FR-035, FR-036, FR-038, FR-039, US4-s7, US4-s9, US4-s12, US4-s13, US4-s21, US4-s23, US4-s24, US4-s25, SYN-SEED-01, SYN-SEED-02, SYN-SEED-05, SYN-SAF-01, SYN-SAF-02, SYN-SAF-06, SYN-SAF-09, SYN-PPL-01, SIM-DAT-01, SIM-DAT-02, SIM-DAT-03, SIM-DAT-06, SIM-DAT-07, SIM-DAT-09, SIM-DAT-10, SIM-PRN-08, NFR-SEC-D07] Write the failing seed tests:
+- [X] T010 [P] [US4] [FR-031, FR-032, FR-033, FR-034, FR-035, FR-036, FR-038, FR-039, US4-s7, US4-s9, US4-s12, US4-s13, US4-s21, US4-s23, US4-s24, US4-s25, SYN-SEED-01, SYN-SEED-02, SYN-SEED-05, SYN-SAF-01, SYN-SAF-02, SYN-SAF-06, SYN-SAF-09, SYN-PPL-01, SIM-DAT-01, SIM-DAT-02, SIM-DAT-03, SIM-DAT-06, SIM-DAT-07, SIM-DAT-09, SIM-DAT-10, SIM-PRN-08, NFR-SEC-D07] Write the failing seed tests:
   - **Schema and records**: `sys-002.json` and `sys-021.json` are accepted by their schema profiles. The same record with scope, sensitivity, responsible person or `ownerUserId` removed, or with a permitted viewer other than `ownerUserId`, is refused. Each seed records the pack version and the simulated marking.
   - **Content types**: mail records are types 1, 2, 22 and 23; calendar records are type 3. Everything is in the pack except the two fixtures per seed.
   - **Forms**: each `realInterfaceForm` validates against the contract's Message or Event schema and holds the same content as its `mockSeedForm`.
@@ -167,14 +167,14 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - **Opt-in**: the number of engagers with `calendarOptIn: true` and with `false` equals the expected counts, which the test reads at run time from T004's recorded value or, once T021 has run, from the answer-key summary, never from a literal (tasks feedback 1 item 7; DEC-F017-13 gives 10 and 10 today).
 
   Files: `tests/contract/outlook-seeds.test.ts`, `tests/contract/outlook-seed-counts.test.ts` (test: T-SEED-01, T-SEED-03, T-SEED-05, T-SEED-07, T-SEED-08, T-SEED-09, T-SEED-10, T-SEED-11).
-- [ ] T011 [P] [US4] [FR-032, US4-s8, US4-s10, US4-s22, SYN-SEED-03, SYN-SEED-04, SYN-TIM-01, SIM-MCK-14] Write the failing version and re-basing tests:
+- [X] T011 [P] [US4] [FR-032, US4-s8, US4-s10, US4-s22, SYN-SEED-03, SYN-SEED-04, SYN-TIM-01, SIM-MCK-14] Write the failing version and re-basing tests:
   - Extend `tests/unit/all-seeds-pack-version.test.ts` to expect the version recorded in the notes (T004, refreshed before T016), read at run time, with no literal count of seed files.
   - Every seed other than `sys-002` and `sys-021` differs from the base (the base branch as re-read before T016) only in `packVersion`.
   - Each Outlook mock refuses a seed that records another pack version.
   - Message and event dates held as offsets are re-based to the run's start time.
 
   Change `tests/integration/mock-seed-loader.test.ts` only as `test-strategy.md` "Existing tests this feature changes" says, removing no assertion. Files: `tests/unit/all-seeds-pack-version.test.ts`, `tests/integration/mock-seed-loader.test.ts`, `tests/integration/outlook-mock-seed.test.ts` (test: T-SEED-02, T-SEED-04, T-SEED-06).
-- [ ] T012 [P] [US4] [FR-021, FR-022, FR-025, FR-026, FR-027, FR-028, US4-s2, US4-s3, US4-s4, US4-s5, US4-s17, US4-s18, US7-s12, SIM-M365-01, SIM-M365-02, SIM-M365-03, SIM-M365-04, SIM-M365-05, SIM-MCK-05, SIM-MCK-13, SIM-MCK-16, SIM-MCK-17, SIM-MCK-18, NFR-INT-09, NFR-INT-13, FS-AIG-05, BRU-12] Write the failing mock route and rule tests, with a grant and a refusal for each OM rule except OM-07. OM-07 (the intake class cap) is tested in T014: its refusal as `target-refused`, and its grant through the `mail.send` delivery (tasks feedback 1 item 8).
+- [X] T012 [P] [US4] [FR-021, FR-022, FR-025, FR-026, FR-027, FR-028, US4-s2, US4-s3, US4-s4, US4-s5, US4-s17, US4-s18, US7-s12, SIM-M365-01, SIM-M365-02, SIM-M365-03, SIM-M365-04, SIM-M365-05, SIM-MCK-05, SIM-MCK-13, SIM-MCK-16, SIM-MCK-17, SIM-MCK-18, NFR-INT-09, NFR-INT-13, FS-AIG-05, BRU-12] Write the failing mock route and rule tests, with a grant and a refusal for each OM rule except OM-07. OM-07 (the intake class cap) is tested in T014: its refusal as `target-refused`, and its grant through the `mail.send` delivery (tasks feedback 1 item 8).
   - **Contract replies**: every reply validates against its contract with undeclared properties refused, uses `@odata.nextLink` paging and gives Graph's error body.
   - **OM-01**: the owner gets the item; another seeded user gets the same 404 `ErrorItemNotFound` body as for a missing id.
   - **OM-02**: a JWT from F-004, a real-looking JWT and another run's token each get 401; `x-mock-token-kind: application` gets 403.
@@ -194,7 +194,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - **OM-08**: a seeded trap message and attachment are returned byte-for-byte by the mock, and the mock's request log for that read matches a non-trap read.
 
   Files: `tests/integration/outlook-mail-mock.test.ts`, `tests/integration/outlook-calendar-mock.test.ts` (test: T-CTR-01 and T-CTR-02 reply parts, T-MCK-02, T-MCK-03, T-MCK-04, T-ID-02, T-ID-04, T-SUB-01 mock part, T-SUB-05, T-SEND-01).
-- [ ] T013 [P] [US4] [FR-029, FR-030, US4-s16, US4-s19, US4-s20, SIM-MCK-06, SIM-MCK-07, SIM-MCK-15, SIM-CON-10, NFR-INT-10] Write the failing mock state and security tests:
+- [X] T013 [P] [US4] [FR-029, FR-030, US4-s16, US4-s19, US4-s20, SIM-MCK-06, SIM-MCK-07, SIM-MCK-15, SIM-CON-10, NFR-INT-10] Write the failing mock state and security tests:
   - After messages arrive, events change and subscriptions are made, a reset returns each mock to its seed with no subscription left.
   - The status views show counts only and no content, checked against the seed text.
   - Each of the five fault modes gives a Graph-shaped reply on the routes the connectors use.
@@ -203,7 +203,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - Mock and connector code are in separate folders, and product code imports no mock (the existing dependency-cruiser rule `product-code-never-imports-mocks` is run over the new folders; if the rule does not reach them, write a note for a person in `S/sandbox-handoff.md`, because the file is human-owned).
 
   Files: `tests/integration/outlook-mock-state.test.ts`, `tests/security/outlook-mock-security.test.ts` (test: T-MCK-05, T-MCK-06, T-SEC-01, T-TLS-01 mock part, the mock half of T-FLT-01 to T-FLT-05).
-- [ ] T014 [P] [US4] [FR-025, FR-026, FR-028, US4-s1, US4-s6, SIM-MCK-14] Write the failing started-system tests through `startSystem()` (`tests/helpers/started-system.ts`):
+- [X] T014 [P] [US4] [FR-025, FR-026, FR-028, US4-s1, US4-s6, SIM-MCK-14] Write the failing started-system tests through `startSystem()` (`tests/helpers/started-system.ts`):
   - Both mocks start with every other part, with no tenant and no internet, ready within 300 s, holding the seeded mailboxes and calendars.
   - There is no `mock-SYS-002` or `mock-SYS-021` part.
   - With `CON03_MODE=live`, the start refuses and starts nothing.
@@ -215,7 +215,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ### Implementation
 
-- [ ] T015 [US4] [FR-031, FR-032, FR-033, FR-034, FR-035, FR-036, FR-038, FR-039] **CR-F017-01** (pack schema; ADR-F017-04). Extend the generator; do not hand-write any seed item:
+- [X] T015 [US4] [FR-031, FR-032, FR-033, FR-034, FR-035, FR-036, FR-038, FR-039] **CR-F017-01** (pack schema; ADR-F017-04). Extend the generator; do not hand-write any seed item:
   - add content types 2, 22 and 23, and type-7 letters attached to government mail;
   - add the inline-image, attached-message and link attachments;
   - set owners through the fixed `castToHubUser` mapping in `pack.json`, with one record per owner (`-Unnn`) sharing a `stableIdentity`;
@@ -228,7 +228,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
   Files: `data/synthetic/mail-calendar-forms.ts` (new), `data/synthetic/local-interactions.ts`, `data/synthetic/test-plants.ts`, `data/synthetic/derive-seeds.ts`, `data/synthetic/validate-safety.ts`, `data/synthetic/generate-pack.ts` (test: T010 passes).
 - [ ] T016 [US4] [FR-032] **CR-F017-01** (pack version). First re-run T004's base reads (pack version, seed-file count, plant counts, engager count) on the current base branch and record them in the notes beside T004's values (DEC-F017-14, "next minor at merge"; tasks feedback 1 item 10). If any value moved, update the notes' recorded value, which T010 and T011 read. Then set `packVersion` to the next minor of the re-read base version. Run `npm run generate` and `npm run validate`, and commit every re-derived seed in `data/synthetic/seeds/` and `data/synthetic/generated/` in the same change. If the generic `mock-SYS-002`/`mock-SYS-021` parts fail on the new seed shape before T019 removes them, record that in the notes; it is the one expected failure until T019. Files: `data/synthetic/config/pack.json`, `data/synthetic/seeds/`, `data/synthetic/generated/` (test: T011 passes; every other mock's start-up test passes).
-- [ ] T017 [US4] [FR-021, FR-022, FR-025, FR-027, FR-028, FR-029, FR-030] Build the mail mock, test-only, on HTTPS `127.0.0.1:3445`:
+- [X] T017 [US4] [FR-021, FR-022, FR-025, FR-027, FR-028, FR-029, FR-030] Build the mail mock, test-only, on HTTPS `127.0.0.1:3445`:
   - serve the `/v1.0` routes from the one contract file (ADR-F017-01);
   - keep the per-run mailbox store and apply rules OM-01, OM-02, OM-03, OM-06, OM-07 and OM-08;
   - add the five fault modes and the self-throttle (DEC-F017-06);
@@ -236,7 +236,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - add the request log and F-002's status view (counts only), the description, the reset, and `SPEC.md` agreeing with `S/mock-specifications/mail-mock.md`.
 
   Content is returned unchanged and never acted on. Files: `mocks/outlook-mail/{SPEC.md,server.ts,mailbox-store.ts,access-rules.ts,faults.ts,self-throttle.ts,engine-intake.ts,description.ts}` (test: T012, T013 mail parts pass).
-- [ ] T018 [US4] [FR-021, FR-026, FR-027, FR-028, FR-029, FR-030] Build the calendar mock, test-only, on HTTPS `127.0.0.1:3446`, the same way as the mail mock:
+- [X] T018 [US4] [FR-021, FR-026, FR-027, FR-028, FR-029, FR-030] Build the calendar mock, test-only, on HTTPS `127.0.0.1:3446`, the same way as the mail mock:
   - add the per-run calendar store with a change log that survives down mode;
   - add subscriptions: address check, expiry capped at 4,230 minutes (DEC-F017-10), delivery to loopback addresses only, one multi-entry body per change;
   - apply rules OM-01 to OM-08;
@@ -245,7 +245,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - write `SPEC.md` agreeing with `S/mock-specifications/calendar-mock.md`.
 
   Files: `mocks/outlook-calendar/{SPEC.md,server.ts,calendar-store.ts,subscriptions.ts,access-rules.ts,faults.ts,self-throttle.ts,engine-intake.ts,description.ts}` (test: T012, T013 calendar parts pass).
-- [ ] T019 [US4] [FR-028] **CR-F017-02** (shared parts; ADR-F017-02):
+- [X] T019 [US4] [FR-028] **CR-F017-02** (shared parts; ADR-F017-02):
   - add the `outlook-mail` and `outlook-calendar` parts and remove `mock-SYS-002` and `mock-SYS-021` in `system-definition.ts`;
   - list the two Graph slices in `EXCLUDED_CONTRACTS` in `served-contracts.ts`;
   - map the F-004 `oid` to each user's mail and calendar mock run token, with `x-mock-token-kind: delegated` (DEC-F017-16).
