@@ -2724,5 +2724,6 @@ Revert the F-019 merge commit, then `npm run generate` to rebuild pack `2.5.0` a
 
 | Path | Version | SHA-256 (first 12) |
 |---|---|---|
-| `specs/019-assistant-connector-and-ai/plan.md` | G3 draft | see the G3 pack |
+| `specs/019-assistant-connector-and-ai/plan.md` | G3 draft, revised after plan feedback 2 | see the G3 pack (the plan cites this file's hash, so it cannot be repeated here) |
+| `specs/019-assistant-connector-and-ai/review/plan-feedback-2.md` (items 2, 3, 5, 6, 7, 8, 10, 11, 12) | 2026-12-05 | `1465d6ad0a49` |
 | `docs/architecture/architecture.md` | before this change | `56910bbc11e4` |
