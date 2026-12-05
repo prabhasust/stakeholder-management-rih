@@ -26,9 +26,13 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_risks: "business",
   srih_documents: "business",
   srih_assessments: "business",
+  // F-014 (T014): the register's owner assignments, which the records seed now holds.
+  srih_relationshipassignments: "business",
   srih_stakeholdergroups: "configuration",
   srih_roles: "configuration",
   srih_settings: "configuration",
+  // F-014 (T014): the classification values (organisation type and status), which the records seed now holds.
+  srih_categories: "configuration",
 };
 
 /**

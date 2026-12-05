@@ -55,6 +55,9 @@ const KIND_CLASS: Record<string, KindClass> = {
   srih_positions: "business", srih_positionversions: "business", srih_commitments: "business", srih_risks: "business",
   srih_documents: "business", srih_assessments: "business",
   srih_roles: "configuration", srih_settings: "configuration", srih_stakeholdergroups: "configuration",
+  // F-014 (T014): the register's owner assignments are business records and its classification values configuration
+  // (F-006 data-model section 3, written again here as the key's own reading).
+  srih_relationshipassignments: "business", srih_categories: "configuration",
   // F-012 job actions are configuration (A-09); the access log is the report; run history is technical (D-CLS).
   "job-action": "configuration", srih_accesslogentry: "report", "run-history": "technical",
 };
@@ -64,7 +67,7 @@ const FIELD_PREFIX: Record<string, string> = {
   accounts: "organisation", contacts: "person", srih_interactions: "interaction", srih_links: "link", srih_issues: "issue",
   srih_positions: "position", srih_positionversions: "positionVersion", srih_commitments: "commitment", srih_risks: "risk",
   srih_documents: "document", srih_assessments: "assessment", srih_roles: "role", srih_settings: "setting",
-  srih_stakeholdergroups: "stakeholderGroup",
+  srih_stakeholdergroups: "stakeholderGroup", srih_relationshipassignments: "relationshipAssignment", srih_categories: "category",
 };
 
 // ---------------------------------------------------------------------------------------------

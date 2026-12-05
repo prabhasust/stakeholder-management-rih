@@ -200,8 +200,9 @@ function build(people: readonly RecordPerson[], inputs: RegisterInputs): Built {
     scope: placement.scope, sensitivity: placement.sensitivity, responsiblePersonId: responsible.hubUserId, dateOffset: -daysBeforeT,
   });
 
-  // Reference values (configuration rows, hub-wide): the retired group and role, and the two classification lists.
-  const reference = (number: number) => referenceRowPlacement(people, number);
+  // Reference values (configuration rows, hub-wide): the retired group and role, and the two classification lists. The
+  // date offset counts from the register's first row, so it stays within the pack's two years (local-pack schema).
+  const reference = (number: number) => referenceRowPlacement(people, number - FIRST + 1);
   const retiredGroup = makeHubRecordItem("stakeholder-group", FIRST, {
     srih_name: plan.referenceValues.retiredStakeholderGroup.name, srih_description: "A retired stakeholder group still held by a record (F-014 FR-030 item 11)", srih_active: false,
   }, reference(FIRST), "general");

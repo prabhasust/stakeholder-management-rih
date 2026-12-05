@@ -1,11 +1,13 @@
 // T013 (TS-37; FR-029, FR-030, FR-032, FR-033; SYN-ORG-01, SYN-ORG-03, SYN-ORG-04, SYN-PPL-05, SYN-CHK-02, SYN-CHK-04,
-// SYN-CHK-08, SYN-CHK-11, SYN-SAF-01, SYN-SAF-06, SYN-SAF-09, SIM-DAT-10; DEC-F014-15): pack 2.6.0 holds every FR-030
+// SYN-CHK-08, SYN-CHK-11, SYN-SAF-01, SYN-SAF-06, SYN-SAF-09, SIM-DAT-06, SIM-DAT-08, SIM-DAT-10; DEC-F014-15): pack 2.6.0 holds every FR-030
 // case, checked on the generated records seed itself (not only named in the plan), and the register's people and
 // organisations are built from the organisation reference file and the government cast.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
+import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/name-screening";
+import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
 import { omitUnapprovedPhone } from "../../data/synthetic/phone-safety";
 import {
   castPlan, hubUsers, identitySeed, maySee, organisationReference, organisationTree, packVersion, PATHS, readJsonIfThere,
@@ -215,7 +217,7 @@ describe("TS-37 seeds carry access metadata and are reproducible (FR-032)", () =
 
   it("fr_032 two builds of the register items are byte-identical", async () => {
     // Imported here, not at the top, so the other checks still run before T014 adds the module.
-    const { createRegisterItems } = await import("../../data/synthetic/register-items");
+    const { createRegisterItems } = await import("../../data/synthetic/register-items.js");
     expect(canonicalJson(createRegisterItems(users))).toBe(canonicalJson(createRegisterItems(users)));
   });
 
@@ -258,6 +260,14 @@ describe("TS-37 every value is synthetic and safe (FR-033)", () => {
     const renamedItem = recordsOf("accounts").find((record) => record.mockSeedForm === renamed || record.mockSeedForm.accountid === renamed?.accountid);
     const entry = audit.find((candidate) => candidate.itemId === renamedItem?.itemId);
     expect(entry?.safetyDecisionIds ?? []).toContain("WVR-002");
+  });
+
+  it("syn_saf_10 every name the coding agent wrote into the register plan matches no entry of the test office-holder list", () => {
+    const list = parseOfficeHolderList(readFileSync("tests/fixtures/name-screening/test-office-holder-list.csv"), "test list");
+    const plan = readJsonIfThere<{ rename: { newName: string }; referenceValues: { retiredStakeholderGroup: { name: string }; retiredRole: { name: string }; organisationTypes: Array<{ name: string }>; organisationStatuses: Array<{ name: string }> }; titleChange: { newTitle: string } }>(PATHS.registerPlan);
+    const written = plan ? [plan.rename.newName, plan.referenceValues.retiredStakeholderGroup.name, plan.referenceValues.retiredRole.name, ...plan.referenceValues.organisationTypes.map((value) => value.name), ...plan.referenceValues.organisationStatuses.map((value) => value.name), plan.titleChange.newTitle] : [];
+    expect(written.length).toBeGreaterThan(0);
+    for (const name of written) expect(matchAgainstList(name, list.entries, loadScreeningResources()), name).toBeNull();
   });
 
   it("syn_gen_03 the generation is logged: the register answer key and the register items, with their hashes", () => {

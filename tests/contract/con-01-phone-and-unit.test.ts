@@ -229,7 +229,7 @@ const CHANGED_CALLS: ChangedCall[] = [
 ];
 
 /** A connector whose service token is already held, so a fault reaches the directory read and not the token request. */
-async function warmConnector(settings: Parameters<typeof buildCon01>[1]["settings"] = {}): Promise<Con01Test> {
+async function warmConnector(settings: NonNullable<Parameters<typeof buildCon01>[1]>["settings"] = {}): Promise<Con01Test> {
   const built = buildCon01(identity, { settings: { retryLimit: RETRY_LIMIT, callTimeLimitSeconds: 2, pageSize: 100, ...settings } });
   expect((await built.connector.listGroups(createRequestContext())).status).toBe("success");
   return built;
