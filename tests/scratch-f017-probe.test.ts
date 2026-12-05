@@ -1,12 +1,14 @@
-// Scratch probe (deleted after use): prints the structure problems of the regenerated pack and plants.
+// Scratch probe (deleted after use): prints calendar seed records the T025 tests use.
 import { readFileSync } from "node:fs";
 import { it } from "vitest";
-import { checkStructure } from "../data/synthetic/check-structure";
 
 it("prints", () => {
-  const read = (name: string) => JSON.parse(readFileSync(`specs/048-local-data-pack-at/contracts/${name}`, "utf8"));
-  const pack = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8"));
-  const plants = JSON.parse(readFileSync("data/synthetic/generated/plants.json", "utf8"));
-  console.log(JSON.stringify(checkStructure(read("local-pack.schema.json"), pack)).slice(0, 1500));
-  console.log(JSON.stringify(checkStructure(read("plants.schema.json"), plants)).slice(0, 1500));
+  const seed = JSON.parse(readFileSync("data/synthetic/seeds/sys-021.json", "utf8"));
+  const pick = (id: string) => seed.records.find((record: { itemId: string }) => record.itemId === id);
+  for (const id of ["CAL-ENDED-001-U001", "CAL-PRIVATE-001-U001", "PLANT-ACCESS-005-U001"]) {
+    const record = pick(id);
+    console.log(id, JSON.stringify({ owner: record.ownerUserId, plant: record.plant, real: record.realInterfaceForm }).slice(0, 1400));
+  }
+  const users = JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")).outlook.castToHubUser;
+  console.log(JSON.stringify(users));
 });

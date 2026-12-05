@@ -1,0 +1,176 @@
+// The Graph client of the Outlook mail connector, CON-02 (FR-002, FR-015, NFR-001; contracts/outlook-mail-graph.openapi.yaml).
+// It sends one GET on `node:https` with TLS 1.2 or higher, the signed-in user's token, the request identifier as
+// `client-request-id` and the immutable-id `Prefer` header, and reads the reply. It also checks a reply body against
+// the one contract file (`checkReply`): undeclared properties are dropped, and a body that still does not fit is bad
+// data and is not passed on.
+//
+// It does not decide what a status means, retry or map fields; the connector does that. A copy of the document store
+// connector's client (F-007), cut down to what mail needs: GET only, and only addresses under the configured one.
+import { readFileSync } from "node:fs";
+import { request as httpsRequest } from "node:https";
+import Ajv2020, { type ValidateFunction } from "ajv/dist/2020";
+import addFormats from "ajv-formats";
+import { parse } from "yaml";
+import type { OutlookMailSettings } from "./settings";
+import { makeFailure, type VendorReply } from "./vendor-errors";
+
+export const OUTLOOK_MAIL_CONTRACT_PATH = "specs/017-outlook-mail-and-calendar/contracts/outlook-mail-graph.openapi.yaml";
+
+/** Graph's header that asks for ids that do not change when a message moves folder (DEC-F017-11 [Confirm]). */
+const IMMUTABLE_ID_PREFERENCE = 'IdType="ImmutableId"';
+
+/**
+ * The largest reply read: the 4 MiB attachment ceiling as base64 (4/3 of it), plus room for the JSON around it. A
+ * longer reply is cut off as bad data, so no reply can fill the memory.
+ */
+const MAX_REPLY_BYTES = Math.ceil((4 * 1024 * 1024 * 4) / 3) + 64 * 1024;
+
+export interface GraphRequest {
+  /** Mail only reads (FR-002): there is no other method. */
+  method: "GET";
+  /** A path under the configured address, for example `/me/messages/{id}`. */
+  path: string;
+  query?: Record<string, string>;
+  /** The signed-in user's delegated token. */
+  token: string;
+  /** Sent as `x-mock-token-kind` in simulated mode only (F-008 convention). */
+  tokenKind: "delegated";
+  requestIdentifier: string;
+  attemptTimeoutMilliseconds: number;
+}
+
+export interface GraphReply extends VendorReply {
+  /** The parsed JSON body; undefined for no body; `{ unreadable: true }` for a JSON body that does not parse. */
+  body: unknown;
+  bytes: Buffer;
+}
+
+function queryString(query: Record<string, string> | undefined): string {
+  const parts = Object.entries(query ?? {}).map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`);
+  return parts.length === 0 ? "" : `?${parts.join("&")}`;
+}
+
+function parseJson(bytes: Buffer, contentType: string | undefined): unknown {
+  if (bytes.length === 0 || !contentType?.includes("json")) return undefined;
+  try {
+    return JSON.parse(bytes.toString("utf8"));
+  } catch {
+    // A body the connector cannot read is bad data.
+    return { unreadable: true };
+  }
+}
+
+export class GraphClient {
+  private readonly base: URL;
+
+  public constructor(private readonly settings: Pick<OutlookMailSettings, "baseUrl" | "caCertificatePem" | "minTlsVersion" | "mode">) {
+    this.base = new URL(settings.baseUrl);
+    if (this.base.protocol !== "https:") throw new Error("The Outlook mail address must be https; plain http is refused.");
+  }
+
+  /** The full address of a path. Only a relative path under the configured address is accepted (same origin only). */
+  private addressOf(request: GraphRequest): URL {
+    if (!request.path.startsWith("/")) throw makeFailure("bad_data");
+    const address = new URL(`${this.base.origin}${this.base.pathname}${request.path}${queryString(request.query)}`);
+    if (address.origin !== this.base.origin) throw makeFailure("bad_data");
+    return address;
+  }
+
+  /** Sends one request. A refused connection or a failed TLS handshake is `unavailable`; no reply in time is `timeout`. */
+  public send(request: GraphRequest): Promise<GraphReply> {
+    const address = this.addressOf(request);
+    const headers: Record<string, string> = {
+      accept: "application/json",
+      authorization: `Bearer ${request.token}`,
+      "client-request-id": request.requestIdentifier,
+      prefer: IMMUTABLE_ID_PREFERENCE,
+    };
+    // The mock-only header that names the token kind; a real call never sends it.
+    if (this.settings.mode === "simulated") headers["x-mock-token-kind"] = request.tokenKind;
+
+    return new Promise<GraphReply>((resolve, reject) => {
+      const outgoing = httpsRequest(address, {
+        method: request.method,
+        headers,
+        ca: this.settings.caCertificatePem,
+        minVersion: this.settings.minTlsVersion,
+      }, (response) => {
+        const chunks: Buffer[] = [];
+        let received = 0;
+        response.on("data", (chunk: Buffer) => {
+          received += chunk.length;
+          if (received > MAX_REPLY_BYTES) {
+            outgoing.destroy();
+            finish(() => reject(makeFailure("bad_data")));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        response.on("end", () => {
+          const bytes = Buffer.concat(chunks);
+          finish(() => resolve({ status: response.statusCode ?? 0, headers: response.headers, body: parseJson(bytes, response.headers["content-type"]), bytes }));
+        });
+        response.on("error", () => finish(() => reject(makeFailure("unavailable"))));
+      });
+
+      let settled = false;
+      const finish = (settle: () => void): void => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        settle();
+      };
+      const timer = setTimeout(() => {
+        outgoing.destroy();
+        finish(() => reject(makeFailure("timeout")));
+      }, request.attemptTimeoutMilliseconds);
+      outgoing.on("error", () => finish(() => reject(makeFailure("unavailable"))));
+      outgoing.end();
+    });
+  }
+}
+
+// ----- the contract check -------------------------------------------------------------------------------------------
+
+interface ResponseObject {
+  $ref?: string;
+  content?: Record<string, { schema?: Record<string, unknown> }>;
+}
+interface ContractFile {
+  paths: Record<string, Record<string, { operationId?: string; responses?: Record<string, ResponseObject> }>>;
+  components: { responses: Record<string, ResponseObject> } & Record<string, unknown>;
+}
+
+let contract: ContractFile | undefined;
+let ajv: Ajv2020 | undefined;
+const checks = new Map<string, ValidateFunction | null>();
+
+function schemaFor(operationId: string, status: number): Record<string, unknown> | undefined {
+  contract ??= parse(readFileSync(OUTLOOK_MAIL_CONTRACT_PATH, "utf8")) as ContractFile;
+  const operation = Object.values(contract.paths).flatMap((pathItem) => Object.values(pathItem)).find((entry) => entry?.operationId === operationId);
+  let response = operation?.responses?.[String(status)];
+  if (response?.$ref) response = contract.components.responses[response.$ref.split("/").pop() as string];
+  return response?.content?.["application/json"]?.schema;
+}
+
+/**
+ * Checks a success body against what the contract declares for the operation and status, and returns a copy holding
+ * only the declared properties. Real Graph sends more than the contract lists; those extra properties are dropped here
+ * and never passed on (`x-vendor-extra: ignore`). A body that still does not fit is bad data.
+ */
+export function checkReply(operationId: string, status: number, body: unknown): unknown {
+  const key = `${operationId} ${status}`;
+  if (!checks.has(key)) {
+    const schema = schemaFor(operationId, status);
+    if (!ajv) {
+      ajv = new Ajv2020({ strict: false, allErrors: false, removeAdditional: "all" });
+      addFormats(ajv);
+    }
+    checks.set(key, schema ? ajv.compile({ ...schema, components: contract?.components }) : null);
+  }
+  const check = checks.get(key);
+  if (!check) throw makeFailure("bad_data");
+  const copy = structuredClone(body);
+  if (!check(copy)) throw makeFailure("bad_data");
+  return copy;
+}

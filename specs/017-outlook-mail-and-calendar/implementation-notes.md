@@ -113,8 +113,29 @@ Assumptions from tasks.md: A-T1 (deleted event through the mock's in-process sto
   A person is matched by hub user id, by cast id (`EVO-nnn`, through `outlook.castToHubUser`) or by F-043's
   `sim.engagerNN@` address. A new meeting starts at the played time and lasts 60 minutes; `calendar.end` sets the end
   to the played time, never before the start. The rest are refused with a reason, never dropped.
+- **ASSUMPTION D-13 (T021)**: the answer key keeps each mail and calendar pack item's own entry and adds one entry per
+  seed record, keyed by the record id (`SRC-006-U003`), with `seededBackends`, `ownerUserId` and `connectorTests`; the
+  two fault fixtures of each seed name their `fault`. The opt-in summary is the entry `OUTLOOK-CALENDAR-OPT-IN`. A plant
+  that is also privacy-marked says `skipped` for its owner too, because no route returns it.
 - **ASSUMPTION D-12 (T017, T018)**: each Outlook mock run is made for the fixed persona `MOCK-TEST-PERSONA`; the
   seeded users act through the per-user tokens the mock issues on that run.
+- **ASSUMPTION D-14 (T023, T024)**: (a) a `getAttachment` reply that is not a `fileAttachment`, although the list said
+  it was, is `bad_data` (nothing returned). (b) A decoded content above the ceiling is refused with the same rule id
+  as a listed size above it, `attachment_too_large`. (c) The gateway takes the simulated token map (`tokenFor`) as an
+  optional second argument; without it, the user's own token is sent unchanged (sandbox). A user the map does not know
+  gets an empty token, so the connector refuses `unauthorised` before any request, never another user's token.
+  (d) The connector's Graph client is a public read-only property, so the test harness can watch requests leave; no
+  hub code uses it.
+- **ASSUMPTION D-15 (T026)**: the calendar connector checks each event's structure against the contract with its
+  privacy marking set aside, then applies the privacy skip to the original marking. A malformed event is rejected and
+  counted in `rejectedCount` (T-FLT-04: the mock's malformed event has no marking and a numeric subject); a well-formed
+  event with a missing or unknown marking is skipped and counted in `skippedCount` (T-PRV-02, DEC-F017-21). Neither is
+  returned. Without this order the malformed fixture would be counted as skipped, not rejected.
+- **ASSUMPTION D-16 (T026, A-T4)**: the four stubbed calendar operations that act for a user (`readChanges`,
+  `setUpSubscription`, `renewSubscription`, `removeSubscription`) apply the common refusals before refusing
+  `unavailable`, so T025's "no token → `unauthorised` on every calendar-reaching operation" holds from T026 on. They
+  send nothing. A list cursor is base64url JSON of Graph's skip token and the window; on another window it is
+  `bad_data` naming `cursor`.
 
 ## Blocked: T016 pack version (stop note, G01)
 
@@ -146,9 +167,9 @@ and changing those pins changes another feature's public contract, so neither op
 | T012 | `tests/integration/outlook-{mail,calendar}-mock.test.ts` | both files failed to load (no mocks) | pass after T017, T018 |
 | T013 | `tests/integration/outlook-mock-state.test.ts`, `tests/security/outlook-mock-security.test.ts` | both files failed to load (no mocks) | pass after T018 |
 | T014 | `tests/integration/outlook-mocks-started.test.ts` | 6 of 7 failed (no outlook parts; T-MODE-02 passed: F-012's generic `CON\d\d_MODE` refusal already covers CON03) | pass after T019 |
-| T020 | | | |
-| T022 | | | |
-| T025 | | | |
+| T020 | `tests/contract/outlook-answer-key.test.ts`, `tests/security/outlook-answer-key-isolation.test.ts` | 12 of 12 key tests failed (no Outlook entries); the isolation scan passed (a guard: nothing reads the key yet) | pass after T021 |
+| T022 | `tests/integration/outlook-mail-read.test.ts`, `tests/unit/outlook-mail-attachment-ceiling.test.ts`, `tests/contract/outlook-mail-contract.test.ts`, `tests/integration/outlook-access-plants.test.ts` | 4 files failed (no `createOutlookMailConnector`, no `mail-gateway`); the contract-paths case passed (the contract was already right) | pass after T023, T024 |
+| T025 | `tests/integration/outlook-calendar-read.test.ts`, `tests/unit/outlook-calendar-privacy-skip.test.ts`, `tests/contract/outlook-calendar-contract.test.ts`, `tests/integration/outlook-access-plants.test.ts` (calendar part) | 4 files failed (no calendar connector, `privacy-skip.ts` or `calendar-gateway`); the contract-paths case passed | pass after T026, T027 |
 | T028 | | | |
 | T031 | | | |
 | T033 | | | |
@@ -170,6 +191,14 @@ and changing those pins changes another feature's public contract, so neither op
 - T017 2026-12-05 19:21 `npm test -- tests/integration/outlook-mail-mock.test.ts` → 21 passed; mail parts of T013 pass (see T018 line).
 - T018 2026-12-05 19:24 `npm test -- tests/integration/outlook-calendar-mock.test.ts tests/integration/outlook-mock-state.test.ts tests/security/outlook-mock-security.test.ts` → 30 passed; T011 re-basing and stale-seed cases pass (the 2.6.0 case waits for T016). D-9 to D-12.
 - T019 2026-12-05 19:25 `npm test -- tests/integration/outlook-mocks-started.test.ts tests/contract/served-contracts.test.ts` → 11 passed; `npm run type-check` 0. The token map is `createSimulatedOutlookTokens` in `scripts/simulated-access-services.ts`; the gateways (T024, T027) use it. Full `npm test` runs at the end (see the status).
+- T020 2026-12-05 19:27 `npm test -- tests/contract/outlook-answer-key.test.ts tests/security/outlook-answer-key-isolation.test.ts` → 12 failed (first failing run).
+- T021 2026-12-05 19:28 `npm run generate` (864 items), `npm run validate` passed; the two T020 files and nine other answer-key test files → 129 passed. D-13.
+- T022 2026-12-05 19:31 the four T022 files → 4 files failed (first failing run; see the table). D-14.
+- T023 2026-12-05 19:32 same four files → all pass but `outlook-mail-read` (no gateway yet); `tests/unit/outlook-settings.test.ts` mail TLS 1.1 case passes (the calendar case waits for T026).
+- T024 2026-12-05 19:33 the four T022 files → 15 passed; `npm run type-check` 0.
+- T025 2026-12-05 19:40 the four T025 files → 4 files failed (first failing run; see the table).
+- T026 2026-12-05 19:44 T025 files with `outlook-settings` and `outlook-ports` → all pass but the gateway case; both TLS 1.1 cases pass. D-15, D-16.
+- T027 2026-12-05 19:45 the same six files → 44 passed; `npm run type-check` 0; `npm run lint` 0.
 
 ## How to read this change
 

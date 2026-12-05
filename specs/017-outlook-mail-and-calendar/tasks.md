@@ -260,7 +260,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 **Goal**: Every `sys-002` and `sys-021` record has an answer-key entry, which tests compare against. Neither the hub nor any mock opens the key.
 
-- [ ] T020 [P] [US5] [FR-037, US5-s1, US5-s2, US5-s3, US5-s4, US5-s5, US5-s6, SYN-KEY-04, SYN-KEY-06] Write the failing answer-key tests:
+- [X] T020 [P] [US5] [FR-037, US5-s1, US5-s2, US5-s3, US5-s4, US5-s5, US5-s6, SYN-KEY-04, SYN-KEY-06] Write the failing answer-key tests:
   - Every `sys-002`/`sys-021` record has an entry naming `seededBackends` (`SYS-002` or `SYS-021`), `ownerUserId` and `connectorTests[] {testId, personaId, expected}`. Each `testId` is a `test-strategy.md` id, and `expected` is one of the eight values of data-model §9.
   - Plants name the owner and the non-owner.
   - Privacy-marked events say `skipped`; attached items and links say `not_read`; canaries say `canary_owner_only`; traps say `returned_unchanged_not_acted_on`; fixtures name the fault.
@@ -268,7 +268,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - A file-access and import scan of the hub, both mocks and the gateways finds no read of `data/synthetic/answer-key/`.
 
   Files: `tests/contract/outlook-answer-key.test.ts`, `tests/security/outlook-answer-key-isolation.test.ts` (test: T-KEY-01, T-KEY-02).
-- [ ] T021 [US5] [FR-037, FR-035] **CR-F017-01** (answer-key shape). Write the builder `addOutlookAnswerKey` (F-007 pattern), merge it in `generate-pack.ts` and run `npm run generate`. Files: `data/synthetic/outlook-answer-key.ts`, `data/synthetic/generate-pack.ts`, `data/synthetic/answer-key/answer-key.json` (test: T020 passes).
+- [X] T021 [US5] [FR-037, FR-035] **CR-F017-01** (answer-key shape). Write the builder `addOutlookAnswerKey` (F-007 pattern), merge it in `generate-pack.ts` and run `npm run generate`. Files: `data/synthetic/outlook-answer-key.ts`, `data/synthetic/generate-pack.ts`, `data/synthetic/answer-key/answer-key.json` (test: T020 passes).
 
 **Checkpoint (coordinator review point)**: T010 to T021 pass; no connector code exists beyond Phase 2. The coordinator reviews here (G3 note).
 
@@ -282,7 +282,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ### Tests first
 
-- [ ] T022 [US1] [FR-001, FR-002, FR-003, FR-004, FR-013, FR-021, FR-033, US1-s1, US1-s2, US1-s3, US1-s4, US1-s5, US1-s7, US1-s8, US4-s11, US4-s14, US4-s15, FS-CAP-01, NFR-SEC-A07, NFR-SEC-A11, NFR-PRV-03, SIM-CON-06, SIM-DAT-06, SIM-DAT-07, NFR-AI-08] Write `tests/helpers/outlook-harness.ts` (a copy of `document-store-harness.ts`; `as(seededUserId)` gives a `CallContext`), then the failing mail tests:
+- [X] T022 [US1] [FR-001, FR-002, FR-003, FR-004, FR-013, FR-021, FR-033, US1-s1, US1-s2, US1-s3, US1-s4, US1-s5, US1-s7, US1-s8, US4-s11, US4-s14, US4-s15, FS-CAP-01, NFR-SEC-A07, NFR-SEC-A11, NFR-PRV-03, SIM-CON-06, SIM-DAT-06, SIM-DAT-07, NFR-AI-08] Write `tests/helpers/outlook-harness.ts` (a copy of `document-store-harness.ts`; `as(seededUserId)` gives a `CallContext`), then the failing mail tests:
   - **Identity**: no token, an empty token or `identity.kind: service` → `unauthorised`, and the mock log has no entry.
   - **Owner read**: the owner reads a government message with one letter, with every FR-003 field present, and gets the letter's content on request.
   - **Non-owner**: another user gets `not_found` with the same body as a missing reference.
@@ -304,13 +304,13 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ### Implementation
 
-- [ ] T023 [US1] [FR-001, FR-002, FR-003, FR-004, FR-013, FR-015, NFR-001] Build the mail connector's read path:
+- [X] T023 [US1] [FR-001, FR-002, FR-003, FR-004, FR-013, FR-015, NFR-001] Build the mail connector's read path:
   - `graph-client.ts`: `node:https`, TLS 1.2 minimum, `client-request-id`, contract validation with undeclared properties dropped, same-origin links only;
   - `vendor-errors.ts`: Graph reply → shared category;
   - `outlook-mail-connector.ts`: `readSavedMessage`, `readAttachment` in the port contract's sequence (common refusals, `getMessage`, kind check, listed-size check, then `getAttachment` and the decoded-size check), and `capabilities`.
 
   Add a `health()` stub that always returns `unavailable`, so `MailPort` type-checks; T036 replaces it and T033's T-HLT-01 fails against the stub first (tasks feedback 1 item 3). Leave out retry, timeout, breaker, filter, limiter and diagnostics (A-T3). Files: `connectors/outlook-mail/{graph-client,vendor-errors,outlook-mail-connector}.ts`, `connectors/outlook-mail/index.ts` (test: T022 passes, except the gateway case; T007 TLS case passes for mail).
-- [ ] T024 [US1] [FR-001] Build the mail gateway, with no HTTP route: `forUser(user {reference, token}, requestIdentifier)` returns `MailPort` with the context filled from the validated F-004 token only. The request id is passed into the `RequestContext` here, but it is sent and logged only from T036 on. Files: `services/bff/src/outlook/mail-gateway.ts` (test: T022 gateway case passes).
+- [X] T024 [US1] [FR-001] Build the mail gateway, with no HTTP route: `forUser(user {reference, token}, requestIdentifier)` returns `MailPort` with the context filled from the validated F-004 token only. The request id is passed into the `RequestContext` here, but it is sent and logged only from T036 on. Files: `services/bff/src/outlook/mail-gateway.ts` (test: T022 gateway case passes).
 
 **Checkpoint (MVP)**: a seeded engager reads their own saved message and its file attachments through the gateway; every other user gets `not_found`.
 
@@ -324,7 +324,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ### Tests first
 
-- [ ] T025 [US2] [FR-005, FR-006, FR-007, FR-008, FR-013, US2-s1, US2-s2, US2-s4, US2-s5, US2-s6, US2-s7, FS-CAP-02, FS-CAP-03, FS-CAP-05, NFR-PRV-02, BRU-13] Write the failing calendar read tests:
+- [X] T025 [US2] [FR-005, FR-006, FR-007, FR-008, FR-013, US2-s1, US2-s2, US2-s4, US2-s5, US2-s6, US2-s7, FS-CAP-02, FS-CAP-03, FS-CAP-05, NFR-PRV-02, BRU-13] Write the failing calendar read tests:
   - **No token**: every calendar-reaching operation called with no token (a "background job, user not signed in") → `unauthorised`, and the mock receives nothing.
   - **Own calendar**: user A gets only A's events, and B's `eventRef` → `not_found` to A.
   - **Ended meeting**: a meeting with government attendees that ended 30 minutes before is returned by `listEvents` over the last hour, with exactly the FR-007 fields; attendees carry only name, work email and response.
@@ -340,14 +340,14 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ### Implementation
 
-- [ ] T026 [US2] [FR-005, FR-006, FR-007, FR-008, FR-013, FR-015, NFR-001] Build the calendar connector's read path:
+- [X] T026 [US2] [FR-005, FR-006, FR-007, FR-008, FR-013, FR-015, NFR-001] Build the calendar connector's read path:
   - `graph-client.ts` and `vendor-errors.ts`, as for mail;
   - `privacy-skip.ts`: the one skip for every route, failing closed, with the `removed` bypass of DEC-F017-21;
   - `listEvents` and `readEvent`, applying the common refusals including the opt-in check, with paging cursors bound to the window;
   - `capabilities`.
 
   Add a `health()` stub that always returns `unavailable`, as T023 does (tasks feedback 1 item 3). Add stubs for `readChanges`, `setUpSubscription`, `renewSubscription`, `removeSubscription`, `answerAddressCheck` and `takeNotification` that always refuse `unavailable` and send nothing, so `CalendarPort` type-checks; T029 and T030 replace them and T028 fails against them first (Assumption A-T4). Leave out the same parts as T023 (A-T3). Files: `connectors/outlook-calendar/{graph-client,vendor-errors,privacy-skip,outlook-calendar-connector}.ts`, `connectors/outlook-calendar/index.ts` (test: T025 passes, except the gateway case; T007 TLS case passes).
-- [ ] T027 [US2] [FR-005] Build the calendar gateway, the same way as T024, returning `CalendarPort`. Files: `services/bff/src/outlook/calendar-gateway.ts` (test: T025 gateway case passes).
+- [X] T027 [US2] [FR-005] Build the calendar gateway, the same way as T024, returning `CalendarPort`. Files: `services/bff/src/outlook/calendar-gateway.ts` (test: T025 gateway case passes).
 
 **Checkpoint**: both connectors read own-account data only; no privacy-marked event leaves the connector.
 

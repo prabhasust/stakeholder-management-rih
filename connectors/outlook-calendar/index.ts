@@ -3,9 +3,16 @@
 // is the same code in simulated and sandbox mode; only the address differs (settings.ts refuses live).
 import { readFileSync } from "node:fs";
 import type { ConnectorEnvironment } from "../shared/types";
-import { buildOutlookCalendarSettings, type OutlookCalendarSettings } from "./settings";
+import { OutlookCalendarConnector } from "./outlook-calendar-connector";
+import { buildOutlookCalendarSettings, type OutlookCalendarOptions, type OutlookCalendarSettings } from "./settings";
 
 export type { CalendarPort } from "./port";
+export type { OutlookCalendarConnector } from "./outlook-calendar-connector";
+
+/** Builds the calendar connector, or refuses with an explicit error (live mode, no Australian processing location, http). */
+export function createOutlookCalendarConnector(options: OutlookCalendarOptions): OutlookCalendarConnector {
+  return new OutlookCalendarConnector(buildOutlookCalendarSettings(options));
+}
 
 /** A whole number read from a setting, or undefined when the setting is not given. */
 function wholeNumberSetting(environment: Record<string, string | undefined>, name: string): number | undefined {

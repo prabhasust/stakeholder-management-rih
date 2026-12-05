@@ -3,9 +3,16 @@
 // is the same code in simulated and sandbox mode; only the address differs (settings.ts refuses live).
 import { readFileSync } from "node:fs";
 import type { ConnectorEnvironment } from "../shared/types";
-import { buildOutlookMailSettings, type OutlookMailSettings } from "./settings";
+import { OutlookMailConnector } from "./outlook-mail-connector";
+import { buildOutlookMailSettings, type OutlookMailOptions, type OutlookMailSettings } from "./settings";
 
 export type { MailPort } from "./port";
+export type { OutlookMailConnector } from "./outlook-mail-connector";
+
+/** Builds the mail connector, or refuses with an explicit error (live mode, no Australian processing location, http). */
+export function createOutlookMailConnector(options: OutlookMailOptions): OutlookMailConnector {
+  return new OutlookMailConnector(buildOutlookMailSettings(options));
+}
 
 /** A whole number read from a setting, or undefined when the setting is not given. */
 function wholeNumberSetting(environment: Record<string, string | undefined>, name: string): number | undefined {

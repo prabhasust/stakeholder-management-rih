@@ -9,6 +9,7 @@ import { createAuditItems, ordinaryDocuments, SENSITIVITY_LABEL_IDS, toAuditEven
 import { createInputAnswerKeyEntries, createSys010AnswerKeyEntries } from "./connector-answer-key";
 import { createDocumentLabelItems, toDocumentLabelItem } from "./document-labels";
 import { documentsAnswerKeyFields, documentsFaultFixtureEntries } from "./documents-answer-key";
+import { outlookAnswerKeyEntries, outlookOptInSummary, type OutlookAnswerKeyEntry, type OutlookOptInSummary } from "./outlook-answer-key";
 import { createAddedDocumentItems } from "./documents-seed";
 import { createElevationInputs, createGroupSetup } from "./elevation-inputs";
 import { createFaultFixtures } from "./fault-fixtures";
@@ -78,7 +79,7 @@ export interface BuiltPack {
   /** F-010: what the web app shell should show for each seeded account (written by `writeLocalPack`). */
   shellAnswerKey: ShellAnswerKey;
   /** The pack items' entries, then F-043's, then F-008's, which give each connector test and its result as a pair. */
-  answerKey: Array<AnswerKeyRecord | ConnectorAnswerKeyEntry>;
+  answerKey: Array<AnswerKeyRecord | ConnectorAnswerKeyEntry | OutlookAnswerKeyEntry | OutlookOptInSummary>;
   questionSet: Array<Record<string, unknown>>;
   writingAudit: WritingAuditRecord[];
   report: string;
@@ -344,7 +345,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   return {
     pack, plants, seeds, directory: { answerKey: directory.answerKey, log: directoryChanges.log },
     shellAnswerKey: buildShellAnswerKey(directory, { packId: config.packId, packVersion: config.packVersion }, directoryInputs.options.shellConfigPath),
-    answerKey: [...answerKeyWithDocuments, ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
+    answerKey: [...addOutlookAnswerKey(answerKeyWithDocuments, seeds, seededHubUsersFile), ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
     writingAudit: createWritingAudit(pack.items), report, simulation, additions,
     access: { seededHubUsersFile, aliases: access.aliases, answerKey: accessKey },
     framework: { answerKey: frameworkKey, inputs: frameworkInputs },
@@ -458,6 +459,17 @@ function addDocumentsAnswerKey(answerKey: readonly AnswerKeyRecord[], seeds: rea
     return document ? documentsAnswerKeyFields(entry, document, labelled.has(entry.itemId)) : entry;
   });
   return [...entries, ...documentsFaultFixtureEntries()];
+}
+
+/**
+ * F-017 (FR-037, FR-035): an entry for each mail and calendar seed record, by its per-owner record id, after the pack
+ * items' own entries, and the calendar opt-in summary. The question set is made before this, so it does not change.
+ */
+function addOutlookAnswerKey(
+  answerKey: readonly AnswerKeyRecord[], seeds: readonly MockSeed[], usersFile: SeededHubUsersFile,
+): Array<AnswerKeyRecord | OutlookAnswerKeyEntry | OutlookOptInSummary> {
+  const outlookEntries = seeds.filter((seed) => isOutlookTarget(seed.targetSysId)).flatMap(outlookAnswerKeyEntries);
+  return [...answerKey, ...outlookEntries, outlookOptInSummary(usersFile.seededHubUsers)];
 }
 
 // SYN-KEY-06: a flows item has no people or text; the key says which backend holds it and what each test should see.
