@@ -17,14 +17,19 @@
 - Paths are relative to the repository root; `S/` means `specs/017-outlook-mail-and-calendar/`. Test files start with `outlook-` (`test-strategy.md`).
 - **One change request per task** (plan, "Decided now for the tasks stage"): no task carries more than one of CR-F017-01 (pack schema), CR-F017-02 (shared parts) and the new port interfaces (`MailPort`, `CalendarPort`). Each task that carries one names it.
 - **No task writes a human-owned file**: nothing under `governance/`, `.github/`, `prompts/` or `policy/`, and not `AGENTS.md`, `CLAUDE.md`, `.dependency-cruiser.cjs`, `.spectral.yaml` or `.gitleaks.toml`. Where the feature needs a change there (permission register status, contract lint, a dependency-cruiser rule), the task writes a note in `S/sandbox-handoff.md` for a person. F-017 needs no CI workflow; if one turns out to be needed, it is written under `pipeline/proposed/` and listed in the hand-off.
-- **Stale approvals**: T002 and T003 change `S/plan.md`, `S/spec.md`, `S/contracts/outlook-ports.md`, `S/data-model.md`, `S/threat-model.md` and `S/test-strategy.md` because the G3 approval asks for it. The gate check will then report G2/G3 STALE for those files only. AGENTS.md ("Stale approvals during implement and converge") allows this, and a person re-approves them at the code gate.
+- **Stale approvals**: no task changes `S/spec.md`, so G2 never goes STALE (**Decision**, tasks feedback 1 item 1). T002 and T003 change the G3 plan documents `S/plan.md`, `S/contracts/outlook-ports.md`, `S/data-model.md` and `S/threat-model.md` because the G3 approval asks for it; T003 also changes `S/test-strategy.md`, which no approval record binds. The gate check will then report G3 STALE for those plan documents only. AGENTS.md ("Stale approvals during implement and converge") allows exactly this, and a person re-approves them at the code gate (G5). Any other STALE result is a stop.
+- **Pending spec change**: the Story 1 scenario 8 wording ("when the listed size is already above the ceiling") is not applied to `S/spec.md` during implement. T002 records it in `S/implementation-notes.md` as a pending spec change, for re-approval of `spec.md` at G5 (**Decision**, tasks feedback 1 item 1).
+- **Approved contracts**: a task may fix only a syntax or schema error that stops a contract file parsing. Any change to an operation, field or response of an approved contract is a stop: record it in `S/implementation-notes.md` and stop that task (**Decision**, tasks feedback 1 item 4).
 
 ## Choices this task list takes (most restrictive option, plan "Decided now for the tasks stage")
 
 - **Assumption A-T1** (plan): T-CHG-01's deleted event is made through the calendar mock's in-process store, not a new HTTP control route, so F-002's control contract is unchanged.
 - **Assumption A-T2** (plan): T-CHG-03 (410 `SyncStateNotFound`) uses a stubbed reply; the mock gets no token-expiry control.
-- **Proposal P-T1** (G3 note item 2, threat D-04): each `lookup` call in `takeNotification` has a time limit. **Value Proposal**: 1,000 ms, setting `CON03_LOOKUP_TIME_LIMIT_MILLISECONDS`. A lower value is accepted; a higher one stops the factory, the same rule as the attachment ceiling (DEC-F017-19). No approved source gives a value; 1,000 ms keeps a 100-entry body well inside the 8,000 ms attempt limit, because the lookups for one body run together. A lookup that has not settled in time is treated as `unknown_subscription` for that entry only. The architect confirms or changes the value before G5. T003 records it as DEC-F017-23.
-- **Assumption A-T3**: the build tasks for the read paths (T023, T026) do not wire retry, timeout, breaker, data-class filter, limiter, diagnostics or `health()`. Those are added by the tasks whose tests prove them (T032, T036), so each of those tests can fail first.
+- **Proposal P-T1** (G3 note item 2, threat D-04): each `lookup` call in `takeNotification` has a time limit. **Value Proposal**: 1,000 ms, setting `CON03_LOOKUP_TIME_LIMIT_MILLISECONDS`. A lower value is accepted; a higher one stops the factory, the same rule as the attachment ceiling (DEC-F017-19). No approved source gives a value; 1,000 ms keeps a 100-entry body well inside the 8,000 ms attempt limit, because the lookups for one body run together. A lookup that has not settled in time is treated as `unknown_subscription` for that entry only. T003 records it as DEC-F017-23. **Decision** (tasks feedback 1 item 12): the value stands as a Proposal; the architect confirms it before G5 (T038 lists it).
+- **Assumption A-T3**: the build tasks for the read paths (T023, T026) do not wire retry, timeout, breaker, data-class filter, limiter or diagnostics. They add a `health()` stub that always returns `unavailable`, so the port type-checks (**Decision**, tasks feedback 1 item 3). The real parts are added by the tasks whose tests prove them (T032, T036), so each of those tests, T033's T-HLT-01 included, fails first against the stub.
+- **Assumption A-T4** (most restrictive option, tasks feedback 1 "anything else"): T026 also stubs the six change and subscription operations of `CalendarPort`, each refusing `unavailable` with no request sent, so the Phase 6 checkpoint type-checks. A stub never reports success, so it can never hide a missing build.
+- **Decision DEC-F017-14, pack version** (tasks feedback 1 item 10, analysis R1): the new pack version is "next minor at merge". The implementer re-runs T004's base reads immediately before T016 and uses those values.
+- **Decided design, analysis I2 and I3** (tasks feedback 1 item 11; the G4 approval records it): `CalendarPort` has 10 operations (`answerAddressCheck` added to FR-006's nine), and `removeSubscription` and `answerAddressCheck` carry no opt-in state. Tasks build and test to this design.
 
 ## Story order and why it differs from priority order
 
@@ -57,7 +62,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 | Residency check | T007, T039 | No new region; `check_residency.py` still runs (SYS-002/SYS-021 "not recorded", OI-03) |
 | Performance test for each budget the plan names | T014 (5-minute ready), T031 (8,000 ms attempt), T033 (limiter, test-only limit) | **Decision** Q8: headroom against a real Outlook limit is F-036's; recorded, never marked passed |
 | Infrastructure code | Not applicable | Nothing is deployed; no tenant, store or cloud resource changes in simulated mode (plan, Rollback) |
-| Documents and diagrams | T002, T003, T017, T018, T037 | Plan and spec carry-ins, port contract, mock `SPEC.md`, connector `SPEC.md` pointers, architecture §10 check |
+| Documents and diagrams | T002, T003, T017, T018, T037 | Plan carry-ins (the spec change is recorded as pending for G5, not applied), port contract, mock `SPEC.md`, connector `SPEC.md` pointers, architecture §10 check |
 
 ---
 
@@ -65,30 +70,29 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 **Purpose**: Do the four first tasks the G3 approval names, and record the base values the build rests on.
 
-- [ ] T001 [FR-015, SIM-CON-03, SIM-MCK-01] **Contract parse first** (T-CTR-00; plan feedback 2 decision 3; G3 note item 4). Write `tests/contract/outlook-contract-files.test.ts`, which:
+- [ ] T001 [FR-015, US7-s8, SIM-CON-03, SIM-MCK-01] **Contract parse first** (T-CTR-00; plan feedback 2 decision 3; G3 note item 4). Write `tests/contract/outlook-contract-files.test.ts`, which:
   - loads `S/contracts/outlook-mail-graph.openapi.yaml` and `S/contracts/outlook-calendar-graph.openapi.yaml` through F-002's `loadOpenApiContract`;
   - compiles `S/contracts/mail-seed.schema.json` and `S/contracts/calendar-seed.schema.json` with F-002's validator (`ajv` 8.17.1 with `ajv-formats` 3.0.1);
   - asserts zero errors for each file;
   - asserts the mail file holds exactly the operation ids `getMessage` and `getAttachment`, and the calendar file `listCalendarView`, `getEvent`, `calendarViewDelta`, `createSubscription`, `renewSubscription`, `deleteSubscription` and the webhooks `receivingAddressCheck` and `receivingChangeNotification`.
 
-  Fix any error in the contract file itself, not in the test. Create `S/implementation-notes.md` with a "Contract parse" section holding the result and the line "Spectral lint: not run (G5)". Do no other work until this test passes. Files: `tests/contract/outlook-contract-files.test.ts`, `S/contracts/*` (fixes only), `S/implementation-notes.md` (test: T-CTR-00; zero errors; the operation ids match).
-- [ ] T002 [FR-004, US1-s8] **G3 note items 1 and 3**, text corrections only:
-  - (1) In `S/plan.md` line 3 and "G2 approval note" item 1, replace "one heading added" and "no requirement changed" with the true change. Spec change 1 adds the heading; spec change 2 narrows FR-004 (content above the attachment ceiling is refused); spec change 3 adds Story 1 scenario 8.
-  - (3) In `S/spec.md`, Story 1 scenario 8, change "and does not ask the mail service for the content" to "and, when the listed size is already above the ceiling, does not ask the mail service for the content". This matches the port contract's `readAttachment` steps 4 and 5: a listed size within the ceiling is fetched, then refused on its decoded size.
-  - Add this as change 4 in `S/checklists/spec-changes.md`.
-  - Update the spec hash in the plan's "Sources used" row to the new first 12 characters of `shasum -a 256 S/spec.md` (recompute it; do not copy).
+  Fix only a syntax or schema error that stops a contract file parsing, and list each fix in the notes. Any change to an operation, field or response of an approved contract is a stop: record it in the notes, write a G01 stop note and stop this task (tasks feedback 1 item 4). Create `S/implementation-notes.md` with a "Contract parse" section holding the result and the line "Spectral lint: not run (G5)". Do no other work until this test passes. Files: `tests/contract/outlook-contract-files.test.ts`, `S/contracts/*` (parse fixes only), `S/implementation-notes.md` (test: T-CTR-00; zero errors; the operation ids match).
+- [ ] T002 [FR-004, US1-s8] **G3 note items 1 and 3**, with no change to `S/spec.md` (tasks feedback 1 item 1):
+  - (1) In `S/plan.md` line 3 and "G2 approval note" item 1, replace "one heading added" and "no requirement changed" with the true change. Spec change 1 adds the heading; spec change 2 narrows FR-004 (content above the attachment ceiling is refused); spec change 3 adds Story 1 scenario 8. Say that G2 now binds `spec.md` at `75e5dc642c22`.
+  - (3) In `S/implementation-notes.md`, add a "Pending spec changes (re-approve at G5)" section with one entry: `S/spec.md` Story 1 scenario 8, change "and does not ask the mail service for the content" to "and, when the listed size is already above the ceiling, does not ask the mail service for the content". The reason: it matches the port contract's `readAttachment` steps 4 and 5, where a listed size within the ceiling is fetched and then refused on its decoded size. `S/spec.md` itself is not edited.
 
-  Change nothing else. Files: `S/plan.md`, `S/spec.md`, `S/checklists/spec-changes.md` (test: `check_gate.py --feature 017 --gate G3` reports STALE only for the files this task and T003 change; `check_traceability.py --feature 017 --stage tasks` still passes).
+  Change nothing else. Files: `S/plan.md`, `S/implementation-notes.md` (test: `shasum -a 256 S/spec.md` still starts `75e5dc642c22`; `check_gate.py --feature 017 --gate G3` reports STALE only for the G3 plan documents this task and T003 change, and G2 passes; `check_traceability.py --feature 017 --stage tasks` still passes).
 - [ ] T003 [FR-009, FR-010] **G3 note item 2: per-lookup time limit, threat D-04** (port interfaces CR; Proposal P-T1).
   - In `S/contracts/outlook-ports.md` `takeNotification`, step 1: a lookup that rejects, or has not settled within `CON03_LOOKUP_TIME_LIMIT_MILLISECONDS`, refuses that entry `unknown_subscription`. Other entries are checked as usual. The lookups for one body run together. Label the value **Proposal** 1,000 ms with the reason given above.
   - Add the setting to `S/data-model.md` §4: maximum 1,000; a lower value is accepted and a higher one stops the factory.
   - In `S/threat-model.md` D-04, set the control to "time limit per lookup" and the test to T-SUB-02 (b) and (g).
   - Add case (g) to T-SUB-02 in `S/test-strategy.md`: a lookup that never settles → that entry refused `unknown_subscription` within the limit (fake timers), and the matching entry in the same body is still accepted.
   - Add DEC-F017-23 (owner architect; value confirmed before G5) to the plan's "Decisions and waivers" table.
+  - In `S/test-strategy.md` "Sources used", change the `spec.md` row from `fe2a8e593cfb` to the approved hash `75e5dc642c22`, recomputed with `shasum -a 256 S/spec.md` (tasks feedback 1 item 9).
 
-  `CalendarPort` stays at 1.0.0 because it is not yet released. Files: `S/contracts/outlook-ports.md`, `S/data-model.md`, `S/threat-model.md`, `S/test-strategy.md`, `S/plan.md` (test: the four files name the same setting and value; T028 case (g) proves the behaviour).
+  `CalendarPort` stays at 1.0.0 because it is not yet released. Files: `S/contracts/outlook-ports.md`, `S/data-model.md`, `S/threat-model.md`, `S/test-strategy.md`, `S/plan.md` (test: the four files name the same setting and value; the `spec.md` row of `S/test-strategy.md` "Sources used" reads `75e5dc642c22`; T028 case (g) proves the behaviour).
 - [ ] T004 [FR-032, NFR-003] **Base values and baseline.** Re-read, without copying values from the plan:
-  - `packVersion` in `data/synthetic/config/pack.json` on the base branch (DEC-F017-14: the new version is base minor + 1; **Observed** 2.5.0 today, giving 2.6.0). If another feature has merged a higher version first, take the next minor and record it.
+  - `packVersion` in `data/synthetic/config/pack.json` on the base branch (DEC-F017-14: the new version is the next minor at merge; **Observed** 2.5.0 today, giving 2.6.0). If another feature has merged a higher version first, take the next minor and record it. These base reads are run again immediately before T016 (tasks feedback 1 item 10).
   - the number of files in `data/synthetic/seeds/` (**Observed** 25).
   - the CON-02 and CON-03 access-plant counts in the pack (**Observed** 3 and 2).
   - the number of users with `personaKey` `engager` in `data/synthetic/generated/seeded-hub-users.json` (DEC-F017-13: 20).
@@ -116,7 +120,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - A `CallContext` built for one connector is accepted unchanged by the other (data-model §1; `connectors-are-independent` forbids sharing the declaration).
 
   Files: `tests/unit/outlook-ports.test.ts` (test: T-OPS-01 and T-OPS-02 unit parts; fails because `port.ts` does not exist).
-- [ ] T006 [P] [FR-003, FR-007, FR-015, SIM-CON-07, NFR-PRV-02, BRU-13] Write the failing mapping tests:
+- [ ] T006 [P] [FR-003, FR-007, FR-015, US7-s8, SIM-CON-07, NFR-PRV-02, BRU-13] Write the failing mapping tests:
   - Each Graph field in data-model §7 maps to its hub field, through the one mapping file per connector.
   - A Graph field not in the table is dropped.
   - No returned value has a property outside `SavedMessage`/`AttachmentContent` or `CalendarEvent`/`EventChange`/`SubscriptionGrant`.
@@ -125,13 +129,13 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - `@removed` maps to `changeType: removed` with `event: null`.
 
   Files: `tests/unit/outlook-mail-mapping.test.ts`, `tests/unit/outlook-calendar-mapping.test.ts` (test: T-MAP-01, T-MAP-02).
-- [ ] T007 [P] [FR-017, FR-018, NFR-001, NFR-004, SIM-MCK-03, SIM-MCK-04, SIM-MCK-08, SIM-MCK-11, NFR-INT-05, NFR-INT-08, NFR-ARC-01, NFR-ARC-02, NFR-SEC-D01] Write the failing settings and factory tests for both connectors:
+- [ ] T007 [P] [FR-017, FR-018, NFR-001, NFR-004, US7-s1, US7-s2, US7-s3, US7-s9, SIM-MCK-03, SIM-MCK-04, SIM-MCK-08, SIM-MCK-11, NFR-INT-05, NFR-INT-08, NFR-ARC-01, NFR-ARC-02, NFR-SEC-D01] Write the failing settings and factory tests for both connectors:
   - Changing `CON02_MODE` or `CON03_MODE` from `simulated` to `sandbox` changes only the target address (a loopback stand-in).
   - `live` in a simulation environment is refused by the factory.
   - A processing location that is not recorded, or is not `Australia`, refuses construction.
   - An `http://` address is refused, and a TLS 1.1-only test server is refused.
   - `CON02_ATTACHMENT_CEILING_BYTES` above 4,194,304, or `CON03_LOOKUP_TIME_LIMIT_MILLISECONDS` above 1,000, stops the factory; a lower value is accepted.
-  - A scan of `connectors/outlook-*` finds no credential and no Graph scope string (DEC-F017-17).
+  - A scan of `connectors/outlook-*` finds no credential and no Graph scope string (DEC-F017-17). Neither connector has a credential of its own, so the stand-in secret store half of US7-s1 has nothing to read; record that in the notes (analysis U2).
 
   The TLS 1.1 case goes green only at T023 (mail) and T026 (calendar), when the Graph clients exist; it is the one expected failure at the Phase 2 checkpoint. Files: `tests/unit/outlook-settings.test.ts` (test: T-MODE-01, T-MODE-02 factory part, T-LOC-01, T-TLS-01 connector part, T-ATT-03 factory part).
 
@@ -160,22 +164,24 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - **Simulated marking**: every email, attached document and event body carries "SIMULATED DATA".
   - **Safety**: every address is `evo-sim.example` or `gov-sim.example`; there is no prohibited identifier; every named person is in the cast; the pack's screening mark reads "screened against a test list only".
   - **Class caps**: every mail record is ≤ `sensitive` and every calendar record ≤ `general-personal`, with every record checked.
-  - **Opt-in**: exactly 10 engagers have `calendarOptIn: true` and 10 have `false`.
+  - **Opt-in**: the number of engagers with `calendarOptIn: true` and with `false` equals the expected counts, which the test reads at run time from T004's recorded value or, once T021 has run, from the answer-key summary, never from a literal (tasks feedback 1 item 7; DEC-F017-13 gives 10 and 10 today).
 
   Files: `tests/contract/outlook-seeds.test.ts`, `tests/contract/outlook-seed-counts.test.ts` (test: T-SEED-01, T-SEED-03, T-SEED-05, T-SEED-07, T-SEED-08, T-SEED-09, T-SEED-10, T-SEED-11).
 - [ ] T011 [P] [US4] [FR-032, US4-s8, US4-s10, US4-s22, SYN-SEED-03, SYN-SEED-04, SYN-TIM-01, SIM-MCK-14] Write the failing version and re-basing tests:
-  - Extend `tests/unit/all-seeds-pack-version.test.ts` to expect the version T004 recorded, read at run time, with no literal count of seed files.
-  - Every seed other than `sys-002` and `sys-021` differs from the base only in `packVersion`.
+  - Extend `tests/unit/all-seeds-pack-version.test.ts` to expect the version recorded in the notes (T004, refreshed before T016), read at run time, with no literal count of seed files.
+  - Every seed other than `sys-002` and `sys-021` differs from the base (the base branch as re-read before T016) only in `packVersion`.
   - Each Outlook mock refuses a seed that records another pack version.
   - Message and event dates held as offsets are re-based to the run's start time.
 
   Change `tests/integration/mock-seed-loader.test.ts` only as `test-strategy.md` "Existing tests this feature changes" says, removing no assertion. Files: `tests/unit/all-seeds-pack-version.test.ts`, `tests/integration/mock-seed-loader.test.ts`, `tests/integration/outlook-mock-seed.test.ts` (test: T-SEED-02, T-SEED-04, T-SEED-06).
-- [ ] T012 [P] [US4] [FR-021, FR-022, FR-025, FR-026, FR-027, FR-028, US4-s2, US4-s3, US4-s4, US4-s5, US4-s17, US4-s18, US7-s12, SIM-M365-01, SIM-M365-02, SIM-M365-03, SIM-M365-04, SIM-M365-05, SIM-MCK-05, SIM-MCK-13, SIM-MCK-16, SIM-MCK-17, SIM-MCK-18, NFR-INT-09, NFR-INT-13, FS-AIG-05, BRU-12] Write the failing mock route and rule tests, with a grant and a refusal for each OM rule:
+- [ ] T012 [P] [US4] [FR-021, FR-022, FR-025, FR-026, FR-027, FR-028, US4-s2, US4-s3, US4-s4, US4-s5, US4-s17, US4-s18, US7-s12, SIM-M365-01, SIM-M365-02, SIM-M365-03, SIM-M365-04, SIM-M365-05, SIM-MCK-05, SIM-MCK-13, SIM-MCK-16, SIM-MCK-17, SIM-MCK-18, NFR-INT-09, NFR-INT-13, FS-AIG-05, BRU-12] Write the failing mock route and rule tests, with a grant and a refusal for each OM rule except OM-07. OM-07 (the intake class cap) is tested in T014: its refusal as `target-refused`, and its grant through the `mail.send` delivery (tasks feedback 1 item 8).
   - **Contract replies**: every reply validates against its contract with undeclared properties refused, uses `@odata.nextLink` paging and gives Graph's error body.
   - **OM-01**: the owner gets the item; another seeded user gets the same 404 `ErrorItemNotFound` body as for a missing id.
   - **OM-02**: a JWT from F-004, a real-looking JWT and another run's token each get 401; `x-mock-token-kind: application` gets 403.
   - **OM-03**: there is no `/users/` route.
-  - **OM-04**: `sensitivity` is returned to the owner as seeded.
+  - **OM-04** (calendar):
+    - grant: a private, a confidential and a personal event are returned to their owner with `sensitivity` exactly as seeded (the mock does not skip; the connector does);
+    - refusal: the same three events asked for by another seeded user, by id and through `calendarView`, get the same 404 `ErrorItemNotFound` body as a missing id, and are absent from the list (tasks feedback 1 item 8).
   - **OM-05**:
     - a subscription is made only after the receiver echoes `validationToken` within 10,000 ms;
     - with no echo, no subscription is made;
@@ -203,7 +209,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - With `CON03_MODE=live`, the start refuses and starts nothing.
   - The engine's `mail.send` (`send`, `reply`) lands in each addressed engager's mailbox.
   - `calendar.invite` (`invite`, `accept`, `decline`, `reschedule`) and `calendar.end` change each attendee's calendar and notify subscribed users.
-  - An item above the target's class, or an unknown meeting, is reported `target-refused` and not dropped.
+  - **OM-07** (intake class cap), both mocks: an item at the target's cap (`sensitive` for mail, `general-personal` for calendar) is delivered (grant); an item one class above it, or an unknown meeting, is reported `target-refused`, not dropped, and is absent from every mailbox and calendar (refusal).
 
   Change the F-043 intake tests only from "target not present" to the new outcome, removing no assertion. Files: `tests/integration/outlook-mocks-started.test.ts` (test: T-MCK-01, T-MCK-07, T-MODE-02 start part).
 
@@ -221,7 +227,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - use cast names only (A-09).
 
   Files: `data/synthetic/mail-calendar-forms.ts` (new), `data/synthetic/local-interactions.ts`, `data/synthetic/test-plants.ts`, `data/synthetic/derive-seeds.ts`, `data/synthetic/validate-safety.ts`, `data/synthetic/generate-pack.ts` (test: T010 passes).
-- [ ] T016 [US4] [FR-032] **CR-F017-01** (pack version). Set `packVersion` to the version T004 recorded. Run `npm run generate` and `npm run validate`, and commit every re-derived seed in `data/synthetic/seeds/` and `data/synthetic/generated/` in the same change. If the generic `mock-SYS-002`/`mock-SYS-021` parts fail on the new seed shape before T019 removes them, record that in the notes; it is the one expected failure until T019. Files: `data/synthetic/config/pack.json`, `data/synthetic/seeds/`, `data/synthetic/generated/` (test: T011 passes; every other mock's start-up test passes).
+- [ ] T016 [US4] [FR-032] **CR-F017-01** (pack version). First re-run T004's base reads (pack version, seed-file count, plant counts, engager count) on the current base branch and record them in the notes beside T004's values (DEC-F017-14, "next minor at merge"; tasks feedback 1 item 10). If any value moved, update the notes' recorded value, which T010 and T011 read. Then set `packVersion` to the next minor of the re-read base version. Run `npm run generate` and `npm run validate`, and commit every re-derived seed in `data/synthetic/seeds/` and `data/synthetic/generated/` in the same change. If the generic `mock-SYS-002`/`mock-SYS-021` parts fail on the new seed shape before T019 removes them, record that in the notes; it is the one expected failure until T019. Files: `data/synthetic/config/pack.json`, `data/synthetic/seeds/`, `data/synthetic/generated/` (test: T011 passes; every other mock's start-up test passes).
 - [ ] T017 [US4] [FR-021, FR-022, FR-025, FR-027, FR-028, FR-029, FR-030] Build the mail mock, test-only, on HTTPS `127.0.0.1:3445`:
   - serve the `/v1.0` routes from the one contract file (ADR-F017-01);
   - keep the per-run mailbox store and apply rules OM-01, OM-02, OM-03, OM-06, OM-07 and OM-08;
@@ -258,7 +264,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - Every `sys-002`/`sys-021` record has an entry naming `seededBackends` (`SYS-002` or `SYS-021`), `ownerUserId` and `connectorTests[] {testId, personaId, expected}`. Each `testId` is a `test-strategy.md` id, and `expected` is one of the eight values of data-model §9.
   - Plants name the owner and the non-owner.
   - Privacy-marked events say `skipped`; attached items and links say `not_read`; canaries say `canary_owner_only`; traps say `returned_unchanged_not_acted_on`; fixtures name the fault.
-  - A summary entry reads `calendarOptIn {optedIn: 10, notOptedIn: 10}`.
+  - A summary entry `calendarOptIn {optedIn, notOptedIn}` exists, and its two counts equal the counts of engagers with `calendarOptIn: true` and `false` in the seeds (tasks feedback 1 item 7).
   - A file-access and import scan of the hub, both mocks and the gateways finds no read of `data/synthetic/answer-key/`.
 
   Files: `tests/contract/outlook-answer-key.test.ts`, `tests/security/outlook-answer-key-isolation.test.ts` (test: T-KEY-01, T-KEY-02).
@@ -276,7 +282,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ### Tests first
 
-- [ ] T022 [P] [US1] [FR-001, FR-002, FR-003, FR-004, FR-013, FR-021, FR-033, US1-s1, US1-s2, US1-s3, US1-s4, US1-s5, US1-s7, US1-s8, US4-s11, US4-s14, US4-s15, FS-CAP-01, NFR-SEC-A07, NFR-SEC-A11, NFR-PRV-03, SIM-CON-06, SIM-DAT-06, SIM-DAT-07, NFR-AI-08] Write `tests/helpers/outlook-harness.ts` (a copy of `document-store-harness.ts`; `as(seededUserId)` gives a `CallContext`), then the failing mail tests:
+- [ ] T022 [US1] [FR-001, FR-002, FR-003, FR-004, FR-013, FR-021, FR-033, US1-s1, US1-s2, US1-s3, US1-s4, US1-s5, US1-s7, US1-s8, US4-s11, US4-s14, US4-s15, FS-CAP-01, NFR-SEC-A07, NFR-SEC-A11, NFR-PRV-03, SIM-CON-06, SIM-DAT-06, SIM-DAT-07, NFR-AI-08] Write `tests/helpers/outlook-harness.ts` (a copy of `document-store-harness.ts`; `as(seededUserId)` gives a `CallContext`), then the failing mail tests:
   - **Identity**: no token, an empty token or `identity.kind: service` → `unauthorised`, and the mock log has no entry.
   - **Owner read**: the owner reads a government message with one letter, with every FR-003 field present, and gets the letter's content on request.
   - **Non-owner**: another user gets `not_found` with the same body as a missing reference.
@@ -303,7 +309,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - `vendor-errors.ts`: Graph reply → shared category;
   - `outlook-mail-connector.ts`: `readSavedMessage`, `readAttachment` in the port contract's sequence (common refusals, `getMessage`, kind check, listed-size check, then `getAttachment` and the decoded-size check), and `capabilities`.
 
-  Leave out retry, timeout, breaker, filter, limiter, diagnostics and `health()` (A-T3). Files: `connectors/outlook-mail/{graph-client,vendor-errors,outlook-mail-connector}.ts`, `connectors/outlook-mail/index.ts` (test: T022 passes, except the gateway case; T007 TLS case passes for mail).
+  Add a `health()` stub that always returns `unavailable`, so `MailPort` type-checks; T036 replaces it and T033's T-HLT-01 fails against the stub first (tasks feedback 1 item 3). Leave out retry, timeout, breaker, filter, limiter and diagnostics (A-T3). Files: `connectors/outlook-mail/{graph-client,vendor-errors,outlook-mail-connector}.ts`, `connectors/outlook-mail/index.ts` (test: T022 passes, except the gateway case; T007 TLS case passes for mail).
 - [ ] T024 [US1] [FR-001] Build the mail gateway, with no HTTP route: `forUser(user {reference, token}, requestIdentifier)` returns `MailPort` with the context filled from the validated F-004 token only. The request id is passed into the `RequestContext` here, but it is sent and logged only from T036 on. Files: `services/bff/src/outlook/mail-gateway.ts` (test: T022 gateway case passes).
 
 **Checkpoint (MVP)**: a seeded engager reads their own saved message and its file attachments through the gateway; every other user gets `not_found`.
@@ -318,7 +324,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ### Tests first
 
-- [ ] T025 [P] [US2] [FR-005, FR-006, FR-007, FR-008, FR-013, US2-s1, US2-s2, US2-s4, US2-s5, US2-s6, US2-s7, FS-CAP-02, FS-CAP-03, FS-CAP-05, NFR-PRV-02, BRU-13] Write the failing calendar read tests:
+- [ ] T025 [US2] [FR-005, FR-006, FR-007, FR-008, FR-013, US2-s1, US2-s2, US2-s4, US2-s5, US2-s6, US2-s7, FS-CAP-02, FS-CAP-03, FS-CAP-05, NFR-PRV-02, BRU-13] Write the failing calendar read tests:
   - **No token**: every calendar-reaching operation called with no token (a "background job, user not signed in") → `unauthorised`, and the mock receives nothing.
   - **Own calendar**: user A gets only A's events, and B's `eventRef` → `not_found` to A.
   - **Ended meeting**: a meeting with government attendees that ended 30 minutes before is returned by `listEvents` over the last hour, with exactly the FR-007 fields; attendees carry only name, work email and response.
@@ -340,7 +346,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - `listEvents` and `readEvent`, applying the common refusals including the opt-in check, with paging cursors bound to the window;
   - `capabilities`.
 
-  Leave out the same parts as T023 (A-T3). Files: `connectors/outlook-calendar/{graph-client,vendor-errors,privacy-skip,outlook-calendar-connector}.ts`, `connectors/outlook-calendar/index.ts` (test: T025 passes, except the gateway case; T007 TLS case passes).
+  Add a `health()` stub that always returns `unavailable`, as T023 does (tasks feedback 1 item 3). Add stubs for `readChanges`, `setUpSubscription`, `renewSubscription`, `removeSubscription`, `answerAddressCheck` and `takeNotification` that always refuse `unavailable` and send nothing, so `CalendarPort` type-checks; T029 and T030 replace them and T028 fails against them first (Assumption A-T4). Leave out the same parts as T023 (A-T3). Files: `connectors/outlook-calendar/{graph-client,vendor-errors,privacy-skip,outlook-calendar-connector}.ts`, `connectors/outlook-calendar/index.ts` (test: T025 passes, except the gateway case; T007 TLS case passes).
 - [ ] T027 [US2] [FR-005] Build the calendar gateway, the same way as T024, returning `CalendarPort`. Files: `services/bff/src/outlook/calendar-gateway.ts` (test: T025 gateway case passes).
 
 **Checkpoint**: both connectors read own-account data only; no privacy-marked event leaves the connector.
@@ -469,15 +475,17 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 ## Phase 10: Polish and closing tasks
 
 - [ ] T037 [FR-014, SIM-CON-02] Check that `S/connector-specifications/CON-02.md` and `CON-03.md` match the built code: operation names, limits, the lookup time limit, error handling and the "cannot prove" list. Check that `docs/architecture/architecture.md` §10 matches the built components and the seven sequences. Change the code or the specification so they agree, and list every difference in the notes. Files: `S/connector-specifications/CON-02.md`, `S/connector-specifications/CON-03.md`, `docs/architecture/architecture.md`, `S/implementation-notes.md` (test: T033 docs check passes).
-- [ ] T038 [FR-016, NFR-004, SIM-M365-06, SIM-MCK-09, NFR-INT-11, NFR-INT-12, SIM-CON-09, SIM-MCK-02, SYN-SEED-06, NFR-PRV-01, NFR-RF-03, NFR-AI-11, NFR-AI-12, FS-CAP-06, FS-CAP-07, FS-CAP-08, FS-CAP-09, FS-CAP-10] Write `S/sandbox-handoff.md` for a person. It lists:
-  - **Sandbox runs**: T-PAR-01, the same contract suites in sandbox mode, with any difference fixed in the mock.
+- [ ] T038 [FR-016, FR-019, NFR-004, US7-s4, US7-s5, SIM-M365-06, SIM-MCK-09, NFR-INT-11, NFR-INT-12, SIM-CON-09, SIM-MCK-02, SYN-SEED-06, NFR-PRV-01, NFR-RF-03, NFR-AI-11, NFR-AI-12, FS-CAP-06, FS-CAP-07, FS-CAP-08, FS-CAP-09, FS-CAP-10] Write `S/sandbox-handoff.md` for a person. It lists:
+  - **Sandbox runs**: T-PAR-01, the same contract suites in sandbox mode, with any difference fixed in the mock (US7-s4).
   - **Before the first sandbox run**: the [Confirm] vendor facts (DEC-F017-11: R-02, R-03, R-06, the delta-token lifetime); OI-F017-03 (no on-behalf-of exchange); OI-01 (both delegated scopes `proposed`, with the register entries a person approves); OI-03 (SYS-002/SYS-021 location not recorded).
   - **Decisions for named people before G5**:
     - contract lint, Spectral (tech lead);
     - the DEC-F017-19 and DEC-F017-23 values (architect);
     - DEC-F017-21 confirmation and the C-03 residual (security lead);
     - any dependency-cruiser gap found in T013.
+  - **Pending spec change for G5**: the Story 1 scenario 8 wording that T002 recorded in the notes, for re-approval of `spec.md` (product owner).
   - **Carried elsewhere** (spec coverage):
+    - FR-019 / US7-s5: **Partial**. F-017 has no HTTP route, so T033's T-RID-01 starts at the gateway; the web app → backend-for-frontend hop is carried by F-018, which adds the routes (analysis U1; tasks feedback 1 item 5);
     - FS-CAP-06 to FS-CAP-10: F-018;
     - SIM-CON-09 and NFR-INT-12: certification at a client;
     - SIM-MCK-02: F-011;
@@ -497,7 +505,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
   Files: `S/implementation-notes.md` (test: all commands exit 0, or a stop note is written; no threat row is left without a passing test).
 - [ ] T040 [FR-032] **Run book, rollback, release notes and "How to read this change"** (RD-29):
-  - fill the notes' "How to read this change" section: the reading order (ports → mapping → connectors → mocks → generator → tests), each file's purpose, and the plan documents T002 and T003 changed;
+  - fill the notes' "How to read this change" section: the reading order (ports → mapping → connectors → mocks → generator → tests), each file's purpose, the plan documents T002 and T003 changed, and the pending spec change T002 recorded;
   - write the rollback steps from the plan: revert the merge commit, which restores pack 2.5.0, the 25 seeds and the generic parts; there is no partial rollback;
   - write the support notes: the mock status views and the diagnostic fields;
   - write a release-notes draft.
@@ -508,45 +516,47 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ## Coverage (FR / NFR → tasks)
 
-| ID | Tasks | Test tasks (written first) |
-|---|---|---|
-| FR-001 | T023, T024 | T022 |
-| FR-002 | T008, T023 | T005, T022 |
-| FR-003 | T009, T023 | T006, T022 |
-| FR-004 | T002, T023 | T007, T022 |
-| FR-005 | T026, T027 | T025 |
-| FR-006 | T008, T026, T029 | T005, T025, T028 |
-| FR-007 | T009, T026 | T006, T025 |
-| FR-008 | T026 | T025, T028 |
-| FR-009 | T003, T029, T030 | T028 |
-| FR-010 | T003, T030 | T028 |
-| FR-011 | T008, T036 | T005, T033 |
-| FR-012 | T032 | T031 |
-| FR-013 | T023, T026, T029, T032 | T022, T031 |
-| FR-014 | T037 | T033 |
-| FR-015 | T001, T009 | T001, T006 |
-| FR-016 | T038 (sandbox part) | T031, T033 |
-| FR-017 | T009 | T007 |
-| FR-018 | T009 | T007 |
-| FR-019 | T024, T036 | T033 |
-| FR-020 | T036 | T033 |
-| FR-021 | T017, T018 | T022 |
-| FR-022 | T017 | T012 |
-| FR-023 | T036 | T033 |
-| FR-024 | T035 | T034 |
-| FR-025, FR-026 | T017, T018 | T012, T014 |
-| FR-027 | T017, T018 | T012 |
-| FR-028 | T017, T018, T019 | T012, T014 |
-| FR-029, FR-030 | T017, T018 | T013 |
-| FR-031 | T015 | T010 |
-| FR-032 | T004, T015, T016 | T010, T011 |
-| FR-033, FR-034, FR-036, FR-038, FR-039 | T015 | T010, T022 |
-| FR-035 | T015, T021 | T010, T020 |
-| FR-037 | T021 | T020 |
-| NFR-001 | T009, T023, T026 | T007, T013 |
-| NFR-002 | T036 | T033 |
-| NFR-003 | T004, T039 | T034 |
-| NFR-004 | T009, T039 | T007 |
+"Build tasks" are tasks that change product, mock or generator code. Every one of them comes after the test task that proves it. "Other tasks" change only documents, contracts or notes: T001 to T004, which are G3 carry-ins and the baseline, and the closing tasks.
+
+| ID | Test tasks (written first, seen failing) | Build tasks | Other tasks |
+|---|---|---|---|
+| FR-001 | T022 | T023, T024 | — |
+| FR-002 | T005, T022 | T008, T023 | — |
+| FR-003 | T006, T022 | T009, T023 | — |
+| FR-004 | T007, T022 | T023 | T002 (pending spec change, recorded in the notes for G5) |
+| FR-005 | T025 | T026, T027 | — |
+| FR-006 | T005, T025, T028 | T008, T026, T029 | — |
+| FR-007 | T006, T025 | T009, T026 | — |
+| FR-008 | T025, T028 | T026 | — |
+| FR-009 | T028 | T029, T030 | T003 (port contract) |
+| FR-010 | T028 | T030 | T003 (port contract) |
+| FR-011 | T005, T033 | T008, T036 | — |
+| FR-012 | T028, T031 | T032 | — |
+| FR-013 | T022, T025, T028, T031 | T023, T026, T029, T032 | — |
+| FR-014 | T033 (docs check) | — | T037 |
+| FR-015 | T001, T006 | T009 | T001 (contract fixes) |
+| FR-016 | T031, T033 | — | T038 (sandbox parity, a person) |
+| FR-017, FR-018 | T007 | T009 | — |
+| FR-019 | T033 | T036 | T038 (**Partial**: web-app hop carried by F-018) |
+| FR-020 | T033 | T036 | — |
+| FR-021 | T012, T022 | T017, T018, T023 | — |
+| FR-022 | T012 | T017 | — |
+| FR-023 | T033 | T036 | — |
+| FR-024 | T034 | T035 | — |
+| FR-025, FR-026 | T012, T014 | T017, T018 | — |
+| FR-027 | T012 | T017, T018 | — |
+| FR-028 | T012, T014 | T017, T018, T019 | — |
+| FR-029, FR-030 | T013 | T017, T018 | — |
+| FR-031 | T010 | T015 | — |
+| FR-032 | T010, T011 | T015, T016 | T004 (base values), T040 |
+| FR-033 | T010, T022, T025, T028 | T015 | — |
+| FR-034, FR-036, FR-038, FR-039 | T010 | T015 | — |
+| FR-035 | T010, T020 | T015, T021 | — |
+| FR-037 | T020 | T021 | — |
+| NFR-001 | T007, T013 | T009, T017, T018, T023, T026 | T039 |
+| NFR-002 | T033 | T036 | T039 (headroom is F-036's) |
+| NFR-003 | T034 | — (suite property) | T004, T039 |
+| NFR-004 | T007 | T009 | T038, T039 |
 
 ---
 
@@ -559,7 +569,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 - **Phase 3, US4** (T010 to T019): after Phase 2. T015 → T016 → T019; T017 and T018 need T015.
 - **Phase 4, US5** (T020, T021): after T016.
 - **Phase 5, US1** (T022 to T024): after Phases 3 and 4 (the access tests read the answer key).
-- **Phase 6, US2** (T025 to T027): after Phases 3 and 4. It does not depend on US1 and can run beside it.
+- **Phase 6, US2** (T025 to T027): after Phases 3 and 4, and T025 after T022 (T025 uses the harness `tests/helpers/outlook-harness.ts` that T022 creates, and adds the calendar part to `tests/integration/outlook-access-plants.test.ts`, which T022 starts). T026 and T027 do not depend on T023 or T024.
 - **Phase 7, US3** (T028 to T030): after T026.
 - **Phase 8, US6** (T031, T032): after T023 and T030.
 - **Phase 9, US7** (T033 to T036): after T032. T035 needs T019.
@@ -574,7 +584,7 @@ Test tasks first, seen failing; then the build tasks in the order listed; then t
 - Phase 2: T005, T006 and T007 together.
 - Phase 3: T010, T011, T012, T013 and T014 together. After T015, T017 and T018 together.
 - Phase 4: T020 beside the Phase 3 build tasks, once T016 is done.
-- Phases 5 and 6: T022 and T025 together; T023 and T026 together (different folders).
+- Phases 5 and 6: T022 and T025 are **not** parallel; T025 runs after T022 (shared harness and test file). Once T025 is done, T023 and T026 together (different folders), and T024 and T027 together.
 - Phase 9: T033 and T034 together.
 
 ## Parallel example: User Story 4
@@ -595,9 +605,10 @@ Task: "T018 Calendar mock in mocks/outlook-calendar/"
 ## Parallel example: User Stories 1 and 2
 
 ```bash
+# In order, not together (shared harness and access-plant test file):
 Task: "T022 Failing mail tests in tests/integration/outlook-mail-read.test.ts"
 Task: "T025 Failing calendar tests in tests/integration/outlook-calendar-read.test.ts"
-# then
+# then, together:
 Task: "T023 Mail connector read path in connectors/outlook-mail/"
 Task: "T026 Calendar connector read path in connectors/outlook-calendar/"
 ```
@@ -621,7 +632,7 @@ Each phase ends at a checkpoint where its tests pass and the earlier phases' tes
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/017-outlook-mail-and-calendar/spec.md` | G3-approved (spec changes 1 to 3) | `75e5dc642c22` |
+| `specs/017-outlook-mail-and-calendar/spec.md` | G2-approved (spec changes 1 to 3; no task changes it) | `75e5dc642c22` |
 | `specs/017-outlook-mail-and-calendar/plan.md` | G3-approved | `40a907c2a8da` |
 | `specs/017-outlook-mail-and-calendar/data-model.md` | G3-approved | `187cf6ed1f49` |
 | `specs/017-outlook-mail-and-calendar/test-strategy.md` | G3 | `50c90c8fe5e4` |
@@ -633,4 +644,8 @@ Each phase ends at a checkpoint where its tests pass and the earlier phases' tes
 | `governance/approvals/017-outlook-mail-and-calendar/G3.yaml` | 2026-12-05 | `b22168d01434` |
 | `.specify/memory/constitution.md` | 1.4.0 | `973481983343` |
 | `.specify/presets/governed-sdd/templates/tasks-template-governance.md` | governed-sdd preset | `c7ec60700667` |
+| `governance/approvals/017-outlook-mail-and-calendar/G2.yaml` | 2026-12-05 | `9d4af0b05f0d` |
+| `specs/017-outlook-mail-and-calendar/reviews/tasks-review.md` | tasks review, pass 1 | `1cc1cab888cb` |
+| `specs/017-outlook-mail-and-calendar/review/tasks-feedback-1.md` | tasks feedback 1, 2026-12-05 | `21e4b1ab5a31` |
+| `prompts/apply-feedback.md` | Unversioned | `47bed2215f50` |
 | `prompts/author-self-check.md` | Unversioned | `1bc0523273b1` |
