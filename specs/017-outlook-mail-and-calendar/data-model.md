@@ -107,6 +107,7 @@ Duplicates (same `eventRef` twice in one read, fault mode `duplicate`) are retur
 | Receiving address | — | `CON03_NOTIFICATION_ADDRESS` | a loopback HTTPS address (tests) |
 | Subscription lifetime | — | `CON03_SUBSCRIPTION_LIFETIME_MINUTES` | 4,230 (DEC-F017-10) |
 | Attachment ceiling | `CON02_ATTACHMENT_CEILING_BYTES` | — | 4,194,304 (4 MiB), also the maximum: a lower value is accepted, a higher one stops the factory. **Proposal** (DEC-F017-19): no approved source gives a value; 4 MiB is CON-05's document ceiling, so the connector never reads content the hub could not store. The architect confirms or changes it before G5 |
+| Lookup time limit (`takeNotification`) | — | `CON03_LOOKUP_TIME_LIMIT_MILLISECONDS` | 1,000, also the maximum: a lower value is accepted, a higher one stops the factory. A lookup that has not settled in time refuses that entry `unknown_subscription`. **Proposal** (DEC-F017-23, threat D-04): no approved source gives a value; the architect confirms it before G5 |
 
 The connectors hold **no credential of their own** (FR-017): the user's delegated token is the only identity towards Outlook. The F-002 `SecretStore` is still the path for any later one; a test proves no credential is in code or settings.
 

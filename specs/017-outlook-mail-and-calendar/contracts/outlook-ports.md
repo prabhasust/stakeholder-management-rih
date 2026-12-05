@@ -49,7 +49,7 @@ No other operation exists: no list, search, send, reply, forward, change, move, 
 
 **`takeNotification`, one entry at a time** (plan feedback 2 decision 1). One body can carry entries for several subscriptions, and so for several users, because every subscription uses the one receiving address. The caller therefore gives a lookup, not one value, and never parses the Graph body itself (FR-015, CF-03). For each entry, in this order:
 
-1. `lookup(entry.subscriptionId)` returns `null`, or rejects → refused, `ruleId: "unknown_subscription"` (fail closed).
+1. `lookup(entry.subscriptionId)` returns `null`, rejects, or has not settled within `CON03_LOOKUP_TIME_LIMIT_MILLISECONDS` → that entry is refused, `ruleId: "unknown_subscription"` (fail closed; threat D-04, DEC-F017-23). Other entries are checked as usual. The lookups for one body run together. **Proposal** value: 1,000 ms (no approved source gives a value; the lookups for one body run together, so even a 100-entry body stays well inside the 8,000 ms attempt limit). A lower value is accepted; a higher one stops the factory.
 2. The entry's `clientState` is `null`, or differs from the looked-up `clientState` (constant-time compare) → refused, `ruleId: "client_state_mismatch"`.
 3. The looked-up `optInState` is not `opted_in` → refused, `ruleId: "opted_out"`.
 4. Otherwise accepted: `{subscriptionRef, changeType, eventRef}` is added to `items`. Nothing else of the entry is carried (P-02).

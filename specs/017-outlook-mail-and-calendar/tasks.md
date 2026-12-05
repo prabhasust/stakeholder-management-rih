@@ -70,19 +70,19 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 **Purpose**: Do the four first tasks the G3 approval names, and record the base values the build rests on.
 
-- [ ] T001 [FR-015, US7-s8, SIM-CON-03, SIM-MCK-01] **Contract parse first** (T-CTR-00; plan feedback 2 decision 3; G3 note item 4). Write `tests/contract/outlook-contract-files.test.ts`, which:
+- [X] T001 [FR-015, US7-s8, SIM-CON-03, SIM-MCK-01] **Contract parse first** (T-CTR-00; plan feedback 2 decision 3; G3 note item 4). Write `tests/contract/outlook-contract-files.test.ts`, which:
   - loads `S/contracts/outlook-mail-graph.openapi.yaml` and `S/contracts/outlook-calendar-graph.openapi.yaml` through F-002's `loadOpenApiContract`;
   - compiles `S/contracts/mail-seed.schema.json` and `S/contracts/calendar-seed.schema.json` with F-002's validator (`ajv` 8.17.1 with `ajv-formats` 3.0.1);
   - asserts zero errors for each file;
   - asserts the mail file holds exactly the operation ids `getMessage` and `getAttachment`, and the calendar file `listCalendarView`, `getEvent`, `calendarViewDelta`, `createSubscription`, `renewSubscription`, `deleteSubscription` and the webhooks `receivingAddressCheck` and `receivingChangeNotification`.
 
   Fix only a syntax or schema error that stops a contract file parsing, and list each fix in the notes. Any change to an operation, field or response of an approved contract is a stop: record it in the notes, write a G01 stop note and stop this task (tasks feedback 1 item 4). Create `S/implementation-notes.md` with a "Contract parse" section holding the result and the line "Spectral lint: not run (G5)". Do no other work until this test passes. Files: `tests/contract/outlook-contract-files.test.ts`, `S/contracts/*` (parse fixes only), `S/implementation-notes.md` (test: T-CTR-00; zero errors; the operation ids match).
-- [ ] T002 [FR-004, US1-s8] **G3 note items 1 and 3**, with no change to `S/spec.md` (tasks feedback 1 item 1):
+- [X] T002 [FR-004, US1-s8] **G3 note items 1 and 3**, with no change to `S/spec.md` (tasks feedback 1 item 1):
   - (1) In `S/plan.md` line 3 and "G2 approval note" item 1, replace "one heading added" and "no requirement changed" with the true change. Spec change 1 adds the heading; spec change 2 narrows FR-004 (content above the attachment ceiling is refused); spec change 3 adds Story 1 scenario 8. Say that G2 now binds `spec.md` at `75e5dc642c22`.
   - (3) In `S/implementation-notes.md`, add a "Pending spec changes (re-approve at G5)" section with one entry: `S/spec.md` Story 1 scenario 8, change "and does not ask the mail service for the content" to "and, when the listed size is already above the ceiling, does not ask the mail service for the content". The reason: it matches the port contract's `readAttachment` steps 4 and 5, where a listed size within the ceiling is fetched and then refused on its decoded size. `S/spec.md` itself is not edited.
 
   Change nothing else. Files: `S/plan.md`, `S/implementation-notes.md` (test: `shasum -a 256 S/spec.md` still starts `75e5dc642c22`; `check_gate.py --feature 017 --gate G3` reports STALE only for the G3 plan documents this task and T003 change, and G2 passes; `check_traceability.py --feature 017 --stage tasks` still passes).
-- [ ] T003 [FR-009, FR-010] **G3 note item 2: per-lookup time limit, threat D-04** (port interfaces CR; Proposal P-T1).
+- [X] T003 [FR-009, FR-010] **G3 note item 2: per-lookup time limit, threat D-04** (port interfaces CR; Proposal P-T1).
   - In `S/contracts/outlook-ports.md` `takeNotification`, step 1: a lookup that rejects, or has not settled within `CON03_LOOKUP_TIME_LIMIT_MILLISECONDS`, refuses that entry `unknown_subscription`. Other entries are checked as usual. The lookups for one body run together. Label the value **Proposal** 1,000 ms with the reason given above.
   - Add the setting to `S/data-model.md` §4: maximum 1,000; a lower value is accepted and a higher one stops the factory.
   - In `S/threat-model.md` D-04, set the control to "time limit per lookup" and the test to T-SUB-02 (b) and (g).
@@ -91,7 +91,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - In `S/test-strategy.md` "Sources used", change the `spec.md` row from `fe2a8e593cfb` to the approved hash `75e5dc642c22`, recomputed with `shasum -a 256 S/spec.md` (tasks feedback 1 item 9).
 
   `CalendarPort` stays at 1.0.0 because it is not yet released. Files: `S/contracts/outlook-ports.md`, `S/data-model.md`, `S/threat-model.md`, `S/test-strategy.md`, `S/plan.md` (test: the four files name the same setting and value; the `spec.md` row of `S/test-strategy.md` "Sources used" reads `75e5dc642c22`; T028 case (g) proves the behaviour).
-- [ ] T004 [FR-032, NFR-003] **Base values and baseline.** Re-read, without copying values from the plan:
+- [X] T004 [FR-032, NFR-003] **Base values and baseline.** Re-read, without copying values from the plan:
   - `packVersion` in `data/synthetic/config/pack.json` on the base branch (DEC-F017-14: the new version is the next minor at merge; **Observed** 2.5.0 today, giving 2.6.0). If another feature has merged a higher version first, take the next minor and record it. These base reads are run again immediately before T016 (tasks feedback 1 item 10).
   - the number of files in `data/synthetic/seeds/` (**Observed** 25).
   - the CON-02 and CON-03 access-plant counts in the pack (**Observed** 3 and 2).
@@ -113,14 +113,14 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ### Tests first
 
-- [ ] T005 [P] [FR-002, FR-006, FR-011, SIM-CON-01, SIM-CON-04] Write the failing port tests:
+- [X] T005 [P] [FR-002, FR-006, FR-011, SIM-CON-01, SIM-CON-04] Write the failing port tests:
   - A caller of `MailPort.capabilities()` receives exactly `readSavedMessage`, `readAttachment`, `health` and `capabilities`.
   - A caller of `CalendarPort.capabilities()` receives exactly the ten names of `S/contracts/outlook-ports.md`.
   - Type-level cases (`@ts-expect-error`) show that a caller cannot compile a call to list, search, send, change or delete mail or events, or pass a mailbox or calendar name.
   - A `CallContext` built for one connector is accepted unchanged by the other (data-model §1; `connectors-are-independent` forbids sharing the declaration).
 
   Files: `tests/unit/outlook-ports.test.ts` (test: T-OPS-01 and T-OPS-02 unit parts; fails because `port.ts` does not exist).
-- [ ] T006 [P] [FR-003, FR-007, FR-015, US7-s8, SIM-CON-07, NFR-PRV-02, BRU-13] Write the failing mapping tests:
+- [X] T006 [P] [FR-003, FR-007, FR-015, US7-s8, SIM-CON-07, NFR-PRV-02, BRU-13] Write the failing mapping tests:
   - Each Graph field in data-model §7 maps to its hub field, through the one mapping file per connector.
   - A Graph field not in the table is dropped.
   - No returned value has a property outside `SavedMessage`/`AttachmentContent` or `CalendarEvent`/`EventChange`/`SubscriptionGrant`.
@@ -129,7 +129,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - `@removed` maps to `changeType: removed` with `event: null`.
 
   Files: `tests/unit/outlook-mail-mapping.test.ts`, `tests/unit/outlook-calendar-mapping.test.ts` (test: T-MAP-01, T-MAP-02).
-- [ ] T007 [P] [FR-017, FR-018, NFR-001, NFR-004, US7-s1, US7-s2, US7-s3, US7-s9, SIM-MCK-03, SIM-MCK-04, SIM-MCK-08, SIM-MCK-11, NFR-INT-05, NFR-INT-08, NFR-ARC-01, NFR-ARC-02, NFR-SEC-D01] Write the failing settings and factory tests for both connectors:
+- [X] T007 [P] [FR-017, FR-018, NFR-001, NFR-004, US7-s1, US7-s2, US7-s3, US7-s9, SIM-MCK-03, SIM-MCK-04, SIM-MCK-08, SIM-MCK-11, NFR-INT-05, NFR-INT-08, NFR-ARC-01, NFR-ARC-02, NFR-SEC-D01] Write the failing settings and factory tests for both connectors:
   - Changing `CON02_MODE` or `CON03_MODE` from `simulated` to `sandbox` changes only the target address (a loopback stand-in).
   - `live` in a simulation environment is refused by the factory.
   - A processing location that is not recorded, or is not `Australia`, refuses construction.
@@ -141,8 +141,8 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
 
 ### Implementation
 
-- [ ] T008 [FR-002, FR-006, FR-011] **Port interfaces CR** (`MailPort` 1.0.0, `CalendarPort` 1.0.0). Write the two ports and their types exactly as `S/contracts/outlook-ports.md` and data-model §1 to §3 say: `CallContext`, `SavedMessage`, `AttachmentSummary`, `AttachmentContent`, `CalendarEvent`, `EventPage`, `ChangePage`, `EventChange`, `SubscriptionGrant`, `RemovalResult`, `IncomingNotification`, `ExpectedSubscription` and `NotificationOutcome`. Write each `SPEC.md` as a pointer to `S/connector-specifications/CON-02.md` or `CON-03.md`. Files: `connectors/outlook-mail/port.ts`, `connectors/outlook-mail/SPEC.md`, `connectors/outlook-calendar/port.ts`, `connectors/outlook-calendar/SPEC.md` (test: T005 passes; `npm run type-check`).
-- [ ] T009 [FR-015, FR-017, FR-018, NFR-001, NFR-004] Write each connector's settings (data-model §4: mode, addresses, location, approved classes SYS-002/SYS-021, request limit, CA path, receiving address, lifetime 4,230 min, ceiling, lookup limit), its one mapping file (data-model §7) and its factory `index.ts`, which is the only place the mode is read (F-002 `selectConnectorMode`). Files: `connectors/outlook-mail/{settings,mapping,index}.ts`, `connectors/outlook-calendar/{settings,mapping,index}.ts` (test: T006 and T007 pass, except the TLS 1.1 case).
+- [X] T008 [FR-002, FR-006, FR-011] **Port interfaces CR** (`MailPort` 1.0.0, `CalendarPort` 1.0.0). Write the two ports and their types exactly as `S/contracts/outlook-ports.md` and data-model §1 to §3 say: `CallContext`, `SavedMessage`, `AttachmentSummary`, `AttachmentContent`, `CalendarEvent`, `EventPage`, `ChangePage`, `EventChange`, `SubscriptionGrant`, `RemovalResult`, `IncomingNotification`, `ExpectedSubscription` and `NotificationOutcome`. Write each `SPEC.md` as a pointer to `S/connector-specifications/CON-02.md` or `CON-03.md`. Files: `connectors/outlook-mail/port.ts`, `connectors/outlook-mail/SPEC.md`, `connectors/outlook-calendar/port.ts`, `connectors/outlook-calendar/SPEC.md` (test: T005 passes; `npm run type-check`).
+- [X] T009 [FR-015, FR-017, FR-018, NFR-001, NFR-004] Write each connector's settings (data-model §4: mode, addresses, location, approved classes SYS-002/SYS-021, request limit, CA path, receiving address, lifetime 4,230 min, ceiling, lookup limit), its one mapping file (data-model §7) and its factory `index.ts`, which is the only place the mode is read (F-002 `selectConnectorMode`). Files: `connectors/outlook-mail/{settings,mapping,index}.ts`, `connectors/outlook-calendar/{settings,mapping,index}.ts` (test: T006 and T007 pass, except the TLS 1.1 case).
 
 **Checkpoint**: T005 to T007 pass except the TLS 1.1 case of T007; `npm run type-check` and `npm run lint` pass.
 
