@@ -11,7 +11,8 @@ import { TABLE_FIELDS, type TableName } from "../../../../packages/canonical-mod
 
 /** The fields a decision reads about a record; never a value it shows (port section 1). */
 // F-014 CR-F014-04: `personType`, so an internal person's create, edit and delete are refused (directory_owned).
-const FACT_FIELDS = ["scope", "sensitivity", "responsiblePerson", "status", "submittedBy", "personType"];
+// F-014 CR-F014-06: `verified`, so only an unverified organisation or person can be confirmed.
+const FACT_FIELDS = ["scope", "sensitivity", "responsiblePerson", "status", "submittedBy", "personType", "verified"];
 
 /** The store's own table name (`srih_interaction`), which the access model's tables are keyed by. */
 export function storeTableOf(table: TableName): string {
@@ -50,6 +51,8 @@ export function factsOf(table: TableName, record: RecordFields): RecordFacts {
     hasParent: false,
     isLink: table === "link",
     personType: text(record.personType),
+    // Anything but a stored true or false is "not known", which the confirm grant treats as verified.
+    verified: typeof record.verified === "boolean" ? record.verified : undefined,
   };
 }
 

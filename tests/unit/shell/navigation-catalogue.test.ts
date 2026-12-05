@@ -30,8 +30,9 @@ describe("navigation catalogue (FS §9.3)", () => {
     expect(NAVIGATION_GROUPS.map((group) => group.title)).toEqual(["My work", "Relationships", "Engagement", "Insight", "Care"]);
   });
 
-  it("marks only home as built", () => {
-    expect(NAVIGATION_CATALOGUE.filter((item) => item.built).map((item) => item.itemKey)).toEqual(["home"]);
+  // F-014 CR-F014-03 builds Stakeholders and Organisations; every other item is still not built.
+  it("marks home, stakeholders and organisations as built, and nothing else", () => {
+    expect(NAVIGATION_CATALOGUE.filter((item) => item.built).map((item) => item.itemKey)).toEqual(["home", "stakeholders", "organisations"]);
   });
 });
 

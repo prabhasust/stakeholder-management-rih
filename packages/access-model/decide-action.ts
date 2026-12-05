@@ -19,6 +19,8 @@ export interface RecordFacts {
   isLink: boolean;
   /** F-014 CR-F014-04: a person's type; `internal` people are owned by the directory (FR-023). */
   personType?: string;
+  /** F-014 CR-F014-06: whether an Organisation or Person is confirmed. Only `false` lets the confirm grant apply. */
+  verified?: boolean;
 }
 
 /** The actions that would change a record; none of them is open to anyone on an internal person (F-014 FR-023). */
@@ -79,5 +81,6 @@ function grantApplies(grant: Grant, user: UserAccess, record: RecordFacts): bool
     case "in-review": return POSITION_TABLES.includes(record.table) && record.status === "in-review";
     case "position-version": return record.table === POSITION_VERSION_TABLE;
     case "while-elevated": return true; // the mark was checked above; visibility already limits it to the elevation
+    case "unverified-stakeholder": return STAKEHOLDER_TABLES.includes(record.table) && record.verified === false;
   }
 }

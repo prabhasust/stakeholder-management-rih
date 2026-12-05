@@ -14,7 +14,8 @@ import type { Sensitivity } from "./types";
 
 type Action = "view" | "create" | "edit" | "approve" | "export" | "delete";
 type KindClass = "business" | "report" | "configuration" | "technical";
-type Qualifier = "none" | "own" | "colleague" | "in-review" | "own-draft" | "owned-stakeholder";
+// F-014 CR-F014-06 adds `unverified-stakeholder`: the data steward's confirm right (approve) on an unverified record.
+type Qualifier = "none" | "own" | "colleague" | "in-review" | "own-draft" | "owned-stakeholder" | "unverified-stakeholder";
 type Receipt = "role" | "action" | "scope" | "sensitivity" | "field";
 type TeamScope = "network" | "retail-facing";
 
@@ -69,7 +70,7 @@ const FIELD_PREFIX: Record<string, string> = {
 // ---------------------------------------------------------------------------------------------
 // Data-model section 3: what each role grants, as data (one row per grant; a qualifier narrows a grant)
 
-interface Grant { action: Action; kindClass: KindClass; qualifier: "none" | "own" | "owned-stakeholder" | "in-review"; kinds?: readonly string[] }
+interface Grant { action: Action; kindClass: KindClass; qualifier: "none" | "own" | "owned-stakeholder" | "in-review" | "unverified-stakeholder"; kinds?: readonly string[] }
 const grant = (action: Action, kindClass: KindClass, qualifier: Grant["qualifier"] = "none", kinds?: readonly string[]): Grant => ({ action, kindClass, qualifier, kinds });
 
 const VIEW_BUSINESS_AND_CONFIGURATION = [grant("view", "business"), grant("view", "configuration")];
@@ -81,7 +82,8 @@ const ROLE_GRANTS: Record<string, readonly Grant[]> = {
   se_lead: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR],
   approver: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("edit", "business", "in-review", ["srih_positions", "srih_positionversions"]),
     grant("approve", "business", "none", ["srih_positionversions"]), grant("export", "business")],
-  data_steward: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR],
+  data_steward: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR,
+    grant("approve", "business", "unverified-stakeholder", ["accounts", "contacts"])],
   executive: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("export", "business")],
   hub_administrator: [grant("view", "configuration"), grant("view", "technical"), grant("create", "configuration"), grant("edit", "configuration"),
     grant("export", "configuration"), grant("delete", "configuration")],
@@ -112,8 +114,9 @@ function outcomesFor(user: SeededHubUserEntry, action: Action, kind: string): Ac
   const qualifiers = [...new Set(grants.map((candidate) => candidate.qualifier))];
   return qualifiers.flatMap((qualifier): ActionOutcome[] => [
     { ...base, qualifier, expected: "allowed" },
-    // The same action outside the qualifier: a colleague's record, or a position that is not in review.
-    { ...base, qualifier: qualifier === "in-review" ? "none" : "colleague", expected: "refused", receipt: "action" },
+    // The same action outside the qualifier: a colleague's record, a position that is not in review, or (F-014) a
+    // stakeholder that is already verified.
+    { ...base, qualifier: qualifier === "in-review" || qualifier === "unverified-stakeholder" ? "none" : "colleague", expected: "refused", receipt: "action" },
   ]);
 }
 

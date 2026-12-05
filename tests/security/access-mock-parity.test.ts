@@ -92,6 +92,8 @@ function factsForOutcome(row: Outcome, user: SeededHubUserEntry): RecordFacts {
     responsiblePerson: row.qualifier === "own" || row.qualifier === "owned-stakeholder" ? user.hubUserId : OTHER_USER,
     status: row.qualifier === "in-review" ? "in-review" : "draft",
     submittedBy: row.qualifier === "own-draft" ? user.hubUserId : OTHER_USER,
+    // F-014 CR-F014-06: the data steward's confirm right is about an unverified stakeholder.
+    ...(row.qualifier === "unverified-stakeholder" ? { verified: false } : {}),
   };
 }
 

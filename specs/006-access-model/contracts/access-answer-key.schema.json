@@ -35,7 +35,7 @@
               "action": { "enum": ["view", "create", "edit", "approve", "export", "delete"] },
               "kind": { "type": "string", "maxLength": 64 },
               "kindClass": { "enum": ["business", "report", "configuration", "technical"] },
-              "qualifier": { "enum": ["own", "colleague", "in-review", "own-draft", "owned-stakeholder", "none"] },
+              "qualifier": { "enum": ["own", "colleague", "in-review", "own-draft", "owned-stakeholder", "unverified-stakeholder", "none"] },
               "expected": { "enum": ["allowed", "refused"] },
               "receipt": { "enum": ["role", "action", "scope", "sensitivity", "field"] }
             }

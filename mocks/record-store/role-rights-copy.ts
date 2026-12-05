@@ -76,6 +76,15 @@ export function refusesDirectoryOwnedChange(action: string, personType: unknown)
 }
 
 /**
+ * F-014 CR-F014-06 (FR-025): the mock's own reading of the confirm right. Only an SRIH Data Steward confirms, and only
+ * an Organisation (`account`) or Person (`contact`) whose `verified` is false; anything else is not confirmable.
+ * Written here again, not imported, so the comparison test can catch a mistake in either copy.
+ */
+export function mayConfirmUnverifiedStakeholder(roles: readonly string[], table: string, verified: unknown): boolean {
+  return roles.includes("data_steward") && (table === "account" || table === "contact") && verified === false;
+}
+
+/**
  * Whether a user with these roles may view rows of this entity set: business rows need a role that views business,
  * configuration rows need any role, and any other table is not judged here (true).
  */
