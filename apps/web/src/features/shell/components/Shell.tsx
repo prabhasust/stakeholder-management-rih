@@ -4,13 +4,15 @@
 //
 // Until the person has accepted the privacy notice on this browser, none of the hub is shown: only the status strip, the
 // notice, and after Escape a panel that reopens it (FR-022, decision I4).
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { NAVIGATION_CATALOGUE } from "../../../../../../packages/navigation-catalogue";
 import type { WebSettings } from "../../../shared/config/web-settings";
 import { provingPage } from "../../framework-proving/ProvingPage";
 import { provingRouteOf } from "../../framework-proving/proving-routes";
 import { registerProvingExtras } from "../../framework-proving/proving-registrations";
 import { registerRegisterPages } from "../../register/register-registrations";
+import { LazyStyleGuidePage } from "../../style-guide/lazy-style-guide-page";
+import { styleGuideRouteOf } from "../../style-guide/style-guide-route";
 import { featurePageOf, subPathOwners } from "../../../shared/shell/feature-pages";
 import { decideRoute, type RouteDecision } from "../../../shared/shell/route-decision";
 import { navigate } from "../../../shared/shell/routing";
@@ -42,6 +44,16 @@ interface ShellProps {
 }
 
 const NOT_FOUND_PAGE = { title: "Page not found", content: <NotFoundPage /> };
+
+// The page loads as its own chunk the first time it is drawn; the fallback is the shell's own loading words.
+const STYLE_GUIDE_PAGE = {
+  title: "Design system",
+  content: (
+    <Suspense fallback={<p>Loading…</p>}>
+      <LazyStyleGuidePage />
+    </Suspense>
+  ),
+};
 
 /**
  * The title and the content of the page a decision names, at this address. F-014 (CR-F014-03): a built item shows the
@@ -108,7 +120,9 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   const decision = decideRoute(path, session.view.roles, NAVIGATION_CATALOGUE, settings.shell.navigation, subPathOwners());
   // F-013 DEC-F013-02: the proving pages, in simulated mode only; anywhere else their addresses stay not found.
   const proving = decision.kind === "not_found" ? provingRouteOf(path, settings.environmentMode) : undefined;
-  const page = proving ? provingPage(proving) : pageFor(decision, path);
+  // F-050 FR-045: the style guide, in simulated and sandbox mode only; elsewhere its address stays not found.
+  const styleGuide = decision.kind === "not_found" ? styleGuideRouteOf(path, settings.environmentMode) : undefined;
+  const page = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : pageFor(decision, path);
   const { collapsed, toggle } = useNavigationCollapse();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);

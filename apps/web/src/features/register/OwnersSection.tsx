@@ -10,6 +10,7 @@ import { useState } from "react";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { formatDate } from "../../shared/format/date-time";
 import { useSave } from "../../shared/records/useSave";
+import "./register.css";
 import { OwnerPicker } from "./OwnerPicker";
 import type { OwnerAssignment, OwnersSection as Owners } from "./register-client";
 import { REGISTER_WORDS, registerSaveMessage, type RegisterWriteDoor } from "./register-messages";
@@ -91,7 +92,7 @@ export function OwnersSection({ owners, actions }: { owners: Owners; actions?: O
           <h4>Secondary owners</h4>
           <ul data-testid="secondary-owners">
             {owners.secondary.map((assignment) => (
-              <li key={assignment.assignmentId} style={{ display: "flex", gap: "var(--space-1)", alignItems: "center", flexWrap: "wrap" }}>
+              <li key={assignment.assignmentId} className="register-owner-item">
                 {assignment.user.displayName}
                 {actions?.mayChangeSecondaryOwners && (
                   <SecondaryButton label={`End ${assignment.user.displayName}`} onClick={() => { void end(assignment); }} disabled={state.saving} />
@@ -113,11 +114,11 @@ export function OwnersSection({ owners, actions }: { owners: Owners; actions?: O
       )}
       {refusal && (
         <div role="alert" data-testid="owner-problem">
-          {refusal.map((line) => <p key={line} style={{ margin: 0 }}>{line}</p>)}
+          {refusal.map((line) => <p key={line} className="register-line">{line}</p>)}
         </div>
       )}
       {actions !== undefined && picking === undefined && (
-        <div style={{ display: "flex", gap: "var(--space-1)", flexWrap: "wrap" }}>
+        <div className="register-buttons">
           {actions.mayChangePrimaryOwner && <SecondaryButton label="Change primary owner" onClick={() => { setRefusal(undefined); setPicking("primary"); }} />}
           {actions.mayChangeSecondaryOwners && <SecondaryButton label="Add secondary owner" onClick={() => { setRefusal(undefined); setPicking("secondary"); }} />}
         </div>

@@ -31,6 +31,7 @@ export function StatusStrip({ webMode, backendMode, connectorStatus }: StatusStr
       <span data-testid="status-mode">Mode: {modeText(webMode, backendMode)}</span>
       <SimulatedDataMarker webMode={webMode} backendMode={backendMode} />
       {/* Fixed width, so filling it later moves nothing else in the header (BI-21). */}
+      {/* The width stays on the element (a token-based value, not a literal), where F-010's test reads it. */}
       <span
         className="connector-status-place"
         data-testid="connector-status-place"

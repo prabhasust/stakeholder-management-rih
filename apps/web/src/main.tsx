@@ -7,7 +7,11 @@ import { readWebSettings } from "./shared/config/web-settings";
 import { createSignInClient } from "./shared/direct/msal-client";
 import { readTeamsHost, type ShellTheme } from "./shared/shell/teams-host";
 import { applyTokens } from "./shared/theme/apply-tokens";
-import "./shared/design-tokens.css";
+import "./shared/theme/base.css";
+import "./shared/theme/component-tokens.css";
+import "./shared/theme/motion.css";
+import "./shared/theme/density.css";
+import "./shared/shell/shell.css";
 
 // The Teams `theme` value names a token set; outside Teams the light set is used (F-010 FR-028, contracts/shell-ui.md 5).
 const TOKEN_SET_FOR_THEME = { default: "light", dark: "dark", contrast: "contrast" } as const satisfies Record<ShellTheme, string>;

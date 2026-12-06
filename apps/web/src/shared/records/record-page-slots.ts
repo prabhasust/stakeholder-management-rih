@@ -4,10 +4,31 @@
 import type { ReactNode } from "react";
 import type { RecordView } from "./records-client";
 
+/** A tab a feature adds to a record page (F-050 FR-059). It shows only while the feature has registered it. */
+export interface RecordPageTab {
+  id: string;
+  label: string;
+  content: (record: RecordView) => ReactNode;
+}
+
 export interface RecordPageSlots {
   whyCanISeeThis?: (record: RecordView) => ReactNode;
   timeline?: (record: RecordView) => ReactNode;
   assistant?: (record: RecordView) => ReactNode;
+  tabs?: readonly RecordPageTab[];
+}
+
+/** The order a record page's tabs take, whoever adds them (UI-27). A tab with another id keeps its place after these. */
+export const RECORD_TAB_ORDER = ["summary", "details", "roles-seen", "timeline", "commitments", "documents"] as const;
+
+/** The tabs in the order of `RECORD_TAB_ORDER`; tabs it does not name keep the order given, after the named ones. */
+export function orderRecordTabs<T extends { id: string }>(tabs: readonly T[]): T[] {
+  const place = (tab: T) => {
+    const index = (RECORD_TAB_ORDER as readonly string[]).indexOf(tab.id);
+    return index === -1 ? RECORD_TAB_ORDER.length : index;
+  };
+  // Array.prototype.sort is stable, so tabs with the same place stay in the order given.
+  return [...tabs].sort((first, second) => place(first) - place(second));
 }
 
 const slotsByTable = new Map<string, RecordPageSlots>();

@@ -1,0 +1,12 @@
+gate: G2
+feature: 050-design-system-and-modern
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product-owner
+date: "2026-12-06"
+conditions: []
+artifacts:
+  - path: specs/050-design-system-and-modern/spec.md
+    sha256: "ea5835680ebf47e74ea4015575176f53ac622820614c5c351869d72bad83f4d5"
+notes: "Changed while the task list was revised; re-approved at the tasks gate."

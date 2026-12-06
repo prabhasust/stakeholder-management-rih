@@ -2,7 +2,7 @@
 // came from. Its accessible name says what it opens. Opening it asks the backend, which still decides whether the user
 // may see the source (TS-20); the link is shown only because the backend already returned the source to this user.
 import { Icon } from "./Icon";
-import { InAppLink } from "./InAppLink";
+import { PlainLink } from "./PlainLink";
 
 interface SourceLinkProps {
   /** The hub address of the source record or document page. */
@@ -14,8 +14,8 @@ interface SourceLinkProps {
 /** An icon link to the source of a value. */
 export function SourceLink({ path, sourceName }: SourceLinkProps) {
   return (
-    <InAppLink path={path} accessibleName={`Open source: ${sourceName}`}>
+    <PlainLink path={path} accessibleName={`Open source: ${sourceName}`}>
       <Icon name="source" />
-    </InAppLink>
+    </PlainLink>
   );
 }

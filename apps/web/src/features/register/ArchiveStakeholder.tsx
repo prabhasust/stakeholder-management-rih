@@ -8,6 +8,8 @@ import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { useSave } from "../../shared/records/useSave";
 import { registerSaveMessage, REGISTER_WORDS } from "./register-messages";
 import { useRegisterClient } from "./register-session";
+import "../../shared/components/primitives.css";
+import "./register.css";
 
 export interface ArchiveStakeholderProps {
   kind: "person" | "organisation";
@@ -50,16 +52,15 @@ function ConfirmStep({ kind, id, version, internalPerson, onChanged, onClose }: 
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby={headingId} data-testid="archive-confirm"
-      style={{ border: "1px solid var(--color-border)", padding: "var(--space-2)", display: "flex", flexDirection: "column", gap: "var(--space-1)", maxWidth: "100%" }}>
-      <p id={headingId} style={{ margin: 0 }}>{REGISTER_WORDS.archiveConfirm}</p>
+    <div role="dialog" aria-modal="true" aria-labelledby={headingId} data-testid="archive-confirm" className="register-panel">
+      <p id={headingId} className="register-panel-title">{REGISTER_WORDS.archiveConfirm}</p>
       {refusal && (
         <div role="alert" data-testid="archive-problem">
-          {refusal.map((line) => <p key={line} style={{ margin: 0 }}>{line}</p>)}
+          {refusal.map((line) => <p key={line} className="register-line">{line}</p>)}
         </div>
       )}
-      <div style={{ display: "flex", gap: "var(--space-1)", flexWrap: "wrap" }}>
-        <button type="button" onClick={() => { void archive(); }} disabled={state.saving}>{state.saving ? "Saving" : "Archive this record"}</button>
+      <div className="register-buttons">
+        <button type="button" className="button-primary" onClick={() => { void archive(); }} disabled={state.saving}>{state.saving ? "Saving" : "Archive this record"}</button>
         <SecondaryButton label="Cancel" onClick={onClose} disabled={state.saving} />
       </div>
     </div>

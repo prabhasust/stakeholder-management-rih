@@ -5,16 +5,13 @@
 // - an empty required field gets "Enter <label>. It is required." beside it, linked to it;
 // - a refusal that names a field is shown beside that field; any other is said in words in an alert;
 // - the form is one column below 768 CSS pixels, two above (F-013 FR-043).
-import { useId, type CSSProperties, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import type { ProblemMessage } from "../../shared/records/problem-messages";
+import "../../shared/components/primitives.css";
+import "./register.css";
 
 /** The words beside an empty required field, as F-013's RecordForm says them. */
 export const requiredWords = (label: string) => `Enter ${label.toLowerCase()}. It is required.`;
-
-const fieldStyle: CSSProperties = { display: "flex", flexDirection: "column", gap: "var(--space-0, 4px)", minWidth: 0 };
-// Colours come only from the design tokens (NFR-ARC-10).
-const errorStyle: CSSProperties = { color: "var(--color-status-risk)", margin: 0 };
-const hintStyle: CSSProperties = { color: "var(--color-text-muted)", margin: 0 };
 
 export interface FieldProps {
   label: string;
@@ -36,13 +33,13 @@ function FieldFrame({ label, required, error, hint, control }: Pick<FieldProps, 
   const hintId = `${baseId}-hint`;
   const describedBy = [error ? errorId : undefined, hint ? hintId : undefined].filter(Boolean).join(" ");
   return (
-    <div style={fieldStyle} data-testid="form-field">
-      <label htmlFor={`${baseId}-control`} style={{ fontWeight: "bold" }}>
+    <div className="register-field" data-testid="form-field">
+      <label htmlFor={`${baseId}-control`} className="register-field-label">
         {label}{required === true && <span> (Required)</span>}
       </label>
       {control({ id: `${baseId}-control`, describedBy: describedBy === "" ? undefined : describedBy })}
-      {error && <p id={errorId} style={errorStyle} data-testid="field-error">{error}</p>}
-      {hint && <p id={hintId} style={hintStyle}>{hint}</p>}
+      {error && <p id={errorId} className="register-field-error" data-testid="field-error">{error}</p>}
+      {hint && <p id={hintId} className="register-field-hint">{hint}</p>}
     </div>
   );
 }
@@ -84,7 +81,7 @@ export function SelectField(props: FieldProps & { choices: readonly Choice[]; pl
 /** The fields in a grid: one column on a narrow screen, two otherwise. */
 export function FieldGrid({ narrow, children }: { narrow: boolean; children: ReactNode }) {
   return (
-    <div style={{ display: "grid", gap: "var(--space-1) var(--space-2)", gridTemplateColumns: narrow ? "1fr" : "repeat(2, minmax(0, 1fr))" }}>
+    <div className={narrow ? "register-field-grid is-narrow" : "register-field-grid"}>
       {children}
     </div>
   );
@@ -94,7 +91,7 @@ export function FieldGrid({ narrow, children }: { narrow: boolean; children: Rea
 export function FormProblem({ message }: { message: ProblemMessage }) {
   return (
     <div role="alert" data-testid="save-problem">
-      {message.lines.map((line) => <p key={line} style={{ margin: 0 }}>{line}</p>)}
+      {message.lines.map((line) => <p key={line} className="register-line">{line}</p>)}
     </div>
   );
 }
@@ -102,17 +99,17 @@ export function FormProblem({ message }: { message: ProblemMessage }) {
 /** The new record's primary owner, shown read-only: always the signed-in user (DEC-F014-12; FR-014). */
 export function ReadOnlyOwner({ displayName }: { displayName: string }) {
   return (
-    <div data-testid="form-primary-owner" style={fieldStyle}>
-      <span style={{ fontWeight: "bold" }}>Primary owner</span>
+    <div data-testid="form-primary-owner" className="register-field">
+      <span className="register-strong">Primary owner</span>
       <span>{displayName}</span>
-      <p style={hintStyle}>You will be the primary owner. An S&amp;E lead or a data steward can change this after saving.</p>
+      <p className="register-field-hint">You will be the primary owner. An S&amp;E lead or a data steward can change this after saving.</p>
     </div>
   );
 }
 
 /** The form's Save control: reads "Saving" and is disabled while the action runs (F-013 FR-023). */
 export function SaveButton({ saving }: { saving: boolean }) {
-  return <button type="submit" disabled={saving}>{saving ? "Saving" : "Save"}</button>;
+  return <button type="submit" className="button-primary" disabled={saving}>{saving ? "Saving" : "Save"}</button>;
 }
 
 /** The team a new record is in, in the words the hub shows: never the word "scope" (FR-027). */

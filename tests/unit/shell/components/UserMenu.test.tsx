@@ -72,9 +72,10 @@ describe("UserMenu", () => {
     open();
     const item = screen.getByRole("menuitem", { name: "Sign out" });
     fireEvent.keyDown(item, { key: "ArrowDown" });
-    expect(document.activeElement?.getAttribute("role")).toBe("menuitem");
+    // F-050 T019: the menu now also holds the two density choices (role menuitemradio), so a neighbour is either role.
+    expect(document.activeElement?.getAttribute("role")).toMatch(/^menuitem/);
     fireEvent.keyDown(document.activeElement as Element, { key: "ArrowUp" });
-    expect(document.activeElement?.getAttribute("role")).toBe("menuitem");
+    expect(document.activeElement?.getAttribute("role")).toMatch(/^menuitem/);
   });
 
   it("calls the sign-out once when Sign out is chosen", () => {
@@ -87,7 +88,7 @@ describe("UserMenu", () => {
   // whole name shows, and the accessible name always holds it in full.
   describe("the seeded account with the longest display name", () => {
     const longest: ShellUserView = { displayName: longestNameUser().displayName, roles: ["engager"] };
-    const stylesheet = readFileSync("apps/web/src/shared/design-tokens.css", "utf8");
+    const stylesheet = readFileSync("apps/web/src/shared/shell/shell.css", "utf8");
 
     function renderWithShellStyles() {
       const style = document.createElement("style");

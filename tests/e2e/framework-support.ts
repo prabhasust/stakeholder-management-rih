@@ -119,3 +119,16 @@ export async function setRecordsFault(request: APIRequestContext, mode: RecordsF
   });
   expect(reply.status()).toBe(204);
 }
+
+/**
+ * Puts the records run back to its seed (no change kept, no fault, empty request log), through mock control.
+ * Why: one started system serves every spec, so a spec that archives or confirms a record leaves it changed for the
+ * next spec (T042: register-confirm met the person register-archive had archived).
+ */
+export async function resetRecords(request: APIRequestContext): Promise<void> {
+  const reply = await request.post(`${process.env.SRIH_E2E_CONTROL_URL}/v1/mock-runs/${process.env.SRIH_E2E_RECORDS_RUN_ID}/reset`, {
+    headers: { authorization: `Bearer ${process.env.SRIH_E2E_RECORDS_CREDENTIAL}` },
+    data: {},
+  });
+  expect(reply.status()).toBe(204);
+}

@@ -1,26 +1,65 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "design-tokens.schema.json",
-  "title": "SRIH design tokens (FS §9.2), held in packages/design-tokens/",
-  "description": "The FS §9.2 token set, named exactly as FS §9.2 names it (FR-017), with three value sets: light (default), dark and contrast (Teams themes, FR-028). Every value is a placeholder until the design lead records the client's brand values (FS §9.1 caution 1, FR-018, OI-03); no value is taken from any organisation's site or brand. Applied to the web app now and to the Power BI theme by F-027.",
+  "title": "SRIH design tokens 2.0.0 (FS §9.2), held in packages/design-tokens/ - PROPOSED by F-050 (ADR-F050-01, CR-F050-01 part A)",
+  "description": "Replaces specs/010-web-app-shell/contracts/design-tokens.schema.json (1.x) when CR-F050-01 is accepted at G3. Three tiers (FR-002): base tokens hold raw values per set and are never CSS custom properties; semantic tokens say what a value is for and are what screens use (the 19 FS §9.2 names keep their names and constraints, so nothing merged breaks); component tokens belong to one primitive and are references to semantic tokens. Every semantic token has a value in light, dark and contrast (FR-004). Every value is a placeholder until the design lead records the client's values as settings (FS §9.1 caution 1, FR-005). Major version: catalogue, base and components are new required properties.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["tokenSetVersion", "valueStatusNote", "sets"],
+  "required": ["tokenSetVersion", "valueStatusNote", "catalogue", "base", "sets", "components"],
   "properties": {
-    "tokenSetVersion": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "tokenSetVersion": {"type": "string", "pattern": "^2\\.[0-9]+\\.[0-9]+$"},
     "valueStatusNote": {"type": "string", "const": "Placeholder values, not a brand (FS §9.1 caution 1). Replaced by the client's values as settings."},
+    "catalogue": {
+      "description": "One row per semantic and component token: its tier, group and whether a profile may override it. Base tokens are listed under base only.",
+      "type": "object",
+      "maxProperties": 200,
+      "propertyNames": {"$ref": "#/$defs/tokenName"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tier", "group", "overridable"],
+        "properties": {
+          "tier": {"enum": ["semantic", "component"]},
+          "group": {"enum": ["colour", "type", "space", "radius", "elevation", "motion", "density", "focus", "chart", "button"]},
+          "overridable": {"type": "boolean", "description": "True only for semantic colour tokens and the three non-colour tokens F-010 already lets a profile set (font.family, font.size.body, radius.card)."}
+        }
+      }
+    },
+    "base": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["light", "dark", "contrast"],
+      "properties": {
+        "light": {"$ref": "#/$defs/baseSet"},
+        "dark": {"$ref": "#/$defs/baseSet"},
+        "contrast": {"$ref": "#/$defs/baseSet"}
+      }
+    },
     "sets": {
       "type": "object",
       "additionalProperties": false,
       "required": ["light", "dark", "contrast"],
       "properties": {
-        "light": {"$ref": "#/$defs/tokenSet"},
-        "dark": {"$ref": "#/$defs/tokenSet"},
-        "contrast": {"$ref": "#/$defs/tokenSet"}
+        "light": {"$ref": "#/$defs/semanticSet"},
+        "dark": {"$ref": "#/$defs/semanticSet"},
+        "contrast": {"$ref": "#/$defs/semanticSet"}
+      }
+    },
+    "components": {
+      "description": "Component tokens: each names the semantic token it takes its value from, in every set. A reference to a base name is refused by the pattern (no 'base.' prefix allowed).",
+      "type": "object",
+      "maxProperties": 150,
+      "propertyNames": {"type": "string", "pattern": "^component\\.[a-z][a-zA-Z0-9.-]{1,80}$"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ref"],
+        "properties": {"ref": {"type": "string", "pattern": "^(?!base\\.)[a-z][a-zA-Z0-9.]{1,80}$"}}
       }
     }
   },
   "$defs": {
+    "tokenName": {"type": "string", "pattern": "^(?!base\\.)[a-z][a-zA-Z0-9.-]{1,80}$"},
     "token": {
       "type": "object",
       "additionalProperties": false,
@@ -30,14 +69,34 @@
         "placeholder": {"type": "boolean"}
       }
     },
-    "colour": {
-      "allOf": [{"$ref": "#/$defs/token"}],
-      "properties": {"value": {"pattern": "^#[0-9a-fA-F]{6}$"}}
+    "colour": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"pattern": "^#[0-9a-fA-F]{6}$"}}},
+    "length": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"pattern": "^[0-9]{1,3}px$"}}},
+    "duration": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"pattern": "^[0-9]{1,4}ms$"}}},
+    "shadow": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"pattern": "^(none|[0-9 px,.#a-fA-F-]{1,100})$"}}, "description": "A box-shadow made of lengths and a hex colour only, or none (the contrast set uses none and an outline)."},
+    "baseSet": {
+      "type": "object",
+      "maxProperties": 120,
+      "propertyNames": {"type": "string", "pattern": "^base\\.[a-z]+\\.[a-z0-9-]{1,20}$"},
+      "additionalProperties": {"$ref": "#/$defs/token"}
     },
-    "tokenSet": {
+    "semanticSet": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["color.brand.primary", "color.brand.dark", "color.brand.onPrimary", "color.surface", "color.surface.alt", "color.text", "color.text.muted", "color.link", "color.status.good", "color.status.steady", "color.status.cooling", "color.status.risk", "color.alert.overdue", "color.ai", "font.family", "font.size.body", "radius.card", "space.unit", "button.primary.case"],
+      "required": [
+        "color.brand.primary", "color.brand.dark", "color.brand.onPrimary", "color.surface", "color.surface.alt", "color.text", "color.text.muted", "color.link",
+        "color.status.good", "color.status.steady", "color.status.cooling", "color.status.risk", "color.alert.overdue", "color.ai",
+        "font.family", "font.size.body", "radius.card", "space.unit", "button.primary.case",
+        "color.border", "color.focus.ring", "focus.ring.width", "focus.ring.offset", "color.avatar.background",
+        "color.chart.category.1", "color.chart.category.2", "color.chart.category.3", "color.chart.category.4",
+        "color.chart.category.5", "color.chart.category.6", "color.chart.category.7", "color.chart.category.8",
+        "color.chart.sequence.1", "color.chart.sequence.2", "color.chart.sequence.3", "color.chart.sequence.4", "color.chart.sequence.5",
+        "font.size.small", "font.size.title.3", "font.size.title.2", "font.size.title.1", "font.weight.regular", "font.weight.strong",
+        "font.numeric", "line.height.body", "line.height.title",
+        "elevation.1", "elevation.2", "elevation.3", "radius.small", "radius.pill",
+        "space.1", "space.2", "space.3", "space.4", "space.5", "space.6",
+        "motion.duration.short", "motion.duration.medium", "motion.easing.standard",
+        "density.row.comfortable", "density.row.compact", "density.control.comfortable", "density.control.compact", "size.target.min"
+      ],
       "properties": {
         "color.brand.primary": {"$ref": "#/$defs/colour"},
         "color.brand.dark": {"$ref": "#/$defs/colour"},
@@ -53,11 +112,57 @@
         "color.status.risk": {"$ref": "#/$defs/colour"},
         "color.alert.overdue": {"$ref": "#/$defs/colour"},
         "color.ai": {"$ref": "#/$defs/colour"},
-        "font.family": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"pattern": "Segoe UI"}}, "description": "FS §9.2: fallback Segoe UI"},
+        "font.family": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"pattern": "Segoe UI"}}, "description": "FS §9.2: fallback Segoe UI; the system font stack (D-02, FR-012)"},
         "font.size.body": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"enum": ["14px", "15px", "16px"]}}, "description": "FS §9.2: 14–16 px"},
         "radius.card": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"pattern": "^[0-9]{1,2}px$"}}},
         "space.unit": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "8px"}}, "description": "FS §9.2: 8 px"},
-        "button.primary.case": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "uppercase"}}, "description": "FS §9.2: capitals"}
+        "button.primary.case": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "uppercase"}}, "description": "FS §9.2: capitals (D-01). P-01 (sentence case) would change this const by a later CR if the product owner chooses it"},
+        "color.border": {"$ref": "#/$defs/colour"},
+        "color.focus.ring": {"$ref": "#/$defs/colour"},
+        "focus.ring.width": {"$ref": "#/$defs/length"},
+        "focus.ring.offset": {"$ref": "#/$defs/length"},
+        "color.avatar.background": {"$ref": "#/$defs/colour"},
+        "color.chart.category.1": {"$ref": "#/$defs/colour"},
+        "color.chart.category.2": {"$ref": "#/$defs/colour"},
+        "color.chart.category.3": {"$ref": "#/$defs/colour"},
+        "color.chart.category.4": {"$ref": "#/$defs/colour"},
+        "color.chart.category.5": {"$ref": "#/$defs/colour"},
+        "color.chart.category.6": {"$ref": "#/$defs/colour"},
+        "color.chart.category.7": {"$ref": "#/$defs/colour"},
+        "color.chart.category.8": {"$ref": "#/$defs/colour"},
+        "color.chart.sequence.1": {"$ref": "#/$defs/colour"},
+        "color.chart.sequence.2": {"$ref": "#/$defs/colour"},
+        "color.chart.sequence.3": {"$ref": "#/$defs/colour"},
+        "color.chart.sequence.4": {"$ref": "#/$defs/colour"},
+        "color.chart.sequence.5": {"$ref": "#/$defs/colour"},
+        "font.size.small": {"$ref": "#/$defs/length"},
+        "font.size.title.3": {"$ref": "#/$defs/length"},
+        "font.size.title.2": {"$ref": "#/$defs/length"},
+        "font.size.title.1": {"$ref": "#/$defs/length"},
+        "font.weight.regular": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"enum": ["400"]}}},
+        "font.weight.strong": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"enum": ["600", "700"]}}},
+        "font.numeric": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "tabular-nums"}}, "description": "Fixed-width numerals for dates and counts (FR-003)"},
+        "line.height.body": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"pattern": "^1(\\.[0-9]{1,2})?$"}}},
+        "line.height.title": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"pattern": "^1(\\.[0-9]{1,2})?$"}}},
+        "elevation.1": {"$ref": "#/$defs/shadow"},
+        "elevation.2": {"$ref": "#/$defs/shadow"},
+        "elevation.3": {"$ref": "#/$defs/shadow"},
+        "radius.small": {"$ref": "#/$defs/length"},
+        "radius.pill": {"$ref": "#/$defs/length"},
+        "space.1": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "8px"}}},
+        "space.2": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "16px"}}},
+        "space.3": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "24px"}}},
+        "space.4": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "32px"}}},
+        "space.5": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "40px"}}},
+        "space.6": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "48px"}}},
+        "motion.duration.short": {"$ref": "#/$defs/duration"},
+        "motion.duration.medium": {"$ref": "#/$defs/duration"},
+        "motion.easing.standard": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"pattern": "^cubic-bezier\\([0-9., ]{7,40}\\)$"}}},
+        "density.row.comfortable": {"$ref": "#/$defs/length"},
+        "density.row.compact": {"$ref": "#/$defs/length"},
+        "density.control.comfortable": {"$ref": "#/$defs/length"},
+        "density.control.compact": {"$ref": "#/$defs/length"},
+        "size.target.min": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "32px"}}, "description": "DEC-F050-01: the smallest interactive target in either density (FR-008)"}
       }
     }
   }

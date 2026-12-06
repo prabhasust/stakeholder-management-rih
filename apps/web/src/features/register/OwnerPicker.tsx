@@ -7,6 +7,8 @@ import { useEffect, useId, useState } from "react";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import type { StakeholderCard } from "./register-client";
 import { useRegisterClient } from "./register-session";
+import "../../shared/components/primitives.css";
+import "./register.css";
 
 /** The most internal people the picker reads: 10 pages of 100 (the hub has far fewer hub users). */
 const MAX_PAGES = 10;
@@ -77,13 +79,12 @@ export function OwnerPicker({ title, onChoose, onClose, exclude = [] }: OwnerPic
 
   const offered = (people ?? []).filter((person) => person.hubUser === undefined || !exclude.includes(person.hubUser));
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby={headingId} data-testid="owner-picker"
-      style={{ border: "1px solid var(--color-border)", padding: "var(--space-2)", display: "flex", flexDirection: "column", gap: "var(--space-1)", maxWidth: "100%" }}>
-      <h4 id={headingId} style={{ margin: 0 }}>{title}</h4>
+    <div role="dialog" aria-modal="true" aria-labelledby={headingId} data-testid="owner-picker" className="register-panel">
+      <h4 id={headingId} className="register-panel-title">{title}</h4>
       {people === undefined && !readFailed && <p>Loading people</p>}
       {readFailed && <p role="alert">The hub could not list people. Close this and try again.</p>}
       {people !== undefined && (
-        <ul role="listbox" aria-label="People" style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: "16rem", overflowY: "auto" }}>
+        <ul role="listbox" aria-label="People" className="register-listbox">
           {offered.map((person) => {
             const unpaired = person.hubUser === undefined;
             const selected = !unpaired && chosen === person.hubUser;
@@ -92,7 +93,7 @@ export function OwnerPicker({ title, onChoose, onClose, exclude = [] }: OwnerPic
               <li key={person.id} role="option" aria-selected={selected} aria-disabled={unpaired ? "true" : undefined} tabIndex={unpaired ? -1 : 0}
                 onClick={choose}
                 onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(); } }}
-                style={{ padding: "var(--space-1)", cursor: unpaired ? "not-allowed" : "pointer", fontWeight: selected ? "bold" : undefined }}>
+                className={["register-option", selected ? "register-option-selected" : "", unpaired ? "register-option-unavailable" : ""].filter(Boolean).join(" ")}>
                 {person.displayName}
                 {/* Said in words, not by colour alone (UI-08). */}
                 {unpaired && <span> (no hub account yet, can't be chosen)</span>}
@@ -104,11 +105,11 @@ export function OwnerPicker({ title, onChoose, onClose, exclude = [] }: OwnerPic
       )}
       {refusal && (
         <div role="alert" data-testid="owner-problem">
-          {refusal.map((line) => <p key={line} style={{ margin: 0 }}>{line}</p>)}
+          {refusal.map((line) => <p key={line} className="register-line">{line}</p>)}
         </div>
       )}
-      <div style={{ display: "flex", gap: "var(--space-1)", flexWrap: "wrap" }}>
-        <button type="button" onClick={save} disabled={chosen === undefined || saving}>{saving ? "Saving" : "Save"}</button>
+      <div className="register-buttons">
+        <button type="button" className="button-primary" onClick={save} disabled={chosen === undefined || saving}>{saving ? "Saving" : "Save"}</button>
         <SecondaryButton label="Cancel" onClick={onClose} disabled={saving} />
       </div>
     </div>
