@@ -103,6 +103,8 @@ export interface WriteRequest {
 
 /** F-006's `GET /api/v1/me/access` actions, per record-kind class (contract MyAccess): a guide for menus only. */
 export interface MyAccessActions {
+  /** The user's role ids, as the reply holds them (F-016 UI-05 reads them to choose the restore-list links). */
+  roles?: string[];
   actions: Partial<Record<"business" | "report" | "configuration" | "technical", string[]>>;
 }
 
@@ -232,7 +234,10 @@ export function createRecordsClient(options: RecordsClientOptions): RecordsClien
   async function getMyAccess(): Promise<MyAccessActions> {
     const body = (await send("/api/v1/me/access", { method: "GET" })) as Partial<MyAccessActions>;
     // A reply without actions allows nothing: the quick create stays hidden.
-    return { actions: typeof body?.actions === "object" && body.actions !== null ? body.actions : {} };
+    return {
+      roles: Array.isArray(body?.roles) ? body.roles : [],
+      actions: typeof body?.actions === "object" && body.actions !== null ? body.actions : {},
+    };
   }
 
   function newWriteAction(): WriteAction {

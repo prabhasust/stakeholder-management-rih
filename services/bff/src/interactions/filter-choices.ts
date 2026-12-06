@@ -64,7 +64,7 @@ export async function interactionChoicesOf(call: TimelineKindCall, scanLimit: nu
   const { rows, complete } = await scanned(call, scanLimit);
   const types = await interactionTypesOf(call.reader);
   rememberDraftOwners(call.reader.request, rows.map((row) => ({ id: row.id, status: row.status, responsiblePerson: row.responsiblePerson })));
-  const people = await entryPeopleOf(call.reader, rows.map((row) => ({ id: row.id, occurredAt: Date.parse(String(row.occurredAt)) })));
+  const { peopleOf: people } = await entryPeopleOf(call.reader, rows.map((row) => ({ id: row.id, occurredAt: Date.parse(String(row.occurredAt)) })));
 
   const shownPeople = new Map<string, { id: string; displayName: string }>();
   const shownRoles = new Map<string, KindChoices["roles"][number]>();

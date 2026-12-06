@@ -12,10 +12,20 @@ const SUB_PATHS = [`/interactions/${INTERACTION_ID}`, `/interactions/${INTERACTI
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
-test("an Engager opening Interactions sees the interactions page, not the not-ready-yet page", async ({ page }) => {
+// The approved screen contract (interaction-screens-ui.md UI-05): the Interactions page holds only the restore-list
+// links the user's rights allow, and shows F-010's "not ready yet" words to anyone else. Each check waits for the settled
+// page, never the loading one.
+test("an Engager, who may restore nothing, sees the not-ready-yet words on the Interactions page (UI-05)", async ({ page }) => {
   await signInToShell(page, singleRoleUser("engager"));
   await openSignedIn(page, "/interactions");
   await expect(page.getByTestId("page-title")).toHaveText("Interactions");
+  await expect(page.getByTestId("page-message")).toHaveText(NOT_READY);
+});
+
+test("an S&E Lead sees the link to the soft-deleted list on the Interactions page, not the not-ready-yet words (UI-05)", async ({ page }) => {
+  await signInToShell(page, singleRoleUser("se_lead"));
+  await openSignedIn(page, "/interactions");
+  await expect(page.getByRole("link", { name: "Soft-deleted interactions" })).toBeVisible();
   await expect(page.getByTestId("page-area")).not.toContainText(NOT_READY);
 });
 
@@ -23,8 +33,11 @@ test("an Engager opening each interaction address reaches the interactions page,
   await signInToShell(page, singleRoleUser("engager"));
   for (const path of SUB_PATHS) {
     await openSignedIn(page, path);
+    await expect(page.getByTestId("page-area"), path).not.toContainText("Loading");
     await expect(page.getByTestId("page-title"), path).not.toHaveText("Page not found");
-    await expect(page.getByTestId("page-area"), path).not.toContainText(NOT_READY);
+    // The restore-list address without a kind is the Interactions page itself, so UI-05's words are right there.
+    if (path === "/interactions/removed") await expect(page.getByTestId("page-message"), path).toHaveText(NOT_READY);
+    else await expect(page.getByTestId("page-area"), path).not.toContainText(NOT_READY);
   }
 });
 

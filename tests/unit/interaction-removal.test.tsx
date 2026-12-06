@@ -14,7 +14,8 @@ import { InteractionsHomePage } from "../../apps/web/src/features/interactions/I
 import { RemovedInteractionsPage } from "../../apps/web/src/features/interactions/RemovedInteractionsPage";
 import type { InteractionClient, InteractionView } from "../../apps/web/src/features/interactions/interaction-client";
 import { InteractionSessionProvider } from "../../apps/web/src/features/interactions/interaction-session";
-import { RecordsProblem } from "../../apps/web/src/shared/records/records-client";
+import { RecordsProblem, type RecordsClient } from "../../apps/web/src/shared/records/records-client";
+import { RecordsSessionProvider } from "../../apps/web/src/shared/records/records-context";
 
 afterEach(cleanup);
 beforeEach(() => window.history.replaceState({}, "", "/interactions/x"));
@@ -123,21 +124,34 @@ describe("the restore list (UI-05)", () => {
   });
 });
 
+// The page decides its links from the access the web app already holds (GET /api/v1/me/access). It asks for no restore
+// list to find out, so a user without the right leaves no refusal in the access log.
+function showHome(roles: string[]) {
+  const listRemovedInteractions = vi.fn(async () => ({ items: [], pageSize: 1 }));
+  const records = { client: { getMyAccess: async () => ({ roles, actions: {} }) } as unknown as RecordsClient, userId: "me" };
+  withClient(clientOf({ listRemovedInteractions }), <RecordsSessionProvider session={records}><InteractionsHomePage /></RecordsSessionProvider>);
+  return { listRemovedInteractions };
+}
+
 describe("the Interactions page (UI-05)", () => {
   it("fr_035 links only to the restore lists the user's rights allow", async () => {
-    const listRemovedInteractions = vi.fn(async (removal: string) => {
-      if (removal === "archived") throw new RecordsProblem("not_allowed");
-      return { items: [], pageSize: 1 };
-    });
-    withClient(clientOf({ listRemovedInteractions }), <InteractionsHomePage />);
+    const { listRemovedInteractions } = showHome(["se_lead"]);
     const link = await screen.findByRole("link", { name: "Soft-deleted interactions" });
     expect(link.getAttribute("href")).toBe("/interactions/removed?removal=soft-deleted");
     expect(screen.queryByRole("link", { name: "Archived interactions" })).toBeNull();
+    expect(listRemovedInteractions).not.toHaveBeenCalled();
   });
 
-  it("fr_035 shows the shell's not-ready words to a user who holds neither right", async () => {
-    withClient(clientOf({ listRemovedInteractions: vi.fn(async () => { throw new RecordsProblem("not_allowed"); }) }), <InteractionsHomePage />);
+  it("fr_035 links the archived list to a data steward", async () => {
+    showHome(["data_steward"]);
+    expect(await screen.findByRole("link", { name: "Archived interactions" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Soft-deleted interactions" })).toBeNull();
+  });
+
+  it("fr_035 shows the shell's not-ready words to a user who holds neither right, and asks for no restore list", async () => {
+    const { listRemovedInteractions } = showHome(["engager", "relationship_owner"]);
     expect(await screen.findByText("This part of the hub is not ready yet. Go to Home.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /interactions$/ })).toBeNull();
+    expect(listRemovedInteractions).not.toHaveBeenCalled();
   });
 });

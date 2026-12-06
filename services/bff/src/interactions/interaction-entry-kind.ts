@@ -176,6 +176,55 @@ async function readGroup(call: TimelineKindCall, group: "upcoming" | "history", 
   return { rows: merged.slice(0, need), hasMore: merged.length > need || read.some((chunk) => chunk.hasMore) };
 }
 
+/**
+ * The first page from one read of both groups, newest first, in place of one read a group (NFR-PERF-10). Upcoming
+ * interactions come first in that order, so once a history one has been read every upcoming one has. It asks for the
+ * same number of rows as the two reads show, so no more is read or logged. Undefined when the one read does not settle
+ * the page (more upcoming than a page, or an instant still open at its end): the two groups are then read.
+ */
+async function firstPageInOneRead(call: TimelineKindCall, limit: number): Promise<{ rows: Candidate[]; hasMore: boolean } | undefined> {
+  const postFiltered = call.filters.role !== undefined || call.filters.person !== undefined;
+  if (postFiltered || call.subjectPeople.length > PEOPLE_PER_QUERY) return undefined;
+  const days = dayWindowOf(call.filters);
+  const from = Math.max(Date.parse(EARLIEST), days.from);
+  const to = Math.min(Date.parse(LATEST), days.to);
+  if (call.subjectPeople.length === 0 || from >= to) return { rows: [], hasMore: false };
+  const listed = await listRecords(call.reader.request, "interaction", {
+    fields: INTERACTION_FIELDS,
+    linkedPersonIn: [...call.subjectPeople],
+    occurredBetween: { from: new Date(from).toISOString(), to: new Date(to).toISOString() },
+    ...storeFiltersOf(call.filters),
+    orderBy: { field: "occurredAt", direction: "desc" },
+    pageSize: Math.min(STORE_PAGE_SIZE, limit + 1),
+  });
+  if (listed.status === "failure") throw new TimelineReadFailure(listed);
+  const inPageOrder = distinct(listed.value.records.map((row) => candidateOf(row, Date.parse(String(row.occurredAt)) > call.now.getTime() ? "upcoming" : "history")))
+    .sort((a, b) => compareSortKeys(a.key, b.key));
+  if (listed.value.nextCursor === undefined) return { rows: inPageOrder.slice(0, limit), hasMore: inPageOrder.length > limit };
+  const next = inPageOrder[limit];
+  const settled = next?.entry.group === "history" && next.key.dateKey !== inPageOrder[limit - 1].key.dateKey;
+  return settled ? { rows: inPageOrder.slice(0, limit), hasMore: true } : undefined;
+}
+
+/** One page read a group at a time: what is left of upcoming, then history. */
+async function pageByGroup(call: TimelineKindCall, after: SortKey | null, limit: number): Promise<{ rows: Candidate[]; hasMore: boolean }> {
+  const chosen: Candidate[] = [];
+  let hasMore = false;
+  if (after === null || after.groupRank <= 1) {
+    const upcoming = await readGroup(call, "upcoming", after, limit);
+    chosen.push(...upcoming.rows);
+    hasMore = upcoming.hasMore;
+  }
+  if (!hasMore) {
+    // History comes after upcoming. One more than there is room for is read, to know whether anything follows.
+    const room = limit - chosen.length;
+    const history = await readGroup(call, "history", after !== null && after.groupRank === 2 ? after : null, Math.max(room, 1));
+    chosen.push(...history.rows.slice(0, Math.max(room, 0)));
+    hasMore = history.rows.length > Math.max(room, 0) || history.hasMore;
+  }
+  return { rows: chosen, hasMore };
+}
+
 /** Each interaction once, in the order first read: a store that repeats a row is not believed twice. */
 function distinct(candidates: readonly Candidate[]): Candidate[] {
   const seen = new Set<string>();
@@ -211,21 +260,7 @@ export const interactionEntryKind: TimelineEntryKind = {
   choices: (call, scanLimit) => interactionChoicesOf(call, scanLimit),
   async page(call, after, limit): Promise<KindPage> {
     const types = await interactionTypesOf(call.reader);
-    const chosen: Candidate[] = [];
-    let hasMore = false;
-
-    if (after === null || after.groupRank <= 1) {
-      const upcoming = await readGroup(call, "upcoming", after, limit);
-      chosen.push(...upcoming.rows);
-      hasMore = upcoming.hasMore;
-    }
-    if (!hasMore) {
-      // History comes after upcoming. One more than there is room for is read, to know whether anything follows.
-      const room = limit - chosen.length;
-      const history = await readGroup(call, "history", after !== null && after.groupRank === 2 ? after : null, Math.max(room, 1));
-      chosen.push(...history.rows.slice(0, Math.max(room, 0)));
-      hasMore = history.rows.length > Math.max(room, 0) || history.hasMore;
-    }
-    return { entries: await entriesOf(call, chosen, types), hasMore };
+    const page = (after === null ? await firstPageInOneRead(call, limit) : undefined) ?? await pageByGroup(call, after, limit);
+    return { entries: await entriesOf(call, page.rows, types), hasMore: page.hasMore };
   },
 };
