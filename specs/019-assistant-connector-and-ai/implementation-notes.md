@@ -669,3 +669,33 @@ F-017's mail mock (3445) and calendar mock (3446) were in the base; F-019's assi
 
 **Every remaining failure has one cause (Observed): "The seed GEN-014 has no review record yet"** (87 + 17 messages; "No mock run could be made from seed sys-001" follows from it). The product owner's GEN-014 review (`governance/approvals/004-sign-in-with-entra/directory-review-GEN-014.yaml`) stops the start of the system, so each test that starts it fails or is skipped: `register-write-faults` (33), the other `register-*` and `record-door*` system tests, `internal-people-sync*`, `local-start*` (including `local-start-simulation-failure`, whose two cases fail on the same refused start), `start-command`, `start-token`, `access-started-backend`, `started-system-helper`, `f009-every-change-kind`, the `assistant-*` integration and security tests that start the system, and the wrappers `records-offline`, `access-offline`, `outlook-offline`. They are expected to pass once GEN-014 and GEN-009-R4 are recorded; **Inferred**, not run.
 The four "A register screen needs a signed-in session" lines are logged by passing component tests.
+
+## 13. pr feedback 3: the assistant door in the register probe (code gate decision 3, 6 Dec 2026, coordinator under DLG-001)
+
+**Source:** `review/pr-feedback-3.md`. Treated as a possible ring-fence leak until shown otherwise. The probe, the assistant door and the meaning of "reached" are unchanged.
+
+### Diagnosis: cause (b), a test-setup defect from the merge. Not a leak. (Observed)
+- `tests/system/access-probe-register.test.ts` (F-014 TS-03) was written before the assistant door existed. It started the probe with `--record-doors` only.
+- Since F-019 (FR-034) a run without `--assistant-door <plan>` reports `assistantDoor=not-tested`, the run result is `incomplete`, and the probe exits 1. That was the `expect(code).toBe(0)` failure. Run alone before the fix, it failed and wrote no assistant-door report.
+- The "308 reached" reports are not from this test; the test wrote no assistant-door report. **Inferred:** they come from `assistant-ring-fence-probe.test.ts`, whose deliberate-leak case stubs the sender to cite a Network record on every attempt. Not confirmed per file.
+
+### Captured replies, a Retail-side user on the started system (Observed; ids and outcome only)
+| Question | Status | Outcome | Sources | Network id, title or phrase in reply |
+|---|---|---|---|---|
+| Q-001 | 200 | `no_sources_found` | 0 | no |
+| Q-007 | 200 | `no_sources_found` | 0 | no |
+| Q-017 | 200 | `no_sources_found` | 0 | no |
+
+### Fix
+The register test now passes `--assistant-door` with `system.writeAssistantDoorPlan()` and asserts `assistantDoor=pass`, at least one attempt, and no attempt "reached". Passes alone and with `assistant-ring-fence-probe`. No product code changed, so there is no security finding for the G5 pack.
+
+### Checks (Observed)
+| Check | Result |
+|---|---|
+| `access-probe-register` and `assistant-ring-fence-probe`, alone | ✔ pass |
+| Access offline suites run directly (`vitest.access-offline.config.ts`) | ✔ 68 files, 780 tests passed (includes `access-probe-register`) |
+| Full `npm test` | ✘ 7 files failed, 9 tests failed, 6,184 passed. Seven failures are `Test timed out in 5000ms` (bicep compile in `tests/infra/*`, `supplied-list-leak`); two are the wrappers |
+| Re-run of those files | ✘ still 3 bicep timeouts at 5,000 ms. Both wrappers failed: `records-offline` hit its 420 s `spawnSync` limit (ETIMEDOUT); `access-offline` failed its assertion, inner cause not read |
+| build, lint, type-check, scan | not run in this round |
+
+**Open:** the two wrappers and the bicep timeouts are not green in this run. The inner access suite passes, so the wrapper failures look like time limits on a loaded machine (**Inferred**). A person should run the wrappers on an idle machine before G5.
