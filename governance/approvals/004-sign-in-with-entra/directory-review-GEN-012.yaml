@@ -1,0 +1,9 @@
+generationId: GEN-012
+outcome: approved
+seedSha256: d548438a6e28ba674961a99a26f25cfc18c147b5292c40f80f34a42bd44da015
+feature: 004-sign-in-with-entra
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the directory seed (FR-033), under WVR-001"
+date: "2026-12-06"
+checked: "GEN-012 adds a department field to 45 test accounts, with seven made-up unit names (Gas Networks, Executive, Customer Connections, Strategy and Engagement, Regulatory, Network Planning, Major Projects), and that nothing else changed from GEN-010."
