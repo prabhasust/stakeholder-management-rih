@@ -43,6 +43,47 @@ Seven questions were raised (`clarifications-pending.md`). Q1 to Q5 belong to th
 - **Theme on every screen, no compromises** (FR-046 to FR-058), with the design target as the acceptance picture.
 - Not added, by coordinator decision (most restrictive): record keyword search across records (NFR-DAT-10, keyword half). See Out of scope.
 
+## Amendment A: design foundation first (product owner brief, 7 Dec 2026)
+
+**Source:** the product owner's brief in chat, 7 Dec 2026, recorded by the coordinator. These requirements add to Story 0.
+Where they differ from the order or the stop in FR-045, they win.
+
+- **FR-059:** `design/design-system.md` (repository root) is the design reference for this feature and every later feature
+  that changes a screen. It records the causes of the bare look (§2), the visual references (§1), the foundation decision
+  (§3: extend F-050's tokens and primitives; shadcn/ui evaluated and not adopted; in-house outline icons), and the layout,
+  typography, colour, spacing, density and interaction decisions (§4 to §7). The values in this feature come from it.
+- **FR-060:** The stakeholder list has a toolbar:
+  - search by name;
+  - filters for organisation, owner, status and kind, using only what the existing list door accepts;
+  - active filters as removable chips, with "Clear filters";
+  - the view toggle;
+  - a result count, counted only over records the user may open.
+- **FR-061:** A user can select a row by pointer, or by keyboard (Up, Down, Enter). The selected row is marked by more than
+  colour. Selecting a row opens a detail panel with:
+  - the record's header and trust strip;
+  - its key facts and linked counts;
+  - "Open full record", and "Edit" where the backend allows it.
+
+  Where the panel sits: beside the list at 1280 px and wider, overlaying the list from 768 to 1279 px, and as a full-screen
+  sheet under 768 px. Escape closes it and returns focus to the row. The panel reads only the fields it shows, through the
+  existing read doors. There is no bulk selection.
+- **FR-062:** The list and the panel have designed states:
+  - loading (skeletons);
+  - empty ("No stakeholders yet");
+  - no match ("No stakeholders match these filters", with "Clear filters");
+  - error (with "Try again");
+  - masked ("Hidden", with a lock);
+  - a visible 2 px brand focus ring on every control.
+- **FR-063:** The browser review comes before propagation.
+  - **The first screen** is the stakeholder list with its detail panel, and the person page.
+  - **Viewports:** it is captured at 1440 × 900 and 390 × 844 (plus a 1024 × 768 sanity pass), with the defects found and
+    fixed listed.
+  - **Who reviews:** the coordinator first, then the product owner in the browser.
+  - **Nothing else is themed until then:** sign-in, Home and every other screen wait until the owner records acceptance in
+    `review/owner-acceptance.md`.
+- **SC-019:** The owner's acceptance is recorded before any phase 1b or phase 2 task starts, and the defects list for the
+  first screen has 0 open items.
+
 ## User Scenarios & Testing
 
 Terms are as F-050 defines them (F-050 spec, "Terms"): **common theme**, **token**, **primitive**, **trust strip**, **themed screen**, and a record a user **may open**. In addition: the **brand setting** is the setting F-050 proved with a second brand; a **tile** is one of the four large links on Home; a **Home card** is a card a feature registers through the F-013 framework to appear in one row of Home; the **page, section-title and card components** are the three components every screen is made of (FR-049, FR-050, FR-058); a **type strip** is the 4 px coloured top edge of a card for a kind of item (FR-051); the **design target** is `design/target.html`; the **base** is the code on the branch at the rebase before G5. (src: F-050 spec "Terms" @ G2-approved `ea5835680ebf`; FS §9.4 S1 @ Functional Specification v1.5)

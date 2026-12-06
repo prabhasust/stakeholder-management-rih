@@ -196,10 +196,26 @@ Each planned task is test first: the test task fails before its build task makes
 | 38 | 2 | Implementation notes and the G5 evidence list | — | A6 |
 | | | **Total** | | **38** (≤ 40) |
 
+## Amendment A: design foundation first (product owner brief, 7 Dec 2026)
+
+This amendment overrides the phase plan below where they differ.
+
+- **New input:** `design/design-system.md` (repository root). Every value of the theme comes from it.
+- **Order:**
+  - **Phase 1a:** the pack, tokens, components and shell (T001 to T009), the screen list (T016), the stakeholder list and
+    person page (T017, T018), the list toolbar, selection, detail panel and states (T039, T040), then the browser review
+    (T019) at 1440 × 900 and 390 × 844. STOP.
+  - **Phase 1b, after the owner's acceptance:** sign-in (T010, T011), the count read and Home (T012 to T015).
+  - **Phase 2:** T020 to T038.
+- **New components:** `Toolbar`, `SearchField`, `FilterSelect`, `FilterChips`, `GhostButton`, `IconButton` and
+  `DetailPanel`, in `apps/web/src/shared/theme-components/`. `DetailPanel` reads through the existing person and organisation
+  read doors. No new door or dependency.
+- **Size:** 40 tasks, which is the cap.
+
 ## Phase plan
 
-- **Phase 1 = tasks 1 to 18.** The tokens, shell, theme components, sign-in, Home with the count read, the stakeholder list and the person page (FR-045). The last task writes the screenshots and `evidence/phase1/side-by-side.md`, then the build **stops** for the coordinator's review against the target (items S, H, C, B, K, T, F; `contracts/families-ui.md` §7).
-- **Phase 2 = tasks 19 to 38.** It starts only after that review. A phase-2 task never changes a phase-1 token without a note in `implementation-notes.md`.
+- **Phase 1 = tasks 1 to 19.** The tokens, shell, theme components, sign-in, Home with the count read, the full screen list, the stakeholder list and the person page (FR-045). The last task writes the screenshots and `evidence/phase1/side-by-side.md`, then the build **stops** for the coordinator's review against the target (items S, H, C, B, K, T, F; `contracts/families-ui.md` §7).
+- **Phase 2 = tasks 20 to 38.** It starts only after that review. A phase-2 task never changes a phase-1 token without a note in `implementation-notes.md`.
 
 ## Screens (FR-056)
 
@@ -300,7 +316,7 @@ Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the u
 
 | Touchpoint | Target | Connector | Pattern | Matrix row (IA-01) | Mock exists? | Sandbox | Contract file | Sequence |
 |---|---|---|---|---|---|---|---|---|
-| Count read for the donut charts | SYS-006 | CON-08 | BFF + connector, as the user (new door, existing connector reads) | Record read through the backend (as F-014) | Yes (records mock), grouping read added | Person-run, needed for the access evidence | `families-ui.md` §6.2; `register-bff.openapi.yaml` by CR-F051-04 | §14 S2 |
+| Count read for the donut charts | SYS-006 | CON-08 | BFF + connector, as the user (new door, existing connector reads) | Record read through the backend (as F-014) | Yes (records mock), unchanged | Person-run, needed for the access evidence | `families-ui.md` §6.2; `register-bff.openapi.yaml` by CR-F051-04 | §14 S2 |
 | Home card load (later features) | Each registering feature's own door | That feature's | BFF + connector, as the user | As that feature's | That feature's | That feature's | `families-ui.md` §5.1 | §14 S1 |
 | Style-guide sample | none (static chunk) | none | Same-origin static | Not an integration | n/a | n/a | `families-sample.schema.json` | F-050 §13 S3 |
 
@@ -369,7 +385,7 @@ Sixteen STRIDE and four LINDDUN threats, each with a control and a test (`threat
 | CR-F051-03 | F-013 building blocks: Home card registry, page, card and section-title components | Proposed (G3) |
 | CR-F051-04 | F-014 register contract: the count read | Proposed (G3) |
 | DEC-F051-01 to -13 | Plan decisions (`checklists/open-items.md`) | Proposed |
-| DEC-F051-14 | Counting method for the count read: aggregate as the user, else a capped page walk (50 pages of 100 per kind), 503 above the cap. **Owner: tech lead. Gate: G4.** Not settled | Open |
+| DEC-F051-14 | Counting method for the count read: a capped page walk over the list door's read, as the user (cap setting, default 5,000 rows per kind; `count_limit_reached` above it, shown as a message with a link to the list) | **Decided** 7 Dec 2026 (tasks feedback 1) |
 | OI-F051-01 | Capitals against sentence case | **Closed** by the owner decision (above) |
 | OI-F051-02 to -10 | Open items with owners and gates | Open (`checklists/open-items.md`) |
 | WVR-001 | Single approver (in force to 2027-03-31) | In force (governance) |
