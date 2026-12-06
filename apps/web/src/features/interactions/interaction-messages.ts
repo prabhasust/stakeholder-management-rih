@@ -3,7 +3,7 @@
 //
 // The timeline block itself lives in shared code and may not import a feature, so it holds the same four words
 // (apps/web/src/shared/timeline/Timeline.tsx). tests/unit/interaction-messages.test.tsx fails if the two drift apart.
-import { problemMessage } from "../../shared/records/problem-messages";
+import { problemMessage, type ProblemMessage } from "../../shared/records/problem-messages";
 import { RecordsProblem, type ProblemKind } from "../../shared/records/records-client";
 
 /** M-01 to M-04: what a timeline says while loading, when busy, when empty and when its roll-up is partial. */
@@ -14,6 +14,62 @@ export const TIMELINE_MESSAGES = {
   emptyAction: "Log one", // M-03
   rollUpIncomplete: "This history covers the first 300 people in this organisation and its units.", // M-04
 } as const;
+
+/** The words of the interaction form and page (UI-02, UI-07 M-08, M-09, M-14 to M-17). Proposal wording, about Year 8. */
+export const FORM_WORDS = {
+  /** BRU-14, shown beside Notes and Stakeholder views. */
+  reminder: "Keep this professional and factual. Write only what you would be happy for the person to read.",
+  notAllowed: "You can't log or change interactions with your role. Ask your team lead if you need to.", // M-08
+  conflict: "Someone changed this interaction first. Nothing was changed. Reload to see their change.", // M-09
+  sourceNotOpenable: "You can't open that source right now, so it can't be added. Check the link or choose another.", // M-15
+  couldNotSave: "The hub could not save this change. Nothing was changed. Try again.", // M-16
+  couldNotConfirm: "The hub could not confirm the change. Open the interaction again to check.", // M-16
+  logUnavailable: "The hub could not record this change. Nothing was changed. Try again later.", // M-17
+  hidden: "Hidden",
+  noText: "Nothing recorded.",
+} as const;
+
+/** The form's names for the fields a refusal can name, in the words a person says ("type", not "interactionType"). */
+const FIELD_NAMES: Record<string, string> = {
+  type: "type", occurredAt: "date and time", subject: "subject", people: "person and a role", topics: "topic",
+  scope: "team", sensitivity: "sensitivity", fields: "text",
+};
+
+const sentenceCase = (words: string) => `${words[0].toUpperCase()}${words.slice(1)}`;
+
+/** "{Field} is needed." (M-14): beside a field that is empty. */
+export const neededWords = (label: string) => `${label} is needed.`;
+
+/**
+ * What a 400 that names a field says beside that field (M-14, M-15). The door gives the field and never the reason, so a
+ * value that is unknown and one that is retired are told alike: choose one from the list.
+ */
+export function fieldProblemWords(field: string): string {
+  if (field === "source") return FORM_WORDS.sourceNotOpenable;
+  if (field === "subject" || field === "occurredAt") return neededWords(sentenceCase(FIELD_NAMES[field]));
+  return `Choose a ${FIELD_NAMES[field] ?? "value"} from the list.`;
+}
+
+/** A refusal as the screen sees it: the problem's kind and, for a 400, the field it names. */
+export interface InteractionProblem {
+  kind: ProblemKind;
+  field?: string;
+}
+
+/**
+ * The message for a refused save, chosen by the problem's type alone (never its title). A 400 that names a field is
+ * shown beside the field and gets no summary here (the caller asks `fieldProblemWords`).
+ */
+export function interactionSaveMessage(problem: InteractionProblem): ProblemMessage {
+  switch (problem.kind) {
+    case "not_allowed": return { lines: [FORM_WORDS.notAllowed] };
+    case "conflict": return { lines: [FORM_WORDS.conflict], action: "reload" };
+    case "outcome_unknown": return { lines: [FORM_WORDS.couldNotConfirm] };
+    case "log_unavailable": return { lines: [FORM_WORDS.logUnavailable] };
+    case "unavailable": case "incomplete_settings": return { lines: [FORM_WORDS.couldNotSave] };
+    default: return problemMessage(problem.kind, "save");
+  }
+}
 
 /** The problems M-02 answers: the history could not be got, and trying again in a minute may help. */
 const BUSY_KINDS: readonly ProblemKind[] = ["throttled", "unavailable", "no_answer"];

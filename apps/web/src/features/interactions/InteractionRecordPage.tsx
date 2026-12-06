@@ -1,0 +1,106 @@
+// An interaction's page (F-016 UI-01; FR-016, FR-018, FR-025): the type, date, subject, status word, owner and
+// sensitivity, the people with one chip for each role, the five text boxes, the topics and the source.
+// - A text box the user may not read says "Hidden", never nothing (FR-016); a box with no text says so.
+// - Edit is shown only when the door says the user may (`mayEdit`). There is no Delete: an interaction is archived or
+//   soft-deleted, never hard-deleted (FR-025), and those buttons come with their own tasks.
+// - A missing interaction and one the user may not open are the same page (FS-ACC-04).
+import type { ReactNode } from "react";
+import { InAppLink } from "../../shared/components/InAppLink";
+import { MaskedValue } from "../../shared/components/MaskedValue";
+import { RoleChip } from "../../shared/components/RoleChip";
+import { SensitivityBadge } from "../../shared/components/SensitivityBadge";
+import { StatusChip } from "../../shared/components/StatusChip";
+import { formatDate, formatTime } from "../../shared/format/date-time";
+import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
+import { ReadStateView } from "../register/ReadStateView";
+import { useRegisterRead } from "../register/useRegisterRead";
+import type { InteractionView } from "./interaction-client";
+import { FORM_WORDS } from "./interaction-messages";
+import { useInteractionClient } from "./interaction-session";
+
+type FieldName = keyof InteractionView["fields"];
+
+/** The five text boxes, in the order the page shows them, with the words that name them. */
+const FIELD_LABELS: readonly { name: FieldName; label: string }[] = [
+  { name: "summary", label: "Summary" },
+  { name: "notes", label: "Notes" },
+  { name: "decisions", label: "Decisions" },
+  { name: "outcomes", label: "Outcomes" },
+  { name: "stakeholderViews", label: "Stakeholder views" },
+];
+
+const SOURCE_WORDS = { email: "Email", "calendar-event": "Calendar event", document: "Document" } as const;
+
+/** A name with "(retired)" after it when the list no longer offers it, so an old record stays readable. A reference the
+ *  register's contract allows to be null (one it could not resolve) is simply not listed. */
+const withRetired = (value: { name: string; retired: boolean }) => (value.retired ? `${value.name} (retired)` : value.name);
+
+function TextBox({ view, name, label }: { view: InteractionView; name: FieldName; label: string }) {
+  const text = view.fields[name];
+  let content: ReactNode;
+  if (view.maskedFields.includes(name)) content = <MaskedValue />;
+  else if (text === null || text === "") content = <span>{FORM_WORDS.noText}</span>;
+  else content = <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{text}</p>;
+  return (
+    <section data-testid={`field-${name}`}>
+      <h3>{label}</h3>
+      {content}
+    </section>
+  );
+}
+
+function People({ view }: { view: InteractionView }) {
+  return (
+    <section>
+      <h2>People</h2>
+      <ul data-testid="interaction-people" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {view.people.map((person) => (
+          <li key={person.id}>
+            <strong>{person.displayName}</strong>
+            {person.organisationName !== null && <span> <span>{person.organisationName}</span></span>}
+            {person.roles.map((role) => role !== null && <RoleChip key={role.id} roleName={withRetired(role)} />)}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function InteractionFacts({ view }: { view: InteractionView }) {
+  return (
+    <>
+      <header>
+        <h1>{view.subject}</h1>
+        <StatusChip tone={view.status === "confirmed" ? "good" : "steady"} word={view.status === "confirmed" ? "Confirmed" : "Draft"} />
+        {view.sensitivity !== "general" && <SensitivityBadge level={view.sensitivity} />}
+        {view.interactionActions.mayEdit && <InAppLink path={`/interactions/${view.id}/edit`}>Edit</InAppLink>}
+      </header>
+      <dl>
+        <dt>Type</dt><dd>{withRetired(view.type)}</dd>
+        <dt>Date and time</dt><dd>{formatDate(view.occurredAt)}, {formatTime(view.occurredAt)}</dd>
+        <dt>Owner</dt><dd>{view.owner.displayName}</dd>
+        {view.source !== null && <><dt>Source</dt><dd>{SOURCE_WORDS[view.source.sourceType]}</dd></>}
+      </dl>
+      <People view={view} />
+      {view.topics.length > 0 && (
+        <section>
+          <h2>Topics</h2>
+          <ul>{view.topics.map((topic) => topic !== null && <li key={topic.id}>{withRetired(topic)}</li>)}</ul>
+        </section>
+      )}
+      {FIELD_LABELS.map(({ name, label }) => <TextBox key={name} view={view} name={name} label={label} />)}
+    </>
+  );
+}
+
+/** @param id the interaction's id, from the address */
+export function InteractionRecordPage({ id }: { id: string }) {
+  const client = useInteractionClient();
+  const { state, tryAgain } = useRegisterRead(`interaction:${id}`, () => client.getInteraction(id));
+  if (state.status === "failed" && state.kind === "not_found") return <NotFoundRecord />;
+  return (
+    <main>
+      <ReadStateView state={state} tryAgain={tryAgain}>{(view) => <InteractionFacts view={view} />}</ReadStateView>
+    </main>
+  );
+}

@@ -1,8 +1,13 @@
 // The interaction screens' client (F-016 contracts/interaction-bff.openapi.yaml; NFR-INT-06). It calls only the
 // backend-for-frontend, on the app's own origin, with the user's token and a new X-Request-Id on every request.
 //
-// T018 builds the read side: the person timeline. It is the shared timeline block's client, so the record page and
-// the block make the same call the same way. The form and removal calls are added with their tasks (T023 onward).
+// - The timeline calls are the shared block's client, so the record page and the block make the same call the same way.
+// - `getInteraction` reads one interaction's page; `sendWrite` creates or changes one with an Idempotency-Key (and
+//   If-Match on a change), as F-013's and F-014's clients do. A new user action gets a new key; its retries reuse it.
+// - A failure is thrown as the records client's `RecordsProblem`, whose kind comes from the problem's type.
+// The removal, confirm and source calls are added with their tasks.
+import { newRequestId } from "../../shared/request-id";
+import { problemFromReply, RecordsProblem, type WriteAction } from "../../shared/records/records-client";
 import { createTimelineClient, type TimelineClient, type TimelineClientOptions } from "../../shared/timeline/timeline-client";
 import type { components } from "./interaction-types";
 
@@ -10,10 +15,59 @@ type Schemas = components["schemas"];
 export type TimelinePage = Schemas["TimelinePage"];
 export type TimelineEntry = Schemas["TimelineEntry"];
 export type TimelineQuery = Schemas["TimelineQuery"];
+export type InteractionView = Schemas["InteractionView"];
+export type InteractionCreate = Schemas["InteractionCreate"];
+export type InteractionChange = Schemas["InteractionChange"];
 
-export type InteractionClient = TimelineClient;
+/** One write: a create (POST) or a change (PATCH) of the interaction `id`, on the version the page read. */
+export type InteractionWrite =
+  | { method: "POST"; body: InteractionCreate }
+  | { method: "PATCH"; id: string; ifMatch: string; body: InteractionChange };
+
+export interface InteractionClient extends TimelineClient {
+  getInteraction: (id: string) => Promise<InteractionView>;
+  /** A new user action: every retry of it sends the same Idempotency-Key. */
+  newWriteAction: () => WriteAction;
+  sendWrite: (action: WriteAction, write: InteractionWrite) => Promise<{ id: string; version: string }>;
+}
+
 export type InteractionClientOptions = TimelineClientOptions;
 
+const BASE = "/api/v1/interactions";
+
 export function createInteractionClient(options: InteractionClientOptions): InteractionClient {
-  return createTimelineClient(options);
+  const doFetch = options.fetchImpl ?? fetch;
+
+  // Sends one request to the backend-for-frontend and returns the parsed body, or throws a RecordsProblem.
+  async function send(path: string, init: { method: string; headers?: Record<string, string>; body?: unknown }): Promise<unknown> {
+    const token = await options.getToken();
+    const headers: Record<string, string> = { ...init.headers, Authorization: `Bearer ${token}`, "X-Request-Id": newRequestId() };
+    if (init.body !== undefined) headers["Content-Type"] = "application/json";
+    let reply: Response;
+    try {
+      reply = await doFetch(`${BASE}${path}`, { method: init.method, headers, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
+    } catch {
+      throw new RecordsProblem("no_answer");
+    }
+    if (!reply.ok) {
+      const problem = await problemFromReply(reply);
+      if (problem.kind === "not_signed_in") options.onNotSignedIn?.();
+      throw problem;
+    }
+    return reply.json().catch(() => {
+      throw new RecordsProblem("unavailable");
+    });
+  }
+
+  return {
+    ...createTimelineClient(options),
+    getInteraction: async (id) => (await send(`/${encodeURIComponent(id)}`, { method: "GET" })) as InteractionView,
+    newWriteAction: () => ({ idempotencyKey: crypto.randomUUID() }),
+    sendWrite: async (action, write) => {
+      const headers: Record<string, string> = { "Idempotency-Key": action.idempotencyKey };
+      if (write.method === "PATCH") headers["If-Match"] = write.ifMatch;
+      const path = write.method === "PATCH" ? `/${encodeURIComponent(write.id)}` : "";
+      return (await send(path, { method: write.method, headers, body: write.body })) as { id: string; version: string };
+    },
+  };
 }

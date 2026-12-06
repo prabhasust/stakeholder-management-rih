@@ -5,7 +5,8 @@
 // door decides again on the server.
 // Returns the call that takes all of it away again.
 //
-// T009 registers the item with a plain holding page; T018 adds the timeline. T023 puts the record page and the form here.
+// T009 registered the item with a plain holding page; T018 added the timeline; T023 puts the record page and the form
+// here. The list and the removed list keep the holding page until their tasks.
 import { registerQuickCreate } from "../../shared/records/quick-create-registry";
 import { registerRecordPageSlots } from "../../shared/records/record-page-slots";
 import { useRecordsSession } from "../../shared/records/records-context";
@@ -13,18 +14,34 @@ import { registerFeaturePage, type FeaturePageView } from "../../shared/shell/fe
 import { navigate } from "../../shared/shell/routing";
 import { registerEntryKindDisplay } from "../../shared/timeline/entry-kind-display";
 import { Timeline } from "../../shared/timeline/Timeline";
+import type { TimelineSubject } from "../../shared/timeline/timeline-client";
 import { registerTimelineQuickAction } from "../../shared/timeline/timeline-place";
+import { InteractionForm } from "./InteractionForm";
+import { InteractionRecordPage } from "./InteractionRecordPage";
 
 const NEW_INTERACTION_PATH = "/interactions/new";
 /** The five addresses of the item: the list, one interaction, its edit form, the new form and the removed list. */
 const INTERACTION_ADDRESS = /^\/interactions(\/(new|removed|[^/]+(\/edit)?))?$/;
+const EDIT_ADDRESS = /^\/interactions\/([^/]+)\/edit$/;
+const RECORD_ADDRESS = /^\/interactions\/([^/]+)$/;
 /** A plain symbol, hidden from screen readers by the block: the type word says the same. */
 const INTERACTION_ICON = "◉";
 
 /** The page an address under Interactions shows, or null (the shell's not found) for any other address. */
 function interactionPage(path: string): FeaturePageView {
   if (!INTERACTION_ADDRESS.test(path)) return null;
+  if (path === NEW_INTERACTION_PATH) return { title: "Log an interaction", content: <InteractionForm /> };
+  const edit = EDIT_ADDRESS.exec(path);
+  if (edit !== null) return { title: "Edit interaction", content: <InteractionForm key={edit[1]} editId={edit[1]} /> };
+  const one = RECORD_ADDRESS.exec(path);
+  // "removed" is the removed list (a later task), not an interaction's id.
+  if (one !== null && one[1] !== "removed") return { title: "Interaction", content: <InteractionRecordPage key={one[1]} id={one[1]} /> };
   return { title: "Interactions", content: <p data-testid="interactions-page">Interactions</p> };
+}
+
+/** The new form's address for a timeline: a person's timeline starts the form with that person on it. */
+function newInteractionPathFor(subject: TimelineSubject): string {
+  return subject.recordType === "person" ? `${NEW_INTERACTION_PATH}?person=${encodeURIComponent(subject.recordId)}` : NEW_INTERACTION_PATH;
 }
 
 /** A person's timeline: the shared block, given the person and what the user's access allows ("Log one"). */
@@ -42,7 +59,7 @@ export function registerInteractionPages(): () => void {
   const removePage = registerFeaturePage("interactions", { ownsSubPaths: true, render: interactionPage });
   const removeCreate = registerQuickCreate({ label: "Log an interaction", kindClass: "business", run: () => navigate(NEW_INTERACTION_PATH) });
   const removeLogOne = registerTimelineQuickAction({
-    key: "log-an-interaction", label: "Log an interaction", kindClass: "business", run: () => navigate(NEW_INTERACTION_PATH),
+    key: "log-an-interaction", label: "Log an interaction", kindClass: "business", run: (subject) => navigate(newInteractionPathFor(subject)),
   });
   // An interaction's own type word and its source say what it is, so the kind word is the fallback only.
   const removeDisplay = registerEntryKindDisplay("interaction", { icon: INTERACTION_ICON, kindWord: "Interaction" });

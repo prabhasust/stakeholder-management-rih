@@ -28,7 +28,7 @@ export interface FieldProps {
 }
 
 /** The label, error and hint around one control, with their ids, so a screen reader reads the error first. */
-function FieldFrame({ label, required, error, hint, control }: Pick<FieldProps, "label" | "required" | "error" | "hint"> & {
+export function FieldFrame({ label, required, error, hint, control }: Pick<FieldProps, "label" | "required" | "error" | "hint"> & {
   control: (ids: { id: string; describedBy?: string }) => ReactNode;
 }) {
   const baseId = useId();
@@ -48,7 +48,7 @@ function FieldFrame({ label, required, error, hint, control }: Pick<FieldProps, 
 }
 
 /** A text field. */
-export function TextField(props: FieldProps & { type?: "text" | "email" | "tel" }) {
+export function TextField(props: FieldProps & { type?: "text" | "email" | "tel" | "datetime-local" }) {
   const { value, onChange, controlRef, error, type = "text" } = props;
   return (
     <FieldFrame {...props} control={({ id, describedBy }) => (

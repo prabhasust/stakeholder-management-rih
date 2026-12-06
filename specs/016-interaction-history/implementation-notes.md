@@ -21,6 +21,10 @@
 - T020, 04:08, same command — 9 of 9 passed. `npm test -- tests/unit` plus the organisation, person-timeline and register-organisation-page system tests — 299 files, 3418 tests passed. `npm test -- tests/security tests/system tests/contract` — 190 files: 188 passed; `door-inventory` failed as agreed (10 unwired, below); `proxy-log` failed once under load and passed alone (5 of 5). `npm run type-check` passed. Observed.
 - Unwired operations after T020 (door-inventory): getTimelineFilterChoices, createInteraction, listSourceDocuments, getInteraction, updateInteraction, refuseHardDelete, confirmInteraction, removeInteraction, restoreInteraction, getInteractionSource (10 of 12).
 - G4 gate check before the first edit of T013 to T015: STALE for `data-model.md`, `research.md`, `contracts/interaction-answer-key.schema.json`, `contracts/interaction-bff.openapi.yaml`, each edited by T002, T011 or T012 as the approved tasks told it to. Carried on, as AGENTS.md allows; a person re-approves them at the code gate.
+- T021, 04:50, fail-first, before any build: 7 backend and web test files, 38 tests failed; the two web unit files (`tests/unit/interaction-form.test.tsx`, `tests/unit/interaction-record-page.test.tsx`) could not load their modules. Observed. `tests/e2e/interaction-form.spec.ts` written, NOT run (ports held).
+- T022, 05:20, `npm test -- tests/system/interaction-create.test.ts tests/system/interaction-roles.test.ts tests/system/interaction-links.test.ts tests/system/interaction-idempotency.test.ts tests/system/interaction-record-page.test.ts tests/security/interaction-opinion-masking.test.ts tests/contract/interaction-change-history.test.ts` and the two earlier system files — 8 files, 50 tests passed. `npm test -- tests/unit tests/contract` passed. `npm test -- tests/security tests/system` — 124 files; only the three expected failures (`door-inventory`, `start-command` 2 tests). Observed.
+- T023, 05:55, `npm test -- tests/unit/interaction-form.test.tsx tests/unit/interaction-record-page.test.tsx` — first run after the build: record page 5 passed; form 12 failed (jsdom has no `matchMedia`; then a duplicate "Find a person" name); after fixing the test stub and the group's aria-label: 2 files, 17 tests passed. `npm test -- tests/unit tests/contract` — 371 files, 4155 tests passed. `npm run type-check` and `npm run lint` passed. Observed. `npm test -- tests/security tests/system` — 124 files: 120 passed; 6 tests failed in 4 files: `door-inventory` and `start-command` (2 tests), as agreed, and `internal-people-sync` (2) and `register-owners` (1) under load, which pass alone (2 files, 15 tests). Observed.
+- Unwired operations after T023 (door-inventory, 6 of 12): getTimelineFilterChoices, listSourceDocuments, confirmInteraction, removeInteraction, restoreInteraction, getInteractionSource.
 - Measured interaction rows (TS-29, on the seeds): seed 2.7.0 holds 160 non-fault interaction rows (150 pack `INT-nnn` plus 10 hub-only `PACK-INT`), not 171; seed 2.8.0 holds 197 (the 150, the 10 and 37 case interactions). Links: 22 in 2.7.0, 729 in 2.8.0. Written as one sentence in `research.md` R-14.
 
 ## Needs a person
@@ -32,7 +36,8 @@
 
 - FOR THE CODE GATE (coordinator decision): `EntryPerson.roles` in `interaction-bff.openapi.yaml` was relaxed from `minItems: 1` to 0 (T017).
 - FOR THE SYNTHETIC-DATA OWNER (coordinator decision): the interaction answer key lists interaction `5eed0003-0000-4000-8000-000000000101` twice in person `5eed0002-0000-4000-8000-000000003038`'s timeline (and its case's twin); left as is, the tests take each id once.
-- NOT RUN, for a person: `tests/e2e/timeline-block.spec.ts`, `tests/e2e/timeline-person.spec.ts`, `tests/e2e/timeline-organisation.spec.ts` (ports 3000 and 5173 held).
+- FOR THE CODE GATE (T020 to T023): `rememberDraftOwners` (`access-reads.ts`); the `roles` `minItems` 0 change; the access-model Q6 switch and the `owned-stakeholder-link` change in `decide-action.ts`; the gateway's `listRelated`; `FieldFrame` exported and the `datetime-local` type in `register-form-parts.tsx`; `InteractionSessionProvider` in `App.tsx`; the widened `once` in `register-write-doors.ts`; `run(subject)` in `timeline-place.ts` and `Timeline.tsx`.
+- NOT RUN, for a person: `tests/e2e/interaction-form.spec.ts` (T021, T023), `tests/e2e/timeline-block.spec.ts`, `tests/e2e/timeline-person.spec.ts`, `tests/e2e/timeline-organisation.spec.ts` (ports 3000 and 5173 held).
 
 ## Observed fail-first runs
 
@@ -208,6 +213,17 @@
 - ASSUMPTION (T020): `rollUpOf` moved unchanged to `services/bff/src/register/roll-up.ts`; an organisation's people are read in chunks of 100 for `linkedPersonIn` (at most 3), each chunk read to its own first page and then combined, each interaction once.
 - F-017's `tests/integration/outlook-*` files assert the literal `2.7.0` and were not touched, as the brief says; they fail on 2.8.0 until F-017 is rebased on this pack. TS-31's run leaves them out for that reason.
 
+- ASSUMPTION (T021): the create and update field is `type`, as the contract says; the plan and the key generator had `interactionType`. `data/synthetic/config/interaction-plan.json` (two refusal fields) and `data/synthetic/interaction-answer-key.ts` were corrected and the key and generation log regenerated (`npm run generate`; the sys-001 seeds stay held at 2.7.0).
+- ASSUMPTION (T021): the key generator now models Q6 option A: a Relationship Owner may edit an interaction linked to an external person they own, or to that person's organisation (internal people are skipped). INT-13-5 is now 52ba ok, 9cbc not_allowed, 8795 ok.
+- ASSUMPTION (T022): the Q6 switch is `setRelationshipOwnerInteractionRule("own-only")` in `packages/access-model/role-rights.ts`, in-process module state with a reset function it returns. The "lost the right" idempotency test uses it, because `changeUserAccess` cannot change the BFF's decision.
+- ASSUMPTION (T022): `once` in `register-write-doors.ts` (and `keyOf`, `versionOf`, `readyReader`) takes wider types so the interaction doors can use it; F-014's calls are unchanged.
+- ASSUMPTION (T022): test helpers `versionSeenBy` (the version is read through the GET door; the mock's rows carry none) and fallbacks for `externalPersonOf` and `internalPersonOf` for users who may open none. F-006 logs the outcome "allowed", so the contract test expects that, not "success".
+- ASSUMPTION (T022): create decides the right on the proposed facts before it checks the body, because the key expects 403 before 400 for a user who may not create.
+- ASSUMPTION (T022): `source` is refused on create and accepted only as `null` on a change; the source connector is a later task. `followUpPlaces` is `[]` and `mayRestore` is false until T031 and T033. `refuseHardDelete` answers 403 `action_not_allowed` (there is no `never_deleted` reason in F-006's list). The kept-reply part of the confirm door is deferred to the confirm task. The change-set composition lives in `api/interaction-write-doors.ts`, so `interactions/interaction-writes.ts` and `interactions/interaction-types.ts` were not created.
+- ASSUMPTION (T023): the register's role list does not say which side a role is on, so the form offers every active role and the door refuses a wrong-side role (`people`). No door gives type or topic choices yet (the filter-choices door is T027), so the form offers the six default types and no topics or source.
+- ASSUMPTION (T023): `registerTimelineQuickAction`'s `run` now receives the timeline's subject so "Log one" on a person's timeline opens `/interactions/new?person=<id>`; the shared block passes it. Existing zero-argument callers still compile. The record page prints the shared `SensitivityBadge` words ("Ministerial – restricted"), so T021's page test expects those words, not "Restricted".
+- ASSUMPTION (T023): the form's person pre-link reads `getPersonRecord`, whose result is the flat record; the test stub was corrected to match. The reference types are nullable in F-014's contract, so the page skips a null role or topic.
+
 ## Plan documents updated
 
 - `specs/016-interaction-history/contracts/interaction-bff.openapi.yaml` (T002: reference pattern, openUrl pattern, 400
@@ -218,6 +234,7 @@
 - `contracts/interaction-answer-key.schema.json`: no change needed (compiled clean).
 - T013 to T015: no plan document updated.
 - T020: none (code only: `register/roll-up.ts`).
+- T021 to T023: none under `specs/`, `governance/` or the contracts. Code and test data only: `data/synthetic/config/interaction-plan.json`, `interaction-answer-key.ts`, the regenerated key and generation log.
 - T017: `contracts/interaction-bff.openapi.yaml` (`EntryPerson.roles` `minItems` 1 to 0, see ASSUMPTION).
 - T018: `package.json` script `generate:api-types` (adds the interaction contract); `apps/web/src/shared/records/records-types.ts` regenerated (description text only).
 

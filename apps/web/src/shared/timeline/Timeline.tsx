@@ -116,8 +116,9 @@ function useTimelinePages(client: TimelineClient, subject: TimelineSubject, filt
 }
 
 /** "Log one": the first registered action the user may use, or nothing when there is none (FR-025). */
-function LogOneAction({ getMyAccess }: { getMyAccess?: () => Promise<MyAccessActions> }) {
+function LogOneAction({ subject, getMyAccess }: { subject: TimelineSubject; getMyAccess?: () => Promise<MyAccessActions> }) {
   const registered = useTimelineQuickActions();
+  const { recordType, recordId } = subject;
   const [allowed, setAllowed] = useState<ReturnType<typeof allowedQuickCreates>>([]);
 
   useEffect(() => {
@@ -127,12 +128,16 @@ function LogOneAction({ getMyAccess }: { getMyAccess?: () => Promise<MyAccessAct
     }
     let current = true;
     getMyAccess().then(
-      (access) => { if (current) setAllowed(allowedQuickCreates(registered, access.actions)); },
+      (access) => {
+        // Each action is given this timeline's subject when it runs, so "Log one" starts with this person on it.
+        const forThisSubject = registered.map((action) => ({ ...action, run: () => action.run({ recordType, recordId }) }));
+        if (current) setAllowed(allowedQuickCreates(forThisSubject, access.actions));
+      },
       // The list only guides the user; with no answer nothing is offered.
       () => { if (current) setAllowed([]); },
     );
     return () => { current = false; };
-  }, [registered, getMyAccess]);
+  }, [registered, getMyAccess, recordType, recordId]);
 
   if (allowed.length === 0) return null;
   return <SecondaryButton label="Log one" onClick={allowed[0].run} />;
@@ -191,7 +196,7 @@ export function Timeline({ subject, client, filters, getMyAccess, filterSummary,
       <TimelineFilters summary={filterSummary} onClearAll={onClearFilters} />
       {!state.rollUpComplete && <p>{ROLL_UP_MESSAGE}</p>}
       {state.entries.length === 0 ? (
-        <EmptyState text={EMPTY_MESSAGE} action={<LogOneAction getMyAccess={getMyAccess} />} />
+        <EmptyState text={EMPTY_MESSAGE} action={<LogOneAction subject={subject} getMyAccess={getMyAccess} />} />
       ) : (
         <>
           <EntryGroup title="Upcoming and overdue" entries={unfinished} />

@@ -1,0 +1,187 @@
+// @vitest-environment jsdom
+// F-016 T021 (web part; TS-10, TS-12, TS-27 form part, TS-33 form part; FR-013 to FR-016, FR-019, FR-028, NFR-UX-09,
+// UI-02, UI-07 M-08, M-09, M-14, M-16, M-17): the interaction form, with the clients stubbed.
+// - It shows the fields and the professional-and-factual reminder beside Notes and Stakeholder views.
+// - Saving with a required field empty says so in words, moves focus to the first one, and sends nothing.
+// - A save sends one create with the body the contract takes (type, occurredAt, subject, people, scope, sensitivity), and one
+//   Idempotency-Key, and opens the new interaction's page.
+// - "Log an interaction" from a person's timeline opens the form with that person already on it.
+// - A refusal that names a field is shown beside it; not allowed, conflict, could-not-confirm and log-unavailable are said in words.
+// - Editing sends only what changed on the version the page read (If-Match); a conflict says so and offers Reload.
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { InteractionForm } from "../../apps/web/src/features/interactions/InteractionForm";
+import type { InteractionClient, InteractionView } from "../../apps/web/src/features/interactions/interaction-client";
+import { InteractionSessionProvider } from "../../apps/web/src/features/interactions/interaction-session";
+import type { RegisterClient } from "../../apps/web/src/features/register/register-client";
+import { RegisterSessionProvider } from "../../apps/web/src/features/register/register-session";
+import { RecordsProblem } from "../../apps/web/src/shared/records/records-client";
+
+afterEach(cleanup);
+beforeEach(() => {
+  window.history.replaceState({}, "", "/interactions/new");
+  // jsdom has no matchMedia; the form asks it whether the screen is narrow. A wide screen is enough here.
+  window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
+});
+
+const PERSON_ID = "5eed0002-0000-4000-8000-000000000001";
+const ROLE_ID = "5eed0004-0000-4000-8000-000000000001";
+const card = { id: PERSON_ID, kind: "person", displayName: "Alex Example", positionTitle: null, organisation: null, personType: "external", personStatus: "active", lastContact: null, primaryOwner: null, sensitivity: "general", archived: false, unverified: false };
+
+function clients(overrides: { send?: ReturnType<typeof vi.fn>; view?: InteractionView } = {}) {
+  const send = overrides.send ?? vi.fn(async () => ({ id: "5eed0003-0000-4000-8000-000000000999", version: "W/\"2\"" }));
+  const register = {
+    searchStakeholders: vi.fn(async () => ({ cards: [card], count: 1, pageSize: 25 })),
+    getPersonRecord: vi.fn(async () => card),
+    listReferenceValues: vi.fn(async () => ({ values: [{ id: ROLE_ID, list: "role", name: "Policy setter", active: true, version: "1" }], pageSize: 100 })),
+  } as unknown as RegisterClient;
+  const interaction = {
+    getInteraction: vi.fn(async () => overrides.view),
+    newWriteAction: () => ({ idempotencyKey: crypto.randomUUID() }),
+    sendWrite: send,
+    getTimeline: vi.fn(),
+  } as unknown as InteractionClient;
+  return { register, interaction, send };
+}
+
+function renderForm(setup: ReturnType<typeof clients>, props: { editId?: string } = {}) {
+  return render(
+    <RegisterSessionProvider client={setup.register} user={{ id: "me", displayName: "Signed In" }}>
+      <InteractionSessionProvider client={setup.interaction}>
+        <InteractionForm {...props} />
+      </InteractionSessionProvider>
+    </RegisterSessionProvider>,
+  );
+}
+
+async function fillValidForm() {
+  fireEvent.change(screen.getByLabelText(/^Subject/), { target: { value: "Planning update" } });
+  fireEvent.change(screen.getByLabelText(/^Date and time/), { target: { value: "2026-12-06T10:30" } });
+  fireEvent.change(screen.getByLabelText(/^Type/), { target: { value: "meeting" } });
+  fireEvent.change(screen.getByLabelText(/^Team/), { target: { value: "network" } });
+  fireEvent.change(screen.getByLabelText(/^Find a person/), { target: { value: "Alex" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add Alex Example" }));
+  fireEvent.change(await screen.findByLabelText(/^Role for Alex Example/), { target: { value: ROLE_ID } });
+}
+
+describe("the interaction form (UI-02)", () => {
+  it("fr_013 shows the fields, never the word scope, and the reminder beside Notes and Stakeholder views", async () => {
+    renderForm(clients());
+    for (const label of ["Type", "Date and time", "Subject", "Summary", "Notes", "Decisions", "Outcomes", "Stakeholder views", "Team", "Sensitivity"]) {
+      expect(screen.getByLabelText(new RegExp(`^${label}`))).toBeTruthy();
+    }
+    for (const label of ["Notes", "Stakeholder views"]) {
+      const box = screen.getByLabelText(new RegExp(`^${label}`));
+      expect(within(box.closest("[data-testid='form-field']") as HTMLElement).getByText("Keep this professional and factual. Write only what you would be happy for the person to read.")).toBeTruthy();
+    }
+    expect(screen.queryByText(/scope/i)).toBeNull();
+  });
+
+  it("fr_013 saving with the required fields empty says so in words, focuses the first, and sends nothing", async () => {
+    const setup = clients();
+    renderForm(setup);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Subject is needed.")).toBeTruthy();
+    expect(screen.getByText("Date and time is needed.")).toBeTruthy();
+    expect(screen.getByText("Type is needed.")).toBeTruthy();
+    expect(screen.getByText("Team is needed.")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText(/^Type/));
+    expect(setup.send).not.toHaveBeenCalled();
+  });
+
+  it("fr_013 a valid form sends one create with one Idempotency-Key and opens the new interaction", async () => {
+    const setup = clients();
+    renderForm(setup);
+    await fillValidForm();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(setup.send).toHaveBeenCalledTimes(1));
+    const [action, write] = setup.send.mock.calls[0] as [{ idempotencyKey: string }, { method: string; body: Record<string, unknown> }];
+    expect(action.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(write.method).toBe("POST");
+    expect(write.body).toMatchObject({ type: "meeting", subject: "Planning update", people: [{ person: PERSON_ID, role: ROLE_ID }], scope: "network", sensitivity: "general" });
+    expect(String(write.body.occurredAt)).toMatch(/^2026-12-0[5-6]T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    expect(write.body).not.toHaveProperty("status");
+    await waitFor(() => expect(window.location.pathname).toBe("/interactions/5eed0003-0000-4000-8000-000000000999"));
+  });
+
+  it("fr_015 a second role for one person is a second row, and each row is one person and one role", async () => {
+    const setup = clients();
+    renderForm(setup);
+    await fillValidForm();
+    fireEvent.click(screen.getByRole("button", { name: "Add another role for Alex Example" }));
+    expect(screen.getAllByLabelText(/^Role for Alex Example/)).toHaveLength(2);
+  });
+
+  it("fr_025 opened from a person's timeline the person is already on the form", async () => {
+    window.history.replaceState({}, "", `/interactions/new?person=${PERSON_ID}`);
+    const setup = clients();
+    renderForm(setup);
+    expect(await screen.findByLabelText(/^Role for Alex Example/)).toBeTruthy();
+  });
+
+  it("fr_028 a refusal that names a field is shown beside it, in words", async () => {
+    const send = vi.fn(async () => { throw new RecordsProblem("bad_request", "people"); });
+    renderForm(clients({ send }));
+    await fillValidForm();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const grid = await screen.findByTestId("people-grid");
+    expect(await within(grid).findByText("Choose a person and a role from the list.")).toBeTruthy();
+  });
+
+  it.each([
+    ["not_allowed", "You can't log or change interactions with your role. Ask your team lead if you need to."],
+    ["outcome_unknown", "The hub could not confirm the change. Open the interaction again to check."],
+    ["unavailable", "The hub could not save this change. Nothing was changed. Try again."],
+  ] as const)("fr_028 a %s refusal is said in words, with no code", async (kind, words) => {
+    renderForm(clients({ send: vi.fn(async () => { throw new RecordsProblem(kind); }) }));
+    await fillValidForm();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const alert = await screen.findByTestId("save-problem");
+    expect(alert.textContent).toContain(words);
+    expect(alert.textContent).not.toMatch(/\b(403|412|503|urn:|not_allowed)\b/);
+  });
+});
+
+const VIEW: InteractionView = {
+  id: "5eed0003-0000-4000-8000-000000000042", version: "W/\"7\"", type: { code: "meeting", name: "Meeting", retired: false },
+  occurredAt: "2026-12-01T01:00:00.000Z", subject: "Earlier subject", status: "draft", owner: { id: "me", displayName: "Signed In" },
+  sensitivity: "general", removal: null,
+  fields: { summary: "Earlier summary", notes: null, decisions: null, outcomes: null, stakeholderViews: null }, maskedFields: ["notes", "stakeholderViews"],
+  topics: [], people: [{ id: PERSON_ID, displayName: "Alex Example", organisationName: null, roles: [{ id: ROLE_ID, name: "Policy setter", retired: false }], links: [{ linkId: "5eed0005-0000-4000-8000-000000000001", roleId: ROLE_ID }] }],
+  source: null, allowedActions: ["view", "edit"],
+  interactionActions: { mayEdit: true, mayConfirm: true, maySoftDelete: false, mayArchive: false, mayRestore: false, followUpPlaces: [] },
+};
+
+describe("editing an interaction (UI-02, FR-019)", () => {
+  it("fr_019 shows what is held, sends only what changed on the version read, and keeps the hidden boxes out of the change", async () => {
+    const setup = clients({ view: VIEW, send: vi.fn(async () => ({ id: VIEW.id, version: "W/\"8\"" })) });
+    renderForm(setup, { editId: VIEW.id });
+    const subject = await screen.findByDisplayValue("Earlier subject");
+    fireEvent.change(subject, { target: { value: "Later subject" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(setup.send).toHaveBeenCalledTimes(1));
+    const [, write] = setup.send.mock.calls[0] as [unknown, { method: string; id: string; ifMatch: string; body: Record<string, unknown> }];
+    expect([write.method, write.id, write.ifMatch]).toEqual(["PATCH", VIEW.id, VIEW.version]);
+    expect(write.body).toEqual({ subject: "Later subject" });
+  });
+
+  it("fr_019 a masked box is shown as hidden and cannot be changed", async () => {
+    renderForm(clients({ view: VIEW }), { editId: VIEW.id });
+    await screen.findByDisplayValue("Earlier subject");
+    const notes = screen.getByLabelText(/^Notes/) as HTMLTextAreaElement;
+    expect(notes.disabled).toBe(true);
+    expect(notes.value).toBe("");
+    expect(screen.getAllByText("Hidden").length).toBeGreaterThan(0);
+  });
+
+  it("fr_017 a conflict says someone changed it first and offers Reload", async () => {
+    const setup = clients({ view: VIEW, send: vi.fn(async () => { throw new RecordsProblem("conflict"); }) });
+    renderForm(setup, { editId: VIEW.id });
+    fireEvent.change(await screen.findByDisplayValue("Earlier subject"), { target: { value: "Later subject" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const alert = await screen.findByTestId("save-problem");
+    expect(alert.textContent).toContain("Someone changed this interaction first. Nothing was changed. Reload to see their change.");
+    expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
+  });
+});

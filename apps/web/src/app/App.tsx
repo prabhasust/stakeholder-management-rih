@@ -7,6 +7,8 @@ import { Shell } from "../features/shell/components/Shell";
 import { StatusStrip } from "../features/shell/components/StatusStrip";
 import { useShellSession } from "../features/shell/hooks/useShellSession";
 import { SignInPage } from "../features/sign-in/components/SignInPage";
+import { createInteractionClient } from "../features/interactions/interaction-client";
+import { InteractionSessionProvider } from "../features/interactions/interaction-session";
 import { createRegisterClient } from "../features/register/register-client";
 import { RegisterSessionProvider } from "../features/register/register-session";
 import { useSessionTimeout } from "../features/sign-in/hooks/useSessionTimeout";
@@ -49,6 +51,11 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
     () => createTimelineClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
     [deps.client],
   );
+  // F-016: the interaction screens' client (the page, the form), over the same sign-in client.
+  const interactions = useMemo(
+    () => createInteractionClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
+    [deps.client],
+  );
   // Kept list views belong to this session only: sign-out drops them (F-013 FR-015, R-15).
   const signOut = useCallback(() => {
     clearListViewStates();
@@ -68,7 +75,9 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
     <RecordsSessionProvider session={records}>
       <RegisterSessionProvider client={register} user={{ id: user.objectId, displayName: user.displayName }}>
         <TimelineSessionProvider client={timeline}>
-          <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} />
+          <InteractionSessionProvider client={interactions}>
+            <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} />
+          </InteractionSessionProvider>
         </TimelineSessionProvider>
       </RegisterSessionProvider>
     </RecordsSessionProvider>
