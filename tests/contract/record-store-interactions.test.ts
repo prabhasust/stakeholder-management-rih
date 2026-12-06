@@ -5,10 +5,11 @@
 // alone (RS-20); part F a change set of 2 to 60 writes with `associate` and `disassociate`. Then each new operation
 // under the five fault modes, and the mock and connector giving the same shape.
 // Test data: interactions and links come from the pack's records seed; a new record copies a seeded one's values.
+import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { CallContext, ListQuery, StoredRecord } from "../../connectors/record-store/port";
 import type { ConnectorResult } from "../../connectors/shared/result";
-import { seededUsers } from "../../data/synthetic/seeded-users";
+import { resolveSeededUserId, seededUsers } from "../../data/synthetic/seeded-users";
 import type { FaultMode } from "../../mocks/shared/fault-modes";
 import { ok, refusalOf, seedPersonId, seedRoleId } from "../support/records-model-fixtures";
 import { sample } from "../support/records-samples";
@@ -41,10 +42,15 @@ interface InteractionStore {
   readChangeHistory: RegisterStoreHarness["connector"]["readChangeHistory"];
 }
 
+// T006 correction: the mock moves every seeded date by the days between the pack's day T and the run's day, so a test
+// that compares a date range with the raw seed dates must start its run on day T (as tests/support/run-day.ts says).
+// Without this, the occurredBetween case passed only on the day the pack was built.
+const PACK_DAY_T = new Date((JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { calendarAnchorT: string }).calendarAnchorT);
+
 let harness: RegisterStoreHarness;
 let store: InteractionStore;
 beforeAll(async () => {
-  harness = await startRegisterStoreHarness();
+  harness = await startRegisterStoreHarness({ simulationNow: PACK_DAY_T });
   store = harness.connector as unknown as InteractionStore;
 });
 afterAll(async () => { await harness.close(); });
@@ -145,8 +151,10 @@ describe("TS-34 part C: the new ListQuery options (FR-001, FR-004, FR-009, FR-01
 
   it("fr_001 linkedPersonIn gives the interactions linked to any of 1 to 100 people", async () => {
     const people = [...new Set(seededLinks().map((link) => idOf(link, "_srih_person_value")))].slice(0, 3);
+    // T006 correction: a link may name another table's record (a Document); only an interaction is listed here.
+    const interactionIds = new Set(seededInteractions().map((row) => idOf(row, "srih_interactionid")));
     const expected = new Set(seededLinks().filter((link) => people.includes(idOf(link, "_srih_person_value")) && link.mockSeedForm.statecode === 0)
-      .map((link) => idOf(link, "_srih_artefact_value")));
+      .map((link) => idOf(link, "_srih_artefact_value")).filter((artefact) => interactionIds.has(artefact)));
     expect(idsOf(await list({ linkedPersonIn: people }))).toEqual([...expected].sort());
   });
 
@@ -169,8 +177,9 @@ describe("TS-34 part C: the new ListQuery options (FR-001, FR-004, FR-009, FR-01
 
   it("fr_009 textContains is case-insensitive over the subject and summary, 1 to 100 characters", async () => {
     const word = String(seededInteractions()[0].mockSeedForm.srih_subject).split(" ")[0];
-    const expected = seededInteractions().filter((row) => `${row.mockSeedForm.srih_subject} ${row.mockSeedForm.srih_summary}`.toLowerCase().includes(word.toLowerCase()))
-      .map((row) => idOf(row, "srih_interactionid")).sort();
+    // T006 correction: the seed names one interaction twice; the store holds each id once, so the expected ids are a set.
+    const expected = [...new Set(seededInteractions().filter((row) => `${row.mockSeedForm.srih_subject} ${row.mockSeedForm.srih_summary}`.toLowerCase().includes(word.toLowerCase()))
+      .map((row) => idOf(row, "srih_interactionid")))].sort();
     expect(idsOf(await list({ textContains: word.toUpperCase() }))).toEqual(expected);
     for (const text of ["", "x".repeat(101)]) expect(refusalOf(await list({ textContains: text })).category, `length ${text.length}`).toBe("bad_data");
   });
@@ -194,7 +203,14 @@ describe("TS-34 part C: the new ListQuery options (FR-001, FR-004, FR-009, FR-01
 
   it("fr_004 after continues a keyset over orderBy of two fields plus id, with no repeat and none missing", async () => {
     const orderBy = [{ field: "occurredAt", direction: "desc" as const }, { field: "subject", direction: "asc" as const }];
-    const everything = ok(await list({ orderBy })).records;
+    // T006 correction: the seed holds more than 100 interactions, so "everything" is every page of the full sort, not the first.
+    const everything: StoredRecord[] = [];
+    for (let cursor: string | undefined; everything.length < 1000;) {
+      const page = ok(await list({ orderBy, ...(cursor ? { cursor } : {}) }));
+      everything.push(...page.records);
+      cursor = page.nextCursor;
+      if (!cursor) break;
+    }
     const seen: string[] = [];
     let after: { values: Array<string | number>; id: string } | undefined;
     for (let page = 0; page < 500; page += 1) {
@@ -216,7 +232,9 @@ describe("TS-34 part C: the new ListQuery options (FR-001, FR-004, FR-009, FR-01
   it("fr_020 draftOwner lists the owner's drafts and every confirmed interaction, never another user's draft", async () => {
     const other = otherPersona();
     const draft = ok(await harness.connector.createRecord(lead(), "interaction", sample.interaction({ status: "draft" })));
-    const own = idsOf(await store.listRecords(lead(), "interaction", { fields: ["status"], pageSize: 100, draftOwner: LEAD }));
+    // T006 correction: the option takes the hub user's id, not a persona alias; and with 159 seeded interactions a new
+    // draft is past the first page, so the owner's drafts are asked for by status as well.
+    const own = idsOf(await store.listRecords(lead(), "interaction", { fields: ["status"], pageSize: 100, where: { status: "draft" }, draftOwner: resolveSeededUserId(LEAD) }));
     expect(own).toContain(draft.id);
     const asOther = ok(await store.listRecords(harness.as(other), "interaction", { fields: ["status"], pageSize: 100, draftOwner: other })).records;
     expect(asOther.map((record) => record.id)).not.toContain(draft.id);

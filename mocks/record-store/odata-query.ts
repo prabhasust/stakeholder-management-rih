@@ -115,9 +115,14 @@ function toLiteral(token: string): Literal {
   return token;
 }
 
-// Text compares without regard to case, as the real service does.
+const UTC_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+
+// Text compares without regard to case, as the real service does. F-016: a UTC date-time is compared as the instant it
+// names, so `...:00Z` and `...:00.000Z` are equal and sort together, as the real service's date-times do.
 function normalise(value: unknown): unknown {
-  return typeof value === "string" ? value.toLowerCase() : value;
+  if (typeof value !== "string") return value;
+  if (UTC_DATE_TIME.test(value) && !Number.isNaN(Date.parse(value))) return new Date(value).toISOString().toLowerCase();
+  return value.toLowerCase();
 }
 
 // Negative, zero or positive; nothing when the two are not both numbers or both texts.
