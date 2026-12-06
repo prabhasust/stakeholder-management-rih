@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:f016/interaction-answer-key",
+  "title": "F-016 interaction answer key (FR-032; data-model §8). Test only: never loaded by the hub or a mock.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "writtenBeforeItems", "entries"],
+  "properties": {
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "writtenBeforeItems": { "const": true },
+    "entries": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/entry" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "entryRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "group", "people"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["interaction", "commitment"] },
+        "id": { "$ref": "#/$defs/id" },
+        "group": { "type": "string", "enum": ["overdue", "upcoming", "history"] },
+        "status": { "type": "string", "enum": ["draft", "confirmed", "overdue", "open"] },
+        "people": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["person", "roles"],
+            "properties": {
+              "person": { "$ref": "#/$defs/id" },
+              "organisationName": { "type": ["string", "null"] },
+              "roles": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/id" } }
+            }
+          }
+        }
+      }
+    },
+    "timeline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recordType", "recordId", "entries"],
+      "properties": {
+        "recordType": { "type": "string", "enum": ["person", "organisation"] },
+        "recordId": { "$ref": "#/$defs/id" },
+        "entries": { "type": "array", "description": "Every entry in order, all pages.", "items": { "$ref": "#/$defs/entryRef" } },
+        "pageBreaksAt25": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+        "rollUpComplete": { "type": "boolean" },
+        "expect": { "type": "string", "enum": ["ok", "not_found"] }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expect"],
+      "properties": {
+        "expect": { "type": "string", "enum": ["ok", "created", "bad_request", "not_allowed", "not_found", "conflict", "never_deleted"] },
+        "field": { "type": "string" },
+        "reason": { "type": "string" },
+        "appearsOn": { "type": "array", "items": { "type": "string" } },
+        "absentFrom": { "type": "array", "items": { "type": "string" } },
+        "interactionsCreated": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "seededUser", "backends"],
+      "properties": {
+        "caseId": { "type": "string", "pattern": "^INT-(1[0-4]|[1-9])-[0-9]{1,3}$" },
+        "seededUser": { "$ref": "#/$defs/id" },
+        "timelines": { "type": "array", "items": { "$ref": "#/$defs/timeline" } },
+        "filters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["timeline", "filters", "entryIds"],
+            "properties": {
+              "timeline": { "$ref": "#/$defs/id" },
+              "filters": { "type": "object" },
+              "entryIds": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+              "choices": { "type": "object" }
+            }
+          }
+        },
+        "draftsSeen": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "confirmations": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["interaction", "outcome"], "properties": { "interaction": { "$ref": "#/$defs/id" }, "outcome": { "$ref": "#/$defs/outcome" } } } },
+        "writes": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["input", "outcome"], "properties": { "operation": { "type": "string", "enum": ["createInteraction", "updateInteraction", "retry", "conflict", "refuseHardDelete", "settingChange", "addReferenceValue", "changeReferenceValue"] }, "input": { "type": "object" }, "outcome": { "$ref": "#/$defs/outcome" } } } },
+        "removals": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["interaction", "action", "outcome"], "properties": { "interaction": { "$ref": "#/$defs/id" }, "action": { "type": "string", "enum": ["archive", "soft-delete", "restore", "list-removed"] }, "outcome": { "$ref": "#/$defs/outcome" } } } },
+        "sources": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["interaction", "outcome"], "properties": { "interaction": { "$ref": "#/$defs/id" }, "outcome": { "type": "string", "enum": ["opened", "source_not_yours", "source_gone", "source_unavailable", "no_source", "not_found"] } } } },
+        "masked": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["interaction", "fields"], "properties": { "interaction": { "$ref": "#/$defs/id" }, "fields": { "type": "array", "items": { "type": "string", "enum": ["summary", "notes", "decisions", "outcomes", "stakeholderViews"] } } } } },
+        "backends": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["system", "items"],
+            "properties": {
+              "system": { "type": "string", "enum": ["SYS-006", "SYS-002", "SYS-021", "SYS-004"] },
+              "items": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+              "connectorTests": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["test", "expect"], "properties": { "test": { "type": "string" }, "expect": { "type": "string" } } } }
+            }
+          }
+        }
+      }
+    }
+  }
+}
