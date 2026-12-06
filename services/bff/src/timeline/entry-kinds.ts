@@ -1,0 +1,115 @@
+// The backend registry of the timeline building block (F-016 ADR-F016-02; contracts/timeline-building-block.md TB-01;
+// FR-003). A "kind" is one sort of dated record that can appear on a timeline: an interaction here, another sort
+// for a later feature. A later feature adds its kind by calling `registerTimelineEntryKind`; nothing else changes.
+//
+// A kind reads only through F-006's read services as the signed-in user (`call.request`). It is never given a store
+// connector or a service identity, so it cannot read anything the user may not.
+import type { AccessRequest } from "../access/access-request";
+
+/** Where an entry sits on the timeline: overdue and upcoming come before history. */
+export type TimelineGroup = "overdue" | "upcoming" | "history";
+
+/** The record types that have a timeline (the contract's RecordType). */
+export type TimelineRecordType = "person" | "organisation";
+
+/** The filters a timeline can be given (data-model section 4). */
+export type TimelineFilterName = "from" | "to" | "type" | "role" | "topic" | "person" | "owner" | "q";
+
+/** The filters the user chose. A filter that is not set is absent. */
+export type TimelineFilterValues = Partial<Record<TimelineFilterName, string>>;
+
+/** The entry as the contract's TimelineEntry gives it to the web app. */
+export interface TimelineEntry {
+  /** The id of the kind that made the entry. */
+  kind: string;
+  id: string;
+  group: TimelineGroup;
+  /** True for an entry the hub made itself, so the block shows it differently from one a person made. */
+  systemEntry: boolean;
+  /** An ISO 8601 date and time. */
+  date: string;
+  hasTime: boolean;
+  type?: { code: string; name: string; retired: boolean };
+  subject: string;
+  status: { word: string; tone: "good" | "steady" | "cooling" | "risk" | "overdue" };
+  people: Array<{
+    id: string;
+    displayName: string;
+    organisationName: string | null;
+    roles: Array<{ id: string; name: string; retired: boolean }>;
+  }>;
+  /** Null when the user may not see it. */
+  summary: string | null;
+  source: { sourceType: string } | null;
+  /** The hub address of the entry's own page. */
+  path: string;
+}
+
+/** What a kind needs to know to read one page for one timeline. */
+export interface TimelineKindCall {
+  /** F-006's read services for the signed-in user. */
+  request: AccessRequest;
+  subject: { recordType: TimelineRecordType; recordId: string };
+  /** The people the timeline is about: the person itself, or an organisation's people (research R-04). */
+  subjectPeople: readonly string[];
+  filters: TimelineFilterValues;
+  /** The current time, used to say whether an entry is upcoming or history. */
+  now: Date;
+}
+
+/**
+ * The place of an entry in the order: group first, then date, then subject, then id.
+ * `dateKey` is the date in milliseconds; it counts up for overdue and upcoming entries and down for history.
+ */
+export interface SortKey {
+  groupRank: number;
+  dateKey: number;
+  /** The subject in lower case, so "alpha" and "Alpha" sit together. */
+  subjectKey: string;
+  id: string;
+}
+
+/** One page from one kind. */
+export interface KindPage {
+  /** Entries in sort order, strictly after the `after` key, at most `limit`. */
+  entries: TimelineEntry[];
+  /** True when the kind holds more entries after these. */
+  hasMore: boolean;
+}
+
+/** One kind of dated record that can appear on a timeline. */
+export interface TimelineEntryKind {
+  /** Lower-case words joined by "-", at most 30 characters, for example "interaction". */
+  id: string;
+  /** The record types whose timeline this kind adds entries to. */
+  recordTypes: readonly TimelineRecordType[];
+  /** The filters this kind can apply. When any other filter is chosen it adds nothing (FR-003). */
+  supportedFilters: readonly TimelineFilterName[];
+  /** Up to `limit` entries strictly after `after` (null for the first page), in sort order. */
+  page(call: TimelineKindCall, after: SortKey | null, limit: number): Promise<KindPage>;
+}
+
+const KIND_ID_PATTERN = /^[a-z][a-z-]{0,29}$/;
+const kindsById = new Map<string, TimelineEntryKind>();
+
+/**
+ * Adds a kind. Returns the way to take it away again.
+ * @throws Error when the id is not allowed or another kind already uses it
+ */
+export function registerTimelineEntryKind(kind: TimelineEntryKind): () => void {
+  if (!KIND_ID_PATTERN.test(kind.id)) throw new Error(`The timeline kind id "${kind.id}" is not allowed.`);
+  if (kindsById.has(kind.id)) throw new Error(`A timeline kind with the id "${kind.id}" is already registered.`);
+  kindsById.set(kind.id, kind);
+  return () => {
+    // Only this registration is removed, not a later one with the same id.
+    if (kindsById.get(kind.id) === kind) kindsById.delete(kind.id);
+  };
+}
+
+/** The registered kinds that add entries to this record type's timeline and support every chosen filter. */
+export function kindsFor(recordType: TimelineRecordType, filters: TimelineFilterValues): TimelineEntryKind[] {
+  const chosen = (Object.keys(filters) as TimelineFilterName[]).filter((name) => filters[name] !== undefined);
+  return [...kindsById.values()].filter(
+    (kind) => kind.recordTypes.includes(recordType) && chosen.every((name) => kind.supportedFilters.includes(name)),
+  );
+}

@@ -1,0 +1,124 @@
+// Puts the entries of every registered kind into one order and cuts one page (F-016 data-model section 3,
+// research R-02; FR-001, FR-004, FR-009, NFR-PERF-10).
+//
+// The order is `(groupRank, dateKey, subjectKey, id)`: overdue first (oldest due first), then upcoming (soonest
+// first), then history (newest first). Two entries on the same date and time are ordered by subject and then by id,
+// so the order is the same on every run and a page break never repeats or loses an entry.
+//
+// Paging is by key, not by count: the cursor holds the sort key of the last entry shown, and each kind is asked for
+// the entries strictly after it. The cursor is F-013's signed cursor, so it only fits the query it was made for.
+import { issueCursor, readCursor, type CursorKey } from "../api/record-cursor";
+import {
+  kindsFor,
+  type SortKey,
+  type TimelineEntry,
+  type TimelineGroup,
+  type TimelineKindCall,
+} from "./entry-kinds";
+
+/** The page size when none is asked for (F-013's `PageSize` default). */
+export const DEFAULT_PAGE_SIZE = 25;
+/** The largest page size (F-013's `PageSize` maximum). */
+export const MAX_PAGE_SIZE = 100;
+
+const GROUP_RANK: Record<TimelineGroup, number> = { overdue: 0, upcoming: 1, history: 2 };
+
+/** The place of an entry in the order. */
+export function sortKeyOf(entry: TimelineEntry): SortKey {
+  const time = Date.parse(entry.date);
+  return {
+    groupRank: GROUP_RANK[entry.group],
+    // History runs newest first, so its dates are turned round: smaller still means earlier in the list.
+    dateKey: entry.group === "history" ? -time : time,
+    subjectKey: entry.subject.toLowerCase(),
+    id: entry.id,
+  };
+}
+
+/** Negative when `first` comes before `second`, positive when after, 0 when the keys are equal. */
+export function compareSortKeys(first: SortKey, second: SortKey): number {
+  if (first.groupRank !== second.groupRank) return first.groupRank - second.groupRank;
+  if (first.dateKey !== second.dateKey) return first.dateKey - second.dateKey;
+  // Compared by character code, not by locale, so every machine gives the same order.
+  if (first.subjectKey !== second.subjectKey) return first.subjectKey < second.subjectKey ? -1 : 1;
+  if (first.id !== second.id) return first.id < second.id ? -1 : 1;
+  return 0;
+}
+
+export interface MergeRequest {
+  call: TimelineKindCall;
+  /** 1 to 100; 25 when absent. */
+  pageSize?: number;
+  /** The `nextCursor` of the page before, when the user asks for the next one. */
+  cursor?: string;
+  cursorKey: CursorKey;
+}
+
+export type MergeOutcome =
+  | { kind: "page"; entries: TimelineEntry[]; nextCursor?: string }
+  /** The cursor is damaged, or was made for another timeline, filters or page size. */
+  | { kind: "bad_cursor" };
+
+/** The cursor is bound to everything that decides which entries come next. */
+function boundQueryOf(call: TimelineKindCall, pageSize: number) {
+  return { recordType: call.subject.recordType, recordId: call.subject.recordId, filters: call.filters, pageSize };
+}
+
+/** A sort key read back from a cursor, or undefined when what the cursor holds is not a sort key. */
+function sortKeyFrom(text: string): SortKey | undefined {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  const { groupRank, dateKey, subjectKey, id } = (value ?? {}) as Partial<SortKey>;
+  const wellFormed =
+    typeof groupRank === "number" && typeof dateKey === "number" && typeof subjectKey === "string" && typeof id === "string";
+  return wellFormed ? { groupRank, dateKey, subjectKey, id } : undefined;
+}
+
+/**
+ * One page of a timeline, from every kind that adds to it.
+ * @throws RangeError when `pageSize` is not a whole number from 1 to 100
+ * @throws whatever a kind throws: one failing kind fails the page, so a partial page is never shown as complete (FR-006)
+ */
+export async function mergeTimeline(request: MergeRequest): Promise<MergeOutcome> {
+  const { call, cursor, cursorKey } = request;
+  const pageSize = request.pageSize ?? DEFAULT_PAGE_SIZE;
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
+    throw new RangeError(`The page size must be a whole number from 1 to ${MAX_PAGE_SIZE}.`);
+  }
+
+  const boundQuery = boundQueryOf(call, pageSize);
+  let after: SortKey | null = null;
+  if (cursor !== undefined) {
+    const storeCursor = readCursor(cursorKey, cursor, boundQuery);
+    after = storeCursor === undefined ? null : (sortKeyFrom(storeCursor) ?? null);
+    if (after === null) return { kind: "bad_cursor" };
+  }
+
+  // Each kind may be asked for a whole page: the first `pageSize` entries overall cannot come from further down
+  // any one kind's own list than that.
+  const kinds = kindsFor(call.subject.recordType, call.filters);
+  const pages = await Promise.all(kinds.map((kind) => kind.page(call, after, pageSize)));
+
+  const seen = new Set<string>();
+  const merged = pages
+    .flatMap((page) => page.entries)
+    .filter((entry) => {
+      const identity = `${entry.kind}:${entry.id}`;
+      if (seen.has(identity)) return false;
+      seen.add(identity);
+      return true;
+    })
+    .sort((first, second) => compareSortKeys(sortKeyOf(first), sortKeyOf(second)));
+
+  const entries = merged.slice(0, pageSize);
+  const moreEntries = merged.length > pageSize || pages.some((page) => page.hasMore);
+  // With no entry shown there is no key to continue from, so the page is the end (a kind reads on until it has entries).
+  if (!moreEntries || entries.length === 0) return { kind: "page", entries };
+
+  const lastKey = sortKeyOf(entries[entries.length - 1]);
+  return { kind: "page", entries, nextCursor: issueCursor(cursorKey, JSON.stringify(lastKey), boundQuery) };
+}

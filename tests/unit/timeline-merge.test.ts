@@ -1,0 +1,279 @@
+// T013 (TS-19, TS-20 unit part; FR-001, FR-003, FR-004, FR-009, NFR-PERF-10, SYN-TIM-01): the backend side of the
+// timeline building block, checked with two test-only entry kinds registered through the public
+// `registerTimelineEntryKind`. The `commitment` kind reads the pack's commitments; the `note` kind holds a few
+// history entries, including entries on the same date and time. Neither kind is part of the block (SC-008).
+// Synthetic data only.
+import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, it } from "vitest";
+import { createCursorKey } from "../../services/bff/src/api/record-cursor";
+import type { AccessRequest } from "../../services/bff/src/access/access-request";
+import {
+  registerTimelineEntryKind,
+  type TimelineEntry,
+  type TimelineEntryKind,
+  type TimelineFilterName,
+  type TimelineGroup,
+  type TimelineKindCall,
+} from "../../services/bff/src/timeline/entry-kinds";
+import {
+  compareSortKeys,
+  DEFAULT_PAGE_SIZE,
+  mergeTimeline,
+  sortKeyOf,
+  type MergeOutcome,
+} from "../../services/bff/src/timeline/timeline-merge";
+
+const NOW = new Date("2026-12-01T12:00:00Z"); // the interaction answer key's "now"
+const PERSON_ID = "00000000-0000-4000-8000-0000000000a1";
+const cursorKey = createCursorKey();
+
+const removers: Array<() => void> = [];
+afterEach(() => {
+  while (removers.length > 0) removers.pop()!();
+});
+
+function register(kind: TimelineEntryKind): void {
+  removers.push(registerTimelineEntryKind(kind));
+}
+
+function callWith(filters: TimelineKindCall["filters"] = {}, recordType: "person" | "organisation" = "person"): TimelineKindCall {
+  return {
+    request: {} as unknown as AccessRequest, // the test kinds read no store
+    subject: { recordType, recordId: PERSON_ID },
+    subjectPeople: [PERSON_ID],
+    filters,
+    now: NOW,
+  };
+}
+
+function entryOf(parts: { kind: string; id: string; group: TimelineGroup; date: string; subject: string; systemEntry?: boolean }): TimelineEntry {
+  return {
+    kind: parts.kind,
+    id: parts.id,
+    group: parts.group,
+    systemEntry: parts.systemEntry ?? false,
+    date: parts.date,
+    hasTime: false,
+    subject: parts.subject,
+    status: { word: "Open", tone: "steady" },
+    people: [],
+    summary: null,
+    source: null,
+    path: `/${parts.kind}/${parts.id}`,
+  };
+}
+
+/**
+ * A kind over a fixed list of entries. It sorts them by the block's own sort key and answers "strictly after" with
+ * the block's own comparison, as every real kind must. `readOrder` lets a test hand it the entries in another order.
+ */
+function kindOver(
+  id: string,
+  entries: readonly TimelineEntry[],
+  supportedFilters: readonly TimelineFilterName[] = ["q"],
+  recordTypes: TimelineEntryKind["recordTypes"] = ["person", "organisation"],
+): TimelineEntryKind {
+  return {
+    id,
+    recordTypes,
+    supportedFilters,
+    async page(_call, after, limit) {
+      const inOrder = [...entries].sort((a, b) => compareSortKeys(sortKeyOf(a), sortKeyOf(b)));
+      const remaining = after === null ? inOrder : inOrder.filter((entry) => compareSortKeys(sortKeyOf(entry), after) > 0);
+      return { entries: remaining.slice(0, limit), hasMore: remaining.length > limit };
+    },
+  };
+}
+
+/** The pack's commitments: overdue = due before now and not done; upcoming = due later; the others are not shown. */
+function packCommitments(): TimelineEntry[] {
+  const seed = JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as {
+    records: Array<{ mockSeedForm: Record<string, unknown> }>;
+  };
+  return seed.records
+    .map((record) => record.mockSeedForm)
+    .filter((row) => row["@srih.entitySet"] === "srih_commitments" && row.srih_status !== "done")
+    .map((row) => {
+      const date = `${String(row.srih_duedate)}T00:00:00Z`;
+      const group: TimelineGroup = new Date(date) < NOW ? "overdue" : "upcoming";
+      return entryOf({ kind: "commitment", id: String(row.srih_commitmentid), group, date, subject: String(row.srih_title) });
+    });
+}
+
+const NOTES = [
+  entryOf({ kind: "note", id: "note-a", group: "history", date: "2026-11-30T01:00:00Z", subject: "Zeta" }),
+  entryOf({ kind: "note", id: "note-b", group: "history", date: "2026-11-28T03:00:00Z", subject: "Beta" }),
+  entryOf({ kind: "note", id: "note-c", group: "history", date: "2026-11-28T03:00:00Z", subject: "alpha" }),
+  entryOf({ kind: "note", id: "note-d", group: "history", date: "2026-11-28T03:00:00Z", subject: "alpha" }),
+  entryOf({ kind: "note", id: "note-e", group: "history", date: "2026-10-01T00:00:00Z", subject: "Old" }),
+  entryOf({ kind: "note", id: "note-f", group: "upcoming", date: "2026-12-10T00:00:00Z", subject: "Soon" }),
+];
+
+/** The answer key's order of the commitments: overdue oldest due first, then upcoming soonest first. */
+function keyCommitmentOrder(): string[] {
+  return (JSON.parse(readFileSync("data/synthetic/answer-key/interaction-answer-key.json", "utf8")) as { commitmentOrder: string[] }).commitmentOrder;
+}
+
+function pageOf(outcome: MergeOutcome) {
+  if (outcome.kind !== "page") throw new Error(`Expected a page, got ${outcome.kind}.`);
+  return outcome;
+}
+
+/** Follows every cursor from the first page and returns each page's entry ids. */
+async function walk(call: TimelineKindCall, pageSize: number): Promise<string[][]> {
+  const pages: string[][] = [];
+  let cursor: string | undefined;
+  do {
+    const page = pageOf(await mergeTimeline({ call, pageSize, cursor, cursorKey }));
+    pages.push(page.entries.map((entry) => entry.id));
+    cursor = page.nextCursor;
+  } while (cursor !== undefined && pages.length < 1000);
+  return pages;
+}
+
+describe("the pack's commitments as a second entry kind (Story 8 scenario 1)", () => {
+  it("fr_003 the pack holds 3 overdue commitments and the upcoming ones the pack added", () => {
+    const commitments = packCommitments();
+    expect(commitments.filter((entry) => entry.group === "overdue")).toHaveLength(3);
+    expect(commitments.filter((entry) => entry.group === "upcoming").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("fr_001 gives overdue first (oldest due first), then upcoming (soonest first), as the answer key orders them", async () => {
+    register(kindOver("commitment", packCommitments()));
+    const pages = await walk(callWith(), 100);
+    expect(pages).toHaveLength(1);
+    expect(pages[0]).toEqual(keyCommitmentOrder());
+  });
+
+  it("fr_001 puts overdue before upcoming before history across two kinds, each group in its own order", async () => {
+    register(kindOver("commitment", packCommitments()));
+    register(kindOver("note", NOTES));
+    const [ids] = await walk(callWith(), 100);
+    const commitmentIds = keyCommitmentOrder();
+    const expected = [
+      ...commitmentIds.slice(0, 3), // overdue, oldest due first
+      "note-f", // the only note due before the first upcoming commitment (11 Dec 2026)
+      ...commitmentIds.slice(3),
+      "note-a", // history, newest first
+      "note-c", // three on the same date and time: subject (case folded), then id
+      "note-d",
+      "note-b",
+      "note-e",
+    ];
+    expect(ids).toEqual(expected);
+  });
+});
+
+describe("a stable order (FR-009, FR-004)", () => {
+  it("fr_009 sorts two entries on the same date and time by subject, then id, on every run and whatever order they arrive in", async () => {
+    register(kindOver("note", [...NOTES].reverse()));
+    const first = (await walk(callWith(), 100))[0];
+    removers.pop()!();
+    register(kindOver("note", NOTES));
+    const second = (await walk(callWith(), 100))[0];
+    expect(first).toEqual(second);
+    expect(first.filter((id) => ["note-b", "note-c", "note-d"].includes(id))).toEqual(["note-c", "note-d", "note-b"]);
+  });
+
+  it.each([1, 25, 100])("fr_004 pages of %i repeat and miss nothing", async (pageSize) => {
+    register(kindOver("commitment", packCommitments()));
+    register(kindOver("note", NOTES));
+    // Fewer than 100 entries in all, so one page of 100 holds everything: the order the other sizes must reproduce.
+    const everything = (await walk(callWith(), 100))[0];
+    const pages = await walk(callWith(), pageSize);
+    expect(pages.flat()).toEqual(everything);
+    expect(new Set(pages.flat()).size).toBe(everything.length);
+    for (const page of pages.slice(0, -1)) expect(page).toHaveLength(pageSize);
+    expect(pages.at(-1)!.length).toBeLessThanOrEqual(pageSize);
+    // The same walk again gives the same pages.
+    expect(await walk(callWith(), pageSize)).toEqual(pages);
+  });
+
+  it("fr_004 gives no next cursor when the last page is exactly full", async () => {
+    register(kindOver("note", NOTES));
+    const page = pageOf(await mergeTimeline({ call: callWith(), pageSize: NOTES.length, cursorKey }));
+    expect(page.entries).toHaveLength(NOTES.length);
+    expect(page.nextCursor).toBeUndefined();
+  });
+
+  it("nfr_perf_10 uses a page of 25 when none is asked for, and refuses a size outside 1 to 100", async () => {
+    expect(DEFAULT_PAGE_SIZE).toBe(25);
+    register(kindOver("commitment", packCommitments()));
+    const page = pageOf(await mergeTimeline({ call: callWith(), cursorKey }));
+    expect(page.entries).toHaveLength(Math.min(25, packCommitments().length));
+    await expect(mergeTimeline({ call: callWith(), pageSize: 0, cursorKey })).rejects.toThrow(RangeError);
+    await expect(mergeTimeline({ call: callWith(), pageSize: 101, cursorKey })).rejects.toThrow(RangeError);
+  });
+
+  it("fr_004 shows an entry once when a kind returns it twice (de-duplicated by kind and id)", async () => {
+    register(kindOver("note", [...NOTES, NOTES[0]]));
+    const [ids] = await walk(callWith(), 100);
+    expect(ids.filter((id) => id === "note-a")).toHaveLength(1);
+    expect(ids).toHaveLength(NOTES.length);
+  });
+
+  it("t_04 refuses a cursor that was changed, or made for another timeline or page size", async () => {
+    register(kindOver("note", NOTES));
+    const first = pageOf(await mergeTimeline({ call: callWith(), pageSize: 2, cursorKey }));
+    expect(first.nextCursor).toBeDefined();
+    const changed = `${first.nextCursor!.slice(0, -2)}AA`;
+    expect((await mergeTimeline({ call: callWith(), pageSize: 2, cursor: changed, cursorKey })).kind).toBe("bad_cursor");
+    const otherSubject = callWith({}, "organisation");
+    expect((await mergeTimeline({ call: otherSubject, pageSize: 2, cursor: first.nextCursor, cursorKey })).kind).toBe("bad_cursor");
+    expect((await mergeTimeline({ call: callWith(), pageSize: 3, cursor: first.nextCursor, cursorKey })).kind).toBe("bad_cursor");
+    expect((await mergeTimeline({ call: callWith({ q: "x" }), pageSize: 2, cursor: first.nextCursor, cursorKey })).kind).toBe("bad_cursor");
+    expect((await mergeTimeline({ call: callWith(), pageSize: 2, cursor: first.nextCursor, cursorKey: createCursorKey() })).kind).toBe("bad_cursor");
+  });
+});
+
+describe("what a kind may contribute (FR-003)", () => {
+  it("fr_003 a kind that does not support a chosen filter contributes nothing while it is set", async () => {
+    register(kindOver("commitment", packCommitments(), ["q"]));
+    register(kindOver("note", NOTES, ["q", "role"]));
+    const withoutFilter = (await walk(callWith(), 100))[0];
+    expect(withoutFilter.some((id) => id.startsWith("5eed0005"))).toBe(true);
+    const withRole = (await walk(callWith({ role: "00000000-0000-4000-8000-0000000000b1" }), 100))[0];
+    expect(withRole.some((id) => id.startsWith("5eed0005"))).toBe(false);
+    expect(withRole.filter((id) => id.startsWith("note-"))).toHaveLength(NOTES.length);
+    // Clearing the filter brings the kind back.
+    expect((await walk(callWith({}), 100))[0]).toEqual(withoutFilter);
+  });
+
+  it("fr_003 a kind contributes only to the record types it names", async () => {
+    register(kindOver("note", NOTES, ["q"], ["person"]));
+    expect((await walk(callWith({}, "person"), 100))[0]).toHaveLength(NOTES.length);
+    expect((await walk(callWith({}, "organisation"), 100))[0]).toEqual([]);
+  });
+
+  it("fr_003 gives an empty page and no cursor when no kind is registered", async () => {
+    const page = pageOf(await mergeTimeline({ call: callWith(), cursorKey }));
+    expect(page.entries).toEqual([]);
+    expect(page.nextCursor).toBeUndefined();
+  });
+
+  it("fr_006 fails the whole page when one kind fails, and never shows a partial page", async () => {
+    register(kindOver("note", NOTES));
+    register({ ...kindOver("broken", []), page: async () => { throw new Error("the kind could not read its records"); } });
+    await expect(mergeTimeline({ call: callWith(), cursorKey })).rejects.toThrow("the kind could not read its records");
+  });
+
+  it("fr_003 refuses a kind id outside the pattern, and a second kind with an id already registered", () => {
+    expect(() => registerTimelineEntryKind(kindOver("Bad_Id", []))).toThrow();
+    register(kindOver("note", NOTES));
+    expect(() => registerTimelineEntryKind(kindOver("note", NOTES))).toThrow();
+  });
+
+  it("fr_003 the way back removes the kind, so a later registration of the same id works", async () => {
+    const remove = registerTimelineEntryKind(kindOver("note", NOTES));
+    remove();
+    register(kindOver("note", NOTES.slice(0, 1)));
+    expect((await walk(callWith(), 100))[0]).toEqual(["note-a"]);
+  });
+
+  it("fr_003 asks each kind for the page size, so a page never reads more than size per kind", async () => {
+    const asked: number[] = [];
+    register({ ...kindOver("note", NOTES), page: async (_call, _after, limit) => { asked.push(limit); return { entries: [], hasMore: false }; } });
+    await mergeTimeline({ call: callWith(), pageSize: 7, cursorKey });
+    expect(asked).toEqual([7]);
+  });
+});
