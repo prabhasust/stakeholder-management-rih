@@ -1,145 +1,154 @@
-# UI contract: shell refresh, My work Home, work-record and social-feed families, command bar (F-051)
+# UI contract: the theme across every screen (F-051)
 
-**Ready for review.** It extends `specs/050-design-system-and-modern/contracts/design-system-ui.md` (F-050), and F-050's §1 common rules apply to every component here. Every word shown is quoted exactly. Components live in the F-013 framework's shared folders (ADR-F050-04). Identifiers match `data-model.md`.
+**Ready for review.** It extends `specs/050-design-system-and-modern/contracts/design-system-ui.md` (F-050), and F-050's §1 common rules apply to every component here. Every word shown is quoted exactly. Identifiers match `data-model.md`. The picture this contract must reproduce is `design/target.html`; where a hex value appears below it is the target's value, offered as the default of a token (A-12), never written into a component. The family contracts of the first F-051 plan (work record, feed, Ask pane frame, adoption guide) moved out with their stories (`review/moved-out.md`).
 
 ## 1. Common rules (in addition to F-050 §1)
 
-- **C-1 Tokens only**: no colour, size, spacing or duration literal. `scripts/check-token-use.ts` covers `apps/web/src/shared/families/**`, `apps/web/src/features/shell/**`, `apps/web/src/features/sign-in/components/**` and `apps/web/src/features/style-guide/sections/**` (FR-021).
-- **C-2 Text as text**: every user or record string renders as React text. The source scan finds 0 `dangerouslySetInnerHTML` in these folders (FR-009; NFR-SEC-D08).
-- **C-3 Offered is not allowed**: a control is offered only when the server said so (`allowedActions`, MyAccess `actions`, a registration). The door decides again on every use (FR-028).
-- **C-4 Hidden is "Hidden"**: a masked value (`null` and listed in `maskedFields`) shows the word "Hidden" with the lock icon, never an empty space (FS-ACC-05).
-- **C-5 Reduced motion**: under `prefers-reduced-motion: reduce`, the drawer, the Ask pane frame and the feed expander have a duration of 0 (FR-019).
-- **C-6 Absent, not disabled**: a tile, a header control or a composer that is not available is not in the DOM (FR-036, FR-040, FR-009).
+- **C-1 Tokens only**: no colour, size, radius, spacing or duration literal. `scripts/check-token-use.ts` runs in fail mode over `apps/web/src/**/*.tsx|css` except the token files themselves and the style-guide sample (FR-021, FR-057).
+- **C-2 Text as text**: every user or record string renders as React text; 0 `dangerouslySetInnerHTML` in `apps/web/src`.
+- **C-3 Offered is not allowed**: a control or tile is offered only when the server or a registration said so. The door decides again on every use.
+- **C-4 Hidden is "Hidden"**: a masked value shows the word "Hidden" with the lock icon (FS-ACC-05).
+- **C-5 Reduced motion**: under `prefers-reduced-motion: reduce` the sidebar collapse and the menu open at once (duration 0).
+- **C-6 Absent, not disabled**: a tile, header control or Home card that is not available is not in the DOM (FR-036, FR-040).
+- **C-7 Never colour alone**: the current navigation item has a darker band **and** a light left bar; a strip has an icon and a word; a status chip has a word; a risk-grid cell states its count in words.
 
-## 2. Shell and Home (Story 0)
+## 2. Theme tokens (FR-032, FR-033, FR-046 to FR-054; CR-F051-01, token contract 2.1.0)
 
-### 2.1 Case and type (FR-032, FR-033)
-- Buttons (primary and secondary), tab labels and menu items use `text-transform: var(--component-button-primary-case)`, `--component-button-secondary-case` and `--component-tab-label-case`, all `none`. The SIMULATED DATA tag keeps its own style.
-- Headings, body, labels and numbers use `--component-type-heading-*`, `--component-type-body-*`, `--component-type-label-*` and `--component-type-number-*`. The `font-family` is `var(--font-family)`. No `@font-face` and no font request.
+Semantic tokens are in `data-model.md` §1. CSS custom properties are `--<token name with dots as hyphens>`. The target's values are the light-set defaults.
 
-### 2.2 Header (FR-034, FR-035, FR-036)
-From left to right: **product mark** (`ProductMark`, `data-testid="shell-logo"`, `role="img"`, accessible name = `shell.logo.altText`) and **app name** (`shell.appName`), then the status strip, then the **search entry** (button, words "Search and create", visible hint "Ctrl K", `data-testid="header-search"`, opens §2.8), then the place `ask` (drawn only if registered), the place `capture-inbox` (drawn only if registered), the quick create "+" (F-013, unchanged) and the **user menu** (§2.3). There is no notifications control. The Teams host bar is unchanged (status strip and user menu).
+| Element | Token (semantic → component) | Light default (target) | Dark and contrast |
+|---|---|---|---|
+| Sidebar fill | `color.brand.primary` → `component.sidebar.background` | `#0F6E56` | own values per set, contrast pairs listed in `token-pairs.ts` |
+| Sidebar text, current band, light bar, group title | `component.sidebar.text`, `.current.background` (→ `color.brand.dark`), `.current.bar` (→ `color.brand.line`), `.group.text` (→ `color.brand.line`) | white, `#085041`, `#9FE1CB`, `#9FE1CB` | as above |
+| Accent line | `color.brand.accent` → `component.header.accent` | `#EF9F27` | as above |
+| Canvas | `color.canvas` | `#F1F3F4` | as above |
+| Card | `color.surface` → `component.card.background`; `radius.card` (`10px`); `elevation.1` | white, 10 px, soft shadow | as above |
+| Title colour | `color.brand.primary` → `component.title.text` | `#0F6E56` | as above |
+| Badge | `component.badge.background` (→ `color.brand.primary`), `.icon` (→ `color.brand.onPrimary`) | brand, white | as above |
+| Kind strips | `color.kind.interaction`, `.commitment`, `.issue`, `.risk` → `component.strip.<kind>` | `#1D9E75`, `#378ADD`, `#D4537E`, `#EF9F27` | as above |
+| Chips | `color.status.*` with their text pairs (F-050) | green, amber, red tints | as above |
+| Risk grid | `color.status.good`, `.steady`, `.risk` (F-050) with white count | green, amber, red | as above |
+| Donut series | F-050 chart palette `color.chart.1` to `.5` | — | as above |
+| Hairline | `color.border.hairline` → `component.input.border` | `#E3E6E8` | as above |
 
-### 2.3 User menu (FR-035)
-- Button: F-050 `Avatar` with initials only (no photo), accessible name "User menu, <display name>", `aria-haspopup="menu"`, `aria-expanded`.
-- Menu: the display name, the role labels, the "Spacing" group ("Comfortable", "Compact") and "Sign out". Nothing is added.
+Case and type (FR-032, FR-033, FR-053): `component.button.primary.case`, `component.button.secondary.case`, `component.tab.label.case` and `component.menu.item.case` are `none`. `font.family` is `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`. `component.type.page-title.size` is `24px` (→ `font.size.title.1`), weight `font.weight.medium`; `component.type.heading.*`, `.body.*`, `.label.*`, `.number.*` as in data-model §1. No `@font-face`, no font request.
 
-### 2.4 Navigation groups (FR-016, FR-038)
-- Each group heading is `<h2><button aria-expanded aria-controls="nav-group-list-<groupKey>">` with the group title. Collapsing it hides the list. The group holding the current item starts expanded. The state is kept in `srih.navGroups` for the session.
-- Current item: `aria-current="page"`, the bar mark and bold text.
-- F-010's "Collapse menu" and "Expand menu" control stays as it is.
+## 3. Components every screen is made of (FR-049, FR-050, FR-051, FR-058)
 
-### 2.5 Sign-in page (FR-037)
-A centred card (`data-testid="sign-in-card"`) holding the `ProductMark`, the existing `h1` "Stakeholder Relationship Intelligence Hub", the sentence "One trusted place to manage your stakeholder relationships." and the existing button "Sign in with your organisation account". Messages and flow are unchanged.
+All live in `apps/web/src/shared/theme-components/` and compose F-050 primitives. A later feature composes them and writes no colour, size or radius.
 
-### 2.6 Home, "My work" (FR-039 to FR-042)
-- `h1` greeting (§ data-model 2.4): "Good morning, <first name>" / "Good afternoon, <first name>" / "Good evening, <first name>", or without ", <first name>" when the name is absent.
-- Summary line: **absent** in this build (A-06; filled by F-018 and F-021 through Home cards).
-- Hero button "Log an interaction" (primary, sentence case): shown only by the `log-an-interaction` tile rule (P-04). It goes to the `interactions` page.
-- Tiles (`data-testid="home-tile-<tileKey>"`): "Log an interaction", "Prepare a briefing", "Check commitments", "Find a stakeholder", in that order, each a link to its item's path. They are shown by the rule in data-model §2.3. A tile not shown is absent, and no empty box is left.
-- Rows (`data-testid="home-row-<row>"`), each with an `h2` "To confirm", "Due soon" or "Needs attention". The empty states are:
-  - To confirm: "Meetings and emails the hub captures for you to confirm will appear here."
+### 3.1 `Page`
+Props: `title: string`, `back?: { label: string; href: string }`, `actions?: ReactNode`, `children`. It draws, inside the shell's main area, the page title (`h1`, `component.type.page-title.*`, `component.title.text`) with the SIMULATED DATA tag (§4.4) above it and the optional "Back to <label>" link beside the tag, then `actions` on the right, then `children` in a grid with the card gap. The page background is `color.canvas`. A title longer than the line is shortened with `TruncatedText` (full title on focus and to a screen reader).
+
+### 3.2 `Card`
+Props: `title?: string`, `icon?: IconName`, `kind?: "interaction" | "commitment" | "issue" | "risk"`, `actions?: ReactNode`, `children`. White `component.card.background`, `radius.card`, `elevation.1`, padding from `space.*`. With `title` it renders a `SectionTitle` (§3.3) and the card is a `section` named by it. With `kind` it draws a 4 px top strip in `component.strip.<kind>` **and** the kind's icon and word as the first line (C-7); with `kind` but no word source, the build fails (TypeScript: `kindWord` is derived from `kind`, not passed). Without `title` no badge is drawn.
+
+### 3.3 `SectionTitle`
+Props: `title`, `icon`, `level` (2 or 3). A round badge (`component.badge.*`, 32 px from `space.*`) holding the `Icon` (white), then the title in `component.title.text` at `component.type.heading.*`. `icon` is required whenever `title` is given (TypeScript). The badge is `aria-hidden`; the title is the heading.
+
+### 3.4 `Icon` (extended, A-10)
+The F-050 `Icon` keeps its 17 names and gains outline icons, drawn as inline vector paths in `apps/web/src/shared/components/icon-paths.ts`, stroke `currentColor`, no package, no file, no font. New names: `home`, `inbox`, `commitments`, `people`, `organisations`, `map`, `interactions`, `issues`, `positions`, `risks`, `accountability`, `dashboards`, `briefings`, `data-quality`, `admin`, `search`, `menu`, `chart`, `refresh`, `question`, `grid`, `list`. Each is paired with a word wherever it carries meaning (C-7).
+
+## 4. Shell (FR-016, FR-034 to FR-038, FR-046 to FR-048)
+
+### 4.1 Sidebar (`Navigation`)
+- Full height, `component.sidebar.background`, `component.sidebar.text`. At the top the `ProductMark` and `shell.appName` (§4.3). Then the groups of `NAVIGATION_CATALOGUE`, each `<h2><button aria-expanded aria-controls="nav-group-list-<groupKey>">` with the group title in `component.sidebar.group.text`, then the list.
+- Each item: `Icon` (`itemIcon[itemKey]`, data-model §2.7), then the title. The current item has `aria-current="page"`, the band `component.sidebar.current.background`, an inset 4 px left bar `component.sidebar.current.bar`, and bold text.
+- The group holding the current item starts expanded; open and closed groups are kept for the session in `srih.navGroups`. F-010's "Collapse menu" and "Expand menu" stays.
+- 768 to 1199 CSS pixels: icons only, each item keeping its accessible name; group titles hidden; the groups are not collapsible. Under 768: the sidebar is replaced by the header's menu button, which opens the same list as an overlay dialog with focus in and Escape to close (F-010 FR-023 behaviour).
+
+### 4.2 Header
+White (`color.surface`), a 3 px bottom border in `component.header.accent`. Left: the SIMULATED DATA tag above the page title (the `Page` component draws both; the header holds the shell's frame). Right, in order: the search box, the registered `ask` control (only if registered), the registered `capture-inbox` count (only if registered), the quick create "+" (F-013, unchanged), the user menu. There is no notifications control.
+- **Search box**: a button with the `search` icon, the word "Search" and the hint "Ctrl K" (`data-testid="header-search"`, accessible name "Search, Control K"). It opens F-010's `CommandPalette` unchanged: same name ("Go to a page"), same entries, no record search, so no F-010 palette test changes.
+- **Under 768 CSS pixels** it is an icon button (`search` icon, accessible name "Search"), opens the same palette, and the bottom bar's reserved Search place stays reserved as F-010 has it.
+- **User menu**: F-050 `Avatar` with initials only (no photo), accessible name "User menu, <display name>", `aria-haspopup="menu"`, `aria-expanded`. The menu holds the display name, the role labels, the "Spacing" group ("Comfortable", "Compact") and "Sign out". Nothing is added.
+
+### 4.3 `ProductMark`
+A rounded square drawn in CSS: `component.mark.background`, the first letter of `shell.appName` in `component.mark.text`. `data-testid="shell-logo"`, `role="img"`, accessible name `shell.logo.altText`. In the sidebar it sits left of the app name; on the sign-in card it is larger. The second brand changes name, letter and colour with no code change.
+
+### 4.4 SIMULATED DATA tag
+Shown on every page in simulated mode, above the page title: `component.type.label.*` size, `color.text.muted`, no fill, the words "Simulated data", the same accessible name as F-050's tag, visible in light, dark and contrast. In a non-simulated mode it is absent as today.
+
+### 4.5 Controls (FR-052)
+- `PrimaryButton`: filled `color.brand.primary`, text `color.brand.onPrimary`, `radius.small`, sentence case. `SecondaryButton`: 1 px `color.brand.primary` border, brand text, transparent fill. One primary button per page region (F-050 `single-primary.ts` unchanged).
+- `ViewToggle` (grid and list): two joined icon buttons (`grid`, `list`), the selected one filled brand with `aria-pressed="true"`, each with an accessible name ("Card view", "Table view").
+- Inputs: 1 px `component.input.border`, `radius.small`, label above in `component.type.label.*`.
+- `StatusChip`: rounded (`radius.pill`), a word, tint from `color.status.*`.
+- Tabs: sentence case, the current tab in brand colour with a 3 px bottom bar (not colour alone).
+
+### 4.6 Sign-in (FR-037)
+On the canvas, a centred `Card` (`data-testid="sign-in-card"`) holding the `ProductMark`, the existing `h1` "Stakeholder Relationship Intelligence Hub", the sentence "One trusted place to manage your stakeholder relationships." and the existing button "Sign in with your organisation account". Every sign-in message state is drawn inside the same card in the existing `SignInMessage`, with the same words. There is no sidebar or header on this page.
+
+## 5. Home, "My work" (FR-039 to FR-042, FR-055)
+
+- `Page` with title = the greeting (data-model §2.4). No summary line in this build (A-06).
+- **Tiles**: `data-testid="home-tile-<tileKey>"`, each a link `Card` (no kind) with a round `SectionTitle`-style badge above the label, in the order "Log an interaction", "Prepare a briefing", "Check commitments", "Find a stakeholder", four columns at 1200 CSS pixels and wider, two columns under. Shown by the rule in data-model §2.3; a tile not shown is absent and leaves no empty box. The hero button (P-04) follows the `log-an-interaction` rule and sits in the page `actions`.
+- **Left column**: `Card` "Due soon" (badge `commitments`), `Card` "Recent changes" (badge `refresh`; items as kind-strip cards two by two), `Card` "To confirm" (badge `question`), `Card` "Needs attention" (badge `issues`).
+- **Right column**: `Card` "Open risks" (badge `risks`; a 3 by 3 grid with the caption "Likelihood across, consequence up"), `Card` "Stakeholders by organisation type" (badge `chart`; donut) and `Card` "Organisations by type" (badge `organisations`; donut).
+- **Empty states** (the same card, a dashed hairline box with one sentence, no count, no record, no link):
   - Due soon: "Commitments due in the next 7 days will appear here."
+  - Recent changes: "Interactions, commitments, issues and risks that change will appear here."
+  - To confirm: "Meetings and emails the hub captures for you to confirm will appear here."
   - Needs attention: "Overdue items and records due for review will appear here."
-  An empty row shows no count, no record and no link.
-- Help strip (`data-testid="home-help"`): "New here? Press Ctrl K to find a page or create a record. Ask your hub administrator if you can't see something you need."
+  - Open risks: "Risks you may open will be counted here by how likely and how serious they are."
+  - Donut with total 0: "There are no records you can open to show here."
+- **Open risks grid**: each of the 9 cells shows its count and, in words for screen readers, "<likelihood> likelihood, <consequence> consequence: <n> risks" (or "1 risk", "No risks"). The cell fill is `color.status.good`, `.steady` or `.risk` by the cell's `band`, and the count is white on it (pair in the contrast report). The grid is a summary of the registered card's own reply; the full risk matrix is F-023's.
+- **Donuts**: an SVG ring built from the F-050 chart palette, a legend in words ("<type name> <n>, <p>%"), the "Total <n>", and a visually hidden table with the same numbers. A group with count 0 is left out of the ring and kept in the legend. At most 8 groups are drawn; further groups are summed as "Other types".
+- **Help line** (`data-testid="home-help"`): "New here? Press Ctrl K to find a page or create a record. Ask your hub administrator if you can't see something you need." One line, no card, below the columns.
 - The text "There is nothing on your Home page yet" appears nowhere.
 
-### 2.7 Home card registry (FR-041; ADR-F051-01; CR-F051-03)
-`registerHomeCard({ row, id, load }) => () => void`. Home calls `load()` once per visit, after the page is drawn. While it waits the row shows F-050 `Skeleton` rows. It shows at most 5 items, each as a `Card` with its title link, an optional status word ("Overdue" or "Due soon") and the trust strip. If `load()` rejects, the row shows F-013's problem message for the problem type (`shared/records/problem-messages.ts`), and the other rows are unaffected.
+### 5.1 Home card registry (FR-041; ADR-F051-01; CR-F051-03)
+`registerHomeCard({ row, id, load }) => () => void`. `row` is one of `due-soon`, `recent-changes`, `to-confirm`, `needs-attention`, `open-risks`; `id` matches `[a-z0-9-]{1,60}`; anything else throws at registration. Home calls `load()` once per visit, after the page is drawn; while it waits the card shows F-050 `Skeleton` rows. Items per row are in data-model §2.2. Rules:
+- An item whose `href` is not a same-origin path beginning with `/` is dropped (T-51-03). Titles over 200 characters are shortened with `TruncatedText`. At most 5 items per row are drawn.
+- **Trust facts come from the read**: `trust` is a `TrustFacts` object taken from the door's reply as returned (ADR-F050-02). An item with no `trust` is dropped. The strip is drawn exactly as returned.
+- **Refused read (403 or 404)**: that registration draws nothing and no text; if no registration of the row has an item, the row shows its empty state. No message names or hints at a record.
+- **Unavailable read (429, 503 or a network failure)**: the row shows F-013's general problem message for the problem type, in that row only, naming no record; the other rows are unaffected.
+- A `load()` that returns `[]` draws nothing for that registration.
 
-### 2.8 Command bar "Search and create" (FR-015)
-- Opened by Ctrl+K or Cmd+K on any page, including from inside a text field, or by the header search entry. It is a native modal `<dialog aria-label="Search and create">` with a combobox "Search and create" and a listbox holding three `role="group"` elements labelled "Pages", "This record" and "Create". An empty group is not shown.
-- Typing filters the entries by label. ArrowUp and ArrowDown move through them, Enter runs one, and Escape closes the bar with focus back where it was and any text unchanged. If the bar is open, Ctrl+K keeps it open with focus in its box. If a dialog or drawer is open, the bar opens above it, and Escape returns focus inside that dialog or drawer.
-- The style guide is never listed.
+## 6. Doors used
 
-### 2.9 Expected visible changes, for the screenshot review (FR-044, SC-012; G2 condition 2)
+### 6.1 Existing doors: none new for registrations
+Each registering feature calls its own existing door, as the signed-in user, with the token and `X-Request-Id`. F-051 adds no operation for them.
 
-| Screen | Listed visible changes (each must be visible in light, dark and contrast) |
-|---|---|
-| shell-home | V1 sentence-case buttons and tabs; V2 the type scale; V3 the slim header with product mark, search entry and avatar menu; V4 greeting; V5 tiles (Find a stakeholder for the seeded user); V6 three rows with empty states; V7 help strip |
-| shell-sign-in | V1, V2; V8 the centred card with product mark and sentence |
-| register-stakeholder-list | V1, V2, V3; V9 collapsible navigation group headings |
-| register-person-page | V1, V2, V3, V9 |
+### 6.2 Count read (new): `GET /api/v1/register/summary/by-organisation-type` (FR-041; ADR-F051-03; CR-F051-04)
 
-The coordinator checks each listed change at the stop after phase 1 and again at G5. A listed change that is not visible fails that screen. There is no pixel threshold.
+**Why a new door**: the existing list door `GET /api/v1/register/stakeholders` (F-014) returns at most 100 cards a page, and a card carries `organisation` as `{ id, name }` and `organisationStatus`, not the organisation's type. Counting by type through it would mean paging every record and reading each organisation: unbounded (FE-12) and an extra read per card. No other door returns the type. The new door counts on the server, as the user.
 
-## 3. Work-record family (FR-001 to FR-003, FR-006, FR-007; board and matrix moved out)
+- **Method**: GET. **Input**: none. No query parameter, no body. An unknown query parameter is refused 400 as the other register doors refuse it (F-014 `BadRequest`).
+- **Authentication**: bearer token of the signed-in user (F-004); the BFF runs the count as that user through CON-08. No service identity.
+- **Access rule**: the same as `listStakeholders` (F-014 FR-002, FR-017; `x-srih-access-probe: records-interface`): a record counts only if the user may open it; archived records are left out (as the list's default); the one decision, masking and fail-closed logging of F-006. A user who may open the register but no record gets `200` with totals of 0.
+- **Success `200`**: headers `X-Request-Id`, `Cache-Control: no-store`. Body `OrganisationTypeCounts`:
 
-### 3.1 `WorkRecordHeader`
-Props: `type: WorkItemType`, `title`, `facts` (keyed by `factKey`), `maskedFields`, `statusWord`, `primaryAction`, `trust`. It renders the F-013 `RecordHeader` with at most 4 highlights in the data-model §3.1 order, exactly one primary action and a `StatusPill`. It never renders a stage bar.
+```text
+{
+  "stakeholders":  { "total": <int 0..1000000>, "groups": [ { "organisationType": { "id": <uuid>, "name": <string, max 200> } | null, "count": <int 0..1000000> } ] },
+  "organisations": { "total": <int>,            "groups": [ same shape ] }
+}
+```
+`groups` holds at most 50 items (the size of the organisation-type reference list, F-014 `reference-values`), sorted by count then name; `organisationType: null` means "no type set" and is shown as "No type set". The sum of `count` in a list equals its `total`. **No other property is allowed** (`additionalProperties: false` at every level). It holds no name, id or field of any record.
+- **`401`** `not_signed_in`: F-010's sign-in flow. **`403`** `not_allowed`: the user's roles may not open the register; Home shows the two charts' empty state with no text hinting why. **`429`** `throttled` with `Retry-After` of 1 to 60 seconds under the backend's per-client limit (F-004), no automatic retry; Home shows F-013's general message in those two cards. **`503`** `unavailable` or `log_unavailable`: the same general message; nothing is shown.
+- **Error body**: the F-006 problem object (`type`, `title`, `status`, `requestId`), no undeclared property.
+- **Rate**: one call per Home visit (two charts, one reply).
+- **Bound**: see ADR-F051-03 (the count method and its cap are named decisions, DEC-F051-14).
 
-### 3.2 `RelatedList`
-Props: the F-013 `RecordList` props plus `heading`. The heading reads "<heading> (<n>)", where n is the number of rows returned for the user. It is compact and sortable by every column shown, and offers inline edit only for rows whose `allowedActions` holds `edit`.
+## 7. What the screenshot review must see (FR-044; replaces the first plan's V1 to V9)
 
-### 3.3 `SavedViewsPlace`
-It renders nothing. The style guide shows its look with "Filled by F-027".
+For every screen the coordinator checks, against `design/target.html`: **S** the full-height brand sidebar with white text, an icon beside every item, the mark and name on top, groups, and the darker band with a light left bar on the current item; **H** the white header with the amber line, the large brand-colour title, the quiet simulated tag above it, the search box and the avatar; **C** the grey canvas and white cards with radius and soft shadow; **B** a round badge on every card title; **K** coloured strips with icon and word on cards for a kind of item; **T** sentence-case controls, filled primary and outlined secondary buttons, joined icon toggles, hairline inputs, rounded status chips; **F** the system font. For Home, panel 1 additionally: the greeting, the tiles, the left and right columns, the empty states, the risk grid and the two donuts. A screen that does not show a listed item is rejected. There is no pixel threshold.
 
-### 3.4 Pinned groups
-`pinOrder(records, { today, isClosed, sort })` returns the groups `overdue`, `due-soon` and `rest`. The headings are "Overdue" and "Due soon". Overdue items carry the overdue colour, an icon and the word "Overdue" in every view.
+## 8. Style guide, "Use the theme" (FR-058)
 
-### 3.5 `QuickViewDrawer`
-It is opened from a related record's "Quick view" button. It shows the header (title and status pill), the trust strip and the highlight facts of §3.1, with a link "Open the full record". Focus moves in, Escape closes it, and focus returns to the opener. It reads only through the doors in §6, asking only for the fields it shows.
-
-## 4. Light social feed family (FR-008 to FR-014, FR-020)
-
-### 4.1 `FeedCard`
-In order: the avatar and name of the writer (or §4.3), the type icon and word, `<time dateTime>` with relative words ("3 days ago") and an accessible name and tooltip holding the exact "27 Nov 2026, 2:30 pm" in Canberra time, then the summary clamped to two lines with "Show more" / "Show less" (`aria-expanded`; shown only when the summary overflows), the people chips ("<name>, <role word>"), the sentiment (icon and word, or "Hidden"), the status pill if present, the trust strip in the same place as on the record page, and the acknowledgements (§4.4).
-
-### 4.2 `CapturedItem`
-A `FeedCard` with the source icon and the word "Email" or "Calendar". It carries F-050's `AiLabel` while `checked` is `ai-suggested` and has no AI label once it is `confirmed`.
-
-### 4.3 `SystemEntry`
-A distinct surface (`component.feed.system.background` → `color.surface.alt`), the word "System" and no avatar.
-
-### 4.4 `Acknowledgements`
-Two toggle buttons only, "Noted" and "Follow" (`aria-pressed`). What they save is the owning feature's (callback props). With no callback, they are not shown.
-
-### 4.5 Composer
-- Shown only when `enabled` and `roleAllows` are both true. Otherwise it is absent.
-- Mode buttons: "Log an interaction" and "Add a note". While it is open, the reminder (BRU-14, Q4) shows: "Keep what you write about people professional and factual."
-- Mentions: typing "@" and at least one letter opens a `listbox` of the names the owning feature supplies.
-- Attachment preview: "<file name>, <type>, <size>". Email preview: "<sender>, <subject>, <date>". Long values are shortened, with the full value on focus and to a screen reader (F-013 `TruncatedText`).
-
-### 4.6 Mention refused
-When the owning feature returns `cannot-send`, the composer shows: "<name> can't open this record, so they won't get this mention."
-
-### 4.7 Notes
-Under an entry, "Notes (<n>)", oldest first, one level. A note has no reply control.
-
-### 4.8 Preview and notification text
-`feedPreviewText(entry)` builds text from `typeWord`, `writer` and the first 140 characters of `summary` only. It never uses `sentiment`, stakeholder views, notes, comments or any field in `maskedFields`. F-032 and F-035 must use it (adoption guide).
-
-### 4.9 Conversation list
-The family re-exports F-050's `ConversationList`. No copy exists (FR-014).
-
-## 5. Ask pane frame (FR-017, FR-018 Ask part, FR-019)
-`AskPaneFrame` is opened only by the registered `ask` control. At ≥ 1200 px it sits beside the page (the page stays in view). From 768 to 1199 px it overlays the page. Below 768 px it overlays full width. It is a complementary region named "Ask", with focus in on open and back on close, and Escape closes it. It holds F-050's `AssistantPanel`, and its content is F-019's and F-028's.
-
-## 6. Doors used (no new operation; FR-006, A-04)
-
-F-051 adds no HTTP operation. The drawer and test-feature Home cards call existing doors as the signed-in user, with the token and `X-Request-Id`, through `records-client` / `register-client`.
-
-| Door (contract) | Used by | 401 | 403 | 404 | 429 | 503 | Error body |
-|---|---|---|---|---|---|---|---|
-| `GET /api/v1/records/{table}/{id}?fields=` (F-013 `records-bff.openapi.yaml`, with `trust` by CR-F050-02) | Drawer (work items, proving records); test Home card | Session expired, so F-010's sign-in flow | Refused, shown as F-013's refused message in the drawer or row | "We can't find that record. It may have been removed, or the address may be wrong." | F-013 message; no automatic retry; `Retry-After` respected on the next opening | F-013 problem message for `unavailable` or `log_unavailable`; nothing of the record shown | F-006 problem object (`type`, `title`, `status`, `requestId`); no undeclared property (the contract sets `additionalProperties: false`) |
-| `GET /api/v1/register/people/{id}?view=card` and organisations (F-014, CR-F050-03) | Drawer for a person or organisation | As above | As above | As above (one body for missing, hidden and archived) | As above | As above | As above |
-| `GET /api/v1/me/access` (F-006) | Command bar "Create" group (via F-013 `QuickCreate`) | As above | n/a | n/a | As above | Create group not shown | As above |
-
-Input limits are the doors' own: `fields` is limited to the table's declared columns, and ids are UUIDs (F-013, F-014 contracts). F-051 sends no other input.
-
-## 7. Style guide sections (FR-023)
-Three new sections are added to F-050's page: "Work record" (header, related list, saved-views look with "Filled by F-027", pinned groups, drawer), "Light social feed" (feed card, captured item, system entry, acknowledgements, composer with the reminder, notes, mention refused, conversation list) and "Shell" (header, user menu, search entry, command bar, navigation groups, Ask pane frame with a style-guide-only registration, Home rows and tiles). Each is shown in light, dark and contrast and in both densities, with its empty state and the note naming the feature that fills it. Content comes only from `style-guide-sample.json` `families`. The page rules are F-050's.
-
-## 8. Adoption guide (FR-022)
-`docs/design-system/adoption-guide.md` (F-050) gains rows for the screens S1 to S21 that no merged feature has built. Each row names the family, the components, the tokens, what must not be restyled, the accessibility rules each component meets and those that stay with the feature, and `/design-system`. It names F-016, F-018, F-021 to F-023, F-026, F-028 and F-035, the `registerHomeCard` and `registerHeaderControl` calls, `feedPreviewText` for F-032 and F-035, and the moved board and matrix (F-021, F-023).
+One section is added to F-050's page: "Use the theme". It shows, with pack sample data (`style-guide-sample.json`, `theme` block), `Page`, `Card` (with and without title, and with each of the four kinds), `SectionTitle`, the sidebar item, the buttons, the toggle, the chip, and a donut, each in light, dark and contrast and both densities. Its text states: "Every screen is a Page made of Cards. Give every card a title and an icon. Use a kind for cards about an interaction, a commitment, an issue or a risk. Write no colour, size or radius: use tokens." The page rules are F-050's.
 
 ## Sources used
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/051-design-system-families-for/spec.md` | G2-approved | `e8e1218eda3d` |
+| `specs/051-design-system-families-for/spec.md` | revised after plan feedback 1 | recorded in the G3 pack |
+| `specs/051-design-system-families-for/design/target.html` | design target | `e8b004dd6bbc` |
+| `specs/051-design-system-families-for/review/plan-feedback-1.md` | Plan feedback 1 | `5f57798b88f6` |
 | `specs/050-design-system-and-modern/contracts/design-system-ui.md` | F-050 | `da6be9776590` |
 | `specs/010-web-app-shell/contracts/shell-ui.md` | F-010 | `dc56315f67fa` |
 | `specs/013-record-screens-framework/contracts/building-blocks-ui.md` | F-013 | `080c4e2ff05f` |
+| `specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml` | F-014 | recorded in the G3 pack |
+| `packages/design-tokens/tokens.ts` | as merged | `a601766fd4d1` |
 | `governance/baseline/functional-spec.md` | v1.5 (§9.3, §9.4 S1, §9.6, §9.7) | `40af607252ed` |
