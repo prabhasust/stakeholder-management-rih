@@ -44,7 +44,9 @@ export async function sendBffRequest(context: BffSendContext, request: BffReques
   if (request.body !== undefined) headers["Content-Type"] = "application/json";
   let reply: Response;
   try {
-    reply = await context.doFetch(`${context.baseUrl}${request.path}`, {
+    // Called as a plain function, not as `context.doFetch(...)`: the browser's `fetch` refuses to run with another `this`.
+    const { doFetch } = context;
+    reply = await doFetch(`${context.baseUrl}${request.path}`, {
       method: request.method,
       headers,
       body: request.body === undefined ? undefined : JSON.stringify(request.body),

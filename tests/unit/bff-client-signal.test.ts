@@ -38,6 +38,15 @@ describe("the shared client's optional signal", () => {
     await expect(pending).rejects.not.toBeInstanceOf(BffError);
   });
 
+  it("send calls fetch as a plain function, as the browser's fetch requires (it refuses another `this`)", async () => {
+    const strictFetch = vi.fn(function (this: unknown) {
+      if (this !== undefined) throw new TypeError("Illegal invocation");
+      return Promise.resolve(new Response("{}", { status: 200 }));
+    });
+    const reply = await clientOver(strictFetch as unknown as ReturnType<typeof vi.fn>).send({ method: "GET", path: "/api/x" });
+    expect(reply.status).toBe(200);
+  });
+
   it("send keeps the caller's request id, reads Retry-After, and a network failure is BffError down", async () => {
     const fetchMock = vi.fn(async () => new Response("{}", { status: 429, headers: { "Retry-After": "7" } }));
     const reply = await clientOver(fetchMock).send({ method: "GET", path: "/api/x", requestId: "11111111-1111-4111-8111-111111111111" });
