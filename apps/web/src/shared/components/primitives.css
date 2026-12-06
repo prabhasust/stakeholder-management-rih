@@ -187,7 +187,10 @@
 .preview-anchor { position: relative; display: inline-block; }
 .preview-card {
   position: absolute; left: 0; z-index: 3;
-  width: max-content; max-width: calc(100vw - var(--space-2) * 2);
+  /* As wide as its content up to a reading measure, so the trust strip wraps inside the card and never makes it span the screen. */
+  box-sizing: border-box;
+  width: max-content; max-width: min(calc(var(--space-unit) * 50), calc(100vw - var(--space-2) * 2));
+  transform: translateX(var(--size-preview-shift, 0));
   padding: var(--space-2);
   color: var(--color-text);
   background: var(--component-card-background);

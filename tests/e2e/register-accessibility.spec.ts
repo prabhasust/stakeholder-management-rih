@@ -128,8 +128,14 @@ const BAND_WIDTHS = [1280, 1024, 375] as const;
 
 /** The responsive pass for a screen or dialog that is open now: each band's width, no sideways scroll, checked in full. */
 async function checkAtEveryWidth(page: Page, regionTestId: string, label: string): Promise<void> {
+  // The pointer rests on whatever the last click left under it, which can be a name link: its hover card would open mid-check
+  // and be measured while it is still placed for the old width. The card has its own checks (design-people-directory).
+  await page.mouse.move(0, 0);
+  await expect(page.getByTestId("preview-card"), `${label}: no hover card is open`).toHaveCount(0);
   for (const width of BAND_WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
+    // Two frames, so the page has answered the resize (a hover card that was open closes on it) before it is measured.
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
     expect(await sidewaysOverflow(page), `${label} ${width}`).toBeLessThanOrEqual(0);
     await checkScreen(page, regionTestId, `${label} ${width}`);
   }

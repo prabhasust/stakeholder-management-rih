@@ -14,6 +14,8 @@ import "./primitives.css";
 const REST_MILLISECONDS = 400;
 /** How long the card waits after the pointer leaves, so moving from the link onto the card does not close it. */
 const LEAVE_MILLISECONDS = 150;
+/** The gap, in pixels, the card keeps from the screen's edge. */
+const SCREEN_MARGIN = 8;
 
 interface PreviewLinkProps {
   path: string;
@@ -36,6 +38,8 @@ export function PreviewLink({ path, previewOf, accessibleName, style, className,
   const [state, setState] = useState<PreviewState>({ status: "loading" });
   const [placement, setPlacement] = useState<"below" | "above">("below");
   const [align, setAlign] = useState<"start" | "end">("start");
+  // How far, in pixels, the card slides sideways to stay inside the screen.
+  const [shift, setShift] = useState(0);
   const anchor = useRef<HTMLSpanElement>(null);
   const link = useRef<HTMLAnchorElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -84,21 +88,38 @@ export function PreviewLink({ path, previewOf, accessibleName, style, className,
   // Below the link when there is room for the card, else above it, so the card never covers the link. Its left edge is the
   // link's; when the card would run past the right edge of the screen, its right edge is the link's instead, so a narrow
   // screen never scrolls sideways because of a card.
-  useLayoutEffect(() => {
-    if (!open || anchor.current === null || card.current === null) return;
+  const place = useCallback(() => {
+    if (anchor.current === null || card.current === null) return;
     const anchorBox = anchor.current.getBoundingClientRect();
     const cardHeight = card.current.offsetHeight;
     const roomBelow = window.innerHeight - anchorBox.bottom;
     setPlacement(roomBelow < cardHeight && anchorBox.top >= cardHeight ? "above" : "below");
-    setAlign(anchorBox.left + card.current.offsetWidth > document.documentElement.clientWidth ? "end" : "start");
-  }, [open, state.status]);
+    const width = card.current.offsetWidth;
+    const screenWidth = document.documentElement.clientWidth;
+    const alignEnd = anchorBox.left + width > screenWidth;
+    setAlign(alignEnd ? "end" : "start");
+    // Then slide the card back inside the screen when its aligned edge still leaves it partly off: a narrow screen.
+    const left = alignEnd ? anchorBox.right - width : anchorBox.left;
+    const inside = Math.max(SCREEN_MARGIN, Math.min(left, screenWidth - width - SCREEN_MARGIN));
+    setShift(inside - left);
+  }, []);
 
-  // A card placed for one width would run off the screen at another, so a resize closes it; it opens again on the next hover.
+  useLayoutEffect(() => {
+    if (open) place();
+  }, [open, state.status, place]);
+
+  // The card is placed again when its own size changes (its content arrived). A window resize closes it instead: it was placed
+  // for a width the screen no longer has, and it opens again, placed afresh, on the next hover.
   useEffect(() => {
-    if (!open) return;
+    if (!open || card.current === null) return;
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(place) : undefined;
+    observer?.observe(card.current);
     window.addEventListener("resize", close);
-    return () => window.removeEventListener("resize", close);
-  }, [open, close]);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", close);
+    };
+  }, [open, place, close]);
 
   // While the card is open, Escape closes it wherever focus is: the pointer may be resting on the link with focus elsewhere.
   // It is heard first and not passed on, so it does not also close a dialog the link sits in. Focus goes back to the link
@@ -150,6 +171,7 @@ export function PreviewLink({ path, previewOf, accessibleName, style, className,
           data-align={align}
           className="preview-card"
           data-testid="preview-card"
+          style={{ "--size-preview-shift": `${shift}px` } as CSSProperties}
           onMouseEnter={() => clearTimeout(leaveTimer.current)}
           onMouseLeave={closeSoon}
         >
