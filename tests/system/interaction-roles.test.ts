@@ -12,7 +12,7 @@ import { setRelationshipOwnerInteractionRule } from "../../packages/access-model
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { sweepProfilePath, seedTable, userMayOpen } from "../support/register-doors";
 import {
-  bodyOfForm, interactionWrites, keyWrites, newInteractionBody, seededInteractionOfKey, storedInteraction, type KeyWrite,
+  bodyOfForm, interactionWrites, keyWrites, newInteractionBody, seededInteractionOfKey, storedInteraction, versionSeenBy, type KeyWrite,
 } from "../support/interaction-writes";
 
 let system: StartedSystem;
@@ -62,7 +62,7 @@ describe("TS-14 update, as the key says it for each seeded user", () => {
     expect(updates.length).toBeGreaterThan(0);
     for (const write of updates) {
       const before = storedInteraction(system, target().id)!;
-      const reply = await interactionWrites.update(system, await system.tokenFor(write.seededUser), target().id, changeBodyOf(write.input.change as Record<string, unknown>), { version: String(before.version) });
+      const reply = await interactionWrites.update(system, await system.tokenFor(write.seededUser), target().id, changeBodyOf(write.input.change as Record<string, unknown>), { version: await versionSeenBy(system, write.seededUser, target().id) });
       expect(reply.status, `${label(write)} ${reply.text}`).toBe(STATUS_OF[write.outcome.expect as keyof typeof STATUS_OF]);
       if (reply.status === 403) expect(storedInteraction(system, target().id), label(write)).toEqual(before);
       if (reply.status === 200) expect(storedInteraction(system, target().id)?.summary, label(write)).toBe((write.input.change as Record<string, unknown>).summary);
@@ -97,7 +97,7 @@ describe("TS-14 update, as the key says it for each seeded user", () => {
     const users = seededUsers().filter((user) => user.roles.length > 0 && user.roles.every((role) => ["approver", "executive", "hub_administrator", "compliance_reviewer", "support_admin"].includes(role)) && userMayOpen(user.hubUserId, row));
     for (const user of users) {
       const before = storedInteraction(system, target().id)!;
-      const reply = await interactionWrites.update(system, await system.tokenFor(user.hubUserId), target().id, { subject: "Changed by a role without the right" }, { version: String(before.version) });
+      const reply = await interactionWrites.update(system, await system.tokenFor(user.hubUserId), target().id, { subject: "Changed by a role without the right" }, { version: await versionSeenBy(system, user.hubUserId, target().id) });
       expect(reply.status, `${user.personaKey} ${reply.text}`).toBe(403);
       expect(storedInteraction(system, target().id), user.personaKey).toEqual(before);
     }
@@ -126,7 +126,7 @@ describe("TS-14 Q6 option B: a Relationship Owner changes only interactions they
     const restore = setRelationshipOwnerInteractionRule("own-only");
     try {
       const before = storedInteraction(system, target.id)!;
-      const reply = await interactionWrites.update(system, await system.tokenFor(allowed!.seededUser), target.id, { subject: "Changed under option B" }, { version: String(before.version) });
+      const reply = await interactionWrites.update(system, await system.tokenFor(allowed!.seededUser), target.id, { subject: "Changed under option B" }, { version: await versionSeenBy(system, allowed!.seededUser, target.id) });
       expect(reply.status, reply.text).toBe(403);
       expect(storedInteraction(system, target.id)).toEqual(before);
     } finally {

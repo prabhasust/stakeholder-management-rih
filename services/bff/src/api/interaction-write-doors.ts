@@ -19,7 +19,7 @@ import { decideAction, refusal } from "../../../../packages/access-model";
 import { decideInteractionEdit } from "../access/access-changes";
 import { withChangeLogged } from "../access/access-logging-steps";
 import { factsOf, storeTableOf } from "../access/record-facts";
-import { interactionChangeOf, interactionCreateOf, type InteractionInput, type PersonOnInteraction } from "../interactions/interaction-write-input";
+import { interactionChangeOf, interactionCreateOf, proposedAccessOf, type InteractionInput, type PersonOnInteraction } from "../interactions/interaction-write-input";
 import { isRemoved } from "../interactions/interaction-view";
 import type { RegisterReader } from "../register/register-reads";
 import { peopleProblem, topicsProblem, typeProblem } from "./interaction-references";
@@ -91,16 +91,21 @@ export async function createInteractionDoor(services: RegisterDoorServices, call
   const key = keyOf(call);
   if ("refusal" in key) return key.refusal;
   const input = interactionCreateOf(call.body);
-  if (!input.ok) return refused(input.field);
+  // F-006 decides a create on the scope and level it asks for alone, so that decision comes before the rest of the body
+  // is judged: a user who may not create there is refused 403 whatever else is wrong. With no valid scope and level
+  // there is nothing to decide, and the body is refused 400.
+  const proposed = proposedAccessOf(call.body);
+  if (proposed === undefined) return refused(input.ok ? "scope" : input.field);
   const reader = await readyReader(services, call);
   if (!reader) return unavailable;
-  const { scope, sensitivity } = input.value;
   const user = await reader.user();
   const storeFailure = reader.settingsStoreFailure();
   if (storeFailure !== undefined) return problemOfWrite(reader, storeFailure);
   // A new interaction is judged by the values it would be saved with: a Draft the signed-in user is responsible for.
-  const decision = decideAction(user, "create", factsOf("interaction", { scope, sensitivity, responsiblePerson: user.hubUserId, status: "draft" }));
+  const decision = decideAction(user, "create", factsOf("interaction", { ...proposed, responsiblePerson: user.hubUserId, status: "draft" }));
   if (!decision.allowed) return refusedAndLogged(reader, "createInteraction", "create", "interaction", decision);
+  if (!input.ok) return refused(input.field);
+  const { scope, sensitivity } = proposed;
 
   return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
     const { interactionType, occurredAt, subject, texts, people = [], topics = [] } = input.value;
@@ -113,10 +118,11 @@ export async function createInteractionDoor(services: RegisterDoorServices, call
         action: "create", table: "interaction", id,
         fields: { subject, interactionType, occurredAt, status: "draft", responsiblePerson: user.hubUserId, scope, sensitivity, ...textsToKeep(texts) },
       },
-      // Each link takes the interaction's date, scope and level, so a link is never seen by someone the interaction is hidden from.
+      // Each link takes the interaction's date. Its scope and level are not sent: the store sets them from the person and
+      // the interaction (RS-03), so a link is never seen by someone the interaction is hidden from.
       ...people.map((entry): ChangeSetWrite => ({
         action: "create", table: "link", id: randomUUID(),
-        fields: { person: entry.person, artefact: id, linkType: "attendee", role: entry.role, roleSource: "user", linkDate: dateOf(occurredAt!), scope, sensitivity },
+        fields: { person: entry.person, artefact: `interaction:${id}`, linkType: "attendee", role: entry.role, roleSource: "user", linkDate: dateOf(occurredAt!) },
       })),
       ...topics.map((topic): ChangeSetWrite => ({ action: "associate", table: "interaction", id, relationship: "topics", targetId: topic })),
     ];
@@ -147,8 +153,8 @@ function linkWrites(
   const added: ChangeSetWrite[] = wanted.filter((entry) => !currentPairs.has(pairOf(entry.person, entry.role))).map((entry) => ({
     action: "create", table: "link", id: randomUUID(),
     fields: {
-      person: entry.person, artefact: id, linkType: "attendee", role: entry.role, roleSource: "user",
-      linkDate: newDate ?? dateOf(String(stored.occurredAt)), scope: stored.scope, sensitivity: stored.sensitivity,
+      person: entry.person, artefact: `interaction:${id}`, linkType: "attendee", role: entry.role, roleSource: "user",
+      linkDate: newDate ?? dateOf(String(stored.occurredAt)),
     },
   }));
   return [...dropped, ...kept, ...added];

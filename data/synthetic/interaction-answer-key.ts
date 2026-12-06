@@ -198,7 +198,17 @@ export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): 
 
   const mayCreate = (user: SeededHubUserEntry, scope: unknown, sensitivity: unknown) =>
     userMayAct(user, "create", "srih_interactions", true) && userSeesRecord(user, "srih_interactions", String(scope), sensitivity as Sensitivity);
-  const mayEditOne = (user: SeededHubUserEntry, interaction: Held) => userMayAct(user, "edit", "srih_interactions", interaction.row._srih_responsibleperson_value === user.hubUserId);
+  // Q6 option A: a Relationship Owner also changes an interaction linked to an external person they are responsible for,
+  // or to that person's organisation. Our own staff on the interaction are not stakeholders and own nothing.
+  const ownsLinkedStakeholder = (user: SeededHubUserEntry, interaction: Held) => user.roles.includes("relationship_owner")
+    && (linksOf.get(interaction.id) ?? []).some((link) => {
+      const person = byId.get(String(link.row._srih_person_value));
+      if (!person || person.row.srih_persontype === "internal") return false;
+      const organisation = byId.get(String(person.row._parentcustomerid_value));
+      return [person, organisation].some((record) => record?.row._srih_responsibleperson_value === user.hubUserId);
+    });
+  const mayEditOne = (user: SeededHubUserEntry, interaction: Held) =>
+    userMayAct(user, "edit", "srih_interactions", interaction.row._srih_responsibleperson_value === user.hubUserId || ownsLinkedStakeholder(user, interaction));
   const writeOf = (user: SeededHubUserEntry, formKey: string) => {
     const form = plan.forms[formKey];
     if (!form) throw new Error(`interaction-key-unknown-form ${formKey}`);

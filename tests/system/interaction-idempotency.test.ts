@@ -10,7 +10,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { sweepProfilePath } from "../support/register-doors";
 import { storeWrites } from "../support/register-writes";
-import { creators, interactionWrites, newInteractionBody, nonCreators, storedInteraction, storedLinksOf } from "../support/interaction-writes";
+import { setRelationshipOwnerInteractionRule } from "../../packages/access-model";
+import {
+  creators, interactionWrites, keyWrites, newInteractionBody, nonCreators, seededInteractionOfKey, storedInteraction, storedLinksOf, versionSeenBy,
+} from "../support/interaction-writes";
 
 let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 120_000);
@@ -101,24 +104,25 @@ describe("TS-13 kept replies are never given to anyone who may not make the chan
   }, 60_000);
 
   it("fr_017 a repeat from the same user after they lost the right is refused, gives no kept reply, and writes nothing", async () => {
-    const user = aCreator();
-    const token = await system.tokenFor(user);
+    // The right is lost through F-006's rule, the way a person's decision would take it: the Relationship Owner of the
+    // key may change the interaction under Q6 option A, and under the narrower option B no longer may. The decision is
+    // made again on the repeat, before any kept reply is looked at.
+    const allowed = keyWrites().find((write) => write.operation === "updateInteraction" && write.outcome.expect === "ok")!;
+    const target = seededInteractionOfKey("OWNED-STAKEHOLDER").id;
+    const token = await system.tokenFor(allowed.seededUser);
     const key = randomUUID();
-    const body = newInteractionBody(user);
-    const first = await interactionWrites.create(system, token, body, { key });
-    expect(first.status, first.text).toBe(201);
-    // The user loses their team scopes in the records mock for the rest of the run (undone by `reset()`), so they may
-    // no longer create in the scope they used.
-    system.records.changeUserAccess(user, { scopes: [] });
+    const first = await interactionWrites.update(system, token, target, { subject: "Changed once" }, { key, version: await versionSeenBy(system, allowed.seededUser, target) });
+    expect(first.status, first.text).toBe(200);
+    const restore = setRelationshipOwnerInteractionRule("own-only");
     try {
       const logBefore = system.records.accessLogRows().length;
-      const repeat = await interactionWrites.create(system, await system.tokenFor(user), body, { key });
+      const repeat = await interactionWrites.update(system, token, target, { subject: "Changed once" }, { key, version: String(first.body.version) });
       expect([401, 403, 404]).toContain(repeat.status);
-      expect(repeat.body.id).toBeUndefined();
+      expect(repeat.body.version).toBeUndefined();
       expect(system.records.accessLogRows().length).toBeGreaterThan(logBefore);
       expect(storeWrites(system, [repeat.requestId])).toEqual([]);
     } finally {
-      system.records.reset();
+      restore();
     }
   }, 60_000);
 });

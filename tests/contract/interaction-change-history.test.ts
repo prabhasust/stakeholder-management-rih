@@ -20,7 +20,8 @@ describe("TS-37 who and when for an interaction's create and change", () => {
     const entries = logEntriesOf(String(created.body.id)).filter((row) => row.srih_action === "create");
     expect(entries.length).toBeGreaterThan(0);
     expect(entries[0].srih_actinguser).toBe(user);
-    expect(entries[0].srih_outcome).toBe("success");
+    // F-006 writes an entry before the change (outcome "allowed") and a "failed" one only if the store then refuses.
+    expect(entries[0].srih_outcome).toBe("allowed");
     expect(Number.isNaN(Date.parse(String(storedInteraction(system, String(created.body.id))?.createdOn)))).toBe(false);
   }, 60_000);
 
@@ -35,7 +36,8 @@ describe("TS-37 who and when for an interaction's create and change", () => {
     expect(edits.length).toBeGreaterThan(0);
     expect(edits[0].srih_actinguser).toBe(user);
     const after = storedInteraction(system, String(created.body.id))!;
-    expect(after.version).not.toBe(before.version);
+    // The store's rows as stored carry no version; the reply's version moves on instead.
+    expect(changed.body.version).not.toBe(created.body.version);
     expect(Date.parse(String(after.modifiedOn))).toBeGreaterThanOrEqual(Date.parse(String(before.modifiedOn)));
   }, 60_000);
 });

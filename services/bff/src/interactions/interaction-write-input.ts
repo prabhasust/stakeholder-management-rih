@@ -134,6 +134,17 @@ function checkedInput(body: unknown, required: readonly string[], forChange: boo
   return { ok: true, value: input };
 }
 
+/**
+ * The scope and level a create body asks for, when both are valid. F-006 decides a create on these alone, so a user who
+ * may not create in that scope is refused (403) whatever else is wrong with the body, as the answer key says.
+ */
+export function proposedAccessOf(body: unknown): { scope: typeof TEAM_SCOPES[number]; sensitivity: typeof SENSITIVITIES[number] } | undefined {
+  if (!isObject(body)) return undefined;
+  const { scope, sensitivity } = body;
+  if (!(TEAM_SCOPES as readonly unknown[]).includes(scope) || !(SENSITIVITIES as readonly unknown[]).includes(sensitivity)) return undefined;
+  return { scope: scope as typeof TEAM_SCOPES[number], sensitivity: sensitivity as typeof SENSITIVITIES[number] };
+}
+
 /** POST /interactions: InteractionCreate. */
 export function interactionCreateOf(body: unknown): InputCheck<InteractionInput> {
   return checkedInput(body, ["type", "occurredAt", "subject", "people", "scope", "sensitivity"], false);

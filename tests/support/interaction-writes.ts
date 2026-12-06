@@ -67,15 +67,18 @@ const isExternal = (row: SeedRow) => row.row.srih_persontype !== "internal";
 /** An active external person the user may open, in the user's creation scope when one exists there. */
 export function externalPersonOf(hubUserId: string, exceptIds: readonly string[] = []): SeedRow {
   const { scope } = interactionScopeOf(hubUserId);
-  const candidates = seedTable("contacts").filter((row) => !isArchived(row) && isExternal(row) && userMayOpen(hubUserId, row) && !exceptIds.includes(row.id));
-  const person = candidates.find((row) => row.record.scope === scope) ?? candidates[0];
-  if (!person) throw new Error(`No external person is open to ${hubUserId}.`);
+  const active = seedTable("contacts").filter((row) => !isArchived(row) && isExternal(row) && !exceptIds.includes(row.id));
+  const candidates = active.filter((row) => userMayOpen(hubUserId, row));
+  // A user who may open no person (a role with no business view) is refused before any person is read, so any person will do.
+  const person = candidates.find((row) => row.record.scope === scope) ?? candidates[0] ?? active[0];
+  if (!person) throw new Error(`No external person is seeded for ${hubUserId}.`);
   return person;
 }
 
-/** An active internal person (our staff; open to every user). */
+/** An active internal person (our staff; open to every user who may open any business record). */
 export function internalPersonOf(hubUserId: string): SeedRow {
-  const person = seedTable("contacts").find((row) => !isArchived(row) && row.row.srih_persontype === "internal" && userMayOpen(hubUserId, row));
+  const internal = seedTable("contacts").filter((row) => !isArchived(row) && row.row.srih_persontype === "internal");
+  const person = internal.find((row) => userMayOpen(hubUserId, row)) ?? internal[0];
   if (!person) throw new Error("No internal person is seeded.");
   return person;
 }
@@ -135,6 +138,15 @@ export function storedLinksOf(system: StartedSystem, interactionId: string): Arr
   return system.records.readRows("srih_links")
     .map((row): Record<string, unknown> => ({ id: row.srih_linkid, ...fromRow("link", row) }))
     .filter((link) => link.artefact === interactionId);
+}
+
+/**
+ * The version an interaction is at, as a user who may open it sees it. The mock's rows as stored carry no version, so
+ * a test that sends If-Match reads it the way a screen does, from the page.
+ */
+export async function versionSeenBy(system: StartedSystem, hubUserId: string, id: string): Promise<string> {
+  const reply = await interactionWrites.get(system, await system.tokenFor(hubUserId), id);
+  return String(reply.body.version ?? "no-version-seen");
 }
 
 // ----- the answer key's write cases (FR-032) -----

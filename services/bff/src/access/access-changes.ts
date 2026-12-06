@@ -44,8 +44,11 @@ async function linkedStakeholderOwnersOf(request: AccessRequest, interactionId: 
   const owners = new Set<string>();
   const people = new Set(links.value.records.map((link) => link.person).filter((person): person is string => typeof person === "string"));
   for (const personId of people) {
-    const person = await request.store.readRecord("person", personId, ["responsiblePerson", "organisation"]);
+    const person = await request.store.readRecord("person", personId, ["responsiblePerson", "organisation", "personType"]);
     if (person.status === "failure") continue;
+    // Our own staff are on an interaction as the client side, not as stakeholders: nobody owns a relationship with them,
+    // and the hub user an internal person stands for is not their owner.
+    if (person.value.personType === "internal") continue;
     if (typeof person.value.responsiblePerson === "string") owners.add(person.value.responsiblePerson);
     if (typeof person.value.organisation !== "string") continue;
     const organisation = await request.store.readRecord("organisation", person.value.organisation, ["responsiblePerson"]);
