@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-050";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-019" | "F-050";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -49,6 +49,9 @@ export const RING_FENCING_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "The elevation access report is for compliance_reviewer only; anyone else is refused and logged" },
   { id: "f008-end-early", builtBy: "F-008", checkedBy: "tests/security/access-ring-fencing-pack.test.ts",
     roleRule: "Only the requester ends their own elevation; any other caller, whatever role, gets the not-found reply, logged" },
+  // F-019 (FR-004, FR-034): the AI context surface, added by the feature that builds it (LATER_SURFACES_RULE).
+  { id: "assistant", builtBy: "F-019", checkedBy: "tests/integration/assistant-source-check.test.ts",
+    roleRule: "Any hub role may ask; every cited source is read again as the user through the same read paths, and any source the user may not open withholds the whole answer, logged and alerted" },
 ];
 
 /**

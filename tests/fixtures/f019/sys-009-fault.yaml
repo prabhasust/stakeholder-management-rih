@@ -1,0 +1,14 @@
+scenario: The assistant mock is set down, then cleared, by the scenario engine
+mode: step
+steps:
+  - id: assistant-down
+    at: Mon 09:00
+    event: fault.set
+    system: SYS-009
+    fault: down
+  - id: assistant-clear
+    at: Mon 09:05
+    event: fault.set
+    system: SYS-009
+    action: clear
+trace: [SIM-MCK-05]

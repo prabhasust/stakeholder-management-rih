@@ -23,6 +23,7 @@ export default defineConfig({
       "apps/web/src/shared/api/bff-client.test.ts",
       // F-014's register and internal-people suites (T037, TS-41) run offline in `register-offline.test.ts`, from
       // `vitest.register-offline.config.ts`. They moved there (F-050 T041) because this run alone took 577 s of its 600 s.
+      // F-019's suites run in their own wrapper, `vitest.assistant-offline.config.ts` (T-OFF-01), to keep this run under 600 s.
     ],
   },
   esbuild: { jsx: "automatic" },

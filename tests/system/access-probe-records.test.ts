@@ -30,7 +30,8 @@ describe("TS-07 the access probe reaches every registered record door of the sta
     const plan = await system.writeRecordDoorPlan();
     // The plan holds bearer tokens, so only its owner may read it (as the control credential file, TM-03).
     expect(statSync(plan).mode & 0o777).toBe(0o600);
-    const { code, line } = await probe(["--record-doors", plan]);
+    // F-019 (FR-034): the assistant door is part of a passing run too; without its plan the run is incomplete.
+    const { code, line } = await probe(["--record-doors", plan, "--assistant-door", await system.writeAssistantDoorPlan()]);
     expect(line).toMatch(/^result=pass /);
     expect(line).toMatch(/ recordDoors=pass /);
     const path = /recordReport=(\S+)/.exec(line)?.[1];

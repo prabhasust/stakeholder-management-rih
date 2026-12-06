@@ -19,6 +19,8 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 **Proposal (F-007, plan-gate review):** F-007 adds the document store connector CON-05 to SharePoint Online (SYS-004), acting as the signed-in user for every user operation, including the removal of the old item in a move across scopes (the service only for folder set-up; tasks feedback 1/2 item 1), the documents mock that copies the Graph drive API, a backend-for-frontend documents gateway, and the documents seed. Labels are applied and read through CON-12 (F-008). It creates no cloud resource and sets nothing to live. See "F-007 document store boundary" below.
 **Proposal (F-009, plan stage):** F-009 makes hub access follow Entra ID group membership within one hour: a scheduled directory pick-up in the backend (CON-01, read only), per-request confirmation of the token's groups, events to the security monitoring tool, and support-administrator access through F-008's elevation check. It adds no service, store, region or permission; F-012 job control goes through a backend relay so it follows the same hour. See "F-009 joiners, movers and leavers" below.
 
+**Proposal (F-019, plan stage):** F-019 adds the hub's one path to its assistant: the assistant connector CON-11 to SYS-009 (Copilot Studio), acting as the signed-in user, one new conversation per question and no copy of questions or answers; the assistant mock (scripted answers, no model); a backend-for-frontend assistant module that checks every cited source with F-006's access decision and withholds the whole answer on any failure; and the AI controls (AI switch, AI Field Mode Off or Suggest, Auto refused). Simulated mode only; sandbox stays blocked until the permission, the processing location and an AI spend cap are recorded. See section 10.
+
 **F-010 (built, awaiting G5):** F-010 adds the web app shell (the frame every screen sits in) in place of F-004's signed-in page, `GET /api/me` 1.1.0 with the caller's hub role names and environment mode, environment profile 1.1.0 (shell settings and the group-to-role mapping), and the shared design-token package `packages/design-tokens/`. It adds no service, connector, mock, store, region or direct call. See "F-010 web app shell" below.
 
 **Proposal (F-017, plan stage):** F-017 adds the Outlook mail connector CON-02 and calendar connector CON-03 (`connectors/outlook-mail/`, `connectors/outlook-calendar/`), their Graph-copying mocks on loopback 3445 and 3446 in place of the generic `mock-SYS-002` and `mock-SYS-021` parts, two BFF gateways with no route, scenario-engine intakes for mail and calendar events, and five ring-fence probe sub-doors. Every call that reaches Outlook acts as the signed-in user on `/me` paths; no service identity, no store, no region and no direct call are added. See "11. F-017 Outlook mail and calendar connectors" below.
@@ -84,6 +86,9 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `mocks/sys-010-…`, `mocks/sys-011-…`, `mocks/sys-012-…` | Loopback on workstation or CI runner | F-008 proposal; test-only |
 | Dataverse tables `srih_elevationrequest`, `srih_elevationstep`, `srih_securityeventoutbox`, `srih_readcursor` | Australia geography (SYS-006) | F-008 proposal (ADR-001); reached through CON-08 from F-005; not created in this build |
 | `services/bff/src/directory-access` (directory pick-up, membership record in memory) | As `services/bff` | F-009 proposal; no store |
+| `connectors/assistant` (CON-11) and `services/bff/src/assistant` | In the backend-for-frontend process: workstation or CI now; UST Azure Australian region when hosted (F-011) | F-019 proposal; no store, no cache, no question or answer text kept |
+| `mocks/assistant` | Loopback HTTPS on workstation or CI runner, port 3447 (F-017's Outlook mocks hold 3445 and 3446) | F-019 proposal; test-only; scripted answers; calls no model; never deployed |
+| SYS-009 Copilot Studio assistant and Microsoft-hosted models | **Not recorded** (catalogue placeholder; OI-02 of F-019) | Sandbox only, by a person, and only after the location is recorded Australia, the permission approved and an AI spend cap in force; never live in this build |
 | `connectors/outlook-mail` (CON-02), `connectors/outlook-calendar` (CON-03) | In the backend-for-frontend process: workstation or CI now; UST Azure Australian region when hosted (F-011) | F-017 proposal; call SYS-002 / SYS-021 as the signed-in user, or the mocks; keep nothing |
 | `services/bff/src/outlook` | As `services/bff` | F-017 proposal: mail and calendar gateways; no HTTP route (F-018) |
 | `mocks/outlook-mail`, `mocks/outlook-calendar` | Loopback HTTPS on workstation or CI runner, ports 3445 and 3446 | F-017 proposal; test-only; synthetic data; never deployed; replace the generic `mock-SYS-002` / `mock-SYS-021` parts |
@@ -99,7 +104,7 @@ GitHub-hosted runners execute build, lint, type-check and test for branch pushes
 
 ## 5. Data and integration boundary
 
-F-001 has no business record, external system, `SYS-*` entry or `CON-*` entry. F-002 adds no specific backend, `SYS-*` entry or `CON-*` entry. F-005 adds the first: SYS-006 through CON-08 (see "F-005 record store boundary"). F-007 proposes SYS-004 through CON-05, calling SYS-010 through CON-12 for labels (see "F-007 document store boundary"). No connector is live.
+F-001 has no business record, external system, `SYS-*` entry or `CON-*` entry. F-002 adds no specific backend, `SYS-*` entry or `CON-*` entry. F-005 adds the first: SYS-006 through CON-08 (see "F-005 record store boundary"). F-007 proposes SYS-004 through CON-05, calling SYS-010 through CON-12 for labels (see "F-007 document store boundary"). F-019 proposes SYS-009 through CON-11 (see section 10). No connector is live.
 
 **F-002 containers**
 
@@ -2509,6 +2514,227 @@ CON-08 --> Backend: throttled (Retry-After 30 s) -> 429 throttled -> "The hub is
 Failure path (before the change):
 CON-08 -> CON-08: 30 s > 30 s is false -> wait 30 s -> budget used -> timeout -> 503 outcome_unknown -> "could not confirm"
 ```
+
+## 12. F-019 assistant connector and AI controls (proposal, plan stage)
+
+**Rebase note (2.8.0 round):** this section was written as section 10 before F-014 and F-017 merged; it is numbered 12 now, and its sub-sections 12.1 to 12.6 were 10.1 to 10.6. The assistant mock moved from port 3445 to **3447** because F-017's Outlook mocks hold 3445 (mail) and 3446 (calendar).
+
+**Source:** `specs/019-assistant-connector-and-ai/` (spec approved at G2 and changed to apply its note; plan, data model, contracts, ADR-F019-01 to ADR-F019-05, CR-F019-01 to CR-F019-04). **Status:** Proposal for G3. Identifiers (outcomes, rules SCK, AST, SB) are those of the F-019 data model.
+
+### 12.1 Context
+
+```text
+ Hub user (browser) --HTTPS, bearer, X-Request-Id--> Web app (Ask pane is F-028; admin screen is F-034)
+                                                          |
+                                                          v  POST /api/v1/assistant/questions ; /api/v1/ai/switch ; /api/v1/ai/field-modes/...
+                                              Backend-for-frontend (services/bff)
+                                              - assistant module: ask, source check (SCK-01..07), AI query entry
+                                              - AI controls: switch (srih_setting ai.enabled), field modes (srih_aifieldmode)
+                                                 |                |                         |                    |
+                                     as the user |                | as the user             | as the user        | service writer (existing)
+                                                 v                v                         v                    v
+                                 CON-11 assistant connector   F-006 readOne -> CON-08   F-007 documents      F-006 access log,
+                                 (connectors/assistant)       (records)                 gateway -> CON-05    F-008 outbox -> SYS-011
+                                                 |
+                     simulated: assistant mock (loopback 3447)    sandbox (person, after OI-01, OI-02, OI-05): SYS-009    live: refused
+```
+
+The web app calls only the backend-for-frontend; no direct call is added (NFR-INT-06).
+
+### 12.2 Containers and trust boundaries
+
+```text
++-------------+ X-Request-Id +--------------------------------+  askQuestion(question, user token, request id)  +---------------------------+
+| Web app     | -----------> | BFF assistant module           | ----------------------------------------------> | CON-11 connector          |
+| (F-028)     | <----------- | services/bff/src/assistant     | <---------------------------------------------- | connectors/assistant      |
++-------------+  answer view +----+-----------+---------+-----+   answer | no_sources_found | write_refused     +-------------+-------------+
+                                  |           |         |           | error                                                  | HTTPS >= TLS 1.2
+                    readOne as U  |           |         | one ai.query event + one ai-query access-log entry                | user's delegated token
+                                  v           v         v                                                                    v
+                      +-----------+--+ +------+-----+ +-+----------------------+                      +------------------------+   +----------------------+
+                      | CON-08 ->    | | CON-05 ->  | | access log (F-006),    |                      | Assistant mock         |   | SYS-009 Copilot      |
+                      | records mock | | docs mock  | | outbox -> SYS-011 mock |                      | mocks/assistant :3447  |   | Studio (sandbox,     |
+                      +--------------+ +------------+ +------------------------+                      | seed sys-009 (2.6.0)   |   | person; location TBD)|
+                                                                                                      +-----------+------------+   +----------------------+
+ Pack generator (data/synthetic) --seed sys-009, answer key (tests only)--------------------------------------------^
+ contract: assistant-copilot-studio.openapi.yaml, read by connector AND mock
+```
+
+**Trust boundaries**
+
+1. Browser → BFF: F-004 token checked on every request; per-client rate limit; question ≤ 2,000 characters.
+2. BFF ↔ CON-11: in-process. The user's token crosses it and is never logged. The connector refuses a service identity.
+3. CON-11 ↔ assistant: network, HTTPS with TLS 1.2 or higher, the user's delegated token (on behalf of the user in sandbox; a mock JWT plus run credential in simulated mode). The data-class filter runs before sending; only the question text and request id cross. In sandbox the BFF makes the on-behalf-of exchange with its confidential-client credential, for the Power Platform API audience only, and holds the exchanged token in process memory until its expiry at most (F-019 threat S-03, checked by a person: T-OBO-01).
+4. BFF → records and documents stores: as the user (F-006, F-007), for every cited source.
+5. BFF → access log and outbox: F-006's and F-008's existing create-only service writers.
+6. Answer key: tests only. F-002 mock-control: unchanged loopback test boundary.
+
+**Data flows**
+
+1. The web app posts the question with a request id; the BFF checks token, rate limit and input, and reads `ai.enabled` as the user.
+2. The BFF calls CON-11 with the user's token (in sandbox, the token from the on-behalf-of exchange, S7); CON-11 starts a new conversation and sends the one message; it reads the whole reply, drops every activity other than a message and the `srih.writeRefused` event, maps citations (`mapping.ts`), and returns `message`, `no_message` or `write_refused`. It maps the vendor shape only.
+3. The BFF's `answer-view.ts` turns `no_message`, or a message with empty text or no citation, into `no_sources_found`; otherwise it checks every distinct source as the user (SCK-01 to SCK-07); one failure withholds the whole answer.
+4. The BFF writes one `ai.query` event and one `ai-query` access-log entry (no text), then replies. Nothing is cached or kept.
+5. The hub administrator changes the AI switch or a field mode through the BFF; the change is written as the user through F-006's configuration grant and logged as `settings-change`.
+
+### 12.3 Processing locations
+
+See section 3 (rows for `connectors/assistant`, `mocks/assistant` and SYS-009). SYS-009's location is not recorded; CON-11 refuses sandbox and live until it is recorded Australia (F-019 FR-015).
+
+### 12.4 Text sequences (each with its failure path)
+
+**S1 — ask and answer**
+
+```text
+Web app -> BFF: POST /api/v1/assistant/questions {question} (Bearer U, X-Request-Id R)
+BFF -> BFF: request id, rate limit, token, body (1..2000 chars, only "question"), hub role (F-006 accessOf)
+BFF -> CON-08 (as U): read setting ai.enabled            => true
+BFF -> CON-11: askQuestion(question, token(U), R)
+CON-11 -> Assistant: POST .../conversations (x-ms-client-request-id R)           => 200, x-ms-conversationid C
+CON-11 -> Assistant: POST .../conversations/C {activity: message}                 => event stream ... end
+CON-11 -> CON-11: validate, de-duplicate, drop every other activity type, map citations (mapping.ts)
+CON-11 --> BFF: message {text, citations [record a, document d]}
+BFF -> answer-view: message has text and >= 1 citation                            => check sources
+BFF -> Source check: SCK-01..07 for a, d as U (S2)                                 => all pass
+BFF -> Access log (service writer): ai-query, recordIds a,d, aiOutcome=answered
+BFF -> Outbox: ai.query, step=answered;door=assistant;requestId=R;rows=2
+BFF --> Web app: 200 {outcome: answered, aiGenerated: true, answerText, sources[{title, link} from the hub's reads]}
+
+Failure paths:
+No bearer -> 401 not_signed_in; no hub role -> 403 not_allowed; over the BFF rate limit -> 429 throttled
+  -> F-006 refusal entry only; no AI query entry (not yet a valid question, DEC-F019-13); nothing sent
+Question empty or > 2000 chars -> 400 bad_request field=question; nothing sent; entry bad_request
+Assistant answers 401 (on-behalf-of token expired) or 403 (user may not invoke the agent)
+  -> CON-11 unauthorised / forbidden, no retry -> 200 ai_unavailable (never a hub 401/403); entry ai_unavailable
+ai.enabled false, missing or not a boolean -> 200 ai_switched_off; nothing sent; entry ai_switched_off
+Unknown question, or no part the user may open -> CON-11 no_message, or message with no citation
+  -> answer-view (BFF) decides 200 no_sources_found (same body)
+Reply event srih.writeRefused -> 200 write_refused; entry refused; nothing changed
+Assistant answers 404 or 500 -> CON-11 unavailable at once, no retry -> 200 ai_unavailable; entry ai_unavailable
+Over the connector's per-user request limit (createPerUserRateLimiter) -> throttled, no call -> 429 throttled
+Access log or outbox not writable -> 503 unavailable; no answer shown
+```
+
+**S2 — source check withholds the answer**
+
+```text
+BFF -> F-006 readOne(table, id) as U
+F-006 -> CON-08 (as U): read record                     => 404 (hidden or deleted: the same answer)
+F-006 --> BFF: not_found                                => SCK-02 fails: denied (PF1: fail closed)
+BFF -> Access log: ai-query, outcome refused, aiOutcome=denied, recordIds
+BFF -> Outbox: ai.query result=denied, step=denied;...;permissionTest=failed
+Outbox -> SYS-011: rule ai_permission_test_failure raises the alert
+BFF --> Web app: 200 {outcome: answer_withheld}  (no text, no source, nothing about the source)
+
+Failure paths:
+Citation kind unknown (a web page) -> SCK-01 -> withheld_unapproved_source; no alert
+Document 404 as U (hidden or deleted) -> SCK-03 -> denied; alert (as above)
+Record archived but still returned to U, draft, unconfirmed, unverified, or a superseded position version -> SCK-04..06 -> withheld_unapproved_source; no alert
+One source denied and one unapproved -> denied wins (SCK-07); alert
+Records store down -> 503 unavailable; no partial answer
+```
+
+**S3 — AI switch and field mode**
+
+```text
+Admin (U4) -> BFF: PUT /api/v1/ai/switch {enabled: false}
+BFF -> F-006: role check (configuration edit: hub_administrator)       => allowed
+BFF -> CON-08 (as U4): update setting ai.enabled
+BFF -> Access log: settings-change, settingKey ai.enabled, old and new value hashes
+BFF --> Admin: 200 {enabled: false, changedOn}
+Next question (any user) -> S1 -> 200 ai_switched_off
+
+Admin -> BFF: PUT /api/v1/ai/field-modes/{table}/{column} {mode: suggest}
+BFF -> CON-08 (as U4): create or update srih_aifieldmode (approvedBy U4, approvedOn now) -> logged -> 200
+
+Failure paths:
+Not the hub administrator -> 403 not_allowed; nothing changes; refusal logged
+mode auto (any approver named) -> 422 auto_not_available "Auto is not available in this build."; unchanged
+Table and column not on the AI-enabled field list (DEC-F019-07) -> 400 bad_request field=column; no row
+Store down -> 503 unavailable; unchanged
+```
+
+**S4 — mock start and seed**
+
+```text
+start-system.ts -> assistant-mock part: listen 127.0.0.1:3447 (shared run manager)
+assistant-mock -> Seed loader: load sys-009; assertSeedPackVersion(2.6.0)
+assistant-mock --> start-system.ts: ready -> "local-start: part=assistant-mock ... result=ready"
+
+Failure paths:
+Seed of another pack version -> refused -> part failure -> all parts stopped -> exit 1
+Seed invalid against the assistant seed schema -> refused at generate (SB-01..05) or at load
+Elapsed >= 300 s -> start fails
+```
+
+**S5 — faults**
+
+```text
+Scenario engine -> mock-control: PUT /v1/mock-runs/{run}/fault {mode}
+slow (10 s): attempt limit -> timeout -> one retry (new conversation) -> timeout -> 504 timeout; never a partial answer
+throttled (Retry-After >= time left, seconds or HTTP date) -> 429 throttled at once; (Retry-After 1 s) -> wait >= 1 s -> retry -> answer
+bad_data: stream does not parse -> 502 bad_data; nothing from it returned; not counted by the breaker
+duplicate: message twice -> one answer, once
+down: 503 -> retry -> 503 -> 200 ai_unavailable; 5 questions in a row ending timeout, unavailable or throttled
+  -> breaker open 30 s -> ai_unavailable at once, no call (bad_data, 401, 403 are not counted)
+404 or 500 (stub client, not a mock fault mode) -> no retry -> 200 ai_unavailable
+Mock back -> next question answered; no restart
+Every case -> exactly one AI query entry; record doors keep working
+```
+
+**S6 — mode selection**
+
+```text
+createAssistantConnector(CON11_MODE=simulated) -> mock address; filter location "Australia" (loopback);
+  extra headers {x-srih-mock-run: CON11_MOCK_RUN_CREDENTIAL} -> created
+CON11_MODE=sandbox, location Australia, cross-region data movement off, permission approved, spend cap in force
+  -> sandbox address; filter location = CON11_PROCESSING_LOCATION; extra headers {} -> created (a person only)
+
+Failure paths:
+CON11_MODE=live (any simulation environment) -> refused at construction; start exits 1
+CON11_MODE=sandbox and any of: location not Australia (OI-02), cross-region data movement not confirmed off (OI-02, MS-27),
+  permission not approved (OI-01), no AI spend cap in force (OI-05, A-11), a mock run credential set
+  -> refused, naming each missing condition; nothing started
+```
+
+**S7 — sign-in to the assistant: on-behalf-of exchange (sandbox only; plan feedback 2 item 7)**
+
+```text
+Web app -> BFF: POST /api/v1/assistant/questions (Bearer hub token U, X-Request-Id R)
+BFF -> BFF: validate hub token (F-004), hub role, ai.enabled (S1)
+BFF -> Token cache (BFF process memory, key = U's oid + Power Platform API audience): exchanged token?
+  hit and now < exp                                                    => use it
+  miss, or exp reached
+    BFF -> Entra ID: on-behalf-of request (assertion = hub token U, BFF confidential-client credential
+                     from the key store, scope = Power Platform API, the one approved delegated permission)
+    Entra ID --> BFF: access token T (aud Power Platform API, scp = that permission, exp)
+    BFF -> Token cache: hold T in memory until exp at most; never on disk, in a log, a diagnostic or the browser
+BFF -> CON-11: askQuestion(question, T, R)   (CON-11 never sees the hub token or the credential)
+CON-11 -> SYS-009: POST .../conversations (Bearer T) -> S1 continues
+
+Failure paths:
+Exchange refused (consent missing, permission not granted, user not allowed), Entra ID unreachable or timed out
+  -> no call to the assistant -> 200 ai_unavailable; AI query entry aiOutcome=ai_unavailable, event result=failed;
+     diagnostic names the exchange failure without any token; never a hub 401 or 403
+T expires between the cache read and the call -> assistant 401 -> CON-11 unauthorised, no retry -> 200 ai_unavailable;
+  the cache entry is dropped so the next question exchanges again
+Credential missing from the key store -> sandbox refused at start (nothing started), as S6
+Simulated mode: no exchange; the identity mock issues a mock JWT for U and the mock checks it (AST-01, AST-11)
+```
+
+Checked by a person before the first sandbox run: T-OBO-01 (security lead; threat S-03).
+
+### 12.5 Rollback (F-019)
+
+Revert the F-019 merge commit, then `npm run generate` to rebuild pack `2.5.0` and its seeds. The four additive CRs revert with it. No data migration, cloud resource or tenant change.
+
+### 12.6 Sources
+
+| Path | Version | SHA-256 (first 12) |
+|---|---|---|
+| `specs/019-assistant-connector-and-ai/plan.md` | G3 draft, revised after plan feedback 2 | see the G3 pack (the plan cites this file's hash, so it cannot be repeated here) |
+| `specs/019-assistant-connector-and-ai/review/plan-feedback-2.md` (items 2, 3, 5, 6, 7, 8, 10, 11, 12) | 2026-12-05 | `1465d6ad0a49` |
+| `docs/architecture/architecture.md` | before this change | `56910bbc11e4` |
 
 ## 10. F-014 stakeholder register and organisation structure (built; awaiting G5)
 

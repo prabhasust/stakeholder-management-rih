@@ -12,10 +12,10 @@ import { temporaryFolder } from "../helpers/directory-build";
 import { isFixture, readJson, readSeed } from "../support/outlook-seed-files";
 
 /**
- * F-017's pack version (code gate decision 1 item 1): the next minor after F-014's 2.6.0. A literal, as F-014 does
- * (code gate decision 2, pr feedback 2). It fails on this branch, still at 2.5.0, until the rebase on the merged F-014.
+ * The pack version after F-019's merge (code gate decision 1 item 3; CR-F019-06): F-014 took 2.6.0, F-017 2.7.0 and
+ * F-019 2.8.0. A literal on purpose, so the test does not depend on which branch it runs on.
  */
-const F017_PACK_VERSION = "2.7.0";
+const PACK_VERSION = "2.8.0";
 const SEEDS = "data/synthetic/seeds";
 const CONFIG = "data/synthetic/config/pack.json";
 const anchorT = Date.parse(`${(JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { calendarAnchorT: string }).calendarAnchorT}T00:00:00Z`);
@@ -39,9 +39,9 @@ function withoutVersion(text: string): unknown {
 }
 
 describe("T-SEED-02 versions", () => {
-  it("puts both Outlook seeds at F-017's pack version 2.7.0", () => {
-    expect(readSeed("sys-002").packVersion).toBe(F017_PACK_VERSION);
-    expect(readSeed("sys-021").packVersion).toBe(F017_PACK_VERSION);
+  it("puts both Outlook seeds at the pack version 2.8.0", () => {
+    expect(readSeed("sys-002").packVersion).toBe(PACK_VERSION);
+    expect(readSeed("sys-021").packVersion).toBe(PACK_VERSION);
   });
 
   it("holds every other seed exactly as the generator derives it, apart from its pack version", () => {

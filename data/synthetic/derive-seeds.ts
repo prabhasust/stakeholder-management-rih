@@ -115,7 +115,8 @@ function deriveSeedItem(item: PackItem): MockSeedItem {
     itemId: item.itemId,
     scope: item.scope,
     sensitivity: item.sensitivity,
-    responsiblePersonId: item.plant?.plantKind === "access" ? "MOCK-TEST-PERSONA" : "MOCK-READONLY-PERSONA",
+    // An access plant that names its owner keeps it (F-019: ACCESS-019 names a seeded user, DEC-F019-03).
+    responsiblePersonId: item.plant?.plantKind === "access" ? item.responsiblePersonId ?? "MOCK-TEST-PERSONA" : "MOCK-READONLY-PERSONA",
     permittedViewers: item.permittedViewers,
     dateOffset: item.dateOffsetDays,
     realInterfaceForm: item.realInterfaceForm,
