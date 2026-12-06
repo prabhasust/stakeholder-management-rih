@@ -84,7 +84,7 @@ export function CommonPatternsSection({ buildState }: { buildState: BuildState }
         />
       </PatternFrame>
 
-      <PatternFrame id="chips-row" title="Chips row" emptyState={<ChipsRow topics={[]} roles={[]} allowedActions={[]} />}>
+      <PatternFrame id="chips-row" title="Chips row" emptyState={<p>With no topics or roles seen, the row is empty, and no Add chip shows unless a merged feature gives a way to add one.</p>}>
         <ChipsRow
           topics={SAMPLE.chips.flatMap((chip) => (chip.kind === "topic" ? [chip.name] : []))}
           roles={SAMPLE.chips.flatMap((chip) => (chip.kind === "role" ? [{ name: chip.name, count: chip.count, lastDate: chip.lastDate }] : []))}

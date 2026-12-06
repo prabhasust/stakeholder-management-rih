@@ -140,7 +140,8 @@ test.describe("TS-11 sample content", () => {
     await expect(page.getByTestId("pattern-conversation-list")).toBeVisible();
     const names = await page
       .locator(".people-grid-name, .profile-card-name, .conversation-name, .preview-name, .org-node-select, [data-testid='record-name']")
-      .evaluateAll((elements) => elements.map((element) => (element.textContent ?? "").trim()).filter((text) => text !== ""));
+      // A shortened name holds its full text once for a screen reader; that copy is the name.
+      .evaluateAll((elements) => elements.map((element) => (element.querySelector("[data-testid='truncated-full']") ?? element).textContent?.trim() ?? "").filter((text) => text !== ""));
     expect(names.length).toBeGreaterThan(5);
     expect(names.filter((name) => !SAMPLE_NAMES.has(name))).toEqual([]);
     // The four name cases of FR-050 are among them.
