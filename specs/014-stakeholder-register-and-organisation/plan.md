@@ -307,7 +307,7 @@ until OI-F014-01).
 
 | Budget or target ID | How it is met | How it is tested |
 |---|---|---|
-| NFR-PERF-02: pages ≤ 3 s (95%) | ≤ 6 store calls per list page, ≤ 8 per person page, ≤ 16 per organisation page (roll-up at most 3 pages of 100 people, `rollUpComplete: false` beyond; `nfr-verification-plan.md`); `whereIn` batches; tree ≤ 500 nodes with `truncated` | TS-39, TS-07, TS-22 |
+| NFR-PERF-02: pages ≤ 3 s (95%) | ≤ 24 store calls per list page (CR-F014-10), ≤ 8 per person page, ≤ 16 per organisation page (roll-up at most 3 pages of 100 people, `rollUpComplete: false` beyond; `nfr-verification-plan.md`); `whereIn` batches; tree ≤ 500 nodes with `truncated` | TS-39, TS-07, TS-22 |
 | NFR-PERF-03: search ≤ 5 s (95%) | F-013's one-table search with chosen fields, plus one organisation-name search | TS-39 |
 | NFR-PERF-10 / IA-11 | calls counted per door | TS-39 |
 | NFR-INT-09: start < 5 min | the sync is not run at start (on demand or after pick-up) | TS-02 |

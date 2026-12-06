@@ -3,7 +3,7 @@
 // Binding:
 // - at least 95% of loads of the stakeholder list, a person page and an organisation page show content within 3 s;
 // - at least 95% of register searches show results within 5 s;
-// - store calls per door stay within the plan's budget: list ≤ 6, person page ≤ 8, organisation page ≤ 16;
+// - store calls per door stay within the plan's budget: list ≤ 24 (CR-F014-10), person page ≤ 8, organisation page ≤ 16;
 // - an organisation with more than 300 visible people says `rollUpComplete: false` and still makes ≤ 16 store calls.
 // The store-call part starts a system of its own in this process (`startSystem()`), so the records mock's request log
 // can be read; calls are counted by the request id the test sends. Figures: test-results/register-performance.json.
@@ -27,7 +27,7 @@ function creator(): string {
   if (!steward) throw new Error("The pack has no data steward of the network scope.");
   return steward.hubUserId;
 }
-const BUDGET = { p95PageLoadMs: 3000, p95SearchMs: 5000, storeCalls: { list: 6, person: 8, organisation: 16 } };
+const BUDGET = { p95PageLoadMs: 3000, p95SearchMs: 5000, storeCalls: { list: 24, person: 8, organisation: 16 } };
 
 test.skip(webMode() !== "simulated", "The register is measured in the simulated build only.");
 
