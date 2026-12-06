@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-016";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -73,6 +73,26 @@ export const REGISTER_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Only likely duplicates the user may open are returned; a hidden-only match gives the no-match reply; a hidden organisation is treated as an unknown id" },
   { id: "register-organisation-tree", builtBy: "F-014", checkedBy: "tests/system/register-tree.test.ts",
     roleRule: "An organisation the user may not open is the same 404 as a missing id; the ancestors and units shown are ones the user may open, a hidden level is skipped, and no level number or count of hidden nodes is given" },
+];
+
+/**
+ * F-016's interaction surfaces (FR-011, NFR-RF-01; ring-fencing-residency.md "Surfaces added"; T008). In their own list,
+ * as F-014's are, so F-006's pack stays as F-006 built it. Each `checkedBy` is a test a later F-016 task writes, so it
+ * says which task has yet to build it; T040 confirms none is left saying so.
+ */
+export const INTERACTION_SURFACES: readonly RingFencingSurface[] = [
+  { id: "interaction-timeline", builtBy: "F-016", checkedBy: "tests/system/interaction-timeline.test.ts (T016, not yet built)",
+    roleRule: "A person's or organisation's timeline holds only interactions, links and people the user may open; another user's draft and a removed interaction never appear; no count, gap or name of anything hidden" },
+  { id: "interaction-filter-choices", builtBy: "F-016", checkedBy: "tests/system/interaction-filters.test.ts (T026, not yet built)",
+    roleRule: "Choices come only from entries the user may open; the role and person filters never match through a hidden link; a hidden or unknown person is the same 400" },
+  { id: "interaction-page", builtBy: "F-016", checkedBy: "tests/system/interaction-record-page.test.ts (T021, not yet built)",
+    roleRule: "One 404 for a missing, hidden, removed or another user's draft interaction; notes and stakeholder views are null without the column profile; every read is logged" },
+  { id: "interaction-people-search", builtBy: "F-016", checkedBy: "tests/system/interaction-links.test.ts (T021, not yet built)",
+    roleRule: "People are found and linked only when the user may open them; a hidden person is the same 400 as an unknown id and nothing is written" },
+  { id: "interaction-view-source", builtBy: "F-016", checkedBy: "tests/system/interaction-source.test.ts (T028, not yet built)",
+    roleRule: "The interaction is read as the user first; the source is opened as the user from their own mailbox or a folder they may open; another user's source gives the one not-yours answer" },
+  { id: "interaction-restore-list", builtBy: "F-016", checkedBy: "tests/security/interaction-restore-list.test.ts (T034, not yet built)",
+    roleRule: "Only the holder of the removal kind's right sees removed interactions of that kind, in scope and level; drafts only for their owner; every other role gets nothing" },
 ];
 
 /** What happens to a surface built after this list (FR-036). */

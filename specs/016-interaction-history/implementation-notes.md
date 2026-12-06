@@ -171,6 +171,14 @@
 
 - Coordinator close of T006. ASSUMPTION (decision taken by default): RS-20 is kept. The four F-005 suites that read a draft as another user (T-SCP-04, T-ACC-03, T-OPS-03, T-OPS-04) pass. Observed: 4 of 5 files passed, 80 of 81 tests. The one failure, `records-offline`, re-runs the record suites and fails only on T005's body-limit and quick-create tests, which T009 builds. T006 is ticked on that basis. Flagged for the F-005 owner.
 
+## T007 (restrictive default for DEC-F016-09)
+
+- Progress: T007, `npm test -- tests/system/interaction-source-calendar-default.test.ts` — test written, first run fails (below). Goes green only after T029 (door and `source-view.ts`) and T011/T012 (key and pack). No change to F-017's calendar mock or connector. Observed.
+- Fail-first (Observed): 3 tests, 2 failed, 1 passed. Both failures: `data/synthetic/answer-key/interaction-answer-key.json is missing` (no calendar-event source in the pack or key yet, and no `getInteractionSource` door). The passing one, "calendar mock request log stays empty", is vacuous until the door exists; it guards T029 against calling the calendar mock.
+- ASSUMPTION: the test reads `sources: [{ interactionId, sourceType }]` from the interaction answer key, with `sourceType` `calendar-event`. T011 should give the key that shape (or change the test's one reader function with it). The pack needs at least one calendar-event source (FR-031 item 11, T012).
+- ASSUMPTION: a user who may not open the interaction gets the one 404 and is skipped; every user who can open it must get 200 `source_unavailable`.
+- `review/carried-after-CR-F016-06.md` completed (build order, delegated, `/me` only, no new scope, how T007's test is replaced). F-017 files untouched.
+
 ## Not run
 
 - `npm run lint` and `npm run type-check`: not run at T003 to T005 (no binaries then). They run in this worktree now

@@ -1,7 +1,7 @@
 // The access decision for one action on one record (AM-01 to AM-04; FR-003 to FR-006, FR-038). Pure.
 // The order is fixed: no role first (before the record is looked at), then visibility, then own draft, then the
 // role-rights table. Every refusal carries the receipt of the dimension that decided it.
-import { grantHeld, POSITION_TABLES, POSITION_VERSION_TABLE, ROLE_RIGHTS, STAKEHOLDER_TABLES, type Grant } from "./role-rights";
+import { grantHeld, INTERACTION_TABLE, POSITION_TABLES, POSITION_VERSION_TABLE, ROLE_RIGHTS, STAKEHOLDER_TABLES, type Grant } from "./role-rights";
 import type { UserAccess } from "./user-access";
 import { canSee } from "./visibility";
 import { receiptFor, type Action, type KindClass, type Receipt, type RefusalReason, type Scope, type Sensitivity } from "./vocabulary";
@@ -21,7 +21,17 @@ export interface RecordFacts {
   personType?: string;
   /** F-014 CR-F014-06: whether an Organisation or Person is confirmed. Only `false` lets the confirm grant apply. */
   verified?: boolean;
+  /** F-016 CR-F016-02 B: the kind of removal being asked for on an interaction; none named is refused. */
+  removalKind?: "soft-delete" | "archive";
+  /** F-016 CR-F016-02 B: an interaction's own removal. A restore reads it, so only the matching right restores. */
+  removal?: "archived" | "soft-deleted" | null;
+  /** F-016 CR-F016-02 C: the responsible persons of the people an interaction links to and of their organisation records. */
+  linkedStakeholderOwners?: readonly string[];
+  /** F-016 CR-F016-02 A: on a link, the responsible person of the draft interaction it points at (absent: no draft). */
+  linkedDraftOwner?: string;
 }
+
+const KIND_OF_REMOVAL = { archived: "archive", "soft-deleted": "soft-delete" } as const;
 
 /** The actions that would change a record; none of them is open to anyone on an internal person (F-014 FR-023). */
 const CHANGING_ACTIONS: readonly Action[] = ["create", "edit", "delete"];
@@ -40,6 +50,8 @@ export function refusal(reason: RefusalReason): Decision {
 export function decideAction(user: UserAccess, action: Action, record: RecordFacts): Decision {
   if (user.roles.length === 0) return refusal("no_role");
   if (!canSee(user, record.scope, record.sensitivity)) return refusal(whyNotVisible(user, record));
+  // F-016 CR-F016-02 A: a draft is its owner's alone; for anyone else it does not exist, whatever the role or action.
+  if (isAnotherUsersDraft(user, record)) return refusal("not_found");
   if (isOwnDraft(user, action, record)) return refusal("own_draft");
   // F-014 CR-F014-04: the directory sync is the only writer of an internal person (ADR-F014-03), whatever the role.
   if (isDirectoryOwned(action, record)) return refusal("directory_owned");
@@ -59,6 +71,15 @@ function whyNotVisible(user: UserAccess, record: RecordFacts): RefusalReason {
     : scope === "network-and-retail-facing" ? user.scopes.includes("network") && user.scopes.includes("retail-facing")
       : user.scopes.includes(scope);
   return holdsScope ? "below_clearance" : "out_of_scope";
+}
+
+/**
+ * F-016 FR-020: a draft interaction, or a link to one, that belongs to someone else. A draft with no responsible person
+ * belongs to nobody, so it counts as another's (fail closed).
+ */
+export function isAnotherUsersDraft(user: UserAccess, record: RecordFacts): boolean {
+  if (record.table === INTERACTION_TABLE) return record.status === "draft" && record.responsiblePerson !== user.hubUserId;
+  return record.isLink && record.linkedDraftOwner !== undefined && record.linkedDraftOwner !== user.hubUserId;
 }
 
 /** AM-03: an approver never approves a Position Version they submitted, whatever roles they hold (FR-005). */
@@ -82,5 +103,20 @@ function grantApplies(grant: Grant, user: UserAccess, record: RecordFacts): bool
     case "position-version": return record.table === POSITION_VERSION_TABLE;
     case "while-elevated": return true; // the mark was checked above; visibility already limits it to the elevation
     case "unverified-stakeholder": return STAKEHOLDER_TABLES.includes(record.table) && record.verified === false;
+    case "soft-delete": return removalAllowed(record, "soft-delete");
+    case "archive": return removalAllowed(record, "archive");
+    // An interaction the user is responsible for counts too (DEC-F016-07), so this grant also covers "their own".
+    case "owned-stakeholder-link": return record.table === INTERACTION_TABLE && (isOwn || record.linkedStakeholderOwners?.includes(user.hubUserId) === true);
   }
+}
+
+/**
+ * The removal grants decide an interaction only: the kind asked for must match the grant. A record that is already
+ * removed can only be restored, and the restore is the right of the kind that removed it. Any other table is not
+ * asked about the kind.
+ */
+function removalAllowed(record: RecordFacts, kind: "soft-delete" | "archive"): boolean {
+  if (record.table !== INTERACTION_TABLE) return true;
+  const asked = record.removal ? KIND_OF_REMOVAL[record.removal] : record.removalKind;
+  return asked === kind;
 }

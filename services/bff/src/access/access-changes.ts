@@ -1,13 +1,15 @@
 // The change operations of AccessControlledRecords (T048, T059; FR-002, FR-003, FR-015, FR-017; contracts/access-model-port.md
 // section 3): create, edit, archive and approve, and the role step for a kind no store table holds. Each is decided
 // (decideAction) before the store is asked to change anything, and a refusal is logged before the reply.
-import type { RecordFields } from "../../../../connectors/record-store/port";
+import type { RecordFields, Relationship } from "../../../../connectors/record-store/port";
 import type { ConnectorFailureResult, ConnectorResult } from "../../../../connectors/shared/result";
-import { decideAction, kindClassOf, refusal, type Action, type KindClass, type RecordFacts } from "../../../../packages/access-model";
+import {
+  decideAction, kindClassOf, refusal, type Action, type Decision, type KindClass, type RecordFacts, type UserAccess,
+} from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { roleStep, userAccess, type AccessRequest } from "./access-request";
 import { refuse, withChangeLogged } from "./access-logging-steps";
-import { factFieldsOf, factsOf, storeTableOf } from "./record-facts";
+import { factFieldsOf, factsOf, storeTableOf, withLinkedStakeholderOwners } from "./record-facts";
 
 /** Reads the facts of one record as the user, for a decision about changing it. */
 async function factsFor(request: AccessRequest, table: TableName, id: string): Promise<RecordFacts | undefined> {
@@ -17,15 +19,75 @@ async function factsFor(request: AccessRequest, table: TableName, id: string): P
 
 /** The decision for a change to an existing record: the role step, then the record's own facts. */
 async function decideChange(
-  request: AccessRequest, operation: string, action: Action, table: TableName, id: string,
+  request: AccessRequest, operation: string, action: Action, table: TableName, id: string, askedFacts: Partial<RecordFacts> = {},
 ): Promise<ConnectorFailureResult | undefined> {
   const user = await userAccess(request);
   const storeTable = storeTableOf(table);
   const early = roleStep(user, action, kindClassOf(storeTable));
   if (early) return refuse(request, operation, action, storeTable, early, id);
   const facts = await factsFor(request, table, id);
-  const decision = facts ? decideAction(user, action, facts) : refusal("not_found");
+  const decision = facts ? await decideWithLinkedOwners(request, user, action, table, id, { ...facts, ...askedFacts }) : refusal("not_found");
   return decision.allowed ? undefined : refuse(request, operation, action, storeTable, decision, id);
+}
+
+/** The most stakeholders one interaction can name: 40 links (FR-015), so at most 40 people. */
+const MOST_LINKED_PEOPLE = 40;
+
+/**
+ * F-016 CR-F016-02 C: whose stakeholders an interaction is linked to, read as the user: the responsible person of each
+ * linked person, and of that person's own organisation record. A person or organisation the user cannot read adds no
+ * one (fail closed).
+ */
+async function linkedStakeholderOwnersOf(request: AccessRequest, interactionId: string): Promise<string[]> {
+  const links = await request.store.listRecords("link", { where: { artefact: interactionId }, fields: ["person"], pageSize: MOST_LINKED_PEOPLE });
+  if (links.status === "failure") return [];
+  const owners = new Set<string>();
+  const people = new Set(links.value.records.map((link) => link.person).filter((person): person is string => typeof person === "string"));
+  for (const personId of people) {
+    const person = await request.store.readRecord("person", personId, ["responsiblePerson", "organisation"]);
+    if (person.status === "failure") continue;
+    if (typeof person.value.responsiblePerson === "string") owners.add(person.value.responsiblePerson);
+    if (typeof person.value.organisation !== "string") continue;
+    const organisation = await request.store.readRecord("organisation", person.value.organisation, ["responsiblePerson"]);
+    if (organisation.status === "success" && typeof organisation.value.responsiblePerson === "string") owners.add(organisation.value.responsiblePerson);
+  }
+  return [...owners];
+}
+
+/**
+ * The decision for a change. When it is an edit of an interaction that the facts alone refuse for want of a right,
+ * the linked stakeholders' owners are read and the decision is asked again, so those reads cost nothing for a user
+ * whose right does not depend on them. The role is never named here: the rights table decides.
+ */
+async function decideWithLinkedOwners(
+  request: AccessRequest, user: UserAccess, action: Action, table: TableName, id: string, facts: RecordFacts,
+): Promise<Decision> {
+  const decision = decideAction(user, action, facts);
+  const mayDependOnLinks = !decision.allowed && decision.reason === "action_not_allowed" && action === "edit" && table === "interaction";
+  if (!mayDependOnLinks) return decision;
+  return decideAction(user, action, withLinkedStakeholderOwners(facts, await linkedStakeholderOwnersOf(request, id)));
+}
+
+/** Puts a record on a relationship (an interaction's topic): decided as an edit of the interaction, and logged first. */
+export async function associateRecord(
+  request: AccessRequest, table: TableName, id: string, relationship: Relationship, targetId: string,
+): Promise<ConnectorResult<Record<string, never>>> {
+  const refused = await decideChange(request, "associate", "edit", table, id);
+  return refused ?? withChangeLogged(request, {
+    operation: "associate", action: "edit", storeTable: storeTableOf(table), id,
+    call: () => request.store.associate(table, id, relationship, targetId),
+  });
+}
+
+/** Takes a record off a relationship: the same decision and logging as `associateRecord`. */
+export async function disassociateRecord(
+  request: AccessRequest, table: TableName, id: string, relationship: Relationship, targetId: string,
+): Promise<ConnectorResult<Record<string, never>>> {
+  const refused = await decideChange(request, "disassociate", "edit", table, id);
+  return refused ?? withChangeLogged(request, {
+    operation: "disassociate", action: "edit", storeTable: storeTableOf(table), id,
+    call: () => request.store.disassociate(table, id, relationship, targetId),
+  });
 }
 
 /** Creates a record when the user may create it with the values it would be saved with. */
@@ -56,7 +118,8 @@ export async function updateRecord(
 
 /** Archives a record the user may archive. */
 export async function archiveRecord(request: AccessRequest, table: TableName, id: string, version: string): Promise<ConnectorResult<{ version: string }>> {
-  const refused = await decideChange(request, "archive", "delete", table, id);
+  // This operation is the archive kind of removal (CR-F016-02 B); the soft delete is a different right.
+  const refused = await decideChange(request, "archive", "delete", table, id, { removalKind: "archive" });
   return refused ?? withChangeLogged(request, {
     operation: "archive", action: "delete", storeTable: storeTableOf(table), id,
     call: () => request.store.archiveRecord(table, id, version),

@@ -89,6 +89,25 @@ export function mayConfirmUnverifiedStakeholder(roles: readonly string[], table:
 }
 
 /**
+ * F-016 CR-F016-02 A: the mock's own reading of the draft rule. A draft interaction is its responsible person's alone.
+ * (RS-20 in `draft-rule.ts` applies it to the store's rows; this is the plain rule for the comparison test.)
+ */
+export function hidesDraftInteraction(status: unknown, responsiblePerson: unknown, hubUserId: string): boolean {
+  return status === "draft" && String(responsiblePerson ?? "").toLowerCase() !== hubUserId.toLowerCase();
+}
+
+/**
+ * F-016 CR-F016-02 B: the mock's own reading of the removal rights on an interaction. Soft delete is the S&E Lead's
+ * right and archive is the Data Steward's; a restore needs the right of the kind that removed it. Written here again,
+ * not imported, so the comparison test can catch a mistake in either copy.
+ */
+export function mayRemoveInteraction(roles: readonly string[], kind: string): boolean {
+  if (kind === "soft-delete") return roles.includes("se_lead");
+  if (kind === "archive") return roles.includes("data_steward");
+  return false;
+}
+
+/**
  * Whether a user with these roles may view rows of this entity set: business rows need a role that views business,
  * configuration rows need any role, and any other table is not judged here (true).
  */

@@ -15,3 +15,26 @@ This is the task text T007 would have held. It is not part of the 40 tasks.
   `tests/system/interaction-source.test.ts` (TS-21). — `tests/contract/calendar-read-opened-event.test.ts`,
   `mocks/outlook-calendar/`, `connectors/outlook-calendar/`, `services/bff/src/interactions/source-view.ts` —
   FR-023, FR-029, SIM-MCK-05, SIM-CON-08 — test: TS-34, TS-21
+
+## Order and limits when this is built
+
+1. Test first (the contract test above), seen to fail, recorded in `implementation-notes.md`.
+2. Mock first: `mocks/outlook-calendar/` reads one event by id from the signed-in user's own calendar, returns header
+   fields only (title, date, organiser name), and logs the call. Another user's event is `not_found`.
+3. Then the connector: `connectors/outlook-calendar/` gets `readEventOpenedByUser`. It is delegated (the user's own
+   token, never an application token), builds its path from the parsed event id under `/me` only, reads no body and
+   keeps nothing.
+4. No new Graph scope. The existing delegated calendar read scope in the permission register is enough; if the build
+   shows it is not, stop with a G01 note (the register is human-owned).
+5. The one constant in `source-view.ts` changes last. Until then `tests/system/interaction-source-calendar-default.test.ts`
+   (T007) holds the default: `source_unavailable` for every seeded user and an empty calendar mock call log. When the
+   constant changes, that test is replaced by the TS-21 `opened` case, not left to fail.
+6. These are changes to F-017's mock and connector, so they need CR-F016-06 approved by the product owner first
+   (DEC-F016-09, before G5). T007 makes none of them.
+
+## Sources used
+
+| Path | Version | Hash |
+| --- | --- | --- |
+| `specs/016-interaction-history/tasks.md` (T007, header note) | G3 approved | not computed |
+| `specs/016-interaction-history/contracts/interaction-bff.openapi.yaml` (`getInteractionSource`) | as of T002 | not computed |

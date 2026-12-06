@@ -81,7 +81,10 @@ const BUSINESS_EDITOR = ["create", "edit", "export", "delete"].map((action) => g
 
 const ROLE_GRANTS: Record<string, readonly Grant[]> = {
   engager: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("create", "business", "own"), grant("edit", "business", "own"), grant("export", "business", "own")],
-  relationship_owner: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("create", "business"), grant("edit", "business", "owned-stakeholder", ["accounts", "contacts"]), grant("export", "business")],
+  // F-016 CR-F016-02 C: an interaction the relationship owner is responsible for (DEC-F016-07); the grant for an
+  // interaction linked to a stakeholder they own needs facts a key row cannot hold, so the link cases are F-016's tests.
+  relationship_owner: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("create", "business"), grant("edit", "business", "owned-stakeholder", ["accounts", "contacts"]),
+    grant("edit", "business", "own", ["srih_interactions"]), grant("export", "business")],
   se_lead: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR],
   approver: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("edit", "business", "in-review", ["srih_positions", "srih_positionversions"]),
     grant("approve", "business", "none", ["srih_positionversions"]), grant("export", "business")],
@@ -106,6 +109,12 @@ function grantsOf(user: SeededHubUserEntry, action: Action, kind: string): Grant
 function outcomesFor(user: SeededHubUserEntry, action: Action, kind: string): ActionOutcome[] {
   const base = { hubUserId: user.hubUserId, action, kind, kindClass: KIND_CLASS[kind] };
   const grants = grantsOf(user, action, kind);
+  // F-016 CR-F016-02 B: removing an interaction names its kind: a soft delete is the S&E Lead's and an archive the Data
+  // Steward's. The `delete` row is the hub's archive, so of the roles that delete business records only the Data Steward
+  // holds it on an interaction. The soft delete cases are F-016's tests (access-removal-rights).
+  if (action === "delete" && kind === "srih_interactions" && grants.length > 0 && !user.roles.includes("data_steward")) {
+    return [{ ...base, qualifier: "none", expected: "refused", receipt: "action" }];
+  }
   // AM-01: no role refuses everything with receipt role; AM-02: a role without the right refuses with receipt action.
   if (grants.length === 0) return [{ ...base, qualifier: "none", expected: "refused", receipt: user.roles.length === 0 ? "role" : "action" }];
   if (grants.some((candidate) => candidate.qualifier === "none")) {
@@ -146,14 +155,35 @@ function sees(user: SeededHubUserEntry, kind: string, scope: string, sensitivity
   return user.roles.length > 0 && grantsOf(user, "view", kind).length > 0 && isCleared(user, scope, sensitivity);
 }
 
+/** The owner of each seeded draft interaction, by id: F-016 CR-F016-02 A, a draft is its owner's alone. */
+function draftOwnersOf(records: readonly MockSeedItem[]): Map<string, string> {
+  const owners = new Map<string, string>();
+  for (const record of records) {
+    if (entitySetOfSeed(record) !== "srih_interactions" || record.mockSeedForm.srih_status !== "draft") continue;
+    owners.set(String(rowIdOf(record.mockSeedForm)).toLowerCase(), String(record.mockSeedForm._srih_responsibleperson_value ?? "").toLowerCase());
+  }
+  return owners;
+}
+const entitySetOfSeed = (record: MockSeedItem) => String(record.mockSeedForm["@srih.entitySet"] ?? "");
+
+/** A draft interaction of someone else, or a link to one. Any other record is not. */
+function isOthersDraft(user: SeededHubUserEntry, record: MockSeedItem, draftOwners: ReadonlyMap<string, string>): boolean {
+  const kind = entitySetOfSeed(record);
+  const draftId = kind === "srih_interactions" ? String(rowIdOf(record.mockSeedForm)) : kind === "srih_links" ? String(record.mockSeedForm._srih_artefact_value ?? "") : "";
+  const owner = draftOwners.get(draftId.toLowerCase());
+  return owner !== undefined && owner !== user.hubUserId.toLowerCase();
+}
+
 function visibilityRows(users: readonly SeededHubUserEntry[], records: readonly MockSeedItem[], settings: AccessSettingValues): RecordVisibility[] {
+  const draftOwners = draftOwnersOf(records);
   return records.flatMap((record) => {
     const recordId = rowIdOf(record.mockSeedForm);
     const kind = String(record.mockSeedForm["@srih.entitySet"] ?? "");
     if (!recordId || !KIND_CLASS[kind]) return [];
     const hidden = settings["access.hiddenFields"].filter((field) => field.startsWith(`${FIELD_PREFIX[kind]}.`));
     return users.map((user) => {
-      const visible = sees(user, kind, record.scope, record.sensitivity);
+      // F-016 CR-F016-02 A: a seeded draft interaction, and a link to one, is seen by its owner alone.
+      const visible = sees(user, kind, record.scope, record.sensitivity) && !isOthersDraft(user, record, draftOwners);
       // AM-05: a user without the column profile gets the hidden fields empty; a record not seen returns no field.
       return { hubUserId: user.hubUserId, recordId, visible, emptyFields: visible && !user.holdsColumnProfile ? hidden : [] };
     });
@@ -206,7 +236,8 @@ const BULK_ISSUE_TITLE = /^Synthetic bulk issue /;
 
 function scriptedEventsOf(users: readonly SeededHubUserEntry[], records: readonly MockSeedItem[], noHubGroupIds: ReadonlySet<string>) {
   const interactionIn = (scope: string, sensitivity: Sensitivity) => firstRecord(records, `interaction ${scope} ${sensitivity}`,
-    (record) => entitySetOf(record) === "srih_interactions" && record.scope === scope && record.sensitivity === sensitivity);
+    // Confirmed only: another user's draft is missing to the reader whatever its scope (F-016 CR-F016-02 A).
+    (record) => entitySetOf(record) === "srih_interactions" && record.scope === scope && record.sensitivity === sensitivity && record.mockSeedForm.srih_status !== "draft");
   const noHubGroup = firstUser(users, "no hub group", (user) => noHubGroupIds.has(user.hubUserId));
   const networkRestricted = firstUser(users, "engager network restricted", (user) => isEngagerOnly(user) && user.clearance.network === "restricted");
   const networkGeneral = firstUser(users, "engager network general", (user) => isEngagerOnly(user) && holdsOnly(user, "network") && user.clearance.network === "general");

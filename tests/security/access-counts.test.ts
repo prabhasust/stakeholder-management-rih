@@ -20,7 +20,6 @@ const seed = JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8"
 const interactionIds = new Set(seed.records.filter((record) => record.mockSeedForm["@srih.entitySet"] === "srih_interactions").map((record) => String(record.mockSeedForm.srih_interactionid)));
 const engagerIn = (scope: string) => key.seededHubUsers.find((user) => user.roles.join() === "engager" && user.scopes.join() === scope)!;
 const reader = engagerIn("network");
-const otherTeam = engagerIn("retail-facing");
 
 /** What the user can count: every page of the list, the search total and the export count. */
 async function countsSeenBy(records: AccessControlledRecords) {
@@ -53,19 +52,20 @@ describe("T-CNT-01 counts are of what the user may see (SC-013)", () => {
     const visibleInteractions = key.accessExpectations.recordVisibility.filter((row) => row.hubUserId === reader.hubUserId && row.visible && interactionIds.has(row.recordId));
     expect(before.ids.filter((id) => interactionIds.has(id))).toHaveLength(visibleInteractions.length);
 
-    // Another team adds three records in their own scope, and their data steward removes one.
-    const theirs = world.recordsFor(otherTeam);
+    // Another team's data steward adds three records in their own scope and removes one. F-016 CR-F016-02 A: the steward
+    // adds them as their own drafts, because another user's draft is missing to the user who would remove it.
+    // Only a data steward or an S&E lead may retire a business record (FS 2.2).
+    const steward = key.seededHubUsers.find((user) => user.roles.includes("data_steward") && user.scopes.join() === "retail-facing")!;
+    const theirs = world.recordsFor(steward);
     const added: Array<{ id: string; version: string }> = [];
     for (let index = 0; index < 3; index += 1) {
       const created = await theirs.create("interaction", {
-        scope: "retail-facing", sensitivity: "general", responsiblePerson: otherTeam.hubUserId,
+        scope: "retail-facing", sensitivity: "general", responsiblePerson: steward.hubUserId,
         subject: `Synthetic retail meeting ${index}`, interactionType: "meeting", occurredAt: "2026-11-01T00:00:00.000Z", status: "draft",
       });
       expect(created.status, created.status === "failure" ? JSON.stringify(created.error) : "").toBe("success");
       if (created.status === "success") added.push(created.value);
     }
-    // Only a data steward or an S&E lead may retire a business record (FS 2.2).
-    const steward = key.seededHubUsers.find((user) => user.roles.includes("data_steward") && user.scopes.join() === "retail-facing")!;
     const archived = await world.recordsFor(steward).archive("interaction", added[0].id, added[0].version);
     expect(archived.status, archived.status === "failure" ? JSON.stringify(archived.error) : "").toBe("success");
 

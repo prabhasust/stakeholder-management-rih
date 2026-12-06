@@ -76,6 +76,9 @@ export const RECORD_DOORS = [
   // F-014 T016: the register's six read doors; T019 `checkDuplicates`; T026 `getOrganisationTree`.
   "register-list", "register-search", "register-person", "register-organisation", "register-organisation-people", "register-reference-values",
   "register-duplicate-check", "register-organisation-tree",
+  // F-016 T008: the six read doors of the interaction contract, by operation id. Each gets its call in `askRecordDoor`
+  // when its handler is built (T017 `getTimeline`, T022 `getInteraction`, and the later tasks the rest).
+  "getTimeline", "getTimelineFilterChoices", "getInteraction", "listRemovedInteractions", "listSourceDocuments", "getInteractionSource",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -131,6 +134,15 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
       kind: "person", fullName: target.searchTerm.slice(0, 200), ...(workEmail === undefined ? {} : { workEmail: workEmail.slice(0, 254) }),
     });
   }
+  // F-016's six read doors, at the paths of the interaction contract. Until a door's handler is built the path is not
+  // routed and the reply is 404, a refusal; the door is then reported with no data behind it, as the register doors were.
+  const recordType = target.table === "organisation" ? "organisation" : "person";
+  if (door === "getTimeline") return send("POST", "/api/v1/timeline/query", token, { recordType, recordId: target.id, pageSize: 100 });
+  if (door === "getTimelineFilterChoices") return send("POST", "/api/v1/timeline/filter-choices", token, { recordType, recordId: target.id });
+  if (door === "getInteraction") return send("GET", `/api/v1/interactions/${id}`, token);
+  if (door === "listRemovedInteractions") return send("GET", "/api/v1/interactions/removed?pageSize=100", token);
+  if (door === "listSourceDocuments") return send("GET", "/api/v1/interactions/source-documents", token);
+  if (door === "getInteractionSource") return send("GET", `/api/v1/interactions/${id}/source`, token);
   return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);
 }
 

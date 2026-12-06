@@ -202,6 +202,11 @@ export interface SearchOptions {
   tables?: TableName[];
   /** F-013 CR-F013-01: canonical fields each hit carries, 1 to 60. Absent, a hit carries only its display value. */
   fields?: string[];
+  /**
+   * F-016 CR-F016-02 A: the hub user asking. The connector does not send it (the store's search takes no such term);
+   * the hub drops another user's draft from the hits itself, and a store that can leave drafts out may use this.
+   */
+  draftOwner?: string;
 }
 
 export interface SearchHit {
