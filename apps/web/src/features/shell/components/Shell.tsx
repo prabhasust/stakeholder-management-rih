@@ -10,6 +10,7 @@ import type { WebSettings } from "../../../shared/config/web-settings";
 import { provingPage } from "../../framework-proving/ProvingPage";
 import { provingRouteOf } from "../../framework-proving/proving-routes";
 import { registerProvingExtras } from "../../framework-proving/proving-registrations";
+import { registerInteractionPages } from "../../interactions/interaction-registrations";
 import { registerRegisterPages } from "../../register/register-registrations";
 import { featurePageOf, subPathOwners } from "../../../shared/shell/feature-pages";
 import { decideRoute, type RouteDecision } from "../../../shared/shell/route-decision";
@@ -71,6 +72,9 @@ export function Shell({ settings, session, onSignOut, status }: ShellProps) {
   // never decided before its owner is known; the effect registers again after a remount and removes them on unmount.
   useState(registerRegisterPages);
   useEffect(() => registerRegisterPages(), []);
+  // F-016 (CR-F016-04): the Interactions item's page and its quick create entry, registered the same way.
+  useState(registerInteractionPages);
+  useEffect(() => registerInteractionPages(), []);
   const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));

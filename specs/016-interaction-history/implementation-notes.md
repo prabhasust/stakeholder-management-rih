@@ -179,6 +179,14 @@
 - ASSUMPTION: a user who may not open the interaction gets the one 404 and is skipped; every user who can open it must get 200 `source_unavailable`.
 - `review/carried-after-CR-F016-06.md` completed (build order, delegated, `/me` only, no new scope, how T007's test is replaced). F-017 files untouched.
 
+## T008 (CR-F016-02: the access model)
+
+- Progress: T008, 00:50, `npm test -- tests/unit/access tests/security` — 96 files, 1010 tests passed; T004's five files pass (309 tests). Type check and lint passed. Observed.
+- The F-006 answer key now holds the draft rule for the pack's 28 seeded drafts (a draft and a link to it are the owner's alone), so the real decision, the key and the mock agree. This ended F-005's "bridge 1" in `mocks/record-store/draft-rule.ts` (a seeded draft was not judged). The creator bridge stays.
+- Tests changed because the rule changed, each with a comment in the file: `tests/unit/records-mock-access-decision.test.ts` (adds the draft rule to the comparison), `tests/integration/access-log-entries.test.ts` (the lead archives a commitment, since archiving an interaction is the Data Steward's; the opinion-field read is of a draft the reader owns), `tests/integration/record-store-identity.test.ts` T-ID-02 (the pack's viewer lists ignore drafts, so the expected list leaves out another user's draft), `tests/integration/f009-elevation.test.ts` and `tests/support/f009-change-world.ts` (arranged interactions are confirmed, not drafts: those tests are about scope and level). No assertion was removed or loosened. Open for T012: the pack's `viewers` of the 28 seeded drafts.
+- The access probe (`mocks/ring-fence-probe/door-registry.ts`) now asks again after a 429 (the backend allows 120 requests a minute in a fixed window and the six new doors take the run to 136); the probe test takes about 65 seconds. The `listRemovedInteractions` probe call has no query string, because a query on a route that does not exist is a 400, not a 404.
+- Failing now, expected, and each goes green in the task named: `body-limit` and `record-door-interaction-fields` and `feature-pages` (T009), `interaction-source-calendar-default` (T029, T011, T012), `served-contracts` (T017 lists the contract). `records-offline` and `access-offline` re-run these suites. `tls-web-dev-server` and `start-command` fail only because ports 3000 and 5173 are in use by another process on this computer (not this change).
+
 ## Not run
 
 - `npm run lint` and `npm run type-check`: not run at T003 to T005 (no binaries then). They run in this worktree now

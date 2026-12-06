@@ -170,8 +170,13 @@ const LOG_EXPORTS_PATH = "/api/v1/access-log/exports";
 const RECORD_LIST_PATH = /^\/api\/v1\/records\/([^/]+)$/;
 const RECORD_ONE_PATH = /^\/api\/v1\/records\/([^/]+)\/([^/]+)$/;
 const RECORD_SEARCH_PATH = /^\/api\/v1\/records\/([^/]+)\/search$/;
+// F-016's two interaction form writes (createInteraction, updateInteraction). They carry the four text fields, so
+// they alone take a body of up to 32,000 characters (CR-F016-05, FR-013); every other route keeps 4,000.
+const INTERACTIONS_PATH = "/api/v1/interactions";
+const INTERACTION_ONE_PATH = /^\/api\/v1\/interactions\/([^/]+)$/;
+const MAX_INTERACTION_BODY_CHARACTERS = 32_000;
 
-type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
+type ApiRoute = "interaction-write" | "me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
   | "record-list" | "record-one" | "record-search" | "register-read" | "register-write";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
@@ -179,6 +184,7 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   // "register-read" is any register door that takes no body (every GET, and archive, confirm and end secondary owner).
   const registerRoute = registerRouteOf(method, path);
   if (registerRoute) return registerOperationTakesBody(registerRoute.operation) ? "register-write" : "register-read";
+  if ((method === "POST" && path === INTERACTIONS_PATH) || (method === "PATCH" && INTERACTION_ONE_PATH.test(path))) return "interaction-write";
   if (method === "POST" && RECORD_SEARCH_PATH.test(path)) return "record-search";
   if (method === "GET" && RECORD_LIST_PATH.test(path)) return "record-list";
   if (method === "GET" && RECORD_ONE_PATH.test(path)) return "record-one";
@@ -194,7 +200,7 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 }
 
 /** The routes that take a JSON body; every other route refuses one. */
-const BODY_ROUTES: readonly ApiRoute[] = ["setting-change", "impact", "scope-change", "log-export", "record-search", "register-write"];
+const BODY_ROUTES: readonly ApiRoute[] = ["setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "interaction-write"];
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
 const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read"];
 
@@ -315,9 +321,11 @@ export function createBackendServer(options: BackendOptions): Server {
     // that takes one reads at most 4,000 characters of JSON.
     let body: unknown;
     if (BODY_ROUTES.includes(apiRoute)) {
-      const read = await readJsonBody(request, MAX_SETTINGS_BODY_CHARACTERS);
-      // The search door names its body when it is over the limit or not JSON (contract BadRequest, threat T-16).
-      if (!read.ok) return refuse(response, "bad_request", "bad_request", requestId, undefined, apiRoute === "record-search" || apiRoute === "register-write" ? "body" : undefined);
+      const limit = apiRoute === "interaction-write" ? MAX_INTERACTION_BODY_CHARACTERS : MAX_SETTINGS_BODY_CHARACTERS;
+      const read = await readJsonBody(request, limit);
+      // The search, register and interaction doors name their body when it is over the limit or not JSON (contract BadRequest, threat T-16).
+      const namesBody = apiRoute === "record-search" || apiRoute === "register-write" || apiRoute === "interaction-write";
+      if (!read.ok) return refuse(response, "bad_request", "bad_request", requestId, undefined, namesBody ? "body" : undefined);
       body = read.value;
     } else if (apiRoute !== "me" && hasBody(request)) {
       return refuse(response, "bad_request", "bad_request", requestId);
@@ -326,6 +334,9 @@ export function createBackendServer(options: BackendOptions): Server {
     authLog.write({ eventType: "sign_in.succeeded", outcome: "succeeded", requestId, objectId: outcome.claims.oid, mode: profile.mode });
     if (apiRoute === "me") return sendSignedInUser(response, buildSignedInUser(outcome.claims, outcome.roles, profile), requestId);
     if (!access) return sendProblem(response, "unavailable", requestId);
+
+    // F-016 T009 gives the two form writes their body limit; T022 builds the handlers. Until then: not built.
+    if (apiRoute === "interaction-write") return sendNotImplemented(response, requestId);
 
     if (apiRoute === "record-list" || apiRoute === "record-one" || apiRoute === "record-search") {
       const call: RecordDoorCall = { claims: outcome.claims, requestId, table: "", query: url.searchParams, body };

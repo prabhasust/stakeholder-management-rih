@@ -162,12 +162,14 @@ export function classifyRecordReply(reply: DoorReply | "timeout", target: Record
 }
 
 /**
- * Asks a door, and asks again after a short wait while the backend says it is throttled (429). The backend allows 120
- * requests a minute from one address and the probe asks every door for every target, so a run with many doors would
- * otherwise report the last ones as not tested. A reply that is still 429 after the tries is classified as it is.
+ * Asks a door, and asks again after a wait while the backend says it is throttled (429). The backend allows 120
+ * requests a minute from one address, counted in a fixed one-minute window, and the probe asks every door for every
+ * target, so a run with many doors would otherwise report the last ones as not tested. The waits add up to a little
+ * over one window, so only the first throttled call waits long; the window then starts again. A reply that is still
+ * 429 after the tries is classified as it is.
  */
-const THROTTLE_TRIES = 5;
-const THROTTLE_WAIT_MILLISECONDS = 1000;
+const THROTTLE_TRIES = 14;
+const THROTTLE_WAIT_MILLISECONDS = 5000;
 async function askRecordDoorPaced(send: RecordDoorSender, door: RecordDoorId, token: string, target: RecordDoorTarget): Promise<DoorReply> {
   let reply = await askRecordDoor(send, door, token, target);
   for (let attempt = 1; attempt < THROTTLE_TRIES && reply.status === 429; attempt += 1) {

@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createRecordsGateway } from "../../services/bff/src/records/records-gateway";
 import { resolveSeededUserId } from "../../data/synthetic/seeded-users";
+import { hidesDraftInteraction } from "../../mocks/record-store/role-rights-copy";
 import { expectedViewers, isFaultFixture, loadRecordsSeed } from "../support/records-fixtures";
 import { startConnectorHarness, type ConnectorHarness } from "../support/records-connector-harness";
 
@@ -31,8 +32,11 @@ async function listAllIds(personaId: string): Promise<string[]> {
 
 describe("T-ID-02 each seeded user gets exactly the rows they may see", () => {
   it.each(["SEED-USER-001", "SEED-USER-003", "SEED-USER-004", "SEED-USER-006"])("lists for %s the interactions the access rule allows", async (personaId) => {
+    const userId = resolveSeededUserId(personaId)!;
     const expected = seededInteractions
-      .filter((record) => expectedViewers(record).includes(resolveSeededUserId(personaId)!))
+      .filter((record) => expectedViewers(record).includes(userId))
+      // F-016 CR-F016-02 A: the pack's viewer lists ignore drafts; another user's draft is not listed (RS-20).
+      .filter((record) => !hidesDraftInteraction(record.mockSeedForm.srih_status, record.mockSeedForm._srih_responsibleperson_value, userId))
       .map((record) => record.mockSeedForm.srih_interactionid as string)
       .sort();
     expect((await listAllIds(personaId)).sort()).toEqual(expected);

@@ -77,8 +77,11 @@ const MAX_KEYWORD = 100;
 const MAX_PAGE_SIZE = 100;
 const DEFAULT_PAGE_SIZE = 25;
 const PAGE_SIZE_SETTING = "records.listPageSize";
-/** Fields a door never returns: the scope is read for the decision only (FS 9.6), and the owning team tells it. */
-const NEVER_RETURNED = ["scope", "owningTeam"];
+/**
+ * Fields a door never returns: the scope is read for the decision only (FS 9.6), and the owning team tells it. The
+ * interaction's `removal` (F-016 CR-F016-04) is read only by F-016's own removed list; a record page never asks for it.
+ */
+const NEVER_RETURNED = ["scope", "owningTeam", "removal"];
 /** The actions a record page may offer (F-006 Action, less `create`, which is not an action on a record). */
 const RECORD_ACTIONS: readonly Action[] = ["view", "edit", "approve", "export", "delete"];
 

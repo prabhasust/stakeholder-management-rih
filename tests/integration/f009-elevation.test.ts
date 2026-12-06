@@ -81,7 +81,10 @@ beforeEach(() => {
     for (const sensitivity of LEVELS) {
       const id = world.store.put("interaction", {
         scope, sensitivity, responsiblePerson: OWNER, subject: `${SEARCH_WORD} ${scope} ${sensitivity} record`,
-        interactionType: "meeting", occurredAt: "2026-11-02T00:00:00.000Z", status: "draft",
+        interactionType: "meeting", occurredAt: "2026-11-02T00:00:00.000Z",
+        // Confirmed on purpose (F-016 CR-F016-02 A): another user's draft is missing to every reader, and these tests
+        // are about scope and level.
+        status: "confirmed",
       });
       recordIds.set(id, { scope, sensitivity });
     }

@@ -106,8 +106,10 @@ describe("FR-025 the quick create lists Log an interaction only for a role that 
       const mayCreate = user.roles.some((role) => ROLE_RIGHTS[role as keyof typeof ROLE_RIGHTS].create.some((grant) => grant.kindClass === "business"));
       const token = await system.tokenFor(user.hubUserId);
       const access = await callBackend(system, token, "GET", "/api/v1/me/access");
-      expect(access.status, user.personaKey).toBe(200);
-      const labels = await labelsFor(access.body.actions);
+      // A role the hub gives no access to at all (a board report reader, say) is refused 403 by `/me/access`: it has no
+      // actions, so the header lists nothing for it.
+      expect([200, 403], user.personaKey).toContain(access.status);
+      const labels = await labelsFor(access.status === 200 ? access.body.actions : {});
       expect(labels.includes("Log an interaction"), `${user.personaKey} (${user.roles.join(",")})`).toBe(mayCreate);
     }
   }, 120_000);

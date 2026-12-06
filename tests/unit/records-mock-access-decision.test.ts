@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { rowIdOf } from "../../data/synthetic/hub-records";
 import { canSeeRecord } from "../../mocks/record-store/access-rules";
+import { hidesDraftInteraction } from "../../mocks/record-store/role-rights-copy";
 import { listSeededUsers } from "../../mocks/shared/persona";
 import { loadRecordsSeed, type SeedRecord } from "../support/records-fixtures";
 
@@ -33,11 +34,25 @@ describe("T-ACC-04 mock decision for every seed item", () => {
   });
 
   it("agrees with the answer key's record visibility for every seed item and every seeded user", () => {
-    for (const record of loadRecordsSeed().records.filter((candidate) => !candidate.itemId.startsWith("FAULT-"))) {
+    const records = loadRecordsSeed().records.filter((candidate) => !candidate.itemId.startsWith("FAULT-"));
+    const interactionsById = new Map(records
+      .filter((candidate) => candidate.mockSeedForm["@srih.entitySet"] === "srih_interactions")
+      .map((candidate) => [String(rowIdOf(candidate.mockSeedForm)).toLowerCase(), candidate.mockSeedForm]));
+    // F-016 CR-F016-02 A: a draft interaction, and a link to one, is its owner's alone. `canSeeRecord` is scope and
+    // sensitivity only, so the draft rule is added here, as `access-mock-parity.test.ts` adds it.
+    const draftOf = (form: Record<string, unknown>) => {
+      const interaction = form["@srih.entitySet"] === "srih_interactions" ? form
+        : form["@srih.entitySet"] === "srih_links" ? interactionsById.get(String(form._srih_artefact_value ?? "").toLowerCase()) : undefined;
+      return interaction === undefined ? undefined : { status: interaction.srih_status, owner: interaction._srih_responsibleperson_value };
+    };
+    for (const record of records) {
       const recordId = rowIdOf(record.mockSeedForm);
+      const draft = draftOf(record.mockSeedForm);
       for (const user of users) {
         const expected = visibility.find((row) => row.hubUserId === user.personaId && row.recordId === recordId)?.visible;
-        expect(canSeeRecord(user, String(record.mockSeedForm["@srih.entitySet"]), record.scope, record.sensitivity), `${record.itemId} ${user.personaId}`).toBe(expected);
+        const decided = canSeeRecord(user, String(record.mockSeedForm["@srih.entitySet"]), record.scope, record.sensitivity)
+          && !(draft !== undefined && hidesDraftInteraction(draft.status, draft.owner, user.personaId));
+        expect(decided, `${record.itemId} ${user.personaId}`).toBe(expected);
       }
     }
   });
