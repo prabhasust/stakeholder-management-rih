@@ -2,7 +2,6 @@
 // from GET /api/me. Before that, and after any failure, only the sign-in page shows. Once signed in, the shell shows
 // (F-010 FR-001, FR-004).
 import { useCallback, useMemo } from "react";
-import { createLazyAskClient } from "../features/ask/api/lazy-ask-client";
 import { HubUnavailable } from "../features/shell/components/HubUnavailable";
 import { Shell } from "../features/shell/components/Shell";
 import { StatusStrip } from "../features/shell/components/StatusStrip";
@@ -43,8 +42,8 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
     () => createRegisterClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
     [deps.client],
   );
-  // F-028: the Ask pane's client, over the same backend client, so the pane calls only the BFF too.
-  const askClient = useMemo(() => (deps.bff.send ? createLazyAskClient({ ...deps.bff, send: deps.bff.send }) : undefined), [deps.bff]);
+  // F-028: the Ask pane asks through the same backend client, so the pane calls only the BFF too.
+  const askBff = useMemo(() => (deps.bff.send ? { ...deps.bff, send: deps.bff.send } : undefined), [deps.bff]);
   // Kept list views belong to this session only: sign-out drops them (F-013 FR-015, R-15).
   const signOut = useCallback(() => {
     clearListViewStates();
@@ -63,7 +62,7 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
   return (
     <RecordsSessionProvider session={records}>
       <RegisterSessionProvider client={register} user={{ id: user.objectId, displayName: user.displayName }}>
-        <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askClient={askClient} />
+        <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
       </RegisterSessionProvider>
     </RecordsSessionProvider>
   );

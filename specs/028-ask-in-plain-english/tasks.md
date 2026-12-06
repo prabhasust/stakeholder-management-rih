@@ -318,3 +318,12 @@ T035 docs/architecture/architecture.md, S/release-notes.md, S/quickstart.md
 | `governance/approvals/028-ask-in-plain-english/G3.yaml` | G3 | `3bf1a31e156f` |
 | `prompts/author-self-check.md` | Unversioned | `1bc0523273b1` |
 | `.specify/presets/governed-sdd/templates/tasks-template-governance.md` | governed-sdd | `c7ec60700667` |
+
+## Phase 12: Convergence
+
+- [ ] T037 [NFR-PERF-05, NFR-004] Bring the first-load bundle under F-010's approved budget: `tests/performance/bundle-size.test.ts` fails by 184 bytes gzip (175,574 against 173,532); split the Ask provider/client further so the header loads only the button, or stop with a G01 note naming F-010's code owner if the only way is to raise the budget (a person's decision, not yours) per tasks T036 closing results (partial)
+- [ ] T038 [FR-026, NFR-004] Re-run `npx vitest run tests/system/start-command.test.ts` alone with ports 3000, 3101, 4443 and 5173 free; if `fr_001` or `fr_002` still fail, fix the cause or stop with a G01 note; record the result as **Observed** or `not run` in `S/implementation-notes.md` per T036 (partial)
+- [ ] T039 [NFR-030, NFR-034] Add NFR-030 and NFR-034 to the trace tags of a new task or note so `python3 governance/scripts/check_traceability.py --feature 028 --stage implement` passes: `traceability.md` maps both to T031 but T031's tags in this file omit them, and existing tasks must not be edited; if the script needs `traceability.md` changed, list that for a person in `S/implementation-notes.md` per traceability gap (partial)
+- [ ] T040 [NFR-SEC-S03, NFR-INT-06, FR-016] Close T032: run `npm run probe` against a started system (ports free) so `recordDoors` and `assistantDoor` are tested rather than `not-tested`; record the result, and keep `gitleaks` and Spectral as `not run` hand-offs for a person per T032 test condition (partial)
+- [ ] T041 [FR-001, FR-008, FR-017, NFR-AI-04] Mutation-check the Ask pane tests written after their code (T014 to T018, T020, T022, T027, T029): for each, break the code in one stated way, show the test fails, restore it, and record the mutation in `S/implementation-notes.md`; mark any test that cannot fail as a P10 gap per constitution test-first rule and tasks M1 (partial)
+- [ ] T042 [FR-026, SYN-SEED-04, NFR-004] Take the pack-version step of T007 (`2.9.0`, with F-006 and F-009 schema consts, `directory-changes.json` review id and `tests/helpers/pack-version.ts`) once a person has recorded the two directory review records; until then stop with a G01 note, do not guess the review ids per T007 (partial)

@@ -30,7 +30,8 @@ describe("the shared client's optional signal", () => {
       init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
     }));
     const pending = clientOver(fetchMock).send({ method: "POST", path: "/api/v1/assistant/questions", body: { question: "q" }, signal: controller.signal });
-    await Promise.resolve();
+    // The send code loads on first use (the first-load budget), so wait for the request to start rather than for one tick.
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect((fetchMock.mock.calls[0][1] as RequestInit).signal).toBe(controller.signal);
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });

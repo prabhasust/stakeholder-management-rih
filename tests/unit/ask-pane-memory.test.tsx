@@ -5,8 +5,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAskClient } from "../../apps/web/src/features/ask/api/ask-client";
-import { AskPaneProvider, useAskPane } from "../../apps/web/src/features/ask/AskPaneProvider";
+import { AskPaneProvider } from "../../apps/web/src/features/ask/AskPaneProvider";
+import { useAskPane } from "../../apps/web/src/features/ask/useAskPane";
 import { AskButton } from "../../apps/web/src/features/ask/components/AskButton";
 import { AskPane } from "../../apps/web/src/features/ask/components/AskPane";
 import { createBffClient } from "../../apps/web/src/shared/api/bff-client";
@@ -40,7 +40,7 @@ function Spy() {
 function openPane(fetchMock: ReturnType<typeof backend>["fetchMock"]) {
   const bff = createBffClient({ getToken: async () => "synthetic-token-label", onRefused: () => undefined, fetchImpl: fetchMock as unknown as typeof fetch });
   render(
-    <AskPaneProvider client={createAskClient(bff)}>
+    <AskPaneProvider bff={bff}>
       <AskButton testId="header-ask" />
       <AskPane />
       <Spy />

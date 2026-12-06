@@ -5,7 +5,7 @@
 // Closing clears it: the exchanges go and any question in flight is cancelled (DEC-F028-05).
 import { useRef } from "react";
 import { Icon } from "../../../shared/components/Icon";
-import { useAskPane } from "../AskPaneProvider";
+import { useAskPane } from "../useAskPane";
 import { ASSISTANT_PRESENTATION } from "../assistant-presentation";
 import { messageText } from "../ask-messages";
 import { useAboveBottomBar } from "../hooks/useAboveBottomBar";

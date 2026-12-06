@@ -74,17 +74,18 @@ function predatesChange(reply: Response): boolean {
 }
 
 // A cancel is not a failure: the browser's AbortError goes to the caller as it is.
-const isAbort = (error: unknown): boolean => error instanceof DOMException && error.name === "AbortError";
+export const isAbort = (error: unknown): boolean => (error as Error | undefined)?.name === "AbortError";
 
 export function createBffClient(options: BffClientOptions): BffClient & Required<Pick<BffClient, "send">> {
   const baseUrl = options.baseUrl ?? "";
   const doFetch = options.fetchImpl ?? fetch;
 
-  async function sendMe(token: string, signal?: AbortSignal): Promise<Response> {
+  // `callOptions` is spread, so with none given no `signal` key reaches fetch and the call is exactly as before F-028.
+  async function sendMe(token: string, callOptions?: { signal?: AbortSignal }): Promise<Response> {
     try {
       return await doFetch(`${baseUrl}/api/me`, {
         headers: { Authorization: `Bearer ${token}`, "X-Request-Id": newRequestId() },
-        ...(signal ? { signal } : {}),
+        ...callOptions,
       });
     } catch (error) {
       if (isAbort(error)) throw error;
@@ -92,35 +93,14 @@ export function createBffClient(options: BffClientOptions): BffClient & Required
     }
   }
 
-  async function send(request: BffRequest): Promise<BffReply> {
-    const token = await options.getToken();
-    const headers: Record<string, string> = { Authorization: `Bearer ${token}`, "X-Request-Id": request.requestId ?? newRequestId() };
-    if (request.body !== undefined) headers["Content-Type"] = "application/json";
-    let reply: Response;
-    try {
-      reply = await doFetch(`${baseUrl}${request.path}`, {
-        method: request.method,
-        headers,
-        body: request.body === undefined ? undefined : JSON.stringify(request.body),
-        ...(request.signal ? { signal: request.signal } : {}),
-      });
-    } catch (error) {
-      if (isAbort(error)) throw error;
-      throw new BffError("down");
-    }
-    if (reply.status === 401) options.onRefused();
-    const retryAfter = Number(reply.headers.get("Retry-After"));
-    return {
-      status: reply.status,
-      retryAfterSeconds: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
-      body: await reply.json().catch(() => undefined),
-    };
-  }
+  // The code for the Ask pane's calls is fetched on first use, so it is not in the first page load (bff-send.ts).
+  const send = async (request: BffRequest): Promise<BffReply> =>
+    (await import("./bff-send.js")).sendBffRequest(options, baseUrl, doFetch, request);
 
   async function getSignedInUser(callOptions?: { signal?: AbortSignal }): Promise<SignedInUser> {
-    let reply = await sendMe(await options.getToken(), callOptions?.signal);
+    let reply = await sendMe(await options.getToken(), callOptions);
     // A joiner's token predates the group: one new token, one more try. A second such reply is a plain 401 (T-06).
-    if (predatesChange(reply)) reply = await sendMe(await options.getToken({ forceRefresh: true }), callOptions?.signal);
+    if (predatesChange(reply)) reply = await sendMe(await options.getToken({ forceRefresh: true }), callOptions);
     if (reply.status === 401) { options.onRefused(); throw new BffError("not_signed_in"); }
     if (reply.status === 403) { options.onRefused(); throw new BffError("not_allowed"); }
     if (reply.status === 429) throw new BffError("throttled", Number(reply.headers.get("Retry-After")) || undefined);

@@ -9,7 +9,6 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { ASSISTANT_TEST_USERS } from "../../data/synthetic/assistant-answer-key";
-import { createAskClient } from "../../apps/web/src/features/ask/api/ask-client";
 import { AskPaneProvider } from "../../apps/web/src/features/ask/AskPaneProvider";
 import { messageText, type MessageId } from "../../apps/web/src/features/ask/ask-messages";
 import { AskButton } from "../../apps/web/src/features/ask/components/AskButton";
@@ -34,7 +33,7 @@ function openPane(reply: { status: number; body: unknown; headers?: Record<strin
   const fetchImpl = (async () => new Response(JSON.stringify(reply.body), { status: reply.status, headers: reply.headers })) as unknown as typeof fetch;
   const bff = createBffClient({ getToken: async () => "synthetic-token-label", onRefused: () => undefined, fetchImpl });
   render(
-    <AskPaneProvider client={createAskClient(bff)}>
+    <AskPaneProvider bff={bff}>
       <AskButton testId="header-ask" />
       <AskPane />
     </AskPaneProvider>,
@@ -174,7 +173,7 @@ describe("T-MSG-01 (first part) one render per message the phase builds", () => 
   it("a lost network shows MSG-NO-ANSWER", async () => {
     const fetchImpl = (async () => { throw new TypeError("Failed to fetch"); }) as unknown as typeof fetch;
     const bff = createBffClient({ getToken: async () => "synthetic-token-label", onRefused: () => undefined, fetchImpl });
-    render(<AskPaneProvider client={createAskClient(bff)}><AskButton testId="header-ask" /><AskPane /></AskPaneProvider>);
+    render(<AskPaneProvider bff={bff}><AskButton testId="header-ask" /><AskPane /></AskPaneProvider>);
     fireEvent.click(screen.getByTestId("header-ask"));
     await ask("Synthetic question?");
     expectOnlyMessage("MSG-NO-ANSWER");
@@ -185,7 +184,7 @@ describe("T-MSG-01 (first part) one render per message the phase builds", () => 
     let sent = 0;
     const fetchImpl = (async (_url: string, init?: RequestInit) => { if (init?.method === "POST") sent += 1; return new Response(JSON.stringify(problem("not_signed_in", 401).body), { status: 401, headers: { "Content-Type": "application/problem+json" } }); }) as unknown as typeof fetch;
     const bff = createBffClient({ getToken: async () => "synthetic-token-label", onRefused: () => undefined, fetchImpl });
-    render(<AskPaneProvider client={createAskClient(bff)}><AskButton testId="header-ask" /><AskPane /></AskPaneProvider>);
+    render(<AskPaneProvider bff={bff}><AskButton testId="header-ask" /><AskPane /></AskPaneProvider>);
     fireEvent.click(screen.getByTestId("header-ask"));
     await ask("Synthetic question?");
     expect(sent).toBe(1);

@@ -5,7 +5,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAskClient } from "../../apps/web/src/features/ask/api/ask-client";
 import { AskPaneProvider } from "../../apps/web/src/features/ask/AskPaneProvider";
 import { QUESTION_LIMIT } from "../../apps/web/src/features/ask/ask-limits";
 import { messageText } from "../../apps/web/src/features/ask/ask-messages";
@@ -33,7 +32,7 @@ function heldBackend() {
 function openPane(fetchMock: ReturnType<typeof heldBackend>["fetchMock"]) {
   const bff = createBffClient({ getToken: async () => "synthetic-token-label", onRefused: () => undefined, fetchImpl: fetchMock as unknown as typeof fetch });
   render(
-    <AskPaneProvider client={createAskClient(bff)}>
+    <AskPaneProvider bff={bff}>
       <AskButton testId="header-ask" />
       <AskPane />
     </AskPaneProvider>,

@@ -15,7 +15,7 @@ import { featurePageOf, subPathOwners } from "../../../shared/shell/feature-page
 import { decideRoute, type RouteDecision } from "../../../shared/shell/route-decision";
 import { navigate } from "../../../shared/shell/routing";
 import { readTeamsHost } from "../../../shared/shell/teams-host";
-import { AskPaneProvider, useOptionalAskPane, type AskClient } from "../../ask/AskPaneProvider";
+import { AskPaneProvider, useOptionalAskPane, type AskBff } from "../../ask/AskPaneProvider";
 import { useCurrentPath } from "../hooks/useCurrentPath";
 import { useNavigationCollapse } from "../hooks/useNavigationCollapse";
 import { usePrivacyNotice } from "../hooks/usePrivacyNotice";
@@ -40,8 +40,8 @@ interface ShellProps {
   onSignOut: () => void;
   /** The status strip, shown in the header. */
   status?: ReactNode;
-  /** F-028: the Ask pane's client. Without one there is no pane and the Ask place stays reserved, as before. */
-  askClient?: AskClient;
+  /** F-028: the backend client the Ask pane asks through. Without one there is no pane and the Ask place stays reserved, as before. */
+  askBff?: AskBff;
 }
 
 const NOT_FOUND_PAGE = { title: "Page not found", content: <NotFoundPage /> };
@@ -71,7 +71,7 @@ export function pageFor(decision: RouteDecision, path: string): { title: string;
 
 const AskPane = lazy(() => import("../../ask/components/AskPane"));
 
-export function Shell({ settings, session, onSignOut, status, askClient }: ShellProps) {
+export function Shell({ settings, session, onSignOut, status, askBff }: ShellProps) {
   // F-014 (CR-F014-03): the register's pages, registered before the first route decision so a record address is
   // never decided before its owner is known; the effect registers again after a remount and removes them on unmount.
   useState(registerRegisterPages);
@@ -94,7 +94,7 @@ export function Shell({ settings, session, onSignOut, status, askClient }: Shell
     <>
       {notice.accepted ? (
         // F-028: the pane's state sits above the page area, so moving to another page keeps the pane and its exchanges.
-        askClient ? <AskPaneProvider client={askClient}>{frame}</AskPaneProvider> : frame
+        askBff ? <AskPaneProvider bff={askBff}>{frame}</AskPaneProvider> : frame
       ) : (
         // Nothing of the hub until the notice is accepted: the strip, and the panel once the notice is closed.
         <div className="shell">
