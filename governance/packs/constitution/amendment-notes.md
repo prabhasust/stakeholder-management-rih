@@ -1,4 +1,4 @@
-# Constitution Amendment Notes: F-019 Replanning (Assistant connector and AI controls)
+# Constitution Amendment Notes: F-050 Replanning (Design system and modern UI theme)
 
 **Ready for review.** **Decision: no change. The constitution stays at 1.4.0.**
 `.specify/memory/constitution.md` and `constitution.draft.md` are unchanged and byte-identical
@@ -12,41 +12,44 @@ unworkable. The default is no change, and a MUST is never loosened.
 
 ## Evidence reviewed
 
-- `tasks.md`: **two Convergence phases** (Observed: grep of `^## `). Phase 11 holds T040 (CRITICAL:
-  CR-F019-05 for edits outside F-019's folder that no CR named), T041 (carried requirements need a
-  named carrier and gate) and T042 (four `CON11_*` settings read by code but not in the data model
-  or connector specification). Phase 12 holds T043 (the sandbox on-behalf-of token source is not
-  built) and T044 (a test for the "no assistant token" path).
-- `review/convergence-feedback-1.md` (Decision CF1, pack version), `review/pr-feedback-1.md` to
-  `pr-feedback-5.md` (code gate decisions 1 to 5), `implementation-notes.md` §5, §6, §13 and §14,
-  and `reviews/pr-review.md` (pass 7: 0 blocking).
+- `tasks.md`: **one Convergence phase**, Phase 11 (T041 to T045; Observed by reading the file).
+  T041: `record-doors` `fs_acc_01` got 429 and `records-offline` hit its 600 s limit. T042: e2e
+  order dependence (`register-confirm` after `register-archive`). T043: two assertions loosened
+  for pack growth, restored to exact counts. T044: BRU-012 and BRU-014 routed to the spec owner.
+  T045: final check run.
+- `implementation-notes.md` (T036 finding list F-1 to F-7, convergence, PR feedback rounds 1 and
+  2), `review/midbuild-decisions.md`, `review/pr-feedback-1.md`, `review/pr-feedback-2.md`,
+  `reviews/pr-review.md` (0 blocking), and `analysis.md` "Constitution alignment" (no conflict).
 
 ## Why the convergence tasks were needed, and lessons looked at
 
 | Lesson | Where | Why not a constitution change |
 |---|---|---|
-| Edits to other features' files (F-006 contracts and unions, F-048 plant schema, F-003/F-013 tests, start-system files) with no CR naming them; caught only at convergence as a CRITICAL task | T040; notes §5 "Edits outside F-019's folder", §6 T040 check | P3 1.4.0 and Article 8 rule 2 already require a CR on the owning feature's artifact, and T040 mapped every file to a CR before G5. This is the **fourth feature running** (F-009, F-013, F-014, F-019) where review, not a control, caught it; the F-014 replanning already concluded that more wording would not stop it. The gap is a missing control, which Article 2 rule 5 already says to name rather than claim. **PROPOSAL (repeated from F-013 and F-014, now escalated):** a person adds an E06 or CI check that lists every changed file outside the feature's own paths and fails unless a CR row names it. The T040 `git diff --stat` command with its exclusions is a working starting point |
-| Pack-version collision: F-019's own bump (DEC-F019-01) was reverted (CF1), then re-assigned 2.8.0 at merge, forcing new seed reviews (GEN-014, GEN-009-R4) | Convergence feedback 1; PR feedback 1 item 3, PR feedback 2 | Merge order decides the version (rule D4, DEC-F017-14) and the builder stopped correctly. **Third feature running** (F-014, F-017, F-019). Still a process cost of seed review, not a product principle. **PROPOSAL** (repeated from F-017) for the roadmap and synthetic-data owner: one coordinator step assigns the pack version at merge, and a version-only seed change reuses its earlier review |
-| Sandbox on-behalf-of token source not built; in sandbox the ask route answers 503 | T043; notes §5 T038 check item 2 | P6 and P18 hold: simulated mode works, sandbox fails closed, and a person runs sandbox. F-005, F-006 and F-019 each record the same "not built" gap, so this is a **missing roadmap carrier**, not a rule gap. **PROPOSAL** for the architect and roadmap owner: name the feature that builds the product-wide sandbox token source (T043's `[NEEDS CLARIFICATION]`) |
-| Four `CON11_*` settings read by code but absent from the plan documents | T042 | Article 2 rule 2 and P5 already cover undocumented names; T042 added them and a test that fails on any unlisted setting. One instance |
-| Carried requirements had no machine-checked carrier | T041 | P1 already requires traceability; T041 reuses F-013's carried-requirements test pattern, which P3's reuse rule already asks later features to adopt |
-| Register probe test failed after the merge (assistant door not passed); treated as a possible leak | PR feedback 3 and 4; notes §13 | Cause (b), a test-setup defect: an older F-014 test did not pass `--assistant-door`. P7 fail-closed worked as written (a run without the plan is `incomplete`), and P10's probe rule was met by F-019's own door. Not a rule gap |
-| Offline wrappers failed (1 MiB capture buffer; 620 s over a 600 s limit) | PR feedback 5; notes §14 | Test-harness sizing, fixed without raising a limit or loosening an assertion. P10 held. `records-offline` headroom (PR review W1) is a test-infrastructure item for a person |
-| Document sources in the AI query log as uuid v5 of `<driveId>:<itemId>` | PR feedback 1 item 1 | A data rule later AI features (F-020, F-028 to F-030, F-034, F-036) must reuse, but P3 1.4.0's reuse rule ("a shared rule … reuses it") already binds them. The decision record belongs in `governance/decisions/` (PROPOSAL row already handed to the product owner). Not constitution text |
+| Growth of the synthetic pack broke tests owned by other features: count assertions (F-1, F-2), the `record-doors` rate-limit budget (T041 cause 1), and the assistant's 50-source limit after the rebase (PR feedback 2) | T041, T043; notes "T041 causes", "PR gate feedback #2" | P10 already says "do not weaken or remove a test to get a pass". The two loosened assertions were reported as findings (F-1, F-2) and restored in T043, so the rule worked. The limiter and the 50-source contract were not loosened. This is the first feature where pack growth hit three other features' tests at once, so it is not yet recurring. **PROPOSAL** for the synthetic-data owner and tech lead: tests read counts from the pack's answer key (as T043 now does for `access-log-entries`), not from literals |
+| Edits outside F-050's folder (F-013 `record-doors` set-up, F-014 e2e and accessibility tests, `vitest.offline.config.ts` split, F-006 and F-009 contract version consts) | Notes "Plan documents updated (convergence)", T036 lists 1 to 3, PR feedback 2 | Covered by P3 1.4.0 and Article 8 rule 2, and each file was listed for G5 by class. This is the **fifth feature running** (F-009, F-013, F-014, F-019, F-050); the F-014 and F-019 replannings already found the gap is a missing control, not missing wording. **PROPOSAL (repeated from F-013, F-014 and F-019):** a person adds a CI or E06 check that lists every changed file outside the feature's own paths and fails unless a CR or G5 list row names it |
+| Pack-version collision: built on 2.7.0, renumbered to 2.9.0 at rebase, new seed reviews GEN-015 and GEN-009-R5 needed before any started-system test could pass | Mid-build decision 1; PR feedback 2; PR review "no whole-repository green run" | Merge order decides the version (rule D4, DEC-F017-14). **Fourth feature running** (F-014, F-017, F-019, F-050). Still a process cost, not a product principle. **PROPOSAL (repeated from F-017 and F-019):** one coordinator step assigns the pack version at merge, and a version-only seed change reuses its earlier review |
+| Offline wrapper close to the 600 s limit | T041 cause 2 | Same fix as F-019 (split into a wrapper of its own); no limit raised. Test-harness sizing. P10 held |
+| e2e order dependence through a shared started system | T042 | Test isolation defect, fixed with a reset; no spec skipped or retried. One instance |
+| Visual defects (overflow, sensitivity shown twice, two titles) that the tests did not catch, found from the after-screenshots | PR feedback 1 | First UI-theme feature, one instance. Each fix went test-first, and P13 (WCAG 2.1 AA) and FR-017 already required the outcome. Screenshot review at the code gate is a review practice, not a principle |
+| Port 3000 held by another session's process | Notes T045, continuation run | Environment, not a rule gap |
 
 ## Decisions every later feature must follow
 
-F-019 adds shared pieces: the CON-11 assistant connector and mock (port 3447), the ask route and
-AI control routes, the assistant door in the access probe (`--assistant-door`), the uuid v5
-document id in the AI query entry, the source checks SCK-01 to SCK-07, and the
-`assistant-offline` wrapper. P3 1.4.0 already requires later plans to reuse them and name them in
-their Constitution Check; P7 and P8 already cover the AI surface; P10's "served when started" rule
-already covers the new mock and routes. They are feature artifacts, not principles.
+F-050 adds shared pieces: the design tokens and component tokens (`packages/design-tokens`), the
+token-use check in fail mode (`scripts/check-token-use.ts`, run by `npm run lint`), the trust
+strip (one sensitivity element per record page, FR-017), the record-page patterns (title row,
+band, chips, quick links, count tiles), the people directory family, `PreviewLink` (one request
+per opening), the style guide (simulated and sandbox only), and the brand-by-settings rule. P3
+1.4.0 already makes later plans reuse them and name them in their Constitution Check. P13 and
+P16 already cover accessibility and brand as settings, and the token-use lint now fails a build
+on a literal, which is a technical control. They are feature artifacts and standards material
+(`governance/standards/`, for its owner), not constitution text.
 
 ## Outcome
 
 - No version bump, no amendment log row, and no change to `constitution.draft.md`. `G1-pack.md`
-  is left as it is, as in the no-change F-007, F-009, F-010, F-013, F-014 and F-017 replannings.
+  is left as it is, as in the no-change F-007, F-009, F-010, F-013, F-014, F-017 and F-019
+  replannings.
 - Still open from earlier rounds: Part C rule 6 says the roadmap "is not present in this
   checkout", but it is there (a patch-level fix, for a person). The tasks template still says tests
   are "optional".
@@ -58,13 +61,12 @@ already covers the new mock and routes. They are feature artifacts, not principl
 | `.specify/memory/constitution.md` | 1.4.0 (current) | `973481983343` |
 | `governance/packs/constitution/constitution.draft.md` | 1.4.0 (unchanged) | `973481983343` |
 | `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
-| `specs/019-assistant-connector-and-ai/plan.md` | As merged (`78a8084`) | `725d56f7d3f8` |
-| `specs/019-assistant-connector-and-ai/tasks.md` | As merged | `2ba63a3ec064` |
-| `specs/019-assistant-connector-and-ai/analysis.md` | As merged | `d33feedeab6d` |
-| `specs/019-assistant-connector-and-ai/implementation-notes.md` | As merged | `9a7fa9538d78` |
-| `specs/019-assistant-connector-and-ai/review/convergence-feedback-1.md` | As merged | `204fb8f98cb7` |
-| `specs/019-assistant-connector-and-ai/review/pr-feedback-1.md` | As merged | `2b9e00d8791f` |
-| `specs/019-assistant-connector-and-ai/review/pr-feedback-3.md` | As merged | `fcdaebe941df` |
-| `specs/019-assistant-connector-and-ai/review/pr-feedback-5.md` | As merged | `3128a71186f9` |
-| `specs/019-assistant-connector-and-ai/reviews/pr-review.md` | Pass 7, as merged | `07297dce5e34` |
-| `governance/packs/constitution/amendment-notes.md` (F-014 replanning, `39d12bb`) | As committed | see git `39d12bb` |
+| `specs/050-design-system-and-modern/plan.md` | As merged (`a227fd7`) | `70e7e881c8bd` |
+| `specs/050-design-system-and-modern/tasks.md` | As merged | `2dbfabcd5b40` |
+| `specs/050-design-system-and-modern/analysis.md` | As merged | `ea7de2fc1710` |
+| `specs/050-design-system-and-modern/implementation-notes.md` | As merged | `a5f6748041ee` |
+| `specs/050-design-system-and-modern/review/midbuild-decisions.md` | As merged | `a8f47300c8ef` |
+| `specs/050-design-system-and-modern/review/pr-feedback-1.md` | As merged | `dfa029d5c6a0` |
+| `specs/050-design-system-and-modern/review/pr-feedback-2.md` | As merged | `4729586b0722` |
+| `specs/050-design-system-and-modern/reviews/pr-review.md` | As merged | `745b714b96ed` |
+| `governance/packs/constitution/amendment-notes.md` (F-019 replanning, `eb13ced`) | As committed | see git `eb13ced` |
