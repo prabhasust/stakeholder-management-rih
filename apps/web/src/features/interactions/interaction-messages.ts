@@ -5,6 +5,7 @@
 // (apps/web/src/shared/timeline/Timeline.tsx). tests/unit/interaction-messages.test.tsx fails if the two drift apart.
 import { problemMessage, type ProblemMessage } from "../../shared/records/problem-messages";
 import { RecordsProblem, type ProblemKind } from "../../shared/records/records-client";
+import { REMOVAL_LIST_TITLES } from "./removal-titles";
 
 /** M-01 to M-04: what a timeline says while loading, when busy, when empty and when its roll-up is partial. */
 export const TIMELINE_MESSAGES = {
@@ -50,7 +51,7 @@ export const SOURCE_WORDS = {
 export const REMOVAL_WORDS = {
   roleWordOf: { "soft-deleted": "SRIH S&E Lead", archived: "SRIH Data Steward" },
   buttonOf: { "soft-deleted": "Soft delete", archived: "Archive" },
-  listTitleOf: { "soft-deleted": "Soft-deleted interactions", archived: "Archived interactions" },
+  listTitleOf: REMOVAL_LIST_TITLES,
   confirm: (roleWord: string) => `This takes the interaction out of every list and timeline. It is kept, and a ${roleWord} can restore it.`, // UI-04
   cancel: "Cancel",
   restore: "Restore",

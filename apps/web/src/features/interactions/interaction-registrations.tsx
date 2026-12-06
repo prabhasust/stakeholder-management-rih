@@ -7,20 +7,29 @@
 //
 // T009 registered the item with a plain holding page; T018 added the timeline; T023 puts the record page and the form
 // here. The list and the removed list keep the holding page until their tasks.
+import { lazy, Suspense, type ReactNode } from "react";
+import { LoadingState } from "../../shared/components/LoadingState";
 import { registerQuickCreate } from "../../shared/records/quick-create-registry";
 import { registerRecordPageSlots } from "../../shared/records/record-page-slots";
 import { useRecordsSession } from "../../shared/records/records-context";
 import { registerFeaturePage, type FeaturePageView } from "../../shared/shell/feature-pages";
 import { navigate } from "../../shared/shell/routing";
 import { registerEntryKindDisplay } from "../../shared/timeline/entry-kind-display";
-import { Timeline } from "../../shared/timeline/Timeline";
 import type { TimelineSubject } from "../../shared/timeline/timeline-client";
 import { registerTimelineQuickAction } from "../../shared/timeline/timeline-place";
-import { InteractionForm } from "./InteractionForm";
-import { InteractionRecordPage } from "./InteractionRecordPage";
-import { InteractionsHomePage } from "./InteractionsHomePage";
-import { REMOVAL_WORDS } from "./interaction-messages";
-import { RemovedInteractionsPage } from "./RemovedInteractionsPage";
+import { REMOVAL_LIST_TITLES } from "./removal-titles";
+
+// The four pages load when first opened, not with the shell, so the first-load JavaScript stays inside F-010's budget
+// (the same way F-014 loads its forms).
+const InteractionForm = lazy(() => import("./InteractionForm").then((module) => ({ default: module.InteractionForm })));
+const InteractionRecordPage = lazy(() => import("./InteractionRecordPage").then((module) => ({ default: module.InteractionRecordPage })));
+const InteractionsHomePage = lazy(() => import("./InteractionsHomePage").then((module) => ({ default: module.InteractionsHomePage })));
+const RemovedInteractionsPage = lazy(() => import("./RemovedInteractionsPage").then((module) => ({ default: module.RemovedInteractionsPage })));
+
+const Timeline = lazy(() => import("../../shared/timeline/Timeline").then((module) => ({ default: module.Timeline })));
+
+/** A lazily loaded page, with the shared loading words while it arrives. */
+const loading = (page: ReactNode) => <Suspense fallback={<LoadingState />}>{page}</Suspense>;
 
 const NEW_INTERACTION_PATH = "/interactions/new";
 /** The five addresses of the item: the list, one interaction, its edit form, the new form and the removed list. */
@@ -36,20 +45,20 @@ const REMOVED_ADDRESS = "/interactions/removed";
 function removedListPage(): FeaturePageView {
   const removal = new URLSearchParams(window.location.search).get("removal");
   if (removal !== "soft-deleted" && removal !== "archived") return null;
-  return { title: REMOVAL_WORDS.listTitleOf[removal], content: <RemovedInteractionsPage key={removal} removal={removal} /> };
+  return { title: REMOVAL_LIST_TITLES[removal], content: loading(<RemovedInteractionsPage key={removal} removal={removal} />) };
 }
 
 /** The page an address under Interactions shows, or null (the shell's not found) for any other address. */
 function interactionPage(path: string): FeaturePageView {
   if (!INTERACTION_ADDRESS.test(path)) return null;
-  if (path === NEW_INTERACTION_PATH) return { title: "Log an interaction", content: <InteractionForm /> };
+  if (path === NEW_INTERACTION_PATH) return { title: "Log an interaction", content: loading(<InteractionForm />) };
   const edit = EDIT_ADDRESS.exec(path);
-  if (edit !== null) return { title: "Edit interaction", content: <InteractionForm key={edit[1]} editId={edit[1]} /> };
+  if (edit !== null) return { title: "Edit interaction", content: loading(<InteractionForm key={edit[1]} editId={edit[1]} />) };
   const one = RECORD_ADDRESS.exec(path);
   // "removed" is the restore list of one kind, not an interaction's id (UI-05).
   if (path === REMOVED_ADDRESS) return removedListPage();
-  if (one !== null && one[1] !== "removed") return { title: "Interaction", content: <InteractionRecordPage key={one[1]} id={one[1]} /> };
-  return { title: "Interactions", content: <InteractionsHomePage /> };
+  if (one !== null && one[1] !== "removed") return { title: "Interaction", content: loading(<InteractionRecordPage key={one[1]} id={one[1]} />) };
+  return { title: "Interactions", content: loading(<InteractionsHomePage />) };
 }
 
 /** The new form's address for a timeline: a person's timeline starts the form with that person on it. */
@@ -60,7 +69,7 @@ function newInteractionPathFor(subject: TimelineSubject): string {
 /** A person's timeline: the shared block, given the person and what the user's access allows ("Log one"). */
 function PersonTimeline({ personId }: { personId: string }) {
   const { client } = useRecordsSession();
-  return <Timeline subject={{ recordType: "person", recordId: personId }} getMyAccess={client.getMyAccess} />;
+  return loading(<Timeline subject={{ recordType: "person", recordId: personId }} getMyAccess={client.getMyAccess} />);
 }
 
 // The shell registers once before its first route decision and again from an effect (Shell.tsx). The quick-create
