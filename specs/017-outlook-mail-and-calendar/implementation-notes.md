@@ -522,6 +522,48 @@ The ID-to-file map was taken with `grep -roE` over `tests/` (20:09).
   ready within 300 s. It passed in the T036 Outlook run and in the full run (T039 line). NFR-002 headroom is F-036's
   and is not marked passed.
 
+## Rebase on F-014: pack 2.7.0 (pr feedback 3, 4 and 5; Observed in this session, 6 Dec 2026)
+
+**Merge**: the coordinator committed the merge of the base (F-014, pack 2.6.0) as `1a0a5d1`. Resolution as accepted in
+feedback 5: in `generate-pack.ts` the items are added in the order register items (F-014), framework items, then the
+Outlook items (F-017); `docs/architecture/architecture.md` and `tests/unit/all-seeds-pack-version.test.ts` keep F-014's
+register and internal-people parts and F-017's Outlook mail and calendar forms. The version test asserts the literal
+`"2.7.0"`.
+
+**Steps 2 to 5 of decision 3**
+
+| Step | What was done | Result |
+|---|---|---|
+| 2 pins | `data/synthetic/config/pack.json` `packVersion` 2.7.0. `packVersion` const 2.7.0 in `specs/006-access-model/contracts/access-answer-key.schema.json`, `specs/009-joiners-movers-and-leavers/contracts/access-change-answer-key.schema.json` and `.../directory-change-records.schema.json` (CR-F017-05; titles and descriptions keep their history). `data/synthetic/config/directory-changes.json` `reviewRecordId` GEN-009-R2 → GEN-009-R3, so that an empty-log build gives the id the generator logs (the same edit F-014 made for R2) | done |
+| 3 generate | `npm run generate` (srih-local-pack 2.7.0, 973 items), `npm run validate` | both passed ("Pack validation passed; showcase remains pending") |
+| 3 hashes | `sys-001.json` (generation GEN-013) sha256 `e1a1dba97b4ea9ec6c1ff3f843375a307f876459e0b4875795e8f969d1bdda77`. `sys-001-changes.json` (generation GEN-009-R3, regenerates GEN-009-R2) sha256 `989c704dbdf0ee5fea3f8c995a37c29809e38b037eba87768e7218b8c74a37c5` | recorded |
+| 3 diff against base | A word-level `git diff` of both files against `chore/sdd-factory-setup` shows only: `sys-001.json` 2.6.0 → 2.7.0 and GEN-012 → GEN-013; `sys-001-changes.json` 2.6.0 → 2.7.0 and GEN-009-R2 → GEN-009-R3. Nothing else changed | version fields only |
+| 4 counts | `sys-002.json` 65 records, `sys-021.json` 80 records (count of `itemId`). The other 21 F-014-era seeds (sys-003 to sys-026 except those two) differ from the base only in 2.6.0 → 2.7.0 (21 changes each way) | as at the last code gate |
+| 5 checks | `npm run build`, `npm run lint`, `npm run type-check`: passed. `check_residency.py`: PASSED, 0 region problems, 12 unrecorded locations (OI-03). `check_graph_scopes.py`: PASSED, 0 problems | see below for tests |
+
+**Tests that read the old version.** Six F-014, F-013, F-009 and F-006 tests asserted the literal 2.6.0 and now assert
+2.7.0, as F-014 did for 2.5.0 → 2.6.0: `framework-pack-items`, `framework-answer-key`, `register-pack-items`,
+`register-answer-key`, `generator-access-pack` and `f009-pack` (all under `tests/unit/`). They pass.
+
+**Tests that fail only because the reviews are missing.** The generator and the started system refuse a directory seed
+with no review record. I did not write `governance/approvals/**` (human-owned). Needed from the product owner:
+`governance/approvals/004-sign-in-with-entra/directory-review-GEN-013.yaml`, and the GEN-009-R3 review
+`governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R3.yaml` (the log holds it as
+`pending`). The last full `npm test` run: 76 failed tests in 59 files, every one a start of the local system or of a
+child run that starts it. The message in each is "The seed GEN-013 has no review record yet" or "No mock run could be
+made from seed sys-001". Files: all `tests/system/register-*.test.ts` and `record-*.test.ts`, `framework-form`,
+`door-inventory`, `request-id-path`, `access-probe-*`, `elevation-routes-started`, `internal-people-sync*`,
+`started-system-helper`, `start-command`; `tests/security/register-*`, `internal-people-sync-identity`, `start-token`;
+`tests/integration/local-start*`, `access-started-backend`, `access-offline`, `records-offline`, `outlook-offline`,
+`outlook-mocks-started`, `outlook-ring-fence-probe`, `f009-every-change-kind`, `records-seed-version`,
+`start-background`. **Inferred, not Observed individually:** I read the message of one of them in full
+(`register-archive`) and counted the two messages above in the whole run; I did not read every test's message.
+
+**Offline suite** (`npm test -- --config vitest.outlook-offline.config.ts`, Observed): 38 files, 36 passed, 2 failed
+(`outlook-mocks-started`, `outlook-ring-fence-probe`: both start the system and stop at the missing GEN-013 review);
+303 tests passed, 11 skipped. `outlook-offline.test.ts` in the full run fails because its child run contains those two
+files.
+
 ## How to read this change
 
 **What it is.** Two connectors that act only as the signed-in user, on their own mailbox and calendar: CON-02 reads one
