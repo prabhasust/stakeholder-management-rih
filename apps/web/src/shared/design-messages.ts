@@ -36,3 +36,5 @@ export const ASSISTANT_EMPTY = "Ask a question to get started.";
 export const ASSISTANT_UNAVAILABLE = "The assistant is not available right now. You can keep working. Try again later.";
 /** What the preview card and a record page say when the record cannot be shown: one body for missing, hidden and archived. */
 export const RECORD_NOT_FOUND = "We can't find that record. It may have been removed, or the address may be wrong.";
+/** The word a screen reader hears for an unread conversation (the visible mark is an icon). */
+export const UNREAD_WORD = "Unread";

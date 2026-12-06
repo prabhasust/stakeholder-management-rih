@@ -2,7 +2,7 @@
 // a round icon button only for an action a feature has registered here. No feature has registered one in this build, so the
 // card shows none; the style guide supplies them by prop to show how they look. Nothing here sends or saves anything: an
 // action's `run` opens a draft or a page for a person to review.
-import type { IconName } from "./Icon";
+import type { IconName } from "./icon-name";
 
 export interface QuickAction {
   id: string;

@@ -3,10 +3,9 @@
 // meaning. The icons are text characters drawn for the hub, so they take the colour of the text around them, need no image
 // file and bring no icon package.
 
-/** The icons the shared components use. */
-export type IconName =
-  | "lock" | "ai" | "source" | "good" | "steady" | "cooling" | "risk" | "overdue" | "error"
-  | "hub" | "directory" | "email" | "calendar" | "imported" | "expand" | "collapse" | "follow";
+import type { IconName } from "./icon-name";
+
+export type { IconName };
 
 // "︎" asks for the plain text form of a character that could also show as a coloured picture.
 const GLYPH: Record<IconName, string> = {

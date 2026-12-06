@@ -5,12 +5,13 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { samplePerson, styleGuideSample } from "../../../../../tests/support/style-guide-sample";
 import { HeaderBand, TitleRow } from "./RecordHeader";
+import type { TrustFacts } from "./records-client";
 
 afterEach(cleanup);
 
 const person = samplePerson(1);
 const organisation = styleGuideSample.organisations[0];
-const trust = { whoCanSee: "People in the first team area can see this.", source: "hub", sourceLink: null, checked: "entered", unverified: false, aiSuggestedFields: [] } as const;
+const trust: TrustFacts = { whoCanSee: "People in the first team area can see this.", source: "hub", sourceLink: null, checked: "entered", unverified: false, aiSuggestedFields: [] };
 
 function titleRow(overrides: Partial<Parameters<typeof TitleRow>[0]> = {}) {
   return render(<TitleRow listName="Stakeholders" listPath="/stakeholders" name={person.name} typeLabel="Person" {...overrides} />);

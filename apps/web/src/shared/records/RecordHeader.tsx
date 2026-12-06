@@ -94,8 +94,15 @@ export interface BandFact {
   masked?: boolean;
 }
 
-/** What the band already shows, so a highlight fact with one of these labels would only repeat it (DEC-F050-03). */
-const BAND_LABELS: readonly string[] = ["Position", "Position title", "Organisation", "Status", "Owner", "Owners", "Name"];
+/** The labels of what the band is showing now, so a highlight fact with one of them would only repeat it (DEC-F050-03). */
+function labelsShownBy(band: { positionTitle?: string; organisation?: unknown; status?: unknown; owners: readonly string[] }): string[] {
+  const labels = ["Name"];
+  if (band.positionTitle !== undefined) labels.push("Position", "Position title");
+  if (band.organisation !== undefined) labels.push("Organisation");
+  if (band.status !== undefined) labels.push("Status");
+  if (band.owners.length > 0) labels.push("Owner", "Owners");
+  return labels;
+}
 
 interface HeaderBandProps {
   name: string;
@@ -112,7 +119,8 @@ interface HeaderBandProps {
 
 /** The header band (UI-21, FR-023): avatar or type icon, the facts about who it is, the trust strip, and up to 4 highlights. */
 export function HeaderBand({ name, positionTitle, organisation, status, owners = [], sensitivity, trust, facts, typeIcon }: HeaderBandProps) {
-  const highlights = facts.filter((fact) => !BAND_LABELS.includes(fact.label)).slice(0, MOST_HEADER_FACTS);
+  const alreadyShown = labelsShownBy({ positionTitle, organisation, status, owners });
+  const highlights = facts.filter((fact) => !alreadyShown.includes(fact.label)).slice(0, MOST_HEADER_FACTS);
   return (
     <section className="header-band" data-testid="header-band" aria-label={`About ${name}`}>
       <div className="header-band-who">
