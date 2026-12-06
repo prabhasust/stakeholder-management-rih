@@ -6,6 +6,10 @@
 import { describe, expect, it } from "vitest";
 import { decideAction, ROLE_RIGHTS, type Action, type RecordFacts, type RoleId, type UserAccess } from "../../packages/access-model";
 import { seededUsers } from "../../data/synthetic/seeded-users";
+import { createAccessControlledRecords } from "../../services/bff/src/access/access-controlled-records";
+import { createAccessSettingsReader } from "../../services/bff/src/access/access-settings-reader";
+import { createAccessDiagnostics } from "../../services/bff/src/logging/access-diagnostics";
+import { createRecordsGateway } from "../../services/bff/src/records/records-gateway";
 import { AccessWorld, accessCallerFor } from "../support/access-world";
 
 const ME = "00000000-0000-4000-8000-00000000d001";
@@ -93,10 +97,6 @@ describe("TS-07 access-reads sends draftOwner on every interaction list and sear
   }
 
   async function asSeededUser() {
-    const { createAccessControlledRecords } = await import("../../services/bff/src/access/access-controlled-records");
-    const { createAccessSettingsReader } = await import("../../services/bff/src/access/access-settings-reader");
-    const { createAccessDiagnostics } = await import("../../services/bff/src/logging/access-diagnostics");
-    const { createRecordsGateway } = await import("../../services/bff/src/records/records-gateway");
     const seen = recordsSeenByTheStore();
     const user = seededUsers().find((candidate) => candidate.roles.includes("engager"));
     if (!user) throw new Error("The seeded users hold no engager.");

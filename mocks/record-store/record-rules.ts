@@ -4,7 +4,7 @@
 // as the real store's rule does (ADR-001), so the connector can name the field. A copy of the real rules:
 // early warning, not proof (NFR-INT-11).
 import {
-  entitySetOfTable, isReadOnlyColumn, recordStoreContract, requiredOnCreate, schemaNameOfEntitySet,
+  defaultInteractionTypes, entitySetOfTable, isReadOnlyColumn, recordStoreContract, requiredOnCreate, schemaNameOfEntitySet,
   scopeOptionOf, scopeRuleOf, sensitivityOptionOf,
 } from "./columns";
 import { etagOf, findVisibleRow, headerText, type OperationContext } from "./operation-context";
@@ -18,6 +18,7 @@ const SENSITIVITY_ORDER = ["general", "sensitive", "restricted"];
 const BIND_SUFFIX = "@odata.bind";
 const ADDRESS = /^\/([a-z_]+)\(([0-9a-f-]{36})\)$/;
 const SETTING_INTERNAL_ONLY_TYPES = "interaction.internalOnlyTypes";
+const SETTING_INTERACTION_TYPES = "interaction.types";
 
 // Where a child names its parent: the lookup column, or for an AI suggestion the text `<table>:<id>`.
 // Also read by the scope-change action (RS-14), which re-sets a record's children.
@@ -78,9 +79,14 @@ export function checkVersion(context: OperationContext, row: StoredRow): Reply |
   return undefined;
 }
 
-/** RS-12: an archived record is never restored, from any writer. */
+/**
+ * RS-12: an archived record is never restored, from any writer, with one exception (F-016 CR-F016-01 part B, FR-035):
+ * an interaction that holds a `removal` is restored by one change that sets it active and clears `removal`.
+ */
 export function checkNoRestore(row: StoredRow, body: ColumnValues): Reply | undefined {
   if (row.columns.statecode === ARCHIVED_STATE && body.statecode === ACTIVE_STATE) {
+    const isRemovedInteraction = row.entitySet === "srih_interactions" && Boolean(row.columns.srih_removal);
+    if (isRemovedInteraction && body.srih_removal === null) return undefined;
     return ruleRefusal("RS-12", "statecode", "An archived record is not restored.");
   }
   return undefined;
@@ -216,11 +222,63 @@ function checkHubUserPair(context: OperationContext, body: ColumnValues): Reply 
   return taken ? ruleRefusal("RS-06", "srih_hubuser", "This hub user is already linked to an internal person.") : undefined;
 }
 
+// ----- the interaction types (F-016 CR-F016-01 part A, ADR-F016-03) -----
+
+interface InteractionTypeEntry {
+  code: string;
+  internalOnly: boolean;
+  active: boolean;
+}
+
+function settingValue(context: OperationContext, key: string): string | undefined {
+  const setting = context.store.rowsOf("srih_settings").find((row) => row.columns.srih_key === key);
+  return setting === undefined ? undefined : String(setting.columns.srih_value ?? "");
+}
+
+/**
+ * The types the setting `interaction.types` lists, or nothing while the setting is absent or is not a list. An entry
+ * with no `active` is active and one with no `internalOnly` is not internal only.
+ */
+function configuredTypes(context: OperationContext): InteractionTypeEntry[] | undefined {
+  const text = settingValue(context, SETTING_INTERACTION_TYPES);
+  if (text === undefined) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(parsed)) return undefined;
+  return parsed.flatMap((entry): InteractionTypeEntry[] => (typeof entry?.code === "string"
+    ? [{ code: entry.code, internalOnly: entry.internalOnly === true, active: entry.active !== false }]
+    : []));
+}
+
+/** RS-06 and RS-07 for the type: it must be on the list, and a retired one is refused on a create or a change of type. */
+function checkInteractionType(context: OperationContext, current: StoredRow | undefined, body: ColumnValues): Reply | undefined {
+  const sent = body.srih_interactiontype;
+  if (sent === undefined) return undefined;
+  // A record that already holds a code keeps it when another field changes, even after the code is retired.
+  if (current !== undefined && current.columns.srih_interactiontype === sent) return undefined;
+  const listed = configuredTypes(context) ?? defaultInteractionTypes().map((code) => ({ code, internalOnly: false, active: true }));
+  const entry = listed.find((candidate) => candidate.code === sent);
+  if (!entry) return ruleRefusal("RS-06", "srih_interactiontype", "The type is not on the list of interaction types.");
+  if (!entry.active) return ruleRefusal("RS-07", "srih_interactiontype", "A retired type is not accepted on a new interaction or a change of type.");
+  return undefined;
+}
+
 // ----- RS-05: confirming an interaction -----
 
-function internalOnlyTypes(context: OperationContext): string[] {
-  const setting = context.store.rowsOf("srih_settings").find((row) => row.columns.srih_key === SETTING_INTERNAL_ONLY_TYPES);
-  return String(setting?.columns.srih_value ?? "").split(",").map((type) => type.trim().toLowerCase()).filter((type) => type !== "");
+/**
+ * Whether the type is internal only. The setting `interaction.types` decides when it exists. While it does not, the
+ * retired setting `interaction.internalOnlyTypes` (a comma list) still decides, so a store seeded before F-016 works.
+ */
+function isInternalOnly(context: OperationContext, interactionType: unknown): boolean {
+  const code = String(interactionType).toLowerCase();
+  const listed = configuredTypes(context);
+  if (listed) return listed.some((entry) => entry.code === code && entry.internalOnly);
+  const legacy = String(settingValue(context, SETTING_INTERNAL_ONLY_TYPES) ?? "").split(",");
+  return legacy.map((type) => type.trim().toLowerCase()).includes(code);
 }
 
 // An interaction becomes Confirmed only with an internal person link and, unless its type is set as internal only,
@@ -231,7 +289,7 @@ function checkCanConfirm(context: OperationContext, id: string, interactionType:
     return person?.columns.srih_persontype;
   });
   const hasInternal = personTypes.includes("internal");
-  const hasExternal = personTypes.includes("external") || internalOnlyTypes(context).includes(String(interactionType).toLowerCase());
+  const hasExternal = personTypes.includes("external") || isInternalOnly(context, interactionType);
   return hasInternal && hasExternal ? undefined : ruleRefusal("RS-05", "srih_status", "Confirming needs an internal person link and, unless internal only, an external person link.");
 }
 
@@ -251,6 +309,7 @@ export function prepareCreate(context: OperationContext, entitySet: string, id: 
   const rules = [
     entitySet === "srih_links" ? checkLink(context, filled) : undefined,
     checkNoRetiredValue(context, filled),
+    entitySet === "srih_interactions" ? checkInteractionType(context, undefined, filled) : undefined,
     entitySet === "contacts" ? checkHubUserPair(context, filled) : undefined,
   ];
   const broken = rules.find((refusal) => refusal !== undefined);
@@ -272,7 +331,8 @@ export function refuseChange(context: OperationContext, row: StoredRow, body: Co
     ?? checkNoRestore(row, body)
     ?? checkNoScopeChange(row, body)
     ?? checkShape(row.entitySet, body)
-    ?? checkNoRetiredValue(context, body);
+    ?? checkNoRetiredValue(context, body)
+    ?? (row.entitySet === "srih_interactions" ? checkInteractionType(context, row, body) : undefined);
   if (refusal) return refusal;
   const isConfirming = row.entitySet === "srih_interactions" && body.srih_status === "confirmed" && row.columns.srih_status !== "confirmed";
   return isConfirming ? checkCanConfirm(context, row.id, body.srih_interactiontype ?? row.columns.srih_interactiontype) : undefined;

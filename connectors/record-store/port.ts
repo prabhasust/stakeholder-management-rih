@@ -103,12 +103,13 @@ export interface InternalPersonFields {
 
 /**
  * One write of a change set (ADR-F014-02): a create with a client-made id, a change on a version read, or the end of
- * a relationship assignment on its version.
+ * a relationship assignment on its version. F-016 (CR-F016-01 F) adds taking a topic on and off an interaction.
  */
 export type ChangeSetWrite =
   | { action: "create"; table: TableName; id: string; fields: RecordFields }
   | { action: "update"; table: TableName; id: string; version: string; changes: RecordFields }
-  | { action: "end-assignment"; id: string; version: string; end: string };
+  | { action: "end-assignment"; id: string; version: string; end: string }
+  | { action: "associate" | "disassociate"; table: TableName; id: string; relationship: Relationship; targetId: string };
 
 /** Every write of an applied change set, in the order sent, with the version each record is now at. */
 export interface ChangeSetResult {
@@ -128,7 +129,7 @@ export interface HierarchyPageQuery {
  * features use stay as they are.
  */
 export interface RegisterStorePort {
-  /** 2 to 10 writes, all or none, as the signed-in user. */
+  /** 2 to 60 writes (F-016 CR-F016-01 F; F-014 allowed 10), all or none, as the signed-in user. */
   applyChangeSet(context: CallContext, writes: ChangeSetWrite[]): Promise<ConnectorResult<ChangeSetResult>>;
   /** The organisations above one that the user may see, in no promised order; no count of the rest. */
   listAbove(context: CallContext, table: "organisation", id: string, fields: string[]): Promise<ConnectorResult<{ records: StoredRecord[] }>>;
@@ -167,13 +168,28 @@ export interface ListQuery {
   /**
    * F-013 CR-F013-01: sort by one canonical field. The connector always adds the record id ascending after it, so
    * no record appears on two pages. A field hidden from the caller is refused by the store (bad_data, field named).
+   * F-016 CR-F016-01 C: one term, or an array of one or two; the id is added after them. More is refused bad_data.
    */
-  orderBy?: { field: string; direction: "asc" | "desc" };
+  orderBy?: OrderTerm | OrderTerm[];
   /**
    * F-014 CR-F014-01 F: the field is one of these 1 to 100 values (the store's `In`). More, or none, is refused
    * bad_data before any call.
    */
   whereIn?: { field: string; values: string[] };
+  /** F-016 (interaction only): the interactions with an active link to any of these 1 to 100 people. */
+  linkedPersonIn?: string[];
+  /** F-016 (interaction only): `occurredAt` from this time (included) to this time (not included), as UTC date-times. */
+  occurredBetween?: { from: string; to: string };
+  /** F-016 (interaction only): 1 to 100 characters, found without regard to case in the subject, summary and notes. A field hidden from the caller is never matched. */
+  textContains?: string;
+  /** F-016 (interaction only): the interactions of one topic. */
+  relatedTo?: { topics: string };
+  /** F-016: the keyset to continue from, matching `orderBy`: that row's values for each sort field, and its id. */
+  after?: { values: Array<string | number>; id: string };
+  /** F-016 (interaction only): every confirmed interaction, and the drafts this hub user owns, and no other draft. */
+  draftOwner?: string;
+  /** F-016 (interaction only): only the interactions removed this way; needs `includeArchived`. */
+  removal?: "archived" | "soft-deleted";
 }
 
 export interface SearchOptions {
@@ -197,6 +213,32 @@ export interface SearchHit {
 }
 
 export type Relationship = "topics" | "consulted" | "informed";
+
+/**
+ * F-016's additions to CON-08 (CR-F016-01 parts B and D), beside RecordStorePort as F-014's are, so the stand-ins of
+ * RecordStorePort that earlier features use stay as they are.
+ */
+export interface InteractionStorePort {
+  /** The rows related to a record, as the user may see them: an interaction's topics. One page; no cursor is needed for a short list. */
+  listRelated(context: CallContext, table: TableName, id: string, relationship: Relationship, query?: RelatedQuery): Promise<ConnectorResult<{ records: StoredRecord[] }>>;
+  /** Takes one record off a relationship. A pair that is not attached is `not_found`. */
+  disassociate(context: CallContext, table: TableName, id: string, relationship: Relationship, targetId: string): Promise<ConnectorResult<Record<string, never>>>;
+  /** Makes a removed interaction active again and clears its `removal`. The store refuses any other restore (RS-12). */
+  restoreRecord(context: CallContext, table: TableName, id: string, version: string): Promise<ConnectorResult<{ version: string }>>;
+}
+
+export interface RelatedQuery {
+  /** Canonical fields of the related rows to return; the id and version always come back. */
+  fields?: string[];
+  /** 1 to 100. */
+  pageSize?: number;
+}
+
+/** One column to sort by. */
+export interface OrderTerm {
+  field: string;
+  direction: "asc" | "desc";
+}
 
 /** Where a scope change moves a record: a team scope only (CHK019) and a level. */
 export interface ScopeChangeTarget {

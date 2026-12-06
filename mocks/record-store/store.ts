@@ -20,6 +20,7 @@ const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 const DATE_VALUE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?Z)?$/;
 const BIND_SUFFIX = "@odata.bind";
 const RECORD_URI = /^\/[a-z_]+\(([0-9a-f-]{36})\)$/;
+const RECORD_URI_END = /\(([0-9a-fA-F-]{36})\)$/;
 /** F-006's access log table (record-store-access.openapi.yaml); not a table of F-005's slice. */
 export const ACCESS_LOG_ENTITY_SET = "srih_accesslogentries";
 /**
@@ -75,10 +76,17 @@ export interface AuditRecord {
 const AUDITED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   accounts: ["name", "_parentaccountid_value", "_srih_responsibleperson_value", "srih_verified", "statecode"],
   contacts: ["_srih_responsibleperson_value", "srih_verified", "statecode", "srih_persontype"],
+  // F-016 (CR-F016-01, TS-37): an interaction's subject, state and removal. Its text fields are not kept.
+  srih_interactions: ["srih_subject", "statecode", "srih_removal"],
 };
 
 interface SeedRow {
   mockSeedForm: ColumnValues;
+}
+
+/** The record id at the end of an address such as `https://host/api/data/v9.2/srih_topics(<id>)`, in lower case. */
+function idOfAddress(address: string): string {
+  return (RECORD_URI_END.exec(address)?.[1] ?? address).toLowerCase();
 }
 
 let anchorMilliseconds: number | undefined;
@@ -187,14 +195,16 @@ export class RecordStore {
    */
   public snapshot(): () => void {
     const tables = new Map([...this.tables].map(([name, rows]) => [name, new Map([...rows].map(([id, row]) => [id, { ...row, columns: { ...row.columns } }]))]));
-    const lengths = { deletions: this.deletions.length, auditTrail: this.auditTrail.length, associations: this.associations.length };
+    const lengths = { deletions: this.deletions.length, auditTrail: this.auditTrail.length };
+    // F-016: a change set may take an association away, so the associations are copied, not only counted.
+    const associations = this.associations.map((entry) => ({ ...entry }));
     const sequence = this.sequence;
     return () => {
       this.tables.clear();
       for (const [name, rows] of tables) this.tables.set(name, rows);
       this.deletions.length = lengths.deletions;
       this.auditTrail.length = lengths.auditTrail;
-      this.associations.length = lengths.associations;
+      this.associations.splice(0, this.associations.length, ...associations);
       this.sequence = sequence;
     };
   }
@@ -332,6 +342,20 @@ export class RecordStore {
 
   public associationCount(id: string, navigation: string): number {
     return this.associations.filter((entry) => entry.id === id && entry.navigation === navigation).length;
+  }
+
+  /** F-016: the ids of the records attached to one record on a relationship, in the order they were attached. */
+  public associatedIds(id: string, navigation: string): string[] {
+    return this.associations.filter((entry) => entry.id === id && entry.navigation === navigation).map((entry) => idOfAddress(entry.target));
+  }
+
+  /** F-016: takes one record off a relationship. False when the two were not attached, so nothing changed. */
+  public disassociate(row: StoredRow, navigation: string, target: string): boolean {
+    const targetId = idOfAddress(target);
+    const position = this.associations.findIndex((entry) => entry.id === row.id && entry.navigation === navigation && idOfAddress(entry.target) === targetId);
+    if (position < 0) return false;
+    this.associations.splice(position, 1);
+    return true;
   }
 
   /** Rows saved and records deleted in one table after the given point of the change counter. */

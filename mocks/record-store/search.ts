@@ -6,6 +6,7 @@
 import type { SeededHubUser } from "../shared/persona";
 import { canSeeRow, isColumnHiddenFrom, isHiddenField } from "./access-rules";
 import { columnClass, RESTRICTED_CLASS } from "./columns";
+import { isAnotherUsersDraft } from "./draft-rule";
 import { accessOf, ARCHIVED_STATE, type RecordStore, type StoredRow } from "./store";
 
 export const MAX_SEARCH_RESULTS = 100;
@@ -84,8 +85,9 @@ function matchesText(row: StoredRow, lowerCaseText: string): boolean {
     });
 }
 
-function isFindableBy(user: SeededHubUser, row: StoredRow): boolean {
-  return row.columns.statecode !== ARCHIVED_STATE && canSeeRow(user, accessOf(row));
+function isFindableBy(store: RecordStore, user: SeededHubUser, row: StoredRow): boolean {
+  // RS-20 (F-016): another user's draft interaction is never found.
+  return row.columns.statecode !== ARCHIVED_STATE && canSeeRow(user, accessOf(row)) && !isAnotherUsersDraft(store, user, row);
 }
 
 function hitFor(row: StoredRow, user: SeededHubUser, selectColumns: string[] | undefined): SearchHit {
@@ -111,7 +113,7 @@ function hitFor(row: StoredRow, user: SeededHubUser, selectColumns: string[] | u
 function resultRow(store: RecordStore, user: SeededHubUser, row: StoredRow): StoredRow | undefined {
   if (row.entitySet !== POSITION_VERSIONS) return row;
   const position = store.find(POSITIONS, row.columns._srih_position_value as string);
-  return position && isFindableBy(user, position) ? position : undefined;
+  return position && isFindableBy(store, user, position) ? position : undefined;
 }
 
 /** Searches the named tables for the text, as one seeded user. Ranking is the order rows were saved. */
@@ -119,7 +121,7 @@ export function searchRecords(store: RecordStore, user: SeededHubUser, query: Se
   const lowerCaseText = query.text.toLowerCase();
   const hits = new Map<string, SearchHit>();
   for (const entityName of query.entityNames) {
-    const matching = store.rowsOf(entitySetOf(entityName)).filter((row) => isFindableBy(user, row) && matchesText(row, lowerCaseText));
+    const matching = store.rowsOf(entitySetOf(entityName)).filter((row) => isFindableBy(store, user, row) && matchesText(row, lowerCaseText));
     for (const row of matching) {
       const shown = resultRow(store, user, row);
       if (shown) hits.set(`${shown.entitySet}:${shown.id}`, hitFor(shown, user, query.selectColumns?.[entityNameOf(shown.entitySet)]));

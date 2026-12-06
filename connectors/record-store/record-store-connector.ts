@@ -16,14 +16,15 @@ import { isConnectorFailure, makeFailure, type ConnectorFailure } from "./failur
 import { loadAccessContracts, validateAgainstContract, type RecordStoreContract } from "./contract";
 import {
   ACCESS_LOG_ENTITY_SET, ACCESS_LOG_ORDER, accessLogBodyOf, accessLogEntryOfRow, accessLogFilterOf, splitStoredLogRow, countFilterOf, archiveBody, associationOf, AUDIT_SELECT, auditFilterOf, displayOf, entitySetOf, equalsTerm, FieldError,
-  fieldOfColumn, fromRow, hasRoleTerm, idColumnOfTable, idOfDeletedEntry, includeArchivedTerm, isTableName, knownClassOf, schemaNameFor,
-  SCOPE_CHANGE_ACTION, searchEntities, searchEntitiesFor, selectOf, tableOfEntityName, toHistoryEntry, toWriteBody, vendorColumnOf,
+  fieldOfColumn, fromRow, hasRoleTerm, idOfDeletedEntry, includeArchivedTerm, isTableName, knownClassOf, relatedOf, restoreBody, schemaNameFor,
+  SCOPE_CHANGE_ACTION, searchEntities, searchEntitiesFor, selectOf, tableOfEntityName, toHistoryEntry, toWriteBody,
   withoutSecuredNulls, type ChangeHistoryEntry,
   AUDIT_SELECT_WITH_VALUES, hierarchyTerm, inTerm, isRecordId, toAuditedHistoryEntry, withStoredDefaults, type AuditedChangeHistoryEntry,
 } from "./mapping";
+import { interactionTerms, keysetTerms, orderByTextOf } from "./interaction-terms";
 import {
   isServiceCallContext, type AccessLogEntryInput, type AccessLogEntryPage, type AccessLogListPort, type AccessLogListQuery,
-  type CallContext, type CountCell, type ListQuery, type RecordFields,
+  type CallContext, type CountCell, type InteractionStorePort, type ListQuery, type RecordFields, type RelatedQuery,
   type RecordStorePort, type Relationship, type ScopeChangePort, type ScopeChangeResult, type SearchHit, type SearchOptions,
   type ServiceCallContext, type StoredRecord,
   isAuditCallContext, isDirectorySyncCallContext, type AuditCallContext, type ChangeSetResult, type ChangeSetWrite,
@@ -43,9 +44,11 @@ const MAX_KEYWORD = 100;
 /** F-013 CR-F013-01: a search names at most five tables. */
 const MAX_SEARCH_TABLES = 5;
 const FIXED_AT_CREATION = ["scope", "sensitivity"];
-/** F-014 (ADR-F014-02): a change set holds 2 to 10 writes. */
+/** F-014 (ADR-F014-02): a change set holds 2 to 10 writes; F-016 (CR-F016-01 F) raises that to 60. */
 const MIN_CHANGE_SET_WRITES = 2;
-const MAX_CHANGE_SET_WRITES = 10;
+const MAX_CHANGE_SET_WRITES = 60;
+/** The most pages of related rows one call follows (100 rows a page): far more than any interaction has topics. */
+const MAX_RELATED_PAGES = 10;
 const OPERATIONS = [
   "health", "capabilities", "createRecord", "readRecord", "listRecords", "updateRecord", "archiveRecord",
   "associate", "searchRecords", "listChangesSince", "readChangeHistory",
@@ -73,20 +76,10 @@ function requireWithin(value: number | undefined, minimum: number, maximum: numb
   if (value !== undefined && (!Number.isInteger(value) || value < minimum || value > maximum)) refuse(fieldName);
 }
 
-/**
- * The `$orderby` of a sorted list (F-013 CR-F013-01): the field's column and direction, then the id ascending, so the
- * order is total and paging never shows a record twice. A field the table cannot read is refused before any call.
- */
-function orderByOf(table: TableName, orderBy: NonNullable<ListQuery["orderBy"]>): string {
-  const column = vendorColumnOf(table, orderBy.field);
-  if (!column || (orderBy.direction !== "asc" && orderBy.direction !== "desc")) refuse("orderBy");
-  return `${column} ${orderBy.direction},${idColumnOfTable(table)} asc`;
-}
-
 /** What the connector needs of the Web API client; a unit test passes a fake that sends nothing. */
 export type WebApiSender = Pick<WebApiClient, "originText" | "send">;
 
-export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort {
+export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort, InteractionStorePort {
   private readonly client: WebApiSender;
   private readonly contract: RecordStoreContract;
 
@@ -333,11 +326,14 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
         ...(query.includeArchived ? [includeArchivedTerm()] : []),
         // F-014: 1 to 100 values, checked here, so a longer list is refused before anything is sent.
         ...(query.whereIn ? [inTerm(table, query.whereIn.field, query.whereIn.values)] : []),
+        // F-016: the interaction-only options, each checked before anything is sent.
+        ...interactionTerms(table, query),
+        ...keysetTerms(table, query),
       ];
       const page = await this.readPage(context, table, {
         $select: selectOf(table, query.fields ?? []),
         ...(terms.length > 0 ? { $filter: terms.join(" and ") } : {}),
-        ...(query.orderBy ? { $orderby: orderByOf(table, query.orderBy) } : {}),
+        ...(query.orderBy ? { $orderby: orderByTextOf(table, query.orderBy) } : {}),
         ...(query.cursor ? { $skiptoken: query.cursor } : {}),
       }, `odata.maxpagesize=${query.pageSize ?? MAX_PAGE_SIZE}`);
       const records = uniqueById(page.entries.map((entry) => withStoredDefaults(table, query.fields ?? [], fromRow(table, entry)) as StoredRecord));
@@ -380,6 +376,66 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
         method: "POST", path: `${DATA_API_PATH}/${entitySetOf(table)}(${id})/${association.navigation}/$ref`,
         body: { "@odata.id": `${this.client.originText}${DATA_API_PATH}${association.targetPath}` },
       }, table);
+      return {};
+    });
+  }
+
+  // ----- F-016 CR-F016-01 parts B and D: restore, related rows, disassociate -----
+
+  /**
+   * Makes a removed interaction active again and clears its `removal` in the same update. The body is sent for any
+   * table: the store, not this connector, refuses a restore that RS-12 does not allow.
+   */
+  public async restoreRecord(context: CallContext, table: TableName, id: string, version: string): Promise<ConnectorResult<{ version: string }>> {
+    return this.run("restoreRecord", context, async () => {
+      refuseAccessLogChange(table);
+      requireTable(table);
+      return { version: await this.writeExisting(context, table, id, version, restoreBody(table)) };
+    });
+  }
+
+  /** The rows related to one record, as the user may see them, such as an interaction's topics. */
+  public async listRelated(
+    context: CallContext, table: TableName, id: string, relationship: Relationship, query: RelatedQuery = {},
+  ): Promise<ConnectorResult<{ records: StoredRecord[] }>> {
+    return this.run("listRelated", context, async () => {
+      requireTable(table);
+      const related = relatedOf(table, relationship);
+      if (!related) refuse("relationship");
+      if (!isRecordId(id)) refuse("id");
+      requireWithin(query.pageSize, 1, MAX_PAGE_SIZE, "pageSize");
+      requireWithin(query.fields?.length, 1, MAX_FIELDS, "fields");
+      const fields = query.fields ?? [];
+      const path = `${DATA_API_PATH}/${entitySetOf(table)}(${id})/${related.navigation}`;
+      const records: StoredRecord[] = [];
+      let cursor: string | undefined;
+      for (let pages = 0; pages < MAX_RELATED_PAGES; pages += 1) {
+        const page = await this.readPage(context, related.relatedTable, {
+          $select: selectOf(related.relatedTable, fields), ...(cursor ? { $skiptoken: cursor } : {}),
+        }, `odata.maxpagesize=${query.pageSize ?? MAX_PAGE_SIZE}`, path);
+        records.push(...page.entries.map((entry) => fromRow(related.relatedTable, entry) as StoredRecord));
+        cursor = page.nextCursor;
+        if (!cursor) return { records: uniqueById(records) };
+      }
+      // More pages than any interaction has topics: not a reply this store gives.
+      return refuse();
+    });
+  }
+
+  /** Takes one record off a relationship. Repeated only when the store did not apply it (503, 429). */
+  public async disassociate(
+    context: CallContext, table: TableName, id: string, relationship: Relationship, targetId: string,
+  ): Promise<ConnectorResult<Record<string, never>>> {
+    return this.run("disassociate", context, async () => {
+      refuseAccessLogChange(table);
+      requireTable(table);
+      const association = associationOf(table, relationship, targetId);
+      if (!association) refuse("relationship");
+      if (!isRecordId(id) || !isRecordId(targetId)) refuse("id");
+      await this.guarded(isRepeatableForWrite, () => this.attempt(context, {
+        method: "DELETE", path: `${DATA_API_PATH}/${entitySetOf(table)}(${id})/${association.navigation}/$ref`,
+        query: { $id: `${this.client.originText}${DATA_API_PATH}${association.targetPath}` },
+      }, table));
       return {};
     });
   }
@@ -509,6 +565,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     const table: TableName = write.action === "end-assignment" ? "relationship-assignment" : write.table;
     requireTable(table);
     refuseAccessLogChange(table);
+    if (write.action === "associate" || write.action === "disassociate") return this.associationRequestOf(write, table, index);
     let headers: Record<string, string>;
     let body: Json;
     if (write.action === "create") {
@@ -528,6 +585,20 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
       id: String(index + 1), atomicityGroup: "change-set", method: "PATCH",
       url: `${DATA_API_PATH}/${entitySetOf(table)}(${write.id})`, headers, body,
     };
+  }
+
+  /** F-016: a topic taken on or off a record, as a `$batch` request: a POST to the `$ref` with the address, or a DELETE naming it in `$id`. */
+  private associationRequestOf(
+    write: Extract<ChangeSetWrite, { action: "associate" | "disassociate" }>, table: TableName, index: number,
+  ): Json {
+    const association = associationOf(table, write.relationship, write.targetId);
+    if (!association || !isRecordId(write.targetId)) refuse("relationship");
+    const address = `${DATA_API_PATH}/${entitySetOf(table)}(${write.id})/${association.navigation}/$ref`;
+    const target = `${this.client.originText}${DATA_API_PATH}${association.targetPath}`;
+    const common = { id: String(index + 1), atomicityGroup: "change-set", headers: {} };
+    return write.action === "associate"
+      ? { ...common, method: "POST", url: address, body: { "@odata.id": target } }
+      : { ...common, method: "DELETE", url: `${address}?$id=${encodeURIComponent(target)}` };
   }
 
   /**
@@ -707,9 +778,11 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   // last page of a change feed, the token to ask from next time.
   private async readPage(
     context: CallContext, table: TableName, query: Record<string, string>, prefer: string,
+    // The address of the rows: the table's own, or (F-016) a record's related rows.
+    path: string = `${DATA_API_PATH}/${entitySetOf(table)}`,
   ): Promise<{ entries: Json[]; nextCursor?: string; nextChangeToken?: string }> {
     const reply = await this.call(context, {
-      method: "GET", path: `${DATA_API_PATH}/${entitySetOf(table)}`, query, headers: { Prefer: prefer },
+      method: "GET", path, query, headers: { Prefer: prefer },
     }, table);
     const body = reply.body as Json | undefined;
     const entries = body?.value;

@@ -80,7 +80,8 @@ export interface Role extends RecordBase {
 
 export interface Interaction extends RecordBase, Responsible {
   subject?: string;
-  interactionType?: "meeting" | "email" | "call" | "briefing" | "workshop" | "informal";
+  /** A code from the setting `interaction.types` (ADR-F016-03): lower case letters, digits and hyphens, at most 50. */
+  interactionType?: string;
   occurredAt?: string;
   sourceType?: string;
   sourceLink?: string;
@@ -91,6 +92,8 @@ export interface Interaction extends RecordBase, Responsible {
   notes?: string | null;
   stakeholderViews?: string | null;
   sentiment?: "positive" | "neutral" | "negative" | null;
+  /** Why the interaction is out of the default lists; empty while it is active (FR-035). Written with `state`. */
+  removal?: "archived" | "soft-deleted" | null;
 }
 
 export interface Link extends RecordBase {
@@ -443,7 +446,7 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   organisation: fieldsOf<Organisation>()([...BASE_FIELDS, "responsiblePerson", "name", "group", "parentOrganisation", "organisationType", "status", "steward", "nextReviewDate", "source", "verified", "earlierName", "nameChangedOn"]),
   person: fieldsOf<Person>()([...BASE_FIELDS, "responsiblePerson", "givenName", "familyName", "fullName", "organisation", "positionTitle", "branch", "workEmail", "workPhone", "personType", "personStatus", "steward", "nextReviewDate", "source", "verified", "hubUser"]),
   role: fieldsOf<Role>()([...BASE_FIELDS, "name", "side", "description", "active", "order"]),
-  interaction: fieldsOf<Interaction>()([...BASE_FIELDS, "responsiblePerson", "subject", "interactionType", "occurredAt", "sourceType", "sourceLink", "status", "summary", "decisions", "outcomes", "notes", "stakeholderViews", "sentiment"]),
+  interaction: fieldsOf<Interaction>()([...BASE_FIELDS, "responsiblePerson", "subject", "interactionType", "occurredAt", "sourceType", "sourceLink", "status", "summary", "decisions", "outcomes", "notes", "stakeholderViews", "sentiment", "removal"]),
   link: fieldsOf<Link>()([...BASE_FIELDS, "person", "artefact", "linkType", "role", "roleSource", "linkDate"]),
   issue: fieldsOf<Issue>()([...BASE_FIELDS, "responsiblePerson", "title", "issueType", "category", "stateOfPlay", "description", "status"]),
   position: fieldsOf<Position>()([...BASE_FIELDS, "responsiblePerson", "title", "positionType", "issue", "currentApprovedVersion", "status", "approver", "nextReviewDate"]),

@@ -392,6 +392,14 @@ export function archiveBody(table: TableName): Json {
   return toWriteBody(table, { state: "archived" });
 }
 
+/**
+ * The value a write sets to restore a removed interaction (F-016 CR-F016-01 part B): active again, with `removal`
+ * cleared in the same update. Any other table is sent the state alone, and the store refuses it (RS-12).
+ */
+export function restoreBody(table: TableName): Json {
+  return toWriteBody(table, table === "interaction" ? { state: "active", removal: null } : { state: "active" });
+}
+
 /** The canonical field a column belongs to, for a refusal that names a column (`SRIH:<rule>:<column>`). */
 export function fieldOfColumn(table: TableName, column: string): string | undefined {
   const base = column.replace(BIND_SUFFIX, "");
@@ -415,6 +423,13 @@ export function associationOf(table: TableName, relationship: string, targetId: 
   const association = ASSOCIATIONS[relationship];
   if (!association || association.table !== table) return undefined;
   return { navigation: association.navigation, targetPath: `/${association.targetSet}(${targetId})` };
+}
+
+/** The address word of a relationship and the table it leads to (an interaction's topics lead to `topic`), or nothing if the table lacks it. */
+export function relatedOf(table: TableName, relationship: string): { navigation: string; relatedTable: TableName } | undefined {
+  const association = ASSOCIATIONS[relationship];
+  if (!association || association.table !== table) return undefined;
+  return { navigation: association.navigation, relatedTable: tableOfEntitySet(association.targetSet) };
 }
 
 // ----- change history (the audit rows) -----

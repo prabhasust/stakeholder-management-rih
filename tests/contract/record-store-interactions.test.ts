@@ -27,11 +27,13 @@ type OptionsAdded = {
   draftOwner?: string;
   removal?: "archived" | "soft-deleted";
 };
+/** The port's `ListQuery` with its `orderBy` widened to one or two fields, and the options above added. */
+type FutureListQuery = Omit<ListQuery, "orderBy"> & OptionsAdded;
 type WriteAdded =
   | { action: "associate"; table: "interaction"; id: string; relationship: "topics"; targetId: string }
   | { action: "disassociate"; table: "interaction"; id: string; relationship: "topics"; targetId: string };
 interface InteractionStore {
-  listRecords(context: CallContext, table: "interaction" | "link", query: ListQuery & OptionsAdded): Promise<ConnectorResult<{ records: StoredRecord[]; nextCursor?: string }>>;
+  listRecords(context: CallContext, table: "interaction" | "link", query: FutureListQuery): Promise<ConnectorResult<{ records: StoredRecord[]; nextCursor?: string }>>;
   listRelated(context: CallContext, table: "interaction", id: string, relationship: "topics", query?: { pageSize?: number }): Promise<ConnectorResult<{ records: StoredRecord[] }>>;
   disassociate(context: CallContext, table: "interaction", id: string, relationship: "topics", targetId: string): Promise<ConnectorResult<Record<string, never>>>;
   restoreRecord(context: CallContext, table: string, id: string, version: string): Promise<ConnectorResult<{ version: string }>>;
@@ -138,7 +140,7 @@ describe("TS-34 part B: removal and restore (FR-035)", () => {
 });
 
 describe("TS-34 part C: the new ListQuery options (FR-001, FR-004, FR-009, FR-010)", () => {
-  const list = (query: ListQuery & OptionsAdded) => store.listRecords(lead(), "interaction", { fields: ["subject", "occurredAt"], pageSize: 100, ...query });
+  const list = (query: FutureListQuery) => store.listRecords(lead(), "interaction", { fields: ["subject", "occurredAt"], pageSize: 100, ...query });
   const idsOf = (result: ConnectorResult<{ records: StoredRecord[] }>) => ok(result).records.map((record) => record.id).sort();
 
   it("fr_001 linkedPersonIn gives the interactions linked to any of 1 to 100 people", async () => {
@@ -231,7 +233,7 @@ describe("TS-34 part C: the new ListQuery options (FR-001, FR-004, FR-009, FR-01
   });
 
   it("nfr_dat_01 a bad value in any option is bad_data, naming no stored value", async () => {
-    const bad: Array<ListQuery & OptionsAdded> = [
+    const bad: Array<FutureListQuery> = [
       { occurredBetween: { from: "yesterday", to: "tomorrow" } },
       { occurredBetween: { from: "2026-12-02T00:00:00.000Z", to: "2026-12-01T00:00:00.000Z" } },
       { relatedTo: { topics: "not-an-id" } },
