@@ -35,6 +35,7 @@ export function PreviewLink({ path, previewOf, accessibleName, style, className,
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<PreviewState>({ status: "loading" });
   const [placement, setPlacement] = useState<"below" | "above">("below");
+  const [align, setAlign] = useState<"start" | "end">("start");
   const anchor = useRef<HTMLSpanElement>(null);
   const link = useRef<HTMLAnchorElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -80,13 +81,16 @@ export function PreviewLink({ path, previewOf, accessibleName, style, className,
   // Nothing is left running when the link goes away.
   useEffect(() => clearTimers, [clearTimers]);
 
-  // Below the link when there is room for the card, else above it, so the card never covers the link.
+  // Below the link when there is room for the card, else above it, so the card never covers the link. Its left edge is the
+  // link's; when the card would run past the right edge of the screen, its right edge is the link's instead, so a narrow
+  // screen never scrolls sideways because of a card.
   useLayoutEffect(() => {
     if (!open || anchor.current === null || card.current === null) return;
     const anchorBox = anchor.current.getBoundingClientRect();
     const cardHeight = card.current.offsetHeight;
     const roomBelow = window.innerHeight - anchorBox.bottom;
     setPlacement(roomBelow < cardHeight && anchorBox.top >= cardHeight ? "above" : "below");
+    setAlign(anchorBox.left + card.current.offsetWidth > document.documentElement.clientWidth ? "end" : "start");
   }, [open, state.status]);
 
   // While the card is open, Escape closes it wherever focus is: the pointer may be resting on the link with focus elsewhere.
@@ -136,6 +140,7 @@ export function PreviewLink({ path, previewOf, accessibleName, style, className,
           role="dialog"
           aria-label={previewName(state)}
           data-placement={placement}
+          data-align={align}
           className="preview-card"
           onMouseEnter={() => clearTimeout(leaveTimer.current)}
           onMouseLeave={closeSoon}

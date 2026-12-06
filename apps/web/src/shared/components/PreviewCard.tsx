@@ -64,7 +64,7 @@ function PreviewFacts({ data }: { data: PreviewData }) {
         {data.status !== undefined && <StatusPill tone={data.status.tone} word={data.status.word} />}
         {isPerson && data.ownerName !== null && data.ownerName !== undefined && <span>{`Owner: ${data.ownerName}`}</span>}
       </p>
-      <TrustStrip sensitivity={data.sensitivity} trust={data.trust} />
+      <TrustStrip sensitivity={data.sensitivity} trust={data.trust} linkSource={false} />
     </>
   );
 }

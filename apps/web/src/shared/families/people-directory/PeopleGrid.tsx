@@ -7,11 +7,7 @@ import { Avatar } from "../../components/Avatar";
 import { InAppLink } from "../../components/InAppLink";
 import { StatusPill } from "../../components/StatusPill";
 import type { StatusTone } from "../../components/status-tones";
-import { TruncatedText } from "../../components/TruncatedText";
 import "../../components/primitives.css";
-
-/** How much of a name fits a card before it is shortened. */
-const NAME_PLACE = 30;
 
 export interface GridPerson {
   id: string;
@@ -38,9 +34,9 @@ export function PeopleGrid({ people }: { people: readonly GridPerson[] }) {
           <Avatar name={person.name} besideName />
           <div className="people-grid-body">
             <p className="people-grid-name">
-              <InAppLink path={person.path} accessibleName={person.name} previewOf={{ kind: person.kind ?? "person", id: person.id }}>
-                <TruncatedText text={person.name} maxCharacters={NAME_PLACE} />
-              </InAppLink>
+              {/* The name is the whole text of the link; the stylesheet shortens it on screen and shows it all on focus, so the
+                  link has one tab stop and a screen reader reads the whole name. */}
+              <InAppLink path={person.path} previewOf={{ kind: person.kind ?? "person", id: person.id }}>{person.name}</InAppLink>
             </p>
             {person.positionTitle != null && person.positionTitle !== "" && <p className="people-grid-line" data-testid="stakeholder-title">{person.positionTitle}</p>}
             {person.marks ?? <p className="people-grid-line"><StatusPill tone={person.status.tone} word={person.status.word} /></p>}

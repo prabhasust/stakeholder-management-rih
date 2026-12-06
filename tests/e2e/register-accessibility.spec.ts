@@ -67,7 +67,10 @@ async function expectVisibleFocus(page: Page, label: string): Promise<void> {
  */
 async function expectKeyboardReachesEveryAction(page: Page, regionTestId: string, label: string): Promise<void> {
   const region = page.getByTestId(regionTestId);
-  const actions = region.locator("a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])");
+  // F-050 locator change: a tab that is not the chosen one is left out of the Tab order and reached with the arrow keys, as the
+  // WAI-ARIA tabs pattern says (shared/records/RecordPage.tsx RecordTabs), so it is not counted as an action Tab must reach.
+  // The organisation chart opens as a tree on a narrow screen; its one item in the Tab order (the others take the arrow keys) is an action too.
+  const actions = region.locator("a[href], button:not([disabled]):not([role='tab'][tabindex='-1']), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [role='treeitem'][tabindex='0']");
   const total = await actions.count();
   expect(total, `${label}: actions`).toBeGreaterThan(0);
   const reached = new Set<string>();

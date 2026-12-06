@@ -27,10 +27,12 @@ interface TrustStripProps {
   sensitivity: string;
   /** The facts the backend worked out (parts b to d). */
   trust: TrustFacts;
+  /** False inside the hover preview card, which has no tab stops: the source is named but not linked there. */
+  linkSource?: boolean;
 }
 
 /** The strip: a region named "About this record" with its four parts, in order. */
-export function TrustStrip({ sensitivity, trust }: TrustStripProps) {
+export function TrustStrip({ sensitivity, trust, linkSource = true }: TrustStripProps) {
   const level = levelToShow(sensitivity);
   const sourceWords = TRUST_SOURCE_WORDS[trust.source];
   const checkedWords = TRUST_CHECKED_WORDS[trust.checked];
@@ -44,7 +46,7 @@ export function TrustStrip({ sensitivity, trust }: TrustStripProps) {
       <span className="trust-strip-part" data-trust-part="source">
         <Icon name={trust.source} />
         <span>{sourceWords}</span>
-        {trust.sourceLink !== null && <SourceLink path={`/records/${trust.sourceLink.table}/${trust.sourceLink.id}`} sourceName={sourceWords} />}
+        {linkSource && trust.sourceLink !== null && <SourceLink path={`/records/${trust.sourceLink.table}/${trust.sourceLink.id}`} sourceName={sourceWords} />}
       </span>
       <span className="trust-strip-part" data-trust-part="checked">
         {trust.checked === "ai-suggested" ? <AiLabel isConfirmed={false}>{checkedWords}</AiLabel> : <span>{checkedWords}</span>}
