@@ -62,7 +62,11 @@ export function UserMenu({ view, onSignOut }: { view: ShellUserView; onSignOut: 
                 role="menuitemradio"
                 aria-checked={density === choice}
                 data-testid={`density-${choice}`}
-                onClick={() => choose(choice)}
+                onClick={() => {
+                  choose(choice);
+                  // The page changes behind the menu at once, so the menu closes and focus returns to its button.
+                  close();
+                }}
               >
                 {choice === "comfortable" ? "Comfortable" : "Compact"}
               </button>

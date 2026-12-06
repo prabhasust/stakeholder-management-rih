@@ -209,13 +209,13 @@
 .preview-hidden { display: inline-flex; gap: var(--space-1); align-items: center; }
 
 /* ----- people directory family (F-050 FR-025, FR-026; UI-40, UI-43) ----- */
-.people-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-unit) * 40), 1fr)); }
+.people-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--space-unit) * 40)), 1fr)); }
 .people-grid-card { display: flex; gap: var(--space-2); padding: var(--space-2); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
 .people-grid-body { min-width: 0; }
 .people-grid-line, .people-grid-name { margin: 0; }
 /* A name too long for the card is shortened with an ellipsis and shown whole when the link has focus. */
 .people-grid-name .preview-anchor { display: block; }
-.people-grid-name a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-grid-name a { display: block; line-height: var(--size-target-min);overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .people-grid-name a:focus { overflow: visible; white-space: normal; }
 .people-grid-line { color: var(--component-text-muted); }
 .people-grid-facts { margin: 0; color: var(--component-text-muted); }

@@ -10,9 +10,9 @@ export function runQualityCheck(command: string): number {
       [...foundationPaths, "--ext", ".ts,.tsx,.js,.jsx"],
       { stdio: "inherit" },
     ).status ?? 1;
-    // F-050 FR-002, SC-002: screens take colour, size and motion from tokens only. In report mode (`--report`) the
-    // findings are listed and do not fail the run; T035 removes the flag once every screen is themed.
-    const tokenUseStatus = spawnSync("./node_modules/.bin/tsx", ["scripts/check-token-use.ts", "--report"], { stdio: "inherit" }).status ?? 1;
+    // F-050 FR-002, SC-002: screens take colour, size and motion from tokens only, and any finding fails the run
+    // (it was a report only, `--report`, until every screen was themed in T035).
+    const tokenUseStatus = spawnSync("./node_modules/.bin/tsx", ["scripts/check-token-use.ts"], { stdio: "inherit" }).status ?? 1;
     return eslintStatus === 0 && tokenUseStatus === 0 ? 0 : 1;
   }
   if (command === "type-check") {

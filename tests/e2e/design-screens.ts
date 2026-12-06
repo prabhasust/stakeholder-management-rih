@@ -87,6 +87,14 @@ export const DESIGN_SCREENS: readonly DesignScreen[] = [
  * Signs in (when the screen needs a user) with the value set chosen, opens the screen and waits for the
  * SIMULATED DATA tag, which must be in view on every screen while the mode is not live (FR-019, SIM-PRN-08).
  */
+/** Shows a screen again in a page that has shown it: a full load signs the cached account in again (support.ts openSignedIn). */
+export async function reshowScreen(page: Page, screen: DesignScreen, set: ValueSet): Promise<void> {
+  await page.goto(`/?host=teams&theme=${THEME_OF_SET[set]}`);
+  if (screen.user !== null) await acceptPrivacyNoticeIfShown(page);
+  await screen.open(page);
+  await expect(page.getByTestId("simulated-data-marker")).toBeInViewport();
+}
+
 export async function showScreen(page: Page, screen: DesignScreen, set: ValueSet): Promise<void> {
   await page.goto(`/?host=teams&theme=${THEME_OF_SET[set]}`);
   if (screen.user !== null) {

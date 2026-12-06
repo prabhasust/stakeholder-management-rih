@@ -11,6 +11,9 @@
 .list-search { display: flex; gap: var(--space-1); align-items: flex-end; flex-wrap: wrap; margin-bottom: var(--space-2); }
 .list-search label, .list-filter label { display: block; color: var(--component-text-muted); font-size: var(--font-size-small); }
 .list-filter-row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: flex-end; }
+/* A select is as wide as its longest option; on a narrow screen it stops at the row, so the page needs no sideways scroll. */
+.list-filter, .list-filter-row > div, .list-filter select { max-width: 100%; }
+.list-filter, .list-filter-row > div { min-width: 0; }
 .list-search input, .list-filter select, .field-control {
   min-height: var(--density-control);
   padding: 0 var(--space-1);

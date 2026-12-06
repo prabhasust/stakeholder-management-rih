@@ -37,6 +37,9 @@ describe("the density choice in the user menu", () => {
   it("fr_007 choosing Comfortable again leaves nothing in storage", () => {
     openMenu();
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Compact" }));
+    // A choice closes the menu (the page changes behind it), so it is opened again for the second choice.
+    expect(screen.queryByRole("menu")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "User menu, Synthetic Person" }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Comfortable" }));
     expect(window.sessionStorage.length).toBe(0);
     expect(document.documentElement.getAttribute("data-density")).toBe("comfortable");

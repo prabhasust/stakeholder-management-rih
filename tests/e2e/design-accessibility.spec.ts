@@ -8,7 +8,7 @@
 // It fails now on /design-system (not built until T032) and on the focus ring (the token is not set until T007).
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { DESIGN_SCREENS, showScreen, VALUE_SETS, type DesignScreen } from "./design-screens";
+import { DESIGN_SCREENS, reshowScreen, showScreen,VALUE_SETS, type DesignScreen } from "./design-screens";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const STYLE_GUIDE_PATH = "/design-system";
@@ -81,9 +81,15 @@ for (const screen of SCREENS) {
       });
 
       test("reflows at 320 CSS pixels and keeps the SIMULATED DATA tag in view at each width", async ({ page }) => {
+        let signedIn = false;
         for (const width of [1200, 1000, 375, 320]) {
           await page.setViewportSize({ width, height: 800 });
-          await showScreen(page, screen, set);
+          if (!signedIn || screen.user === null) {
+            await showScreen(page, screen, set);
+            signedIn = true;
+          } else {
+            await reshowScreen(page, screen, set);
+          }
           await expect(page.getByTestId("simulated-data-marker"), `${width}px`).toBeInViewport();
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           expect(overflow, `${width}px needs no sideways scroll`).toBeLessThanOrEqual(0);
