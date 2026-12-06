@@ -72,7 +72,10 @@ export function seededInteraction(id: string): { subject: string; occurredAt: st
  * way, so the group is worked out again here from the seed's instant and the clock the run is on.
  */
 export function expectedOrder(entries: readonly KeyEntry[], runDay: Date, now: Date): Array<KeyEntry & { group: "upcoming" | "history" }> {
-  const worked = entries.map((entry) => {
+  // The key lists an interaction twice when a person holds two links to it (e.g. person 3038, interaction 101); the
+  // contract shows it once (FR-002, FR-008), so each id is taken once, as the key's first listing.
+  const once = entries.filter((entry, index) => entries.findIndex((other) => other.id === entry.id) === index);
+  const worked = once.map((entry) => {
     const seeded = seededInteraction(entry.id);
     const instant = onRunDayInstant(seeded.occurredAt, runDay);
     return { ...entry, group: instant > now.getTime() ? ("upcoming" as const) : ("history" as const), instant, subjectKey: seeded.subject.toLowerCase() };
@@ -121,7 +124,8 @@ export async function timelinePages(system: StartedSystem, token: string, subjec
   const pages: TimelineEntryReply[][] = [];
   let cursor: string | undefined;
   do {
-    const reply = await interactionDoors.getTimeline(system, token, { ...subject, ...(pageSize === undefined ? {} : { pageSize }), ...(cursor === undefined ? {} : { cursor }) });
+    // Only the two subject fields are sent: a caller may pass a whole key timeline.
+    const reply = await interactionDoors.getTimeline(system, token, { recordType: subject.recordType, recordId: subject.recordId, ...(pageSize === undefined ? {} : { pageSize }), ...(cursor === undefined ? {} : { cursor }) });
     if (reply.status !== 200) throw new Error(`getTimeline page ${pages.length + 1} answered ${reply.status}: ${reply.text}`);
     pages.push(reply.body.entries as TimelineEntryReply[]);
     cursor = reply.body.nextCursor as string | undefined;

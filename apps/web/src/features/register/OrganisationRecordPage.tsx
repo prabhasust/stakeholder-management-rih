@@ -1,7 +1,7 @@
 // An organisation's record page (F-014 FR-004, FR-018 to FR-021; contract register-screens-ui.md UI-03): the name and
 // marks, Details (with "Previously called … until …" after a rename, and the parent as its nearest visible
 // organisation), Owners, last contact, the linked lists over its people and visible units' people, and People.
-// No Roles seen. When the roll-up covers only the first 300 people it says so in words. If the page door fails, F-013's
+// No Roles seen. The timeline (F-016) is the second Summary column when its feature fills the slot (SummaryColumns). When the roll-up covers only the first 300 people it says so in words. If the page door fails, F-013's
 // read message is shown and nothing of a partial roll-up.
 import { InAppLink } from "../../shared/components/InAppLink";
 import { formatDate } from "../../shared/format/date-time";
@@ -19,6 +19,7 @@ import type { OrganisationRecordView } from "./register-client";
 import { REGISTER_WORDS } from "./register-messages";
 import { recordPathOf } from "./register-paths";
 import { useRegisterClient } from "./register-session";
+import { SummaryColumns } from "./SummaryColumns";
 import { useRegisterRead } from "./useRegisterRead";
 
 const referenceWords = (value: { name: string; retired: boolean } | null) => (value === null ? "" : `${value.name}${value.retired ? " (no longer in use)" : ""}`);
@@ -52,21 +53,23 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
       {details.earlierName !== null && details.nameChangedOn !== null && (
         <p data-testid="organisation-earlier-name">Previously called {details.earlierName} until {formatDate(details.nameChangedOn)}</p>
       )}
-      <DetailsSection rows={detailRows(organisation)} masked={organisation.maskedFields} />
-      {onChanged !== undefined && !organisation.archived && organisation.registerActions.mayMove && (
-        <MoveOrganisation id={organisation.id} version={organisation.version} onChanged={onChanged} />
-      )}
-      {onChanged !== undefined && !organisation.archived && organisation.registerActions.mayArchive && (
-        <ArchiveStakeholder kind="organisation" id={organisation.id} version={organisation.version} onChanged={onChanged} />
-      )}
-      {onChanged !== undefined && !organisation.archived && organisation.unverified && organisation.registerActions.mayConfirm && (
-        <ConfirmRecord kind="organisation" id={organisation.id} version={organisation.version} onChanged={onChanged} />
-      )}
-      <OrganisationTree organisationId={organisation.id} />
-      <OwnersSection owners={organisation.owners} actions={ownerActionsOf("organisation", organisation, onChanged)} />
-      {!organisation.rollUpComplete && <p data-testid="roll-up-incomplete">{REGISTER_WORDS.rollUpIncomplete}</p>}
-      <LinkedRecordsSection linked={organisation.linked} />
-      <OrganisationPeople organisationId={organisation.id} />
+      <SummaryColumns table="organisation" record={organisation}>
+        <DetailsSection rows={detailRows(organisation)} masked={organisation.maskedFields} />
+        {onChanged !== undefined && !organisation.archived && organisation.registerActions.mayMove && (
+          <MoveOrganisation id={organisation.id} version={organisation.version} onChanged={onChanged} />
+        )}
+        {onChanged !== undefined && !organisation.archived && organisation.registerActions.mayArchive && (
+          <ArchiveStakeholder kind="organisation" id={organisation.id} version={organisation.version} onChanged={onChanged} />
+        )}
+        {onChanged !== undefined && !organisation.archived && organisation.unverified && organisation.registerActions.mayConfirm && (
+          <ConfirmRecord kind="organisation" id={organisation.id} version={organisation.version} onChanged={onChanged} />
+        )}
+        <OrganisationTree organisationId={organisation.id} />
+        <OwnersSection owners={organisation.owners} actions={ownerActionsOf("organisation", organisation, onChanged)} />
+        {!organisation.rollUpComplete && <p data-testid="roll-up-incomplete">{REGISTER_WORDS.rollUpIncomplete}</p>}
+        <LinkedRecordsSection linked={organisation.linked} />
+        <OrganisationPeople organisationId={organisation.id} />
+      </SummaryColumns>
     </article>
   );
 }

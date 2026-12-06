@@ -1,7 +1,8 @@
 // A person's record page (F-014 FR-003, FR-005, FR-014, FR-016; contract register-screens-ui.md UI-02): the name and
 // marks, Details, Owners (or "Responsible person" for an internal person), Roles seen, and the linked Commitments,
-// Issues, Risks and Documents. No timeline and no assessment (F-016, F-025). A person the user may not open and one
-// that does not exist show F-013's same not-found page, so the page never says which.
+// Issues, Risks and Documents. The timeline (F-016) is the page's second Summary column, shown when its feature fills
+// the slot (SummaryColumns); there is no assessment yet (F-025). A person the user may not open and one that does not
+// exist show F-013's same not-found page, so the page never says which.
 import { useRef, useState, type ReactNode } from "react";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import type { DetailField } from "../../shared/records/DetailSections";
@@ -18,6 +19,7 @@ import type { PersonRecordView } from "./register-client";
 import { recordPathOf } from "./register-paths";
 import { useRegisterClient } from "./register-session";
 import { RolesSeenSection } from "./RolesSeenSection";
+import { SummaryColumns } from "./SummaryColumns";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { useRegisterRead } from "./useRegisterRead";
 
@@ -90,15 +92,17 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
       {onChanged !== undefined && !person.archived && person.unverified && person.registerActions.mayConfirm && (
         <ConfirmRecord kind="person" id={person.id} version={person.version} onChanged={onChanged} />
       )}
-      <DetailsSection rows={detailRows(person)} masked={person.maskedFields} />
-      {internal || person.owners === undefined ? (
-        <section data-testid="responsible-person">
-          <h3>Responsible person</h3>
-          <p>{person.responsiblePerson?.displayName ?? "Not paired with a hub user yet."}</p>
-        </section>
-      ) : <OwnersSection owners={person.owners} actions={ownerActionsOf("person", person, onChanged)} />}
-      <RolesSeenSection roles={person.rolesSeen} />
-      <LinkedRecordsSection linked={person.linked} />
+      <SummaryColumns table="person" record={person}>
+        <DetailsSection rows={detailRows(person)} masked={person.maskedFields} />
+        {internal || person.owners === undefined ? (
+          <section data-testid="responsible-person">
+            <h3>Responsible person</h3>
+            <p>{person.responsiblePerson?.displayName ?? "Not paired with a hub user yet."}</p>
+          </section>
+        ) : <OwnersSection owners={person.owners} actions={ownerActionsOf("person", person, onChanged)} />}
+        <RolesSeenSection roles={person.rolesSeen} />
+        <LinkedRecordsSection linked={person.linked} />
+      </SummaryColumns>
     </article>
   );
 }

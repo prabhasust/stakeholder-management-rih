@@ -106,8 +106,9 @@ describe("the two groups (FR-001, Story 8 scenario 1, TB-W1)", () => {
     expect(screen.getByText("No interactions yet.")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Upcoming and overdue" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "History" })).toBeNull();
-    const actions = screen.getAllByRole("button");
-    expect(actions).toHaveLength(1);
+    // The action waits for the user's access, so it appears a moment after the sentence.
+    await screen.findByRole("button", { name: "Log one" });
+    expect(screen.getAllByRole("button")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Log one" }));
     expect(run).toHaveBeenCalledTimes(1);
   });

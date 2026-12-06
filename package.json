@@ -34,7 +34,7 @@
     "test:perf:shell": "playwright test --config tests/performance/playwright.shell.config.ts",
     "test:perf:framework": "playwright test --config tests/performance/playwright.framework.config.ts",
     "test:perf:register": "playwright test --config tests/performance/playwright.register.config.ts",
-    "generate:api-types": "openapi-typescript specs/010-web-app-shell/contracts/bff-me.openapi.yaml -o apps/web/src/shared/api/bff-types.ts && openapi-typescript specs/013-record-screens-framework/contracts/records-bff.openapi.yaml -o apps/web/src/shared/records/records-types.ts && openapi-typescript specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml -o apps/web/src/features/register/register-types.ts"
+    "generate:api-types": "openapi-typescript specs/010-web-app-shell/contracts/bff-me.openapi.yaml -o apps/web/src/shared/api/bff-types.ts && openapi-typescript specs/013-record-screens-framework/contracts/records-bff.openapi.yaml -o apps/web/src/shared/records/records-types.ts && openapi-typescript specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml -o apps/web/src/features/register/register-types.ts && openapi-typescript specs/016-interaction-history/contracts/interaction-bff.openapi.yaml -o apps/web/src/features/interactions/interaction-types.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

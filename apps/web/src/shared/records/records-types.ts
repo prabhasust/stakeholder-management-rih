@@ -49,7 +49,7 @@ export interface paths {
         put?: never;
         /**
          * Keyword search inside one table, over the fields the table marks searchable
-         * @description FR-012. POST keeps the keyword, which may hold a name (general-personal), out of the address, proxy logs and browser history (FE-17, BE-20). This operation changes nothing and takes no Idempotency-Key. Every character of the keyword is searched as plain text. Hits are only records the user may see; count is the visible hits of this page; when the page dropped a hit the user may not see, nextCursor is left out, so "more follow" never hints at a hidden match (F-006 decision 14). Search reaches at most the first 10,000 matches (F-005 cursor limit).
+         * @description FR-012. POST keeps the keyword, which may hold a name (general-personal), out of the address, proxy logs and browser history (FE-17, BE-20). This operation changes nothing and takes no Idempotency-Key. Every character of the keyword is searched as plain text. Hits are only records the user may see; count is the visible hits of this page; when the page dropped a hit the user may not see, nextCursor is left out, so "more follow" never hints at a hidden match (F-006 decision 14). Search reaches at most the first 10,000 matches (F-005 cursor limit). F-014 CR-F014-05: a person is also found by position title, branch, work email and work phone.
          */
         post: operations["searchRecords"];
         delete?: never;
@@ -79,7 +79,7 @@ export interface components {
             /** @enum {string} */
             state: "active" | "archived";
             sensitivity: components["schemas"]["Sensitivity"];
-            /** @description Exactly the fields asked for (canonical names). A masked field is null and named in maskedFields. Each value's data class is its field's class in the canonical model. */
+            /** @description Exactly the fields asked for (canonical names). A masked field is null and named in maskedFields. Each value's data class is its field's class in the canonical model. F-014 CR-F014-05 (description only, no shape change): the two fields that hold an organisation, an organisation's `parentOrganisation` and a person's `organisation`, show the organisation itself when the user may open it, else the nearest one above it that they may open, else null. The stored id of a level the user may not open is never shown, and such a field is not listed in maskedFields. */
             fields: {
                 [key: string]: string | number | boolean | null;
             };
@@ -96,6 +96,7 @@ export interface components {
         SearchRequest: {
             /** @description Searched as plain text (FR-012). Never logged (BE-20). */
             keyword: string;
+            /** @description The fields each hit carries. An opinion field (data class `opinion`, such as interaction notes, stakeholderViews or sentiment) is refused 400 naming `fields`, even for a user who may see it: F-006's search writes no opinion-field access-log entry, so a screen opens the record through getRecord to show one (FR-032, DC-08; CR-F013-05). */
             fields: string[];
             pageSize?: number;
             cursor?: components["schemas"]["Cursor"];
@@ -207,7 +208,7 @@ export interface operations {
             query: {
                 /** @description The canonical fields the screen shows, comma-separated, 1 to 30 names (FR-008, NFR-PERF-10). The id, version, display name, state and sensitivity always come back. A name the table does not have is 400 naming `fields`. */
                 fields: components["parameters"]["Fields"];
-                /** @description Equality filters, all of them (FR-011): filter[field]=value. Only fields the table marks filterable (record-door-conventions.md RDC-06). A filter on a field hidden from the caller is refused 400 naming the field, because what it finds would tell the value (F-006 FR-010). Values are compared as plain text. */
+                /** @description Equality filters, all of them (FR-011): filter[field]=value. Only fields the table marks filterable (record-door-conventions.md RDC-06). A filter on a field hidden from the caller is refused 400 naming the field, because what it finds would tell the value (F-006 FR-010). Values are compared as plain text. A filter on a link to another record (a lookup, such as category) takes only a record identifier (a UUID), and a filter on a choice field takes only one of its declared keys; any other value is refused 400 naming `filter` before the store is asked (PR feedback 1, B3). */
                 filter?: {
                     [key: string]: string;
                 };

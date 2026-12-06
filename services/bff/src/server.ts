@@ -31,6 +31,7 @@ import { createCursorKey, type CursorKey } from "./api/record-cursor";
 import {
   getRecordDoor, listRecordsDoor, searchRecordsDoor, type RecordDoorCall, type RecordDoorOutcome, type RecordDoorServices,
 } from "./api/record-doors";
+import { getTimelineDoor } from "./api/interaction-doors";
 import { registerOperationTakesBody, registerRouteOf, serveRegisterDoor, type RegisterDoorServices } from "./api/register-doors";
 import type { RegisterDoorOutcome, RegisterReplies } from "./api/register-door-call";
 import { createAccessDiagnostics } from "./logging/access-diagnostics";
@@ -176,7 +177,10 @@ const INTERACTIONS_PATH = "/api/v1/interactions";
 const INTERACTION_ONE_PATH = /^\/api\/v1\/interactions\/([^/]+)$/;
 const MAX_INTERACTION_BODY_CHARACTERS = 32_000;
 
-type ApiRoute = "interaction-write" | "me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
+// F-016's person timeline read (getTimeline). It takes a body, like the search, so it keeps the 4,000-character limit.
+const TIMELINE_QUERY_PATH = "/api/v1/timeline/query";
+
+type ApiRoute = "interaction-write" | "timeline-query" |"me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
   | "record-list" | "record-one" | "record-search" | "register-read" | "register-write";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
@@ -185,6 +189,7 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   const registerRoute = registerRouteOf(method, path);
   if (registerRoute) return registerOperationTakesBody(registerRoute.operation) ? "register-write" : "register-read";
   if ((method === "POST" && path === INTERACTIONS_PATH) || (method === "PATCH" && INTERACTION_ONE_PATH.test(path))) return "interaction-write";
+  if (method === "POST" && path === TIMELINE_QUERY_PATH) return "timeline-query";
   if (method === "POST" && RECORD_SEARCH_PATH.test(path)) return "record-search";
   if (method === "GET" && RECORD_LIST_PATH.test(path)) return "record-list";
   if (method === "GET" && RECORD_ONE_PATH.test(path)) return "record-one";
@@ -200,7 +205,7 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 }
 
 /** The routes that take a JSON body; every other route refuses one. */
-const BODY_ROUTES: readonly ApiRoute[] = ["setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "interaction-write"];
+const BODY_ROUTES: readonly ApiRoute[] = ["setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "interaction-write", "timeline-query"];
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
 const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read"];
 
@@ -324,7 +329,7 @@ export function createBackendServer(options: BackendOptions): Server {
       const limit = apiRoute === "interaction-write" ? MAX_INTERACTION_BODY_CHARACTERS : MAX_SETTINGS_BODY_CHARACTERS;
       const read = await readJsonBody(request, limit);
       // The search, register and interaction doors name their body when it is over the limit or not JSON (contract BadRequest, threat T-16).
-      const namesBody = apiRoute === "record-search" || apiRoute === "register-write" || apiRoute === "interaction-write";
+      const namesBody = apiRoute === "record-search" || apiRoute === "register-write" || apiRoute === "interaction-write" || apiRoute === "timeline-query";
       if (!read.ok) return refuse(response, "bad_request", "bad_request", requestId, undefined, namesBody ? "body" : undefined);
       body = read.value;
     } else if (apiRoute !== "me" && hasBody(request)) {
@@ -337,6 +342,15 @@ export function createBackendServer(options: BackendOptions): Server {
 
     // F-016 T009 gives the two form writes their body limit; T022 builds the handlers. Until then: not built.
     if (apiRoute === "interaction-write") return sendNotImplemented(response, requestId);
+
+    if (apiRoute === "timeline-query") {
+      const services: RegisterDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };
+      const served = await getTimelineDoor(services, { claims: outcome.claims, requestId, body });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field);
+    }
 
     if (apiRoute === "record-list" || apiRoute === "record-one" || apiRoute === "record-search") {
       const call: RecordDoorCall = { claims: outcome.claims, requestId, table: "", query: url.searchParams, body };

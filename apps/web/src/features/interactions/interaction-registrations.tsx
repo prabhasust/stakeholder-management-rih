@@ -1,17 +1,25 @@
 // What the interaction feature registers in the shell (F-016 CR-F016-04; FR-025, FR-026): the page of the Interactions
-// item, which owns the addresses under it (the record, its edit form, the new form and the removed list), and the
-// header's quick create entry "Log an interaction". Role hiding stays the shell's: a page is asked to render only once
-// the user's roles allow the item, and the create door decides again on the server.
+// item, which owns the addresses under it (the record, its edit form, the new form and the removed list), the header's
+// quick create entry "Log an interaction", how an interaction looks on a timeline, and the timeline on a person's page.
+// Role hiding stays the shell's: a page is asked to render only once the user's roles allow the item, and the create
+// door decides again on the server.
 // Returns the call that takes all of it away again.
 //
-// T009 registers the item with a plain holding page. T018 and T023 put the timeline, the record page and the form here.
+// T009 registers the item with a plain holding page; T018 adds the timeline. T023 puts the record page and the form here.
 import { registerQuickCreate } from "../../shared/records/quick-create-registry";
+import { registerRecordPageSlots } from "../../shared/records/record-page-slots";
+import { useRecordsSession } from "../../shared/records/records-context";
 import { registerFeaturePage, type FeaturePageView } from "../../shared/shell/feature-pages";
 import { navigate } from "../../shared/shell/routing";
+import { registerEntryKindDisplay } from "../../shared/timeline/entry-kind-display";
+import { Timeline } from "../../shared/timeline/Timeline";
+import { registerTimelineQuickAction } from "../../shared/timeline/timeline-place";
 
 const NEW_INTERACTION_PATH = "/interactions/new";
 /** The five addresses of the item: the list, one interaction, its edit form, the new form and the removed list. */
 const INTERACTION_ADDRESS = /^\/interactions(\/(new|removed|[^/]+(\/edit)?))?$/;
+/** A plain symbol, hidden from screen readers by the block: the type word says the same. */
+const INTERACTION_ICON = "◉";
 
 /** The page an address under Interactions shows, or null (the shell's not found) for any other address. */
 function interactionPage(path: string): FeaturePageView {
@@ -19,19 +27,35 @@ function interactionPage(path: string): FeaturePageView {
   return { title: "Interactions", content: <p data-testid="interactions-page">Interactions</p> };
 }
 
+/** A person's timeline: the shared block, given the person and what the user's access allows ("Log one"). */
+function PersonTimeline({ personId }: { personId: string }) {
+  const { client } = useRecordsSession();
+  return <Timeline subject={{ recordType: "person", recordId: personId }} getMyAccess={client.getMyAccess} />;
+}
+
 // The shell registers once before its first route decision and again from an effect (Shell.tsx). The quick-create
-// list keeps every entry, so the earlier one is taken away first and the menu never shows the entry twice.
-let removeQuickCreate: (() => void) | undefined;
+// list keeps every entry, so the earlier registrations are taken away first and nothing is shown twice.
+let removeEarlier: (() => void) | undefined;
 
 export function registerInteractionPages(): () => void {
-  removeQuickCreate?.();
+  removeEarlier?.();
   const removePage = registerFeaturePage("interactions", { ownsSubPaths: true, render: interactionPage });
   const removeCreate = registerQuickCreate({ label: "Log an interaction", kindClass: "business", run: () => navigate(NEW_INTERACTION_PATH) });
+  const removeLogOne = registerTimelineQuickAction({
+    key: "log-an-interaction", label: "Log an interaction", kindClass: "business", run: () => navigate(NEW_INTERACTION_PATH),
+  });
+  // An interaction's own type word and its source say what it is, so the kind word is the fallback only.
+  const removeDisplay = registerEntryKindDisplay("interaction", { icon: INTERACTION_ICON, kindWord: "Interaction" });
+  // An organisation's timeline is added with the organisation roll-up (T028).
+  const removeSlots = registerRecordPageSlots("person", { timeline: (record) => <PersonTimeline key={record.id} personId={record.id} /> });
   const removeAll = () => {
     removePage();
     removeCreate();
-    if (removeQuickCreate === removeAll) removeQuickCreate = undefined;
+    removeLogOne();
+    removeDisplay();
+    removeSlots();
+    if (removeEarlier === removeAll) removeEarlier = undefined;
   };
-  removeQuickCreate = removeAll;
+  removeEarlier = removeAll;
   return removeAll;
 }

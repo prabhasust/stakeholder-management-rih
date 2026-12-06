@@ -34,6 +34,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/013-record-screens-framework/contracts/records-bff.openapi.yaml", servedBy: "backend", feature: "F-013" },
   // F-014 T016: the register doors (six read doors built; the rest answer 501 until their tasks, T040 for all 19).
   { path: "specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml", servedBy: "backend", feature: "F-014" },
+  // F-016 T017: the person timeline read is built; the other operations are not routed yet (T019 onward).
+  { path: "specs/016-interaction-history/contracts/interaction-bff.openapi.yaml", servedBy: "backend", feature: "F-016" },
 ];
 
 // Mock contracts describe a stand-in that the start runs, not a door of the hub; vendor contracts describe the other
