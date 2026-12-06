@@ -19,8 +19,8 @@ import { validateScenario } from "../../mocks/scenario-engine/scenario-validator
 import { SeedReviewRefused } from "../../mocks/shared/seed-review-check";
 import { builtDirectoryPack, temporaryFolder } from "../helpers/directory-build";
 
-// F-014 raised the pack from 2.5.0 to 2.6.0 (DEC-F014-06).
-const PACK_VERSION = "2.6.0";
+// F-014 raised the pack from 2.5.0 to 2.6.0 (DEC-F014-06), and F-017 to 2.7.0 (DEC-F017-14).
+const PACK_VERSION = "2.7.0";
 const SEEDS = "data/synthetic/seeds";
 const CHANGES_PATH = `${SEEDS}/sys-001-changes.json`;
 const ANSWER_KEY_PATH = "data/synthetic/answer-key/access-change-answer-key.json";

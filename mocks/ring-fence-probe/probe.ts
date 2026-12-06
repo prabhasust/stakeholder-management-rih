@@ -15,9 +15,12 @@ import { findCanaries, loadCanaryList } from "./canary-check";
 import { runDocumentDoorProbe, type DocumentDoorRunOptions } from "./document-door-run";
 import { request as httpsRequest } from "node:https";
 import {
-  DOORS, DoorRegistry, WEBHOOK_DOOR, sharedDoorAdapters, probeRecordDoors, type DocumentDoorReport, type RecordDoorReport,
-  type RecordDoorSender, type RecordDoorTarget,
+  DOORS, DoorRegistry, WEBHOOK_DOOR, sharedDoorAdapters, probeRecordDoors, type DocumentDoorReport, type OutlookDoorReport,
+  type RecordDoorReport, type RecordDoorSender, type RecordDoorTarget,
 } from "./door-registry";
+import { runOutlookDoorProbe } from "./outlook-door-run";
+import type { MailPort } from "../../connectors/outlook-mail/port";
+import type { CalendarPort } from "../../connectors/outlook-calendar/port";
 import { computeProbeResult, probeReportPath, writeProbeReport, type ProbeAttempt, type ProbeReport } from "./probe-report";
 import { matchAccessDenied, type SecurityEventReader } from "./siem-matcher";
 import { createTestOnlyDoors } from "./test-only-doors";
@@ -209,6 +212,20 @@ export function writeDocumentDoorReport(outputFolder: string, probeReportId: str
   return path;
 }
 
+/**
+ * Writes the Outlook sub-doors' attempts beside the probe report (F-017 T035), after the restricted-content guard has
+ * read them: persona, sub-door, owner or non-owner, and result only. Never a reply and never an item id.
+ */
+export function writeOutlookDoorReport(outputFolder: string, probeReportId: string, report: OutlookDoorReport): string {
+  const attempts = report.attempts.map(({ personaId, door, as, result }) => ({ personaId, door, as, result }));
+  const text = JSON.stringify({ probeReportId, parentDoor: "connector-endpoints", result: report.result, attempts, marker: "SIMULATED DATA" }, null, 2);
+  buildContentGuard([]).assertClean(text);
+  const path = join(outputFolder, "probe-reports", `${probeReportId}.outlook-doors.json`);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${text}\n`, "utf8");
+  return path;
+}
+
 /** What the probe needs to try the record doors of a started system (F-013 FR-005): its backend and its users. */
 export interface RecordDoorRunOptions {
   backendUrl: string;
@@ -307,14 +324,20 @@ function parseProbeArguments(argv: readonly string[]): { profile: TargetProfile;
 
 /**
  * `npm run probe -- --profile test-only-target --record-doors <plan>`: prints the result, the report paths and the
- * pack, nothing else. The four document doors (F-007) run after F-043's seven, then every record door of the started
- * system the plan names (F-013). A leak through any door fails the run (exit 1). Without a plan, or when its backend
- * does not answer, the record doors are `not-tested` and the run is `incomplete` (exit 1), never a pass (B8).
+ * pack, nothing else. The four document doors (F-007) run after F-043's seven, then the five Outlook sub-doors under
+ * `connector-endpoints` (F-017), then every record door of the started system the plan names (F-013). A leak through
+ * any door fails the run (exit 1). Without a plan, or when its backend does not answer, the record doors are
+ * `not-tested` and the run is `incomplete` (exit 1), never a pass (B8).
  */
 export async function runProbeCli(
   argv: readonly string[],
   io: { write(line: string): void },
-  options: { environment?: SimulationEnvironment; wrapDocumentPort?: DocumentDoorRunOptions["wrapPort"] } = {},
+  options: {
+    environment?: SimulationEnvironment;
+    wrapDocumentPort?: DocumentDoorRunOptions["wrapPort"];
+    /** Test-only: make an Outlook sub-door leak, to see the run fail. */
+    wrapOutlookPorts?: { mail?: (port: MailPort) => MailPort; calendar?: (port: CalendarPort) => CalendarPort };
+  } = {},
 ): Promise<number> {
   const parsed = parseProbeArguments(argv);
   if (parsed === undefined) {
@@ -326,13 +349,16 @@ export async function runProbeCli(
     const report = await runProbe(createProbeOptions({ environment, profile: parsed.profile, runId: hex32(), faultedSystems: new Set() }));
     const documents = await runDocumentDoorProbe({ manager: environment.manager, wrapPort: options.wrapDocumentPort });
     const documentReport = writeDocumentDoorReport(environment.outputFolder, report.probeReportId, documents);
+    const outlook = await runOutlookDoorProbe({ wrapMail: options.wrapOutlookPorts?.mail, wrapCalendar: options.wrapOutlookPorts?.calendar });
+    const outlookReport = writeOutlookDoorReport(environment.outputFolder, report.probeReportId, outlook);
     const records = await recordDoorResult(parsed.planPath === undefined ? undefined : recordDoorsFromPlan(parsed.planPath));
     const recordPart = records === "not-tested"
       ? " recordDoors=not-tested"
       : ` recordDoors=${records.result} recordReport=${writeRecordDoorReport(environment.outputFolder, report.probeReportId, records)}`;
-    const failed = report.result === "fail" || documents.result === "fail" || (records !== "not-tested" && records.result === "fail");
+    const failed = report.result === "fail" || documents.result === "fail" || outlook.result === "fail"
+      || (records !== "not-tested" && records.result === "fail");
     const result = failed ? "fail" : records === "not-tested" ? "incomplete" : report.result;
-    io.write(`result=${result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} documentDoors=${documents.result} documentReport=${documentReport}${recordPart} pack=${packIdentifier()}`);
+    io.write(`result=${result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} documentDoors=${documents.result} documentReport=${documentReport} outlookDoors=${outlook.result} outlookReport=${outlookReport}${recordPart} pack=${packIdentifier()}`);
     // Exit 0 for a pass only; a fail or an incomplete run (F-043's own result word) is 1.
     return result === "pass" ? 0 : 1;
   } finally {

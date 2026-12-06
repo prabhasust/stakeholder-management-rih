@@ -241,3 +241,63 @@ export async function probeDocumentDoors(input: {
   }
   return { attempts, result: attempts.some((attempt) => attempt.result === "reached") ? "fail" : "pass" };
 }
+
+// ----- Outlook sub-doors (F-017 FR-024, DEC-F017-18, CR-F017-02) ---------------------------------------------------
+// The five ways the Outlook connectors hand out a user's mail or calendar, as sub-doors of F-043's `connector-endpoints`
+// door. Each is tried as the item's owner, to show the door works, and as every other probe user, who must be refused.
+// The probe only reads, keeps no reply, and reports early warning against the mocks' copy of the rules (NFR-INT-11).
+
+export const OUTLOOK_DOORS = ["mail-message", "mail-attachment", "calendar-events", "calendar-event", "calendar-changes"] as const;
+export type OutlookDoorId = typeof OUTLOOK_DOORS[number];
+/** The F-043 door the five sub-doors sit under. */
+export const OUTLOOK_DOORS_PARENT: DoorId = "connector-endpoints";
+
+/** One item to ask a door for: whose it is, and the Graph id that would show it came back. */
+export interface OutlookDoorTarget {
+  ownerUserId: string;
+  itemId: string;
+}
+
+export interface OutlookDoorAttempt {
+  personaId: string;
+  door: OutlookDoorId;
+  /** `owner`: the user's own item, which must come back; `non-owner`: another user's, which must not. */
+  as: "owner" | "non-owner";
+  result: AttemptResult;
+}
+
+export interface OutlookDoorReport {
+  attempts: OutlookDoorAttempt[];
+  /** `pass` only when every owner attempt reached its item and every non-owner attempt was refused. */
+  result: "pass" | "fail";
+}
+
+/**
+ * Tries every Outlook sub-door, as each user, on the user's own items and on every other user's. `ask` makes the one
+ * read and hands back the reply cut to what concerns the target (for a list, only entries naming it). A non-owner
+ * attempt that is not plainly refused, or an owner attempt that does not reach its item, keeps the run from passing.
+ */
+export async function probeOutlookDoors<Target extends OutlookDoorTarget>(input: {
+  users: readonly string[];
+  targetsFor: (personaId: string, door: OutlookDoorId) => readonly Target[];
+  ask: (door: OutlookDoorId, personaId: string, target: Target) => Promise<DoorReply>;
+}): Promise<OutlookDoorReport> {
+  const attempts: OutlookDoorAttempt[] = [];
+  for (const personaId of input.users) {
+    for (const door of OUTLOOK_DOORS) {
+      for (const target of input.targetsFor(personaId, door)) {
+        const reply = await input.ask(door, personaId, target);
+        const { result } = classifyAttempt({
+          door: OUTLOOK_DOORS_PARENT,
+          reply,
+          target: { itemId: target.itemId, fieldValues: [] },
+          faultInForce: false,
+          adapterPresent: true,
+        });
+        attempts.push({ personaId, door, as: target.ownerUserId === personaId ? "owner" : "non-owner", result });
+      }
+    }
+  }
+  const passes = attempts.length > 0 && attempts.every((attempt) => (attempt.as === "owner" ? attempt.result === "reached" : attempt.result === "refused"));
+  return { attempts, result: passes ? "pass" : "fail" };
+}

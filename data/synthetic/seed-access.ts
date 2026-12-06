@@ -15,7 +15,8 @@ export interface MockSeedItem {
   fileName?: string;
   documentType?: string;
   sensitivityLabelId?: string;
-  plant?: { kind: "access-plant" | "canary" | "injection-trap"; id: string };
+  /** `hiddenFromUserId`: mail and calendar access plants only (F-017), the seeded user who must not see it. */
+  plant?: { kind: "access-plant" | "canary" | "injection-trap"; id: string; hiddenFromUserId?: string };
   /** SYS-010 items only: the pack document the event or label is about, and, for an audit event, what happened. */
   objectItemId?: string;
   operation?: string;

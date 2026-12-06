@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/calendar-seed",
+  "title": "Calendar seed (sys-021) - a profile of F-003's mock-seed schema for the calendar mock (F-017, data-model section 8)",
+  "description": "realInterfaceForm is the Graph v1.0 event from contracts/outlook-calendar-graph.openapi.yaml (schema Event), with date-times computed from the pack's calendarAnchorT; the mock shifts them by (start time - anchor) when it loads the seed (SYN-SEED-03, SYN-TIM-01). mockSeedForm holds the same content in hub-side fields (SIM-DAT-10).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["marker", "packId", "packVersion", "seedName", "targetSysId", "targetConId", "records"],
+  "properties": {
+    "marker": { "const": "SIMULATED DATA" },
+    "packId": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "seedName": { "const": "sys-021" },
+    "targetSysId": { "const": "SYS-021" },
+    "targetConId": { "const": "CON-03" },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "oneOf": [ { "$ref": "#/$defs/calendarItem" }, { "$ref": "#/$defs/faultFixture" } ] }
+    }
+  },
+  "$defs": {
+    "scope": { "enum": ["network", "retail-facing"] },
+    "dataClass": { "description": "Nothing above general-personal (Decision Q3, FR-039)", "enum": ["general", "general-personal"] },
+    "sensitivity": { "enum": ["general"] },
+    "userId": { "type": "string", "minLength": 1, "maxLength": 64, "description": "A seeded hub user id from data/synthetic/generated/seeded-hub-users.json" },
+    "castPersonId": { "type": "string", "pattern": "^(EVO|GOV)-[0-9]{3}$", "description": "A person from the pack's cast (A-09)" },
+    "attendee": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["personId", "response"],
+      "properties": {
+        "personId": { "$ref": "#/$defs/castPersonId" },
+        "response": { "enum": ["none", "accepted", "tentative", "declined", "organiser", "not_responded"] }
+      }
+    },
+    "mockSeedForm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subject", "organiser", "attendees", "body", "simulatedMarking", "startOffsetMinutes", "durationMinutes", "location", "isOnlineMeeting", "seriesKey", "isCancelled", "privacyMarking", "rescheduledFromOffsetMinutes"],
+      "properties": {
+        "subject": { "type": "string", "maxLength": 1024, "x-data-class": "general-personal" },
+        "organiser": { "$ref": "#/$defs/castPersonId" },
+        "attendees": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/attendee" } },
+        "body": { "type": "string", "minLength": 1, "maxLength": 20000, "x-data-class": "general-personal" },
+        "simulatedMarking": { "const": "SIMULATED DATA" },
+        "startOffsetMinutes": { "type": "integer", "minimum": -1439, "maximum": 1439, "description": "Minutes from the start of the day given by dateOffset" },
+        "durationMinutes": { "type": "integer", "minimum": 15, "maximum": 480 },
+        "location": { "type": ["string", "null"], "maxLength": 200 },
+        "isOnlineMeeting": { "type": "boolean" },
+        "seriesKey": { "type": ["string", "null"], "maxLength": 40 },
+        "isCancelled": { "type": "boolean" },
+        "privacyMarking": { "enum": ["none", "personal", "private", "confidential"], "description": "Graph sensitivity normal, personal, private, confidential" },
+        "rescheduledFromOffsetMinutes": { "type": ["integer", "null"] }
+      }
+    },
+    "calendarItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "itemId", "ownerUserId", "scope", "sensitivity", "dataClass", "responsiblePersonId", "permittedViewers",
+        "dateOffset", "rebasingRuleId", "simulatedMarking", "sentiment", "mockSeedForm", "realInterfaceForm"
+      ],
+      "properties": {
+        "itemId": { "type": "string", "pattern": "^[A-Z0-9-]{3,48}$" },
+        "ownerUserId": { "$ref": "#/$defs/userId" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "sensitivity": { "$ref": "#/$defs/sensitivity" },
+        "dataClass": { "$ref": "#/$defs/dataClass" },
+        "responsiblePersonId": { "$ref": "#/$defs/userId" },
+        "permittedViewers": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/userId" }, "description": "Exactly the owner of the calendar copy (FR-032)" },
+        "dateOffset": { "type": "integer", "minimum": -3650, "maximum": 365 },
+        "rebasingRuleId": { "type": "string", "maxLength": 40 },
+        "simulatedMarking": { "const": true },
+        "sentiment": { "type": "null" },
+        "plant": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id"],
+          "properties": {
+            "kind": { "enum": ["access-plant", "canary"] },
+            "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "hiddenFromUserId": { "$ref": "#/$defs/userId" }
+          }
+        },
+        "mockSeedForm": { "$ref": "#/$defs/mockSeedForm" },
+        "realInterfaceForm": { "type": "object", "description": "Graph v1.0 Event (outlook-calendar-graph.openapi.yaml #/components/schemas/Event); validated against the contract by T-SEED-05" }
+      }
+    },
+    "faultFixture": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["itemId", "mockSeedForm", "simulatedMarking"],
+      "properties": {
+        "itemId": { "enum": ["FAULT-SYS-021-DUPLICATE", "FAULT-SYS-021-MALFORMED"] },
+        "simulatedMarking": { "const": true },
+        "mockSeedForm": {
+          "type": "object",
+          "required": ["fault", "faultFixtureId"],
+          "properties": {
+            "fault": { "enum": ["duplicate", "malformed"] },
+            "faultFixtureId": { "enum": ["FAULT-SYS-021-DUPLICATE", "FAULT-SYS-021-MALFORMED"] }
+          }
+        }
+      },
+      "description": "The two fault fixtures (SYN 9.6) are deliberately not well formed; listed and left out of the volume counts. additionalProperties is true here only."
+    }
+  }
+}

@@ -19,6 +19,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object";
 }
 
+const ANY_ADDRESS = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const SIMULATION_DOMAINS = new Set(["evo-sim.example", "gov-sim.example"]);
+
+/**
+ * F-017 (SYN-SAF-02): every address in a mail or calendar seed is on `evo-sim.example` or `gov-sim.example`. Returns
+ * one reason per other domain found; the address itself is not repeated, so the reason holds no person's data.
+ */
+export function outlookAddressProblems(text: string): string[] {
+  const domains = new Set([...text.matchAll(ANY_ADDRESS)].map((match) => match[0].split("@")[1].toLowerCase()));
+  return [...domains].filter((domain) => !SIMULATION_DOMAINS.has(domain)).map(() => "address outside the simulation domains");
+}
+
 /** Validates synthetic-only data and returns reasons for refusal. */
 export function validatePackSafety(input: SafetyValidationInput): SafetyValidationResult {
   const text = JSON.stringify(input);

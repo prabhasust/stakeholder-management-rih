@@ -1,0 +1,305 @@
+openapi: 3.1.0
+info:
+  title: Outlook mail (Microsoft Graph v1.0) - the slice CON-02 uses
+  version: 1.0.0
+  description: |
+    Contract for the part of Microsoft Graph v1.0 mail that the mail connector (CON-02) calls and
+    that the mail mock (SYS-002 mock) serves. Both read this one file (FR-015, SIM-CON-03,
+    SIM-MCK-01, API-03).
+
+    Conventions: this is a consumed vendor interface. SIM-M365-01 requires the mock to use the
+    vendor's addresses, field names, paging and error format, so the hub's own API-04, API-06,
+    API-07, API-08 and API-10 conventions do not apply to this file (the F-005 and F-007
+    precedent). API-05 (auth, limits, responses, rate limit), API-09 (x-data-class), API-13 and
+    API-14 (synthetic examples only) do. Every object schema refuses undeclared properties
+    (`additionalProperties: false`) for the properties the connector reads; the real service
+    sends more, so the connector's validator uses `x-vendor-extra: ignore` on vendor replies and
+    drops them, and the mock never sends a property that is not declared here.
+
+    Scope (Decisions Q1, Q4): read one chosen message and its attachments from the signed-in
+    user's own mailbox. There is no list, search, send, reply, forward, change, move, mark or
+    delete, no mail change notification, and no path that names a user (`/users/{id}`). Every
+    path is under `/me`.
+
+    Identity: `userDelegated` only (the register's delegated mail read scope, `proposed`, OI-01;
+    the scope is not named in code while it is proposed, DEC-F017-17). In simulated mode the
+    token is a run-bound mock token for one seeded user, and the connector sends the mock-only
+    header `x-mock-token-kind: delegated` (F-008 convention); the mock refuses any other kind
+    with 403 and any token it did not issue with 401. A real call never sends that header.
+
+    Rate limit (API-05): Graph throttles with 429 and Retry-After. SYS-002 has no recorded limit,
+    so the connector's own limiter uses a test-only limit and the headroom measure is F-036's
+    (Decision Q8). The mock throttles on its own above 30 requests per user per 1,000 ms with
+    Retry-After 1 (Proposal P-05, DEC-F017-06). Every operation can return 429 and 503.
+
+    [Confirm] (DEC-F017-11, a person, before the first sandbox run): the immutable-id header,
+    the attachment `$expand` with `$select`, `contentBytes` on a single attachment read, and
+    the error codes used below. The sandbox parity run corrects the mock if they differ (CF-22).
+  x-copies: "Microsoft Graph v1.0 message, attachment (fileAttachment, itemAttachment, referenceAttachment) [Confirm]"
+  x-connector: CON-02
+  x-system: SYS-002
+servers:
+  - url: "https://127.0.0.1:{port}/v1.0"
+    description: Mail mock, simulated mode (loopback, TLS 1.2 or higher)
+    variables:
+      port:
+        default: "3445"
+  - url: "https://graph.microsoft.com/v1.0"
+    description: Sandbox (UST simulation tenant), set by a person. Live is never configured in this repository.
+security:
+  - userDelegated: []
+tags:
+  - name: read
+paths:
+  /me/messages/{messageId}:
+    parameters:
+      - $ref: "#/components/parameters/messageId"
+      - $ref: "#/components/parameters/clientRequestId"
+      - $ref: "#/components/parameters/preferImmutableId"
+      - $ref: "#/components/parameters/mockTokenKind"
+    get:
+      operationId: getMessage
+      tags: [read]
+      summary: Read one message the user chose to save, from their own mailbox, with its attachment list
+      parameters:
+        - name: $select
+          in: query
+          required: true
+          schema:
+            type: string
+            const: "id,internetMessageId,conversationId,subject,sentDateTime,receivedDateTime,from,toRecipients,ccRecipients,body"
+        - name: $expand
+          in: query
+          required: true
+          schema:
+            type: string
+            const: "attachments($select=id,name,contentType,size,isInline)"
+      responses:
+        "200":
+          description: The message (only when it is in the caller's own mailbox)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /me/messages/{messageId}/attachments/{attachmentId}:
+    parameters:
+      - $ref: "#/components/parameters/messageId"
+      - $ref: "#/components/parameters/attachmentId"
+      - $ref: "#/components/parameters/clientRequestId"
+      - $ref: "#/components/parameters/preferImmutableId"
+      - $ref: "#/components/parameters/mockTokenKind"
+    get:
+      operationId: getAttachment
+      tags: [read]
+      summary: Read one attachment of a message in the caller's own mailbox
+      description: A fileAttachment carries contentBytes. An itemAttachment or referenceAttachment carries no content the connector reads (Decision Q6); the connector never calls this operation for them.
+      responses:
+        "200":
+          description: The attachment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Attachment" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+components:
+  securitySchemes:
+    userDelegated:
+      type: http
+      scheme: bearer
+      description: The signed-in user's delegated token for their own mailbox (register entry for the delegated mail read scope, proposed, OI-01); a run-bound mock token in simulated mode
+  parameters:
+    messageId:
+      name: messageId
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/GraphId" }
+    attachmentId:
+      name: attachmentId
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/GraphId" }
+    clientRequestId:
+      name: client-request-id
+      in: header
+      required: true
+      description: The web app's request identifier (FR-019); the mock records it in its request log
+      schema: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9-]+$" }
+    preferImmutableId:
+      name: Prefer
+      in: header
+      required: true
+      schema: { type: string, const: "IdType=\"ImmutableId\"" }
+    mockTokenKind:
+      name: x-mock-token-kind
+      in: header
+      required: false
+      description: Simulated mode only (F-008 convention). Never sent to a real service.
+      schema: { type: string, enum: [delegated] }
+  schemas:
+    GraphId:
+      type: string
+      minLength: 1
+      maxLength: 512
+      pattern: "^[A-Za-z0-9=+/_-]+$"
+      x-data-class: general
+    EmailAddress:
+      type: object
+      additionalProperties: false
+      required: [address]
+      properties:
+        name: { type: string, maxLength: 255, x-data-class: general-personal }
+        address: { type: string, maxLength: 320, format: email, x-data-class: general-personal }
+    Recipient:
+      type: object
+      additionalProperties: false
+      required: [emailAddress]
+      properties:
+        emailAddress: { $ref: "#/components/schemas/EmailAddress" }
+    ItemBody:
+      type: object
+      additionalProperties: false
+      required: [contentType, content]
+      properties:
+        contentType: { type: string, enum: [text, html], x-data-class: general }
+        content: { type: string, maxLength: 4194304, x-data-class: sensitive }
+    AttachmentSummary:
+      type: object
+      additionalProperties: false
+      required: ["@odata.type", id, name, size, isInline]
+      properties:
+        "@odata.type":
+          type: string
+          enum: ["#microsoft.graph.fileAttachment", "#microsoft.graph.itemAttachment", "#microsoft.graph.referenceAttachment"]
+          x-data-class: general
+        id: { $ref: "#/components/schemas/GraphId" }
+        name: { type: string, maxLength: 255, x-data-class: general }
+        contentType: { type: ["string", "null"], maxLength: 255, x-data-class: general }
+        size: { type: integer, minimum: 0, x-data-class: general }
+        isInline: { type: boolean, x-data-class: general }
+    Attachment:
+      type: object
+      additionalProperties: false
+      required: ["@odata.type", id, name, size, isInline]
+      properties:
+        "@odata.type":
+          type: string
+          enum: ["#microsoft.graph.fileAttachment", "#microsoft.graph.itemAttachment", "#microsoft.graph.referenceAttachment"]
+          x-data-class: general
+        id: { $ref: "#/components/schemas/GraphId" }
+        name: { type: string, maxLength: 255, x-data-class: general }
+        contentType: { type: ["string", "null"], maxLength: 255, x-data-class: general }
+        size: { type: integer, minimum: 0, x-data-class: general }
+        isInline: { type: boolean, x-data-class: general }
+        contentBytes:
+          type: string
+          contentEncoding: base64
+          description: fileAttachment only
+          x-data-class: sensitive
+    Message:
+      type: object
+      additionalProperties: false
+      required: [id, internetMessageId, conversationId, subject, sentDateTime, receivedDateTime, from, toRecipients, ccRecipients, body, attachments]
+      properties:
+        id: { $ref: "#/components/schemas/GraphId" }
+        internetMessageId: { type: string, minLength: 3, maxLength: 998, x-data-class: general }
+        conversationId: { $ref: "#/components/schemas/GraphId" }
+        subject: { type: string, maxLength: 1024, x-data-class: general }
+        sentDateTime: { type: string, format: date-time, x-data-class: general }
+        receivedDateTime: { type: string, format: date-time, x-data-class: general }
+        from: { $ref: "#/components/schemas/Recipient" }
+        toRecipients:
+          type: array
+          maxItems: 500
+          items: { $ref: "#/components/schemas/Recipient" }
+        ccRecipients:
+          type: array
+          maxItems: 500
+          items: { $ref: "#/components/schemas/Recipient" }
+        body: { $ref: "#/components/schemas/ItemBody" }
+        attachments:
+          type: array
+          maxItems: 250
+          items: { $ref: "#/components/schemas/AttachmentSummary" }
+      examples:
+        - id: "AAMkAD-SIM-0001"
+          internetMessageId: "<SRC-024-U001@gov-sim.example>"
+          conversationId: "AAQkAD-SIM-CONV-01"
+          subject: "Network connection works schedule (SIMULATED DATA)"
+          sentDateTime: "2026-11-20T23:10:00Z"
+          receivedDateTime: "2026-11-20T23:10:05Z"
+          from: { emailAddress: { name: "Invented Official", address: "official.001@gov-sim.example" } }
+          toRecipients: [ { emailAddress: { name: "Invented Engager", address: "sim.engager01@evo-sim.example" } } ]
+          ccRecipients: []
+          body: { contentType: text, content: "Letter attached. SIMULATED DATA - NOT A REAL COMMUNICATION" }
+          attachments:
+            - { "@odata.type": "#microsoft.graph.fileAttachment", id: "AAMkAD-SIM-ATT-01", name: "letter.pdf", contentType: "application/pdf", size: 2048, isInline: false }
+    GraphError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [ErrorInvalidRequest, InvalidAuthenticationToken, ErrorAccessDenied, ErrorItemNotFound, ApplicationThrottled, ServiceUnavailable]
+              x-data-class: general
+            message: { type: string, maxLength: 500, x-data-class: general }
+            innerError:
+              type: object
+              additionalProperties: false
+              properties:
+                request-id: { type: string, maxLength: 64, x-data-class: general }
+                client-request-id: { type: string, maxLength: 64, x-data-class: general }
+                date: { type: string, format: date-time, x-data-class: general }
+  responses:
+    BadRequest:
+      description: ErrorInvalidRequest (a malformed id or query)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    Unauthorised:
+      description: InvalidAuthenticationToken - no token, an expired one, or a token the mock did not issue (a real or F-004 backend token)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    Forbidden:
+      description: ErrorAccessDenied - including the wrong mock token kind (application)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    NotFound:
+      description: ErrorItemNotFound - the same body for a missing message and one in another user's mailbox (OM-01, P-01)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    Throttled:
+      description: ApplicationThrottled
+      headers:
+        Retry-After:
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 3600 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    Unavailable:
+      description: ServiceUnavailable
+      headers:
+        Retry-After:
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 3600 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }

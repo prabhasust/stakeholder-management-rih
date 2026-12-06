@@ -1,0 +1,12 @@
+gate: G4
+feature: 017-outlook-mail-and-calendar
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-05"
+conditions: []
+artifacts:
+  - path: specs/017-outlook-mail-and-calendar/tasks.md
+    sha256: "7273f9179dd84d682e2852b139a5885d7c90c22b24fa55400deafbc6b1e867f9"
+notes: "Approved with conditions by the coordinator agent under DLG-001 and the product owner's batch instruction (5 Dec 2026). Tasks review pass 2: 0 blocking; 40 tasks. Accepted as decided design (tasks feedback 1 item 11): the calendar port has 10 operations (answerAddressCheck added) and removeSubscription and answerAddressCheck carry no opt-in state; the Story 1 scenario 8 wording waits in implementation-notes.md for spec re-approval at G5. Condition for implement (worth fixing, pass 2): T004 records the opted-in and not-opted-in split (10 and 10, DEC-F017-13) as well as the total, so T010 reads both from T004. DEC-F017-23 (1,000 ms per-lookup limit, Proposal) for the architect before G5. The coordinator runs a mid-build review at about half the tasks."
