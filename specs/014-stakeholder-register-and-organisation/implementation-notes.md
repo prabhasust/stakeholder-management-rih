@@ -3,9 +3,62 @@
 Branch `sdd/F-014`. Nothing was committed, pushed or opened as a pull request (`prompts/implement-guardrails.md`).
 Evidence is **Observed** (run in this session and the result seen) unless marked **Inferred** or **not run**.
 
-## How to read this change
+## How to read this change (final, T040)
 
-14 of the 40 tasks are done: T001 to T014. The first run built the store foundations (T001, T002, T003, T005, T007, T009). The second run built the following:
+All 40 tasks are ticked (T001 to T040). One paragraph for each part of the change, in the order to read it. Each says
+what changed, where to start, and which test proves it.
+
+1. **Store, connectors and mocks** (T001 to T010). What: CON-08 change sets, hierarchy queries, `In` filters, audited
+   history values and the directory-sync identity; CON-01 work contact; the data steward's confirm grant;
+   `directory_owned`. Start at `connectors/record-store/record-store-connector.ts` (the "F-014" section) and
+   `packages/access-model/decide-action.ts`. Proved by `tests/security/audit-call-context.test.ts`, the CON-08 contract
+   suites and `tests/unit/access-internal-people.test.ts`.
+2. **Synthetic pack 2.6.0** (T013, T014). What: the register's organisations, people, cases and answer key. Start at
+   `data/synthetic/config/register-plan.json`. Proved by `tests/unit/register-pack-items.test.ts` and
+   `register-answer-key.test.ts`.
+3. **The read doors and pages** (T015 to T017, T023 to T027). What: list, search, the person and organisation
+   pages, the role and type filters, the tree, the people list, reference-value reads, and their screens. Start at
+   `services/bff/src/api/register-doors.ts`, then `services/bff/src/register/`, then
+   `apps/web/src/features/register/StakeholderListPage.tsx`. Proved by `tests/system/register-list-search.test.ts`,
+   `register-person-page.test.ts`, `register-organisation-page.test.ts`, `register-tree.test.ts` and the e2e specs
+   `register-list-and-pages`, `register-tree` and `register-accessibility`.
+4. **The write doors** (T018 to T022, with T026 for move and rename). What: create and change of a person or
+   organisation, the duplicate check, and the owners (backend and screen). Start at `api/register-write-doors.ts` (the order of steps is in its header), then
+   `api/register-owner-doors.ts`. Proved by `tests/system/register-create-update.test.ts`, `register-duplicates.test.ts`,
+   `register-owners.test.ts`, `register-owner-race.test.ts`, `register-move.test.ts` and `register-write-faults.test.ts`.
+5. **Internal-people sync** (T030, T031; its test T030 was written after the build, a deviation noted at T030). What: the sync that keeps directory people as internal people. Start at
+   `services/bff/src/directory-access/internal-people-sync.ts`, then `scripts/simulated-internal-people-sync.ts` (the
+   wiring). Proved by `tests/system/internal-people-sync.test.ts`, `internal-people-sync-faults.test.ts` and
+   `tests/security/internal-people-sync-identity.test.ts`.
+6. **Archive and confirm** (T028, T029, T032, T033). What: the two state doors and their dialogs. Start at
+   `api/register-status-doors.ts`, then `ArchiveStakeholder.tsx` and `ConfirmRecord.tsx`. Proved by
+   `tests/system/register-archive.test.ts`, `register-confirm.test.ts` and the e2e specs `register-archive`, `register-confirm`.
+7. **Reference values** (T034, T035). What: the hub administrator adds, renames or retires a value. Start at
+   `api/register-reference-doors.ts`; note the one-line change in `access/record-facts.ts` (configuration rows are
+   hub-wide and general). Proved by `tests/system/register-reference-values.test.ts` (13 tests).
+8. **Checks and documents** (T036 to T040). What: architecture §10.4a, the security, offline and performance runs,
+   the run book and release notes, the CI proposal. Start at this file's "Observed" lines for T036 to T039.
+   - Two changes outside the register code, both to keep an older check honest: `vitest.offline.config.ts` now lists the
+     F-014 suites (TS-41), and the first-load budget of F-010 is kept by loading the two create forms and the
+     organisation page on demand (`register-registrations.tsx`, T040 below).
+
+### Plan documents to re-approve at the code gate
+
+The four documents T002 changed (table "Plan documents updated" below): `architecture/CR-F014-01-…md`,
+`threat-model.md`, `test-strategy.md` and `plan.md`. Also `docs/architecture/architecture.md` §10 (T036), which is not a
+plan document but changed from "Proposal" to "built". `tasks.md` holds ticks only.
+
+### Open items for the reviewer
+
+- **NFR-PERF-10, the list door: 34 store reads against 6** (finding in T038). A person decides how to close it.
+- **RC-F014-RL** reading-level check is the G5 reviewer's to mark.
+- **gitleaks** was not run (not installed). **Sandbox runs** are a person's (see `pipeline/proposed/F-014-handoff.md`).
+- The four F-009 failures in the full run are the known GEN-009-R2 items; `tests/integration/records-offline.test.ts`
+  fails with them because it runs the offline config, which includes the F-009 suites.
+
+## How to read this change (earlier runs)
+
+14 of the 40 tasks were done at that point: T001 to T014. The first run built the store foundations (T001, T002, T003, T005, T007, T009). The second run built the following:
 
 - the work-contact fields of CON-01 (T004, T008);
 - the data steward's confirm right (T006, T010);
@@ -105,6 +158,7 @@ The run resumed under the G10 decision in `review/convergence-feedback-1.md`. T0
 | T031 | 2026-12-06 19:50 (fourth run) | `npm test -- tests/system/register-pack-internal-people.test.ts` (T013); the three T030 files; F-009 suites `npm test -- f009 pickup directory membership hub-job`; `npm test -- tests/security/f009-record-not-exposed.test.ts register-owners register-create-owner register-own-rights internal-people` | T013 **3 of 3** pass (it failed 3 of 3 before). F-009: **226 passed, 5 failed**; the 5 are the known GEN-009-R2 review failures (`f009-pack` 2, `f009-every-change-kind`, `f009-joiner`) plus the P-01 check, which T021 had broken and this task fixed (see note below). Type check and lint clean |
 | T032 | 2026-12-06 20:35 (fourth run) | `npm test -- tests/system/register-confirm.test.ts tests/security/register-no-role-names.test.ts`; `npm run type-check`; web spec `tests/e2e/register-confirm.spec.ts` written, run at T033 | first run (Observed): **6 failed, 4 passed**, for the right reasons: `confirmStakeholder` answers **501** (T033) in all 6 (the confirm, the repeat, the refused roles, the hidden record, the headers). Passing at once: the unverified flag in list, search and page (T016), a person created through the doors is not flagged, and the 2 role-name scan tests (no register file names a role id; T021 and T029 already kept to that). Type check clean |
 | T033 | 2026-12-06 20:50 (fourth run) | `npm test -- tests/system/register-confirm.test.ts`; `npm test -- register internal-people`; `npm run test:e2e -- tests/e2e/register-confirm.spec.ts tests/e2e/register-accessibility.spec.ts --reporter=list`; `npm run type-check` | confirm **8 of 8**, role-name scan **2 of 2** (Observed). e2e: confirm spec **5 passed**, none skipped; accessibility **13 passed**, including TS-40's Confirm record dialog and the archive confirm step. All register and internal-people tests: **305 passed, 12 failed** before the fault-test fix below; the confirm fault cases pass **5 of 5** after it. What is left failing is T035's: the door inventory's unwired doors and the 10 reference-value fault cases. Type check clean |
+| T040 | 2026-12-07 00:10 (fourth run) | `npm run build`; `npm test`; `npm run lint`; `npm run type-check`; `npm run test:e2e`; `check_traceability.py --feature 014 --stage implement`; TS-02 inventory | build, lint, type-check passed; `npm test` 5511 passed, 5 failed (4 F-009 known and the offline wrapper that runs them); e2e 340 passed, 0 failed; traceability PASSED; inventory 19 of 19 answer |
 | T039 | 2026-12-06 23:10 (fourth run) | document check: `grep` of each command against `package.json`, the job list and the helper; operationId count of the contract | run book and release notes written; every command and every out-of-scope id checked (Observed) |
 | T038 | 2026-12-06 22:50 (fourth run) | `npm run test:perf:register` (full, 5.4 min; and `-g "store calls"` x3 while fixing the set-up) | page-load x3 and search **4 passed**; store-call test **failed on the list: 34 against 6** (person 7, organisation 9, wide organisation 14 pass). Test set-up fixed first (UUID keys, ids, 429 wait); budgets unchanged. CI file and hand-off note written; RC-F014-RL recorded for the reviewer |
 | T037 | 2026-12-06 22:00 (fourth run) | `npm test -- tests/security`; `npm test -- tests/security/foundation-scan.test.ts`; `check_residency.py`; `check_graph_scopes.py`; `npm test -- --config vitest.offline.config.ts` | security 406 passed; scan 6 of 6; residency and graph scopes passed; offline 1206 passed, 4 failed (F-009 known); gitleaks not run (not installed) |
@@ -339,6 +393,14 @@ T014 builds pack 2.6.0 (DEC-F014-06). T014 names its files: `register-items.ts`,
 - **Built (T035): `addReferenceValue` and `changeReferenceValue`** (`api/register-reference-doors.ts`, registered in `BUILT_DOORS`). Add decides F-006 `create`, change decides `edit` on the stored row, both on class `configuration` (hub administrator only; no role name in code). Add: name 1..200, `side` for a role only (else 400 naming `side`); an organisation type or status goes under its parent category found by name. A change takes a new name and/or `active: false`. A value of another list is the same 404 as a missing id. The retire rule (`retired_value`) was already in `referencesProblem` for organisation create and change (T016/T018), so T035 did not add a second copy.
 - **ASSUMPTION (T035): `active: true` is refused 400 naming `active`.** Retiring is final; the sources give no way to bring a value back. Most restrictive option.
 - **Changed (T035): `factsOf` (`access/record-facts.ts`) gives a configuration row scope `hub-wide` and sensitivity `general` when it holds none.** Reference rows have no scope, so F-006's visibility step refused every decision on them (403 for the administrator). It follows F-006's own settings target (`job-action-target.ts`). Only the role's right is left to decide; no other class changes.
+- **Observed (T040): closing run, all in this session, after the last code change.**
+  - TS-02: `tests/system/register-door-inventory.test.ts` passes: all **19** register operations answer a declared status (0 unwired), and no other register route exists (no history, merge, notify or admin route). Two negative routes were added (`/notify`, `/admin`) so the out-of-scope IDs FS-NOT-07, FS-ADM-01, FS-R2-03 and SYN-SAF-05 are named by a test that proves the boundary.
+  - `npm run build`: passed (`foundation: all placeholders build-accepted`). `npm run lint`: passed (no findings). `npm run type-check`: passed (0 errors).
+  - `npm test`: **643 files: 639 passed, 4 failed; 5511 tests passed, 5 failed**, 19 skipped, 4 todo. All 5 are not F-014: the four F-009 GEN-009-R2 items (`f009-pack` x2, `f009-every-change-kind`, `f009-joiner`) and `tests/integration/records-offline.test.ts`, which runs the offline config that includes those F-009 suites (so it fails with them). `tests/performance/bundle-size.test.ts` failed in the first full run and now passes (below).
+  - Security scan `tests/security/foundation-scan.test.ts`: 6 of 6 (T037); `npm test -- tests/security`: 406 passed.
+  - `npm run test:e2e`: **340 passed, 0 failed, 3 skipped** (5.9 min). The first full run had 4 failures, all caused by F-014 changing what older tests assumed: (1) F-013's quick-create menu now also lists "Person" and "Organisation" (CR-F014-03); (2) F-010's shell-requests test expected only `GET /api/me`, and the Stakeholders page now also reads `/api/v1/me/access`, the register list and the role list (all GET); (3) the 375 px form test counted fields before the lazily loaded form had appeared; (4) the Compliance Reviewer refusal test compared `toHaveText` of the page with an `innerText` copy and now compares `innerText` to `innerText`, waiting for the page. Each test still asserts what it asserted; (1) and (2) now name the exact expected menu and request list. No test was deleted, skipped or loosened.
+  - **Fixed (T040): first-load JavaScript was 176,271 bytes gzip against F-010's budget of 173,532.** The register's code was all in the first load. `register-registrations.tsx` now loads the two create forms and the organisation page on demand (`React.lazy` with the shared `LoadingState`); the budget test passes. No new dependency, no change to the budget.
+  - `python3 governance/scripts/check_traceability.py --feature 014 --stage implement`: **TRACEABILITY PASSED**, no requirement without a task or a test. Eight IDs had no test mention before: BI-01, BRU-06, FS-REG-02 and FS-REG-09 are covered by existing suites, now named in their headers (`register-duplicates`, `register-person-page`, `register-confirm`); FS-ADM-01, FS-NOT-07, FS-R2-03 and SYN-SAF-05 are out of scope and are named in the inventory test above.
 - **Observed (T039): run book and release notes.** `docs/runbook-f014.md` and `docs/release-notes/F-014.md` written.
   - Every command in the run book is defined: `npm run start:local`, `npm test -- ...`, `npm run test:e2e -- ...`, `npm run test:perf:register` and `npm run generate` are scripts in `package.json`; the sync trigger `internal-people-sync` is in `scripts/local-system/system-definition.ts` (the job list) and its handle `internalPeopleSync` in `scripts/hub-job-triggers.ts`; `system.runInternalPeopleSync()` is in `tests/helpers/started-system.ts`. The sync's log lines are the two `SyncLogLine` events in `directory-access/internal-people-sync.ts`.
   - Every out-of-scope id the task lists is in the release notes table with its carrier: FS-INT-04 F-016; "open" filters F-021 to F-024; FS-ACC-05 F-025; BRU-06 F-028; "Brief me" F-030; NFR-DAT-09 F-031; FS-NOT-07 F-032; the flag on import F-033; FS-ADM-01 F-034; NFR-PERF-01 and NFR-PERF-09 F-036; FS-R2-03 Release 2; SYN-SAF-05 (P-02) a person; FS-DM-02 stays F-005.
@@ -378,7 +440,20 @@ T014 builds pack 2.6.0 (DEC-F014-06). T014 names its files: `register-items.ts`,
 - **Fixed (T033, test set-up): the confirm case of `register-write-faults.test.ts` (T018) now picks an unverified record and a user who may confirm it.** It had used any external person, and a verified person is refused 403, so the "duplicate: succeeds once" case could not succeed. The five fault assertions are unchanged.
 - **TS-42 write part (T018): one part per write door.** The doors are built by different tasks: createPerson, updatePerson, createOrganisation and updateOrganisation by T019; the owner doors by T021; archive by T029; confirm by T033; reference values by T035. Each door's parts pass when its task builds it, as TS-02 does for the inventory.
 
-## Author self-check (prompts/author-self-check.md, Implement list), run at the end of this session
+## Author self-check, final (prompts/author-self-check.md, Implement list), run at the end of the fourth run
+
+| Check | Result |
+|---|---|
+| The output is the size the specification says | The pack counts were checked at T013 (36 organisations, 40 external people, 150 interactions, 37 cases with an entry per test user). The 19 operations of the contract are counted by TS-02 (`REGISTER_OPERATION_COUNT`), and five reference lists by the reference-value tests. Observed |
+| The behaviour is implemented, not named | Followed to the reply: archive and confirm write one record version and the page reads it again (T029, T033); the sync writes the directory fields and a leaver is not written (T031); a retired value is refused on create and change (`referencesProblem`) and an administrator's add is in the next list read (T035). A defect found this way: a reference value read asked a group or role for a `parent` column (fixed) and configuration rows had no scope for F-006 (fixed in `record-facts.ts`) |
+| Each test failed before the code made it pass | Yes for T034 (13 failed, all 501) and every other test-first pair (Progress table). Deviation: T030's sync tests were written after the sync was built, recorded at T030 |
+| Responses match the contract exactly | The system tests validate each reply with `registerContractErrors` (a structural validator that refuses undeclared properties); the reference-value reply is checked as `ReferenceValue`, the archive and confirm replies as `WriteResult` |
+| Nothing unsafe is reachable | Reference-value add and change are 403 for every role but the administrator (checked per role set); the sync identity can write nothing else and is refused to a user token; the audit call context is imported by no module under `services/bff/src` or `apps/web/src`; no register route outside the contract answers; no real data, no live mode, no new dependency, no Graph scope (`check_graph_scopes.py` passed) |
+| `tasks.md` is changed only by ticking boxes | Yes: 40 of 40 ticked, no wording changed. Notes are here, with "How to read this change" and the plan documents to re-approve |
+| The checks pass in this run | build passed, lint passed, type check passed, security scan 6 of 6, residency and graph scopes passed, e2e 340 passed. `npm test`: 5 failures, none in F-014 (four F-009 GEN-009-R2 items and the offline wrapper that runs them). **Not met:** the list door's store-call budget (34 against 6, the T038 finding) and `gitleaks` (not installed, not run) |
+| The code is readable by the human developer | Each new door and module has a header that gives the steps in order and names its sources; names follow the glossary (stakeholder, organisation, primary owner, retired); comments say why (for example why a configuration row is hub-wide, why the archived check is inside the kept-reply step) |
+
+### Earlier self-checks (second run and before)
 
 | Check | Result |
 |---|---|
@@ -414,11 +489,31 @@ After the fix: `npm run type-check` passed. Both files' tests pass (44 of 44). F
 
 ## Traceability (after_implement hook, Observed)
 
+**Final (fourth run):** `check_traceability.py --feature 014 --stage implement` gave **TRACEABILITY PASSED**: no requirement without a task, no task without a trace ID, no unknown ID, no requirement without a test (see T040).
+
+**Earlier runs (kept):**
+
 **Second run (latest):** **TRACEABILITY FAILED**, with 16 requirements without a test, down from 25: BI-001, BRU-003, BRU-006, BRU-008, FS-ADM-01, FS-INT-06, FS-MIG-03, FS-NOT-07, FS-R2-03, FS-REG-02, FS-REG-04, FS-REG-06 to FS-REG-09, SYN-SAF-05. Every one belongs to a task from T015 onward, all open. No requirement lacks a task, and no ID is unknown.
 
 First run: 25 requirements had no test: BI-001, BRU-003, BRU-006, BRU-008, FS-ADM-01, FS-INT-06, FS-MIG-03, FS-NOT-07, FS-R2-03, FS-REG-02, FS-REG-04, FS-REG-06 to FS-REG-10, SIM-DAT-08, SYN-CHK-02, SYN-CHK-04, SYN-CHK-11, SYN-GEN-03, SYN-ORG-01, SYN-ORG-03, SYN-ORG-04, SYN-SAF-05. Their tests belong to tasks that are still open (T010, T013 onward). Report: `traceability.md`.
 
-## For a person
+## For a person (final)
+
+1. **Decide how to close the list door's store-call finding** (T038: 34 reads against a budget of 6): batch the
+   roll-up (needs a CR), change the budget, or show last contact over an organisation's own people only on the list.
+2. **Mark the reading-level check RC-F014-RL** at G5 (name, date, pass or the strings to change).
+3. **Install the CI job** in `pipeline/proposed/ci-f014-additions.yml` (it fails today on the finding in item 1) and
+   run **gitleaks** (not installed here).
+4. **Run the sandbox checks** in `pipeline/proposed/F-014-handoff.md`: CR-F014-01 and CR-F014-02 contract suites,
+   OI-F014-01 vendor facts, OI-F014-04 sync role.
+5. **Re-approve** the plan documents listed in "How to read this change (final, T040)", and note that
+   `connectors/entra-directory/README.md` does not yet name `businessPhones` and `department`.
+6. **Check the changes outside the register code**: `vitest.offline.config.ts` (F-014 suites added),
+   `tests/e2e/framework-record-page.spec.ts` and `tests/e2e/shell-requests.spec.ts` (expectations follow CR-F014-03),
+   and `apps/web/src/features/register/register-registrations.tsx` (lazy loading).
+7. **Known, not F-014**: the F-009 GEN-009-R2 failures (item 2 below, from the earlier runs) still stand.
+
+## For a person (earlier runs, kept; items 1 and 3 are done, since the system now starts and the checks run)
 
 1. **Review the identity seed GEN-012** and write `governance/approvals/004-sign-in-with-entra/directory-review-GEN-012.yaml`. This unblocks T015 to T040. Then resume the implement stage at T015.
 2. **Review the F-009 change records GEN-009-R2**, and decide with F-009's owner how its two byte-for-byte checks should follow a pack version change (see "Where the run stopped").
