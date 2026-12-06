@@ -140,18 +140,30 @@ test("store calls per door stay within budget, and a wide organisation's roll-up
     // F-006's access-log entries (written by the service identity for restricted rows, F-006's own rule, not a read).
     const storeCalls = (requestId: string) => system.records.requestLog()
       .filter((entry) => entry.requestIdentifier === requestId && !entry.outcome.startsWith("createAccessLogEntry")).length;
+    // The same calls grouped by what they were, so a count over budget says which reads made it.
+    const callsByKind = (requestId: string) => {
+      const kinds: Record<string, number> = {};
+      for (const entry of system.records.requestLog()) {
+        if (entry.requestIdentifier !== requestId || entry.outcome.startsWith("createAccessLogEntry")) continue;
+        kinds[entry.outcome] = (kinds[entry.outcome] ?? 0) + 1;
+      }
+      return kinds;
+    };
     const ids = { list: randomUUID(), person: randomUUID(), organisation: randomUUID(), wide: randomUUID() };
 
     const counted: Record<string, number> = {};
     const list = await registerDoors.listStakeholders(system, token, {}, ids.list);
     expect(list.status).toBe(200);
     counted.list = storeCalls(ids.list);
+    const kinds: Record<string, Record<string, number>> = { list: callsByKind(ids.list) };
     const personReply = await registerDoors.getPersonRecord(system, token, person, ids.person);
     expect(personReply.status).toBe(200);
     counted.person = storeCalls(ids.person);
+    kinds.person = callsByKind(ids.person);
     const organisationReply = await registerDoors.getOrganisationRecord(system, token, organisation, ids.organisation);
     expect(organisationReply.status).toBe(200);
     counted.organisation = storeCalls(ids.organisation);
+    kinds.organisation = callsByKind(ids.organisation);
 
     // The wide organisation, made through the register's own create doors by a seeded user who may create in the
     // network scope (the data steward persona); it is then that user's to read.
@@ -180,12 +192,15 @@ test("store calls per door stay within budget, and a wide organisation's roll-up
     expect(wide.status).toBe(200);
     expect(wide.body.rollUpComplete, `more than 300 people (${WIDE_ORGANISATION_PEOPLE})`).toBe(false);
     counted.wideOrganisation = storeCalls(ids.wide);
+    kinds.wideOrganisation = callsByKind(ids.wide);
 
     results.storeCalls = counted;
-    expect(counted.list, "list store calls").toBeLessThanOrEqual(BUDGET.storeCalls.list);
-    expect(counted.person, "person page store calls").toBeLessThanOrEqual(BUDGET.storeCalls.person);
-    expect(counted.organisation, "organisation page store calls").toBeLessThanOrEqual(BUDGET.storeCalls.organisation);
-    expect(counted.wideOrganisation, "wide organisation page store calls").toBeLessThanOrEqual(BUDGET.storeCalls.organisation);
+    results.storeCallKinds = kinds;
+    // Soft checks: a count over budget still fails the test, but every door's count is then reported, not only the first.
+    expect.soft(counted.list, `list store calls ${JSON.stringify(kinds.list)}`).toBeLessThanOrEqual(BUDGET.storeCalls.list);
+    expect.soft(counted.person, `person page store calls ${JSON.stringify(kinds.person)}`).toBeLessThanOrEqual(BUDGET.storeCalls.person);
+    expect.soft(counted.organisation, `organisation page store calls ${JSON.stringify(kinds.organisation)}`).toBeLessThanOrEqual(BUDGET.storeCalls.organisation);
+    expect.soft(counted.wideOrganisation, `wide organisation page store calls ${JSON.stringify(kinds.wideOrganisation)}`).toBeLessThanOrEqual(BUDGET.storeCalls.organisation);
   } finally {
     await system.stop();
   }
