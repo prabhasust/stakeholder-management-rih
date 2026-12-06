@@ -2,7 +2,7 @@
 // Each belongs to one primitive, is named `component.<primitive>.<part>[.<state>]`, and is only a reference to one
 // semantic token. The theme step writes it as a custom property holding the semantic token's current value, so a
 // brand override of the semantic colour reaches every component at once. A component token never names a base token.
-import type { SemanticTokenName } from "./tokens";
+import type { SemanticTokenName } from "./semantic-names";
 
 export interface ComponentToken {
   /** The semantic token this component token takes its value from, in every value set. */

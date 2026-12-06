@@ -35,6 +35,9 @@ import { createHubRecordItems } from "./hub-records";
 import { createFrameworkItems } from "./framework-items";
 import { createRegisterItems, loadRegisterInputs, registerInventedNameItemIds } from "./register-items";
 import { createRegisterAnswerKey, type RegisterAnswerKey } from "./register-answer-key";
+import { buildDesignSystem } from "./design-system-items";
+import { createDesignSystemAnswerKey, type DesignSystemAnswerKey } from "./design-system-answer-key";
+import { createStyleGuideSample, type StyleGuideSample } from "./style-guide-sample";
 import { createFrameworkAnswerKey, type FrameworkAnswerKey, type FrameworkAnswerKeyInputs } from "./framework-answer-key";
 import { buildLocalCast } from "./local-cast";
 import { isRecordsItem, recordsConnectorTests, recordsFaultFixtureEntries, type RecordsKeyContext } from "./records-answer-key";
@@ -100,7 +103,12 @@ export interface BuiltPack {
   changeScenarios: Map<string, string>;
   /** F-014: the register answer key, written before the register items, and the log of that order (SYN-GEN-03). */
   register: { answerKey: RegisterAnswerKey; generationLog: RegisterGenerationLog };
+  /** F-050 (FR-050 to FR-052): the design-system answer key (written before the items), the style-guide sample and the log of that order. */
+  designSystem: { answerKey: DesignSystemAnswerKey; sample: StyleGuideSample; generationLog: DesignSystemGenerationLog };
 }
+
+/** data/synthetic/generated/design-system-generation-log.json: the answer key is step 1, the items step 2, the sample step 3 (SYN-GEN-03). */
+export interface DesignSystemGenerationLog { packVersion: string; entries: Array<{ step: "design-system-answer-key" | "design-system-items" | "style-guide-sample"; order: number; sha256: string }> }
 
 /** data/synthetic/generated/register-generation-log.json: each register step, in the order written, with its hash. */
 export interface RegisterGenerationLog { packVersion: string; entries: Array<{ step: "register-answer-key" | "register-items"; order: number; sha256: string }> }
@@ -228,6 +236,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-014 (FR-029, FR-030): the register's organisations, people and cases, from the reference file and this cast.
   const registerInputs = loadRegisterInputs(cast.persons);
   const registerItems = createRegisterItems(access.seededHubUsers, registerInputs).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // F-050 (FR-050): the design system's cases, from design-system-plan.json; they go just after the register's items and before F-013's, so no earlier item moves.
+  const designSystemBuilt = buildDesignSystem(access.seededHubUsers);
+  const designSystemItems = designSystemBuilt.items.map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,
@@ -237,7 +248,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     // The added documents, then F-013's items, go last, so no earlier item's answer-key position, writing-run number or
     // question changes. F-014's register items go just before F-013's, and F-017's mail and calendar items after
     // them, for the same reason.
-    items: [...placedItems, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments, ...registerItems, ...frameworkItems, ...createOutlookPackItems()],
+    items: [...placedItems, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments, ...registerItems, ...designSystemItems, ...frameworkItems, ...createOutlookPackItems()],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -338,6 +349,22 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     ],
   };
 
+  // F-050 (FR-051, FR-052): the design-system answer key and the style-guide sample, from the layout of the items above.
+  // The key is written first (SYN-KEY-01); the sample is built from the same layout, so the two always agree.
+  const designSystemAccounts = directory.items.filter((item) => item.directory?.itemKind === "user" && item.directory.accountKind === "hub_user_active")
+    .map((item) => ({ id: String(item.realInterfaceForm.id), givenName: String(item.realInterfaceForm.givenName), surname: String(item.realInterfaceForm.surname) }))
+    .sort((first, second) => first.id.localeCompare(second.id));
+  const designSystemKey = createDesignSystemAnswerKey({ packVersion: pack.packVersion, layout: designSystemBuilt.layout, users: access.seededHubUsers, hubAccounts: designSystemAccounts });
+  const designSystemSample = createStyleGuideSample({ packVersion: pack.packVersion, layout: designSystemBuilt.layout, hubAccounts: designSystemAccounts });
+  const designSystemLog: DesignSystemGenerationLog = {
+    packVersion: pack.packVersion,
+    entries: [
+      { step: "design-system-answer-key", order: 1, sha256: sha256Of(`${canonicalJson(designSystemKey)}\n`) },
+      { step: "design-system-items", order: 2, sha256: hashCanonicalJson(designSystemItems) },
+      { step: "style-guide-sample", order: 3, sha256: sha256Of(`${canonicalJson(designSystemSample)}\n`) },
+    ],
+  };
+
   // F-009 (T009): the planned access changes, from the directory just built. The records seed names who owns records,
   // so the answer key can name the records backend for a leaver or mover (FR-020, FR-021). It is the records seed
   // F-006's key read above.
@@ -363,7 +390,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   if (userSetProblems.length > 0) throw new PackCheckError(`user-set-reconcile ${userSetProblems.join("; ")}`);
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
-  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey)];
+  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample)];
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: safetyTexts });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   // F-017 (SYN-SAF-02): every address in the mail and calendar seeds is on one of the two simulation domains.
@@ -381,8 +408,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     pack, plants, seeds, directory: { answerKey: directory.answerKey, log: directoryChanges.log },
     shellAnswerKey: buildShellAnswerKey(directory, { packId: config.packId, packVersion: config.packVersion }, directoryInputs.options.shellConfigPath),
     answerKey: [...addOutlookAnswerKey(answerKeyWithDocuments, seeds, seededHubUsersFile), ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
-    writingAudit: createWritingAudit(pack.items, new Set(registerInventedNameItemIds(access.seededHubUsers, registerInputs))), report, simulation, additions,
+    writingAudit: createWritingAudit(pack.items, new Set([...registerInventedNameItemIds(access.seededHubUsers, registerInputs), ...designSystemBuilt.inventedNameItemIds])), report, simulation, additions,
     register: { answerKey: registerKey, generationLog: registerGenerationLog },
+    designSystem: { answerKey: designSystemKey, sample: designSystemSample, generationLog: designSystemLog },
     access: { seededHubUsersFile, aliases: access.aliases, answerKey: accessKey },
     framework: { answerKey: frameworkKey, inputs: frameworkInputs },
     directoryChanges: { answerKey: directoryChanges.answerKey, changeRecords: directoryChanges.changeRecords },
@@ -610,6 +638,10 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   // and the log says so; the log holds order and hashes only, so two builds stay byte-identical.
   file(join(places.answerKeyPath, "register-answer-key.json"), built.register.answerKey);
   file(join(places.outputPath, "register-generation-log.json"), built.register.generationLog);
+  // F-050 (FR-051, FR-052, SYN-KEY-01): the design-system answer key, again before the items; then its log and the sample.
+  file(join(places.answerKeyPath, "design-system-answer-key.json"), built.designSystem.answerKey);
+  file(join(places.outputPath, "design-system-generation-log.json"), built.designSystem.generationLog);
+  file(join(places.outputPath, "style-guide-sample.json"), built.designSystem.sample);
   file(join(places.outputPath, "pack.json"), built.pack);
   file(join(places.outputPath, "plants.json"), built.plants);
   writeFileSync(join(places.outputPath, "name-screen-report.md"), built.report, "utf8");

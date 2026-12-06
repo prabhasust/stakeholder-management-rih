@@ -1,10 +1,7 @@
 {
   "comment": "F-050 FR-050: the case list for pack 2.7.0. Every name below was written by the coding agent at build time under WVR-002 (baseline decision 4), is logged in writing-audit.json and is screened against the test office-holder list (baseline decision 5). Nothing here is a real person.",
   "referenceDate": "2026-12-01",
-  "register": {
-    "unit": "Energy Policy Branch",
-    "otherUnit": "Gas Transition Section"
-  },
+  "peopleOrganisation": { "name": "Westmere Coordination Agency", "scope": "network", "sensitivity": "general" },
   "names": [
     { "caseId": "DS-NAME-1", "kind": "one-word", "given": "Marisol", "family": "", "positionTitle": "Policy Officer", "initials": "M" },
     { "caseId": "DS-NAME-2", "kind": "hyphenated", "given": "Teodora", "family": "Ash-Venn", "positionTitle": "Senior Policy Adviser", "initials": "TA" },

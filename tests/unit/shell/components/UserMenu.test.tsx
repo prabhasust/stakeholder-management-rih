@@ -87,7 +87,7 @@ describe("UserMenu", () => {
   // whole name shows, and the accessible name always holds it in full.
   describe("the seeded account with the longest display name", () => {
     const longest: ShellUserView = { displayName: longestNameUser().displayName, roles: ["engager"] };
-    const stylesheet = readFileSync("apps/web/src/shared/design-tokens.css", "utf8");
+    const stylesheet = readFileSync("apps/web/src/shared/shell/shell.css", "utf8");
 
     function renderWithShellStyles() {
       const style = document.createElement("style");

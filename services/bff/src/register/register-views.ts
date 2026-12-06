@@ -8,6 +8,7 @@ import { decideAction, type Action, type UserAccess } from "../../../../packages
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { factsOf, hiddenFieldsOf } from "../access/record-facts";
 import type { LinkedLists } from "./linked-records";
+import type { TrustFacts } from "../records/trust-facts";
 import { mayChangePrimaryOwner } from "./owners";
 import type { ReferenceValueRef } from "./reference-values";
 import type { RoleSeen } from "./roles-seen";
@@ -51,6 +52,8 @@ export interface CardFacts {
   organisation: OrganisationRef | null;
   lastContact: string | null;
   primaryOwner: HubUserRef | null;
+  /** What the trust strip shows (F-050 CR-F050-03). */
+  trust: TrustFacts;
   /** Organisation cards only. */
   organisationStatus?: ReferenceValueRef | null;
 }
@@ -116,6 +119,7 @@ export function personCardOf(row: StoredRecord, facts: CardFacts) {
     sensitivity: String(row.sensitivity ?? ""),
     archived: row.state === "archived",
     unverified: row.verified === false,
+    trust: facts.trust,
   };
 }
 
@@ -132,6 +136,7 @@ export function organisationCardOf(row: StoredRecord, facts: CardFacts) {
     sensitivity: String(row.sensitivity ?? ""),
     archived: row.state === "archived",
     unverified: row.verified === false,
+    trust: facts.trust,
   };
 }
 
@@ -191,6 +196,7 @@ export function personRecordViewOf(input: {
   responsiblePerson: HubUserRef | null;
   rolesSeen: RoleSeen[];
   linked: LinkedLists;
+  trust: TrustFacts;
 }) {
   const { user, row } = input;
   const internal = row.personType === "internal";
@@ -211,6 +217,7 @@ export function personRecordViewOf(input: {
     linked: input.linked,
     allowedActions: allowedActionsOf(user, "person", row),
     registerActions: registerActionsOf(user, "person", row),
+    trust: input.trust,
   };
 }
 
@@ -226,6 +233,7 @@ export function organisationRecordViewOf(input: {
   lastContact: string | null;
   linked: LinkedLists;
   rollUpComplete: boolean;
+  trust: TrustFacts;
 }) {
   const { user, row } = input;
   return {
@@ -251,5 +259,6 @@ export function organisationRecordViewOf(input: {
     rollUpComplete: input.rollUpComplete,
     allowedActions: allowedActionsOf(user, "organisation", row),
     registerActions: registerActionsOf(user, "organisation", row),
+    trust: input.trust,
   };
 }

@@ -82,7 +82,7 @@ describe("TS-12 pack 2.7.0 holds every FR-050 case", () => {
   });
 
   it("fr_050 twelve records: one at each sensitivity level in each ring fence", () => {
-    const trustRows = dsRows("srih_interactions").filter((row) => String(row.srih_subject).startsWith("Design-system trust case"));
+    const trustRows = dsRows("srih_issues").filter((row) => String(row.srih_title).startsWith("Design-system trust case"));
     const found = trustRows.map((row) => `${scopeOf(row)}|${sensitivityOf(row)}`).sort();
     const wanted = plan().trust.ringFences.flatMap((fence) => plan().trust.levels.map((level) => `${fence}|${level}`)).sort();
     expect(wanted).toHaveLength(12);
@@ -131,7 +131,7 @@ describe("TS-12 pack 2.7.0 holds every FR-050 case", () => {
 
   it("fr_050 a captured email and a captured calendar item, each AI-suggested and confirmed", () => {
     const captured = dsRows("srih_interactions").filter((row) => row.srih_sourcetype === "email" || row.srih_sourcetype === "calendar");
-    const combos = captured.map((row) => `${row.srih_sourcetype}|${row.srih_status === "ai-suggested" ? "ai-suggested" : "confirmed"}`).sort();
+    const combos = captured.map((row) => `${row.srih_sourcetype}|${row.srih_status === "draft" ? "ai-suggested" : "confirmed"}`).sort();
     expect(combos).toEqual(["calendar|ai-suggested", "calendar|confirmed", "email|ai-suggested", "email|confirmed"]);
     for (const planned of plan().captured) {
       const entry = entriesOf(planned.caseId)[0];
@@ -256,7 +256,7 @@ describe("TS-12 pack 2.7.0 holds every FR-050 case", () => {
     const phrases = JSON.parse(readFileSync("tests/fixtures/environment-profiles/simulated.json", "utf8")).trustStrip.whoCanSee as Array<{ ringFence: string; sensitivity: string; phrase: { value: string } }>;
     const trustEntries = (key()?.entries ?? []).filter((entry) => /^DS-TRUST-\d+$/.test(entry.caseId));
     expect(trustEntries.length).toBeGreaterThanOrEqual(12);
-    const rowById = new Map(dsRows("srih_interactions").map((row) => [String(row.srih_interactionid), row]));
+    const rowById = new Map(dsRows("srih_issues").map((row) => [String(row.srih_issueid), row]));
     for (const entry of trustEntries) {
       const row = rowById.get(String(entry.record))!;
       const phrase = phrases.find((candidate) => candidate.ringFence === scopeOf(row) && candidate.sensitivity === sensitivityOf(row))?.phrase.value;
@@ -294,7 +294,10 @@ describe("TS-12 pack 2.7.0 holds every FR-050 case", () => {
       expect(cast.has(name) || written.has(name), name).toBe(true);
       expect(String(row.emailaddress1 ?? "gov-sim.example")).toMatch(/@(gov-sim|corp-sim)\.example$/);
     }
-    for (const person of sample()?.people ?? []) expect(cast.has(person.name) || written.has(person.name), person.name).toBe(true);
+    // The internal person is a directory account (F-004's invented names), found through the identity seed.
+    const identity = JSON.parse(readFileSync(PATHS.identitySeed, "utf8")) as { records: Array<{ itemKind: string; mockSeedForm: Row }> };
+    const accountNames = new Set(identity.records.filter((record) => record.itemKind === "user").map((record) => `${record.mockSeedForm.givenName} ${record.mockSeedForm.surname}`));
+    for (const person of sample()?.people ?? []) expect(cast.has(person.name) || written.has(person.name) || accountNames.has(person.name), person.name).toBe(true);
   });
 
   it("syn_gen_06 every new invented name is in the writing audit under WVR-002 and every item is marked simulated", () => {
@@ -308,7 +311,7 @@ describe("TS-12 pack 2.7.0 holds every FR-050 case", () => {
   it("syn_saf_10 every name the coding agent wrote into the case list matches no entry of the test office-holder list", () => {
     const list = parseOfficeHolderList(readFileSync("tests/fixtures/name-screening/test-office-holder-list.csv"), "test list");
     const p = plan();
-    const written = [...p.names.map((n) => fullName(n.given, n.family)), fullName(p.unverifiedPerson.given, p.unverifiedPerson.family), p.hiddenLevel.hiddenOrganisation.name, p.hiddenLevel.visibleUnit.name];
+    const written = [...p.names.map((n) => fullName(n.given, n.family)), fullName(p.unverifiedPerson.given, p.unverifiedPerson.family), p.hiddenLevel.hiddenOrganisation.name, p.hiddenLevel.visibleUnit.name, (p as unknown as { peopleOrganisation: { name: string } }).peopleOrganisation.name];
     expect(written.length).toBeGreaterThan(0);
     for (const name of written) expect(matchAgainstList(name, list.entries, loadScreeningResources()), name).toBeNull();
   });
@@ -336,10 +339,11 @@ describe("TS-12 each case of the list is in the seed", () => {
     const p = plan();
     const missing: string[] = [];
     if (dsRows("contacts").length < p.names.length + 1) missing.push("people (names, unverified)");
-    if (dsRows("srih_interactions").length < 12 + 1 + 4 + p.trend.months.reduce((total, month) => total + month.count, 0)) missing.push("interactions (trust, roles, captured, series)");
+    if (dsRows("srih_issues").length < 12) missing.push("issues (a record at each level in each ring fence)");
+    if (dsRows("srih_interactions").length < 1 + 4 + p.trend.months.reduce((total, month) => total + month.count, 0)) missing.push("interactions (roles, captured, series)");
     if (dsRows("srih_commitments").length < p.commitments.length) missing.push("commitments");
     if (dsRows("srih_risks").length < p.risks.length) missing.push("risks");
-    if (dsRows("accounts").length < 2) missing.push("organisations (hidden level above a visible unit)");
+    if (dsRows("accounts").length < 3) missing.push("organisations (hidden level above a visible unit)");
     expect(missing, `missing: ${missing.join("; ")}`).toEqual([]);
     expect(rowsOf("contacts").length).toBeGreaterThan(0);
   });
