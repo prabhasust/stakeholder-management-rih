@@ -86,7 +86,8 @@ export function aUserWhoMayNotOpen(row: SeedRow): string | undefined {
   return seededUsers().map((user) => user.hubUserId).find((user) => !userMayOpen(user, row));
 }
 
-function connectorOf(system: StartedSystem): RecordStoreConnector {
+/** CON-08 over the started records mock, in simulated mode. */
+export function connectorOf(system: StartedSystem): RecordStoreConnector {
   return new RecordStoreConnector({ ...DEFAULT_CONNECTOR_SETTINGS, baseUrl: system.recordsMock.baseUrl, caCertificatePem: system.recordsMock.certificatePem });
 }
 
@@ -94,7 +95,7 @@ interface RecordsRun { tokens: Record<string, string>; serviceToken: string; aud
 const runOf = (system: StartedSystem) => system.recordsMock.run as unknown as RecordsRun;
 
 /** A user's own call context to the records mock, with their run-bound token (as the backend's gateway sends it). */
-function userContextOf(system: StartedSystem, hubUserId: string): CallContext {
+export function userContextOf(system: StartedSystem, hubUserId: string): CallContext {
   return { identity: { kind: "signed-in", reference: hubUserId }, userToken: runOf(system).tokens[hubUserId], requestContext: createRequestContext() };
 }
 

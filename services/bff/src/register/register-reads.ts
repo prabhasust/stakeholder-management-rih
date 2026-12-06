@@ -29,6 +29,8 @@ export const STORE_PAGE_SIZE = 100;
 const MAX_PAGES_PER_READ = 10;
 
 const PAGE_SIZE_SETTING = "records.listPageSize";
+/** An organisation id no record has: what `hierarchyAvailable` asks about. */
+const NO_ORGANISATION = "00000000-0000-0000-0000-000000000000";
 const DEFAULT_PAGE_SIZE = 25;
 
 /** Rows read, and whether that was all of them (false when the read stopped at its page limit). */
@@ -56,6 +58,12 @@ export interface RegisterReader {
   listAbove(id: string, fields: string[]): Promise<ReadResult<StoredRecord[]>>;
   /** The organisations under one that the user may open, up to `maxPages` pages of 100. */
   listUnder(id: string, fields: string[], maxPages: number): Promise<ReadResult<RowsRead>>;
+  /**
+   * Whether the store answers the hierarchy queries at all, found before any id of a request is read so that a door can
+   * answer 503 for a visible, a hidden and an unknown id alike (FR-020, TS-24). It asks about an id no record has, so
+   * it learns nothing about any record; outside simulated mode the connector refuses it without a request.
+   */
+  hierarchyAvailable(): Promise<boolean>;
   /**
    * F-014's change set (ADR-F014-02), as the signed-in user: 2 to 10 writes, all or none. The caller decides and logs
    * first (register-write-doors.ts); this only sends it. Unavailable when the store has no change sets.
@@ -180,6 +188,11 @@ export function createRegisterReader(services: RegisterReadServices, claims: Ver
       if (read.status === "failure" && read.error.category === "not_found") return { ok: true, value: undefined };
       if (read.status === "failure") return failed(read);
       return { ok: true, value: read.value };
+    },
+    async hierarchyAvailable() {
+      if (!registerStore) return false;
+      const probe = await reader.listAbove(NO_ORGANISATION, ["name"]);
+      return probe.ok || probe.failure.error.category !== "unavailable";
     },
     async listAbove(id, fields) {
       const refused = await hierarchyRefusal("list");

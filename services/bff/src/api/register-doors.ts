@@ -202,7 +202,7 @@ export async function listStakeholdersDoor(services: RegisterDoorServices, call:
   if (!reader || !services.cursorKey) return unavailable;
   // The units below an organisation come from the hierarchy query. Where it is not available, the filter answers 503
   // whatever the id, before the id is read, so the reply never tells a hidden id from a visible one (CR-F014-01).
-  if (organisation !== undefined && services.access.registerStore === undefined) return unavailable;
+  if (organisation !== undefined && !await reader.hierarchyAvailable()) return unavailable;
 
   const pageSize = askedSize ?? await reader.defaultPageSize();
   const tables: TableName[] = kind === "person" || personType !== undefined || roleSeen !== undefined ? ["person"]
