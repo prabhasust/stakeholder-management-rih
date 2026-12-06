@@ -3202,7 +3202,7 @@ Revert the F-017 merge commit; the generic `mock-SYS-002` and `mock-SYS-021` par
 
 ## 13. F-028 Ask pane and assistant configuration (proposal, plan stage)
 
-**Source:** `specs/028-ask-in-plain-english/` (spec approved at G2, `bd225cda44ea`; plan, data model, contracts, ADR-F028-01 to ADR-F028-04, CR-F028-01 to CR-F028-08). **Status:** Proposal for G3. Identifiers (outcomes, message ids, rules AST-12 and SB-06 to SB-08) are those of the F-028 data model; every F-019 identifier in section 12 is unchanged unless named here.
+**Source:** `specs/028-ask-in-plain-english/` (spec approved at G2, `bd225cda44ea`; plan, data model, contracts, ADR-F028-01 to ADR-F028-04, CR-F028-01 to CR-F028-08). **Status:** Checked against the code as built at implement (T035): containers, trust boundaries and the sequences below match it, with one as-built detail: on a narrow screen the pane's bottom edge follows the top of the sticky bottom bar (`useAboveBottomBar`), because on a short page that bar sits part-way up the screen. The pack version bump is deferred to the rebase before G5. Identifiers (outcomes, message ids, rules AST-12 and SB-06 to SB-08) are those of the F-028 data model; every F-019 identifier in section 12 is unchanged unless named here.
 
 ### 13.1 Context (delta to 12.1)
 

@@ -3,11 +3,13 @@
 // question box, Ask and Close. Nothing in it saves, sends, copies or changes anything (FR-007).
 //
 // Closing clears it: the exchanges go and any question in flight is cancelled (DEC-F028-05).
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { Icon } from "../../../shared/components/Icon";
 import { useAskPane } from "../AskPaneProvider";
 import { ASSISTANT_PRESENTATION } from "../assistant-presentation";
 import { messageText } from "../ask-messages";
+import { useAboveBottomBar } from "../hooks/useAboveBottomBar";
+import { useReturnFocus } from "../hooks/useReturnFocus";
 import "../ask-pane.css";
 import { AskForm } from "./AskForm";
 import { ReplyView } from "./ReplyView";
@@ -26,12 +28,8 @@ export function AskPane() {
   const region = useRef<HTMLElement>(null);
 
   // Opening moves focus into the question box; closing gives it back to the control that opened the pane.
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    region.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus();
-    const from = opener.current;
-    return () => { from?.focus(); };
-  }, [isOpen, opener]);
+  useReturnFocus(isOpen, region, opener);
+  useAboveBottomBar(isOpen, region);
 
   if (!isOpen) return null;
   const last = pane.exchanges[pane.exchanges.length - 1];

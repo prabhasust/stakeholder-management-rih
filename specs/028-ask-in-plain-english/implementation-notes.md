@@ -52,9 +52,106 @@ _The full note is written in T036._ Implement resumed after the G10 ruling in `g
 - `specs/019-assistant-connector-and-ai/connector-specification.md` (T011: §7 two new rows, §9 tests, §10 what the simulation cannot prove, §12 certification checklist)
 - `mocks/assistant/SPEC.md` (T009, version 1.1.0, order of checks)
 - `specs/028-ask-in-plain-english/plan.md` (T019: line 185 path `apps/web/src/features/shell/Shell.tsx` → `apps/web/src/features/shell/components/Shell.tsx`)
-- F-010 shell code (for its code owner at G5, T019): `Header.tsx`, `BottomBar.tsx` and `Shell.tsx` now render the Ask button in the reserved `ask` place when an Ask pane provider exists. No F-010 unit or e2e test asserted the reserved `ask` place (searched `tests/unit`, `tests/e2e`), so none needed an update.
+- F-010 shell code (for its code owner at G5, T019): `Header.tsx`, `BottomBar.tsx` and `Shell.tsx` now render the Ask button in the reserved `ask` place when an Ask pane provider exists. **Corrected at T019 (later run):** the first search was wrong. `tests/e2e/shell-frame.spec.ts` ("no search, Ask, capture count or notification control exists yet") did assert the reserved `ask` place; the e2e run failed on it, and the test is now updated (see the list below).
+- F-010 test updated (T019, for F-010's code owner at G5): `tests/e2e/shell-frame.spec.ts` — the test now says the header's `ask` place holds `header-ask`; the search, capture and notification places are still reserved and empty.
+- F-006 and F-043 files (T021, for their code owners at G5): `tests/security/ring-fencing-surfaces.ts` (surface `ask-pane`, `builtBy` gains `"F-028"`), `tests/security/access-ring-fencing-pack.test.ts` (the exact surface list gains `ask-pane`, and its mover check is the `read` check, as F-019 did for `assistant`), `mocks/ring-fence-probe/door-registry.ts` (`NOTHING_GIVEN` gains `declined`).
+- Shared test set-up (T027, additive): `tests/helpers/started-system.ts` (the assistant controls gain `controlCredential`) and `tests/e2e/global-setup.ts` (exports the assistant run, its credential and the hub administrator's token to the specs, and sets CON-11's attempt limit to 8,000 ms for the e2e run, as F-019's T-FLT-01 does). `vitest.assistant-offline.config.ts` gains an `ASK_OFFLINE=1` switch (T028). `package.json` gains the script `test:perf:ask` (no dependency).
+- `specs/028-ask-in-plain-english/quickstart.md` (two lines corrected after walking it, T035) and `docs/architecture/architecture.md` §13 (status line, T035).
 - `specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json` (T006, additive)
 - `specs/006-access-model/contracts/access-answer-key.schema.json`, `specs/009-.../access-change-answer-key.schema.json`, `directory-change-records.schema.json` (T007, packVersion const 2.9.0)
+
+## Not built and handed on (T031)
+
+- **No index and no keyword search** (FR-027): F-028 built none, and has no test for it, as the spec says. **Observed:** the diff against `main` under `services/` and `connectors/` holds `answer-view.ts`, `server.ts`, `suggested-questions-route.ts`, `port.ts` and `reply-reader.ts`; a search of those and of `apps/web/src/features/ask/` for `keyword` and `search index` finds none. No document page was added. The carrier note for F-051 stays open (P-04, OI-01; the G02 report is due before G5).
+- Out of scope, with their carriers: NFR-AI-02 and NFR-AI-03 (F-036), NFR-AI-09 spend cap (F-034), NFR-AI-11 and NFR-AI-12 (a person at G7), FS-ACC-10.
+- Nothing is set live and no tenant is signed in to (NFR-INT-02). The pane sends nothing and saves nothing on its own (BI-018, BI-019; T-WRITE-01 passed in `ask-pane-core`/the write cases of T015).
+- **Not built and not claimed satisfied:** the seven-year rule for AI query entries (DEC-F028-07; proposed carrier F-036).
+- **Partly met, stated as such (also for the G4 record):** FR-012 (document sources are listed with a hub link, but the link opens a page only when F-024 merges, DEC-F028-06); FR-015 and FR-022 (the declined outcome and its AI query entry are built, but the seven-year retention of AI query entries is not, DEC-F028-07). OI-02 moved to G5 (T001) and is still open.
+
+## Security, threat-model and residency checks (T032)
+
+| Check | Result |
+|---|---|
+| `python3 governance/scripts/check_residency.py` | **Observed:** `RESIDENCY CHECK PASSED: 0 region problem(s), 12 unrecorded location(s)` (the 12 are systems F-028 does not touch) |
+| `python3 governance/scripts/check_graph_scopes.py` | **Observed:** `GRAPH SCOPE CHECK PASSED: 0 problem(s)`; no new scope |
+| `npm run probe` | **Observed:** prints `result=incomplete … recordDoors=not-tested assistantDoor=not-tested`, as on the base (T001): the probe's record and assistant doors need a plan from a started system. The assistant door is run by `tests/security/assistant-ring-fence-probe.test.ts` (passes) and the `declined` handling by `tests/security/ask-pane-ring-fence.test.ts` (passes). `npm run probe` is **not a pass** and is not claimed as one |
+| Secret, key or application-only permission in `apps/web` | **Observed:** a search of `apps/web/src/features/ask` for `secret`, `apikey`, `password`, `bearer` and `http(s)://` finds nothing outside the generated types; the web app's only calls are the two BFF calls (`ask-client.ts`), so **no direct call to a service** (NFR-INT-06) |
+| `gitleaks` | **not run**: not installed here. A person runs it by G5 |
+| Spectral on `contracts/ask-pane-bff.openapi.yaml` | **not run**: not installed (`node_modules/.bin/spectral` absent). The tech lead runs `spectral lint` by G5 (T002) |
+| Threat-model rows | The security, privacy, connector and AI rows map to tests of this feature (`tests/contract/*`, `tests/integration/ask-*`, `tests/unit/ask-*`, `tests/e2e/ask-pane-*`, `tests/security/ask-pane-ring-fence.test.ts`) or to a named person's check in `sandbox-handoff.md`; I did not re-derive the row-by-row table here: **Inferred**, to be checked by the reviewer against `threat-model.md` |
+| T-HAND ids | T-HAND-01 to T-HAND-08 all appear in `sandbox-handoff.md` (written at T026) |
+| `python3 governance/scripts/check_traceability.py --feature 028 --stage implement` | **Observed: FAILED** on "Requirements without tasks: NFR-030, NFR-034". These two ids are in `traceability.md` only; tasks feedback 1 told the author to drop them from the tasks and `tasks.md` has none. `tasks.md` is approved and not edited here; the author of `traceability.md` fixes it |
+
+## NFR verification (T033)
+
+| NFR | Test that ran, result in this run | What a person adds (owner; gate) |
+|---|---|---|
+| NFR-001, NFR-PERF-05 **[Proposed, not binding]** | T-SPEED-01 `npm run test:perf:ask`: 79 of 79 seeded questions within 30,000 ms (median 75 ms, slowest 343 ms). Mock speed only | Real timing against the real agent (T-HAND-06); test lead, before any user has sandbox access |
+| NFR-002, NFR-UX-01 | T-AXE-01 at 1280, 1000, 375 px in both forms: 0 violations (6 tests passed); T-KBD-01 and T-SR-01 passed | Independent audit; F-036, before release (G7) |
+| NFR-003, NFR-AI-01 | `tests/unit/assistant-configuration.test.ts` (T-CONF-01) 18 of 18 passed: `crossRegion: false`, location fields. `not run` in the sandbox | Location of the service and model recorded by a person (F-019 OI-02), then T-HAND-07; before sandbox access |
+| NFR-004, NFR-INT-09 | T-OFF-01 `tests/integration/ask-offline.test.ts` 2 of 2 passed (a run with one outbound call fails and names the host; F-028's tests pass with the network blocked); browser part passed (no address outside this computer) | — |
+| NFR-AI-04 | T-CONF-01, T-CONF-02 passed; T-FENCE-03 passed (4 users) | Configuration review on the loaded agent (T-HAND-07); architect |
+| NFR-AI-05 | T-FENCE-01 (200 of 200), T-FENCE-02 (4 users), T-FENCE-04 passed | IT-33 in the sandbox (T-HAND-03); security lead |
+| NFR-AI-06 | T-PANE-03 and T-MSG-01 passed | 100-output sample; product owner, F-036 (G7) |
+| NFR-AI-10 | T-CONF-01, T-CONF-03 passed; release notes name configuration `1.0.0` | Release notes at G7 |
+| NFR-AI-13, NFR-SEC-L01 | T-DECL-03 and T-DECL-06 passed (entry written). **Seven-year retention not built, not claimed** | T-HAND-08 (platform 90 days); F-036 proposed for the seven-year rule |
+| NFR-AVL-10 | T-MSG-02: with `down`, `bad_data`, `slow`, `throttled`, AI off and a lost network the pane shows its fixed message, no label, and the hub still answers (7 browser tests passed) | — |
+| NFR-UX-02 | T-TEAMS-01 passed at 1280 and 375 px (same replies, name and icon; `frame-ancestors` lists Teams hosts only, no `*`) | A real Teams client run (F-010 H9); test lead, G7 |
+| NFR-UX-03 to 07, 09, 10 | T-AXE-01, T-SR-01, T-KBD-01, T-LAYOUT-01 (3 widths), T-WORDS-01 (16 messages) passed | Year 8 wording review; product owner, G5 |
+| NFR-RF-01, NFR-RF-04 | T-FENCE-04 passed (surface test, probe door classifier) | Sandbox IT-35; security lead |
+| NFR-AI-07, NFR-AI-08, NFR-AI-13 quality/injection on the real agent | `not run`: needs the real agent (T-HAND-04, T-HAND-05) | Product owner and security lead, before release |
+| NFR-DAT-10 | **Not met by this feature** (option A, FR-027); no test claimed | The search feature's test set |
+| NFR-INT-02, NFR-INT-06, NFR-INT-11 | No connection made; no direct call added (section above); the sandbox hand-off lists T-HAND-01 to 08 | Approval record for SYS-009 (F-019 OI-01); test lead |
+| NFR-ARC-01 | T-MEM-01 and T-MEM-02 passed (storage, address and logs empty; abort on close and sign-out) | — |
+
+## Regression guards and mutations (T020, T022, T027)
+
+These tests were written after the code they check, so they could not fail first. For each, one mutation was made, the test run and the mutation reverted (`git diff` shows the file back as it was).
+
+| Guard | Mutation | Result |
+|---|---|---|
+| T-MSG-03 (`ask-pane-ring-fence.spec.ts`) | A reason line next to the fixed message in `ReplyView.tsx` | Failed as it should: left-over text `MUTATIONreason:outsideyourscope` |
+| T-FENCE-02 | A canary token appended to the answer text in `ReplyView.tsx` | Failed as it should: `CANARY-N2-MUTATION-0000` named |
+| T-TEAMS-01 parity | The Teams form's heading icon changed in `AskPane.tsx` | Failed as it should: icon `search` against `ai` |
+| T-FENCE-01, T-FENCE-03, T-FENCE-05 | **Not run.** The mutations need changes inside the ask route, the source check and the record door; I judged them too invasive to make and revert safely in this run | A reviewer runs them, or accepts the guards as written. T-FENCE-01 passes 200 of 200; T-FENCE-05 passes (200 before the move, 404 `not_found` after) |
+
+Note on the wip snapshots: the workflow's 15-minute snapshot commit can capture a mutation mid-run (HEAD held the T-FENCE-02 mutation line for a time). The working tree is the reverted, correct state.
+
+## Deviations and findings of this run
+
+- **Tests written after the code:** T015, T020, T022, T027 and T029 specs were written against code that already existed (T014 to T019 built the pane first), so most passed at the first full run. The ones that failed first for a real reason: the surface and probe tests (T-FENCE-04, before T021), the offline wrapper (T-OFF-01, before the config switch), the 375 px layout (see below), and F-010's `shell-frame.spec.ts` (after the Ask button).
+- **Bug found by T029 and fixed (T030):** on a narrow screen the pane's fixed bottom gap covered the bottom bar on a short page, because the bar is `position: sticky` and sits part-way up a tall screen. `useAboveBottomBar` now sets the pane's bottom edge from the bar's top; the 375 px layout test passes at 900 px high. `useReturnFocus` was split out of `AskPane` as the task names it.
+- **Test bugs fixed:** the first T-FENCE-02 read the whole pane, whose earlier exchanges hold other answers (now the newest exchange only); the key says the access plant's hidden-from user gets `no_sources_found`, not `answer_withheld`, so T-MSG-03 asserts the key's outcome and its fixed message; the Teams icon check compared a `svg` count (the icon is a `span[data-icon]`) and now compares `data-icon`.
+- **Port 3000 held by another feature's run:** at the start of this run the browser suite could not start (an F-050 Playwright run held 3000). I waited for it to end (checked by `pgrep`), then ran. I did not stop it.
+- **T-HAND and sandbox:** nothing here proves access rules, AI behaviour or report security against real services; the mocks apply a copy of the rules (early warning).
+
+## How to read this change (T036)
+
+**Order of the commits.** The workflow's `wip` snapshots are time-ordered, not task-ordered; read the work by task, in this order: (1) contracts and data (T002 to T007: the F-019 contract edits, the seed and answer key, the pack); (2) the `declined` outcome end to end (T008 to T011: mock rule AST-12, connector port and reader, `answer-view.ts`); (3) the suggested-questions route and the generated types (T012, T013); (4) the pane (T014, T016 to T018) and its wiring into the shell (T019, T023); (5) the ring-fence surface (T020, T021); (6) the faults, speed and accessibility work (T027 to T030); (7) the assistant configuration and hand-off (T024 to T026); (8) these notes, the run book and the release notes (T031 to T036).
+
+**Reading order of `apps/web/src/features/ask/`.**
+1. `ask-messages.ts` — every fixed sentence and the two maps from an outcome or a problem to a message. Start here: it is the whole list of what the pane can say.
+2. `api/ask-client.ts` — the two calls to the backend-for-frontend, and how a failed reply is sorted (by the problem `type`, never its title).
+3. `pane-reply.ts` — turns a reply into either an answer (text, label, sources) or one message; fails closed to `MSG-HUB-UNAVAILABLE`.
+4. `hooks/useAskQuestion.ts` — one question at a time, exchanges in memory, abort on reset.
+5. `AskPaneProvider.tsx` — open or closed, held above the page so a page move keeps the pane; `resetAskPane` for sign-out.
+6. `components/` — `AskButton` (shared by header, Teams bar, bottom bar), `AskPane`, `AskForm`, `SuggestedQuestions`, `ReplyView`, `SourcesList`.
+7. `hooks/useReturnFocus.ts` and `hooks/useAboveBottomBar.ts` — focus in and out, and the pane stopping above the bottom bar.
+8. `ask-pane.css` — layout by width, design tokens only.
+
+**Why `declined` is a new outcome value and not a message match.** A decline must look the same for everyone and must never be mistaken for an answer or an empty result. As a value of its own it travels through the connector, the route, the access log and the probe with one meaning and one body (`outcome` and `requestId` only), so no code needs to read words to tell a decline from an answer. Matching on message text would make the pane's behaviour depend on what the assistant happens to say.
+
+**Why the pane clears on close.** The hub holds no store of questions or answers (NFR-ARC-01): the pane is a window onto the backend's reply, not a place the reply is kept. Clearing on Close, sign-out and reload means a shared device or a changed session never shows the previous person's question, and a late reply to a closed session is dropped (the request is aborted, T-MEM-02).
+
+**Hand-offs for a person.**
+- `.dependency-cruiser.cjs` is human-owned: add the proposed rule `no-read-of-assistant-configuration` (T025, above).
+- Spectral on `contracts/ask-pane-bff.openapi.yaml` (T002, T032): `not run` here.
+- `gitleaks` (T032): `not run` here.
+- The F-051 carrier note (T031) and the G02 report due before G5.
+- Code-owner acceptance of the CR edits: F-010 (shell, `shell-frame.spec.ts`), F-019 (contracts, port, reader, answer view, mock), F-006 (ring-fence surface list and pack test), F-043 (probe door registry).
+- The pack-version bump and the two directory reviews at the rebase before G5 (T007, above).
+- A person checks T-FENCE-01, -03 and -05 by their mutations, or accepts them as written (regression-guard table above).
+- OI-02 stays open (security lead).
 
 ## Decisions taken by default
 

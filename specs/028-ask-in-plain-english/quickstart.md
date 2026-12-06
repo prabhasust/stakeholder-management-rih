@@ -11,7 +11,7 @@
 ## 1. Build the pack and check it
 
 ```bash
-npm run generate        # the next free pack version at rebase (2.10.0 if F-050 has merged and taken 2.9.0; DEC-F028-01); all seeds re-derived
+npm run generate        # pack version is still 2.8.0 on this branch: the bump to the next free minor is deferred to the rebase before G5 (implementation-notes.md, T007); all seeds re-derived
 npm run validate        # "Pack validation passed"
 npm run reconcile       # success
 npm test -- tests/unit/assistant-prompts.test.ts tests/unit/assistant-seed.test.ts   # T-PACK-01 to T-PACK-05, T-AKEY-01
@@ -55,8 +55,10 @@ npm run lint
 npm run type-check
 npm run build
 npm test                                               # unit, contract, integration, security (Vitest)
-npm run test:e2e -- tests/e2e/ask-pane-*.spec.ts       # browser: pane, Teams form, widths, axe, timing
-npm run probe                                          # ring-fence probe incl. the assistant door
+npm run test:e2e -- ask-pane                           # browser: pane, Teams form, widths, axe, faults, ring fence (41 tests)
+npm run test:perf:ask                                  # T-SPEED-01: every seeded question from the pane; result in .local/ask-pane-speed.json
+npm test -- tests/security/assistant-ring-fence-probe.test.ts tests/security/ask-pane-ring-fence.test.ts   # the probe's assistant door
+npm run probe                                          # prints result=incomplete until a started system gives it a plan (as on the base)
 python3 governance/scripts/check_residency.py
 python3 governance/scripts/check_graph_scopes.py
 ```

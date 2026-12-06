@@ -48,21 +48,23 @@ for (const width of [1280, 375]) {
     const heading = page.locator("#ask-pane-heading");
     const inBrowser = await askAll(page, askButton);
     await expect(heading).toBeVisible();
-    const browserHeading = { text: await heading.innerText(), icon: await heading.locator("svg").count() };
+    const browserHeading = { text: await heading.innerText(), icon: await heading.locator("[data-icon]").getAttribute("data-icon") };
 
     // Teams opens the tab at the same address with `host=teams`; the sign-in is kept, the pane starts empty (DEC-F028-05).
     await page.goto("/?host=teams");
     await expect(page.getByTestId("teams-bar")).toBeVisible();
     const teamsButton = width >= 768 ? "teams-bar-ask" : "bottom-bar-ask";
     const inTeams = await askAll(page, teamsButton);
-    const teamsHeading = { text: await heading.innerText(), icon: await heading.locator("svg").count() };
+    const teamsHeading = { text: await heading.innerText(), icon: await heading.locator("[data-icon]").getAttribute("data-icon") };
+    expect(teamsHeading.icon).toBeTruthy();
 
     expect(inTeams).toEqual(inBrowser);
     expect(teamsHeading).toEqual(browserHeading);
   });
 }
 
-test("the page that holds the pane lists only Teams hosts in frame-ancestors, and another origin cannot frame it", async ({ request }) => {
+// The framing from another origin is F-010's `shell-headers.spec.ts` (T089), run against the same page; this checks the header the pane's page carries.
+test("the page that holds the pane lists only Teams hosts in frame-ancestors, with no wildcard", async ({ request }) => {
   const reply = await request.get("/");
   const policy = reply.headers()["content-security-policy"] ?? "";
   const directive = policy.split(";").map((part) => part.trim()).find((part) => part.startsWith("frame-ancestors"));
