@@ -1,47 +1,58 @@
 # Independent review: plan gate
 
-Pass: 1
+Pass: 2
 
-Blocking findings: 0
+Blocking findings: 2
 
-Reviewed against `prompts/independent-review.md`, E02, E03 and `prompts/author-self-check.md` (plan and checklist section). Evidence labels: **Observed** = I ran or read it in this session; **Inferred** = reasoned.
+Reviewed against `prompts/independent-review.md`, E02, E03 and `prompts/author-self-check.md` (plan and checklist section). **Observed** = I ran or read it in this session; **Inferred** = I reasoned it.
 
-**First item: what changed in the spec since G2.** Nothing. **Observed**: `shasum -a 256 spec.md` gives `e8e1218eda3d…`, the hash in `G2.yaml`, and `checklists/spec-changes.md` says "None". G2 is not stale on spec grounds. The plan's pack hashes for `plan.md`, `contracts/families-ui.md`, `data-model.md`, `threat-model.md` and `checklists/open-items.md` match the files (**Observed**).
+**First item: what changed in the spec since G2.** `check_gate.py --gate G2 --no-chain` reports G2 **STALE** (**Observed**): `spec.md` changed after approval. The change is large and is the product owner's decision of 7 Dec 2026 (`checklists/spec-changes.md`, 15 rows). The title is now "Theme across every screen". Stories 1 to 6 and their requirements moved out (`review/moved-out.md`). Story 0 grew to 19 scenarios, and FR-046 to FR-058 are new. FR-041, FR-044, FR-045 and FR-036 are amended, and FR-032 records the sentence-case decision. The spec hash `4c5c8f30f3dc…` matches the G3 pack (**Observed**). The person re-approves G2 together with this gate. The baseline check passes (**Observed**).
 
-I could not run `check_gate.py` (the sandbox asked for approval and this session is non-interactive). I relied on the spec hash match and the G2 record. The gate check for G2 is `not run`.
+## Earlier findings (pass 1)
+| Pass-1 finding | Status |
+|---|---|
+| Capitals against sentence case, record the owner decision | Fixed. The plan has an "Owner decisions" table, and OI-F051-01 is closed |
+| TS-08 and T-51-02 against the contract on a refused read | Fixed. One rule in `data-model.md` §2.2, `families-ui.md` §5.1, TS-08 and T-51-02 |
+| `HomeCardItem.trust` supplied by the registering feature | Fixed. `trust` comes from the reply, and an item without it is dropped (T-51-04, TS-08) |
+| Answer-key `kind` not tied to `expected` | Fixed. `allOf` with `if/then` per kind (**Observed** in the schema). TS-01 tests one bad case per kind |
+| "Not machine-parsed" wording | Fixed. The ajv compile is TS-01 |
+| Phone-width search entry | Fixed. `families-ui.md` §4.2, R-07 and TS-05 at 375 px |
+| `setup-plan.sh` note, G2 conditions | Kept. Nothing to fix |
 
 ## Blocking
-None.
+- `contracts/families-ui.md` §2 and `data-model.md` §1, against `architecture/CR-F051-01-token-contract-2-1-0.md` (pair list): the plan's own contrast pairs fail on the target's default colours, and the plan does not say which side gives way. **Inferred** by hand from the WCAG formula, and the build task would show it.
+  - The header accent `#EF9F27` and the risk strip `#EF9F27` on white give about 2.2:1. CR-F051-01 requires 3:1 for "header accent on header background" and for "each of the four strips on card".
+  - The group title `#9FE1CB` on the sidebar `#0F6E56` gives about 4.2:1. CR-F051-01 requires text of 4.5:1 for "group title on sidebar background".
+  - TS-03 and the build fail on any failing pair. FR-047 and the owner's decision require the amber line and the target look. The implementer would have to choose between them, which is a decision for a person.
+  - Fix: decide in the plan. For example, treat the accent line and the strips as decorative, because each strip already carries an icon and a word (C-7), and remove them from the 3:1 pair list, saying so. Or give darker light-set values for the amber. Also set the group title colour or size so it reaches 4.5:1. Record whichever is chosen as an A-12 deviation from the target.
+- `contracts/families-ui.md` §2 ("Risk grid") and `data-model.md` §2.2 (`band`), against FR-055 and the target: the plan maps the middle band to `color.status.steady`. In `packages/design-tokens/base.ts:29` that is slate `#546E7A`, not amber. The amber meaning colour is `color.status.cooling` (`#B26A00`, line 30). The contract text says "green, amber, red", but the tokens would draw green, slate and red, which does not match the target. Fix: name `color.status.cooling` for the middle band, and add the white-count pair on it to the contrast pairs. Check that pair against 4.5:1, or state that the count is large text (3:1).
 
 ## Worth fixing
-- `checklists/open-items.md` OI-F051-01 and `plan.md` Constitution Check, "Source conflict": FS §9.2, §9.5 and S1 say capitals; FR-032 says sentence case. A4 rule 4 says to raise G02 and not to choose. The plan follows the spec and defers the call to G5. I did not make this blocking because FR-032 is the product owner's decision of 7 Dec 2026, G2 approved it, and `ADR-F051-02` makes it one token value to reverse. Fix: have the approver record at G3 that the owner's decision settles the conflict for this build, and ask the baseline owner for the FS change note then, not at G5. Until it is recorded, the plan departs from the baseline in a way the Order of authority (A4 rule 1) does not allow.
-- `test-strategy.md` TS-08 and `threat-model.md` T-51-02 say a Home card is "absent for a refused one (404)". `contracts/families-ui.md` §2.7 and §6, and the plan's "Dependency down" table, say a rejected `load()` shows F-013's problem message in that row. The two disagree for 403 and 404. Fix: state one rule. For example: a door that returns an empty list shows the empty state; a rejection shows the message. Then make TS-08 test that rule.
-- `data-model.md` §2.2 and `families-ui.md` §2.7: `HomeCardItem.trust: TrustFacts` is supplied by the registering feature's code. ADR-F050-02 says trust facts are worked out by the backend. Fix: say that `trust` must come from the door's reply, and add a TS-08 check that the strip equals the reply.
-- `contracts/families-answer-key.schema.json` `entry`: `kind` is not tied to the `expected` shape. A `kind: "greeting"` entry with `groups` would pass. Fix: add `if/then` per `kind`, or one `oneOf` branch per kind. TS-01's "refuses a bad case" test needs it.
-- `plan.md` P5 row and OI-F051-03 say the contracts were not machine-parsed. **Observed**: both JSON schemas parse as valid JSON (`jq -e .`). They have not been compiled with ajv and ajv-formats. Both are already in `package.json`, so TS-01 can do it. The plan can drop "not yet machine-parsed" to "parsed as JSON; ajv compile is TS-01".
-- `plan.md` and `families-ui.md` §2.2 cover the header only. F-010's `BottomBar.tsx` keeps reserved places for Capture, Ask and Search under 768 px (**Observed**, F-010 FR-009, FR-023). The plan does not say whether the new search entry shows in the phone header or the bottom-bar Search place stays reserved. Fix: add one line to R-05 or `families-ui.md` §2.2, and one TS-05 assertion at 375 px.
-- `plan.md` line 7: `setup-plan.sh` did not run and the plan template was copied by hand. Not a defect in the design, but the approver should know. Fix: none needed beyond keeping the note.
-- `G2.yaml` has `conditions: []` while its notes carry four conditions. The plan treats the four as binding and I checked it does (1 in the Task estimate and `moved-out.md`, 2 in `families-ui.md` §2.9, 3 in the header controls ADR, 4 in research R-16 and R-17). I did not check R-16 and R-17 line by line. Fix: none for the plan.
+- `contracts/families-ui.md` §2 says the page title is `font.size.title.1` (24px). `packages/design-tokens/tokens.ts:68` has `title.1` at 28px (**Observed**). R-03 says "to confirm when built", but CR-F051-01 does not list the change. Changing `title.1` also moves every other use. Fix: add the change to the CR table, or define a new page-title size token.
+- `architecture/ADR-F051-03` Consequences says the threat model "gains T-51-16 and T-51-17". T-51-16 is the header-control threat, and T-51-17 does not exist. The count-read threats are T-51-01, -05 to -08. Fix: correct the sentence.
+- DEC-F051-14 (the counting method) is open until G4, but phase-1 tasks 12 and 13, TS-09 and `families-ui.md` §6.2 already assume a "503 at the cap". This is allowed, because it has an owner and a gate and is not marked as satisfied. The risk is a test written for a method that is then not used. Fix: write TS-09's cap case so it applies only to the page-walk method, or settle the method at G3.
+- FR-046 in the feedback says an icon "from the icon set already in the web app". The existing `Icon` draws text characters (R-05). The plan adds 22 inline outline paths. This is the cheapest option and adds no package, but it departs from the wording. It is listed as OI-F051-10 for G3 and is in the table below.
+- `ring-fencing-residency.md`: D14 for the new count door is confirmed only as an interim default, with the compliance owner due at G5. That is after the door is built. This follows the coordinator's instruction. The approver should know that the access evidence comes from person-run sandbox mode (T-51 residual risks).
 
 ### Assumed defaults for the approver (confirmed by approving)
 | Item | Default in the plan | Note |
 |---|---|---|
-| OI-F051-02 | Add the board and matrix to F-021 and F-023 briefs | Hand-off only. F-021 and F-023 have not agreed to it |
-| OI-F051-06 | Pack version is the next free minor at build time | The answer-key `packVersion` pattern allows 2.0 to 2.19 |
-| OI-F051-07 | Add glossary terms (work item, table twin, reference date, Home card, header control) | Glossary is human-owned |
-| OI-F051-08 | F-025's sentiment form shows the BRU-14 reminder | Later feature |
-| OI-F051-09 | Sign-in mark letter from `appName` when loaded, else "S" | Tech lead at G4 |
-| OI-F051-04 and -05 | D14 confirmed; REG-004 not engaged | Compliance owner decides at G3 |
+| OI-F051-02 | Moved-out stories go to F-021, F-022, F-023, F-035, F-016 and the feature named for record search | Hand-off only. The receiving features have not agreed |
+| OI-F051-04 and -05 | D14 confirmed; REG-004 not engaged (interim) | Compliance owner at G5 |
+| OI-F051-06 | Pack version is the next free minor at build time | The schema pattern allows 2.0 to 2.19 |
+| OI-F051-07 | Add glossary terms (Home card, type strip, design target) | Glossary is human-owned |
+| OI-F051-09 | Sign-in mark letter from `appName`, else "S" | Tech lead at G4 |
+| OI-F051-10 | Outline icons as inline paths, with no package | G3 |
+| OI-F051-11 | Keep one quiet Home help line, which the target does not draw | Coordinator at the phase-1 review |
+| DEC-F051-14 | Aggregate as the user, else a capped page walk with 503 above the cap | Tech lead at G4 |
 
 ## Checked and found sound
-- **E02-1 requirement map**: every FR-001 to FR-045, NFR-001 to NFR-003 and SC-001 to SC-015 maps to a component and a TS. FR-004 and FR-005 are marked moved, not dropped.
-- **40-task cap (FR-045, G2 condition 1)**: I recounted the phases: 15, 12, 9 and 2 give 38. The board and matrix add 4, giving 42, which is over 40. `review/moved-out.md` lists the parts that move (FR-004, FR-005, Story 1 scenarios 6 to 9, and parts of SC-001, FR-018, FR-019, FR-023, FR-024, FR-028, FR-029 and FR-030). Story 0 is whole and in phase 1, with a stop after it (SC-015).
-- **E02-2 and E02-11 Constitution Check**: P1 to P20 are each mapped to a `GTE-` control or "none in catalogue" with evidence. Open items are marked Open, not passed. Architecture §14 (**Observed** in the diff) has context, containers, boundaries, flows and four sequences with failure paths.
-- **E02-3 and E02-10 new technology**: none. No new package, font, service or licence (Technical Context; T-51-15). ADR-F051-01 and -02 state real alternatives. Three change requests on merged artifacts (CR-F051-01 to -03) are written with patches, mechanical test changes and rollback, as `AGENTS.md` requires.
-- **E02-4 cost and rollback**: zero cost with reasons, a cost owner, and rollback by reverting the merge.
-- **E02-5 simplicity**: the Simplicity check names the requirement and a simpler option for each addition.
-- **E02-7 integration**: no new door, connector or direct call (NFR-INT-06: none). The drawer uses existing F-013 and F-014 doors, with a status table for 401, 403, 404, 429, 503 and the error body.
-- **E02-8 and E02-9**: no business record is kept in the web app. Every component is in the F-011 region, in Australia.
-- **E03 threat model**: STRIDE (T-51-01 to -15) and LINDDUN (P-51-01 to -07) each have a control and a pass or fail test. Server-side re-decision on command-bar entries (T-51-01, TS-20) is covered, as are the opinion-in-preview risk (T-51-05), over-asking fields (T-51-06), the single 404 body (T-51-07) and fail-closed logging (T-51-08). No secret, token or application-only permission reaches the browser. The session mark holds catalogue keys only and is cleared at sign-out (T-51-13). Residual risks name the limits of the mocks.
-- **Consistency**: ids and spellings agree across plan, data model and contracts (tile keys, row keys, `factKey`, pinned groups, entry kinds). The greeting hours (A-07) and the 0 to 7 day pinned window (FR-007) match the spec. The Ask and capture-count registries match G2 condition 3 and the **Observed** state of the code (reserved places only, no switch in the header).
-- **Human-owned files**: the run changed only `docs/architecture/architecture.md` (the intended §14 proposal) and files under `specs/` and `governance/packs/`. `AGENTS.md`, `CLAUDE.md` and `.github/` are untouched, and the agent-context update was skipped as instructed.
+- **E02-1 requirement map**: every kept FR (016, 021, 024 to 027, 029 to 058), NFR-001 to -003 and SC-006 to -008 and -010 to -020 maps to a component and a TS. Moved ids are listed with their new owner.
+- **40-task cap**: the table has 38 tasks, numbered 1 to 38 (**Observed**). Phase 1 is tasks 1 to 18 and ends with a stop (SC-015). Tests come before builds throughout.
+- **E02-2 and E02-11**: P1 to P20 each have a `GTE-` control or "none in catalogue", with evidence. Open items are shown as open. Architecture §14 has context, containers, flows and sequences with failure paths (**Observed**).
+- **E02-3, -10, -7, -8, -9**: no new package, font or service. One new read-only door, with ADR-F051-03 and CR-F051-04. It has the list door's access rule and probe, it is one request per visit, and it is not a direct call. Everything runs in the F-011 region.
+- **E02-4**: cost is zero with reasons and an owner, and rollback is a revert of the merge.
+- **E03**: STRIDE T-51-01 to -16 and LINDDUN P-51-01 to -04 each have a control and a pass or fail test. They cover the count read's access rule, existence leaks, refusal text, trust spoofing, the quiet SIMULATED DATA tag (T-51-10), the session mark and the profile override. The browser holds no secret or token, and no service identity is added.
+- **Contracts**: the count door lists 400, 401, 403, 429 with `Retry-After`, 503 and the error body, with `additionalProperties: false` and a sum rule. Both schemas parse as JSON. The tile, row and `factKey` spellings agree across the plan, data model and contracts.
+- **Hashes**: the spec, `plan.md`, `design/target.html` and `plan-feedback-1.md` match the pack and the recorded 12-character hashes (**Observed**).
+- **Human-owned files**: the run changed only `docs/architecture/architecture.md` (the §14 proposal), files under `specs/` and the packs. `AGENTS.md`, `CLAUDE.md`, `.github/`, `governance/harness`, `governance/standards` and `governance/baseline` show no change.

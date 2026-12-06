@@ -1,0 +1,28 @@
+gate: G3
+feature: 051-design-system-families-for
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-07"
+conditions: []
+artifacts:
+  - path: specs/051-design-system-families-for/cost-model.md
+    sha256: "4e8d958d68e72f1d88ecc9142053d6f63af3a611d675acc2fb98c25c8d644e56"
+  - path: specs/051-design-system-families-for/data-model.md
+    sha256: "ed899f90d84930a7f6cd861a4f2806d814bae459981c47fdfab1ac22ce71c6ce"
+  - path: specs/051-design-system-families-for/plan.md
+    sha256: "bff9bf7b4f57418744985d71bec0ac0ee5d6d23ccc24115c9ec4b455af3fbe47"
+  - path: specs/051-design-system-families-for/quickstart.md
+    sha256: "bfdd2d05e03ba0c93a5f68ee32c4b67083ab5aa65ed29b71fce2897e5406a77f"
+  - path: specs/051-design-system-families-for/research.md
+    sha256: "ed77bef600e86a8d9b79b5cf1005089f057c95cec99cd3c0298aa24f362f8612"
+  - path: specs/051-design-system-families-for/threat-model.md
+    sha256: "712313dede78dec5ef4216c3c4a1843fdc113da99f54682baa3389e2f0571f8a"
+  - path: specs/051-design-system-families-for/contracts/families-answer-key.schema.json
+    sha256: "4733b450a69d7271c33f51165872ca94c83e40ae4e0b3d872287261dfe9e7405"
+  - path: specs/051-design-system-families-for/contracts/families-sample.schema.json
+    sha256: "2376c7fcb20662558d5696b404a9d66c02b998ffb4a957b0aecf14e676f21c42"
+  - path: specs/051-design-system-families-for/contracts/families-ui.md
+    sha256: "75d60963c62d7184ed716ac61c55eadd57aa543350c9c417cffa1a8c98c4ea95"
+notes: "G3 approved for F-051 by the coordinator agent under DLG-001, 7 Dec 2026. Plan review: 2 blocking findings, both colour contrast against the design target; settled here by decision, and the plan and tasks carry them. The re-scoped spec (\"Theme across every screen\", FR-046 to FR-058, design/target.html as the acceptance picture) was re-approved at G2 by rebind before this approval.\n\nDecisions on the blocking findings (record as A-12 in the plan; tasks carry them):\n1. **Header accent line and the four type strips are decorative.** Each strip also shows an icon and a word for its kind (C-7), and the accent line carries no meaning. They are removed from the 3:1 pair list with that reason stated in CR-F051-01; the target's amber (#EF9F27) and strip colours stay as the default light values. WCAG 2.1 SC 1.4.11 applies only to graphics needed to understand content.\n2. **Sidebar group titles** use a paler tint, the target's #E1F5EE on #0F6E56 (about 5.5:1), at the target's size. The pair stays in the list at 4.5:1. Sidebar item text stays near-white.\n3. **Risk grid middle band** is `color.status.cooling` (amber), not `color.status.steady`. The counts are large text (at least 18.66 px bold, the target draws 20 px bold), so the white-count pairs on green, amber and red are checked at 3:1 and listed in the contrast pairs; any pair below 3:1 takes a darker value of the same hue, never slate.\n\nAlso accepted: 38 tasks in two phases; phase 1 (tasks 1 to 18) ends with the screenshots and `evidence/phase1/side-by-side.md`, then the build stops for the coordinator's review against `design/target.html`; the 27-row screen table, with screens 25 (Ask pane) and 26 (F-016 interaction screens) added at the rebase; the one new read-only count door with its ADR and contract, counting only records the user may open; CR-F051-01 to -04 on merged contracts; the moved-out list in `review/moved-out.md` (carried to F-021, F-022, F-023 and F-035 by the coordinator). D14 and REG-004 interim defaults stand for the compliance owner at G5."

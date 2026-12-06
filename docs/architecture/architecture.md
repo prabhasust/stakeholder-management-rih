@@ -3328,115 +3328,95 @@ migration.
 | `specs/050-design-system-and-modern/plan.md` | plan stage | see G3 pack |
 | `specs/050-design-system-and-modern/contracts/trust-facts.openapi.yaml` | 1.0.0 | see G3 pack |
 
-## 14. F-051 design system families, shell refresh and My work Home (proposal, plan stage)
+## 14. F-051 theme across every screen, shell and My work Home (proposal, plan stage, revised after plan feedback 1)
 
-**Source**: `specs/051-design-system-families-for/plan.md`, ADR-F051-01, ADR-F051-02, CR-F051-01 to CR-F051-03.
-**Status**: Proposed for G3. This section supersedes the line in §13.2 that says the work-record and social-feed families, the quick view and the pinned order "moved to F-051". They are planned here, except the board and the risk matrix, which move on to F-021 and F-023 (`specs/051-design-system-families-for/review/moved-out.md`).
+**Source**: `specs/051-design-system-families-for/plan.md`, ADR-F051-01 to ADR-F051-03, CR-F051-01 to CR-F051-04, `design/target.html`.
+**Status**: Proposed for G3. This section supersedes the line in §13.2 that says the work-record and social-feed families, the quick view and the pinned order "moved to F-051". After plan feedback 1 (7 Dec 2026) F-051 is the theme feature: the families moved on to F-021, F-022, F-023, F-035 and the feature the product owner names for record search (`specs/051-design-system-families-for/review/moved-out.md`).
 
 ### 14.1 Context (delta)
 
 ```text
   Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
-        |                                         (unchanged: no new door, no new read path)
-        | header: product mark, search entry -> command bar, registered controls (Ask: F-028; capture count: F-018)
-        | Home "My work": greeting, tiles (registered pages), rows (registered Home cards -> each feature's own door)
-        | families: quick-view drawer -> existing F-013 / F-014 doors (?fields=, view=card)
+        |                                         (new: ONE read-only door, counts by organisation type, F-014 contract, CR-F051-04)
+        | shell: full-height brand sidebar (mark, app name, icons, groups), white header with accent line,
+        |        search box -> the existing Ctrl-K palette, initials avatar menu, registered controls (Ask: F-028; capture count: F-018)
+        | every screen: Page of Cards (badge titles, kind strips) on a grey canvas
+        | Home "My work": greeting, tiles (registered pages), cards (registered Home cards -> each feature's own door),
+        |        two donut charts (count door)
 ```
 
-New for F-051: front-end components and two front-end registries only. No new external system, door, service identity, direct call or backend change.
+New for F-051: front-end theme tokens and components, two front-end registries, and one read-only count door. No new external system, service identity or direct call.
 
 ### 14.2 Containers (delta)
 
 ```text
-packages/design-tokens: token contract 2.1.0 (CR-F051-01): case tokens = none; component.type.* roles; mark, Home, feed tokens
+packages/design-tokens: token contract 2.1.0 (CR-F051-01): case tokens = none; type roles; brand accent, canvas, kind, strip, sidebar,
+                        header, card, badge tokens, each with dark and contrast values
 Web app
+  shared/theme-components/            Page, Card, SectionTitle, ViewToggle, DonutChart (compose F-050 primitives)
+  shared/components/icon-paths.ts     22 outline icons as inline paths (extends Icon.tsx; no package)
   shared/shell/header-controls.ts     registerHeaderControl({place: ask | capture-inbox}) - drawn only when registered
   shared/records/home-card-registry.ts registerHomeCard({row, id, load}) - load = the registering feature's own door
-  shared/records/pinned-order.ts       the one pinned-group definition (overdue, due-soon, rest)
-  shared/families/work-record/*        WorkRecordHeader, RelatedList, SavedViewsPlace, QuickViewDrawer, highlight-facts
-  shared/families/social-feed/*        FeedCard, CapturedItem, SystemEntry, Acknowledgements, Composer, NotesThread,
-                                       feedPreviewText, ConversationList (F-050, re-exported)
-  features/shell/*                     Header (ProductMark, search entry), UserMenu (avatar), Navigation (group disclosure),
-                                       command bar "Search and create" (grown from the F-010 palette), AskPaneFrame,
-                                       HomePage (My work)
-  features/sign-in/*                   SignInPage as a centred card
-  features/style-guide/sections/*      Work record, Light social feed, Shell (lazy chunk, F-050 route rule)
-Backend-for-frontend, connectors, mocks: unchanged
+  features/shell/*                    Sidebar (Navigation), Header, UserMenu (avatar), ProductMark, HomePage (My work), every shell page
+  features/sign-in/*                  SignInPage as a centred card
+  features/register/*, framework-proving/*, style-guide/*   restyled through Page and Card; style guide gains "Use the theme"
+Backend-for-frontend: one new read (GET /api/v1/register/summary/by-organisation-type); connector interface and mock: grouping read
 ```
 
-**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides) is unchanged. The drawer and any Home card cross B1 only through existing doors. **B2** backend ↔ CON-08 as the signed-in user is unchanged. The registries live inside the browser. They hold functions from the bundle, not data, and add no boundary. The session mark `srih.navGroups` holds catalogue group keys only.
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides) is unchanged in kind; the count door is one more door on it, with the list door's access rule. Any Home card crosses B1 only through its own existing door. **B2** backend ↔ CON-08 as the signed-in user is unchanged. The registries live inside the browser. They hold functions from the bundle, not data, and add no boundary. The session mark `srih.navGroups` holds catalogue group keys only.
 
 ### 14.3 Data flows
 
-1. Command bar: Ctrl+K, Cmd+K or the search entry → entries from allowed keys (pages), `usePaletteEntries()` (this record) and MyAccess `actions` × quick-create registrations (create) → Enter runs the button's own action → the door decides again.
-2. Quick-view drawer: "Quick view" → `GET /api/v1/records/{table}/{id}?fields=<the drawer's facts>` (or F-014 `view=card`) as the user → F-006 decision, masking, log → facts, trust strip, "Hidden" for masked fields.
-3. Home: the page draws the greeting (Canberra time, first name), tiles (allowed keys ∩ registered pages) and three rows → for each registered card, `load()` → that feature's own door as the user → items shown (at most 5). With no registration, the empty words are shown.
+1. Theme: tokens (build time) → CSS custom properties applied by `apply-tokens.ts` → every component reads them. The second-brand profile overrides semantic colours only.
+2. Search: the header search box (or Ctrl+K) opens F-010's palette exactly as before.
+3. Home: the page draws the greeting (Canberra time, first name), tiles (allowed keys ∩ registered pages) and five cards. For each registered Home card, `load()` → that feature's own door as the user → items with the reply's trust facts (at most 5). With no registration the empty words are shown. The donut charts read the count door once per visit.
 4. Header controls: a feature module registers Ask or the capture count at start → the header draws the place. Otherwise the place is absent.
 
 ### 14.4 Text sequences (each with its failure path)
 
-**S1 — Run a command from the command bar**
+**S1 — Show Home ("My work")**
 
 ```text
-Web app: Ctrl+K (or Cmd+K, or the header search entry), from any page or inside a text field
-Web app: open <dialog "Search and create">, focus in its box
-Web app: groups = Pages (allowed keys), This record (usePaletteEntries), Create (allowedQuickCreates(MyAccess.actions))
-User: types, ArrowDown, Enter on an entry
-Web app: entry.run() = the same function as its button -> (for a record action or create) request to its door as the user
-Backend -> F-006: decide again -> 2xx -> result shown by the owning page
-Web app: dialog closes; focus returns to where it was
-
-Failure paths:
-Door refuses (role or record changed since the bar was drawn) -> 403 F-006 problem body -> F-013 refused message; nothing changes
-Record gone -> 404 one body -> "We can't find that record. It may have been removed, or the address may be wrong."
-MyAccess unavailable -> 503 -> Create group not shown; Pages and This record still work
-Escape -> dialog closes, focus back to the text field, its text unchanged
-Throttled -> 429 Retry-After -> F-013 message; no automatic retry
-```
-
-**S2 — Open a quick-view drawer**
-
-```text
-Web app: user chooses "Quick view" on a related record
-Web app: open drawer (useModalDialog), focus in; show Skeleton
-Web app -> Backend: GET /api/v1/records/{table}/{id}?fields=<facts> (or /register/people/{id}?view=card) (token, X-Request-Id)
-Backend -> F-006: decide view; read as the user (CON-08); masking; access-log entry if restricted
-Backend --> Web app: 200 view (masked fields null and listed; trust)
-Web app: header (title, status pill), trust strip, highlight facts ("Hidden" + lock where masked), "Open the full record"
-User: Escape -> drawer closes, focus returns to "Quick view"
-
-Failure paths:
-Missing, archived or not visible -> 404 one body -> not-found words in the drawer; nothing of the record
-Store down or slow -> 503 unavailable -> F-013 problem message in the drawer; the page keeps working
-Access-log entry not written (restricted) -> 503 log_unavailable -> nothing of the record shown
-Session expired -> 401 -> F-010 sign-in flow
-Throttled -> 429 Retry-After -> F-013 message; asked again only on the next opening
-```
-
-**S3 — Show Home ("My work")**
-
-```text
-Web app: route "/" -> HomePage
-Web app: greeting from now() in Australia/Sydney and the first word of displayName; no summary line (A-06)
+Web app: route "/" -> HomePage (a Page of Cards)
+Web app: title = greeting from now() in Australia/Sydney and the first word of displayName; no summary line (A-06)
 Web app: tiles = [interactions, briefings, my-commitments, stakeholders] where allowed AND featurePageOf(item) registered
-Web app: for each row: registrations = useHomeCards(row)
+Web app: for each card (due-soon, recent-changes, to-confirm, needs-attention, open-risks): registrations = useHomeCards(row)
   none -> designed empty words (no count, no record, no link)
-  some -> Skeleton; for each: load() -> the registering feature's own door as the user -> items -> up to 5 Cards
-Web app: help strip
+  some -> Skeleton; for each: load() -> the registering feature's own door as the user -> items + trust from the reply -> up to 5
+Web app -> Backend: GET /api/v1/register/summary/by-organisation-type (token, X-Request-Id) -> charts
+Web app: help line
 
 Failure paths:
-A registered load() rejects (403, 404, 429, 503) -> F-013 problem message in that row only; other rows, tiles and greeting stay
-A registered load() returns a record the user may not open -> impossible by design: the door never returns it (F-006); TS-08 proves the refusal case
-No display name -> greeting without a name ("Good morning")
+A registered load() is refused (403, 404) -> nothing drawn for it, no text; the row shows its empty state if nothing else is drawn
+A registered load() is unavailable (429, 503, network) -> F-013's general message in that row only; other cards, tiles and greeting stay
+A reply item has no trust facts -> that item is not drawn
+No display name -> title without a name ("Good morning")
 No tile allowed -> no tile and no empty box
 ```
 
-**S4 — Header controls appear only with their feature**
+**S2 — Count read for the two donut charts**
+
+```text
+Web app -> Backend: GET /api/v1/register/summary/by-organisation-type (no parameters)
+Backend -> F-006: decide that the user may open the register (else 403)
+Backend -> CON-08 (as the user): count visible, non-archived people by their organisation's type, and organisations by their type
+Backend --> Web app: 200 { stakeholders: { total, groups[<=50] }, organisations: { total, groups[<=50] } }
+Web app: two donuts, legends in words with percentages, totals, hidden tables; more than 8 groups -> "Other types"
+
+Failure paths:
+Session expired -> 401 -> F-010 sign-in flow
+No register role -> 403 -> both charts show the empty sentence; no text that says why
+Throttled -> 429 Retry-After -> F-013's general message in those two cards; no automatic retry
+Store down, access log not written, or the counting cap reached -> 503 -> the same general message; no partial count is shown
+User may open no record -> 200 with totals 0 -> empty sentence "There are no records you can open to show here."
+```
+
+**S3 — Header controls appear only with their feature**
 
 ```text
 App start: feature modules run their registrations (none in this build; F-028 Ask and F-018 capture count later)
-Web app: Header draws: ProductMark + appName | status | search entry | [ask if registered] | [capture-inbox if registered] | + | avatar menu
-Brand setting = second brand -> appName, mark letter and colour change (profile overrides), no code change
+Web app: Header draws: search box (icon button under 768 px) | [ask if registered] | [capture-inbox if registered] | + | avatar menu
+Brand setting = second brand -> appName, mark letter, sidebar, accent line and badges change (profile overrides), no code change
 
 Failure paths:
 Nothing registered -> places absent (not disabled); no notifications control at all
@@ -3444,17 +3424,30 @@ A registered control throws while drawing -> PageErrorBoundary for the header pl
 Web settings missing appName -> F-010 loader refuses the profile at start (unchanged)
 ```
 
+**S4 — Open a screen in the theme (every route)**
+
+```text
+User: opens an address -> the shell decides the route as before (F-010)
+Web app: draws the sidebar (current item band and bar), the white header with the accent line, then the Page title and Cards
+Web app: the screen's own reads run as before, through the same doors
+
+Failure paths:
+Route not found / refused / not ready / hub unavailable -> the shell's own pages, themed, with their existing words
+A card's read fails -> that screen's existing error state inside its Card; the page keeps its frame
+```
+
 ### 14.5 Processing locations added by F-051
 
-None new. All F-051 code runs in the web app (F-011 hosting). The backend is unchanged.
+None new. All F-051 front-end code runs in the web app (F-011 hosting); the count door runs in the existing backend-for-frontend, in the same Australian region.
 
 ### 14.6 Rollback (F-051)
 
-Revert the F-051 merge. That restores token contract 2.0.0, F-010 `shell-ui.md` and F-013 `building-blocks-ui.md`. Run `npm run generate` to rebuild the previous pack. No data migration.
+Revert the F-051 merge. That restores token contract 2.0.0, F-010 `shell-ui.md`, F-013 `building-blocks-ui.md` and the F-014 register contract, removes the count door, and the old look returns. Run `npm run generate` to rebuild the previous pack. No data migration.
 
 ### 14.7 Sources
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/051-design-system-families-for/plan.md` | plan stage | see G3 pack |
-| `specs/051-design-system-families-for/contracts/families-ui.md` | plan stage | see G3 pack |
+| `specs/051-design-system-families-for/plan.md` | plan stage (revised) | see G3 pack |
+| `specs/051-design-system-families-for/contracts/families-ui.md` | plan stage (revised) | see G3 pack |
+| `specs/051-design-system-families-for/design/target.html` | design target | `e8b004dd6bbc` |

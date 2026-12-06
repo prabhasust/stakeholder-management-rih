@@ -1,113 +1,113 @@
 Ready for review
 
-# G3 pack — F-051 Design system families for work items and the feed — prepared by agent for human review (revision 1)
+# G3 pack — F-051 Theme across every screen — prepared by agent for human review (revision 2, after plan feedback 1)
 
-Approver: architect (held by the product owner under WVR-001), with the security lead and compliance owner for the items marked. `spec.md` is unchanged at this stage (`checklists/spec-changes.md`), so the G2 approval still covers it.
+Approver: architect (held by the product owner under WVR-001), with the security lead and compliance owner for the items marked. **`spec.md` changed in this round** (`checklists/spec-changes.md`), so the coordinator re-approves G2 first; this plan follows the revised spec.
 
 **The G3 approval record should carry**:
-- the D14 confirmation (OI-F051-04);
-- the REG-004 call (OI-F051-05);
-- acceptance or rejection of CR-F051-01 to CR-F051-03;
-- acknowledgement that the board (FR-004) and the risk matrix (FR-005) move to F-021 and F-023 (`review/moved-out.md`, G2 condition 1). The estimate is 42 tasks with them and 38 without.
+- acceptance or rejection of ADR-F051-01 to ADR-F051-03 and CR-F051-01 to CR-F051-04 (the new count read is ADR-F051-03 and CR-F051-04);
+- acknowledgement that the family stories moved out (`review/moved-out.md`);
+- acknowledgement that D14 (OI-F051-04) and REG-004 (OI-F051-05) are interim defaults ("confirmed", "not engaged") for the compliance owner at **G5**, as plan feedback 1 directs;
+- DEC-F051-14 (the counting method) stays open with the tech lead for G4.
 
 ## 1. What you are approving
 
 | File | SHA-256 |
 |---|---|
-| `specs/051-design-system-families-for/spec.md` (unchanged; G2) | `e8e1218eda3dca3c2985d77f6b281eafe2c31d8a24507ec7167e6af5d8008dce` |
-| `…/plan.md` | `37a656a571dd582f32c73a228650bfc74178761247c95251104f4a5f0dcd4c6f` |
-| `…/research.md` | `ff2ecaf32d309bd088ed69f3717da85ecb4744eba3b4e801345435d20f01fd32` |
-| `…/data-model.md` | `e39ada1ce639b5eea780797c1819e95e151241da3f62cb09f3656cc4518eb71c` |
-| `…/quickstart.md` | `8f2adcf09a730a1d95c5e985ce6dc14de45626bd529a3b1d4d1829897efa2bce` |
-| `…/contracts/families-ui.md` | `41afadbb81583d4a3452df70d7238e666a2708f8208057ac41822d945fb1218b` |
-| `…/contracts/families-answer-key.schema.json` | `77b97a706bd954f4f3601da3853a5565a67de667530b37eed96f423586e755b6` |
-| `…/contracts/families-sample.schema.json` | `9ee9351517338f55058f92e8ae5197424bafddb0912fd18aa62d1c7dfd678085` |
-| `…/architecture/ADR-F051-01-home-cards-and-header-controls-as-framework-registries.md` | `1dd3482b98f95d7205a45a9eb6cc4f55dc871d02277e8d73c2add97ea5c15dfe` |
-| `…/architecture/ADR-F051-02-sentence-case-and-type-roles-as-tokens.md` | `188203e61393b9426099fb34580917448576f5d2e357243422ea5f23fcb40be2` |
-| `…/architecture/CR-F051-01-token-contract-2-1-0.md` | `23e25b6cbab946029b94c2cbe78aabe38259584d730140ae0b7957e1dfd85ab7` |
-| `…/architecture/CR-F051-02-shell-ui-header-home-sign-in-command-bar.md` | `ad5963c08c1e67e106633765601ae3e3f00a104005390681d7b5db4b9365f396` |
-| `…/architecture/CR-F051-03-building-blocks-home-cards-and-families.md` | `da6983742f3d45faec10b743c7fba9bc346f0aab0fffd2773e1d0498eef137ee` |
-| `…/threat-model.md` (D04) | `8284f5e094e53406dd859bcd52699df709fa836fc6efdc31db8146e4b93671af` |
-| `…/nfr-verification-plan.md` (D05) | `1591331c334fdf01cd7e4e1de15d171eabb5125d9abb8ea216d50718d1900efb` |
-| `…/test-strategy.md` (D07) | `6f4d5416aabcb05307d4bbef02cf99c70a6ebcf933d5a1f23a628110dcde97e7` |
-| `…/connector-impact.md` (D11) | `11dcf551e9e41649fa69ad04a94f4c525913fa6f06aec495aabbdfe021460b30` |
-| `…/privacy-assessment.md` (D12) | `84ccde4dc357e38695d39f4c4f31aef5fc83b6916068bf0be09c9a3c4b7c3186` |
-| `…/cost-model.md` (D13) | `e05841a2f25f77277e3f0681fb20dd9bf31202feeae88bba9b8a96b5574ddf2b` |
-| `…/ring-fencing-residency.md` (D14) | `e0540aa7d194b3042a772b37758affe18f78653592c94ca03d478b01b9bccc6e` |
-| `…/checklists/open-items.md` | `d768ba9b568ecb7235d49528a777761572b7ee4da4ab5f35f2fcdd708814776c` |
-| `…/checklists/spec-changes.md` | `29d933215cbc5a0757fabc3d7808ae7d2bde3209b74587648d5d19f6263d0f80` |
-| `…/checklists/requirements.md` | `b9623a64d29f2f2e218f3dcc3656903100d5392b6cee790505295e8028f15de3` |
-| `…/review/moved-out.md` | `3c234ef412b19d9668cbac8e9a5ca8edebb1bd9ee1d63c3d74d334df26b26296` |
-| `docs/architecture/architecture.md` (proposed change: §14) | `406eb5548f4d6a21e4639915b4af173f3a8957d4dc1028671ce90633616e8c73` |
+| `specs/051-design-system-families-for/spec.md` (revised; G2 to be re-approved) | `4c5c8f30f3dc3cc4e612359c8e77cbc27dcf8160d50f4e330ccc1a7978c62e7a` |
+| `…/design/target.html` (acceptance picture) | `e8b004dd6bbc84d6e217063e9d6f60d01c7932c040486760ff26d089c3a73971` |
+| `…/plan.md` | `bff9bf7b4f57418744985d71bec0ac0ee5d6d23ccc24115c9ec4b455af3fbe47` |
+| `…/research.md` | `ed77bef600e86a8d9b79b5cf1005089f057c95cec99cd3c0298aa24f362f8612` |
+| `…/data-model.md` | `ed899f90d84930a7f6cd861a4f2806d814bae459981c47fdfab1ac22ce71c6ce` |
+| `…/quickstart.md` | `bfdd2d05e03ba0c93a5f68ee32c4b67083ab5aa65ed29b71fce2897e5406a77f` |
+| `…/contracts/families-ui.md` | `75d60963c62d7184ed716ac61c55eadd57aa543350c9c417cffa1a8c98c4ea95` |
+| `…/contracts/families-answer-key.schema.json` | `4733b450a69d7271c33f51165872ca94c83e40ae4e0b3d872287261dfe9e7405` |
+| `…/contracts/families-sample.schema.json` | `2376c7fcb20662558d5696b404a9d66c02b998ffb4a957b0aecf14e676f21c42` |
+| `…/architecture/ADR-F051-01-home-cards-and-header-controls-as-framework-registries.md` | `8b562bd3bcbcb1c08d0889bc65a8b86ff197b38b88bdf2eee06c6e65ae74422a` |
+| `…/architecture/ADR-F051-02-sentence-case-and-type-roles-as-tokens.md` | `9bfa3dd859bb4b05c30e931bcaac2d180e0984e37cc75f637c15d30f62a827cb` |
+| `…/architecture/ADR-F051-03-count-read-for-the-home-charts.md` | `7c7914f13169c3a48b7f49e3004d01208444cf7cdce8baf8b1e3c9705310a9b0` |
+| `…/architecture/CR-F051-01-token-contract-2-1-0.md` | `be0333c5b111aa7cf95c0b9b7c272fc9130cb3c320145900dcf2923321f18f31` |
+| `…/architecture/CR-F051-02-shell-ui-header-home-sign-in-command-bar.md` | `1297f63fd1000289a3ee39066dc0216ba30e3dd0a9cff205efb3f549242cbb35` |
+| `…/architecture/CR-F051-03-building-blocks-home-cards-and-families.md` | `71ab5690ea8a3e104dab34abd4054c80343fbfaacc7fcf5c34998e8f3a530062` |
+| `…/architecture/CR-F051-04-register-count-by-organisation-type.md` | `644f9a25c0b37ac3f15bf39d9bb18e3c7607f630cc4c2f8d78619ddd6e474c1f` |
+| `…/threat-model.md` (D04) | `712313dede78dec5ef4216c3c4a1843fdc113da99f54682baa3389e2f0571f8a` |
+| `…/nfr-verification-plan.md` (D05) | `71c008fecbf137e44cd1e553f51b3870f7ed0b732c2fd2ff0653800ad2d295ab` |
+| `…/test-strategy.md` (D07) | `bc3960db731f0f22f2591ac21f55a96247fba161288f9fabfdee66c0cd8b4da2` |
+| `…/connector-impact.md` (D11) | `fef3b04c711b703cef8b13a07e8f18734b421725cb2cbc012c869ec67efce4b4` |
+| `…/privacy-assessment.md` (D12) | `f7f3faba475d624f7460fb91b6f2eaa6729607f032736037bd3742d6fa959302` |
+| `…/cost-model.md` (D13) | `4e8d958d68e72f1d88ecc9142053d6f63af3a611d675acc2fb98c25c8d644e56` |
+| `…/ring-fencing-residency.md` (D14) | `32ab5050ae9f4fae4c3198981ed2e3330a6b0b244e40e62e42cec50a244241ec` |
+| `…/checklists/open-items.md` | `b35ae6f9b477e4c27934f34ac0e48a9f576ef4eeb88b005da6cb6d5069adbf09` |
+| `…/checklists/spec-changes.md` | `aebf19f80145b47c8b72ffe80354ed825e685047acd88d809b350a188cc66f31` |
+| `…/checklists/requirements.md` | `578d498699a434ed6d3da35143d178c613958723d4317036f8dc45f61b6090bb` |
+| `…/review/moved-out.md` | `7e50e984910da9d6c090a4209993a543c22aa5dde9f052b823d81af1b7568c91` |
+| `…/review/impact.md` | `135a970b5f2a3313e5d743aa01af7544a103c0917e8632e2b36b1f251637df46` |
+| `docs/architecture/architecture.md` (proposed change: §14, revised) | `ea2fc16e719e9767b2c020f8c2b7ce354f29ee89607be474afef5dbfd4e73686` |
 
-These hashes are **Observed**: `check_gate.py --hash` was run on the files as they are now. The pack itself is not hashed.
+Other inputs the plan cites by hash: `specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml` `7e559bb036a3d29e04de309436e8be725ec2ac3cda09581a7969a78958608419`; `packages/navigation-catalogue/navigation-catalogue.ts` `640dce7916d8a1f1df5f16d18a473265932dd595da8152d47017098d9dea3e71`; `apps/web/src/shared/components/Icon.tsx` `30723081d9c70a044de761140aec902fb79b23e41e7f0aaef5dee18438b0942e`; `icon-name.ts` `5902b53d5cc016687a844fe1e824846542eb00d68e40684f117a25374a6c8e5f`; `reviews/spec-review.md` `bef5461f527490fb91a6cc53d50acefd62567270c999917c4df51b40e71b0f6c`; `reviews/plan-review.md` `c6c13ca14b6f71048ca5217b6779ae255d930363e3590f0dbb97d4a03c4421f2`.
+
+These hashes are **Observed** from `shasum -a 256` on the files as they are now (not from `check_gate.py --hash`, which was not run). The pack itself is not hashed.
 
 ## 2. Summary
 
-- **Story 0 is built first, then the build stops** (FR-045). It brings:
-  - sentence case and type-role tokens (ADR-F051-02; token contract 2.1.0, CR-F051-01);
-  - a slim header with a token-built product mark, a search entry and an initials-avatar menu;
-  - Ask and the capture inbox count, shown only when F-028 and F-018 register them; no notifications control;
-  - collapsible navigation groups;
-  - a sign-in card;
-  - "My work" Home: greeting, tiles for registered pages, three rows filled only by registered Home cards (ADR-F051-01), and a help strip.
-
-  Screenshots of 4 screens × 3 sets are compared against the listed visible changes V1 to V9, with no pixel threshold (G2 condition 2).
-- **Work-record family**: header highlights, related lists, the saved-views place, the quick-view drawer through the existing F-013 and F-014 doors, and one `pinOrder`.
-- **Feed family**: card, captured item, system entry, "Noted" and "Follow", the composer with the BRU-14 reminder, notes, and `feedPreviewText` (the one preview and notification text builder). F-050's `ConversationList` is re-exported, not copied.
-- **Command bar**: F-010's palette is grown into "Search and create", with the groups Pages, This record and Create, opened by Ctrl+K or Cmd+K. The Ask pane frame stays absent until F-028 registers it.
-- **Proof and pack**: contrast, token use, accessibility, performance, screenshots, scans, refused cases, and the `FAM-*` pack cases, answer key and sample.
-- **What is not added**: no package, service, licence, door, table, field or backend change. The cost is zero.
+- **F-051 is the theme feature.** After it merges every screen has the theme of `design/target.html`. The plan is **38 tasks in two phases** (cap 40): phase 1 (tasks 1 to 18) is the theme tokens, the shell (sidebar, header, search box, avatar menu, quiet SIMULATED DATA tag), the `Page`, `Card` and `SectionTitle` components with outline icons, sign-in, Home with its tiles, empty states, risk grid and two donut charts, then the stakeholder list and person page, and ends with the **stop for the coordinator's screenshot review**; phase 2 (tasks 19 to 38) is every other screen, the style-guide "Use the theme" section, the automated checks, dark and contrast sets, accessibility, performance and the evidence.
+- **Every screen is listed** with the components it composes ("Screens" in `plan.md`, 27 rows). F-028's Ask pane and F-016's interaction screens are not on this checkout; they are listed, and `scripts/list-routes.ts` fails the build if a screen on the base is not in the list.
+- **One new read** (ADR-F051-03, CR-F051-04): counts by organisation type for the two Home charts. No existing door fits (the list returns 100 cards a page and no organisation type). The counting method is an open decision for the tech lead at G4 (DEC-F051-14).
+- **Home cards** are registered through the framework (ADR-F051-01) with one rule: a refused read draws nothing and no text; an unavailable read shows a general message in that row; trust facts come from the read's reply.
+- **Settled by the owner**: sentence case (OI-F051-01 closed). **Moved out**: the work-record, board, matrix, feed, command bar refinement, Ask pane frame and adoption guide stories.
+- **Not added**: no package, service, licence, font or font service. Cost is zero.
 
 ## 3. Constitution Check
 
 All of P1 to P20 are mapped to their gate controls in `plan.md`.
 
 **Open, not passed**:
-- **P5**: the contracts are not machine-parsed yet. I had no permission to run a parser in this session. TS-01 is the first task of phases 1 and 2.
-- **P7**: the D14 confirmation (OI-F051-04).
-- **P8**: REG-004 (OI-F051-05).
+- **P7**: the D14 confirmation (OI-F051-04), interim default "confirmed", due **G5**.
+- **P8**: REG-004 (OI-F051-05), interim default "not engaged", due **G5**.
+- DEC-F051-14 (counting method), owner tech lead, due G4.
 
-**Source conflict raised under A4, not settled by the agent (OI-F051-01)**: FS §9.2 ("Capitals, as on the site"), §9.5 and S1 ("LOG AN INTERACTION") disagree with FR-032 (owner P-01, sentence case). The plan follows the G2-approved spec. Reversing it is one token value. The product owner and the baseline owner decide by G5.
+**Closed by this round**: **P5** (contracts before implementation): both schemas parse as JSON; the ajv compile and the per-kind refusal are task 1 (TS-01). **The capitals conflict** (OI-F051-01): the product owner decided sentence case on 7 Dec 2026 and confirmed the theme target the same day; it is recorded in the plan as an owner decision.
 
 ## 4. Change requests on merged features (decide each)
 
 | CR | Changes | Effect |
 |---|---|---|
-| CR-F051-01 | F-050 token contract 2.0.0 → 2.1.0 | Case tokens become `none`; type roles, mark, Home and feed tokens added; `SAFE_VALUE` becomes `^none$`; no new overridable token |
-| CR-F051-02 | F-010 `shell-ui.md` | Header, avatar menu, the palette renamed "Search and create" with groups and Cmd+K, group disclosure, Home replaced, sign-in card, Ask pane frame. Three to four tests change mechanically, listed in the CR with no access assertion changed |
-| CR-F051-03 | F-013 `building-blocks-ui.md` | Additive only: Home card registry, `pinOrder`, the families, and the `feedPreviewText` rule |
+| CR-F051-01 | F-050 token contract 2.0.0 → 2.1.0 | Case tokens `none`; type roles; brand accent, canvas, hairline, kind, sidebar, header, card, badge, strip, input, toggle tokens with dark and contrast values; `radius.card` 10 px; no new overridable component token |
+| CR-F051-02 | F-010 `shell-ui.md` | Sidebar, header, tag, avatar menu, group disclosure, Home replaced, sign-in card, every page frame. The palette is **unchanged**. A short list of visual-structure tests change mechanically, none with an access assertion |
+| CR-F051-03 | F-013 `building-blocks-ui.md` | Additive: Home card registry; `Page`, `Card`, `SectionTitle` |
+| CR-F051-04 | F-014 `register-bff.openapi.yaml` | Additive: one read-only operation, counts by organisation type; same access rule as the list |
 
 ## 5. Assumed defaults and agent decisions for the approver
 
 | Item | What I chose and why |
 |---|---|
-| Board and matrix moved out (DEC-F051-01) | 42 tasks is more than 40. F-021 and F-023 have not agreed yet, so OI-F051-02 asks the roadmap owner to add the scope to their briefs |
-| Drawer key facts = header highlights (DEC-F051-08) | The spec review found "key facts" undefined. One definition answers it |
-| `isClosed` from the owning feature (DEC-F051-09) | Cancelled commitments are F-021's call |
-| `feedPreviewText` (DEC-F051-10) | Notification text is F-032's, but must not leak opinion |
-| Product mark keeps `data-testid="shell-logo"` and the accessible name (DEC-F051-03) | So the F-010 tests still find it |
+| Family stories moved out (DEC-F051-01) | Plan feedback 1: the theme is about 35 tasks; with the families it is over 40. The receiving features have not agreed yet, so OI-F051-02 asks the roadmap owner to add the scope to their briefs |
+| Outline icons as inline vector paths (A-10, OI-F051-10) | The icon set has 17 text-character icons and none for navigation. An icon package would be a new dependency |
+| Radius 10 px, brand `#0F6E56`, accent `#EF9F27` | The target's values as light defaults (A-12); the second brand overrides them with no code change |
+| Help line kept (OI-F051-11) | The target does not draw it; FS §9.4 S1 lists it. The coordinator may drop it |
+| Count read before a dedicated aggregate (DEC-F051-14) | Proposal only; the safe default answers 503 above a cap rather than a partial count |
 | Pack version: next free minor (OI-F051-06) | Order coordinated under DLG-001 |
-| All spec-review "worth fixing" items | Answered in research R-17 |
+| All spec-review and plan-review "worth fixing" items | Answered in research R-18 |
 
 ## 6. Checks run in this session
 
 | Check | Result |
 |---|---|
-| `check_gate.py --feature 051 --gate G2` | **Observed**: GATE CHECK PASSED |
-| `check_gate.py --baseline` | **Observed**: GATE CHECK PASSED |
-| `check_gate.py --hash` (section 1) | **Observed** |
-| Contract parsing (JSON, `$ref`) | **not run**: no permission to run a parser in this session (OI-F051-03) |
+| `check_gate.py` (G2, `--baseline`, `--hash`) | **not run**: the command was not approved in this non-interactive session. The G2 approval is stale for the revised spec, and applying feedback does not require the check |
+| Both new schemas compile with ajv (a one-off script) | **not run** (not approved). The reviewer's JSON parse of the earlier files stands; the compile and the per-kind refusal are task 1 of phase 1 (TS-01) |
+| Hashes (section 1) | **Observed** (`shasum -a 256`) |
 | build, test, lint, type check, scan | n/a at plan stage (no code changed) |
 
 ## 7. Risks
 
-- The FS §9.2 conflict may be decided against sentence case. Mitigation: reversing it is one token value.
-- F-021 and F-023 might not take the board and the matrix. Mitigation: `review/moved-out.md` holds the full list, and F-051 keeps the shared parts (pinned order, header) that they will build on.
-- The mocks' access rules are an early warning only. Evidence that the drawer and feed respect access comes from sandbox mode, which a person runs.
+- The count read changes a merged feature's contract. Mitigation: one additive operation with the list door's access rule and probe (ADR-F051-03, TS-09, TS-20); rollback is a revert.
+- The quiet SIMULATED DATA tag could be missed. Mitigation: it stays on every page, with a contrast pair and a presence test on every route (T-51-10).
+- Screens that reach the base after this plan could stay unthemed. Mitigation: the route list script and TS-14.
+- The coordinator may reject a screen at the phase-1 stop. Mitigation: the stop is built into the task order; phase 2 starts only after it.
+- The mocks' access rules are an early warning only. Evidence for the count read's access rule comes from sandbox mode, which a person runs.
 
 ## 8. Recommended next step
 
-Run `/speckit.checklist`, then approve or reject G3. After G3, `/speckit.tasks` writes phase 1 as Story 0 alone, ending in the stop for the coordinator's screenshot review.
+Re-approve G2 (the spec changed), then approve or reject G3. After G3, `/speckit.tasks` writes tasks 1 to 38 from `plan.md`, with the stop after task 18.
 
 Waiting for human decision on G3.

@@ -1,150 +1,142 @@
-# Research: Design system families for work items and the feed (F-051)
+# Research: Theme across every screen (F-051)
 
-**Ready for review.** Phase 0 of `/speckit.plan`. Every decision is labelled **Source** (with id), **Assumption** or **Proposal**. No `NEEDS CLARIFICATION` remains: each gap is either decided here (with the most restrictive, cheapest-to-reverse option) or listed as an open item with an owner and a gate (`checklists/open-items.md`).
+**Ready for review.** Phase 0 of `/speckit.plan`, revised after plan feedback 1 (7 Dec 2026). Every decision is labelled **Source** (with id), **Assumption** or **Proposal**. No `NEEDS CLARIFICATION` remains: each gap is decided here (most restrictive, cheapest-to-reverse option) or listed as an open item with an owner and a gate (`checklists/open-items.md`). The research of the moved-out families (work record, feed, command bar, Ask pane frame) went with them (`review/moved-out.md`; git history at `e90b42d`).
 
 Code facts below were **Observed** by reading the files in this checkout (hashes in "Sources used").
 
-## R-01 Task count and the board and matrix (FR-045)
+## R-01 Scope and the 40-task cap (FR-045)
 
-- **Decision**: the board (FR-004) and the risk matrix (FR-005) move to F-021 and F-023, with every part listed in `review/moved-out.md`.
-- **Rationale**: the estimate is 42 tasks with them and 38 without (`plan.md`, "Task estimate"). FR-045 and G2 condition 1 say that above 40 they move together; Story 0 stays whole.
-- **Alternatives**: keep them by merging test and build tasks (breaks the "tests first, one task per commit" rule in `AGENTS.md`); cut parts of Story 0 (FR-045 forbids it).
+- **Source**: plan feedback 1 section 1: theme across every screen is about 35 tasks; with the six family stories it is over 40. **Decision**: F-051 keeps Story 0 (expanded) and the proof; everything else moved out (`review/moved-out.md`). The estimate is 38 tasks (`plan.md`).
+- **Alternatives**: keep the families and cut screens (the owner said no compromises); merge test and build tasks (breaks "tests first, one task per commit").
 
-## R-02 Sentence case: a token value, and a conflict with FS §9.2 (FR-032)
+## R-02 Sentence case: an owner decision, no longer an open conflict (FR-032)
 
-- **Observed**: `packages/design-tokens/tokens.ts` sets `"button.primary.case": "uppercase"`. Its `SAFE_VALUE` check allows only `^uppercase$`. F-050's token contract fixes the value with `const: "uppercase"`, and its description says "P-01 (sentence case) would change this const by a later CR if the product owner chooses it".
-- **Decision**: CR-F051-01 changes the semantic token `button.primary.case` to `none`, its safe-value check to `^none$`, and the contract to `const: "none"`. It also adds `button.secondary.case` and `tab.label.case` (semantic, `none`) and the component tokens `component.button.secondary.case` and `component.tab.label.case`. The SIMULATED DATA tag keeps its own rule (it is not a button). DOM text does not change; only the CSS `text-transform` changes.
-- **Conflict noted (not chosen by the agent)**: FS §9.2 (`button.primary.case`: "Capitals, as on the site"), FS §9.5 ("Primary button | Green, capitals") and FS §9.4 S1 ("**LOG AN INTERACTION**") ask for capitals. The product owner decided sentence case on 7 Dec 2026 (owner P-01), and G2 approved FR-032 with it. Under A4 rule 4 this is raised, not settled, as **OI-F051-01** (owner: product owner with the baseline owner; due G5): record a baseline change note for FS §9.2, or reverse. Reversal is one token value. The plan follows the G2-approved spec in the meantime, and does not mark the item as passed.
-- **Alternatives**: stop the plan (the owner has already decided, and the change can be reversed with one value); leave capitals (contradicts the approved spec).
+- **Observed**: `tokens.ts` sets `"button.primary.case": "uppercase"`; `SAFE_VALUE` allows only `^uppercase$`; F-050's contract fixes `const: "uppercase"` and says a later CR may change it.
+- **Source**: plan feedback 1 section 7: the capitals in FS §9.2, §9.5 and S1 describe how the baseline mock-ups were drawn; the product owner, who owns the baseline content, chose sentence case on 7 Dec 2026 and confirmed the theme target the same day. **Decision**: recorded as an owner decision; OI-F051-01 is closed. CR-F051-01 changes the token to `none` and adds the secondary, tab and menu twins. ADR-F051-02 keeps it reversible by one token value. A baseline change note for FS §9.2 is the baseline owner's, not a blocker.
 
-## R-03 Type roles as component tokens (FR-033)
+## R-03 Type roles and the system font stack (FR-033, FR-053)
 
-- **Observed**: semantic tokens `font.family`, `font.size.small|body|title.1|title.2|title.3`, `font.weight.regular|strong`, `font.numeric` and `line.height.body|title` exist. ADR-F050-01 sets three tiers (base → semantic → component), and component tokens refer to semantic ones.
-- **Decision**: add component tokens, one named set per role: `component.type.heading.size|weight|line`, `component.type.body.size|weight|line`, `component.type.label.size|weight`, `component.type.number.size|variant`. Each refers to a semantic token. Add the semantic `font.weight.medium` (`500`) for labels. Refine `font.family` to a system stack of at most 120 characters that keeps "Segoe UI" (contract pattern): `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`. Each name is a font already on the device. No `@font-face`, no font file and no font service (F-050 FR-012 holds; TS-02 checks the network list). All of this is in CR-F051-01 (token contract 2.1.0).
-- **Alternatives**: new semantic role tokens (this duplicates the sizes, and P3 asks for one definition); a web font (forbidden).
+- **Observed**: semantic tokens `font.family`, `font.size.small|body|title.1|title.2|title.3`, `font.weight.regular|strong`, `font.numeric`, `line.height.body|title` exist (ADR-F050-01 tiers).
+- **Decision**: component tokens per role (`component.type.page-title|heading|body|label|number.*`) refer to semantic ones; add `font.weight.medium` (`500`); refine `font.family` to `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` (the target's stack; the contract pattern needs "Segoe UI" and ≤ 120 characters). The page title is `font.size.title.1`, which is 24 px (**to confirm when CR-F051-01 is built**: if `title.1` is not 24 px the task sets it, one value). No `@font-face`, no font service.
 
-## R-04 Product mark built from tokens (FR-034, FR-037)
+## R-04 Theme tokens from the design target (FR-046 to FR-054)
 
-- **Observed**: `Header.tsx` shows `<img src={shell.logo.path} alt={shell.logo.altText.value}>` and `shell.appName`. The second-brand profile changes `appName` ("Second Brand Hub (placeholder)") and the logo alt text, and overrides `color.brand.primary`.
-- **Decision**: `ProductMark.tsx` (new, `apps/web/src/features/shell/components/`) is a rounded square drawn in CSS. Its fill is `color.brand.primary`, its letter is `color.brand.onPrimary`, and the letter is the first letter of `shell.appName`. It keeps `data-testid="shell-logo"`, `role="img"` and the accessible name `shell.logo.altText`, so the F-010 tests that find the logo still find it. With the second brand, the name, the letter and the colour change and no code changes. The same mark is on the sign-in card. `shell.logo.path` stays in the profile (F-010 contract) and is no longer drawn by the header. That is recorded in CR-F051-02, and nothing is removed from the profile schema.
-- **Alternatives**: keep the image (FR-034 asks for a mark built from tokens); an SVG asset per brand (a file per client, not a token).
+- **Observed**: `tokens.ts` already has `color.brand.primary`, `color.brand.dark`, `color.brand.onPrimary`, `color.surface`, `color.surface.alt`, `color.border`, `color.status.*`, `color.avatar.background`, `radius.card` (`8px`), `elevation.1..3` and the chart palette. It has no accent, canvas, light tint, light line, hairline or kind colours.
+- **Decision**: add the semantic colours `color.brand.accent`, `.light`, `.line`, `color.canvas`, `color.border.hairline`, `color.kind.interaction|commitment|issue|risk`, and component tokens for the sidebar, header, card, title, badge, strip, input, toggle (`data-model.md` §1). Change `radius.card` to `10px`. The target's hex values are the light defaults; each token has a dark and a contrast value in the base tier, checked by the contrast report (CR-F051-01 lists the pairs). The default brand is the deep teal `#0F6E56` (the target's value; was F-050's `base.accent.60`; **the value change is in CR-F051-01** and the second-brand profile continues to override it).
+- **Alternatives**: component CSS values (against FE-26); a second CSS file per brand.
 
-## R-05 Header controls that exist only when their feature does (FR-036)
+## R-05 Outline icons for items and badges (FR-046, FR-050; A-10)
 
-- **Observed**: `Header.tsx` has four reserved places (`search`, `ask`, `capture-inbox`, `notifications`), each an empty element with `aria-hidden`. F-010 Q4 says a header control whose feature is not built is not shown. No Ask or capture switch exists in `web-settings.ts`.
-- **Decision**: (a) the `search` place becomes the **search entry**, a button "Search and create" with the key hint "Ctrl K". It opens the command bar of FR-015 (R-07). (b) A new registry, `apps/web/src/shared/shell/header-controls.ts`, follows the `quick-create-registry.ts` pattern: `registerHeaderControl({ place: "ask" | "capture-inbox", render })` returns its own removal. The header draws a place only when a control is registered there. F-028 registers Ask and F-018 registers the capture inbox count (G2 condition 3: F-010 FR-009 is the Ask switch only, and the count is absent until F-018 is merged). (c) `notifications` cannot be registered in this build: the type does not allow it, so the place stays empty until a notifications feature (F-032) adds it by a change request. ADR-F051-01; CR-F051-02.
-- **Alternatives**: profile switches (these would show a control with no feature behind it); leave the places empty (FR-036 needs Ask and the count to show when their features exist).
+- **Observed**: `shared/components/Icon.tsx` draws 17 icons as text characters in a `Record<IconName, string>`; `icon-name.ts` names them. None is a navigation icon. The target's own icons are emoji and text glyphs used as placeholders.
+- **Decision (Assumption, tech lead at G3)**: extend the same `Icon` component with outline icons drawn as inline vector paths in a new `icon-paths.ts` (stroke `currentColor`, 24 by 24 view box, hidden from screen readers, always beside a word). 22 new names (`contracts/families-ui.md` §3.4). No package, no font, no image file, nothing fetched. Text-character icons stay for the old names.
+- **Alternatives**: an icon package (new dependency, ADR and G3 change request, against ADR-F050-04); emoji (inconsistent across systems; not outline).
 
-## R-06 User menu behind an initials avatar (FR-035)
+## R-06 Sidebar (FR-016, FR-038, FR-046)
 
-- **Observed**: `UserMenu.tsx` button shows `view.displayName`; menu holds name, roles (FS §2.2 labels), density ("Spacing" group), Sign out.
-- **Decision**: the button shows F-050's `Avatar` (initials from `initials.ts`, no photo) and keeps its accessible name `User menu, <name>`. The menu keeps exactly what it holds today: the name, the roles, the Spacing choice and Sign out. Nothing is added. "The large name button is gone" means the visible name moves inside the menu. Its text stays in the DOM in the menu (FR-043).
-- **Alternatives**: none that meet FR-035.
+- **Observed**: `Navigation.tsx` draws each group as `<section>` + `<h2>` + list; `useNavigationCollapse` collapses the whole menu (F-010 FR-023, mark `srih.navigationCollapsed`); the current item has `aria-current="page"`, a bar mark and bold text. It already shows icons only from 768 to 1199 px and when the person collapses the menu, but its "icon" is the item's first letter drawn from `data-icon` (`itemIcon(item.title)`, `shell.css`), not a real icon. `Shell.tsx` places it left of the main area.
+- **Decision**: restyle `Navigation` as the full-height brand sidebar; each group heading becomes a disclosure button (`aria-expanded`, `aria-controls`), state in `srih.navGroups` (catalogue keys only, cleared at sign-out); each item gets its icon (data-model §2.7). 768 to 1199: icons only (F-010's existing rule in `shell.css`, with the real icon replacing the first-letter mark); under 768 the sidebar becomes the header's menu button and an overlay dialog (reusing `useModalDialog`; the existing "Collapse menu" control stays at 1200 and wider). The product mark and name move from the header to the sidebar top (FR-034, FR-046).
 
-## R-07 One command bar: F-010's palette, grown (FR-015)
+## R-07 Header, search box and the phone width (FR-035, FR-036, FR-047)
 
-- **Observed**: `CommandPalette.tsx` is a native `<dialog>` named "Go to a page", opened by Ctrl+K only (`useCommandPaletteShortcut.ts` checks `ctrlKey`). It lists allowed pages, then `usePaletteEntries()` (F-013 FR-044: "Go to record" and the record's allowed actions). Quick create is a separate header button (`QuickCreate`, F-013 FR-021).
-- **Decision**: extend the same component, with no second one. Its name becomes "Search and create". It shows three groups, each a `role="group"` with a heading, inside the listbox: "Pages" (the same allowed pages), "This record" (`usePaletteEntries()`, unchanged), and "Create" (`allowedQuickCreates(useQuickCreateEntries(), myAccess.actions)`, the same list the header "+" shows). Cmd+K is added (`metaKey`), and the shortcut also works from inside a text field. It already does, because the listener is on `window` and calls `preventDefault`. Escape returns focus through `useModalDialog`. An entry runs the same `run()` as its button, so every door decides again (FR-028). The style guide is not in `NAVIGATION_CATALOGUE`, so it is never listed. The name change alters the dialog's accessible name. That is required by FR-015, so the tests that assert "Go to a page" are changed and listed as mechanical (TS-10). DOM text that is not this name is unchanged.
-- **"Go to record" (spec review pass 1)**: this is F-013 FR-044's existing entry, registered by the record page on screen. It returns to the top of the current record. It is not record search, so it stays. Record search remains out of scope.
-- **Alternatives**: a new command component (two definitions, P3).
+- **Observed**: `Header.tsx` draws the logo image, `shell.appName`, a status strip, four reserved places (`search`, `ask`, `capture-inbox`, `notifications`) and the user menu; `BottomBar.tsx` keeps reserved places for Capture, Ask and Search under 768 px (F-010 FR-009, FR-023). `CommandPalette.tsx` is a native `<dialog>` named "Go to a page", opened by Ctrl+K.
+- **Decision**: the header is white with a 3 px bottom border in `component.header.accent`; the page title moves into the header area through the `Page` component (the frame holds the title slot), in the brand colour. The `search` place becomes the search box ("Search", "Ctrl K") that opens the existing palette with no change to it. **Under 768 px the search entry is an icon button in the header opening the same palette** (plan feedback 1 section 7); the bottom bar's Search place stays reserved as F-010 has it, so the entry is not drawn twice at 375 px: the bottom bar's reserved place is empty today and stays empty. The Ask place and the capture count are registries (R-11).
+- **Reviewer note (spec review pass 2: capture inbox count switch)**: fixed: the count is absent until F-018 registers it (FR-036).
 
-## R-08 Navigation groups that collapse (FR-016, FR-038)
+## R-08 SIMULATED DATA tag (FR-048)
 
-- **Observed**: `Navigation.tsx` draws each group as `<section>` + `<h2>` + list. `useNavigationCollapse` collapses the **whole** menu (F-010 FR-023, session mark `srih.navigationCollapsed` in `browser-marks.ts`, cleared at sign-out with the other `SESSION_MARK_KEYS`). The current item has `aria-current="page"`, a bar mark and bold text.
-- **Decision**: each group heading becomes a button inside the `h2`, with `aria-expanded` and `aria-controls` pointing at its list. Pressing it hides or shows the list. The state is announced through `aria-expanded`. The group that holds the current item starts expanded. The open or closed groups are kept for the session under one new key, `srih.navGroups`, which holds only group keys from the catalogue. It is added to `SESSION_MARK_KEYS` in `browser-marks.ts` so sign-out clears it, as F-010 does for its other keys. The whole-menu collapse of F-010 FR-023 stays. The current item stays marked by the bar and bold text, not colour alone.
-- **Alternatives**: no persistence (a collapsed group would reopen on every page; not required by the spec, but cheap and in keeping with F-010).
+- **Observed**: the tag is F-050's `SimulatedDataMarker.tsx`, drawn as a block in the shell. It keeps its accessible name (F-050 FR-016).
+- **Decision**: restyle only: small, `component.type.label.*`, `color.text.muted`, no fill, above the page title, visible in all sets. Danger: a quiet tag could be missed. Control: the contrast pair (≥ 4.5:1), the DOM presence check on every route (TS-15), the threat T-51-10.
 
-## R-09 Home: "My work" (FR-039 to FR-042)
+## R-09 Page, card and section-title components (FR-021, FR-049 to FR-051, FR-058)
 
-- **Observed**: `HomePage.tsx` shows `SHELL_MESSAGES.homeEmpty` ("There is nothing on your Home page yet. Go to a page in the menu.") with the action "Open the menu". The assertions are in `tests/unit/shell/shell-messages.test.ts` and `tests/unit/shell/components/EmptyState.test.tsx`. `feature-pages.ts` registers a feature's page against a navigation item.
-- **Greeting** (Q6, assumed - pending review; A-07): the hour in Australia/Sydney time (Canberra) comes from F-013's `format/date-time.ts` (the existing Canberra formatter). The hour comes from an injectable `now()`, so tests fix the clock (Playwright `page.clock`, Vitest fake timers; no new package). Before 12 the greeting is "Good morning", 12 to 16 is "Good afternoon", and 17 onwards is "Good evening". The first name is the first word of `view.displayName`. With no name the greeting reads "Good morning" with no comma.
-- **Summary line** (A-06): absent. The features that supply it are **F-018** (meetings to confirm) and **F-021** (commitments due this week). Each adds its part by registering a Home card in the "To confirm" or "Due soon" row (R-10). The plan adds no count.
-- **Tiles** (FR-040): each tile is tied to a navigation item. "Log an interaction" goes to `interactions`, "Prepare a briefing" to `briefings`, "Check commitments" to `my-commitments` and "Find a stakeholder" to `stakeholders`. A tile shows only when the item is in the user's allowed keys (`allowedGroups`, F-010 FR-029) **and** a feature page is registered for it (`featurePageOf(itemKey)`). Otherwise the tile is absent. With the merged features, only "Find a stakeholder" can show.
-- **Hero button** (Q7, P-04, accepted at G2): "Log an interaction" in sentence case, shown by the same rule as its tile.
-- **Help strip** (FR-042): one sentence and no link to a page that does not exist (words in `contracts/families-ui.md` §2.6).
-- **Alternatives**: tiles tied to quick-create entries (a label match is fragile, and the S1 tiles are pages).
+- **Observed**: `shared/components/Card.tsx` (F-050) is a plain card; `Tile.tsx`, `StatusChip.tsx`, `PrimaryButton.tsx`, `SecondaryButton.tsx`, `Tabs.tsx` exist; F-013's `RecordHeader` and `RecordList` draw their own surfaces.
+- **Decision**: new `shared/theme-components/` holds `Page`, `Card` (builds on the F-050 `Card`), `SectionTitle`, `ViewToggle`, `DonutChart`; F-050 primitives are restyled through tokens, not forked (FR-021). `Card` with `kind` draws the strip and the kind word and icon; a title needs an icon (TypeScript). Every screen is rewrapped in `Page` and `Card`; behaviour and DOM text are kept (FR-043).
 
-## R-10 Home cards: a framework registry, not a door (FR-041; A-08)
+## R-10 Product mark and sign-in (FR-034, FR-037)
 
-- **Decision**: add a new framework module, `apps/web/src/shared/records/home-card-registry.ts`, beside `quick-create-registry.ts` with the same shape. `registerHomeCard({ row, id, load })` takes one of the rows `to-confirm`, `due-soon` or `needs-attention`. `load()` is the registering feature's own call to **its own existing door, as the signed-in user**. The Home row shows only what `load()` returns, so a record the user may not open never arrives (its door returns 404 or leaves it out of the list, F-006). Until something is registered, each row shows its designed empty state. A failed `load()` shows F-013's problem message for that row only.
-- **Is this a public interface change?** It adds a new exported front-end interface that later features call. It is additive: nothing existing changes and no HTTP contract changes. Under A-08 it is recorded as **ADR-F051-01** and **CR-F051-03** (F-013 building-blocks contract), both for decision at this G3.
-- **Alternatives**: a backend "home" door (a new door, which the spec forbids); Home reads every feature's list itself (Home would need to know every feature).
+- **Observed**: `Header.tsx` shows `<img src={shell.logo.path} alt={shell.logo.altText.value}>`; the second-brand profile changes `appName` and the alt text and overrides `color.brand.primary`. `SignInPage.tsx` holds an `h1`, any message and the button.
+- **Decision**: `ProductMark.tsx` is a rounded square in CSS, brand fill, first letter of `shell.appName`; keeps `data-testid="shell-logo"`, `role="img"` and the accessible name. The sign-in page is a centred card on the canvas with the mark, the existing `h1`, one sentence and the button. **Assumption (OI-F051-09, default)**: `appName` is not loaded before sign-in on every path, so the sign-in mark letter uses `appName` when loaded, else "S".
 
-## R-11 Sign-in page (FR-037)
+## R-11 Header controls registry (FR-036)
 
-- **Observed**: `SignInPage.tsx` holds an `h1` "Stakeholder Relationship Intelligence Hub", any message, and the button "Sign in with your organisation account".
-- **Decision**: wrap them in a centred card with the `ProductMark`, keep the `h1` text, and add one sentence: "One trusted place to manage your stakeholder relationships." The button, the flow and every message stay as they are. **Assumption**: the profile's `appName` is not loaded before sign-in on every path, so the `h1` keeps its fixed text and the mark letter uses the same `appName` the shell loads at start. If no settings are loaded, the mark shows the letter "S" from the fixed name. Recorded in CR-F051-02.
+- **Observed**: no Ask or capture switch exists in `web-settings.ts`. **Decision** (G2 condition 3): `header-controls.ts` registry with places `ask` and `capture-inbox` only (ADR-F051-01); F-028 registers Ask, F-018 the count; `notifications` is not registrable (F-032 by CR).
 
-## R-12 Work-record family (FR-001 to FR-003, FR-006, FR-007)
+## R-12 User menu behind an initials avatar (FR-035)
 
-- **Header** (FR-001): `WorkRecordHeader.tsx` composes F-013's `RecordHeader` (title row and band, F-050) with a `highlights` list of at most four, in the FR-001 order for each record type. It takes one `primaryAction` and the status as a `StatusPill`. A masked fact (`null` and listed in `maskedFields`, as F-013 views do) shows as "Hidden" with the lock (`MaskedValue`). There is no stage bar, and a component test checks that none renders.
-- **Key facts in the drawer** (spec review pass 1, "undefined"): **Decision**: the drawer's key facts are the same highlights as the header for that record type, together with the title and status pill. One definition, `highlight-facts.ts`, serves both.
-- **Related list** (FR-002): `RelatedList.tsx` wraps F-013 `RecordList` (sortable by every column it shows; inline edit only when `allowedActions` holds `edit`). Its heading count is the number of rows the door returned for the user. The door returns only rows the user may open, so the count is exactly that. No other number is shown.
-- **Saved views** (FR-003): `SavedViewsPlace.tsx` renders nothing in this build. Its look appears on the style guide with "Filled by F-027".
-- **Pinned groups** (FR-007): `apps/web/src/shared/records/pinned-order.ts` is the one definition. It takes `isClosed(record)` from the owning feature. For the pack and the style guide, `status === "done"` is closed (F-050 board column rule). **Cancelled commitments** (spec review pass 1): the owning feature passes `isClosed`, so F-021 decides whether cancelled counts as closed. The pack has no cancelled status. Overdue means due before today and not closed. "Due soon" means 0 to 7 days after today, both ends included. Each group is in due-date order, and the rest follow in the chosen sort.
-- **Quick-view drawer** (FR-006): `QuickViewDrawer.tsx` uses F-010's `useModalDialog` (focus in, Escape, focus back). It reads through **existing doors only**: F-013 `GET /api/v1/records/{table}/{id}?fields=` with only the drawer's fields, or F-014's `view=card` for a person or organisation. A 404 shows F-013's not-found words. Other failures show F-013's problem message for that type.
+- **Observed**: `UserMenu.tsx` shows `view.displayName` on its button; the menu holds name, roles, density ("Spacing") and Sign out. **Decision**: the button shows F-050's `Avatar` with initials only and keeps its accessible name; the menu is unchanged.
 
-## R-13 Light social feed family (FR-008 to FR-014)
+## R-13 Home: "My work" (FR-039 to FR-042, FR-055)
 
-- `FeedCard.tsx`, `SystemEntry.tsx`, `CapturedItem.tsx`, `Acknowledgements.tsx`, `Composer.tsx`, `NotesThread.tsx` in `apps/web/src/shared/families/social-feed/`. `ConversationList` is F-050's (`shared/components/ConversationList.tsx`), and the family re-exports it with no copy (FR-014).
-- **Relative and exact time**: from `format/date-time.ts` (Canberra). `<time dateTime>` carries an accessible name that holds the exact date and time.
-- **Notification text built from a card** (spec review pass 1): F-051 builds no notification. **Decision**: one function, `feed-preview-text.ts`, builds the preview and notification text from unmasked fields only. Opinion fields (sentiment, stakeholder views, notes, comments) are never inputs. F-032 and F-035 must use it. That is recorded in the adoption guide and in CR-F051-03.
-- **Composer**: it renders nothing unless its `enabled` prop (from the owning feature) is true **and** the role check that feature passes in is true. The mentions list is a `listbox` opened by "@". Previews show the file name, type and size, or the sender, subject and date. The BRU-14 reminder (Q4) shows while the composer is open for "Log an interaction" or "Add a note". The mention outcome comes from the owning feature's callback, and the words for a refused mention are in the contract. All user text renders as React text, and the source scan refuses `dangerouslySetInnerHTML`.
-- **Notes** (Q3): one level deep, oldest first, with a count. A note has no reply control.
-- **Acknowledgements**: only "Noted" and "Follow". A source scan of the built app finds 0 like, reaction or emoji controls.
-- **BRU-14 wider than the baseline** (spec review pass 1): kept as the G2-accepted Q4 default. It changes presentation only.
+- **Observed**: `HomePage.tsx` shows `SHELL_MESSAGES.homeEmpty` with the action "Open the menu". `feature-pages.ts` registers a feature's page against a navigation item.
+- **Greeting** (Q6, A-07): hour in Australia/Sydney time from F-013 `format/date-time.ts` with an injectable `now()`; before 12 morning, 12 to 16 afternoon, 17 on evening; first name = first word of `displayName`; none if absent. It is the page title.
+- **Tiles**: tied to navigation items by `itemKey` and shown only when the key is allowed and a feature page is registered (data-model §2.3). With the merged features only "Find a stakeholder" can show.
+- **Layout**: the target's panel 1: tiles, then a left column of four cards and a right column of "Open risks" and the two donuts, each titled with a badge. The help line is one quiet line below (FR-042 reviewer note).
+- **Empty states**: one sentence per card, words in `contracts/families-ui.md` §5; no count, record or link.
+- **Summary line** (A-06): absent; the supplying features are F-018 (meetings to confirm) and F-021 (commitments due this week); each fills its part through a Home card.
+- **Open risks card**: the grid is a summary of a card the owning feature registers (F-023); F-051 builds the grid component and its empty state. The full matrix is F-023's (`review/moved-out.md`).
 
-## R-14 Ask pane frame and reduced motion (FR-017, FR-019)
+## R-14 Home cards: a registry, with one rule for refusals (FR-041; A-08)
 
-- `AskPaneFrame.tsx` holds F-050's `AssistantPanel`. It opens only through the Ask control that F-028 registers (R-05). At 1200 px or wider it sits beside the page and the page reflows. From 768 to 1199 px it overlays. Below 768 px it overlays full width (FS §9.7; the bottom bar holds Ask once F-028 registers it). Focus uses `useModalDialog`. Motion comes from F-050's `motion.css` tokens, and `prefers-reduced-motion: reduce` sets the duration to 0 for the frame, the drawer and the feed expander.
+- **Decision**: `home-card-registry.ts` (ADR-F051-01). One outcome rule (data-model §2.2): refused read (403, 404) draws nothing and no text, the row shows its empty state if no card is left; unavailable read shows F-013's general message in that row only; trust facts come from the reply. This settles the plan-review item where TS-08 and T-51-02 said "404 absent" while the contract said "message".
+- **Public interface change?** Additive; A-08 asks for ADR-F051-01 and CR-F051-03, both for decision at G3.
 
-## R-15 Pack and answer key (FR-029 to FR-031)
+## R-15 The count read for the donuts (FR-041; A-04)
 
-- **Observed**: pack 2.9.0 already holds `DS-NAME-*`, `DS-ROLE-1`, `DS-FEED-1/2`, `DS-CAP-1..4`, `DS-BOARD-1..6`, `DS-RISK-1..10`, `DS-CONV-1`, `DS-MASK-1` and the others (`design-system-plan.json`).
-- **Decision**: add a new config file, `data/synthetic/config/families-plan.json`, and generator modules `families-items.ts`, `families-answer-key.ts` and `families-sample.ts`. They add only the cases FR-029 lists that are missing. The case ids are `FAM-*` (`data-model.md` §4). The answer key is a new file, `families-answer-key.json`, valid against `contracts/families-answer-key.schema.json`. The style-guide sample gains a `families` block (`contracts/families-sample.schema.json`). Any new invented text is written under WVR-002, logged in `writing-audit.json` and screened. People come only from the existing cast.
-- **Pack version**: the next free minor version at build time (2.10.0 unless another merge has taken it). The order is the coordinator's to decide (DLG-001). Merged features' pack tests read expected counts from their answer keys, and the literal version strings move as F-050's rebase did.
-- **Story 0 cases**: the tile sets come from existing seeded users (`testUserProfiles`) plus test registrations of feature pages. No new person is needed for "only Find a stakeholder" (a user whose role allows the register) or "none" (a user whose role does not). The fixed clock times are 09:00, 14:00 and 19:00 Canberra time on 2026-12-01.
+- **Observed**: `GET /api/v1/register/stakeholders` returns at most 100 cards per page; `StakeholderCard` holds `organisation: { id, name }` and `organisationStatus`, not the type; `OrganisationRecordView` holds `organisationType`.
+- **Decision**: no existing door fits (unbounded paging, an extra read per card, counting rule in the browser). Add one read-only door (ADR-F051-03, CR-F051-04, contract `families-ui.md` §6.2). **Open decision DEC-F051-14**: counting method (an aggregate as the user if CON-08 allows, else a capped page walk of at most 50 pages per kind with a 503 above the cap); owner tech lead; gate G4. Not settled by this plan.
 
-## R-16 Proof harness reuse (FR-024, FR-025, FR-044)
+## R-16 Pack and answer key (FR-029 to FR-031)
 
-- Reuse F-050's harness: `tests/e2e/design-screens.ts`, the screenshot, accessibility and performance specs, `npm run test:perf:themed`, `npm run tokens:contrast` and `scripts/check-token-use.ts` (extended to `apps/web/src/shared/families/**`, `features/shell/**` and `features/style-guide/sections/**`).
-- **"A visible change" (FR-044, SC-012; G2 condition 2)**: there is no pixel threshold. `contracts/families-ui.md` §2.9 lists the expected visible changes for each screen. Every screen gets sentence-case buttons and tabs, the type scale, and the slim header with the product mark, the search entry and the avatar menu. shell-home also gets the S1 layout (greeting, tiles, three rows, help strip), and shell-sign-in gets the centred card. The coordinator checks each listed change at the stop after phase 1 and again at G5. A listed change that is not visible fails that screen. The screenshot spec writes 12 after-images (4 screens × 3 sets) to `specs/051-design-system-families-for/evidence/after/` and a list file pairing each with F-050's before and after images.
+- **Observed**: pack 2.9.0 already holds `DS-NAME-*`, `DS-ROLE-1`, `DS-FEED-1/2`, `DS-CAP-1..4`, `DS-BOARD-1..6`, `DS-RISK-1..10`, `DS-CONV-1`, `DS-MASK-1` (`design-system-plan.json`).
+- **Decision**: new config `data/synthetic/config/families-plan.json` and generator modules `families-items.ts`, `families-answer-key.ts` and `theme-sample.ts`, adding only the cases of data-model §4 (`FAM-HOME-*`, `FAM-HDRCTL-1`, `FAM-ORGTYPE-*`, `FAM-KIND-1`). The answer key is `families-answer-key.json` (valid against its schema; `kind` fixes the shape of `expected`); the style-guide sample gains a `theme` block. New invented text under WVR-002, logged and screened; people from the cast only. **Pack version**: the next free minor at build time (OI-F051-06).
+- **Story 0 users**: the tile sets come from existing seeded users plus test registrations of feature pages; "none" is the `no-register` profile (stop with a named error if absent).
 
-## R-17 Spec review items answered
+## R-17 Proof (FR-024, FR-025, FR-044, FR-057)
 
-| Item (review pass) | Answer |
+- Reuse F-050's harness: `tests/e2e/design-screens.ts`, the screenshot, accessibility and performance specs, `npm run test:perf:themed`, `npm run tokens:contrast`, `scripts/check-token-use.ts` (now in fail mode over `apps/web/src`).
+- **Route list**: `plan.md` "Screens" is the list; `scripts/list-routes.ts` reads the routing table and fails if a route is missing from it (TS-14), so a screen that reaches the base is never silently unthemed.
+- **"Matches the target"** (FR-044): no pixel threshold. The coordinator checks items S, H, C, B, K, T, F (`contracts/families-ui.md` §7) at the phase-1 stop and at G5; the G5 pack places each screenshot beside `design/target.html` and lists what matches.
+
+## R-18 Earlier spec-review items, answered (plan feedback 1 section 6)
+
+| Item (spec review pass) | Answer |
 |---|---|
-| Board move targets (1) | Moved out with the board (R-01) |
-| Cancelled commitments (1) | `isClosed` comes from the owning feature (R-12) |
-| Drawer "key facts" undefined (1) | Same as the header highlights (R-12) |
-| Notification text (1) | One function, `feed-preview-text.ts` (R-13) |
+| Board move targets (1) | **Moved out** with the board (F-021) |
+| Cancelled commitments (1) | Moved out with the work-record family (F-021: `isClosed` comes from the owner) |
+| Drawer "key facts" undefined (1) | Moved out with the drawer (F-021, F-022) |
+| Notification text (1) | Moved out with the feed (F-035; one preview-text function) |
 | Board move under reduced motion (1) | Moved out with the board |
-| "Go to record" (1) | Existing F-013 entry, not search (R-07) |
-| BRU-14 wider than the baseline (1) | Kept, as accepted at G2 (R-13) |
-| "in the F-013 framework" (1, advisory) | Components in `apps/web/src/shared/families/` (ADR-F050-04) |
-| Board and matrix conditional (2) | Moved out (R-01, `review/moved-out.md`) |
-| "A visible change" (2) | Listed changes, checked by the coordinator (R-16) |
-| Capture inbox count switch (2) | Absent until F-018 registers it (R-05) |
-| FR-032 CSS names (2, advisory) | Carried in CR-F051-01 (R-02) |
-| FR-042 changed tests (2) | Listed in TS-10 and the G5 pack |
-| FR-040 tiles in the answer key (2) | `FAM-HOME-*` entries for each seeded user (R-15) |
+| "Go to record" in the command bar (1) | Not touched: the palette stays as F-010 has it |
+| BRU-14 wider than the baseline (1) | Moved out with the composer (F-035, F-025) |
+| "in the F-013 framework" (1, advisory) | Fixed: the components live in `shared/theme-components/`, in the framework's shared folders (ADR-F050-04) |
+| Board and matrix conditional (2) | Fixed: moved out whole, listed in `review/moved-out.md` |
+| "A visible change" (2) | Fixed: replaced by the target match and items S, H, C, B, K, T, F, checked by the coordinator (FR-044) |
+| Capture inbox count switch (2) | Fixed: absent until F-018 is merged and switched on (FR-036, R-11) |
+| FR-032 CSS names (2, advisory) | Carried in CR-F051-01 and `contracts/families-ui.md` §2 |
+| FR-042 changed tests (2) | Listed in CR-F051-02 and the G5 pack |
+| FR-040 tiles in the answer key (2) | `FAM-HOME-TILES-*` entries for each seeded user (data-model §4) |
+| Plan review: TS-08 and T-51-02 against the contract on a refused read | Fixed: one rule (R-14) |
+| Plan review: `HomeCardItem.trust` supplied by the registering feature | Fixed: from the reply (R-14, T-51-04) |
+| Plan review: answer-key `kind` not tied to `expected` | Fixed: `allOf` `if/then` per kind; TS-01 |
+| Plan review: contracts not machine-parsed | Both schemas parse as JSON (checked by the reviewer); ajv compile is TS-01, a test |
+| Plan review: phone-width search | Fixed: R-07 and TS-05 at 375 px |
 
 ## Sources used
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/051-design-system-families-for/spec.md` | G2-approved | `e8e1218eda3d` |
-| `governance/approvals/051-design-system-families-for/G2.yaml` | 7 Dec 2026 | `294b0e93da01` |
-| `specs/051-design-system-families-for/reviews/spec-review.md` | pass 2 | `bef5461f5274` |
-| `governance/baseline/functional-spec.md` | v1.5 (§9.1, §9.2, §9.4 S1, §9.5, §9.7) | `40af607252ed` |
+| `specs/051-design-system-families-for/spec.md` | revised after plan feedback 1 | recorded in the G3 pack |
+| `specs/051-design-system-families-for/design/target.html` | design target | `e8b004dd6bbc` |
+| `specs/051-design-system-families-for/review/plan-feedback-1.md` | Plan feedback 1 | `5f57798b88f6` |
+| `specs/051-design-system-families-for/reviews/spec-review.md`, `reviews/plan-review.md` | pass 2, pass 1 | recorded in the G3 pack |
+| `governance/baseline/functional-spec.md` | v1.5 (§9.1, §9.2, §9.3, §9.4 S1, §9.5, §9.7) | `40af607252ed` |
 | `governance/baseline/design-reference.md` | draft 30 Nov 2026 | `52f9b07ea5d1` |
 | `specs/050-design-system-and-modern/plan.md` | F-050 plan | `70e7e881c8bd` |
 | `specs/050-design-system-and-modern/contracts/design-tokens.schema.json` | 2.0.0 | `b0c6991bd199` |
-| `specs/050-design-system-and-modern/review/moved-to-F-051.md` | 6 to 7 Dec 2026 | `d6fd2167a1f7` |
+| `specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml` | F-014 | recorded in the G3 pack |
 | `packages/design-tokens/tokens.ts` | as merged | `a601766fd4d1` |
-| `apps/web/src/features/shell/components/Header.tsx` | as merged | `10e1456e5074` |
-| `apps/web/src/features/shell/components/CommandPalette.tsx` | as merged | `8ee286accb64` |
-| `apps/web/src/features/shell/components/pages/HomePage.tsx` | as merged | `d7e8b965f664` |
-| `apps/web/src/shared/records/quick-create-registry.ts` | as merged | `841375264c1a` |
-| `apps/web/src/shared/shell/feature-pages.ts` | as merged | `a442be2672db` |
+| `packages/navigation-catalogue/navigation-catalogue.ts` | as merged | recorded in the G3 pack |
+| `apps/web/src/shared/components/Icon.tsx`, `icon-name.ts` | as merged | recorded in the G3 pack |
+| `apps/web/src/features/shell/components/Header.tsx`, `CommandPalette.tsx`, `pages/HomePage.tsx` | as merged | `10e1456e5074`, `8ee286accb64`, `d7e8b965f664` |
+| `apps/web/src/shared/records/quick-create-registry.ts`; `apps/web/src/shared/shell/feature-pages.ts` | as merged | `841375264c1a`, `a442be2672db` |
 | `data/synthetic/config/design-system-plan.json` | pack 2.9.0 | `5b8a75dc4309` |

@@ -4,7 +4,13 @@
 default below is applied in `spec.md`, marked `(assumed - pending review)`. None is a person's decision. The product
 owner confirms or changes each one at G2.
 
-## Q1 — Which four highlight facts does a position show?
+> **Plan feedback 1 (7 Dec 2026)**: Q1 to Q5 belong to the stories that moved out of F-051 (`review/moved-out.md`):
+> Q1 to F-021 and F-022 (work-record headers), Q2 to F-023 (the risk matrix and the word "rating"), Q3 and Q4 to F-035
+> and F-025 (notes and the BRU-14 reminder), Q5 to F-021 (the board). They were accepted at G2 on 7 Dec 2026 and
+> travel with their stories as the receiving features' starting defaults. F-051 no longer uses them and no longer
+> carries them as `(assumed - pending review)` lines. Q6 and Q7 stay and are used by F-051.
+
+## Q1 — Which four highlight facts does a position show? (moved out)
 
 **Why it matters**: F-050 analysis C4. Design reference §5 sets header facts for issue, commitment and risk, none for a
 position, so FR-001 cannot be tested for positions (S10, F-022).
@@ -17,7 +23,7 @@ position, so FR-001 cannot be tested for positions (S10, F-022).
 
 **Recommended default**: A. Closest to the baseline (FS 5.2, S10, FS-POS-07), cheapest to change (one row).
 
-## Q2 — May the word "rating" appear?
+## Q2 — May the word "rating" appear? (moved out)
 
 **Why it matters**: F-050 analysis C5. F-050 FR-063 bans a score, grade or rating of a person or relationship, and its
 word scan flags "rating". FS-RSK-01 and design reference §5 give a risk a rating.
@@ -29,7 +35,7 @@ word scan flags "rating". FS-RSK-01 and design reference §5 give a risk a ratin
 
 **Recommended default**: A. Keeps the baseline words and the F-050 ban both intact.
 
-## Q3 — How deep do threaded notes go?
+## Q3 — How deep do threaded notes go? (moved out)
 
 **Why it matters**: FR-009 asks for "threaded notes under an entry" with no depth; deep threads are harder to read,
 navigate by keyboard and mask.
@@ -42,7 +48,7 @@ navigate by keyboard and mask.
 
 **Recommended default**: A. Most restrictive and cheapest to widen later.
 
-## Q4 — Where does the BRU-14 reminder show, and in what words?
+## Q4 — Where does the BRU-14 reminder show, and in what words? (moved out)
 
 **Why it matters**: BRU-14 says "the form shows this reminder". The coordinator moved it to F-051's composer
 (`moved-to-F-051.md`, 7 Dec 2026). The baseline gives the rule, not the words.
@@ -55,7 +61,7 @@ navigate by keyboard and mask.
 
 **Recommended default**: A. Most protective, presentation only.
 
-## Q5 — What does a board column show when it holds more cards than fit?
+## Q5 — What does a board column show when it holds more cards than fit? (moved out)
 
 **Why it matters**: FE-12 forbids loading an unbounded set; F-050's edge case said "paged or links to the matching
 table" without choosing.
@@ -99,6 +105,6 @@ gives only the morning example; no source sets hours or says where the name come
 ## Proposal carried, not a question
 
 P-03 (F-050 FR-049 Proposal, renamed from P-01 on 7 Dec 2026 to avoid a clash with the owner's P-01): under 768 CSS
-pixels a board or matrix opens in its table twin. Applied in FR-018; the product owner confirms at G2.
+pixels a board or matrix opens in its table twin. Moved out with the board and matrix (F-021, F-023); not used by F-051.
 
-assumed=7 open=0
+assumed=2 open=0 (Q6 and Q7 are used by F-051; Q1 to Q5 moved out with their stories)

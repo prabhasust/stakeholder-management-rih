@@ -1,15 +1,20 @@
-# Impact of spec feedback 1 on other artifacts
+# Impact of plan feedback 1 on other artifacts
 
-Feedback: `review/spec-feedback-1.md` (7 Dec 2026). Story 0 and FR-032 to FR-045 were added; no earlier id moved.
+Feedback: `review/plan-feedback-1.md` (7 Dec 2026). The spec changed (`checklists/spec-changes.md`), so these follow.
 
 | Artifact | Effect | Action |
 |---|---|---|
-| `checklists/requirements.md` | Notes gain iteration 3 | Done in this round |
-| `clarifications-pending.md` | Q6, Q7 added; counter now `assumed=7 open=0`; P-01 renamed P-03 | Done in this round |
-| `governance/packs/051-design-system-families-for/G2-pack.md` | Counts, hashes, assumptions and changes sections out of date | Updated in this round; hashes to be re-taken by the pack step |
-| `plan.md`, `tasks.md` | None exist yet | The plan must put every Story 0 task in the first phase and stop after it (FR-045). The plan must name the features that supply Home counts (A-06) |
-| Task count | Spec grew from 31 to 45 FRs. The plan may exceed the 40-task cap | If the plan estimates more than 40 tasks, move FR-004 (board) and FR-005 (matrix) with their pack cases to F-021 and F-023 and write `review/moved-out.md` (FR-045). Not written now: no estimate exists |
-| F-010 tests | Tests that assert "There is nothing on your Home page yet" change (FR-042) | List each changed test for the code owners; access assertions stay |
-| Pack generator and answer key | New Story 0 cases (FR-029, FR-030) | Plan and tasks |
-| F-013 framework | Home card registration (A-08) | ADR and G3 change request if the plan finds a public interface change |
-| `features.yml`, F-028 | Record search carrier now "the feature the product owner names" | Roadmap owner; not edited here |
+| `spec.md` | Rewritten as the theme spec | Done in this round; the coordinator re-approves G2 |
+| `governance/approvals/051-design-system-families-for/G2.yaml` | Stale: the spec hash changed | Not edited (human-owned); re-approval needed |
+| `governance/packs/051-design-system-families-for/G2-pack.md` | Counts, hashes, scope, assumptions out of date | Updated in this round |
+| `governance/packs/051-design-system-families-for/G3-pack.md` | Plan, contracts and ADRs changed | Updated in this round |
+| `plan.md`, `research.md`, `data-model.md`, `quickstart.md`, `contracts/*`, `test-strategy.md`, `threat-model.md`, `nfr-verification-plan.md`, `connector-impact.md`, `privacy-assessment.md`, `ring-fencing-residency.md`, `cost-model.md`, `checklists/*` | Rewritten or edited to the new scope | Done in this round |
+| `architecture/` | ADR-F051-01 and -02 revised; ADR-F051-03 and CR-F051-04 new; CR-F051-01 to -03 adjusted | Done in this round |
+| `docs/architecture/architecture.md` §14 | Revised for the theme and the count read | Done in this round |
+| `clarifications-pending.md` | Q1 to Q5 marked as moved; Q6, Q7 kept | Done in this round |
+| `tasks.md`, `analysis.md` | None exist yet | The tasks are written at G4 from the 38 planned tasks in `plan.md`: phase 1 stops after task 18 |
+| F-010, F-013, F-014, F-050 contracts | Four change requests (CR-F051-01 to -04) | Decided at G3; patched in phase 1 |
+| F-010 and other merged tests | Tests that assert visual structure the theme replaces change (FR-043) | Listed for the code owners in CR-F051-02 and the G5 pack; access assertions stay |
+| `features.yml` (F-021, F-022, F-023, F-035, F-016, record-search feature) | The moved-out stories need a home | Roadmap owner (human-owned); hand-off in `review/moved-out.md` |
+| F-016 and F-028 | Their screens are themed here once on the base (A-11) | The coordinator confirms they merge before F-051 reaches G5 |
+| Pack generator and answer key | Fewer cases than the first plan: Story 0 and theme cases only | Tasks 2 and 3 |
