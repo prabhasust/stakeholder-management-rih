@@ -29,7 +29,7 @@ import { peopleSeenInRole, rolesSeenOf, type RoleRow } from "../register/roles-s
 import {
   cardsOf, newOrganisationCache, ORGANISATION_CARD_FIELDS, PERSON_CARD_FIELDS, referenceRowOf, rollUpOf, visibleReferencesOf,
 } from "../register/stakeholder-cards";
-import { organisationTreeOf } from "../register/organisation-tree";
+import { organisationTreeOf, reattachBelowHiddenLevels } from "../register/organisation-tree";
 import { nearestVisible, requestedOrganisation, visibleAbove, type OrganisationRef } from "../register/visible-organisation";
 import { issueCursor, nextSearchCursor, readCursor, readSearchCursor } from "./record-cursor";
 import type { RegisterDoor, RegisterDoorCall, RegisterDoorOutcome, RegisterDoorServices, RegisterOperation, RegisterRoute } from "./register-door-call";
@@ -38,6 +38,7 @@ import {
   checkDuplicatesDoor, createOrganisationDoor, createPersonDoor, updateOrganisationDoor, updatePersonDoor,
 } from "./register-write-doors";
 import { addSecondaryOwnerDoor, changePrimaryOwnerDoor, endSecondaryOwnerDoor } from "./register-owner-doors";
+import { archiveStakeholderDoor } from "./register-status-doors";
 
 // ----- the route table: every operation of the contract, and nothing else -----
 
@@ -493,14 +494,18 @@ export async function getOrganisationTreeDoor(services: RegisterDoorServices, ca
   const cache = newOrganisationCache();
   cache.known.set(focus.id, focus);
   cache.checked.add(focus.id);
-  const above = await visibleAbove(organisationReaderOf(reader, cache.known, cache.checked), focus.id);
+  const organisations = organisationReaderOf(reader, cache.known, cache.checked);
+  const above = await visibleAbove(organisations, focus.id);
   if (!above.ok) return above.failure.error.category === "unavailable" ? unavailable : problemOf(reader, above.failure, "one");
   const under = await reader.listUnder(focus.id, ["name", "parentOrganisation"], MAX_TREE_PAGES);
   if (!under.ok) return under.failure.error.category === "unavailable" ? unavailable : problemOf(reader, under.failure, "one");
+  // A unit under a level the user may not open hangs under its nearest visible ancestor (FR-020).
+  const attached = await reattachBelowHiddenLevels(organisations, focus.id, under.value.rows.map(organisationRowOf));
+  if (!attached.ok) return attached.failure.error.category === "unavailable" ? unavailable : problemOf(reader, attached.failure, "one");
 
   return ok(organisationTreeOf(
     { id: focus.id, name: focus.name }, above.value.map((row) => ({ id: row.id, name: row.name })),
-    under.value.rows.map(organisationRowOf), under.value.complete,
+    attached.value.rows, under.value.complete && attached.value.complete,
   ));
 }
 
@@ -597,6 +602,7 @@ const BUILT_DOORS: Partial<Record<RegisterOperation, RegisterDoor>> = {
   changePrimaryOwner: (services, call) => changePrimaryOwnerDoor(services, call, pageDoorOf(call)),
   addSecondaryOwner: (services, call) => addSecondaryOwnerDoor(services, call, pageDoorOf(call)),
   endSecondaryOwner: (services, call) => endSecondaryOwnerDoor(services, call, pageDoorOf(call)),
+  archiveStakeholder: archiveStakeholderDoor,
 };
 
 /** The page door of the stakeholder an owner door's path names (`{kind}`: people or organisations). */

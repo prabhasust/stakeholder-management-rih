@@ -38,6 +38,18 @@ function visibleAncestors(user: string, id: string): string[] {
   return chain.reverse();
 }
 
+/**
+ * The nearest organisation above a row that the user may open. The store's `Under` and `Above` leave archived
+ * organisations out, as every list does, so an archived level counts as not there.
+ */
+function nearestVisibleAbove(user: string, row: SeedRow): string | undefined {
+  for (let parent = parentIdOf(row); parent !== undefined; parent = byId(parent) ? parentIdOf(byId(parent)!) : undefined) {
+    const level = byId(parent);
+    if (level && level.row.statecode !== 1 && userMayOpen(user, level)) return parent;
+  }
+  return undefined;
+}
+
 describe("TS-22 the tree equals the answer key (FR-018)", () => {
   it("fr_018 the key holds tree entries to compare", () => {
     expect(keyEntries().filter((entry) => entry.tree !== undefined).length).toBeGreaterThan(0);
@@ -69,10 +81,10 @@ describe("TS-22 the tree equals the answer key (FR-018)", () => {
         const tree = reply.body as TreeView;
         expect(tree.truncated, label).toBe(false);
         expect(tree.ancestors.map((ancestor) => ancestor.id), `${label} ancestors`).toEqual(visibleAncestors(user, level.id));
-        // Each node's children are exactly its seeded children the user may open.
+        // Each node's children are exactly the organisations the user may open whose nearest visible ancestor it is: a unit
+        // under a hidden level hangs under the nearest visible one above (FR-020), as the unit's own tree says.
         for (const node of nodesOf(tree)) {
-          // The store's `Under` leaves archived organisations out, as every list does, so the tree does too.
-          const expected = accounts().filter((row) => parentIdOf(row) === node.id && row.row.statecode !== 1 && userMayOpen(user, row)).map((row) => row.id).sort();
+          const expected = accounts().filter((row) => row.row.statecode !== 1 && userMayOpen(user, row) && nearestVisibleAbove(user, row) === node.id).map((row) => row.id).sort();
           expect(node.children.map((child) => child.id).sort(), `${label} children of ${node.id}`).toEqual(expected);
         }
         // No level numbers or counts of hidden nodes: the contract's shape only (additionalProperties false).

@@ -84,8 +84,15 @@ export function createRegisterAnswerKey(inputs: RegisterAnswerKeyInputs): Regist
   };
   const topOf = (user: SeededHubUserEntry, id: string) => visibleAncestors(user, id).at(-1) ?? id;
   const childrenOf = (id: string) => [...index.organisations.values()].filter((entry) => entry.row._parentaccountid_value === id).map((entry) => entry.id).sort();
+  /** The nearest organisation above one that the user may see: a unit under a hidden level hangs under it (FR-020). */
+  const nearestVisibleParent = (user: SeededHubUserEntry, id: string): string | undefined => {
+    for (let parent = parentOf(id); parent !== undefined; parent = parentOf(parent)) if (sees(user, index.organisations.get(parent))) return parent;
+    return undefined;
+  };
+  const visibleChildrenOf = (user: SeededHubUserEntry, id: string) => [...index.organisations.values()]
+    .filter((entry) => sees(user, entry) && nearestVisibleParent(user, entry.id) === id).map((entry) => entry.id).sort();
   const descendants = (user: SeededHubUserEntry, id: string): Record<string, unknown> =>
-    Object.fromEntries(childrenOf(id).filter((child) => sees(user, index.organisations.get(child))).map((child) => [child, descendants(user, child)]));
+    Object.fromEntries(visibleChildrenOf(user, id).map((child) => [child, descendants(user, child)]));
   const visibleDescendantIds = (user: SeededHubUserEntry, id: string): string[] =>
     childrenOf(id).filter((child) => sees(user, index.organisations.get(child))).flatMap((child) => [child, ...visibleDescendantIds(user, child)]);
 

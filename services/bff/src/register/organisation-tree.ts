@@ -4,9 +4,10 @@
 //   levels nearest the focus are in before any deeper one. At most 500 nodes in all, ancestors included.
 // - `truncated` is true when visible organisations were left out to keep to the 500, or when the store had more rows
 //   than the door read. It says nothing about hidden ones, and no level number or count is ever given.
-// - An organisation whose parent the user may not open is not attached anywhere: its place in the tree would tell
-//   where the hidden level sits. The same rule gives the same tree with the hidden level removed (FS-ACC-03).
-import type { OrganisationRef } from "./visible-organisation";
+// - An organisation whose parent the user may not open hangs under its nearest visible ancestor, as if the hidden level
+//   were not there: the tree is then the same as the tree of a hierarchy with that level removed (FR-020, FS-ACC-03),
+//   and agrees with the ancestors the organisation's own tree shows.
+import { visibleAbove, type OrganisationReader, type OrganisationRef, type ReadResult } from "./visible-organisation";
 
 /** The most nodes a tree holds, counting the ancestors and every node of the descendants. */
 export const MAX_TREE_NODES = 500;
@@ -31,6 +32,42 @@ export interface OrganisationTree {
   ancestors: OrganisationRef[];
   descendants: TreeNode;
   truncated: boolean;
+}
+
+/** The most hidden parents the tree looks above, one hierarchy query each. More are left out and the tree says so. */
+const MAX_HIDDEN_PARENTS = 50;
+
+/**
+ * Gives each row whose stored parent the user may not open the nearest visible organisation above it as its parent.
+ * Rows that share a hidden parent share the answer, so one query is made for each hidden parent, not each row. `rows`
+ * are everything the store gave under the focus; `complete` is false when some hidden parents were not looked above.
+ */
+export async function reattachBelowHiddenLevels(
+  reader: OrganisationReader, focusId: string, rows: readonly UnitRow[],
+): Promise<ReadResult<{ rows: UnitRow[]; complete: boolean }>> {
+  const visible = new Set([focusId, ...rows.map((row) => row.id)]);
+  const asked = new Map<string, UnitRow>();
+  for (const row of rows) {
+    if (row.parentOrganisation !== null && !visible.has(row.parentOrganisation) && !asked.has(row.parentOrganisation)) asked.set(row.parentOrganisation, row);
+  }
+  const nearest = new Map<string, string>();
+  let complete = true;
+  for (const [hiddenParent, example] of asked) {
+    if (nearest.size >= MAX_HIDDEN_PARENTS) { complete = false; break; }
+    const above = await visibleAbove(reader, example.id);
+    if (!above.ok) return above;
+    const parent = above.value.find((row) => visible.has(row.id));
+    // Nothing visible above it inside the tree: the row is left out rather than guessed at.
+    nearest.set(hiddenParent, parent?.id ?? "");
+  }
+  return {
+    ok: true,
+    value: {
+      complete,
+      rows: rows.map((row) => (row.parentOrganisation !== null && !visible.has(row.parentOrganisation)
+        ? { ...row, parentOrganisation: nearest.get(row.parentOrganisation) || null } : row)),
+    },
+  };
 }
 
 /** Name, then id: the same order every time, whatever order the store gave the rows in. */

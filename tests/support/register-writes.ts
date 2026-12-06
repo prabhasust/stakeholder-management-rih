@@ -45,6 +45,11 @@ export const registerWrites = {
     callBackend(system, token, "PATCH", `/api/v1/register/organisations/${id}`, { body, headers: headersOf(options), requestId: options.requestId }),
   checkDuplicates: (system: StartedSystem, token: string, body: unknown, requestId?: string): Promise<DoorReply> =>
     callBackend(system, token, "POST", "/api/v1/register/duplicate-check", { body, requestId }),
+  // The two state doors take no body: the path and the version say all (T029, T033).
+  archiveStakeholder: (system: StartedSystem, token: string, kind: "people" | "organisations", id: string, options: WriteHeaders = {}): Promise<DoorReply> =>
+    callBackend(system, token, "POST", `/api/v1/register/${kind}/${id}/archive`, { headers: headersOf(options), requestId: options.requestId }),
+  confirmStakeholder: (system: StartedSystem, token: string, kind: "people" | "organisations", id: string, options: WriteHeaders = {}): Promise<DoorReply> =>
+    callBackend(system, token, "POST", `/api/v1/register/${kind}/${id}/confirm`, { headers: headersOf(options), requestId: options.requestId }),
 };
 
 /** The records mock's store writes for some request ids: a change set or a single write, nothing read. */
@@ -86,7 +91,7 @@ export function factsOfSeed(row: SeedRow): RecordFacts {
   };
 }
 
-export const mayDo = (hubUserId: string, action: "create" | "edit", facts: RecordFacts): boolean =>
+export const mayDo = (hubUserId: string, action: "create" | "edit" | "delete" | "approve", facts: RecordFacts): boolean =>
   decideAction(accessOfSeeded(hubUserId), action, facts).allowed;
 
 /** One seeded user for each different set of roles, so every role's right is tried once (and no user twice). */

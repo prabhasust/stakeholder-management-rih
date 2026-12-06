@@ -107,7 +107,8 @@ describe("TS-24 a hidden level shows as if it were not there (FR-020)", () => {
       if (moved.status !== "success") throw new Error(`The child ${child.id} could not be moved: ${moved.error.category}.`);
     }
     const after = await viewsOf(user, unit, top);
-    expect(after).toEqual(before);
+    expect(Object.keys(after).sort()).toEqual(Object.keys(before).sort());
+    for (const name of Object.keys(before)) expect(after[name], `${name} with the hidden level taken out`).toEqual(before[name]);
     system.records.reset();
   }, 300_000);
 

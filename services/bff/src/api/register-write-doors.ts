@@ -63,7 +63,7 @@ export function problemOfWrite(reader: RegisterReader, failure: ConnectorFailure
 }
 
 /** A refusal F-006 has logged: 403, or 503 log_unavailable when the refusal could not be logged (FR-017). */
-export async function refusedAndLogged(reader: RegisterReader, operation: string, action: "create" | "edit", table: StakeholderTable, decision: Decision, id?: string): Promise<RegisterDoorOutcome> {
+export async function refusedAndLogged(reader: RegisterReader, operation: string, action: "create" | "edit" | "delete" | "approve", table: StakeholderTable, decision: Decision, id?: string): Promise<RegisterDoorOutcome> {
   const logged = await refuse(reader.request, operation, action, storeTableOf(table), decision, id);
   return logged.error.category === "log_unavailable" ? problem("log_unavailable") : problem("not_allowed");
 }
@@ -110,7 +110,7 @@ export async function once(services: RegisterDoorServices, call: RegisterDoorCal
 }
 
 /** The record's page, read again as the user after the change; the reply to a change. */
-async function pageAfterChange(services: RegisterDoorServices, call: RegisterDoorCall, page: RegisterDoor, id: string, created: boolean): Promise<RegisterDoorOutcome> {
+export async function pageAfterChange(services: RegisterDoorServices, call: RegisterDoorCall, page: RegisterDoor, id: string, created: boolean): Promise<RegisterDoorOutcome> {
   // The page doors read only the id from the route; the operation stays the write's, for the request's own log.
   const read = await page(services, { ...call, route: { operation: call.route.operation, id }, query: new URLSearchParams(), body: undefined });
   if (read.kind === "ok") return created ? { kind: "ok", body: read.body, status: 201 } : read;
@@ -166,14 +166,24 @@ async function decideCreate(
 export async function decideEdit(
   reader: RegisterReader, operation: string, table: StakeholderTable, id: string, fields: string[],
 ): Promise<{ row: StoredRecord } | { refusal: RegisterDoorOutcome }> {
+  return decideOnStored(reader, operation, "edit", table, id, fields);
+}
+
+/**
+ * F-006's decision of one action on the stored record, read as the user (edit, archive as `delete`, `approve`). One the
+ * user may not open is the same 404 as a missing one; a refusal is logged by F-006 and answered 403.
+ */
+export async function decideOnStored(
+  reader: RegisterReader, operation: string, action: "edit" | "delete" | "approve", table: StakeholderTable, id: string, fields: string[],
+): Promise<{ row: StoredRecord } | { refusal: RegisterDoorOutcome }> {
   await reader.user();
   const storeFailure = reader.settingsStoreFailure();
   if (storeFailure !== undefined) return { refusal: problemOfWrite(reader, storeFailure) };
   const read = await reader.readOne(table, id, fields);
   if (!read.ok) return { refusal: problemOfWrite(reader, read.failure) };
   if (read.value === undefined) return { refusal: problem("not_found") };
-  const decision = decideAction(await reader.user(), "edit", factsOf(table, read.value));
-  if (!decision.allowed) return { refusal: await refusedAndLogged(reader, operation, "edit", table, decision, id) };
+  const decision = decideAction(await reader.user(), action, factsOf(table, read.value));
+  if (!decision.allowed) return { refusal: await refusedAndLogged(reader, operation, action, table, decision, id) };
   return { row: read.value };
 }
 

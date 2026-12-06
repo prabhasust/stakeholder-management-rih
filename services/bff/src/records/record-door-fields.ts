@@ -43,7 +43,9 @@ export const RECORD_DOOR_FIELDS: Partial<Record<TableName, RecordDoorFields>> = 
   person: {
     nameField: "fullName", statusField: "personStatus",
     filterable: ["personStatus", "personType"], sortable: ["fullName", "familyName", "nextReviewDate"],
-    defaultSort: { field: "fullName", order: "asc" }, searchable: ["givenName", "familyName", "fullName"],
+    defaultSort: { field: "fullName", order: "asc" },
+    // F-014 CR-F014-05 part B: the four work fields the store now searches as well (mocks/record-store/search.ts).
+    searchable: ["givenName", "familyName", "fullName", "positionTitle", "branch", "workEmail", "workPhone"],
   },
   interaction: {
     nameField: "subject", statusField: "status",
