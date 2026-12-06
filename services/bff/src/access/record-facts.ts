@@ -40,11 +40,15 @@ export function withFactFields(table: TableName, fields: readonly string[] | und
 export function factsOf(table: TableName, record: RecordFields): RecordFacts {
   const storeTable = storeTableOf(table);
   const text = (value: unknown) => (typeof value === "string" ? value : undefined);
+  const kindClass = kindClassOf(storeTable) ?? "technical";
+  // A configuration row (a reference value) has no scope or level of its own: it is hub-wide and general, as F-006's
+  // settings target is, so the only question left is the role's right (F-014 T035).
+  const configuration = kindClass === "configuration";
   return {
     table: storeTable,
-    kindClass: kindClassOf(storeTable) ?? "technical",
-    scope: text(record.scope) as Scope | undefined,
-    sensitivity: text(record.sensitivity) as Sensitivity | undefined,
+    kindClass,
+    scope: (text(record.scope) ?? (configuration ? "hub-wide" : undefined)) as Scope | undefined,
+    sensitivity: (text(record.sensitivity) ?? (configuration ? "general" : undefined)) as Sensitivity | undefined,
     responsiblePerson: text(record.responsiblePerson),
     submittedBy: text(record.submittedBy),
     status: text(record.status),

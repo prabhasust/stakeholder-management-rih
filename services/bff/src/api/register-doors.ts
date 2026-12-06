@@ -39,6 +39,7 @@ import {
 } from "./register-write-doors";
 import { addSecondaryOwnerDoor, changePrimaryOwnerDoor, endSecondaryOwnerDoor } from "./register-owner-doors";
 import { archiveStakeholderDoor, confirmStakeholderDoor } from "./register-status-doors";
+import { addReferenceValueDoor, changeReferenceValueDoor } from "./register-reference-doors";
 
 // ----- the route table: every operation of the contract, and nothing else -----
 
@@ -604,6 +605,8 @@ const BUILT_DOORS: Partial<Record<RegisterOperation, RegisterDoor>> = {
   endSecondaryOwner: (services, call) => endSecondaryOwnerDoor(services, call, pageDoorOf(call)),
   archiveStakeholder: archiveStakeholderDoor,
   confirmStakeholder: confirmStakeholderDoor,
+  addReferenceValue: addReferenceValueDoor,
+  changeReferenceValue: changeReferenceValueDoor,
 };
 
 /** The page door of the stakeholder an owner door's path names (`{kind}`: people or organisations). */

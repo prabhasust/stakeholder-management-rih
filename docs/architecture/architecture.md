@@ -2504,7 +2504,7 @@ Failure path (before the change):
 CON-08 -> CON-08: 30 s > 30 s is false -> wait 30 s -> budget used -> timeout -> 503 outcome_unknown -> "could not confirm"
 ```
 
-## 10. F-014 stakeholder register and organisation structure (Proposal, plan stage)
+## 10. F-014 stakeholder register and organisation structure (built; awaiting G5)
 
 **Source**: `specs/014-stakeholder-register-and-organisation/plan.md`, ADR-F014-01 to ADR-F014-06, CR-F014-01 to
 CR-F014-06; plan feedback 1 and 2 (5 Dec 2026). **Status**: Proposal for G3; nothing here is built yet. Plan
@@ -2701,6 +2701,40 @@ records-audit presented on a user route, or used for any other read, list, searc
 AuditCallContext outside simulated mode -> unavailable, no store call (no audit credential in F-014; OI-F014-08)
 Store fails -> unavailable (as every CON-08 read)
 ```
+
+### 10.4a As built (T036, implement stage)
+
+S1 to S6 were each checked against the built code (**Observed**: each name below was found in the file shown by
+`grep` in this session). The plan's flows held; the places the build differs from the plan text above are listed
+after the table.
+
+| Sequence | Steps and their code | File |
+|---|---|---|
+| S1 | page door, `listAbove`, `whereIn` per table, roles seen | `api/register-doors.ts` (`getPersonRecordDoor`), `register/visible-organisation.ts`, `register/linked-records.ts`, `register/roles-seen.ts`, `register/register-reads.ts` |
+| S2 | `mayChangePrimaryOwner`, `applyChangeSet`, 412 and `outcome_unknown` | `register/owners.ts`, `api/register-owner-doors.ts`, `connectors/record-store/record-store-connector.ts` |
+| S3 | pick-up success, `listUsers` with `workContact`, `writeInternalPerson` | `directory-access/directory-pickup.ts` (`afterSuccessfulPickup`), `directory-access/internal-people-sync.ts`, `scripts/simulated-internal-people-sync.ts` |
+| S4 | `likelyDuplicates`, `checkDuplicates` | `register/duplicates.ts`, `api/register-doors.ts`, `api/register-write-doors.ts` |
+| S5 | `listAbove`, `listUnder` (reader methods), nearest visible ancestor, 500-node cap | `register/register-reads.ts`, `register/organisation-tree.ts`, `register/stakeholder-cards.ts` (roll-up) |
+| S6 | `readChangeHistory` (F-006, no `changes`); `createAuditCallContext` and `isAuditCallContext` | `access/access-reads.ts`, `connectors/record-store/port.ts`, `connectors/record-store/testing/audit-call-context.ts` |
+
+Where the build differs from the plan text above (none changes a trust boundary or a contract):
+
+- **Doors added to the container list**: `api/register-write-doors.ts` (create and change of a person or organisation),
+  `api/register-owner-doors.ts` (primary and secondary owners), `api/register-status-doors.ts` (archive and confirm),
+  `api/register-reference-doors.ts` (add and change a reference value). All 19 operations are in `BUILT_DOORS`.
+- **S3 wiring**: the sync is started outside `services/` (`scripts/simulated-internal-people-sync.ts`, called from
+  `scripts/local-system/system-definition.ts` and `scripts/start-local.ts`) and listens through
+  `afterSuccessfulPickup`, so the backend never imports a connector. The first pick-up at start does not start it.
+  The job is `internal-people-sync` in `scripts/hub-job-triggers.ts`. It writes only users whose account is enabled
+  and who hold a hub group (a leaver is not written).
+- **Named-user access** (F-009 P-01): `directory-access/confirm-membership.ts` gives `groupsOfNamedUser`, passed to the
+  doors as a function, so no register file imports the membership record.
+- **Configuration rows** have no scope: `access/record-facts.ts` gives them `hub-wide` and `general`, as F-006's
+  settings target does, so a reference-value add or change is decided by the role's right alone (hub administrator).
+- **S6** is as planned: no door calls either path; `createAuditCallContext` is imported only by tests.
+- **Connector specifications**: the build matched CR-F014-01 and CR-F014-02, so no connector text was changed to
+  follow the build. `connectors/entra-directory/README.md` does not yet name `businessPhones` and `department`
+  (CR-F014-02); this is noted in `implementation-notes.md` for the code gate.
 
 ### 10.5 Processing locations added by F-014
 

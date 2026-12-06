@@ -22,6 +22,7 @@ import { randomUUID } from "node:crypto";
 import type { ChangeSetWrite, RecordFields, StoredRecord } from "../../../../connectors/record-store/port";
 import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
 import { decideAction, refusal, type Decision, type RecordFacts } from "../../../../packages/access-model";
+import type { TableName } from "../../../../packages/canonical-model/types";
 import { refuse, withChangeLogged } from "../access/access-logging-steps";
 import { accessOfNamedUser, mayChangePrimaryOwner, mayOpen, newAssignment } from "../register/owners";
 import { factsOf, storeTableOf } from "../access/record-facts";
@@ -63,7 +64,7 @@ export function problemOfWrite(reader: RegisterReader, failure: ConnectorFailure
 }
 
 /** A refusal F-006 has logged: 403, or 503 log_unavailable when the refusal could not be logged (FR-017). */
-export async function refusedAndLogged(reader: RegisterReader, operation: string, action: "create" | "edit" | "delete" | "approve", table: StakeholderTable, decision: Decision, id?: string): Promise<RegisterDoorOutcome> {
+export async function refusedAndLogged(reader: RegisterReader, operation: string, action: "create" | "edit" | "delete" | "approve", table: TableName, decision: Decision, id?: string): Promise<RegisterDoorOutcome> {
   const logged = await refuse(reader.request, operation, action, storeTableOf(table), decision, id);
   return logged.error.category === "log_unavailable" ? problem("log_unavailable") : problem("not_allowed");
 }
@@ -174,7 +175,7 @@ export async function decideEdit(
  * user may not open is the same 404 as a missing one; a refusal is logged by F-006 and answered 403.
  */
 export async function decideOnStored(
-  reader: RegisterReader, operation: string, action: "edit" | "delete" | "approve", table: StakeholderTable, id: string, fields: string[],
+  reader: RegisterReader, operation: string, action: "edit" | "delete" | "approve", table: TableName, id: string, fields: string[],
 ): Promise<{ row: StoredRecord } | { refusal: RegisterDoorOutcome }> {
   await reader.user();
   const storeFailure = reader.settingsStoreFailure();

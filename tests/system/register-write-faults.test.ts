@@ -15,8 +15,8 @@ import { ROLE_RIGHTS, type RoleId } from "../../packages/access-model";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { callBackend, type DoorReply } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
-import { registerDoors, seedTable, userMayOpen } from "../support/register-doors";
-import { newOrganisationBody, newPersonBody } from "../support/register-writes";
+import { registerDoors, seedTable, userMayOpen, type SeedRow } from "../support/register-doors";
+import { factsOfSeed, mayDo, newOrganisationBody, newPersonBody } from "../support/register-writes";
 
 type Fault = "throttled" | "down" | "slow" | "bad_data";
 
@@ -40,6 +40,15 @@ interface WriteCase {
 }
 
 const steward = () => userWith("edit", "business");
+/** A user who may confirm some unverified stakeholder (F-006 approve and edit), and the first such record they may open. */
+function confirmer(wanted?: string): { user: string; row: SeedRow } {
+  const unverified = [...seedTable("contacts"), ...seedTable("accounts")].filter((row) => row.row.statecode !== 1 && row.row.srih_verified === false);
+  for (const user of wanted === undefined ? seededUsers().map((candidate) => candidate.hubUserId) : [wanted]) {
+    const row = unverified.find((candidate) => userMayOpen(user, candidate) && mayDo(user, "approve", factsOfSeed(candidate)) && mayDo(user, "edit", factsOfSeed(candidate)));
+    if (row !== undefined) return { user, row };
+  }
+  throw new Error("No seeded user may confirm an unverified stakeholder.");
+}
 const administrator = () => userWith("create", "configuration");
 const personFor = (user: string) => seedTable("contacts").find((row) => row.row.statecode !== 1 && row.row.srih_persontype !== "internal" && userMayOpen(user, row))!;
 /** An organisation of a team scope (the one a new record may take) that the user may open. */
@@ -116,10 +125,12 @@ const WRITE_CASES: readonly WriteCase[] = [
     },
   },
   {
-    door: "confirmStakeholder", user: steward, target: (user) => ({ entitySet: "contacts", id: personFor(user).id }),
+    // Confirm needs an unverified record that the user may edit and approve (F-006, grant on an unverified stakeholder).
+    door: "confirmStakeholder", user: () => confirmer().user, target: (user) => ({ entitySet: confirmer(user).row.entitySet, id: confirmer(user).row.id }),
     prepare: async (on, token, user) => {
-      const person = personFor(user);
-      return write(on, token, "POST", `/api/v1/register/people/${person.id}/confirm`, undefined, await versionOf(on, token, "people", person.id));
+      const { row } = confirmer(user);
+      const kind = row.entitySet === "contacts" ? "people" : "organisations";
+      return write(on, token, "POST", `/api/v1/register/${kind}/${row.id}/confirm`, undefined, await versionOf(on, token, kind, row.id));
     },
   },
   {

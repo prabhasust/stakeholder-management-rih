@@ -43,6 +43,11 @@ export const registerWrites = {
     callBackend(system, token, "POST", "/api/v1/register/organisations", { body, headers: headersOf(options), requestId: options.requestId }),
   updateOrganisation: (system: StartedSystem, token: string, id: string, body: unknown, options: WriteHeaders = {}): Promise<DoorReply> =>
     callBackend(system, token, "PATCH", `/api/v1/register/organisations/${id}`, { body, headers: headersOf(options), requestId: options.requestId }),
+  // The two reference-value doors (T035): a new value of a list, and a rename or retire on the value's version.
+  addReferenceValue: (system: StartedSystem, token: string, list: string, body: unknown, options: WriteHeaders = {}): Promise<DoorReply> =>
+    callBackend(system, token, "POST", `/api/v1/register/reference-values/${list}`, { body, headers: headersOf(options), requestId: options.requestId }),
+  changeReferenceValue: (system: StartedSystem, token: string, list: string, id: string, body: unknown, options: WriteHeaders = {}): Promise<DoorReply> =>
+    callBackend(system, token, "PATCH", `/api/v1/register/reference-values/${list}/${id}`, { body, headers: headersOf(options), requestId: options.requestId }),
   checkDuplicates: (system: StartedSystem, token: string, body: unknown, requestId?: string): Promise<DoorReply> =>
     callBackend(system, token, "POST", "/api/v1/register/duplicate-check", { body, requestId }),
   // The two state doors take no body: the path and the version say all (T029, T033).
