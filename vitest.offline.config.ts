@@ -4,7 +4,12 @@ import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    exclude: [...configDefaults.exclude, "tests/e2e/**", ".sdd/**", "tests/integration/records-offline.test.ts"],
+    exclude: [
+      ...configDefaults.exclude, "tests/e2e/**", ".sdd/**", "tests/integration/records-offline.test.ts",
+      // F-050 (T041): its card-view suite runs offline in its own wrapper (`design-system-offline.test.ts`). With it here this
+      // run reached its 600 s limit (status 143); the limit is not raised.
+      "tests/system/register-card-view.test.ts",
+    ],
     environment: "node",
     globalSetup: ["tests/helpers/global-setup.ts"],
     setupFiles: ["tests/support/offline-setup.ts"],
