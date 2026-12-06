@@ -34,6 +34,9 @@ export const interactionWrites = {
     callBackend(system, token, "POST", "/api/v1/interactions", { body, headers: headersOf(options), requestId: options.requestId }),
   update: (system: StartedSystem, token: string, id: string, body: unknown, options: WriteOptions = {}): Promise<DoorReply> =>
     callBackend(system, token, "PATCH", `/api/v1/interactions/${id}`, { body, headers: headersOf(options), requestId: options.requestId }),
+  /** The owner confirms a draft. No body: the status is the only thing that changes. */
+  confirm: (system: StartedSystem, token: string, id: string, options: WriteOptions = {}): Promise<DoorReply> =>
+    callBackend(system, token, "POST", `/api/v1/interactions/${id}/confirm`, { headers: headersOf(options), requestId: options.requestId }),
   get: (system: StartedSystem, token: string, id: string, requestId?: string): Promise<DoorReply> =>
     callBackend(system, token, "GET", `/api/v1/interactions/${id}`, { requestId }),
   hardDelete: (system: StartedSystem, token: string, id: string): Promise<DoorReply> =>

@@ -78,6 +78,17 @@ export interface KindPage {
   hasMore: boolean;
 }
 
+/** The values a kind's filters may offer, taken only from entries the user may open (contract TimelineFilterChoices). */
+export interface KindChoices {
+  types: Array<{ code: string; name: string; retired: boolean }>;
+  roles: Array<{ id: string; name: string; retired: boolean }>;
+  topics: Array<{ id: string; name: string; retired: boolean }>;
+  people: Array<{ id: string; displayName: string }>;
+  owners: Array<{ id: string; displayName: string }>;
+  /** False when the kind stopped at its scan limit with more entries to look at. */
+  complete: boolean;
+}
+
 /** One kind of dated record that can appear on a timeline. */
 export interface TimelineEntryKind {
   /** Lower-case words joined by "-", at most 30 characters, for example "interaction". */
@@ -88,6 +99,11 @@ export interface TimelineEntryKind {
   supportedFilters: readonly TimelineFilterName[];
   /** Up to `limit` entries strictly after `after` (null for the first page), in sort order. */
   page(call: TimelineKindCall, after: SortKey | null, limit: number): Promise<KindPage>;
+  /**
+   * The distinct filter values over its entries the user may open, looking at no more than `scanLimit` of them.
+   * ASSUMPTION (T027): optional, so a kind with no filters (the test kind of Story 8) need not give one.
+   */
+  choices?(call: TimelineKindCall, scanLimit: number): Promise<KindChoices>;
 }
 
 /**

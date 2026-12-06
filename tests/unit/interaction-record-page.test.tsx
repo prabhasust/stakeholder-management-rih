@@ -6,7 +6,7 @@
 // - A box the user may not read says "Hidden" and is never empty.
 // - Buttons are the hints the door gave: Edit only when mayEdit; there is no Delete.
 // - A missing or hidden interaction is one "can't find that record" page.
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InteractionRecordPage } from "../../apps/web/src/features/interactions/InteractionRecordPage";
 import type { InteractionClient, InteractionView } from "../../apps/web/src/features/interactions/interaction-client";
@@ -73,6 +73,39 @@ describe("the interaction page (UI-01)", () => {
     renderPage(async () => ({ ...VIEW, interactionActions: { ...VIEW.interactionActions, mayEdit: false, mayConfirm: false } }));
     await screen.findByRole("heading", { name: "Planning update" });
     expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
+  });
+
+  it("fr_021 offers Confirm on a draft the user may confirm, explains the rule, and shows Confirmed after it", async () => {
+    let status: "draft" | "confirmed" = "draft";
+    const confirmInteraction = vi.fn(async () => { status = "confirmed"; return { id: VIEW.id, version: "W/\"8\"" }; });
+    const client = {
+      getInteraction: vi.fn(async () => ({ ...VIEW, status, interactionActions: { ...VIEW.interactionActions, mayConfirm: status === "draft" } })),
+      newWriteAction: () => ({ idempotencyKey: "k-1" }), confirmInteraction, getTimeline: vi.fn(),
+    } as unknown as InteractionClient;
+    render(<InteractionSessionProvider client={client}><InteractionRecordPage id={VIEW.id} /></InteractionSessionProvider>);
+    await screen.findByRole("heading", { name: "Planning update" });
+    // The page says what confirming needs, in words, beside the button.
+    expect(screen.getByText(/at least one person from the client and one from the stakeholder side/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(await screen.findByText("Confirmed")).toBeTruthy();
+    expect(confirmInteraction).toHaveBeenCalledWith({ idempotencyKey: "k-1" }, VIEW.id, VIEW.version);
+    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+  });
+
+  it("fr_021 a confirm the door refuses is said in words beside the button, and the draft stays a draft", async () => {
+    const confirmInteraction = vi.fn(async () => { throw new RecordsProblem("bad_request", "people"); });
+    const client = { getInteraction: vi.fn(async () => VIEW), newWriteAction: () => ({ idempotencyKey: "k-2" }), confirmInteraction, getTimeline: vi.fn() } as unknown as InteractionClient;
+    render(<InteractionSessionProvider client={client}><InteractionRecordPage id={VIEW.id} /></InteractionSessionProvider>);
+    await screen.findByRole("heading", { name: "Planning update" });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByText("Draft")).toBeTruthy();
+  });
+
+  it("fr_021 shows no Confirm when the door does not offer it", async () => {
+    renderPage(async () => ({ ...VIEW, interactionActions: { ...VIEW.interactionActions, mayConfirm: false } }));
+    await screen.findByRole("heading", { name: "Planning update" });
+    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
   });
 
   it("fs_acc_04 a missing or hidden interaction is one page that says it can't be found", async () => {

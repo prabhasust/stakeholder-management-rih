@@ -7,11 +7,11 @@
 // 404 as one that does not exist, so the reply never says which it was (FR-010).
 import type { RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
 import type { VerifiedClaims } from "../auth/token-verifier";
-import { createRegisterReader } from "../register/register-reads";
+import { createRegisterReader, type RegisterReader } from "../register/register-reads";
 import { rollUpOf } from "../register/roll-up";
 import { interactionEntryKind } from "../interactions/interaction-entry-kind";
 import { INTERACTION_VIEW_FIELDS, interactionViewOf, isRemoved } from "../interactions/interaction-view";
-import { TimelineReadFailure, registerTimelineEntryKind, type TimelineFilterName, type TimelineFilterValues } from "../timeline/entry-kinds";
+import { TimelineReadFailure, kindsFor, registerTimelineEntryKind, type TimelineFilterName, type TimelineFilterValues } from "../timeline/entry-kinds";
 import { mergeTimeline } from "../timeline/timeline-merge";
 import { problemOfStoreFailure } from "./register-problems";
 
@@ -47,6 +47,9 @@ const FILTER_CHECKS: Record<TimelineFilterName, (value: string) => boolean> = {
   q: (value) => value.length >= 1 && value.length <= MAX_KEYWORD,
 };
 
+/** The filters whose value is an id. */
+const ID_FILTERS: readonly TimelineFilterName[] = ["role", "topic", "person", "owner"];
+
 const refused = (field: string): RegisterDoorOutcome => ({ kind: "problem", problem: { kind: "bad_request", field } });
 const unavailable: RegisterDoorOutcome = { kind: "problem", problem: { kind: "unavailable" } };
 const notFound: RegisterDoorOutcome = { kind: "problem", problem: { kind: "not_found" } };
@@ -57,6 +60,17 @@ interface CheckedQuery {
   filters: TimelineFilterValues;
   pageSize?: number;
   cursor?: string;
+}
+
+/** The body of the filter-choices door, the contract's TimelineSubject: the two fields and no other. */
+function checkedSubjectOf(body: unknown): Pick<CheckedQuery, "recordType" | "recordId"> | { field: string } {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return { field: "body" };
+  const fields = body as Record<string, unknown>;
+  const unknownField = Object.keys(fields).find((name) => name !== "recordType" && name !== "recordId");
+  if (unknownField !== undefined) return { field: unknownField.slice(0, 60) };
+  if (fields.recordType !== "person" && fields.recordType !== "organisation") return { field: "recordType" };
+  if (typeof fields.recordId !== "string" || !UUID.test(fields.recordId)) return { field: "recordId" };
+  return { recordType: fields.recordType, recordId: fields.recordId };
 }
 
 /** The body as the contract's TimelineQuery, or the name of the first field at fault (never its value). */
@@ -76,7 +90,8 @@ function checkedQueryOf(body: unknown): CheckedQuery | { field: string } {
     if (typeof filters !== "object" || filters === null || Array.isArray(filters)) return { field: "filters" };
     for (const [name, value] of Object.entries(filters)) {
       if (!Object.hasOwn(FILTER_CHECKS, name) || typeof value !== "string" || !FILTER_CHECKS[name as TimelineFilterName](value)) return { field: "filters" };
-      checkedFilters[name as TimelineFilterName] = value;
+      // An id is compared in lower case, as the store holds it.
+      checkedFilters[name as TimelineFilterName] = ID_FILTERS.includes(name as TimelineFilterName) ? value.toLowerCase() : value;
     }
   }
   return { recordType, recordId, filters: checkedFilters, pageSize: pageSize as number | undefined, cursor: cursor as string | undefined };
@@ -104,25 +119,32 @@ export async function getInteractionDoor(services: RegisterDoorServices, call: I
   }
 }
 
-/** POST /api/v1/timeline/query: one page of a person's timeline (FR-001 to FR-011). */
-export async function getTimelineDoor(services: RegisterDoorServices, call: InteractionDoorCall): Promise<RegisterDoorOutcome> {
-  const query = checkedQueryOf(call.body);
-  if ("field" in query) return refused(query.field);
-  // Without a cursor key no cursor can be made or read, so the door fails closed, as F-013's list doors do.
-  if (services.cursorKey === undefined) return unavailable;
+type ProblemOf = (failure: Parameters<typeof problemOfStoreFailure>[0], shape: "one" | "many") => RegisterDoorOutcome;
+
+/** The timeline's subject as the user may open it, with the people it covers and the way to answer a failed read. */
+interface OpenedSubject {
+  reader: RegisterReader;
+  subjectPeople: string[];
+  rollUpComplete: boolean;
+  problemOf: ProblemOf;
+}
+
+/**
+ * Opens the record a timeline is about as the signed-in user: a hidden or missing record is the same 404. A person's
+ * timeline is about that person. An organisation's is about its roll-up: the people of the organisation and of its
+ * visible units (F-014 A-06), at most 300. A store with no hierarchy queries cannot give them, so the whole call fails
+ * (503) and no partial answer is shown (FR-011, F-014 CR-F014-01).
+ */
+async function openSubject(
+  services: RegisterDoorServices, call: InteractionDoorCall, query: Pick<CheckedQuery, "recordType" | "recordId">,
+): Promise<OpenedSubject | RegisterDoorOutcome> {
   const reader = createRegisterReader(services, call.claims, call.requestId, services.access.registerStore);
   if (!reader) return unavailable;
+  const problemOf: ProblemOf = (failure, shape) => ({ kind: "problem", problem: problemOfStoreFailure(reader.settingsStoreFailure() ?? failure, shape) });
 
-  const problemOf = (failure: Parameters<typeof problemOfStoreFailure>[0], shape: "one" | "many"): RegisterDoorOutcome =>
-    ({ kind: "problem", problem: problemOfStoreFailure(reader.settingsStoreFailure() ?? failure, shape) });
-
-  // The record itself must be one the user may open: a hidden or missing record is the same 404.
   const subject = await reader.readOne(query.recordType, query.recordId, query.recordType === "person" ? ["fullName"] : ["name"]);
   if (!subject.ok) return problemOf(subject.failure, "one");
   if (subject.value === undefined) return notFound;
-  // A person's timeline is about that person. An organisation's is about its roll-up: the people of the organisation
-  // and of its visible units (F-014 A-06), at most 300. A store with no hierarchy queries cannot give them, so the
-  // whole page fails (503) and no partial one is shown (FR-011, F-014 CR-F014-01).
   let subjectPeople = [query.recordId];
   let rollUpComplete = true;
   if (query.recordType === "organisation") {
@@ -132,8 +154,64 @@ export async function getTimelineDoor(services: RegisterDoorServices, call: Inte
     subjectPeople = rollUp.value.people;
     rollUpComplete = rollUp.value.complete;
   }
+  return { reader, subjectPeople, rollUpComplete, problemOf };
+}
+
+/** The most entries the filter choices look at (contract getTimelineFilterChoices). */
+const CHOICES_SCAN_LIMIT = 1000;
+
+/** The most the choices of every kind hold, as the contract's lists do. */
+const CHOICE_LIST_LIMITS = { types: 40, roles: 200, topics: 200, people: 500, owners: 200 } as const;
+
+/** POST /api/v1/timeline/filter-choices: what the filters may offer, from the entries the user may open (FR-012). */
+export async function getTimelineFilterChoicesDoor(services: RegisterDoorServices, call: InteractionDoorCall): Promise<RegisterDoorOutcome> {
+  const query = checkedSubjectOf(call.body);
+  if ("field" in query) return refused(query.field);
+  const opened = await openSubject(services, call, query);
+  if ("kind" in opened) return opened;
+  const { reader, subjectPeople, problemOf } = opened;
+  try {
+    const kinds = kindsFor(query.recordType, {}).filter((kind) => kind.choices !== undefined);
+    const kindCall = { reader, subject: query, subjectPeople, filters: {}, now: (services.now ?? (() => new Date()))() };
+    const each = [];
+    for (const kind of kinds) each.push(await kind.choices!(kindCall, CHOICES_SCAN_LIMIT));
+    // Each value once, whichever kinds offer it.
+    const once = <T>(values: T[], idOf: (value: T) => string, most: number) => [...new Map(values.map((value) => [idOf(value), value])).values()].slice(0, most);
+    return {
+      kind: "ok",
+      body: {
+        types: once(each.flatMap((kind) => kind.types), (type) => type.code, CHOICE_LIST_LIMITS.types),
+        roles: once(each.flatMap((kind) => kind.roles), (role) => role.id, CHOICE_LIST_LIMITS.roles),
+        topics: once(each.flatMap((kind) => kind.topics), (topic) => topic.id, CHOICE_LIST_LIMITS.topics),
+        people: once(each.flatMap((kind) => kind.people), (person) => person.id, CHOICE_LIST_LIMITS.people),
+        owners: once(each.flatMap((kind) => kind.owners), (owner) => owner.id, CHOICE_LIST_LIMITS.owners),
+        complete: each.every((kind) => kind.complete),
+      },
+    };
+  } catch (error) {
+    if (error instanceof TimelineReadFailure) return problemOf(error.failure, "many");
+    throw error;
+  }
+}
+
+/** POST /api/v1/timeline/query: one page of a person's timeline (FR-001 to FR-011). */
+export async function getTimelineDoor(services: RegisterDoorServices, call: InteractionDoorCall): Promise<RegisterDoorOutcome> {
+  const query = checkedQueryOf(call.body);
+  if ("field" in query) return refused(query.field);
+  // Without a cursor key no cursor can be made or read, so the door fails closed, as F-013's list doors do.
+  if (services.cursorKey === undefined) return unavailable;
+  const opened = await openSubject(services, call, query);
+  if ("kind" in opened) return opened;
+  const { reader, subjectPeople, rollUpComplete, problemOf } = opened;
 
   try {
+    // A person filter must name a person the user may open: a hidden one and an unknown one are the same refusal, so the
+    // filter cannot be used to find out whether a person exists (FS-ACC-04).
+    if (query.filters.person !== undefined) {
+      const found = await reader.listIn("person", "id", [query.filters.person], { fields: ["fullName"], includeArchived: true });
+      if (!found.ok) return problemOf(found.failure, "many");
+      if (found.value.length === 0) return refused("filters.person");
+    }
     const pageSize = query.pageSize ?? await reader.defaultPageSize();
     const outcome = await mergeTimeline({
       call: {

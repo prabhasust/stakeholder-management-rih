@@ -25,6 +25,10 @@ export const FORM_WORDS = {
   couldNotSave: "The hub could not save this change. Nothing was changed. Try again.", // M-16
   couldNotConfirm: "The hub could not confirm the change. Open the interaction again to check.", // M-16
   logUnavailable: "The hub could not record this change. Nothing was changed. Try again later.", // M-17
+  /** UI-03: beside the Confirm button of a draft. */
+  confirmRule: "To confirm, every person needs a role, and there must be at least one person from the client and one from the stakeholder side, unless the type is internal only.",
+  /** A confirm the door refused for the rule: the door names the field `people` and never the reason. */
+  confirmRefused: "This can't be confirmed yet. Check that every person has a role, with at least one person from the client and one from the stakeholder side.",
   hidden: "Hidden",
   noText: "Nothing recorded.",
 } as const;

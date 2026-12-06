@@ -43,6 +43,31 @@ export function keyTimelines(): CaseTimeline[] {
   return key().entries.flatMap((entry) => (entry.timelines ?? []).map((timeline) => ({ ...timeline, caseId: entry.caseId, seededUser: entry.seededUser })));
 }
 
+/** One filter combination of the key: the entries it gives on one person's timeline, and the choices that timeline offers. */
+export interface KeyFilterCase {
+  caseId: string;
+  seededUser: string;
+  timeline: string;
+  filters: Record<string, string>;
+  entryIds: string[];
+  choices: { types: string[]; roles: string[]; topics: string[] };
+}
+
+/** Every filter combination of the key, with the case and seeded user it was worked out for. */
+export function keyFilterCases(): KeyFilterCase[] {
+  const file = JSON.parse(readFileSync(KEY_FILE, "utf8")) as { entries: Array<{ caseId: string; seededUser: string; filters?: Array<Omit<KeyFilterCase, "caseId" | "seededUser">> }> };
+  return file.entries.flatMap((entry) => (entry.filters ?? []).map((combination) => ({ ...combination, caseId: entry.caseId, seededUser: entry.seededUser })));
+}
+
+/**
+ * A key date (day T's calendar) as the same filter on the run day: the records mock moves every seed date by whole days,
+ * so a "from" or "to" is moved by the same number of days.
+ */
+export function onRunDayDate(keyDate: string, runDay: Date): string {
+  const moved = Date.parse(`${keyDate}T00:00:00Z`) + daysFromPackDay(runDay) * MILLISECONDS_PER_DAY;
+  return new Date(moved).toISOString().slice(0, 10);
+}
+
 /** The key's person timelines (organisation timelines are tested with the organisation story). */
 export const keyPersonTimelines = (): CaseTimeline[] => keyTimelines().filter((timeline) => timeline.recordType === "person");
 
@@ -100,6 +125,8 @@ export interface TimelineRequest {
 export const interactionDoors = {
   getTimeline: (system: StartedSystem, token: string, body: Record<string, unknown> | TimelineRequest, requestId?: string) =>
     callBackend(system, token, "POST", "/api/v1/timeline/query", { body, requestId }),
+  getFilterChoices: (system: StartedSystem, token: string, body: Record<string, unknown>, requestId?: string) =>
+    callBackend(system, token, "POST", "/api/v1/timeline/filter-choices", { body, requestId }),
 };
 
 /** One entry of a timeline reply, as the contract names it. */
@@ -120,12 +147,14 @@ export interface TimelineEntryReply {
 }
 
 /** Every page of a timeline, in order, following nextCursor; fails the test when a page is not 200. */
-export async function timelinePages(system: StartedSystem, token: string, subject: Pick<TimelineRequest, "recordType" | "recordId">, pageSize?: number): Promise<TimelineEntryReply[][]> {
+export async function timelinePages(
+  system: StartedSystem, token: string, subject: Pick<TimelineRequest, "recordType" | "recordId">, pageSize?: number, filters?: Record<string, string>,
+): Promise<TimelineEntryReply[][]> {
   const pages: TimelineEntryReply[][] = [];
   let cursor: string | undefined;
   do {
     // Only the two subject fields are sent: a caller may pass a whole key timeline.
-    const reply = await interactionDoors.getTimeline(system, token, { recordType: subject.recordType, recordId: subject.recordId, ...(pageSize === undefined ? {} : { pageSize }), ...(cursor === undefined ? {} : { cursor }) });
+    const reply = await interactionDoors.getTimeline(system, token, { recordType: subject.recordType, recordId: subject.recordId, ...(filters === undefined ? {} : { filters }), ...(pageSize === undefined ? {} : { pageSize }), ...(cursor === undefined ? {} : { cursor }) });
     if (reply.status !== 200) throw new Error(`getTimeline page ${pages.length + 1} answered ${reply.status}: ${reply.text}`);
     pages.push(reply.body.entries as TimelineEntryReply[]);
     cursor = reply.body.nextCursor as string | undefined;

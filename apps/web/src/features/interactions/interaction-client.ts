@@ -5,7 +5,7 @@
 // - `getInteraction` reads one interaction's page; `sendWrite` creates or changes one with an Idempotency-Key (and
 //   If-Match on a change), as F-013's and F-014's clients do. A new user action gets a new key; its retries reuse it.
 // - A failure is thrown as the records client's `RecordsProblem`, whose kind comes from the problem's type.
-// The removal, confirm and source calls are added with their tasks.
+// The removal and source calls are added with their tasks.
 import { newRequestId } from "../../shared/request-id";
 import { problemFromReply, RecordsProblem, type WriteAction } from "../../shared/records/records-client";
 import { createTimelineClient, type TimelineClient, type TimelineClientOptions } from "../../shared/timeline/timeline-client";
@@ -29,6 +29,8 @@ export interface InteractionClient extends TimelineClient {
   /** A new user action: every retry of it sends the same Idempotency-Key. */
   newWriteAction: () => WriteAction;
   sendWrite: (action: WriteAction, write: InteractionWrite) => Promise<{ id: string; version: string }>;
+  /** The owner confirms a draft, on the version the page read. */
+  confirmInteraction: (action: WriteAction, id: string, ifMatch: string) => Promise<{ id: string; version: string }>;
 }
 
 export type InteractionClientOptions = TimelineClientOptions;
@@ -69,5 +71,7 @@ export function createInteractionClient(options: InteractionClientOptions): Inte
       const path = write.method === "PATCH" ? `/${encodeURIComponent(write.id)}` : "";
       return (await send(path, { method: write.method, headers, body: write.body })) as { id: string; version: string };
     },
+    confirmInteraction: async (action, id, ifMatch) =>
+      (await send(`/${encodeURIComponent(id)}/confirm`, { method: "POST", headers: { "Idempotency-Key": action.idempotencyKey, "If-Match": ifMatch } })) as { id: string; version: string },
   };
 }

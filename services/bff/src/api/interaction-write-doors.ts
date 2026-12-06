@@ -1,7 +1,10 @@
-// F-016 T022 (FR-013 to FR-019; contracts/interaction-bff.openapi.yaml): the write side of an interaction, three doors:
+// F-016 T022 (FR-013 to FR-019; contracts/interaction-bff.openapi.yaml): the write side of an interaction, three doors
+// (a fourth, confirm, is below):
 //   POST   /api/v1/interactions        createInteraction
 //   PATCH  /api/v1/interactions/{id}   updateInteraction
 //   DELETE /api/v1/interactions/{id}   refuseHardDelete
+//
+// T025 adds POST /api/v1/interactions/{id}/confirm (confirmInteraction), which takes no body.
 //
 // A changing door does these steps, in this order, as every F-014 write door does:
 //   1 checks its headers (Idempotency-Key; If-Match on a change) and its body against the contract's limits, and refuses
@@ -22,7 +25,8 @@ import { factsOf, storeTableOf } from "../access/record-facts";
 import { interactionChangeOf, interactionCreateOf, proposedAccessOf, type InteractionInput, type PersonOnInteraction } from "../interactions/interaction-write-input";
 import { isRemoved } from "../interactions/interaction-view";
 import type { RegisterReader } from "../register/register-reads";
-import { peopleProblem, topicsProblem, typeProblem } from "./interaction-references";
+import { confirmRuleBroken, type LinkFacts } from "../interactions/confirm-rules";
+import { confirmRuleOfType, peopleProblem, topicsProblem, typeProblem } from "./interaction-references";
 import type { InteractionDoorCall } from "./interaction-doors";
 import type { RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
 import { keyOf, once, problem, problemOfWrite, readyReader, refused, refusedAndLogged, unavailable, versionOf } from "./register-write-doors";
@@ -34,7 +38,7 @@ const LINK_FIELDS = ["person", "role", "linkDate"];
 
 /** What a write door is given beyond a read door: the interaction's id, and the two write headers. */
 export interface InteractionWriteCall extends InteractionDoorCall {
-  operation: "createInteraction" | "updateInteraction" | "refuseHardDelete";
+  operation: "createInteraction" | "updateInteraction" | "confirmInteraction" | "refuseHardDelete";
   id?: string;
   headers: { idempotencyKey?: string; ifMatch?: string };
 }
@@ -109,7 +113,7 @@ export async function createInteractionDoor(services: RegisterDoorServices, call
 
   return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
     const { interactionType, occurredAt, subject, texts, people = [], topics = [] } = input.value;
-    const refusedReference = await typeProblem(reader, interactionType!) ?? await topicsProblem(reader, topics) ?? await peopleProblem(reader, people, false);
+    const refusedReference = await typeProblem(reader, interactionType!) ?? await topicsProblem(reader, topics) ?? await peopleProblem(reader, people, undefined);
     if (refusedReference) return refusedReference;
 
     const id = randomUUID();
@@ -209,10 +213,17 @@ export async function updateInteractionDoor(services: RegisterDoorServices, call
 
   return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
     const { interactionType, topics, people } = input.value;
+    // A confirmed interaction must still meet the confirm rule after the change (FR-021), judged for its type after it.
+    // ASSUMPTION (T025): a change of type alone does not re-check the people the interaction already has.
+    let confirmed: { typeIsInternalOnly: boolean } | undefined;
+    if (stored.status === "confirmed" && people !== undefined) {
+      const rule = await confirmRuleOfType(reader, interactionType ?? String(stored.interactionType));
+      if ("kind" in rule) return rule;
+      confirmed = rule;
+    }
     const refusedReference = (interactionType === undefined ? undefined : await typeProblem(reader, interactionType))
       ?? (topics === undefined ? undefined : await topicsProblem(reader, topics))
-      // A confirmed interaction must still meet the confirm rule after the change (FR-021).
-      ?? (people === undefined ? undefined : await peopleProblem(reader, people, stored.status === "confirmed"));
+      ?? (people === undefined ? undefined : await peopleProblem(reader, people, confirmed));
     if (refusedReference) return refusedReference;
 
     const writes: ChangeSetWrite[] = [];
@@ -235,6 +246,60 @@ export async function updateInteractionDoor(services: RegisterDoorServices, call
     writes.unshift({ action: "update", table: "interaction", id, version, changes: rowChangesOf(input.value) });
 
     const applied = await applyLogged(reader, "updateInteraction", writes);
+    if ("kind" in applied) return applied;
+    const now = await versionNow(reader, id);
+    return "version" in now ? { kind: "ok", body: { id, version: now.version } } : now;
+  });
+}
+
+/** The active links of an interaction as the confirm rule sees them: the role, and whether the person is our staff. */
+async function linkFactsOf(reader: RegisterReader, id: string): Promise<LinkFacts[] | RegisterDoorOutcome> {
+  const links = await currentLinksOf(reader, id);
+  if (links === undefined) return problem("unavailable");
+  const personIds = [...new Set(links.map((link) => String(link.person).toLowerCase()))];
+  const persons = personIds.length === 0 ? { ok: true as const, value: [] } : await reader.listIn("person", "id", personIds, { fields: ["personType"] });
+  if (!persons.ok) return problemOfWrite(reader, persons.failure);
+  const internal = new Set(persons.value.filter((person) => person.personType === "internal").map((person) => person.id.toLowerCase()));
+  return links.map((link) => ({ role: link.role === null || link.role === undefined ? null : String(link.role), internalPerson: internal.has(String(link.person).toLowerCase()) }));
+}
+
+/**
+ * POST /interactions/{id}/confirm: the owner turns a draft into a confirmed interaction (FR-021). It takes no body.
+ * The owner check comes before the state check, so a user who is not the owner learns nothing about the status: another
+ * user's draft is a 404 (the read), and a confirmed interaction is a 403 (G3 item 4, data-model section 6).
+ * The state and the rule are judged inside `once`, so a repeat of the same send gets the first reply back.
+ */
+export async function confirmInteractionDoor(services: RegisterDoorServices, call: InteractionWriteCall): Promise<RegisterDoorOutcome> {
+  const idRefusal = checkedId(call);
+  if (idRefusal) return idRefusal;
+  const key = keyOf(call);
+  if ("refusal" in key) return key.refusal;
+  const version = versionOf(call);
+  if (version === undefined) return refused("If-Match");
+  const reader = await readyReader(services, call);
+  if (!reader) return unavailable;
+  const id = call.id!.toLowerCase();
+
+  const user = await reader.user();
+  const settingsFailure = reader.settingsStoreFailure();
+  if (settingsFailure !== undefined) return problemOfWrite(reader, settingsFailure);
+  const read = await reader.readOne("interaction", id, ["status", "occurredAt", "state", "removal", "interactionType", "responsiblePerson"]);
+  if (!read.ok) return problemOfWrite(reader, read.failure);
+  if (read.value === undefined || isRemoved(read.value)) return problem("not_found");
+  const stored = read.value;
+  if (stored.responsiblePerson !== user.hubUserId) return refusedAndLogged(reader, "confirmInteraction", "edit", "interaction", refusal("action_not_allowed"), id);
+  const decision = await decideInteractionEdit(reader.request, id, stored);
+  if (!decision.allowed) return refusedAndLogged(reader, "confirmInteraction", "edit", "interaction", decision, id);
+
+  return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
+    if (stored.status !== "draft") return refused("status");
+    const rule = await confirmRuleOfType(reader, String(stored.interactionType));
+    if ("kind" in rule) return rule;
+    const links = await linkFactsOf(reader, id);
+    if ("kind" in links) return links;
+    if (confirmRuleBroken(links, rule.typeIsInternalOnly) !== undefined) return refused("people");
+
+    const applied = await applyLogged(reader, "confirmInteraction", [{ action: "update", table: "interaction", id, version, changes: { status: "confirmed" } }]);
     if ("kind" in applied) return applied;
     const now = await versionNow(reader, id);
     return "version" in now ? { kind: "ok", body: { id, version: now.version } } : now;

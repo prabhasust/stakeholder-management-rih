@@ -1,0 +1,29 @@
+// The confirm rule of an interaction (F-016 FR-021, I-INV-1; data-model section 6). A draft is confirmed, and a confirmed
+// interaction is changed, only while this holds of its active links:
+//   1 every link has a role                                (confirm_rule_role_missing)
+//   2 at least one link is to an internal person           (confirm_rule_no_internal)
+//   3 at least one link is to an external person, unless the type is internal only   (confirm_rule_no_external)
+// The reasons are for the log and the tests. The reply to the user names the field `people` and never the reason
+// (data-model section 6), so a person learns what to fix from the page, not from the refusal.
+
+/** One active link, reduced to the two facts the rule needs. */
+export interface LinkFacts {
+  /** The role id, or null when the link has none yet (a draft may hold such a link). */
+  role: string | null;
+  /** Whether the linked person is one of our staff. */
+  internalPerson: boolean;
+}
+
+export type ConfirmRuleReason = "confirm_rule_role_missing" | "confirm_rule_no_internal" | "confirm_rule_no_external";
+
+/**
+ * The first rule the links break, or undefined when they meet all three.
+ * @param links the active links of the interaction, as it would be after the change
+ * @param typeIsInternalOnly whether the interaction's type is internal only
+ */
+export function confirmRuleBroken(links: readonly LinkFacts[], typeIsInternalOnly: boolean): ConfirmRuleReason | undefined {
+  if (links.some((link) => link.role === null || link.role === "")) return "confirm_rule_role_missing";
+  if (!links.some((link) => link.internalPerson)) return "confirm_rule_no_internal";
+  if (!typeIsInternalOnly && !links.some((link) => !link.internalPerson)) return "confirm_rule_no_external";
+  return undefined;
+}

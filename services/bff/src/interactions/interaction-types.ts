@@ -16,18 +16,27 @@ export interface InteractionTypeRef {
   retired: boolean;
 }
 
-/** The six types in use while the setting does not exist. */
-const DEFAULT_TYPES: readonly InteractionTypeRef[] = [
-  { code: "meeting", name: "Meeting", retired: false },
-  { code: "email", name: "Email", retired: false },
-  { code: "call", name: "Call", retired: false },
-  { code: "briefing", name: "Briefing", retired: false },
-  { code: "workshop", name: "Workshop", retired: false },
-  { code: "informal", name: "Informal talk", retired: false },
+/**
+ * A type as the setting holds it: the reference an entry shows, and whether the type is internal only (an interaction of
+ * such a type may be confirmed with internal people alone, FR-021). `internalOnly` never goes into a reply: `typeRefOf`
+ * hands out the reference alone.
+ */
+export interface InteractionTypeSetting extends InteractionTypeRef {
+  internalOnly: boolean;
+}
+
+/** The six types in use while the setting does not exist. ASSUMPTION (T025): none of them is internal only until a setting says so. */
+const DEFAULT_TYPES: readonly InteractionTypeSetting[] = [
+  { code: "meeting", name: "Meeting", retired: false, internalOnly: false },
+  { code: "email", name: "Email", retired: false, internalOnly: false },
+  { code: "call", name: "Call", retired: false, internalOnly: false },
+  { code: "briefing", name: "Briefing", retired: false, internalOnly: false },
+  { code: "workshop", name: "Workshop", retired: false, internalOnly: false },
+  { code: "informal", name: "Informal talk", retired: false, internalOnly: false },
 ];
 
 /** Reads the setting's JSON text into types, or undefined when the text is not a list the checks accept. */
-function typesOfSettingText(text: unknown): InteractionTypeRef[] | undefined {
+function typesOfSettingText(text: unknown): InteractionTypeSetting[] | undefined {
   if (typeof text !== "string") return undefined;
   let value: unknown;
   try {
@@ -36,21 +45,21 @@ function typesOfSettingText(text: unknown): InteractionTypeRef[] | undefined {
     return undefined;
   }
   if (!Array.isArray(value)) return undefined;
-  const types: InteractionTypeRef[] = [];
+  const types: InteractionTypeSetting[] = [];
   for (const member of value as Array<Record<string, unknown>>) {
     if (typeof member?.code !== "string" || typeof member.name !== "string") return undefined;
-    types.push({ code: member.code, name: member.name, retired: member.active === false });
+    types.push({ code: member.code, name: member.name, retired: member.active === false, internalOnly: member.internalOnly === true });
   }
   return types;
 }
 
-const typesAlreadyRead = new WeakMap<RegisterReader, Promise<ReadonlyMap<string, InteractionTypeRef>>>();
+const typesAlreadyRead = new WeakMap<RegisterReader, Promise<ReadonlyMap<string, InteractionTypeSetting>>>();
 
 /**
  * The types by code, read once for this reader (one door call). A store that fails fails the call, with the failure.
  * A setting that is there but unusable is treated as absent: the defaults are shown, never a guess.
  */
-export function interactionTypesOf(reader: RegisterReader): Promise<ReadonlyMap<string, InteractionTypeRef>> {
+export function interactionTypesOf(reader: RegisterReader): Promise<ReadonlyMap<string, InteractionTypeSetting>> {
   const known = typesAlreadyRead.get(reader);
   if (known) return known;
   const read = (async () => {
@@ -65,5 +74,7 @@ export function interactionTypesOf(reader: RegisterReader): Promise<ReadonlyMap<
 
 /** The type an entry names. A code the list does not hold is shown by its code, not hidden. */
 export function typeRefOf(types: ReadonlyMap<string, InteractionTypeRef>, code: string): InteractionTypeRef {
-  return types.get(code) ?? { code, name: code, retired: false };
+  const type = types.get(code);
+  // Only the three members of the contract's TypeRef go out; `internalOnly` stays inside the hub.
+  return type === undefined ? { code, name: code, retired: false } : { code: type.code, name: type.name, retired: type.retired };
 }

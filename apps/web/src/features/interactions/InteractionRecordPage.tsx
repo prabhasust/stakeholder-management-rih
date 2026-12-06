@@ -4,7 +4,7 @@
 // - Edit is shown only when the door says the user may (`mayEdit`). There is no Delete: an interaction is archived or
 //   soft-deleted, never hard-deleted (FR-025), and those buttons come with their own tasks.
 // - A missing interaction and one the user may not open are the same page (FS-ACC-04).
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { MaskedValue } from "../../shared/components/MaskedValue";
 import { RoleChip } from "../../shared/components/RoleChip";
@@ -12,10 +12,11 @@ import { SensitivityBadge } from "../../shared/components/SensitivityBadge";
 import { StatusChip } from "../../shared/components/StatusChip";
 import { formatDate, formatTime } from "../../shared/format/date-time";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
+import { RecordsProblem, type WriteAction } from "../../shared/records/records-client";
 import { ReadStateView } from "../register/ReadStateView";
 import { useRegisterRead } from "../register/useRegisterRead";
 import type { InteractionView } from "./interaction-client";
-import { FORM_WORDS } from "./interaction-messages";
+import { FORM_WORDS, interactionSaveMessage } from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
 
 type FieldName = keyof InteractionView["fields"];
@@ -66,7 +67,42 @@ function People({ view }: { view: InteractionView }) {
   );
 }
 
-function InteractionFacts({ view }: { view: InteractionView }) {
+/**
+ * The Confirm button of a draft and the rule beside it (UI-03; FR-021). One click is one action, so one Idempotency-Key is
+ * made for it and a retry of the same click reuses it. A refusal is said in words and the draft stays a draft.
+ */
+function ConfirmDraft({ view, reload }: { view: InteractionView; reload: () => void }) {
+  const client = useInteractionClient();
+  const [state, setState] = useState<{ status: "idle" | "confirming" } | { status: "refused"; lines: readonly string[] }>({ status: "idle" });
+  const action = useRef<WriteAction | undefined>(undefined);
+
+  async function confirm() {
+    action.current ??= client.newWriteAction();
+    setState({ status: "confirming" });
+    try {
+      await client.confirmInteraction(action.current, view.id, view.version);
+      action.current = undefined;
+      setState({ status: "idle" });
+      reload();
+    } catch (failure) {
+      if (!(failure instanceof RecordsProblem)) throw failure;
+      // The door names `people` for the rule and never says which part; the words say all three.
+      const lines = failure.field === "people" ? [FORM_WORDS.confirmRefused] : interactionSaveMessage(failure).lines;
+      action.current = undefined;
+      setState({ status: "refused", lines });
+    }
+  }
+
+  return (
+    <div data-testid="confirm-draft">
+      <button type="button" disabled={state.status === "confirming"} onClick={() => void confirm()}>Confirm</button>
+      <p style={{ margin: 0 }}>{FORM_WORDS.confirmRule}</p>
+      {state.status === "refused" && <div role="alert">{state.lines.map((line) => <p key={line} style={{ margin: 0 }}>{line}</p>)}</div>}
+    </div>
+  );
+}
+
+function InteractionFacts({ view, reload }: { view: InteractionView; reload: () => void }) {
   return (
     <>
       <header>
@@ -74,6 +110,7 @@ function InteractionFacts({ view }: { view: InteractionView }) {
         <StatusChip tone={view.status === "confirmed" ? "good" : "steady"} word={view.status === "confirmed" ? "Confirmed" : "Draft"} />
         {view.sensitivity !== "general" && <SensitivityBadge level={view.sensitivity} />}
         {view.interactionActions.mayEdit && <InAppLink path={`/interactions/${view.id}/edit`}>Edit</InAppLink>}
+        {view.interactionActions.mayConfirm && <ConfirmDraft view={view} reload={reload} />}
       </header>
       <dl>
         <dt>Type</dt><dd>{withRetired(view.type)}</dd>
@@ -100,7 +137,7 @@ export function InteractionRecordPage({ id }: { id: string }) {
   if (state.status === "failed" && state.kind === "not_found") return <NotFoundRecord />;
   return (
     <main>
-      <ReadStateView state={state} tryAgain={tryAgain}>{(view) => <InteractionFacts view={view} />}</ReadStateView>
+      <ReadStateView state={state} tryAgain={tryAgain}>{(view) => <InteractionFacts view={view} reload={tryAgain} />}</ReadStateView>
     </main>
   );
 }

@@ -6,6 +6,7 @@
 // - people: each person one the user may open, each role on the person's side and active, and (a confirmed
 //   interaction) still holding an internal and an external person (person_not_found, role_side_mismatch,
 //   retired_value, confirm_rule_*). A hidden person is the same 400 as an unknown one (FS-ACC-04).
+import { confirmRuleBroken } from "../interactions/confirm-rules";
 import type { PersonOnInteraction } from "../interactions/interaction-write-input";
 import { interactionTypesOf } from "../interactions/interaction-types";
 import type { RegisterReader } from "../register/register-reads";
@@ -28,6 +29,16 @@ export async function typeProblem(reader: RegisterReader, code: string): Promise
   }
 }
 
+/** What the confirm rule needs of a type: whether it is internal only. A code the setting does not hold needs an external person. */
+export async function confirmRuleOfType(reader: RegisterReader, code: string): Promise<{ typeIsInternalOnly: boolean } | RegisterDoorOutcome> {
+  try {
+    return { typeIsInternalOnly: (await interactionTypesOf(reader)).get(code)?.internalOnly === true };
+  } catch (error) {
+    if (error instanceof TimelineReadFailure) return problemOfWrite(reader, error.failure);
+    throw error;
+  }
+}
+
 /** The topics: each one that exists, and not a retired one. */
 export async function topicsProblem(reader: RegisterReader, topicIds: readonly string[]): Promise<RegisterDoorOutcome | undefined> {
   if (topicIds.length === 0) return undefined;
@@ -39,10 +50,10 @@ export async function topicsProblem(reader: RegisterReader, topicIds: readonly s
 }
 
 /**
- * The people of an interaction. `confirmed` adds the confirm rule (FR-021): at least one internal and one external
- * person, so a change to a confirmed interaction cannot take that away.
+ * The people of an interaction. `confirmed` (given for a confirmed interaction, with its type's internal-only flag) adds
+ * the confirm rule (FR-021), so a change to a confirmed interaction cannot take that away.
  */
-export async function peopleProblem(reader: RegisterReader, people: readonly PersonOnInteraction[], confirmed: boolean): Promise<RegisterDoorOutcome | undefined> {
+export async function peopleProblem(reader: RegisterReader, people: readonly PersonOnInteraction[], confirmed: { typeIsInternalOnly: boolean } | undefined): Promise<RegisterDoorOutcome | undefined> {
   const personIds = [...new Set(people.map((entry) => entry.person))];
   const roleIds = [...new Set(people.map((entry) => entry.role))];
   const read = personIds.length === 0 ? { ok: true as const, value: [] } : await reader.listIn("person", "id", personIds, { fields: ["personType"] });
@@ -61,8 +72,8 @@ export async function peopleProblem(reader: RegisterReader, people: readonly Per
     if (roleRow.side !== (internal ? "client" : "stakeholder")) return refused("people");
     if (roleRow.active === false) return retired("people");
   }
-  if (!confirmed) return undefined;
-  const internalCount = personIds.filter((id) => found.get(id)!.personType === "internal").length;
-  // confirm_rule_no_internal and confirm_rule_no_external: the reply names the field alone (data-model section 5).
-  return internalCount === 0 || internalCount === personIds.length ? refused("people") : undefined;
+  if (confirmed === undefined) return undefined;
+  const links = people.map((entry) => ({ role: entry.role, internalPerson: found.get(entry.person)!.personType === "internal" }));
+  // The reply names the field alone, whichever rule is broken (data-model section 6).
+  return confirmRuleBroken(links, confirmed.typeIsInternalOnly) === undefined ? undefined : refused("people");
 }

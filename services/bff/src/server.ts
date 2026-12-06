@@ -31,8 +31,8 @@ import { createCursorKey, type CursorKey } from "./api/record-cursor";
 import {
   getRecordDoor, listRecordsDoor, searchRecordsDoor, type RecordDoorCall, type RecordDoorOutcome, type RecordDoorServices,
 } from "./api/record-doors";
-import { getInteractionDoor, getTimelineDoor } from "./api/interaction-doors";
-import { createInteractionDoor, refuseHardDeleteDoor, updateInteractionDoor } from "./api/interaction-write-doors";
+import { getInteractionDoor, getTimelineDoor, getTimelineFilterChoicesDoor } from "./api/interaction-doors";
+import { confirmInteractionDoor, createInteractionDoor, refuseHardDeleteDoor, updateInteractionDoor } from "./api/interaction-write-doors";
 import { registerOperationTakesBody, registerRouteOf, serveRegisterDoor, type RegisterDoorServices } from "./api/register-doors";
 import type { RegisterDoorOutcome, RegisterReplies } from "./api/register-door-call";
 import { createAccessDiagnostics } from "./logging/access-diagnostics";
@@ -178,11 +178,15 @@ const INTERACTIONS_PATH = "/api/v1/interactions";
 // `removed` and `source-documents` are their own operations (built by later tasks), not the id of an interaction.
 const INTERACTION_ONE_PATH = /^\/api\/v1\/interactions\/(?!removed$|source-documents$)([^/]+)$/;
 const MAX_INTERACTION_BODY_CHARACTERS = 32_000;
+// confirmInteraction takes no body (a body is refused), so it is a route of its own, outside BODY_ROUTES.
+const INTERACTION_CONFIRM_PATH = /^\/api\/v1\/interactions\/([^/]+)\/confirm$/;
 
 // F-016's person timeline read (getTimeline). It takes a body, like the search, so it keeps the 4,000-character limit.
 const TIMELINE_QUERY_PATH = "/api/v1/timeline/query";
+// getTimelineFilterChoices takes a body of the same size and is served by the same branch (F-016 T027).
+const TIMELINE_CHOICES_PATH = "/api/v1/timeline/filter-choices";
 
-type ApiRoute = "interaction-write" | "interaction-read" | "timeline-query" |"me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
+type ApiRoute = "interaction-write" | "interaction-read" | "interaction-confirm" | "timeline-query" |"me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
   | "record-list" | "record-one" | "record-search" | "register-read" | "register-write";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
@@ -191,9 +195,10 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   const registerRoute = registerRouteOf(method, path);
   if (registerRoute) return registerOperationTakesBody(registerRoute.operation) ? "register-write" : "register-read";
   if ((method === "POST" && path === INTERACTIONS_PATH) || (method === "PATCH" && INTERACTION_ONE_PATH.test(path))) return "interaction-write";
+  if (method === "POST" && INTERACTION_CONFIRM_PATH.test(path)) return "interaction-confirm";
   // getInteraction, and the always-refused hard delete: neither takes a body or a query.
   if ((method === "GET" || method === "DELETE") && INTERACTION_ONE_PATH.test(path)) return "interaction-read";
-  if (method === "POST" && path === TIMELINE_QUERY_PATH) return "timeline-query";
+  if (method === "POST" && (path === TIMELINE_QUERY_PATH || path === TIMELINE_CHOICES_PATH)) return "timeline-query";
   if (method === "POST" && RECORD_SEARCH_PATH.test(path)) return "record-search";
   if (method === "GET" && RECORD_LIST_PATH.test(path)) return "record-list";
   if (method === "GET" && RECORD_ONE_PATH.test(path)) return "record-one";
@@ -347,17 +352,18 @@ export function createBackendServer(options: BackendOptions): Server {
     if (!access) return sendProblem(response, "unavailable", requestId);
 
     // F-016's interaction doors: the two form writes (a body of up to 32,000 characters), the page, and the refused delete.
-    if (apiRoute === "interaction-write" || apiRoute === "interaction-read") {
+    if (apiRoute === "interaction-write" || apiRoute === "interaction-read" || apiRoute === "interaction-confirm") {
       const services: RegisterDoorServices = {
         access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: interactionReplies,
       };
-      const id = INTERACTION_ONE_PATH.exec(url.pathname)?.[1];
-      const operation = request.method === "POST" ? "createInteraction" : request.method === "PATCH" ? "updateInteraction" : "refuseHardDelete";
+      const id = (INTERACTION_CONFIRM_PATH.exec(url.pathname) ?? INTERACTION_ONE_PATH.exec(url.pathname))?.[1];
+      const operation = apiRoute === "interaction-confirm" ? "confirmInteraction" : request.method === "POST" ? "createInteraction" : request.method === "PATCH" ? "updateInteraction" : "refuseHardDelete";
       const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
       const door = { claims: outcome.claims, requestId, body };
       let served: RegisterDoorOutcome;
       if (request.method === "GET") served = await getInteractionDoor(services, { ...door, id: id ?? "" });
       else if (operation === "createInteraction") served = await createInteractionDoor(services, { ...door, operation, headers });
+      else if (operation === "confirmInteraction") served = await confirmInteractionDoor(services, { ...door, operation, id, headers });
       else if (operation === "updateInteraction") served = await updateInteractionDoor(services, { ...door, operation, id, headers });
       else served = await refuseHardDeleteDoor(services, { ...door, operation: "refuseHardDelete", id, headers });
       if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
@@ -369,7 +375,8 @@ export function createBackendServer(options: BackendOptions): Server {
 
     if (apiRoute === "timeline-query") {
       const services: RegisterDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };
-      const served = await getTimelineDoor(services, { claims: outcome.claims, requestId, body });
+      const timelineDoor = url.pathname === TIMELINE_CHOICES_PATH ? getTimelineFilterChoicesDoor : getTimelineDoor;
+      const served = await timelineDoor(services, { claims: outcome.claims, requestId, body });
       if (served.kind === "ok") return sendJson(response, served.body, requestId);
       if (served.kind === "not_built") return sendNotImplemented(response, requestId);
       const { kind, retryAfterSeconds, field } = served.problem;

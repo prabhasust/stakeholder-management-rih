@@ -6,19 +6,24 @@
 // An interaction is "upcoming" when it is later than the current time and "history" otherwise. It is never overdue and
 // never a system entry. The store gives each group in date order; entries on the same instant are put in the block's
 // order (subject, then id) here, so a page that ends inside such a group still continues exactly where it stopped.
-import type { StoredRecord } from "../../../../connectors/record-store/port";
+import type { ListQuery, StoredRecord } from "../../../../connectors/record-store/port";
 import { listRecords, rememberDraftOwners } from "../access/access-reads";
 import {
-  TimelineReadFailure, type KindPage, type SortKey, type TimelineEntry, type TimelineEntryKind, type TimelineGroup, type TimelineKindCall,
+  TimelineReadFailure, type KindPage, type SortKey, type TimelineEntry, type TimelineEntryKind, type TimelineFilterValues, type TimelineGroup,
+  type TimelineKindCall,
 } from "../timeline/entry-kinds";
 import { compareSortKeys, sortKeyOf } from "../timeline/timeline-merge";
+import { startOfCanberraDay, startOfNextCanberraDay } from "./canberra-day";
 import { entryPeopleOf } from "./entry-people";
+import { interactionChoicesOf } from "./filter-choices";
 import { interactionTypesOf, typeRefOf, type InteractionTypeRef } from "./interaction-types";
 
 const INTERACTION_FIELDS = ["subject", "interactionType", "occurredAt", "status", "summary", "sourceType", "responsiblePerson"];
 const STORE_PAGE_SIZE = 100;
 /** Pages read for one group of one page: enough to finish an instant shared by several interactions. */
 const MAX_STORE_PAGES = 5;
+/** Pages read for one group when a filter on the links is applied after the read (T026: at most 3). */
+const MAX_POST_FILTERED_PAGES = 3;
 /** The most people the store's `linkedPersonIn` takes. */
 const PEOPLE_PER_QUERY = 100;
 const MILLISECOND = 1;
@@ -41,20 +46,78 @@ function candidateOf(row: StoredRecord, group: TimelineGroup): Candidate {
   return { row, entry, key: sortKeyOf(entry) };
 }
 
-/** The date range a group is read over: later than `now` for upcoming, up to `now` for history, narrowed by the key to continue from. */
-function rangeOf(group: "upcoming" | "history", now: Date, after: SortKey | null): { from: string; to: string } | undefined {
+/** The days the "from" and "to" filters choose, as instants: `from` included, `to` not (the start of the day after). */
+function dayWindowOf(filters: TimelineFilterValues): { from: number; to: number } {
+  return {
+    from: filters.from === undefined ? Number.NEGATIVE_INFINITY : startOfCanberraDay(filters.from),
+    to: filters.to === undefined ? Number.POSITIVE_INFINITY : startOfNextCanberraDay(filters.to),
+  };
+}
+
+/**
+ * The date range a group is read over: later than `now` for upcoming, up to `now` for history, narrowed by the key to
+ * continue from and by the days the user chose.
+ */
+function rangeOf(group: "upcoming" | "history", now: Date, after: SortKey | null, days: { from: number; to: number }): { from: string; to: string } | undefined {
   const afterThisGroup = after !== null && after.groupRank === (group === "upcoming" ? 1 : 2) ? after : null;
   let from: number;
   let to: number;
   if (group === "upcoming") {
-    from = Math.max(now.getTime() + MILLISECOND, afterThisGroup?.dateKey ?? Number.NEGATIVE_INFINITY);
-    to = Date.parse(LATEST);
+    from = Math.max(now.getTime() + MILLISECOND, afterThisGroup?.dateKey ?? Number.NEGATIVE_INFINITY, days.from);
+    to = Math.min(Date.parse(LATEST), days.to);
   } else {
-    from = Date.parse(EARLIEST);
+    from = Math.max(Date.parse(EARLIEST), days.from);
     // A history key holds its date turned round, so the date it continues from is the opposite of the key's.
-    to = Math.min(now.getTime() + MILLISECOND, afterThisGroup === null ? Number.POSITIVE_INFINITY : -afterThisGroup.dateKey + MILLISECOND);
+    to = Math.min(now.getTime() + MILLISECOND, afterThisGroup === null ? Number.POSITIVE_INFINITY : -afterThisGroup.dateKey + MILLISECOND, days.to);
   }
   return from < to ? { from: new Date(from).toISOString(), to: new Date(to).toISOString() } : undefined;
+}
+
+/** What the store can match itself: the type, the owner, the keyword and the topic. Roles and people are checked after. */
+function storeFiltersOf(filters: TimelineFilterValues): Pick<ListQuery, "where" | "textContains" | "relatedTo"> {
+  const where: Record<string, string> = {};
+  if (filters.type !== undefined) where.interactionType = filters.type;
+  if (filters.owner !== undefined) where.responsiblePerson = filters.owner;
+  return {
+    ...(Object.keys(where).length === 0 ? {} : { where }),
+    ...(filters.q === undefined ? {} : { textContains: filters.q }),
+    ...(filters.topic === undefined ? {} : { relatedTo: { topics: filters.topic } }),
+  };
+}
+
+type EntryPeople = TimelineEntry["people"];
+const peopleKnown = new WeakMap<object, Map<string, EntryPeople>>();
+
+/**
+ * The people of these interactions as the user may see them, read once for each interaction in one door call: a filter
+ * on a role or a person and the entry itself both need them.
+ */
+async function peopleOfRows(call: TimelineKindCall, rows: readonly StoredRecord[]): Promise<Map<string, EntryPeople>> {
+  const known = peopleKnown.get(call.reader) ?? new Map<string, EntryPeople>();
+  peopleKnown.set(call.reader, known);
+  const missing = rows.filter((row) => !known.has(row.id));
+  if (missing.length > 0) {
+    // F-006 checks each link against its interaction's draft owner, which these rows already tell.
+    rememberDraftOwners(call.reader.request, missing.map((row) => ({ id: row.id, status: row.status, responsiblePerson: row.responsiblePerson })));
+    const read = await entryPeopleOf(call.reader, missing.map((row) => ({ id: row.id, occurredAt: Date.parse(String(row.occurredAt)) })));
+    for (const [id, people] of read) known.set(id, people);
+  }
+  return known;
+}
+
+/**
+ * Keeps the interactions that meet the role and person filters over the links the user may open. A role the user cannot
+ * see on any link, and a person the user may not open, never count, so a filter cannot tell that they exist (FS-ACC-03).
+ */
+async function meetingVisiblePeopleFilters(call: TimelineKindCall, rows: readonly StoredRecord[]): Promise<StoredRecord[]> {
+  const { role, person } = call.filters;
+  if (role === undefined && person === undefined) return [...rows];
+  const people = await peopleOfRows(call, rows);
+  return rows.filter((row) => {
+    const shown = people.get(row.id) ?? [];
+    return (role === undefined || shown.some((one) => one.roles.some((held) => held.id === role)))
+      && (person === undefined || shown.some((one) => one.id === person));
+  });
 }
 
 /**
@@ -65,22 +128,26 @@ function rangeOf(group: "upcoming" | "history", now: Date, after: SortKey | null
 async function readChunk(
   call: TimelineKindCall, people: readonly string[], group: "upcoming" | "history", after: SortKey | null, need: number,
 ): Promise<{ rows: Candidate[]; hasMore: boolean }> {
-  const range = rangeOf(group, call.now, after);
+  const range = rangeOf(group, call.now, after, dayWindowOf(call.filters));
   if (range === undefined) return { rows: [], hasMore: false };
   const found: Candidate[] = [];
   let cursor: string | undefined;
   let storeHasMore = true;
-  for (let page = 0; page < MAX_STORE_PAGES && storeHasMore; page += 1) {
+  // A role or person filter drops rows after they are read, so it reads full pages and at most 3 of them (T026).
+  const postFiltered = call.filters.role !== undefined || call.filters.person !== undefined;
+  const mostPages = postFiltered ? MAX_POST_FILTERED_PAGES : MAX_STORE_PAGES;
+  for (let page = 0; page < mostPages && storeHasMore; page += 1) {
     const listed = await listRecords(call.reader.request, "interaction", {
       fields: INTERACTION_FIELDS,
       linkedPersonIn: [...people],
       occurredBetween: range,
+      ...storeFiltersOf(call.filters),
       orderBy: { field: "occurredAt", direction: group === "upcoming" ? "asc" : "desc" },
-      pageSize: Math.min(STORE_PAGE_SIZE, need + 1),
+      pageSize: postFiltered ? STORE_PAGE_SIZE : Math.min(STORE_PAGE_SIZE, need + 1),
       cursor,
     });
     if (listed.status === "failure") throw new TimelineReadFailure(listed);
-    found.push(...listed.value.records.map((row) => candidateOf(row, group)));
+    found.push(...(await meetingVisiblePeopleFilters(call, listed.value.records)).map((row) => candidateOf(row, group)));
     cursor = listed.value.nextCursor;
     storeHasMore = cursor !== undefined;
     const wanted = distinct(found).filter((candidate) => after === null || compareSortKeys(candidate.key, after) > 0).sort((a, b) => compareSortKeys(a.key, b.key));
@@ -116,10 +183,7 @@ function distinct(candidates: readonly Candidate[]): Candidate[] {
 }
 
 async function entriesOf(call: TimelineKindCall, candidates: readonly Candidate[], types: ReadonlyMap<string, InteractionTypeRef>): Promise<TimelineEntry[]> {
-  // The links of these interactions are read next; F-006 checks each link against its interaction's draft owner, which is
-  // already known from these rows.
-  rememberDraftOwners(call.reader.request, candidates.map(({ row }) => ({ id: row.id, status: row.status, responsiblePerson: row.responsiblePerson })));
-  const people = await entryPeopleOf(call.reader, candidates.map((candidate) => ({ id: candidate.row.id, occurredAt: Date.parse(candidate.entry.date) })));
+  const people = await peopleOfRows(call, candidates.map((candidate) => candidate.row));
   return candidates.map(({ row, entry }) => {
     const sourceType = textOf(row.sourceType);
     return {
@@ -143,8 +207,8 @@ async function entriesOf(call: TimelineKindCall, candidates: readonly Candidate[
 export const interactionEntryKind: TimelineEntryKind = {
   id: "interaction",
   recordTypes: ["person", "organisation"],
-  // The filters are added with the filter task (T027): until then a chosen filter gives no interaction entry (FR-003).
-  supportedFilters: [],
+  supportedFilters: ["from", "to", "type", "role", "topic", "person", "owner", "q"],
+  choices: (call, scanLimit) => interactionChoicesOf(call, scanLimit),
   async page(call, after, limit): Promise<KindPage> {
     const types = await interactionTypesOf(call.reader);
     const chosen: Candidate[] = [];
