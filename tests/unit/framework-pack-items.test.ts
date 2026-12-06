@@ -30,8 +30,9 @@ function activeIssuesSeenPerUser(): number[] {
 }
 
 describe("TS-32 the pack holds every FR-041 item", () => {
-  it("fr_041 is pack version 2.5.0 (DEC-F013-05)", () => {
-    expect(builtLocalPack().pack.packVersion).toBe("2.5.0");
+  // F-014 raised the pack one more minor version, to 2.6.0 (DEC-F014-06); F-013's items are still in it.
+  it("fr_041 is pack version 2.6.0 (DEC-F013-05, raised by DEC-F014-06)", () => {
+    expect(builtLocalPack().pack.packVersion).toBe("2.6.0");
   });
 
   it("fr_041 has a proving list (issues) in which one seeded user sees more than 100 active records", () => {

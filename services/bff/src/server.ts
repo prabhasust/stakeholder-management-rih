@@ -31,8 +31,11 @@ import { createCursorKey, type CursorKey } from "./api/record-cursor";
 import {
   getRecordDoor, listRecordsDoor, searchRecordsDoor, type RecordDoorCall, type RecordDoorOutcome, type RecordDoorServices,
 } from "./api/record-doors";
+import { registerOperationTakesBody, registerRouteOf, serveRegisterDoor, type RegisterDoorServices } from "./api/register-doors";
+import type { RegisterDoorOutcome, RegisterReplies } from "./api/register-door-call";
 import { createAccessDiagnostics } from "./logging/access-diagnostics";
 import { decideAuthOutcomeWithCaller, type AuthOutcome, type MembershipSource } from "./auth/auth-decision";
+import { groupsOfNamedUser } from "./directory-access/confirm-membership";
 import { JoseTokenVerifier } from "./auth/jose-token-verifier";
 import type { TokenVerifier, VerifiedClaims } from "./auth/token-verifier";
 import type { CallerAuthenticator } from "../../../packages/security-domain/src/ports";
@@ -169,9 +172,13 @@ const RECORD_ONE_PATH = /^\/api\/v1\/records\/([^/]+)\/([^/]+)$/;
 const RECORD_SEARCH_PATH = /^\/api\/v1\/records\/([^/]+)\/search$/;
 
 type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
-  | "record-list" | "record-one" | "record-search";
+  | "record-list" | "record-one" | "record-search" | "register-read" | "register-write";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
+  // F-014's register doors: every operation of the register contract, and no other method or path under it.
+  // "register-read" is any register door that takes no body (every GET, and archive, confirm and end secondary owner).
+  const registerRoute = registerRouteOf(method, path);
+  if (registerRoute) return registerOperationTakesBody(registerRoute.operation) ? "register-write" : "register-read";
   if (method === "POST" && RECORD_SEARCH_PATH.test(path)) return "record-search";
   if (method === "GET" && RECORD_LIST_PATH.test(path)) return "record-list";
   if (method === "GET" && RECORD_ONE_PATH.test(path)) return "record-one";
@@ -187,9 +194,9 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 }
 
 /** The routes that take a JSON body; every other route refuses one. */
-const BODY_ROUTES: readonly ApiRoute[] = ["setting-change", "impact", "scope-change", "log-export", "record-search"];
+const BODY_ROUTES: readonly ApiRoute[] = ["setting-change", "impact", "scope-change", "log-export", "record-search", "register-write"];
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
-const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one"];
+const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read"];
 
 /** The first value of a request header, or undefined when it was not sent. */
 /**
@@ -204,6 +211,13 @@ function isFinalOutcome(routed: RouteOutcome): boolean {
 /** A path the backend does not serve: 404 with the request id and no body. */
 function sendNotFound(response: ServerResponse, requestId: string): void {
   response.statusCode = 404;
+  response.setHeader("x-request-id", requestId);
+  response.end();
+}
+
+/** A declared door not built yet: 501 with the request id and no body. */
+function sendNotImplemented(response: ServerResponse, requestId: string): void {
+  response.statusCode = 501;
   response.setHeader("x-request-id", requestId);
   response.end();
 }
@@ -224,6 +238,8 @@ export function createBackendServer(options: BackendOptions): Server {
   const settingsReader = createAccessSettingsReader();
   // One reply store for the server's life: a repeat of a settings change or a scope change gets its first reply.
   const idempotentReplies = createIdempotentReplies();
+  // F-014's register write doors keep their replies the same way, with the sends still being served (FR-010, FR-027).
+  const registerReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   // The access report export (T089): its per-user call limit, continuation tokens and kept CSV replies.
   const reportExport = { exporter: createAccessReportExport(), replies: createIdempotentReplies<ExportOutcome>() };
   // F-008's elevation routes (DEC-F013-03). Who is calling is decided by F-004's token checks, as on /api/*, with
@@ -301,7 +317,7 @@ export function createBackendServer(options: BackendOptions): Server {
     if (BODY_ROUTES.includes(apiRoute)) {
       const read = await readJsonBody(request, MAX_SETTINGS_BODY_CHARACTERS);
       // The search door names its body when it is over the limit or not JSON (contract BadRequest, threat T-16).
-      if (!read.ok) return refuse(response, "bad_request", "bad_request", requestId, undefined, apiRoute === "record-search" ? "body" : undefined);
+      if (!read.ok) return refuse(response, "bad_request", "bad_request", requestId, undefined, apiRoute === "record-search" || apiRoute === "register-write" ? "body" : undefined);
       body = read.value;
     } else if (apiRoute !== "me" && hasBody(request)) {
       return refuse(response, "bad_request", "bad_request", requestId);
@@ -324,6 +340,21 @@ export function createBackendServer(options: BackendOptions): Server {
       if (served.kind === "ok") return sendJson(response, served.body, requestId);
       const { kind, retryAfterSeconds, field } = served.problem;
       return sendProblem(response, kind, requestId, retryAfterSeconds, field);
+    }
+    if (apiRoute === "register-read" || apiRoute === "register-write") {
+      const route = registerRouteOf(request.method, url.pathname)!;
+      const services: RegisterDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: registerReplies,
+        groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId),
+      };
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const served = await serveRegisterDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      // A door the contract declares that its task has not built yet (F-014 T019 to T035).
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      // The register contract answers a stale If-Match with 412 (F-006's own routes keep 409).
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, 412);
     }
     if (apiRoute === "my-access") {
       const decided = await decideMyAccess(access, settingsReader, outcome.claims, requestId);

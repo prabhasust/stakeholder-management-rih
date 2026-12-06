@@ -32,6 +32,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/012-background-service-and-scheduled/contracts/job-control.openapi.yaml", servedBy: "background-service", feature: "F-012" },
   // F-013 T019: the three read doors.
   { path: "specs/013-record-screens-framework/contracts/records-bff.openapi.yaml", servedBy: "backend", feature: "F-013" },
+  // F-014 T016: the register doors (six read doors built; the rest answer 501 until their tasks, T040 for all 19).
+  { path: "specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml", servedBy: "backend", feature: "F-014" },
 ];
 
 // Mock contracts describe a stand-in that the start runs, not a door of the hub; vendor contracts describe the other

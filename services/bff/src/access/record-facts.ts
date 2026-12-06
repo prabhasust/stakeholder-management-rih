@@ -10,7 +10,9 @@ import { TABLE_RULES } from "../../../../packages/canonical-model/table-rules";
 import { TABLE_FIELDS, type TableName } from "../../../../packages/canonical-model/types";
 
 /** The fields a decision reads about a record; never a value it shows (port section 1). */
-const FACT_FIELDS = ["scope", "sensitivity", "responsiblePerson", "status", "submittedBy"];
+// F-014 CR-F014-04: `personType`, so an internal person's create, edit and delete are refused (directory_owned).
+// F-014 CR-F014-06: `verified`, so only an unverified organisation or person can be confirmed.
+const FACT_FIELDS = ["scope", "sensitivity", "responsiblePerson", "status", "submittedBy", "personType", "verified"];
 
 /** The store's own table name (`srih_interaction`), which the access model's tables are keyed by. */
 export function storeTableOf(table: TableName): string {
@@ -38,16 +40,23 @@ export function withFactFields(table: TableName, fields: readonly string[] | und
 export function factsOf(table: TableName, record: RecordFields): RecordFacts {
   const storeTable = storeTableOf(table);
   const text = (value: unknown) => (typeof value === "string" ? value : undefined);
+  const kindClass = kindClassOf(storeTable) ?? "technical";
+  // A configuration row (a reference value) has no scope or level of its own: it is hub-wide and general, as F-006's
+  // settings target is, so the only question left is the role's right (F-014 T035).
+  const configuration = kindClass === "configuration";
   return {
     table: storeTable,
-    kindClass: kindClassOf(storeTable) ?? "technical",
-    scope: text(record.scope) as Scope | undefined,
-    sensitivity: text(record.sensitivity) as Sensitivity | undefined,
+    kindClass,
+    scope: (text(record.scope) ?? (configuration ? "hub-wide" : undefined)) as Scope | undefined,
+    sensitivity: (text(record.sensitivity) ?? (configuration ? "general" : undefined)) as Sensitivity | undefined,
     responsiblePerson: text(record.responsiblePerson),
     submittedBy: text(record.submittedBy),
     status: text(record.status),
     hasParent: false,
     isLink: table === "link",
+    personType: text(record.personType),
+    // Anything but a stored true or false is "not known", which the confirm grant treats as verified.
+    verified: typeof record.verified === "boolean" ? record.verified : undefined,
   };
 }
 

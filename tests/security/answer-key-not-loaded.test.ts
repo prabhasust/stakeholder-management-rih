@@ -86,6 +86,17 @@ describe("TS-34 the framework answer key is never loaded by the hub or a mock (F
     expect(existsSync("data/synthetic/answer-key/framework-answer-key.json")).toBe(true);
   });
 
+  // F-014 (T013; FR-031, NFR-SEC-D07): the register answer key is test material only, as the framework key.
+  it.each(["services", "apps", "mocks", "connectors"])("fr_031 no module under %s imports the register answer key", (directory) => {
+    for (const file of sourceFiles(directory)) {
+      expect(readFileSync(file, "utf8"), file).not.toMatch(/register-answer-key/);
+    }
+  });
+
+  it("fr_031 the committed register answer key exists, so the scan above guards a real file", () => {
+    expect(existsSync("data/synthetic/answer-key/register-answer-key.json")).toBe(true);
+  });
+
   it("fr_042 no seed a mock loads holds an answer-key-only key or value", () => {
     const seedFiles = readdirSync(SEEDS_FOLDER).filter((name) => name.endsWith(".json"));
     expect(seedFiles.length).toBeGreaterThan(0);

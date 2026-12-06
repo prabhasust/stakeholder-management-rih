@@ -91,7 +91,8 @@ describe("TS-33 the framework answer key's shape and sources (FR-040)", () => {
   it("fr_040 holds the two proving lists, each naming the tests that read it, for the five alias users with business view", () => {
     const key = committedKey();
     expect(key.pageSize).toBe(PAGE_SIZE);
-    expect(key.packVersion).toBe("2.5.0");
+    // F-014 raised the pack to 2.6.0 (DEC-F014-06).
+    expect(key.packVersion).toBe("2.6.0");
     expect(key.lists.map((list) => [list.listId, list.table, list.defaultSort])).toEqual([
       ["LIST-issues", "issue", { field: "title", order: "asc" }],
       ["LIST-commitments", "commitment", { field: "dueDate", order: "asc" }],

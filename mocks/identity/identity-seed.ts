@@ -23,6 +23,9 @@ export interface SeedUser {
   mail: string;
   jobTitle: string;
   accountEnabled: boolean;
+  /** F-014 CR-F014-02: the work phones (none until a fictional range is recorded, F-003 D-001) and the unit. */
+  businessPhones?: string[];
+  department?: string;
   /** Days from T, as the seed holds them; the run state turns them into dates at start (FR-027). */
   joinedOffsetDays: number | null;
   leftOffsetDays: number | null;

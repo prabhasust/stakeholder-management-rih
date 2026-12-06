@@ -22,6 +22,7 @@ import { factFieldsOf, factsOf, hiddenFieldsOf, opinionFieldsOf } from "../acces
 import type { VerifiedClaims } from "../auth/token-verifier";
 import type { AccessDiagnostics } from "../logging/access-diagnostics";
 import { recordDoorFieldsOf, type RecordDoorFields, type SortOrder } from "../records/record-door-fields";
+import { showVisibleOrganisations } from "../records/record-door-organisations";
 import type { BackendAccessServices } from "./me-access-route";
 import { issueCursor, nextSearchCursor, readCursor, readSearchCursor, type BoundQuery, type CursorKey } from "./record-cursor";
 import { problemOfFailure, type DoorProblem } from "./record-door-problems";
@@ -310,6 +311,8 @@ export async function listRecordsDoor(services: RecordDoorServices, call: Record
   const listed = await readList(request, name, query);
   if (listed.status === "failure") return problemOf(doorRequest, listed, "many");
   const records = onceEach(listed.value.records).map((row) => viewOf(request, name, door, row, asked.fields));
+  const shown = await showVisibleOrganisations(services, call.claims, call.requestId, name, records);
+  if (!shown.ok) return problemOf(doorRequest, shown.failure, "many");
   const nextCursor = listed.value.nextCursor === undefined ? undefined : issueCursor(services.cursorKey, listed.value.nextCursor, bound);
   return { kind: "ok", body: { records, pageSize, ...(nextCursor === undefined ? {} : { nextCursor }) } };
 }
@@ -332,7 +335,10 @@ export async function getRecordDoor(services: RecordDoorServices, call: RecordDo
 
   const read = await readOne(request, name, call.id, storeFieldsOf(name, door, fields.value!));
   if (read.status === "failure") return problemOf(doorRequest, read, "one");
-  return { kind: "ok", body: viewOf(request, name, door, read.value, fields.value!) };
+  const view = viewOf(request, name, door, read.value, fields.value!);
+  const shown = await showVisibleOrganisations(services, call.claims, call.requestId, name, [view]);
+  if (!shown.ok) return problemOf(doorRequest, shown.failure, "one");
+  return { kind: "ok", body: view };
 }
 
 /** POST /api/v1/records/{table}/search: a keyword search inside one table; only hits the caller may see, counted. */
@@ -374,6 +380,8 @@ export async function searchRecordsDoor(services: RecordDoorServices, call: Reco
   if (found.status === "failure") return problemOf(doorRequest, found, "many");
   const hits = onceEach(found.value.hits.filter((hit) => hit.table === name));
   const records = hits.map((hit) => viewOf(request, name, door, { ...(hit.fields ?? {}), id: hit.id }, fields.value!));
+  const shown = await showVisibleOrganisations(services, call.claims, call.requestId, name, records);
+  if (!shown.ok) return problemOf(doorRequest, shown.failure, "many");
   // F-006 leaves the store's cursor out when this page dropped a hidden hit, so "more follow" never hints at one.
   const nextCursor = nextSearchCursor(services.cursorKey, found.value.nextCursor, bound);
   return { kind: "ok", body: { records, count: records.length, pageSize, ...(nextCursor === undefined ? {} : { nextCursor }) } };

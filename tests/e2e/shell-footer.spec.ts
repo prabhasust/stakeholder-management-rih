@@ -64,7 +64,8 @@ test("a second sign-in in the same browser does not show the notice", async ({ p
   await expect(openNotice(page)).toHaveCount(0);
 });
 
-for (const [kind, path] of [["home", "/"], ["not-ready-yet", "/stakeholders"], ["refused", "/admin"], ["not-found", "/no-such-page"]] as const) {
+// F-014 built Stakeholders (CR-F014-03), so the not-ready-yet page is shown at Priority map.
+for (const [kind, path] of [["home", "/"], ["not-ready-yet", "/priority-map"], ["refused", "/admin"], ["not-found", "/no-such-page"]] as const) {
   test(`Privacy notice in the footer opens the same text on the ${kind} page`, async ({ page }) => {
     await signInToShell(page, engager);
     await openSignedIn(page, path);

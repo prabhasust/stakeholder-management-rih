@@ -92,7 +92,9 @@
         "userPrincipalName": {"type": "string", "pattern": "^[a-z0-9.]+@(evo-sim|gov-sim)\\.example$"},
         "mail": {"type": "string", "pattern": "^[a-z0-9.]+@(evo-sim|gov-sim)\\.example$"},
         "jobTitle": {"type": "string", "minLength": 1, "maxLength": 128},
-        "accountEnabled": {"type": "boolean"}
+        "accountEnabled": {"type": "boolean"},
+        "businessPhones": {"type": "array", "maxItems": 1, "items": {"type": "string", "minLength": 1, "maxLength": 32}, "description": "F-014 CR-F014-02. Work phones from a fictional-use range only (SYN-SAF-06); empty until such a range is recorded in the world facts file (F-003 D-001)"},
+        "department": {"type": "string", "minLength": 1, "maxLength": 128, "description": "F-014 CR-F014-02. The account's unit, one of the client units of the cast plan"}
       }
     },
     "graphGroup": {

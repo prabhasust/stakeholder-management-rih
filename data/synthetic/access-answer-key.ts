@@ -14,7 +14,8 @@ import type { Sensitivity } from "./types";
 
 type Action = "view" | "create" | "edit" | "approve" | "export" | "delete";
 type KindClass = "business" | "report" | "configuration" | "technical";
-type Qualifier = "none" | "own" | "colleague" | "in-review" | "own-draft" | "owned-stakeholder";
+// F-014 CR-F014-06 adds `unverified-stakeholder`: the data steward's confirm right (approve) on an unverified record.
+type Qualifier = "none" | "own" | "colleague" | "in-review" | "own-draft" | "owned-stakeholder" | "unverified-stakeholder";
 type Receipt = "role" | "action" | "scope" | "sensitivity" | "field";
 type TeamScope = "network" | "retail-facing";
 
@@ -54,6 +55,9 @@ const KIND_CLASS: Record<string, KindClass> = {
   srih_positions: "business", srih_positionversions: "business", srih_commitments: "business", srih_risks: "business",
   srih_documents: "business", srih_assessments: "business",
   srih_roles: "configuration", srih_settings: "configuration", srih_stakeholdergroups: "configuration",
+  // F-014 (T014): the register's owner assignments are business records and its classification values configuration
+  // (F-006 data-model section 3, written again here as the key's own reading).
+  srih_relationshipassignments: "business", srih_categories: "configuration",
   // F-012 job actions are configuration (A-09); the access log is the report; run history is technical (D-CLS).
   "job-action": "configuration", srih_accesslogentry: "report", "run-history": "technical",
 };
@@ -63,13 +67,13 @@ const FIELD_PREFIX: Record<string, string> = {
   accounts: "organisation", contacts: "person", srih_interactions: "interaction", srih_links: "link", srih_issues: "issue",
   srih_positions: "position", srih_positionversions: "positionVersion", srih_commitments: "commitment", srih_risks: "risk",
   srih_documents: "document", srih_assessments: "assessment", srih_roles: "role", srih_settings: "setting",
-  srih_stakeholdergroups: "stakeholderGroup",
+  srih_stakeholdergroups: "stakeholderGroup", srih_relationshipassignments: "relationshipAssignment", srih_categories: "category",
 };
 
 // ---------------------------------------------------------------------------------------------
 // Data-model section 3: what each role grants, as data (one row per grant; a qualifier narrows a grant)
 
-interface Grant { action: Action; kindClass: KindClass; qualifier: "none" | "own" | "owned-stakeholder" | "in-review"; kinds?: readonly string[] }
+interface Grant { action: Action; kindClass: KindClass; qualifier: "none" | "own" | "owned-stakeholder" | "in-review" | "unverified-stakeholder"; kinds?: readonly string[] }
 const grant = (action: Action, kindClass: KindClass, qualifier: Grant["qualifier"] = "none", kinds?: readonly string[]): Grant => ({ action, kindClass, qualifier, kinds });
 
 const VIEW_BUSINESS_AND_CONFIGURATION = [grant("view", "business"), grant("view", "configuration")];
@@ -81,7 +85,8 @@ const ROLE_GRANTS: Record<string, readonly Grant[]> = {
   se_lead: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR],
   approver: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("edit", "business", "in-review", ["srih_positions", "srih_positionversions"]),
     grant("approve", "business", "none", ["srih_positionversions"]), grant("export", "business")],
-  data_steward: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR],
+  data_steward: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR,
+    grant("approve", "business", "unverified-stakeholder", ["accounts", "contacts"])],
   executive: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("export", "business")],
   hub_administrator: [grant("view", "configuration"), grant("view", "technical"), grant("create", "configuration"), grant("edit", "configuration"),
     grant("export", "configuration"), grant("delete", "configuration")],
@@ -112,8 +117,9 @@ function outcomesFor(user: SeededHubUserEntry, action: Action, kind: string): Ac
   const qualifiers = [...new Set(grants.map((candidate) => candidate.qualifier))];
   return qualifiers.flatMap((qualifier): ActionOutcome[] => [
     { ...base, qualifier, expected: "allowed" },
-    // The same action outside the qualifier: a colleague's record, or a position that is not in review.
-    { ...base, qualifier: qualifier === "in-review" ? "none" : "colleague", expected: "refused", receipt: "action" },
+    // The same action outside the qualifier: a colleague's record, a position that is not in review, or (F-014) a
+    // stakeholder that is already verified.
+    { ...base, qualifier: qualifier === "in-review" || qualifier === "unverified-stakeholder" ? "none" : "colleague", expected: "refused", receipt: "action" },
   ]);
 }
 
@@ -322,6 +328,9 @@ export function createAccessAnswerKey(inputs: AccessAnswerKeyInputs): AccessAnsw
 }
 
 /** The pack's plants with each records plant (CON-08) re-pointed to the seeded users the key names (FR-022). */
+// F-014 (T014): the register answer key judges each seeded user's view of the register with this same rule.
+export { sees as userSeesRecord };
+
 export function repointRecordsPlants<T extends { plantId: string; visibleTo: string; hiddenFrom: string }>(plants: readonly T[], keyed: readonly AccessPlantKey[]): T[] {
   return plants.map((plant) => {
     const entry = keyed.find((candidate) => candidate.plantId === plant.plantId);

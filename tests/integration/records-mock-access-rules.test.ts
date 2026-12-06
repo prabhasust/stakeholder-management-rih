@@ -113,7 +113,9 @@ const ID_COLUMN_SUFFIX = "id";
 const entitySets = [...new Set(seed.records.map((record) => record.mockSeedForm["@srih.entitySet"]))].filter((set): set is string => typeof set === "string");
 
 // A table's id column is its singular name plus `id` (`srih_interactions` holds `srih_interactionid`).
-const idColumnOfSet = (entitySet: string) => `${entitySet.slice(0, -1)}${ID_COLUMN_SUFFIX}`;
+// F-014 adds `srih_categories`, whose singular is `srih_category` (`srih_categoryid`), so "-ies" becomes "-y".
+const idColumnOfSet = (entitySet: string) =>
+  `${entitySet.endsWith("ies") ? `${entitySet.slice(0, -3)}y` : entitySet.slice(0, -1)}${ID_COLUMN_SUFFIX}`;
 
 // CR-F013-03: F-013's pack holds archived records (FR-041). The default list leaves them out (RS-12), so the default
 // list is compared with the active rows only, and a second list that asks about the state covers the archived rows.

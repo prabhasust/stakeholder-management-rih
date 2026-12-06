@@ -63,3 +63,14 @@ export function confirmMembership(
   }
   return { kind: "confirmed", groups: confirmedGroups };
 }
+
+/**
+ * F-014 (FR-015): the groups of another hub user, for the check that a named owner may open a stakeholder. They are
+ * the groups the last directory read saw, while the account is enabled; for anyone the read did not see, or whose
+ * account is disabled, nothing (fail closed). Only this folder reads the record, so the register asks here and never
+ * holds the record itself (privacy threat P-01).
+ */
+export function groupsOfNamedUser(record: MembershipRecord, hubUserId: string): readonly string[] | undefined {
+  const entry = record.entries.get(hubUserId);
+  return entry !== undefined && entry.accountEnabled ? [...entry.groupIds] : undefined;
+}

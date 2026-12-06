@@ -441,6 +441,90 @@ export function toHistoryEntry(row: Json): ChangeHistoryEntry | undefined {
   return action ? { action, by: row._userid_value as string, at: row.createdon as string } : undefined;
 }
 
+// ----- F-014 CR-F014-01: history values, In, Above and Under, organisation defaults -----
+
+/** One audited column's earlier and new value, by canonical field (DEC-F014-13). */
+export interface ChangedValue {
+  field: string;
+  earlier: unknown;
+  new: unknown;
+}
+
+/** A history entry with the values of the audited columns it changed. Given to the audit call context only (RS-19). */
+export interface AuditedChangeHistoryEntry extends ChangeHistoryEntry {
+  changes: ChangedValue[];
+}
+
+/** The audit columns with `changedata`, which only the audit identity is sent (RS-19). */
+export const AUDIT_SELECT_WITH_VALUES = `${AUDIT_COLUMNS},changedata`;
+
+/** A stored value of one column as the canonical value, so an option number reads as its key. */
+function canonicalValueOf(table: TableName, column: string, value: unknown): unknown {
+  const mapping = mappingOf(table).byReadColumn.get(column);
+  return mapping ? decode(mapping, value) : value;
+}
+
+/**
+ * An audit row with its values as a history entry. `changedata` is `{"changedAttributes":[{logicalName, oldValue,
+ * newValue}]}`; a column the table does not map is left out, and text that cannot be read is refused as bad data.
+ */
+export function toAuditedHistoryEntry(table: TableName, row: Json): AuditedChangeHistoryEntry | undefined {
+  const entry = toHistoryEntry(row);
+  if (!entry) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = typeof row.changedata === "string" ? JSON.parse(row.changedata) : { changedAttributes: [] };
+  } catch {
+    throw new FieldError("changes", "changedata is not JSON");
+  }
+  const attributes = (parsed as { changedAttributes?: unknown }).changedAttributes;
+  if (!Array.isArray(attributes)) throw new FieldError("changes", "changedata holds no changedAttributes list");
+  const changes = (attributes as Json[]).flatMap((attribute): ChangedValue[] => {
+    const column = String(attribute.logicalName);
+    const field = fieldOfColumn(table, column);
+    return field ? [{ field, earlier: canonicalValueOf(table, column, attribute.oldValue), new: canonicalValueOf(table, column, attribute.newValue) }] : [];
+  });
+  return { ...entry, changes };
+}
+
+/** The most values one `whereIn` may name (CR-F014-01 F). */
+export const MAX_WHERE_IN_VALUES = 100;
+
+/** `Microsoft.Dynamics.CRM.In` for a canonical field and 1 to 100 values; each value is checked as an `eq` value is. */
+export function inTerm(table: TableName, field: string, values: readonly unknown[]): string {
+  const mapping = fieldMappingOf(table, field);
+  if (!mapping.readColumn) throw new FieldError(field, `${table}.${field} cannot be filtered`);
+  if (!Array.isArray(values) || values.length < 1 || values.length > MAX_WHERE_IN_VALUES) {
+    throw new FieldError("whereIn", `whereIn takes 1 to ${MAX_WHERE_IN_VALUES} values`);
+  }
+  const literals = values.map((value) => {
+    if (!acceptsValue(mapping, value)) throw new FieldError(field, `${field} cannot be compared with that value`);
+    const text = mapping.choice ? String(mapping.choice.options[mapping.choice.keys.indexOf(String(value))]) : String(value);
+    return `'${text.replaceAll("'", "''")}'`;
+  });
+  return `Microsoft.Dynamics.CRM.In(PropertyName='${mapping.readColumn}',PropertyValues=[${literals.join(",")}])`;
+}
+
+/** `Microsoft.Dynamics.CRM.Above` or `Under` an organisation (FR-020, FR-024). The id is checked before it is sent. */
+export function hierarchyTerm(direction: "Above" | "Under", organisationId: string): string {
+  if (typeof organisationId !== "string" || !ID_PATTERN.test(organisationId)) throw new FieldError("id", "the organisation id is not an id");
+  return `Microsoft.Dynamics.CRM.${direction}(PropertyName='${idColumnOfTable("organisation")}',PropertyValue='${organisationId}')`;
+}
+
+/**
+ * F-014 CR-F014-01 D: an organisation stored before `verified` existed reads as verified, when `verified` was asked
+ * for. A person is left as stored.
+ */
+export function withStoredDefaults(table: TableName, fields: readonly string[], record: Json): Json {
+  if (table !== "organisation" || !fields.includes("verified")) return record;
+  return record.verified === undefined || record.verified === null ? { ...record, verified: true } : record;
+}
+
+/** Whether a value is a record id: a change set names only ids it made or read. */
+export function isRecordId(value: unknown): value is string {
+  return typeof value === "string" && ID_PATTERN.test(value);
+}
+
 // ----- search -----
 
 /** The search request's `entities` text: the seven tables search covers. */

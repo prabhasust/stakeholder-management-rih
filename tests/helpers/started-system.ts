@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { resolveSeededUserId } from "../../data/synthetic/seeded-users";
 import type { RecordDoorPlan } from "../../mocks/ring-fence-probe/probe";
 import { frameworkKey } from "./framework-key";
+import type { SyncRunResult } from "../../services/bff/src/directory-access/internal-people-sync";
 import type { SimulatedBackground } from "../../scripts/start-background-simulated";
 import { startLocalSystem, type StartOptions } from "../../scripts/local-system/start-system";
 import type { PortPlan } from "../../scripts/local-system/system-definition";
@@ -71,6 +72,13 @@ export interface StartedSystem {
   writeRecordDoorPlan(): Promise<string>;
   /** Returns every mock run to its seed through mock control, with no restart (FR-007, LS-07). */
   resetMocks(): Promise<void>;
+  /**
+   * F-014 (T030): runs the internal-people sync once, as its job trigger does, and returns its counts. The trigger and
+   * this are the same sync; this one waits for the run and shows its result.
+   */
+  runInternalPeopleSync(): Promise<SyncRunResult>;
+  /** F-014 (T030): sets a hub user's job title in the identity mock's default run, as a directory change. `resetMocks()` undoes it. */
+  changeDirectoryJobTitle(hubUserId: string, jobTitle: string): void;
   /** Sets an F-002 fault mode on any run of the one manager (`default` is the identity mock's run). */
   setMockFault(runId: string, mode: FaultMode): void;
   readySeconds: number;
@@ -201,6 +209,17 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     setMockFault: (runId, mode) => { manager.setFault(runId, mode); },
 
     tokenFor,
+
+    async runInternalPeopleSync() {
+      const sync = context.hub?.internalPeopleSync;
+      if (sync === undefined) throw new Error("The system started no internal-people sync.");
+      return sync.runNow();
+    },
+    changeDirectoryJobTitle(hubUserId, jobTitle) {
+      const user = context.hub?.identityRun().findUserById(hubUserId);
+      if (user === undefined) throw new Error(`The identity mock has no user ${hubUserId}.`);
+      user.jobTitle = jobTitle;
+    },
 
     async writeRecordDoorPlan() {
       const users: RecordDoorPlan["users"] = [];

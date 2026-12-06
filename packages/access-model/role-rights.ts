@@ -13,8 +13,10 @@ import type { Action, KindClass, RoleId } from "./vocabulary";
  * - `position-version`: a Position Version (the approve right; own draft is refused separately, AM-03);
  * - `while-elevated`: the request's access carries the support step's elevation mark (CR-F009-04, F-009 FR-026).
  *   Only F-009's support step sets the mark; access worked out from the token's groups never has it.
+ * - `unverified-stakeholder`: an Organisation or Person whose `verified` is `false` (F-014 CR-F014-06, FR-025). A
+ *   record whose flag is not known counts as verified, so the grant fails closed.
  */
-export type GrantCondition = "any" | "own" | "owned-stakeholder" | "in-review" | "position-version" | "while-elevated";
+export type GrantCondition = "any" | "own" | "owned-stakeholder" | "in-review" | "position-version" | "while-elevated" | "unverified-stakeholder";
 
 export interface Grant {
   kindClass: KindClass;
@@ -63,7 +65,9 @@ export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readon
     view: [businessInScope, configuration],
     create: [businessInScope],
     edit: [businessInScope],
-    approve: [],
+    // F-014 CR-F014-06 (FR-025): the data steward confirms an unverified organisation or person. The confirm door
+    // also asks `edit`, so only a steward who may update the record confirms it.
+    approve: [on("business", "unverified-stakeholder")],
     export: [businessInScope],
     delete: [businessInScope],
   },
