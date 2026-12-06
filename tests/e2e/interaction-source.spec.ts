@@ -1,7 +1,7 @@
 // T028 (TS-21, TS-22, TS-33 source part; FR-023, FR-024, NFR-UX-10): "View source" and the source chooser by keyboard,
 // and axe finds no WCAG 2.1 AA violation on either. The owner opens the email an interaction was made from and sees its
 // header only; a user who is not the owner is told whose it is. The chooser lists the documents the user may open.
-// NOT RUN in the build session (ports 3000 and 5173 are held): a person runs it.
+// Run with `npm run test:e2e` in simulated mode.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";

@@ -12,7 +12,7 @@ describe("the timeline column of the register record pages", () => {
     remove = registerInteractionPages();
     expect(recordPageSlotsOf("person").timeline).toBeDefined();
     expect(recordPageSlotsOf("organisation").timeline).toBeDefined();
-    remove();
+    remove?.();
     expect(recordPageSlotsOf("person").timeline).toBeUndefined();
     expect(recordPageSlotsOf("organisation").timeline).toBeUndefined();
   });

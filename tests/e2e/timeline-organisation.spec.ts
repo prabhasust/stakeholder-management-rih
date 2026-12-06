@@ -1,5 +1,5 @@
 // T019 (TS-05 organisation part; FR-008, CR-F016-03 part A): the organisation page shows the same timeline column and
-// order as a person's page. NOT RUN in the build session (ports 3000 and 5173 are held): a person runs it.
+// order as a person's page. Run with `npm run test:e2e` in simulated mode.
 import { expect, test } from "@playwright/test";
 import { keyTimelines } from "../support/interaction-doors";
 import { moveTo, signInAsSeeded, webMode } from "./framework-support";
@@ -24,7 +24,7 @@ test.describe("TS-05 the organisation page's timeline column", () => {
     expect(columnBox!.x).toBeGreaterThan(detailsBox!.x);
 
     await page.setViewportSize({ width: 375, height: 800 });
-    const [narrowDetails, narrowColumn] = [await details.boundingBox(), await column.boundingBox()];
-    expect(narrowColumn!.y).toBeGreaterThan(narrowDetails!.y);
+    // The columns stack after the page has seen the new width, so the positions are asked for until they have.
+    await expect.poll(async () => (await column.boundingBox())!.y - (await details.boundingBox())!.y).toBeGreaterThan(0);
   });
 });

@@ -1,7 +1,7 @@
 // T034 (TS-36 second part, TS-33 restore list part; FR-035, NFR-UX-10, UI-04, UI-05): as an S&E Lead, soft delete an interaction
 // from its page and restore it from the restore list, by keyboard, and axe finds no WCAG 2.1 AA violation on the confirm step
 // or on the restore list. The confirm step says what removing does and offers Cancel.
-// NOT RUN in the build session (ports 3000 and 5173 are held): a person runs it.
+// Run with `npm run test:e2e` in simulated mode.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";

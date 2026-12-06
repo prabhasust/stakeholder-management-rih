@@ -2,7 +2,7 @@
 // UI-01, UI-02, UI-07): the interaction form and the interaction page, by keyboard, with visible focus and no colour-only
 // signal. axe finds 0 serious or critical issues, one width in each FS 9.7 band. Required fields are named in words, and
 // the reminder "Keep this professional and factual." is next to Notes and Stakeholder views.
-// NOT RUN in the build session (ports 3000 and 5173 are held): a person runs it.
+// Run with `npm run test:e2e` in simulated mode.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { creators } from "../support/interaction-writes";
@@ -23,7 +23,8 @@ test.describe("TS-33 the interaction form", () => {
     await moveTo(page, "/interactions/new");
     await expect(page.getByLabel("Subject")).toBeVisible();
     await expect(page.getByLabel("Date and time")).toBeVisible();
-    await expect(page.getByLabel("Type")).toBeVisible();
+    // The whole label: the form also has a "Source type" list.
+    await expect(page.getByLabel("Type (Required)")).toBeVisible();
     for (const box of ["Notes", "Stakeholder views"]) {
       await expect(page.getByLabel(box)).toBeVisible();
       await expect(page.getByLabel(box).locator("xpath=..").getByText("Keep this professional and factual.")).toBeVisible();
@@ -31,7 +32,8 @@ test.describe("TS-33 the interaction form", () => {
     // Saving with nothing typed says what is needed, in words, and moves focus to the first field at fault.
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Subject is needed.")).toBeVisible();
-    await expect(page.getByLabel("Subject")).toBeFocused();
+    // Type is the first required field on the form, so it is the first at fault.
+    await expect(page.getByLabel("Type (Required)")).toBeFocused();
     await expect(page.getByText(/scope/i)).toHaveCount(0);
   });
 

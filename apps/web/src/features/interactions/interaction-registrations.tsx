@@ -41,10 +41,13 @@ const INTERACTION_ICON = "◉";
 
 const REMOVED_ADDRESS = "/interactions/removed";
 
-/** The restore list of the kind in the address's `removal`, or null (not found) when the address names none (UI-05). */
+/**
+ * The restore list of the kind in the address's `removal`. An address that names no kind shows the Interactions page,
+ * which links to the lists the user may open (UI-05): the address is still the feature's, never "not found".
+ */
 function removedListPage(): FeaturePageView {
   const removal = new URLSearchParams(window.location.search).get("removal");
-  if (removal !== "soft-deleted" && removal !== "archived") return null;
+  if (removal !== "soft-deleted" && removal !== "archived") return { title: "Interactions", content: loading(<InteractionsHomePage />) };
   return { title: REMOVAL_LIST_TITLES[removal], content: loading(<RemovedInteractionsPage key={removal} removal={removal} />) };
 }
 

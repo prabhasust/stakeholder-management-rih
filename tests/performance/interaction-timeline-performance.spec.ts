@@ -47,10 +47,16 @@ async function signInForPart(page: Page, user: string): Promise<void> {
   await signInAsSeeded(page, user);
 }
 
-/** Loads one address `RUNS` times, each a full load, timed until the first timeline entry shows. */
+/**
+ * Opens one record page `RUNS` times, timed until its first timeline entry shows. The app is left for the home page before
+ * each run: moving to the address already shown would not load anything, and the entry on screen would be measured again.
+ * This is a page opened inside the signed-in app (the data is read again each time), not a reload of the app itself.
+ */
 async function measureLoads(page: Page, path: string): Promise<{ loadsMs: number[]; p95Ms: number }> {
   const loadsMs: number[] = [];
   for (let run = 0; run < RUNS; run += 1) {
+    await moveTo(page, "/");
+    await expect(page.getByTestId("summary-column-timeline")).toHaveCount(0);
     const started = Date.now();
     await moveTo(page, path);
     await expect(page.getByTestId("summary-column-timeline").getByTestId("timeline-entry").first()).toBeVisible();
