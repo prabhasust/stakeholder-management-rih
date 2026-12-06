@@ -1,0 +1,12 @@
+gate: G4
+feature: 051-design-system-families-for
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-07"
+conditions: []
+artifacts:
+  - path: specs/051-design-system-families-for/tasks.md
+    sha256: "6c494ee0fd6944ab24d7f7e73a31b9712e72a17a0e8b3e084706641e1dd3f8a8"
+notes: "Amendment A: 40 tasks; phase 1a ends with the owner's browser review."

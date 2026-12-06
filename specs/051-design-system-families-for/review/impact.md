@@ -1,3 +1,23 @@
+# Impact of tasks feedback 1 on other artifacts
+
+Feedback: `review/tasks-feedback-1.md` (7 Dec 2026). `spec.md` is unchanged.
+
+| Artifact | Effect | Action |
+|---|---|---|
+| `tasks.md` | B1 to B5 and the review's worth-fixing items; the screen list moved into phase 1 (T016), so phase 1 is T001 to T019 | Done |
+| `analysis.md`, G4 pack and its `analysis-report.md` | Re-checked | Done |
+| `plan.md` | Task rows and phases; DEC-F051-14 decided; no second view toggle; no mock change | Done; **G3 stale** |
+| `contracts/families-ui.md` | §4.5 keeps the existing toggle's names; cap message and cap setting | Done; **G3 stale** |
+| `contracts/families-answer-key.schema.json`, `data-model.md` | Profile `register-no-records`; archived and no-organisation cases; hidden organisation counts as "No type set" (ASSUMPTION) | Done; **G3 stale** |
+| `research.md`, `cost-model.md`, `threat-model.md` | DEC-F051-14 decided | Done; **G3 stale** |
+| `test-strategy.md`, `connector-impact.md`, `checklists/open-items.md`, ADR-F051-03, CR-F051-04, `docs/architecture/architecture.md` §14 | Same decisions | Done |
+| `governance/approvals/051-design-system-families-for/G3.yaml` | Stale for the files above | Not edited (human-owned); re-approval needed |
+
+Reviewer notes:
+
+- The review asked for three more ids in T038's moved-out list. `spec.md` does not spell them out, so a literal id fails `check_traceability.py`. T038 names them by number instead.
+- Feedback B3 does not give a status for the cap. This round uses `503` with its own type `count_limit_reached`, so the web app can tell it from an outage.
+
 # Impact of plan feedback 1 on other artifacts
 
 Feedback: `review/plan-feedback-1.md` (7 Dec 2026). The spec changed (`checklists/spec-changes.md`), so these follow.
