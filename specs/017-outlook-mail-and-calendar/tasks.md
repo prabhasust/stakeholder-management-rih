@@ -227,7 +227,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - use cast names only (A-09).
 
   Files: `data/synthetic/mail-calendar-forms.ts` (new), `data/synthetic/local-interactions.ts`, `data/synthetic/test-plants.ts`, `data/synthetic/derive-seeds.ts`, `data/synthetic/validate-safety.ts`, `data/synthetic/generate-pack.ts` (test: T010 passes).
-- [ ] T016 [US4] [FR-032] **CR-F017-01** (pack version). First re-run T004's base reads (pack version, seed-file count, plant counts, engager count) on the current base branch and record them in the notes beside T004's values (DEC-F017-14, "next minor at merge"; tasks feedback 1 item 10). If any value moved, update the notes' recorded value, which T010 and T011 read. Then set `packVersion` to the next minor of the re-read base version. Run `npm run generate` and `npm run validate`, and commit every re-derived seed in `data/synthetic/seeds/` and `data/synthetic/generated/` in the same change. If the generic `mock-SYS-002`/`mock-SYS-021` parts fail on the new seed shape before T019 removes them, record that in the notes; it is the one expected failure until T019. Files: `data/synthetic/config/pack.json`, `data/synthetic/seeds/`, `data/synthetic/generated/` (test: T011 passes; every other mock's start-up test passes).
+- [X] T016 [US4] [FR-032] **CR-F017-01** (pack version). First re-run T004's base reads (pack version, seed-file count, plant counts, engager count) on the current base branch and record them in the notes beside T004's values (DEC-F017-14, "next minor at merge"; tasks feedback 1 item 10). If any value moved, update the notes' recorded value, which T010 and T011 read. Then set `packVersion` to the next minor of the re-read base version. Run `npm run generate` and `npm run validate`, and commit every re-derived seed in `data/synthetic/seeds/` and `data/synthetic/generated/` in the same change. If the generic `mock-SYS-002`/`mock-SYS-021` parts fail on the new seed shape before T019 removes them, record that in the notes; it is the one expected failure until T019. Files: `data/synthetic/config/pack.json`, `data/synthetic/seeds/`, `data/synthetic/generated/` (test: T011 passes; every other mock's start-up test passes).
 - [X] T017 [US4] [FR-021, FR-022, FR-025, FR-027, FR-028, FR-029, FR-030] Build the mail mock, test-only, on HTTPS `127.0.0.1:3445`:
   - serve the `/v1.0` routes from the one contract file (ADR-F017-01);
   - keep the per-run mailbox store and apply rules OM-01, OM-02, OM-03, OM-06, OM-07 and OM-08;
@@ -504,7 +504,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
   - record the start time against the 300 s budget, with NFR-002 headroom recorded as F-036's and never marked passed.
 
   Files: `S/implementation-notes.md` (test: all commands exit 0, or a stop note is written; no threat row is left without a passing test).
-- [ ] T040 [FR-032] **Run book, rollback, release notes and "How to read this change"** (RD-29):
+- [X] T040 [FR-032] **Run book, rollback, release notes and "How to read this change"** (RD-29):
   - fill the notes' "How to read this change" section: the reading order (ports → mapping → connectors → mocks → generator → tests), each file's purpose, the plan documents T002 and T003 changed, and the pending spec change T002 recorded;
   - write the rollback steps from the plan: revert the merge commit, which restores pack 2.5.0, the 25 seeds and the generic parts; there is no partial rollback;
   - write the support notes: the mock status views and the diagnostic fields;

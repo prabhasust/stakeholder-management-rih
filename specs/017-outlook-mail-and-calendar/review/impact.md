@@ -49,3 +49,15 @@ Other features: **F-018** must supply `lookup(subscriptionRef)` from its subscri
 | F-043 (scenario engine, merged) | Under Decision Q3, F-043 Story 3 scenario 3 (a restricted letter played as an attachment to a government email) loses its input: the mail mock accepts nothing above `sensitive`. Q3 does not close item S1. S1's owner, the catalogue owner, must accept this loss. That acceptance is part of the same open item, OI-09 (catalogue owner and product owner, before F-018's spec gate), whose choices are (a) reverse Q3 for SYS-002 by catalogue change, or (b) retire or reword IT-06 by baseline change request |
 | Baseline (SIM v1.5) | IT-06 and the restricted part of SIM §5.5 "Correspondence" cannot be met through mail while Q3 stands. One of OI-09's choices needs either a catalogue and register change or a baseline change request. A person decides |
 | F-036 | Measures the 50% headroom (Decision Q8; OI-07) |
+
+## Impact of convergence feedback 1 (2026-12-06)
+
+No spec, plan or contract changes. `tasks.md` changed only by ticking T016, T039 and T040.
+
+| Affected | Effect |
+|---|---|
+| F-014 | Takes pack 2.6.0 alone ("One bump, F-014 first"). F-017 stays at 2.5.0 on its branch |
+| F-017 at merge | The coordinator assigns the next minor version at merge (DEC-F017-14), sets `packVersion` and the notes' Base values row, and runs `npm run generate` and `npm run validate`. The two version tests pass only after that |
+| F-006, F-009 | Schema pins unchanged (2.5.0) on this branch. **Inferred**: when F-014 or F-017 merges with a higher version, those pins need the owners' change request (as F-013 CR rows 1 to 3) |
+| F-018 | Carries FS-CAP-06, FS-CAP-07, FS-CAP-09 and FS-CAP-10. F-017 records them as carried, not closed |
+| Compliance owner | NFR-PRV-01 stays Partial until the privacy review is signed |

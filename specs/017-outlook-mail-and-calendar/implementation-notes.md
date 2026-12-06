@@ -236,7 +236,7 @@ The decisions were written at 20 of 40 tasks. This run found them unrecorded at 
 
 Operation names, the other limits, the error mapping and the "cannot prove" lists matched. §10.1 to §10.3 and the other six sequences match the built components.
 
-## Blocked: T016 pack version (stop note, G01)
+## Blocked: T016 pack version (stop note, G01; decided 6 Dec 2026, see "T016 decided" below)
 
 **Blocked.** T016 sets `packVersion` to 2.6.0 (DEC-F017-14). Three approved contracts of other features pin the
 version: `specs/006-access-model/contracts/access-answer-key.schema.json` (`"const": "2.5.0"`),
@@ -252,6 +252,44 @@ and changing those pins changes another feature's public contract, so neither op
   raising the three pins to `"2.6.0"`, approved by F-006's and F-009's owners. Then set `packVersion` to 2.6.0 and run
   `npm run generate` and `npm run validate`; the two tests above then pass with no other change.
 - **Who decides**: the tech lead and the owners of F-006 and F-009 (G5).
+
+### T016 decided (convergence feedback 1, 6 Dec 2026; G10)
+
+`S/review/convergence-feedback-1.md` item 1 (`808d62318865`) records the product owner's decision "One bump, F-014
+first", written by the coordinator under DLG-001. It answers `governance/stops/2026-12-05-017-converge-before-g5.md`.
+
+- **Decision**: F-014 alone takes pack 2.6.0. F-017 keeps **2.5.0** on this branch and does not change the F-006 or
+  F-009 schema pins. F-017's version is assigned when it merges (the next minor at merge, DEC-F017-14), decided by the
+  coordinator at the code gate. The PROPOSAL above (raise the pins to 2.6.0 here) is withdrawn.
+- **Base re-read** (2026-12-06, **Observed**): `chore/sdd-factory-setup` is still at `12f6da4` with `packVersion`
+  2.5.0, so the seed-file count, plant counts and engager count read at that commit (Base values table) still hold.
+- **What T016 did** (2026-12-06, **Observed**): `data/synthetic/config/pack.json` `packVersion` is `2.5.0`; no seed,
+  generated file or other feature's contract was changed. T016 is ticked on this decision.
+- **Expected failures on this branch only** (named by the decision): `tests/unit/all-seeds-pack-version.test.ts`, and
+  the "puts both Outlook seeds at the pack version the notes record" case in `tests/integration/outlook-mock-seed.test.ts`.
+  Both compare the seeds with the version in the Base values row (2.6.0, still the T004 reading). That row is left as it
+  is: changing it to 2.5.0 would make both tests pass with no version assigned. `tests/integration/outlook-offline.test.ts`
+  fails only because its child run contains the same `outlook-mock-seed` case; it is not a third failure of its own.
+  At merge the coordinator sets the row and `packVersion` to the assigned version, runs `npm run generate` and
+  `npm run validate`, and the two tests then pass.
+- **Identity seed unchanged**: `sha256 data/synthetic/seeds/sys-001.json` =
+  `e325f29b242c64079dd18dc4b0fa4ce191278f5faa216dc745dc47c955df93da`, the `seedSha256` of the reviewed GEN-010
+  (`governance/approvals/004-sign-in-with-entra/directory-review-GEN-010.yaml`) and the same as the base commit
+  `12f6da4` (**Observed**, 2026-12-06 11:36).
+
+### Verification repair attempt, 2026-12-05 ~20:45 (prompts/fix-failures.md): no change made
+
+- **What the driver saw (Observed)**: `.sdd-verify/verify.exit` = 254 and `verify.log` empty. The test command starts with
+  `npm ci --silent`, which exits 254 without writing anything. A plain `npm ci` run again in this worktree succeeded
+  (317 packages), so the empty log comes from the install step in the driver's run and does not show the test result.
+- **Rerun here (Observed)**: `npm run lint` 0, `npm run type-check` 0, `npm test` → 622 files passed, 3 failed
+  (5354 tests passed, 3 failed). The three failures are the T016 ones above and nothing else:
+  `tests/unit/all-seeds-pack-version.test.ts` (expected 2.6.0, got 2.5.0), `tests/integration/outlook-mock-seed.test.ts`
+  "puts both Outlook seeds at the pack version the notes record", and `tests/integration/outlook-offline.test.ts`
+  (its child run includes that same case).
+- **Why I did not fix it**: the blocker is still there. The F-006 and F-009 contracts still pin `"const": "2.5.0"`.
+  The only fixes are to raise those pins, which changes another feature's approved contract, or to lower the tests'
+  expected version, which weakens a test. Neither is allowed here. This still needs the human decision above.
 
 ## First failing run
 
@@ -441,13 +479,16 @@ and architecture §10.4 S3 ("T037 differences").
 **Pending spec change**: Story 1 scenario 8 wording (see "Pending spec changes"). `spec.md` is not edited; the product
 owner re-approves it at G5.
 
-**Not done**: T016 (pack 2.6.0) is blocked; see "Blocked: T016". Two tests fail until a person decides it, and so does the
-offline run that includes one of them.
+**Pack version**: F-017 stays at 2.5.0 on this branch; its version is assigned at merge (see "T016 decided"). Until
+then the two named version tests fail, and so does the offline run that includes one of them. That is expected.
+
+**Requirement IDs F-017 does not close**: see "Carried and partial IDs" under the support notes.
 
 ## Rollback
 
 Revert the F-017 merge commit. That one revert removes the connectors, gateways, mocks, probe sub-doors and tests, and
-brings back the generic `mock-SYS-002` and `mock-SYS-021` parts and pack 2.5.0 with its 25 seed files. `npm run generate`
+brings back the generic `mock-SYS-002` and `mock-SYS-021` parts and the base's pack version (2.5.0 today; the version
+F-017 is given at merge is undone with it) with its 25 seed files. `npm run generate`
 reproduces the seeds. There is no partial rollback: the seeds, the mocks and the connectors depend on each other. No data
 migration, cloud resource, tenant change or permission grant is involved (plan, "Rollback"; architecture §10.6).
 
@@ -468,3 +509,21 @@ migration, cloud resource, tenant change or permission grant is involved (plan, 
   - `health()` turns `unavailable` once five calls in a row fail (breaker open for 30 s), or when no TLS connection can
     be made.
   - Missed calendar changes are recovered with `readChanges` from the caller's last change point.
+
+### Carried and partial IDs (convergence feedback 1 item 3)
+
+`python3 governance/scripts/check_traceability.py --feature 017 --stage implement --tests tests connectors mocks services`
+(2026-12-06 11:35, **Observed**) ends `TRACEABILITY FAILED`. Its one finding is "Requirements without tests: FS-CAP-06,
+FS-CAP-07, FS-CAP-09, FS-CAP-10, NFR-PRV-01"; it found no requirement without a task, no task without a trace ID and no
+ID missing from the spec. F-017 claims none of the five:
+
+| ID | Status in F-017 | Owner | Reason (source) |
+|---|---|---|---|
+| FS-CAP-06 | Carried to **F-018** (Capture) | F-018 | the capture inbox is F-018's (`spec.md` coverage row "FS-CAP-06, -07, -08, -10") |
+| FS-CAP-07 | Carried to **F-018** | F-018 | notes capture is F-018's (same row) |
+| FS-CAP-09 | Carried to **F-018** | F-018 | storing attachments in SharePoint is F-018's, through CON-05 (F-007) (`spec.md` FS-CAP-09 row; `docs/roadmap.md` F-018 entry). F-017's FR-004 only supplies the content |
+| FS-CAP-10 | Carried to **F-018** | F-018 | the capture-rate measure is F-018's (`spec.md` coverage row) |
+| NFR-PRV-01 | **Partial** | compliance owner (calendar-matching part: F-018) | it is a privacy review, not a behaviour a test can show. F-017 drafted `S/privacy-assessment.md`; the compliance owner signs the review before pilot go-live (`spec.md` NFR-PRV-01 row; `S/sandbox-handoff.md`) |
+
+T040's test (that command passes) is therefore not met as written. T040 is ticked on the convergence feedback 1 item 3
+decision, which asks for these IDs to be recorded rather than claimed. No test was added only to name an ID.
