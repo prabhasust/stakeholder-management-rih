@@ -11,7 +11,7 @@
 ## 1. Build the pack and check it
 
 ```bash
-npm run generate        # pack 2.9.0 (or the version assigned at merge, DEC-F028-01); all seeds re-derived
+npm run generate        # the next free pack version at rebase (2.10.0 if F-050 has merged and taken 2.9.0; DEC-F028-01); all seeds re-derived
 npm run validate        # "Pack validation passed"
 npm run reconcile       # success
 npm test -- tests/unit/assistant-prompts.test.ts tests/unit/assistant-seed.test.ts   # T-PACK-01 to T-PACK-05, T-AKEY-01

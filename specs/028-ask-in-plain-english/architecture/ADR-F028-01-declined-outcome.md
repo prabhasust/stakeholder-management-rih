@@ -21,7 +21,10 @@ FS-ASK-07 says the assistant declines off-topic questions and opinions about peo
 - The connector still reads no text to decide anything (F-019 CF-04).
 - Four F-019 contract files and the probe change additively (CR-F028-01 to CR-F028-05). Callers that do not know `declined` must treat an unknown outcome as a non-answer: the only caller today is the pane (F-028) and the probe (changed here).
 - Off-topic and opinion declines are not told apart on screen or in the log. **Assumption**: the spec's two scenario wordings are both met by one message that says both; telling them apart would need a reason field that adds nothing for the user.
-- The real assistant's declining is proved only in the sandbox (FR-016; IT-38 by a person). In simulated mode the mock declines by script.
+- The real assistant's declining is proved only in the sandbox (FR-016; T-HAND-06 by a person, a named sandbox entry criterion). In simulated mode the mock declines by script.
+- A client that does not know `declined`, or any later outcome, treats it as a non-answer (the pane shows `MSG-HUB-UNAVAILABLE`, never an answer). The 1.2.0 contract says so in the `outcome` description, so F-020, F-030 and F-034 are bound by it.
+- A decline event is not a security alert: the entry's event is type `ai.query`, and F-008's `repeated_denials` rule counts only `access.denied` (checked, `contracts/declined-and-seed-changes.md` §6).
+- **Residual risk (E09-28-03):** the hub has no control of its own against the real agent answering an opinion prompt as a sourced answer instead of declining. The hub's controls reduce but do not remove it: the AI label and sources on every answer, and no opinion field in the knowledge. T-HAND-06 is the check, and it is an entry criterion for any sandbox use (threat model R-28-01).
 
 ## Alternatives considered
 

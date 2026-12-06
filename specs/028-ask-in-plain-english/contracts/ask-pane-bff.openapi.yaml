@@ -34,7 +34,11 @@ paths:
         503 means the setting store could not be read at all; nothing partial is returned.
       responses:
         '200':
-          description: The suggested questions, in stored order (0 to 5)
+          description: >
+            The suggested questions, in stored order (1 to 5 when the setting is readable). An empty list means the
+            setting is unreadable (missing, not valid, or out of limits). It never means the setting was configured
+            empty: a stored value always holds 1 to 5 questions (data-model section 3). A client shows no suggestions
+            and still lets the person ask.
           headers:
             x-request-id: { $ref: '#/components/headers/RequestId' }
           content:
@@ -80,7 +84,8 @@ components:
             maxLength: 2000
             x-data-class: general
           description: >
-            Each is asked exactly as if typed (FR-002). Plain text; the web app renders it as text. The 2,000-character
+            Empty only when the setting is unreadable ("setting unreadable", not "configured empty"). Each is asked
+            exactly as if typed (FR-002). Plain text; the web app renders it as text. The 2,000-character
             limit is the ask route's question limit (F-019 DEC-F019-06).
     Problem:
       type: object

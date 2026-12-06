@@ -10,7 +10,9 @@
   `[answered, no_sources_found, answer_withheld, write_refused, declined, ai_switched_off, ai_unavailable]`.
 - `components.schemas.AssistantAnswer.properties.outcome.description`: append "declined: the assistant declined an
   off-topic question or an opinion about a person; the body holds only outcome and requestId, the same for every
-  question declined, whoever is named (F-028 FR-015)."
+  question declined, whoever is named (F-028 FR-015). Adding `declined` is non-breaking under API-10, because a client
+  must treat an outcome it does not know as a non-answer: it shows a fixed message and never shows the outcome as an
+  answer (ADR-F028-01). This binds every client of the route, including F-020, F-030 and F-034."
 - No other change. The `allOf` `if`/`then`/`else` already forbids `aiGenerated`, `answerText` and `sources` for any
   outcome other than `answered`, so a `declined` body is exactly `{outcome, requestId}`; `additionalProperties: false`
   stays.
@@ -66,6 +68,29 @@
 - **Contract test first (T-CTRD-01 (e))**: after a declined question, the started system's access log holds exactly one
   `ai-query` entry for the request id with `outcome: refused` and `detail.aiOutcome: declined`, and the outbox holds one
   `ai.query` event with `result: denied` and `step=declined`; neither holds the question text.
+
+- **F-008 alert rules (checked, no F-008 change made here).** The declined entry's event is `type=ai.query`,
+  `result=denied`, `step=declined` (plan feedback 1 item 4). F-008's `repeated_denials` rule counts only events of type
+  `access.denied` (**Observed** `mocks/sys-011-security-monitoring/rules/repeated-denials.ts:25`; F-008 `data-model.md`
+  section 4: "the fifth `access.denied`"), so an `ai.query` event with `result=denied` is not counted, however many
+  off-topic questions a user asks. `ai_permission_test_failure` needs `permissionTest=failed` (**Observed**
+  `rules/ai-permission-test-failure.ts:6`), and a declined entry carries no `permissionTest` key. Result: a decline
+  feeds no alert. The real SYS-011 rule set is the client's: the same result is a **[Confirm]** item for the security
+  lead at the sandbox run (T-HAND-06 records whether any alert fired). F-008's rules are not changed.
+
+## 7. F-019 connector and mock specification files (CR-F028-02, CR-F028-03; E12-M2, E12-L2)
+
+The delta file `connector-and-mock-changes.md` states the changes. The files below are edited too, in the same tasks,
+so no F-019 document contradicts the new behaviour (otherwise the §12 certification checklist, "no tools … except the
+change-request topic", would conflict with the configured decline topics):
+
+- `specs/019-assistant-connector-and-ai/connector-specification.md` (CR-F028-02): the section edits listed in
+  `connector-and-mock-changes.md`.
+- `specs/019-assistant-connector-and-ai/mock-specification.md` (CR-F028-03): rule AST-12 and its order, description
+  text, seed.
+- `mocks/assistant/SPEC.md` (CR-F028-03): the same rule text, as the mock's own specification.
+- `mocks/assistant/server.ts` (CR-F028-03): the rule order is token → fault (AST-09) → planted → AST-12 → AST-03,
+  then `duplicate` (applied after the reply is built, `server.ts:318`). The contract test first is T-DECL-06.
 
 ## Sources used
 

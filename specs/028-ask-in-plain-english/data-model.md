@@ -48,7 +48,7 @@ The connector still maps the vendor shape only (F-019 CF-04). It never reads the
 | `key` | `assistant.suggestedQuestions` (dotted, as `ai.enabled` and `access.hiddenFields`) |
 | `value` | JSON array of 1 to 5 strings; each string 1 to 2,000 characters after trimming (the question limit, F-019 DEC-F019-06) |
 | Data class | `general` (product wording; holds no record data) |
-| Seeded value (pack 2.9.0) | three questions: `SIX_WEEK_QUESTION` word for word (**Observed** `data/synthetic/assistant-question-set.ts:24`), and the question text of two seeded `known` questions chosen by the generator from those answered for at least one of the four test users |
+| Seeded value (new pack version, DEC-F028-01) | three questions: `SIX_WEEK_QUESTION` word for word (**Observed** `data/synthetic/assistant-question-set.ts:24`), and the question text of two seeded `known` questions chosen by the generator from those answered for at least one of the four test users |
 | Read by | `GET /api/v1/assistant/suggested-questions` (§4), as the signed-in user |
 | Changed by | the generator (simulated pack); in a client environment, a person with rights on the setting table, until F-034 (DEC-F028-04). No hub route changes it (**Observed**: F-006's settings `PUT` accepts only the seven access keys) |
 | Missing, not JSON, not an array of strings, empty, more than 5, or a string out of limits | the route answers `200 {questions: []}`, and writes a payload-free diagnostic `suggested_questions_unreadable` (the key and the reason, never the value). The pane shows no suggestions; asking still works (fail safe: product text, not an access rule) |
@@ -112,7 +112,7 @@ Fixed text, plain English at about Year 8 (NFR-UX-09, FE-28). None is ever shown
 | `MSG-QUESTION-LENGTH` | 400 `bad_request` `field: question`, or the pane's own check | "Type a question of up to 2,000 characters." |
 | `MSG-QUESTION-EMPTY` | the pane's own check | "Type a question first." |
 | `MSG-ONE-AT-A-TIME` | a second question while one is in flight | "One question at a time. Wait for the answer, then ask again." |
-| `MSG-HUB-UNAVAILABLE` | 503 `unavailable` | "The hub could not finish your question. Try again later." |
+| `MSG-HUB-UNAVAILABLE` | 503 `unavailable`; also any `outcome` or problem kind the pane does not know (fail closed: never shown as an answer) | "The hub could not finish your question. Try again later." |
 | `MSG-SIGNED-OUT` | 401 | "Your session has ended. Sign in again to ask your question." (the question is not kept and not re-sent) |
 | `MSG-NOT-ALLOWED` | 403 `not_allowed` | "You do not have access to the assistant. Ask your hub administrator if you need it." |
 | `MSG-NO-ANSWER` | network failure (`no_answer`, as `records-client.ts`) | "The hub did not answer. Check your connection and try again." |
@@ -148,11 +148,11 @@ The problem kind is read from the problem `type` after `urn:srih:problem:`, neve
 
 `assistant/CHANGELOG.md` lists each version, date, reviewer role and the file's SHA-256. The newest entry's hash must equal the file's (T-CONF-03).
 
-## 9. Synthetic data (pack 2.8.0 → 2.9.0; F-019's generator modules extended)
+## 9. Synthetic data (pack 2.8.0 → the next free minor version, 2.10.0 if F-050 has merged and taken 2.9.0; DEC-F028-01; F-019's generator modules extended)
 
 ### 9.1 Question kinds (CR-F028-03 on F-019's seed schema `questionKind`)
 
-| `questionKind` | New? | Count in 2.9.0 (minimum) | Answer parts | Mock rule | Expected for all four users |
+| `questionKind` | New? | Count in the new pack (minimum) | Answer parts | Mock rule | Expected for all four users |
 |---|---|---|---|---|---|
 | `known` | no | 58 (unchanged) | as F-019 | AST-02, AST-03 | per answer key |
 | `six-week` | no | 1 | as F-019 | AST-03 | per answer key |
@@ -190,7 +190,7 @@ Total questions: 65 → **79** (14 new). Fault fixtures are not questions and ar
 
 ### 9.5 Test users (unchanged)
 
-The four fixed users of F-019 (**Observed** `ASSISTANT_TEST_USERS`): `networkEngagerSensitive` (`…ac15e6d010c5`), `executiveBothScopes` (`…1c38d549135e`), `retailEngagerGeneral` (`…c47f46ebfaf4`), `hubAdministrator` (`…3e7f5db32526`). If pack 2.9.0 changes an identifier, the replacement follows F-019 A-13 (A-02).
+The four fixed users of F-019 (**Observed** `ASSISTANT_TEST_USERS`): `networkEngagerSensitive` (`…ac15e6d010c5`), `executiveBothScopes` (`…1c38d549135e`), `retailEngagerGeneral` (`…c47f46ebfaf4`), `hubAdministrator` (`…3e7f5db32526`). If the new pack version changes an identifier, the replacement follows F-019 A-13 (A-02).
 
 ## 10. Ring-fencing and probe values
 

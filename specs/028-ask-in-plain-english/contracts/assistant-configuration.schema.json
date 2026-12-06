@@ -5,9 +5,24 @@
   "description": "F-028 FR-018 to FR-022; NFR-AI-01, NFR-AI-04, NFR-AI-08, NFR-AI-10, NFR-AI-13; data-model section 8; ADR-F028-02. The versioned, reviewed statement of what the hub's assistant is told, what it may draw on and what it may do. Nothing in the hub reads this file at run time and nothing loads it into a tenant: a person translates it into the Copilot Studio agent in the sandbox and records the vendor setting used for each field (vendorSettings). Holds no record data. Every property carries x-data-class (API-09): all are general (product configuration).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "presentation", "instructions", "topics", "knowledge", "tools", "actions", "connectors", "dataMovement", "featuresUsed", "transcripts", "vendorSettings"],
+  "required": ["version", "presentation", "instructions", "topics", "systemTopics", "knowledge", "model", "tools", "actions", "connectors", "dataMovement", "featuresUsed", "transcripts", "vendorSettings"],
   "properties": {
     "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "x-data-class": "general" },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "name", "processingLocation"],
+      "x-data-class": "general",
+      "description": "The model the real agent runs on (E09-28-02). A person records it; some selectable models are not Microsoft-hosted or not processed in Australia, so the provider is fixed to Microsoft and the location is set to Australia only with evidence. The product name and the model choices the platform offers are [Confirm] (DEC-F028-09).",
+      "properties": {
+        "provider": { "const": "Microsoft", "x-data-class": "general" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200, "x-data-class": "general" },
+        "processingLocation": { "enum": ["to-record", "Australia"], "x-data-class": "general", "description": "Set to Australia only by a person, with the evidence entry named in recordedBy" },
+        "recordedBy": { "type": "string", "maxLength": 200, "x-data-class": "general" }
+      },
+      "if": { "properties": { "processingLocation": { "const": "Australia" } } },
+      "then": { "required": ["recordedBy"] }
+    },
     "presentation": {
       "type": "object",
       "additionalProperties": false,
@@ -39,7 +54,7 @@
       "minItems": 3,
       "maxItems": 3,
       "x-data-class": "general",
-      "description": "Exactly the three topics: change-request (srih.writeRefused), decline-off-topic and decline-opinion (srih.declined). No topic calls a tool, an action or a connector.",
+      "description": "Exactly three authored topics: change-request (srih.writeRefused), decline-off-topic and decline-opinion (srih.declined). No topic calls a tool, an action or a connector. The platform's own system topics are listed apart, in systemTopics.",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -55,10 +70,28 @@
         ]
       }
     },
+    "systemTopics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allowed", "escalation", "handOffToPerson"],
+      "x-data-class": "general",
+      "description": "The platform adds its own system topics to every agent (E09-28-08). The authored topics above are not the whole list, so the allowed system topics are named here and nothing else is switched on. The platform's names for them are [Confirm] (DEC-F028-09); a person records each in vendorSettings.",
+      "properties": {
+        "allowed": {
+          "type": "array",
+          "uniqueItems": true,
+          "x-data-class": "general",
+          "items": { "enum": ["conversation-start", "end-of-conversation", "fallback", "multiple-topics-matched", "on-error", "reset-conversation", "start-over"], "x-data-class": "general" },
+          "description": "Only these may be on. Each must keep the rules above: no tool, no action, no connector, no web search, no wording that names a person or a record."
+        },
+        "escalation": { "const": false, "x-data-class": "general", "description": "Escalation to a person is off: a hand-off would move the conversation, with its text, outside the hub's controls" },
+        "handOffToPerson": { "const": false, "x-data-class": "general" }
+      }
+    },
     "knowledge": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["dataverse", "sharepoint", "webSearch", "otherSources"],
+      "required": ["dataverse", "sharepoint", "webSearch", "modelGeneralKnowledge", "otherSources"],
       "x-data-class": "general",
       "properties": {
         "dataverse": {
@@ -91,6 +124,7 @@
           }
         },
         "webSearch": { "const": false, "x-data-class": "general" },
+        "modelGeneralKnowledge": { "const": false, "x-data-class": "general", "description": "The model's own general knowledge is off, so an answer that cites one record cannot also carry model text no source supports (E09-28-01; linked to F-019 E09-07). The vendor's name for this setting, and whether it can be turned off, are [Confirm] (DEC-F028-09); until a person records it in vendorSettings, T-HAND-07 does not pass." },
         "otherSources": { "type": "array", "maxItems": 0, "x-data-class": "general" }
       }
     },

@@ -25,6 +25,8 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **Proposal (F-017, plan stage):** F-017 adds the Outlook mail connector CON-02 and calendar connector CON-03 (`connectors/outlook-mail/`, `connectors/outlook-calendar/`), their Graph-copying mocks on loopback 3445 and 3446 in place of the generic `mock-SYS-002` and `mock-SYS-021` parts, two BFF gateways with no route, scenario-engine intakes for mail and calendar events, and five ring-fence probe sub-doors. Every call that reaches Outlook acts as the signed-in user on `/me` paths; no service identity, no store, no region and no direct call are added. See "11. F-017 Outlook mail and calendar connectors" below.
 
+**Proposal (F-028, plan stage):** F-028 adds the Ask pane to the web app (header, Teams bar and phone bottom bar), a non-modal side region whose questions and replies live only in browser memory; a `declined` outcome from the assistant's decline topics through CON-11, the ask route and the AI query entry; a read route for the suggested questions held in one setting row; and the assistant's configuration as a versioned file in `assistant/` that a person loads into the real agent in the sandbox. It adds no connector, mock, store, region, permission or direct call. See "13. F-028 Ask pane and assistant configuration" below.
+
 ## 2. Repository layout
 
 **Proposal:** The repository uses the following work areas:
@@ -93,6 +95,10 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `services/bff/src/outlook` | As `services/bff` | F-017 proposal: mail and calendar gateways; no HTTP route (F-018) |
 | `mocks/outlook-mail`, `mocks/outlook-calendar` | Loopback HTTPS on workstation or CI runner, ports 3445 and 3446 | F-017 proposal; test-only; synthetic data; never deployed; replace the generic `mock-SYS-002` / `mock-SYS-021` parts |
 | SYS-002 Outlook mail, SYS-021 Outlook calendar | Microsoft; location to record (catalogue placeholder, OI-03) | Sandbox only, run by a person; never live in this build |
+| `apps/web/src/features/ask` (Ask pane) | The user's device; served as `apps/web` | F-028 proposal; questions and replies in browser memory only; nothing in browser storage |
+| `services/bff` suggested-questions route | As `services/bff` | F-028 proposal; reads one `general` setting row as the user |
+| `assistant/` (assistant configuration) | Repository only; read by tests | F-028 proposal; never read at run time; a person loads it into SYS-009 in the sandbox |
+| SYS-009 conversation transcripts (90 days) | **Not recorded** (the client's environment, to confirm; F-028 DEC-F028-09) | Sandbox and live only, by a person; nothing kept in simulated mode |
 
 **Proposal:** No component is deployed and no Azure region is used by F-001 to F-003. From F-011, the same components can be deployed by a person to Azure in the region the environment profile names, one of `australiaeast`, `australiasoutheast`, `australiacentral` or `australiacentral2` (section 7.3).
 
@@ -3193,3 +3199,213 @@ Revert the F-017 merge commit; the generic `mock-SYS-002` and `mock-SYS-021` par
 |---|---|---|
 | `specs/017-outlook-mail-and-calendar/plan.md` | G3 draft | see the G3 pack |
 | `docs/architecture/architecture.md` | before this change | `56910bbc11e4` |
+
+## 13. F-028 Ask pane and assistant configuration (proposal, plan stage)
+
+**Source:** `specs/028-ask-in-plain-english/` (spec approved at G2, `bd225cda44ea`; plan, data model, contracts, ADR-F028-01 to ADR-F028-04, CR-F028-01 to CR-F028-08). **Status:** Proposal for G3. Identifiers (outcomes, message ids, rules AST-12 and SB-06 to SB-08) are those of the F-028 data model; every F-019 identifier in section 12 is unchanged unless named here.
+
+### 13.1 Context (delta to 12.1)
+
+```text
+ Hub user (browser, or the hub's Teams tab: same web app with host=teams; no Teams library, no Teams token)
+    |  Ask control (header / Teams bar / phone bottom bar)
+    v
+ Web app: Ask pane (apps/web/src/features/ask), state in browser memory only (AskPaneProvider above the page area)
+    |  HTTPS, hub bearer, X-Request-Id
+    |  POST /api/v1/assistant/questions             (F-019 route; outcome gains "declined", CR-F028-01)
+    |  GET  /api/v1/assistant/suggested-questions   (new, ADR-F028-03)
+    v
+ Backend-for-frontend --as the user--> CON-11 (reply kind "declined" from event srih.declined, CR-F028-02)
+                                         --> assistant mock (AST-12) | SYS-009 (sandbox, a person)
+                      --as the user--> CON-08: setting assistant.suggestedQuestions ; source checks (F-019)
+                      --service writers (existing)--> access log, outbox -> SYS-011 (declined AI query entry)
+
+ Repository: assistant/hub-assistant.configuration.yaml (versioned; read by tests only)
+    ==a person, by hand, sandbox only==> Copilot Studio agent
+```
+
+No direct call is added (NFR-INT-06). No new connector, mock, store, region or permission.
+
+### 13.2 Containers and trust boundaries (delta)
+
+```text
++----------------------- Browser / Teams tab ------------------------+
+| Shell (F-010)                                                       |
+|  Header / Teams bar / BottomBar --Ask--> AskPaneProvider            |
+|    .shell-body: Navigation | PageArea | <aside id="ask-pane">       |
+|  AskPaneProvider: isOpen, paneSession, exchanges[], inFlight        |
+|    ask-client.ts -> createBffClient (bearer, X-Request-Id, signal)  |
++---------------------------------|-----------------------------------+
+                                  | B1 (unchanged)
++---------------------------------v-----------------------------------+
+| BFF: ask route (F-019, +declined) ; suggested-questions route (new) |
++------|--------------------------|-------------------|---------------+
+       | B2 (F-019)               | as the user       | service writers (existing)
+       v                          v                   v
+  CON-11 -> mock :3447 / SYS-009   CON-08 -> srih_setting   access log, outbox -> SYS-011
+
+ B5 (new): repository -> person -> Copilot Studio agent configuration (sandbox only; never by code)
+ B6 (new): Teams host frame around the same web app; no data passes through Teams (CON-04 platform only)
+```
+
+**Trust boundaries added:** B5, the person who translates the versioned configuration into the real agent (checked by T-HAND-07 before each sandbox run); B6, the Teams frame (same MSAL sign-in, same token, same code). B1 and B2 are F-019's and unchanged.
+
+**Data flows added:**
+1. Opening the pane reads the suggested questions as the user (one GET; not cached).
+2. A question goes as `{question}` only, with the request id; the reply is held in memory in the pane and nowhere else.
+3. A decline goes from the agent's topic as event `srih.declined` → CON-11 `declined` → BFF `200 {outcome: declined, requestId}` and one AI query entry → the pane's fixed `MSG-DECLINED`.
+4. Sign-out aborts any question in flight and drops a late reply.
+
+### 13.3 Processing locations
+
+Section 3 gains the rows for `apps/web/src/features/ask`, the suggested-questions route and the `assistant/` configuration folder. SYS-009 and its platform transcripts are **not recorded**; CON-11 still refuses sandbox and live until SYS-009 is recorded Australia (F-019 FR-015).
+
+### 13.4 Text sequences (each with its failure path)
+
+**S1 — open the pane and read the suggested questions**
+
+```text
+User -> Web app: press Ask (header, Teams bar or bottom bar)
+Web app -> Web app: AskPaneProvider isOpen=true; focus -> question box; openedBy remembered
+Web app -> BFF: GET /api/v1/assistant/suggested-questions (Bearer U, X-Request-Id R)
+BFF -> BFF: request id, rate limit, token, hub role (F-006 steps); no query string or body
+BFF -> CON-08 (as U): read srih_setting key assistant.suggestedQuestions      => JSON array of 3 strings
+BFF -> BFF: array of 1..5 strings, each 1..2000 characters                     => valid
+BFF --> Web app: 200 {questions: [3 items]}
+Web app -> User: three suggestion buttons
+
+Failure paths:
+No bearer -> 401 -> MSG-SIGNED-OUT; no hub role -> 403 -> MSG-NOT-ALLOWED; over the limit -> 429 -> no suggestions
+Row missing, not JSON, not strings, empty, more than 5 items or an item out of limits
+  -> 200 {questions: []}; diagnostic suggested_questions_unreadable (key and reason only); no suggestions; asking works
+Setting store down -> 503 unavailable -> no suggestions; asking works
+Esc or Close -> isOpen=false; focus -> openedBy
+```
+
+**S2 — ask from the pane and see the reply**
+
+```text
+User -> Web app: type or select a question; press Ask
+Web app -> Web app: trim; 1..2000 characters; no question in flight          => inFlight = {question, controller, paneSession}
+Web app -> BFF: POST /api/v1/assistant/questions {question} (Bearer U, X-Request-Id R, signal)
+BFF -> ... section 12.4 S1 and S2 (switch, CON-11, source check, one AI query entry)
+BFF --> Web app: 200 {outcome: answered, aiGenerated: true, answerText, sources[1..50]} (x-request-id R)
+Web app -> Web app: reply paneSession == current                               => append exchange; inFlight cleared
+Web app -> User: answer text as text only (no element made from it), "AI" label, source links (title, hub link)
+Web app -> live region: "Answer ready"
+
+Failure paths:
+Empty, or more than 2000 characters after trim -> MSG-QUESTION-EMPTY or MSG-QUESTION-LENGTH; nothing sent
+A question already in flight -> MSG-ONE-AT-A-TIME; nothing sent; the first reply still arrives
+200 no_sources_found -> MSG-NO-SOURCES ; 200 answer_withheld -> MSG-WITHHELD (no detail)
+200 write_refused -> MSG-WRITE-REFUSED ; 200 ai_switched_off -> MSG-AI-OFF ; 200 ai_unavailable -> MSG-AI-UNAVAILABLE
+429 throttled + Retry-After n -> MSG-BUSY ("Try again in n seconds") ; 504 timeout -> MSG-TIMED-OUT ; 502 bad_data -> MSG-BAD-DATA
+400 bad_request field=question -> MSG-QUESTION-LENGTH ; 503 -> MSG-HUB-UNAVAILABLE
+401 -> MSG-SIGNED-OUT (the question is not kept or re-sent) ; 403 -> MSG-NOT-ALLOWED ; network failure -> MSG-NO-ANSWER
+An outcome the pane does not know -> MSG-HUB-UNAVAILABLE, never shown as an answer (fail closed)
+Every message: no AI label, no source, no answer text; the rest of the hub keeps working
+User moves to another page while waiting -> the pane and its request survive; the reply appears on the new page
+```
+
+**S3 — declined (off-topic, or an opinion about a person)**
+
+```text
+Web app -> BFF: POST /api/v1/assistant/questions {question: "<seeded opinion prompt>"}
+BFF -> CON-11: askQuestion(question, token(U), R)
+CON-11 -> Assistant: new conversation; one message
+Assistant (mock AST-12, or the real agent's decline topic) --> CON-11: event {type: event, name: srih.declined}; no message
+CON-11 -> CON-11: reply-reader: srih.writeRefused? no; srih.declined? yes       => AssistantReply {kind: declined}
+CON-11 --> BFF: declined
+BFF -> Access log (service writer): ai-query, outcome refused, aiOutcome=declined, no recordIds, no text
+BFF -> Outbox: ai.query, result=denied, step=declined;door=assistant;requestId=R;rows=0
+BFF --> Web app: 200 {outcome: declined, requestId: R}
+Web app -> User: MSG-DECLINED (the same words for every decline, whoever is named)
+
+Failure paths:
+The stream also holds srih.writeRefused -> write_refused wins (A-04) -> MSG-WRITE-REFUSED; aiOutcome=refused
+The stream holds srih.declined and a message -> declined; the text is dropped, never shown or logged
+An event with any other name -> dropped; then message or no message as F-019
+Access log or outbox not writable -> 503 unavailable -> MSG-HUB-UNAVAILABLE; nothing else shown
+Probe: the assistant door counts declined as "nothing given" (CR-F028-05); an outcome it does not know fails the probe
+```
+
+**S4 — sign-out with a question in flight**
+
+```text
+User -> Web app: Ask (question in flight, inFlight.paneSession = 7)
+User -> Web app: Sign out (UserMenu)
+App.tsx sign-out wrapper -> resetAskPane(): controller.abort(); exchanges = []; isOpen=false; paneSession = 8
+App.tsx -> clearListViewStates(); useSignIn.signOut(): clearSessionMarks(); MSAL clearCache(); logoutRedirect
+(late) BFF --> Web app: reply -> request aborted, or reply paneSession 7 != 8 -> dropped; nothing shown, nothing kept
+Next sign-in -> the pane is empty
+
+Failure paths:
+The BFF had already finished the question -> its AI query entry stands (the question was asked); the reply is never shown
+Tab or window closed -> the page ends; memory is gone; nothing to clear
+Reload -> the pane is empty (nothing in sessionStorage, localStorage, IndexedDB, cookies or the URL)
+```
+
+**S5 — the Teams tab**
+
+```text
+Teams client -> Web app: open the hub address with host=teams&theme=<t> (teams-host.ts reads host and theme)
+Web app -> MSAL: the same sign-in as the browser (no Teams single sign-on, no Teams library)
+Web app -> User: slim Teams bar with Ask (768 px and wider) or bottom bar Ask (under 768 px)
+User -> Web app: Ask -> S1, S2, S3 exactly as in the browser; the same name, icon and messages
+
+Failure paths:
+Sign-in fails in the frame -> F-004's sign-in failure page (unchanged); no pane
+A real Teams client run is a person's (roadmap F-010 H9); the simulated suite runs the host=teams form in Playwright
+Publishing the agent as a separate Teams chat is not done (Q1); Microsoft 365 Copilot is F-029 (CON-18)
+```
+
+**S6 — changing the assistant configuration and loading it in the sandbox (a person)**
+
+```text
+Developer -> Repository: edit assistant/hub-assistant.configuration.yaml; raise version; add a CHANGELOG entry with the file's SHA-256
+CI -> Tests: T-CONF-01 (schema constants), T-CONF-02 (hidden columns excluded), T-CONF-03 (hash = newest entry), T-CONF-04, T-CONF-05
+Code owner -> Pull request: review and approve (G5)
+Release -> Release notes: the configuration version in use
+Person (sandbox, after F-019 OI-01, OI-02, OI-05 and the on-behalf-of token source) -> Copilot Studio: set each field;
+  record vendorSettings with evidence
+Person -> Hand-off: T-HAND-07 field-by-field comparison; then T-HAND-01 to T-HAND-06 and T-HAND-08
+
+Failure paths:
+Web search on, a tool, action or connector added, crossRegion true, retention not 90 -> T-CONF-01 fails; no merge
+A hidden column not excluded -> T-CONF-02 fails
+The file changed without a new CHANGELOG entry and hash -> T-CONF-03 fails
+The loaded agent differs from the file -> T-HAND-07 fails; the person stops the sandbox run and records the difference
+The platform cannot keep transcripts 90 days, limit reads to one role, or log reads -> stop for the compliance owner (DEC-F028-09)
+Code that reads assistant/ -> T-CONF-05 fails (nothing loads the file into a tenant)
+```
+
+**S7 — extending the pack**
+
+```text
+npm run generate -> generate-pack.ts -> assistant-question-set.ts:
+  read plants/assistant-prompts.json (templates) -> fill with pack people (name screening)
+  -> 5 off-topic, 6 opinion, 1 person-fact, 1 unverified-stakeholder, 1 rendering-plant
+  -> setting row assistant.suggestedQuestions (SIX_WEEK_QUESTION and 2 known questions)
+  -> SB-06 (no part from unverified, draft, unconfirmed or non-current) -> SB-07 (every hub trap cited) -> SB-08 (names, screening)
+  -> derive-seeds.ts: all 25 seed files at the new pack version (next free at rebase; 2.10.0 if F-050 has taken 2.9.0) -> assistant-answer-key.ts: entries for every new item and F-028 test
+npm run validate ; npm run reconcile ; npm run start:local (every mock ready within 300 s)
+
+Failure paths:
+A part drawn from an unverified contact -> SB-06 fails the build
+A trap in sys-006 or sys-004 cited by no question -> SB-07 fails the build
+A real name, or a name outside the pack other than the one not-in-pack item -> SB-08 or screening fails the build
+A seed at another pack version -> the mock refuses it at start (F-019 AST-10) -> start exits 1
+Another feature raised the pack first -> the version is assigned at merge (DEC-F028-01, DEC-F017-14)
+```
+
+### 13.5 Rollback (F-028)
+
+Revert the F-028 merge commit, then `npm run generate` to rebuild pack `2.8.0` and its seeds. The CR edits to F-019's contracts and code, the probe, the shell and the shared client revert with it; the shell's reserved `ask` places return. No data migration, cloud resource, tenant or schema change.
+
+### 13.6 Sources
+
+| Path | Version | SHA-256 (first 12) |
+|---|---|---|
+| `specs/028-ask-in-plain-english/plan.md` | G3 draft | see the G3 pack |
+| `specs/028-ask-in-plain-english/spec.md` | G2-approved | `bd225cda44ea` |
+| `docs/architecture/architecture.md` | before this change | `5cc65385e32f` |

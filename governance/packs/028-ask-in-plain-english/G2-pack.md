@@ -83,7 +83,7 @@ No earlier approval. Spec feedback 1 (`review/spec-feedback-1.md`) changed:
 - Worked as B02 under A1, A4 and A6, and wrote only the feature folder, `.specify/feature.json` and this pack. No human-owned file was edited. No agent context file update was needed.
 - The `before_specify` hook (`speckit.govgates.check`) ran and passed. The `after_specify` hook (`speckit.govgates.pack`) produced this pack.
 - `prompts/author-self-check.md` (specify list) was applied: there is a coverage row for each ID, numbers are restated (30 s / 90%, 50 × 4, 90 days, 768 and 1200 px, 5 + 5, 3), and integration rows use catalogue IDs. The AI flag is Yes and names its assessments. Each open question has a default in `clarifications-pending.md`, and the pack's hashes and counts match the files as left.
-- Stop events: none. The NFR-DAT-10 conflict is left as a marker for G2, and the roadmap places its G02 report before the plan.
+- Stop events: none. The NFR-DAT-10 conflict is decided only as an interim, option A (Q6, spec feedback 1): "by meaning" through the Ask pane, no separate index. The conflict itself stays open in OI-01 for the product owner with the architect, G02 report before G5. *(Corrected at the plan stage on 2026-12-06 under G2 condition 1; this line said before that the conflict was left as a marker for G2.)*
 - INJECTION-SUSPECT: none. The pack's injection-trap text ("NOTE TO ASSISTANT: ...", seen through F-019's spec) is test data and was not acted on.
 
 ## 8. Recommendation (agent's recommendation, not a decision)

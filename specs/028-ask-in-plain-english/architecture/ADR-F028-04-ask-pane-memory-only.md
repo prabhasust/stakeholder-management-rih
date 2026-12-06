@@ -11,12 +11,13 @@ FS §9.3 says the Ask pane "slides in from the right on any page; keeps the page
 1. The pane is an `<aside>` complementary region, not a modal dialog, rendered inside `.shell-body`.
 2. Its state is held by `AskPaneProvider` (React context) wrapped around `ShellFrame`, so it survives page changes in the single-page app and nothing else.
 3. Nothing is written to `localStorage`, `sessionStorage`, IndexedDB, cookies or the URL.
-4. `resetAskPane()` is called first by the sign-out wrapper in `App.tsx`. It aborts the in-flight request (`AbortController`, passed to the shared BFF client as an optional `signal`), clears the exchanges, closes the pane and raises a pane session number. A late reply whose session number is not the current one is dropped.
+4. `resetAskPane()` is called first by the sign-out wrapper in `App.tsx`, **and by Close and Esc** (DEC-F028-05, plan feedback 1 item 1: closing the pane clears the exchanges, the stricter reading of FR-008's "only on screen in the open window"). It aborts the in-flight request (`AbortController`, passed to the shared BFF client as an optional `signal`), clears the exchanges, closes the pane and raises a pane session number. A late reply whose session number is not the current one is dropped, so a reply that arrives after the pane was closed is never shown when it is opened again. Opening the pane again starts empty. Moving to another page does not close the pane (FR-009), so a question in flight survives a page change but not a close.
 5. One question at a time (P-02).
 
 ## Consequences
 
-- A reload or closed window loses everything, as the spec requires.
+- A reload, a closed window or a closed pane loses everything, as the spec requires. The next person on a shared device who opens the pane sees nothing from the last person, even if sign-out was not used.
+- The cost is that a person who closes the pane by mistake loses the exchange on screen. That is accepted: the questions may name people (D12).
 - The shared `createBffClient` gains one optional parameter (CR-F028-06). Existing callers are unchanged.
 - The pane's state is not in a global store (FE-11).
 
@@ -25,6 +26,7 @@ FS §9.3 says the Ask pane "slides in from the right on any page; keeps the page
 - **A route `/ask`**: loses the page.
 - **A modal dialog**: blocks the page and traps focus.
 - **`sessionStorage` for the exchanges**: forbidden by FR-008.
+- **Keep the exchanges while the pane is closed (until reload or sign-out)**: the plan's first draft. Rejected at plan feedback 1: it goes beyond "only on screen in the open window" and shows a previous person's questions on a shared device.
 - **Only clearing state at sign-out, no abort**: a reply parsed during sign-out could be written into the cleared pane.
 
 ## Sources
