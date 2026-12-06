@@ -9,6 +9,7 @@ import { useAskPane } from "../AskPaneProvider";
 import { ASSISTANT_PRESENTATION } from "../assistant-presentation";
 import { messageText } from "../ask-messages";
 import { useAboveBottomBar } from "../hooks/useAboveBottomBar";
+import { useAskSession, type AskSession } from "../hooks/useAskSession";
 import { useReturnFocus } from "../hooks/useReturnFocus";
 import "../ask-pane.css";
 import { AskForm } from "./AskForm";
@@ -16,15 +17,15 @@ import { ReplyView } from "./ReplyView";
 import { SuggestedQuestions } from "./SuggestedQuestions";
 
 /** The words the live region says: that the assistant is working, that an answer is ready, or the message itself. */
-function statusText(working: boolean, last: ReturnType<typeof useAskPane>["exchanges"][number] | undefined): string {
+function statusText(working: boolean, last: AskSession["exchanges"][number] | undefined): string {
   if (working) return "Working on your question";
   if (!last?.reply) return "";
   return last.reply.kind === "answer" ? "Answer ready" : messageText(last.reply.messageId, last.reply.retryAfterSeconds);
 }
 
 export function AskPane() {
-  const pane = useAskPane();
-  const { isOpen, opener, closePane } = pane;
+  const { isOpen, opener, closePane } = useAskPane();
+  const pane = useAskSession();
   const region = useRef<HTMLElement>(null);
 
   // Opening moves focus into the question box; closing gives it back to the control that opened the pane.

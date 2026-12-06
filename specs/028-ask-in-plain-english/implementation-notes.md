@@ -129,6 +129,25 @@ Note on the wip snapshots: the workflow's 15-minute snapshot commit can capture 
 - **Port 3000 held by another feature's run:** at the start of this run the browser suite could not start (an F-050 Playwright run held 3000). I waited for it to end (checked by `pgrep`), then ran. I did not stop it.
 - **T-HAND and sandbox:** nothing here proves access rules, AI behaviour or report security against real services; the mocks apply a copy of the rules (early warning).
 
+## Closing results (T036, this session, all **Observed**)
+
+| Command | Result |
+|---|---|
+| `npm run build` | pass |
+| `npm run lint`, `npm run type-check` | pass |
+| `npm test` (full, before the two fixes above) | 4 files failed: `bundle-size` (real, **open**), `mock-boundary` and `web-direct-call-boundary` (real, **fixed**, pass now), `records-offline` (nested `internal-people-sync`; passes alone) |
+| After the fixes: `web-direct-call-boundary`, `mock-boundary`, `tests/unit/shell` | pass |
+| `records-offline`, `tests/security`, `internal-people-sync` re-run alone | pass (`proxy-log` failed once under load and passes alone, 5 of 5) |
+| `bundle-size` | **FAIL**, 175,574 against 173,532 bytes gzip (open item above) |
+| `npm run test:e2e` (whole suite) | 399 passed |
+| `npm run test:perf:ask` | 1 passed (79 of 79 within 30,000 ms) |
+| `npm run validate`, `npm run reconcile` | pass (count 64) |
+| `check_residency.py`, `check_graph_scopes.py` | pass |
+| `npm run probe` | `result=incomplete` as on the base: **not a pass** |
+| `check_traceability.py --feature 028 --stage implement` | FAILED on NFR-030, NFR-034 (in `traceability.md` only; not mine to edit here) |
+
+**Unticked, and why:** T032 (its test says `npm run probe` passes; it prints `incomplete`, as on the base). T036 (the first-load budget test fails, and the traceability script fails). Everything else is ticked with a passing run behind it.
+
 ## How to read this change (T036)
 
 **Order of the commits.** The workflow's `wip` snapshots are time-ordered, not task-ordered; read the work by task, in this order: (1) contracts and data (T002 to T007: the F-019 contract edits, the seed and answer key, the pack); (2) the `declined` outcome end to end (T008 to T011: mock rule AST-12, connector port and reader, `answer-view.ts`); (3) the suggested-questions route and the generated types (T012, T013); (4) the pane (T014, T016 to T018) and its wiring into the shell (T019, T023); (5) the ring-fence surface (T020, T021); (6) the faults, speed and accessibility work (T027 to T030); (7) the assistant configuration and hand-off (T024 to T026); (8) these notes, the run book and the release notes (T031 to T036).
