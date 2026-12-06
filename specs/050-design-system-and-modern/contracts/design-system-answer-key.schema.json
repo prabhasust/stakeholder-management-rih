@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design-system-answer-key.schema.json",
+  "title": "SRIH design-system answer key (F-050 FR-051)",
+  "description": "Expected results for every FR-050 case and each seeded user who tests it. Test material only: never loaded into the hub, the web bundle or a mock (FR-051; TS-12). Produced by the pack generator (pack 2.7.0).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "simulated", "entries"],
+  "properties": {
+    "packVersion": {"type": "string", "pattern": "^2\\.[7-9]\\.[0-9]+$"},
+    "simulated": {"const": true},
+    "entries": {"type": "array", "minItems": 1, "maxItems": 2000, "items": {"$ref": "#/$defs/entry"}}
+  },
+  "$defs": {
+    "uuid": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "words": {"type": "string", "minLength": 1, "maxLength": 200},
+    "trustStrip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sensitivity", "whoCanSee", "source", "checked", "unverified"],
+      "properties": {
+        "sensitivity": {"enum": ["general", "sensitive", "restricted"]},
+        "whoCanSee": {"$ref": "#/$defs/words"},
+        "source": {"enum": ["hub", "directory", "email", "calendar", "imported"]},
+        "checked": {"enum": ["ai-suggested", "confirmed", "entered", "not-checked"]},
+        "unverified": {"type": "boolean"},
+        "aiSuggestedFields": {"type": "array", "maxItems": 30, "items": {"type": "string", "maxLength": 60}}
+      }
+    },
+    "tile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "number"],
+      "properties": {
+        "label": {"$ref": "#/$defs/words"},
+        "number": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "statusWord": {"enum": ["Overdue", "Due soon"]}
+      }
+    },
+    "treeNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "children"],
+      "properties": {
+        "id": {"$ref": "#/$defs/uuid"},
+        "name": {"$ref": "#/$defs/words"},
+        "children": {"type": "array", "maxItems": 500, "items": {"$ref": "#/$defs/treeNode"}}
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "group", "tests"],
+      "properties": {
+        "caseId": {"type": "string", "pattern": "^DS-[A-Z]{2,6}-[0-9]{1,3}$"},
+        "group": {"enum": ["names", "trust", "header", "pinned", "board", "matrix", "tiles", "chips", "quick-links", "tabs", "quick-actions", "trend", "conversations", "hidden-level", "feed", "masked"]},
+        "seededUser": {"$ref": "#/$defs/uuid"},
+        "record": {"$ref": "#/$defs/uuid"},
+        "buildState": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "F-021": {"enum": ["merged", "not-merged"]},
+            "F-024": {"enum": ["merged", "not-merged"]},
+            "F-030": {"enum": ["merged", "not-merged"]},
+            "F-035": {"enum": ["merged", "not-merged"]}
+          }
+        },
+        "initials": {"type": "string", "pattern": "^\\p{Lu}{1,2}$", "description": "Ajv compiles patterns with the u flag, so \\p{Lu} is any upper-case letter"},
+        "trustStrip": {"$ref": "#/$defs/trustStrip"},
+        "headerFacts": {"type": "array", "maxItems": 4, "items": {"type": "object", "additionalProperties": false, "required": ["label", "hidden"], "properties": {"label": {"$ref": "#/$defs/words"}, "hidden": {"type": "boolean"}}}},
+        "pinnedOrder": {"type": "array", "maxItems": 100, "items": {"type": "object", "additionalProperties": false, "required": ["record", "group"], "properties": {"record": {"$ref": "#/$defs/uuid"}, "group": {"enum": ["overdue", "due-soon", "rest"]}}}},
+        "boardColumn": {"enum": ["Open", "In progress", "Overdue", "Done"]},
+        "matrixCell": {"type": "object", "additionalProperties": false, "required": ["likelihood", "consequence"], "properties": {"likelihood": {"type": "integer", "minimum": 1, "maximum": 5}, "consequence": {"type": "integer", "minimum": 1, "maximum": 5}}},
+        "tiles": {"type": "array", "maxItems": 4, "items": {"$ref": "#/$defs/tile"}},
+        "chips": {"type": "array", "maxItems": 50, "items": {"type": "object", "additionalProperties": false, "required": ["kind", "words"], "properties": {"kind": {"enum": ["topic", "role"]}, "words": {"$ref": "#/$defs/words"}}}},
+        "addChipShown": {"type": "boolean"},
+        "quickLinks": {"type": "array", "maxItems": 4, "uniqueItems": true, "items": {"enum": ["Next steps", "Brief me", "Feed", "Documents"]}},
+        "tabs": {"type": "array", "maxItems": 6, "uniqueItems": true, "items": {"enum": ["Summary", "Details", "Roles seen", "Timeline", "Commitments", "Documents"]}},
+        "quickActions": {"type": "array", "maxItems": 3, "uniqueItems": true, "items": {"enum": ["Log an interaction", "Email", "Follow"]}},
+        "trend": {"type": "object", "additionalProperties": false, "required": ["label", "points"], "properties": {"label": {"$ref": "#/$defs/words"}, "points": {"type": "array", "maxItems": 24, "items": {"type": "object", "additionalProperties": false, "required": ["period", "count"], "properties": {"period": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}$"}, "count": {"type": "integer", "minimum": 0}}}}}},
+        "conversationRows": {"type": "array", "maxItems": 50, "items": {"type": "object", "additionalProperties": false, "required": ["initials", "relativeTime", "exactDate", "unread", "previewHasHiddenField"], "properties": {"initials": {"type": "string", "maxLength": 2}, "relativeTime": {"$ref": "#/$defs/words"}, "exactDate": {"type": "string", "pattern": "^[0-9]{1,2} [A-Z][a-z]{2} [0-9]{4}$"}, "unread": {"type": "boolean"}, "previewHasHiddenField": {"const": false}}}},
+        "hiddenLevel": {"type": "object", "additionalProperties": false, "required": ["chart", "list", "breadcrumb"], "properties": {"chart": {"$ref": "#/$defs/treeNode"}, "list": {"$ref": "#/$defs/treeNode"}, "breadcrumb": {"type": "array", "maxItems": 50, "items": {"$ref": "#/$defs/words"}}}},
+        "expectedWords": {"type": "array", "maxItems": 20, "items": {"$ref": "#/$defs/words"}},
+        "tests": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"type": "string", "pattern": "^TS-[0-9]{2}( .{1,120})?$"}}
+      }
+    }
+  }
+}

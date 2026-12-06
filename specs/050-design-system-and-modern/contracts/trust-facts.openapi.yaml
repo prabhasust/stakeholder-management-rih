@@ -1,0 +1,230 @@
+openapi: 3.1.0
+info:
+  title: SRIH trust facts on record views, and the stakeholder card view (backend-for-frontend)
+  version: 1.0.0
+  description: >
+    F-050 FR-016, FR-017, FR-018 (ADR-F050-02, ADR-F050-03). Defines TrustFacts, the object every record view carries
+    so the trust strip can show sensitivity, who can see the record in plain words, where it came from and whether a
+    person has checked it. It is added to F-013's RecordView by CR-F050-02 and to F-014's PersonRecordView,
+    OrganisationRecordView and StakeholderCard by CR-F050-03; this file is the one definition those CRs reference.
+    It also defines the card view of F-014's existing record doors (`view=card`), the only read the hover preview card
+    makes for a person or an organisation. No new door, path, problem type or store operation. Every request is still
+    decided by F-006's access decision against the current settings, runs F-006's read sequence, and fails closed with
+    log_unavailable when a restricted read's access-log entry cannot be written. The ring fence (scope) is never
+    returned: the backend turns it into the whoCanSee phrase (FS 9.6). The caller's identity and roles come only from
+    the validated token. Problem replies, the request identifier and the security scheme are F-006's, referenced.
+  x-srih-feature: F-050
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Unchanged: every operation is under the backend's per-client-address limit from the environment profile
+  (backend.rateLimit, F-004). Over the limit: 429 throttled with Retry-After of 1 to 60 seconds and no hub data. The
+  preview card asks at most once per card opened (after a 400 ms rest or on focus), so hovering a list does not
+  multiply requests (research R-04).
+paths:
+  /api/v1/register/people/{id}:
+    get:
+      operationId: getPersonRecord
+      summary: One person as the signed-in user may see them; with view=card, only the preview card's facts
+      description: >
+        F-014's existing door (register-bff.openapi.yaml), shown here with the parameter CR-F050-03 adds. Without
+        `view`, or with view=record, the reply is F-014's PersonRecordView with `trust` added. With view=card the
+        backend reads the person, the current owner assignments and the nearest organisation the user may open (3
+        store calls as the user; no links, no linked artefacts, no Roles seen) and returns StakeholderCardView.
+        A person the user may not open, or a missing one, is 404 with one body (FS-ACC-04).
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/View'
+      responses:
+        '200':
+          description: The person's record view, or with view=card the card view.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/PersonRecordView'}
+                  - {$ref: '#/components/schemas/StakeholderCardView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/register/organisations/{id}:
+    get:
+      operationId: getOrganisationRecord
+      summary: One organisation as the signed-in user may see it; with view=card, only the preview card's facts
+      description: >
+        F-014's existing door, shown with the parameter CR-F050-03 adds. With view=card the backend reads the
+        organisation, the current owner assignments and the nearest visible parent (3 store calls as the user; no
+        roll-up, no linked lists, no people) and returns StakeholderCardView. The list-under fallback of F-014 plan
+        feedback 2 item 3 does not apply to view=card, which calls no hierarchy query below the organisation.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/View'
+      responses:
+        '200':
+          description: The organisation's record view, or with view=card the card view.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/OrganisationRecordView'}
+                  - {$ref: '#/components/schemas/StakeholderCardView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+components:
+  securitySchemes:
+    HubUserToken:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'
+  parameters:
+    Id:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/Id'
+    View:
+      name: view
+      in: query
+      required: false
+      description: >
+        record (default) gives the full record view; card gives StakeholderCardView, the hover preview card's facts
+        only (FR-016, FS 9.8 "screens ask only for the fields they show"). Any other value is 400 naming `view`.
+      schema: {type: string, enum: [record, card], default: record, x-data-class: general}
+  schemas:
+    Sensitivity:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Sensitivity'
+    Problem:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'
+    TrustSource:
+      type: string
+      enum: [hub, directory, email, calendar, imported]
+      description: data-model.md §3.2. Worked out from structured fields only; the free-text source field is not used.
+      x-data-class: general
+    CheckedState:
+      type: string
+      enum: [ai-suggested, confirmed, entered, not-checked]
+      description: data-model.md §3.3. Never names who checked the record (FR-017).
+      x-data-class: general
+    SourceLink:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [table, id]
+      description: >
+        A source record or document the user may open, read as the user by the owning feature before it is set.
+        Null on every door of F-013 and F-014 in this build (no merged feature has a source record).
+      properties:
+        table: {type: string, pattern: '^[a-z][a-z-]{0,39}$', x-data-class: general}
+        id: {type: string, format: uuid, x-data-class: general}
+    TrustFacts:
+      type: object
+      additionalProperties: false
+      required: [whoCanSee, source, sourceLink, checked, unverified, aiSuggestedFields]
+      description: >
+        The trust strip's facts (FR-017 (b) to (d)); part (a) is the view's own sensitivity. Worked out by the backend
+        from values it already reads for the access decision. No scope code, no person's name.
+      properties:
+        whoCanSee:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: >
+            The phrase the profile setting shell.trustStrip.whoCanSee gives for the record's (ring fence, sensitivity)
+            pair, else "Only people with access to these records can see this." Never holds the word "scope" or a
+            scope code (the loader refuses such a setting). Shown as text.
+          x-data-class: general
+        source: {$ref: '#/components/schemas/TrustSource'}
+        sourceLink: {$ref: '#/components/schemas/SourceLink'}
+        checked: {$ref: '#/components/schemas/CheckedState'}
+        unverified: {type: boolean, x-data-class: general}
+        aiSuggestedFields:
+          type: array
+          maxItems: 30
+          uniqueItems: true
+          description: Fields whose value is AI-suggested and not yet confirmed (FR-018). Empty on every merged door.
+          items: {type: string, pattern: '^[a-zA-Z][a-zA-Z0-9]{0,59}$'}
+          x-data-class: general
+    StakeholderCardView:
+      type: object
+      additionalProperties: false
+      description: >
+        F-014's StakeholderCard fields (same meaning) plus four: the const view marker, organisationType (FR-016 asks
+        for an organisation's type; F-014's card has no such field), maskedFields and trust. A field the user may not
+        see is null and named in maskedFields, and the card shows it as "Hidden" with a lock icon (FS-ACC-05); its
+        value is not in the reply. hubUser is not part of this view.
+      required: [view, id, kind, displayName, organisation, lastContact, primaryOwner, sensitivity, archived, unverified, maskedFields, trust]
+      properties:
+        view: {type: string, const: card, x-data-class: general}
+        id: {type: string, format: uuid, x-data-class: general}
+        kind: {type: string, enum: [person, organisation], x-data-class: general}
+        displayName: {type: [string, 'null'], maxLength: 200, x-data-class: general-personal}
+        positionTitle: {type: [string, 'null'], maxLength: 200, x-data-class: general-personal}
+        organisation: {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/OrganisationRef'}
+        organisationType: {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/ReferenceValueRef'}
+        personType: {type: string, enum: [external, internal], x-data-class: general}
+        personStatus: {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/PersonStatus'}
+        organisationStatus: {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/ReferenceValueRef'}
+        lastContact: {type: [string, 'null'], format: date, x-data-class: general}
+        primaryOwner:
+          oneOf:
+            - {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/HubUserRef'}
+            - {type: 'null'}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        archived: {type: boolean, x-data-class: general}
+        unverified: {type: boolean, x-data-class: general}
+        maskedFields: {type: array, maxItems: 20, uniqueItems: true, items: {type: string, maxLength: 60}, x-data-class: general}
+        trust: {$ref: '#/components/schemas/TrustFacts'}
+  responses:
+    BadRequest:
+      description: An id that is not a UUID, or a view other than record or card. `field` names the parameter, never its value. Type urn:srih:problem:bad_request.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotSignedIn:
+      description: No token, or a token that fails F-004's checks. Type urn:srih:problem:not_signed_in, WWW-Authenticate Bearer.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAllowed:
+      description: The caller holds no role that may view this kind of record (F-006 role step). Type urn:srih:problem:not_allowed. A single record the user may not see is 404, never 403.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: One body for a record that does not exist, is archived since the page loaded, or the user may not open (FS-ACC-04; the preview card then shows "We can't find that record. It may have been removed, or the address may be wrong."). Type urn:srih:problem:not_found.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Throttled:
+      description: The backend's own limit, or the record store throttled and the connector's retries ran out. Type urn:srih:problem:throttled.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Retry-After: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RetryAfter'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: urn:srih:problem:unavailable (store down, timed out or a reply that fails its contract; nothing partial), urn:srih:problem:log_unavailable (a restricted read's access-log entry could not be written; nothing returned) or urn:srih:problem:identity_unavailable.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
