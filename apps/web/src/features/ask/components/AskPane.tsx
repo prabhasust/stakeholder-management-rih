@@ -23,6 +23,9 @@ function statusText(working: boolean, last: AskSession["exchanges"][number] | un
   return last.reply.kind === "answer" ? "Answer ready" : messageText(last.reply.messageId, last.reply.retryAfterSeconds);
 }
 
+// Also the default export, so the shell can load this file with `lazy` directly.
+export default AskPane;
+
 export function AskPane() {
   const { isOpen, opener, closePane } = useAskPane();
   const pane = useAskSession();

@@ -73,12 +73,12 @@ function predatesChange(reply: Response): boolean {
   return reply.status === 401 && (reply.headers.get("WWW-Authenticate") ?? "").includes(TOKEN_PREDATES_CHANGE);
 }
 
+// A cancel is not a failure: the browser's AbortError goes to the caller as it is.
+const isAbort = (error: unknown): boolean => error instanceof DOMException && error.name === "AbortError";
+
 export function createBffClient(options: BffClientOptions): BffClient & Required<Pick<BffClient, "send">> {
   const baseUrl = options.baseUrl ?? "";
   const doFetch = options.fetchImpl ?? fetch;
-
-  // A cancel is not a failure: the browser's AbortError goes to the caller as it is.
-  const isAbort = (error: unknown): boolean => error instanceof DOMException && error.name === "AbortError";
 
   async function sendMe(token: string, signal?: AbortSignal): Promise<Response> {
     try {

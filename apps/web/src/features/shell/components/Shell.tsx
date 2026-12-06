@@ -69,7 +69,7 @@ export function pageFor(decision: RouteDecision, path: string): { title: string;
   }
 }
 
-const AskPane = lazy(() => import("../../ask/components/AskPane").then((module) => ({ default: module.AskPane })));
+const AskPane = lazy(() => import("../../ask/components/AskPane"));
 
 export function Shell({ settings, session, onSignOut, status, askClient }: ShellProps) {
   // F-014 (CR-F014-03): the register's pages, registered before the first route decision so a record address is
