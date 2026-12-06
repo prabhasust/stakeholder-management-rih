@@ -3,7 +3,7 @@
 // - Canary sweep: every register read door is called over the whole pack (list, search, every person and organisation
 //   page, every organisation's people list, every reference list). The register canary (FR-030, on a retail-facing
 //   person) reaches no user who may not open its record, and reaches at least one who may (the sweep is not vacuous).
-//   `checkDuplicates` joins the sweep at T019 and `getOrganisationTree` at T026.
+//   `checkDuplicates` joined the sweep at T019; `getOrganisationTree` joins at T026.
 // - A direct link to a hidden record gives the same 404 body as a random id.
 // - Totals and filter values count visible rows only: a search's count is its visible cards; the organisation filter
 //   with a hidden organisation gives the same empty page as an unknown id.
@@ -15,6 +15,7 @@ import { PATHS } from "../support/register-pack";
 import {
   allCards, keyUsers, problemWithoutRequestId, REFERENCE_LISTS, registerDoors, seedTable, sweepProfilePath, userMayOpen, type SeedRow,
 } from "../support/register-doors";
+import { registerWrites } from "../support/register-writes";
 
 let system: StartedSystem;
 // The sweep calls every door for every key user, so the backend's rate limit is raised for it (sweepProfilePath).
@@ -48,6 +49,18 @@ async function everythingSeenBy(hubUserId: string): Promise<string> {
     replies.push((await registerDoors.listOrganisationPeople(system, token, organisation.id, { includeArchived: true, pageSize: 100 })).text);
   }
   for (const list of REFERENCE_LISTS) replies.push((await registerDoors.listReferenceValues(system, token, list, { includeRetired: true })).text);
+  // T019: the duplicate check, asked about the canary person by name under their organisation and by work email, and
+  // about every organisation by its name.
+  const canary = canaryRow().row;
+  replies.push((await registerWrites.checkDuplicates(system, token, {
+    kind: "person", fullName: String(canary.fullname), organisation: String(canary._parentcustomerid_value),
+  })).text);
+  if (typeof canary.emailaddress1 === "string") {
+    replies.push((await registerWrites.checkDuplicates(system, token, { kind: "person", workEmail: canary.emailaddress1 })).text);
+  }
+  for (const organisation of organisations()) {
+    replies.push((await registerWrites.checkDuplicates(system, token, { kind: "organisation", name: String(organisation.row.name).slice(0, 200) })).text);
+  }
   return JSON.stringify(replies);
 }
 

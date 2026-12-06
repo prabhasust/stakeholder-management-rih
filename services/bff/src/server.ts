@@ -175,6 +175,7 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
   // F-014's register doors: every operation of the register contract, and no other method or path under it.
+  // "register-read" is any register door that takes no body (every GET, and archive, confirm and end secondary owner).
   const registerRoute = registerRouteOf(method, path);
   if (registerRoute) return registerOperationTakesBody(registerRoute.operation) ? "register-write" : "register-read";
   if (method === "POST" && RECORD_SEARCH_PATH.test(path)) return "record-search";

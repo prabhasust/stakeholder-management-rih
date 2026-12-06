@@ -1,6 +1,17 @@
 // F-014 browser specs: what the register specs share. The stakeholder list shows a page at a time, so a record is
 // looked for page by page with **Next**, never assumed to be on page 1.
 import { expect, type Locator, type Page } from "@playwright/test";
+import { seededUsers } from "../../data/synthetic/seeded-users";
+
+/**
+ * Chooses the Team a new record is created in on a create form: the seeded user's first team scope, one they may
+ * create in. The form has no default (T019: the screen cannot know the user's teams), and never says "scope".
+ */
+export async function chooseTeam(form: Locator, hubUserId: string): Promise<void> {
+  const scope = seededUsers().find((user) => user.hubUserId === hubUserId)?.scopes.find((candidate) => candidate === "network" || candidate === "retail-facing");
+  if (scope === undefined) throw new Error(`Seeded user ${hubUserId} holds no team scope to create in.`);
+  await form.getByLabel(/^Team/).selectOption(scope);
+}
 
 /** Waits until the list shows its cards, its empty state or its error. */
 export async function waitForStakeholders(page: Page): Promise<void> {

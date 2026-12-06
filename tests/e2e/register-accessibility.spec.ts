@@ -12,6 +12,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { moveTo, signInAsSeeded } from "./framework-support";
+import { chooseTeam } from "./register-support";
 
 interface KeyEntry {
   caseId: string;
@@ -23,8 +24,10 @@ interface KeyEntry {
 type Row = Record<string, unknown>;
 
 const key = () => (JSON.parse(readFileSync("data/synthetic/answer-key/register-answer-key.json", "utf8")) as { entries: KeyEntry[] }).entries;
-const contactIds = () => (JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as { records: Array<{ mockSeedForm: Row }> })
-  .records.map((record) => record.mockSeedForm).filter((row) => row["@srih.entitySet"] === "contacts").map((row) => String(row.contactid));
+const contactRows = () => (JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as { records: Array<{ mockSeedForm: Row }> })
+  .records.map((record) => record.mockSeedForm).filter((row) => row["@srih.entitySet"] === "contacts");
+const contactIds = () => contactRows().map((row) => String(row.contactid));
+const contactRow = (id: string) => contactRows().find((row) => String(row.contactid) === id)!;
 const isPerson = (id: string) => contactIds().includes(id);
 
 const personEntry = () => key().find((entry) => entry.record?.found === true && isPerson(entry.record.id))!;
@@ -183,7 +186,14 @@ test.describe("TS-40 forms and the duplicate warning (T019)", () => {
     await page.getByRole("menuitem", { name: "Person" }).click();
     await page.getByLabel(/^Family name/).fill(name.split(" ").at(-1) ?? name);
     await page.getByLabel(/^Given name/).fill(name.split(" ")[0] ?? name);
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    // The required organisation and team too, so Save reaches the duplicate check (T019); the work email makes the match.
+    const like = contactRow(existing);
+    await page.getByLabel(/^Organisation/).selectOption(String(like._parentcustomerid_value));
+    await page.getByLabel("Work email").fill(String(like.emailaddress1));
+    await chooseTeam(page.getByTestId("person-form"), personEntry().seededUser);
+    // By keyboard, as the user this check stands for: the browser shows its focus outline after keyboard use, not
+    // after a mouse click followed by a focus moved by script (`:focus-visible`).
+    await page.getByRole("button", { name: "Save", exact: true }).press("Enter");
     await expect(page.getByTestId("duplicate-warning")).toBeVisible();
     await checkAtEveryWidth(page, "duplicate-warning", "duplicate warning");
   });

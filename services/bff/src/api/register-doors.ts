@@ -6,7 +6,9 @@
 //   GET  /api/v1/register/organisations/{id}              getOrganisationRecord
 //   GET  /api/v1/register/organisations/{id}/people       listOrganisationPeople
 //   GET  /api/v1/register/reference-values/{list}         listReferenceValues
-// Every other operation answers 501 until the task that builds it.
+// T019's five write-side doors (checkDuplicates, createPerson, updatePerson, createOrganisation, updateOrganisation)
+// are in register-write-doors.ts and are served from the table at the end of this file. Every other operation answers
+// 501 until the task that builds it.
 //
 // Each door does three things, in this order, as F-013's doors do:
 //   1 checks every input against its limit and refuses with 400 naming the parameter, before the store is asked;
@@ -80,8 +82,15 @@ export function registerRouteOf(method: string | undefined, path: string): Regis
   return undefined;
 }
 
-/** Whether an operation reads its input from the query string (GET) or a JSON body (every other method). */
+/** The changing operations whose contract has no request body: the path names all they need. */
+const WRITES_WITHOUT_BODY: readonly RegisterOperation[] = ["archiveStakeholder", "confirmStakeholder", "endSecondaryOwner"];
+
+/**
+ * Whether an operation reads a JSON body. A GET, and a change the contract gives no body, takes none; the server then
+ * refuses a body sent to it, as it refuses one on every route that takes none.
+ */
 export function registerOperationTakesBody(operation: RegisterOperation): boolean {
+  if (WRITES_WITHOUT_BODY.includes(operation)) return false;
   return ROUTES.find((route) => route.operation === operation)?.method !== "GET";
 }
 

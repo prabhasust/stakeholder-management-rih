@@ -10,6 +10,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { moveTo, seededAccount, signInAsSeeded } from "./framework-support";
+import { chooseTeam } from "./register-support";
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -42,12 +43,13 @@ async function openCreate(page: Page, label: "Person" | "Organisation"): Promise
 }
 
 /** Fills the person form with a person like a seeded one: their names and work email, under their organisation. */
-async function fillPersonLike(page: Page, like: Row): Promise<void> {
+async function fillPersonLike(page: Page, like: Row, user: string): Promise<void> {
   const form = page.getByTestId("person-form");
   await form.getByLabel("Given name").fill(String(like.firstname));
   await form.getByLabel(/^Family name/).fill(String(like.lastname));
   await form.getByLabel(/^Organisation/).selectOption(String(like._parentcustomerid_value));
   await form.getByLabel("Work email").fill(String(like.emailaddress1));
+  await chooseTeam(form, user);
 }
 
 test("UI-04 required fields are marked in words, and Save with one empty says which beside it", async ({ page }) => {
@@ -63,7 +65,7 @@ test("UI-04 required fields are marked in words, and Save with one empty says wh
 
   await openCreate(page, "Organisation");
   const organisationForm = page.getByTestId("organisation-form");
-  for (const label of ["Name", "Stakeholder group", "Organisation type", "Organisation status"]) {
+  for (const label of ["Name", "Stakeholder group", "Organisation type", "Organisation status", "Team"]) {
     await expect(organisationForm.getByText(`${label} (Required)`)).toBeVisible();
   }
 });
@@ -94,7 +96,7 @@ test("UI-04 a likely duplicate shows the warning with a link to each match, Canc
   const { user, like, matches } = sameEmailCase();
   await signInAsSeeded(page, user);
   await openCreate(page, "Person");
-  await fillPersonLike(page, like);
+  await fillPersonLike(page, like, user);
   await page.getByTestId("person-form").getByRole("button", { name: "Save", exact: true }).click();
   const warning = page.getByTestId("duplicate-warning");
   await expect(warning).toContainText("This looks like a record that is already in the hub.");
@@ -117,7 +119,7 @@ test("UI-04 Save anyway creates the person and opens their page", async ({ page 
   const { user, like } = sameEmailCase();
   await signInAsSeeded(page, user);
   await openCreate(page, "Person");
-  await fillPersonLike(page, like);
+  await fillPersonLike(page, like, user);
   await page.getByTestId("person-form").getByRole("button", { name: "Save", exact: true }).click();
   await page.getByTestId("duplicate-warning").getByRole("button", { name: "Save anyway", exact: true }).click();
   await expect(page).toHaveURL(/\/stakeholders\/people\/[0-9a-f-]{36}$/);
@@ -139,7 +141,7 @@ test("UI-04 a 503 from the duplicate check says so, and Save stays", async ({ pa
     body: JSON.stringify({ type: "urn:srih:problem:unavailable", title: "Unavailable", status: 503, requestId: crypto.randomUUID() }),
   }));
   await openCreate(page, "Person");
-  await fillPersonLike(page, like);
+  await fillPersonLike(page, like, user);
   const form = page.getByTestId("person-form");
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(form).toContainText("The hub could not check for duplicates. You can still save.");

@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { moveTo, readerOf, signInAsSeeded } from "./framework-support";
-import { waitForStakeholders } from "./register-support";
+import { chooseTeam, waitForStakeholders } from "./register-support";
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -48,6 +48,7 @@ test("TS-43 an engager finds and opens a person, then creates a look-alike throu
   await form.getByLabel(/^Family name/).fill(String(like.lastname));
   await form.getByLabel(/^Organisation/).selectOption(String(like._parentcustomerid_value));
   await form.getByLabel("Work email").fill(String(like.emailaddress1));
+  await chooseTeam(form, entry.seededUser);
   await form.getByRole("button", { name: "Save", exact: true }).click();
   const warning = page.getByTestId("duplicate-warning");
   await expect(warning).toContainText("This looks like a record that is already in the hub.");

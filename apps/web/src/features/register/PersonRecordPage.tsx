@@ -2,8 +2,12 @@
 // marks, Details, Owners (or "Responsible person" for an internal person), Roles seen, and the linked Commitments,
 // Issues, Risks and Documents. No timeline and no assessment (F-016, F-025). A person the user may not open and one
 // that does not exist show F-013's same not-found page, so the page never says which.
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { SecondaryButton } from "../../shared/components/SecondaryButton";
+import type { DetailField } from "../../shared/records/DetailSections";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
+import { RecordForm, type SendFieldChange } from "../../shared/records/RecordForm";
+import { useNarrowScreen } from "../../shared/records/RecordPage";
 import { LinkedRecordsSection } from "./LinkedRecordsSection";
 import { OwnersSection } from "./OwnersSection";
 import { ReadStateView } from "./ReadStateView";
@@ -32,13 +36,52 @@ function detailRows(person: PersonRecordView): DetailRow[] {
   ];
 }
 
+/** The fields **Edit** changes, one call each (F-013 RecordForm). Organisation moves come with the move dialog (T026). */
+const EDIT_FIELDS: readonly DetailField[] = [
+  { field: "givenName", label: "Given name" },
+  { field: "familyName", label: "Family name", required: true },
+  { field: "positionTitle", label: "Position title" },
+  { field: "branch", label: "Branch" },
+  { field: "workEmail", label: "Work email" },
+  { field: "workPhone", label: "Work phone" },
+];
+
+/**
+ * **Edit** (FR-006, FR-027): F-013's RecordForm over the person's text fields. Each changed field is one PATCH with
+ * its own Idempotency-Key, sent on the version the last call returned (If-Match), so a stale page gets 412 conflict
+ * and **Reload**, and nothing typed is lost.
+ */
+function PersonEdit({ person, onClose, onSaved, onReload }: { person: PersonRecordView; onClose: () => void; onSaved: () => void; onReload: () => void }) {
+  const client = useRegisterClient();
+  const narrow = useNarrowScreen();
+  const version = useRef(person.version);
+  const details = person.details as Record<string, unknown>;
+  const shown = Object.fromEntries(EDIT_FIELDS.map((field) => [field.field, typeof details[field.field] === "string" ? String(details[field.field]) : ""]));
+  const sendChange: SendFieldChange = async (field, value, idempotencyKey) => {
+    const saved = await client.sendWrite({ idempotencyKey }, { method: "PATCH", path: `/people/${person.id}`, body: { [field]: value }, ifMatch: version.current });
+    const next = (saved as { version?: string }).version;
+    if (typeof next === "string") version.current = next;
+  };
+  return <RecordForm fields={EDIT_FIELDS} shown={shown} sendChange={sendChange} onSaved={onSaved} onCancel={onClose} onReload={onReload} narrow={narrow} />;
+}
+
 /** The page's content once the person is read; the owner and archive actions are added by their tasks. */
-export function PersonRecordContent({ person }: { person: PersonRecordView }) {
+export function PersonRecordContent({ person, onChanged }: { person: PersonRecordView; onChanged?: () => void }) {
   const internal = person.details.personType === "internal";
+  const [editing, setEditing] = useState(false);
+  // The directory keeps internal people (FR-023), and an archived record is not changed: no Edit for either.
+  const mayEdit = onChanged !== undefined && !internal && !person.archived && person.allowedActions.includes("edit");
   return (
     <article data-testid="person-page">
-      <h2>{person.displayName ?? ""}</h2>
+      <h2 data-testid="record-name">{person.displayName ?? ""}</h2>
       <RecordBadges personStatus={person.details.personStatus} archived={person.archived} unverified={person.unverified} sensitivity={person.sensitivity} />
+      {mayEdit && !editing && <SecondaryButton label="Edit" onClick={() => setEditing(true)} />}
+      {mayEdit && editing && (
+        <PersonEdit
+          person={person} onClose={() => setEditing(false)} onReload={onChanged}
+          onSaved={() => { setEditing(false); onChanged(); }}
+        />
+      )}
       <DetailsSection rows={detailRows(person)} masked={person.maskedFields} />
       {internal || person.owners === undefined ? (
         <section data-testid="responsible-person">
@@ -56,5 +99,5 @@ export function PersonRecordPage({ id }: { id: string }) {
   const client = useRegisterClient();
   const { state, tryAgain } = useRegisterRead(`person:${id}`, () => client.getPersonRecord(id));
   if (state.status === "failed" && state.kind === "not_found") return <NotFoundRecord />;
-  return <ReadStateView state={state} tryAgain={tryAgain}>{(person) => <PersonRecordContent person={person} />}</ReadStateView>;
+  return <ReadStateView state={state} tryAgain={tryAgain}>{(person) => <PersonRecordContent person={person} onChanged={tryAgain} />}</ReadStateView>;
 }

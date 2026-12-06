@@ -132,6 +132,13 @@ export function duplicateCheckOf(body: unknown): InputCheck<{
   return { ok: true, value: checked.value as { kind: "person" | "organisation" } };
 }
 
+/** The owner doors' body (contract OwnerRequest): exactly one hub user id, `user`. */
+export function ownerRequestOf(body: unknown): InputCheck<{ user: string }> {
+  const checked = checkedBody(body, { user: uuid }, ["user"]);
+  if (!checked.ok) return checked;
+  return { ok: true, value: checked.value as { user: string } };
+}
+
 /** Texts are stored without surrounding spaces; nothing else is changed. */
 function trimmedTexts(values: Record<string, unknown>): RecordFields {
   return Object.fromEntries(Object.entries(values).map(([field, value]) => [field, typeof value === "string" ? value.trim() : value])) as RecordFields;
