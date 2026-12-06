@@ -18,3 +18,7 @@ to each, which the register's owner records (OI-F016-08; human-owned file).
 
 **Sandbox**: a person runs the CR-F016-01 and CR-F016-06 contract suites in sandbox (OI-F016-01, OI-F016-02); "View
 source" in sandbox needs F-017's on-behalf-of gap closed (OI-F017-03).
+
+## Sources used
+
+As `plan.md` "Sources used".

@@ -1,0 +1,12 @@
+gate: G4
+feature: 016-interaction-history
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-06"
+conditions: []
+artifacts:
+  - path: specs/016-interaction-history/tasks.md
+    sha256: "73e7b3ac1c2e388b8c67ab7293a5eac3aad74e254df3212f896c0a7dd369fc08"
+notes: "G4 approved for F-016 by the coordinator agent under DLG-001 (f0d00dc), 6 Dec 2026. Tasks review pass 2: 0 blocking findings, and both pass 1 blocking items fixed (Observed). 40 tasks, within the cap. G3 approval covers DEC-F016-01 to -08 and -10 to -12. DEC-F016-09 and CR-F016-06 stay open for the product owner, and T007 builds only the `source_unavailable` default. Q6 is option A for now, with option B behind a switch.\n\nConditions for implement (record each in implementation-notes.md; `tasks.md` changes only to tick boxes):\n1. T008 creates the Q6 rule switch as a code constant (default A), not a setting. T004 tests both values.\n2. T011's answer key includes a calendar-event source case. T007's `source_unavailable` test reads it.\n3. Note in implementation-notes that the Sources table hash for `test-strategy.md` is now `a891dc698cd9`, and that analysis.md's \"Next actions\" is superseded by its resolved table."

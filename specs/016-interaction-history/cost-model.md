@@ -12,3 +12,7 @@
 
 **Proposed class**: build — feature development (capital or operating per finance); run — licence reuse and hosting
 already counted at F-011. **Rollback cost**: revert commits and regenerate pack 2.7.0; no data migration.
+
+## Sources used
+
+As `plan.md` "Sources used".

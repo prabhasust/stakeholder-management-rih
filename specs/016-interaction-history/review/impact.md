@@ -17,3 +17,14 @@ Feedback: `review/spec-feedback-1.md`. Changes were made to `spec.md` and `clari
 - A-05: no change, as the feedback says. The person compares the rebuilt F-013 timeline text at G2.
 - Story 8: the pack's records seed already holds 3 commitments with status "overdue" (`sys-006.json`), so no pack addition was needed for the overdue test; FR-031 item 10 now says so, and the answer key gives the expected order. The generator may add upcoming commitments if the test needs them.
 - FR-035 restore listing (how a role finds an item to restore) is labelled a Proposal because no source says how.
+
+# Impact of tasks feedback 1 on other artefacts
+
+Feedback: `review/tasks-feedback-1.md`. Changed: `tasks.md`, `analysis.md`, `test-strategy.md` (TS-13 kept-reply case), new `review/carried-after-CR-F016-06.md`.
+
+| Artefact | State | Effect |
+|---|---|---|
+| `governance/packs/016-interaction-history/G4-pack.md` | Exists | Holds the earlier `tasks.md` hash (`27c782dec71c`); refresh the hash and the note on CR-F016-06 |
+| `governance/packs/016-interaction-history/analysis-report.md` | Exists | Findings I1, C1, I2, I3, U1, C2, C3 and I4 are now resolved in `analysis.md`; mirror that |
+| `test-strategy.md` | Edited | TS-13 names the kept-reply case; its hash changes (a plan document, re-approved at the code gate) |
+| F-017 | Not edited | T007 no longer changes the calendar mock or connector (CR-F016-06 Open) |

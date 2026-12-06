@@ -139,11 +139,12 @@ ascending (R-02).
 | `topic` | the interaction holds that topic |
 | `person` | the interaction has a link **the user may open** to that person (a person id the user may open; else `bad_request` naming `person`, one body for hidden and missing). `linkedPersonIn` narrows; the backend re-checks over visible links |
 
+| `owner` | `responsiblePerson` = that hub user |
+| `q` | case-insensitive text in `subject` or `summary` (≤ 100 characters; a masked `summary` is never searched, RS-10) |
+
 Post-filters (`role`, `person`) can leave a store page short; the kind then reads further store pages, at most 3 per
 door call, and the cursor carries on from the last key read, so paging stays exact (R-02) and the store-call budget
 holds (R-15).
-| `owner` | `responsiblePerson` = that hub user |
-| `q` | case-insensitive text in `subject` or `summary` (≤ 100 characters; a masked `summary` is never searched, RS-10) |
 
 A kind that does not support a chosen filter contributes no entries while it is set (FR-003). **Filter choices**
 (`TimelineFilterChoices`) are worked out over the entries the user may open on that timeline only: types, roles
@@ -163,7 +164,8 @@ A kind that does not support a chosen filter contributes no entries while it is 
 | Reason | When | Problem |
 |---|---|---|
 | `not_allowed` | F-006 refuses the action (create, edit, delete with the condition) | 403 `not_allowed` |
-| `not_owner` | confirm of a confirmed-visible record by a non-owner (a draft of another user is 404) | 403 `not_allowed` |
+| `not_owner` | confirm of a confirmed-visible record by a non-owner (a draft of another user is 404). The owner check comes before the state check, so a non-owner confirming an already confirmed interaction gets this 403 and learns nothing about its status (G3 item 4) | 403 `not_allowed` |
+| `already_confirmed` | the **owner** confirms an interaction that is already confirmed (never reached by a non-owner: `not_owner` wins) | 400 `bad_request` |
 | `confirm_rule_role_missing` | a link with no role | 400 `bad_request`, `field: people` |
 | `confirm_rule_no_internal` | no internal-person link | 400 `bad_request`, `field: people` |
 | `confirm_rule_no_external` | no external-person link and the type is not internal only | 400 `bad_request`, `field: people` |
@@ -197,7 +199,8 @@ Problem types are F-006's list (`specs/006-access-model/contracts/access-bff.ope
 **Name mapping, contract ↔ store** (the only renames): `type` (view) ↔ `interactionType` (code, resolved to
 `{code, name, retired}`); `owner` ↔ `responsiblePerson`; `removal` ↔ `removal` with `state`; `people` ↔ active
 links grouped by `person`; `topics` ↔ `srih_interaction_topic`; `source` / `SourceView` ↔ `sourceType` +
-`sourceLink`. Every other field has the same name everywhere.
+`sourceLink`; `removedOn` ↔ `modifiedOn` of a removed interaction (a removed interaction cannot be changed, so its
+last change is the removal). Every other field has the same name everywhere.
 
 `followUpPlaces[]` lists the action places (`add-commitment`, `add-issue`, `add-risk`) that a later feature has
 filled **and** whose record the user may create (FR-025); empty in F-016.

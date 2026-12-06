@@ -65,3 +65,7 @@ and `organisation`. F-014's person and organisation pages read the slot and rend
 The block's tests register a test-only `commitment` kind over the pack's commitments (`overdue`: due before now and
 not done; `upcoming`: due later; others not shown), with no change to TB-01 or TB-02 files (checked by a file
 diff in the test, SC-008). Its expected order is in the interaction answer key (FR-031 item 10).
+
+## Sources used
+
+As `plan.md` "Sources used".

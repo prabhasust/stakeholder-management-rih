@@ -26,3 +26,7 @@ Node.js `24.18.0`, npm `11.16.0`; `npm ci`; no tenant, no internet.
 Sign in as a seeded engager at `https://localhost` (simulated sign-in, F-004), open a government contact: the Summary
 shows "Upcoming and overdue" then "History"; "Log one" opens the form pre-linked; save, confirm, and the entry shows
 "Confirmed" with the people's role chips.
+
+## Sources used
+
+As `plan.md` "Sources used".

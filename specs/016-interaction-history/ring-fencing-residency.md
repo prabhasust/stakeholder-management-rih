@@ -40,3 +40,7 @@
 | Pack, seeds, answer key | synthetic | repository, CI | — | As approved at F-001 |
 
 No new region, service, SaaS product or model.
+
+## Sources used
+
+As `plan.md` "Sources used".

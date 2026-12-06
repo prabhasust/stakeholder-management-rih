@@ -16,3 +16,7 @@ the hub or a mock; no automated decision about a person is made.
 ranking. The agent's view is that it is a record view, not profiling; the compliance owner decides (OI-F016-09).
 
 **Automated decisions**: none.
+
+## Sources used
+
+As `plan.md` "Sources used".

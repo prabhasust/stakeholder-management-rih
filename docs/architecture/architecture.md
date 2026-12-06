@@ -2967,3 +2967,226 @@ Revert the F-017 merge commit; the generic `mock-SYS-002` and `mock-SYS-021` par
 |---|---|---|
 | `specs/017-outlook-mail-and-calendar/plan.md` | G3 draft | see the G3 pack |
 | `docs/architecture/architecture.md` | before this change | `56910bbc11e4` |
+
+## 12. F-016 interaction history and the timeline building block (Proposal, plan stage)
+
+**Source**: `specs/016-interaction-history/plan.md`, ADR-F016-01 to ADR-F016-06, CR-F016-01 to CR-F016-06.
+**Status**: Proposal for G3; nothing here is built yet. Labels as in the plan.
+
+### 12.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+                                                  |
+                                                  +--CON-02 as the user, own mailbox, one message--> SYS-002 Outlook mail (mail mock)
+                                                  +--CON-03 as the user, own calendar, one event---> SYS-021 Outlook calendar (calendar mock)
+                                                  +--CON-05 as the user, folders the user may open-> SYS-004 SharePoint (documents mock)
+```
+
+New for F-016: the timeline and interaction doors; the first HTTP routes over F-017's mail and calendar gateways and
+F-007's documents gateway. No new external system, no service identity, no direct call from the browser.
+
+### 12.2 Containers (delta)
+
+```text
+Web app
+  shared/timeline/* (Timeline, TimelineEntry, TimelineFilters, entry-kind-display, timeline-place)   <- shared block
+  features/interactions/* (record page, form, people grid, source chooser and panel, restore list)
+  features/register/PersonRecordPage, OrganisationRecordPage: + timeline column from the F-013 slot (CR-F016-03 A)
+Backend-for-frontend
+  api/interaction-doors.ts, api/interaction-write-doors.ts
+     --> timeline/entry-kinds.ts + timeline-merge.ts (shared registry, keyset merge)
+     --> interactions/* (entry kind, entry people, filter choices, writes, confirm rules, removal, types, source view)
+     --> F-006 access-reads / access-changes (+ draft rule, removal grants, owned-stakeholder grant: CR-F016-02)
+     --> register/roll-up.ts, register/visible-organisation.ts (F-014)
+     --> outlook/mail-gateway, outlook/calendar-gateway (F-017), documents/documents-gateway (F-007)
+Connectors
+  CON-08: + list options (linkedPersonIn, occurredBetween, textContains, relatedTo, after, two-field orderBy,
+            draftOwner, removal), restoreRecord (interaction only), listRelated, disassociate,
+            change sets of up to 60 writes with associate/disassociate (CR-F016-01)
+  CON-03: + readEventOpenedByUser (CR-F016-06, pending DEC-F016-09)
+Mocks
+  records mock: RS-05/RS-07 read interaction.types; RS-12 allows restore on srih_interaction only; RS-20 drafts owner-only
+  calendar mock: + own-calendar single-event path for readEventOpenedByUser
+packages/access-model: + draft rule, delete conditions soft-delete/archive, edit condition owned-stakeholder-link,
+                       setting interaction.types validator
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides). **B2** backend ↔ CON-08 as the
+signed-in user (store applies row and column security; mock applies its copy, RS-20 included). **B5** backend ↔
+CON-02, CON-03, CON-05 as the signed-in user (`/me` paths; folders by the gateway's `canSee`); header fields only cross
+back; nothing is kept.
+
+### 12.3 Data flows
+
+1. Timeline: user → B1 → `getTimeline` → subject read as the user → person ids (the person, or F-014's roll-up) →
+   per kind, keyset queries as the user (`draftOwner`, `linkedPersonIn`, filters) → links and people read as the user →
+   visible people only → merge, cut, cursor → entries.
+2. Interaction page: read as the user (404 for missing, hidden, removed, another's draft) → links, people, topics →
+   masked opinion fields → view.
+3. Writes: F-006 decide (facts read as the user) → change log → one change set as the user (`If-Match`,
+   `Idempotency-Key`).
+4. Removal and restore: F-006 `delete` with the kind's condition → `state`/`removal` update or `restoreRecord`.
+5. View source: interaction read as the user → gateway as the user → header → `SourceView`.
+
+### 12.4 Text sequences (each with its failure path)
+
+**S1 — A person's timeline, first page**
+
+```text
+Web app -> Backend: POST /api/v1/timeline/query {recordType: person, recordId: P, pageSize: 25} (token, X-Request-Id)
+Backend -> F-006: decide view; read person P as the user (CON-08)
+Backend -> CON-08: interactions linkedPersonIn [P], draftOwner U, occurredAt > now, orderBy occurredAt asc, subject, id, pageSize 26 (as U)
+Backend -> CON-08: interactions linkedPersonIn [P], draftOwner U, occurredAt <= now, orderBy occurredAt desc, subject, id, after none (as U)  [only if the upcoming group is short]
+F-006: second check per row (draft rule, scope, level); access-log entry if restricted or ring-fenced
+Backend -> CON-08: links whereIn artefact [page ids] (as U); people whereIn id (as U); organisations via nearestVisible
+Backend -> Backend: visible people only; role chips per person; organisation name on the entry's date
+Backend --> Web app: 200 TimelinePage {entries (upcoming first, then history), nextCursor}
+
+Failure paths:
+P missing or not visible -> 404 not_found (one body) -> F-013's not-found page
+Store down / slow / bad data -> 503 unavailable -> M-02 "The hub is busy right now..." + Try again (no partial page)
+Store throttled after retries -> 429 throttled, Retry-After -> M-02
+Duplicate fault (a row twice) -> de-duplicated by (kind, id); nothing shown twice
+Access-log entry not written for a restricted read -> 503 log_unavailable -> nothing shown
+```
+
+**S2 — An organisation's timeline with a hidden level**
+
+```text
+Web app -> Backend: POST /api/v1/timeline/query {recordType: organisation, recordId: O}
+Backend -> F-014 roll-up (as U): listUnder(O) -> visible units; people of O and units (<= 300, 3 pages of 100)
+loop each chunk of <= 100 people
+  Backend -> CON-08: interactions linkedPersonIn [chunk], draftOwner U, keyset, pageSize 26 (as U)
+end
+Backend -> Backend: merge chunks by sort key; de-duplicate by id (an interaction with two people of O shows once)
+Backend --> Web app: 200 TimelinePage {entries, nextCursor, rollUpComplete}
+
+Failure paths:
+O not visible -> 404 not_found
+Non-simulated mode before OI-F014-01 -> roll-up refused -> 503 standard body (F-014's one fallback); no partial page
+More than 300 visible people -> rollUpComplete false -> M-04 says the history covers the first 300 people
+A unit below a hidden organisation -> its people reached through the visible roll-up; no hidden id in any body
+```
+
+**S3 — Log an interaction and confirm it**
+
+```text
+Web app -> Backend: POST /api/v1/interactions {type, occurredAt, subject, fields, people[], topics[], source?, scope, sensitivity} (Idempotency-Key k1)
+Backend -> F-006: decide create on the proposed facts (scope held, level cleared)
+Backend -> CON-08: read each person and topic as U (hidden = unknown); read setting interaction.types
+Backend -> Gateway (if source): read the source once as U -> must open
+Backend -> F-006: change log entry (before the store call)
+Backend -> CON-08: applyChangeSet [create interaction (draft, owner U); create link x n; associate topic x m] (as U)
+Backend --> Web app: 201 WriteResult
+Web app -> Backend: POST /api/v1/interactions/{id}/confirm (If-Match v1, Idempotency-Key k2)
+Backend -> F-006: decide edit (owner only for a draft)
+Backend -> Backend: confirm rules (every link has a role; >= 1 internal; >= 1 external unless internal only)
+Backend -> CON-08: updateRecord status confirmed (If-Match v1) (as U); RS-05 checks the same in the mock
+Backend --> Web app: 200 WriteResult
+
+Failure paths:
+Role without create (Approver, Executive, Hub Administrator, Compliance Reviewer, Support Admin) -> 403 not_allowed -> M-08; nothing written
+Person hidden or unknown -> 400 field people (one body); nothing written
+Source cannot be opened now -> 400 field source -> M-15
+Retry with k1 -> the first reply; one interaction
+Confirm rule not met -> 400 field people with the rule -> M-05 / M-06 / M-07; still Draft
+Non-owner confirms a draft -> 404 (as missing)
+Store times out after the change set was sent -> 503 outcome_unknown -> "Open the interaction again to check."
+```
+
+**S4 — Two saves on the same interaction**
+
+```text
+Web app A -> Backend: PATCH /api/v1/interactions/{id} (If-Match v3, key kA)
+Web app B -> Backend: PATCH /api/v1/interactions/{id} (If-Match v3, key kB)
+Backend -> CON-08: applyChangeSet A (If-Match v3) -> applied (v4)
+Backend -> CON-08: applyChangeSet B (If-Match v3) -> 412; nothing of B written
+Backend --> A: 200; Backend --> B: 412 conflict -> M-09 "Someone changed this interaction first..." + Reload
+
+Failure paths:
+A confirmed interaction changed so FR-021 breaks -> 400 field people; unchanged
+User whose right does not cover it -> 403 not_allowed; unchanged
+```
+
+**S5 — Soft delete and restore**
+
+```text
+S&E Lead L -> Backend: POST /api/v1/interactions/{id}/removal {removal: soft-deleted} (If-Match, key)
+Backend -> F-006: decide delete with condition soft-delete on facts read as L (in scope; a draft only if L owns it)
+Backend -> F-006: change log; CON-08: update {state: archived, removal: soft-deleted} (as L)
+-> the interaction leaves every timeline, list, search, filter choice, total, last contact and Roles seen
+S&E Lead M (same scope) -> Backend: GET /api/v1/interactions/removed?removal=soft-deleted -> lists it
+M -> Backend: POST /api/v1/interactions/{id}/restore (If-Match, key)
+Backend -> F-006: decide delete with condition = removal (soft-delete) -> allowed for M
+Backend -> CON-08: restoreRecord (interaction only; RS-12 allows it) -> state active, removal null
+
+Failure paths:
+Data Steward restores a soft delete (or S&E Lead an archive) -> 403 not_allowed; not offered (M-18)
+L has since lost the S&E Lead role -> 403 not_allowed; any current S&E Lead in scope can restore
+Another user's draft -> 404 (as missing)
+Out of scope -> 404
+DELETE /api/v1/interactions/{id} -> 403 not_allowed (never_deleted), always
+Restore on any other table (mock) -> 400 RS-12, unchanged
+```
+
+**S6 — View source**
+
+```text
+Web app -> Backend: GET /api/v1/interactions/{id}/source
+Backend -> F-006: read interaction as U (404 if not openable)
+alt sourceType email
+  Backend -> Mail gateway -> CON-02: readSavedMessage(sourceLink) as U (GET /me/messages/{id})
+else calendar-event
+  Backend -> Calendar gateway -> CON-03: readEventOpenedByUser(sourceLink) as U   [until DEC-F016-09: no call; source_unavailable]
+else document
+  Backend -> Documents gateway: readDocumentDetails(ref) as U (folder canSee first)
+end
+Backend --> Web app: 200 SourceView {outcome: opened, title, date, fromName | organiserName | documentType, openUrl}
+
+Failure paths:
+U is not the owner and mail/calendar answers not_found -> source_not_yours (whether or not it exists) -> M-10 names the owner
+U is the owner and not_found -> source_gone -> M-11
+Document not_found (gone or not openable) -> one combined message -> M-13
+Connector down / slow (10 s) / throttled / bad data -> source_unavailable -> M-12; nothing else on the page changes
+No source -> no_source; the button is not shown
+No body, attachment or content in any reply or log
+```
+
+**S7 — A later feature adds an entry kind (Story 8; test-only commitment kind now)**
+
+```text
+Feature (F-021 later; test now) -> registerTimelineEntryKind({id: commitment, recordTypes: [person, organisation], page, choices})
+Feature -> registerEntryKindDisplay(commitment, {icon, overdueWord: "Overdue"})
+Web app -> Backend: POST /api/v1/timeline/query {person P}
+Backend -> each kind: page(after key, 26) as U  (interaction, commitment)
+Backend -> Backend: merge: overdue (oldest due first), upcoming (soonest first), history (newest first)
+Backend --> Web app: entries of both kinds, one cursor
+
+Failure paths:
+One kind fails -> 503 for the page (never a partial page as complete)
+A chosen filter the kind does not support -> that kind contributes no entries
+No change to shared/timeline or timeline/ files (test diff empty)
+```
+
+### 12.5 Processing locations added by F-016
+
+| Component | Data classes | Where | In Australia? |
+|---|---|---|---|
+| Timeline block, interaction screens | general, general-personal, sensitive, opinion (profile holders) | browser, loopback; hosted F-011 | Yes (local) |
+| Interaction and timeline doors | as above | loopback; hosted F-011 | Yes (local) |
+| CON-08 / records mock changes | as above | loopback; Dataverse per catalogue | Yes |
+| CON-02, CON-03 reads (header only) | general, general-personal, sensitive in transit | loopback; Outlook (REG-002 placeholder) | To confirm |
+| CON-05 reads (header only) | general, sensitive, restricted in transit | loopback; SharePoint per catalogue | Yes |
+
+### 12.6 Rollback (F-016)
+
+Revert the F-016 merge commits (CR-F016-01 to CR-F016-06 with them) and run `npm run generate` to rebuild pack 2.7.0.
+No data migration: `removal` is optional and the type pattern accepts every earlier value.
+
+### 12.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/016-interaction-history/plan.md` | plan stage | see the G3 pack |
+| `docs/architecture/architecture.md` | before this change | `74297e6fb559` |

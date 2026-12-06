@@ -78,3 +78,7 @@ A panel on the record page. `opened`: title, date, from or organiser, document t
 | M-19 | restore list empty | "Nothing to restore." |
 
 `{role word}`: "S&E lead" for soft delete, "data steward" for archive (FS 2.2 role names in plain words).
+
+## Sources used
+
+As `plan.md` "Sources used".

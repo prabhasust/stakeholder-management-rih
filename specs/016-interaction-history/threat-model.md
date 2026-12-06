@@ -58,3 +58,7 @@ criteria are.
 - R-T03: RS-20 in the mock is early warning; the real store's enforcement of drafts beyond the F-006 query filter is
   OI-F016-01 (sandbox).
 - R-T14: sandbox "View source" waits for F-017's on-behalf-of exchange (OI-F017-03).
+
+## Sources used
+
+As `plan.md` "Sources used".

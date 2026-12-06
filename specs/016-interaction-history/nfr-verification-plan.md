@@ -14,3 +14,7 @@
 | NFR-INT-09 | start < 5 min | no new start step beyond gateway construction | TS-02 | — |
 
 **Settings cache**: `interaction.types` is read at most once per request (no cross-request cache; IA-12).
+
+## Sources used
+
+As `plan.md` "Sources used".
