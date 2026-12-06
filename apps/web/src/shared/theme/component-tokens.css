@@ -1,0 +1,11 @@
+/*
+ * Rules that every component shares and that read component tokens only (F-050 FR-009, UI-C2).
+ * The component tokens themselves are custom properties written by apply-tokens.ts, each holding the value of the
+ * semantic token it refers to, so this file declares none of its own. The motion and density files (T019) come next.
+ */
+
+/* Every focusable element shows the one ring (UI-C2): colour, width and offset all from tokens. */
+:focus-visible {
+  outline: var(--component-focus-width) solid var(--component-focus-ring);
+  outline-offset: var(--component-focus-offset);
+}

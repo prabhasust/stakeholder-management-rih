@@ -1,7 +1,7 @@
 // F-010 FR-017, FR-018: the placeholder design token set in packages/design-tokens (FS §9.2).
 import { describe, expect, it } from "vitest";
 import { compileJsonSchema, F010_CONTRACT_FOLDER } from "../../helpers/contract-validator";
-import { DESIGN_TOKENS, TOKEN_NAMES } from "../../../packages/design-tokens";
+import { buildTokenDocument, DESIGN_TOKENS, TOKEN_NAMES } from "../../../packages/design-tokens";
 
 const FS_92_NAMES = [
   "color.brand.primary", "color.brand.dark", "color.brand.onPrimary", "color.surface", "color.surface.alt",
@@ -16,9 +16,9 @@ describe("design tokens", () => {
     expect([...TOKEN_NAMES].sort()).toEqual([...FS_92_NAMES].sort());
   });
 
-  it("holds three value sets, each with exactly the 19 tokens", () => {
+  it("holds three value sets, each with the 19 tokens (and, since F-050, the new semantic tokens besides)", () => {
     expect(Object.keys(DESIGN_TOKENS.sets).sort()).toEqual(["contrast", "dark", "light"]);
-    for (const set of SETS) expect(Object.keys(DESIGN_TOKENS.sets[set]).sort(), set).toEqual([...FS_92_NAMES].sort());
+    for (const set of SETS) expect(Object.keys(DESIGN_TOKENS.sets[set]), set).toEqual(expect.arrayContaining([...FS_92_NAMES]));
   });
 
   it("marks every value as a placeholder, with the note that it is not a brand", () => {
@@ -44,7 +44,8 @@ describe("design tokens", () => {
 
   it("validates against design-tokens.schema.json", () => {
     const validate = compileJsonSchema("design-tokens.schema.json", F010_CONTRACT_FOLDER);
-    expect(validate(JSON.parse(JSON.stringify(DESIGN_TOKENS)))).toBe(true);
+    // The schema is 2.0.0 since F-050: it describes the whole token document, not only the sets.
+    expect(validate(JSON.parse(JSON.stringify(buildTokenDocument())))).toBe(true);
   });
 
   it("uses no value taken from an organisation's brand: every colour is a plain six-digit hex", () => {

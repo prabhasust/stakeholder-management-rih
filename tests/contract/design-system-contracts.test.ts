@@ -4,7 +4,8 @@
 // contracts, the 2.0.0 token schema, the 1.1.0 contrast report and the 1.4.0 profile.
 // Spectral is not installed (F-008 OD-4), so this is a Vitest test over the parsed files; the Spectral run stays
 // Open for the tech lead (G3 condition 5).
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { buildTokenDocument } from "../../packages/design-tokens";
 import { describe, expect, it } from "vitest";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
@@ -20,7 +21,6 @@ const TOKEN_SCHEMA_F010 = `${F010}/design-tokens.schema.json`;
 const CONTRAST_SCHEMA = `${F010}/contrast-report.schema.json`;
 const PROFILE_SCHEMA = `${F010}/environment-profile.schema.json`;
 const PROFILE_FIXTURES = "tests/fixtures/environment-profiles";
-const TOKEN_DOCUMENT = "test-results/design-tokens.json";
 
 function readJson(path: string): Json {
   return JSON.parse(readFileSync(path, "utf8")) as Json;
@@ -122,9 +122,8 @@ describe("the 1.1.0 records and register contracts carry trust (CR-F050-02, CR-F
 
 describe("design token schema 2.0.0 (CR-F050-01 A)", () => {
   it("validates the token document the package writes", () => {
-    expect(existsSync(TOKEN_DOCUMENT), `${TOKEN_DOCUMENT} is written by packages/design-tokens (T007)`).toBe(true);
     const validate = compile(readJson(TOKEN_SCHEMA_F010));
-    expect(validate(readJson(TOKEN_DOCUMENT)), JSON.stringify(validate.errors)).toBe(true);
+    expect(validate(buildTokenDocument()), JSON.stringify(validate.errors?.slice(0, 3))).toBe(true);
   });
 
   it("is the F-050 schema, copied into F-010's folder as 2.0.0", () => {

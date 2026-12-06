@@ -1,0 +1,141 @@
+{
+  "comment": "F-050 FR-050: the case list for pack 2.7.0. Every name below was written by the coding agent at build time under WVR-002 (baseline decision 4), is logged in writing-audit.json and is screened against the test office-holder list (baseline decision 5). Nothing here is a real person.",
+  "referenceDate": "2026-12-01",
+  "register": {
+    "unit": "Energy Policy Branch",
+    "otherUnit": "Gas Transition Section"
+  },
+  "names": [
+    { "caseId": "DS-NAME-1", "kind": "one-word", "given": "Marisol", "family": "", "positionTitle": "Policy Officer", "initials": "M" },
+    { "caseId": "DS-NAME-2", "kind": "hyphenated", "given": "Teodora", "family": "Ash-Venn", "positionTitle": "Senior Policy Adviser", "initials": "TA" },
+    { "caseId": "DS-NAME-3", "kind": "apostrophe", "given": "Dara", "family": "O'Linden", "positionTitle": "Director", "initials": "DO" },
+    { "caseId": "DS-NAME-4", "kind": "too-long-for-a-card", "given": "Bartholomew", "family": "Featherstonehaugh-Pemberton-Wainwright", "positionTitle": "Executive Branch Manager, Regulatory Coordination and Strategic Planning", "initials": "BF" }
+  ],
+  "trust": {
+    "ringFences": ["network", "retail-facing", "network-and-retail-facing", "hub-wide"],
+    "levels": ["general", "sensitive", "restricted"]
+  },
+  "unverifiedPerson": { "caseId": "DS-UNV-1", "given": "Cassian", "family": "Orrel", "positionTitle": "Adviser" },
+  "internalPerson": { "caseId": "DS-INT-1" },
+  "hiddenLevel": {
+    "caseId": "DS-HID-1",
+    "hiddenOrganisation": { "name": "Halvern Coordination Office", "scope": "network", "sensitivity": "restricted" },
+    "visibleUnit": { "name": "Halvern Delivery Unit", "scope": "retail-facing", "sensitivity": "general" }
+  },
+  "multiPersonInteraction": {
+    "caseId": "DS-ROLE-1",
+    "subject": "Design-system case: a meeting with three people in three roles",
+    "daysBeforeT": 9,
+    "people": [
+      { "name": "DS-NAME-1", "role": "Owner" },
+      { "name": "DS-NAME-2", "role": "Policy setter" },
+      { "name": "DS-NAME-3", "role": "Regulator" }
+    ],
+    "systemEntries": [
+      { "caseId": "DS-FEED-1", "type": "record-created", "summary": "Record created", "daysBeforeT": 9 },
+      { "caseId": "DS-FEED-2", "type": "owner-changed", "summary": "Primary owner changed", "daysBeforeT": 4 }
+    ]
+  },
+  "captured": [
+    { "caseId": "DS-CAP-1", "source": "email", "checked": "ai-suggested", "subject": "Design-system case: a captured email, AI-suggested", "daysBeforeT": 3 },
+    { "caseId": "DS-CAP-2", "source": "email", "checked": "confirmed", "subject": "Design-system case: a captured email, confirmed", "daysBeforeT": 5 },
+    { "caseId": "DS-CAP-3", "source": "calendar", "checked": "ai-suggested", "subject": "Design-system case: a captured calendar item, AI-suggested", "daysBeforeT": 2 },
+    { "caseId": "DS-CAP-4", "source": "calendar", "checked": "confirmed", "subject": "Design-system case: a captured calendar item, confirmed", "daysBeforeT": 6 }
+  ],
+  "commitments": [
+    { "caseId": "DS-BOARD-1", "title": "Design-system case: open, due later", "status": "open", "dueInDays": 20 },
+    { "caseId": "DS-BOARD-2", "title": "Design-system case: open, due within 7 days", "status": "open", "dueInDays": 5 },
+    { "caseId": "DS-BOARD-3", "title": "Design-system case: in progress, due later", "status": "in-progress", "dueInDays": 12 },
+    { "caseId": "DS-BOARD-4", "title": "Design-system case: in progress, due within 7 days", "status": "in-progress", "dueInDays": 3 },
+    { "caseId": "DS-BOARD-5", "title": "Design-system case: overdue", "status": "open", "dueInDays": -6 },
+    { "caseId": "DS-BOARD-6", "title": "Design-system case: done", "status": "done", "dueInDays": -3 }
+  ],
+  "dueSoonDays": 7,
+  "risks": [
+    { "caseId": "DS-RISK-1", "title": "Design-system case: risk at 1 by 1", "likelihood": 1, "consequence": 1 },
+    { "caseId": "DS-RISK-2", "title": "Design-system case: risk at 1 by 5", "likelihood": 1, "consequence": 5 },
+    { "caseId": "DS-RISK-3", "title": "Design-system case: risk at 5 by 1", "likelihood": 5, "consequence": 1 },
+    { "caseId": "DS-RISK-4", "title": "Design-system case: risk at 5 by 5", "likelihood": 5, "consequence": 5 },
+    { "caseId": "DS-RISK-5", "title": "Design-system case: risk at 3 by 3", "likelihood": 3, "consequence": 3 },
+    { "caseId": "DS-RISK-6", "title": "Design-system case: risk at 2 by 4", "likelihood": 2, "consequence": 4 },
+    { "caseId": "DS-RISK-7", "title": "Design-system case: risk at 4 by 2", "likelihood": 4, "consequence": 2 },
+    { "caseId": "DS-RISK-8", "title": "Design-system case: risk at 2 by 2", "likelihood": 2, "consequence": 2 },
+    { "caseId": "DS-RISK-9", "title": "Design-system case: risk at 4 by 4", "likelihood": 4, "consequence": 4 },
+    { "caseId": "DS-RISK-10", "title": "Design-system case: risk at 3 by 5", "likelihood": 3, "consequence": 5 }
+  ],
+  "tiles": {
+    "caseId": "DS-TILE-1",
+    "person": "DS-NAME-2",
+    "quarterStart": "2026-10"
+  },
+  "trend": {
+    "caseId": "DS-TREND-1",
+    "person": "DS-NAME-2",
+    "label": "Interactions per month",
+    "months": [
+      { "period": "2026-07", "count": 1 },
+      { "period": "2026-08", "count": 0 },
+      { "period": "2026-09", "count": 2 },
+      { "period": "2026-10", "count": 3 },
+      { "period": "2026-11", "count": 1 },
+      { "period": "2026-12", "count": 2 }
+    ],
+    "noSeriesCaseId": "DS-TREND-2",
+    "noSeriesPerson": "DS-NAME-4"
+  },
+  "chips": {
+    "caseId": "DS-CHIP-1",
+    "person": "DS-NAME-2",
+    "topics": ["Grid connections", "Planning approvals"],
+    "rolesThatMayAddAChip": ["se_lead", "data_steward"]
+  },
+  "conversations": {
+    "caseId": "DS-CONV-1",
+    "rows": [
+      { "with": "DS-NAME-1", "preview": "Thanks for the update on the connection timeline.", "daysBeforeT": 4, "unread": true, "previewFieldHidden": false },
+      { "with": "DS-NAME-2", "preview": "Agreed, we will send the revised note on Friday.", "daysBeforeT": 11, "unread": false, "previewFieldHidden": false },
+      { "with": "DS-NAME-3", "preview": "Hidden", "daysBeforeT": 20, "unread": true, "previewFieldHidden": true },
+      { "with": "DS-NAME-4", "preview": "Noted, please add me to the next meeting.", "daysBeforeT": 40, "unread": false, "previewFieldHidden": false }
+    ]
+  },
+  "masked": {
+    "caseId": "DS-MASK-1",
+    "subject": "Design-system case: a record with a masked field",
+    "maskedField": "Sentiment",
+    "scope": "network",
+    "sensitivity": "general",
+    "daysBeforeT": 8
+  },
+  "buildStates": {
+    "features": ["F-021", "F-024", "F-030", "F-035"],
+    "quickLinks": { "Next steps": "F-021", "Brief me": "F-030", "Feed": "F-035", "Documents": "F-024" },
+    "tabs": { "Summary": null, "Details": null, "Roles seen": null, "Timeline": "F-035", "Commitments": "F-021", "Documents": "F-024" },
+    "quickActions": { "Log an interaction": null, "Email": null, "Follow": "F-035" },
+    "quickActionRoles": ["engager", "relationship_owner", "se_lead"],
+    "comment": "ASSUMPTION: the feature that fills each link, tab and icon is the one FR-055 and FR-059 name; Timeline and Follow come with the feed (F-035). A role that may not create records has no Log an interaction or Email icon (FR-056)."
+  },
+  "testUserProfiles": {
+    "se-lead": { "role": "se_lead", "scope": "network", "clearance": "restricted", "pick": 0 },
+    "engager-network": { "role": "engager", "scope": "network", "clearance": "general", "pick": 0 },
+    "engager-retail": { "role": "engager", "scope": "retail-facing", "clearance": "general", "pick": 0 },
+    "executive": { "role": "executive", "pick": 0 }
+  },
+  "testsByGroup": {
+    "names": ["TS-08", "TS-13"],
+    "trust": ["TS-05", "TS-12"],
+    "header": ["TS-13"],
+    "pinned": ["TS-14"],
+    "board": ["TS-14"],
+    "matrix": ["TS-14"],
+    "tiles": ["TS-13", "TS-14"],
+    "chips": ["TS-13"],
+    "quick-links": ["TS-13"],
+    "tabs": ["TS-13"],
+    "quick-actions": ["TS-13"],
+    "trend": ["TS-13"],
+    "conversations": ["TS-16"],
+    "hidden-level": ["TS-13"],
+    "feed": ["TS-16"],
+    "masked": ["TS-06"]
+  }
+}

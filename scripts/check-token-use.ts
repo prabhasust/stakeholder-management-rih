@@ -52,6 +52,8 @@ function withoutComment(line: string): string {
 
 function problemsInLine(file: string, number: number, raw: string): TokenUseProblem[] {
   const line = withoutComment(raw);
+  // A media query's breakpoint is a layout rule (FS 9.7), not a token value: custom properties cannot be used in one.
+  if (/^\s*@media\b/.test(line)) return [];
   const found: TokenUseProblem[] = [];
   const add = (kind: TokenUseKind, text: string) => found.push({ file, line: number, kind, text: text.trim() });
   if (COLOUR.test(line)) add("colour", line);

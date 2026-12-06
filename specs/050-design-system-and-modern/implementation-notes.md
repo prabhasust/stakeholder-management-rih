@@ -2,9 +2,14 @@
 
 ## How to read this change
 
-(Written in full at T038. Until then: each task below is one change; read `tasks.md` for what it was meant to do,
-then the files it lists. Tests come first and are seen to fail first; the first failing run is under "First failing
-runs".)
+F-050 re-themes the merged screens with one design system. This run built the base of it, in task order:
+
+1. **Contracts first (T001, T002).** `tests/contract/design-system-contracts.test.ts` reads the new contracts; the CR-F050-01 to -03 edits to F-010, F-013 and F-014 contract files make it pass. Read the "Plan documents updated" list.
+2. **Evidence before theme code (T003 to T005).** `tests/e2e/design-screens.ts` is the one list of screens; the screenshot, accessibility and brand-switch specs read it. `evidence/before/` holds 36 pictures.
+3. **Tokens in three tiers (T006 to T009).** `packages/design-tokens/base.ts` (raw values), `tokens.ts` (semantic), `component-tokens.ts` (references). `apply-tokens.ts` writes semantic and component tokens as custom properties; it never writes a base token. `scripts/check-token-use.ts` finds literals in screens (report mode for now).
+4. **Profile setting (T010).** `trustStrip.whoCanSee` in profile 1.4.0, read by the backend loader only (`whoCanSeeResolverOf`), never copied to the browser.
+
+Not built in this run: T011 onward (see the status block of the run).
 
 ## Progress
 
@@ -17,6 +22,14 @@ runs".)
 - T006 — 2026-12-06 — `npm test -- packages/design-tokens apps/web/src/shared/theme apps/web/src/shared/config scripts/check-token-use.test.ts services/bff/src/config` — tests written; 41 fail (see "First failing runs").
 
 - T010 — 2026-12-06 — `npm test -- services/bff/src/config apps/web/src/shared/config tests/unit tests/contract` — 3801 passed, 4 failed; the 4 failures all need T007's token package (token document, token schema sample, F-010 contrast and token tests). The T006 profile-loader and web-settings tests pass; T001's fixture-profile checks pass (6 of 6). F-010 and F-011 profile tests pass with the CR-driven changes listed below. (This run overlapped the T005 e2e baseline; unit tests use no fixed ports.)
+
+- T003 — 2026-12-06 — `npm run test:e2e:shots-before` — first run wrote 24 of 36 files (12 screens × 3 sets expected): `register-person-page` failed ("waiting for getByTestId('person-page')": the first card of the list is not a person the signed-in user can open) and the serial run stopped there. Screen list fixed to take the person and organisation from the register answer key; second run (the 4 missing screens) passed 12 of 12; folder now holds 36 files. The accessibility spec (needs `/design-system` and `--color-focus-ring`) and the brand-switch spec (needs the themed screens) are written and not yet run; they fail now by design and are run at T035. `package.json` gained scripts only: `test:e2e:shots-before`, `test:e2e:shots-after` (set `DESIGN_SHOTS` without a shell prefix) and `design-brand-switch.spec.ts` in the `test:e2e:second-brand` list.
+- T005 (part) — 2026-12-06 — `npm run test:e2e` before any theme code: **339 passed, 1 failed, 3 skipped (343)**. The one failure is already there and is not F-050's: `tests/e2e/register-journeys.spec.ts:61` "TS-43 an S&E lead changes a person's primary owner (owner step: T022)" (F-014). Reported, not fixed here. Note: the contract and fixture-profile changes of T002 and T010 were made while this run was in progress; the suite's own results did not change. Before-screenshots: `evidence/before/` (36 files). Repository commit before any F-050 code: `50ae1a1` (the merge of R-F-014).
+
+- T007 — 2026-12-06 — `npm run tokens:contrast` then `npm test -- packages/design-tokens tests/contract/design-system-contracts.test.ts tests/unit/design-tokens` — contrast report `allPass: true`, 246 rows (41 pairs × 3 sets × 2 densities), 0 failing, so **no base value was changed** (the proposed values of data-model.md 1.2 passed first time); T006's token, report and schema tests and T001's token-document check pass.
+- T008 — 2026-12-06 — `npm test -- packages/design-tokens apps/web/src/shared tests/unit/design-tokens tests/contract/...` 102 passed; `npm run type-check` clean; `npm run test:e2e -- shell-colour-signals shell-accessibility shell-teams framework-accessibility register-accessibility` 58 passed (F-010 theme and Teams dark/contrast behaviour unchanged). Component tokens written; theme split into `apps/web/src/shared/theme/base.css`, `component-tokens.css`, and the rest of the old stylesheet moved unchanged to `apps/web/src/shared/shell/shell.css` (restyled at T021). The second-profile contrast run (`second-brand.json`) passes (exit 0).
+- T009 — 2026-12-06 — `npm run lint` passes (eslint clean; token-use check in report mode). Findings of the not-yet-themed screens: 32, listed by `npm run lint` (mostly 1px and 2px hairline borders in `shared/shell/shell.css`, inline `style` props in the register confirm, archive, duplicate, move and owner dialogs, `SecondaryButton.tsx`, `RecordForm.tsx`, `RecordHeader.tsx`, `StatusBar.tsx`, and `RecordPage.tsx`'s `(max-width: 767px)` query string). They are cleared by T020, T021 and T030; T035 turns the check to fail mode.
+- T005 — unit baseline: before F-050 code, `npm test -- tests/unit tests/contract` (with the T002 and T010 contract changes already made) ran 3805 tests, 3801 passed and 4 failed; the 4 were the token-package checks now fixed by T007. The full `npm test` was started, ran past 10 minutes and its totals were not captured (a filter cut them); it will be re-run in full at T036 and compared. e2e baseline above (339 passed, 1 failed that already failed, 3 skipped).
 
 ## First failing runs (Observed)
 
@@ -58,6 +71,8 @@ Which profile schema the loader reads: `services/bff/src/config/environment-prof
 Also changed (not a plan document): `scripts/local-system/served-contracts.ts` lists `trust-facts.openapi.yaml` as excluded (a definition file; its register paths are served from `register-bff.openapi.yaml`), so F-013's guard "no OpenAPI file under specs/ is left unlisted" still passes.
 
 ## Locator changes / CR-driven reply-shape changes
+
+- T007 (CR-F050-01 A, B), superseded F-010 expectations: `tests/unit/design-tokens/tokens.test.ts` (each set holds the 19 names and, since 2.0.0, more; the schema test validates the whole token document), `tests/unit/design-tokens/contrast.test.ts` (F-010's nine pairs stay first; rows are one per pair per set per density, not 27), `tests/contract/f010-contracts.test.ts` (token schema sample is the generated 2.0.0 document). The assertions about the 19 names, their constraints, the nine pairs' kinds, AA pass and the button-background rule are unchanged.
 
 **CR-driven reply-shape changes** (a sample object that is validated against a contract now carries what the contract now requires; no assertion about behaviour changed):
 
