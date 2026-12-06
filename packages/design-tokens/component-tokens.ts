@@ -46,6 +46,10 @@ export const COMPONENT_TOKENS: Record<string, ComponentToken> = {
   "component.focus.ring": to("color.focus.ring"),
   "component.focus.width": to("focus.ring.width"),
   "component.focus.offset": to("focus.ring.offset"),
+  // Navigation rows: text, and a tint for hover and for the current item (text on this surface is in the contrast pairs)
+  "component.nav.text": to("color.text"),
+  "component.nav.hover.background": to("color.surface.alt"),
+  "component.nav.current.background": to("color.surface.alt"),
   // Trust strip and tabs
   "component.trust.border": to("color.border"),
   "component.tabs.indicator": to("color.brand.primary"),

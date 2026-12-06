@@ -12,12 +12,12 @@ export interface DetailRow {
   value: ReactNode;
 }
 
-/** The status, sensitivity, "Archived" and "Unverified" marks of a record page. */
+/** The status, "Archived" and "Unverified" marks of a record page. Sensitivity is not here: the trust strip shows it (FR-017). */
 export function RecordBadges(props: { personStatus?: string; organisationStatus?: { name: string } | null; archived: boolean; unverified: boolean; sensitivity: string }) {
   return (
     <p data-testid="record-badges" className="register-badges">
       <StakeholderStatus personStatus={props.personStatus} organisationStatus={props.organisationStatus} />
-      <StakeholderMarks archived={props.archived} unverified={props.unverified} sensitivity={props.sensitivity} />
+      <StakeholderMarks archived={props.archived} unverified={props.unverified} sensitivity={props.sensitivity} showSensitivity={false} />
     </p>
   );
 }

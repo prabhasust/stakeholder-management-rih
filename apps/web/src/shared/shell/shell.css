@@ -57,14 +57,25 @@
   list-style: none;
 }
 
+/* Each item is a full-width row: no underline (in the navigation only), a tinted row on hover and for the current item,
+   all from component tokens (F-050 FR-021; pr feedback #1 point 4). The focus ring is the shared :focus-visible rule. */
 .shell-navigation a {
   display: block;
-  padding: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  color: var(--component-nav-text);
+  text-decoration: none;
+  border-radius: var(--component-card-radius);
 }
 
-/* Bold, not the "strong" weight token: F-010's non-colour signal check reads weight 700 (NFR-UX-04). */
+.shell-navigation a:hover {
+  background: var(--component-nav-hover-background);
+}
+
+/* Bold, not the "strong" weight token: F-010's non-colour signal check reads weight 700 (NFR-UX-04).
+   The bar below is the second signal, so the tint is a help and never the only mark. */
 .nav-current {
   font-weight: bold;
+  background: var(--component-nav-current-background);
 }
 /* The bar beside the current item: a shape, so colour is not the only signal (FR-021). */
 .nav-current-mark {

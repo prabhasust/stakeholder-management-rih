@@ -27,11 +27,14 @@ function WordMark({ testId, icon, word }: { testId: string; icon: IconName; word
   );
 }
 
-/** "Archived", "Unverified" and the sensitivity badge for a restricted or sensitive record. */
-export function StakeholderMarks({ archived, unverified, sensitivity }: { archived: boolean; unverified: boolean; sensitivity: string }) {
+/**
+ * "Archived", "Unverified" and the sensitivity badge for a restricted or sensitive record. A record page turns the badge
+ * off (`showSensitivity={false}`): its trust strip already shows the sensitivity, and it is shown once (FR-017).
+ */
+export function StakeholderMarks({ archived, unverified, sensitivity, showSensitivity = true }: { archived: boolean; unverified: boolean; sensitivity: string; showSensitivity?: boolean }) {
   return (
     <>
-      {sensitivity !== "general" && <span data-testid="badge-sensitivity"><SensitivityBadge level={sensitivity as SensitivityLevel} /></span>}
+      {showSensitivity && sensitivity !== "general" &&<span data-testid="badge-sensitivity"><SensitivityBadge level={sensitivity as SensitivityLevel} /></span>}
       {archived && <WordMark testId="badge-archived" icon="cooling" word="Archived" />}
       {unverified && <WordMark testId="badge-unverified" icon="error" word="Unverified" />}
     </>
