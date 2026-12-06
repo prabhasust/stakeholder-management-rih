@@ -16,6 +16,7 @@ import { callBackend } from "../helpers/record-doors";
 import { startSystem } from "../helpers/started-system";
 import { moveTo, signInAsSeeded, webMode } from "../e2e/framework-support";
 import { keyEntries, registerDoors, seedRow, seedTable, userMayOpen } from "../support/register-doors";
+import { newOrganisationBody } from "../support/register-writes";
 
 
 const RUNS = 200;
@@ -156,15 +157,24 @@ test("store calls per door stay within budget, and a wide organisation's roll-up
     // network scope (the data steward persona); it is then that user's to read.
     const creatorToken = await system.tokenFor(creator());
     const template = seedRow(organisation)!.row;
-    const references = { group: String(template._srih_group_value), organisationType: String(template.srih_organisationtype), organisationStatus: String(template.srih_status) };
+    // A seeded organisation may hold a word where the register holds an id, so the helper picks usable ids.
+    const usable = newOrganisationBody(seedRow(organisation)!, "network", "general");
+    const references = { group: String(usable.group), organisationType: String(usable.organisationType), organisationStatus: String(usable.organisationStatus) };
     const names = seedTable("contacts").filter((row) => row.row.srih_persontype !== "internal").map((row) => ({ givenName: String(row.row.firstname), familyName: String(row.row.lastname) }));
     const plan = wideOrganisationPlan(String(template.name), references, names);
-    const created = await callBackend(system, creatorToken, "POST", "/api/v1/register/organisations", { body: plan.organisation, headers: { "idempotency-key": "perf-wide-organisation" } });
+    const created = await callBackend(system, creatorToken, "POST", "/api/v1/register/organisations", { body: plan.organisation, headers: { "idempotency-key": randomUUID() } });
     expect(created.status, created.text).toBe(201);
     const wideId = String((created.body as { id: string }).id);
     for (const [index, fields] of plan.people(wideId).entries()) {
-      const madePerson = await callBackend(system, creatorToken, "POST", "/api/v1/register/people", { body: fields, headers: { "idempotency-key": `perf-wide-person-${index}` } });
-      expect(madePerson.status, madePerson.text).toBe(201);
+      // The backend allows 120 calls a minute per client. On 429 the same key is sent again after a pause, so a
+      // call that did get through is answered with its kept reply, never made twice.
+      const key = randomUUID();
+      let madePerson = await callBackend(system, creatorToken, "POST", "/api/v1/register/people", { body: fields, headers: { "idempotency-key": key } });
+      for (let attempt = 0; attempt < 20 && madePerson.status === 429; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 3_000));
+        madePerson = await callBackend(system, creatorToken, "POST", "/api/v1/register/people", { body: fields, headers: { "idempotency-key": key } });
+      }
+      expect(madePerson.status, `person ${index}: ${madePerson.text}`).toBe(201);
     }
     const wide = await registerDoors.getOrganisationRecord(system, creatorToken, wideId, ids.wide);
     expect(wide.status).toBe(200);
