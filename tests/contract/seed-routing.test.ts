@@ -20,6 +20,19 @@ const auditLabelsSeedSchema = JSON.parse(readFileSync("specs/008-audit-labels-se
 const { pack, plants, seeds } = builtLocalPack();
 const isFixture = (record: { mockSeedForm: Record<string, unknown> }) => typeof record.mockSeedForm.faultFixtureId === "string";
 
+/** The contract check for one seed: the unchanged F-003 contract, or the contract or profile that extends it for that system. */
+function schemaCheckFor(targetSysId: string): (written: unknown) => unknown[] {
+  if (targetSysId === "SYS-007") return (written) => validateAgainstSchema(flowsSeedSchema, written, flowsSeedSchema);
+  if (targetSysId === "SYS-001") return (written) => validateAgainstSchema(identitySeedSchema, written, identitySeedSchema);
+  if (targetSysId === "SYS-010") return (written) => checkStructure(auditLabelsSeedSchema, written);
+  // F-007: the documents seed has its own profile of the F-003 contract (data-model §6).
+  if (targetSysId === "SYS-004") return schemaProblems(SEED_SCHEMA_PATH);
+  // F-017: the mail and calendar seeds have their own profiles of the F-003 contract (data-model §8).
+  if (targetSysId === "SYS-002") return schemaProblems(MAIL_SEED_SCHEMA_PATH);
+  if (targetSysId === "SYS-021") return schemaProblems(CALENDAR_SEED_SCHEMA_PATH);
+  return (written) => checkStructure(seedSchema, written);
+}
+
 describe("SYN-SEED-01 24 seeds from the catalogue", () => {
   it("builds 24 seeds and none for SYS-011 or SYS-012", () => {
     expect(seeds).toHaveLength(24);
@@ -30,21 +43,7 @@ describe("SYN-SEED-01 24 seeds from the catalogue", () => {
   it("passes its seed contract (the unchanged F-003 one; for SYS-007, SYS-001, SYS-010 and SYS-004, the contracts that extend it) and names the pack and its version", () => {
     for (const seed of seeds) {
       const written = JSON.parse(JSON.stringify(seed)) as unknown;
-      const errors = seed.targetSysId === "SYS-007"
-        ? validateAgainstSchema(flowsSeedSchema, written, flowsSeedSchema)
-        : seed.targetSysId === "SYS-001"
-          ? validateAgainstSchema(identitySeedSchema, written, identitySeedSchema)
-          : seed.targetSysId === "SYS-010"
-            ? checkStructure(auditLabelsSeedSchema, written)
-            // F-007: the documents seed has its own profile of the F-003 contract (data-model §6).
-            : seed.targetSysId === "SYS-004"
-              ? schemaProblems(SEED_SCHEMA_PATH)(written)
-              // F-017: the mail and calendar seeds have their own profiles of the F-003 contract (data-model §8).
-              : seed.targetSysId === "SYS-002"
-                ? schemaProblems(MAIL_SEED_SCHEMA_PATH)(written)
-                : seed.targetSysId === "SYS-021"
-                  ? schemaProblems(CALENDAR_SEED_SCHEMA_PATH)(written)
-                  : checkStructure(seedSchema, written);
+      const errors = schemaCheckFor(seed.targetSysId)(written);
       expect(errors, seed.seedName).toEqual([]);
       expect(seed).toMatchObject({ packId: pack.packId, packVersion: pack.packVersion });
     }

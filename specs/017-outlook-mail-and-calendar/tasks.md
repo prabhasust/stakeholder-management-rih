@@ -496,7 +496,7 @@ Tests come before code in every phase. **Coordinator review point**: the G3 appr
     - OI-08 and OI-09.
 
   Files: `S/sandbox-handoff.md` (test: every row of `S/checklists/open-items.md` "Still open" appears with its owner and gate).
-- [ ] T039 [NFR-001, NFR-002, NFR-003, NFR-004] **NFR verification (D05) and security (D04)**:
+- [X] T039 [NFR-001, NFR-002, NFR-003, NFR-004] **NFR verification (D05) and security (D04)**:
   - map every row of `S/nfr-verification-plan.md` and every threat row of `S/threat-model.md` to its passing test and record it in the notes;
   - run `npm run build`, `npm run lint`, `npm run type-check` and `npm test`;
   - run `python3 governance/scripts/check_residency.py` (expect the OI-03 warning, not a failure) and `python3 governance/scripts/check_graph_scopes.py`;

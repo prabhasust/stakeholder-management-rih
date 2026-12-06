@@ -87,7 +87,11 @@ describe("calendar (CON-03)", () => {
       for (const userId of users) {
         // Each user reads each canary once, so no user comes near the mock's own throttle.
         const result = await readAs(userId, record);
-        if (userId === canary.ownerUserId) continue;
+        if (userId === canary.ownerUserId) {
+          // The owner half of "reaches its owner only": a privacy-marked, malformed or misowned canary fails here.
+          expect(result.status, `${canary.itemId} as its owner`).toBe("success");
+          continue;
+        }
         expect(result.status === "failure" && result.error.category, `${canary.itemId} as ${userId}`).toBe("not_found");
         if (phrase) expect(JSON.stringify(result)).not.toContain(phrase);
       }

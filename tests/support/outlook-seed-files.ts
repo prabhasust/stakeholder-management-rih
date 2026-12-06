@@ -1,10 +1,10 @@
-// F-017 test support: reads the mail and calendar seeds, the pack and the values the implementation notes record, so
-// the seed tests take every expected count from a file at run time and never from a literal (tasks feedback 1 item 7).
+// F-017 test support: reads the mail and calendar seeds and the identity seed, so the seed tests take every expected
+// count from data at run time and never from a literal (tasks feedback 1 item 7) or from the implementation notes
+// (pr feedback 1 item d). The pack version is not read here: the two version tests assert the literal "2.7.0", the
+// F-014 pattern (code gate decision 2, pr feedback 2).
 import { readFileSync } from "node:fs";
 import { directoryRecordsOfSeed } from "../../data/synthetic/derive-seeded-hub-users";
 import type { MockSeed } from "../../data/synthetic/seed-access";
-
-export const NOTES_PATH = "specs/017-outlook-mail-and-calendar/implementation-notes.md";
 
 export interface SeedRecord {
   itemId: string;
@@ -58,17 +58,4 @@ export function engagerAccountCount(): number {
   return directoryRecordsOfSeed(identitySeed)
     .filter((record) => record.itemKind === "user" && HUB_ACCOUNT_KINDS.has(record.accountKind ?? ""))
     .filter((record) => (record.personaKey ?? record.storylineRole) === "engager").length;
-}
-
-/**
- * The pack version the notes record for this feature (T004, refreshed before T016): the version after the arrow.
- * Kept as a notes read: mid-build decision 2 leaves the version to the coordinator at the code gate, and the two
- * version tests that use it are to stay failing until then.
- */
-export function recordedNewPackVersion(): string {
-  const row = readFileSync(NOTES_PATH, "utf8").split("\n").find((line) => line.startsWith("| `packVersion` on the base"));
-  if (!row) throw new Error("The notes have no packVersion row");
-  const versions = [...row.matchAll(/\*\*(\d+\.\d+\.\d+)\*\*/g)].map((match) => match[1]);
-  if (versions.length === 0) throw new Error("The notes packVersion row names no new version in bold");
-  return versions[versions.length - 1];
 }

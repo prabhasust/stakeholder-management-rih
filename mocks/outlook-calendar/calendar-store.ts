@@ -3,7 +3,7 @@
 // appended to a change log, from which delta reads are answered. Times are moved by the run's start time minus the
 // pack's anchor T (SYN-TIM-01).
 import type { MockSeed } from "../shared/seed-loader";
-import { graphLocalTime } from "../../data/synthetic/mail-calendar-forms";
+import { graphLocalTime } from "../../data/synthetic/calendar-forms";
 import { packAnchor } from "../outlook-mail/mailbox-store";
 
 export interface GraphEventAttendee {

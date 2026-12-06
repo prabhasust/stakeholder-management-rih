@@ -24,13 +24,14 @@ The mocks copy the rules; the real service is the evidence (NFR-INT-11, NFR-RF-0
 
 | Item | Decision needed | Owner | By |
 |---|---|---|---|
-| P5 lint | Contract lint (Spectral) is not run: Spectral is not installed and `.spectral.yaml` is human-owned. Options: (a) install and lint; (b) accept the gap until G5. Recommendation (a). Parse is covered by T-CTR-00 | Tech lead | G5 |
+| P5 lint | Contract lint (Spectral) is not run: Spectral is not installed and `.spectral.yaml` is human-owned. Options: (a) install and lint; (b) accept the gap until G5. Recommendation (a). Parse is covered by T-CTR-00. pr feedback 1 item 5: carried, not blocking; a person runs Spectral on the two Graph slices at G5 | Tech lead | G5 |
 | DEC-F017-19 | Attachment ceiling value: **Proposal** 4,194,304 bytes (`CON02_ATTACHMENT_CEILING_BYTES`), lowered but never raised | Architect | G5 |
 | DEC-F017-23 | Lookup time limit value: **Proposal** 1,000 ms (`CON03_LOOKUP_TIME_LIMIT_MILLISECONDS`), lowered but never raised | Architect | G5 |
 | DEC-F017-21 | Confirm that a `removed` change bypasses the privacy skip with `eventRef` and `changeType` only | Security lead | G5 |
 | DEC-F017-20 / C-03 | Accept the residual of a delta token unknown at Outlook (410 → `bad_data` `delta_expired`, the caller re-reads the window) | Security lead | G5 |
 | T013 dependency-cruiser | The dependency-cruiser case of `tests/security/outlook-mock-security.test.ts` passes (**Observed**, every-Outlook-file run of T036); no gap was recorded. Nothing to decide unless the reviewer finds one | Tech lead | G5 |
-| T016 | Pack 2.6.0 is blocked by F-006's and F-009's version pins (see "Blocked: T016" in the notes). **Proposal**: a change request raising the three pins | Tech lead; F-006 and F-009 owners | G5 |
+| T016 | Decided 6 Dec 2026 (pr feedback 1 items 1 to 3, after convergence feedback 1 item 1): F-014 takes 2.6.0; F-017 takes **2.7.0**. F-017 stays at 2.5.0 on this branch until it is rebased on the merged F-014; then `pack.json` and the F-006 and F-009 pins go to 2.7.0 (CR-F017-05, `change-requests.md`), `npm run generate`, `npm run validate` and `npm test` pass, the coordinator reviews the regenerated `sys-002`, `sys-021` and answer-key diff, and the product owner records the `sys-001` version-only directory review. The two named version tests fail on this branch until then (notes, "Code gate decision 1") | Coordinator; product owner for the `sys-001` review | Before merge, after F-014 merges |
+| Gitleaks | Not installed in the agent's session: a person runs `gitleaks` with `.gitleaks.toml` (pr feedback 1 item 5) | A person (tech lead) | G5 |
 | D-21c | **Proposal**: a second file attachment in the pack, in another placeholder scope, so both probe users try all five Outlook sub-doors both ways | F-003 owner | Optional |
 
 ## 4. Pending spec change for G5
@@ -42,6 +43,7 @@ The Story 1 scenario 8 wording that T002 recorded in `implementation-notes.md` (
 | Item | Status in F-017 | Where it is carried | Owner |
 |---|---|---|---|
 | FR-019 / US7-s5 | **Partial**: F-017 has no HTTP route, so T-RID-01 starts at the gateway | The web app → backend-for-frontend hop: F-018, which adds the routes (analysis U1) | F-018 |
+| Gateway user reference (pr feedback 1 item 5) | **Input for F-018**: `forUser({ reference, token })` in `services/bff/src/outlook/mail-gateway.ts` and `calendar-gateway.ts` takes the caller as already validated, and in simulated mode maps `reference` to that user's run token. Every F-018 route **must take `reference` only from the `oid` claim of the token F-004 has validated**, never from a path, query, body or header. A route that passes any other value would read another user's mail or calendar. **Proposal**: F-018's plan names the route test that shows a request naming another user's reference is refused | F-018 | F-018's plan gate |
 | FS-CAP-06 to FS-CAP-10 | Not built here | F-018 | F-018 |
 | SIM-CON-09, NFR-INT-12 | Not run | Certification at a client | Client environment |
 | SIM-MCK-02 | Not built here | F-011 | F-011 |

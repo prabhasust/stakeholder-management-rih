@@ -36,8 +36,10 @@
   approvals), OI-03 (tenant location), OI-F017-03 (on-behalf-of exchange) and DEC-F017-11 (vendor facts).
 - No new pack version on this branch. The product owner decided on 6 Dec 2026 ("One bump, F-014 first";
   `review/convergence-feedback-1.md` item 1) that F-014 alone takes pack 2.6.0. F-017's seeds stay at 2.5.0 with
-  F-017's content, and the F-006 and F-009 schema pins are unchanged. F-017's version is assigned when it merges (the
-  next minor at merge, DEC-F017-14), decided by the coordinator at the code gate.
+  F-017's content, and the F-006 and F-009 schema pins are unchanged on this branch. The code gate decided F-017's
+  version on 6 Dec 2026 (`review/pr-feedback-1.md` items 1 to 3): **2.7.0**, set when F-017 is rebased on the merged
+  F-014, with the F-006 and F-009 pins raised to 2.7.0 under CR-F017-05 (`change-requests.md`). F-017 merges only
+  after F-014 and after the conditions in item 3 are met.
 - No read with no user present (OI-08); no notification mail to hub users (OI-05, F-032).
 - **Requirement IDs F-017 does not close** (the five that `check_traceability.py --stage implement` reports with no
   test). None is claimed here:

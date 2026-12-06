@@ -6,7 +6,7 @@
 //   unknown-recipient   no addressed person is a seeded engager.
 import type { EngineEvent, EngineEventItem } from "../shared/engine-event";
 import type { IntakeReply } from "../shared/engine-intake-registry";
-import { MAIL_FOOTER } from "../../data/synthetic/mail-calendar-forms";
+import { MAIL_FOOTER } from "../../data/synthetic/mail-forms";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { isAboveMailCeiling, seededUserOfPerson } from "./access-rules";
 import type { GraphMessage, MailboxStore } from "./mailbox-store";

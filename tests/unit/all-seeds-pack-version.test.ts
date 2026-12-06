@@ -4,7 +4,13 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadMockSeed } from "../../mocks/shared/seed-loader";
 import { currentPackVersion, temporaryFolder } from "../helpers/directory-build";
-import { recordedNewPackVersion } from "../support/outlook-seed-files";
+
+/**
+ * F-017's pack version (code gate decision 1 item 1): the next minor after F-014's 2.6.0. A literal, as F-014 does, so
+ * the test does not depend on which branch it runs on (code gate decision 2, pr feedback 2). This branch stays at 2.5.0
+ * until the rebase on the merged F-014, so this case fails here until then, as the code gate accepted.
+ */
+const F017_PACK_VERSION = "2.7.0";
 
 describe("pack version of every seed", () => {
   it("is the version in the pack configuration, for every seed under data/synthetic/seeds/", () => {
@@ -19,10 +25,9 @@ describe("pack version of every seed", () => {
 
   // F-007 raised 2.3.0 to 2.4.0 (rule D4, DEC-F007-02); F-009 and F-013 each raise it one more minor version to the
   // same 2.5.0 (F-009 plan.md; F-013 GEN-010, CR-F013-03), so after their merge it is one shared 2.5.0.
-  // F-017 raises it by one more minor version (DEC-F017-14, "next minor at merge"). The expected version is the one
-  // F-017's implementation notes record, re-read from the base before generation, so it is read here at run time.
-  it("is F-017's pack version: the base's version raised by one minor version (rule D4, DEC-F017-14)", () => {
-    expect(currentPackVersion()).toBe(recordedNewPackVersion());
+  // F-014 raises it to 2.6.0, and F-017 by one more minor version to 2.7.0 (DEC-F017-14; code gate decision 1 item 1).
+  it("is F-017's pack version 2.7.0 (rule D4, DEC-F017-14, code gate decision 1)", () => {
+    expect(currentPackVersion()).toBe(F017_PACK_VERSION);
   });
 
   it("is the version in the generated pack", () => {

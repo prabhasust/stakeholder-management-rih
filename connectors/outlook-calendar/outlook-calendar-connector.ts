@@ -7,13 +7,14 @@
 // step becomes a ConnectorResult with a shared category.
 //
 // Changes are read from a change point the caller holds (change-point.ts), and notifications are checked against the
-// caller's lookup (notifications.ts): the connector keeps no subscription, client state, change point or opt-in.
+// caller's lookup (notifications.ts): the connector keeps no subscription, client state, change point or opt-in. The
+// three subscription operations are in subscription-operations.ts and run through this class's `run` and Graph calls.
 //
 // Each request is repeated, cut off and counted by the breaker as DEC-F017-05 says (`guarded`). Every request of a call
 // sends the caller's request id as `client-request-id`; every body passes F-002's data-class filter first
 // (`callGraphWithBody`); and each call ends with one payload-free diagnostic naming any field the filter dropped (`run`).
 import { AsyncLocalStorage } from "node:async_hooks";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { CircuitBreaker, type CircuitBreakerState } from "../shared/circuit-breaker";
 import { filterDataClassFields } from "../shared/data-class-filter";
@@ -23,9 +24,7 @@ import { createFailureResult, createSuccessResult, type ConnectorResult } from "
 import { retryConnectorCall } from "../shared/retry";
 import { decodeChangePoint, encodeChangePoint, isWindow, tokenFromOwnLink } from "./change-point";
 import { checkReply, checkSchema, GraphClient, type GraphReply, type GraphRequest } from "./graph-client";
-import {
-  toCalendarEvent, toEventChange, toSubscriptionGrant, type GraphEvent, type GraphRemovedEvent, type GraphSubscription,
-} from "./mapping";
+import { toCalendarEvent, toEventChange, type GraphEvent, type GraphRemovedEvent } from "./mapping";
 import { checkNotification } from "./notifications";
 import {
   CALENDAR_PORT_CAPABILITIES,
@@ -48,6 +47,7 @@ import {
 } from "./port";
 import { mayReturn, skipPrivacyMarked } from "./privacy-skip";
 import type { OutlookCalendarSettings } from "./settings";
+import { removeSubscription, renewSubscription, setUpSubscription, type ClassedBody, type SubscriptionSteps } from "./subscription-operations";
 import { asFailure, failureOfReply, isFailure, makeFailure } from "./vendor-errors";
 
 /**
@@ -62,11 +62,6 @@ interface CallNotes {
 }
 const callNotes = new AsyncLocalStorage<CallNotes>();
 
-/** An outgoing body before the filter: each field with its data class from the contract's `x-data-class`. */
-type ClassedBody = Record<string, { value: unknown; dataClass: string }>;
-/** A field of a subscription body; every one of them is `general` in the contract (SubscriptionRequest, SubscriptionRenewal). */
-const general = (value: unknown) => ({ value, dataClass: "general" });
-
 /** What `client-request-id` may hold (contract: at most 64 characters); another value is replaced by a new UUID (D-20). */
 const REQUEST_ID = /^[A-Za-z0-9-]{1,64}$/;
 
@@ -74,11 +69,8 @@ const REQUEST_ID = /^[A-Za-z0-9-]{1,64}$/;
 const EVENT_SELECT = "id,subject,start,end,organizer,attendees,location,isOnlineMeeting,seriesMasterId,isCancelled,body,sensitivity";
 const TARGET = "CON-03";
 const GRAPH_ID = /^[A-Za-z0-9=+/_-]{1,512}$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** What the calendar service may put in its address check (contract `receivingAddressCheck`). */
 const VALIDATION_TOKEN = /^[A-Za-z0-9 ._~:+/=-]{1,1024}$/;
-/** 32 random bytes are 43 base64url characters: the client state the contract asks for (DEC-F017-03). */
-const CLIENT_STATE_BYTES = 32;
 const MAX_TOKEN_LENGTH = 8_192;
 const MAX_CURSOR_LENGTH = 2_048;
 const DEFAULT_PAGE_SIZE = 50;
@@ -193,65 +185,19 @@ export class OutlookCalendarConnector implements CalendarPort {
     });
   }
 
-  /**
-   * Subscribes the user's own calendar to the receiving address of the setting. The calendar service first checks the
-   * address answers (`answerAddressCheck`); if it does not, nothing is made. The client state is made here, returned
-   * once, and not kept: the caller keeps it to check notifications (DEC-F017-03).
-   */
+  /** Subscribes the user's own calendar to the receiving address of the setting (subscription-operations.ts). */
   public async setUpSubscription(context: CallContext, input: { optInState?: OptInState }): Promise<ConnectorResult<SubscriptionGrant>> {
-    return this.run("setUpSubscription", context, async () => {
-      this.refuseCaller(context);
-      this.refuseOptedOut(input.optInState);
-      const clientState = randomBytes(CLIENT_STATE_BYTES).toString("base64url");
-      const reply = await this.callGraphWithBody(context, {
-        method: "POST",
-        path: "/subscriptions",
-        body: {
-          changeType: general("created,updated,deleted"),
-          notificationUrl: general(this.settings.notificationAddress),
-          resource: general("me/events"),
-          expirationDateTime: general(this.expiryFromNow()),
-          clientState: general(clientState),
-        },
-      });
-      // The service answers 400 ValidationError when the receiving address did not echo its check.
-      if (reply.status === 400 && graphErrorCodeOf(reply.body) === "ValidationError") throw makeFailure("bad_data", { ruleId: "address_check_failed" });
-      const failure = failureOfReply(reply);
-      if (failure) throw failure;
-      return toSubscriptionGrant(checkReply("createSubscription", reply.status, reply.body) as GraphSubscription, clientState);
-    });
+    return this.run("setUpSubscription", context, () => setUpSubscription(this.subscriptionSteps(), context, input));
   }
 
-  /** Renews one of the user's own subscriptions for the full lifetime again. Another user's is `not_found`. */
+  /** Renews one of the user's own subscriptions for the full lifetime again (subscription-operations.ts). */
   public async renewSubscription(context: CallContext, input: { subscriptionRef: string; optInState?: OptInState }): Promise<ConnectorResult<SubscriptionGrant>> {
-    return this.run("renewSubscription", context, async () => {
-      this.refuseCaller(context);
-      this.refuseOptedOut(input.optInState);
-      refuseSubscriptionRef(input.subscriptionRef);
-      const reply = await this.callGraphWithBody(context, {
-        method: "PATCH",
-        path: `/subscriptions/${input.subscriptionRef}`,
-        body: { expirationDateTime: general(this.expiryFromNow()) },
-      });
-      const failure = failureOfReply(reply);
-      if (failure) throw failure;
-      return toSubscriptionGrant(checkReply("renewSubscription", reply.status, reply.body) as GraphSubscription);
-    });
+    return this.run("renewSubscription", context, () => renewSubscription(this.subscriptionSteps(), context, input));
   }
 
-  /**
-   * The opt-out step: removes one of the user's own subscriptions. It takes no opt-in state, and reports `removed`
-   * only when the service said so; any failure is reported as that failure, never as `removed` (P-06).
-   */
+  /** The opt-out step: removes one of the user's own subscriptions (subscription-operations.ts). */
   public async removeSubscription(context: CallContext, input: { subscriptionRef: string }): Promise<ConnectorResult<RemovalResult>> {
-    return this.run("removeSubscription", context, async () => {
-      this.refuseCaller(context);
-      refuseSubscriptionRef(input.subscriptionRef);
-      const reply = await this.callGraph(context, { method: "DELETE", path: `/subscriptions/${input.subscriptionRef}` });
-      const failure = failureOfReply(reply);
-      if (failure) throw failure;
-      return { removed: true as const };
-    });
+    return this.run("removeSubscription", context, () => removeSubscription(this.subscriptionSteps(), context, input));
   }
 
   /** Echoes the calendar service's validation token, for the receiving route to send back as text/plain with 200. */
@@ -433,9 +379,16 @@ export class OutlookCalendarConnector implements CalendarPort {
     return reply.body;
   }
 
-  /** The expiry to ask for: the full subscription lifetime from now (DEC-F017-10); the service may shorten it. */
-  private expiryFromNow(): string {
-    return new Date(Date.now() + this.settings.subscriptionLifetimeMinutes * 60_000).toISOString();
+  /** The connector's own refusals and Graph calls, lent to the subscription operations for one call. */
+  private subscriptionSteps(): SubscriptionSteps {
+    return {
+      refuseCaller: (context) => this.refuseCaller(context),
+      refuseOptedOut: (optInState) => this.refuseOptedOut(optInState),
+      callGraph: (context, request) => this.callGraph(context, request),
+      callGraphWithBody: (context, request) => this.callGraphWithBody(context, request),
+      notificationAddress: this.settings.notificationAddress,
+      subscriptionLifetimeMinutes: this.settings.subscriptionLifetimeMinutes,
+    };
   }
 
   /**
@@ -454,20 +407,6 @@ export class OutlookCalendarConnector implements CalendarPort {
 function requestIdentifierOf(context: CallContext | undefined): string {
   const given = context?.requestContext?.requestIdentifier;
   return typeof given === "string" && REQUEST_ID.test(given) ? given : randomUUID();
-}
-
-/** A subscription reference is the service's UUID; anything else is bad_data naming `subscriptionRef`. */
-function refuseSubscriptionRef(subscriptionRef: unknown): void {
-  if (typeof subscriptionRef !== "string" || !UUID.test(subscriptionRef)) throw makeFailure("bad_data", { fieldName: "subscriptionRef" });
-}
-
-/** The code of a Graph error body, when it is one the contract declares; undefined otherwise. Never the message. */
-function graphErrorCodeOf(body: unknown): string | undefined {
-  try {
-    return (checkSchema("GraphError", body) as { error: { code: string } }).error.code;
-  } catch {
-    return undefined;
-  }
 }
 
 /** Where a change read starts: the window and, after the first read, the delta token of the caller's change point. */

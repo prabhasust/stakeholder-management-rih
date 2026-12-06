@@ -11,7 +11,7 @@
 //   unknown-recipient   an invite that names no seeded engager.
 import type { EngineEvent, EngineEventItem } from "../shared/engine-event";
 import type { IntakeReply } from "../shared/engine-intake-registry";
-import { CALENDAR_MARKING, graphLocalTime } from "../../data/synthetic/mail-calendar-forms";
+import { CALENDAR_MARKING, graphLocalTime } from "../../data/synthetic/calendar-forms";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { isAboveCalendarCeiling, seededUserOfPerson } from "./access-rules";
 import { instantOf, type CalendarChange, type CalendarStore, type GraphEvent } from "./calendar-store";

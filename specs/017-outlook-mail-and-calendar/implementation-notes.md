@@ -41,14 +41,16 @@ The gate check is expected to report G3 STALE for these plan documents only (tas
 | Value | T004 (Observed) | Re-read before T016 |
 |---|---|---|
 | Base branch | `chore/sdd-factory-setup` (the branch merged into `sdd/F-017` as `9dd5fec`; holds `335fc20`). Local `main` is at `3f2852e` (2026-12-02, pack 2.1.0) and predates the merged features, so it is not the base | unchanged: tip `12f6da4` (2026-12-05 19:40) |
-| `packVersion` on the base | 2.5.0 → new version **2.6.0** (no sibling branch F-014, F-019, F-034, F-037, F-049 is higher) | 2.5.0 on the base and on F-014, F-019, F-034, F-037 to F-042, F-049 → **2.6.0** |
+| `packVersion` on the base | 2.5.0 → new version **2.6.0** (no sibling branch F-014, F-019, F-034, F-037, F-049 is higher) | 2.5.0 on the base and on F-014, F-019, F-034, F-037 to F-042, F-049 → **2.6.0**. Superseded by code gate decision 1: F-014 takes 2.6.0, F-017 takes **2.7.0** at the rebase. No test reads this row any more (pr feedback 1 item d) |
 | Seed files in `data/synthetic/seeds/` | 25 | 25 |
 | CON-02 access plants | 3 (ACCESS-002 to 004) | 3 |
 | CON-03 access plants | 2 (ACCESS-005, 006) | 2 |
 | Engagers (`personaKey` `engager`) | 20 (DEC-F017-13: 10 opted in, 10 not) | 20 |
 
 Base commit for the seed comparison (T011, re-read before T016): `12f6da4042b87cc9fee9aa3d9af9b1e57eb5b1af` (the tip of
-`chore/sdd-factory-setup`, pack 2.5.0). `tests/integration/outlook-mock-seed.test.ts` reads it from this line.
+`chore/sdd-factory-setup`, pack 2.5.0). No test reads this line any more: mid-build decision 3e replaced the commit
+read with the generator's in-memory derivation, and code gate decision 2 (pr feedback 2) replaced the version read
+with the literal 2.7.0 in the two version tests.
 
 `package.json` adds no dependency (plan: "F-017 adds no package").
 
@@ -191,7 +193,9 @@ Assumptions from tasks.md: A-T1 (deleted event through the mock's in-process sto
   (e) The run passes only if every owner attempt reaches its item and every non-owner attempt is refused; a
   `not-tested` non-owner attempt (an error reply) is not a pass. (f) The report file
   (`<probeReportId>.outlook-doors.json`) holds persona, sub-door, side and result only, after the content guard.
-  (g) The offline run includes every `tests/**/outlook-*.test.ts` file, so it fails until T016 is decided.
+  (g) The offline run includes every `tests/**/outlook-*.test.ts` file, so it failed until T016 was decided.
+  Corrected by pr feedback 1 item j: the offline run now leaves out the two named pack-version cases by test name,
+  so T-OFF-01 reports only network-related failures (see "Code gate decision 1").
 - **ASSUMPTION D-22 (T039 full run)**: two older tests failed on F-017's own files in the first full run, and both
   were fixed without removing an assertion. (a) F-001's `foundation-scan` reads `token: "<text>"` in any test as a
   secret. F-017's tests held invented delta values (`deltaToken: "abc"`, `"a".repeat(2_000)`) and a gateway token
@@ -215,7 +219,7 @@ The decisions were written at 20 of 40 tasks. This run found them unrecorded at 
 | 3b | `run.time.now()` for the self-throttle | both mock servers | `outlook-{mail,calendar}-mock` 38 passed |
 | 3c | Clear or unref the 10 s subscription timer | `addressEchoes` clears it in `finally` | as 3b |
 | 3d | OM-02 tokens and OM-05 assertions in the calendar mock test | added the mail test's token cases (none, JWT, F-004 style, another run, `ErrorAccessDenied`) and OM-05: lifetime under the cap kept, renewal by another user 404, one body with one entry per subscription with exactly the six fields, `http://` refused, `localhost` accepted | passed on first run: they cover built behaviour. The `http://` case first asserted 403; the contract's `^https://` pattern makes it 400, so the assertion was corrected before it passed |
-| 3e | Replace the git-commit and notes-table reads with the generator's derivation | `outlook-mock-seed.test.ts` compares the other seeds with `buildPackFiles` in memory (leaving out `packVersion` and the identity seed's run counter `generationId`); `outlook-seeds.test.ts` counts engagers from the identity seed through `directoryRecordsOfSeed`. **ASSUMPTION D-23**: the version read (`recordedNewPackVersion`) stays, because decision 2 keeps the two version tests failing until the coordinator decides; replacing it would make them pass with no decision | 6 of 7 pass; the one failure is decision 2's |
+| 3e | Replace the git-commit and notes-table reads with the generator's derivation | `outlook-mock-seed.test.ts` compares the other seeds with `buildPackFiles` in memory (leaving out `packVersion` and the identity seed's run counter `generationId`); `outlook-seeds.test.ts` counts engagers from the identity seed through `directoryRecordsOfSeed`. **ASSUMPTION D-23**: the version read (`recordedNewPackVersion`) stays, because decision 2 keeps the two version tests failing until the coordinator decides; replacing it would make them pass with no decision. **Superseded** by pr feedback 1 item d: `expectedNewPackVersion()` reads the base's `config/pack.json` from git and adds one minor | 6 of 7 pass; the one failure is decision 2's |
 | 3f | Guard `applyOutlookClassCaps` against items with another target | such an item now stops the generator, naming the item and target | `tests/unit/outlook-class-caps.test.ts`: 2 of 4 failed first, then 4 passed; the in-memory build still derives every seed |
 | 3g | `Object.hasOwn` for two plain-object lookups | `createSimulatedOutlookTokens` (`oid` → run token) and `seededUserOfPerson` (engine person id → user) | `tests/unit/outlook-own-key-lookups.test.ts`: 8 of 8 failed first (`constructor` and kin found a value), then 8 passed |
 | 3h | Times; failing-first runs for T020's scan and T014's T-MODE-02 | Times corrected earlier (T011–T016 lines). Mutation checks: a temporary file under `mocks/outlook-mail/` naming `answer-key.json` made T-KEY-02 fail (1 of 2), removed, 2 passed; `CONNECTOR_MODE_SETTING` temporarily skipping `CON03` made T-MODE-02 fail, restored, passed | both runs in the same window |
@@ -267,15 +271,90 @@ first", written by the coordinator under DLG-001. It answers `governance/stops/2
   generated file or other feature's contract was changed. T016 is ticked on this decision.
 - **Expected failures on this branch only** (named by the decision): `tests/unit/all-seeds-pack-version.test.ts`, and
   the "puts both Outlook seeds at the pack version the notes record" case in `tests/integration/outlook-mock-seed.test.ts`.
-  Both compare the seeds with the version in the Base values row (2.6.0, still the T004 reading). That row is left as it
-  is: changing it to 2.5.0 would make both tests pass with no version assigned. `tests/integration/outlook-offline.test.ts`
-  fails only because its child run contains the same `outlook-mock-seed` case; it is not a third failure of its own.
-  At merge the coordinator sets the row and `packVersion` to the assigned version, runs `npm run generate` and
-  `npm run validate`, and the two tests then pass.
+  Both compared the seeds with the version in the Base values row (2.6.0, still the T004 reading).
+  `tests/integration/outlook-offline.test.ts` failed only because its child run contained the same `outlook-mock-seed`
+  case; it was not a third failure of its own.
+- **Correction (pr feedback 1, 6 Dec 2026).** This section first said: "At merge the coordinator sets the row and
+  `packVersion` to the assigned version, runs `npm run generate` and `npm run validate`, and the two tests then pass."
+  **That was not true.** The generator stops on any version other than the one the F-006 and F-009 contracts pin (see
+  "Blocked: T016"), and after F-014 those pins read 2.6.0, so the next minor (2.7.0) needed a second pin change that no
+  decision had authorised or given an owner. The written decision is "Code gate decision 1" below: F-017 takes 2.7.0,
+  the pins move under CR-F017-05, and the merge waits for the conditions listed there. The two tests now assert the
+  literal 2.7.0, not the Base values row (item d, as amended by code gate decision 2).
 - **Identity seed unchanged**: `sha256 data/synthetic/seeds/sys-001.json` =
   `e325f29b242c64079dd18dc4b0fa4ce191278f5faa216dc745dc47c955df93da`, the `seedSha256` of the reviewed GEN-010
   (`governance/approvals/004-sign-in-with-entra/directory-review-GEN-010.yaml`) and the same as the base commit
   `12f6da4` (**Observed**, 2026-12-06 11:36).
+
+### Code gate decision 1 (pr feedback 1, 6 Dec 2026)
+
+`S/review/pr-feedback-1.md` (`fe0815199037`) is the code gate decision the pr review's blocking finding asked for
+(`S/reviews/pr-review.md`, `6aad6da5a072`). It was written by the coordinator agent under DLG-001 and follows the
+product owner's ruling "One bump, F-014 first". Recorded here as **Source** (pr feedback 1, item number):
+
+1. **Pack version**: F-017 takes **2.7.0**, the next minor after F-014's 2.6.0. It does not share 2.6.0: FR-032 needs
+   one version per pack content, and F-014's 2.6.0 seed is already reviewed (GEN-012).
+2. **Pins**: when F-017 is rebased on the merged F-014, it raises the `packVersion` const in
+   `specs/006-access-model/contracts/access-answer-key.schema.json` and the two F-009 contracts from 2.6.0 to 2.7.0.
+   This is **CR-F017-05** (`S/change-requests.md`, status Proposed), accepted by the coordinator for the F-006 and F-009
+   owners under DLG-001 (the CR-F014-07 pattern), for re-approval at G5 by a person.
+3. **Merge order and conditions**: F-017 merges only after F-014 has merged. Before merge:
+   - F-017 is rebased on the base;
+   - `data/synthetic/config/pack.json` is set to 2.7.0;
+   - `npm run generate`, `npm run validate` and `npm test` all pass;
+   - the version tests assert the literal 2.7.0 and pass (added by code gate decision 2, pr feedback 2);
+   - the coordinator reviews the regenerated `sys-002` and `sys-021` seeds and the answer-key diff;
+   - the product owner records the version-only directory review for the new `sys-001` generation (human-only; the
+     coordinator names the file and the sha).
+4. **Accepted at this gate**:
+   - the snapshot commit history, squash-merged as `feat(F-017)`, as in earlier features;
+   - the expected failure of the two pack-version tests on this branch only, until step 3;
+   - the four plan documents changed by T002, T003 and mid-build decision 1 (`plan.md`, `data-model.md`,
+     `threat-model.md`, `contracts/outlook-ports.md`), re-approved here.
+5. **Carried, not blocking**:
+   - gitleaks and Spectral are not installed, so a person runs them at G5 (`S/sandbox-handoff.md` §3);
+   - the "worth fixing" items are done (this round, items c to h below);
+   - F-018 must take the gateway reference only from the validated token's `oid` (`S/sandbox-handoff.md` §5).
+
+**What this round did** ("Do now"; no version change: the pack stays 2.5.0 and `sys-001` stays byte-identical to
+GEN-010). All **Observed**, 2026-12-06:
+
+| Item | What was done | Evidence |
+|---|---|---|
+| (a) | This section; the "T016 decided" claim corrected above; the Base values row and the base-commit line marked as no longer read | — |
+| (b) | `S/change-requests.md`: CR-F017-05, status **Proposed**, the three pin edits as before/after rows, to be made only at the rebase. No pin was changed | the three pins still read 2.5.0 (`git grep packVersion`) |
+| (c) | `tests/integration/outlook-access-plants.test.ts` T-CAN-01 calendar: the owner's read must be `success` (it was `continue` with no assertion) | passes. **Mutation check**: the owner reading a copy id the mock does not hold made it fail ("SRC-007-U005 as its owner: expected 'failure' to be 'success'"); reverted, 4 of 4 pass |
+| (d) | `tests/support/outlook-seed-files.ts`: `recordedNewPackVersion` (a regex over a notes table row) replaced by `expectedNewPackVersion()` = `nextMinorVersion(basePackVersion())`. `basePackVersion` reads `data/synthetic/config/pack.json` at `git merge-base HEAD <base>`; the base is `chore/sdd-factory-setup` unless `F017_BASE_REF` names another. Both version tests use it; the `outlook-mock-seed` case is renamed "puts both Outlook seeds at the base's pack version raised by one minor version" | both still fail as accepted: "expected '2.5.0' to be '2.6.0'" (base 12f6da4 is 2.5.0). After the rebase on a base at 2.6.0 they expect 2.7.0. **Superseded** by code gate decision 2 (below): the helpers are removed and both tests assert the literal 2.7.0 |
+| (e) | `data/synthetic/mail-calendar-forms.ts` (526 lines) split: `mail-forms.ts` (mail half, 127), `calendar-forms.ts` (calendar half, 115), `outlook-seed-common.ts` (what both share, 130), and `mail-calendar-forms.ts` (class caps, added items, the dispatch, config and opt-in, reconciliation context; 194). The shared record fields are built once (`commonRecordFields`), in the same key order. The three mock imports point at the halves | `npm run generate` (864 items) left every tracked seed, generated file and the answer key byte-identical (`git status` clean under `data/synthetic/`); `npm run validate` passed; `sha256 sys-001.json` = `e325f29b242c…` (GEN-010) |
+| (f) | PROPOSAL accepted: `connectors/outlook-calendar/subscription-operations.ts` (104 lines) holds `setUpSubscription`, `renewSubscription`, `removeSubscription` and their helpers. The connector still runs each inside its own `run` and lends it `refuseCaller`, `refuseOptedOut`, `callGraph` and `callGraphWithBody` (`subscriptionSteps()`), so the refusal order, limiter, breaker, filter and diagnostic are unchanged. The connector is 502 lines (was 563) | `outlook-calendar-subscriptions` 10 of 10 pass; full run below |
+| (g) | `tests/contract/seed-routing.test.ts`: the six-level nested ternary replaced by `schemaCheckFor(targetSysId)` with early returns | 7 of 7 pass |
+| (h) | G5 pack §1 (last snapshot `565ffc7`, not `93662b3`) and §4 (the existing test files changed, all listed) corrected | — |
+| (i) | `S/sandbox-handoff.md` §5: F-018 takes `reference` only from the validated token's `oid`; §3: the T016 row states decision 1 and gitleaks is listed for a person | — |
+| (j) | `tests/integration/outlook-offline.test.ts`: the child run gets `--testNamePattern` matching every test but the two named pack-version cases, and a second case checks that the pattern leaves out exactly those two names | offline run passes (2 of 2, 42 s) |
+
+**Checks for this round** (2026-12-06, all **Observed**):
+- `npm run lint` 0, `npm run type-check` 0, `npm run build` 0 ("foundation: all placeholders build-accepted").
+- `npm run generate` (864 items) and `npm run validate` ("Pack validation passed"): no tracked data file changed.
+- `python3 governance/scripts/check_graph_scopes.py`: `GRAPH SCOPE CHECK PASSED: 0 problem(s)`.
+- `python3 governance/scripts/check_residency.py`: `RESIDENCY CHECK PASSED: 0 region problem(s), 12 unrecorded
+  location(s)` (SYS-002 and SYS-021 among them, OI-03).
+- The feedback asked for `/usr/bin/python3` first on PATH. Changing PATH needs a permission this session does not
+  have, so the session's `python3` was used: a uv environment that has PyYAML. Both checks passed with it, directly and
+  inside `npm test`.
+- `npm test` (12:08, 192 s): 625 files, 623 passed, **2 failed**; 5,356 tests passed, 2 failed, 19 skipped, 4 todo.
+  The two failures are the accepted pack-version cases only: `all-seeds-pack-version` "is F-017's pack version …"
+  and `outlook-mock-seed` "puts both Outlook seeds at the base's pack version raised by one minor version", each
+  "expected '2.5.0' to be '2.6.0'". `outlook-offline` passes. No load-timing failures in this run.
+- gitleaks and Spectral: **not run** (not installed); a person runs them at G5 (item 5).
+- `check_gate.py --feature 017 --gate G4`: fails only with G3 STALE for `data-model.md`, `plan.md`, `threat-model.md`
+  and `contracts/outlook-ports.md`, the four documents item 4 re-approves.
+
+**Not done, with reasons** (Reviewer note): RD-04 still has two files over 300 lines.
+`outlook-calendar-connector.ts` (502) is the `CalendarPort` class with its refusal order, limiter, retry and
+diagnostic in one place; the free helpers below the class (window, cursor and entry sorting, about 110 lines) could move
+too, but neither the review nor this feedback asked for it, and A1 rule 10 asks for the smallest change.
+`mocks/outlook-calendar/server.ts` (414) is unchanged for the reason under "How to read this change". The reviewer may
+ask for either in the rebase step.
 
 ### Verification repair attempt, 2026-12-05 ~20:45 (prompts/fix-failures.md): no change made
 
@@ -373,6 +452,14 @@ first", written by the coordinator under DLG-001. It answers `governance/stops/2
   five IDs (FS-CAP-06, -07, -09, -10, NFR-PRV-01). T016 stays blocked by mid-build decision 2 (the coordinator decides
   the version and the F-006/F-009 pins at G5). T039 and T040 stay unticked: their tests are not met, and adding tests
   only to name IDs that F-018 and the privacy review carry would claim coverage that does not exist.
+- Resume run 2026-12-06 (convergence feedback 1, G10 decision on the 2026-12-05 converge stop note):
+  - T016 11:36: ticked on decision item 1. The pack stays at 2.5.0, `sys-001.json` still matches GEN-010, and no file
+    was changed. See "T016 decided".
+  - T039 11:49: ticked on decision item 2. In run 3 only the two named version tests failed, plus the offline run that
+    contains one of them. See the convergence re-run under "Commands".
+  - T040 11:35: ticked on decision item 3. The five IDs are recorded as carried or Partial, not claimed. See "Carried
+    and partial IDs".
+  - Mid-build decisions (item 4): already applied. See "Mid-build decisions applied".
 
 ## NFR verification and threat mapping (T039)
 
@@ -382,7 +469,7 @@ first", written by the coordinator under DLG-001. It answers `governance/stops/2
 |---|---|---|---|
 | NFR-001 TLS ≥ 1.2 | T-TLS-01 | `tests/unit/outlook-settings.test.ts`, `tests/security/outlook-mock-security.test.ts` | pass |
 | NFR-002 own limiter | T-RATE-01 (test-only limit) | `tests/unit/outlook-rate-limit.test.ts` | pass; **headroom at peak is F-036's, not marked passed** (Q8, OI-07) |
-| NFR-003 no tenant, no external system | T-OFF-01, T-MCK-01 | `tests/integration/outlook-offline.test.ts`, `tests/integration/outlook-mocks-started.test.ts` | T-MCK-01 pass; T-OFF-01's child run passes every case but the T016 one (see "Blocked: T016") |
+| NFR-003 no tenant, no external system | T-OFF-01, T-MCK-01 | `tests/integration/outlook-offline.test.ts`, `tests/integration/outlook-mocks-started.test.ts` | T-MCK-01 pass; T-OFF-01 passes since pr feedback 1 item j (its child run leaves out the two pack-version cases, which are not about the network) |
 | NFR-004 location Australia | T-LOC-01; `check_residency.py` | `tests/unit/outlook-settings.test.ts` | pass; residency check passed with the OI-03 warning (SYS-002, SYS-021 not recorded) |
 | SIM-MCK-14 ready in 5 minutes | T-MCK-01 | `tests/integration/outlook-mocks-started.test.ts` | pass |
 | FR-014 attempt < 10 s | T-FLT-02 | `tests/integration/outlook-faults.test.ts` | pass |
@@ -410,6 +497,27 @@ The ID-to-file map was taken with `grep -roE` over `tests/` (20:09).
 - `python3 governance/scripts/check_graph_scopes.py`: PASSED, 0 problems.
 - gitleaks: **not run**. Running `gitleaks` needs a permission this session does not have; a person runs it with
   `.gitleaks.toml`.
+- **Re-run for convergence feedback 1 item 2** (2026-12-06, all **Observed**). Item 2 says every check must pass except
+  the two named version tests.
+  - `npm run build` 0. `npm run lint` 0. `npm run type-check` 0 (11:34–11:35).
+  - `python3 governance/scripts/check_residency.py`: `RESIDENCY CHECK PASSED: 0 region problem(s), 12 unrecorded
+    location(s)` (SYS-002 and SYS-021 among them, OI-03).
+  - `python3 governance/scripts/check_graph_scopes.py`: `GRAPH SCOPE CHECK PASSED: 0 problem(s)`.
+  - gitleaks: **not run** (`which gitleaks` → "gitleaks not found"). A person runs it with `.gitleaks.toml`.
+  - `npm test`, run 3 (11:45, 200 s): 625 files, 5,354 passed, **3 failed**, 19 skipped, 4 todo. The 3 failures:
+    - `all-seeds-pack-version` (expected 2.6.0, got 2.5.0);
+    - the `outlook-mock-seed` "pack version the notes record" case;
+    - `outlook-offline`, whose child run failed only on that same `outlook-mock-seed` case ("Failed Tests 1").
+    These are the two named tests, plus a run that contains one of them.
+  - Earlier runs the same morning were not clean, for reasons outside F-017:
+    - Run 1 (11:35): 4 failed. The fourth was `tests/unit/shell/use-shell-session.test.tsx` "after a 429 makes no call
+      before Retry-After". It passed alone (18 of 18, 11:39).
+    - Run 2 (11:39): 7 files failed. The extra four files held six `tests/infra/hosting-template-*` cases that hit
+      the 5,000 ms timeout. Alone they passed (89 of 89, 11:45), but each Bicep case takes about 4.2 s, close to that limit.
+    - F-017 changes nothing under `apps/web`, `infra/`, `tests/infra/` or `tests/unit/shell/` (`git diff --stat 12f6da4`
+      on those paths is empty).
+    - **Inferred**: these failures come from load timing in tests owned by other features. They are recorded for the
+      owners of the hosting templates and the web shell. F-017 did not change those tests.
 - 300 s budget: T-MCK-01 (`outlook-mocks-started.test.ts`) asserts the started system, both Outlook mocks included, is
   ready within 300 s. It passed in the T036 Outlook run and in the full run (T039 line). NFR-002 headroom is F-036's
   and is not marked passed.
@@ -440,14 +548,17 @@ mail or events, nothing runs with no user present, and nothing is kept between c
      the limiter → `guarded` (retries, time limits, breaker).
    - `connectors/outlook-calendar/change-point.ts`: the change point as an opaque string.
    - `connectors/outlook-calendar/notifications.ts`: checks each notification entry against the caller's lookup.
+   - `connectors/outlook-calendar/subscription-operations.ts`: set up, renew and remove a subscription, run by the
+     connector's `run` with the connector's own refusals and Graph calls.
    - `services/bff/src/outlook/*-gateway.ts`: fill the call context from the validated token. There is no HTTP route
      yet; F-018 adds the routes.
 4. **Mocks**.
    - `mocks/outlook-mail/*` and `mocks/outlook-calendar/*`: the server, the store, the access rules (a copy, early
      warning only), faults, the self-throttle, engine intake and subscriptions.
    - `scripts/local-system/system-definition.ts` starts both mocks with the system.
-5. **Generator**: `data/synthetic/mail-calendar-forms.ts` (the Graph form of each seed record),
-   `data/synthetic/outlook-answer-key.ts`, and the changes to `derive-seeds.ts`, `seed-access.ts`, `seeded-users.ts`
+5. **Generator**: `data/synthetic/mail-calendar-forms.ts` (class caps, the added items, and which half derives a
+   seed), then its halves `mail-forms.ts` and `calendar-forms.ts` (the Graph form of each mail or calendar seed
+   record) and what they share, `outlook-seed-common.ts`; `data/synthetic/outlook-answer-key.ts`, and the changes to `derive-seeds.ts`, `seed-access.ts`, `seeded-users.ts`
    and `generate-pack.ts` (D-5 to D-7). Seeds are generated, not hand-written.
 6. **Probe**: `mocks/ring-fence-probe/door-registry.ts` (five sub-door names, `probeOutlookDoors`) and
    `outlook-door-run.ts`, called from `probe.ts`.
@@ -460,17 +571,16 @@ mail or events, nothing runs with no user present, and nothing is kept between c
      D-7, T014's F-043 intake tests, and `tests/integration/local-start-simulation.test.ts`, where `sys-002` and
      `sys-021` are now served by `outlook-mail` and `outlook-calendar` (D-22).
 
-**Files over the 300-line target (RD-04), with reasons** (mid-build decision 3j):
-- `connectors/outlook-calendar/outlook-calendar-connector.ts` (about 560 lines): one class holds the ten
+**Files over the 300-line target (RD-04), with reasons** (mid-build decision 3j; pr feedback 1 items e and f):
+- `connectors/outlook-calendar/outlook-calendar-connector.ts` (502 lines, was about 560): one class holds the
   `CalendarPort` operations, so the refusal order, the limiter and the one diagnostic per call stay in one place a
-  reviewer can check against the port contract. The helpers that could stand alone already do (`change-point.ts`,
-  `notifications.ts`, `privacy-skip.ts`, `mapping.ts`). **PROPOSAL**: move the three subscription operations into a
-  `subscription-operations.ts` after G5, if the reviewer prefers.
-- `data/synthetic/mail-calendar-forms.ts` (about 530 lines): the Graph forms of the mail and calendar seed records, the
-  class caps and the added items, kept together so a seed record and the item it comes from are written side by side.
-- `mocks/outlook-calendar/server.ts` (about 415 lines): the routes of one mock, in the order of the contract file.
-Splitting them this late would change many tested lines with no behaviour change, so they are left for the reviewer
-to decide.
+  reviewer can check against the port contract. The three subscription operations moved to
+  `subscription-operations.ts` (pr feedback 1 item f, the PROPOSAL accepted). The other helpers that could stand alone
+  already do (`change-point.ts`, `notifications.ts`, `privacy-skip.ts`, `mapping.ts`).
+- `mocks/outlook-calendar/server.ts` (about 415 lines): the routes of one mock, in the order of the contract file. Not
+  asked for by the code gate; left as it is.
+- `data/synthetic/mail-calendar-forms.ts` is no longer over the target: pr feedback 1 item e split it into the mail and
+  calendar halves (194 lines left).
 
 **Plan documents T002 and T003 changed**: see "Plan documents updated" above (`plan.md`, `contracts/outlook-ports.md`,
 `data-model.md`, `threat-model.md`, `test-strategy.md`). T037 changed `connector-specifications/CON-02.md`, `CON-03.md`
@@ -479,8 +589,12 @@ and architecture §10.4 S3 ("T037 differences").
 **Pending spec change**: Story 1 scenario 8 wording (see "Pending spec changes"). `spec.md` is not edited; the product
 owner re-approves it at G5.
 
-**Pack version**: F-017 stays at 2.5.0 on this branch; its version is assigned at merge (see "T016 decided"). Until
-then the two named version tests fail, and so does the offline run that includes one of them. That is expected.
+**Pack version**: F-017 takes 2.7.0, but only when it is rebased on the merged F-014 (see "Code gate decision 1" and
+CR-F017-05 in `S/change-requests.md`). Until then it stays at 2.5.0 on this branch and the two named version tests fail,
+as the code gate accepted. The offline run leaves those two cases out, so it passes.
+
+**Commits**: the driver's `wip(F-017)` snapshot commits are squash-merged as `feat(F-017)`, as the code gate accepted
+(pr feedback 1 item 4). This feedback round made no commit.
 
 **Requirement IDs F-017 does not close**: see "Carried and partial IDs" under the support notes.
 
