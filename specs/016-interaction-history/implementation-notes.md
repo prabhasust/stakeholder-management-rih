@@ -187,6 +187,14 @@
 - The access probe (`mocks/ring-fence-probe/door-registry.ts`) now asks again after a 429 (the backend allows 120 requests a minute in a fixed window and the six new doors take the run to 136); the probe test takes about 65 seconds. The `listRemovedInteractions` probe call has no query string, because a query on a route that does not exist is a 400, not a 404.
 - Failing now, expected, and each goes green in the task named: `body-limit` and `record-door-interaction-fields` and `feature-pages` (T009), `interaction-source-calendar-default` (T029, T011, T012), `served-contracts` (T017 lists the contract). `records-offline` and `access-offline` re-run these suites. `tls-web-dev-server` and `start-command` fail only because ports 3000 and 5173 are in use by another process on this computer (not this change).
 
+## T009 (CR-F016-04 and CR-F016-05: shell, record fields, quick create, body limit)
+
+- Progress: T009, 01:25, `npm test -- tests/system/body-limit.test.ts tests/system/record-door-interaction-fields.test.ts tests/unit/shell` — 30 files, 252 tests passed; type check and lint passed; the wider run of `tests/security`, `tests/contract` and the bundle-size test passed except `served-contracts` (T017 lists the contract) and one `proxy-log` flake that passes alone. Observed.
+- Built: `interactions` is built in the catalogue; `apps/web/src/features/interactions/interaction-registrations.tsx` (`registerInteractionPages`: the page with `ownsSubPaths`, and "Log an interaction", class business) is registered in `Shell.tsx` as F-014's is; `removal` is never returned by a generic door (`NEVER_RETURNED` in `record-doors.ts`) and is in neither the filter nor the sort list; `createInteraction` and `updateInteraction` are routes in `server.ts` with a 32,000-character limit that names `body`, and answer 501 until T022 builds them.
+- The page is a holding page (title "Interactions"); T018 and T023 replace it. ASSUMPTION: an address that is not one of the five shows the shell's not-found page.
+- Tests changed by T009 because the catalogue changed: `tests/unit/shell/navigation-catalogue.test.ts` (Interactions is now built). In T005's `record-door-interaction-fields.test.ts`, a seeded role the hub gives no access (403 from `/me/access`) lists nothing, instead of the test asserting 200 for every user.
+- Not run: `npm run test:e2e -- interaction-routes` (port 3000 is in use by another process on this computer). The route decisions are covered by `tests/unit/shell/feature-pages.test.tsx` (passed).
+
 ## Not run
 
 - `npm run lint` and `npm run type-check`: not run at T003 to T005 (no binaries then). They run in this worktree now
