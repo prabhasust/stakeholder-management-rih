@@ -1,27 +1,38 @@
 # Independent review: pr gate
 
-Pass: 1
+Pass: 2
 
-Blocking findings: 1
+Blocking findings: 0
 
-Scope and method. I read E06, `tasks.md`, `implementation-notes.md`, the G6 pack and a sample of the code. I did not read all 386 changed files. **Observed in this session:** `check_gate.py` passes for G3 and G4 (WVR-001 noted); `npm run type-check` is clean; `npm run lint` passes with `token-use: 0 findings`. **Not run:** the test suites and e2e, because the sandbox refused `vitest`. Test results below are **Inferred** from `implementation-notes.md`.
+Scope and method. This is a later pass. I checked the pass 1 finding, then read what the feedback-1 round changed (`git diff fdfd180~6`: the nav, focus, badge, table and heading CSS and components, `design-polish.spec.ts`, `register-badges.spec.ts`, tokens, tasks, notes, packs). **Observed in this session:** `check_gate.py --gate G4 --feature 050` passes (waiver WVR-001 noted). **Not run by me:** the test suites, e2e, build and lint. Their results below are **Inferred** from `implementation-notes.md` and `review/pr-feedback-1.md`, which record the coordinator's Observed runs and the builder's final two full runs.
+
+## Pass 1 finding
+- Open tasks T042 and T045 and no green whole-repository run: **fixed**. Both are ticked in `tasks.md` (lines 415 and 418). The notes record e2e 532 passed, 0 failed, 58 skipped; `npm test` 734 of 734 files, 6,229 tests passed; second-brand 17 passed. Port 3000 was freed. Item 2 of the worth-fixing list says the record-doors explanation holds; the raised-limit profile is only referenced under `tests/` (the notes say a search of `services/`, `scripts/` and `apps/` found nothing). Duplicate G6 pack: **fixed**, only `governance/packs/050-design-system-and-modern/G6-pack.md` remains and `governance/packs/F-050/` holds only the G5 pack.
 
 ## Blocking
-- `specs/050-design-system-and-modern/tasks.md` lines 415 and 418 (T042, T045), and `implementation-notes.md` "Convergence": two tasks are still open, and no run of the whole repository is recorded as green. Notes line 211 records `npm test` with 2 failures and e2e with 2 failures. Notes line 249 says T041 fixed `fs_acc_01` and `design-system-offline` alone. The G6 pack says the final `npm test` had 3 files fail on port 3000 and that e2e was not run. The `register-confirm` failure after `register-archive` has a fix in `tests/e2e/framework-support.ts` that nobody has verified. SC-007 (merged screens unchanged) is therefore only partly evidenced, and AGENTS.md says to run all checks before calling a task done. Fix: free port 3000, run `npm run test:e2e` and `npm test`, record the Observed results in `implementation-notes.md` (T045) and tick T042 and T045. If a failure remains, list it as a known failure for a person to decide.
+None.
 
 ## Worth fixing
-- The `record-doors` `fs_acc_01` failure was fixed by raising the rate limit in the test set-up (notes line 256), not by changing the door. The explanation is plausible: the larger pack added 4 page calls to one sweep, taking it over the 120 per minute per-address limit. Still, it changes an F-013 test's set-up to make it pass. The G6 pack lists it for G5 and I agree a person should confirm it. Check that the raised-limit profile cannot be used by another test or by any non-test path.
-- `data/synthetic` and the notes record the 'board column rule', the 'who may add a chip' roles and the eight build states as assumptions (notes "Decisions taken by default"). They are labelled, so they are not blocking. The spec owner must confirm them by approving at G5.
-- The loader treats the bare word "network" as refused only in code form (notes, T006 ASSUMPTION). This was a conflict inside the task text. The fail-closed choice for the three hyphenated codes is sound; the person should confirm the bare-word rule.
-- No `npm run scan` script exists, and gitleaks and Spectral were not run (G3 condition 5 and P5 are still open). The security scan is only `foundation-scan.test.ts`. A person must run these before release.
-- Sandbox-only evidence is not shown: real-store parity for `trust` and the card view, the access probe against real doors, and Teams dark theme in a real tab. Mock results are early warning, not proof (AGENTS.md).
-- Some e2e specs skip by mode or by environment variable (`DESIGN_SHOTS`, `STYLE_GUIDE_BUILT`). Each has a reason, and the mode-specific runs have npm scripts. Confirm that the `STYLE_GUIDE_BUILT` skip is false in the full run, so the preview-card and skeleton checks actually execute.
-- The human-owned approvals and packs changed on this branch (`governance/approvals/050-design-system-and-modern/G2.yaml` and `G4.yaml`, the G4 pack, the analysis report, and `governance/packs/F-050/`). I took these to be person-written approvals and gate packs, not edits by the builder, and did not verify that. `governance/packs/050-design-system-and-modern/G6-pack.md` is untracked and `governance/packs/F-050/G6-pack.md` also exists. These two G6 packs may duplicate each other; tidy them.
+- `apps/web/src/features/register/RegisterBadges.tsx` (the `showSensitivity` line): `&&<span` is missing a space. Cosmetic (RD readability). Fix: run the formatter.
+- `implementation-notes.md` (feedback-1 round): the contrast report and bundle budget were **not re-measured** after the three nav tokens were added. I checked the pairs in `token-pairs.ts`: `component.nav.text` is `color.text`, and the hover and current backgrounds are `color.surface.alt`. `color.text` on `color.surface.alt` is already a listed pair (line 33), so I expect 0 failures. This is **Inferred**; a person should run `npm run tokens:contrast` once before release.
+- Pr-feedback points 1 and 3 have regression tests that passed before the fix (the notes say so openly). They guard against return but do not prove the original defect. The focus-box fix (`component-tokens.css`) removes the outline on `main[tabindex="-1"]` and its `h1` on script focus only. Those elements are not Tab-reachable and test 3 asserts that a Tab-focused control keeps the ring, so FR-009 holds. A person should look at the heading on a real browser once.
+- `tests/e2e/register-badges.spec.ts` (F-014 TS-08) was changed to expect the sensitivity once, in the trust strip. Reason is sound (feedback point 2), and the lock and level name are still asserted. Listed for the G5 reader because it edits a merged feature's test.
+- `framework-form.spec.ts:372` timed out once under load and passed on rerun and in the second full run. It is a possible flake, not changed.
+- Carried over from pass 1 and unchanged: no `npm run scan` script, gitleaks and Spectral not run; sandbox-only evidence (real-store parity for trust and the card view, access probe against real doors, Teams dark theme in a real tab) is not shown; the assumed defaults (board column rule, chip roles, eight build states, the bare word "network" rule) are labelled and are confirmed by the person approving G5; two BRU items (BRU-12 feed, BRU-14) are carried to F-051 and need the spec owner's confirmation.
+- The three new component tokens extend F-050's token list and the contract schema is unchanged by this round. The spec owner should note them at G5, as the notes say.
+
+## Assumed defaults for the approver
+| Default | Where | Effect of approving |
+|---|---|---|
+| Page heading kept as the one `h1`, drawn as a small label above the title row | notes, point 6; F-010 FR-003 and FR-020 | Accepts the F-010 rule over the F-050 title row as `h1` |
+| Sensitivity badge removed from record-page chip rows, kept on list cards | notes, point 2 | One sensitivity element per record page |
+| `record-doors` runs under the raised test-only rate-limit profile | notes, T041 | Test set-up change to F-013's file |
+| Offline suites split into two more wrappers | notes, T041 cause 2 | Person checks F-014 TS-41 evidence still holds |
 
 ## Checked and found sound
-- Code read: `services/bff/src/records/trust-facts.ts` returns words only and never a scope code, never reads the free-text `source` field, and treats an unreadable ring fence or sensitivity as the most restrictive. `style-guide-route.ts` shows the style guide only for the exact modes `simulated` and `sandbox`, and any other value, including a wrong type, is not found.
-- Scans of the diff found no `dangerouslySetInnerHTML` or `innerHTML` use in app code, and no network call or real address in app or service code. The `example.test` and `example.invalid` URLs appear only in test inputs.
-- `tmp-f050/` scratch files are removed from the branch.
-- The token-use check runs in fail mode inside `npm run lint` and reports 0 findings. The notes report the contrast report with 246 rows and 0 failures, and identical pack hashes across two builds (both **Inferred**).
-- Plan documents updated by the tasks (CR-F050-01 to -03, F-010, F-013, F-014 contract files) match the G3 conditions listed in `tasks.md`. Scope was cut to the limit of 40 tasks, with the rest moved to F-051 in a documented file.
-- The "How to read this change" section exists in `implementation-notes.md` and matches the structure of the diff.
+- Changes of this round match the six items in `review/pr-feedback-1.md` and add nothing outside them. P-01 (button case), P-02 (typeface) and F-051 items were left alone.
+- Each of points 2 to 6 has a test in `tests/e2e/design-polish.spec.ts` or `RecordFacts.test.tsx` that asserts an observable (one sensitivity element, computed outline style, underline and width, table background and divider, font sizes and one `h1`). Test 1 checks `scrollWidth <= clientWidth` on every themed screen at 1280, 768 and 320.
+- Navigation keeps the bar and bold as non-colour signals; the tint is from tokens; the ring rule is shared. No colour literal added in the CSS read (token-use reported 0 findings).
+- No secret, region, real data, Graph scope or connector mode change appears in this round's diff. No human-owned file outside approvals and packs was changed by it; `.github/` untouched. The approvals and packs changes are person-written gate records, which I did not verify.
+- `scratch-t041/` and `tmp-f050/` scratch files are removed. A "How to read this change" section is in `implementation-notes.md`.
+- Gates before this one: G4 checked and passing; the G3 stale-for-plan-documents case does not arise on the check I ran.
