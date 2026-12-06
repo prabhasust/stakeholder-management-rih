@@ -536,3 +536,13 @@ First run: 25 requirements had no test: BI-001, BRU-003, BRU-006, BRU-008, FS-AD
 5. **Commit** the regenerated pack and seeds, which T014 asks for and the guardrails forbid the agent to do.
 6. **Decide** whether the records mock should also refuse a user's write of an internal person (the T009 assumption). That would change F-005's RS-06 tests, so it needs a CR.
 7. **Re-approve** the plan documents listed above at the code gate (G3 STALE is expected).
+
+## PR feedback #3 (6 Dec 2026): records-offline and GEN-009-R2
+
+**Diagnosis**
+- Observed by the coordinator: `vitest.offline.config.ts` run alone takes 334 s (140 of 142 files passed, 2 tests failed). The child run's `timeout: 240_000` in `tests/integration/records-offline.test.ts` was too short once T037 added the F-014 suites. Raised to 600_000 ms, with the test's own Vitest timeout at 620_000 ms. A comment in the test says why.
+- Observed by the coordinator: the 2 failures (f009-every-change-kind, 12 steps target-refused; f009-joiner JNR-02) came from `data/synthetic/directory/generation-log.json` still showing GEN-009-R2 as `pending`. I re-ran `npm run generate`. GEN-009-R2 is now `outcome: approved` with `recordSha256: adcfa3c851e9acd7a9b238069280cd7a6f32c4d944be1192ce21e847b3e4356a`. `data/synthetic/seeds/sys-001-changes.json` (ce50287b...) and `sys-001.json` (d548438a...) were byte-identical before and after (Observed). The review file was not edited.
+- **Third cause, found in this run (Observed):** with the timeout raised, T-OFF-01 still failed with status 1. The message was `spawnSync ... ENOBUFS`: the child prints one connector log line per call, its output passes `spawnSync`'s 1 MiB default buffer, and the child is killed. The child itself passes (142 files, 1,212 tests passed, 2 todo). Fix: `maxBuffer: 256 MiB`. The failure message now lists the child's status, signal, error and its FAIL/Error/summary lines, because the tail of the output was only log lines.
+- T-OFF-01 took 509 s after the fix, against the 600 s limit (Observed). The margin is thin; raise the limit again if the machine is slower.
+
+**Changed:** `tests/integration/records-offline.test.ts`, `data/synthetic/directory/generation-log.json`. No plan document changed.
