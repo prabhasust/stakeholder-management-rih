@@ -4,13 +4,13 @@
 // role name (data-model section 3).
 import type { StoredRecord } from "../../../../connectors/record-store/port";
 import { decideAction, type Action, type UserAccess } from "../../../../packages/access-model";
-import { decideInteractionEdit } from "../access/access-changes";
+import { decideInteractionEdit, stakeholderOwnersAmong } from "../access/access-changes";
 import { rememberDraftOwners } from "../access/access-reads";
 import { factsOf, hiddenFieldsOf } from "../access/record-facts";
 import type { RegisterReader } from "../register/register-reads";
-import { hubUserNamesOf } from "../register/register-facts";
+import { hubUserNamesOf, internalPersonName } from "../register/register-facts";
 import { TimelineReadFailure } from "../timeline/entry-kinds";
-import { entryPeopleOf } from "./entry-people";
+import { entryPeopleOf, type EntryPeopleRead } from "./entry-people";
 import { filledFollowUpPlaces, type FollowUpRegistration } from "./follow-up-places";
 import { interactionTypesOf, typeRefOf } from "./interaction-types";
 
@@ -21,7 +21,8 @@ export const INTERACTION_VIEW_FIELDS = ["subject", "interactionType", "occurredA
 const SOURCE_TYPES: readonly string[] = ["email", "calendar-event", "document"];
 const ACTIONS: readonly Action[] = ["view", "edit", "approve", "export", "delete"];
 const TOPIC_FIELDS = ["name", "active"];
-const MOST_LINKS = 40;
+/** Asked for with the people and organisations, to name the owner and decide the edit without reading them again. */
+const ALSO_READ = { personFields: ["givenName", "familyName", "hubUser", "personType", "responsiblePerson", "state"], organisationFields: ["responsiblePerson"] };
 
 const textOf = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
@@ -41,9 +42,10 @@ export const isRemoved = (row: StoredRecord): boolean => row.state === "archived
  * The follow-up places are the ones a later feature has filled and whose record this user may create where the interaction
  * is (F-006 `create`): none until F-021 to F-023 fill them (FR-025).
  */
-async function interactionActionsOf(reader: RegisterReader, user: UserAccess, row: StoredRecord) {
+async function interactionActionsOf(reader: RegisterReader, user: UserAccess, row: StoredRecord, read: EntryPeopleRead) {
   const facts = factsOf("interaction", row);
-  const mayEdit = (await decideInteractionEdit(reader.request, row.id, row)).allowed;
+  const linkedOwners = async () => stakeholderOwnersAmong(read.people.values(), read.organisations);
+  const mayEdit = (await decideInteractionEdit(reader.request, row.id, row, linkedOwners)).allowed;
   const mayCreateThere = ({ table }: FollowUpRegistration) =>
     decideAction(user, "create", factsOf(table, { scope: facts.scope, sensitivity: facts.sensitivity, responsiblePerson: user.hubUserId })).allowed;
   return {
@@ -66,6 +68,16 @@ async function topicsOf(reader: RegisterReader, interactionId: string) {
 }
 
 /**
+ * The interaction's owner by name. An owner who is also one of its people is named from the row already read, by the
+ * same rule as `hubUserNamesOf` (a current internal person); any other owner is read.
+ */
+async function ownerOf(reader: RegisterReader, ownerId: string, people: EntryPeopleRead["people"]) {
+  const onIt = [...people.values()].find((person) => person.hubUser === ownerId && person.personType === "internal" && person.state !== "archived");
+  const name = onIt === undefined ? "" : internalPersonName(onIt);
+  return name ? { id: ownerId, displayName: name } : readOrThrow(await hubUserNamesOf(reader, [ownerId]))(ownerId);
+}
+
+/**
  * The page of one interaction the user may open. A failed store read throws a `TimelineReadFailure`; the door turns it
  * into the one problem for the failure, so no part of a page is ever shown.
  */
@@ -74,16 +86,15 @@ export async function interactionViewOf(reader: RegisterReader, row: StoredRecor
   const types = await interactionTypesOf(reader);
   rememberDraftOwners(reader.request, [{ id: row.id, status: row.status, responsiblePerson: row.responsiblePerson }]);
 
-  const people = (await entryPeopleOf(reader, [{ id: row.id, occurredAt: Date.parse(String(row.occurredAt)) }])).get(row.id) ?? [];
+  const read = await entryPeopleOf(reader, [{ id: row.id, occurredAt: Date.parse(String(row.occurredAt)) }], ALSO_READ);
   // The links tell which role each person holds on which link; only the people the user may open are kept.
-  const links = readOrThrow(await reader.listAll("link", { where: { artefact: row.id }, fields: ["person", "role"], pageSize: MOST_LINKS })).rows;
-  const shownPeople = people.map((person) => ({
+  const shownPeople = (read.peopleOf.get(row.id) ?? []).map((person) => ({
     ...person,
-    links: links.filter((link) => link.person === person.id && typeof link.role === "string").map((link) => ({ linkId: link.id, roleId: String(link.role) })),
+    links: read.links.filter((link) => link.person === person.id && typeof link.role === "string").map((link) => ({ linkId: link.id, roleId: String(link.role) })),
   }));
 
   const ownerId = textOf(row.responsiblePerson);
-  const owner = ownerId === null ? undefined : readOrThrow(await hubUserNamesOf(reader, [ownerId]))(ownerId);
+  const owner = ownerId === null ? undefined : await ownerOf(reader, ownerId, read.people);
   const hidden = hiddenFieldsOf(user, "interaction");
   const sourceType = textOf(row.sourceType);
 
@@ -103,6 +114,6 @@ export async function interactionViewOf(reader: RegisterReader, row: StoredRecor
     people: shownPeople,
     source: sourceType !== null && SOURCE_TYPES.includes(sourceType) ? { sourceType } : null,
     allowedActions: ACTIONS.filter((action) => decideAction(user, action, factsOf("interaction", row)).allowed),
-    interactionActions: await interactionActionsOf(reader, user, row),
+    interactionActions: await interactionActionsOf(reader, user, row, read),
   };
 }

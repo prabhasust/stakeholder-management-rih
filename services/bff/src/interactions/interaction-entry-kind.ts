@@ -100,7 +100,7 @@ async function peopleOfRows(call: TimelineKindCall, rows: readonly StoredRecord[
     // F-006 checks each link against its interaction's draft owner, which these rows already tell.
     rememberDraftOwners(call.reader.request, missing.map((row) => ({ id: row.id, status: row.status, responsiblePerson: row.responsiblePerson })));
     const read = await entryPeopleOf(call.reader, missing.map((row) => ({ id: row.id, occurredAt: Date.parse(String(row.occurredAt)) })));
-    for (const [id, people] of read) known.set(id, people);
+    for (const [id, people] of read.peopleOf) known.set(id, people);
   }
   return known;
 }

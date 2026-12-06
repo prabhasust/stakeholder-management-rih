@@ -48,6 +48,8 @@ export interface RegisterReader {
   user(): Promise<UserAccess>;
   /** The page size the user's lists default to: `records.listPageSize`, or 25 (F-013 DEC-F013-08). */
   defaultPageSize(): Promise<number>;
+  /** The stored text of one setting, or undefined when it does not exist, taken from the same one settings read. */
+  settingText(key: string): Promise<ReadResult<string | undefined>>;
   /** One read of the rows matching a query, following the store's pages up to the read limit. */
   listAll(table: TableName, query: ListQuery, maxPages?: number): Promise<ReadResult<RowsRead>>;
   /** The rows whose `field` is one of `values`, 100 values a call. */
@@ -86,17 +88,19 @@ export function onceEach<Row extends { id: string }>(rows: readonly Row[]): Row[
 }
 
 /**
- * Values in one `whereIn` call. The store allows 100, but a reply with more rows than a page carries the whole filter in
- * its next-page address, which the store contract caps at 2,000 characters; 100 ids would be about 4,500. With the
- * interaction history a person has many links, so a page is often full and the address matters.
+ * Values in one `whereIn` call on a field that many rows may share. The store allows 100, but a reply with more rows than
+ * a page carries the whole filter in its next-page address, which the store contract caps at 2,000 characters; 100 ids
+ * would be about 4,500, 30 are about 1,650. 30 also takes one timeline page of 25 interactions in one read (NFR-PERF-10).
  */
-const WHERE_IN_BATCH_SIZE = 20;
+const SHARED_VALUE_BATCH_SIZE = 30;
 
 /** Splits values into groups the store's `whereIn` takes. */
-function batchesOf(values: readonly string[]): string[][] {
+function batchesOf(field: string, values: readonly string[]): string[][] {
+  // A read by record id returns one row a value at most, so it fits one page and never has a next-page address.
+  const batchSize = field === "id" ? STORE_PAGE_SIZE : SHARED_VALUE_BATCH_SIZE;
   const unique = [...new Set(values)];
   const batches: string[][] = [];
-  for (let start = 0; start < unique.length; start += WHERE_IN_BATCH_SIZE) batches.push(unique.slice(start, start + WHERE_IN_BATCH_SIZE));
+  for (let start = 0; start < unique.length; start += batchSize) batches.push(unique.slice(start, start + batchSize));
   return batches;
 }
 
@@ -166,6 +170,16 @@ export function createRegisterReader(services: RegisterReadServices, claims: Ver
       const size = typeof text === "string" && /^\d{1,3}$/.test(text) ? Number(text) : NaN;
       return size >= 1 && size <= STORE_PAGE_SIZE ? size : DEFAULT_PAGE_SIZE;
     },
+    async settingText(key) {
+      await user();
+      let listed = settingsReply === undefined ? undefined : await settingsReply;
+      const notInThatRead = listed?.status === "success" && listed.value.nextCursor !== undefined && !listed.value.records.some((row) => row.key === key);
+      // More settings than one page, or a settings reader that did not ask the store: this one is asked for by itself.
+      if (listed === undefined || notInThatRead) listed = await request.store.listRecords("setting", { where: { key }, fields: ["key", "value"], pageSize: 2 });
+      if (listed.status === "failure") return failed(listed);
+      const value = listed.value.records.find((row) => row.key === key)?.value;
+      return { ok: true, value: typeof value === "string" ? value : undefined };
+    },
     async listAll(table, query, maxPages = MAX_PAGES_PER_READ) {
       await user();
       const rows: StoredRecord[] = [];
@@ -181,7 +195,7 @@ export function createRegisterReader(services: RegisterReadServices, claims: Ver
     },
     async listIn(table, field, values, query = {}) {
       const rows: StoredRecord[] = [];
-      for (const batch of batchesOf(values)) {
+      for (const batch of batchesOf(field, values)) {
         const listed = await reader.listAll(table, { ...query, whereIn: { field, values: batch } });
         if (!listed.ok) return listed;
         rows.push(...listed.value.rows);

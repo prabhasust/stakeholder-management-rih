@@ -2,9 +2,9 @@
 // setting `interaction.types`: each type has a code, a name, whether it is internal only and whether it is still
 // offered. A retired type stays on the interactions that hold it, so an entry shows it with `retired: true`.
 //
-// The setting is read once for each door call, as the signed-in user, through the same store the access settings are
-// read from. While the setting does not exist the six default types of the record store contract are used, as the
-// store does (record store contract `x-default-types`).
+// The setting comes from the door call's one settings read, made as the signed-in user, so it costs no store call of its
+// own. While the setting does not exist the six default types of the record store contract are used, as the store does
+// (record store contract `x-default-types`).
 import { INTERACTION_TYPES_KEY } from "../../../../packages/access-model";
 import type { RegisterReader } from "../register/register-reads";
 import { TimelineReadFailure } from "../timeline/entry-kinds";
@@ -63,9 +63,9 @@ export function interactionTypesOf(reader: RegisterReader): Promise<ReadonlyMap<
   const known = typesAlreadyRead.get(reader);
   if (known) return known;
   const read = (async () => {
-    const listed = await reader.request.store.listRecords("setting", { where: { key: INTERACTION_TYPES_KEY }, fields: ["key", "value"], pageSize: 2 });
-    if (listed.status === "failure") throw new TimelineReadFailure(listed);
-    const types = typesOfSettingText(listed.value.records[0]?.value) ?? DEFAULT_TYPES;
+    const stored = await reader.settingText(INTERACTION_TYPES_KEY);
+    if (!stored.ok) throw new TimelineReadFailure(stored.failure);
+    const types = typesOfSettingText(stored.value) ?? DEFAULT_TYPES;
     return new Map(types.map((type) => [type.code, type] as const));
   })();
   typesAlreadyRead.set(reader, read);

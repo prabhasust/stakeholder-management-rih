@@ -4,8 +4,9 @@
 // - A person on two links of one interaction is shown once, with one role each (a role is held on the link).
 // - A role that has been retired is still shown (FR-002).
 // - The organisation is the nearest one the user may open, by the name it had on the interaction's date (R-05).
+// - Each table is read once for the page, and the rows are handed back so the caller need not read them again.
 import type { StoredRecord } from "../../../../connectors/record-store/port";
-import type { RegisterReader } from "../register/register-reads";
+import { organisationRowOf, type RegisterReader } from "../register/register-reads";
 import { newOrganisationCache, visibleReferencesOf } from "../register/stakeholder-cards";
 import { TimelineReadFailure, type TimelineEntry } from "../timeline/entry-kinds";
 
@@ -16,7 +17,8 @@ const MAX_PEOPLE_PER_ENTRY = 40;
 const LINK_FIELDS = ["person", "artefact", "role"];
 const PERSON_FIELDS = ["fullName", "organisation"];
 const ROLE_FIELDS = ["name", "active"];
-const ORGANISATION_NAME_FIELDS = ["name", "earlierName", "nameChangedOn"];
+/** What decides which organisation is shown, and the name it had on the date: both from one read. */
+const ORGANISATION_FIELDS = ["name", "parentOrganisation", "state", "earlierName", "nameChangedOn"];
 
 const textOf = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
@@ -43,25 +45,47 @@ export interface InteractionOnPage {
   occurredAt: number;
 }
 
-/** The people of each interaction on the page, by interaction id. An interaction with none the user may see has an empty list. */
-export async function entryPeopleOf(reader: RegisterReader, interactions: readonly InteractionOnPage[]): Promise<Map<string, EntryPeople>> {
+/** The people of each interaction, and the rows they were built from: only rows F-006 gave this user. */
+export interface EntryPeopleRead {
+  /** By interaction id. An interaction with none the user may see has an empty list. */
+  peopleOf: Map<string, EntryPeople>;
+  links: readonly StoredRecord[];
+  people: ReadonlyMap<string, StoredRecord>;
+  organisations: ReadonlyMap<string, StoredRecord>;
+}
+
+/** Fields a caller wants on the same rows, so that it does not read them a second time. */
+export interface AlsoRead {
+  personFields?: readonly string[];
+  organisationFields?: readonly string[];
+}
+
+export async function entryPeopleOf(reader: RegisterReader, interactions: readonly InteractionOnPage[], also: AlsoRead = {}): Promise<EntryPeopleRead> {
   const peopleOf = new Map<string, EntryPeople>(interactions.map((interaction) => [interaction.id, []]));
-  if (interactions.length === 0) return peopleOf;
+  if (interactions.length === 0) return { peopleOf, links: [], people: new Map(), organisations: new Map() };
 
   const links = readOrThrow(await reader.listIn("link", "artefact", interactions.map((interaction) => interaction.id), { fields: LINK_FIELDS }));
   const personIds = [...new Set(links.map((link) => textOf(link.person)).filter((id): id is string => id !== null))];
   // An archived person stays on the history they were part of; a person the user may not open is not returned.
-  const people = new Map(readOrThrow(await reader.listIn("person", "id", personIds, { fields: PERSON_FIELDS, includeArchived: true })).map((row) => [row.id, row]));
+  const personFields = [...PERSON_FIELDS, ...(also.personFields ?? [])];
+  const people = new Map(readOrThrow(await reader.listIn("person", "id", personIds, { fields: personFields, includeArchived: true })).map((row) => [row.id, row]));
 
   const roleIds = [...new Set(links.map((link) => textOf(link.role)).filter((id): id is string => id !== null))];
   const roles = new Map(readOrThrow(await reader.listIn("role", "id", roleIds, { fields: ROLE_FIELDS, includeArchived: true })).map((row) => [row.id, row]));
 
   const organisationIds = [...new Set([...people.values()].map((person) => textOf(person.organisation)).filter((id): id is string => id !== null))];
-  const visibleOrganisation = readOrThrow(await visibleReferencesOf(reader, organisationIds, newOrganisationCache()));
-  const visibleIds = [...new Set([...visibleOrganisation.values()].filter((ref) => ref !== null).map((ref) => ref!.id))];
-  const organisations = new Map(
-    visibleIds.length === 0 ? [] : readOrThrow(await reader.listIn("organisation", "id", visibleIds, { fields: ORGANISATION_NAME_FIELDS, includeArchived: true })).map((row) => [row.id, row] as const),
-  );
+  const organisationFields = [...ORGANISATION_FIELDS, ...(also.organisationFields ?? [])];
+  const readOrganisations = async (ids: readonly string[]) =>
+    readOrThrow(await reader.listIn("organisation", "id", ids, { fields: organisationFields, includeArchived: true }));
+  const organisations = new Map((await readOrganisations(organisationIds)).map((row) => [row.id, row]));
+  // F-014's cache is told what was just read, so it asks the store only about the parents of a hidden organisation.
+  const cache = newOrganisationCache();
+  for (const id of organisationIds) cache.checked.add(id);
+  for (const row of organisations.values()) cache.known.set(row.id, organisationRowOf(row));
+  const visibleOrganisation = readOrThrow(await visibleReferencesOf(reader, organisationIds, cache));
+  // A parent shown in place of a hidden organisation was not in that read: its earlier name is still needed.
+  const parentsShown = [...visibleOrganisation.values()].flatMap((ref) => (ref === null || organisations.has(ref.id) ? [] : [ref.id]));
+  for (const row of await readOrganisations(parentsShown)) organisations.set(row.id, row);
 
   const occurredAtOf = new Map(interactions.map((interaction) => [interaction.id, interaction.occurredAt]));
   for (const interaction of interactions) {
@@ -90,5 +114,5 @@ export async function entryPeopleOf(reader: RegisterReader, interactions: readon
     }).sort((first, second) => (first.displayName < second.displayName ? -1 : first.displayName > second.displayName ? 1 : first.id < second.id ? -1 : 1));
     peopleOf.set(interaction.id, shown.slice(0, MAX_PEOPLE_PER_ENTRY));
   }
-  return peopleOf;
+  return { peopleOf, links, people, organisations };
 }

@@ -288,6 +288,10 @@
 
 ## Plan documents updated
 
+- T037: `docs/architecture/architecture.md` section 12 (status; new 12.8 "As built"). No ADR, CR or connector specification edited.
+- T040, for re-approval at the code gate: the documents T002, T012 and T028 changed are the ones listed below (`interaction-bff.openapi.yaml`, `data-model.md`, `checklists/open-items.md`, `research.md`, `contracts/interaction-answer-key.schema.json`, `threat-model.md`, `test-strategy.md`).
+- T036 to T040, new files outside `specs/`: `docs/runbook-f016.md`, `docs/release-notes/F-016.md`, `pipeline/proposed/ci-f016-additions.yml`, `pipeline/proposed/F-016-handoff.md`, `vitest.interaction-offline.config.ts`; `package.json` script `test:perf:interactions`.
+
 - T028: `specs/016-interaction-history/threat-model.md` (T-15 reworded to DEC-F016-10; new rows T-20 for a crafted source reference with its control and TS-21 pass and fail criterion, and T-21 for `openUrl` that is not https) and `specs/016-interaction-history/test-strategy.md` (TS-21: the crafted-reference cases, the `https` case and the T-15 behaviour that is tested). G3 items 1 to 3.
 - T033: `specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml` (the `List` enum and `ReferenceValue.list` gain `topic`, as CR-F016-03 part B and the task say).
 - T035: none under `specs/`. The restore without `If-Match` and the `/interactions/removed?removal=` address are in the code-gate list below, not edited into the contract.
@@ -354,6 +358,114 @@
 - `npm run lint` and `npm run type-check`: not run at T003 to T005 (no binaries then). They run in this worktree now
   and both passed at T006 (Observed).
 
+## T036 to T040 (Observed unless marked; machine: Darwin 25.6.0 arm64; simulated mode, Local pack 2.8.0)
+
+Ports 3000 and 5173 were free in this part of the session, so the browser runs that earlier lines call "NOT RUN" have now been run. Those earlier lines are history.
+
+### T036 performance (`npm run test:perf:interactions`)
+
+| Measure | Budget | Measured | Result |
+|---|---|---|---|
+| Person page with first timeline page, p95 of 40 | 3,000 ms | 1,315 ms | pass |
+| Organisation page with first timeline page, p95 of 40 | 3,000 ms | 1,803 ms | pass |
+| Keyword filter, p95 of 40 | 5,000 ms | 298 ms | pass |
+| Store calls, person timeline page | 8 | 12 | **MISS** |
+| Store calls, organisation timeline page | 14 | 14 | pass, at the limit |
+| Store calls, `getInteraction` (`tests/system/interaction-store-calls.test.ts`) | 7 | 11 | **MISS** |
+| Store calls, create | 6 | 6 | pass (a change set is one call) |
+
+- "Page load" here is a page opened inside the signed-in app (the data is read again each time), not a reload of the app.
+- Measures one person and one organisation of the key, not "40 runs per person and organisation in the answer key" as the plan's row says.
+- The first run of this script gave false page-load figures (it re-measured the page already on screen); the script was corrected before the figures above.
+- **T036 is not ticked**: the two store-call misses are not fixed. The plan's breakdown leaves out the role read and the second organisation read that `entryPeopleOf` makes. Fixing it means batching through F-014's shared organisation reader. The budget was not changed.
+
+### T037 architecture
+
+`docs/architecture/architecture.md` section 12: status updated; new 12.8 "As built" lists, for S1 to S7, the module and function of each step and the five differences from the plan. The CON-08 and CON-03 connector specifications are not edited: CON-08's interface was built as planned and CON-03's `readEventOpenedByUser` is not built (CR-F016-06 pending). ADR and CR statuses are left as "Proposed": changing a status is a person's act.
+
+### T038 security, residency, threat and offline checks
+
+- `npm test -- tests/security` (with the types and settings files): 78 files, 512 passed, 2 todo. `tests/security/foundation-scan.test.ts`: 6 of 6.
+- `gitleaks detect --source . --config .gitleaks.toml --no-banner`: **not run**, the command was refused by this session's permissions.
+- `python3 governance/scripts/check_residency.py`: PASSED, 0 region problems, 12 unrecorded locations (rows of other features). `check_graph_scopes.py`: PASSED, 0 problems. No Graph scope added; no script edited.
+- Offline (TS-35): `npm test -- --config vitest.interaction-offline.config.ts`: 40 files, 39 passed; the 2 failures are the store-call misses above. A separate config, because adding these suites to `vitest.offline.config.ts` pushed `tests/integration/records-offline.test.ts` past its time limit.
+- Request id and logs: the records mock's call log is matched by request id for the two timelines, `getInteraction` and create (`interaction-store-calls`, `interaction-faults`); no log line holds opinion text (`interaction-opinion-masking`) and the faults and source tests watch standard output. **Not checked: the request id on every one of the 12 doors, and in the access log door by door. T038 is not ticked for that reason.**
+- Threats (the tests passed in the full run; which file carries each TS id is Inferred from the file names and headers):
+
+| Threats | Tests |
+|---|---|
+| T-01, T-02, T-04 | `interaction-timeline`, `interaction-filters`, `interaction-canary-sweep` |
+| T-03, T-06, T-18 | `interaction-drafts`, `interaction-confirm` |
+| T-05, T-11 | `interaction-create`, `interaction-links`, `interaction-bff-contract` |
+| T-07, T-08, P-04 | `interaction-removal`, `interaction-restore-list`, `interaction-removal-history`, `door-inventory` |
+| T-09, T-10 | `interaction-idempotency`, `interaction-faults` |
+| T-12 | `timeline-filters` (unit and e2e) |
+| T-13, T-21 (timing row) | `interaction-filters`, `body-limit`; store calls above. The timing residual stays with the security lead (OI-F016-10) |
+| T-14, T-15, T-16, T-20 (crafted reference), T-21 (`openUrl`), P-03 | `interaction-source`, `interaction-source-choice` |
+| T-17, P-02 | `interaction-opinion-masking` |
+| T-19 | `interaction-pack-items` |
+| T-20 (types and topics) | `interaction-types-topics` |
+| P-01 | `interaction-timeline`, `interaction-canary-sweep`; the privacy decision itself is a person's (D12) |
+
+  `threat-model.md` uses the ids T-20 and T-21 twice each (T028 added rows with ids already taken). A person renumbers at the code gate.
+
+### T039 NFR verification
+
+| Row | Target | Measured | Evidence |
+|---|---|---|---|
+| NFR-001 / NFR-PERF-02 | 95% within 3 s | p95 1,315 ms and 1,803 ms | Observed (T036 table) |
+| NFR-001 / NFR-PERF-03 | 95% within 5 s | p95 298 ms | Observed |
+| NFR-PERF-10 | store calls per door | person 12/8, organisation 14/14, `getInteraction` 11/7, create 6/6 | Observed, two misses |
+| NFR-002 | WCAG 2.1 AA, keyboard, widths | the F-016 browser specs pass, axe included | Observed; reading level is RC-F016-RL below; independent audit is F-036 |
+| NFR-003 | no tenant, no internet | the offline run above | Observed |
+| NFR-UX-10 / IT-121 | plain message, nothing lost | `interaction-faults` passes | Observed |
+| NFR-RF-01 | ring fence on new surfaces | probe system tests and canary sweep pass | Observed (mock: early warning, never proof). `npm run probe` itself: not run |
+| NFR-INT-09 | start under 5 minutes | no figure | **not run**: no start time was measured |
+
+- **Sandbox note for a person** and the **pipeline step**: `pipeline/proposed/F-016-handoff.md` and `pipeline/proposed/ci-f016-additions.yml`. Nothing under `.github/` was written. **Mock results are not proof.**
+- **OI-F016-08**: the permission register needs the change it describes; it is human-owned and was not edited.
+- **Reading level, named G5 reviewer check RC-F016-RL "Year 8 reading level" (NFR-002).**
+  - **Covers:** every string in `apps/web/src/features/interactions/interaction-messages.ts` and `removal-titles.ts`, and every sentence of `contracts/interaction-screens-ui.md` UI-01 to UI-07 as built.
+  - **Rule:** plain English at about a Year 8 reading level; short sentences; no jargon or internal terms (NFR-UX-09).
+  - **Result (reviewer fills at G5):** reviewer name: ______  date: ______  result: pass / strings to change: ______
+  - The agent never marks this passed.
+
+### T040 closing runs
+
+| Command | Result |
+|---|---|
+| `npm run build` | passed |
+| `npm run lint`, `npm run type-check` | passed |
+| `npm test` | 737 files, 731 passed; 7 tests failed in 6 files (below) |
+| `npm test -- tests/security/foundation-scan.test.ts` | 6 of 6; gitleaks not run |
+| `npm run test:e2e` | 362 passed, 4 failed, 3 skipped; one of the four (`shell-frame`) was then fixed and passed with the F-016 specs (23 passed). The whole suite was not repeated |
+| `python3 governance/scripts/check_traceability.py --feature 016 --stage implement` | PASSED, after `NFR-23` was named in the T028 test header |
+| `tests/system/door-inventory.test.ts` (TS-02) | passes inside `npm test`: all 12 operations answer; `interaction-doors-reached` holds that no other interaction or timeline route exists |
+
+### Needs a person: every red or unproven item
+
+1. **Store-call budgets** (NFR-PERF-10): person timeline 12 against 8, `getInteraction` 11 against 7. Change the code (CR) or the budget. `interaction-store-calls` and the perf script stay red until then.
+2. **First-load JavaScript** (F-010's budget): 175,343 bytes gzip against 173,532, so `tests/performance/bundle-size.test.ts` is red. The four interaction pages and the timeline block are now loaded on demand (it was 186,158). The rest is the two clients, their sessions and the registrations.
+3. **`tests/integration/outlook-mock-seed.test.ts`** (F-017) expects pack 2.7.0; T012 raised the pack to 2.8.0. Not changed: it is another feature's test.
+4. **Three F-013 and F-010 browser specs hold the state before F-016** and were not changed: `framework-record-page` "an unfilled column is not shown" (an organisation page now has its timeline column, FR-008); the same file's quick-create list (now has "Log an interaction", CR-F016-04); `shell-requests` (the Interactions page now calls `GET /api/v1/interactions/removed`).
+5. **Conflict: `interaction-routes.spec.ts` against UI-05.** The spec says an Engager at `/interactions` does not see the "not ready yet" text; UI-05 says anyone without a restore right does. The build follows UI-05. The spec passes only because it looks while the page is still loading. A person decides which is right.
+6. **The Interactions page asks both restore lists** to decide its links, so each visit by a user without the right writes refusals to the access log. A hint from a door would avoid it (a contract change).
+7. **`tests/integration/access-offline.test.ts`** fails: its nested run exits 1. The same config run directly passes (72 files), also with 2 workers. Cause not found.
+8. **`tests/integration/records-offline.test.ts`** fails in the full run. Run alone, its nested run had one 5-second timeout (`record-store-fault-slow`, which passes alone), so it reads as load on this machine; not proven. `tests/unit/register-pack-items.test.ts` failed once in the full run and passes alone (18 of 18).
+9. **GEN-014 and GEN-009-R4 reviews**, then remove the seed hold (see above).
+10. **DEC-F016-09** (calendar event), then CR-F016-06; **DEC-F016-12** is still Open.
+11. **Sandbox runs**, OI-F016-01, OI-F016-02, OI-F016-08, OI-F017-03.
+12. **RC-F016-RL** reading level; **gitleaks**; **install the CI job**.
+13. **Re-approve at the code gate** the plan documents under "Plan documents updated", and the code-gate lists above.
+
 ## How to read this change
 
-(Written in T040.)
+One paragraph per part of the pull request, in reading order.
+
+- **The contract and the data** (T001, T002, T010 to T012): start at `contracts/interaction-bff.openapi.yaml`, then `data/synthetic/config/interaction-plan.json`. The answer key made from the plan is what most tests compare against. Proof: `interaction-bff-contract`, `interaction-answer-key`, `interaction-pack-items`.
+- **Store and access rules** (T003 to T009): `connectors/record-store/port.ts` (the new list options and `restoreRecord`) and `packages/access-model/decide-action.ts` (drafts, removal conditions, owned stakeholders). Proof: `record-store-interactions`, `access-interaction-drafts`, `access-removal-rights`.
+- **The timeline** (T013 to T020, T026, T027): start at `getTimelineDoor` in `services/bff/src/api/interaction-doors.ts`, follow `mergeTimeline`, then `interaction-entry-kind.ts` and `entry-people.ts`; on screen, `apps/web/src/shared/timeline/Timeline.tsx`. Proof: `interaction-timeline`, `interaction-organisation-timeline`, `interaction-filters`, `timeline-block-neutral`.
+- **Writing and confirming** (T021 to T025): `services/bff/src/api/interaction-write-doors.ts` and `confirm-rules.ts`; on screen `InteractionForm.tsx` and `InteractionRecordPage.tsx`. Proof: `interaction-create`, `interaction-confirm`, `interaction-idempotency`, the journey spec.
+- **View source and follow-up places** (T028 to T031): `interaction-source-doors.ts`, `source-view.ts`, `follow-up-places.ts`. Proof: `interaction-source`, `interaction-follow-up`.
+- **Types, topics, remove and restore** (T032 to T035): `access-settings-routes.ts` (`storedTypeCodes`), `interactions/removal.ts`, `interaction-removed-door.ts`, `RemovedInteractionsPage.tsx`. Proof: `interaction-types-topics`, `interaction-removal`, `interaction-restore-list`.
+- **Closing** (T036 to T040): the performance script, `docs/runbook-f016.md`, `docs/release-notes/F-016.md`, `pipeline/proposed/`. The browser runs found that the organisation page showed no timeline (only the person slot was filled); `interaction-registrations.tsx` now fills both, held by `tests/unit/interaction-timeline-slots.test.tsx`.

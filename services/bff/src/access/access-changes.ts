@@ -34,27 +34,38 @@ async function decideChange(
 const MOST_LINKED_PEOPLE = 40;
 
 /**
- * F-016 CR-F016-02 C: whose stakeholders an interaction is linked to, read as the user: the responsible person of each
- * linked person, and of that person's own organisation record. A person or organisation the user cannot read adds no
- * one (fail closed).
+ * F-016 CR-F016-02 C: who owns the relationship with the linked stakeholders: the responsible person of each person, and
+ * of that person's own organisation record. Rows must be ones the user may read: a missing one adds no one (fail closed).
  */
+export function stakeholderOwnersAmong(people: Iterable<RecordFields>, organisations: ReadonlyMap<string, RecordFields>): string[] {
+  const owners = new Set<string>();
+  for (const person of people) {
+    // Our own staff are on an interaction as the client side, not as stakeholders: nobody owns a relationship with them,
+    // and the hub user an internal person stands for is not their owner.
+    if (person.personType === "internal") continue;
+    if (typeof person.responsiblePerson === "string") owners.add(person.responsiblePerson);
+    const organisation = typeof person.organisation === "string" ? organisations.get(person.organisation) : undefined;
+    if (typeof organisation?.responsiblePerson === "string") owners.add(organisation.responsiblePerson);
+  }
+  return [...owners];
+}
+
+/** The same owners, reading the links, people and organisations as the user. */
 async function linkedStakeholderOwnersOf(request: AccessRequest, interactionId: string): Promise<string[]> {
   const links = await request.store.listRecords("link", { where: { artefact: interactionId }, fields: ["person"], pageSize: MOST_LINKED_PEOPLE });
   if (links.status === "failure") return [];
-  const owners = new Set<string>();
-  const people = new Set(links.value.records.map((link) => link.person).filter((person): person is string => typeof person === "string"));
-  for (const personId of people) {
+  const people: RecordFields[] = [];
+  const organisations = new Map<string, RecordFields>();
+  const personIds = new Set(links.value.records.map((link) => link.person).filter((person): person is string => typeof person === "string"));
+  for (const personId of personIds) {
     const person = await request.store.readRecord("person", personId, ["responsiblePerson", "organisation", "personType"]);
     if (person.status === "failure") continue;
-    // Our own staff are on an interaction as the client side, not as stakeholders: nobody owns a relationship with them,
-    // and the hub user an internal person stands for is not their owner.
-    if (person.value.personType === "internal") continue;
-    if (typeof person.value.responsiblePerson === "string") owners.add(person.value.responsiblePerson);
-    if (typeof person.value.organisation !== "string") continue;
+    people.push(person.value);
+    if (person.value.personType === "internal" || typeof person.value.organisation !== "string") continue;
     const organisation = await request.store.readRecord("organisation", person.value.organisation, ["responsiblePerson"]);
-    if (organisation.status === "success" && typeof organisation.value.responsiblePerson === "string") owners.add(organisation.value.responsiblePerson);
+    if (organisation.status === "success") organisations.set(person.value.organisation, organisation.value);
   }
-  return [...owners];
+  return stakeholderOwnersAmong(people, organisations);
 }
 
 /**
@@ -64,20 +75,22 @@ async function linkedStakeholderOwnersOf(request: AccessRequest, interactionId: 
  */
 async function decideWithLinkedOwners(
   request: AccessRequest, user: UserAccess, action: Action, table: TableName, id: string, facts: RecordFacts,
+  linkedOwners: () => Promise<string[]> = () => linkedStakeholderOwnersOf(request, id),
 ): Promise<Decision> {
   const decision = decideAction(user, action, facts);
   const mayDependOnLinks = !decision.allowed && decision.reason === "action_not_allowed" && action === "edit" && table === "interaction";
   if (!mayDependOnLinks) return decision;
-  return decideAction(user, action, withLinkedStakeholderOwners(facts, await linkedStakeholderOwnersOf(request, id)));
+  return decideAction(user, action, withLinkedStakeholderOwners(facts, await linkedOwners()));
 }
 
 /**
  * F-016: whether the user may edit a stored interaction they have already opened. The same decision as `updateRecord`
  * makes, taken on the row in hand so a door can answer 404 (missing) and 403 (refused) apart. A Relationship Owner's
- * right depends on who owns the linked stakeholders, which is read here as the user (CR-F016-02 C).
+ * right depends on who owns the linked stakeholders (CR-F016-02 C). A caller that has already read those rows as the
+ * user passes `linkedOwners`; without it they are read here.
  */
-export async function decideInteractionEdit(request: AccessRequest, id: string, stored: RecordFields): Promise<Decision> {
-  return decideWithLinkedOwners(request, await userAccess(request), "edit", "interaction", id, factsOf("interaction", stored));
+export async function decideInteractionEdit(request: AccessRequest, id: string, stored: RecordFields, linkedOwners?: () => Promise<string[]>): Promise<Decision> {
+  return decideWithLinkedOwners(request, await userAccess(request), "edit", "interaction", id, factsOf("interaction", stored), linkedOwners);
 }
 
 /** Puts a record on a relationship (an interaction's topic): decided as an edit of the interaction, and logged first. */

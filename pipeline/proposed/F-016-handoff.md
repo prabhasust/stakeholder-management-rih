@@ -16,9 +16,8 @@ Who installs it: the tech lead. To make it a required check, the product owner a
 
 ## Read this before you make the job required
 
-- **The browser run has not been run.** Ports 3000 and 5173 were held in the build session, so
-  `npm run test:perf:interactions` is `not run` and no page-load or filter figure exists yet. Run it once on a free
-  machine and read `implementation-notes.md` (T039) before making the job required.
+- **The job fails today on one check.** In the build session (Observed) the page-load and keyword budgets passed (p95
+  1,315 ms person, 1,803 ms organisation, 298 ms keyword) and the person timeline's store-call check failed.
 - **The store-call budgets are not met for two doors.** The vitest check `tests/system/interaction-store-calls.test.ts`
   measured (Observed) 12 store calls for a person's timeline page (plan 8) and 11 for `getInteraction` (plan 7). The
   organisation page is at its budget (14 of 14) and a create is at 6 of 6. The browser job above also counts store
