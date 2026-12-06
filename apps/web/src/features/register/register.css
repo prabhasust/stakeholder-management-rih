@@ -33,6 +33,14 @@
 /* The lines of a record page. */
 .register-owner-item { display: flex; gap: var(--space-1); align-items: center; flex-wrap: wrap; }
 .register-marks { display: inline-flex; gap: var(--space-1); flex-wrap: wrap; }
+/* In the table, chips share one line and short values do not wrap; a narrow screen scrolls the table inside its card
+   (.list-table-wrap), never the page (pr feedback #1 point 5). Name, title and organisation may still wrap. */
+.register-table .register-marks { flex-wrap: nowrap; white-space: nowrap; }
+.register-table td, .register-table th { padding: var(--space-1); }
+.register-table td:nth-child(3) { min-width: calc(var(--space-unit) * 16); }
+.register-table td[data-testid="stakeholder-last-contact"],
+.register-table td[data-testid="stakeholder-primary-owner"] { white-space: nowrap; }
+.register-table thead th { white-space: nowrap; }
 .register-badges { display: flex; gap: var(--space-1); flex-wrap: wrap; }
 .register-detail-row { display: flex; gap: var(--space-1); flex-wrap: wrap; }
 .register-detail-row dd { margin: 0; }

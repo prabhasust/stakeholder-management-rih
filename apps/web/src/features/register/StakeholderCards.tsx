@@ -9,6 +9,8 @@ import type { StakeholderCard } from "./register-client";
 import { REGISTER_WORDS } from "./register-messages";
 import { CardMarks } from "./RegisterBadges";
 import { recordPathOf } from "./register-paths";
+import "../../shared/records/records.css";
+import "./register.css";
 
 /** The card's values as words; the same words on a card and in a row. */
 function cardWords(card: StakeholderCard) {
@@ -48,7 +50,7 @@ function TableRow({ card }: { card: StakeholderCard }) {
   const words = cardWords(card);
   return (
     <tr data-stakeholder-id={card.id}>
-      <th scope="row" style={{ textAlign: "left", fontWeight: "normal" }}><NameLink card={card} /></th>
+      <th scope="row"><NameLink card={card} /></th>
       <td>{card.positionTitle ?? ""}</td>
       <td data-testid="stakeholder-organisation">{words.organisation}</td>
       <td><CardMarks card={card} /></td>
@@ -61,12 +63,13 @@ function TableRow({ card }: { card: StakeholderCard }) {
 export function StakeholderCards({ cards, view }: { cards: readonly StakeholderCard[]; view: "table" | "cards" }) {
   if (view === "cards") return <PeopleGrid people={cards.map(gridPersonOf)} />;
   return (
-    <div style={{ overflowX: "auto" }}>
-      <table data-testid="list-table" style={{ borderCollapse: "collapse", width: "100%" }}>
+    // The card surface, row dividers and header row come from records.css; `register-table` only keeps short values on one line.
+    <div className="list-table-wrap">
+      <table data-testid="list-table" className="list-table register-table">
         <thead>
           <tr>
             {["Name", "Title", "Organisation", "Status", "Last contact", "Primary owner"].map((heading) => (
-              <th key={heading} scope="col" style={{ textAlign: "left" }}>{heading}</th>
+              <th key={heading} scope="col">{heading}</th>
             ))}
           </tr>
         </thead>

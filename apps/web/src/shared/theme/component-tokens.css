@@ -9,3 +9,11 @@
   outline: var(--component-focus-width) solid var(--component-focus-ring);
   outline-offset: var(--component-focus-offset);
 }
+
+/* The page heading and the main area take focus from script on a page change, so a screen reader announces the new page
+   (F-010 FR-020). They have tabindex -1, so the Tab key never lands on them: the ring there would only be a heavy box
+   after a click or a navigation. Every control a keyboard user can reach keeps the ring above (FR-009). */
+main[tabindex="-1"]:focus,
+main[tabindex="-1"] > h1[tabindex="-1"]:focus {
+  outline: none;
+}

@@ -32,13 +32,14 @@ test.describe("1. no sideways scroll on any themed screen", () => {
 test.describe("2 to 6. record and list polish at 1280 px", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test("2. a record page shows exactly one sensitivity element", async ({ page }) => {
-    for (const id of ["register-person-page", "register-organisation-page"]) {
+  // One test for each record page: each signs in as its own user, so each needs a fresh page.
+  for (const id of ["register-person-page", "register-organisation-page"]) {
+    test(`2. ${id} shows exactly one sensitivity element`, async ({ page }) => {
       await showScreen(page, screenById(id), "light");
       const count = await page.locator('[data-trust-part="sensitivity"], [data-testid="badge-sensitivity"], [data-testid="record-sensitivity"]').count();
-      expect(count, id).toBe(1);
-    }
-  });
+      expect(count).toBe(1);
+    });
+  }
 
   test("3. the heading that takes focus on a page change shows no ring, and a keyboard-focused link still does", async ({ page }) => {
     await showScreen(page, screenById("shell-home"), "light");
