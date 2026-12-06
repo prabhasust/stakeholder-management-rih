@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "design-tokens.schema.json",
-  "title": "SRIH design tokens 2.0.0 (FS §9.2), held in packages/design-tokens/ - PROPOSED by F-050 (ADR-F050-01, CR-F050-01 part A)",
+  "title": "SRIH design tokens 2.1.0 (FS §9.2), held in packages/design-tokens/ - F-050 (ADR-F050-01), theme added by F-051 (CR-F051-01)",
   "description": "Replaces specs/010-web-app-shell/contracts/design-tokens.schema.json (1.x) when CR-F050-01 is accepted at G3. Three tiers (FR-002): base tokens hold raw values per set and are never CSS custom properties; semantic tokens say what a value is for and are what screens use (the 19 FS §9.2 names keep their names and constraints, so nothing merged breaks); component tokens belong to one primitive and are references to semantic tokens. Every semantic token has a value in light, dark and contrast (FR-004). Every value is a placeholder until the design lead records the client's values as settings (FS §9.1 caution 1, FR-005). Major version: catalogue, base and components are new required properties.",
   "type": "object",
   "additionalProperties": false,
@@ -95,7 +95,13 @@
         "elevation.1", "elevation.2", "elevation.3", "radius.small", "radius.pill",
         "space.1", "space.2", "space.3", "space.4", "space.5", "space.6",
         "motion.duration.short", "motion.duration.medium", "motion.easing.standard",
-        "density.row.comfortable", "density.row.compact", "density.control.comfortable", "density.control.compact", "size.target.min"
+        "density.row.comfortable", "density.row.compact", "density.control.comfortable", "density.control.compact", "size.target.min",
+        "color.brand.light", "color.brand.line", "color.brand.accent", "color.canvas", "color.border.hairline",
+        "color.kind.interaction", "color.kind.commitment", "color.kind.issue", "color.kind.risk",
+        "color.tint.good.background", "color.tint.good.text", "color.tint.warn.background", "color.tint.warn.text",
+        "color.tint.bad.background", "color.tint.bad.text", "color.tint.neutral.background", "color.tint.neutral.text",
+        "font.weight.medium", "font.size.number", "space.xs", "space.sm",
+        "button.secondary.case", "tab.label.case", "menu.item.case"
       ],
       "properties": {
         "color.brand.primary": {"$ref": "#/$defs/colour"},
@@ -116,7 +122,7 @@
         "font.size.body": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"enum": ["14px", "15px", "16px"]}}, "description": "FS §9.2: 14–16 px"},
         "radius.card": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"pattern": "^[0-9]{1,2}px$"}}},
         "space.unit": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "8px"}}, "description": "FS §9.2: 8 px"},
-        "button.primary.case": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "uppercase"}}, "description": "FS §9.2: capitals (D-01). P-01 (sentence case) would change this const by a later CR if the product owner chooses it"},
+        "button.primary.case": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "none"}}, "description": "Sentence case (F-051 FR-032, CR-F051-01; owner decision, 7 Dec 2026)"},
         "color.border": {"$ref": "#/$defs/colour"},
         "color.focus.ring": {"$ref": "#/$defs/colour"},
         "focus.ring.width": {"$ref": "#/$defs/length"},
@@ -162,7 +168,31 @@
         "density.row.compact": {"$ref": "#/$defs/length"},
         "density.control.comfortable": {"$ref": "#/$defs/length"},
         "density.control.compact": {"$ref": "#/$defs/length"},
-        "size.target.min": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "32px"}}, "description": "DEC-F050-01: the smallest interactive target in either density (FR-008)"}
+        "size.target.min": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "32px"}}, "description": "DEC-F050-01: the smallest interactive target in either density (FR-008)"},
+        "color.brand.light": {"$ref": "#/$defs/colour"},
+        "color.brand.line": {"$ref": "#/$defs/colour"},
+        "color.brand.accent": {"$ref": "#/$defs/colour"},
+        "color.canvas": {"$ref": "#/$defs/colour"},
+        "color.border.hairline": {"$ref": "#/$defs/colour"},
+        "color.kind.interaction": {"$ref": "#/$defs/colour"},
+        "color.kind.commitment": {"$ref": "#/$defs/colour"},
+        "color.kind.issue": {"$ref": "#/$defs/colour"},
+        "color.kind.risk": {"$ref": "#/$defs/colour"},
+        "color.tint.good.background": {"$ref": "#/$defs/colour"},
+        "color.tint.good.text": {"$ref": "#/$defs/colour"},
+        "color.tint.warn.background": {"$ref": "#/$defs/colour"},
+        "color.tint.warn.text": {"$ref": "#/$defs/colour"},
+        "color.tint.bad.background": {"$ref": "#/$defs/colour"},
+        "color.tint.bad.text": {"$ref": "#/$defs/colour"},
+        "color.tint.neutral.background": {"$ref": "#/$defs/colour"},
+        "color.tint.neutral.text": {"$ref": "#/$defs/colour"},
+        "font.weight.medium": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "500"}}},
+        "font.size.number": {"$ref": "#/$defs/length"},
+        "space.xs": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "4px"}}},
+        "space.sm": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "12px"}}},
+        "button.secondary.case": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "none"}}},
+        "tab.label.case": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "none"}}},
+        "menu.item.case": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "none"}}}
       }
     }
   }

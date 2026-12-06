@@ -71,9 +71,8 @@ describe("the two F-051 schemas (turns green at T003)", () => {
   it("validates the answer key and the theme sample the generator wrote", () => {
     const answerKey = compile(readJson(`${F051}/families-answer-key.schema.json`));
     expect(answerKey(readJson("data/synthetic/generated/families-answer-key.json")), JSON.stringify(answerKey.errors?.slice(0, 3))).toBe(true);
-    const sample = readJson("apps/web/src/features/style-guide/style-guide-sample.json");
     const theme = compile(readJson(`${F051}/families-sample.schema.json`));
-    expect(theme({ simulated: sample.simulated, theme: sample.theme }), JSON.stringify(theme.errors?.slice(0, 3))).toBe(true);
+    expect(theme(readJson("data/synthetic/generated/theme-sample.json")), JSON.stringify(theme.errors?.slice(0, 3))).toBe(true);
   });
 });
 

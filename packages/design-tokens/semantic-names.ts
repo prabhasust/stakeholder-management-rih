@@ -41,5 +41,15 @@ const NEW_TOKEN_NAMES = [
   "density.row.comfortable", "density.row.compact", "density.control.comfortable", "density.control.compact", "size.target.min",
 ] as const;
 
-export const SEMANTIC_TOKEN_NAMES = [...TOKEN_NAMES, ...NEW_TOKEN_NAMES] as const;
+/** The semantic tokens F-051 adds: the theme (CR-F051-01; data-model.md 1). */
+const THEME_TOKEN_NAMES = [
+  "color.brand.light", "color.brand.line", "color.brand.accent", "color.canvas", "color.border.hairline",
+  "color.kind.interaction", "color.kind.commitment", "color.kind.issue", "color.kind.risk",
+  "color.tint.good.background", "color.tint.good.text", "color.tint.warn.background", "color.tint.warn.text",
+  "color.tint.bad.background", "color.tint.bad.text", "color.tint.neutral.background", "color.tint.neutral.text",
+  "font.weight.medium", "font.size.number", "space.xs", "space.sm",
+  "button.secondary.case", "tab.label.case", "menu.item.case",
+] as const;
+
+export const SEMANTIC_TOKEN_NAMES = [...TOKEN_NAMES, ...NEW_TOKEN_NAMES, ...THEME_TOKEN_NAMES] as const;
 export type SemanticTokenName = (typeof SEMANTIC_TOKEN_NAMES)[number];

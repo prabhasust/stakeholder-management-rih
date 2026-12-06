@@ -75,7 +75,7 @@ shown value and makes no call (Story 4 scenario 11).
 
 ## Components (FR-035)
 
-`PrimaryButton` (capitals, at most one per view, checked in development), `SecondaryButton` (outline, sentence
+`PrimaryButton` (sentence case since F-051, at most one per view, checked in development), `SecondaryButton` (outline, sentence
 case), `Tile`, `Card` (title, one sentence, metadata row, **Open**), `StatusChip` (colour, icon, word), `RoleChip`
 (neutral, several allowed), `AiLabel` ("AI" tag with icon beside a value until confirmed), `SensitivityBadge` (lock
 icon, level name: "Sensitive", "Ministerial – restricted"), `SourceLink` (icon with an accessible name saying what
@@ -89,6 +89,13 @@ it opens), `MaskedValue`, `TruncatedText`, `EmptyState` (F-010's, reused), `Erro
 | `shared/records/quick-create-registry.ts` | `{ label; kindClass; run }`; the Header's (+) lists those the user's `GET /api/v1/me/access` actions allow `create` on; hidden when none | FR-021 |
 | `shared/records/palette-hook.ts` | Adds "Go to record" and the current record's allowed actions to F-010's `CommandPalette` | FR-044 |
 | `shared/records/record-page-slots.ts` | Content for `whyCanISeeThis`, `summary.timeline`, `summary.assistant` | FR-016, FR-043 |
+| `registerHomeCard({ row, id, load })` (F-051 CR-F051-03; built in F-051 phase 1b) | A Home card for the rows `due-soon`, `recent-changes`, `to-confirm`, `needs-attention`, `open-risks`; `load` calls the registering feature's own door as the user and a refused read draws nothing (`specs/051-design-system-families-for/contracts/families-ui.md` §5.1) | F-051 FR-041 |
+
+## Themed building blocks (F-051 CR-F051-03; additive)
+`Page`, `Card` and `SectionTitle` (`shared/theme-components/`): every screen is a `Page` of `Card`s, every titled card
+has a badge icon, and a card for a kind of item takes `kind`. `RecordHeader`, `RecordList` and the framework's page
+frames take their surfaces from the same tokens, with no change to their props. `Toolbar`, `SearchField`,
+`FilterSelect`, `FilterChips`, `GhostButton` and `IconButton` sit beside them (`design/design-system.md` §8).
 
 ## F-050 theme (CR-F050-02 part B; text change only, no behaviour change)
 The FS §9.5 components and building blocks take the common theme (`specs/050-design-system-and-modern/contracts/design-system-ui.md`

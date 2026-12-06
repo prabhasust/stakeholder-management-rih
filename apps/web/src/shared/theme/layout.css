@@ -1,0 +1,26 @@
+/*
+ * The fixed measures of the layout (design-system.md 4): sidebar, header, gutter, panel and control sizes. They are
+ * structure, not brand, so a profile does not override them. Screens read them as custom properties.
+ */
+:root {
+  --size-sidebar: 240px;
+  --size-rail: 64px;
+  --size-header: 64px;
+  --size-accent-line: 3px;
+  --size-gutter: 24px;
+  --size-panel: 420px;
+  --size-badge: 32px;
+  --size-icon: 16px;
+  --size-icon-large: 20px;
+  --size-strip: 4px;
+  --size-avatar: 36px;
+  --size-avatar-large: 56px;
+  --size-search: 240px;
+  --size-touch: 44px;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --size-gutter: 16px;
+  }
+}

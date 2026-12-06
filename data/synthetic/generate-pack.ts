@@ -42,6 +42,7 @@ import { createRegisterAnswerKey, type RegisterAnswerKey } from "./register-answ
 import { buildDesignSystem } from "./design-system-items";
 import { createDesignSystemAnswerKey, type DesignSystemAnswerKey } from "./design-system-answer-key";
 import { createStyleGuideSample, type StyleGuideSample } from "./style-guide-sample";
+import { buildFamilies, type FamiliesBuild } from "./families-build";
 import { createFrameworkAnswerKey, type FrameworkAnswerKey, type FrameworkAnswerKeyInputs } from "./framework-answer-key";
 import { buildLocalCast } from "./local-cast";
 import { isRecordsItem, recordsConnectorTests, recordsFaultFixtureEntries, type RecordsKeyContext } from "./records-answer-key";
@@ -112,6 +113,8 @@ export interface BuiltPack {
   register: { answerKey: RegisterAnswerKey; generationLog: RegisterGenerationLog };
   /** F-050 (FR-050 to FR-052): the design-system answer key (written before the items), the style-guide sample and the log of that order. */
   designSystem: { answerKey: DesignSystemAnswerKey; sample: StyleGuideSample; generationLog: DesignSystemGenerationLog };
+  /** F-051 (FR-029 to FR-031): the theme answer key, the theme sample and the log of their order. */
+  families: FamiliesBuild;
 }
 
 /** data/synthetic/generated/design-system-generation-log.json: the answer key is step 1, the items step 2, the sample step 3 (SYN-GEN-03). */
@@ -416,8 +419,13 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   ];
   if (userSetProblems.length > 0) throw new PackCheckError(`user-set-reconcile ${userSetProblems.join("; ")}`);
 
+  const families = buildFamilies({
+    packVersion: pack.packVersion, users: access.seededHubUsers, hubAccounts: designSystemAccounts, recordsSeed,
+    shellConfigPath: directoryInputs.options.shellConfigPath,
+  });
+
   const report = renderNameScreenReport(pack, screening, cast.rejections);
-  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample)];
+  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families)];
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: safetyTexts });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   // F-017 (SYN-SAF-02): every address in the mail and calendar seeds is on one of the two simulation domains.
@@ -444,6 +452,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     writingAudit: createWritingAudit(pack.items, new Set([...registerInventedNameItemIds(access.seededHubUsers, registerInputs), ...designSystemBuilt.inventedNameItemIds])), report, simulation, additions,
     register: { answerKey: registerKey, generationLog: registerGenerationLog },
     designSystem: { answerKey: designSystemKey, sample: designSystemSample, generationLog: designSystemLog },
+    families,
     access: { seededHubUsersFile, aliases: access.aliases, answerKey: accessKey },
     framework: { answerKey: frameworkKey, inputs: frameworkInputs },
     directoryChanges: { answerKey: directoryChanges.answerKey, changeRecords: directoryChanges.changeRecords },
@@ -663,6 +672,10 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(places.answerKeyPath, "design-system-answer-key.json"), built.designSystem.answerKey);
   file(join(places.outputPath, "design-system-generation-log.json"), built.designSystem.generationLog);
   file(join(places.outputPath, "style-guide-sample.json"), built.designSystem.sample);
+  // F-051 (FR-030, FR-031): test material and the style guide's theme sample; neither is loaded into the hub or a mock.
+  file(join(places.outputPath, "families-answer-key.json"), built.families.answerKey);
+  file(join(places.outputPath, "theme-sample.json"), built.families.sample);
+  file(join(places.outputPath, "families-generation-log.json"), built.families.generationLog);
   file(join(places.outputPath, "pack.json"), built.pack);
   file(join(places.outputPath, "plants.json"), built.plants);
   writeFileSync(join(places.outputPath, "name-screen-report.md"), built.report, "utf8");

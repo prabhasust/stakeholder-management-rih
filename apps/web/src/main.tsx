@@ -7,6 +7,7 @@ import { readWebSettings } from "./shared/config/web-settings";
 import { createSignInClient } from "./shared/direct/msal-client";
 import { readTeamsHost, type ShellTheme } from "./shared/shell/teams-host";
 import { applyTokens } from "./shared/theme/apply-tokens";
+import "./shared/theme/layout.css";
 import "./shared/theme/base.css";
 import "./shared/theme/component-tokens.css";
 import "./shared/theme/motion.css";

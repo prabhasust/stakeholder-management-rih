@@ -1,30 +1,37 @@
 /*
- * The page reset, the canvas and the page typography (F-050 FR-001, FR-003; F-010 FR-017, NFR-UX-07).
+ * The page reset, the canvas and the page typography (F-050 FR-001, FR-003; F-010 FR-017, NFR-UX-07; F-051 FR-030-FR-033).
  * It holds no value of its own: every colour, size and font is a custom property that apply-tokens.ts sets from the
- * design-token package and the profile before the first render. The page canvas is color.surface.alt and cards sit on
- * color.surface, so a card reads as raised from the page without a heavy border (FR-001).
+ * design-token package and the profile before the first render. The page canvas is grey and cards sit on white, so a
+ * card reads as raised from the page without a heavy border.
  */
 body {
   margin: 0;
   padding: var(--space-2);
   color: var(--color-text);
-  background: var(--component-page-background);
+  background: var(--component-canvas-background);
   font-family: var(--font-family);
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
+}
+
+/* The signed-in shell runs to the window edges and sets its own gutters (design-system.md C7). */
+body:has(.shell) {
+  padding: 0;
 }
 
 a {
   color: var(--component-link-text);
 }
 
+/* A plain button is the filled, rounded action in sentence case. Quieter buttons override this in their own files. */
 button {
   padding: var(--space-1) var(--space-2);
   color: var(--component-button-primary-foreground);
   background: var(--component-button-primary-background);
   border: 0;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-small);
   font: inherit;
+  font-weight: var(--font-weight-medium);
   text-transform: var(--button-primary-case);
 }
 
@@ -32,11 +39,44 @@ button:disabled {
   opacity: 0.7;
 }
 
-/* The marker needs the brand's dark shade behind its text: that pair is in the contrast report (FR-019). */
+/* Inputs have a thin edge that still shows at 3:1 against the card. */
+input,
+select,
+textarea {
+  box-sizing: border-box;
+  padding: var(--space-1) var(--space-xs);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--component-input-border);
+  border-radius: var(--component-input-radius);
+  font: inherit;
+}
+
+/*
+ * The SIMULATED DATA tag: small, muted and unfilled, so it is always there without shouting over the page title
+ * (DEC-F051-10). The words stay "SIMULATED DATA" in the page; only the letter case on screen changes.
+ */
 .simulated-data-marker {
-  padding: var(--space-1);
-  margin-bottom: var(--space-2);
-  color: var(--component-button-primary-foreground);
-  background: var(--component-button-primary-background-dark);
-  font-weight: bold;
+  margin-bottom: var(--space-xs);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.simulated-data-words {
+  display: inline-block;
+  text-transform: lowercase;
+}
+
+.simulated-data-words::first-letter {
+  text-transform: uppercase;
+}
+
+/* The named icon stays for screen readers; the words already say it on screen. */
+.simulated-data-icon {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -54,26 +54,40 @@ const BASE_OF: Partial<Record<SemanticTokenName, BaseTokenName>> = {
   "color.chart.sequence.1": "base.chart.s1", "color.chart.sequence.2": "base.chart.s2",
   "color.chart.sequence.3": "base.chart.s3", "color.chart.sequence.4": "base.chart.s4", "color.chart.sequence.5": "base.chart.s5",
   "elevation.1": "base.shadow.1", "elevation.2": "base.shadow.2", "elevation.3": "base.shadow.3",
+  // F-051: the theme.
+  "color.brand.light": "base.accent.10",
+  "color.brand.line": "base.accent.30",
+  "color.brand.accent": "base.amber.50",
+  "color.canvas": "base.grey.3",
+  "color.border.hairline": "base.grey.10",
+  "color.kind.interaction": "base.kind.interaction", "color.kind.commitment": "base.kind.commitment",
+  "color.kind.issue": "base.kind.issue", "color.kind.risk": "base.kind.risk",
+  "color.tint.good.background": "base.tint.good", "color.tint.good.text": "base.tint.good-text",
+  "color.tint.warn.background": "base.tint.warn", "color.tint.warn.text": "base.tint.warn-text",
+  "color.tint.bad.background": "base.tint.bad", "color.tint.bad.text": "base.tint.bad-text",
+  "color.tint.neutral.background": "base.tint.neutral", "color.tint.neutral.text": "base.tint.neutral-text",
 };
 
 /** Tokens that are not colours or shadows are the same in every set. Lengths are steps of the 8 px grid (FR-003). */
 const SHARED: Partial<Record<SemanticTokenName, string>> = {
-  "font.family": 'system-ui, "Segoe UI"',
-  "font.size.body": "15px",
-  "radius.card": "8px",
+  "font.family": 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+  "font.size.body": "14px",
+  "radius.card": "10px",
   "space.unit": "8px",
-  "button.primary.case": "uppercase",
-  "focus.ring.width": "3px",
+  "button.primary.case": "none", "button.secondary.case": "none", "tab.label.case": "none", "menu.item.case": "none",
+  "focus.ring.width": "2px",
   "focus.ring.offset": "2px",
-  "font.size.small": "13px", "font.size.title.3": "18px", "font.size.title.2": "22px", "font.size.title.1": "28px",
-  "font.weight.regular": "400", "font.weight.strong": "600",
+  "font.size.small": "12px", "font.size.title.3": "16px", "font.size.title.2": "18px", "font.size.title.1": "24px",
+  "font.size.number": "22px",
+  "font.weight.regular": "400", "font.weight.medium": "500", "font.weight.strong": "600",
   "font.numeric": "tabular-nums",
-  "line.height.body": "1.5", "line.height.title": "1.25",
-  "radius.small": "4px", "radius.pill": "999px",
+  "line.height.body": "1.43", "line.height.title": "1.34",
+  "radius.small": "8px", "radius.pill": "999px",
+  "space.xs": "4px", "space.sm": "12px",
   "space.1": "8px", "space.2": "16px", "space.3": "24px", "space.4": "32px", "space.5": "40px", "space.6": "48px",
   "motion.duration.short": "120ms", "motion.duration.medium": "200ms", "motion.easing.standard": "cubic-bezier(0.2, 0, 0, 1)",
   "density.row.comfortable": "48px", "density.row.compact": "36px",
-  "density.control.comfortable": "40px", "density.control.compact": "32px",
+  "density.control.comfortable": "36px", "density.control.compact": "32px",
   "size.target.min": "32px",
 };
 
@@ -89,7 +103,7 @@ function buildSet(set: TokenSetName): TokenSetValues {
 }
 
 export const DESIGN_TOKENS = {
-  tokenSetVersion: "2.0.0",
+  tokenSetVersion: "2.1.0",
   valueStatusNote: "Placeholder values, not a brand (FS §9.1 caution 1). Replaced by the client's values as settings.",
   sets: { light: buildSet("light"), dark: buildSet("dark"), contrast: buildSet("contrast") } as Record<TokenSetName, TokenSetValues>,
 } as const;
@@ -102,7 +116,8 @@ const SAFE_VALUE: Record<"font.family" | "font.size.body" | "radius.card" | "spa
   "font.size.body": /^1[4-6]px$/,
   "radius.card": /^[0-9]{1,2}px$/,
   "space.unit": /^8px$/,
-  "button.primary.case": /^uppercase$/,
+  // Sentence case everywhere (FR-032): capitals are no longer a value a profile can choose.
+  "button.primary.case": /^none$/,
 };
 
 export function isTokenName(name: string): name is TokenName {

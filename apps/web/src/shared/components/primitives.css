@@ -4,8 +4,6 @@
  * value sets reach every primitive with no code change. Class names are plain, one per part.
  */
 
-.icon { margin-right: calc(var(--space-unit) * 0.5); }
-
 /* Text a screen reader reads but the screen does not show: it stays in reading order and takes no space. */
 .visually-hidden {
   position: absolute;
@@ -25,8 +23,8 @@
   width: calc(var(--space-unit) * 5);
   height: calc(var(--space-unit) * 5);
   border-radius: var(--radius-pill);
-  background: var(--component-avatar-background);
-  color: var(--component-avatar-text);
+  background: var(--component-avatar-brand-background);
+  color: var(--component-avatar-brand-text);
   font-weight: var(--font-weight-strong);
 }
 
@@ -36,18 +34,19 @@
   display: inline-flex;
   align-items: center;
   margin-right: var(--space-1);
-  padding: calc(var(--space-unit) * 0.25) var(--space-1);
+  padding: calc(var(--space-unit) * 0.25) var(--space-sm);
   color: var(--component-chip-text);
   background: var(--color-surface);
-  border: 1px solid var(--component-chip-border);
+  border: 1px solid var(--component-divider-border);
   border-radius: var(--component-chip-radius);
+  font-size: var(--font-size-small);
 }
 .chip-ai { margin-left: var(--space-1); border-color: var(--component-chip-border-ai); }
-.status-pill-good { border-color: var(--component-chip-border-status-good); }
-.status-pill-steady { border-color: var(--component-chip-border-status-steady); }
-.status-pill-cooling { border-color: var(--component-chip-border-status-cooling); }
-.status-pill-risk { border-color: var(--component-chip-border-status-risk); }
-.status-pill-overdue { border-color: var(--component-chip-border-overdue); }
+/* A status is a tinted pill; its icon and word say the same as the colour. */
+.status-pill-good { color: var(--component-chip-ink-good); background: var(--component-chip-tint-good); border-color: transparent; }
+.status-pill-steady { color: var(--component-chip-ink-neutral); background: var(--component-chip-tint-neutral); border-color: transparent; }
+.status-pill-cooling { color: var(--component-chip-ink-warn); background: var(--component-chip-tint-warn); border-color: transparent; }
+.status-pill-risk, .status-pill-overdue { color: var(--component-chip-ink-bad); background: var(--component-chip-tint-bad); border-color: transparent; }
 
 /* A role chip's last date shows on focus and on hover, and is always read by a screen reader. */
 .chip-detail {
@@ -69,10 +68,11 @@
 
 /* ----- state panels: the error and not-found messages sit on the card surface ----- */
 .state-panel {
-  padding: var(--space-2);
+  padding: var(--space-3);
   background: var(--component-card-background);
-  border: 1px solid var(--component-card-border);
   border-radius: var(--component-card-radius);
+  box-shadow: var(--component-card-elevation);
+  text-align: center;
 }
 .state-panel p { margin: 0 0 var(--space-1); }
 
@@ -81,7 +81,7 @@
   color: var(--component-button-primary-foreground);
   background: var(--component-button-primary-background);
   border: 1px solid var(--component-button-primary-background);
-  border-radius: var(--component-card-radius);
+  border-radius: var(--radius-small);
   min-height: var(--density-control);
   padding: 0 var(--space-2);
 }
@@ -90,7 +90,7 @@
   color: var(--component-button-secondary-foreground);
   background: var(--color-surface);
   border: 1px solid var(--component-button-secondary-border);
-  border-radius: var(--component-card-radius);
+  border-radius: var(--radius-small);
   min-height: var(--density-control);
   padding: 0 var(--space-2);
   text-transform: none;
@@ -101,7 +101,6 @@
   margin-bottom: var(--space-2);
   padding: var(--space-2);
   background: var(--component-card-background);
-  border: 1px solid var(--component-card-border);
   border-radius: var(--component-card-radius);
   box-shadow: var(--component-card-elevation);
 }
@@ -112,8 +111,8 @@
   padding: var(--space-2);
   color: var(--color-text);
   background: var(--component-card-background);
-  border: 1px solid var(--component-card-border);
   border-radius: var(--component-card-radius);
+  box-shadow: var(--component-card-elevation);
   text-decoration: none;
 }
 .tile-line { display: block; }
@@ -210,7 +209,7 @@
 
 /* ----- people directory family (F-050 FR-025, FR-026; UI-40, UI-43) ----- */
 .people-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--space-unit) * 40)), 1fr)); }
-.people-grid-card { display: flex; gap: var(--space-2); padding: var(--space-2); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
+.people-grid-card { display: flex; gap: var(--space-2); padding: var(--space-2); background: var(--component-card-background); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
 .people-grid-body { min-width: 0; }
 .people-grid-line, .people-grid-name { margin: 0; }
 /* A name too long for the card is shortened with an ellipsis and shown whole when the link has focus. */

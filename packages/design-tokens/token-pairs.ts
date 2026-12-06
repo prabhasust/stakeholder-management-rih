@@ -47,4 +47,41 @@ export const TOKEN_PAIRS: readonly TokenPair[] = [
   ...SURFACES.map((surface) => part("color.focus.ring", surface, "UI-07", "UI-09")),
   ...MEANING_COLOURS.flatMap((colour) => SURFACES.map((surface) => part(colour, surface, "UI-03", "UI-05"))),
   ...CHART_COLOURS.map((colour) => part(colour, "color.surface", "UI-26", "UI-29")),
+  // F-051 (CR-F051-01). The canvas behind every card.
+  text("color.text", "color.canvas", "UI-07"),
+  text("color.text.muted", "color.canvas", "UI-07"),
+  text("color.link", "color.canvas", "UI-06"),
+  part("color.focus.ring", "color.canvas", "UI-07"),
+  part("color.border", "color.canvas", "UI-07"),
+  // Page and section titles in the brand colour.
+  text("color.brand.primary", "color.surface", "UI-07"),
+  text("color.brand.primary", "color.canvas", "UI-07"),
+  // The sidebar: group titles (G3 decision 2) and the bar on the current item.
+  text("color.brand.light", "color.brand.primary", "UI-07"),
+  part("color.brand.line", "color.brand.dark", "UI-07"),
+  // The selected row, the avatar on the brand tint and the selection bar.
+  text("color.text", "color.brand.light", "UI-01", "UI-07"),
+  text("color.text.muted", "color.brand.light", "UI-07"),
+  text("color.brand.dark", "color.brand.light", "UI-01"),
+  part("color.brand.primary", "color.brand.light", "UI-07"),
+  part("color.focus.ring", "color.brand.light", "UI-07"),
+  // Status chips: their words on their tint.
+  text("color.tint.good.text", "color.tint.good.background", "UI-03"),
+  text("color.tint.warn.text", "color.tint.warn.background", "UI-03"),
+  text("color.tint.bad.text", "color.tint.bad.background", "UI-03"),
+  text("color.tint.neutral.text", "color.tint.neutral.background", "UI-03"),
+  // The risk grid's counts are large text on the three bands (G3 decision 3).
+  part("color.brand.onPrimary", "color.status.good", "UI-29"),
+  part("color.brand.onPrimary", "color.status.cooling", "UI-29"),
+  part("color.brand.onPrimary", "color.status.risk", "UI-29"),
+];
+
+/** Theme colours that are in no pair, and why: each is decoration that carries no information on its own. */
+export const PAIRS_LEFT_OUT: ReadonlyArray<{ token: SemanticTokenName; reason: string }> = [
+  { token: "color.brand.accent", reason: "The line under the header is decorative; nothing depends on seeing it (G3 decision 1)." },
+  { token: "color.kind.interaction", reason: "A kind strip always has an icon and the kind's word beside it (G3 decision 1)." },
+  { token: "color.kind.commitment", reason: "A kind strip always has an icon and the kind's word beside it (G3 decision 1)." },
+  { token: "color.kind.issue", reason: "A kind strip always has an icon and the kind's word beside it (G3 decision 1)." },
+  { token: "color.kind.risk", reason: "A kind strip always has an icon and the kind's word beside it (G3 decision 1)." },
+  { token: "color.border.hairline", reason: "Hairlines only divide rows inside a card; inputs and controls use color.border (3 to 1)." },
 ];

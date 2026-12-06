@@ -1,0 +1,186 @@
+/*
+ * The look of the themed building blocks (F-051 FR-049 to FR-052; design-system.md 7 and 8). Tokens only: a second
+ * brand changes them with no change here.
+ */
+.theme-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.page-description {
+  color: var(--color-text-muted);
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* White on the grey canvas with a soft shadow and no border. */
+.theme-card {
+  min-width: 0;
+  padding: var(--space-2);
+  background: var(--component-card-background);
+  border-radius: var(--component-card-radius);
+  box-shadow: var(--component-card-elevation);
+}
+
+.theme-card-kind {
+  border-top: var(--size-strip) solid;
+}
+
+.kind-interaction { border-top-color: var(--component-strip-interaction); }
+.kind-commitment { border-top-color: var(--component-strip-commitment); }
+.kind-issue { border-top-color: var(--component-strip-issue); }
+.kind-risk { border-top-color: var(--component-strip-risk); }
+
+.kind-label {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-sm);
+  color: var(--component-title-text);
+  font-size: var(--font-size-title-2);
+  font-weight: var(--font-weight-medium);
+}
+
+.icon-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-badge);
+  height: var(--size-badge);
+  color: var(--component-badge-icon);
+  background: var(--component-badge-background);
+  border-radius: 50%;
+}
+
+.icon-badge .icon {
+  width: var(--size-icon-large);
+  height: var(--size-icon-large);
+  margin: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.search-field {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+}
+
+.search-field .icon {
+  position: absolute;
+  left: var(--space-1);
+  color: var(--color-text-muted);
+}
+
+.search-field input {
+  min-width: var(--size-search);
+  min-height: var(--density-control);
+  padding-left: calc(var(--size-icon) + var(--space-2));
+}
+
+.filter-select label {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.filter-select select {
+  min-height: var(--density-control);
+  max-width: var(--size-search);
+}
+
+.button-ghost {
+  min-height: var(--density-control);
+  color: var(--component-link-text);
+  background: transparent;
+}
+
+.button-ghost:hover {
+  background: var(--component-nav-hover-background);
+}
+
+.button-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--density-control);
+  height: var(--density-control);
+  padding: 0;
+  color: var(--component-title-text);
+  background: transparent;
+}
+
+.button-icon .icon {
+  width: var(--size-icon-large);
+  height: var(--size-icon-large);
+  margin: 0;
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--component-avatar-brand-text);
+  background: var(--component-avatar-brand-background);
+  border-radius: var(--component-chip-radius);
+  font-size: var(--font-size-small);
+}
+
+.filter-chip .icon {
+  margin: 0;
+}
+
+/* Touch widths need a 44px target (NFR-UX-05). */
+@media (max-width: 767px) {
+  .button-icon {
+    width: var(--size-touch);
+    height: var(--size-touch);
+  }
+
+  .search-field,
+  .search-field input {
+    width: 100%;
+    min-height: var(--size-touch);
+  }
+
+  .button-ghost,
+  .filter-chip,
+  .filter-select select {
+    min-height: var(--size-touch);
+  }
+}
