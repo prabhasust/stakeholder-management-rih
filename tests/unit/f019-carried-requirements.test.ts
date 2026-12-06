@@ -60,4 +60,16 @@ describe("T041 requirements F-019 carries elsewhere (sandbox-handoff.md, T037)",
     const named = checks.map(([item]) => item).join(" ");
     for (const id of ["T-OBO-01", "T-SBX-00", "T-SBX-01", "T-WRT-03", "FR-032", "FR-033"]) expect(named).toContain(id);
   });
+
+  // T043 (FR-014, FR-023, NFR-SEC-A11): the sandbox source of the user's assistant token is not built, so in sandbox
+  // the ask route answers 503. T-OBO-01 cannot run until it is, and the hand-off must say so and name who decides.
+  it("T-OBO-01 names its precondition: the sandbox on-behalf-of token source is built, with the architect as owner", () => {
+    const row = tableUnder("Checks for a person").find(([item]) => item.includes("T-OBO-01"));
+    expect(row, "T-OBO-01 is not in the hand-off's checks").toBeDefined();
+    const text = (row as string[]).join(" | ");
+    expect(text).toContain("Precondition");
+    expect(text).toMatch(/sandbox on-behalf-of token source/i);
+    expect(text).toContain("[NEEDS CLARIFICATION: which feature builds the product-wide sandbox on-behalf-of token source]");
+    expect(text).toMatch(/architect/i);
+  });
 });

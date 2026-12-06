@@ -50,6 +50,8 @@ export interface AssistantHarness {
   retryAfterSeconds?: () => number;
   /** The options of the user's assistant token, read on each question: expired or without the permission (T-FLT-07). */
   tokenOptions?: () => AssistantTokenOptions | undefined;
+  /** True: no assistant token for the user, as a failed on-behalf-of exchange gives; read on each question (T044). */
+  withoutAssistantToken?: () => boolean;
 }
 
 /** Starts the assistant mock on the run manager every mock shares, with one run made from its seed. */
@@ -116,7 +118,7 @@ export function createSimulatedAssistantServices(
   });
   return {
     connector,
-    assistantTokenFor: (claims) => assistant.identity.issueToken(claims.oid, harness?.tokenOptions?.()),
+    assistantTokenFor: (claims) => (harness?.withoutAssistantToken?.() ? undefined : assistant.identity.issueToken(claims.oid, harness?.tokenOptions?.())),
     documentDetailsFor(claims, requestId) {
       const documentsToken = documents.run.tokens[claims.oid];
       const recordsToken = access.storeTokenFor(claims);

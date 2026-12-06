@@ -6,6 +6,7 @@ The approved specification is `specs/019-assistant-connector-and-ai/connector-sp
 - **As the user.** Every call carries the signed-in user's delegated token. No secret, key or application permission is held here, and no token, question or answer is logged.
 - **Modes.** Simulated (the assistant mock on `https://127.0.0.1:3445`) and sandbox, which is refused until a person records its four conditions. Live is refused. The same code runs in both; only the settings differ.
 - **Nothing kept.** One new conversation per question, read to the end and then forgotten: no store, no cache.
+- **Not built**: the sandbox source of the user's assistant token (the on-behalf-of exchange for the Power Platform API, architecture §10.4 S7). Only the simulated start (`scripts/simulated-assistant-services.ts`) gives the ask route its services, so in sandbox `POST /api/v1/assistant/questions` answers 503, not `200 ai_unavailable`. F-005 and F-006 record the same gap for their own tokens (`connectors/record-store/SPEC.md`). Who builds it is open: `specs/019-assistant-connector-and-ai/sandbox-handoff.md`, T-OBO-01 (T043).
 
 | File | What it holds |
 |---|---|

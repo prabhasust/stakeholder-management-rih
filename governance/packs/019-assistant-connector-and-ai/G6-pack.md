@@ -49,9 +49,9 @@ The code is branch `sdd/F-019` at `7a3a7ed`. Read in this order:
 |---|---|---|
 | **Met** | FR-001 to FR-006, FR-008 to FR-013, FR-015 to FR-019, FR-021 to FR-030, FR-032 to FR-034; NFR-001 to NFR-003; SC-001 to SC-015 (simulated) | The suites named in `implementation-notes.md` §7, all passing this session (**Observed**, simulated). T-PERF-01: 65 of 65 within 30 s; T-START-01: ready in 710 ms (§7, T035 row; simulated, not real timing) |
 | **Partial, by decision** | FR-031 and NFR-004: the seeds stay at 2.5.0, so the version case fails | CF1, mid-build decision 6; T012 at the rebase |
-| **Partial, decision pending** | FR-007: a document source is stored in the access log as `invalid:<length>` (F-006 AM-15) | Mid-build decision 1; proposal for the architect and the F-006 owner at G5 |
-| **Partial → task** | FR-014 and plan S7: the sandbox token source is not built, so sandbox answers 503 | `scripts/simulated-assistant-services.ts:86-97` → T043 |
-| **Partial → task** | data-model §1 `ai_unavailable` row (exchange failure): untested branch | `ask-route.ts:139-140`; no test passes `undefined` → T044 |
+| **Met since (pr feedback 1 item 1)** | FR-007: a document source is logged as the uuid v5 of `<driveId>:<itemId>` (option (a)); data-model §5.2 updated | T-LOG-01 document case (`assistant-ai-query-entry.test.ts`), `assistant-document-log-id.test.ts` |
+| **Recorded and handed on (T043, done)** | FR-014 and plan S7: the sandbox token source is not built, so sandbox answers 503 | `connectors/assistant/SPEC.md` "Not built"; T-OBO-01 precondition in `sandbox-handoff.md`; carrier `[NEEDS CLARIFICATION]`, owner the architect |
+| **Met since (T044, done)** | data-model §1 `ai_unavailable` row (exchange failure) | New T-FLT-07 case in `assistant-faults.test.ts` |
 | **Partial, cross-feature** | US4-s12: a scenario-engine `fault.set` reaches the engine's own SYS-009 run, not the one the backend's CON-11 uses | T-MCK-06 passes on the engine run; `run-book.md` §3; open question 4 |
 | **Handed on** | FR-020 (withdrawn), FS-ASK-05, FS-ASK-07, FS-AIC-02/03/05, FS-BRF-04, NFR-AI-02/03/10/11/12, NFR-INT-12, SIM-M365-06, SIM-MCK-03, SIM-CON-09 | `sandbox-handoff.md`; `tests/unit/f019-carried-requirements.test.ts` passes |
 | **Extra (unrequested)** | None new. T042's four settings are now in data-model §12 | — |
@@ -73,7 +73,7 @@ All of these only after OI-01, OI-02, OI-05 and OI-09 close. These are UAT-19 to
 |---|---|---|---|---|---|
 | F1 | partial | HIGH | FR-014; plan S7; data-model §1 | In sandbox, `createSimulatedAssistantServices` returns `undefined`, so the route answers 503. No on-behalf-of code exists in the product (F-005 and F-006 record the same gap). `sandbox-handoff.md` row T-OBO-01 asks for a check that cannot run. `release-notes.md` says "Simulated and sandbox modes" | T043 (record it and hand it on; no product code) |
 | F2 | partial | MEDIUM | data-model §1; FR-010 | No test drives `assistantTokenFor` → `undefined` | T044 |
-| F3 | partial | HIGH (pending decision) | FR-007 | Document ids are logged as `invalid:<length>` | none: mid-build decision 1 sends it to G5 |
+| F3 | partial | HIGH (pending decision) | FR-007 | Document ids are logged as `invalid:<length>` | **Resolved** by pr feedback 1 item 1: option (a), uuid v5 |
 | F4 | partial | LOW | US4-s12 | The engine fault does not reach the backend's run | none: F-043 run model; open question 4 |
 | — | partial | — | FR-031, NFR-004 | The CF1 version case | none: T012 at the rebase |
 
@@ -92,7 +92,7 @@ All of these only after OI-01, OI-02, OI-05 and OI-09 close. These are UAT-19 to
 |---|---|---|
 | Q1 | G5 is not approved and no G5 PR is merged (`governance/approvals/019-…/` holds G2 to G4). This run went ahead, as the 2026-12-05 run and F-010's and F-013's convergence did. Confirm the order | Tech lead |
 | Q2 | Which feature builds the product-wide sandbox on-behalf-of token source (F-005, F-006 and F-019 all lack it)? T043 records it as `[NEEDS CLARIFICATION]` | Architect |
-| Q3 | FR-007 document ids: proposal (a) or (b) of mid-build decision 1 | Architect with the F-006 owner |
+| Q3 | FR-007 document ids: proposal (a) or (b) of mid-build decision 1. **Decided (a)** by pr feedback 1 item 1; the decision record is a PROPOSAL for the product owner to file in `governance/decisions/` | Architect with the F-006 owner |
 | Q4 | Should a scenario-engine `fault.set` on SYS-009 reach the backend's CON-11 run (US4-s12)? Changing this changes F-043 | F-043 owner |
 | Q5 | Re-approve `data-model.md` §12, `connector-specification.md` §8 and CR-F019-05; accept or refuse each cross-feature edit | Architect; F-003, F-005, F-006, F-009, F-013, F-043, F-048 owners |
 | Q6 | The architecture §10 differences (`implementation-notes.md` §5, items 1 to 4) | Architect |

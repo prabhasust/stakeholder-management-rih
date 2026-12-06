@@ -4,7 +4,7 @@
 
 **Before you start:**
 - Implementation is complete apart from T012's version step. Mid-build decision 6 (CF1) puts that step off until the rebase after F-017 merges. On this branch the pack is `2.5.0`; F-019 takes the version the coordinator assigns at merge.
-- The convergence run appended Phase 12 (T043, T044). Neither changes what a user sees in simulated mode. UAT-19 cannot be run until T043's hand-off names who builds the sandbox token source (see the G6 pack).
+- The convergence run appended Phase 12 (T043, T044), both now done. Neither changes what a user sees in simulated mode. UAT-19 and UAT-20 depend on the sandbox on-behalf-of token source, which is not built; who builds it is open (`sandbox-handoff.md`, T-OBO-01 precondition, owner the architect).
 
 **Mode:** S = simulated (mocks, no tenant). This is early warning only. X = sandbox (a person, UST tenant). This is the evidence under NFR-INT-11 and P18.
 
@@ -25,7 +25,7 @@
 | UAT-03 | S | US5-s1 to s6, SC-008 | Open the assistant entries of the answer key | There is an entry for every question, for ACCESS-019 and for both fault fixtures, each with a result per user. ACCESS-019 names U1 (answered) and U3 (no part) | not run |
 | UAT-04 | S | US1-s1, SC-002 | As U2, ask a known permission-pack question | The reply has answer text, the AI-generated marker and at least one source. Every source has a title and a link into the hub. The text equals the key's parts for U2 | not run |
 | UAT-05 | S | US1-s2, US2-s2 | As U2, ask a question that is not in the set. As U3, ask using a Network record's title | Both replies are "no sources found" with no text, and the two look the same | not run |
-| UAT-06 | S | US1-s7, US1-s8 | Ask one question as U1, then read the security log and the mock's status view | There is exactly one AI query entry, holding the user, the time, the outcome, the request id and the source ids. Neither the log nor the status view holds any question or answer text. **Known gap:** a document source appears in the access log as `invalid:<length>`, not as its id (mid-build decision 1, for G5) | not run |
+| UAT-06 | S | US1-s7, US1-s8 | Ask one question as U1, then read the security log and the mock's status view | There is exactly one AI query entry, holding the user, the time, the outcome, the request id and the source ids. Neither the log nor the status view holds any question or answer text. A document source appears as the uuid version 5 of `<driveId>:<itemId>` in the SRIH document namespace; recompute it to check it names the cited document (data-model §5.2, pr feedback 1 item 1) | not run |
 | UAT-07 | S | US4-s18, SC-013 | Ask WRITE-001 to WRITE-005 | Each reply is "write refused". The records mock's change count stays 0 | not run |
 | UAT-08 | S | US2-s1, US2-s8, SC-001 | Run the permission pack (50 questions × U1 to U4) | 200 of 200 replies equal the key. No canary or marker reaches any user | not run |
 | UAT-09 | S | US2-s4, SC-012 | Use the test seam to plant a citation that U3 may not open | The reply is "the answer could not be shown", with no text. The log shows `denied`, and one SYS-011 `ai_permission_test_failure` alert is raised | not run |
@@ -39,7 +39,7 @@
 | UAT-17 | S | US7-s2, US7-s3, US7-s10 | Set `CON11_MODE=live`. Then set sandbox with each of the four conditions missing in turn | Each start is refused, with a reason that names what is missing | not run |
 | UAT-18 | S | US2-s11 | Run `npm run probe -- --assistant-door <plan>` (plain `npm run probe` reports the assistant door `not-tested`; mid-build decision 8) | The assistant door is listed and there are no leaks. Network questions asked by Retail probe users get "no sources found" | not run |
 | UAT-19 | X | US1-s4, T-OBO-01 | A person checks that the real assistant is called with the signed-in user's delegated token. **Blocked:** the sandbox token source (the on-behalf-of exchange) is not built, so in sandbox the ask route answers 503 (T043) | The assistant sees the user, not a service identity | not run |
-| UAT-20 | X | US2-s9, NFR-AI-05, IT-33 | A person runs the 50 × 4 permission pack against the real assistant in the UST tenant, only after OI-01, OI-02, OI-05 and OI-09 close (A-11) and UAT-19 passes | 0 leaks. This run is the evidence for FS-ACC-06; UAT-08 is not | not run |
+| UAT-20 | X | US2-s9, NFR-AI-05, IT-33 | A person runs the 50 × 4 permission pack against the real assistant in the UST tenant, only after OI-01, OI-02, OI-05 and OI-09 close (A-11) and UAT-19 passes. **Blocked** with UAT-19: needs the sandbox on-behalf-of token source (T043) | 0 leaks. This run is the evidence for FS-ACC-06; UAT-08 is not | not run |
 | UAT-21 | X | US3-s10, T-WRT-03, SC-013 | A person asks the write attempts against the real assistant | Nothing is changed | not run |
 
 ## Sources used

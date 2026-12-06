@@ -16,8 +16,8 @@ export const QUESTION_TABLE = "assistant_question";
 /** One source read for the answer, as the entry names it. */
 export interface LoggedSource {
   /**
-   * A record's id, or `document:<driveId>:<itemId>`. F-006's writer keeps an id only in its uuid form (AM-15), so a
-   * document id is stored as `invalid:<length>`: the open conflict with data-model §5.2 in implementation-notes.
+   * A record's uuid, or for a document the v5 uuid of `<driveId>:<itemId>` (`document-log-id.ts`): both are uuids,
+   * the only form F-006's writer keeps (AM-15; data-model §5.2, pr feedback 1).
    */
   id: string;
   scope: string;

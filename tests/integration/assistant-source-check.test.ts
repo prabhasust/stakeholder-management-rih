@@ -153,6 +153,23 @@ describe("T023 the hub's source check through the started system (US2)", () => {
       expect((await askPlanted(U2, [recordUrl("position-version", current.id)])).body.outcome).toBe("answered");
     });
 
+    it("SCK-06 positive: an answer citing its position's current approved version gets through, shown and logged", async () => {
+      const position = await createAsU2("position", { title: "Synthetic SCK-06 positive position" });
+      const current = await createAsU2("position-version", { position: position.id, versionNumber: 1, body: "Synthetic current wording.", status: "approved" });
+      const updated = await records.updateRecord(asUser(U2), "position", position.id, position.version, { currentApprovedVersion: current.id });
+      expect(updated.status).toBe("success");
+
+      const asked = await askPlanted(U2, [recordUrl("position-version", current.id)]);
+      expect(asked.reply.status).toBe(200);
+      expect(asked.body.outcome).toBe("answered");
+      expect(asked.body.answerText).toBe("Synthetic planted answer text for the source check.");
+      const sources = asked.body.sources as Array<Record<string, string>>;
+      expect(sources.map((source) => [source.kind, source.recordId])).toEqual([["record", current.id]]);
+      expect(asked.entries.map((row) => row.srih_detail)).toEqual(["aiOutcome=answered"]);
+      expect(String(asked.entries[0].srih_recordids).split("\n")).toEqual([current.id]);
+      expect(permissionAlertsFor(asked.events)).toBe(0);
+    });
+
     it("an archived record that U1's read still returns", async () => {
       const issue = await createAsU2("issue", { title: "Synthetic archived issue", issueType: "issue" });
       const archived = await records.archiveRecord(asUser(U2), "issue", issue.id, issue.version);

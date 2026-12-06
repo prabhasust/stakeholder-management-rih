@@ -107,6 +107,29 @@ describe("T020 one AI query entry per question (FR-007, T-LOG-01, T-LOG-02)", ()
     expect(seedSources.filter((source) => source.sensitivity === highest).map((source) => source.scope)).toContain(event.scope);
   });
 
+  it("T-LOG-01 fr_007 a document source is logged as its uuid version 5, never as invalid:<length> (pr feedback 1, item 1)", async () => {
+    // Q-043 is answered for U2 from one seeded document, held by the documents mock at drive-network / sim-SRC-073.
+    // The expected id was worked out apart from the product code: RFC 4122 §4.3 SHA-1 over the SRIH document
+    // namespace and the name "drive-network:sim-SRC-073". An auditor can recompute it the same way.
+    const EXPECTED_DOCUMENT_LOG_ID = "abe91d02-6c44-5e03-996b-4bb7f6ab3574";
+    const question = assistantSeedQuestions().find((candidate) => candidate.questionId === "Q-043") as AssistantQuestion;
+    const document = question.answerParts.flatMap((part) => part.sources).find((source) => source.backend === "SYS-004");
+    expect([document?.driveId, document?.itemIdInStore]).toEqual(["drive-network", "sim-SRC-073"]);
+
+    const requestId = randomUUID();
+    const reply = await askHub(system, { token: tokenOfU2, body: { question: question.question }, requestId });
+    expect(reply.status).toBe(200);
+    const body = reply.json() as { outcome: string; sources: Array<Record<string, string>> };
+    expect(body.outcome).toBe("answered");
+    expect(body.sources.filter((source) => source.kind === "document").map((source) => `${source.driveId}:${source.itemId}`)).toEqual(["drive-network:sim-SRC-073"]);
+
+    const [entry] = aiQueryEntries(system).filter((row) => row.srih_requestid === requestId);
+    const loggedIds = String(entry.srih_recordids).split("\n");
+    expect(loggedIds).toContain(EXPECTED_DOCUMENT_LOG_ID);
+    expect(loggedIds.filter((id) => id.startsWith("invalid:"))).toEqual([]);
+    expect(entry.srih_recordcount).toBe(body.sources.length);
+  });
+
   it("T-LOG-02 fr_007 a Restricted source returned to U2 also gives F-006's restricted read entry", async () => {
     const question = assistantSeedQuestions().find((candidate) => {
       const expected = expectedFor(candidate.questionId, "T-PERM-01", U2);

@@ -16,6 +16,7 @@ import type { AccessRequest } from "../access/access-request";
 import { recordDoorFieldsOf } from "../records/record-door-fields";
 import type { LoggedSource } from "./ai-query-entry";
 import { linkOf, plainTitleOf, TITLE_FIELD_OF_OTHER_TABLES, type AnswerSource, type Level } from "./answer-view";
+import { documentLogIdOf } from "./document-log-id";
 
 /** One source that passed: what the reply shows and what the AI query entry logs. */
 export interface CheckedSource { shown: AnswerSource; logged: LoggedSource }
@@ -104,7 +105,8 @@ async function checkDocument(readers: SourceReaders, driveId: string, itemId: st
   const { scope, sensitivity } = read.value.folder;
   return {
     shown: { kind: "document", driveId, itemId, title: read.value.title.slice(0, 400), link: linkOf({ kind: "document", driveId, itemId }) },
-    logged: { id: `document:${driveId}:${itemId}`, scope, sensitivity },
+    // Logged by its v5 uuid, the only form F-006's access log keeps (AM-15; data-model §5.2).
+    logged: { id: documentLogIdOf(driveId, itemId), scope, sensitivity },
   };
 }
 

@@ -79,6 +79,10 @@ One row per test task, filled as each test is seen failing before its code.
 | T041 | `tests/unit/f019-carried-requirements.test.ts` | Failed 12 of 12, 2026-12-06: `S/sandbox-handoff.md` did not exist (T037). After T037's first draft, 1 of 12 still failed: SIM-MCK-03 was in the carried table with no carrier. It is not used rather than carried, so it moved to a note under the table |
 | T025 | `tests/security/assistant-ring-fence-probe.test.ts` | Failed 5 of 5, 2026-12-06 (before T027): `--assistant-door` was an unknown option, `networkOnlyAssistantQuestions` did not exist, no `assistantDoor=` in the line, no adapter registered, no `assistant` surface |
 | T036 (S-03 simulated part) | `tests/security/assistant-token-audience.test.ts` | **Passed at once**, 2026-12-06: the mock has refused a token for another audience since T013. That rule's failing-first evidence is T009's (`assistant-mock-security.test.ts` failed to load before T013, above). This test adds the S-03 view: the hub's own token is refused, and no token appears in output |
+| pr feedback 1 item 1 (T-LOG-01, document source) | `tests/integration/assistant-ai-query-entry.test.ts`, `tests/unit/assistant-document-log-id.test.ts` | Failed, 2026-12-06 (before `document-log-id.ts`): the new T-LOG-01 case gave `expected [ 'invalid:34' ] to include 'abe91d02-6c44-5e03-996b-4bb7f6ab3574'` (Q-043 as U2, document `drive-network:sim-SRC-073`); the unit file failed to load (module missing). The expected uuid was computed by a separate throw-away implementation, and the product code is also checked against the public uuid v5 vector (DNS namespace, `python.org` → `886313e1-3b8a-5372-9b90-0c9aee199e5d`) |
+| pr feedback 1 item 4 (SCK-06 positive) | `tests/integration/assistant-source-check.test.ts` | **Passed at once**, 2026-12-06: T026 built SCK-06, and the T-SCK-03 superseded-version case already showed the current version as `answered`. The new case adds what a caller observes: the answer text, the one source (the current version's id), the `answered` entry naming that id, and 0 alerts. Its fail-before evidence is T023's (the five T-SCK-03 cases failed before T026) |
+| T043 | `tests/unit/f019-carried-requirements.test.ts` (extended) | Failed 1 of 13, 2026-12-06: the T-OBO-01 row had no "Precondition" (before the hand-off was changed) |
+| T044 | `tests/integration/assistant-faults.test.ts` (new T-FLT-07 case) | Failed, 2026-12-06: `expected { outcome: 'answered', … } to deeply equal { outcome: 'ai_unavailable', … }`, because the harness had no way to give the backend no assistant token. After the test-only `withoutAssistantToken` harness option (CR-F019-05 k1) it passed. The route's branch itself already existed; against a deliberately broken copy (that branch answering `problem: unavailable`) it failed with `expected 503 to be 200`, and the copy was reverted (`git diff` of `ask-route.ts` empty afterwards) |
 | T-START-01 routes part (T035) | `tests/integration/assistant-start.test.ts` | Its failing-first evidence is T019, T020 and T028, which reach the same six BFF operations through `startSystem()` and fail before T022 and T029 (TF1 item 7); T035 also runs it once against a backend started without the assistant module and records that failure |
 
 ## 4. Spec wording for re-approval at G5 (DEC-F019-14)
@@ -108,7 +112,8 @@ No task edits `spec.md`. Proposals:
 - **ASSUMPTION (reply shape, T013).** One message activity per visible answer part, each citing that part's sources; nothing left, or an unknown question, is a stream with no activity (`no_message`, which the BFF answers `no_sources_found`). The status view also names the operation and the fault mode (mock specification: "the mode is recorded in each log entry").
 - **Difference (T015, `sim-local.json`).** T015 asks for the assistant address in the simulation settings. F-043's environment guard (`mocks/scenario-engine/environment-guard.ts`, `LOOPBACK_URL`) accepts only `http://` loopback door addresses, and the assistant mock is https only (T-TLS-01). Setting `doors.assistant` to `https://127.0.0.1:3445` made every start fail ("Setting doors.assistant must be a loopback address", **Observed**). Most restrictive choice: `doors.assistant` stays `null` and F-043's guard is not widened; the started system carries the address as `addresses["assistant-mock"]`. T027 (probe door) is where a person decides whether the guard should accept https; noted for CR-F019-05's owner list.
 - **Edit outside F-019's folder (T015).** `scripts/local-system/served-contracts.ts` lists the vendor contract as excluded (a vendor interface, as F-005's and F-007's are); `scripts/local-system/system-definition.ts` and `start-system.ts` gain the `assistant-mock` part and its port; `tests/helpers/started-system.ts` gains the assistant controls. These are the edits T015 names or needs, and are listed in CR-F019-05 (T040).
-- **OPEN CONFLICT for the mid-build review (T022, A4 rule 4: not settled by the implementer).** Two approved texts disagree on the ids in the AI query entry:
+- **RESOLVED by pr feedback 1 item 1 (code gate decision 1, 6 Dec 2026): option (a).** A document source is logged as the uuid version 5 of `<driveId>:<itemId>` in the SRIH document namespace (`services/bff/src/assistant/document-log-id.ts`); data-model §5.2 now says so; F-006's AM-15 and contract are unchanged. See §11. The original note follows as history.
+- **(History) OPEN CONFLICT for the mid-build review (T022, A4 rule 4: not settled by the implementer).** Two approved texts disagree on the ids in the AI query entry:
   - data-model §5.2 (F-019): `recordIds` = "records as `<table>:<id>`, documents as `document:<driveId>:<itemId>`".
   - `specs/006-access-model/contracts/record-store-access.openapi.yaml` 1.1.0 `srih_recordids` (F-006): "each a uuid or `invalid:<length>` (AM-15)". F-006's writer enforces this (`services/bff/src/access/access-log.ts` `safeId`).
 
@@ -187,6 +192,7 @@ No task edits `spec.md`. Proposals:
 - `data-model.md` §12 (T042): four rows added: `CON11_AGENT_SCHEMA_NAME`, `CON11_HUB_ORIGIN`, `CON11_RECORD_STORE_ORIGIN`, `CON11_DOCUMENT_SITE_ORIGIN`, each with its default, sandbox rule (unset fails closed) and source. For re-approval at G5.
 - `connector-specification.md` §8 (T042): a "Settings" table listing every `CON11_*` variable `settings.ts` reads, the four above included. For re-approval at G5.
 - `architecture/change-requests.md` (T030, T029): CR-F019-05 rows k1 and k2 added (the test-only start option); row g2 extended to name the five AI control routes in `server.ts`. For re-approval at G5.
+- `data-model.md` §5.2 (pr feedback 1 item 1): `recordIds` now names a record source by its uuid and a document source by the uuid version 5 of `<driveId>:<itemId>` in the SRIH document namespace. For re-approval at G5.
 - `architecture/change-requests.md`: **CR-F019-05** added by T040 (edits outside F-019's folder that no other CR names), for re-approval at G5. Under the AGENTS.md stale-approval rule, G3 may now show stale for this plan document.
 
 **T040 check (Observed, 2026-12-06).** `git diff --stat 868205b -- . ':!specs/019-assistant-connector-and-ai' ':!connectors/assistant' ':!mocks/assistant' ':!services/bff/src/assistant' ':!data/synthetic/seeds' ':!data/synthetic/generated' ':!data/synthetic/answer-key' ':!governance'` gives "44 files changed, 3038 insertions(+), 79 deletions(-)". File to CR:
@@ -299,7 +305,7 @@ Every listed file is named. No owner has refused an edit yet; they decide at G5.
   6. §4 item 1.
 
 **The coordinator's mid-build decisions (`review/midbuild-decisions.md`, DLG-001, 2026-12-06), as applied:**
-1. **§5.2 against F-006 AM-15.** AM-15 is unchanged. Record sources go into `recordIds` as their uuid, and T-LOG-01 stays. Document sources are stored by AM-15 as `invalid:<length>`, a known audit gap. **PROPOSAL** for the architect and the F-006 owner at G5 (CR-F019-05, "Proposal from mid-build decision 1"): (a) name a document by a uuid the hub assigns, or (b) add a separate `srih_documentids` field to F-006's contract. Data-model §5.2 is **superseded in part by mid-build decision 1**; its text is not changed.
+1. **§5.2 against F-006 AM-15.** *Superseded by pr feedback 1 item 1 (option (a); §11): document sources are now logged as uuid v5, and the gap below is closed.* AM-15 is unchanged. Record sources go into `recordIds` as their uuid, and T-LOG-01 stays. Document sources are stored by AM-15 as `invalid:<length>`, a known audit gap. **PROPOSAL** for the architect and the F-006 owner at G5 (CR-F019-05, "Proposal from mid-build decision 1"): (a) name a document by a uuid the hub assigns, or (b) add a separate `srih_documentids` field to F-006's contract. Data-model §5.2 is **superseded in part by mid-build decision 1**; its text is not changed.
 2. **T-NOC-01's "memory snapshot".** Accepted as built, a deviation for re-approval at G5. The test checks that no log, cache, store or error body holds the question or answer text.
 3. **door-inventory.** Failed until T029, as expected. It passes since T029 (§7, T029 row).
 4. **The T022 interim titles and links** (`/records/{table}/{id}`, `/documents/{driveId}/{itemId}`). Accepted as interim, for re-approval at G5. The confirmers are the F-024 owner (document links) and the F-013 owner (record pages).
@@ -359,7 +365,7 @@ Each row maps to tests that pass in this session (**Observed**, §7 and the T036
 6. `connectors/assistant/conversation-client.ts`, `reply-reader.ts`, `mapping.ts`: HTTPS calls; which activities are kept; which citations are the hub's.
 7. `services/bff/src/assistant/answer-view.ts`: the outcome list, `no_sources_found`, and failure → outcome or problem.
 8. `services/bff/src/assistant/source-check.ts`: SCK-01 to SCK-07 as the user. `denied` wins over unapproved.
-9. `services/bff/src/assistant/ai-query-entry.ts`: the one entry and the one event, with no text.
+9. `services/bff/src/assistant/ai-query-entry.ts`: the one entry and the one event, with no text. `document-log-id.ts` next to it: how a document source becomes a uuid the log keeps (§11).
 10. `services/bff/src/assistant/ai-controls-routes.ts` and `ai-enabled-fields.ts`: the switch and field modes. The caller is decided before the body is read. A change is logged before it is saved.
 11. `mocks/assistant/server.ts` `handle`: the mock's order of checks, then `rules.ts`, `answers.ts`, `faults.ts`, `tokens.ts`.
 12. `scripts/simulated-assistant-services.ts`: wiring in simulated mode, and the test-only `AssistantHarness`.
@@ -374,7 +380,7 @@ Each row maps to tests that pass in this session (**Observed**, §7 and the T036
 - `tests/integration/assistant-permission-pack.test.ts`;
 - `tests/integration/assistant-ai-controls.test.ts`.
 
-**Plan documents updated:** §6 (data-model §12, connector specification §8, CR-F019-05).
+**Plan documents updated:** §6 (data-model §12 and §5.2, connector specification §8, CR-F019-05).
 
 **Spec wording proposed for re-approval at G5:** §4 item 1.
 
@@ -400,7 +406,7 @@ Each row maps to tests that pass in this session (**Observed**, §7 and the T036
 | 12 | Yes, apart from the CF1 case | §7 T036 |
 | 13 | **Differs in the command:** plain `npm run probe` reports `assistantDoor=not-tested`. Use `npm run probe -- --assistant-door <plan>` | T-RFP-01; mid-build decision 8 (F-043's guard) |
 
-**Not done:** T012 (mid-build decision 6, at the rebase).
+**Not done:** T012 (mid-build decision 6, at the rebase; pr feedback 1 item 3).
 
 To try it: `npm run start:local`, then follow `run-book.md`.
 

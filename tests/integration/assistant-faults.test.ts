@@ -16,7 +16,7 @@ import { createAssistantConnector } from "../../connectors/assistant/index";
 import { createRequestContext } from "../../connectors/shared/request-context";
 import type { AssistantTokenOptions } from "../../mocks/assistant/tokens";
 import type { AssistantQuestion } from "../../data/synthetic/assistant-question-set";
-import { aiQueryEntries, askHub, captureOutput, mockCalls, recordDoorStatuses } from "../helpers/assistant-ask";
+import { aiQueryEntries, aiQueryEvents, askHub, captureOutput, mockCalls, recordDoorStatuses } from "../helpers/assistant-ask";
 import { assistantSeedQuestions, expectedFor, U2 } from "../helpers/assistant-key";
 import { sendRequest } from "../helpers/identity-mock-harness";
 import { play } from "../helpers/simulation-harness";
@@ -51,6 +51,8 @@ describe("T030 the assistant's failures through the started system (US6)", () =>
   let retryAfterSeconds = 30;
   let onThrottledReply: () => void = () => undefined;
   let tokenOptions: AssistantTokenOptions | undefined;
+  /** True: the backend gets no assistant token for the user, as a failed on-behalf-of exchange gives (T044). */
+  let withoutAssistantToken = false;
 
   beforeAll(async () => {
     system = await startSystem({
@@ -60,6 +62,7 @@ describe("T030 the assistant's failures through the started system (US6)", () =>
         clock: () => Date.now() + clockOffset,
         retryAfterSeconds: () => { onThrottledReply(); return retryAfterSeconds; },
         tokenOptions: () => tokenOptions,
+        withoutAssistantToken: () => withoutAssistantToken,
       },
     });
     asU2 = await system.tokenFor(U2);
@@ -71,6 +74,7 @@ describe("T030 the assistant's failures through the started system (US6)", () =>
     retryAfterSeconds = 30;
     onThrottledReply = () => undefined;
     tokenOptions = undefined;
+    withoutAssistantToken = false;
     clockOffset += BREAKER_OPEN_MILLISECONDS + 1000;
     const healthy = await askHub(system, { token: asU2, body: { question: answeredForU2().question } });
     expect(healthy.json().outcome).toBe("answered");
@@ -198,6 +202,27 @@ describe("T030 the assistant's failures through the started system (US6)", () =>
     expect(diagnostics.map((line) => line.outcome)).toEqual([category]);
     // A JWT starts "eyJ"; neither the hub's token nor the assistant's is written.
     expect(JSON.stringify(diagnostics)).not.toContain("eyJ");
+    expect(await recordDoorStatuses(system, asU2)).toEqual([200, 200, 200]);
+  }, QUESTION_TIME_LIMIT);
+
+  // T044 (FR-010, FR-007; data-model §1, the `ai_unavailable` row; architecture S7): no assistant token for the user,
+  // which is what a failed on-behalf-of exchange gives. Nothing is sent and the hub answers ai_unavailable.
+  it("T-FLT-07 us6_s6 no assistant token for the user → 200 ai_unavailable, 0 calls, one text-free entry and event, record doors 200", async () => {
+    withoutAssistantToken = true;
+    const question = answeredForU2().question;
+    const requestId = randomUUID();
+    const before = mockCalls(system).length;
+    const reply = await ask(requestId);
+    expect(reply.status).toBe(200);
+    expect(reply.json()).toEqual({ outcome: "ai_unavailable", requestId });
+    expect(mockCalls(system).length - before).toBe(0);
+
+    const entries = aiQueryEntries(system).filter((row) => row.srih_requestid === requestId);
+    expect(entries.map((row) => row.srih_detail)).toEqual(["aiOutcome=ai_unavailable"]);
+    const events = (await aiQueryEvents(system)).filter((event) => event.record.id === requestId);
+    expect(events.map((event) => event.detail)).toEqual([`step=ai_unavailable;door=assistant;requestId=${requestId};rows=0`]);
+    const written = JSON.stringify([entries, events]);
+    expect(written).not.toContain(question);
     expect(await recordDoorStatuses(system, asU2)).toEqual([200, 200, 200]);
   }, QUESTION_TIME_LIMIT);
 

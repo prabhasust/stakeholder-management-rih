@@ -6,7 +6,7 @@
 
 - **Ask the hub's assistant** (`POST /api/v1/assistant/questions`). The hub asks as the signed-in user, and every cited source is checked as that user before anything is shown. One failing source withholds the whole answer. Each question writes one text-free AI query entry and one `ai.query` event. Nothing is kept: no cache, no history.
 - **AI controls for the hub administrator.** The AI switch (`/api/v1/ai/switch`) and the field modes for capture items' seven AI-enabled fields (`/api/v1/ai/field-modes…`, `off` or `suggest`; `auto` refused). Each change is logged with old and new value hashes.
-- **CON-11, the assistant connector** (`connectors/assistant/`). Simulated and sandbox modes; live refused. Sandbox is refused until a person records four conditions. It has one retry in a new conversation (time-out, 429, 502, 503, 504 only), Retry-After, a breaker (5 failures, 30 s) and a per-user request limit.
+- **CON-11, the assistant connector** (`connectors/assistant/`). Simulated and sandbox modes; live refused. Sandbox is selectable, and refused until a person records its four conditions. Even then, the backend cannot yet ask in sandbox: the sandbox source of the user's assistant token (the on-behalf-of exchange) is not built, so the ask route answers 503 there (T043; `sandbox-handoff.md`, T-OBO-01). It has one retry in a new conversation (time-out, 429, 502, 503, 504 only), Retry-After, a breaker (5 failures, 30 s) and a per-user request limit.
 - **The assistant mock** (`mocks/assistant/`, port 3445), started by `npm run start:local`, with the five fault modes.
 - **The pack**: 65 assistant seed questions and their answer key (tests only), and a planted opinion marker that must never reach an answer.
 - **The ring-fence probe's assistant door** (`npm run probe -- --assistant-door <plan>`).
@@ -17,7 +17,8 @@ See `sandbox-handoff.md`: the AI spend cap (F-034), the Ask pane and the agent's
 
 ## Known on this branch
 
-- `tests/unit/assistant-seed.test.ts` asserts the pack version `"2.8.0"`. It fails until the rebase after F-017 merges, which sets 2.8.0 (mid-build decision 6, CF1).
+- The pack-version tests (`tests/unit/assistant-seed.test.ts`) assert the literal `"2.8.0"`: the merge order is F-014 (2.6.0), then F-017 (2.7.0), then F-019 (2.8.0). They fail on this branch until the rebase after F-017 merges; T012 stays open until then, and `sys-001` stays byte-identical to GEN-010 (pr feedback 1, item 3).
+- An AI query entry names a document source by the uuid version 5 of `<driveId>:<itemId>` in the SRIH document namespace (data-model §5.2; pr feedback 1, item 1). An auditor recomputes it from the document's location.
 - A scenario engine `fault.set` on SYS-009 applies to the engine's own run, not to the run the backend's CON-11 uses (`run-book.md` §3).
 
 ## Shared files changed (files owned by another feature; each is named in a change request)

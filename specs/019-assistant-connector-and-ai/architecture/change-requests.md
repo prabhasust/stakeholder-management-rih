@@ -51,6 +51,8 @@
 
 Nothing is built for either until a person chooses.
 
+**Decided: (a)** (pr feedback 1 item 1, code gate decision 1, 6 Dec 2026, coordinator under DLG-001). A document source is logged as the uuid version 5 of `<driveId>:<itemId>` in the fixed SRIH document namespace (`services/bff/src/assistant/document-log-id.ts`, `node:crypto`, no new dependency). It passes AM-15 as a record uuid does. F-006's AM-15 and its contract are unchanged, so no change request to F-006 is needed. Data-model §5.2 says so. The decision record for `governance/decisions/` is a PROPOSAL for the product owner to file (`implementation-notes.md` §11).
+
 **Check (T040, Observed 2026-12-06).** The command in T040 lists 44 tracked files. Each is named by a row of CR-F019-01 to CR-F019-05, or is F-019's own (`assistant-*` files, `data/synthetic/assistant-*.ts`, `tests/helpers/assistant-*.ts`). New untracked files are F-019's own (`scripts/simulated-assistant-services.ts`, `services/bff/src/assistant/*`, `tests/**/assistant-*`). The output and the mapping are in `implementation-notes.md` §6.
 
 ## Sources used
