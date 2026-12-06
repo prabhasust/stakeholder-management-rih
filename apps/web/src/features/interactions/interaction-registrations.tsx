@@ -66,10 +66,17 @@ function newInteractionPathFor(subject: TimelineSubject): string {
   return subject.recordType === "person" ? `${NEW_INTERACTION_PATH}?person=${encodeURIComponent(subject.recordId)}` : NEW_INTERACTION_PATH;
 }
 
-/** A person's timeline: the shared block, given the person and what the user's access allows ("Log one"). */
-function PersonTimeline({ personId }: { personId: string }) {
+/** A record page's timeline: the shared block, given the record and what the user's access allows ("Log one"). */
+function RecordTimeline({ subject }: { subject: TimelineSubject }) {
   const { client } = useRecordsSession();
-  return loading(<Timeline subject={{ recordType: "person", recordId: personId }} getMyAccess={client.getMyAccess} />);
+  return loading(<Timeline subject={subject} getMyAccess={client.getMyAccess} />);
+}
+
+/** Fills the timeline column of one register record page; the key makes another record start a fresh timeline. */
+function registerTimelineColumn(recordType: TimelineSubject["recordType"]): () => void {
+  return registerRecordPageSlots(recordType, {
+    timeline: (record) => <RecordTimeline key={record.id} subject={{ recordType, recordId: record.id }} />,
+  });
 }
 
 // The shell registers once before its first route decision and again from an effect (Shell.tsx). The quick-create
@@ -85,14 +92,15 @@ export function registerInteractionPages(): () => void {
   });
   // An interaction's own type word and its source say what it is, so the kind word is the fallback only.
   const removeDisplay = registerEntryKindDisplay("interaction", { icon: INTERACTION_ICON, kindWord: "Interaction" });
-  // An organisation's timeline is added with the organisation roll-up (T028).
-  const removeSlots = registerRecordPageSlots("person", { timeline: (record) => <PersonTimeline key={record.id} personId={record.id} /> });
+  const removePersonColumn = registerTimelineColumn("person");
+  const removeOrganisationColumn = registerTimelineColumn("organisation");
   const removeAll = () => {
     removePage();
     removeCreate();
     removeLogOne();
     removeDisplay();
-    removeSlots();
+    removePersonColumn();
+    removeOrganisationColumn();
     if (removeEarlier === removeAll) removeEarlier = undefined;
   };
   removeEarlier = removeAll;

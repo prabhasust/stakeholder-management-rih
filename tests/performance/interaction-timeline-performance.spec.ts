@@ -11,7 +11,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { startSystem } from "../helpers/started-system";
 import { moveTo, signInAsSeeded, webMode } from "../e2e/framework-support";
-import { interactionDoors, keyTimelines, type CaseTimeline } from "../support/interaction-doors";
+import { interactionDoors, keyTimelines, seededInteraction, type CaseTimeline } from "../support/interaction-doors";
 
 /** Runs per measured part; the plan (nfr-verification-plan.md) names 40. */
 const RUNS = 40;
@@ -81,10 +81,10 @@ test("keyword filters show their result within the budget", async ({ page }) => 
   await moveTo(page, `/stakeholders/people/${timeline.recordId}`);
   const column = page.getByTestId("summary-column-timeline");
   await expect(column.getByTestId("timeline-entry").first()).toBeVisible();
-  // Each keyword is a word of an entry's text that the page shows, so each filter finds something.
-  const text = await column.getByTestId("timeline-entry").first().innerText();
-  const words = text.split(/\s+/).filter((word) => /^[A-Za-z]{5,}$/.test(word));
-  if (words.length === 0) throw new Error("The first timeline entry shows no word of five letters to filter by.");
+  // Each keyword is a word of an entry's subject (the keyword is matched on subject and summary, never on a name), so
+  // each filter finds something.
+  const words = timeline.entries.flatMap((entry) => seededInteraction(entry.id).subject.split(/\s+/)).filter((word) => /^[A-Za-z]{5,}$/.test(word));
+  if (words.length === 0) throw new Error("No subject on the timeline holds a word of five letters to filter by.");
   const filtersMs: number[] = [];
   for (let run = 0; run < RUNS; run += 1) {
     const word = words[run % words.length];
