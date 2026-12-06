@@ -24,7 +24,7 @@ export const MAX_PAGE_SIZE = 100;
 const GROUP_RANK: Record<TimelineGroup, number> = { overdue: 0, upcoming: 1, history: 2 };
 
 /** The place of an entry in the order. */
-export function sortKeyOf(entry: TimelineEntry): SortKey {
+export function sortKeyOf(entry: Pick<TimelineEntry, "group" | "date" | "subject" | "id">): SortKey {
   const time = Date.parse(entry.date);
   return {
     groupRank: GROUP_RANK[entry.group],

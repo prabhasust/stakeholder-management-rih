@@ -17,6 +17,8 @@ import { clearListViewStates } from "../shared/records/list-view-state";
 import { createRecordsClient } from "../shared/records/records-client";
 import { RecordsSessionProvider } from "../shared/records/records-context";
 import type { Situation } from "../shared/situation";
+import { createTimelineClient } from "../shared/timeline/timeline-client";
+import { TimelineSessionProvider } from "../shared/timeline/timeline-session";
 
 export type { AppDeps };
 
@@ -42,6 +44,11 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
     () => createRegisterClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
     [deps.client],
   );
+  // F-016: the timeline building block's client, over the same sign-in client, so a timeline calls only the BFF too.
+  const timeline = useMemo(
+    () => createTimelineClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
+    [deps.client],
+  );
   // Kept list views belong to this session only: sign-out drops them (F-013 FR-015, R-15).
   const signOut = useCallback(() => {
     clearListViewStates();
@@ -60,7 +67,9 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
   return (
     <RecordsSessionProvider session={records}>
       <RegisterSessionProvider client={register} user={{ id: user.objectId, displayName: user.displayName }}>
-        <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} />
+        <TimelineSessionProvider client={timeline}>
+          <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} />
+        </TimelineSessionProvider>
       </RegisterSessionProvider>
     </RecordsSessionProvider>
   );

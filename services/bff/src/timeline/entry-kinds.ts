@@ -4,7 +4,8 @@
 //
 // A kind reads only through F-006's read services as the signed-in user (`call.request`). It is never given a store
 // connector or a service identity, so it cannot read anything the user may not.
-import type { AccessRequest } from "../access/access-request";
+import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
+import type { RegisterReader } from "../register/register-reads";
 
 /** Where an entry sits on the timeline: overdue and upcoming come before history. */
 export type TimelineGroup = "overdue" | "upcoming" | "history";
@@ -47,8 +48,8 @@ export interface TimelineEntry {
 
 /** What a kind needs to know to read one page for one timeline. */
 export interface TimelineKindCall {
-  /** F-006's read services for the signed-in user. */
-  request: AccessRequest;
+  /** F-014's reader over F-006's read services for the signed-in user: every read is made as the user and checked again. */
+  reader: RegisterReader;
   subject: { recordType: TimelineRecordType; recordId: string };
   /** The people the timeline is about: the person itself, or an organisation's people (research R-04). */
   subjectPeople: readonly string[];
@@ -87,6 +88,16 @@ export interface TimelineEntryKind {
   supportedFilters: readonly TimelineFilterName[];
   /** Up to `limit` entries strictly after `after` (null for the first page), in sort order. */
   page(call: TimelineKindCall, after: SortKey | null, limit: number): Promise<KindPage>;
+}
+
+/**
+ * Thrown by a kind when a read it made through F-006 failed. It carries the failure, so the door can answer with the
+ * same problem every read door gives (503, 429, log unavailable), and the page fails whole.
+ */
+export class TimelineReadFailure extends Error {
+  public constructor(public readonly failure: ConnectorFailureResult) {
+    super("A timeline read failed.");
+  }
 }
 
 const KIND_ID_PATTERN = /^[a-z][a-z-]{0,29}$/;

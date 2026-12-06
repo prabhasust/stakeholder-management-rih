@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { createCursorKey } from "../../services/bff/src/api/record-cursor";
-import type { AccessRequest } from "../../services/bff/src/access/access-request";
+import type { RegisterReader } from "../../services/bff/src/register/register-reads";
 import {
   registerTimelineEntryKind,
   type TimelineEntry,
@@ -38,7 +38,7 @@ function register(kind: TimelineEntryKind): void {
 
 function callWith(filters: TimelineKindCall["filters"] = {}, recordType: "person" | "organisation" = "person"): TimelineKindCall {
   return {
-    request: {} as unknown as AccessRequest, // the test kinds read no store
+    reader: {} as unknown as RegisterReader, // the test kinds read no store
     subject: { recordType, recordId: PERSON_ID },
     subjectPeople: [PERSON_ID],
     filters,

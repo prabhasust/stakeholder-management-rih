@@ -1,0 +1,217 @@
+// The timeline building block (F-016 contracts/timeline-building-block.md TB-02; FR-001, FR-002, FR-004, FR-006,
+// FR-028, NFR-002, NFR-UX-09, NFR-UX-10). It asks the door for one page at a time and shows what comes back:
+// "Upcoming and overdue" first, then "History"; a group with no entries is not shown. It has the loading, empty and
+// error states, and "Show more" for the next page.
+//
+// A failure never leaves a partial list looking complete: when the first page fails nothing is listed, and when a
+// later page fails the entries already shown stay and an error with "Try again" says more could not be loaded.
+// The words are UI-07 (M-01 to M-04); the word "scope" is never shown (FR-028).
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ErrorState } from "../components/ErrorState";
+import { SecondaryButton } from "../components/SecondaryButton";
+import { problemMessage, type ProblemKind } from "../records/problem-messages";
+import { allowedQuickCreates } from "../records/quick-create-registry";
+import type { MyAccessActions } from "../records/records-client";
+import { RecordsProblem } from "../records/records-client";
+import { EmptyState } from "../shell/EmptyState";
+import { TimelineEntryRow } from "./TimelineEntry";
+import { TimelineFilters } from "./TimelineFilters";
+import type { TimelineClient, TimelineEntryView, TimelineFilterValues, TimelineSubject } from "./timeline-client";
+import { useTimelineQuickActions } from "./timeline-place";
+import { useSessionTimelineClient } from "./timeline-session";
+
+const LOADING_MESSAGE = "Loading the history…"; // M-01
+const BUSY_MESSAGE = "The hub is busy right now and can't show this history. Try again in a minute."; // M-02
+const EMPTY_MESSAGE = "No interactions yet."; // M-03
+const ROLL_UP_MESSAGE = "This history covers the first 300 people in this organisation and its units."; // M-04
+
+/** The problems M-02 answers: the history could not be got, and trying again in a minute may help. */
+const BUSY_KINDS: ReadonlySet<ProblemKind> = new Set<ProblemKind>(["throttled", "unavailable", "no_answer"]);
+
+/** What to say, and whether "Try again" can help, for a failed read. */
+function failureShown(kind: ProblemKind): { message: string; canTryAgain: boolean } {
+  if (BUSY_KINDS.has(kind)) return { message: BUSY_MESSAGE, canTryAgain: true };
+  const message = problemMessage(kind, "read");
+  return { message: message.lines.join(" "), canTryAgain: message.action === "try_again" };
+}
+
+type Failure = { failed: ProblemKind };
+
+interface PagesState {
+  entries: TimelineEntryView[];
+  nextCursor?: string;
+  rollUpComplete: boolean;
+  firstPage: "loading" | "done" | Failure;
+  morePage: "idle" | "loading" | Failure;
+}
+
+const LOADING_STATE: PagesState = { entries: [], rollUpComplete: true, firstPage: "loading", morePage: "idle" };
+
+function kindOfFailure(problem: unknown): ProblemKind {
+  return problem instanceof RecordsProblem ? problem.kind : "unavailable";
+}
+
+/** The backend no longer accepts the cursor (a restart or a changed query): the list starts again from its first page. */
+function isCursorRefused(problem: unknown): boolean {
+  return problem instanceof RecordsProblem && problem.kind === "bad_request" && problem.field === "cursor";
+}
+
+/** Loads the first page, and the next ones on request, for one subject and one set of filters. */
+function useTimelinePages(client: TimelineClient, subject: TimelineSubject, filtersKey: string) {
+  const [state, setState] = useState<PagesState>(LOADING_STATE);
+  // An answer that arrives after the subject or filters changed is for a timeline no longer shown, so it is dropped.
+  const currentLoad = useRef(0);
+  const { recordType, recordId } = subject;
+
+  const loadFirstPage = useCallback(async () => {
+    const thisLoad = ++currentLoad.current;
+    setState(LOADING_STATE);
+    try {
+      const filters = JSON.parse(filtersKey) as TimelineFilterValues;
+      const page = await client.getTimeline({ subject: { recordType, recordId }, filters });
+      if (thisLoad !== currentLoad.current) return;
+      setState({ entries: page.entries, nextCursor: page.nextCursor, rollUpComplete: page.rollUpComplete, firstPage: "done", morePage: "idle" });
+    } catch (problem) {
+      if (thisLoad !== currentLoad.current) return;
+      setState({ ...LOADING_STATE, firstPage: { failed: kindOfFailure(problem) } });
+    }
+  }, [client, recordType, recordId, filtersKey]);
+
+  const loadNextPage = useCallback(
+    async (cursor: string) => {
+      const thisLoad = ++currentLoad.current;
+      setState((shown) => ({ ...shown, morePage: "loading" }));
+      try {
+        const filters = JSON.parse(filtersKey) as TimelineFilterValues;
+        const page = await client.getTimeline({ subject: { recordType, recordId }, filters, cursor });
+        if (thisLoad !== currentLoad.current) return;
+        setState((shown) => ({
+          entries: [...shown.entries, ...page.entries],
+          nextCursor: page.nextCursor,
+          rollUpComplete: page.rollUpComplete,
+          firstPage: "done",
+          morePage: "idle",
+        }));
+      } catch (problem) {
+        if (thisLoad !== currentLoad.current) return;
+        if (isCursorRefused(problem)) {
+          void loadFirstPage();
+          return;
+        }
+        // The entries already shown stay: only the next page failed.
+        setState((shown) => ({ ...shown, morePage: { failed: kindOfFailure(problem) } }));
+      }
+    },
+    [client, recordType, recordId, filtersKey, loadFirstPage],
+  );
+
+  useEffect(() => {
+    void loadFirstPage();
+    return () => {
+      currentLoad.current += 1;
+    };
+  }, [loadFirstPage]);
+
+  return { state, loadFirstPage, loadNextPage };
+}
+
+/** "Log one": the first registered action the user may use, or nothing when there is none (FR-025). */
+function LogOneAction({ getMyAccess }: { getMyAccess?: () => Promise<MyAccessActions> }) {
+  const registered = useTimelineQuickActions();
+  const [allowed, setAllowed] = useState<ReturnType<typeof allowedQuickCreates>>([]);
+
+  useEffect(() => {
+    if (registered.length === 0 || getMyAccess === undefined) {
+      setAllowed([]);
+      return;
+    }
+    let current = true;
+    getMyAccess().then(
+      (access) => { if (current) setAllowed(allowedQuickCreates(registered, access.actions)); },
+      // The list only guides the user; with no answer nothing is offered.
+      () => { if (current) setAllowed([]); },
+    );
+    return () => { current = false; };
+  }, [registered, getMyAccess]);
+
+  if (allowed.length === 0) return null;
+  return <SecondaryButton label="Log one" onClick={allowed[0].run} />;
+}
+
+function EntryGroup({ title, entries }: { title: string; entries: TimelineEntryView[] }) {
+  if (entries.length === 0) return null;
+  return (
+    <section>
+      <h3>{title}</h3>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {entries.map((entry) => (
+          <TimelineEntryRow key={`${entry.kind}:${entry.id}`} entry={entry} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+interface TimelineProps {
+  subject: TimelineSubject;
+  /** The timeline client; when absent, the signed-in session's. */
+  client?: TimelineClient;
+  filters?: TimelineFilterValues;
+  /** The actions the user's roles allow, to decide whether "Log one" is offered. */
+  getMyAccess?: () => Promise<MyAccessActions>;
+  /** The active filters in words, and the way to clear them (the filter strip is wired in T027). */
+  filterSummary?: string;
+  onClearFilters?: () => void;
+}
+
+export function Timeline({ subject, client, filters, getMyAccess, filterSummary, onClearFilters }: TimelineProps) {
+  const sessionClient = useSessionTimelineClient();
+  const timelineClient = client ?? sessionClient;
+  if (timelineClient === undefined) throw new Error("A timeline needs a timeline client or a signed-in session.");
+  const { state, loadFirstPage, loadNextPage } = useTimelinePages(timelineClient, subject, JSON.stringify(filters ?? {}));
+
+  if (state.firstPage === "loading") {
+    return (
+      <div role="status" aria-busy="true">
+        <p>{LOADING_MESSAGE}</p>
+      </div>
+    );
+  }
+  if (state.firstPage !== "done") {
+    const failure = failureShown(state.firstPage.failed);
+    return <ErrorState message={failure.message} onTryAgain={failure.canTryAgain ? () => void loadFirstPage() : undefined} />;
+  }
+
+  const unfinished = state.entries.filter((entry) => entry.group !== "history");
+  const history = state.entries.filter((entry) => entry.group === "history");
+  const morePage = state.morePage;
+
+  return (
+    <div data-testid="timeline">
+      <TimelineFilters summary={filterSummary} onClearAll={onClearFilters} />
+      {!state.rollUpComplete && <p>{ROLL_UP_MESSAGE}</p>}
+      {state.entries.length === 0 ? (
+        <EmptyState text={EMPTY_MESSAGE} action={<LogOneAction getMyAccess={getMyAccess} />} />
+      ) : (
+        <>
+          <EntryGroup title="Upcoming and overdue" entries={unfinished} />
+          <EntryGroup title="History" entries={history} />
+        </>
+      )}
+      {morePage === "loading" && (
+        <div role="status" aria-busy="true">
+          <p>{LOADING_MESSAGE}</p>
+        </div>
+      )}
+      {typeof morePage === "object" && state.nextCursor !== undefined && (
+        <ErrorState
+          message={failureShown(morePage.failed).message}
+          onTryAgain={failureShown(morePage.failed).canTryAgain ? () => void loadNextPage(state.nextCursor!) : undefined}
+        />
+      )}
+      {morePage === "idle" && state.nextCursor !== undefined && (
+        <SecondaryButton label="Show more" onClick={() => void loadNextPage(state.nextCursor!)} />
+      )}
+    </div>
+  );
+}
