@@ -1,9 +1,10 @@
 // T055 (F-010 NFR-PERF-02, FE-33, DG-08): the first-load JavaScript stays inside the budget recorded by T001.
 // A P10 gap: the budget is the base size plus 20%, so this passes before any shell code. It stays so a later change
 // that grows the first load is caught.
-import { rmSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { firstLoadGzipBytes } from "../helpers/bundle-size";
+import { firstLoadGzipBytes, firstLoadScripts } from "../helpers/bundle-size";
 import { buildWebApp } from "../helpers/web-build";
 
 /** Base measurement 144,610 bytes gzip x 1.2, rounded down (implementation-notes.md "Bundle budget"). */
@@ -14,6 +15,25 @@ describe("first-load JavaScript budget", () => {
     const folder = await buildWebApp();
     try {
       expect(firstLoadGzipBytes(folder)).toBeLessThanOrEqual(BUDGET_BYTES_GZIP);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  // F-050 T033 (FR-045, NFR-PERF-02): the style guide is its own chunk, which the first load never asks for, and the synthetic
+  // sample it shows is inside that chunk and nowhere in the first load.
+  it("keeps the style guide in a separate chunk that the first load does not request", async () => {
+    const folder = await buildWebApp();
+    try {
+      const assets = readdirSync(join(folder, "assets")).filter((name) => name.endsWith(".js"));
+      const chunks = assets.filter((name) => /^StyleGuidePage-/.test(name));
+      expect(chunks, "one chunk named after the style-guide page").toHaveLength(1);
+      const firstLoad = firstLoadScripts(folder).map((path) => path.replace(/^assets\//, ""));
+      expect(firstLoad).not.toContain(chunks[0]);
+      for (const path of firstLoadScripts(folder)) {
+        expect(readFileSync(join(folder, path), "utf8"), `${path} holds none of the style guide's sample`).not.toContain("Featherstonehaugh-Pemberton-Wainwright");
+      }
+      expect(readFileSync(join(folder, "assets", chunks[0]), "utf8")).toContain("Featherstonehaugh-Pemberton-Wainwright");
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }

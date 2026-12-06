@@ -9,13 +9,13 @@ import { LoadingState } from "../../shared/components/LoadingState";
 import { registerQuickCreate } from "../../shared/records/quick-create-registry";
 import { registerFeaturePage, type FeaturePageView } from "../../shared/shell/feature-pages";
 import { navigate } from "../../shared/shell/routing";
-import { PersonRecordPage } from "./PersonRecordPage";
 import { NEW_ORGANISATION_PATH, NEW_PERSON_PATH, registerPageOf } from "./register-paths";
 import { StakeholderListPage } from "./StakeholderListPage";
 
-// The two create forms and the organisation page (its tree, people list and move dialog) are loaded when someone opens
-// one, so the first load of the app stays inside F-010's budget (`tests/performance/bundle-size.test.ts`). The list and
-// the person page stay in the first load.
+// The two create forms and the person and organisation pages (their owners, archive, confirm, tree, people list and move
+// dialog) are loaded when someone opens one, so the first load of the app stays inside F-010's budget
+// (`tests/performance/bundle-size.test.ts`). The list stays in the first load.
+const PersonRecordPage = lazy(() => import("./PersonRecordPage").then((module) => ({ default: module.PersonRecordPage })));
 const OrganisationRecordPage = lazy(() => import("./OrganisationRecordPage").then((module) => ({ default: module.OrganisationRecordPage })));
 const PersonForm = lazy(() => import("./PersonForm").then((module) => ({ default: module.PersonForm })));
 const OrganisationForm = lazy(() => import("./OrganisationForm").then((module) => ({ default: module.OrganisationForm })));
@@ -24,7 +24,7 @@ const OrganisationForm = lazy(() => import("./OrganisationForm").then((module) =
 function registerPage(path: string): FeaturePageView {
   const page = registerPageOf(path);
   if (page === undefined) return null;
-  if (page.page === "person") return { title: "Person", content: <PersonRecordPage key={page.id} id={page.id} /> };
+  if (page.page === "person") return { title: "Person", content: <Suspense fallback={<LoadingState />}><PersonRecordPage key={page.id} id={page.id} /></Suspense> };
   if (page.page === "organisation") return { title: "Organisation", content: <Suspense fallback={<LoadingState />}><OrganisationRecordPage key={page.id} id={page.id} /></Suspense> };
   if (page.page === "new-person") return { title: "New person", content: <Suspense fallback={<LoadingState />}><PersonForm key="new-person" /></Suspense> };
   if (page.page === "new-organisation") return { title: "New organisation", content: <Suspense fallback={<LoadingState />}><OrganisationForm key="new-organisation" /></Suspense> };

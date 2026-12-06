@@ -93,6 +93,13 @@ export function PreviewLink({ path, previewOf, accessibleName, style, className,
     setAlign(anchorBox.left + card.current.offsetWidth > document.documentElement.clientWidth ? "end" : "start");
   }, [open, state.status]);
 
+  // A card placed for one width would run off the screen at another, so a resize closes it; it opens again on the next hover.
+  useEffect(() => {
+    if (!open) return;
+    window.addEventListener("resize", close);
+    return () => window.removeEventListener("resize", close);
+  }, [open, close]);
+
   // While the card is open, Escape closes it wherever focus is: the pointer may be resting on the link with focus elsewhere.
   // It is heard first and not passed on, so it does not also close a dialog the link sits in. Focus goes back to the link
   // only when it was inside the card or on the link, never pulled from somewhere else.
