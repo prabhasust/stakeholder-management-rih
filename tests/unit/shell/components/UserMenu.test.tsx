@@ -72,9 +72,10 @@ describe("UserMenu", () => {
     open();
     const item = screen.getByRole("menuitem", { name: "Sign out" });
     fireEvent.keyDown(item, { key: "ArrowDown" });
-    expect(document.activeElement?.getAttribute("role")).toBe("menuitem");
+    // F-050 T019: the menu now also holds the two density choices (role menuitemradio), so a neighbour is either role.
+    expect(document.activeElement?.getAttribute("role")).toMatch(/^menuitem/);
     fireEvent.keyDown(document.activeElement as Element, { key: "ArrowUp" });
-    expect(document.activeElement?.getAttribute("role")).toBe("menuitem");
+    expect(document.activeElement?.getAttribute("role")).toMatch(/^menuitem/);
   });
 
   it("calls the sign-out once when Sign out is chosen", () => {

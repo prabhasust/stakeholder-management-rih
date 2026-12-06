@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { HUB_ROLE_LABELS } from "../../../../../../packages/navigation-catalogue";
 import type { ShellUserView } from "../../../shared/shell/shell-user-view";
+import { useDensity } from "../hooks/useDensity";
 
 export function UserMenu({ view, onSignOut }: { view: ShellUserView; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
+  const { density, choose } = useDensity();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -23,7 +25,7 @@ export function UserMenu({ view, onSignOut }: { view: ShellUserView; onSignOut: 
     if (event.key === "Escape") return close();
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();
-    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"], [role="menuitem"]') ?? []);
     const at = items.indexOf(document.activeElement as HTMLElement);
     const step = event.key === "ArrowDown" ? 1 : -1;
     items[(at + step + items.length) % items.length]?.focus();
@@ -49,6 +51,21 @@ export function UserMenu({ view, onSignOut }: { view: ShellUserView; onSignOut: 
           <div className="user-menu-roles">
             {view.roles.map((role) => (
               <div key={role} data-testid="user-menu-role">{HUB_ROLE_LABELS[role]}</div>
+            ))}
+          </div>
+          {/* F-050 FR-007: how close together the screens are drawn. Held for this session only; sign-out clears it. */}
+          <div role="group" aria-label="Spacing" className="user-menu-density">
+            {(["comfortable", "compact"] as const).map((choice) => (
+              <button
+                key={choice}
+                type="button"
+                role="menuitemradio"
+                aria-checked={density === choice}
+                data-testid={`density-${choice}`}
+                onClick={() => choose(choice)}
+              >
+                {choice === "comfortable" ? "Comfortable" : "Compact"}
+              </button>
             ))}
           </div>
           <button type="button" role="menuitem" data-testid="sign-out" onClick={onSignOut}>Sign out</button>

@@ -1,5 +1,5 @@
-// The marks the shell keeps in the browser (F-010 data-model.md 3.3). None holds a name, an id or a token (T-13).
-// Each is read and written in one place, so the source scan (T093) can list every storage write.
+// The marks the shell keeps in the browser (F-010 data-model.md 3.3; F-050 data-model.md 4). None holds a name, an id or a
+// token (T-13). Each is read and written in one place, so the source scan (T093) can list every storage write.
 
 /** Kept in `localStorage`: the person has read the privacy notice on this browser. Value `yes`. */
 export const PRIVACY_NOTICE_SEEN_KEY = "srih.privacyNoticeSeen";
@@ -8,11 +8,36 @@ export const PRIVACY_NOTICE_SEEN_KEY = "srih.privacyNoticeSeen";
 export const NAVIGATION_COLLAPSED_KEY = "srih.navigationCollapsed";
 export const TEAMS_HOST_KEY = "srih.host";
 export const TEAMS_THEME_KEY = "srih.teamsTheme";
+/** Kept in `sessionStorage` for the session only (F-050 FR-007): the one value is `compact`; comfortable is held as nothing. */
+export const DENSITY_KEY = "srih.density";
 
-const SESSION_MARK_KEYS = [NAVIGATION_COLLAPSED_KEY, TEAMS_HOST_KEY, TEAMS_THEME_KEY];
+const SESSION_MARK_KEYS = [NAVIGATION_COLLAPSED_KEY, TEAMS_HOST_KEY, TEAMS_THEME_KEY, DENSITY_KEY];
 
-/** Removes every session mark. Called at sign-out and time-out. The privacy mark stays: it belongs to the browser. */
+export type Density = "comfortable" | "compact";
+
+/** The density chosen for this session: compact only when the stored value is exactly `compact`. */
+export function readDensity(): Density {
+  try {
+    return window.sessionStorage.getItem(DENSITY_KEY) === "compact" ? "compact" : "comfortable";
+  } catch {
+    return "comfortable"; // storage is blocked: the default, which is the roomier choice
+  }
+}
+
+/** Holds the choice (compact as `compact`, comfortable as nothing) and sets it on the document so every screen follows at once. */
+export function writeDensity(density: Density): void {
+  document.documentElement.setAttribute("data-density", density);
+  try {
+    if (density === "compact") window.sessionStorage.setItem(DENSITY_KEY, "compact");
+    else window.sessionStorage.removeItem(DENSITY_KEY);
+  } catch {
+    // Storage is blocked: the choice lasts until the next page load.
+  }
+}
+
+/** Removes every session mark and the density on the document. Called at sign-out and time-out. The privacy mark stays: it belongs to the browser. */
 export function clearSessionMarks(): void {
+  document.documentElement.removeAttribute("data-density");
   try {
     for (const key of SESSION_MARK_KEYS) window.sessionStorage.removeItem(key);
   } catch {

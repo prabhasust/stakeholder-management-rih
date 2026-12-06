@@ -2,7 +2,8 @@
 // when long, full on focus and for a screen reader), its type, its status as icon and word, at most four key facts, and
 // for a Sensitive or Ministerial – restricted record the sensitivity badge with its lock.
 import { SensitivityBadge, type SensitivityLevel } from "../components/SensitivityBadge";
-import { StatusChip, type StatusTone } from "../components/StatusChip";
+import { StatusChip } from "../components/StatusChip";
+import { workStatusTone } from "../components/status-tones";
 import { TruncatedText } from "../components/TruncatedText";
 import { FieldValue, type FieldKind } from "./FieldValue";
 import type { RecordView } from "./records-client";
@@ -17,12 +18,6 @@ export interface HeaderFact {
   label: string;
   kind?: FieldKind;
 }
-
-// Status words as the pack stores them, to the tone that colours the pill. Any other word is shown as steady.
-const STATUS_TONES: Record<string, StatusTone> = {
-  open: "steady", active: "good", confirmed: "good", draft: "cooling", "in-progress": "steady",
-  overdue: "overdue", done: "good", closed: "good",
-};
 
 /** "in-progress" as "In progress": the stored word, readable. */
 export function statusWord(stored: string): string {
@@ -57,7 +52,7 @@ export function RecordHeader({ record, typeLabel, statusField, facts }: RecordHe
         <p style={{ margin: 0, display: "flex", gap: "var(--space-1)", flexWrap: "wrap", alignItems: "center" }}>
           <span data-testid="record-type">{typeLabel}</span>
           {typeof status === "string" && status !== "" && (
-            <span data-testid="record-status"><StatusChip tone={STATUS_TONES[status] ?? "steady"} word={statusWord(status)} /></span>
+            <span data-testid="record-status"><StatusChip tone={workStatusTone(status)} word={statusWord(status)} /></span>
           )}
           {(level === "sensitive" || level === "restricted") && (
             <span data-testid="sensitivity-badge"><SensitivityBadge level={level} /></span>

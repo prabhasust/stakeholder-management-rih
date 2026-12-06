@@ -142,6 +142,49 @@ export function organisationCardOf(row: StoredRecord, facts: CardFacts) {
 
 export type StakeholderCard = ReturnType<typeof personCardOf> | ReturnType<typeof organisationCardOf>;
 
+/** The one reference-value shape the card view needs for an organisation's type and status. */
+interface CardViewFacts {
+  user: UserAccess;
+  organisation: OrganisationRef | null;
+  primaryOwner: HubUserRef | null;
+  organisationType?: ReferenceValueRef | null;
+  organisationStatus?: ReferenceValueRef | null;
+  trust: TrustFacts;
+}
+
+/**
+ * The preview card's facts for one person or organisation (contract StakeholderCardView, FR-016): the card's fields and no
+ * more, no linked list and no history. A field the user may not see is null and named in `maskedFields` (FS-ACC-05).
+ * The last contact is always null: reading it takes the person's links and interactions, which a hover card does not
+ * pay for (research R-04).
+ */
+export function buildCardView(table: StakeholderKind, row: StoredRecord, facts: CardViewFacts) {
+  const nameField = table === "person" ? "fullName" : "name";
+  const shown = table === "person" ? [nameField, "givenName", "familyName", "positionTitle"] : [nameField];
+  const maskedFields = maskedFieldsOf(facts.user, table, shown);
+  const nameHidden = maskedFields.includes(nameField) || (table === "person" && maskedFields.some((field) => field === "givenName" || field === "familyName"));
+  const titleHidden = maskedFields.includes("positionTitle");
+  const internal = row.personType === "internal";
+  const common = {
+    view: "card" as const,
+    id: row.id,
+    kind: table,
+    displayName: nameHidden ? null : table === "person" ? personNameOf(row) : text(row.name) ?? "",
+    organisation: facts.organisation,
+    lastContact: null,
+    primaryOwner: internal ? null : facts.primaryOwner,
+    sensitivity: String(row.sensitivity ?? ""),
+    archived: row.state === "archived",
+    unverified: row.verified === false,
+    maskedFields: nameHidden ? [...new Set([...maskedFields, "displayName"])] : maskedFields,
+    trust: facts.trust,
+  };
+  if (table === "person") {
+    return { ...common, positionTitle: titleHidden ? null : text(row.positionTitle), personType: internal ? "internal" as const : "external" as const, personStatus: personStatusOf(row) };
+  }
+  return { ...common, organisationType: facts.organisationType ?? null, organisationStatus: facts.organisationStatus ?? null };
+}
+
 /** A person's status; a person stored with none is active (FS 5.2 default). */
 function personStatusOf(row: StoredRecord): "active" | "moved" | "left" {
   return row.personStatus === "moved" || row.personStatus === "left" ? row.personStatus : "active";

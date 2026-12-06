@@ -1,0 +1,139 @@
+/*
+ * The look of the shared primitives (F-050 FR-009, FR-013, UI-C2). Every colour, radius, space and time here is a component
+ * token or a semantic token's custom property; there is no colour or duration of its own, so a second brand and the three
+ * value sets reach every primitive with no code change. Class names are plain, one per part.
+ */
+
+.icon { margin-right: calc(var(--space-unit) * 0.5); }
+
+/* Text a screen reader reads but the screen does not show: it stays in reading order and takes no space. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ----- avatar ----- */
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: calc(var(--space-unit) * 5);
+  height: calc(var(--space-unit) * 5);
+  border-radius: var(--radius-pill);
+  background: var(--component-avatar-background);
+  color: var(--component-avatar-text);
+  font-weight: var(--font-weight-strong);
+}
+
+/* ----- chip, status pill, sensitivity badge, AI tag ----- */
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin-right: var(--space-1);
+  padding: calc(var(--space-unit) * 0.25) var(--space-1);
+  color: var(--component-chip-text);
+  background: var(--color-surface);
+  border: 1px solid var(--component-chip-border);
+  border-radius: var(--component-chip-radius);
+}
+.chip-ai { margin-left: var(--space-1); border-color: var(--component-chip-border-ai); }
+.status-pill-good { border-color: var(--component-chip-border-status-good); }
+.status-pill-steady { border-color: var(--component-chip-border-status-steady); }
+.status-pill-cooling { border-color: var(--component-chip-border-status-cooling); }
+.status-pill-risk { border-color: var(--component-chip-border-status-risk); }
+.status-pill-overdue { border-color: var(--component-chip-border-overdue); }
+
+/* A role chip's last date shows on focus and on hover, and is always read by a screen reader. */
+.chip-detail {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1;
+  display: none;
+  padding: var(--space-1);
+  white-space: nowrap;
+  color: var(--component-chip-text);
+  background: var(--color-surface);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+  box-shadow: var(--component-preview-elevation);
+}
+.chip-role:focus .chip-detail,
+.chip-role:hover .chip-detail { display: block; }
+
+/* ----- buttons ----- */
+.button-primary {
+  color: var(--component-button-primary-foreground);
+  background: var(--component-button-primary-background);
+  border: 1px solid var(--component-button-primary-background);
+  border-radius: var(--component-card-radius);
+  min-height: var(--density-control);
+  padding: 0 var(--space-2);
+}
+.button-primary:hover:not(:disabled) { background: var(--component-button-primary-background-dark); }
+.button-secondary {
+  color: var(--component-button-secondary-foreground);
+  background: var(--color-surface);
+  border: 1px solid var(--component-button-secondary-border);
+  border-radius: var(--component-card-radius);
+  min-height: var(--density-control);
+  padding: 0 var(--space-2);
+  text-transform: none;
+}
+
+/* ----- card and tile ----- */
+.card {
+  margin-bottom: var(--space-2);
+  padding: var(--space-2);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+  box-shadow: var(--component-card-elevation);
+}
+.card-metadata { color: var(--component-text-muted); }
+
+.tile {
+  display: block;
+  padding: var(--space-2);
+  color: var(--color-text);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+  text-decoration: none;
+}
+.tile-line { display: block; }
+
+/* ----- tabs ----- */
+.tabs-list { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--component-tabs-border); }
+.tabs-tab {
+  min-height: var(--density-control);
+  padding: 0 var(--space-2);
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  border-bottom: var(--space-unit) solid transparent;
+  border-bottom-width: calc(var(--space-unit) * 0.375);
+  text-transform: none;
+}
+.tabs-tab[aria-selected="true"] { border-bottom-color: var(--component-tabs-indicator); font-weight: var(--font-weight-strong); }
+.tabs-panel { padding-top: var(--space-2); }
+
+/* ----- skeleton: still blocks that reserve the content's height, no shimmer ----- */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: calc(var(--skeleton-rows, 1) * var(--density-row));
+}
+.skeleton-block {
+  display: block;
+  flex: 1;
+  background: var(--component-skeleton-background);
+  border-radius: var(--component-card-radius);
+}
