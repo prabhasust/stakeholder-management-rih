@@ -1,186 +1,96 @@
 # Independent review: pr gate
 
-Pass: 1
+Pass: 2
 
-Blocking findings: 4
+Blocking findings: 3
 
-Reviewed: branch `sdd/F-014` at `566ad11` (wip snapshot 12:27) against its base branch `chore/sdd-factory-setup`
-(merge base `12f6da4`): 238 files, about 15,400 lines added. Review prompt: `governance/prompts/reviews/E06-code-review.prompt.md`
-(v2.4.0), plus the Implement list of `prompts/author-self-check.md`. The builder appeared to still be running when I reviewed
-(uncommitted `implementation-notes.md` and `test-results/` files), so this review covers HEAD only.
+Reviewed: branch `sdd/F-014` at `5fcf903` (wip snapshot 16:43). Review prompt: `governance/prompts/reviews/E06-code-review.prompt.md` (v2.4.0).
+Evidence labels: **Observed** means I read or ran it in this session. **Inferred** means I reasoned it. I could not run `vitest` (the
+sandbox asked for approval), so test results below are the builder's, marked as such.
 
-**First item (expected staleness, not a finding).** `check_gate.py --feature 014-stakeholder-register-and-organisation --gate G4`
-(Observed) reports G3 STALE for `plan.md` and `threat-model.md` only. T002 told the implementer to edit both. The person
-re-approves them at this gate. G4 itself is not stale, and I relied on the G2, G3 and G4 approval records.
+**First item (expected staleness, not a finding).** G3 is STALE only for the plan documents T002 told the implementer to change:
+`plan.md`, `threat-model.md`, `test-strategy.md` and `architecture/CR-F014-01-…md` (the notes list them). `tasks.md` holds ticks only
+(40 of 40 ticked, Observed by count). The person re-approves these at this gate. I relied on the G2 to G4 approval records.
+
+## Earlier findings (pass 1)
+
+| # | Pass 1 finding | Now |
+|---|---|---|
+| 1 | Build was 15 of 40 tasks | **Fixed.** 40 of 40 ticked; `apps/web/src/features/register/` now holds the list, person and organisation pages, forms, owners, tree, archive, confirm (Observed). Type check printed no errors (Observed, header only). |
+| 2 | "Top organisation" read two ways | **Fixed.** G2 decision 2 (spec Terms, line 53) settles it as the highest ancestor the user may open. `register-answer-key.ts` `visibleAncestors` and `visible-organisation.ts` `visibleTop` both skip a hidden level (Observed). |
+| 3 | People counts vs DEC-F014-15 | **Not fixed.** Builder kept the 6 earlier external people and 2 internal people, and the tests now allow them by name. No person has decided. See Blocking 2. |
+| 4 | Count test could not fail | **Fixed.** `register-pack-items.test.ts:244-263` counts generated `accounts`, `contacts` and `INT-` rows. A generator that dropped rows would fail it. |
+| W1 | Debug tests committed | **Partly fixed.** `tests/system/zz-debug-t016.test.ts` deleted; `tests/unit/zz-debug-t016.test.ts` still exists (Observed). |
+| W2 | Records-mock search change outside a CR | **Not fixed.** `mocks/record-store/search.ts` unchanged since pass 1; still no F-005 confirmation. |
+| W3 | Phone search passes without testing | **Fixed** by the T025 case that writes one `0000 0000` value (builder's note; not re-run). |
+| W4 | Mock does not refuse internal-person writes | Still open; a person's decision (notes, "For a person" 6 in the earlier list). Not blocking. |
+| W5 | Notes and G5 pack out of date | **Notes fixed** (final "How to read this change"). **G5 pack not fixed**, see Worth fixing. |
+| W6 | Readability, commits | Not re-checked; unchanged in kind. |
+| W7 | Traceability | **Fixed.** Builder Observed `TRACEABILITY PASSED` (not re-run by me). |
+| W8 | Five checks | Builder Observed build, lint, type check, scan 6 of 6 pass. gitleaks not run (not installed). |
 
 ## Blocking
 
-- **`tasks.md` T016 to T040; the whole feature: the build is 15 of 40 tasks.** Only T001 to T015 are ticked. Nothing in
-  `apps/web/src/features/register/` exists: no list, person page, organisation page, forms, owners, tree or archive. The
-  only web changes are the shell hooks (`feature-pages.ts`, `route-decision.ts`, `Shell.tsx`). In the backend, the read doors
-  in `services/bff/src/api/register-doors.ts` and `services/bff/src/register/*` are T016 work in progress (unticked). None of the 11 write
-  doors, the duplicate check, owners, the directory sync of internal people (T031), the hierarchy, archive or confirm is
-  built. Approving would pass a feature that does not meet FR-001 to FR-027 and the P1 stories US1 to US3. The branch also does not type-check:
-  `tests/unit/register/register-client.test.ts` imports the missing `apps/web/src/features/register/register-client`
-  (`implementation-notes.md`, "Verification fix, second attempt"). The builder's own G5 pack and the stop note
-  `governance/stops/2026-12-06-014-converge-implement-in-progress.md` both say "do not pass G5 yet".
-  Fix: finish T016 to T040 (the G10 decision in `review/convergence-feedback-1.md` item 1 says so), then
-  rerun all five checks and resubmit.
+- **`specs/014-…/test-strategy.md` TS-39 (list ≤ 6 store calls) vs `implementation-notes.md` T038: the list door makes 34 store
+  calls.** The approved TS-39 budget is list ≤ 6, person ≤ 8, organisation ≤ 16, and says "a budget exceeded" fails. The builder
+  measured 34 on the list (Observed by the builder, `register-pages.perf.ts`); the cause is one roll-up (two reads) per
+  organisation card for last contact (A-06). `npm run test:perf:register` therefore fails today, and so does the proposed CI job
+  (SC-010). The builder left it as specified and failing, which is the right call, but approving would pass a requirement that is
+  not met. Fix: a person decides one of the notes' options (a) batch the people read, (b) set the list budget to count the
+  roll-up, (c) last contact on the list over the organisation's own people only. Then align the test, `nfr-verification-plan.md`
+  and the code, and rerun.
 
-- **`data/synthetic/answer-key/register-answer-key.json` vs `tests/unit/register-visible-organisation.test.ts`: the
-  "top organisation" has two readings.** The answer-key generator (`data/synthetic/register-answer-key.ts`; T014
-  ASSUMPTION) stops "top organisation" at the first ancestor the user may not open. The T015 unit test (ASSUMPTION
-  "`visibleTop` follows the spec, not the key") expects `visibleTop` to go past the hidden level to the highest visible
-  ancestor. The spec supports both readings:
-  - The Terms paragraph and FR-008 say "the highest organisation above it that the user may open, as FR-020 shows the
-    hierarchy". FR-020 lifts visible units over hidden ones. With ACT Government visible at the top of every chain, this
-    reading would put every same-name pair under one top organisation.
-  - Story 2 scenario 9 and SC-002 require **no** warning for a pair whose only shared ancestor is hidden.
+- **`data/synthetic/seeds/sys-006.json`, `tests/unit/register-pack-items.test.ts:184-191, 204-206`: FR-029 and DEC-F014-15
+  conflict and nobody has decided.** FR-029 keeps earlier features' items; DEC-F014-15 / T013 say 40 external people and no
+  internal-person row of the records seed's own. The seed holds 46 external people (6 F-005 fixtures) and 2 internal-person rows.
+  The tests now pass by adding "plus earlier features' rows" to the expected set, so they no longer check T013's counts. Users
+  see 46 people in the register list. Two approved sources disagree, so the builder must not choose (A4 rule 4). Fix: a person
+  decides: amend DEC-F014-15 and T013 to name the 8 earlier rows, or have F-005's owner remove or relabel them by CR. Then make the
+  tests match that decision.
 
-  The key is the oracle for every later test (FR-031), so T019 (duplicates) and T026 (tree) would be built against
-  contradicting expectations. Fix: a person decides which reading holds (G02: FR-008/Terms vs Story 2 sc. 9). Then align
-  `register-answer-key.ts`, regenerate the key, and align `visible-organisation.ts` and its test with the decision.
-
-- **`data/synthetic/seeds/sys-006.json` and `tests/unit/register-pack-items.test.ts:170-187, 224-230`: the people
-  counts do not match DEC-F014-15, and the tests narrow what they count.** Counted in the seed (Observed; each item appears
-  in two forms):
-  - **Organisation records:** 43 (`PACK-ORG`): the 36 register records plus 7 from earlier packs.
-  - **External people:** 46: the 40 government-cast people plus 6 F-005 fixtures named "Synth ContactNETG" and so on.
-  - **Internal people:** 2 (PACK-PER-007, PACK-PER-008), seeded directly.
-  - **Interactions:** 150 `INT-` items plus 10 `PACK-INT`.
-
-  T013 asks for these checks:
-  - "the number of external person records equals the size of the government cast (40)";
-  - "the records seed holds no internal-person row of its own";
-  - the people count reconciling to 40 within 5%.
-
-  The pack as built gives 46 external people, which is 15% over. It also gives 2 internal-person rows. The tests pass only
-  because they filter to `isRegisterItem(...)`. The internal-person test checks the reverse of the task: it allows seeded
-  internal people as long as they are not register items.
-
-  The register list shows every one of these rows, so users and later tests see 46 people, including 6 placeholder names
-  outside the cast. The builder flags the conflict (FR-029 "earlier items stay" vs data-model §2 / DEC-F014-15) as needing
-  a decision. That decision has not been made.
-
-  Fix: a person decides. One option is to keep the earlier fixtures and amend DEC-F014-15 and the T013 counts to say so.
-  The other is to have F-005's owner remove or relabel them by CR. Then make the tests count the whole pack, as T013
-  words them.
-
-- **`tests/unit/register-pack-items.test.ts:224-230` (FR-032 "Local counts reconcile"): this test cannot fail on the
-  output.** Problems with this test:
-  - The organisation count is taken from the **input** reference file (`organisationReference()`), not from the
-    generated records.
-  - The 150 interactions in the test's title are not asserted at all.
-  - The people count is narrowed as above.
-
-  If the generator dropped every organisation or interaction, this test would still pass. That leaves FR-032 SYN-CHK
-  reconciliation with no test that checks the output (independent-review rule: "a test … asserts something that would
-  fail if the behaviour were missing"). Fix: count `accounts`, `contacts` and `srih_interactions` rows in the generated
-  seed and compare each count with 10, 40 and 150 within 5%, after the decision above.
+- **`npm test`: 4 F-009 failures plus `tests/integration/records-offline.test.ts` (5 tests), caused by this branch's pack
+  change.** Builder Observed 639 of 643 files pass (`implementation-notes.md` T040). The F-009 byte-for-byte pack checks
+  (`f009-pack` x2, `f009-every-change-kind`, `f009-joiner`) fail on GEN-009-R2, and `records-offline` fails with them because it
+  runs the offline config that includes them. They passed before pack 2.6.0 (Inferred; I did not run the base branch). Merging
+  leaves the suite red. Fix: F-009's owner decides how its checks follow a pack version change (CR-F014-07 covers the pins, not
+  these byte checks); then update and rerun. Until then the "all five checks pass" rule in AGENTS.md is not met.
 
 ## Worth fixing
 
-- **Debug tests committed:** `tests/unit/zz-debug-t016.test.ts` and `tests/system/zz-debug-t016.test.ts` say "Temporary
-  debug probe … deleted before the task is ticked". They:
-  - run in `npm test`;
-  - start the whole system;
-  - write to `test-results/`;
-  - assert nothing.
-
-  The untracked `test-results/*.mjs`, `*.txt` and `*.json` files are debug output of the same kind. Fix: delete them
-  before the PR. Check that `test-results/` is ignored.
-- **`mocks/record-store/search.ts:19-20`: a change to F-005's records mock outside any CR.** It adds `jobtitle`,
-  `srih_branch`, `emailaddress1` and `telephone1` to the searched columns. The builder applied stop-note option A by
-  its own ASSUMPTION ("none was decided"). CR-F014-05 part B changes only `record-door-fields.ts`. The change is small,
-  respects RS-09/RS-10 and is listed in the notes. But the mock now promises a search that the real store's search set
-  must match (cost and vendor, OI-F014-01). Fix: F-005's owner confirms it at this gate, or it becomes a CR.
-- **The phone search passes without testing anything.** No work phone is seeded (D-001, an approved F-003 decision). So
-  the FR-001 "found by work phone" check in `register-list-search.test.ts` and TS-35's phone check pass trivially
-  (`implementation-notes.md` T015 ASSUMPTION). Fix: mark these checks as skipped with the D-001 reason, rather than
-  letting them pass. Then add a real check once a fictional range is recorded.
-- **The records mock does not refuse a user's write of an internal person.** Only the BFF does (T009 ASSUMPTION). The
-  mock's copy (`refusesDirectoryOwnedChange`) is compared in tests but not applied. A mock that skips one of the access
-  rules weakens the "early warning" role AGENTS.md gives it. Fix: the person decides item 6 of "For a person" (a CR on
-  F-005 RS-06).
-- **`implementation-notes.md` "How to read this change" (lines 6-33) and `governance/packs/014-…/G5-pack.md` are
-  out of date.** Problems (RD-29, E06 check 7):
-  - Both still say "14 of the 40 tasks are done", "the register's doors and pages are not built" and "Nothing was
-    committed".
-  - Neither mentions the T015 test files or the T016 backend code now in the diff.
-  - "Where the run stopped" has an orphan table header (lines 37-39).
-  - The progress table holds both a "T015 partial, not ticked" row and a "T015 (done)" row.
-
-  Fix: rewrite both for the final diff.
-- **Readability:**
-  - `services/bff/src/api/register-doors.ts` is 561 lines and `data/synthetic/register-items.ts` is 341, both above
-    RD-04's target of 300 lines per file. Fix: split `register-doors.ts` into read and write handlers when T019 adds
-    the writes, or give the reason in the PR (RD-04).
-  - `tests/unit/register-pack-items.test.ts:140` (`try { return !holds(); } catch { return true; }`) hides which
-    error made a case "missing" (RD-23, RD-26).
-- **Commits:**
-  - The branch history is driver `wip(F-014): snapshot …` commits, not `T### [FR-###]` commits, one per task (AGENTS.md;
-    RD-27). Fix: the person decides how the history is squashed or rewritten at merge.
-  - The PR is far above the 400-line target (RD-27). Expected for a feature of 40 tasks, but give the reason in the PR.
-- **Traceability:** `check_traceability.py --stage implement` FAILED with 16 requirements without a test (the builder
-  Observed it; I did not re-run it). This follows from the unfinished build. Rerun it when T040 is done.
-- **Lint, type check and security scan:** the builder recorded lint and type check as passing in one verification
-  run, and the type check failing afterwards. The security scan has never been run on this branch. I did not run the checks myself, so as not to
-  disturb the running builder. Fix: run all five on the final branch.
-
-## Assumed defaults for the approver
-
-These are builder decisions not stated by an approved source. Approving G5 confirms them, so read them first.
-
-| Item | Default the builder took | Where | My view |
-|---|---|---|---|
-| Hidden item's sub-path | Stays **refused** (F-010 FR-030), not "not found" as TS-36 / CR-F014-03 say | T011/T012 ASSUMPTION | Keeps a higher-approved behaviour and still never reaches `item_page`; confirm with F-010's owner |
-| Work-contact fields on CON-01 | Opt-in `{ workContact: true }`, so F-004/F-009 suites stay unchanged | T004/T008 | Sound, and the most restrictive option |
-| Units of Evo-Sim accounts | From the cast plan's seven client units; no new names | T008 | Sound; GEN-012 has been reviewed |
-| 36 organisation records | ACT Government + 10 stakeholder organisations + 25 units; the client is left out | T014 | Sound, but see blocking finding 3 on the total |
-| Earlier internal people kept | PACK-PER-007/008 stay | T014 | Blocking finding 3 |
-| "Top organisation" stops at the first hidden ancestor | In the answer key | T014 | Blocking finding 2 |
-| Answer-key outcomes the spec leaves open | Most restrictive (archive of archived refused; Engager naming another refused) | T014 | Sound |
-| `$filter` limit 2,000 → 8,000 characters | To allow `In` with 100 ids | T007 | Sound; contract change is additive |
-| Audited columns | Name, parent, responsible person, verified, statecode (+ persontype for people) | T007 | Sound; matches CR-F014-01 B |
-| Search on four more person columns | Records mock extended (option A) | T016 | Worth fixing above: F-005 owner confirms |
-| Organisation people expected list | Worked out from the seed with F-006's `userSeesRecord` | T015 | Acceptable; the key has no such field |
+- `tests/unit/zz-debug-t016.test.ts`: still committed ("Temporary debug probe"). Delete it. Untracked `test-results/debug-t016.txt`
+  and `register-duplicate-timing.json` are not git-ignored (only two `test-results` files are tracked); delete or ignore them.
+- `governance/packs/014-stakeholder-register-and-organisation/G5-pack.md` (dated 5 Dec) still says **Blocked**, "14 of the 40 tasks",
+  and points at the old seed stop. Regenerate it for T001 to T040 so the approver does not read stale evidence (E06 check 7).
+  `implementation-notes.md` line 3 still says "Nothing was committed", and the older "How to read" sections are kept below the final one; trim them.
+- `mocks/record-store/search.ts:19-20`: F-005's mock now searches four more person columns outside any CR (CR-F014-05 B covers
+  `record-door-fields.ts` only). F-005's owner should confirm, or it becomes a CR.
+- Decisions the builder left for G5 that the approver should read (each marked ASSUMPTION in the notes): search never returns archived
+  records (needs F-005 CR or a BFF match); the tree omits archived units (`Under`); TS-24 "byte compare" is done in one run by moving
+  children, not on a second seed; `endSecondaryOwner` field `owner` vs `assignmentId`; stale `If-Match` is 412 not F-013's 409; the
+  confirm and archive dialog words need the RC-F014-RL reading check (a person marks it).
+- `gitleaks` not run (not installed). Sandbox checks in `pipeline/proposed/F-014-handoff.md` are a person's. Mock results are not proof
+  (AGENTS.md).
+- Readability, as in pass 1: `register-doors.ts` and `register-items.ts` exceed RD-04's 300 lines; history is `wip` snapshots, not
+  `T### [FR-###]` commits (RD-27); give the reasons in the PR.
 
 ## Checked and found sound
 
-- **Protected files:** the run changed no file under `.github/`, `.claude/`, `prompts/`, `governance/harness|standards|semantics|baseline|decisions|agentic|regulatory|scripts`, `policy/`, nor `AGENTS.md`, `CLAUDE.md` or `.specify/memory/` (`git diff --name-status` against the base branch, Observed).
-  - The only run-written files under `governance/` are the packs and stop notes the process asks for.
-  - `directory-review-GEN-012.yaml` was committed by the named product owner (`7beb4a1`).
-- **No role names in register code:** I grepped for role names in `services/bff/src/register/*` and `services/bff/src/api/register-*.ts` and found none. `register-views.ts:83` gets the owner-change right from `ROLE_RIGHTS` grants (condition `any`), not from a role (TS-28 rule).
-- **CR-F014-01 (T003, T007):**
-  - The audit call context is made only in `connectors/record-store/testing/audit-call-context.ts`, and the transitive import scan is tested.
-  - Outside simulated mode, the audit read and the hierarchy queries return `unavailable` with no store call.
-  - A change set is all or none, using the store snapshot.
-  - RS-18 and RS-19 are enforced in the mock and documented in `SPEC.md`.
-- **CR-F014-04 and CR-F014-06 A (T005, T006, T009, T010):**
-  - `directory_owned` refuses create, edit and delete of an internal person for every role.
-  - `approve` is granted only to `data_steward` and only on unverified stakeholders.
-  - The BFF and mock copies agree, and the F-006 key changes by the expected rows.
-- **Contract (T001, T002):** 19 operations, `additionalProperties: false` everywhere, 400/401/403/429/503 with `Problem`, `Idempotency-Key`/`If-Match`. The recursive-schema fix in `tests/helpers/openapi-refs.ts` leaves non-recursive output unchanged and is tested at depth.
-- **Test-first evidence:** the first failing runs are recorded as Observed for T001, T003 to T006, T011, T013 and T015.
-- **Safety:**
-  - Synthetic data only: register emails use `gov-sim.example`, and no phone is seeded (D-001).
-  - The Retail canary is not an N2 phrase.
-  - No new package; `package.json` adds only the `test:perf:register` script.
-  - No new Graph scope; the builder Observed `check_graph_scopes.py` at 0 problems.
-  - No region change; the builder Observed `check_residency.py` with 0 region problems.
-  - No connector set to `live`.
-- **Pack (T014):**
-  - 36 register organisation records equal the reference file's 11 + 25.
-  - 40 register external people equal the government cast.
-  - No client-staff name is a person record (I checked for repeated `fullname` values: each appears only in its two seed forms).
-  - Pack version 2.6.0 is pinned consistently, and the F-006/F-009 const pins are covered by CR-F014-07 (convergence feedback 1 item 2).
+- **Protected files:** I found no change to `AGENTS.md`, `CLAUDE.md`, `.github/`, `.claude/`, `prompts/`, `governance/harness|standards|baseline|decisions|approvals`
+  between `566ad11` and HEAD (`git diff --name-only`, Observed, empty output). The pass 1 check against the base still stands.
+- **Counts on output:** the pass 1 counts (36 register organisations, 40 government people, 150 `INT-` interactions) now have a test that
+  reads the generated rows (`register-pack-items.test.ts:244-263`).
+- **Contract:** the notes and TS-02 count 19 operations, matching the contract; no route outside it answers.
+- **Safety (builder Observed, not re-run):** `check_graph_scopes.py` and `check_residency.py` pass; no new dependency; no connector set to
+  `live`; synthetic data only; no role names in register code.
+- **Test honesty:** the builder reports the failures it could not fix, the T030 tests-after-code deviation and the TS-24 shortcut instead of
+  hiding them. E2E 340 passed, 0 failed, 3 skipped (builder Observed).
 
 ## Sources used
 
 | Path | Version | Hash (first 12) |
 |---|---|---|
-| `prompts/independent-review.md` | working tree at `566ad11` | not computed |
+| `prompts/independent-review.md` | working tree at `5fcf903` | not computed |
 | `governance/prompts/reviews/E06-code-review.prompt.md` | 2.4.0 | not computed |
-| `governance/standards/code-readability-standard.md` | working tree at `566ad11` | not computed |
-| `specs/014-stakeholder-register-and-organisation/spec.md`, `tasks.md`, `implementation-notes.md` | working tree at `566ad11` | not computed |
-| `data/synthetic/seeds/sys-006.json` | pack 2.6.0 | not computed |
+| `specs/014-stakeholder-register-and-organisation/spec.md`, `tasks.md`, `test-strategy.md`, `implementation-notes.md` | working tree at `5fcf903` | not computed |
+| `tests/unit/register-pack-items.test.ts` | working tree at `5fcf903` | not computed |
+| `governance/baseline/nfr-spec.md` | per manifest | not computed |
