@@ -55,8 +55,8 @@ Every result below is **Observed** on 2026-12-06 unless it is labelled otherwise
 | build | ✔ `foundation: all placeholders build-accepted` |
 | lint | ✔ exit 0 |
 | type check | ✔ exit 0 |
-| test (`npm test`, continuation re-run after pr feedback 1) | ✘ 617 of 619 files passed; 5,397 of 5,422 tests passed, 2 failed, 19 skipped. The first run after the feedback had 616 files and 4 failed tests; see the failures below this table |
-| offline (`--config vitest.offline.config.ts`) | ✘ 124 of 125 files passed. The one failure is the CF1 case (earlier run, not repeated after pr feedback 1) |
+| test (`npm test`, after pr feedback 5) | ✔ 717 of 717 files passed; 6,195 tests passed, 19 skipped, 4 todo; 550 s |
+| offline wrappers, run alone after pr feedback 5 | ✔ `assistant-offline` (new, 129 s), `access-offline` (191 s) and `records-offline` (537 s, limit 600 s): 3 files, 7 tests passed |
 | generate, validate, reconcile | ✔ All three pass, and no data file changes |
 | probe (`npm run probe`, no options) | `result=incomplete`: document doors pass; record doors and the assistant door are `not-tested` because no plan was given (F-043's existing behaviour). The assistant door through a started system passes in T-RFP-01 |
 | `start:local` | ✔ Every part is ready, `assistant-mock` on `https://127.0.0.1:3445` among them, in 1.42 s |
@@ -65,7 +65,9 @@ Every result below is **Observed** on 2026-12-06 unless it is labelled otherwise
 | graph scopes | ✔ Passed: 0 problems (same Python note) |
 | gate (`check_gate.py --gate G4`) | ✘ **G3 STALE** only for `data-model.md`, which T042 told me to change. Under the AGENTS.md rule for stale approvals, a person re-approves it here |
 
-**The failing test files (re-run: 1 and 2 only):**
+**Superseded.** The failures below are from the earlier round. After pr feedback 5 the full suite passes (rows above). The two wrapper failures had known causes (access-offline: output over the 1 MiB capture buffer, status 143; records-offline: 620 s against a 600 s limit), fixed as described in `implementation-notes.md` §13 and §14. scan is still **not run** (gitleaks is not installed).
+
+**The failing test files in the earlier round:**
 1. `assistant-seed`, T-SEED-01: the CF1 version case, `expected '2.5.0' to be '2.8.0'`. It fails by design until the rebase (pr feedback 1 item 3).
 2. `records-offline`, T-OFF-01: in the first run its child was killed (status 143) under full-suite load, the named load fragility (pr feedback 1 item 5, `implementation-notes.md` §11), not a defect. In the re-run the child exited 1; it runs the `assistant-*` files, so the CF1 case fails inside it (**Inferred**).
 3. First run only: `system/start-command`, TS-01 and TS-02: `listen EADDRINUSE 127.0.0.1:3000`, a fixed port held by another process. Alone: 5 of 5 passed; in the re-run it passed in the full suite.
@@ -122,6 +124,11 @@ Every result below is **Observed** on 2026-12-06 unless it is labelled otherwise
 - **pr feedback 1:**
   - new: `services/bff/src/assistant/document-log-id.ts`, `tests/unit/assistant-document-log-id.test.ts`;
   - changed: `services/bff/src/assistant/{source-check,ai-query-entry}.ts`, `scripts/simulated-assistant-services.ts` (harness option), `tests/integration/assistant-{ai-query-entry,source-check,faults}.test.ts`, `tests/unit/f019-carried-requirements.test.ts`, `connectors/assistant/SPEC.md`, and in the feature folder `data-model.md` §5.2, `sandbox-handoff.md`, `release-notes.md`, `uat.md`, `architecture/change-requests.md`, `implementation-notes.md` and `tasks.md` (ticks T043, T044); `G6-pack.md` rows on these items.
+- **pr feedback 5** (`implementation-notes.md` §14):
+  - new: `vitest.assistant-offline.config.ts`, `tests/integration/assistant-offline.test.ts` (T-OFF-01 / NFR-INT-09 now runs F-019's suites here);
+  - changed: `vitest.offline.config.ts` (the two F-019 globs removed), `tests/integration/access-offline.test.ts` (`maxBuffer: 256 * 1024 * 1024`), `implementation-notes.md`;
+  - deleted, never committed: `review/child-access-offline.log`, `review/child-records-offline.log`.
+- **Stale approvals to re-approve at G5:** G3: `data-model.md` (T042). G4: `tasks.md` (ticks only). Pr feedback 5 changed no plan document.
 - No dependency added. Nothing committed, pushed or deployed.
 
 ## 7. Agent self-check (`prompts/author-self-check.md`, implement list)
@@ -135,7 +142,7 @@ Every result below is **Observed** on 2026-12-06 unless it is labelled otherwise
 | Unsafe paths refused | Live mode is refused; sandbox is refused without its conditions; a service identity is refused; an http address or TLS below 1.2 is refused; a forbidden field is refused before any call |
 | `tasks.md` | Changed by ticks only (`git diff` checked) |
 | Notes | "How to read this change" in §8; plan documents updated listed in §6 |
-| Checks pass | Build, lint and type check pass. Tests pass apart from the CF1 case (§4) |
+| Checks pass | Build, lint, type check, the full `npm test`, the three offline wrappers, residency and graph scopes pass (§4). Scan not run |
 
 ## 8. Recommendation (the agent's view, not a decision)
 

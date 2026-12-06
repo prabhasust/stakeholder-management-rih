@@ -726,6 +726,7 @@ Neither is a hang or a leak. Fixes are in §14.
 | The three wrappers together | ✔ 3 files, 7 tests passed, 537 s. `assistant-offline` 129 s, `access-offline` 191 s, `records-offline` 537 s (limit 600 s) |
 | build, lint, type-check | ✔ all exit 0 |
 | residency, graph scopes | ✔ 0 region problems (12 unrecorded locations, warnings); 0 graph scope problems |
+| Full `npm test` | ✔ 717 files passed; 6,195 tests passed, 19 skipped, 4 todo; 550 s. `records-offline` 550 s (limit 600 s) |
 | scan | not run: gitleaks is not installed |
 
 ### Stale approvals for re-approval at G5
