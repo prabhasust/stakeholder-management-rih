@@ -1,0 +1,32 @@
+gate: G3
+feature: 050-design-system-and-modern
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-06"
+conditions: []
+artifacts:
+  - path: specs/050-design-system-and-modern/cost-model.md
+    sha256: "c7ab0b4dfe5138abe3ee2901370eda0f54da036cda323c092f73ea5b96df4559"
+  - path: specs/050-design-system-and-modern/data-model.md
+    sha256: "e39b9fd1fb979799831a926946981d5aba7ff1d907e7c14eca4e73ca65b73abd"
+  - path: specs/050-design-system-and-modern/plan.md
+    sha256: "70e7e881c8bdab168ec967a944ff895be364378b3fe464f769fd3828fd6e5b3e"
+  - path: specs/050-design-system-and-modern/quickstart.md
+    sha256: "fbe019e94831fcee257f0ff13453d3b502700ab97fcfaaa3c3dc4b493b23f971"
+  - path: specs/050-design-system-and-modern/research.md
+    sha256: "0548c8b45ab32cad10eabe26e244a4c07182fb96d99d2ba708b3a609f3c2a436"
+  - path: specs/050-design-system-and-modern/threat-model.md
+    sha256: "9598136b42283af083a0b2b1ee642f8a16dc8619fc3ddc8b6c9a74efd2a0dc5d"
+  - path: specs/050-design-system-and-modern/contracts/design-system-answer-key.schema.json
+    sha256: "74bf4a47857dc31ed27026c6f339cb8e7e52082dfc1764ab713f1d1b7b6b61a3"
+  - path: specs/050-design-system-and-modern/contracts/design-system-ui.md
+    sha256: "da6be9776590fa4e8c08dc5dc6b0e974ab16e38f9133cdd364aa193ab829c81a"
+  - path: specs/050-design-system-and-modern/contracts/design-tokens.schema.json
+    sha256: "b0c6991bd199605e72f852e5c8d1806ee2f448f7add9770e04e203c8620ce0e2"
+  - path: specs/050-design-system-and-modern/contracts/style-guide-sample.schema.json
+    sha256: "2b938c5e8e8e844ab42f0009b02cbf31323fb45e3df6562bc3ccae9127ebae7f"
+  - path: specs/050-design-system-and-modern/contracts/trust-facts.openapi.yaml
+    sha256: "8c8c6add27b870558f847c32b91af2c13a703543e129ccb1a40715dda3a4c715"
+notes: "Plan (G3) approved with conditions by the coordinator agent under DLG-001 (6 Dec 2026). Plan review pass 1: 0 blocking. The plan adds no new package, font, service or licence, and no new spend. ADR-F050-01 to 05 are accepted, and so are CR-F050-01 to 03, for the owning features (F-010, F-013, F-014) under DLG-001, for re-approval by a person at G5.\n\nConditions, which the tasks must carry:\n1. **CR-F050-01 part C:** the loader refuses a trust phrase that contains a ring-fence code **as a whole word or code token** (word-boundary match, case-insensitive), not as a substring. Ordinary words such as \"network\" in \"People who work on the network\" are allowed. Add a test for both cases.\n2. **ADR-F050-02 / CR-F050-03:** state the register list page size, and add a test that a full page with the maximum 200-character trust phrase per row stays inside F-014's reply limit.\n3. **OI-F050-03 default accepted** for now: a directory-synced person shows \"Not checked by a person\". PROPOSAL for the product owner: a neutral wording for directory-synced internal people. Keep the default until they decide.\n4. **The colour values** are checked by the contrast report in the first build task (TS-01). If a pair fails, change the **base value only**; component tokens and screenshots must not depend on a value before it passes. Record each change in implementation-notes.md.\n5. **P5:** the contract lint (Spectral) stays Open for the tech lead before G5, as the plan says.\n6. **From the spec review:**\n   - the Email quick action opens a draft for a person and never sends;\n   - the build-state setting on the style guide is never read outside the style guide;\n   - \"Roles seen\" appears once on a person page (the tab replaces F-014's panel);\n   - the empty and unavailable wording of FR-060 is quoted in its scenario.\n7. **Proof:** the tasks must produce the before-and-after screenshots for every themed screen and family pattern, in light, dark and contrast, for the G5 pack."
