@@ -698,4 +698,35 @@ The register test now passes `--assistant-door` with `system.writeAssistantDoorP
 | Re-run of those files | ✘ still 3 bicep timeouts at 5,000 ms. Both wrappers failed: `records-offline` hit its 420 s `spawnSync` limit (ETIMEDOUT); `access-offline` failed its assertion, inner cause not read |
 | build, lint, type-check, scan | not run in this round |
 
-**Open:** the two wrappers and the bicep timeouts are not green in this run. The inner access suite passes, so the wrapper failures look like time limits on a loaded machine (**Inferred**). A person should run the wrappers on an idle machine before G5.
+**The two wrapper failures have known causes, not machine load (Observed by the coordinator, pr feedback 5; full logs were in `review/child-*-offline.log`, now deleted):**
+1. **access-offline:** the child passes (68 files, 780 tests, exit 0, 187 s) but writes 1,129,945 bytes. The wrapper's `spawnSync` kept Node's default 1 MiB `maxBuffer`, so Node stopped the child at 1 MiB (status 143). The growth comes from the assistant door in `access-probe-register`: 616 assistant-connector lines, plus more sign-in lines.
+2. **records-offline:** the child passes (176 files, 1,567 tests, exit 0) but took 620 s, over the wrapper's 600 s limit. F-019 had added `tests/**/assistant-*.test.ts` and `tests/unit/f019-*.test.ts` to `vitest.offline.config.ts`.
+
+Neither is a hang or a leak. Fixes are in §14.
+
+**Where "308 reached" came from:** it cannot be told. Probe reports from different test files share one folder, so a report there does not name the test that wrote it. The earlier guess (`assistant-ring-fence-probe`'s deliberate-leak case) stays **Inferred**.
+
+## 14. pr feedback 5: the two offline wrappers (code gate decision 5, 6 Dec 2026, coordinator under DLG-001)
+
+**Source:** `review/pr-feedback-5.md`. Causes are in §13. No assertion was removed or loosened.
+
+### What changed
+1. `tests/integration/access-offline.test.ts`: `spawnSync` now has `maxBuffer: 256 * 1024 * 1024`, with the same comment as `records-offline.test.ts`. It is the capture buffer, not a check.
+2. **T-OFF-01 / NFR-INT-09 moved.** F-019's suites now run in their own wrapper, as `outlook-offline` does for F-017:
+   - `vitest.assistant-offline.config.ts` (new): the same outbound-network blocker, including `tests/**/assistant-*.test.ts` and `tests/unit/f019-*.test.ts`.
+   - `tests/integration/assistant-offline.test.ts` (new): a refusal case (a fixture call to 192.0.2.1 fails and names the host) and a grant case (the suites pass, none tried to leave this computer), with the same `maxBuffer`.
+   - `vitest.offline.config.ts`: the two F-019 globs are removed. The 600 s limit of `records-offline` is unchanged.
+   - Traceability: `traceability.md` is generated and `tasks.md` may only be ticked, so the move is recorded here. T035 (T-OFF-01, NFR-INT-09) now runs `vitest.assistant-offline.config.ts`, not `vitest.offline.config.ts`.
+3. **Test first (Observed):** the refusal case of `assistant-offline.test.ts` failed before the config existed, then passed after.
+4. `review/child-access-offline.log` and `review/child-records-offline.log` are deleted and not committed.
+
+### Checks (Observed, 6 Dec 2026)
+| Check | Result |
+|---|---|
+| The three wrappers together | ✔ 3 files, 7 tests passed, 537 s. `assistant-offline` 129 s, `access-offline` 191 s, `records-offline` 537 s (limit 600 s) |
+| build, lint, type-check | ✔ all exit 0 |
+| residency, graph scopes | ✔ 0 region problems (12 unrecorded locations, warnings); 0 graph scope problems |
+| scan | not run: gitleaks is not installed |
+
+### Stale approvals for re-approval at G5
+G3: `data-model.md` (T042, earlier round). G4: `tasks.md` (ticks only). This round changed no plan document.
