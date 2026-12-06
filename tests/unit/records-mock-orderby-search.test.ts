@@ -63,7 +63,8 @@ describe("TS-35 $orderby: one column, then the id ascending", () => {
 
   it.each([
     ["no tie-breaker", "srih_subject asc"],
-    ["two sort columns", `srih_subject asc,srih_occurredat asc,${ID} asc`],
+    // F-016 CR-F016-01 C widened the sort from one column to two; three is still refused.
+    ["three sort columns", `srih_subject asc,srih_occurredat asc,srih_summary asc,${ID} asc`],
     ["a tie-breaker that is not the id", "srih_subject asc,srih_occurredat asc"],
     ["the id descending", `srih_subject asc,${ID} desc`],
     ["a word that is not a direction", `srih_subject up,${ID} asc`],

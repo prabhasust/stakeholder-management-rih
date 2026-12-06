@@ -148,6 +148,7 @@ export class RecordStore {
   private readonly associations: Array<{ entitySet: string; id: string; navigation: string; target: string }> = [];
   private readonly faultFixtures: ColumnValues[] = [];
   private readonly unwritableTables = new Set<FailableTable>();
+  private readonly seededIds = new Set<string>();
   // One counter serves as row version and as the position in the change feed.
   private sequence = 0;
 
@@ -164,9 +165,10 @@ export class RecordStore {
       const entitySet = form[ENTITY_SET_MARKER] as string;
       const columns = Object.fromEntries(Object.entries(form).filter(([name]) => name !== ENTITY_SET_MARKER));
       // The store sets every record's owning team, seeded rows included (FR-009, record owner = owning team).
-      this.addRow(entitySet, {
+      const seeded = this.addRow(entitySet, {
         statecode: ACTIVE_STATE, _ownerid_value: owningTeamOf(columns), ...rebaseDates(columns, days), createdon: createdOn, modifiedon: createdOn,
       });
+      this.seededIds.add(seeded.id);
     }
   }
 
@@ -207,6 +209,16 @@ export class RecordStore {
       this.associations.splice(0, this.associations.length, ...associations);
       this.sequence = sequence;
     };
+  }
+
+  /** F-016 (RS-20): whether the row came from the pack's seed, not from a call to the mock. */
+  public isSeeded(id: string): boolean {
+    return this.seededIds.has(id);
+  }
+
+  /** F-016 (RS-20): the hub user who created the row through the mock, or nothing for a seeded row. */
+  public creatorOf(id: string): string | undefined {
+    return this.auditEntriesOf(id).find((entry) => entry.action === "create")?.userId;
   }
 
   /** The malformed fixture `bad_data` mode returns in place of rows (FAULT-SYS-006-MALFORMED). */
