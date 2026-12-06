@@ -7,8 +7,9 @@
 //   "Hidden" and cannot be changed (the text never reached the screen). Next to Notes and Stakeholder views is the
 //   professional-and-factual reminder (BRU-14).
 // - One save is one user action with one Idempotency-Key, reused by its retries (F-013 FR-024).
-// ASSUMPTION (T023): the topic and source choices wait for their doors (the filter choices, T027, and the source
-// documents, T033); until then the form offers the six default types and no topics or source.
+// - Source (T029): No source, an Email pasted as a link or id, or a Document chosen from the documents the user may open.
+// ASSUMPTION (T023): the topic choice waits for its door (the filter choices, T027); until then the form offers the six
+// default types and no topics.
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
@@ -21,9 +22,10 @@ import {
 import { useRegisterClient } from "../register/register-session";
 import { useReferenceChoices } from "../register/useRegisterChoices";
 import type { InteractionChange, InteractionCreate, InteractionView } from "./interaction-client";
-import { FORM_WORDS, fieldProblemWords, interactionSaveMessage, neededWords, timelineProblemMessage } from "./interaction-messages";
+import { FORM_WORDS, SOURCE_FORM_WORDS, fieldProblemWords, interactionSaveMessage, neededWords, timelineProblemMessage } from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
 import { PeopleGrid, type PersonRow } from "./PeopleGrid";
+import { SourceChooser, type SourceChoice } from "./SourceChooser";
 
 const INTERACTIONS_PATH = "/interactions";
 /** The six types in use while the setting `interaction.types` is not read by the screen (see the assumption above). */
@@ -45,8 +47,8 @@ const REQUIRED_LABELS: Record<RequiredName, string> = { type: "Type", occurredAt
 /** The order the fields are shown in, so focus goes to the first one at fault. */
 const REQUIRED_ORDER: readonly RequiredName[] = ["type", "occurredAt", "subject", "team"];
 /** The names the door gives a field in a refusal, as the form names them. */
-const FORM_FIELD_OF: Record<string, RequiredName | "people" | "sensitivity"> = {
-  type: "type", occurredAt: "occurredAt", subject: "subject", scope: "team", people: "people", sensitivity: "sensitivity",
+const FORM_FIELD_OF: Record<string, RequiredName | "people" | "sensitivity" | "source"> = {
+  type: "type", occurredAt: "occurredAt", subject: "subject", scope: "team", people: "people", sensitivity: "sensitivity", source: "source",
 };
 
 interface Values {
@@ -57,11 +59,13 @@ interface Values {
   sensitivity: string;
   texts: Record<TextFieldName, string>;
   rows: PersonRow[];
+  /** The source chosen. An interaction that already has one starts with its kind and no reference (it is never sent back). */
+  source: SourceChoice;
 }
 
 const EMPTY: Values = {
   type: "", occurredAt: "", subject: "", team: "", sensitivity: "general",
-  texts: { summary: "", notes: "", decisions: "", outcomes: "", stakeholderViews: "" }, rows: [],
+  texts: { summary: "", notes: "", decisions: "", outcomes: "", stakeholderViews: "" }, rows: [], source: { kind: "none", reference: "" },
 };
 
 const pad = (number: number) => String(number).padStart(2, "0");
@@ -79,7 +83,23 @@ function valuesOf(view: InteractionView): Values {
     key: link.linkId, personId: person.id, displayName: person.displayName, roleId: link.roleId,
     heldRoleName: person.roles.find((role) => role?.id === link.roleId)?.name,
   })));
-  return { type: view.type.code, occurredAt: localInputOf(view.occurredAt), subject: view.subject, team: "", sensitivity: view.sensitivity, texts, rows };
+  const source: SourceChoice = { kind: view.source?.sourceType ?? "none", reference: "" };
+  return { type: view.type.code, occurredAt: localInputOf(view.occurredAt), subject: view.subject, team: "", sensitivity: view.sensitivity, texts, rows, source };
+}
+
+/**
+ * The source as the doors take it: a new one only when a reference was given, `null` to take one away, and nothing when it
+ * is as it was. A source the interaction already has is never sent back.
+ */
+function sourceChangeOf(before: SourceChoice, after: SourceChoice): Pick<InteractionChange, "source"> {
+  if (after.kind === "none") return before.kind === "none" ? {} : { source: null };
+  return newSourceOf(after);
+}
+
+/** The source to send for a choice that names one item, or nothing. */
+function newSourceOf(choice: SourceChoice): Pick<InteractionCreate, "source"> {
+  if (choice.reference.trim() === "" || choice.kind === "none" || choice.kind === "calendar-event") return {};
+  return { source: { sourceType: choice.kind, reference: choice.reference.trim() } };
 }
 
 const pairsOf = (rows: readonly PersonRow[]) => rows.filter((row) => row.roleId !== "").map((row) => `${row.personId} ${row.roleId}`).sort();
@@ -95,6 +115,7 @@ function changeOf(before: Values, after: Values, masked: readonly string[]): Int
     ...(after.subject !== before.subject ? { subject: after.subject.trim() } : {}),
     ...(Object.keys(fields).length > 0 ? { fields } : {}),
     ...(peopleChanged ? { people: after.rows.filter((row) => row.roleId !== "").map((row) => ({ person: row.personId, role: row.roleId })) } : {}),
+    ...sourceChangeOf(before.source, after.source),
   };
 }
 
@@ -105,6 +126,7 @@ function createOf(values: Values): InteractionCreate {
     people: values.rows.filter((row) => row.roleId !== "").map((row) => ({ person: row.personId, role: row.roleId })),
     scope: values.team as InteractionCreate["scope"], sensitivity: values.sensitivity as InteractionCreate["sensitivity"],
     ...(Object.keys(fields).length > 0 ? { fields } : {}),
+    ...newSourceOf(values.source),
   };
 }
 
@@ -150,6 +172,7 @@ export function InteractionForm({ editId }: { editId?: string }) {
   const [reloads, setReloads] = useState(0);
   const [values, setValues] = useState<Values>(EMPTY);
   const [needed, setNeeded] = useState<Partial<Record<RequiredName, string>>>({});
+  const [sourceNeeded, setSourceNeeded] = useState(false);
   const controls = useRef<Partial<Record<RequiredName, HTMLInputElement | HTMLSelectElement | null>>>({});
   const preLinked = usePreLinkedPerson(!editing);
 
@@ -186,6 +209,12 @@ export function InteractionForm({ editId }: { editId?: string }) {
       controls.current[required[0]]?.focus();
       return;
     }
+    // A kind chosen with nothing pasted or picked names no item; an existing source left as it is needs nothing.
+    const { kind, reference } = values.source;
+    const keepsSource = editing && loaded !== undefined && kind === loaded.before.source.kind;
+    const namesNothing = (kind === "email" || kind === "document") && reference.trim() === "" && !keepsSource;
+    setSourceNeeded(namesNothing);
+    if (namesNothing) return;
     let savedId: string | undefined;
     if (editing && loaded !== undefined) {
       const change = changeOf(loaded.before, values, masked);
@@ -209,7 +238,7 @@ export function InteractionForm({ editId }: { editId?: string }) {
   const failure = failed?.state === "failed" ? { kind: failed.kind, field: failed.field } : undefined;
   const failedField = failure?.kind === "bad_request" && failure.field !== undefined ? FORM_FIELD_OF[failure.field] : undefined;
   const failureWords = failure === undefined ? undefined : interactionSaveMessage(failure);
-  const errorBeside = (field: RequiredName | "people" | "sensitivity") =>
+  const errorBeside = (field: RequiredName | "people" | "sensitivity" | "source") =>
     needed[field as RequiredName] ?? (failedField === field && failure?.field !== undefined ? fieldProblemWords(failure.field) : undefined);
 
   const set = (name: "type" | "occurredAt" | "subject" | "team" | "sensitivity") => (value: string) => setValues((current) => ({ ...current, [name]: value }));
@@ -242,6 +271,11 @@ export function InteractionForm({ editId }: { editId?: string }) {
             />
           ))}
         </FieldGrid>
+        <SourceChooser
+          value={values.source} keptKind={loaded?.before.source.kind}
+          onChange={(source) => { setSourceNeeded(false); setValues((current) => ({ ...current, source })); }}
+          error={sourceNeeded ? SOURCE_FORM_WORDS.needed : errorBeside("source")}
+        />
         {!state.saving && failure && failedField === undefined && failureWords && (
           <div>
             <FormProblem message={failureWords} />

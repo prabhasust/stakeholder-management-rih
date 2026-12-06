@@ -18,6 +18,7 @@ import { useRegisterRead } from "../register/useRegisterRead";
 import type { InteractionView } from "./interaction-client";
 import { FORM_WORDS, interactionSaveMessage } from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
+import { SourcePanel } from "./SourcePanel";
 
 type FieldName = keyof InteractionView["fields"];
 
@@ -30,7 +31,7 @@ const FIELD_LABELS: readonly { name: FieldName; label: string }[] = [
   { name: "stakeholderViews", label: "Stakeholder views" },
 ];
 
-const SOURCE_WORDS = { email: "Email", "calendar-event": "Calendar event", document: "Document" } as const;
+const SOURCE_KIND_WORDS = { email: "Email", "calendar-event": "Calendar event", document: "Document" } as const;
 
 /** A name with "(retired)" after it when the list no longer offers it, so an old record stays readable. A reference the
  *  register's contract allows to be null (one it could not resolve) is simply not listed. */
@@ -116,8 +117,9 @@ function InteractionFacts({ view, reload }: { view: InteractionView; reload: () 
         <dt>Type</dt><dd>{withRetired(view.type)}</dd>
         <dt>Date and time</dt><dd>{formatDate(view.occurredAt)}, {formatTime(view.occurredAt)}</dd>
         <dt>Owner</dt><dd>{view.owner.displayName}</dd>
-        {view.source !== null && <><dt>Source</dt><dd>{SOURCE_WORDS[view.source.sourceType]}</dd></>}
+        {view.source !== null && <><dt>Source</dt><dd>{SOURCE_KIND_WORDS[view.source.sourceType]}</dd></>}
       </dl>
+      {view.source !== null && <SourcePanel interactionId={view.id} sourceType={view.source.sourceType} />}
       <People view={view} />
       {view.topics.length > 0 && (
         <section>

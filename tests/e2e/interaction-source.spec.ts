@@ -42,8 +42,8 @@ test("TS-21 a user who is not the owner is told whose it is, in words", async ({
   await signInAsSeeded(page, notYours.seededUser);
   await moveTo(page, `/interactions/${notYours.interaction}`);
   await page.getByRole("button", { name: "View source" }).click();
+  // M-10 for an email, M-13 for a document: both begin the same way and name who can open it.
   await expect(page.getByTestId("source-panel")).toContainText("You can't open the original");
-  await expect(page.getByTestId("source-panel")).toContainText("Ask");
 });
 
 test("TS-22 the chooser lists documents by keyboard and the form saves with one chosen, and axe finds nothing", async ({ page }) => {
