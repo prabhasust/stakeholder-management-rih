@@ -1,36 +1,38 @@
 # Independent review: pr gate
 
-Pass: 6
+Pass: 7
 
-Blocking findings: 1
+Blocking findings: 0
 
-This pass checks the work against pass 5 and `review/pr-feedback-4.md`. I could not run tests, python checks or gitleaks in this session: the shell refuses test runs without approval (non-interactive). Everything below is **Observed** by reading git state and files, or marked **Inferred**.
+I read the code and notes; I did not run tests, because the shell asks for approval in this session. Results below are **Observed** where I read a file or git state, and **Inferred** where I rely on the notes' recorded runs.
 
-**What changed since pass 5 (Observed).** Nothing in the code or the notes. `git log` still ends at `58dc364`. The working tree differs from it only by this review, the new `review/pr-feedback-4.md`, an unchanged-in-meaning rewrite of `implementation-notes.md` (no new text beyond §13, which pass 5 already read), and `test-results/register-duplicate-timing.json` (new timings from a test run, no meaning change). Feedback 4 asked for a diagnosis and fix of the two wrapper failures; no run of that work is in the tree yet.
-
-**Stale approvals (expected; for re-approval at this gate).** As pass 5: G3 STALE on `data-model.md`, `plan.md`, `quickstart.md`, `research.md` and `contracts/assistant-copilot-studio.openapi.yaml` (port 3447 and the §5.2 items; listed in `review/impact.md`); G4 STALE on `tasks.md` (T012 tick only). I did not re-run the gate check this pass; **Inferred** unchanged because no governed file changed.
-
-## Earlier findings (pass 5)
+**Earlier findings (pass 6)**
 
 | # | Finding | Status |
 |---|---|---|
-| B1 | Suite not green: `access-offline` and `records-offline` wrappers fail, cause unexplained | **Not fixed.** Feedback 4 narrows it (see Blocking). The bicep timeouts are now shown to be load (`tests/infra` 10 files, 71 tests pass, per the coordinator) and are closed |
-| W1 | Source of "308 reached" is a guess | Not fixed, minor. Feedback 4 accepts the diagnosis |
-| W2 | Only three captured replies | Not fixed, minor; the fixed test carries the proof once green |
-| W3 | G5 pack stale | **Not fixed.** The pack must be refreshed after the wrapper fix |
-| W4 | §13 uncommitted | **Not fixed.** `implementation-notes.md` is still modified, not committed |
+| B1 | `access-offline` and `records-offline` wrappers fail, cause unexplained | **Fixed.** Causes are now known (output over the 1 MiB capture buffer; 620 s against a 600 s limit). Fix matches `review/pr-feedback-5.md`, see below |
+| W1 | §13 "Open" paragraph contradicts feedback | Fixed. §13 and §14 now give the two causes |
+| W2 | G5 pack stale | Fixed in the working tree: the pack's checks table and files list are refreshed (uncommitted) |
+| W3 | §13 uncommitted | Mostly fixed: §13 and §14 are in the snapshot commits; one table row added to §14 is still uncommitted |
+| W4 | "308 reached" provenance | Handled: §13 says it is **Inferred** from `assistant-ring-fence-probe.test.ts` and not confirmed per file. Acceptable |
+
+**What the fix changed (Observed, `git diff 58dc364 HEAD`)**
+- `tests/integration/access-offline.test.ts`: adds `maxBuffer: 256 * 1024 * 1024` with a why-comment. No assertion changed, no limit raised (420 s is as before).
+- New `vitest.assistant-offline.config.ts` and `tests/integration/assistant-offline.test.ts`: same blocker (`tests/support/offline-setup.ts`), a refusal case (fixture call to 192.0.2.1 must fail and name the host) and a grant case (suites pass and none was blocked). The refusal case is a real check: it would fail if the blocker were absent.
+- `vitest.offline.config.ts`: the two F-019 globs are removed. I checked that nothing else drops them: they are included by the new config, so every F-019 suite still runs offline. The 600 s limit of `records-offline` is unchanged.
+- The two child log files are not in the tree or in git.
+- `AGENTS.md`, `CLAUDE.md`, `.github/`, `.claude/`, `prompts/`, `policy/` and `governance/harness` are not in the diff since the base commit of this round.
 
 ## Blocking
-
-- **`tests/integration/access-offline.test.ts` and `tests/integration/records-offline.test.ts` (the wrappers), with `implementation-notes.md` §13 "Checks".** Both wrappers fail on this branch and pass on the base branch (F-017 closed with them green), so something F-019 added makes the wrapped child run end badly or never end. Per feedback 4 (Observed by the coordinator), `access-offline` "grant" ends with status 143 after 168 s, well inside its 420 s limit, and `records-offline` "passes" hits ETIMEDOUT at 600 s. The inner suites pass when run directly (68 files, 780 tests), so the offline evidence for the access rules and the ring fence is not proven in the form the wrapper defines. Approving now would accept a failing required check with no known cause. The "machine load" explanation in §13 is withdrawn by feedback 4 and by the 168 s timing. §13 still says "look like time limits on a loaded machine" and is now wrong. **Fix:** do feedback 4 decisions 1 to 4: run each child exactly as the wrapper does, with output saved to a file. Find what stays alive (a server or port from `tests/helpers/started-system.ts` or `assistant-mock-harness.ts` not closed, a hanging file, a signal sent to the child). Fix the cause test-first. Do not raise a limit, skip a suite, drop a file from an offline config or loosen an assertion. Rewrite §13 "Open" with the Observed cause and fix. Then re-run both wrappers alone, the full `npm test`, build, lint, type-check, residency and graph scopes, all passing, and commit.
+None.
 
 ## Worth fixing
-
-- **W1. §13 "Open" paragraph contradicts feedback 4.** Replace it with the Observed result when B1 is fixed.
-- **W2. G5 pack is stale.** Refresh it with §12, §13 and the wrapper result; say that no product code changed in the ring-fence round.
-- **W3. §13 is uncommitted.** Commit it with the fix.
-- **W4. "308 reached" provenance.** Record the report file name and timestamp, or clear `.sim-output/probe-reports/` and re-run the one test.
-- Carried unchanged: `data-model.md` §5.2 readability; uuid v5 decision record; T-OBO-01 / UAT-19 / UAT-20; CR-F019-05; F-014 pack-items test loosened for the FILTER-013 marker (a person should confirm).
+- **W1. `records-offline` has little headroom.** The notes record 537 s and 550 s against the 600 s limit (`implementation-notes.md` §14). It passed, but it was 620 s before the move, so one slow machine could fail it again. Do not raise the limit; consider moving another group of suites into its own wrapper, or ask a person to decide.
+- **W2. Stale-approval list is shorter than pass 5's.** The G5 pack and §14 list only `data-model.md` for G3 and `tasks.md` for G4. Earlier passes also listed `plan.md`, `quickstart.md`, `research.md` and `contracts/assistant-copilot-studio.openapi.yaml` (port 3447, `review/impact.md`). Please re-run `check_gate.py` at G5 and list what it reports, so the approver re-approves all of them.
+- **W3. Uncommitted edits.** `G5-pack.md`, `implementation-notes.md` (one §14 row) and `test-results/register-duplicate-timing.json` are modified. Commit the first two; the timing file is generated output.
+- **W4. Scan not run.** `gitleaks` is not installed, so the security scan has no result. The approver should know the scan evidence is missing, or run it.
+- **W5. The refusal-first claim is not checkable.** §14 says the refusal case failed before the config existed. I cannot verify that from git, since the snapshot commits are combined. Accepted on the notes' word (**Inferred**).
+- Carried unchanged, for a person to confirm: `data-model.md` §5.2 readability; uuid v5 decision record; T-OBO-01 / UAT-19 / UAT-20; CR-F019-05; F-014 pack-items test loosened for the FILTER-013 marker.
 
 ## Assumed defaults for the approver
 
@@ -40,15 +42,15 @@ This pass checks the work against pass 5 and `review/pr-feedback-4.md`. I could 
 | Pack 2.8.0 after F-014 2.6.0 and F-017 2.7.0 | Matches `pack.json` and the version tests |
 | Six-week question names only active, not-unverified, ACT Government attendees | Generator change forced by F-014's register cases |
 | `doors.assistant` stays `null`; `withoutAssistantToken` test-only; document ids are uuid v5 | Unchanged |
+| F-019's offline run lives in its own wrapper, `assistant-offline` | New this round, from pr feedback 5 |
 
 ## Checked and found sound
-
-- **The ring-fence fix is in the test, not the control** (pass 5, unchanged): `access-probe-register.test.ts` adds only the `--assistant-door` plan and assertions; the probe and `classifyAssistantReply` are unchanged and a run without a plan stays `incomplete` (fail closed).
-- **No loosening so far.** I found no raised limit, skipped suite or dropped file in the working tree; the only changed non-spec file is the timing JSON, which is generated output.
-- **Protected files:** no change to `AGENTS.md`, `CLAUDE.md`, `.github/`, `.claude/`, `prompts/` or `policy/` seen in the working-tree diff.
+- **Wrapper fix is a fix, not a loosening.** A bigger capture buffer and a separate wrapper; no skipped suite, no dropped file, no weaker assertion, no raised time limit.
+- **Offline coverage is kept.** F-019 suites still run with outbound network blocked, and the blocker has a failing fixture to prove it works.
+- **The ring-fence fix** (pass 5, unchanged): `access-probe-register.test.ts` adds only the assistant-door plan and assertions; the probe is unchanged and a run without a plan stays `incomplete` (fail closed).
 - **Safety rules:** no live connector, new Graph scope, non-Australian region, secret or real data in this round's changes.
-- **Gates before this one:** G2, G3, G4 records present; only the expected stale items.
-- **Review records** for GEN-014 and GEN-009-R4 are present, committed by a person.
+- **Recorded results (Inferred, from the notes):** full `npm test` 717 files passed, 6,195 tests passed; the three wrappers pass; build, lint, type-check, residency and graph scopes pass. Please treat these as the author's evidence, not mine.
+- **Review records** for GEN-014 and GEN-009-R4 are present and committed by a person.
 
 ## Sources used
 
@@ -56,5 +58,6 @@ This pass checks the work against pass 5 and `review/pr-feedback-4.md`. I could 
 |---|---|---|
 | `prompts/independent-review.md` | working tree 2026-12-06 | not hashed |
 | `governance/prompts/reviews/E06-code-review.prompt.md` | 2.4.0 | not hashed |
-| `specs/019-assistant-connector-and-ai/review/pr-feedback-4.md` | untracked, 2026-12-06 | not hashed |
-| `specs/019-assistant-connector-and-ai/implementation-notes.md` §13 | working tree | not hashed |
+| `prompts/author-self-check.md` (implement list) | working tree | not hashed |
+| `specs/019-assistant-connector-and-ai/review/pr-feedback-5.md` | 2026-12-06 | not hashed |
+| `specs/019-assistant-connector-and-ai/implementation-notes.md` §13, §14 | working tree | not hashed |
