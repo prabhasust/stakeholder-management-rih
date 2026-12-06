@@ -3,6 +3,7 @@
 // situation, so the screen can show the right message and never a signed-in state.
 import { newRequestId } from "../request-id";
 import type { Situation } from "../situation";
+import type { BffReply, BffRequest } from "./bff-send";
 import type { SignedInUser } from "../signed-in-user";
 
 export type { SignedInUser };
@@ -16,25 +17,8 @@ export class BffError extends Error {
   }
 }
 
-/** One call to a backend route other than `/api/me` (F-028: the Ask pane's two routes). */
-export interface BffRequest {
-  method: "GET" | "POST";
-  /** A backend-for-frontend path on the app's own origin, starting `/api/`. */
-  path: string;
-  /** Sent as JSON when given. */
-  body?: unknown;
-  /** The request id to send; a new one when not given. The caller keeps it to match the reply's `requestId`. */
-  requestId?: string;
-  /** Stops the request when aborted (F-028 CR-F028-06). Without one the request behaves exactly as before. */
-  signal?: AbortSignal;
-}
-
-/** A reply as the screen needs it: the status, the wait time of a 429, and the JSON body if there was one. */
-export interface BffReply {
-  status: number;
-  retryAfterSeconds?: number;
-  body: unknown;
-}
+// The request and reply shapes live with the send code (bff-send.ts), which has no import back to this file.
+export type { BffReply, BffRequest };
 
 export interface BffClient {
   getSignedInUser: (options?: { signal?: AbortSignal }) => Promise<SignedInUser>;
@@ -74,7 +58,7 @@ function predatesChange(reply: Response): boolean {
 }
 
 // A cancel is not a failure: the browser's AbortError goes to the caller as it is.
-export const isAbort = (error: unknown): boolean => (error as Error | undefined)?.name === "AbortError";
+const isAbort = (error: unknown): boolean => (error as Error | undefined)?.name === "AbortError";
 
 export function createBffClient(options: BffClientOptions): BffClient & Required<Pick<BffClient, "send">> {
   const baseUrl = options.baseUrl ?? "";
@@ -95,7 +79,10 @@ export function createBffClient(options: BffClientOptions): BffClient & Required
 
   // The code for the Ask pane's calls is fetched on first use, so it is not in the first page load (bff-send.ts).
   const send = async (request: BffRequest): Promise<BffReply> =>
-    (await import("./bff-send.js")).sendBffRequest(options, baseUrl, doFetch, request);
+    (await import("./bff-send.js")).sendBffRequest(
+      { baseUrl, doFetch, getToken: () => options.getToken(), onRefused: options.onRefused, down: () => new BffError("down"), newRequestId },
+      request,
+    );
 
   async function getSignedInUser(callOptions?: { signal?: AbortSignal }): Promise<SignedInUser> {
     let reply = await sendMe(await options.getToken(), callOptions);

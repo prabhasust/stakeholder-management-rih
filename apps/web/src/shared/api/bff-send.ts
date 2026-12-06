@@ -1,21 +1,50 @@
 // The Ask pane's call to a backend route other than `/api/me` (F-028 CR-F028-06). It lives in its own file so the
 // first page load does not carry it: `createBffClient` loads this file the first time the pane sends a request
-// (F-010 NFR-PERF-02, the first-load budget). It behaves exactly as `send` is described in `bff-client.ts`.
-import { newRequestId } from "../request-id";
-import { BffError, isAbort, type BffClientOptions, type BffReply, type BffRequest } from "./bff-client";
+// (F-010 NFR-PERF-02, the first-load budget). This file imports nothing from `bff-client.ts` (which imports it), so
+// there is no import cycle; what it needs from the client is passed in.
 
-export async function sendBffRequest(
-  options: BffClientOptions,
-  baseUrl: string,
-  doFetch: typeof fetch,
-  request: BffRequest,
-): Promise<BffReply> {
-  const token = await options.getToken();
-  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, "X-Request-Id": request.requestId ?? newRequestId() };
+/** One call to a backend route other than `/api/me` (F-028: the Ask pane's two routes). */
+export interface BffRequest {
+  method: "GET" | "POST";
+  /** A backend-for-frontend path on the app's own origin, starting `/api/`. */
+  path: string;
+  /** Sent as JSON when given. */
+  body?: unknown;
+  /** The request id to send; a new one when not given. The caller keeps it to match the reply's `requestId`. */
+  requestId?: string;
+  /** Stops the request when aborted (F-028 CR-F028-06). Without one the request behaves exactly as before. */
+  signal?: AbortSignal;
+}
+
+/** A reply as the screen needs it: the status, the wait time of a 429, and the JSON body if there was one. */
+export interface BffReply {
+  status: number;
+  retryAfterSeconds?: number;
+  body: unknown;
+}
+
+/** What the send needs from the client that loads it. */
+export interface BffSendContext {
+  baseUrl: string;
+  doFetch: typeof fetch;
+  getToken: () => Promise<string>;
+  /** Called on a 401, so the sign-in cache is cleared. */
+  onRefused: () => void;
+  /** The error to throw when the network fails (a `BffError("down")`). */
+  down: () => Error;
+  newRequestId: () => string;
+}
+
+// A cancel is not a failure: the browser's AbortError goes to the caller as it is.
+const isAbort = (error: unknown): boolean => (error as Error | undefined)?.name === "AbortError";
+
+export async function sendBffRequest(context: BffSendContext, request: BffRequest): Promise<BffReply> {
+  const token = await context.getToken();
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, "X-Request-Id": request.requestId ?? context.newRequestId() };
   if (request.body !== undefined) headers["Content-Type"] = "application/json";
   let reply: Response;
   try {
-    reply = await doFetch(`${baseUrl}${request.path}`, {
+    reply = await context.doFetch(`${context.baseUrl}${request.path}`, {
       method: request.method,
       headers,
       body: request.body === undefined ? undefined : JSON.stringify(request.body),
@@ -23,9 +52,9 @@ export async function sendBffRequest(
     });
   } catch (error) {
     if (isAbort(error)) throw error;
-    throw new BffError("down");
+    throw context.down();
   }
-  if (reply.status === 401) options.onRefused();
+  if (reply.status === 401) context.onRefused();
   const retryAfter = Number(reply.headers.get("Retry-After"));
   return {
     status: reply.status,
