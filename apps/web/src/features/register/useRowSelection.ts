@@ -38,7 +38,8 @@ export function useRowSelection(ids: readonly string[], selection: RowSelection 
   return (id) => ({
     tabIndex: id === tabStop ? 0 : -1,
     "data-selected": id === selectedId ? true : undefined,
-    onFocus: () => setFocusedId(id),
+    // Only the row's own focus moves the Tab stop; tabbing through the links must not move it from under the user.
+    onFocus: (event) => { if (event.target === event.currentTarget) setFocusedId(id); },
     onClick: (event: MouseEvent<HTMLElement>) => {
       if ((event.target as Element).closest("a, button") === null) onSelect(id, false);
     },

@@ -12,6 +12,7 @@
 //    user (the owners), and the three person statuses.
 // 4. The selected row is screen state only. The panel is beside the list where there is room, and over it below 1280px.
 import { useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { PrimaryButton } from "../../shared/components/PrimaryButton";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { EmptyState } from "../../shared/shell/EmptyState";
@@ -131,7 +132,8 @@ function Results({ page, view, changeView, noun }: ResultsProps) {
 
   function close() {
     const row = list.current?.querySelector<HTMLElement>(`[data-stakeholder-id="${selected?.id}"]`);
-    setSelected(undefined);
+    // The panel must be gone first: while it is a modal dialog the list behind it cannot take focus.
+    flushSync(() => setSelected(undefined));
     row?.focus();
   }
 

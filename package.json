@@ -34,7 +34,7 @@
     "test:e2e:mode-live": "tsx scripts/run-e2e-with-profile.ts tests/fixtures/environment-profiles/web-mode-live.json style-guide-access.spec.ts",
     "test:e2e:mode-missing": "tsx scripts/run-e2e-with-profile.ts tests/fixtures/environment-profiles/web-mode-missing.json shell-marker.spec.ts shell-closing-verification.spec.ts style-guide-access.spec.ts",
     "test:e2e:mode-unrecognised": "tsx scripts/run-e2e-with-profile.ts tests/fixtures/environment-profiles/web-mode-unrecognised.json shell-marker.spec.ts shell-closing-verification.spec.ts style-guide-access.spec.ts",
-    "test:e2e:second-brand": "tsx scripts/run-e2e-with-profile.ts tests/fixtures/environment-profiles/second-brand.json shell-colour-signals.spec.ts design-brand-switch.spec.ts",
+    "test:e2e:second-brand": "tsx scripts/run-e2e-with-profile.ts tests/fixtures/environment-profiles/second-brand.json shell-colour-signals.spec.ts design-brand-switch.spec.ts design-shell-theme.spec.ts",
     "tokens:contrast": "tsx packages/design-tokens/write-contrast-report.ts",
     "test:perf:shell": "playwright test --config tests/performance/playwright.shell.config.ts",
     "test:perf:framework": "playwright test --config tests/performance/playwright.framework.config.ts",

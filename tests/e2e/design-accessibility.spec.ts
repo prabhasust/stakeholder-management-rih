@@ -2,7 +2,7 @@
 // accessibility of every screen in design-screens.ts, and of the style guide at /design-system, in each value set.
 // - axe (WCAG 2.1 AA tags) reports 0 violations.
 // - A keyboard walk reaches every control and each one shows the focus ring: the computed outline colour is
-//   --color-focus-ring, 3px wide with a 2px offset (the focus tokens, FR-009).
+//   --color-focus-ring, 2px wide with a 2px offset (the focus tokens, FR-009).
 // - At 320 CSS pixels wide nothing needs a sideways scroll, and at 200% zoom no content is lost.
 // - The SIMULATED DATA tag stays in view at 1200, 1000 and 375 CSS pixels, in each density and at 200% zoom.
 // It fails now on /design-system (not built until T032) and on the focus ring (the token is not set until T007).

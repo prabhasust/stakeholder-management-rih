@@ -83,18 +83,19 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
       {details.earlierName !== null && details.nameChangedOn !== null && (
         <p data-testid="organisation-earlier-name">Previously called {details.earlierName} until {formatDate(details.nameChangedOn)}</p>
       )}
-      {onChanged !== undefined && !organisation.archived && organisation.registerActions.mayMove && (
-        <MoveOrganisation id={organisation.id} version={organisation.version} onChanged={onChanged} />
-      )}
-      {onChanged !== undefined && !organisation.archived && organisation.registerActions.mayArchive && (
-        <ArchiveStakeholder kind="organisation" id={organisation.id} version={organisation.version} onChanged={onChanged} />
-      )}
-      {onChanged !== undefined && !organisation.archived && organisation.unverified && organisation.registerActions.mayConfirm && (
-        <ConfirmRecord kind="organisation" id={organisation.id} version={organisation.version} onChanged={onChanged} />
-      )}
       <div className="register-columns">
         <div className="register-column-main">
           <DetailsSection rows={detailRows(organisation)} masked={organisation.maskedFields} />
+          {/* The actions follow the details, so tabbing out of one of their dialogs moves on down the page. */}
+          {onChanged !== undefined && !organisation.archived && organisation.registerActions.mayMove && (
+            <MoveOrganisation id={organisation.id} version={organisation.version} onChanged={onChanged} />
+          )}
+          {onChanged !== undefined && !organisation.archived && organisation.registerActions.mayArchive && (
+            <ArchiveStakeholder kind="organisation" id={organisation.id} version={organisation.version} onChanged={onChanged} />
+          )}
+          {onChanged !== undefined && !organisation.archived && organisation.unverified && organisation.registerActions.mayConfirm && (
+            <ConfirmRecord kind="organisation" id={organisation.id} version={organisation.version} onChanged={onChanged} />
+          )}
           <OrganisationTree organisationId={organisation.id} />
           {!organisation.rollUpComplete && <p data-testid="roll-up-incomplete">{REGISTER_WORDS.rollUpIncomplete}</p>}
           <LinkedRecordsSection linked={organisation.linked} />
