@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkStructure } from "../../data/synthetic/check-structure";
+import { HELD_AT_REVIEWED_VERSION } from "../../data/synthetic/held-seeds";
 import { builtLocalPack } from "../helpers/built-local-pack";
 import { SEED_SCHEMA_PATH, schemaProblems } from "../helpers/documents-schemas";
 import { loadContractFile, validateAgainstSchema } from "../support/contract-shape";
@@ -45,7 +46,8 @@ describe("SYN-SEED-01 24 seeds from the catalogue", () => {
       const written = JSON.parse(JSON.stringify(seed)) as unknown;
       const errors = schemaCheckFor(seed.targetSysId)(written);
       expect(errors, seed.seedName).toEqual([]);
-      expect(seed).toMatchObject({ packId: pack.packId, packVersion: pack.packVersion });
+      // The identity seed is held at its reviewed version (data/synthetic/held-seeds.ts).
+      expect(seed).toMatchObject({ packId: pack.packId, packVersion: HELD_AT_REVIEWED_VERSION[seed.seedName] ?? pack.packVersion });
     }
   });
 });

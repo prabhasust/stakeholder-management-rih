@@ -85,11 +85,18 @@ export function onceEach<Row extends { id: string }>(rows: readonly Row[]): Row[
   return rows.filter((row) => !seen.has(row.id) && seen.add(row.id) !== undefined);
 }
 
+/**
+ * Values in one `whereIn` call. The store allows 100, but a reply with more rows than a page carries the whole filter in
+ * its next-page address, which the store contract caps at 2,000 characters; 100 ids would be about 4,500. With the
+ * interaction history a person has many links, so a page is often full and the address matters.
+ */
+const WHERE_IN_BATCH_SIZE = 20;
+
 /** Splits values into groups the store's `whereIn` takes. */
 function batchesOf(values: readonly string[]): string[][] {
   const unique = [...new Set(values)];
   const batches: string[][] = [];
-  for (let start = 0; start < unique.length; start += STORE_PAGE_SIZE) batches.push(unique.slice(start, start + STORE_PAGE_SIZE));
+  for (let start = 0; start < unique.length; start += WHERE_IN_BATCH_SIZE) batches.push(unique.slice(start, start + WHERE_IN_BATCH_SIZE));
   return batches;
 }
 

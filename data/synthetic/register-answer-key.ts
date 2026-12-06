@@ -133,7 +133,9 @@ export function createRegisterAnswerKey(inputs: RegisterAnswerKeyInputs): Regist
   };
   const rolesSeen = (user: SeededHubUserEntry, person: Held) => {
     const byRole = new Map<string, Held[]>();
-    for (const link of confirmedLinksOf(user, [person.id])) byRole.set(String(link.row._srih_role_value), [...(byRole.get(String(link.row._srih_role_value)) ?? []), link]);
+    // A person the user may not open shows no role at all (FR-002), however many visible links name them.
+    const linksOfPerson = sees(user, person) ? confirmedLinksOf(user, [person.id]) : [];
+    for (const link of linksOfPerson) byRole.set(String(link.row._srih_role_value), [...(byRole.get(String(link.row._srih_role_value)) ?? []), link]);
     return {
       person: person.id,
       roles: [...byRole.entries()].sort(([first], [second]) => first.localeCompare(second))
