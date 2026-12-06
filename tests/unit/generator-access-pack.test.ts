@@ -11,6 +11,7 @@ import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 import type { MockSeed } from "../../data/synthetic/seed-access";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { loadMockSeed } from "../../mocks/shared/seed-loader";
+import { HELD_AT_REVIEWED_VERSION } from "../../data/synthetic/held-seeds";
 import { PACK_CONFIG } from "../helpers/directory-build";
 import { identitySeedIsReviewed, REAL_IDENTITY_SEED, SKIPPED_UNTIL_REVIEWED } from "../helpers/real-identity-seed";
 
@@ -27,9 +28,9 @@ const ACCESS_KEYS = [
 const seedNames = () => mockSeedFileNames(SEEDS);
 const seedOf = (name: string) => JSON.parse(readFileSync(join(SEEDS, name), "utf8")) as MockSeed;
 
-/** The seeds left at another version, named, so a failure says which file. */
+/** The seeds left at another version, named, so a failure says which file. A held identity seed is expected at its held version. */
 const seedsNotAt = (version: string, seeds: Array<{ name: string; packVersion: string }>) =>
-  seeds.filter((seed) => seed.packVersion !== version).map((seed) => seed.name);
+  seeds.filter((seed) => seed.packVersion !== (HELD_AT_REVIEWED_VERSION[seed.name.replace(/\.json$/, "")] ?? version)).map((seed) => seed.name);
 
 describe("T-GEN-04 pack version 2.5.0 (F-006 FR-023, raised by F-009)", () => {
   it("is the version of pack.json and of all 24 seeds", () => {

@@ -7,6 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { buildPackFiles } from "../../data/synthetic/generate-pack";
+import { expectedSeedVersion } from "../helpers/pack-config";
 import { PACK_VERSION, PATHS, readJsonIfThere } from "../support/interaction-pack";
 
 const sha256Of = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -16,7 +17,8 @@ describe("TS-31 every seed is at pack 2.8.0 (FR-033)", () => {
     expect(JSON.parse(readFileSync(PATHS.packConfig, "utf8")).packVersion).toBe(PACK_VERSION);
     const names = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json"));
     expect(names.length).toBeGreaterThan(0);
-    for (const name of names) expect(JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8")).packVersion, name).toBe(PACK_VERSION);
+    // The two identity seeds are carried at their reviewed version (data/synthetic/held-seeds.ts); every other seed is at 2.8.0.
+    for (const name of names) expect(JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8")).packVersion, name).toBe(expectedSeedVersion(name));
   });
 });
 

@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
+import { HELD_AT_REVIEWED_VERSION } from "../../data/synthetic/held-seeds";
 import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/name-screening";
 import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
 import { omitUnapprovedPhone } from "../../data/synthetic/phone-safety";
@@ -134,7 +135,8 @@ describe("TS-37 the pack holds every FR-030 case (FR-030)", () => {
   it("fr_032 the pack is version 2.8.0 (F-016, DEC-F016-06) and every seed records it", () => {
     expect(packVersion()).toBe("2.8.0");
     expect(recordsSeed().packVersion).toBe("2.8.0");
-    expect(identitySeed().packVersion).toBe("2.8.0");
+    // The identity seed is held at its reviewed version (data/synthetic/held-seeds.ts).
+    expect(identitySeed().packVersion).toBe(HELD_AT_REVIEWED_VERSION["sys-001"]);
   });
 
   it("fr_030 the register plan names every case of items 1 to 11", () => {

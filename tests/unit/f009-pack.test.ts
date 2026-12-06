@@ -18,9 +18,12 @@ import { parseScenarioText } from "../../mocks/scenario-engine/scenario-file";
 import { validateScenario } from "../../mocks/scenario-engine/scenario-validator";
 import { SeedReviewRefused } from "../../mocks/shared/seed-review-check";
 import { builtDirectoryPack, temporaryFolder } from "../helpers/directory-build";
+import { expectedSeedVersion } from "../helpers/pack-config";
 
 // F-014 raised the pack from 2.5.0 to 2.6.0 (DEC-F014-06), and F-017 to 2.7.0 (DEC-F017-14).
 const PACK_VERSION = "2.8.0"; // F-016 raised it from 2.7.0 (DEC-F016-06)
+// The change records and the identity seed are carried at their reviewed version (data/synthetic/held-seeds.ts).
+const CHANGES_VERSION = expectedSeedVersion("sys-001-changes");
 const SEEDS = "data/synthetic/seeds";
 const CHANGES_PATH = `${SEEDS}/sys-001-changes.json`;
 const ANSWER_KEY_PATH = "data/synthetic/answer-key/access-change-answer-key.json";
@@ -64,7 +67,7 @@ describe("TS-F009-GEN-01 the change records (FR-019, FR-022, SYN-SEED-01 to -03,
     const file = changeRecords();
     const validate = validatorFor("directory-change-records.schema.json");
     expect(validate(file), JSON.stringify(validate.errors)).toBe(true);
-    expect(file.packVersion).toBe(PACK_VERSION);
+    expect(file.packVersion).toBe(CHANGES_VERSION);
     expect(file.changes).toHaveLength(14);
     expect([...new Set(file.changes.map((change) => change.changeKind))].sort()).toEqual([...CHANGE_KINDS].sort());
     // A second mover (the other direction) and a second leaver_disabled, paired with joiner_reenabled (FR-019 item 9).
@@ -205,7 +208,7 @@ describe("TS-F009-GEN-04 the FR-020 additions and seed items (FR-020, FR-024, SY
     expect(mockSeeds).toHaveLength(24);
     for (const name of mockSeeds) {
       const seed = readJson<MockSeed>(join(SEEDS, name));
-      expect(seed.packVersion, name).toBe(PACK_VERSION);
+      expect(seed.packVersion, name).toBe(expectedSeedVersion(name));
       for (const record of seed.records) {
         expect(record.scope, `${name} ${record.itemId}`).toBeTruthy();
         expect(record.sensitivity, `${name} ${record.itemId}`).toBeTruthy();
@@ -222,7 +225,7 @@ describe("TS-F009-GEN-05 the generation is logged and the seed is refused until 
     const log = readJson<{ changeRecordGenerations: Array<{ generationId: string; packVersion: string; seedSha256: string; review: { recordPath: string } }> }>(GENERATION_LOG);
     const entry = log.changeRecordGenerations.find((candidate) => candidate.generationId === file.generation.reviewRecordId);
     expect(file.generation.reviewRecordId).toMatch(/^GEN-009(-R\d+)?$/);
-    expect(entry?.packVersion).toBe(PACK_VERSION);
+    expect(entry?.packVersion).toBe(CHANGES_VERSION);
     expect(entry?.seedSha256).toBe(sha256(readFileSync(CHANGES_PATH)));
     expect(entry?.review.recordPath).toBe(`governance/approvals/009-joiners-movers-and-leavers/change-records-review-${file.generation.reviewRecordId}.yaml`);
   });

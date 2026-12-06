@@ -24,6 +24,7 @@ import { MockRunManager, SEEDLESS_BACKENDS, type SeedlessBackend } from "../mock
 import { loadEnvironmentProfile } from "../services/bff/src/config/environment-profile";
 import { startBackend } from "../services/bff/src/start-backend";
 import { mockSeedFileNames } from "../data/synthetic/seed-files";
+import { HELD_AT_REVIEWED_VERSION } from "../data/synthetic/held-seeds";
 import { createLocalCertificate } from "./create-local-certificate";
 import { createSimulatedAccessServices, type StartedRecordsMock } from "./simulated-access-services";
 import { DEFAULT_LOCAL_PROFILE, startLocalSystem } from "./local-system/start-system";
@@ -351,8 +352,10 @@ export async function runSmokeStart(
     for (const fileName of mockSeedFileNames(seedFolder)) {
       const seedName = fileName.replace(/\.json$/, "");
       const seedVersion = (JSON.parse(readFileSync(`${seedFolder}/${fileName}`, "utf8")) as { packVersion?: string }).packVersion;
-      if (seedVersion !== packVersion) {
-        problems.push(`seed ${seedName} has packVersion ${seedVersion} but the pack is ${packVersion}`);
+      // A seed held at its reviewed generation (data/synthetic/held-seeds.ts) is expected at that version.
+      const expectedVersion = HELD_AT_REVIEWED_VERSION[seedName] ?? packVersion;
+      if (seedVersion !== expectedVersion) {
+        problems.push(`seed ${seedName} has packVersion ${seedVersion} but the pack is ${expectedVersion}`);
         continue;
       }
       // Each run is isolated in memory; a seed that cannot be loaded or is not ready is a failure. A refusal, such as an

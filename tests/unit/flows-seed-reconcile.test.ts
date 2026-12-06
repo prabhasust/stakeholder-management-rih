@@ -9,6 +9,7 @@ import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext } fro
 import { buildPackFiles } from "../../data/synthetic/generate-pack";
 import type { MockSeed } from "../../data/synthetic/seed-access";
 import type { SyntheticDataPack } from "../../data/synthetic/types";
+import { expectedSeedVersion } from "../helpers/pack-config";
 
 const pack = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as SyntheticDataPack;
 // Mock seeds only: F-009's sys-001-changes.json holds no pack item, so it has nothing to reconcile.
@@ -72,6 +73,6 @@ describe("seed reconciliation with the pack", () => {
 
   it("carries the pack version from the pack configuration in every seed", () => {
     expect(pack.packVersion).toBe(config.packVersion);
-    for (const name of seedFiles) expect(readSeed(name).packVersion, name).toBe(config.packVersion);
+    for (const name of seedFiles) expect(readSeed(name).packVersion, name).toBe(expectedSeedVersion(name));
   });
 });

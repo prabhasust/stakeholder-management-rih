@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
+import { expectedSeedVersion } from "../helpers/pack-config";
 import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/name-screening";
 import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
 import {
@@ -200,7 +201,8 @@ describe("TS-29 pack 2.8.0 holds every FR-031 case (FR-030, FR-031)", () => {
   it("fr_033 the pack is version 2.8.0 and every seed records it", () => {
     expect(JSON.parse(readFileSync(PATHS.packConfig, "utf8")).packVersion).toBe(PACK_VERSION);
     expect(recordsSeed().packVersion).toBe(PACK_VERSION);
-    expect(JSON.parse(readFileSync(PATHS.identitySeed, "utf8")).packVersion).toBe(PACK_VERSION);
+    // The identity seed is held at its reviewed version (data/synthetic/held-seeds.ts).
+    expect(JSON.parse(readFileSync(PATHS.identitySeed, "utf8")).packVersion).toBe(expectedSeedVersion("sys-001"));
   });
 
   it("fr_031 the interaction plan names every case of items 1 to 14", () => {

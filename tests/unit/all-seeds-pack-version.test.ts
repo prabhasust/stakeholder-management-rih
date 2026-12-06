@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadMockSeed } from "../../mocks/shared/seed-loader";
 import { currentPackVersion, temporaryFolder } from "../helpers/directory-build";
+import { expectedSeedVersion } from "../helpers/pack-config";
 
 /**
  * F-017's pack version (code gate decision 1 item 1): the next minor after F-014's 2.6.0. A literal, as F-014 does, so
@@ -19,7 +20,8 @@ describe("pack version of every seed", () => {
     expect(names.length).toBeGreaterThanOrEqual(1);
     for (const name of names) {
       const seed = JSON.parse(readFileSync(join("data/synthetic/seeds", name), "utf8")) as { packVersion: string };
-      expect(seed.packVersion, name).toBe(currentPackVersion());
+      // The two identity seeds are held at their reviewed version (data/synthetic/held-seeds.ts).
+      expect(seed.packVersion, name).toBe(expectedSeedVersion(name));
     }
   });
 

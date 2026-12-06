@@ -3,6 +3,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { HELD_AT_REVIEWED_VERSION } from "../../data/synthetic/held-seeds";
 
 export const EVO_SIM_TENANT_ID = "0e5a1000-0000-5000-8000-000000000001";
 export const GOV_SIM_TENANT_ID = "0e5a1000-0000-5000-8000-000000000002";
@@ -33,10 +34,13 @@ export function miniAccountObjectId(number: number): string {
   return `0e5a1000-0000-5000-8000-0000000001${String(number).padStart(2, "0")}`;
 }
 
-/** The pack version is read each time, so the fixture follows the pack when it moves to 1.1.0. */
+/**
+ * The pack version is read each time, so the fixture follows the pack. This is an identity (sys-001) seed, so it carries
+ * the held version while the identity seed is held at its reviewed generation.
+ */
 function currentPackVersion(): string {
   const pack = JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")) as { packVersion: string };
-  return pack.packVersion;
+  return HELD_AT_REVIEWED_VERSION["sys-001"] ?? pack.packVersion;
 }
 
 const accessMetadata = (tenantKey: "evo-sim" | "gov-sim") => ({

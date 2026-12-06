@@ -1,0 +1,42 @@
+
+> test
+> vitest run tests/system/register-tree.test.ts
+
+
+ RUN  v4.0.15 /Users/karansai/code/stakeholder-management-rih/.sdd/worktrees/F-016
+
+stderr | tests/system/register-tree.test.ts
+TMPDEBUG Error: Seed sys-001 has pack version 2.7.0, but the generated pack version is 2.8.0
+    at FlowsRunManager.create (/Users/karansai/code/stakeholder-management-rih/.sdd/worktrees/F-016/mocks/flows/server.ts:57:13)
+    at handleCreate (/Users/karansai/code/stakeholder-management-rih/.sdd/worktrees/F-016/mocks/shared/mock-control-server.ts:279:25)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at handleRequest (/Users/karansai/code/stakeholder-management-rih/.sdd/worktrees/F-016/mocks/shared/mock-control-server.ts:145:5)
+
+ ❯ tests/system/register-tree.test.ts (5 tests | 5 skipped) 794ms
+     ↓ fr_018 the key holds tree entries to compare
+     ↓ fr_018 from each key organisation, as each key user, the tree equals the key and is valid
+     ↓ sys_org_04 from every organisation of the four levels, as each key user who may open it, the tree agrees with the seed
+     ↓ fs_acc_04 an organisation the user may not open is the same 404 as an unknown id
+     ↓ fr_018 more than 500 visible nodes → exactly 500 over ancestors and descendants, breadth first, truncated
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/system/register-tree.test.ts [ tests/system/register-tree.test.ts ]
+Error: No mock run could be made from seed sys-001.
+ ❯ startSystem tests/helpers/started-system.ts:177:25
+    175|   };
+    176|   const result = await startLocalSystem(startOptions);
+    177|   if (!result.ok) throw new SystemStartFailed(result.reason, result.fa…
+       |                         ^
+    178| 
+    179|   const { context } = result.system;
+ ❯ tests/system/register-tree.test.ts:22:34
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 skipped (5)
+   Start at  01:46:57
+   Duration  1.98s (transform 832ms, setup 0ms, import 1.09s, tests 794ms, environment 0ms)
+
