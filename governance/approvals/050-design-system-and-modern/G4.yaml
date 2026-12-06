@@ -1,0 +1,12 @@
+gate: G4
+feature: 050-design-system-and-modern
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-06"
+conditions: []
+artifacts:
+  - path: specs/050-design-system-and-modern/tasks.md
+    sha256: "9825d229594cf443517f890dac8990f2415cf1ec6ed2746f4058f290f58f2100"
+notes: "Tasks (G4) approved by the coordinator agent under DLG-001 (F-050 named, expires 9 Dec), 6 Dec 2026. Tasks review pass 2: 0 blocking.\n\nVerified by the coordinator (Observed):\n- 40 tasks, at the project cap.\n- All seven plan-approval conditions are carried: word-boundary code match, page-size test, \"Not checked by a person\", contrast first, Spectral open, the spec review notes, and screenshots.\n- US4 to US7 are moved, with their task text, to review/moved-to-F-051.md. F-051 is in features.yml (e972ac0).\n- The spec changed only in its coverage table (25 rows marked \"Carried to F-051\"); no requirement text changed. The spec is re-approved as it now stands.\n\nThe coordinator reviews at the mid-build checkpoint, about 20 of 40 tasks."

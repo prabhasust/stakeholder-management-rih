@@ -93,3 +93,10 @@ refusals use these words, chosen by the `field` or door (**Proposal**):
 ## UI-08 Accessibility (NFR-002)
 WCAG 2.1 AA; keyboard for every action including the tree; visible focus; no colour-only signal; FS 9.7 responsive
 rules through F-013's blocks; plain English about Year 8.
+
+## F-050 theme (CR-F050-03 part B; text change only, no behaviour change)
+The list, person page, organisation page, tree, people list, forms, owners, duplicate warning, archive and confirm take
+the people directory family (`specs/050-design-system-and-modern/contracts/design-system-ui.md` UI-40 to UI-43). The
+Roles seen panel becomes the content of the "Roles seen" tab (DEC-F050-08). The tree gains the organisation chart view
+(UI-43) beside F-014's tree, from the same `getOrganisationTree` reply (no new read); its list view is F-014's tree with
+WAI-ARIA tree keys. Every F-014 behaviour test keeps what it asserts (FR-042).

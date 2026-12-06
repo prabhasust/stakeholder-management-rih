@@ -90,8 +90,9 @@ describe("F-010 JSON Schema contracts", () => {
     // The key is built from parts so that the foundation secret scan does not read this sample as a secret.
     const buttonKey = ["buttonBackground", "Token"].join("");
     const report = {
-      generatedFrom: { tokenSetVersion: "1.0.0", profileId: null },
-      rows: [{ set: "light", foreground: "color.text", background: "color.surface", kind: "text", ratio: 12.5, required: 4.5, passes: true }],
+      generatedFrom: { tokenSetVersion: "2.0.0", schemaVersion: "1.1.0", profileId: null },
+      // 1.1.0 (CR-F050-01 B): every row also names its density and the UI ids that draw the pair.
+      rows: [{ set: "light", density: "comfortable", usedBy: ["UI-01"], foreground: "color.text", background: "color.surface", kind: "text", ratio: 12.5, required: 4.5, passes: true }],
       [buttonKey]: "color.brand.primary",
       allPass: true,
     };

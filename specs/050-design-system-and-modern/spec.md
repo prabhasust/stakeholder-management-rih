@@ -436,56 +436,56 @@ New business behaviour or data; screens of features not yet merged; any client's
 
 ## Scope coverage (governed-sdd)
 
-Every baseline id this spec cites has a row.
+Every baseline id this spec cites has a row. "Carried to F-051" (tasks feedback 1, 6 Dec 2026) means the requirement stays in this spec unchanged, but F-050's tasks stop at the 40-task cap and the work moves to the follow-up feature F-051, "Design system families for work items and the feed" (proposed id): Stories 4, 5, 6 and 7 (FR-020, FR-021, FR-029 to FR-041, FR-044 and the parts of FR-007, FR-019 and FR-049 named in the rows). The task text is in `review/moved-to-F-051.md`.
 
 | Baseline requirement ID | Source doc @ version | Status | Requirement and acceptance scenario that covers it | Reason or carrying feature for out-of-scope parts |
 |---|---|---|---|---|
 | FS §9.1 (traits, cautions 1 and 2) | Functional Specification v1.5 | Covered in part | FR-001, FR-005, FR-047; Story 1 sc. 1, 6 | Client brand values: the design lead records them as settings (FS §9.1 caution 1; F-010 OI-03) |
 | FS §9.2 tokens and rules | Functional Specification v1.5 | Covered | FR-002 to FR-012; Story 1 sc. 2 to 9 | Power BI theme file: F-027 |
-| FS §9.3 application shell | Functional Specification v1.5 | Covered in part | FR-017, FR-019 to FR-021; Story 6 | Ask pane content and header search: F-028; capture count: F-018; notifications: F-032; role filter: F-015 |
+| FS §9.3 application shell | Functional Specification v1.5 | Covered in part; FR-020, FR-021 and the navigation groups of FR-019 carried to F-051 | FR-017, FR-019 to FR-021; Story 6 | Ask pane content and header search: F-028; capture count: F-018; notifications: F-032; role filter: F-015 |
 | FS §9.4 S3, S4, S5 | Functional Specification v1.5 | Covered | FR-022 to FR-028; Story 3 | Relationship status: F-025; Brief me: F-030 |
-| FS §9.4 S6, S7, S21 | Functional Specification v1.5 | Covered in part | FR-036 to FR-041; Story 5 (style guide) | Screens: F-016, F-035 |
-| FS §9.4 S2 | Functional Specification v1.5 | Covered in part | FR-040; Story 5 sc. 6 | Capture inbox screen: F-018 |
-| FS §9.4 S8 to S12 | Functional Specification v1.5 | Covered in part | FR-029 to FR-035; Story 4 (style guide) | Screens: F-021 (S8), F-022 (S9, S10), F-023 (S11), F-026 (S12) |
-| FS §9.4 S1, S13 to S20 | Functional Specification v1.5 | Out of scope | FR-044 names their family; S1 is cited in FR-035 only for the words "Due soon" | Their own features |
+| FS §9.4 S6, S7, S21 | Functional Specification v1.5 | Carried to F-051 | FR-036 to FR-041; Story 5 (style guide) | Screens: F-016, F-035 |
+| FS §9.4 S2 | Functional Specification v1.5 | Carried to F-051 | FR-040; Story 5 sc. 6 | Capture inbox screen: F-018 |
+| FS §9.4 S8 to S12 | Functional Specification v1.5 | Carried to F-051 | FR-029 to FR-035; Story 4 (style guide) | Screens: F-021 (S8), F-022 (S9, S10), F-023 (S11), F-026 (S12) |
+| FS §9.4 S1, S13 to S20 | Functional Specification v1.5 | Out of scope; the adoption guide (FR-044) is carried to F-051 | FR-044 names their family; S1 is cited in FR-035 only for the words "Due soon" | Their own features |
 | FS §2.2 security roles | Functional Specification v1.5 | Covered | Actors and access; FR-020 (only what the roles allow) | Rights themselves: F-006 |
 | FS §9.5 components | Functional Specification v1.5 | Covered | FR-011, FR-013 to FR-018; Story 2 | - |
-| FS §9.6 content style | Functional Specification v1.5 | Covered | FR-017, FR-036, FR-048; Story 2 sc. 2; Story 5 sc. 2 | - |
-| FS §9.7 responsive | Functional Specification v1.5 | Covered | FR-019, FR-021, FR-049; Story 6 sc. 3, 4 | - |
+| FS §9.6 content style | Functional Specification v1.5 | Covered; FR-036 carried to F-051 | FR-017, FR-036, FR-048; Story 2 sc. 2; Story 5 sc. 2 | - |
+| FS §9.7 responsive | Functional Specification v1.5 | Covered in part; FR-021 and the board, matrix and Ask pane layouts of FR-049 carried to F-051 | FR-019, FR-021, FR-049; Story 6 sc. 3, 4 | - |
 | FS §9.4 S1, S14 (look only) | Functional Specification v1.5 | Covered in part | FR-062; Story 10 sc. 10 | Home and dashboard content: carrier open (roadmap); dashboards: F-027 |
 | Design impression 1 rows 1 to 3, 5, 7 (title row, chips, quick links, tabs, grouped sections) | design-impression-1 (6 Dec 2026) | Covered | FR-053 to FR-055, FR-058, FR-059; Story 10 sc. 1 to 3, 6, 7 | Data behind quick links and tabs: F-021, F-024, F-030, F-035 |
 | Design impression 1 row 4 (profile card), row 6 (count tiles) | design-impression-1 (6 Dec 2026) | Covered | FR-056, FR-057; Story 10 sc. 4, 5 | Counts shown: owning feature; relationship status: F-025 |
 | Design impression 1 row 8 (assistant look) | design-impression-1 (6 Dec 2026) | Covered in part | FR-060; Story 10 sc. 8 | Assistant behaviour and sources: F-019, F-028 |
 | Design impression 1 rows 9 and 10 (conversation list, dashboard style) | design-impression-1 (6 Dec 2026) | Covered | FR-061, FR-062; Story 10 sc. 9, 10 | Conversation data: F-016, F-018, F-024 |
 | Design impression 1 "Patterns NOT to take" | design-impression-1 (6 Dec 2026) | Covered | FR-063, FR-047; Story 10 sc. 11; SC-015 | Stage path after the pilot: a Proposal for the product owner |
-| FS §9.8 | Functional Specification v1.5 | Covered in part | FR-010, FR-016, FR-031 | Power BI theme: F-027; personal filters FS-RPT-06: F-027 |
-| FS 5.2 (person source, verified; risk likelihood, consequence) | Functional Specification v1.5 | Covered | FR-017, FR-033 | Tables: F-005 |
-| FS 5.4 (status, sentiment, sensitivity levels, reminder) | Functional Specification v1.5 | Covered | FR-017, FR-035, FR-038; A-03 | - |
-| FS-ACC-02 to FS-ACC-05 | Functional Specification v1.5 | Covered | FR-016, FR-029, FR-030, FR-032; Story 3 sc. 7; Story 4 sc. 2, 3, 5 | Access model: F-006 |
+| FS §9.8 | Functional Specification v1.5 | Covered in part; FR-031 carried to F-051 | FR-010, FR-016, FR-031 | Power BI theme: F-027; personal filters FS-RPT-06: F-027 |
+| FS 5.2 (person source, verified; risk likelihood, consequence) | Functional Specification v1.5 | Covered in part; FR-033 carried to F-051 | FR-017, FR-033 | Tables: F-005 |
+| FS 5.4 (status, sentiment, sensitivity levels, reminder) | Functional Specification v1.5 | Covered in part; FR-035 and FR-038 carried to F-051 | FR-017, FR-035, FR-038; A-03 | - |
+| FS-ACC-02 to FS-ACC-05 | Functional Specification v1.5 | Covered in part; FR-029, FR-030 and FR-032 carried to F-051 | FR-016, FR-029, FR-030, FR-032; Story 3 sc. 7; Story 4 sc. 2, 3, 5 | Access model: F-006 |
 | FS-REG-01, FS-REG-04, FS-REG-07, FS-REG-10 | Functional Specification v1.5 | Covered | FR-017, FR-024 to FR-026; Story 2 sc. 5; Story 3 | Behaviour: F-014 |
-| D2, BRU-01 | Functional Specification v1.5 | Covered | FR-024, FR-036; Story 3 sc. 2; Story 5 sc. 1 | - |
-| BRU-02 | Functional Specification v1.5 | Covered | FR-017, FR-018, FR-040; Story 2 sc. 4; Story 5 sc. 6 | Confirm behaviour: F-018, F-020 |
-| BRU-12, BRU-14 | Functional Specification v1.5 | Covered | FR-038, FR-041; Story 5 sc. 4, 7 | - |
-| FS-COM-03, FS-COM-05, FS-NOT-01 | Functional Specification v1.5 | Covered in part | FR-032, FR-035; Story 4 sc. 4, 5, 7 | Status change, reminders: F-021, F-032 |
-| FS-RSK-01 | Functional Specification v1.5 | Covered in part | FR-033; Story 4 sc. 6 | Rating rule and configurable matrix: F-023 |
-| FS-SOC-01 to FS-SOC-06 | Functional Specification v1.5 | Covered in part | FR-037, FR-038, FR-041; Story 5 sc. 4, 7, 8 | Feed, follow, mention, noted behaviour: F-035 |
-| FS-RPT-06 | Functional Specification v1.5 | Out of scope | FR-031 (place only) | F-027 (Q3) |
-| NFR-UX-01, 03, 04, 05, 06 | Non-Functional Specification v1.5 | Covered | FR-006, FR-007, FR-009, FR-046, NFR-001; Story 1, Story 8 | Independent audit: F-036 |
+| D2, BRU-01 | Functional Specification v1.5 | Covered; FR-036 carried to F-051 | FR-024, FR-036; Story 3 sc. 2; Story 5 sc. 1 | - |
+| BRU-02 | Functional Specification v1.5 | Covered in part; FR-040 carried to F-051 | FR-017, FR-018, FR-040; Story 2 sc. 4; Story 5 sc. 6 | Confirm behaviour: F-018, F-020 |
+| BRU-12, BRU-14 | Functional Specification v1.5 | Carried to F-051 | FR-038, FR-041; Story 5 sc. 4, 7 | - |
+| FS-COM-03, FS-COM-05, FS-NOT-01 | Functional Specification v1.5 | Carried to F-051 | FR-032, FR-035; Story 4 sc. 4, 5, 7 | Status change, reminders: F-021, F-032 |
+| FS-RSK-01 | Functional Specification v1.5 | Carried to F-051 | FR-033; Story 4 sc. 6 | Rating rule and configurable matrix: F-023 |
+| FS-SOC-01 to FS-SOC-06 | Functional Specification v1.5 | Carried to F-051 | FR-037, FR-038, FR-041; Story 5 sc. 4, 7, 8 | Feed, follow, mention, noted behaviour: F-035 |
+| FS-RPT-06 | Functional Specification v1.5 | Out of scope; FR-031 (place only) carried to F-051 | FR-031 (place only) | F-027 (Q3) |
+| NFR-UX-01, 03, 04, 05, 06 | Non-Functional Specification v1.5 | Covered in part; FR-007 for the F-051 families carried to F-051 | FR-006, FR-007, FR-009, FR-046, NFR-001; Story 1, Story 8 | Independent audit: F-036 |
 | NFR-UX-02, NFR-UX-07 | Non-Functional Specification v1.5 | Covered | FR-004, FR-005; Story 1 sc. 4, 6 | Power BI: F-027; Teams package: F-018 |
 | NFR-UX-09, NFR-UX-10 | Non-Functional Specification v1.5 | Covered | FR-013, FR-048 | - |
 | NFR-PERF-02, NFR-PERF-11 | Non-Functional Specification v1.5 | Covered in part | FR-046, NFR-002; Story 8 sc. 3 | Load test, production monitoring: F-036 |
 | NFR-AI-06 | Non-Functional Specification v1.5 | Covered | FR-017, FR-018 | Sources on AI answers: F-028 |
-| NFR-PRV-04 | Non-Functional Specification v1.5 | Covered | FR-041 | - |
-| NFR-SEC-D07, NFR-SEC-D08 | Non-Functional Specification v1.5 | Covered | FR-037, FR-045, NFR-003 | - |
+| NFR-PRV-04 | Non-Functional Specification v1.5 | Carried to F-051 (the preview-card check stays in F-050) | FR-041 | - |
+| NFR-SEC-D07, NFR-SEC-D08 | Non-Functional Specification v1.5 | Covered in part; FR-037 carried to F-051 | FR-037, FR-045, NFR-003 | - |
 | NFR-INT-09, NFR-INT-10 | Non-Functional Specification v1.5 | Covered | NFR-003 | - |
 | SIM-PRN-08 | Integration Simulation Specification v1.5 | Covered | FR-019, FR-045, FR-052 | - |
 | SIM-DAT-01 to 03 | Integration Simulation Specification v1.5 | Covered | FR-050 | - |
 | SYN-KEY-01, 04, 06 | Synthetic Data Specification v1.3 | Covered | FR-051; Story 9 | - |
 | SYN-SAF-01, 06, 09, 10; SYN-GEN-03, 06; SYN-TIM-01; SYN-SEED-01; SYN-PRN-07 | Synthetic Data Specification v1.3 | Covered | FR-050, FR-052; Story 9 | Client clearance of names: F-036 (decision 5) |
 | BI-02, BI-04, BI-17 | Business intent 1.0 | Covered | FR-005, FR-017, FR-047; Stories 1, 2, 5 | - |
-| Design reference §1.1 to §1.5, §2, §3, §5 (decisions 1, 2, 4; header facts) | design-reference draft 30 Nov 2026 | Covered | FR-001, FR-019 to FR-041, FR-047 | §1.4 assistant column content: F-019, F-028 |
-| Design reference §1.6, §5 decision 3 (stakeholder map) | design-reference draft 30 Nov 2026 | Out of scope | FR-044 names its family | F-025 |
-| FE-12 to FE-16, FE-19 to FE-22, FE-25 to FE-35 | frontend standard 2.7.0 | Covered | FR-002, FR-012, FR-015, FR-016, FR-041, FR-043, FR-046 | - |
+| Design reference §1.1 to §1.5, §2, §3, §5 (decisions 1, 2, 4; header facts) | design-reference draft 30 Nov 2026 | Covered in part; FR-020 to FR-041 carried to F-051 | FR-001, FR-019 to FR-041, FR-047 | §1.4 assistant column content: F-019, F-028 |
+| Design reference §1.6, §5 decision 3 (stakeholder map) | design-reference draft 30 Nov 2026 | Out of scope; FR-044 (adoption guide) carried to F-051 | FR-044 names its family | F-025 |
+| FE-12 to FE-16, FE-19 to FE-22, FE-25 to FE-35 | frontend standard 2.7.0 | Covered in part; FR-041 carried to F-051 | FR-002, FR-012, FR-015, FR-016, FR-041, FR-043, FR-046 | - |
 
 ## Actors and access
 

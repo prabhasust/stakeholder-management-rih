@@ -111,6 +111,8 @@ describe("TS-01 the register contract parses with F-006's and F-013's references
     expect([...landedIn].sort()).toEqual([
       "specs/006-access-model/contracts/access-bff.openapi.yaml",
       "specs/013-record-screens-framework/contracts/records-bff.openapi.yaml",
+      // CR-F050-03: trust and the view parameter are defined once, in F-050's file.
+      "specs/050-design-system-and-modern/contracts/trust-facts.openapi.yaml",
     ]);
   });
 
@@ -190,6 +192,8 @@ describe("TS-01 the register contract parses with F-006's and F-013's references
     const valid = {
       id: "00000000-0000-4000-8000-000000000001", kind: "person", displayName: "Example Person", organisation: null,
       lastContact: null, primaryOwner: null, sensitivity: "general", archived: false, unverified: false,
+      // CR-F050-03: every card carries trust.
+      trust: { whoCanSee: "Only people with access to these records can see this.", source: "hub", sourceLink: null, checked: "entered", unverified: false, aiSuggestedFields: [] },
     };
     expect(validate(valid)).toBe(true);
     expect(validate({ ...valid, scope: "network" })).toBe(false);
