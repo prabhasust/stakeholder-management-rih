@@ -131,11 +131,11 @@ const CASE_CHECKS: Record<string, () => boolean> = {
   },
 };
 
-describe("TS-37 pack 2.8.0 holds every FR-030 case (FR-030)", () => {
-  it("fr_032 the pack is version 2.8.0 and every seed records it", () => {
-    expect(packVersion()).toBe("2.8.0");
-    expect(recordsSeed().packVersion).toBe("2.8.0");
-    expect(identitySeed().packVersion).toBe("2.8.0");
+describe("TS-37 pack 2.9.0 holds every FR-030 case (FR-030)", () => {
+  it("fr_032 the pack is version 2.9.0 and every seed records it", () => {
+    expect(packVersion()).toBe("2.9.0");
+    expect(recordsSeed().packVersion).toBe("2.9.0");
+    expect(identitySeed().packVersion).toBe("2.9.0");
   });
 
   it("fr_030 the register plan names every case of items 1 to 11", () => {

@@ -34,7 +34,7 @@ function WordMark({ testId, icon, word }: { testId: string; icon: IconName; word
 export function StakeholderMarks({ archived, unverified, sensitivity, showSensitivity = true }: { archived: boolean; unverified: boolean; sensitivity: string; showSensitivity?: boolean }) {
   return (
     <>
-      {showSensitivity && sensitivity !== "general" &&<span data-testid="badge-sensitivity"><SensitivityBadge level={sensitivity as SensitivityLevel} /></span>}
+      {showSensitivity && sensitivity !== "general" && <span data-testid="badge-sensitivity"><SensitivityBadge level={sensitivity as SensitivityLevel} /></span>}
       {archived && <WordMark testId="badge-archived" icon="cooling" word="Archived" />}
       {unverified && <WordMark testId="badge-unverified" icon="error" word="Unverified" />}
     </>

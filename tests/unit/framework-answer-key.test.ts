@@ -92,7 +92,7 @@ describe("TS-33 the framework answer key's shape and sources (FR-040)", () => {
     const key = committedKey();
     expect(key.pageSize).toBe(PAGE_SIZE);
     // F-014 raised the pack to 2.6.0 (DEC-F014-06), F-017 to 2.7.0 (DEC-F017-14) and F-019 to 2.8.0 (CR-F019-06).
-    expect(key.packVersion).toBe("2.8.0");
+    expect(key.packVersion).toBe("2.9.0");
     expect(key.lists.map((list) => [list.listId, list.table, list.defaultSort])).toEqual([
       ["LIST-issues", "issue", { field: "title", order: "asc" }],
       ["LIST-commitments", "commitment", { field: "dueDate", order: "asc" }],
