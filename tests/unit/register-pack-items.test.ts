@@ -181,14 +181,14 @@ describe("TS-37 the register's people and organisations come from the reference 
     const external = recordsOf("contacts").filter((record) => isRegisterItem(record.itemId) && record.mockSeedForm.srih_persontype === "external" && record.mockSeedForm.srih_source !== "case");
     expect(external).toHaveLength(government.length);
     expect(government).toHaveLength(40);
-    // Over the whole seed, not only F-014's items (pr review finding 3): every external person is a government-cast
-    // person, an FR-030 case person, or an earlier feature's person already in pack 2.5.0 (FR-029 keeps those
-    // unchanged). Any other external person row fails here. ASSUMPTION (implementation-notes T013): the earlier rows stay.
+    // Over the whole seed (pr review finding 3; pr feedback 1 item 2). DEC-F014-15 is amended: FR-029 (the approved
+    // spec) is above the plan, so earlier features' people stay. The external people are exactly three named sets.
+    const f014Ids = Array.from({ length: 40 }, (_, index) => `PACK-PER-${3001 + index}`);
+    const f005Ids = ["PACK-PER-001", "PACK-PER-002", "PACK-PER-003", "PACK-PER-004", "PACK-PER-005", "PACK-PER-006"];
     const cases = itemIdsOf(recordsOf("contacts").filter((record) => isRegisterItem(record.itemId) && record.mockSeedForm.srih_source === "case" && record.mockSeedForm.srih_persontype === "external"));
-    const earlier = itemIdsOf(recordsOf("contacts", pack250()).filter((record) => record.mockSeedForm.srih_persontype !== "internal"));
+    expect(itemIdsOf(external)).toEqual(new Set(f014Ids));
     const everyExternal = itemIdsOf(recordsOf("contacts").filter((record) => record.mockSeedForm.srih_persontype !== "internal"));
-    expect(everyExternal).toEqual(new Set([...itemIdsOf(external), ...cases, ...earlier]));
-    expect(everyExternal.size).toBe(government.length + cases.size + earlier.size);
+    expect(everyExternal).toEqual(new Set([...f014Ids, ...f005Ids, ...cases]));
     const pack = JSON.parse(readFileSync(PATHS.pack, "utf8")) as { syntheticPersons: Array<{ personId: string; personKind: string; inventedName: string }> };
     const clientStaffNames = new Set(pack.syntheticPersons.filter((person) => person.personKind === "evoenergy").map((person) => person.inventedName));
     for (const record of recordsOf("contacts")) expect(clientStaffNames.has(String(record.mockSeedForm.fullname)), record.itemId).toBe(false);
@@ -201,9 +201,9 @@ describe("TS-37 the register's people and organisations come from the reference 
       expect(isRegisterItem(record.itemId), record.itemId).toBe(false);
       expect(hubAccounts.has(String(record.mockSeedForm._srih_hubuser_value)), record.itemId).toBe(true);
     }
-    // The seed's internal-person rows are exactly those pack 2.5.0 already held (FR-029); F-014 adds none, and the
-    // directory sync upserts them by hub user (pr review finding 3).
-    expect(itemIdsOf(internal)).toEqual(itemIdsOf(recordsOf("contacts", pack250()).filter((record) => record.mockSeedForm.srih_persontype === "internal")));
+    // The seed's internal-person rows are exactly the two earlier features' rows, named (FR-029, DEC-F014-15 amended);
+    // F-014 adds none, and the directory sync upserts them by hub user (pr feedback 1 item 2).
+    expect(itemIdsOf(internal)).toEqual(new Set(["PACK-PER-007", "PACK-PER-008"]));
   });
 
   it("fr_029 every item earlier features rely on is still present, with the same values as in pack 2.5.0", () => {

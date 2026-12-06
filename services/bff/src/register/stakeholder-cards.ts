@@ -3,7 +3,7 @@
 // organisation, its status and the last contact over its people and its visible units' people.
 import type { StoredRecord } from "../../../../connectors/record-store/port";
 import type { TableName } from "../../../../packages/canonical-model/types";
-import { lastContactOf, rollUpPeople, ROLL_UP_PEOPLE_LIMIT } from "./linked-records";
+import { lastContactOf, rollUpPeople } from "./linked-records";
 import { assignmentsOf, contactOf, hubUserNamesOf, lastContactByPerson, primaryOwnerIdOf } from "./register-facts";
 import { organisationReaderOf, readOrganisationsInto, STORE_PAGE_SIZE, type RegisterReader } from "./register-reads";
 import { organisationCardOf, personCardOf, type StakeholderCard } from "./register-views";
@@ -52,6 +52,33 @@ export async function rollUpOf(reader: RegisterReader, organisationId: string, u
   return { ok: true, value: { people: capped.ids, complete: capped.complete && units.value.complete, units: units.value.rows } };
 }
 
+/**
+ * The roll-up people (A-06) of several organisations at once. Each organisation's units are found with its own
+ * hierarchy query (that query takes one id); the people of all the organisations and units are then read in one
+ * batched `whereIn` and shared out again. Each organisation gets the same people as `rollUpOf`: its own and its
+ * units', first 300 by record id.
+ */
+async function rollUpsOf(reader: RegisterReader, organisationIds: readonly string[]): Promise<ReadResult<Map<string, string[]>>> {
+  const unitsOf = new Map<string, string[]>();
+  for (const id of organisationIds) {
+    const units = await reader.listUnder(id, ["name", "parentOrganisation"], 1);
+    if (!units.ok) return units;
+    unitsOf.set(id, units.value.rows.map((unit) => unit.id));
+  }
+  const everyOrganisation = [...organisationIds, ...[...unitsOf.values()].flat()];
+  const rolledUp = new Map<string, string[]>();
+  if (everyOrganisation.length === 0) return { ok: true, value: rolledUp };
+  const people = await reader.listIn("person", "organisation", everyOrganisation, { fields: ["organisation"] });
+  if (!people.ok) return people;
+  const peopleIn = new Map<string, string[]>();
+  for (const person of people.value) peopleIn.set(String(person.organisation), [...(peopleIn.get(String(person.organisation)) ?? []), person.id]);
+  for (const id of organisationIds) {
+    const covered = [id, ...(unitsOf.get(id) ?? [])].flatMap((organisation) => peopleIn.get(organisation) ?? []);
+    rolledUp.set(id, rollUpPeople(covered).ids);
+  }
+  return { ok: true, value: rolledUp };
+}
+
 /** The cards of one page, in the page's order. */
 export async function cardsOf(
   reader: RegisterReader, page: ReadonlyArray<{ table: TableName; row: StoredRecord }>, cache: OrganisationCache, now: Date,
@@ -63,13 +90,11 @@ export async function cardsOf(
   const references = await visibleReferencesOf(reader, [...people.flatMap((row) => textOf(row.organisation)), ...organisations.flatMap((row) => textOf(row.parentOrganisation))], cache);
   if (!references.ok) return references;
 
-  // An organisation card's last contact is over its people and its visible units' people (A-06): one roll-up each.
-  const rolledUp = new Map<string, string[]>();
-  for (const organisation of organisations) {
-    const rollUp = await rollUpOf(reader, organisation.id, 1);
-    if (!rollUp.ok) return rollUp;
-    rolledUp.set(organisation.id, rollUp.value.people.slice(0, ROLL_UP_PEOPLE_LIMIT));
-  }
+  // An organisation card's last contact is over its people and its visible units' people (A-06). The people of every
+  // organisation on the page are read in one batch (TS-39), not one read per card.
+  const rolledUpPeople = await rollUpsOf(reader, organisations.map((row) => row.id));
+  if (!rolledUpPeople.ok) return rolledUpPeople;
+  const rolledUp = rolledUpPeople.value;
   const contact = await contactOf(reader, [...people.map((row) => row.id), ...[...rolledUp.values()].flat()]);
   if (!contact.ok) return contact;
   const lastContact = lastContactByPerson(contact.value);
