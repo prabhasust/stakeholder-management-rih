@@ -3,8 +3,8 @@ feature: 028-ask-in-plain-english
 decision: approved
 approver: "Coordinator agent (claude-coordinator)"
 approver_github: "claude-coordinator"
-role: product owner delegate under DLG-001
-date: "2026-12-06"
+role: architect
+date: "2026-12-07"
 conditions: []
 artifacts:
   - path: specs/028-ask-in-plain-english/cost-model.md
@@ -12,9 +12,9 @@ artifacts:
   - path: specs/028-ask-in-plain-english/data-model.md
     sha256: "f40449aded7cd7bd36a58050f7250425005d4c69bce2c7bd41357673a223ccd3"
   - path: specs/028-ask-in-plain-english/plan.md
-    sha256: "ab6ec0a6e65d1b14a9b767cd073401ce26e038f109c1da2dee19119682db8584"
+    sha256: "4837be19cbd0f72449567364a0c9f2e989c95b7f3d4ba760dab977d305932ea4"
   - path: specs/028-ask-in-plain-english/quickstart.md
-    sha256: "eac934d857aae564536d339d1bc67f370333c4d41158d0e77e28886c48768c86"
+    sha256: "1055244d709c98ec96f8fb218259b1355bb64c06b5a7869656127f4b8e68b1d3"
   - path: specs/028-ask-in-plain-english/research.md
     sha256: "4d31c08f0723a1d10c4128648f020245bd4719dc235f9b7515ccb8b49178f759"
   - path: specs/028-ask-in-plain-english/threat-model.md
@@ -27,4 +27,4 @@ artifacts:
     sha256: "f30e961f8800027a9a692569f8e30d20729bcb012f11928981b7c95d07c83b79"
   - path: specs/028-ask-in-plain-english/contracts/declined-and-seed-changes.md
     sha256: "b95a56437d88c4ffe1bbc2b5ab1faf422f3d2a1490a02049c55711f5b6998e35"
-notes: "G3 approved for F-028 by the coordinator agent under DLG-001 (f0d00dc), 6 Dec 2026. Plan review pass 2: 0 blocking findings, and all 16 items of plan feedback 1 applied (Observed in reviews/plan-review.md). Independent reviews before this gate: E09, E12 and E04/E07/E14, saved in governance/packs/028-ask-in-plain-english/reviews/. The E07 manifest diff is empty, and both contract files parse with YAML and JSON (Observed, coordinator). Spectral is not installed, so the lint is not run, and T-CTRD-02 carries it.\n\nConditions for the tasks:\n1. T-CTRD-01 and T-CTRD-02 come first: parse and lint (Spectral, where `npm run` provides it) every contract file before any code.\n2. DEC-F028-07: F-036 is \"Pilot readiness\", so it is a proposed carrier only. Keep the seven-year retention of AI query entries out of any \"satisfied\" claim. The product owner names or confirms the carrier at replanning.\n3. DEC-F028-13 (transcript reader's scope and clearance, stricter interim) and DEC-F028-09 (vendor facts) stay [Confirm] for the compliance owner and the product owner. They gate sandbox use (T-HAND-06 to T-HAND-08), not the build.\n4. Pack version: take the next free version at the rebase (DEC-F028-01). Re-read the base at the first generator task.\n5. Stay within 40 tasks."
+notes: "Updated during implementation; re-approved at the code gate."

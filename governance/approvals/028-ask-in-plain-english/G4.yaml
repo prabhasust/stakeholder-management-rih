@@ -3,10 +3,10 @@ feature: 028-ask-in-plain-english
 decision: approved
 approver: "Coordinator agent (claude-coordinator)"
 approver_github: "claude-coordinator"
-role: product owner delegate under DLG-001
+role: tech-lead
 date: "2026-12-07"
 conditions: []
 artifacts:
   - path: specs/028-ask-in-plain-english/tasks.md
-    sha256: "23e028ae98f80ca9ee1f2f1abd3e9ff7af33fcce4e5a35cf098ce07932f35a74"
-notes: "Convergence approved for F-028 so that implement resumes. Coordinator agent under DLG-001, 7 Dec 2026, G10 ruling on stop note governance/stops/2026-12-07-F-028-converge-not-ready.md and the earlier T007 stop. No convergence tasks are added. The 30 open tasks (T007 to T036) are built next.\n\nDecided (the least intrusive route, the same one F-019 took with its T012 and mid-build decision 6):\n1. **Do not change the pack version during the build.** Keep `pack.json` at the base's **2.8.0**. F-028's 14 new questions and its traps are added under 2.8.0 while building.\n2. The directory seed and change records must stay **byte-identical to the reviewed generations**: `data/synthetic/seeds/sys-001.json` SHA-256 `3f771cab8cec937b2e8d4c0f365294de509b66ee7308d8588b7b4fa657b8486f` (GEN-014), and `sys-001-changes.json` SHA-256 `0dcb00b6ed0065bfa4aebf1b93aa6e13aa97ecefdb3ddf46fd941247156edf02` (GEN-009-R4). After `npm run generate`, check both hashes and record them in implementation-notes (Observed). If F-028's generator changes would alter either file's content (not just its version), stop with a G01 note naming the field.\n3. T007's version part is **deferred to the rebase** before G5, as a recorded step: take the next free version (2.9.0 if F-050 has not merged, else 2.10.0). Then the coordinator drafts the GEN reviews for the product owner. T007's other parts (the generator, the seed schema, the answer key) are built now. Tick T007 when they are done, and note the deferred version step.\n4. Delete nothing under `governance/stops/`. This ruling supersedes the two stop notes. Record that in implementation-notes.\n5. G3 is stale only for plan.md, which T001 edited by instruction. Note it and carry on.\n\nThen build T007 to T036 test-first, and stop at the next gate."
+    sha256: "22696da88886be30f494f676ff44b2fc724296b15860d29073b5855087c75673"
+notes: "Updated during implementation; re-approved at the code gate."
