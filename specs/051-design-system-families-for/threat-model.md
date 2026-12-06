@@ -49,7 +49,7 @@ Each threat has a control and a test with a pass and a fail criterion.
 
 - Mock access rules are an early warning, not proof. Evidence for the count read's access rule comes from the real services in sandbox mode (person-run).
 - The registries trust bundle code. A malicious feature in the bundle is out of scope; code review (G5) is the control.
-- The counting method of DEC-F051-14 is a proposal until the tech lead decides at G4; the cap and the 503 answer are the safe default.
+- The count read walks pages (DEC-F051-14, decided): one Home visit can cost up to 50 store reads per kind and write an access-log entry per page that holds a logged record. The cap and the rate limit bound it.
 
 ## Sources used
 

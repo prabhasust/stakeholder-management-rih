@@ -119,7 +119,7 @@ All 15 items of `NAVIGATION_CATALOGUE` are listed; a test fails if an item has n
 | `groups[].organisationType` | `{ id: uuid, name: string ≤ 200 } \| null` | `null` means "no type set" |
 | `groups[].count` | integer 0–1,000,000 | |
 
-People are counted by the type of the organisation they belong to; an organisation is counted by its own type. A person with no organisation is counted under "No type set". No record id, name or field appears in the reply. The page draws at most 8 groups and sums the rest as "Other types".
+People are counted by the type of the organisation they belong to; an organisation is counted by its own type. A person with no organisation, or whose organisation the user may not open, is counted under "No type set" (ASSUMPTION for the second case: a hidden organisation's type never shows in a count). No record id, name or field appears in the reply. The page draws at most 8 groups and sums the rest as "Other types".
 
 ## 4. Pack cases added (FR-029; generator config `data/synthetic/config/families-plan.json`, new)
 
@@ -131,8 +131,8 @@ The family cases (`FAM-DUE-*`, `FAM-HDR-*`, `FAM-FEED-*`, `FAM-CMD-*`, `FAM-TRUS
 | `FAM-HOME-NONE` | A seeded user whose role does not allow the register (sees no tile), held as the test-user profile `no-register` in `families-plan.json` | Picked by the generator from the access answer key. If none exists, the generator stops with a named error |
 | `FAM-HOME-CLOCK-09`, `-14`, `-19` | Fixed times on 2026-12-01 in Canberra time and the greeting expected for a user with a first name | New (answer key only) |
 | `FAM-HDRCTL-1` | Header controls shown for each switch state (none registered; Ask registered; capture count registered) | New (answer key only) |
-| `FAM-ORGTYPE-1` | At least three organisation types across the cast's organisations and people, with at least one type holding records only some seeded users may open, and one record with no type | New (data and answer key) |
-| `FAM-ORGTYPE-NONE` | The counts for the user who may open no record (totals 0) | New (answer key only) |
+| `FAM-ORGTYPE-1` | At least three organisation types across the cast's organisations and people, with at least one type holding records only some seeded users may open, one person with no organisation, and an archived person and organisation that are not counted | New (data and answer key) |
+| `FAM-ORGTYPE-NONE` | The counts for a seeded user who may open the register but no record (profile `register-no-records`; 200 with totals 0). The `no-register` user gets 403 instead | New (data and answer key) |
 | `FAM-HOME-ROWS-<state>` | Home rows with no registration, with a test card allowed, and with a test card refused | New (answer key only) |
 | `FAM-KIND-1` | One synthetic record of each kind (interaction, commitment, issue, risk) for the style guide's strips | New, text under WVR-002; reuses `DS-FEED-1`, `DS-BOARD-1`, `DS-RISK-1` where they fit |
 

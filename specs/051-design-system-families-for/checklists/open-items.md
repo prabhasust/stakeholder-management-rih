@@ -35,7 +35,7 @@
 | DEC-F051-11 | "Matches the target" is the coordinator's check of items S, H, C, B, K, T, F, with no pixel threshold | R-17 |
 | DEC-F051-12 | One outcome rule for a Home card's read (refused draws nothing; unavailable shows a general message; trust from the reply) | R-14 |
 | DEC-F051-13 | The route list is the "Screens" table, enforced by `scripts/list-routes.ts` | R-17 |
-| DEC-F051-14 | **Open.** Counting method for the count read: an aggregate as the user if CON-08 allows, else a capped page walk (50 pages of 100 per kind, 503 above). **Owner tech lead, gate G4** | R-15; ADR-F051-03 |
+| DEC-F051-14 | **Closed** 7 Dec 2026 (tasks feedback 1, coordinator under DLG-001): capped page walk over the list door's read, as the user; cap is a setting (default 5,000 rows per kind); a message and a link to the list above it | R-15; ADR-F051-03 |
 
 ## Sources used
 

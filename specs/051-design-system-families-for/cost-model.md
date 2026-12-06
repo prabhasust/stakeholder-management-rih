@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | New licence (font, icon set, component library, design tool) | Zero | Zero | No package, font file or font service (ADR-F051-02; no new dependency). The new outline icons are inline vector paths written in the repository (A-10) | — |
 | Azure resources | Zero | Zero | No new service; the web app and backend exist (F-010, F-011). CSS, components and one small read added to the existing backend | — |
-| Store usage (Dataverse) | Zero | Zero beyond rounding | The count read is one read per Home visit as the user within the existing licence and request limits (a store page walk of at most 50 pages per kind in the proposed method, DEC-F051-14, or one aggregate). Home cards make no call until a later feature registers one (that feature's cost) | — |
+| Store usage (Dataverse) | Zero | Zero beyond rounding | The count read is one read per Home visit as the user within the existing licence and request limits (a store page walk of at most 50 pages of 100 per kind, DEC-F051-14). Home cards make no call until a later feature registers one (that feature's cost) | — |
 | AI usage | Zero | Zero | No AI runs in the hub or a mock | — |
 | Engineering effort | Internal team time: 38 tasks estimated (`plan.md`, 40 or fewer) | Zero | Pair development under the existing engagement | Proposal: build (part of the product), for finance to confirm |
 | Support | Zero new | Zero new | No new on-call surface; "Use the theme" reduces later theme work | — |

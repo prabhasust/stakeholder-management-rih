@@ -50,7 +50,7 @@ Code facts below were **Observed** by reading the files in this checkout (hashes
 ## R-09 Page, card and section-title components (FR-021, FR-049 to FR-051, FR-058)
 
 - **Observed**: `shared/components/Card.tsx` (F-050) is a plain card; `Tile.tsx`, `StatusChip.tsx`, `PrimaryButton.tsx`, `SecondaryButton.tsx`, `Tabs.tsx` exist; F-013's `RecordHeader` and `RecordList` draw their own surfaces.
-- **Decision**: new `shared/theme-components/` holds `Page`, `Card` (builds on the F-050 `Card`), `SectionTitle`, `ViewToggle`, `DonutChart`; F-050 primitives are restyled through tokens, not forked (FR-021). `Card` with `kind` draws the strip and the kind word and icon; a title needs an icon (TypeScript). Every screen is rewrapped in `Page` and `Card`; behaviour and DOM text are kept (FR-043).
+- **Decision**: new `shared/theme-components/` holds `Page`, `Card` (builds on the F-050 `Card`), `SectionTitle`, `DonutChart`; the existing `shared/records/ViewToggle.tsx` is restyled, not rebuilt; F-050 primitives are restyled through tokens, not forked (FR-021). `Card` with `kind` draws the strip and the kind word and icon; a title needs an icon (TypeScript). Every screen is rewrapped in `Page` and `Card`; behaviour and DOM text are kept (FR-043).
 
 ## R-10 Product mark and sign-in (FR-034, FR-037)
 
@@ -83,7 +83,7 @@ Code facts below were **Observed** by reading the files in this checkout (hashes
 ## R-15 The count read for the donuts (FR-041; A-04)
 
 - **Observed**: `GET /api/v1/register/stakeholders` returns at most 100 cards per page; `StakeholderCard` holds `organisation: { id, name }` and `organisationStatus`, not the type; `OrganisationRecordView` holds `organisationType`.
-- **Decision**: no existing door fits (unbounded paging, an extra read per card, counting rule in the browser). Add one read-only door (ADR-F051-03, CR-F051-04, contract `families-ui.md` §6.2). **Open decision DEC-F051-14**: counting method (an aggregate as the user if CON-08 allows, else a capped page walk of at most 50 pages per kind with a 503 above the cap); owner tech lead; gate G4. Not settled by this plan.
+- **Decision**: no existing door fits (unbounded paging, an extra read per card, counting rule in the browser). Add one read-only door (ADR-F051-03, CR-F051-04, contract `families-ui.md` §6.2). **DEC-F051-14, decided 7 Dec 2026 (tasks feedback 1)**: a capped page walk over the list door's read, as the user; cap setting `register.countRecordCap` (default 5,000 rows per kind); `count_limit_reached` above it. No aggregate: none was found in the connectors, the backend or the records mock (tasks review pass 1).
 
 ## R-16 Pack and answer key (FR-029 to FR-031)
 

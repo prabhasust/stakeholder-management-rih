@@ -35,7 +35,7 @@ Case and type (FR-032, FR-033, FR-053): `component.button.primary.case`, `compon
 
 ## 3. Components every screen is made of (FR-049, FR-050, FR-051, FR-058)
 
-All live in `apps/web/src/shared/theme-components/` and compose F-050 primitives. A later feature composes them and writes no colour, size or radius.
+All live in `apps/web/src/shared/theme-components/` and compose F-050 primitives (the view toggle is not one of them, §4.5). A later feature composes them and writes no colour, size or radius.
 
 ### 3.1 `Page`
 Props: `title: string`, `back?: { label: string; href: string }`, `actions?: ReactNode`, `children`. It draws, inside the shell's main area, the page title (`h1`, `component.type.page-title.*`, `component.title.text`) with the SIMULATED DATA tag (§4.4) above it and the optional "Back to <label>" link beside the tag, then `actions` on the right, then `children` in a grid with the card gap. The page background is `color.canvas`. A title longer than the line is shortened with `TruncatedText` (full title on focus and to a screen reader).
@@ -71,7 +71,7 @@ Shown on every page in simulated mode, above the page title: `component.type.lab
 
 ### 4.5 Controls (FR-052)
 - `PrimaryButton`: filled `color.brand.primary`, text `color.brand.onPrimary`, `radius.small`, sentence case. `SecondaryButton`: 1 px `color.brand.primary` border, brand text, transparent fill. One primary button per page region (F-050 `single-primary.ts` unchanged).
-- `ViewToggle` (grid and list): two joined icon buttons (`grid`, `list`), the selected one filled brand with `aria-pressed="true"`, each with an accessible name ("Card view", "Table view").
+- `ViewToggle` (grid and list): the **existing** `apps/web/src/shared/records/ViewToggle.tsx`, restyled; no second component is built. Two joined icon buttons (`list` for table, `grid` for cards), the selected one filled brand with `aria-pressed="true"`. It keeps its accessible names ("Table", "Cards"), its group name ("View"), its test ids (`view-toggle`, `view-words`) and its words ("Showing as a table", "Showing as cards"), which may be visually hidden. This overrides the names "Card view" and "Table view" of the earlier text (tasks feedback 1, B1). Every list that uses it gets the new look.
 - Inputs: 1 px `component.input.border`, `radius.small`, label above in `component.type.label.*`.
 - `StatusChip`: rounded (`radius.pill`), a word, tint from `color.status.*`.
 - Tabs: sentence case, the current tab in brand colour with a 3 px bottom bar (not colour alone).
@@ -92,6 +92,7 @@ On the canvas, a centred `Card` (`data-testid="sign-in-card"`) holding the `Prod
   - Needs attention: "Overdue items and records due for review will appear here."
   - Open risks: "Risks you may open will be counted here by how likely and how serious they are."
   - Donut with total 0: "There are no records you can open to show here."
+- **Donut over the count cap** (§6.2, `count_limit_reached`): each chart card shows "There are too many records to chart here." with the link "Open the stakeholder list" (`/stakeholders`) or "Open the organisation list" (`/organisations`). No total, group or partial number.
 - **Open risks grid**: each of the 9 cells shows its count and, in words for screen readers, "<likelihood> likelihood, <consequence> consequence: <n> risks" (or "1 risk", "No risks"). The cell fill is `color.status.good`, `.steady` or `.risk` by the cell's `band`, and the count is white on it (pair in the contrast report). The grid is a summary of the registered card's own reply; the full risk matrix is F-023's.
 - **Donuts**: an SVG ring built from the F-050 chart palette, a legend in words ("<type name> <n>, <p>%"), the "Total <n>", and a visually hidden table with the same numbers. A group with count 0 is left out of the ring and kept in the legend. At most 8 groups are drawn; further groups are summed as "Other types".
 - **Help line** (`data-testid="home-help"`): "New here? Press Ctrl K to find a page or create a record. Ask your hub administrator if you can't see something you need." One line, no card, below the columns.
@@ -129,7 +130,7 @@ Each registering feature calls its own existing door, as the signed-in user, wit
 - **`401`** `not_signed_in`: F-010's sign-in flow. **`403`** `not_allowed`: the user's roles may not open the register; Home shows the two charts' empty state with no text hinting why. **`429`** `throttled` with `Retry-After` of 1 to 60 seconds under the backend's per-client limit (F-004), no automatic retry; Home shows F-013's general message in those two cards. **`503`** `unavailable` or `log_unavailable`: the same general message; nothing is shown.
 - **Error body**: the F-006 problem object (`type`, `title`, `status`, `requestId`), no undeclared property.
 - **Rate**: one call per Home visit (two charts, one reply).
-- **Bound**: see ADR-F051-03 (the count method and its cap are named decisions, DEC-F051-14).
+- **Bound** (DEC-F051-14, decided; ADR-F051-03): a capped page walk over the list door's own read, as the user, in pages of 100. The cap is the setting `register.countRecordCap`, rows per kind, 1 to 5,000; absent or invalid means 5,000. A kind with more rows than the cap gives **`503`** with type `urn:srih:problem:count_limit_reached` and no count.
 
 ## 7. What the screenshot review must see (FR-044; replaces the first plan's V1 to V9)
 

@@ -3353,14 +3353,15 @@ New for F-051: front-end theme tokens and components, two front-end registries, 
 packages/design-tokens: token contract 2.1.0 (CR-F051-01): case tokens = none; type roles; brand accent, canvas, kind, strip, sidebar,
                         header, card, badge tokens, each with dark and contrast values
 Web app
-  shared/theme-components/            Page, Card, SectionTitle, ViewToggle, DonutChart (compose F-050 primitives)
+  shared/theme-components/            Page, Card, SectionTitle, DonutChart (compose F-050 primitives)
+  shared/records/ViewToggle.tsx       existing table and cards toggle, restyled
   shared/components/icon-paths.ts     22 outline icons as inline paths (extends Icon.tsx; no package)
   shared/shell/header-controls.ts     registerHeaderControl({place: ask | capture-inbox}) - drawn only when registered
   shared/records/home-card-registry.ts registerHomeCard({row, id, load}) - load = the registering feature's own door
   features/shell/*                    Sidebar (Navigation), Header, UserMenu (avatar), ProductMark, HomePage (My work), every shell page
   features/sign-in/*                  SignInPage as a centred card
   features/register/*, framework-proving/*, style-guide/*   restyled through Page and Card; style guide gains "Use the theme"
-Backend-for-frontend: one new read (GET /api/v1/register/summary/by-organisation-type); connector interface and mock: grouping read
+Backend-for-frontend: one new read (GET /api/v1/register/summary/by-organisation-type), a capped page walk; connector interface and mock unchanged
 ```
 
 **Trust boundaries**: **B1** browser ↔ backend (user token; every door decides) is unchanged in kind; the count door is one more door on it, with the list door's access rule. Any Home card crosses B1 only through its own existing door. **B2** backend ↔ CON-08 as the signed-in user is unchanged. The registries live inside the browser. They hold functions from the bundle, not data, and add no boundary. The session mark `srih.navGroups` holds catalogue group keys only.
@@ -3399,7 +3400,8 @@ No tile allowed -> no tile and no empty box
 ```text
 Web app -> Backend: GET /api/v1/register/summary/by-organisation-type (no parameters)
 Backend -> F-006: decide that the user may open the register (else 403)
-Backend -> CON-08 (as the user): count visible, non-archived people by their organisation's type, and organisations by their type
+Backend -> CON-08 (as the user): walk the list read in pages of 100, up to the cap; log as the list does
+Backend: count visible, non-archived people by their organisation's type, and organisations by their type
 Backend --> Web app: 200 { stakeholders: { total, groups[<=50] }, organisations: { total, groups[<=50] } }
 Web app: two donuts, legends in words with percentages, totals, hidden tables; more than 8 groups -> "Other types"
 
@@ -3407,7 +3409,8 @@ Failure paths:
 Session expired -> 401 -> F-010 sign-in flow
 No register role -> 403 -> both charts show the empty sentence; no text that says why
 Throttled -> 429 Retry-After -> F-013's general message in those two cards; no automatic retry
-Store down, access log not written, or the counting cap reached -> 503 -> the same general message; no partial count is shown
+Store down, bad data, or access log not written -> 503 -> the same general message; no partial count is shown
+Counting cap reached -> 503 count_limit_reached -> "too many records to chart" with a link to the list; no number
 User may open no record -> 200 with totals 0 -> empty sentence "There are no records you can open to show here."
 ```
 

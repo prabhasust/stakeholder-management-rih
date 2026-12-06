@@ -14,7 +14,7 @@
   },
   "$defs": {
     "words": {"type": "string", "minLength": 1, "maxLength": 200},
-    "profile": {"enum": ["se-lead", "engager-network", "engager-retail", "executive", "no-register"]},
+    "profile": {"enum": ["se-lead", "engager-network", "engager-retail", "executive", "no-register", "register-no-records"]},
     "testId": {"type": "string", "pattern": "^TS-[0-9]{2}$"},
     "tileKey": {"enum": ["log-an-interaction", "prepare-a-briefing", "check-commitments", "find-a-stakeholder"]},
     "homeRow": {"enum": ["due-soon", "recent-changes", "to-confirm", "needs-attention", "open-risks"]},

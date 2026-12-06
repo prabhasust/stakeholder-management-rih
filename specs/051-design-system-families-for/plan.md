@@ -79,7 +79,7 @@ Constitution 1.4.0, with controls from `governance/gates/gate-catalogue.yaml` 2.
 | P15 Approved technology only | GTE-ARCH-04 | Pass | No new package, tool, font or service; icons and charts are inline SVG | Technical Context; T-51-14 |
 | P16 Client-neutral core | GTE-ARCH-02 | Pass | The mark, accent and brand come from tokens and the profile; the second-brand run proves the switch | TS-05 |
 | P17 Architecture artefacts current | none in catalogue (E02/G3) | Pass | `docs/architecture/architecture.md` §14 (revised): context, containers, boundaries, flows, four text sequences with failure paths | architecture §14 |
-| P18 Connector and mock for every backend | GTE-INT-01, GTE-INT-02, GTE-INT-03, GTE-INT-06 | Pass (with one change) | One read added to CON-08's use and the records mock (grouping read) by CR-F051-04; no new connector | `connector-impact.md` |
+| P18 Connector and mock for every backend | GTE-INT-01, GTE-INT-02, GTE-INT-03, GTE-INT-06 | Pass | The count read uses CON-08's existing reads, which the records mock already answers; no new connector, operation or mock change (CR-F051-04) | `connector-impact.md` |
 | P19 Nothing leaves on its own | GTE-INT-04 | Pass | No send, share or notification | spec governance flags |
 | P20 Records in approved homes | GTE-ARCH-02 | Pass | No record is kept by the web app; the sample and answer key are synthetic test material | `data-model.md` §5, §6 |
 
@@ -93,7 +93,7 @@ Additional controls: **GTE-SEC-03** (`threat-model.md`), **GTE-AGT-01** (approve
 | D14 (ring-fencing) | Plan default: confirmed, as interim | Listed for the compliance owner at G5 (OI-F051-04) |
 | REG-004 | Plan default: not engaged, as interim | Listed for the compliance owner at G5 (OI-F051-05) |
 
-**Post-design re-check**: no breach and no waiver needed. Still open and not marked passed: D14 and REG-004 confirmation (G5), OI-F051-02, -06, -07, -08, -09, -10 and DEC-F051-14 (`checklists/open-items.md`).
+**Post-design re-check**: no breach and no waiver needed. Still open and not marked passed: D14 and REG-004 confirmation (G5), OI-F051-02, -06, -07, -08, -09, -10 (`checklists/open-items.md`). DEC-F051-14 was closed by tasks feedback 1.
 
 ## Cross-feature dependencies
 
@@ -110,7 +110,7 @@ Depends on F-050 (merged `a227fd7`). Also consumes merged F-010, F-013, F-014, F
 
 **Needed from features that are not merged** (not provided, and stated here): F-018 registers the capture inbox count and the "To confirm" Home card. F-021 registers "Due soon", "Needs attention" and "Recent changes" cards. F-023 registers "Open risks". F-028 registers Ask and owns the Ask pane. F-016 owns the interaction screens. F-032 adds notifications by CR.
 
-**New shared modules for later features**: `apps/web/src/shared/theme-components/` (`Page`, `Card`, `SectionTitle`, `ViewToggle`, `DonutChart`); `apps/web/src/shared/components/icon-paths.ts`; `apps/web/src/shared/shell/header-controls.ts`; `apps/web/src/shared/records/home-card-registry.ts`; `apps/web/src/features/shell/components/ProductMark.tsx`.
+**New shared modules for later features**: `apps/web/src/shared/theme-components/` (`Page`, `Card`, `SectionTitle`, `DonutChart`); `apps/web/src/shared/components/icon-paths.ts`; `apps/web/src/shared/shell/header-controls.ts`; `apps/web/src/shared/records/home-card-registry.ts`; `apps/web/src/features/shell/components/ProductMark.tsx`.
 
 ## Project Structure
 
@@ -133,14 +133,14 @@ specs/051-design-system-families-for/
 ```text
 packages/design-tokens/      tokens.ts, component-tokens.ts, token-pairs.ts (CR-F051-01)
 apps/web/src/shared/theme/   component-tokens.css, base.css (theme tokens applied, type roles)
-apps/web/src/shared/theme-components/  Page, Card, SectionTitle, ViewToggle, DonutChart (new)
+apps/web/src/shared/theme-components/  Page, Card, SectionTitle, DonutChart (new)
 apps/web/src/shared/components/        Icon.tsx + icon-paths.ts + icon-name.ts (extended), restyled primitives via tokens
 apps/web/src/shared/shell/             header-controls.ts (new), browser-marks.ts (srih.navGroups), shell-messages.ts (Home words), shell.css
-apps/web/src/shared/records/           home-card-registry.ts (new)
+apps/web/src/shared/records/           home-card-registry.ts (new), ViewToggle.tsx (restyled)
 apps/web/src/features/shell/components/  Navigation (sidebar), Header, UserMenu, ProductMark (new), Shell, PageArea, pages/*
 apps/web/src/features/sign-in/components/ SignInPage, SignInMessage (card)
 apps/web/src/features/register/, framework-proving/, style-guide/   restyled through Page and Card; style-guide/sections/UseTheTheme (new)
-services/bff/                register count door (new route and handler), records mock grouping read
+services/bff/                register count door (new route and handler: capped page walk)
 data/synthetic/              config/families-plan.json (new, WVR-002), families-items.ts, families-answer-key.ts, theme-sample.ts (new), generate-pack.ts
 scripts/                     check-token-use.ts (fail mode, wider folders), list-routes.ts (new)
 tests/contract|unit|security|e2e|performance  per test-strategy.md
@@ -162,28 +162,28 @@ Each planned task is test first: the test task fails before its build task makes
 | 4 | 1 | Tokens: tests (case, type, contrast pairs, token-use fail mode, nav icons) | TS-02, TS-03, TS-04 | FR-024, FR-032, FR-033, FR-053, FR-054 |
 | 5 | 1 | Tokens: build token contract 2.1.0, values per set, second-brand profile (CR-F051-01) | TS-02, TS-03, TS-04 | as above |
 | 6 | 1 | Icons, product mark, `Page`, `Card`, `SectionTitle`, controls: tests | TS-06 | FR-021, FR-034, FR-049 to FR-052 |
-| 7 | 1 | Icons, product mark, `Page`, `Card`, `SectionTitle`, `ViewToggle`: build | TS-06 | as above |
+| 7 | 1 | Icons, product mark, `Page`, `Card`, `SectionTitle`: build; restyle the existing `ViewToggle` | TS-06 | as above |
 | 8 | 1 | Shell: tests (sidebar, header, search box, avatar menu, tag, groups, widths, second brand) | TS-05 | FR-016, FR-034 to FR-036, FR-038, FR-046 to FR-048 |
 | 9 | 1 | Shell: build with the header controls registry (CR-F051-02, ADR-F051-01) | TS-05 | as above |
 | 10 | 1 | Sign-in: tests | TS-07 | FR-037 |
 | 11 | 1 | Sign-in: build | TS-07 | FR-037 |
 | 12 | 1 | Count read: tests (door behaviour, 401, 403, 429, 503, no undeclared property) | TS-09, TS-01 | FR-041 |
-| 13 | 1 | Count read: build (BFF door, records mock grouping read; ADR-F051-03, CR-F051-04) | TS-09 | FR-041 |
+| 13 | 1 | Count read: build (BFF door, capped page walk; ADR-F051-03, CR-F051-04) | TS-09 | FR-041 |
 | 14 | 1 | Home: tests (greeting, tiles, empty states, registry outcomes, risk grid, charts) | TS-08, TS-09 | FR-039 to FR-042, FR-055 |
 | 15 | 1 | Home: build (page, tiles, cards, registry, `DonutChart`; CR-F051-03) | TS-08, TS-09 | as above |
-| 16 | 1 | Stakeholder list and person page: tests | TS-12 (part) | FR-056, FR-043 |
-| 17 | 1 | Stakeholder list and person page: build | TS-12 (part) | as above |
-| 18 | 1 | Phase-1 screenshots, side-by-side with panels 1 to 3; then **stop** for the coordinator | TS-10 | FR-044, FR-045 |
-| 19 | 2 | Shell pages (refused, not found, not ready, hub unavailable, privacy, more panel, palette surface): tests | TS-11 | FR-056 |
-| 20 | 2 | Shell pages: build | TS-11 | FR-056 |
-| 21 | 2 | Organisation list, organisation record page and tree: tests | TS-12 | FR-056 |
-| 22 | 2 | Organisation screens: build | TS-12 | FR-056 |
-| 23 | 2 | Person and organisation forms and the five dialogs: tests | TS-12 | FR-056 |
-| 24 | 2 | Forms and dialogs: build | TS-12 | FR-056 |
-| 25 | 2 | Style guide, proving pages and "Use the theme": tests | TS-13 | FR-056, FR-058 |
-| 26 | 2 | Style guide, proving pages and "Use the theme": build | TS-13 | FR-056, FR-058 |
-| 27 | 2 | Route list script; screens that reached the base (Ask pane, interaction screens): tests | TS-14 | FR-056 |
-| 28 | 2 | Those screens restyled (if none reached the base, the task ends with the script and a note) | TS-14 | FR-056 |
+| 16 | 1 | Screen list: every row and state of "Screens", completeness test, route list script | TS-14 | FR-044, FR-056 |
+| 17 | 1 | Stakeholder list and person page: tests | TS-12 (part) | FR-056, FR-043 |
+| 18 | 1 | Stakeholder list and person page: build | TS-12 (part) | as above |
+| 19 | 1 | Phase-1 screenshots, side-by-side with panels 1 to 3, all checks; then **stop** for the coordinator | TS-10, TS-22 | FR-044, FR-045 |
+| 20 | 2 | Shell pages (refused, not found, not ready, hub unavailable, privacy, more panel, palette surface): tests | TS-11 | FR-056 |
+| 21 | 2 | Shell pages: build | TS-11 | FR-056 |
+| 22 | 2 | Organisation list, organisation record page and tree: tests | TS-12 | FR-056 |
+| 23 | 2 | Organisation screens: build | TS-12 | FR-056 |
+| 24 | 2 | Person and organisation forms and the five dialogs: tests | TS-12 | FR-056 |
+| 25 | 2 | Forms and dialogs: build | TS-12 | FR-056 |
+| 26 | 2 | Style guide, proving pages and "Use the theme": tests | TS-13 | FR-056, FR-058 |
+| 27 | 2 | Style guide, proving pages and "Use the theme": build | TS-13 | FR-056, FR-058 |
+| 28 | 2 | Screens that reached the base (Ask pane, interaction screens): test, then restyle (else a note) | TS-14 | FR-056 |
 | 29 | 2 | Automated checks of FR-057 over the route list | TS-15 | FR-057 |
 | 30 | 2 | Fix what the checks find | TS-15 | FR-057 |
 | 31 | 2 | Dark and contrast sets complete; contrast report final | TS-16 | FR-024, FR-054 |
