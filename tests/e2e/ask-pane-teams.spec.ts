@@ -5,8 +5,7 @@
 // The ten questions are the ones the answer key marks for T-TEAMS-01, read from the key's seed, never typed here.
 import { expect, test, type Page } from "@playwright/test";
 import { assistantKey, questionById } from "../helpers/assistant-key";
-import { signInInTeamsForAsk } from "./ask-pane-support";
-import { asker, signInAsAsker } from "./ask-pane-support";
+import { signInAsAsker } from "./ask-pane-support";
 
 const TEAMS_QUESTION_IDS = assistantKey().entries
   .filter((entry) => entry.connectorTests.some((connectorTest) => connectorTest.testId === "T-TEAMS-01"))
@@ -28,7 +27,7 @@ async function askAll(page: Page, openButtonTestId: string): Promise<unknown[]> 
   await expect(page.getByTestId("ask-pane")).toBeVisible();
   const reads: unknown[] = [];
   for (const questionId of TEAMS_QUESTION_IDS) {
-    await page.getByTestId("ask-question").fill(questionById(questionId).questionText);
+    await page.getByTestId("ask-question").fill(questionById(questionId).question);
     await page.getByTestId("ask-submit").click();
     await expect(page.getByTestId("ask-working")).toHaveCount(0);
     reads.push(await whatTheUserReads(page));
@@ -51,8 +50,9 @@ for (const width of [1280, 375]) {
     await expect(heading).toBeVisible();
     const browserHeading = { text: await heading.innerText(), icon: await heading.locator("svg").count() };
 
-    await page.context().clearCookies();
-    await signInInTeamsForAsk(page, asker);
+    // Teams opens the tab at the same address with `host=teams`; the sign-in is kept, the pane starts empty (DEC-F028-05).
+    await page.goto("/?host=teams");
+    await expect(page.getByTestId("teams-bar")).toBeVisible();
     const teamsButton = width >= 768 ? "teams-bar-ask" : "bottom-bar-ask";
     const inTeams = await askAll(page, teamsButton);
     const teamsHeading = { text: await heading.innerText(), icon: await heading.locator("svg").count() };

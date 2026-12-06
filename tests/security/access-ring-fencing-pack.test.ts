@@ -99,7 +99,7 @@ async function allPages(records: ReturnType<AccessRecordsWorld["recordsFor"]>, t
 describe("T-RFP-01 the surface list (FR-027, FR-036)", () => {
   it("names exactly the surfaces that exist, F-008's three included, each with its role rule", () => {
     expect(RING_FENCING_SURFACES.map((surface) => surface.id).sort()).toEqual([
-      "access-log", "access-report-export", "allowed-areas", "assistant", "background-job-actions", "change-feed", "direct-identifier",
+      "access-log", "access-report-export", "allowed-areas", "ask-pane", "assistant", "background-job-actions", "change-feed", "direct-identifier",
       "export", "f008-access-report", "f008-elevation", "f008-end-early", "held-document-moves", "impact-preview", "list",
       "read", "search", "settings",
     ]);
@@ -333,6 +333,9 @@ const MOVER_CHECKS: Record<string, MoverCheck> = {
   // so an old-scope record the mover cites is withheld exactly when that read refuses it. The started-system case is
   // T-MOV-01 (tests/integration/assistant-mover.test.ts).
   assistant: async (mover) => MOVER_CHECKS.read(mover),
+  // F-028: every source link in the pane opens a record page, which is the same F-006 read as `read` (T-FENCE-05); the
+  // pane holds no copy of a record between asks (DEC-F028-05), so a mover sees nothing of the old scope there.
+  "ask-pane": async (mover) => MOVER_CHECKS.read(mover),
 };
 
 describe("TS-F009-RFP-01 FR-005 NFR-RF-01 a mover case for every ring-fencing surface", () => {

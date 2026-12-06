@@ -15,8 +15,9 @@ export async function openAskPane(page: Page): Promise<void> {
   await expect(page.getByTestId("ask-pane")).toBeVisible();
 }
 
-export async function ask(page: Page, question: string): Promise<void> {
+/** `waitMs` is how long to wait for the reply; a slow fault (an 8 s attempt limit and a retry) needs more than the default. */
+export async function ask(page: Page, question: string, waitMs = 5_000): Promise<void> {
   await page.getByTestId("ask-question").fill(question);
   await page.getByTestId("ask-submit").click();
-  await expect(page.getByTestId("ask-working")).toHaveCount(0);
+  await expect(page.getByTestId("ask-working")).toHaveCount(0, { timeout: waitMs });
 }

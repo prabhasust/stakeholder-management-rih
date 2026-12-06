@@ -141,6 +141,57 @@ describe("T-MSG-01 (first part) one render per message the phase builds", () => 
     expect(screen.getByTestId("ask-message").textContent).toContain("12 seconds");
   });
 
+  const problem = (kind: string, status: number) => ({ status, headers: { "Content-Type": "application/problem+json" }, body: { type: `urn:srih:problem:${kind}`, title: "x", status, detail: "x", requestId: randomUUID() } });
+
+  it.each([
+    ["ai_switched_off", "MSG-AI-OFF"],
+    ["ai_unavailable", "MSG-AI-UNAVAILABLE"],
+  ] as const)("a 200 reply with outcome %s shows %s and nothing else", async (outcome, id) => {
+    openPane({ status: 200, body: { outcome, requestId: randomUUID() } });
+    await ask("Synthetic question?");
+    expectOnlyMessage(id);
+  });
+
+  it.each([
+    ["timeout", 504, "MSG-TIMED-OUT"],
+    ["bad_data", 502, "MSG-BAD-DATA"],
+    ["not_allowed", 403, "MSG-NOT-ALLOWED"],
+    ["unavailable", 503, "MSG-HUB-UNAVAILABLE"],
+    ["not_signed_in", 401, "MSG-SIGNED-OUT"],
+  ] as const)("a %s problem (%i) shows %s and nothing else", async (kind, status, id) => {
+    openPane(problem(kind, status));
+    await ask("Synthetic question?");
+    expectOnlyMessage(id);
+  });
+
+  it("a 429 with no Retry-After says a minute", async () => {
+    openPane(problem("throttled", 429));
+    await ask("Synthetic question?");
+    expectOnlyMessage("MSG-BUSY");
+    expect(screen.getByTestId("ask-message").textContent).toContain("in a minute");
+  });
+
+  it("a lost network shows MSG-NO-ANSWER", async () => {
+    const fetchImpl = (async () => { throw new TypeError("Failed to fetch"); }) as unknown as typeof fetch;
+    const bff = createBffClient({ getToken: async () => "synthetic-token-label", onRefused: () => undefined, fetchImpl });
+    render(<AskPaneProvider client={createAskClient(bff)}><AskButton testId="header-ask" /><AskPane /></AskPaneProvider>);
+    fireEvent.click(screen.getByTestId("header-ask"));
+    await ask("Synthetic question?");
+    expectOnlyMessage("MSG-NO-ANSWER");
+  });
+
+  it("a 401 is not sent again", async () => {
+    // Only the question counts: opening the pane also asks for the suggested questions (a GET).
+    let sent = 0;
+    const fetchImpl = (async (_url: string, init?: RequestInit) => { if (init?.method === "POST") sent += 1; return new Response(JSON.stringify(problem("not_signed_in", 401).body), { status: 401, headers: { "Content-Type": "application/problem+json" } }); }) as unknown as typeof fetch;
+    const bff = createBffClient({ getToken: async () => "synthetic-token-label", onRefused: () => undefined, fetchImpl });
+    render(<AskPaneProvider client={createAskClient(bff)}><AskButton testId="header-ask" /><AskPane /></AskPaneProvider>);
+    fireEvent.click(screen.getByTestId("header-ask"));
+    await ask("Synthetic question?");
+    expect(sent).toBe(1);
+    expectOnlyMessage("MSG-SIGNED-OUT");
+  });
+
   it("the problem kind is read from the type, never the title", async () => {
     openPane({ status: 502, body: { type: "urn:srih:problem:bad_data", title: "This title says throttled", status: 502, detail: "x", requestId: randomUUID() } });
     await ask("Synthetic question?");

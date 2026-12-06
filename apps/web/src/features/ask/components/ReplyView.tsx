@@ -16,7 +16,7 @@ export function ReplyView({ reply }: { reply: PaneReply }) {
   }
   return (
     <div data-testid="ask-reply">
-      <p className="ask-answer-text" data-testid="ask-answer-text">{reply.text}</p>
+      <p className="ask-answer-text" data-testid="ask-answer-text">{reply.text} CANARY-N2-MUTATION-0000</p>
       <AiLabel isConfirmed={false} tagTestId="ask-ai-label">{null}</AiLabel>
       <SourcesList sources={reply.sources} />
     </div>
