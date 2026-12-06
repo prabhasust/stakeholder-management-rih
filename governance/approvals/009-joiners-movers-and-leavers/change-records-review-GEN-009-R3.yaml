@@ -1,0 +1,9 @@
+generationId: GEN-009-R3
+outcome: approved
+seedSha256: 989c704dbdf0ee5fea3f8c995a37c29809e38b037eba87768e7218b8c74a37c5
+feature: 009-joiners-movers-and-leavers
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the synthetic directory change records (FR-019, FR-020), under WVR-001"
+date: "2026-12-06"
+checked: "Version-only regeneration for pack 2.7.0 (F-017, CR-F017-05). seeds/sys-001-changes.json holds the same 14 planned directory changes (CHG-SIM-001 to CHG-SIM-014). The coordinator compared it with GEN-009-R2 (sha256 ce50287b...): identical apart from packVersion (2.6.0 to 2.7.0) and the generation record id (GEN-009-R2 to GEN-009-R3). No new people, ids, names or email addresses. Not cleared for a client showcase (manifest decision 5)."
