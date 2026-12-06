@@ -373,7 +373,7 @@ Owners are roles; under WVR-001 the product owner holds the tech lead, architect
 | P-02 | One question at a time | Product owner | G3 | Proposed (confirmed by approving G3) |
 | P-03 | No source re-check on click; X7 not built | Product owner | G3 | Proposed (confirmed by approving G3) |
 | OI-01 / P-04 / G2 condition 3 | NFR-DAT-10 against D7: interim option A here; keyword global search proposed for F-051, whose spec must add it, or the product owner names another carrier at replanning; G02 report (`review/G02-NFR-DAT-10-vs-D7.md`) decided by the product owner with the architect | Product owner; architect | Replanning; G02 report before G5 | **Open** |
-| OI-02 | Security lead confirms "not found as the user = access failure" (F-019 DEC-F019-05, with E09-08) before F-028 reuses it | Security lead | Before G4 | **Open** |
+| OI-02 | Security lead confirms "not found as the user = access failure" (F-019 DEC-F019-05, with E09-08) before F-028 reuses it | Security lead | Before G5 | **Open** |
 | OI-03 | Sandbox evidence waits for F-019's on-behalf-of token source, OI-01, OI-02 and OI-05 | Product owner; security lead; cost owner | Before any sandbox run | **Open** |
 | OI-04 to OI-08, OI-10 | As spec | As spec | As spec | **Open** |
 | OI-09 | "Declined" needs an ADR and a G3 CR | Tech lead; architect | G3 | **Addressed** by ADR-F028-01 and CR-F028-01 to CR-F028-05; approval is G3's |
