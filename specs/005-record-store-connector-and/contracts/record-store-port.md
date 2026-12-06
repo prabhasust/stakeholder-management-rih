@@ -49,3 +49,29 @@ There is **no** delete operation (**Decision** Q2) and no restore. `capabilities
 | the same record twice in a page | — | Returned once (`duplicate` is never surfaced for lists) |
 
 The caller is never told a change was saved unless the target confirmed it (FR-005). The connector keeps no queue and no copy of an unsaved change (**Decision**, product owner 2026-12-01).
+
+## F-014 additions (CR-F014-01)
+
+**Source**: F-014 FR-010, FR-012, FR-020, FR-021, FR-023, FR-024, FR-025, FR-028; ADR-F014-02, ADR-F014-03; DEC-F014-13; OI-F014-01. The operations sit in `RegisterStorePort` beside `RecordStorePort` (as F-006's do), so earlier stand-ins of `RecordStorePort` are unchanged and `capabilities()` still lists the table above only. The "no all-or-none batch" rule above is replaced for these writes by `applyChangeSet`; every other operation still takes one record.
+
+### Who may call what (service uses)
+
+| Context | Made by | Token | Operations | Refused |
+|---|---|---|---|---|
+| `CallContext` (signed-in user) | the BFF, per request | the user's | every operation in the table above, `applyChangeSet`, `listAbove`, `listUnder`, `listRecords` with `whereIn`, and `readChangeHistory` without values | `writeInternalPerson` (`not_allowed`), a service identity anywhere (`forbidden`) |
+| `ServiceCallContext` (F-006) | `createServiceCallContext` | the service identity's | `appendAccessLogEntry`, `countRecords` | everything else |
+| `DirectorySyncCallContext` (new, third service use) | `createDirectorySyncCallContext` | the directory sync identity's (`records-directory-sync` in the mock) | `writeInternalPerson` only | everything else (`not_allowed`); the store refuses any other route (RS-18) |
+| `AuditCallContext` (new; not a service use and not a user route) | `createAuditCallContext`, exported only from `connectors/record-store/testing/audit-call-context.ts`, never from `index.ts`; made in CON-08 contract tests only | `records-audit`, run-bound, simulated only | `readChangeHistory` with values | everything else; outside simulated mode `unavailable` with no call |
+
+### Operations
+
+| Operation | Input (limits) | Success value | Failures it can return | Target call (contract `operationId`) |
+|---|---|---|---|---|
+| `applyChangeSet(writes)` | 2 to 10 writes: `{ action: "create", table, id, fields }`, `{ action: "update", table, id, version, changes }` (never `scope` or `sensitivity`), `{ action: "end-assignment", id, version, end }`; every `id` a uuid | `{ written: [{ table, id, version }] }`, in the order sent | `bad_data` (1 or more than 10 writes, before any call), `conflict` (a stale version; none of the writes is kept), `not_found`, `forbidden`, and the transient ones; repeated only on 503 and 429 | `applyChangeSet` (`$batch`) |
+| `readChangeHistory(table, id)` with an `AuditCallContext` | `id` a uuid | `[{ action, by, at, changes: [{ field, earlier, new }] }]`, `changes` holding the audited columns only | as `readChangeHistory`; `unavailable` outside simulated mode, with no call | `readChangeHistory` selecting `changedata` |
+| `listAbove(organisation, id, fields)` | `fields` 1 to 60 | `{ records }`: the ancestors the user may see; no count of the rest | as listRecords; `unavailable` outside simulated mode until OI-F014-01, with no call | `listRecords` with `Microsoft.Dynamics.CRM.Above` |
+| `listUnder(organisation, id, { fields, pageSize, cursor })` | `pageSize` 1 to 100 | `{ records, nextCursor? }`: the descendants the user may see; no count | as `listAbove` | `listRecords` with `Microsoft.Dynamics.CRM.Under` |
+| `listRecords(table, { whereIn: { field, values } })` | `values` 1 to 100 | as listRecords | `bad_data` naming `whereIn` for 0 or more than 100 values, before any call | `listRecords` with `Microsoft.Dynamics.CRM.In` |
+| `writeInternalPerson(person)` | `hubUser` a uuid; `familyName`; optional `givenName`, `positionTitle`, `branch`, `workEmail`, `workPhone` | `{ id, version }` | `not_allowed` for any other context; `forbidden` (RS-18); the transient ones | `writeInternalPerson` (`PATCH /contacts(srih_hubuser=…)`, `If-None-Match: *`, then `If-Match: *` after 412) |
+
+An organisation now has `source`, `verified`, `earlierName` and `nameChangedOn`. A stored organisation without `verified` reads as `true` when `verified` is asked for.

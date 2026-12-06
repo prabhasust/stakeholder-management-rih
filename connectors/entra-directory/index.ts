@@ -35,8 +35,29 @@ export interface DirectoryMemberAccount {
   accountEnabled: boolean;
 }
 
+/**
+ * F-014 CR-F014-02: a user's work phone (the first of Graph's `businessPhones`) and unit (Graph's `department`), for
+ * the internal-people sync (FR-023). Each is null when the directory holds none.
+ */
+export interface WorkContact {
+  workPhone: string | null;
+  unit: string | null;
+}
+
+/** F-014: what a read asks for beyond its usual fields. Only `workContact` exists; leaving it out reads as before. */
+export interface DirectoryReadOptions {
+  workContact: true;
+}
+
+export type DirectoryUserWithWorkContact = DirectoryUser & WorkContact;
+export type DirectoryUserAccountWithWorkContact = DirectoryMemberAccount & WorkContact;
+
 export interface DirectoryConnector {
-  listUsers: (context: RequestContext) => Promise<ConnectorResult<DirectoryUser[]>>;
+  /** `GET /users` with the eight user fields; with `{ workContact: true }`, also `businessPhones` and `department`. */
+  listUsers: {
+    (context: RequestContext): Promise<ConnectorResult<DirectoryUser[]>>;
+    (context: RequestContext, read: DirectoryReadOptions): Promise<ConnectorResult<DirectoryUserWithWorkContact[]>>;
+  };
   listGroups: (context: RequestContext) => Promise<ConnectorResult<DirectoryGroup[]>>;
   listGroupMembers: (groupObjectId: string, context: RequestContext) => Promise<ConnectorResult<DirectoryMember[]>>;
   /**
@@ -47,8 +68,12 @@ export interface DirectoryConnector {
   /**
    * F-009: `GET /users/{id}?$select=id,accountEnabled`, for a user who left every pick-up group, so a disabled leaver
    * is kept and refused 401 rather than 403 (data-model §1). An unknown user is `not_found`.
+   * F-014: with `{ workContact: true }`, `$select=id,accountEnabled,businessPhones,department` and the work contact too.
    */
-  getUserAccount: (userObjectId: string, context: RequestContext) => Promise<ConnectorResult<DirectoryMemberAccount>>;
+  getUserAccount: {
+    (userObjectId: string, context: RequestContext): Promise<ConnectorResult<DirectoryMemberAccount>>;
+    (userObjectId: string, context: RequestContext, read: DirectoryReadOptions): Promise<ConnectorResult<DirectoryUserAccountWithWorkContact>>;
+  };
 }
 
 /** What each listing reports about itself: no payload, never a credential (FR-011, NFR-SEC-A06). */

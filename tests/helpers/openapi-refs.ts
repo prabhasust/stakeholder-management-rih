@@ -68,21 +68,41 @@ export function resolveIn(file: string, value: unknown): Landing {
   return { file: resolve(file), pointer: "", node: value };
 }
 
+/** A JSON Schema anchor name for a landing, so a recursive schema can point back at itself. */
+function anchorFor(landing: Landing): string {
+  const fileName = landing.file.replace(/^.*\//, "");
+  return `r_${fileName}_${landing.pointer}`.replace(/[^A-Za-z0-9_.-]/g, "_");
+}
+
 /**
  * A copy of `value` (written in `file`) with every reference replaced by what it lands on, across files.
- * Contracts here hold no recursive schema; a reference chain deeper than 50 is treated as a loop.
+ *
+ * A recursive schema (F-014's TreeNode: a node whose children are nodes) cannot be copied out in full, so the
+ * reference that would start it again is written as `{ $ref: "#<anchor>" }` and the schema it points to gets that
+ * `$anchor` (JSON Schema 2020). A validator then still follows the recursion, and a check that walks the copy sees
+ * each schema once. Any other reference chain deeper than 50 is treated as a loop.
  */
-export function dereference(file: string, value: unknown, depth = 0): unknown {
+export function dereference(file: string, value: unknown, depth = 0, expanding: Map<string, { recursive: boolean }> = new Map()): unknown {
   if (depth > 50) throw new Error(`References in ${file} go round in a loop.`);
-  if (Array.isArray(value)) return value.map((item) => dereference(file, item, depth + 1));
+  if (Array.isArray(value)) return value.map((item) => dereference(file, item, depth + 1, expanding));
   if (value === null || typeof value !== "object") return value;
   const reference = (value as { $ref?: unknown }).$ref;
   if (typeof reference === "string") {
     const landing = followRef(file, reference);
-    return dereference(landing.file, landing.node, depth + 1);
+    const anchor = anchorFor(landing);
+    const alreadyExpanding = expanding.get(anchor);
+    if (alreadyExpanding) {
+      alreadyExpanding.recursive = true;
+      return { $ref: `#${anchor}` };
+    }
+    const mark = { recursive: false };
+    expanding.set(anchor, mark);
+    const copy = dereference(landing.file, landing.node, depth + 1, expanding);
+    expanding.delete(anchor);
+    return mark.recursive ? { $anchor: anchor, ...(copy as Json) } : copy;
   }
   const copy: Json = {};
-  for (const [key, inner] of Object.entries(value)) copy[key] = dereference(file, inner, depth + 1);
+  for (const [key, inner] of Object.entries(value)) copy[key] = dereference(file, inner, depth + 1, expanding);
   return copy;
 }
 

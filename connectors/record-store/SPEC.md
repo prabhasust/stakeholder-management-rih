@@ -31,3 +31,15 @@ The approved delta is `specs/006-access-model/connector-impact.md` §1. F-005's 
 - **Not built**: the sandbox source of the user's token (the on-behalf-of exchange) and of the service identity's token. Only the simulated start (`scripts/simulated-access-services.ts`) builds F-006's services.
 - **Not carried**: a Document's `moveStatus`. The overlay contract has no column for it (contract gap; T074, T075 open).
 - Tests: `tests/unit/record-store-service-identity.test.ts`, `tests/security/access-log-integrity.test.ts`, `tests/integration/access-scope-change.test.ts`, `tests/integration/access-impact-route.test.ts`, `tests/integration/access-log-routes.test.ts`, `tests/contract/access-contract-files.test.ts`.
+
+## F-014 changes (CR-F014-01, as built)
+
+The approved change is `specs/014-stakeholder-register-and-organisation/architecture/CR-F014-01-record-store-change-sets-history-hierarchy-directory-sync.md`. The port text is in F-005's `contracts/record-store-port.md` ("F-014 additions"); the contract is `record-store-webapi.openapi.yaml` 1.3.0.
+
+- **Change sets** (`applyChangeSet`): 2 to 10 writes in one `$batch` change set, as the signed-in user; a create, a change on a version, or the end of an assignment, each with the body and version header of a single write. All or none: the store keeps none of a change set with a failing write, and two change sets on one version give one `conflict`. Repeated only on 503 and 429.
+- **History values**: `readChangeHistory` with an `AuditCallContext` selects `changedata` and returns each audited column's earlier and new value. The values are asked for only after the private-mark check (`isAuditCallContext`, mark in `audit-call-mark.ts`); a cast is not an audit call context and goes the user way. The context is made only by `testing/audit-call-context.ts`, never exported from `index.ts`, never reachable from `services/` or `apps/` (a transitive import test). Outside simulated mode: `unavailable`, no call. F-006's `access-reads.readChangeHistory` and `ChangeHistoryEntry` are unchanged.
+- **Hierarchy** (`listAbove`, `listUnder`): `Microsoft.Dynamics.CRM.Above` and `Under` on organisations, as the user; a hidden level is left out with no count. Outside simulated mode: `unavailable`, no call, until OI-F014-01 confirms the real operators.
+- **`whereIn`** on `listRecords`: 1 to 100 values as `Microsoft.Dynamics.CRM.In`; otherwise `bad_data` before any call.
+- **Directory sync** (`writeInternalPerson`, third service use): a `DirectorySyncCallContext` only (`not_allowed` otherwise); upsert by hub user, create with the fixed values, then directory fields only after 412. The store's RS-18 refuses anything else.
+- **Organisation fields**: `source`, `verified`, `earlierName`, `nameChangedOn`; an organisation stored without `verified` reads as `true` when it is asked for (`withStoredDefaults`).
+- Tests: `tests/contract/record-store-{change-sets,history-values,directory-sync,organisation-fields,hierarchy,where-in,f014-faults,f014-request-id}.test.ts`, `tests/security/audit-call-context.test.ts`.

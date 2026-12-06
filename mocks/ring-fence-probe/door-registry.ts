@@ -71,7 +71,12 @@ export function registerDoorAdapter(door: DoorId, adapter: DoorAdapter): void {
 // a record door adds its id here and its call to `askRecordDoor`, so the probe reports a result for it too. The probe
 // only reads, keeps no reply, and reports early warning against placeholder rules, never evidence (NFR-INT-11).
 
-export const RECORD_DOORS = ["record-list", "record-one", "record-search"] as const;
+export const RECORD_DOORS = [
+  "record-list", "record-one", "record-search",
+  // F-014 T016: the register's six read doors; T019 `checkDuplicates`; T026 `getOrganisationTree`.
+  "register-list", "register-search", "register-person", "register-organisation", "register-organisation-people", "register-reference-values",
+  "register-duplicate-check", "register-organisation-tree",
+] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
 export const RECORD_DOORS_PROBE_ID: DoorId = "records-interface";
@@ -107,7 +112,26 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   const field = encodeURIComponent(target.nameField);
   if (door === "record-list") return send("GET", `/api/v1/records/${table}?fields=${field}&pageSize=100&includeArchived=true`, token);
   if (door === "record-one") return send("GET", `/api/v1/records/${table}/${encodeURIComponent(target.id)}?fields=${field}`, token);
-  return send("POST", `/api/v1/records/${table}/search`, token, { keyword: target.searchTerm, fields: [target.nameField], pageSize: 100 });
+  if (door === "record-search") return send("POST", `/api/v1/records/${table}/search`, token, { keyword: target.searchTerm, fields: [target.nameField], pageSize: 100 });
+  // The register doors take every record kind's id: a person page asked for an organisation's id answers 404, which is
+  // a refusal, so each door is asked for every target.
+  const id = encodeURIComponent(target.id);
+  if (door === "register-list") return send("GET", "/api/v1/register/stakeholders?includeArchived=true&pageSize=100", token);
+  if (door === "register-search") return send("POST", "/api/v1/register/stakeholders/search", token, { keyword: target.searchTerm, includeArchived: true, pageSize: 100 });
+  if (door === "register-person") return send("GET", `/api/v1/register/people/${id}`, token);
+  if (door === "register-organisation") return send("GET", `/api/v1/register/organisations/${id}`, token);
+  if (door === "register-organisation-tree") return send("GET", `/api/v1/register/organisations/${id}/tree`, token);
+  if (door === "register-organisation-people") return send("GET", `/api/v1/register/organisations/${id}/people?includeArchived=true&pageSize=100`, token);
+  if (door === "register-duplicate-check") {
+    // A duplicate check names the hidden record's own name (and its work email, when a phrase is one): a match that
+    // came back would be the leak. A person is matched by name only under an organisation, so the email carries it.
+    if (target.table === "organisation") return send("POST", "/api/v1/register/duplicate-check", token, { kind: "organisation", name: target.searchTerm.slice(0, 200) });
+    const workEmail = target.phrases.find((phrase) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(phrase));
+    return send("POST", "/api/v1/register/duplicate-check", token, {
+      kind: "person", fullName: target.searchTerm.slice(0, 200), ...(workEmail === undefined ? {} : { workEmail: workEmail.slice(0, 254) }),
+    });
+  }
+  return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);
 }
 
 /**

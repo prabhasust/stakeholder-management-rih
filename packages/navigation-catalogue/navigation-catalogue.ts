@@ -72,13 +72,13 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
   { groupKey: "care", title: "Care" },
 ];
 
-/** Every item, in the order shown. Only Home is built in F-010. */
+/** Every item, in the order shown. Home is built in F-010; Stakeholders and Organisations in F-014 (CR-F014-03). */
 export const NAVIGATION_CATALOGUE: readonly NavigationCatalogueItem[] = [
   { groupKey: "my-work", itemKey: "home", title: "Home", path: "/", built: true },
   { groupKey: "my-work", itemKey: "capture-inbox", title: "Capture inbox", path: "/capture-inbox", built: false },
   { groupKey: "my-work", itemKey: "my-commitments", title: "My commitments", path: "/my-commitments", built: false },
-  { groupKey: "relationships", itemKey: "stakeholders", title: "Stakeholders", path: "/stakeholders", built: false },
-  { groupKey: "relationships", itemKey: "organisations", title: "Organisations", path: "/organisations", built: false },
+  { groupKey: "relationships", itemKey: "stakeholders", title: "Stakeholders", path: "/stakeholders", built: true },
+  { groupKey: "relationships", itemKey: "organisations", title: "Organisations", path: "/organisations", built: true },
   { groupKey: "relationships", itemKey: "priority-map", title: "Priority map", path: "/priority-map", built: false },
   { groupKey: "engagement", itemKey: "interactions", title: "Interactions", path: "/interactions", built: false },
   { groupKey: "engagement", itemKey: "issues", title: "Issues", path: "/issues", built: false },

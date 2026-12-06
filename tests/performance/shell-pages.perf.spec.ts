@@ -8,7 +8,8 @@ import { expectSignedInAs, hubUser, hubUserName, signInAs } from "../e2e/support
 
 const LOADS_PER_KIND = 20;
 const BUDGET = { p95LoadMs: 3000, lcpMs: 2500, inputMs: 200 };
-const PAGE_KINDS = { home: "/", "not-ready-yet": "/stakeholders", refused: "/admin", "not-found": "/no-such-page" } as const;
+// F-014 built Stakeholders (CR-F014-03), so the not-ready-yet page is measured at Priority map.
+const PAGE_KINDS = { home: "/", "not-ready-yet": "/priority-map", refused: "/admin", "not-found": "/no-such-page" } as const;
 
 /** The value at or below which 95% of the measurements fall (nearest rank). */
 function p95(values: number[]): number {

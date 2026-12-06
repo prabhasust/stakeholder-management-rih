@@ -45,6 +45,7 @@ import { bridgeSupportGroupToIdentity } from "../pam-identity-bridge";
 import { startSimulatedBackground, type SimulatedBackground } from "../start-background-simulated";
 import { createSimulatedAccessServices, type StartedRecordsMock } from "../simulated-access-services";
 import { createSimulatedElevationServices } from "../simulated-elevation-services";
+import { startLocalInternalPeopleSync } from "../simulated-internal-people-sync";
 import { createPickupDirectory } from "../simulated-pickup-directory";
 
 const MOCK_CONTROL_CONTRACT = "specs/002-connector-framework-and-mock/contracts/mock-control.openapi.yaml";
@@ -336,7 +337,7 @@ const backend: SystemPart = {
     const securityEvents = createInMemorySecurityEventOutbox();
     const elevationStore = createInMemoryElevationRecordStore();
     const jobVerifier = createMockTokenCallerVerifier();
-    const startedBackend = await startBackend({
+    const backendOptions = {
       profilePath: context.profilePath, port: context.ports.backend, certificatePath: context.tls.certificatePath, keyPath: context.tls.keyPath,
       // CON-08's diagnostics go to standard output beside the backend's own log lines, so one request id can be
       // followed from the request to the store (F-013 FR-033). Names and numbers only, never a value.
@@ -353,15 +354,22 @@ const backend: SystemPart = {
       // F-009 (T055): the elevation store `elevation-reconcile` fills is the one the active-elevation check reads.
       elevationStore,
       ...context.backendExtras,
-    });
+    };
+    const startedBackend = await startBackend(backendOptions);
     const server: SecureServer = startedBackend.server;
     const { directoryPickup, pickupHealth } = startedBackend;
+    // F-014 (IPS-01): the internal-people sync runs after each pick-up from now on, not for the read at start, and on
+    // demand through its job trigger. It reads the store from the access services as started (a test may swap them).
+    const internalPeopleSync = startLocalInternalPeopleSync({
+      profile: context.profile, secrets: needed(context.secrets, "The identity mock"), certificate: context.tls.cert,
+      records: needed(context.recordsMock, "The records mock"), access: () => backendOptions.access, directoryPickup, clock,
+    });
     const jobs = registerHubJobs(sharedJobTriggers, {
       clock, directoryPickup, pickupHealth,
-      extra: localSecurityJobs(environment, { outbox: securityEvents, elevationStore, clock }),
+      extra: { ...localSecurityJobs(environment, { outbox: securityEvents, elevationStore, clock }), "internal-people-sync": () => internalPeopleSync.runNow() },
     });
     const identityRun = () => needed(context.identity, "The identity mock").stateFor("default");
-    Object.assign(context, { jobVerifier, hub: { clock, securityEvents, elevationStore, identityRun, directoryPickup, pickupHealth, jobs } });
+    Object.assign(context, { jobVerifier, hub: { clock, securityEvents, elevationStore, identityRun, directoryPickup, pickupHealth, internalPeopleSync, jobs } });
     const url = `https://127.0.0.1:${portOf(server)}`;
     return {
       name: "backend", url, stop: () => closeServer(server),

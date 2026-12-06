@@ -5,7 +5,9 @@ import { QueryError } from "./odata-query";
 import { badRequestReply, notFoundReply, type Reply } from "./reply";
 import { columnNamesOf } from "./columns";
 import { entityNameOf, entitySetOf, isSearchableEntityName, MAX_SEARCH_RESULTS, searchRecords, type SearchQuery } from "./search";
-import type { AuditAction, AuditRecord, ColumnValues } from "./store";
+import type { AuditAction, AuditRecord, ColumnValues, RecordStore } from "./store";
+import type { FaultMode } from "../shared/fault-modes";
+import { malformedPage } from "./faults";
 
 const AUDIT_FILTER = /^_objectid_value eq ([0-9a-f-]{36})$/;
 const SEARCH_REQUEST_FIELDS = ["search", "entities", "top", "skip", "count"];
@@ -42,6 +44,28 @@ export function readChangeHistory(context: OperationContext): Reply {
     body: {
       "@odata.context": `${context.origin}${API_BASE}/$metadata#audits`,
       value: context.store.auditEntriesOf(objectId).map(toAuditEntry),
+    },
+  };
+}
+
+/**
+ * F-014 RS-19: the history read of the audit identity (`records-audit`), the only caller given `changedata`, the
+ * earlier and new values of the audited columns. It is the one route that identity may use. It is not a user's read,
+ * so no row rule applies; an id that does not exist is 404 as for a user.
+ */
+export function readAuditedChangeHistory(store: RecordStore, query: URLSearchParams, origin: string, faultMode: FaultMode): Reply {
+  const objectId = AUDIT_FILTER.exec(query.get("$filter") ?? "")?.[1];
+  if (!objectId) return badRequestReply("$filter must be `_objectid_value eq <record id>`.");
+  if (faultMode === "bad_data") return malformedPage(store.malformedFixture());
+  if (!store.findById(objectId) && store.auditEntriesOf(objectId).length === 0) return notFoundReply();
+  return {
+    status: 200,
+    body: {
+      "@odata.context": `${origin}${API_BASE}/$metadata#audits`,
+      value: store.auditEntriesOf(objectId).map((entry) => ({
+        ...toAuditEntry(entry),
+        changedata: JSON.stringify({ changedAttributes: entry.changedAttributes }),
+      })),
     },
   };
 }

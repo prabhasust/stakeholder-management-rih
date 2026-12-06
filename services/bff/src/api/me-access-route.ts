@@ -4,7 +4,7 @@
 // every request is decided again on the server (FR-003). A user whose groups give no role is refused 403, and the
 // refusal is logged by the service identity like every other (AM-01, AM-13).
 import type { ServerResponse } from "node:http";
-import type { AccessLogListPort, CountCell, ScopeChangePort } from "../../../../connectors/record-store/port";
+import type { AccessLogListPort, CountCell, RegisterStorePort, ScopeChangePort } from "../../../../connectors/record-store/port";
 import type { ConnectorResult } from "../../../../connectors/shared/result";
 import { accessOf, areasFor, type AllowedAreas } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
@@ -32,6 +32,11 @@ export interface BackendAccessServices extends RefusalLogDependencies {
   scopeChanges?: ScopeChangePort;
   /** CON-08's list of access log entries, called as the signed-in reviewer (T087, RS-15). Absent, the log routes reply 503. */
   accessLogEntries?: AccessLogListPort;
+  /**
+   * F-014: CON-08's register operations (hierarchy queries, change sets), called as the signed-in user. Absent, the
+   * register doors that need them answer 503 (fail closed, CR-F014-01).
+   */
+  registerStore?: RegisterStorePort;
 }
 
 /** The reply body (contract schema MyAccess): roles, menu areas, and per record-kind class the actions held somewhere. */

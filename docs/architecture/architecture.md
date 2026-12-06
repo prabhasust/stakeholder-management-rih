@@ -2503,3 +2503,256 @@ CON-08 --> Backend: throttled (Retry-After 30 s) -> 429 throttled -> "The hub is
 Failure path (before the change):
 CON-08 -> CON-08: 30 s > 30 s is false -> wait 30 s -> budget used -> timeout -> 503 outcome_unknown -> "could not confirm"
 ```
+
+## 10. F-014 stakeholder register and organisation structure (built; awaiting G5)
+
+**Source**: `specs/014-stakeholder-register-and-organisation/plan.md`, ADR-F014-01 to ADR-F014-06, CR-F014-01 to
+CR-F014-06; plan feedback 1 and 2 (5 Dec 2026). **Status**: Proposal for G3; nothing here is built yet. Plan
+feedback 2 removed the compliance reviewer's history door and its sequence (the earlier S6): no F-014 door returns
+the raw change history.
+
+### 10.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+                                                  |
+                                                  +--CON-08 as directory-sync identity (internal people only)--> SYS-006
+                                                  +--CON-01 as the service, read-only--> SYS-001 Entra ID (identity mock)
+```
+
+New for F-014: the register doors (read and write), the internal-people sync, the directory-sync service identity.
+No new external system; no direct call from the browser.
+
+### 10.2 Containers (delta)
+
+```text
+Web app
+  features/register/* (list, person page, organisation page + tree + people, forms, duplicate warning)
+  shared/shell/feature-pages.ts (CR-F014-03)
+Backend-for-frontend
+  api/register-doors.ts --> register/* (owners, duplicates, visible-organisation, roles-seen, linked-records,
+                                        register-views, reference-values) --> F-006 access-reads / access-changes
+  directory-access/internal-people-sync.ts (after F-009 pick-up; trigger internal-people-sync)
+  api/record-doors.ts (F-013) --> register/visible-organisation.ts (CR-F014-05)
+Connectors
+  CON-08: + applyChangeSet, listAbove, listUnder, whereIn, history values, writeInternalPerson (CR-F014-01)
+  CON-01: + businessPhones, department (CR-F014-02)
+Mocks
+  CON-08 port: + AuditCallContext (history values only; CON-08 contract tests only, never a user route)
+  records mock: + $batch change sets, hierarchy operators, In, audit values, persona records-directory-sync, RS-18,
+                  identity records-audit, RS-19 (changes to records-audit only)
+  identity mock: + businessPhones, department
+packages/access-model: + directory_owned rule for internal people (CR-F014-04)
+                       + approve grant "unverified-stakeholder" for data steward (CR-F014-06 part A)
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides). **B2** backend ↔ CON-08 as the
+signed-in user (store applies row and column security; mock applies its copy). **B3** backend ↔ CON-01 as the
+service, read-only. **B4** backend ↔ CON-08 as the directory-sync identity: create and update people of type
+Internal only; refused to user tokens. The audit call context of CR-F014-01 part B is not a runtime boundary: it
+is made only in CON-08 contract tests, simulated only, and refused on every user route (RS-19).
+
+### 10.3 Data flows
+
+1. List and search: user → B1 → register doors → F-006 reads (B2) → cards worked out over visible rows only.
+2. Record pages: record + owners + links + linked artefacts (`whereIn`, per table) as the user → views; organisation
+   references through `visible-organisation.ts`.
+3. Tree: `listAbove`/`listUnder` as the user → nearest visible ancestors → `TreeView` (no depth, no counts; ≤ 500
+   nodes, `truncated`). Outside simulated mode, until OI-F014-01 is confirmed, the connector refuses the hierarchy
+   queries and every door that calls them answers 503: the tree and duplicate doors, the organisation page (roll-up),
+   the organisation's people list and the list's organisation filter (plan feedback 2 item 3).
+4. Writes: F-006 decide → change log → CON-08 (`applyChangeSet` for create and primary owner) as the user. Every
+   organisation id in a request is read as the user first; hidden = unknown.
+5. Internal people: F-009 pick-up success → CON-01 user details (B3) → `writeInternalPerson` (B4).
+6. Change history: no F-014 door returns it (class `security`; DEC-F014-13). Business users get earlier owners and
+   the earlier name from the record. The audited values are filled only for the audit call context (never given to
+   a user route; mock rule RS-19) and read only by the CON-08 history-values contract test; a user's history read
+   through F-006 carries action, user and time only (S6; plan feedback 3). The compliance reviewer's read is
+   designed with F-006 by the feature named under OI-F014-08.
+
+### 10.4 Text sequences (each with its failure path)
+
+**S1 — Open a person's record page**
+
+```text
+Web app -> Backend: GET /api/v1/register/people/{id} (token, X-Request-Id)
+Backend -> F-006: decide view; read person as the user (CON-08)
+CON-08 --> Backend: person (or not found / not visible)
+Backend -> CON-08: assignments where stakeholder = id (as the user)
+Backend -> CON-08: links where person = id (as the user)
+loop each artefact table named by the links
+  Backend -> CON-08: list table whereIn ids (as the user); F-006 second check; access-log entry if restricted
+end
+Backend -> CON-08: listAbove(person.organisation) (as the user) -> nearest visible organisation
+Backend --> Web app: 200 PersonRecordView (Roles seen over non-draft, visible links only)
+
+Failure paths:
+Person missing or not visible -> 404 not_found (one body) -> "We can't find that record..."
+Store down / slow / bad data -> 503 unavailable -> "Something went wrong getting these records. Try again."
+Store throttled after retries -> 429 throttled, Retry-After -> "The hub is busy right now..."
+Access-log entry not written for a restricted read -> 503 log_unavailable -> nothing shown
+```
+
+**S2 — Change a primary owner (two saves at once)**
+
+```text
+Web app A -> Backend: PUT .../people/{id}/primary-owner {user: U1}, If-Match v7, Idempotency-Key kA
+Web app B -> Backend: PUT .../people/{id}/primary-owner {user: U2}, If-Match v7, Idempotency-Key kB
+Backend -> F-006: decide edit (as each caller); mayChangePrimaryOwner (edit grant "any") ; canSee(U1|U2)
+Backend -> F-006: change log entry (before the store call)
+Backend -> CON-08: applyChangeSet A [update person responsiblePerson=U1 If-Match v7; end primary P0; create primary U1]
+CON-08 --> Backend: applied (v8)
+Backend -> CON-08: applyChangeSet B [update person responsiblePerson=U2 If-Match v7; ...]
+CON-08 --> Backend: conflict (412); nothing of B written
+Backend --> Web app A: 200 OwnersResult (primary U1; P0 ended at the same instant)
+Backend --> Web app B: 412 conflict -> "Someone changed this first. Nothing was changed." + Reload
+
+Failure paths:
+Caller is SRIH Engager or Relationship Owner -> 403 not_allowed -> "Only an S&E lead or a data steward can change the primary owner."
+Named user may not open the record -> 400 field=owner -> "This person can't open this record..."
+Store times out after the change set was sent -> 503 outcome_unknown -> "The hub could not confirm the change." + "Open the record again..."
+Store down before sending -> 503 unavailable -> "The hub could not save this change. Nothing was changed. Try again."
+Any write in the set refused -> none applied -> the refusal's message
+```
+
+**S3 — Internal-people sync**
+
+```text
+F-009 pick-up -> pick-up: run succeeded (membership record replaced)
+Sync -> CON-01: listUsers(hub users; id, givenName, surname, mail, jobTitle, businessPhones, department) as the service
+CON-01 --> Sync: users (paged)
+loop each hub user
+  Sync -> CON-08: writeInternalPerson upsert by hubUser (as directory-sync identity; no read)
+  CON-08 --> Sync: created (hub-wide, general, responsiblePerson = user) or directory fields updated
+end
+Sync -> log: {written, failed} (counts only)
+
+Failure paths:
+CON-01 down / slow / throttled / bad data -> run failed; nothing written; internal people keep last values
+CON-08 fails for one user -> that user failed; others continue; written again next run
+Identity attempts a read or any other write -> 403 (RS-18 / real security role); counted failed
+A user token presents the identity -> 403 at the store; nothing changed
+```
+
+**S4 — Duplicate warning on save**
+
+```text
+Web app -> Backend: POST /api/v1/register/duplicate-check {kind: person, fullName, workEmail, organisation}
+Backend -> CON-08: read organisation as the user -> found | unknown (hidden and missing alike)
+Backend -> CON-08: people where workEmail = x (as the user)
+alt organisation found
+  Backend -> CON-08: listAbove(organisation) (as the user) -> visible top T
+  Backend -> CON-08: people where normalised fullName = n (as the user); keep those whose visible top = T
+end
+Backend --> Web app: 200 {matches: [...visible only]}
+Web app -> Screen: warning + links + Cancel / Open the existing record / Save anyway
+Web app -> Backend: POST /api/v1/register/people (Idempotency-Key) on Save anyway
+
+Failure paths:
+Only a hidden match exists -> 200 {matches: []} identical to no match -> no warning
+Organisation id hidden from the user -> treated as unknown: no name matching, reply identical to an unknown id's
+Hierarchy queries refused (non-simulated, OI-F014-01 not confirmed) -> 503 standard body -> "The hub could not check for duplicates. You can still save."
+Duplicate check unavailable -> the form says the check could not run; the user may still save (A-04)
+Save names a hidden organisation -> 400 field=organisation, same body as a missing id -> "Organisation can't be found. Choose another."
+```
+
+**S5 — Organisation tree with a hidden level**
+
+```text
+Web app -> Backend: GET /api/v1/register/organisations/{unit}/tree
+Backend -> CON-08: listAbove(unit) as the user -> [Top, Org] (Hidden is not returned)
+Backend -> CON-08: listUnder(unit) as the user -> visible descendants
+Backend -> Backend: nearest visible ancestor of unit = Org (most visible ancestors of its own)
+Backend --> Web app: 200 TreeView {ancestors: [Top, Org], descendants: unit..., truncated: false} (no depth, no counts; ≤ 500 nodes)
+
+Failure paths:
+Unit not visible -> 404 not_found
+Store fails -> 503 unavailable (no partial tree)
+More than 500 visible nodes -> first 500 breadth first, truncated: true -> "Not every unit is shown here..."
+Hierarchy queries refused (non-simulated, OI-F014-01 not confirmed, or vendor does not trim) -> 503 standard body; tree section shows F-013's read message; R-07 reopened before G5 if the vendor does not trim
+Same refusal on the other listUnder callers (plan feedback 2 item 3):
+  GET /organisations/{id} (roll-up) and GET /organisations/{id}/people -> organisation found as the user, then 503 standard body -> F-013's read message; no partial roll-up
+  GET /stakeholders?organisation=x -> 503 standard body whatever x is (visible, hidden or missing), before x is read
+```
+
+**S6 — Change-history values: a user's history read and the audit call context (plan feedback 3; no door, no screen)**
+
+This is not the removed compliance reviewer's door (also once called S6). No F-014 door calls either path; it shows
+where the class `security` values can and cannot go.
+
+```text
+A user's call (any later caller of F-006's access read):
+Backend -> F-006: access-reads.readChangeHistory(request as U, table, id) (unchanged)
+F-006 -> CON-08: readOne(table, id) as U -> record (or 404 not_found)
+F-006 -> CON-08: readChangeHistory(table, id) with U's CallContext
+CON-08 --> F-006: ChangeHistoryEntry[] {action, user, time}  (no changes: not an AuditCallContext)
+Records mock: RS-09 decides the read; RS-19 gives no changes to any persona
+
+The audit call context (CON-08 contract tests only):
+Contract test -> port: createAuditCallContext(...)  (imported by no module under services/bff/src or apps/web/src)
+Contract test -> CON-08: readChangeHistory(table, id) with the AuditCallContext
+CON-08: private-mark check passes -> records mock as records-audit (RS-19)
+CON-08 --> Contract test: AuditedChangeHistoryEntry[] {action, user, time, changes: [{field, earlier, new}]}
+
+Failure paths:
+Record not visible to U -> 404 not_found (F-006, as today)
+A cast or any other context offered as AuditCallContext -> type error; at run time isAuditCallContext false -> no changes
+records-audit presented on a user route, or used for any other read, list, search or write -> 403, nothing changed (RS-19)
+AuditCallContext outside simulated mode -> unavailable, no store call (no audit credential in F-014; OI-F014-08)
+Store fails -> unavailable (as every CON-08 read)
+```
+
+### 10.4a As built (T036, implement stage)
+
+S1 to S6 were each checked against the built code (**Observed**: each name below was found in the file shown by
+`grep` in this session). The plan's flows held; the places the build differs from the plan text above are listed
+after the table.
+
+| Sequence | Steps and their code | File |
+|---|---|---|
+| S1 | page door, `listAbove`, `whereIn` per table, roles seen | `api/register-doors.ts` (`getPersonRecordDoor`), `register/visible-organisation.ts`, `register/linked-records.ts`, `register/roles-seen.ts`, `register/register-reads.ts` |
+| S2 | `mayChangePrimaryOwner`, `applyChangeSet`, 412 and `outcome_unknown` | `register/owners.ts`, `api/register-owner-doors.ts`, `connectors/record-store/record-store-connector.ts` |
+| S3 | pick-up success, `listUsers` with `workContact`, `writeInternalPerson` | `directory-access/directory-pickup.ts` (`afterSuccessfulPickup`), `directory-access/internal-people-sync.ts`, `scripts/simulated-internal-people-sync.ts` |
+| S4 | `likelyDuplicates`, `checkDuplicates` | `register/duplicates.ts`, `api/register-doors.ts`, `api/register-write-doors.ts` |
+| S5 | `listAbove`, `listUnder` (reader methods), nearest visible ancestor, 500-node cap | `register/register-reads.ts`, `register/organisation-tree.ts`, `register/stakeholder-cards.ts` (roll-up) |
+| S6 | `readChangeHistory` (F-006, no `changes`); `createAuditCallContext` and `isAuditCallContext` | `access/access-reads.ts`, `connectors/record-store/port.ts`, `connectors/record-store/testing/audit-call-context.ts` |
+
+Where the build differs from the plan text above (none changes a trust boundary or a contract):
+
+- **Doors added to the container list**: `api/register-write-doors.ts` (create and change of a person or organisation),
+  `api/register-owner-doors.ts` (primary and secondary owners), `api/register-status-doors.ts` (archive and confirm),
+  `api/register-reference-doors.ts` (add and change a reference value). All 19 operations are in `BUILT_DOORS`.
+- **S3 wiring**: the sync is started outside `services/` (`scripts/simulated-internal-people-sync.ts`, called from
+  `scripts/local-system/system-definition.ts` and `scripts/start-local.ts`) and listens through
+  `afterSuccessfulPickup`, so the backend never imports a connector. The first pick-up at start does not start it.
+  The job is `internal-people-sync` in `scripts/hub-job-triggers.ts`. It writes only users whose account is enabled
+  and who hold a hub group (a leaver is not written).
+- **Named-user access** (F-009 P-01): `directory-access/confirm-membership.ts` gives `groupsOfNamedUser`, passed to the
+  doors as a function, so no register file imports the membership record.
+- **Configuration rows** have no scope: `access/record-facts.ts` gives them `hub-wide` and `general`, as F-006's
+  settings target does, so a reference-value add or change is decided by the role's right alone (hub administrator).
+- **S6** is as planned: no door calls either path; `createAuditCallContext` is imported only by tests.
+- **Connector specifications**: the build matched CR-F014-01 and CR-F014-02, so no connector text was changed to
+  follow the build. `connectors/entra-directory/README.md` does not yet name `businessPhones` and `department`
+  (CR-F014-02); this is noted in `implementation-notes.md` for the code gate.
+
+### 10.5 Processing locations added by F-014
+
+| Component | Data classes | Where | In Australia? |
+|---|---|---|---|
+| Register screens | public, general, general-personal | browser, loopback; hosted F-011 | Yes (local) |
+| Register doors, internal-people sync | as above (no door returns the security-class history) | loopback; hosted F-011 | Yes (local) |
+| CON-08 / records mock changes | as above | loopback; Dataverse per catalogue | Yes |
+| CON-01 / identity mock changes | general-personal | loopback; Entra ID (REG-002 placeholder) | To confirm |
+
+### 10.6 Rollback (F-014)
+
+Revert the F-014 merge commits (CR-F014-01 to CR-F014-06 with them) and run `npm run generate` to rebuild pack 2.5.0.
+No data migration; the four new organisation fields are optional.
+
+### 10.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/014-stakeholder-register-and-organisation/plan.md` | plan stage | see G3 pack |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 with `8d1e204` | `1b2e5801a998` |

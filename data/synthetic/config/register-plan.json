@@ -1,0 +1,140 @@
+{
+  "planVersion": "1.0.0",
+  "about": "F-014 T014 (FR-029, FR-030, DEC-F014-15): how the register's organisations and people are built from the organisation reference file and the government cast, and the FR-030 cases. Read by data/synthetic/register-items.ts and data/synthetic/register-answer-key.ts. Every name below that is not in the reference file or the cast was written by the coding agent under WVR-002, is screened against the office-holder list, and is in the writing audit. SIMULATED DATA.",
+  "organisationPlacement": {
+    "default": { "scope": "network", "sensitivity": "general" },
+    "byName": {
+      "ACT Government": { "scope": "hub-wide", "sensitivity": "sensitive" },
+      "Gas Transition Section": { "scope": "network", "sensitivity": "sensitive" },
+      "Chief Minister, Treasury and Economic Development Directorate": { "scope": "network", "sensitivity": "restricted" },
+      "Cabinet Coordination Unit": { "scope": "network", "sensitivity": "sensitive" },
+      "Ministers' offices (energy, planning, treasury portfolios)": { "scope": "network", "sensitivity": "sensitive" },
+      "Energy Portfolio Office": { "scope": "network", "sensitivity": "restricted" },
+      "Planning Portfolio Office": { "scope": "network", "sensitivity": "sensitive" },
+      "Treasury Portfolio Office": { "scope": "network", "sensitivity": "restricted" },
+      "Licensing Section": { "scope": "network", "sensitivity": "sensitive" },
+      "Transport Canberra": { "scope": "retail-facing", "sensitivity": "general" },
+      "Fleet Transition Branch": { "scope": "retail-facing", "sensitivity": "general" },
+      "Depot Infrastructure Section": { "scope": "retail-facing", "sensitivity": "sensitive" },
+      "Suburban Land Agency": { "scope": "retail-facing", "sensitivity": "general" },
+      "Estate Development Branch": { "scope": "retail-facing", "sensitivity": "general" },
+      "Sustainability Section": { "scope": "retail-facing", "sensitivity": "general" },
+      "City Renewal Authority": { "scope": "retail-facing", "sensitivity": "restricted" },
+      "Precinct Delivery Branch": { "scope": "retail-facing", "sensitivity": "sensitive" },
+      "Public Realm Section": { "scope": "retail-facing", "sensitivity": "restricted" },
+      "Education, health and housing agencies": { "scope": "retail-facing", "sensitivity": "sensitive" },
+      "School Facilities Branch": { "scope": "retail-facing", "sensitivity": "general" },
+      "Hospital Infrastructure Section": { "scope": "retail-facing", "sensitivity": "sensitive" },
+      "Public Housing Renewal Section": { "scope": "retail-facing", "sensitivity": "restricted" }
+    }
+  },
+  "unitParents": [
+    { "unit": "Gas Transition Section", "organisationId": "ORG-CED", "parentUnit": "Energy Policy Branch" }
+  ],
+  "rename": {
+    "organisationId": "ORG-SLA", "unit": "Sustainability Section", "newName": "Net Zero Precincts Section", "daysBeforeT": 90
+  },
+  "referenceValues": {
+    "retiredStakeholderGroup": { "name": "Former Precinct Forum", "heldBy": "Infrastructure Canberra" },
+    "retiredRole": { "name": "Former Liaison", "side": "stakeholder" },
+    "organisationTypeParent": "Organisation type",
+    "organisationStatusParent": "Organisation status",
+    "organisationTypes": [
+      { "name": "Directorate", "active": true },
+      { "name": "Agency", "active": true },
+      { "name": "Office", "active": true },
+      { "name": "Former statutory body", "active": false, "heldBy": "Independent Competition and Regulatory Commission" }
+    ],
+    "organisationStatuses": [
+      { "name": "Current", "active": true },
+      { "name": "Inactive", "active": true }
+    ]
+  },
+  "personStatus": { "moved": ["GOV-010"], "left": ["GOV-016"] },
+  "unverified": { "people": ["GOV-026"], "organisations": ["Licensing Section"] },
+  "archived": { "people": ["GOV-024"], "organisations": ["Regulatory Compliance Section"] },
+  "canary": { "personId": "GOV-031", "phrase": "CANARY-REG-RET-7F3A" },
+  "interactions": [
+    { "key": "MEETING-A", "subject": "Register meeting on gas transition timing", "placement": { "scope": "network", "sensitivity": "general" }, "status": "confirmed", "daysBeforeT": 10 },
+    { "key": "MEETING-B", "subject": "Register briefing on network planning", "placement": { "scope": "network", "sensitivity": "general" }, "status": "confirmed", "daysBeforeT": 40 },
+    { "key": "DRAFT-A", "subject": "Register draft note of a call on gas transition", "placement": { "scope": "network", "sensitivity": "general" }, "status": "draft", "daysBeforeT": 5 },
+    { "key": "RETAIL-A", "subject": "Register meeting on fleet charging sites", "placement": { "scope": "retail-facing", "sensitivity": "general" }, "status": "confirmed", "daysBeforeT": 20 }
+  ],
+  "links": [
+    { "personId": "GOV-001", "interaction": "MEETING-A", "role": "Policy setter" },
+    { "personId": "GOV-001", "interaction": "MEETING-A", "role": "Owner" },
+    { "personId": "GOV-001", "interaction": "MEETING-B", "role": "Regulator" },
+    { "personId": "GOV-002", "interaction": "MEETING-A", "role": "Regulator" },
+    { "personId": "GOV-003", "interaction": "DRAFT-A", "role": "Policy setter" },
+    { "personId": "GOV-004", "interaction": "RETAIL-A", "role": "Customer / developer" },
+    { "personId": "GOV-006", "interaction": "MEETING-B", "role": "Former Liaison" },
+    { "personId": "GOV-024", "interaction": "RETAIL-A", "role": "Owner" }
+  ],
+  "owners": [
+    { "stakeholder": { "personId": "GOV-001" }, "primary": "network-cleared", "secondary": [] },
+    { "stakeholder": { "personId": "GOV-003" }, "primary": "network-cleared", "secondary": ["network-cleared-2"] },
+    { "stakeholder": { "organisation": "City and Environment Directorate" }, "primary": "network-cleared", "secondary": ["network-cleared-2", "network-cleared-3"] },
+    { "stakeholder": { "personId": "GOV-005" }, "primary": "network-cleared-2", "secondary": [], "ended": [{ "type": "primary-owner", "user": "network-cleared", "startDaysBeforeT": 200, "endDaysBeforeT": 100 }], "primarySinceDaysBeforeT": 100 },
+    { "stakeholder": { "personId": "GOV-007" }, "primary": null, "secondary": ["network-cleared-3"] },
+    { "stakeholder": { "personId": "GOV-024" }, "primary": null, "secondary": [], "ended": [{ "type": "primary-owner", "user": "retail-cleared", "startDaysBeforeT": 300, "endDaysBeforeT": 30 }] },
+    { "stakeholder": { "organisation": "Regulatory Compliance Section" }, "primary": null, "secondary": [], "ended": [{ "type": "primary-owner", "user": "network-cleared", "startDaysBeforeT": 300, "endDaysBeforeT": 30 }] }
+  ],
+  "titleChange": { "newTitle": "Senior Engagement Lead" },
+  "duplicateInputs": [
+    { "inputId": "REG-DUP-001", "kind": "person", "reason": "same-work-email", "likePersonId": "GOV-001", "sameEmail": true },
+    { "inputId": "REG-DUP-002", "kind": "person", "reason": "same-name-and-organisation", "likePersonId": "GOV-003", "unit": "Gas Transition Section" },
+    { "inputId": "REG-DUP-003", "kind": "person", "reason": "same-name-other-unit", "likePersonId": "GOV-005", "unit": "Energy Policy Branch" },
+    { "inputId": "REG-DUP-004", "kind": "person", "reason": "look-alike-pair", "likePersonId": "GOV-003", "unit": "Major Projects Delivery", "lookAlikeOf": "GOV-018" },
+    { "inputId": "REG-DUP-005", "kind": "person", "reason": "hidden-only-match", "likePersonId": "GOV-013", "unit": "Energy Portfolio Office" },
+    { "inputId": "REG-DUP-006", "kind": "person", "reason": "hidden-ancestor-same-name", "likePersonId": "GOV-008", "unit": "Shareholder Advisory Section" },
+    { "inputId": "REG-DUP-007", "kind": "organisation", "reason": "same-organisation-name", "likeOrganisation": "Infrastructure Canberra" }
+  ],
+  "testUserProfiles": {
+    "network-cleared": { "role": "engager", "scope": "network", "clearance": "restricted", "pick": 0 },
+    "network-cleared-2": { "role": "engager", "scope": "network", "clearance": "restricted", "pick": 1 },
+    "network-cleared-3": { "role": "engager", "scope": "network", "clearance": "restricted", "pick": 2 },
+    "network-limited": { "scope": "network", "clearanceBelow": "restricted", "pick": 0 },
+    "network-general": { "scope": "network", "clearance": "general", "pick": 0 },
+    "retail-cleared": { "role": "engager", "scope": "retail-facing", "clearance": "restricted", "pick": 0 },
+    "data-steward": { "role": "data_steward", "pick": 0 }
+  },
+  "cases": [
+    { "caseId": "REG-1-1", "frItem": 1, "kind": "four-level-hierarchy", "testUsers": ["network-cleared", "network-limited"], "focus": "Energy Policy Branch" },
+    { "caseId": "REG-1-2", "frItem": 1, "kind": "branch-holds-people", "testUsers": ["network-cleared"], "focus": "Gas Transition Section" },
+    { "caseId": "REG-2-1", "frItem": 2, "kind": "dated-rename", "testUsers": ["retail-cleared"], "focus": "Sustainability Section" },
+    { "caseId": "REG-3-1", "frItem": 3, "kind": "both-scopes-each-level", "testUsers": ["network-cleared", "retail-cleared"], "focus": "City and Environment Directorate" },
+    { "caseId": "REG-3-2", "frItem": 3, "kind": "hidden-organisation-visible-unit", "testUsers": ["network-limited", "network-cleared"], "focus": "Economic Policy Branch" },
+    { "caseId": "REG-3-3", "frItem": 3, "kind": "retail-canary", "testUsers": ["network-cleared", "retail-cleared"], "focusPersonId": "GOV-031" },
+    { "caseId": "REG-4-1", "frItem": 4, "kind": "two-roles", "testUsers": ["network-cleared"], "focusPersonId": "GOV-001" },
+    { "caseId": "REG-4-2", "frItem": 4, "kind": "two-roles-one-meeting", "testUsers": ["network-cleared"], "focusPersonId": "GOV-001" },
+    { "caseId": "REG-4-3", "frItem": 4, "kind": "draft-interaction-link", "testUsers": ["network-cleared"], "focusPersonId": "GOV-003" },
+    { "caseId": "REG-4-4", "frItem": 4, "kind": "other-scope-link", "testUsers": ["network-cleared", "retail-cleared"], "focusPersonId": "GOV-004" },
+    { "caseId": "REG-4-5", "frItem": 4, "kind": "retired-role-link", "testUsers": ["network-cleared"], "focusPersonId": "GOV-006" },
+    { "caseId": "REG-5-1", "frItem": 5, "kind": "same-work-email", "testUsers": ["network-cleared"], "input": "REG-DUP-001" },
+    { "caseId": "REG-5-2", "frItem": 5, "kind": "same-name-and-organisation", "testUsers": ["network-cleared"], "input": "REG-DUP-002" },
+    { "caseId": "REG-5-3", "frItem": 5, "kind": "same-name-other-unit", "testUsers": ["network-cleared"], "input": "REG-DUP-003" },
+    { "caseId": "REG-5-4", "frItem": 5, "kind": "look-alike-pair", "testUsers": ["network-cleared"], "input": "REG-DUP-004" },
+    { "caseId": "REG-5-5", "frItem": 5, "kind": "hidden-only-match", "testUsers": ["network-limited", "network-cleared"], "input": "REG-DUP-005" },
+    { "caseId": "REG-5-6", "frItem": 5, "kind": "hidden-ancestor-same-name", "testUsers": ["network-general"], "input": "REG-DUP-006" },
+    { "caseId": "REG-5-7", "frItem": 5, "kind": "same-organisation-name", "testUsers": ["network-cleared"], "input": "REG-DUP-007" },
+    { "caseId": "REG-6-1", "frItem": 6, "kind": "one-primary-no-secondary", "testUsers": ["network-cleared"], "focusPersonId": "GOV-001" },
+    { "caseId": "REG-6-2", "frItem": 6, "kind": "one-primary-one-secondary", "testUsers": ["network-cleared"], "focusPersonId": "GOV-003" },
+    { "caseId": "REG-6-3", "frItem": 6, "kind": "one-primary-several-secondary", "testUsers": ["network-cleared"], "focus": "City and Environment Directorate" },
+    { "caseId": "REG-6-4", "frItem": 6, "kind": "owners-changed", "testUsers": ["network-cleared"], "focusPersonId": "GOV-005" },
+    { "caseId": "REG-6-5", "frItem": 6, "kind": "no-primary-owner", "testUsers": ["network-cleared"], "focusPersonId": "GOV-007" },
+    { "caseId": "REG-6-6", "frItem": 6, "kind": "secondary-only-user", "testUsers": ["network-cleared-3"], "focusPersonId": "GOV-007" },
+    { "caseId": "REG-6-7", "frItem": 6, "kind": "engager-create-self", "testUsers": ["network-cleared"], "focusPersonId": "GOV-002" },
+    { "caseId": "REG-6-8", "frItem": 6, "kind": "engager-create-other", "testUsers": ["network-cleared"], "focusPersonId": "GOV-002" },
+    { "caseId": "REG-7-1", "frItem": 7, "kind": "archived-person", "testUsers": ["retail-cleared"], "focusPersonId": "GOV-024" },
+    { "caseId": "REG-7-2", "frItem": 7, "kind": "archived-organisation", "testUsers": ["network-cleared"], "focus": "Regulatory Compliance Section" },
+    { "caseId": "REG-8-1", "frItem": 8, "kind": "unverified-person", "testUsers": ["data-steward", "retail-cleared"], "focusPersonId": "GOV-026" },
+    { "caseId": "REG-8-2", "frItem": 8, "kind": "unverified-organisation", "testUsers": ["data-steward", "network-cleared"], "focus": "Licensing Section" },
+    { "caseId": "REG-9-1", "frItem": 9, "kind": "moved-person", "testUsers": ["network-cleared"], "focusPersonId": "GOV-010" },
+    { "caseId": "REG-9-2", "frItem": 9, "kind": "left-person", "testUsers": ["network-cleared"], "focusPersonId": "GOV-016" },
+    { "caseId": "REG-10-1", "frItem": 10, "kind": "internal-person-per-hub-account", "testUsers": ["network-cleared", "retail-cleared"] },
+    { "caseId": "REG-10-2", "frItem": 10, "kind": "title-change", "testUsers": ["network-cleared"] },
+    { "caseId": "REG-11-1", "frItem": 11, "kind": "retired-stakeholder-group", "testUsers": ["network-cleared"], "focus": "Infrastructure Canberra" },
+    { "caseId": "REG-11-2", "frItem": 11, "kind": "retired-role", "testUsers": ["network-cleared"], "focusPersonId": "GOV-006" },
+    { "caseId": "REG-11-3", "frItem": 11, "kind": "retired-classification", "testUsers": ["network-cleared"], "focus": "Independent Competition and Regulatory Commission" }
+  ]
+}

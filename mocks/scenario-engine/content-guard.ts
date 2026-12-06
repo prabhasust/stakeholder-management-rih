@@ -40,12 +40,24 @@ interface Sensitive {
   realInterfaceForm: unknown;
 }
 
+/**
+ * The seeded hub user ids. A restricted record names its responsible person by hub user id, and a report names each
+ * persona by that same id, so the id is who a report is about, not the record's content (F-014 T016: the register's
+ * probe report names users who are responsible for restricted records).
+ */
+function hubUserIds(): Set<string> {
+  const users = JSON.parse(readFileSync("data/synthetic/generated/seeded-hub-users.json", "utf8")) as { seededHubUsers: Array<{ hubUserId: string }> };
+  return new Set(users.seededHubUsers.map((user) => user.hubUserId));
+}
+
 function restrictedValues(): string[] {
   const pack = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { items: Sensitive[] };
   const cast = JSON.parse(readFileSync("data/synthetic/generated/simulation/simulation-cast.json", "utf8")) as { items: Sensitive[] };
+  const identities = hubUserIds();
   return [...pack.items, ...cast.items]
     .filter((item) => item.sensitivity === "restricted")
-    .flatMap((item) => contentPhrases(item.realInterfaceForm));
+    .flatMap((item) => contentPhrases(item.realInterfaceForm))
+    .filter((phrase) => !identities.has(phrase));
 }
 
 /** A guard for every restricted value in the pack and the cast, and any canary phrases the run knows about. */

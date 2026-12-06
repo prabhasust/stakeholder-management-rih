@@ -33,11 +33,19 @@ describe("T-OFF-01 the blocker", () => {
 
 describe("T-OFF-01 the whole F-005 suite with outbound network blocked", () => {
   it("passes", () => {
+    // Why 600 s: F-014 added the register and internal-people suites, and the measured
+    // offline run now takes 334 s (observed). The old 240 s limit was too short.
     const run = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "--config", "vitest.offline.config.ts", "--maxWorkers=2"], {
-      encoding: "utf8", timeout: 240_000, env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" },
+      // Why maxBuffer: the child prints one connector log line per call, so with the F-014 suites
+      // its output passes spawnSync's 1 MiB default and the child is killed (ENOBUFS, status 1).
+      encoding: "utf8", timeout: 600_000, maxBuffer: 256 * 1024 * 1024, env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" },
     });
-    // A failure shows the end of the child's output, which names the failing test.
-    expect(run.status, `${run.stdout}\n${run.stderr}`.slice(-3000)).toBe(0);
+    // A failure shows the child's failing lines and its summary. The tail of its output is
+    // mostly connector log lines, so it does not name the failing test.
+    const output = `${run.stdout}\n${run.stderr}`;
+    const failureLines = output.split("\n").filter((line) => /FAIL|Error|Test Files|Tests\s/.test(line));
+    const detail = `status=${run.status} signal=${run.signal} error=${run.error}\n${failureLines.join("\n")}`.slice(0, 4000);
+    expect(run.status, detail).toBe(0);
     expect(run.stdout + run.stderr).toMatch(/Test Files\s+\d+ passed/);
-  }, 260_000);
+  }, 620_000);
 });

@@ -26,9 +26,13 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_risks: "business",
   srih_documents: "business",
   srih_assessments: "business",
+  // F-014 (T014): the register's owner assignments, which the records seed now holds.
+  srih_relationshipassignments: "business",
   srih_stakeholdergroups: "configuration",
   srih_roles: "configuration",
   srih_settings: "configuration",
+  // F-014 (T014): the classification values (organisation type and status), which the records seed now holds.
+  srih_categories: "configuration",
 };
 
 /**
@@ -64,6 +68,24 @@ export function rolesOfGroups(groupIds: readonly string[]): string[] {
   const roles = new Set<string>();
   for (const groupId of groupIds) for (const role of hubGroupRoles().get(groupId) ?? []) roles.add(role);
   return [...roles].sort();
+}
+
+/**
+ * F-014 CR-F014-04 (FR-023): the mock's own reading of "an internal person is owned by the directory". A create, edit
+ * or delete (archive) of an internal person is refused for every role; only the directory sync writes one (RS-18).
+ * Viewing is judged as for any person. Written here again, not imported, so the comparison test can catch a mistake.
+ */
+export function refusesDirectoryOwnedChange(action: string, personType: unknown): boolean {
+  return personType === "internal" && (action === "create" || action === "edit" || action === "delete");
+}
+
+/**
+ * F-014 CR-F014-06 (FR-025): the mock's own reading of the confirm right. Only an SRIH Data Steward confirms, and only
+ * an Organisation (`account`) or Person (`contact`) whose `verified` is false; anything else is not confirmable.
+ * Written here again, not imported, so the comparison test can catch a mistake in either copy.
+ */
+export function mayConfirmUnverifiedStakeholder(roles: readonly string[], table: string, verified: unknown): boolean {
+  return roles.includes("data_steward") && (table === "account" || table === "contact") && verified === false;
 }
 
 /**

@@ -55,9 +55,10 @@ test("Home shows the title Home and the empty state", async ({ page }) => {
   await expect(page.getByTestId("empty-state")).toBeVisible();
 });
 
-test("Stakeholders shows the not-ready-yet text with a link to Home that goes Home", async ({ page }) => {
+// F-014 built Stakeholders (CR-F014-03); Priority map is still not built.
+test("Priority map shows the not-ready-yet text with a link to Home that goes Home", async ({ page }) => {
   await signInToShell(page, engager);
-  await openSignedIn(page, "/stakeholders");
+  await openSignedIn(page, "/priority-map");
   await expect(page.getByTestId("page-message")).toContainText("This part of the hub is not ready yet. Go to Home.");
   const home = page.getByRole("main").getByRole("link", { name: "Go to Home" });
   await expect(home).toBeVisible();

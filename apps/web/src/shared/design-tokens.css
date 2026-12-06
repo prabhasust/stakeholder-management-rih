@@ -160,6 +160,14 @@ button:disabled {
   outline-offset: 2px;
 }
 
+/* Inside a modal dialog the outline shows on any focus, not only keyboard focus: the dialog opens from a click, and
+   after a click the browser does not show :focus-visible, so a person moving on with the keyboard would not see where
+   they are (FR-020, NFR-UX-05; F-014 T022 owner picker). */
+[aria-modal="true"] :focus {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
+}
+
 .shell-header {
   flex-wrap: wrap;
 }

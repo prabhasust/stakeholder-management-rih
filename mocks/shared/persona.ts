@@ -48,10 +48,31 @@ const FIXED_PERSONAS: readonly MockPersona[] = [
     sensitivity: "synthetic",
     displayName: "SIMULATED DATA",
   },
+  // F-014 (RS-18, ADR-F014-03): the directory sync's identity. It may upsert an internal person by hub user, nothing else.
+  {
+    personaId: "MOCK-RECORDS-DIRECTORY-SYNC-PERSONA",
+    scope: ["internal-person:upsert"],
+    sensitivity: "synthetic",
+    displayName: "SIMULATED DATA",
+  },
+  // F-014 (RS-19, DEC-F014-13): the audit call context of CON-08's contract tests. It may read a change history with
+  // its earlier and new values, nothing else. No user route and no product code is given its token.
+  {
+    personaId: "MOCK-RECORDS-AUDIT-PERSONA",
+    scope: ["history-values:read"],
+    sensitivity: "synthetic",
+    displayName: "SIMULATED DATA",
+  },
 ];
 
 /** The persona id of the records mock's backend service identity (F-006). */
 export const RECORDS_SERVICE_PERSONA_ID = "MOCK-RECORDS-SERVICE-PERSONA";
+
+/** The persona id of the directory sync against the records mock (F-014, `records-directory-sync`, RS-18). */
+export const RECORDS_DIRECTORY_SYNC_PERSONA_ID = "MOCK-RECORDS-DIRECTORY-SYNC-PERSONA";
+
+/** The persona id of the audit call context against the records mock (F-014, `records-audit`, RS-19). */
+export const RECORDS_AUDIT_PERSONA_ID = "MOCK-RECORDS-AUDIT-PERSONA";
 
 /**
  * The id the records mock writes as `createdby` of an entry its backend service identity creates. The overlay contract
