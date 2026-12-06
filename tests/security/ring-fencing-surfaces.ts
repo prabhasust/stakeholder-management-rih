@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-019";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-019" | "F-050";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -76,6 +76,22 @@ export const REGISTER_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Only likely duplicates the user may open are returned; a hidden-only match gives the no-match reply; a hidden organisation is treated as an unknown id" },
   { id: "register-organisation-tree", builtBy: "F-014", checkedBy: "tests/system/register-tree.test.ts",
     roleRule: "An organisation the user may not open is the same 404 as a missing id; the ancestors and units shown are ones the user may open, a hidden level is skipped, and no level number or count of hidden nodes is given" },
+];
+
+/**
+ * F-050's surfaces (FR-016, FR-017, FR-044; T013). Kept in their own list for the same reason as F-014's: F-006's pack
+ * names its own surfaces exactly. Each is checked with one grant case and one refusal case per seeded user. F-051 adds the
+ * quick-view drawer.
+ */
+export const DESIGN_SYSTEM_SURFACES: readonly RingFencingSurface[] = [
+  { id: "register-card-view", builtBy: "F-050", checkedBy: "tests/security/design-system-ring-fence.test.ts",
+    roleRule: "The card of a person or organisation the user may open, with a field the user may not see null and named; a record the user may not open, a missing one and an archived one are the same 404; a restricted read is logged once and fails closed" },
+  { id: "trust-strip", builtBy: "F-050", checkedBy: "tests/security/design-system-ring-fence.test.ts",
+    roleRule: "The trust object rides on a record view the user may open, shows who can see the record in words and never a ring-fence code, and is absent from any reply the user may not have" },
+  { id: "preview-card", builtBy: "F-050", checkedBy: "tests/e2e/design-preview-card.spec.ts (T025, not yet built)",
+    roleRule: "The hover card asks the card view as the signed-in user: a record the user may not open shows the not-found words, and a masked field shows Hidden with a lock" },
+  { id: "style-guide-route", builtBy: "F-050", checkedBy: "tests/e2e/style-guide.spec.ts (T031, not yet built)",
+    roleRule: "The style guide reads only the synthetic sample, and calls no record door in any mode" },
 ];
 
 /** What happens to a surface built after this list (FR-036). */

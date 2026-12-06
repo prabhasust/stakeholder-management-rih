@@ -1,8 +1,10 @@
 openapi: 3.1.0
 info:
   title: SRIH record read doors (backend-for-frontend)
-  version: 1.0.0
+  version: 1.1.0
   description: >
+    F-050 CR-F050-02: every RecordView carries `trust`; the ring fence is turned into words on the server and never
+    returned.
     F-013 FR-030, FR-032, FR-012, FR-013, FR-017, FR-019, FR-020. Three generic read doors over the record tables
     the record store holds: a paged list, one record by identifier, and a keyword search inside one table. Served by
     services/bff. No operation here creates, changes or archives a record (FR-028). Every request is decided by
@@ -203,8 +205,9 @@ components:
     RecordView:
       type: object
       additionalProperties: false
-      required: [id, table, version, displayName, state, sensitivity, fields, maskedFields, allowedActions]
+      required: [id, table, version, displayName, state, sensitivity, fields, maskedFields, allowedActions, trust]
       properties:
+        trust: {$ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/schemas/TrustFacts'}
         id: {type: string, format: uuid, x-data-class: general}
         table: {type: string, pattern: '^[a-z][a-z-]{0,39}$', x-data-class: general}
         version:

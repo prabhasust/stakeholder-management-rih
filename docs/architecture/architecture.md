@@ -3194,10 +3194,11 @@ Revert the F-017 merge commit; the generic `mock-SYS-002` and `mock-SYS-021` par
 | `specs/017-outlook-mail-and-calendar/plan.md` | G3 draft | see the G3 pack |
 | `docs/architecture/architecture.md` | before this change | `56910bbc11e4` |
 
-## 13. F-050 design system and modern UI theme (Proposal for G3; nothing here is built yet)
+## 13. F-050 design system and modern UI theme (built; awaiting G5)
 
 **Source**: `specs/050-design-system-and-modern/plan.md`, ADR-F050-01 to ADR-F050-05, CR-F050-01 to CR-F050-03.
-**Status**: Proposal for G3.
+**Status**: Built in the implement stage; the text below is the plan's, changed in 13.2 and 13.4 only where the build
+differs (listed in `implementation-notes.md`, T039).
 
 ### 13.1 Context (delta)
 
@@ -3220,10 +3221,13 @@ packages/design-tokens: base.ts (never CSS variables) -> tokens.ts (semantic) ->
 Web app
   shared/theme/*        apply-tokens.ts (semantic only), base.css, component-tokens.css, motion.css, density.css
   shared/components/*   primitives incl. Avatar, TrustStrip, PreviewCard, Tabs, Skeleton
-  shared/records/*      record header (title row + band), grouped sections, trend chart, quick view, pinned order
-  shared/families/*     people-directory, work-record, social-feed
-  features/shell, register, framework-proving   themed (no behaviour change)
-  features/style-guide  lazy chunk + style-guide-sample.json (route: simulated or sandbox only)
+  shared/records/*      record header (title row + band), grouped sections, trend chart, count tiles, chips row, quick-link row
+  shared/families/*     people-directory (people grid, organisation chart); the work-record and social-feed families
+                        and the quick view and pinned order moved to F-051
+  features/shell, register, framework-proving   themed (no behaviour change); the person page, the two create forms,
+                        the organisation page and the proving record page load on demand (first-load budget)
+  features/style-guide  lazy chunk + style-guide-sample.json (route: simulated or sandbox only; sections Tokens,
+                        Primitives, Common patterns, People directory)
 Backend-for-frontend
   records/trust-facts.ts <- api/record-doors.ts (F-013, CR-F050-02), register/register-views.ts + stakeholder-cards.ts (F-014, CR-F050-03)
   register/register-views.ts buildCardView (view=card: record + owner assignments + visible-organisation, as the user)
@@ -3299,6 +3303,9 @@ Web app: set, density and build-state controls change only this page (memory)
 
 Failure paths:
 mode live, missing or unrecognised -> shell not-found page "We can't find that page..."; chunk never requested
+                                      (as built: outside simulated mode the sign-in client fails closed against the
+                                      mocks, so a browser in those modes stops at the sign-in page; the decision
+                                      for every mode is tested in style-guide-route.test.ts)
 chunk fails to load (network) -> page error boundary -> F-010 error page; the rest of the app works
 not signed in -> F-010 sign-in flow first (as every page)
 ```

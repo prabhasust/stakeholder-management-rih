@@ -93,7 +93,7 @@ export function OrganisationForm() {
       <form
         data-testid="record-form" aria-label="New organisation" noValidate
         onSubmit={(event) => { event.preventDefault(); void onSave(); }}
-        style={{ margin: "var(--space-2) 0", display: "flex", flexDirection: "column", gap: "var(--space-1)" }}
+        className="register-form"
       >
         <FieldGrid narrow={narrow}>
           <TextField {...field("name")} />
@@ -107,7 +107,7 @@ export function OrganisationForm() {
         </FieldGrid>
         {create.checkUnavailable && <p role="status">{REGISTER_WORDS.duplicateCheckUnavailable}</p>}
         {!create.busy && failure && failedField === undefined && failureWords && <FormProblem message={failureWords} />}
-        <div style={{ display: "flex", gap: "var(--space-1)" }}>
+        <div className="register-form-buttons">
           <SaveButton saving={create.busy} />
           <SecondaryButton label="Cancel" onClick={() => navigate(ORGANISATIONS_PATH)} disabled={create.busy} />
         </div>

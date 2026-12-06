@@ -1,0 +1,47 @@
+/* The register's own screens: the confirmation panels, pickers, forms and the lines on a record page (F-050 FR-042, FR-043).
+   Plain CSS on component tokens, so a second brand changes it with no edit here. The shared blocks have their own sheets
+   (shared/records/records.css, shared/components/primitives.css); this one holds only what the register draws itself. */
+
+/* A panel that asks the user to confirm or choose: archive, confirm, move, owner picker, duplicate warning. */
+.register-panel {
+  display: flex; flex-direction: column; gap: var(--space-1);
+  max-width: 100%;
+  padding: var(--space-2);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+.register-panel-title, .register-line { margin: 0; }
+.register-buttons { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+
+/* A list of choices inside a panel. The selected choice is bold as well as marked, so it is not shown by colour alone. */
+.register-listbox { list-style: none; margin: 0; padding: 0; max-height: calc(var(--space-unit) * 64); overflow-y: auto; }
+.register-option { padding: var(--space-1); cursor: pointer; }
+.register-option-selected { font-weight: bold; }
+.register-option-unavailable { cursor: not-allowed; }
+
+/* Create forms and their fields. */
+.register-form { display: flex; flex-direction: column; gap: var(--space-1); margin: var(--space-2) 0; }
+.register-form-buttons { display: flex; gap: var(--space-1); }
+.register-field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.register-field-label, .register-strong { font-weight: bold; }
+.register-field-error { margin: 0; color: var(--color-status-risk); }
+.register-field-hint { margin: 0; color: var(--component-text-muted); }
+.register-field-grid { display: grid; gap: var(--space-1) var(--space-2); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.register-field-grid.is-narrow { grid-template-columns: 1fr; }
+
+/* The lines of a record page. */
+.register-owner-item { display: flex; gap: var(--space-1); align-items: center; flex-wrap: wrap; }
+.register-marks { display: inline-flex; gap: var(--space-1); flex-wrap: wrap; }
+/* In the table, chips share one line and short values do not wrap; a narrow screen scrolls the table inside its card
+   (.list-table-wrap), never the page (pr feedback #1 point 5). Name, title and organisation may still wrap. */
+.register-table .register-marks { flex-wrap: nowrap; white-space: nowrap; }
+.register-table td, .register-table th { padding: var(--space-1); }
+.register-table td:nth-child(3) { min-width: calc(var(--space-unit) * 16); }
+.register-table td[data-testid="stakeholder-last-contact"],
+.register-table td[data-testid="stakeholder-primary-owner"] { white-space: nowrap; }
+.register-table thead th { white-space: nowrap; }
+.register-badges { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+.register-detail-row { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+.register-detail-row dd { margin: 0; }
+.register-list-controls { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }

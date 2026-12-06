@@ -1,0 +1,39 @@
+/*
+ * Density (F-050 FR-007, SC-006): two spacings, chosen in the user menu and held for the session as `data-density` on the
+ * document. Comfortable rows are 48 px and controls 40 px; compact rows are 36 px and controls 32 px. A target is never
+ * smaller than `size.target.min` in either, so compact is closer together and never harder to hit. The numbers are tokens
+ * (`density.*`, `size.target.min`); this file only picks between them.
+ *
+ * The style guide puts `data-density` on its own wrapper to show either spacing without changing the person's choice, so the
+ * two rules below match any element that carries the attribute, not only the document.
+ */
+:root,
+[data-density="comfortable"] {
+  --density-row: var(--density-row-comfortable);
+  --density-control: var(--density-control-comfortable);
+}
+
+[data-density="compact"] {
+  --density-row: var(--density-row-compact);
+  --density-control: var(--density-control-compact);
+}
+
+/* Every control is at least the minimum target in both densities. A link inside running text is not a separate target. */
+button,
+input,
+select,
+textarea,
+[role="tab"],
+[role="menuitem"],
+[role="menuitemradio"] {
+  min-width: var(--size-target-min);
+  min-height: var(--size-target-min);
+}
+
+a.tile,
+.shell a[href]:not(p a):not(li a) {
+  /* An inline link ignores `min-height`, so a link outside running text is laid out as a box that can have one. */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-target-min);
+}

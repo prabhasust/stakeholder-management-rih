@@ -2,11 +2,12 @@
 // the same words and the same link to Home, so the page never says which of the two it was.
 import { InAppLink } from "../components/InAppLink";
 import { problemMessage } from "./problem-messages";
+import "../components/primitives.css";
 
 export function NotFoundRecord() {
   const message = problemMessage("not_found", "read");
   return (
-    <div data-testid="record-not-found">
+    <div data-testid="record-not-found" className="state-panel">
       {message.lines.map((line) => <p key={line}>{line}</p>)}
       <InAppLink path="/">Go to Home</InAppLink>
     </div>

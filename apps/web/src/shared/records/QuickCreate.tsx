@@ -4,6 +4,7 @@
 import { useEffect, useId, useState } from "react";
 import { allowedQuickCreates, useQuickCreateEntries, type QuickCreateEntry } from "./quick-create-registry";
 import type { MyAccessActions } from "./records-client";
+import "./records.css";
 
 export function QuickCreate({ getMyAccess }: { getMyAccess?: () => Promise<MyAccessActions> }) {
   const registered = useQuickCreateEntries();
@@ -31,7 +32,7 @@ export function QuickCreate({ getMyAccess }: { getMyAccess?: () => Promise<MyAcc
         <span aria-hidden="true">+ </span>Create
       </button>
       {open && (
-        <ul role="menu" id={menuId} style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        <ul role="menu" id={menuId} className="panel-list">
           {allowed.map((entry) => (
             <li key={entry.label} role="none">
               <button type="button" role="menuitem" onClick={() => { setOpen(false); entry.run(); }}>{entry.label}</button>

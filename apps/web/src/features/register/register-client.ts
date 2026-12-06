@@ -11,6 +11,7 @@ import type { components } from "./register-types";
 
 type Schemas = components["schemas"];
 export type StakeholderCard = Schemas["StakeholderCard"];
+export type StakeholderCardView = Schemas["StakeholderCardView"];
 export type CardPage = Schemas["CardPage"];
 export type SearchPage = Schemas["SearchPage"];
 export type PersonRecordView = Schemas["PersonRecordView"];
@@ -82,6 +83,9 @@ export interface RegisterClient {
   searchStakeholders: (search: StakeholderSearch) => Promise<SearchPage>;
   getPersonRecord: (id: string) => Promise<PersonRecordView>;
   getOrganisationRecord: (id: string) => Promise<OrganisationRecordView>;
+  /** The hover preview card's facts only (F-050 FR-016): `view=card`, so the reply holds nothing the card does not show. */
+  getPersonCard: (id: string) => Promise<StakeholderCardView>;
+  getOrganisationCard: (id: string) => Promise<StakeholderCardView>;
   listOrganisationPeople: (id: string, query: PagingQuery) => Promise<CardPage>;
   listReferenceValues: (list: ReferenceList, query: ReferenceQuery) => Promise<ReferenceValuePage>;
   getOrganisationTree: (id: string) => Promise<TreeView>;
@@ -146,6 +150,8 @@ export function createRegisterClient(options: RegisterClientOptions): RegisterCl
     searchStakeholders: async (search) => (await send("/stakeholders/search", { method: "POST", body: withoutUndefined(search) })) as SearchPage,
     getPersonRecord: async (id) => (await get(`/people/${segment(id)}`)) as PersonRecordView,
     getOrganisationRecord: async (id) => (await get(`/organisations/${segment(id)}`)) as OrganisationRecordView,
+    getPersonCard: async (id) => (await get(`/people/${segment(id)}${queryText({ view: "card" })}`)) as StakeholderCardView,
+    getOrganisationCard: async (id) => (await get(`/organisations/${segment(id)}${queryText({ view: "card" })}`)) as StakeholderCardView,
     listOrganisationPeople: async (id, query) => (await get(`/organisations/${segment(id)}/people${queryText({ ...query })}`)) as CardPage,
     listReferenceValues: async (list, query) => (await get(`/reference-values/${segment(list)}${queryText({ ...query })}`)) as ReferenceValuePage,
     getOrganisationTree: async (id) => (await get(`/organisations/${segment(id)}/tree`)) as TreeView,

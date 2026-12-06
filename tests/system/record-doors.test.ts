@@ -13,12 +13,16 @@ import {
   allListPages, contractErrors, listDoor, recordDoor, searchDoor, userWithoutColumnProfile, type RecordView,
 } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { sweepProfilePath } from "../support/register-doors";
 
 /** The columns each proving list shows: the fields the door is asked for (FR-008). */
 const LIST_COLUMNS: Record<string, string[]> = { issue: ["title", "status"], commitment: ["title", "dueDate"] };
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
+// This file reads every page for every seeded user, so it sat a few requests under the default limit of 120 a minute;
+// F-050's pack growth (19 to 23 page calls) tipped it over. It tests access, not the rate limit (the register tests
+// do that), so it runs under the raised test-only profile the register sweeps already use. The limiter is unchanged.
+beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 const ids = (records: readonly RecordView[]) => records.map((record) => record.id);

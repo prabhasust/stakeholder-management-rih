@@ -20,7 +20,7 @@ import type { PlantsFile } from "../../data/synthetic/test-plants";
  * The pack version F-019 takes at merge: F-014 takes 2.6.0, F-017 2.7.0, then F-019 2.8.0 (mid-build decision 6,
  * review/midbuild-decisions.md). A literal on purpose: this case fails on this branch until the rebase after F-017.
  */
-const NEW_PACK_VERSION = "2.8.0";
+const NEW_PACK_VERSION = "2.9.0"; // F-050 raised it again at its rebase (mid-build decision 1)
 const SEEDS = "data/synthetic/seeds";
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;

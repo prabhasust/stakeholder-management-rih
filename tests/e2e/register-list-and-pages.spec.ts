@@ -112,7 +112,10 @@ test("UI-02 the person page shows its sections, and no timeline or assessment", 
   await moveTo(page, `/stakeholders/people/${entry.record!.id}`);
   const personPage = page.getByTestId("person-page");
   await expect(personPage).toBeVisible();
-  for (const section of ["Details", "Owners", "Roles seen", "Commitments", "Issues", "Risks", "Documents"]) {
+  // F-050 locator change: Details and Roles seen are tabs now, so each is opened before its heading is looked for.
+  const tabOf: Record<string, string> = { Details: "Details", "Roles seen": "Roles seen" };
+  for (const section of ["Owners", "Commitments", "Issues", "Risks", "Documents", "Details", "Roles seen"]) {
+    await personPage.getByRole("tab", { name: tabOf[section] ?? "Summary", exact: true }).click();
     await expect(personPage.getByRole("heading", { name: section, exact: true }), section).toBeVisible();
   }
   for (const absent of ["Timeline", "Latest assessment"]) await expect(personPage.getByRole("heading", { name: absent })).toHaveCount(0);

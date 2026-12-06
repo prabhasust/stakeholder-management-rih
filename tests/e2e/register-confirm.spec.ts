@@ -3,10 +3,14 @@
 // - It opens a dialog; Cancel changes nothing; confirming clears the "Unverified" mark, in words.
 // The unverified records are the pack's (two people and two organisations); a case that has none a user may open is skipped.
 import { expect, test, type Page } from "@playwright/test";
-import { moveTo, readerOf, seedRows, signInAsSeeded } from "./framework-support";
+import { moveTo, readerOf, resetRecords, seedRows, signInAsSeeded } from "./framework-support";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 
 test.use({ viewport: { width: 1280, height: 900 } });
+
+// Each test starts from the seed, so a record another spec archived is not met here, and confirming here is not kept.
+test.beforeEach(async ({ request }) => { await resetRecords(request); });
+test.afterEach(async ({ request }) => { await resetRecords(request); });
 
 type Kind = "person" | "organisation";
 interface Unverified { kind: Kind; id: string }

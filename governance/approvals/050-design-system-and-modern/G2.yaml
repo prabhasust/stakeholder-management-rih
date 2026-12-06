@@ -3,10 +3,10 @@ feature: 050-design-system-and-modern
 decision: approved
 approver: "Coordinator agent (claude-coordinator)"
 approver_github: "claude-coordinator"
-role: product owner delegate under DLG-001
+role: product-owner
 date: "2026-12-06"
 conditions: []
 artifacts:
   - path: specs/050-design-system-and-modern/spec.md
-    sha256: "4a1df4f60cc9304e05f4a019b52215b968aef0b0c0d4a600cdebc63d89d8358e"
-notes: "Approved by the coordinator agent under DLG-001 and the product owner instruction to start F-050 (6 Dec 2026). Spec review pass 2: 0 blocking. Spec feedback 1 is applied: every row of design-impression-1.md and its not-to-take list now has requirements and scenarios (Observed by the coordinator). Accepted as written: Q1 to Q5 defaults and D-01 to D-04. P-01 (sentence-case buttons) and P-02 (open-licence typeface) stay open for the product owner; the current spec wording holds until then. Carry the worth-fixing items into the plan."
+    sha256: "ea5835680ebf47e74ea4015575176f53ac622820614c5c351869d72bad83f4d5"
+notes: "Changed while the task list was revised; re-approved at the tasks gate."

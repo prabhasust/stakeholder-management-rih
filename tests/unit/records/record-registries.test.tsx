@@ -71,6 +71,8 @@ describe("T039 the list page's palette entries (FR-044, Story 3 scenario 10)", (
     return {
       id, table: "issue", version: "1", displayName: title, state: "active", sensitivity: "general",
       fields: { title }, maskedFields: title === null ? ["title"] : [], allowedActions: ["view"],
+      // CR-F050-02: every record view now carries the trust facts.
+      trust: { whoCanSee: "Only people with access to these records can see this.", source: "hub", sourceLink: null, checked: "entered", unverified: false, aiSuggestedFields: [] },
     };
   }
   const shownPage = [recordOf("11111111-1111-4111-8111-111111111111", "An issue on the page"), recordOf("22222222-2222-4222-8222-222222222222", null)];

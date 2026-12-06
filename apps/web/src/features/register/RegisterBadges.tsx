@@ -1,22 +1,18 @@
 // The register's state marks (F-014 FR-005, FR-022, FR-024; NFR-UX-04; UI-01 to UI-03): a person's or organisation's
 // status, "Archived", "Unverified" and the sensitivity badge. Each is an icon and a word together, so no state is
 // shown by colour alone. Used on the card, the table row and the record page alike, so all three say the same.
-import { chipStyle } from "../../shared/components/chip-style";
+import "../../shared/components/primitives.css";
 import { Icon, type IconName } from "../../shared/components/Icon";
 import { SensitivityBadge, type SensitivityLevel } from "../../shared/components/SensitivityBadge";
-import { StatusChip, type StatusTone } from "../../shared/components/StatusChip";
+import { StatusChip } from "../../shared/components/StatusChip";
+import { PERSON_STATUS_TONES } from "../../shared/components/status-tones";
 import type { StakeholderCard } from "./register-client";
-
-const PERSON_STATUS: Record<string, { tone: StatusTone; word: string }> = {
-  active: { tone: "good", word: "Active" },
-  moved: { tone: "cooling", word: "Moved" },
-  left: { tone: "steady", word: "Left" },
-};
+import "./register.css";
 
 /** The status of a person ("Active", "Moved", "Left") or an organisation (its status value's name). */
 export function StakeholderStatus({ personStatus, organisationStatus }: { personStatus?: string; organisationStatus?: { name: string } | null }) {
   const status = personStatus !== undefined
-    ? PERSON_STATUS[personStatus] ?? { tone: "steady" as const, word: personStatus }
+    ? PERSON_STATUS_TONES[personStatus] ?? { tone: "steady" as const, word: personStatus }
     : { tone: "steady" as const, word: organisationStatus?.name ?? "No status" };
   return <span data-testid="stakeholder-status"><StatusChip tone={status.tone} word={status.word} /></span>;
 }
@@ -24,18 +20,21 @@ export function StakeholderStatus({ personStatus, organisationStatus }: { person
 /** A mark that is an icon and a word, with the test id that names it. */
 function WordMark({ testId, icon, word }: { testId: string; icon: IconName; word: string }) {
   return (
-    <span data-testid={testId} style={chipStyle("var(--color-text)")}>
+    <span data-testid={testId} className="chip">
       <Icon name={icon} />
       <span>{word}</span>
     </span>
   );
 }
 
-/** "Archived", "Unverified" and the sensitivity badge for a restricted or sensitive record. */
-export function StakeholderMarks({ archived, unverified, sensitivity }: { archived: boolean; unverified: boolean; sensitivity: string }) {
+/**
+ * "Archived", "Unverified" and the sensitivity badge for a restricted or sensitive record. A record page turns the badge
+ * off (`showSensitivity={false}`): its trust strip already shows the sensitivity, and it is shown once (FR-017).
+ */
+export function StakeholderMarks({ archived, unverified, sensitivity, showSensitivity = true }: { archived: boolean; unverified: boolean; sensitivity: string; showSensitivity?: boolean }) {
   return (
     <>
-      {sensitivity !== "general" && <span data-testid="badge-sensitivity"><SensitivityBadge level={sensitivity as SensitivityLevel} /></span>}
+      {showSensitivity && sensitivity !== "general" && <span data-testid="badge-sensitivity"><SensitivityBadge level={sensitivity as SensitivityLevel} /></span>}
       {archived && <WordMark testId="badge-archived" icon="cooling" word="Archived" />}
       {unverified && <WordMark testId="badge-unverified" icon="error" word="Unverified" />}
     </>
@@ -45,7 +44,7 @@ export function StakeholderMarks({ archived, unverified, sensitivity }: { archiv
 /** Every mark of one card, in one place. */
 export function CardMarks({ card }: { card: StakeholderCard }) {
   return (
-    <span style={{ display: "inline-flex", gap: "var(--space-1)", flexWrap: "wrap" }}>
+    <span className="register-marks">
       <StakeholderStatus personStatus={card.personStatus} organisationStatus={card.organisationStatus} />
       <StakeholderMarks archived={card.archived} unverified={card.unverified} sensitivity={card.sensitivity} />
     </span>
