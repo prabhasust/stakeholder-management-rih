@@ -18,6 +18,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { mockSeedFileNames } from "../../data/synthetic/seed-files";
+import { seededUsers } from "../../data/synthetic/seeded-users";
 import { pickWebSettings } from "../../apps/web/src/shared/config/web-settings";
 import { LocalVaultStandIn, type SecretStore } from "../../connectors/shared/secret-store";
 import { createDocumentsMock, DEFAULT_DOCUMENTS_MOCK_PORT } from "../../mocks/document-store/server";
@@ -45,7 +46,7 @@ import { createLocalHubClock } from "../local-hub-clock";
 import { localSecurityJobs } from "../local-security-jobs";
 import { bridgeSupportGroupToIdentity } from "../pam-identity-bridge";
 import { startSimulatedBackground, type SimulatedBackground } from "../start-background-simulated";
-import { createSimulatedAccessServices, type StartedOutlookMocks, type StartedRecordsMock } from "../simulated-access-services";
+import { createSimulatedAccessServices, type StartedDocumentsMock, type StartedOutlookMocks, type StartedRecordsMock } from "../simulated-access-services";
 import { createSimulatedElevationServices } from "../simulated-elevation-services";
 import { startLocalInternalPeopleSync } from "../simulated-internal-people-sync";
 import { createPickupDirectory } from "../simulated-pickup-directory";
@@ -106,6 +107,8 @@ export interface SystemContext {
   recordStore?: { mock: RecordStoreMock; runId: string };
   /** F-017: the mail and calendar mocks, their runs and per-user tokens, for the token map and the test helper. */
   outlook?: Partial<StartedOutlookMocks>;
+  /** F-016: the documents mock, its run and its per-user tokens, for "View source" and the test helper. */
+  documents?: StartedDocumentsMock;
   engineUrl?: string;
   background?: SimulatedBackground;
   addresses: Record<string, string>;
@@ -247,8 +250,10 @@ const documentStore: SystemPart = {
   name: "document-store",
   async start(context) {
     const mock = createDocumentsMock({ manager: needed(context.manager, "Mock control") });
-    const run = mock.createRun("SEED-USER-004");
+    // F-016: every seeded hub user gets a token, so "View source" can read documents as whoever signs in.
+    const run = mock.createRun("SEED-USER-004", { extraUserIds: seededUsers().map((user) => user.hubUserId) });
     const listening = await mock.listen(context.ports.documents);
+    context.documents = { mock, runId: run.runId, tokens: run.tokens, baseUrl: listening.url, certificatePem: listening.certificatePem };
     return {
       name: "document-store", url: listening.url, stop: listening.close,
       ready: async () => { if (!mock.seedSummary(run.runId)) throw new Error("The documents mock has no seed loaded."); },
@@ -383,7 +388,7 @@ const backend: SystemPart = {
       // followed from the request to the store (F-013 FR-033). Names and numbers only, never a value.
       access: createSimulatedAccessServices(context.profile.mode, needed(context.recordsMock, "The records mock"), (diagnostic) => {
         process.stdout.write(`${JSON.stringify({ source: "record-store-connector", ...diagnostic })}\n`);
-      }),
+      }, context.outlook?.mail && context.documents ? { outlook: { mail: context.outlook.mail }, documents: context.documents } : undefined),
       elevation: createSimulatedElevationServices(context.profile.mode),
       // F-009 (T031): the pick-up reads the identity mock through CON-01, built here because the backend never
       // imports the connector. Its events are queued in this process, like F-006's.

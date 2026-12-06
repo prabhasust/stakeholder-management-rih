@@ -32,6 +32,7 @@ import {
   getRecordDoor, listRecordsDoor, searchRecordsDoor, type RecordDoorCall, type RecordDoorOutcome, type RecordDoorServices,
 } from "./api/record-doors";
 import { getInteractionDoor, getTimelineDoor, getTimelineFilterChoicesDoor } from "./api/interaction-doors";
+import { getInteractionSourceDoor, listSourceDocumentsDoor } from "./api/interaction-source-doors";
 import { confirmInteractionDoor, createInteractionDoor, refuseHardDeleteDoor, updateInteractionDoor } from "./api/interaction-write-doors";
 import { registerOperationTakesBody, registerRouteOf, serveRegisterDoor, type RegisterDoorServices } from "./api/register-doors";
 import type { RegisterDoorOutcome, RegisterReplies } from "./api/register-door-call";
@@ -180,13 +181,16 @@ const INTERACTION_ONE_PATH = /^\/api\/v1\/interactions\/(?!removed$|source-docum
 const MAX_INTERACTION_BODY_CHARACTERS = 32_000;
 // confirmInteraction takes no body (a body is refused), so it is a route of its own, outside BODY_ROUTES.
 const INTERACTION_CONFIRM_PATH = /^\/api\/v1\/interactions\/([^/]+)\/confirm$/;
+// The two source reads (T029): "View source" for one interaction, and the documents a source may be chosen from.
+const INTERACTION_SOURCE_PATH = /^\/api\/v1\/interactions\/([^/]+)\/source$/;
+const SOURCE_DOCUMENTS_PATH = "/api/v1/interactions/source-documents";
 
 // F-016's person timeline read (getTimeline). It takes a body, like the search, so it keeps the 4,000-character limit.
 const TIMELINE_QUERY_PATH = "/api/v1/timeline/query";
 // getTimelineFilterChoices takes a body of the same size and is served by the same branch (F-016 T027).
 const TIMELINE_CHOICES_PATH = "/api/v1/timeline/filter-choices";
 
-type ApiRoute = "interaction-write" | "interaction-read" | "interaction-confirm" | "timeline-query" |"me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
+type ApiRoute = "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-source" | "timeline-query" |"me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
   | "record-list" | "record-one" | "record-search" | "register-read" | "register-write";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
@@ -196,6 +200,7 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   if (registerRoute) return registerOperationTakesBody(registerRoute.operation) ? "register-write" : "register-read";
   if ((method === "POST" && path === INTERACTIONS_PATH) || (method === "PATCH" && INTERACTION_ONE_PATH.test(path))) return "interaction-write";
   if (method === "POST" && INTERACTION_CONFIRM_PATH.test(path)) return "interaction-confirm";
+  if (method === "GET" && (path === SOURCE_DOCUMENTS_PATH || INTERACTION_SOURCE_PATH.test(path))) return "interaction-source";
   // getInteraction, and the always-refused hard delete: neither takes a body or a query.
   if ((method === "GET" || method === "DELETE") && INTERACTION_ONE_PATH.test(path)) return "interaction-read";
   if (method === "POST" && (path === TIMELINE_QUERY_PATH || path === TIMELINE_CHOICES_PATH)) return "timeline-query";
@@ -371,6 +376,19 @@ export function createBackendServer(options: BackendOptions): Server {
       const { kind, retryAfterSeconds, field } = served.problem;
       // The interaction contract answers a stale If-Match with 412, as the register's does.
       return sendProblem(response, kind, requestId, retryAfterSeconds, field, 412);
+    }
+
+    // F-016's two source reads. Neither takes a body or a query.
+    if (apiRoute === "interaction-source") {
+      const services: RegisterDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };
+      const door = { claims: outcome.claims, requestId, body: undefined };
+      const served = url.pathname === SOURCE_DOCUMENTS_PATH
+        ? await listSourceDocumentsDoor(services, door)
+        : await getInteractionSourceDoor(services, { ...door, id: INTERACTION_SOURCE_PATH.exec(url.pathname)?.[1] ?? "" });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field);
     }
 
     if (apiRoute === "timeline-query") {

@@ -33,10 +33,40 @@ export const FORM_WORDS = {
   noText: "Nothing recorded.",
 } as const;
 
+/** UI-07 M-10 to M-13: what "View source" says when the original is not shown. Proposal wording, about Year 8. */
+export const SOURCE_WORDS = {
+  notYours: (ownerName: string) => `You can't open the original. ${ownerName} can.`, // M-10
+  gone: "The original is no longer available.", // M-11
+  unavailable: "The original can't be opened right now. Try again later.", // M-12
+  documentNotOpenable: (ownerName: string) => `You can't open the original. It may have been removed, or you may not have access. Ask ${ownerName}.`, // M-13
+  noSource: "This interaction has no source.",
+  loading: "Opening the source…",
+} as const;
+
+/** The words of the form's source choice (UI-02, FR-024). */
+export const SOURCE_FORM_WORDS = {
+  legend: "Source",
+  kindLabel: "Source type",
+  none: "No source",
+  email: "Email",
+  document: "Document",
+  calendarKept: "Calendar event (kept as it is)",
+  emailLabel: "Email link or id",
+  emailHint: "Paste the link to the email in Outlook on the web, or its id. Only an email in your own mailbox can be added.",
+  documentLabel: "Document",
+  documentPlaceholder: "Choose a document",
+  documentLinkLabel: "Or paste the document's link",
+  documentsLoading: "Finding the documents you may open…",
+  documentsFailed: "The documents could not be listed right now. Paste the document's link instead, or try again later.",
+  documentsMore: "Only the newest documents are listed. Paste the document's link if yours is not here.",
+  needed: "Choose the source or paste its link, or choose No source.",
+  kept: "This interaction already has a source. Choose another to replace it, or No source to take it away.",
+} as const;
+
 /** The form's names for the fields a refusal can name, in the words a person says ("type", not "interactionType"). */
 const FIELD_NAMES: Record<string, string> = {
   type: "type", occurredAt: "date and time", subject: "subject", people: "person and a role", topics: "topic",
-  scope: "team", sensitivity: "sensitivity", fields: "text",
+  scope: "team", sensitivity: "sensitivity", fields: "text", source: "source",
 };
 
 const sentenceCase = (words: string) => `${words[0].toUpperCase()}${words.slice(1)}`;

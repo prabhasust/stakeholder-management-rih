@@ -4,6 +4,7 @@
 // that names `status`, `owner` or `responsiblePerson` is refused by that name: who owns it and what state it is in come
 // from the signed-in user and from F-006, never from the body.
 // What is kept is in the store's field names: the request's `type` is the store's `interactionType`.
+import { parseSourceReference, SOURCE_TYPES, type ParsedSource, type SourceType } from "./source-reference";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TYPE_CODE = /^[a-z][a-z0-9-]{0,49}$/;
@@ -33,8 +34,8 @@ export interface InteractionInput {
   texts: Record<string, string | null>;
   people?: PersonOnInteraction[];
   topics?: string[];
-  /** A change may clear the source with `null`; a source object is refused until its door is built. */
-  source?: null;
+  /** A change may clear the source with `null`. A source is the one item its reference names, not yet read (FR-024). */
+  source?: null | ParsedSource;
   scope?: typeof TEAM_SCOPES[number];
   sensitivity?: typeof SENSITIVITIES[number];
 }
@@ -79,6 +80,14 @@ function topicsOf(value: unknown): string[] | undefined {
   return new Set(ids).size === ids.length ? ids : undefined;
 }
 
+/** The source object: its kind and one reference in an accepted form, and no other property. */
+function sourceOf(value: unknown): ParsedSource | undefined {
+  if (!isObject(value) || Object.keys(value).some((name) => name !== "sourceType" && name !== "reference")) return undefined;
+  const { sourceType, reference } = value;
+  if (!(SOURCE_TYPES as readonly unknown[]).includes(sourceType) || typeof reference !== "string") return undefined;
+  return parseSourceReference(sourceType as SourceType, reference);
+}
+
 /** Checks each property that is there; `required` properties must be there. */
 function checkedInput(body: unknown, required: readonly string[], forChange: boolean): InputCheck<InteractionInput> {
   if (!isObject(body)) return refused("body");
@@ -118,10 +127,14 @@ function checkedInput(body: unknown, required: readonly string[], forChange: boo
     input.topics = topics;
   }
   if (body.source !== undefined) {
-    // ASSUMPTION (T022): a source is read through its own connector, which a later task builds. Until then a source
-    // that is not null is refused by name, so no reference is kept that nothing has checked.
-    if (body.source !== null || !forChange) return refused("source");
-    input.source = null;
+    // Only a change may clear a source. A source that is given must name one item in one of the accepted forms; the door
+    // then reads it once as the user before it is kept (G3 item 1, FR-024).
+    if (body.source === null && forChange) input.source = null;
+    else {
+      const source = sourceOf(body.source);
+      if (source === undefined) return refused("source");
+      input.source = source;
+    }
   }
   if (body.scope !== undefined) {
     if (!(TEAM_SCOPES as readonly unknown[]).includes(body.scope)) return refused("scope");

@@ -280,7 +280,8 @@ export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): 
     const record = planSource.state === "gone" ? undefined : sourceRecord(link);
     let outcome: string;
     if (!sees(user, interaction)) outcome = "not_found";
-    else if (planSource.state === "gone") outcome = "source_gone";
+    // DEC-F016-10: the mail connector answers not_found for "gone" and for "not yours", so only the owner is told "gone".
+    else if (planSource.state === "gone") outcome = entry.owner.hubUserId === user.hubUserId ? "source_gone" : "source_not_yours";
     else if (planSource.sourceType === "calendar-event") outcome = "source_unavailable";
     else if (planSource.sourceType === "email") outcome = record?.ownerUserId === user.hubUserId ? "opened" : "source_not_yours";
     else outcome = record && userSeesRecord(user, "srih_documents", record.scope, record.sensitivity) ? "opened" : "source_not_yours";

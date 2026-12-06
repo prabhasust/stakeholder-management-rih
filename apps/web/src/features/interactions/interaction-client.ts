@@ -5,7 +5,7 @@
 // - `getInteraction` reads one interaction's page; `sendWrite` creates or changes one with an Idempotency-Key (and
 //   If-Match on a change), as F-013's and F-014's clients do. A new user action gets a new key; its retries reuse it.
 // - A failure is thrown as the records client's `RecordsProblem`, whose kind comes from the problem's type.
-// The removal and source calls are added with their tasks.
+// `getInteractionSource` and `listSourceDocuments` are the two source reads. The removal calls come with their task.
 import { newRequestId } from "../../shared/request-id";
 import { problemFromReply, RecordsProblem, type WriteAction } from "../../shared/records/records-client";
 import { createTimelineClient, type TimelineClient, type TimelineClientOptions } from "../../shared/timeline/timeline-client";
@@ -18,6 +18,8 @@ export type TimelineQuery = Schemas["TimelineQuery"];
 export type InteractionView = Schemas["InteractionView"];
 export type InteractionCreate = Schemas["InteractionCreate"];
 export type InteractionChange = Schemas["InteractionChange"];
+export type SourceView = Schemas["SourceView"];
+export type SourceDocumentPage = Schemas["SourceDocumentPage"];
 
 /** One write: a create (POST) or a change (PATCH) of the interaction `id`, on the version the page read. */
 export type InteractionWrite =
@@ -31,6 +33,10 @@ export interface InteractionClient extends TimelineClient {
   sendWrite: (action: WriteAction, write: InteractionWrite) => Promise<{ id: string; version: string }>;
   /** The owner confirms a draft, on the version the page read. */
   confirmInteraction: (action: WriteAction, id: string, ifMatch: string) => Promise<{ id: string; version: string }>;
+  /** "View source": the header of the email or document the interaction was made from, as the signed-in user may open it. */
+  getInteractionSource: (id: string) => Promise<SourceView>;
+  /** The documents the user may open, to choose a source from. */
+  listSourceDocuments: () => Promise<SourceDocumentPage>;
 }
 
 export type InteractionClientOptions = TimelineClientOptions;
@@ -71,6 +77,8 @@ export function createInteractionClient(options: InteractionClientOptions): Inte
       const path = write.method === "PATCH" ? `/${encodeURIComponent(write.id)}` : "";
       return (await send(path, { method: write.method, headers, body: write.body })) as { id: string; version: string };
     },
+    getInteractionSource: async (id) => (await send(`/${encodeURIComponent(id)}/source`, { method: "GET" })) as SourceView,
+    listSourceDocuments: async () => (await send("/source-documents", { method: "GET" })) as SourceDocumentPage,
     confirmInteraction: async (action, id, ifMatch) =>
       (await send(`/${encodeURIComponent(id)}/confirm`, { method: "POST", headers: { "Idempotency-Key": action.idempotencyKey, "If-Match": ifMatch } })) as { id: string; version: string },
   };

@@ -34,8 +34,11 @@ describe("TS-21 a calendar-event source answers source_unavailable by default (D
       const token = await system.tokenFor(user.hubUserId);
       for (const id of interactionIds) {
         const reply = await callBackend(system, token, "GET", `/api/v1/interactions/${id}/source`);
-        // A user who may not open the interaction gets the one 404 body: the source is never reached for them.
-        if (reply.status === 404) continue;
+        // A user who may not open the interaction gets the one 404 body: the source is never reached for them. A user
+        // whose role may not view business records at all (F-006's role step) is refused 403 first, as on every read
+        // door (contract getInteractionSource, 403). Either way the source is not reached, and the calendar log below
+        // proves it. T029 found this case: the 403 was left out of the first version of this test.
+        if (reply.status === 404 || reply.status === 403) continue;
         expect(reply.status, `${user.personaKey} ${id}`).toBe(200);
         expect(reply.body?.outcome, `${user.personaKey} ${id}`).toBe("source_unavailable");
         expect(reply.body).not.toHaveProperty("title");

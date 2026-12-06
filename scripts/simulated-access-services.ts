@@ -5,10 +5,13 @@
 // the impact preview. Outside simulated mode nothing is built, so every F-006 route answers 503 (fail closed). The
 // sandbox token source, the on-behalf-of exchange, is not built here (implementation-notes round 4 item 9).
 import { randomUUID } from "node:crypto";
+import { createDocumentStoreConnector, type DocumentLabelsPort } from "../connectors/document-store";
+import { createOutlookMailConnector } from "../connectors/outlook-mail";
 import { createServiceCallContext } from "../connectors/record-store/port";
 import { RecordStoreConnector } from "../connectors/record-store/record-store-connector";
 import { DEFAULT_CONNECTOR_SETTINGS, type RecordStoreConnectorSettings } from "../connectors/record-store/settings";
 import { seededUsers } from "../data/synthetic/seeded-users";
+import type { DocumentsMock } from "../mocks/document-store/server";
 import type { OutlookCalendarMock } from "../mocks/outlook-calendar/server";
 import type { OutlookMailMock } from "../mocks/outlook-mail/server";
 import type { RecordStoreRun } from "../mocks/record-store/server";
@@ -17,6 +20,9 @@ import { createOutboxSecurityEventSender } from "../services/bff/src/access/secu
 import { sendAccessEvents } from "../services/bff/src/access/security-events";
 import type { BackendAccessServices } from "../services/bff/src/api/me-access-route";
 import type { EnvironmentProfile } from "../services/bff/src/config/environment-profile";
+import { createDocumentsGateway } from "../services/bff/src/documents/documents-gateway";
+import type { SourceGateways } from "../services/bff/src/interactions/source-gateways";
+import { createMailGateway } from "../services/bff/src/outlook/mail-gateway";
 import { createRecordsGateway } from "../services/bff/src/records/records-gateway";
 import { createInMemorySecurityEventOutbox } from "../tests/support/in-memory-elevation-store";
 
@@ -52,6 +58,24 @@ export interface StartedOutlookMocks {
   calendar: StartedOutlookMock<OutlookCalendarMock>;
 }
 
+/** What the start knows about the documents mock it started (F-016: "View source" and the source chooser read it as the user). */
+export interface StartedDocumentsMock {
+  mock: DocumentsMock;
+  runId: string;
+  /** One token per user the run was asked for, by hub user id. */
+  tokens: Record<string, string>;
+  /** The mock's address, as the connector's simulated address. */
+  baseUrl: string;
+  /** The mock's throw-away certificate: CON-05 trusts this one server and nothing else. */
+  certificatePem: string;
+}
+
+/** The mocks "View source" reads through; both are needed or the source doors answer 503. */
+export interface StartedSourceMocks {
+  outlook: Pick<StartedOutlookMocks, "mail">;
+  documents: StartedDocumentsMock;
+}
+
 /** The token a signed-in user's mail or calendar call carries in simulated mode, and the mock-only kind header. */
 export interface OutlookMockTokens {
   /** Always `delegated`: the user's own access, never an application-wide one (DEC-F017-16, MS-03). */
@@ -76,6 +100,51 @@ export function createSimulatedOutlookTokens(mode: EnvironmentProfile["mode"], o
 }
 
 /**
+ * The labels port CON-05 is built with. "View source" only reads a document's details, so it never applies a label; a
+ * read says no label is set, and an apply is refused outright rather than quietly done.
+ */
+const READ_ONLY_LABELS: DocumentLabelsPort = {
+  readLabels: async () => ({ sensitivityLabelId: undefined, retentionLabelName: undefined }),
+  applyLabels: async () => { throw new Error("The source reads never apply a label."); },
+};
+
+/**
+ * F-016: the mail and documents gateways "View source" reads through, in simulated mode. Mail is the user's own
+ * mailbox on the mail mock, with the user's own run token; documents are read with the user's own token on the
+ * documents mock, and the gateway checks every folder against the user's confirmed groups first. A user with no token
+ * on the documents mock gets no gateway, so the call fails closed. No calendar connector is built (DEC-F016-09).
+ */
+function createSimulatedSourceGateways(mocks: StartedSourceMocks, access: Pick<BackendAccessServices, "gateway">, recordsTokens: Record<string, string>): SourceGateways {
+  const mail = createMailGateway(
+    createOutlookMailConnector({
+      environment: "developer", mode: "simulated", simulatedUrl: mocks.outlook.mail.baseUrl, processingLocation: "Australia",
+      caCertificatePem: mocks.outlook.mail.certificatePem,
+    }),
+    (claims) => (Object.hasOwn(mocks.outlook.mail.tokens, claims.oid) ? mocks.outlook.mail.tokens[claims.oid] : undefined),
+  );
+  const documents = createDocumentsGateway({
+    documents: createDocumentStoreConnector({
+      environment: "developer", mode: "simulated", simulatedUrl: mocks.documents.baseUrl, processingLocation: "Australia",
+      caCertificatePem: mocks.documents.certificatePem, labels: READ_ONLY_LABELS,
+    }),
+    records: access.gateway,
+    // Reads never move or store a document, so there is no event to send and no move to hold.
+    sendSecurityEvent: () => undefined,
+    raiseAlert: () => undefined,
+  });
+  return {
+    mailFor: (claims, requestId) => mail.forUser({ reference: claims.oid, token: "" }, requestId),
+    documentsFor: (claims, requestId) => {
+      if (!Object.hasOwn(mocks.documents.tokens, claims.oid)) return undefined;
+      return documents.forUser({
+        reference: claims.oid, token: mocks.documents.tokens[claims.oid], recordsToken: recordsTokens[claims.oid],
+        groups: claims.groups ?? [], confirmedGroups: claims.groups ?? [],
+      }, requestId);
+    },
+  };
+}
+
+/**
  * Builds the backend's access services over the records mock. Returns undefined for any mode other than
  * `simulated`, so nothing that holds a mock token can reach a sandbox or client backend.
  */
@@ -84,6 +153,8 @@ export function createSimulatedAccessServices(
   records: StartedRecordsMock,
   /** F-013 (FR-033): where CON-08's one payload-free diagnostic per call goes; nothing is written when absent. */
   onDiagnostic?: RecordStoreConnectorSettings["onDiagnostic"],
+  /** F-016: the mail and documents mocks "View source" reads; without them the source doors answer 503. */
+  sourceMocks?: StartedSourceMocks,
 ): BackendAccessServices | undefined {
   if (mode !== "simulated") return undefined;
   const connector = new RecordStoreConnector({
@@ -95,8 +166,9 @@ export function createSimulatedAccessServices(
   // ASSUMPTION: in this start the security events are queued in an outbox held in this process. F-008's dispatcher
   // and its SYS-011 mock are started by the simulation start, not by this one, so nothing sends them on.
   const eventSender = createOutboxSecurityEventSender(createInMemorySecurityEventOutbox(), { now: () => new Date() });
+  const gateway = createRecordsGateway(connector);
   return {
-    gateway: createRecordsGateway(connector),
+    gateway,
     // The signed-in user's own token: the run's mock token for that user, or none, and then the request fails closed.
     storeTokenFor: (claims) => records.run.tokens[claims.oid],
     accessLog: createAccessLog({ store: connector, serviceContext, newId: randomUUID }),
@@ -110,5 +182,6 @@ export function createSimulatedAccessServices(
     accessLogEntries: connector,
     // F-014: the hierarchy queries and change sets, as the signed-in user (CR-F014-01).
     registerStore: connector,
+    ...(sourceMocks === undefined ? {} : { sources: createSimulatedSourceGateways(sourceMocks, { gateway }, records.run.tokens) }),
   };
 }

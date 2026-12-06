@@ -26,6 +26,8 @@ import { interactionChangeOf, interactionCreateOf, proposedAccessOf, type Intera
 import { isRemoved } from "../interactions/interaction-view";
 import type { RegisterReader } from "../register/register-reads";
 import { confirmRuleBroken, type LinkFacts } from "../interactions/confirm-rules";
+import { storedLinkOf } from "../interactions/source-reference";
+import { checkSource } from "../interactions/source-view";
 import { confirmRuleOfType, peopleProblem, topicsProblem, typeProblem } from "./interaction-references";
 import type { InteractionDoorCall } from "./interaction-doors";
 import type { RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
@@ -35,6 +37,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The most writes one change set holds (record store contract). */
 const MOST_WRITES = 60;
 const LINK_FIELDS = ["person", "role", "linkDate"];
+/** The stored source type of an interaction that has no source (the pack writes the same value). */
+const NO_SOURCE_TYPE = "synthetic";
 
 /** What a write door is given beyond a read door: the interaction's id, and the two write headers. */
 export interface InteractionWriteCall extends InteractionDoorCall {
@@ -112,15 +116,16 @@ export async function createInteractionDoor(services: RegisterDoorServices, call
   const { scope, sensitivity } = proposed;
 
   return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
-    const { interactionType, occurredAt, subject, texts, people = [], topics = [] } = input.value;
-    const refusedReference = await typeProblem(reader, interactionType!) ?? await topicsProblem(reader, topics) ?? await peopleProblem(reader, people, undefined);
+    const { interactionType, occurredAt, subject, texts, people = [], topics = [], source } = input.value;
+    const refusedReference = await typeProblem(reader, interactionType!) ?? await topicsProblem(reader, topics) ?? await peopleProblem(reader, people, undefined)
+      ?? await sourceProblem(services, call, source);
     if (refusedReference) return refusedReference;
 
     const id = randomUUID();
     const writes: ChangeSetWrite[] = [
       {
         action: "create", table: "interaction", id,
-        fields: { subject, interactionType, occurredAt, status: "draft", responsiblePerson: user.hubUserId, scope, sensitivity, ...textsToKeep(texts) },
+        fields: { subject, interactionType, occurredAt, status: "draft", responsiblePerson: user.hubUserId, scope, sensitivity, ...sourceFieldsOf(source), ...textsToKeep(texts) },
       },
       // Each link takes the interaction's date. Its scope and level are not sent: the store sets them from the person and
       // the interaction (RS-03), so a link is never seen by someone the interaction is hidden from.
@@ -181,9 +186,33 @@ function rowChangesOf(input: InteractionInput): RecordFields {
     ...(input.subject === undefined ? {} : { subject: input.subject }),
     ...(input.interactionType === undefined ? {} : { interactionType: input.interactionType }),
     ...(input.occurredAt === undefined ? {} : { occurredAt: input.occurredAt }),
-    ...(input.source === undefined ? {} : { sourceType: null, sourceLink: null }),
+    ...sourceFieldsOf(input.source),
     ...input.texts,
   };
+}
+
+/**
+ * The two stored fields of a source: both set for a source, none when it was not sent. The store's source type is a
+ * required choice, so "no source" is its own value, `synthetic`, the one every row made without a source holds; the page
+ * and the timeline show no source for any value that is not one of the three kinds.
+ * ASSUMPTION (T029): clearing a source writes `synthetic` and an empty link, because the store's contract refuses a null
+ * for either field (both are strings there).
+ */
+function sourceFieldsOf(source: InteractionInput["source"]): RecordFields {
+  if (source === undefined) return {};
+  return source === null ? { sourceType: NO_SOURCE_TYPE, sourceLink: "" } : { sourceType: source.sourceType, sourceLink: storedLinkOf(source) };
+}
+
+/**
+ * A chosen source is read once as the user before it is kept (FR-024). One the user cannot open is 400 naming `source`;
+ * one that could not be read just now is the retryable 503, so nothing is saved on a guess.
+ */
+async function sourceProblem(services: RegisterDoorServices, call: InteractionWriteCall, source: InteractionInput["source"]): Promise<RegisterDoorOutcome | undefined> {
+  if (source === undefined || source === null) return undefined;
+  if (services.access.sources === undefined) return unavailable;
+  const checked = await checkSource(services.access.sources, call.claims, call.requestId, source);
+  if (checked === "ok") return undefined;
+  return checked === "not_openable" ? refused("source") : unavailable;
 }
 
 /** PATCH /interactions/{id}: only what is sent changes; `people` and `topics` are the whole new lists. */
@@ -223,7 +252,8 @@ export async function updateInteractionDoor(services: RegisterDoorServices, call
     }
     const refusedReference = (interactionType === undefined ? undefined : await typeProblem(reader, interactionType))
       ?? (topics === undefined ? undefined : await topicsProblem(reader, topics))
-      ?? (people === undefined ? undefined : await peopleProblem(reader, people, confirmed));
+      ?? (people === undefined ? undefined : await peopleProblem(reader, people, confirmed))
+      ?? await sourceProblem(services, call, input.value.source);
     if (refusedReference) return refusedReference;
 
     const writes: ChangeSetWrite[] = [];

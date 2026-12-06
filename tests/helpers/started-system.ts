@@ -12,8 +12,9 @@ import type { SyncRunResult } from "../../services/bff/src/directory-access/inte
 import type { SimulatedBackground } from "../../scripts/start-background-simulated";
 import { startLocalSystem, type StartOptions } from "../../scripts/local-system/start-system";
 import type { PortPlan } from "../../scripts/local-system/system-definition";
-import type { StartedOutlookMocks, StartedRecordsMock } from "../../scripts/simulated-access-services";
+import type { StartedDocumentsMock, StartedOutlookMocks, StartedRecordsMock } from "../../scripts/simulated-access-services";
 import type { SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
+import type { MailboxStore } from "../../mocks/outlook-mail/mailbox-store";
 import type { RecordStoreMock, UserAccessChanges } from "../../mocks/record-store/server";
 import { ACCESS_LOG_ENTITY_SET, type ColumnValues } from "../../mocks/record-store/store";
 import type { FaultMode } from "../../mocks/shared/fault-modes";
@@ -58,6 +59,8 @@ export interface StartedSystem {
   records: RecordsMockControls;
   /** F-017: the mail and calendar mocks, their runs and one delegated token per seeded hub user. */
   outlook: StartedOutlookMocks;
+  /** F-016: the documents mock, its run and its per-user tokens (a token for every seeded hub user). */
+  documents: StartedDocumentsMock;
   /** The background service and the mock bearers it accepts. */
   background: SimulatedBackground;
   /** The local certificate every HTTPS part uses. */
@@ -81,6 +84,12 @@ export interface StartedSystem {
   changeDirectoryJobTitle(hubUserId: string, jobTitle: string): void;
   /** Sets an F-002 fault mode on any run of the one manager (`default` is the identity mock's run). */
   setMockFault(runId: string, mode: FaultMode): void;
+  /**
+   * F-016 (DEC-F016-10): puts a copy of one message, under the same id, in another seeded user's mailbox on the mail
+   * mock. Real mailboxes give each copy its own id, so this builds the one case where a user who is not an interaction's
+   * owner holds the message the interaction names. `resetMocks()` undoes it.
+   */
+  copyMailMessage(fromUserId: string, toUserId: string, messageId: string): void;
   readySeconds: number;
   stop(): Promise<void>;
 }
@@ -205,11 +214,19 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     recordsMock: context.recordsMock as StartedRecordsMock,
     records: recordsControls(manager, recordStore),
     outlook: context.outlook as StartedOutlookMocks,
+    documents: context.documents as StartedDocumentsMock,
     background: context.background as SimulatedBackground,
     certificate: context.tls.cert,
     readySeconds: result.system.readySeconds,
     stop: result.system.stop,
     setMockFault: (runId, mode) => { manager.setFault(runId, mode); },
+    copyMailMessage(fromUserId, toUserId, messageId) {
+      const outlook = context.outlook as StartedOutlookMocks;
+      const store = manager.getBackendState<MailboxStore>(outlook.mail.runId);
+      const message = store?.find(fromUserId, messageId);
+      if (store === undefined || message === undefined) throw new Error(`The mail mock holds no message ${messageId} for ${fromUserId}.`);
+      store.add(toUserId, structuredClone(message), "scenario-engine");
+    },
 
     tokenFor,
 

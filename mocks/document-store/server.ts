@@ -59,6 +59,12 @@ export interface DocumentsRunSettings {
   auditRunId?: string;
   /** T for the seed's day offsets; now when not given. */
   simulationNow?: Date;
+  /**
+   * F-016: further seeded hub users (by hub user id) that also get a token, so the hub can read documents as any user
+   * it signs in. A user is given the folders their own scopes and clearance allow, as the six aliases are; an id that is
+   * not a seeded user is left out.
+   */
+  extraUserIds?: string[];
 }
 
 export interface DocumentsRun {
@@ -411,7 +417,7 @@ export function createDocumentsMock(options: DocumentsMockOptions): DocumentsMoc
       const readOnly = (settings.readOnlyPersonas ?? {}) as ReadOnlyFolders;
       const issuedTokens: Record<string, string> = {};
       const groups: Record<string, string[]> = {};
-      for (const userId of userPersonaIds()) {
+      for (const userId of [...userPersonaIds(), ...(settings.extraUserIds ?? [])]) {
         const persona = documentsPersona(userId);
         if (!persona) continue;
         const credential = issueMockCredential(userId, run.runId).credential;
