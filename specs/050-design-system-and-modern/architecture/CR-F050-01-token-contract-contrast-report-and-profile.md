@@ -81,3 +81,12 @@ first, then restore the three F-010 files from `50ae1a1`. No stored data changes
 TS-01 parses the three schemas, validates the package's generated token document against 2.0.0, each fixture profile
 against 1.4.0, and refuses: a `--base-` override, a `trustStrip` phrase containing "scope", `trustStrip` in a 1.3.0
 profile, a non-hex chart override.
+
+## Sources used
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/010-web-app-shell/contracts/design-tokens.schema.json` | F-010 | `3e23a186c317` |
+| `specs/010-web-app-shell/contracts/contrast-report.schema.json` | F-010 | `3b5fd2b2caf4` |
+| `specs/010-web-app-shell/contracts/environment-profile.schema.json` | 1.1.0–1.3.0 | `faa57637f12e` |
+| `specs/050-design-system-and-modern/spec.md` | G2-approved | `4a1df4f60cc9` |

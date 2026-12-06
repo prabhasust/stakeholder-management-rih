@@ -144,7 +144,7 @@ components:
           minLength: 1
           maxLength: 200
           description: >
-            The phrase the profile setting shell.trustStrip.whoCanSee gives for the record's (ring fence, sensitivity)
+            The phrase the backend-only profile setting trustStrip.whoCanSee gives for the record's (ring fence, sensitivity)
             pair, else "Only people with access to these records can see this." Never holds the word "scope" or a
             scope code (the loader refuses such a setting). Shown as text.
           x-data-class: general
@@ -166,7 +166,10 @@ components:
         F-014's StakeholderCard fields (same meaning) plus four: the const view marker, organisationType (FR-016 asks
         for an organisation's type; F-014's card has no such field), maskedFields and trust. A field the user may not
         see is null and named in maskedFields, and the card shows it as "Hidden" with a lock icon (FS-ACC-05); its
-        value is not in the reply. hubUser is not part of this view.
+        value is not in the reply. hubUser is not part of this view. For kind person, `organisation` is the person's
+        organisation (or the nearest one above it the user may open); for kind organisation, it is the parent
+        organisation (or the nearest visible one above it), which the card shows as "Part of" (FR-016). Never a hidden
+        organisation (F-014 FR-020).
       required: [view, id, kind, displayName, organisation, lastContact, primaryOwner, sensitivity, archived, unverified, maskedFields, trust]
       properties:
         view: {type: string, const: card, x-data-class: general}

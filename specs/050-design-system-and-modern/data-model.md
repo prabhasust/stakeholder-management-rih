@@ -109,7 +109,8 @@ The view's existing `sensitivity` is the strip's part (a). No name of who confir
 
 ### 3.1 Who-can-see phrase (setting, new)
 
-`shell.trustStrip.whoCanSee` in the environment profile (1.4.0, CR-F050-01 part C): at most 12 rows, one per
+`trustStrip.whoCanSee`, a top-level block of the environment profile (1.4.0, CR-F050-01 part C), read by the backend
+only and never copied to the browser (the profile's `shell` block is copied, so the setting is not there): at most 12 rows, one per
 (`ringFence`, `sensitivity`) pair. `ringFence` is one of the canonical scopes `network`, `retail-facing`,
 `network-and-retail-facing`, `hub-wide`; `sensitivity` one of `general`, `sensitive`, `restricted`; `phrase` a content
 value (1 to 200 characters, `status` `placeholder` or `client_value`). The UST profile and the simulated fixtures carry

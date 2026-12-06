@@ -137,3 +137,14 @@ been removed, or the address may be wrong." and nothing else.
 `docs/design-system/adoption-guide.md` (FR-044): for each screen S1 to S21 not yet built, its family, the components to
 compose, the tokens to use, what must not be restyled, and which accessibility rules the components meet and which
 remain the feature's. Written in the implement stage; its outline is fixed here: one table row per screen.
+
+## Sources used
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/050-design-system-and-modern/spec.md` | G2-approved | `4a1df4f60cc9` |
+| `governance/baseline/functional-spec.md` | v1.5 (§9) | `40af607252ed` |
+| `governance/baseline/design-reference.md` | draft 30 Nov 2026 | `52f9b07ea5d1` |
+| `governance/packs/050-design-system/design-impression-1.md` | 6 Dec 2026 | `219b256ba6b3` |
+| `specs/013-record-screens-framework/contracts/building-blocks-ui.md` | F-013 | `59faf3de666e` |
+| `specs/014-stakeholder-register-and-organisation/contracts/register-screens-ui.md` | F-014 | `7ac2574bcfdc` |

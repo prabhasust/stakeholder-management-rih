@@ -34,3 +34,11 @@ The web app is the only client; it is regenerated in the same change. Rollback: 
 
 TS-01 (contract parse and `$ref` resolution); TS-05 (`trust` on every RecordView of every proving table, equal to the
 answer key; no scope value in any reply body); the F-013 suites unchanged in what they assert (TS-17).
+
+## Sources used
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/013-record-screens-framework/contracts/records-bff.openapi.yaml` | 1.0.0 | `5d03cbf76fe9` |
+| `specs/013-record-screens-framework/contracts/building-blocks-ui.md` | F-013 | `59faf3de666e` |
+| `specs/050-design-system-and-modern/spec.md` | G2-approved | `4a1df4f60cc9` |

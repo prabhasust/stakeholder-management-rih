@@ -13,7 +13,8 @@ never returned (FS 9.6)".
 
 1. Every record view gains a required `trust` object (`contracts/trust-facts.openapi.yaml#/components/schemas/TrustFacts`):
    `whoCanSee`, `source`, `sourceLink`, `checked`, `unverified`, `aiSuggestedFields`.
-2. The backend resolves `whoCanSee` from the profile setting `shell.trustStrip.whoCanSee` keyed by the record's
+2. The backend resolves `whoCanSee` from the profile setting `trustStrip.whoCanSee` (a top-level, backend-only block; the `shell` block is copied
+   to the browser, so the setting is not there) keyed by the record's
    (ring fence, sensitivity) pair, which it already reads for F-006's access decision. Missing setting, row or unknown
    ring fence → the fixed fallback phrase. The loader refuses a phrase containing "scope" or a scope code.
 3. `source` and `checked` are derived from structured fields only (`data-model.md` §3.2, §3.3). The free-text `source`

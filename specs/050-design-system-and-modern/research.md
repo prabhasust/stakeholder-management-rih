@@ -47,7 +47,7 @@ worth-fixing items into the plan"; R-14 to R-21 do that.
 - **Observed**: the ring fence does **not** reach the web app. `records-bff.openapi.yaml` (F-013) and
   `register-bff.openapi.yaml` (F-014) both say "Scope is never returned (FS 9.6)"; no view schema has a scope field.
 - **Decision**: the backend works out the phrase and returns only the phrase. Each record view gains a `trust` object
-  (`data-model.md` §3) whose `whoCanSee` is the text the profile setting `shell.trustStrip.whoCanSee` gives for the
+  (`data-model.md` §3) whose `whoCanSee` is the text the backend-only profile setting `trustStrip.whoCanSee` gives for the
   record's (ring fence, sensitivity) pair, or the fixed fallback "Only people with access to these records can see
   this." The scope code never leaves the backend. This is a public API change: ADR-F050-02, CR-F050-02 (F-013
   `RecordView`) and CR-F050-03 (F-014 views and cards), as A-05 requires.
@@ -64,8 +64,8 @@ worth-fixing items into the plan"; R-14 to R-21 do that.
 
 - **Decision**: for a person or organisation, the card calls F-014's existing record door with a new optional query
   `view=card` (`getPersonRecord`, `getOrganisationRecord`; CR-F050-03). That view returns `StakeholderCardView`: the
-  existing `StakeholderCard` fields (exactly the preview's facts: name, position title, organisation, status, primary
-  owner, sensitivity, unverified) plus `trust`. For any other table (later features) the card calls F-013 `getRecord`
+  existing `StakeholderCard` fields (the preview's facts: name, position title, organisation, status, primary
+  owner, sensitivity, unverified) plus `organisationType` (FR-016 asks for it), `maskedFields` and `trust`. For any other table (later features) the card calls F-013 `getRecord`
   with `fields` set to the facts it shows.
 - **Rationale**: FR-016 requires "an existing read door" and "only the fields it shows". F-014's view code already
   works out the nearest visible organisation and the current primary owner as the user (F-014 FR-020); a card view
@@ -265,8 +265,8 @@ categories cover the series the spec names. All new values are placeholders (`pl
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/050-design-system-and-modern/spec.md` | G2-approved | `4a1df4f60cc9` |
-| `governance/approvals/050-design-system-and-modern/G2.yaml` | 2026-12-06 | see the file |
-| `specs/050-design-system-and-modern/reviews/spec-review.md` | Pass 2 | see the file |
+| `governance/approvals/050-design-system-and-modern/G2.yaml` | 2026-12-06 | `76794055d0fa` |
+| `specs/050-design-system-and-modern/reviews/spec-review.md` | Pass 2 | `1405fee7cb44` |
 | `specs/010-web-app-shell/contracts/design-tokens.schema.json` | F-010 | `3e23a186c317` |
 | `specs/010-web-app-shell/contracts/environment-profile.schema.json` | 1.1.0 to 1.3.0 | `faa57637f12e` |
 | `specs/010-web-app-shell/contracts/contrast-report.schema.json` | F-010 | `3b5fd2b2caf4` |

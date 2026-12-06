@@ -35,3 +35,11 @@ Web app regenerated in the same change (`register-types.ts`). Rollback: restore 
 TS-01; TS-05 (trust on views and cards equals the answer key); TS-06 (card view: fields, masking "Hidden", 404 one
 body, access-log entry for a restricted card, `log_unavailable` fail-closed, no linked lists in the reply, ≤ 3 store
 calls); the access probe covers `view=card` (TS-07); the F-014 suites unchanged in what they assert (TS-17).
+
+## Sources used
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml` | 1.0.0 | `122511091703` |
+| `specs/014-stakeholder-register-and-organisation/contracts/register-screens-ui.md` | F-014 | `7ac2574bcfdc` |
+| `specs/050-design-system-and-modern/spec.md` | G2-approved | `4a1df4f60cc9` |
