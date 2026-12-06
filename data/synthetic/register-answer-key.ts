@@ -154,9 +154,12 @@ export function createRegisterAnswerKey(inputs: RegisterAnswerKeyInputs): Regist
     }
     const like = personByCastId(input.likePersonId!)!;
     const unit = input.unit ? organisationByName(input.unit)!.id : String(like.row._parentcustomerid_value);
-    // The look-alike input takes the other look-alike's name: same surname and initial, a different organisation.
-    const name = input.lookAlikeOf ? String(personByCastId(input.lookAlikeOf)!.row.fullname) : String(like.row.fullname);
-    const matches = [...index.people.values()].filter((person) => sees(user, person)).flatMap((person) => {
+    // The look-alike input is one of the pair saved again: the other look-alike's own name and unit, sent with its
+    // id as `exceptId` (the record being changed is left out of its own matches). The pair share a surname and an
+    // initial, not a name, so the first look-alike is no duplicate of it (FR-008; ASSUMPTION in implementation-notes).
+    const lookAlike = input.lookAlikeOf ? personByCastId(input.lookAlikeOf)! : undefined;
+    const name = String((lookAlike ?? like).row.fullname);
+    const matches = [...index.people.values()].filter((person) => sees(user, person) && person.id !== lookAlike?.id).flatMap((person) => {
       if (input.sameEmail && person.row.emailaddress1 === like.row.emailaddress1) return [{ id: person.id, reason: "same-work-email" }];
       const sameTop = topOf(user, String(person.row._parentcustomerid_value)) === topOf(user, unit);
       return person.row.fullname === name && sameTop ? [{ id: person.id, reason: "same-name-and-organisation" }] : [];
