@@ -8,6 +8,7 @@ import { formatDate } from "../../shared/format/date-time";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { LinkedRecordsSection } from "./LinkedRecordsSection";
 import { ArchiveStakeholder } from "./ArchiveStakeholder";
+import { ConfirmRecord } from "./ConfirmRecord";
 import { MoveOrganisation } from "./MoveOrganisation";
 import { OrganisationPeople } from "./OrganisationPeople";
 import { OrganisationTree } from "./OrganisationTree";
@@ -57,6 +58,9 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
       )}
       {onChanged !== undefined && !organisation.archived && organisation.registerActions.mayArchive && (
         <ArchiveStakeholder kind="organisation" id={organisation.id} version={organisation.version} onChanged={onChanged} />
+      )}
+      {onChanged !== undefined && !organisation.archived && organisation.unverified && organisation.registerActions.mayConfirm && (
+        <ConfirmRecord kind="organisation" id={organisation.id} version={organisation.version} onChanged={onChanged} />
       )}
       <OrganisationTree organisationId={organisation.id} />
       <OwnersSection owners={organisation.owners} actions={ownerActionsOf("organisation", organisation, onChanged)} />

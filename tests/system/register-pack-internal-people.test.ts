@@ -5,6 +5,7 @@
 // (F-031 handles leaving). Passes at T031, when the sync and its `internal-people-sync` job trigger exist.
 import { request } from "node:https";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { resolveSeededUserId } from "../../data/synthetic/seeded-users";
 import { sharedJobTriggers } from "../../mocks/scenario-engine/target-map";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { identitySeed, PATHS, readJsonIfThere } from "../support/register-pack";
@@ -13,10 +14,14 @@ let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
-/** One GET on the records mock as the backend's service persona (test-only reading of the store, as the store holds it). */
+/**
+ * One GET on the records mock as the seeded S&E lead, who may read every scope and level (the store refuses the service
+ * identity any record read, constitution P6). Internal people are hub-wide and general, so the lead sees each one.
+ */
 function getAsService(url: string): Promise<{ value: Array<Record<string, unknown>>; "@odata.nextLink"?: string }> {
+  const leadToken = system.recordsMock.run.tokens[resolveSeededUserId("SEED-USER-004")!];
   return new Promise((resolve, reject) => {
-    const call = request(url, { ca: system.recordsMock.certificatePem, headers: { authorization: `Bearer ${system.recordsMock.run.serviceToken}`, accept: "application/json" } }, (reply) => {
+    const call = request(url, { ca: system.recordsMock.certificatePem, headers: { authorization: `Bearer ${leadToken}`, accept: "application/json" } }, (reply) => {
       let body = "";
       reply.on("data", (chunk) => { body += chunk; });
       reply.on("end", () => (reply.statusCode === 200 ? resolve(JSON.parse(body)) : reject(new Error(`records mock replied ${reply.statusCode}`))));

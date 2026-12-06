@@ -35,6 +35,7 @@ import { registerOperationTakesBody, registerRouteOf, serveRegisterDoor, type Re
 import type { RegisterDoorOutcome, RegisterReplies } from "./api/register-door-call";
 import { createAccessDiagnostics } from "./logging/access-diagnostics";
 import { decideAuthOutcomeWithCaller, type AuthOutcome, type MembershipSource } from "./auth/auth-decision";
+import { groupsOfNamedUser } from "./directory-access/confirm-membership";
 import { JoseTokenVerifier } from "./auth/jose-token-verifier";
 import type { TokenVerifier, VerifiedClaims } from "./auth/token-verifier";
 import type { CallerAuthenticator } from "../../../packages/security-domain/src/ports";
@@ -343,7 +344,8 @@ export function createBackendServer(options: BackendOptions): Server {
     if (apiRoute === "register-read" || apiRoute === "register-write") {
       const route = registerRouteOf(request.method, url.pathname)!;
       const services: RegisterDoorServices = {
-        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: registerReplies, membership: options.membership.record,
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: registerReplies,
+        groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId),
       };
       const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
       const served = await serveRegisterDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });

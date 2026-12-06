@@ -9,6 +9,7 @@ import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { RecordForm, type SendFieldChange } from "../../shared/records/RecordForm";
 import { useNarrowScreen } from "../../shared/records/RecordPage";
 import { ArchiveStakeholder } from "./ArchiveStakeholder";
+import { ConfirmRecord } from "./ConfirmRecord";
 import { LinkedRecordsSection } from "./LinkedRecordsSection";
 import { ownerActionsOf, OwnersSection } from "./OwnersSection";
 import { ReadStateView } from "./ReadStateView";
@@ -85,6 +86,9 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
       )}
       {onChanged !== undefined && !person.archived && person.registerActions.mayArchive && (
         <ArchiveStakeholder kind="person" id={person.id} version={person.version} internalPerson={internal} onChanged={onChanged} />
+      )}
+      {onChanged !== undefined && !person.archived && person.unverified && person.registerActions.mayConfirm && (
+        <ConfirmRecord kind="person" id={person.id} version={person.version} onChanged={onChanged} />
       )}
       <DetailsSection rows={detailRows(person)} masked={person.maskedFields} />
       {internal || person.owners === undefined ? (

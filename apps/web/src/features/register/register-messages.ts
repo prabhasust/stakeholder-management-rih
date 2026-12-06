@@ -24,6 +24,7 @@ export const REGISTER_WORDS = {
   duplicateWarning: "This looks like a record that is already in the hub.",
   duplicateCheckUnavailable: "The hub could not check for duplicates. You can still save.",
   archiveConfirm: "Archive this record? It will be hidden from lists. Its history, links and owners are kept.",
+  confirmRecord: "Confirm this record? It will no longer show as unverified. The hub keeps who confirmed it and when.",
   rollUpIncomplete: "This shows records for the first 300 people. Open the people list to see everyone.",
   treeTruncated: "Not every unit is shown here. Open a unit to see the units under it.",
   noPrimaryOwner: "No primary owner",

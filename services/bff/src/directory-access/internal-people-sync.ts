@@ -79,9 +79,14 @@ function personOf(user: SyncDirectoryUser): InternalPersonFields | undefined {
   };
 }
 
-/** The hub users: accounts the last pick-up saw in at least one hub group. A kept disabled leaver with no group is not one. */
+/**
+ * The hub users: enabled accounts the last pick-up saw in at least one hub group. A leaver gets no internal person from
+ * this feature (data-model §2; F-031 handles leaving), so a disabled account is left out, in a group or kept without one.
+ */
 function hubUsersOf(record: MembershipRecord): string[] {
-  return [...record.entries.values()].filter((entry) => entry.groupIds.size > 0).map((entry) => entry.directoryObjectId);
+  return [...record.entries.values()]
+    .filter((entry) => entry.accountEnabled && entry.groupIds.size > 0)
+    .map((entry) => entry.directoryObjectId);
 }
 
 export function createInternalPeopleSync(deps: InternalPeopleSyncDeps): InternalPeopleSync {

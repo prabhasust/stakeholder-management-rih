@@ -11,7 +11,6 @@ import type { ChangeSetWrite, RecordFields, StoredRecord } from "../../../../con
 import {
   accessOf, decideAction, grantHeld, ROLE_RIGHTS, type AccessSettings, type RecordFacts, type UserAccess,
 } from "../../../../packages/access-model";
-import type { MembershipRecord } from "../directory-access/membership-record";
 
 type StakeholderTable = "person" | "organisation";
 
@@ -28,10 +27,9 @@ export function mayChangePrimaryOwner(user: UserAccess): boolean {
  * The access a named hub user has, from the groups F-009's last directory read saw them in and this request's
  * settings. Someone the read did not see, or whose account is disabled, has no access (fail closed).
  */
-export function accessOfNamedUser(membership: MembershipRecord, settings: AccessSettings | undefined, hubUserId: string): UserAccess {
-  const entry = membership.entries.get(hubUserId);
-  const groups = entry !== undefined && entry.accountEnabled ? [...entry.groupIds] : undefined;
-  return accessOf(groups, settings === undefined ? { kind: "unusable", problems: [] } : { kind: "complete", settings }, hubUserId);
+export function accessOfNamedUser(groupsOf: (hubUserId: string) => readonly string[] | undefined, settings: AccessSettings | undefined, hubUserId: string): UserAccess {
+  const groups = groupsOf(hubUserId);
+  return accessOf(groups === undefined ? undefined : [...groups], settings === undefined ? { kind: "unusable", problems: [] } : { kind: "complete", settings }, hubUserId);
 }
 
 /** Whether a user may open a stakeholder with these facts: F-006's `view` decision, role and scope steps (FR-015). */

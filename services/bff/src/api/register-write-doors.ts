@@ -130,8 +130,8 @@ export async function readyReader(services: RegisterDoorServices, call: Register
  * is 400 naming `owner` (`owner_cannot_open`). Call after `reader.user()`, which reads this request's settings.
  */
 export function namedOwnerProblem(services: RegisterDoorServices, reader: RegisterReader, hubUserId: string, facts: RecordFacts): RegisterDoorOutcome | undefined {
-  if (services.membership === undefined) return unavailable;
-  const named = accessOfNamedUser(services.membership(), reader.request.settings, hubUserId);
+  if (services.groupsOfNamedUser === undefined) return unavailable;
+  const named = accessOfNamedUser(services.groupsOfNamedUser, reader.request.settings, hubUserId);
   return mayOpen(named, facts) ? undefined : { kind: "problem", problem: problemOfRefusal("owner_cannot_open") };
 }
 
