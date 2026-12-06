@@ -319,3 +319,23 @@ Coordinator's Observed results from `review/pr-feedback-1.md` (not re-observed b
 - Raised rate-limit profile for `fs_acc_01` (`sweepProfilePath()` in `tests/support/register-doors.ts`): the only files that name it are under `tests/` (the register system and security tests and `tests/system/record-doors.test.ts`). A search of `services/`, `scripts/` and `apps/` found no reference, so only a test's set-up can load it; no non-test path reads it.
 - Files changed by this round: `tests/e2e/design-polish.spec.ts` (new), `apps/web/src/features/register/RecordFacts.test.tsx` (new), `RecordFacts.tsx`, `RegisterBadges.tsx`, `StakeholderCards.tsx`, `register.css`, `apps/web/src/shared/records/records.css`, `apps/web/src/shared/shell/shell.css`, `apps/web/src/shared/theme/component-tokens.css`, `packages/design-tokens/component-tokens.ts`, `evidence/after/*`, `evidence/patterns/*`. No plan document changed, but the three new component tokens extend the F-050 token list: for the spec owner to note at G5.
 - Not in this round, as asked: button letter case (P-01), the typeface (P-02), anything in F-051.
+
+## PR gate feedback #2 round: rebase to pack 2.9.0, 2026-12-07 (Observed unless marked)
+
+How to read this change: the coordinator merged the base (F-019, R-F-019) in `0f2e5e4`. This round only raises the pack to 2.9.0, regenerates the data, and fixes what the merge broke. No governance file was written and no limit was loosened.
+
+**Pack 2.9.0.** Changed: `data/synthetic/config/pack.json`; the `packVersion` const in `specs/006-access-model/contracts/access-answer-key.schema.json`, `specs/009-joiners-movers-and-leavers/contracts/access-change-answer-key.schema.json` and `.../directory-change-records.schema.json` (titles updated too); `reviewRecordId` in `data/synthetic/config/directory-changes.json` is now `GEN-009-R5`; the version literals in the pack and seed tests (`all-seeds-pack-version`, `assistant-seed`, `design-system-pack`, `f009-pack`, `framework-answer-key`, `framework-pack-items`, `generator-access-pack`, `register-answer-key`, `register-pack-items`, `outlook-mock-seed`, `outlook-offline` titles). `npm run generate`, `validate` and `reconcile` pass. The two plan documents under `specs/006` and `specs/009` are contracts, so a person re-approves them at the code gate.
+
+**Seeds against the base (`ed7afce`).** A word-level diff of `seeds/sys-001.json` and `seeds/sys-001-changes.json` shows only `packVersion` 2.8.0 to 2.9.0, `generationId` GEN-014 to GEN-015, and `reviewRecordId` GEN-009-R4 to GEN-009-R5. Nothing else differs. SHA-256:
+- `sys-001.json`: `0b312d38daa928f6003abe22f252d4e3e4db0f56064c280c45d7fe501909a3d0`
+- `sys-001-changes.json`: `6e0e86d24348a7df35fa3afefb61eefa60ba5a2b1fd9177f530eb230943f8f7c`
+
+**One merge break fixed in the generator.** F-050's design-system meetings (`PACK-INT-5001`, `5013`, `5014`) fell inside the six-week window, so the assistant's six-week question named 57 sources, over the 50 the assistant seed contract allows. `data/synthetic/assistant-question-set.ts` now leaves records with ids `PACK-xxx-5nnn` out of that question. It names 46 sources and 9 parts again, as in the base. No contract or limit changed.
+
+**Also fixed:** `RegisterBadges.tsx` missing space (`&&<span`).
+
+**Expected failures (no review record yet).** GEN-015 and GEN-009-R5 have no `governance/approvals` record, as the coordinator said. Every test that starts the system fails with "The seed GEN-015 has no review record yet" or "No mock run could be made from seed sys-001": the `tests/system` register, record-door, framework, access-probe and design-system-started suites, `tests/integration` assistant-*, outlook-*, local-start*, access-started-backend, f009-every-change-kind, and the offline wrappers (`assistant-offline`, `outlook-offline`, `records-offline`, `access-offline`, `design-system-offline`, which re-run those suites), and `npm run test:e2e` (its global setup refuses an unreviewed identity seed). They pass once the two records exist. I did not write them.
+
+**Not caused by this change.** `tests/infra` (6 bicep tests) time out at 5 s on this machine; `infra/` and `tests/infra/` are identical to the base. `tls-web-dev-server` fails on "Port 5173 is already in use" (another process holds it). I did not raise any timeout.
+
+**Checks this run.** `npm test`: 80 failed, 6073 passed; every failure is one of the three groups above. `npm run test:e2e`: not run to completion (review record). build ✔, lint ✔ (token-use 0 findings), type-check ✔, residency ✔ (0 region problems), graph scopes ✔ (0 problems), `npm run tokens:contrast` ✔ (allPass true, 246 rows). Bundle budget and the 173,532-byte first-load check are in the suites that ran and passed.
