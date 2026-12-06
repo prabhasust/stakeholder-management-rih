@@ -140,7 +140,7 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "getTimeline") return send("POST", "/api/v1/timeline/query", token, { recordType, recordId: target.id, pageSize: 100 });
   if (door === "getTimelineFilterChoices") return send("POST", "/api/v1/timeline/filter-choices", token, { recordType, recordId: target.id });
   if (door === "getInteraction") return send("GET", `/api/v1/interactions/${id}`, token);
-  if (door === "listRemovedInteractions") return send("GET", "/api/v1/interactions/removed?pageSize=100", token);
+  if (door === "listRemovedInteractions") return send("GET", "/api/v1/interactions/removed", token);
   if (door === "listSourceDocuments") return send("GET", "/api/v1/interactions/source-documents", token);
   if (door === "getInteractionSource") return send("GET", `/api/v1/interactions/${id}/source`, token);
   return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);
@@ -161,6 +161,22 @@ export function classifyRecordReply(reply: DoorReply | "timeout", target: Record
   return "not-tested";
 }
 
+/**
+ * Asks a door, and asks again after a short wait while the backend says it is throttled (429). The backend allows 120
+ * requests a minute from one address and the probe asks every door for every target, so a run with many doors would
+ * otherwise report the last ones as not tested. A reply that is still 429 after the tries is classified as it is.
+ */
+const THROTTLE_TRIES = 5;
+const THROTTLE_WAIT_MILLISECONDS = 1000;
+async function askRecordDoorPaced(send: RecordDoorSender, door: RecordDoorId, token: string, target: RecordDoorTarget): Promise<DoorReply> {
+  let reply = await askRecordDoor(send, door, token, target);
+  for (let attempt = 1; attempt < THROTTLE_TRIES && reply.status === 429; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, THROTTLE_WAIT_MILLISECONDS));
+    reply = await askRecordDoor(send, door, token, target);
+  }
+  return reply;
+}
+
 /** Tries every record door, as each user, for every record that user may not open. */
 export async function probeRecordDoors(input: {
   send: RecordDoorSender;
@@ -173,7 +189,7 @@ export async function probeRecordDoors(input: {
     const token = await input.tokenFor(personaId);
     for (const target of input.targetsFor(personaId)) {
       for (const door of RECORD_DOORS) {
-        attempts.push({ personaId, door, result: classifyRecordReply(await askRecordDoor(input.send, door, token, target), target) });
+        attempts.push({ personaId, door, result: classifyRecordReply(await askRecordDoorPaced(input.send, door, token, target), target) });
       }
     }
   }

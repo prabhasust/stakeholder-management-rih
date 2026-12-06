@@ -25,7 +25,6 @@ function hubUserOf(user: SeededHubUser): string {
 
 function isDraftOfSomeoneElse(store: RecordStore, interaction: StoredRow, me: string): boolean {
   if (interaction.columns.srih_status !== DRAFT) return false;
-  if (store.isSeeded(interaction.id)) return false; // bridge 1
   const owner = String(interaction.columns._srih_responsibleperson_value ?? "").toLowerCase();
   const creator = store.creatorOf(interaction.id)?.toLowerCase();
   return owner !== me && creator !== me; // bridge 2: `creator !== me`
