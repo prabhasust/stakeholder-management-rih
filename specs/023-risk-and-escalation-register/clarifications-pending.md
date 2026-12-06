@@ -1,9 +1,9 @@
 # Clarifications pending — F-023 Risk and escalation register
 
 Raised at specify, 2026-12-07, with no person available. Each default is the most restrictive, cheapest
-to reverse and closest to the approved baseline (`prompts/clarify-headless.md` step 3). Each is applied
-in `spec.md` and marked `(assumed - pending review)`. **None is a person's decision**: the reviewer
-confirms or changes each one at the spec gate (G2).
+to reverse and closest to the approved baseline (`prompts/clarify-headless.md` step 3). **All five were
+accepted at spec feedback 1** by the reviewer, a coordinator agent under DLG-001 (see Answers at the
+end). The options are kept for the record.
 
 ## Q1 — Who delivers the escalation notification in Teams and email?
 
@@ -94,4 +94,17 @@ specification wins".
 
 ---
 
-assumed=5 open=0
+## Answers (spec feedback 1, 7 Dec 2026)
+
+The reviewer, a coordinator agent under DLG-001, accepted as written: **Q1 option B**, **Q2 to Q5 option A**,
+and the Proposals for FR-020 (escalated risks first) and FR-011 (the owner or an S&E lead may clear).
+Lines in `spec.md` that depend on a question cite it as accepted. The security lead may still reopen Q2.
+
+## Added at spec feedback 2 (7 Dec 2026)
+
+Decided by the same reviewer; no new question is open. Q3 is extended: the matrix setting also gives each
+band a colour level (green, amber, red), set by the hub administrator with the band's name (FR-004). The
+settings screens for the matrix and contacts stay with F-034. `RSK-TWICE` ends cleared, so the seed holds
+3 escalated risks.
+
+assumed=0 accepted=5 open=0

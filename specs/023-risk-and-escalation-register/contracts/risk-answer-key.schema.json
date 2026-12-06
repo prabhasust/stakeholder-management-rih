@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:f023/risk-answer-key",
+  "title": "F-023 risk answer key (test only; FR-027). Written by data/synthetic/risk-answer-key.ts before the items; never loaded by the hub or a mock.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "matrixConfigurations", "entries"],
+  "properties": {
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "matrixConfigurations": {
+      "description": "FR-026 item 1: the synthetic matrix and each test configuration, with every cell's expected band and colour level.",
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["configurationId", "accepted", "cells"],
+        "properties": {
+          "configurationId": { "type": "string", "enum": ["synthetic", "cell-moved", "colour-changed", "band-without-level", "cell-unset"] },
+          "accepted": { "type": "boolean", "description": "false only for band-without-level (refused as matrix_invalid)." },
+          "cells": {
+            "type": "array",
+            "minItems": 25,
+            "maxItems": 25,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["likelihood", "consequence", "bandId", "colourLevel"],
+              "properties": {
+                "likelihood": { "type": "integer", "minimum": 1, "maximum": 5 },
+                "consequence": { "type": "integer", "minimum": 1, "maximum": 5 },
+                "bandId": { "type": ["string", "null"] },
+                "colourLevel": { "type": ["string", "null"], "enum": ["green", "amber", "red", null] }
+              }
+            }
+          }
+        }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/Entry" }
+    }
+  },
+  "$defs": {
+    "Refusal": {
+      "type": "string",
+      "enum": ["owner_cannot_own", "escalation_not_allowed", "closed_cannot_escalate", "escalated_cannot_close", "escalated_cannot_archive", "note_required", "not_escalated", "retired_value", "wrong_side_role", "record_not_found", "already_related", "matrix_invalid", "contact_not_hub_user", "not_allowed", "not_found", "bad_request", "conflict"]
+    },
+    "Outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempt", "allowed"],
+      "properties": {
+        "attempt": { "type": "string", "enum": ["create", "update", "owner-change", "close", "archive", "escalate", "clear", "link-person", "end-link", "relate", "end-relation", "change-matrix", "change-contacts"] },
+        "input": { "type": "object", "description": "The pack's input for this attempt (ids, level, note present or not)." },
+        "allowed": { "type": "boolean" },
+        "refusal": { "$ref": "#/$defs/Refusal" },
+        "field": { "type": "string", "maxLength": 50 }
+      }
+    },
+    "Entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "seededUser", "backend"],
+      "properties": {
+        "caseId": { "type": "string", "pattern": "^RSK-[A-Z0-9-]+$" },
+        "seededUser": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "backend": { "type": "string", "const": "SYS-006" },
+        "register": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["filter", "ids", "total"],
+            "properties": {
+              "filter": { "type": "object" },
+              "ids": { "type": "array", "items": { "type": "string", "format": "uuid" }, "description": "In the register's order." },
+              "total": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "matrix": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["filter", "configurationId", "counts"],
+            "properties": {
+              "filter": { "type": "object" },
+              "configurationId": { "type": "string" },
+              "counts": { "type": "array", "minItems": 25, "maxItems": 25, "items": { "type": "integer", "minimum": 0 } }
+            }
+          }
+        },
+        "ratings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["riskId", "rating", "bandId"],
+            "properties": {
+              "riskId": { "type": "string", "format": "uuid" },
+              "rating": { "type": "integer", "minimum": 1, "maximum": 25 },
+              "bandId": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "page": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "riskId": { "type": "string", "format": "uuid" },
+            "found": { "type": "boolean", "description": "false when the user may not open it (404)." },
+            "header": { "type": "object" },
+            "peopleIds": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+            "relatedIds": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+            "history": { "type": "array", "items": { "type": "object" } },
+            "maskedFields": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "outcomes": { "type": "array", "items": { "$ref": "#/$defs/Outcome" } },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["riskId", "level", "recipients", "notNotifiedCount"],
+            "properties": {
+              "riskId": { "type": "string", "format": "uuid" },
+              "level": { "type": "string", "enum": ["elt", "board"] },
+              "recipients": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+              "notNotifiedCount": { "type": "integer", "minimum": 0, "maximum": 50 },
+              "noContactsSet": { "type": "boolean" }
+            }
+          }
+        },
+        "connectorTests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["test", "expected"],
+            "properties": {
+              "test": { "type": "string", "maxLength": 100 },
+              "expected": { "type": "string", "maxLength": 200 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

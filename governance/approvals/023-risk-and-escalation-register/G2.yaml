@@ -1,0 +1,12 @@
+gate: G2
+feature: 023-risk-and-escalation-register
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-07"
+conditions: []
+artifacts:
+  - path: specs/023-risk-and-escalation-register/spec.md
+    sha256: "fccc837d652e11fd38dd5b179965d32be4d870222b0be687b2a0a1a2b8044798"
+notes: "G2 approved for F-023 by the coordinator agent under DLG-001, 7 Dec 2026. Spec review pass 3: 0 blocking findings; the decisions of spec feedback 1 and 2 are in (theme rule and design target, Home \"Open risks\" card, header highlights and related-list counts, RSK-TWICE cleared so 3 are escalated, settings screens left with F-034, a colour level per band in the matrix setting).\n\nAccepted: Q1 option B (F-032 delivers the Teams and email notification); Q2 to Q5 option A; the Proposals for FR-020 (escalated first) and FR-011 (who may clear).\n\nThe plan must carry these two clarifications (spec.md is not edited again):\n1. **FR-030, theme at G5:** F-023's G5 waits until F-051 is on the base. At the rebase before G5, F-023's screens compose F-051's page, card and section-title components and are compared with `design/target.html` in full. This is the product owner's \"every screen, no compromises\" rule; F-051 is ahead of F-023 and is expected to merge first.\n2. **FR-022, the word \"rating\":** the list of places is illustrative (\"for example\"). \"Rating\" may appear anywhere that concerns a risk (form, details, history, messages), never beside a person, organisation or relationship.\n\nIf the F-005 settings schema cannot hold a band's colour level in the matrix setting, the plan raises a change request at G3 (spec feedback 2)."
