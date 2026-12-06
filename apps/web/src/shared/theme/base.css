@@ -85,8 +85,9 @@ input[type="radio"] {
   display: inline-block;
   margin-bottom: var(--space-xs);
   padding: var(--space-xs) var(--space-sm);
-  color: var(--component-chip-ink-good);
-  background: var(--component-chip-tint-good);
+  /* The brand's tint, not the "good" status tint, so a second brand recolours it. */
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
   border-radius: var(--component-chip-radius);
   font-size: var(--component-type-label-size);
   white-space: nowrap;

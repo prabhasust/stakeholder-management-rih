@@ -49,6 +49,14 @@ const KIND_OPTIONS = [
 
 type Kind = "person" | "organisation";
 
+/** The filters before their choices arrive: they hold their place, so the rows do not jump down under the pointer. */
+const WAITING_FILTERS: ListFilter[] = [
+  { field: "organisation", label: "organisation", options: [] },
+  { field: "owner", label: "owner", options: [] },
+  { field: "roleSeen", label: "role seen", options: [] },
+  { field: "status", label: "status", options: STATUS_OPTIONS },
+];
+
 /**
  * The filter choices: organisations the user may open, the owners (internal people paired with a hub user), the
  * roles (FR-017: people seen in a role; a retired role is offered too, as it still shows on records) and the statuses.
@@ -194,7 +202,8 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
   const { state, tryAgain } = useRegisterRead(viewKey, () => pageOf(client, view, chosenKind));
   // The organisation list has no organisation or owner of a person to filter by; it keeps the status filter off too,
   // because an organisation's status is a reference value, not a person status.
-  const filters = kind === "organisation" || choices.state.status !== "ready" ? [] : choices.state.value;
+  const knownChoices = choices.state.status === "ready" ? choices.state.value : choices.state.status === "loading" ? WAITING_FILTERS : [];
+  const filters = kind === "organisation" ? [] : knownChoices;
   const noun = kind === "organisation" ? "organisation" : "stakeholder";
   const isNarrowed = view.keyword !== undefined || Object.keys(view.filter).length > 0 || view.includeArchived;
 

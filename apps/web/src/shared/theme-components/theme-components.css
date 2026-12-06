@@ -55,8 +55,8 @@
 
 .kind-chip {
   padding: var(--space-xs) var(--space-sm);
-  color: var(--component-chip-ink-good);
-  background: var(--component-chip-tint-good);
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
   border-radius: var(--component-chip-radius);
   font-size: var(--component-type-chip-size);
   font-weight: var(--font-weight-medium);
@@ -278,8 +278,8 @@
   align-items: center;
   gap: var(--space-xs);
   padding: var(--space-xs) var(--space-sm);
-  color: var(--component-chip-ink-good);
-  background: var(--component-chip-tint-good);
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
   border-color: transparent;
   border-radius: var(--component-chip-radius);
   font-size: var(--component-type-chip-size);
