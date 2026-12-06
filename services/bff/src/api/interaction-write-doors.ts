@@ -1,0 +1,249 @@
+// F-016 T022 (FR-013 to FR-019; contracts/interaction-bff.openapi.yaml): the write side of an interaction, three doors:
+//   POST   /api/v1/interactions        createInteraction
+//   PATCH  /api/v1/interactions/{id}   updateInteraction
+//   DELETE /api/v1/interactions/{id}   refuseHardDelete
+//
+// A changing door does these steps, in this order, as every F-014 write door does:
+//   1 checks its headers (Idempotency-Key; If-Match on a change) and its body against the contract's limits, and refuses
+//     with 400 naming the first one at fault, before the store is asked anything (interaction-write-input.ts);
+//   2 decides as the signed-in user with F-006: a create on the facts it would have, a change on the stored interaction
+//     (one the user may not open is the same 404 as a missing one; a refusal is logged and answered 403);
+//   3 gives the kept reply of an earlier send with the same key, if there is one (decided first, then replayed);
+//   4 checks what the body names (type, topics, people), read as the user;
+//   5 writes the interaction, its links and its topics as one change set, all or none, logged through F-006;
+//   6 answers the id and the version the interaction is at now.
+// Who is asking, who owns the interaction and its state come from the verified token and from F-006, never the body.
+import { randomUUID } from "node:crypto";
+import type { ChangeSetWrite, RecordFields, StoredRecord } from "../../../../connectors/record-store/port";
+import { decideAction, refusal } from "../../../../packages/access-model";
+import { decideInteractionEdit } from "../access/access-changes";
+import { withChangeLogged } from "../access/access-logging-steps";
+import { factsOf, storeTableOf } from "../access/record-facts";
+import { interactionChangeOf, interactionCreateOf, type InteractionInput, type PersonOnInteraction } from "../interactions/interaction-write-input";
+import { isRemoved } from "../interactions/interaction-view";
+import type { RegisterReader } from "../register/register-reads";
+import { peopleProblem, topicsProblem, typeProblem } from "./interaction-references";
+import type { InteractionDoorCall } from "./interaction-doors";
+import type { RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
+import { keyOf, once, problem, problemOfWrite, readyReader, refused, refusedAndLogged, unavailable, versionOf } from "./register-write-doors";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The most writes one change set holds (record store contract). */
+const MOST_WRITES = 60;
+const LINK_FIELDS = ["person", "role", "linkDate"];
+
+/** What a write door is given beyond a read door: the interaction's id, and the two write headers. */
+export interface InteractionWriteCall extends InteractionDoorCall {
+  operation: "createInteraction" | "updateInteraction" | "refuseHardDelete";
+  id?: string;
+  headers: { idempotencyKey?: string; ifMatch?: string };
+}
+
+const routeOf = (call: InteractionWriteCall) => ({ operation: call.operation, id: call.id });
+const checkedId = (call: InteractionWriteCall): RegisterDoorOutcome | undefined => (call.id !== undefined && UUID.test(call.id) ? undefined : refused("id"));
+const dateOf = (instant: string): string => instant.slice(0, 10);
+
+/** The version an interaction is at now, read as the user; the reply to a change. Unknown if it cannot be read back. */
+async function versionNow(reader: RegisterReader, id: string): Promise<{ version: string } | RegisterDoorOutcome> {
+  const read = await reader.request.store.readRecord("interaction", id, ["status"]);
+  return read.status === "success" ? { version: String(read.value.version) } : problem("outcome_unknown");
+}
+
+/**
+ * The writes of one change, applied together or not at all. One write alone is not a change set (the store takes 2 to
+ * 60), so it is sent as the single create or update it is.
+ */
+async function applyLogged(
+  reader: RegisterReader, operation: string, writes: ChangeSetWrite[],
+): Promise<{ id: string } | RegisterDoorOutcome> {
+  if (writes.length > MOST_WRITES) return refused("people");
+  const storeTable = storeTableOf("interaction");
+  const [first] = writes;
+  if (writes.length === 1 && first.action === "create") {
+    const created = await withChangeLogged(reader.request, {
+      operation, action: "create", storeTable, id: undefined,
+      call: () => reader.request.store.createRecord(first.table, first.fields), newIdOf: (made) => made.id,
+    });
+    return created.status === "success" ? { id: created.value.id } : problemOfWrite(reader, created);
+  }
+  if (writes.length === 1 && first.action === "update") {
+    const changed = await withChangeLogged(reader.request, {
+      operation, action: "edit", storeTable, id: first.id, call: () => reader.request.store.updateRecord(first.table, first.id, first.version, first.changes),
+    });
+    return changed.status === "success" ? { id: first.id } : problemOfWrite(reader, changed);
+  }
+  // The interaction is the first write of every change set; a create names it once the store has made it.
+  const interactionId = "id" in first ? first.id : undefined;
+  const isCreate = first.action === "create";
+  const written = await withChangeLogged(reader.request, {
+    operation, action: isCreate ? "create" : "edit", storeTable, id: isCreate ? undefined : interactionId,
+    call: () => reader.applyChangeSet(writes), newIdOf: isCreate ? () => interactionId! : undefined,
+  });
+  return written.status === "success" ? { id: interactionId! } : problemOfWrite(reader, written);
+}
+
+/** The text fields a create keeps: a text that was sent as null is simply not written. */
+const textsToKeep = (texts: Record<string, string | null>): RecordFields =>
+  Object.fromEntries(Object.entries(texts).filter(([, value]) => value !== null));
+
+/** POST /interactions. */
+export async function createInteractionDoor(services: RegisterDoorServices, call: InteractionWriteCall): Promise<RegisterDoorOutcome> {
+  const key = keyOf(call);
+  if ("refusal" in key) return key.refusal;
+  const input = interactionCreateOf(call.body);
+  if (!input.ok) return refused(input.field);
+  const reader = await readyReader(services, call);
+  if (!reader) return unavailable;
+  const { scope, sensitivity } = input.value;
+  const user = await reader.user();
+  const storeFailure = reader.settingsStoreFailure();
+  if (storeFailure !== undefined) return problemOfWrite(reader, storeFailure);
+  // A new interaction is judged by the values it would be saved with: a Draft the signed-in user is responsible for.
+  const decision = decideAction(user, "create", factsOf("interaction", { scope, sensitivity, responsiblePerson: user.hubUserId, status: "draft" }));
+  if (!decision.allowed) return refusedAndLogged(reader, "createInteraction", "create", "interaction", decision);
+
+  return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
+    const { interactionType, occurredAt, subject, texts, people = [], topics = [] } = input.value;
+    const refusedReference = await typeProblem(reader, interactionType!) ?? await topicsProblem(reader, topics) ?? await peopleProblem(reader, people, false);
+    if (refusedReference) return refusedReference;
+
+    const id = randomUUID();
+    const writes: ChangeSetWrite[] = [
+      {
+        action: "create", table: "interaction", id,
+        fields: { subject, interactionType, occurredAt, status: "draft", responsiblePerson: user.hubUserId, scope, sensitivity, ...textsToKeep(texts) },
+      },
+      // Each link takes the interaction's date, scope and level, so a link is never seen by someone the interaction is hidden from.
+      ...people.map((entry): ChangeSetWrite => ({
+        action: "create", table: "link", id: randomUUID(),
+        fields: { person: entry.person, artefact: id, linkType: "attendee", role: entry.role, roleSource: "user", linkDate: dateOf(occurredAt!), scope, sensitivity },
+      })),
+      ...topics.map((topic): ChangeSetWrite => ({ action: "associate", table: "interaction", id, relationship: "topics", targetId: topic })),
+    ];
+    const applied = await applyLogged(reader, "createInteraction", writes);
+    if ("kind" in applied) return applied;
+    const now = await versionNow(reader, applied.id);
+    return "version" in now ? { kind: "ok", body: { id: applied.id, version: now.version }, status: 201 } : now;
+  });
+}
+
+/** The links of an interaction the user may open, as the change compares them with the new list. */
+async function currentLinksOf(reader: RegisterReader, id: string) {
+  const listed = await reader.listAll("link", { where: { artefact: id }, fields: LINK_FIELDS, pageSize: 100 });
+  return listed.ok ? listed.value.rows : undefined;
+}
+
+/** The writes that bring the links from what they are to the new list: new pairs are created, dropped ones archived. */
+function linkWrites(
+  id: string, stored: StoredRecord, current: readonly StoredRecord[], wanted: readonly PersonOnInteraction[], newDate: string | undefined,
+): ChangeSetWrite[] {
+  const pairOf = (person: unknown, role: unknown) => `${String(person)} ${String(role)}`;
+  const wantedPairs = new Set(wanted.map((entry) => pairOf(entry.person, entry.role)));
+  const currentPairs = new Set(current.map((link) => pairOf(link.person, link.role)));
+  const dropped: ChangeSetWrite[] = current.filter((link) => !wantedPairs.has(pairOf(link.person, link.role)))
+    .map((link) => ({ action: "update", table: "link", id: link.id, version: link.version, changes: { state: "archived" } }));
+  const kept: ChangeSetWrite[] = newDate === undefined ? [] : current.filter((link) => wantedPairs.has(pairOf(link.person, link.role)))
+    .map((link) => ({ action: "update", table: "link", id: link.id, version: link.version, changes: { linkDate: newDate } }));
+  const added: ChangeSetWrite[] = wanted.filter((entry) => !currentPairs.has(pairOf(entry.person, entry.role))).map((entry) => ({
+    action: "create", table: "link", id: randomUUID(),
+    fields: {
+      person: entry.person, artefact: id, linkType: "attendee", role: entry.role, roleSource: "user",
+      linkDate: newDate ?? dateOf(String(stored.occurredAt)), scope: stored.scope, sensitivity: stored.sensitivity,
+    },
+  }));
+  return [...dropped, ...kept, ...added];
+}
+
+/** The writes that bring the topics from what they are to the new list. */
+async function topicWrites(reader: RegisterReader, id: string, wanted: readonly string[]): Promise<ChangeSetWrite[] | RegisterDoorOutcome> {
+  const related = await reader.request.store.listRelated("interaction", id, "topics", { fields: ["name"] });
+  if (related.status === "failure") return problemOfWrite(reader, related);
+  const current = new Set(related.value.records.map((topic) => topic.id.toLowerCase()));
+  return [
+    ...[...current].filter((topic) => !wanted.includes(topic)).map((targetId): ChangeSetWrite => ({ action: "disassociate", table: "interaction", id, relationship: "topics", targetId })),
+    ...wanted.filter((topic) => !current.has(topic)).map((targetId): ChangeSetWrite => ({ action: "associate", table: "interaction", id, relationship: "topics", targetId })),
+  ];
+}
+
+/** The changes to the interaction's own row: the fields the body sent, in the store's names. */
+function rowChangesOf(input: InteractionInput): RecordFields {
+  return {
+    ...(input.subject === undefined ? {} : { subject: input.subject }),
+    ...(input.interactionType === undefined ? {} : { interactionType: input.interactionType }),
+    ...(input.occurredAt === undefined ? {} : { occurredAt: input.occurredAt }),
+    ...(input.source === undefined ? {} : { sourceType: null, sourceLink: null }),
+    ...input.texts,
+  };
+}
+
+/** PATCH /interactions/{id}: only what is sent changes; `people` and `topics` are the whole new lists. */
+export async function updateInteractionDoor(services: RegisterDoorServices, call: InteractionWriteCall): Promise<RegisterDoorOutcome> {
+  const idRefusal = checkedId(call);
+  if (idRefusal) return idRefusal;
+  const key = keyOf(call);
+  if ("refusal" in key) return key.refusal;
+  const version = versionOf(call);
+  if (version === undefined) return refused("If-Match");
+  const input = interactionChangeOf(call.body);
+  if (!input.ok) return refused(input.field);
+  const reader = await readyReader(services, call);
+  if (!reader) return unavailable;
+  const id = call.id!.toLowerCase();
+
+  // The interaction as the user may open it: another user's draft, a hidden one and a missing one are one 404 (FS-ACC-04).
+  await reader.user();
+  const settingsFailure = reader.settingsStoreFailure();
+  if (settingsFailure !== undefined) return problemOfWrite(reader, settingsFailure);
+  const read = await reader.readOne("interaction", id, ["status", "occurredAt", "state", "removal"]);
+  if (!read.ok) return problemOfWrite(reader, read.failure);
+  if (read.value === undefined || isRemoved(read.value)) return problem("not_found");
+  const stored = read.value;
+  const decision = await decideInteractionEdit(reader.request, id, stored);
+  if (!decision.allowed) return refusedAndLogged(reader, "updateInteraction", "edit", "interaction", decision, id);
+
+  return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
+    const { interactionType, topics, people } = input.value;
+    const refusedReference = (interactionType === undefined ? undefined : await typeProblem(reader, interactionType))
+      ?? (topics === undefined ? undefined : await topicsProblem(reader, topics))
+      // A confirmed interaction must still meet the confirm rule after the change (FR-021).
+      ?? (people === undefined ? undefined : await peopleProblem(reader, people, stored.status === "confirmed"));
+    if (refusedReference) return refusedReference;
+
+    const writes: ChangeSetWrite[] = [];
+    if (people !== undefined) {
+      const current = await currentLinksOf(reader, id);
+      if (current === undefined) return problem("unavailable");
+      writes.push(...linkWrites(id, stored, current, people, input.value.occurredAt === undefined ? undefined : dateOf(input.value.occurredAt)));
+    } else if (input.value.occurredAt !== undefined) {
+      // A new date moves every link of the interaction with it (data-model: a link's date is the interaction's).
+      const current = await currentLinksOf(reader, id);
+      if (current === undefined) return problem("unavailable");
+      writes.push(...linkWrites(id, stored, current, current.map((link) => ({ person: String(link.person), role: String(link.role) })), dateOf(input.value.occurredAt)));
+    }
+    if (topics !== undefined) {
+      const topicChanges = await topicWrites(reader, id, topics);
+      if ("kind" in topicChanges) return topicChanges;
+      writes.push(...topicChanges);
+    }
+    // The interaction's own row goes first, on the version the form read: a stale version stops the whole change set.
+    writes.unshift({ action: "update", table: "interaction", id, version, changes: rowChangesOf(input.value) });
+
+    const applied = await applyLogged(reader, "updateInteraction", writes);
+    if ("kind" in applied) return applied;
+    const now = await versionNow(reader, id);
+    return "version" in now ? { kind: "ok", body: { id, version: now.version } } : now;
+  });
+}
+
+/**
+ * DELETE /interactions/{id}: always refused. No role may hard delete an interaction (BRU-10); removing one is
+ * `removeInteraction`. The door decides nothing and changes nothing, but the refusal is logged like any other (AM-13).
+ */
+export async function refuseHardDeleteDoor(services: RegisterDoorServices, call: InteractionWriteCall): Promise<RegisterDoorOutcome> {
+  const idRefusal = checkedId(call);
+  if (idRefusal) return idRefusal;
+  const reader = await readyReader(services, call);
+  if (!reader) return unavailable;
+  // The reason (never_deleted) is for the log; F-006's nearest reason is that the action is not allowed to anyone.
+  return refusedAndLogged(reader, "refuseHardDelete", "delete", "interaction", refusal("action_not_allowed"), call.id!.toLowerCase());
+}

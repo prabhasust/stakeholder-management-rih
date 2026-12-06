@@ -11,7 +11,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { DoorReply } from "../helpers/record-doors";
 import { followRef, type Json } from "../helpers/openapi-refs";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { randomUUID } from "node:crypto";
 import { INTERACTION_CONTRACT, interactionDoors, keyPersonTimelines, seededInteraction, timelinePages } from "../support/interaction-doors";
+import { creators, interactionWrites, newInteractionBody, storedLinksOf } from "../support/interaction-writes";
 
 let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
@@ -133,4 +135,46 @@ describe("TS-28 observability of getTimeline", () => {
       for (const person of entry.people) expect(everything).not.toContain(person.displayName.toLowerCase());
     }
   }, 60_000);
+});
+
+// ----- T021: the write part of TS-28 (FR-028, FR-029, SIM-MCK-05) -----
+
+describe("TS-28 createInteraction under the store's fault modes", () => {
+  /** One create on a system of its own with a fault set; the reply and what the store holds afterwards. */
+  async function createWithFault(fault: "throttled" | "down" | "slow" | "bad_data") {
+    const own = await startSystem({ write: () => undefined });
+    try {
+      const user = creators()[0];
+      const token = await own.tokenFor(user);
+      const body = newInteractionBody(user);
+      // The first call settles the user's access settings with no fault, so the fault meets the write itself.
+      await interactionWrites.get(own, token, randomUUID());
+      own.records.setFault(fault);
+      const reply = await interactionWrites.create(own, token, body);
+      own.records.setFault("none");
+      const stored = own.records.readRows("srih_interactions").filter((row) => row.srih_subject === body.subject);
+      const links = stored.length === 0 ? [] : storedLinksOf(own, String(stored[0].srih_interactionid));
+      return { reply, stored, links };
+    } finally {
+      await own.stop();
+    }
+  }
+
+  it.each([["throttled", 429, "throttled"], ["down", 503, "unavailable"], ["bad_data", 503, "unavailable"]] as const)(
+    "sim_mck_05 in %s mode the create is %i %s and nothing is written", async (fault, status, type) => {
+      const { reply, stored, links } = await createWithFault(fault);
+      expect(reply.status, reply.text).toBe(status);
+      expect(reply.body.type).toBe(`urn:srih:problem:${type}`);
+      expect(reply.body.id, "not reported as made").toBeUndefined();
+      expect([stored.length, links.length]).toEqual([0, 0]);
+    }, 120_000,
+  );
+
+  it("sim_mck_05 in slow mode the create is told as could not confirm, never as made, and the interaction and its links are all there or all absent", async () => {
+    const { reply, stored, links } = await createWithFault("slow");
+    expect(reply.status, reply.text).toBe(503);
+    expect(["urn:srih:problem:outcome_unknown", "urn:srih:problem:unavailable"]).toContain(String(reply.body.type));
+    expect(reply.body.id).toBeUndefined();
+    expect(stored.length === 0 ? links.length === 0 : links.length === 2, "all or none").toBe(true);
+  }, 180_000);
 });

@@ -1,7 +1,7 @@
 // The access decision for one action on one record (AM-01 to AM-04; FR-003 to FR-006, FR-038). Pure.
 // The order is fixed: no role first (before the record is looked at), then visibility, then own draft, then the
 // role-rights table. Every refusal carries the receipt of the dimension that decided it.
-import { grantHeld, INTERACTION_TABLE, POSITION_TABLES, POSITION_VERSION_TABLE, ROLE_RIGHTS, STAKEHOLDER_TABLES, type Grant } from "./role-rights";
+import { grantHeld, INTERACTION_TABLE, linkedStakeholderEditsAllowed, POSITION_TABLES, POSITION_VERSION_TABLE, ROLE_RIGHTS, STAKEHOLDER_TABLES, type Grant } from "./role-rights";
 import type { UserAccess } from "./user-access";
 import { canSee } from "./visibility";
 import { receiptFor, type Action, type KindClass, type Receipt, type RefusalReason, type Scope, type Sensitivity } from "./vocabulary";
@@ -106,7 +106,7 @@ function grantApplies(grant: Grant, user: UserAccess, record: RecordFacts): bool
     case "soft-delete": return removalAllowed(record, "soft-delete");
     case "archive": return removalAllowed(record, "archive");
     // An interaction the user is responsible for counts too (DEC-F016-07), so this grant also covers "their own".
-    case "owned-stakeholder-link": return record.table === INTERACTION_TABLE && (isOwn || record.linkedStakeholderOwners?.includes(user.hubUserId) === true);
+    case "owned-stakeholder-link": return record.table === INTERACTION_TABLE && (isOwn || (linkedStakeholderEditsAllowed() && record.linkedStakeholderOwners?.includes(user.hubUserId) === true));
   }
 }
 

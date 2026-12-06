@@ -1,5 +1,6 @@
-// F-016's doors (contracts/interaction-bff.openapi.yaml). This file holds the read side of the person timeline:
-// `getTimeline`. The other operations are built by their own tasks and answer 501 until then (the server decides).
+// F-016's doors (contracts/interaction-bff.openapi.yaml). This file holds the read side: `getTimeline` and
+// `getInteraction`. The write side is interaction-write-doors.ts. The other operations are built by their own tasks and
+// answer 501 until then (the server decides).
 //
 // Order of work, the same as every F-013 and F-014 read door: the body's limits first (400 naming the field), then
 // F-006's reads as the signed-in user (logged, fail closed), then the page. A person the user may not open is the same
@@ -9,6 +10,7 @@ import type { VerifiedClaims } from "../auth/token-verifier";
 import { createRegisterReader } from "../register/register-reads";
 import { rollUpOf } from "../register/roll-up";
 import { interactionEntryKind } from "../interactions/interaction-entry-kind";
+import { INTERACTION_VIEW_FIELDS, interactionViewOf, isRemoved } from "../interactions/interaction-view";
 import { TimelineReadFailure, registerTimelineEntryKind, type TimelineFilterName, type TimelineFilterValues } from "../timeline/entry-kinds";
 import { mergeTimeline } from "../timeline/timeline-merge";
 import { problemOfStoreFailure } from "./register-problems";
@@ -78,6 +80,28 @@ function checkedQueryOf(body: unknown): CheckedQuery | { field: string } {
     }
   }
   return { recordType, recordId, filters: checkedFilters, pageSize: pageSize as number | undefined, cursor: cursor as string | undefined };
+}
+
+/**
+ * GET /api/v1/interactions/{id}: one interaction as the signed-in user may see it (FR-016, FR-018). A missing, hidden,
+ * removed or another user's draft interaction is the same 404, so the reply never says which it was (FS-ACC-04).
+ */
+export async function getInteractionDoor(services: RegisterDoorServices, call: InteractionDoorCall & { id: string }): Promise<RegisterDoorOutcome> {
+  if (!UUID.test(call.id)) return refused("id");
+  const reader = createRegisterReader(services, call.claims, call.requestId, services.access.registerStore);
+  if (!reader) return unavailable;
+  const problemOf = (failure: Parameters<typeof problemOfStoreFailure>[0]): RegisterDoorOutcome =>
+    ({ kind: "problem", problem: problemOfStoreFailure(reader.settingsStoreFailure() ?? failure, "one") });
+  const read = await reader.readOne("interaction", call.id.toLowerCase(), INTERACTION_VIEW_FIELDS);
+  if (!read.ok) return problemOf(read.failure);
+  if (read.value === undefined || isRemoved(read.value)) return notFound;
+  try {
+    return { kind: "ok", body: await interactionViewOf(reader, read.value) };
+  } catch (error) {
+    // A read the page made through F-006 failed: the whole page fails, never a part of it (FR-006).
+    if (error instanceof TimelineReadFailure) return problemOf(error.failure);
+    throw error;
+  }
 }
 
 /** POST /api/v1/timeline/query: one page of a person's timeline (FR-001 to FR-011). */

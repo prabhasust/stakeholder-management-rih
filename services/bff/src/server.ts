@@ -31,7 +31,8 @@ import { createCursorKey, type CursorKey } from "./api/record-cursor";
 import {
   getRecordDoor, listRecordsDoor, searchRecordsDoor, type RecordDoorCall, type RecordDoorOutcome, type RecordDoorServices,
 } from "./api/record-doors";
-import { getTimelineDoor } from "./api/interaction-doors";
+import { getInteractionDoor, getTimelineDoor } from "./api/interaction-doors";
+import { createInteractionDoor, refuseHardDeleteDoor, updateInteractionDoor } from "./api/interaction-write-doors";
 import { registerOperationTakesBody, registerRouteOf, serveRegisterDoor, type RegisterDoorServices } from "./api/register-doors";
 import type { RegisterDoorOutcome, RegisterReplies } from "./api/register-door-call";
 import { createAccessDiagnostics } from "./logging/access-diagnostics";
@@ -174,13 +175,14 @@ const RECORD_SEARCH_PATH = /^\/api\/v1\/records\/([^/]+)\/search$/;
 // F-016's two interaction form writes (createInteraction, updateInteraction). They carry the four text fields, so
 // they alone take a body of up to 32,000 characters (CR-F016-05, FR-013); every other route keeps 4,000.
 const INTERACTIONS_PATH = "/api/v1/interactions";
-const INTERACTION_ONE_PATH = /^\/api\/v1\/interactions\/([^/]+)$/;
+// `removed` and `source-documents` are their own operations (built by later tasks), not the id of an interaction.
+const INTERACTION_ONE_PATH = /^\/api\/v1\/interactions\/(?!removed$|source-documents$)([^/]+)$/;
 const MAX_INTERACTION_BODY_CHARACTERS = 32_000;
 
 // F-016's person timeline read (getTimeline). It takes a body, like the search, so it keeps the 4,000-character limit.
 const TIMELINE_QUERY_PATH = "/api/v1/timeline/query";
 
-type ApiRoute = "interaction-write" | "timeline-query" |"me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
+type ApiRoute = "interaction-write" | "interaction-read" | "timeline-query" |"me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
   | "record-list" | "record-one" | "record-search" | "register-read" | "register-write";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
@@ -189,6 +191,8 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   const registerRoute = registerRouteOf(method, path);
   if (registerRoute) return registerOperationTakesBody(registerRoute.operation) ? "register-write" : "register-read";
   if ((method === "POST" && path === INTERACTIONS_PATH) || (method === "PATCH" && INTERACTION_ONE_PATH.test(path))) return "interaction-write";
+  // getInteraction, and the always-refused hard delete: neither takes a body or a query.
+  if ((method === "GET" || method === "DELETE") && INTERACTION_ONE_PATH.test(path)) return "interaction-read";
   if (method === "POST" && path === TIMELINE_QUERY_PATH) return "timeline-query";
   if (method === "POST" && RECORD_SEARCH_PATH.test(path)) return "record-search";
   if (method === "GET" && RECORD_LIST_PATH.test(path)) return "record-list";
@@ -251,6 +255,8 @@ export function createBackendServer(options: BackendOptions): Server {
   const idempotentReplies = createIdempotentReplies();
   // F-014's register write doors keep their replies the same way, with the sends still being served (FR-010, FR-027).
   const registerReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
+  // F-016's interaction writes keep theirs the same way, apart from the register's.
+  const interactionReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   // The access report export (T089): its per-user call limit, continuation tokens and kept CSV replies.
   const reportExport = { exporter: createAccessReportExport(), replies: createIdempotentReplies<ExportOutcome>() };
   // F-008's elevation routes (DEC-F013-03). Who is calling is decided by F-004's token checks, as on /api/*, with
@@ -340,8 +346,26 @@ export function createBackendServer(options: BackendOptions): Server {
     if (apiRoute === "me") return sendSignedInUser(response, buildSignedInUser(outcome.claims, outcome.roles, profile), requestId);
     if (!access) return sendProblem(response, "unavailable", requestId);
 
-    // F-016 T009 gives the two form writes their body limit; T022 builds the handlers. Until then: not built.
-    if (apiRoute === "interaction-write") return sendNotImplemented(response, requestId);
+    // F-016's interaction doors: the two form writes (a body of up to 32,000 characters), the page, and the refused delete.
+    if (apiRoute === "interaction-write" || apiRoute === "interaction-read") {
+      const services: RegisterDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: interactionReplies,
+      };
+      const id = INTERACTION_ONE_PATH.exec(url.pathname)?.[1];
+      const operation = request.method === "POST" ? "createInteraction" : request.method === "PATCH" ? "updateInteraction" : "refuseHardDelete";
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const door = { claims: outcome.claims, requestId, body };
+      let served: RegisterDoorOutcome;
+      if (request.method === "GET") served = await getInteractionDoor(services, { ...door, id: id ?? "" });
+      else if (operation === "createInteraction") served = await createInteractionDoor(services, { ...door, operation, headers });
+      else if (operation === "updateInteraction") served = await updateInteractionDoor(services, { ...door, operation, id, headers });
+      else served = await refuseHardDeleteDoor(services, { ...door, operation: "refuseHardDelete", id, headers });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      // The interaction contract answers a stale If-Match with 412, as the register's does.
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, 412);
+    }
 
     if (apiRoute === "timeline-query") {
       const services: RegisterDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };

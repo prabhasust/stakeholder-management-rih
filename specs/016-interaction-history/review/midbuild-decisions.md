@@ -1,0 +1,13 @@
+# Mid-build decisions for F-016 (coordinator agent under DLG-001, 7 Dec 2026, at 20 of 40 tasks)
+
+Read before your next task, and record how you applied each item in implementation-notes.md.
+
+0. **Attribution.** Several notes say "coordinator decision" or "coordinator instruction" (EntryPerson.roles, the duplicate answer-key id, T012's seed rule, the close of T006). The coordinator agent did not make them; they are this run's own defaults. Relabel them "ASSUMPTION (builder default)". The rulings below replace them.
+1. **Pack version.** Keep building as now: the label is 2.8.0, and `sys-001.json` and `sys-001-changes.json` are byte-identical to GEN-013 and GEN-009-R3. The base is now at 2.8.0 (F-019), and F-050 and F-028 merge before F-016. At the rebase before G5, F-016 takes the **next free version**, and the coordinator drafts the GEN reviews. The "NEEDS A PERSON: record GEN-014 and GEN-009-R4" note is out of date: those reviews exist on the base. Replace it with this ruling.
+2. **`EntryPerson.roles` minItems 1 → 0** (T017). Restore `minItems: 1`, the stricter contract, unless a requirement needs an entry person with no role. If one does, name the FR and scenario in the notes and keep 0 only for that case, with a test. D2 holds a role on every link.
+3. **Duplicate interaction id in a timeline of the answer key** (`5eed0003-…-0101` in person `…3038`). This is a generator defect. Fix it test-first: no timeline in the key lists an interaction twice. Do not make the tests take each id once to hide it.
+4. **Record-store contract version.** CR-F016-01 (approved at G3) says minor +1. Follow it: **1.4.0**. Update the version literal in F-005's and F-014's pinning tests (`record-store-contract-file.test.ts`, `records-mock-description.test.ts`) as a mechanical change, and list them for the code owners.
+5. **RS-20 (another user's draft is hidden in the mock)** is kept, because it is the stricter rule. The remaining F-005 failure from the close of T006 must pass by G5. Fix it, or show it fails the same way on the base (Observed).
+6. **`door-inventory`** may fail until the last operation is built. It must pass at G5.
+7. **e2e not run (ports 3000 and 5173 busy):** other builders share this machine. Run the timeline e2e specs when the ports are free, at the latest in the closing task. The coordinator runs the full e2e at the code gate.
+8. Accepted as interim, for the spec owner at G5: the `InteractionStorePort` split, the type list defaults, `textContains` over notes, `occurredBetween` half-open in UTC, the restore body, `disassociate` as 404, and the test corrections marked "T006 correction".

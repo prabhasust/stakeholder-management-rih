@@ -17,6 +17,9 @@
 - T016, 03:40, fail-first before any build of T017 or T018: `tests/unit/interaction-messages.test.tsx` could not load its module; `tests/system/interaction-timeline.test.ts` 14 tests, 11 failed, 3 passed (the key-hold tests); `tests/system/interaction-faults.test.ts` plus `tests/security/interaction-canary-sweep.test.ts` 10 tests, 9 failed, 1 passed; `tests/system/interaction-doors-reached.test.ts` 4 tests, 2 failed, 2 passed. Observed. `tests/e2e/timeline-person.spec.ts` written, NOT run (ports held).
 - T017, 03:48 to 03:55, `npm test -- tests/system/interaction-timeline.test.ts tests/system/interaction-doors-reached.test.ts tests/system/interaction-faults.test.ts tests/security/interaction-canary-sweep.test.ts` — 4 files, 28 tests passed (after two test-helper fixes, see ASSUMPTIONs). `npm test -- tests/contract/served-contracts.test.ts tests/contract/record-door-conventions.test.ts tests/contract/interaction-bff-contract.test.ts tests/system/access-probe-register.test.ts` passed. `tests/system/door-inventory.test.ts` FAILS, by design of the test: 10 of the 12 F-016 operations are unwired (501 or bare 404) until their tasks. Observed. See "Needs a person" and ASSUMPTIONs.
 - T018, 04:00, `npm run generate:api-types` (wrote `apps/web/src/features/interactions/interaction-types.ts`; it also refreshed description-only text in `apps/web/src/shared/records/records-types.ts`, which had drifted from its contract). `npm run type-check` and `npm run lint` passed. `npm test -- tests/unit tests/contract` — 368 files, 4136 tests passed (includes `interaction-messages.test.tsx`, F-013 and F-014 suites unchanged). `npm test -- tests/security tests/system` — 117 files: 114 passed; failed: `door-inventory` (above), `start-command` (2 tests, ports held), and `internal-people-sync` once under load (passes alone: 6 tests). Observed.
+- T019, 04:04, fail-first (before the organisation branch was built): `npm test -- tests/system/interaction-organisation-timeline.test.ts` — 9 tests, 7 failed (501), 2 passed (key-hold, hidden 404). Observed. `tests/e2e/timeline-organisation.spec.ts` written, NOT run (ports held).
+- T020, 04:08, same command — 9 of 9 passed. `npm test -- tests/unit` plus the organisation, person-timeline and register-organisation-page system tests — 299 files, 3418 tests passed. `npm test -- tests/security tests/system tests/contract` — 190 files: 188 passed; `door-inventory` failed as agreed (10 unwired, below); `proxy-log` failed once under load and passed alone (5 of 5). `npm run type-check` passed. Observed.
+- Unwired operations after T020 (door-inventory): getTimelineFilterChoices, createInteraction, listSourceDocuments, getInteraction, updateInteraction, refuseHardDelete, confirmInteraction, removeInteraction, restoreInteraction, getInteractionSource (10 of 12).
 - G4 gate check before the first edit of T013 to T015: STALE for `data-model.md`, `research.md`, `contracts/interaction-answer-key.schema.json`, `contracts/interaction-bff.openapi.yaml`, each edited by T002, T011 or T012 as the approved tasks told it to. Carried on, as AGENTS.md allows; a person re-approves them at the code gate.
 - Measured interaction rows (TS-29, on the seeds): seed 2.7.0 holds 160 non-fault interaction rows (150 pack `INT-nnn` plus 10 hub-only `PACK-INT`), not 171; seed 2.8.0 holds 197 (the 150, the 10 and 37 case interactions). Links: 22 in 2.7.0, 729 in 2.8.0. Written as one sentence in `research.md` R-14.
 
@@ -26,6 +29,10 @@
 - Evidence for the reviewer (Observed, `jq` on the seeds against `HEAD`, before the hold): a version-only regeneration, as GEN-013 and GEN-009-R3 were for 2.7.0.
 
 - NEEDS A PERSON (T017): `tests/system/door-inventory.test.ts` cannot pass while any operation of a served contract answers 501 or a bare 404. With the interaction contract served, 10 of its 12 operations are not built yet, so the test fails until the last of those tasks is built. Making it pass sooner would mean weakening it or faking handlers. Decide whether to accept it as red until then.
+
+- FOR THE CODE GATE (coordinator decision): `EntryPerson.roles` in `interaction-bff.openapi.yaml` was relaxed from `minItems: 1` to 0 (T017).
+- FOR THE SYNTHETIC-DATA OWNER (coordinator decision): the interaction answer key lists interaction `5eed0003-0000-4000-8000-000000000101` twice in person `5eed0002-0000-4000-8000-000000003038`'s timeline (and its case's twin); left as is, the tests take each id once.
+- NOT RUN, for a person: `tests/e2e/timeline-block.spec.ts`, `tests/e2e/timeline-person.spec.ts`, `tests/e2e/timeline-organisation.spec.ts` (ports 3000 and 5173 held).
 
 ## Observed fail-first runs
 
@@ -195,6 +202,10 @@
 - ASSUMPTION (T018): `interaction-client.ts` is the timeline block's client for now (the form calls come with T023); `interaction-messages.ts` holds only the timeline words M-01 to M-04 and `timelineProblemMessage`, the form messages keyed by `field` come with the form task. The block keeps its own copy of the four words (shared code may not import a feature) and the unit test fails if they drift.
 - ASSUMPTION (T018): the register pages wrap their key details in a new `SummaryColumns`; with no `timeline` or `assistant` slot filled it renders the children as before, so F-014's pages are unchanged. Only the person page fills the timeline slot; the organisation's comes with T020.
 - ASSUMPTION (T015 follow-up): `tests/unit/timeline-block.test.tsx` "shows one sentence and one action" read the button before the access answer arrived and failed when run in file order. It now waits for the button with `findByRole`; no expectation was loosened.
+- ASSUMPTION (T019): "at most 14 store calls per page" counts reads. F-006's own access-log writes (5 on a page of 25) are not counted; with them the page makes 19 requests. Reads are 14, exactly at the limit.
+- ASSUMPTION (T019): the test for more than 300 people creates 301 people through F-014's `createPerson` door in one organisation, because the pack has no organisation that large.
+- ASSUMPTION (T020): to keep a page within 14 reads, `rememberDraftOwners` (new, `access-reads.ts`) tells the request who owns each draft among the interactions it has just read as the user, so F-006's draft check of each link does not read the interaction again (it was 25 extra reads). Only rows F-006 itself returned are passed.
+- ASSUMPTION (T020): `rollUpOf` moved unchanged to `services/bff/src/register/roll-up.ts`; an organisation's people are read in chunks of 100 for `linkedPersonIn` (at most 3), each chunk read to its own first page and then combined, each interaction once.
 - F-017's `tests/integration/outlook-*` files assert the literal `2.7.0` and were not touched, as the brief says; they fail on 2.8.0 until F-017 is rebased on this pack. TS-31's run leaves them out for that reason.
 
 ## Plan documents updated
@@ -206,6 +217,7 @@
 - `specs/016-interaction-history/checklists/open-items.md` (T002: OI-F016-08 read-only Files scope note)
 - `contracts/interaction-answer-key.schema.json`: no change needed (compiled clean).
 - T013 to T015: no plan document updated.
+- T020: none (code only: `register/roll-up.ts`).
 - T017: `contracts/interaction-bff.openapi.yaml` (`EntryPerson.roles` `minItems` 1 to 0, see ASSUMPTION).
 - T018: `package.json` script `generate:api-types` (adds the interaction contract); `apps/web/src/shared/records/records-types.ts` regenerated (description text only).
 

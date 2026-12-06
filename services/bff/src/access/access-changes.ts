@@ -68,6 +68,15 @@ async function decideWithLinkedOwners(
   return decideAction(user, action, withLinkedStakeholderOwners(facts, await linkedStakeholderOwnersOf(request, id)));
 }
 
+/**
+ * F-016: whether the user may edit a stored interaction they have already opened. The same decision as `updateRecord`
+ * makes, taken on the row in hand so a door can answer 404 (missing) and 403 (refused) apart. A Relationship Owner's
+ * right depends on who owns the linked stakeholders, which is read here as the user (CR-F016-02 C).
+ */
+export async function decideInteractionEdit(request: AccessRequest, id: string, stored: RecordFields): Promise<Decision> {
+  return decideWithLinkedOwners(request, await userAccess(request), "edit", "interaction", id, factsOf("interaction", stored));
+}
+
 /** Puts a record on a relationship (an interaction's topic): decided as an edit of the interaction, and logged first. */
 export async function associateRecord(
   request: AccessRequest, table: TableName, id: string, relationship: Relationship, targetId: string,

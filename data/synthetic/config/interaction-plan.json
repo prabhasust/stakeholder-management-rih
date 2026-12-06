@@ -295,12 +295,12 @@
     "create-unknown-type": {
       "operation": "createInteraction",
       "input": { "type": "carrier-pigeon", "subject": "Meeting with an unknown type", "when": { "daysBeforeT": 1, "time": "04:00:00Z" }, "scope": "network", "sensitivity": "general", "people": [{ "person": "GOV-004", "role": "Policy setter" }, { "person": "internal", "role": "client" }] },
-      "refusal": { "field": "interactionType", "reason": "not_on_list" }
+      "refusal": { "field": "type", "reason": "not_on_list" }
     },
     "create-retired-type": {
       "operation": "createInteraction",
       "input": { "type": "fax", "subject": "Fax sent after the type was retired", "when": { "daysBeforeT": 1, "time": "04:00:00Z" }, "scope": "network", "sensitivity": "general", "people": [{ "person": "GOV-004", "role": "Policy setter" }, { "person": "internal", "role": "client" }] },
-      "refusal": { "field": "interactionType", "reason": "retired_value" }
+      "refusal": { "field": "type", "reason": "retired_value" }
     },
     "create-retired-topic": {
       "operation": "createInteraction",

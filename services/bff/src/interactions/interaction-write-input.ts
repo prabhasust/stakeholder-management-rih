@@ -1,0 +1,145 @@
+// F-016 (FR-013 to FR-016, FR-019; contracts/interaction-bff.openapi.yaml InteractionCreate, InteractionChange): the
+// input limits of the two interaction writes, checked before the store is asked anything. A body outside them is
+// refused 400 naming the first property at fault, never its value. Only the contract's properties are taken, so a body
+// that names `status`, `owner` or `responsiblePerson` is refused by that name: who owns it and what state it is in come
+// from the signed-in user and from F-006, never from the body.
+// What is kept is in the store's field names: the request's `type` is the store's `interactionType`.
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TYPE_CODE = /^[a-z][a-z0-9-]{0,49}$/;
+const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
+const TEAM_SCOPES = ["network", "retail-facing"] as const;
+const SENSITIVITIES = ["general", "sensitive", "restricted"] as const;
+const TEXT_FIELDS = ["summary", "notes", "decisions", "outcomes", "stakeholderViews"] as const;
+const MOST_PEOPLE = 40;
+const MOST_TOPICS = 10;
+const MAX_TEXT = 4_000;
+const MAX_SUBJECT = 200;
+
+export type InputCheck<T> = { ok: true; value: T } | { ok: false; field: string };
+const refused = (field: string): { ok: false; field: string } => ({ ok: false, field: field.slice(0, 60) });
+
+export interface PersonOnInteraction {
+  person: string;
+  role: string;
+}
+
+/** What a create or a change carries, in the store's names. A property that was not sent is absent. */
+export interface InteractionInput {
+  interactionType?: string;
+  occurredAt?: string;
+  subject?: string;
+  /** The text fields sent; `null` clears one. */
+  texts: Record<string, string | null>;
+  people?: PersonOnInteraction[];
+  topics?: string[];
+  /** A change may clear the source with `null`; a source object is refused until its door is built. */
+  source?: null;
+  scope?: typeof TEAM_SCOPES[number];
+  sensitivity?: typeof SENSITIVITIES[number];
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const isUuid = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
+
+/** The date and time as a UTC instant, or undefined when it is not a date-time. */
+function instantOf(value: unknown): string | undefined {
+  if (typeof value !== "string" || !DATE_TIME.test(value)) return undefined;
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
+}
+
+/** The text fields of `fields`, each a string up to 4,000 characters or null; or the name of the one at fault. */
+function textsOf(fields: unknown): InputCheck<Record<string, string | null>> {
+  if (!isObject(fields)) return refused("fields");
+  const texts: Record<string, string | null> = {};
+  for (const [name, value] of Object.entries(fields)) {
+    if (!(TEXT_FIELDS as readonly string[]).includes(name)) return refused(name);
+    if (value !== null && (typeof value !== "string" || value.length > MAX_TEXT)) return refused(name);
+    texts[name] = value;
+  }
+  return { ok: true, value: texts };
+}
+
+/** The people list: at most 40 pairs of a person and a role, each a uuid. The same pair twice is one link. */
+function peopleOf(value: unknown): PersonOnInteraction[] | undefined {
+  if (!Array.isArray(value) || value.length > MOST_PEOPLE) return undefined;
+  const pairs = new Map<string, PersonOnInteraction>();
+  for (const member of value) {
+    if (!isObject(member) || Object.keys(member).some((name) => name !== "person" && name !== "role")) return undefined;
+    if (!isUuid(member.person) || !isUuid(member.role)) return undefined;
+    pairs.set(`${member.person.toLowerCase()} ${member.role.toLowerCase()}`, { person: member.person.toLowerCase(), role: member.role.toLowerCase() });
+  }
+  return [...pairs.values()];
+}
+
+function topicsOf(value: unknown): string[] | undefined {
+  if (!Array.isArray(value) || value.length > MOST_TOPICS || !value.every(isUuid)) return undefined;
+  const ids = value.map((id) => id.toLowerCase());
+  return new Set(ids).size === ids.length ? ids : undefined;
+}
+
+/** Checks each property that is there; `required` properties must be there. */
+function checkedInput(body: unknown, required: readonly string[], forChange: boolean): InputCheck<InteractionInput> {
+  if (!isObject(body)) return refused("body");
+  const allowed = ["type", "occurredAt", "subject", "fields", "people", "topics", "source", ...(forChange ? [] : ["scope", "sensitivity"])];
+  const unknown = Object.keys(body).find((name) => !allowed.includes(name));
+  if (unknown !== undefined) return refused(unknown);
+  for (const name of required) if (body[name] === undefined) return refused(name);
+  if (forChange && Object.keys(body).length === 0) return refused("body");
+
+  const input: InteractionInput = { texts: {} };
+  if (body.type !== undefined) {
+    if (typeof body.type !== "string" || !TYPE_CODE.test(body.type)) return refused("type");
+    input.interactionType = body.type;
+  }
+  if (body.occurredAt !== undefined) {
+    const instant = instantOf(body.occurredAt);
+    if (instant === undefined) return refused("occurredAt");
+    input.occurredAt = instant;
+  }
+  if (body.subject !== undefined) {
+    if (typeof body.subject !== "string" || body.subject.trim() === "" || body.subject.length > MAX_SUBJECT) return refused("subject");
+    input.subject = body.subject.trim();
+  }
+  if (body.fields !== undefined) {
+    const texts = textsOf(body.fields);
+    if (!texts.ok) return texts;
+    input.texts = texts.value;
+  }
+  if (body.people !== undefined) {
+    const people = peopleOf(body.people);
+    if (people === undefined) return refused("people");
+    input.people = people;
+  }
+  if (body.topics !== undefined) {
+    const topics = topicsOf(body.topics);
+    if (topics === undefined) return refused("topics");
+    input.topics = topics;
+  }
+  if (body.source !== undefined) {
+    // ASSUMPTION (T022): a source is read through its own connector, which a later task builds. Until then a source
+    // that is not null is refused by name, so no reference is kept that nothing has checked.
+    if (body.source !== null || !forChange) return refused("source");
+    input.source = null;
+  }
+  if (body.scope !== undefined) {
+    if (!(TEAM_SCOPES as readonly unknown[]).includes(body.scope)) return refused("scope");
+    input.scope = body.scope as InteractionInput["scope"];
+  }
+  if (body.sensitivity !== undefined) {
+    if (!(SENSITIVITIES as readonly unknown[]).includes(body.sensitivity)) return refused("sensitivity");
+    input.sensitivity = body.sensitivity as InteractionInput["sensitivity"];
+  }
+  return { ok: true, value: input };
+}
+
+/** POST /interactions: InteractionCreate. */
+export function interactionCreateOf(body: unknown): InputCheck<InteractionInput> {
+  return checkedInput(body, ["type", "occurredAt", "subject", "people", "scope", "sensitivity"], false);
+}
+
+/** PATCH /interactions/{id}: InteractionChange; only what is sent changes. */
+export function interactionChangeOf(body: unknown): InputCheck<InteractionInput> {
+  return checkedInput(body, [], true);
+}

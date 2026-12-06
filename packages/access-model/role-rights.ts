@@ -126,6 +126,24 @@ export function grantHeld(grant: Grant, user: UserAccess): boolean {
   return grant.condition !== "while-elevated" || user.elevatedForSupport === true;
 }
 
+/**
+ * F-016 Q6: which interactions a Relationship Owner may change. Option A (the one built) adds the interactions linked to
+ * a stakeholder they own; option B is narrower and leaves only the interactions they are responsible for. A person
+ * decides the question; this switch lets a test show that the narrower answer is a one-line change of this setting.
+ */
+export type RelationshipOwnerInteractionRule = "linked-stakeholder" | "own-only";
+let interactionRule: RelationshipOwnerInteractionRule = "linked-stakeholder";
+
+/** Sets the rule and returns the function that puts the earlier rule back. */
+export function setRelationshipOwnerInteractionRule(rule: RelationshipOwnerInteractionRule): () => void {
+  const earlier = interactionRule;
+  interactionRule = rule;
+  return () => { interactionRule = earlier; };
+}
+
+/** Whether an interaction linked to a stakeholder the user owns may be changed by that owner (Q6 option A). */
+export const linkedStakeholderEditsAllowed = (): boolean => interactionRule === "linked-stakeholder";
+
 /** The tables of an Organisation and a Person, the "stakeholders" a relationship owner owns. */
 export const STAKEHOLDER_TABLES: readonly string[] = ["account", "contact"];
 /** The tables of a Position and a Position Version. */

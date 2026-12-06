@@ -19,7 +19,7 @@ type AsUser<Port, Skipped extends keyof Port = never> = {
 };
 
 /** F-016 CR-F016-02 D: `disassociate` is the one operation of F-016's port that access-controlled changes use. */
-export type UserRecordStore = AsUser<RecordStorePort, "capabilities"> & Pick<AsUser<InteractionStorePort>, "disassociate">;
+export type UserRecordStore = AsUser<RecordStorePort, "capabilities"> & Pick<AsUser<InteractionStorePort>, "disassociate" | "listRelated">;
 
 export interface RecordsGateway {
   /** The record store as one signed-in user, for one web request. */
@@ -56,6 +56,9 @@ export function createRecordsGateway(connector: RecordStorePort & Partial<Intera
         // A connector with no `disassociate` cannot take a topic off: the reply says unavailable (fail closed).
         disassociate: (...rest) => noted("disassociate", async () => connector.disassociate?.(context, ...rest)
           ?? createFailureResult({ operation: "disassociate", category: "unavailable", durationMilliseconds: 0, retryCount: 0 })),
+        // The topics of an interaction (F-016): a connector with no `listRelated` cannot read them, so the reply is unavailable.
+        listRelated: (...rest) => noted("listRelated", async () => connector.listRelated?.(context, ...rest)
+          ?? createFailureResult({ operation: "listRelated", category: "unavailable", durationMilliseconds: 0, retryCount: 0 })),
         searchRecords: (...rest) => noted("searchRecords", () => connector.searchRecords(context, ...rest)),
         listChangesSince: (...rest) => noted("listChangesSince", () => connector.listChangesSince(context, ...rest)),
         readChangeHistory: (...rest) => noted("readChangeHistory", () => connector.readChangeHistory(context, ...rest)),
