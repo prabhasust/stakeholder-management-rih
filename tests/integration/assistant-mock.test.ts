@@ -13,7 +13,9 @@ import { MockRunManager } from "../../mocks/shared/run-manager";
 import {
   assistantKey, assistantSeedQuestions, expectedFor, partTextsOf, questionById, U1, U2, U3, U4,
 } from "../helpers/assistant-key";
-import { askMock, parseStream, vendorSchemaProblems, type Activity, type AskResult } from "../helpers/assistant-mock-harness";
+import {
+  AGENT_PATH, API_VERSION, askMock, parseStream, sendToMock, vendorSchemaProblems, type Activity, type AskResult,
+} from "../helpers/assistant-mock-harness";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 
 let system: StartedSystem;
@@ -205,7 +207,6 @@ describe("T-MCK-04 reset returns the run to its seed with an empty log", () => {
     expect(system.assistant.mock.seedSummary(system.assistant.runId)).toEqual(before);
     expect(asked.start.headers["x-ms-conversationid"]).toBeDefined();
     // A conversation of before the reset is unknown now.
-    const { sendToMock, AGENT_PATH, API_VERSION } = await import("../helpers/assistant-mock-harness");
     const old = await sendToMock(target(), "POST", `${AGENT_PATH}/${String(asked.start.headers["x-ms-conversationid"])}?api-version=${API_VERSION}`, {
       authorization: `Bearer ${system.assistant.tokenFor(U2)}`, "x-srih-mock-run": system.assistant.runCredential, "x-ms-client-request-id": "7f1c0d6e-0000-4000-8000-000000000041",
     }, { activity: { type: "message", text: assistantSeedQuestions()[0].question } });

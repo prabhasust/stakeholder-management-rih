@@ -1,0 +1,88 @@
+// Asking the hub's assistant route through the started system, and reading what the hub wrote down about it (F-019
+// T019, T020). Expected values come from the answer key (assistant-key.ts); this file only sends and reads.
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { parse } from "yaml";
+import type { SecurityEvent } from "../../packages/security-domain/src/ports/records";
+import type { ColumnValues } from "../../mocks/record-store/store";
+import { recordDoorFieldsOf } from "../../services/bff/src/records/record-door-fields";
+import { compileOpenApiSchema, type OpenApiDocument } from "./contract-validator";
+import { sendRequest, type TestResponse } from "./identity-mock-harness";
+import type { StartedSystem } from "./started-system";
+
+export const ASK_PATH = "/api/v1/assistant/questions";
+const BFF_CONTRACT = "specs/019-assistant-connector-and-ai/contracts/assistant-bff.openapi.yaml";
+const RECORDS_CONTRACT = "specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml";
+
+export interface AskOptions {
+  /** The hub bearer token; none sends no authorization header. */
+  token?: string;
+  /** The JSON body; `rawBody` sends text as it is instead. */
+  body?: unknown;
+  rawBody?: string;
+  /** A UUID v4; a new one when not given. */
+  requestId?: string;
+}
+
+/** POST /api/v1/assistant/questions through the started backend. */
+export function askHub(system: StartedSystem, options: AskOptions): Promise<TestResponse> {
+  const headers: Record<string, string> = { "content-type": "application/json", "x-request-id": options.requestId ?? randomUUID() };
+  if (options.token !== undefined) headers.authorization = `Bearer ${options.token}`;
+  const body = options.rawBody ?? JSON.stringify(options.body);
+  return sendRequest(system.certificate, `${system.addresses.backend}${ASK_PATH}`, { method: "POST", headers, body });
+}
+
+let answerValidator: ReturnType<typeof compileOpenApiSchema> | undefined;
+
+/** The reasons a reply body is not a valid `AssistantAnswer`; empty when it is. Undeclared properties are refused. */
+export function answerProblems(body: unknown): string[] {
+  answerValidator ??= compileOpenApiSchema(parse(readFileSync(BFF_CONTRACT, "utf8")) as OpenApiDocument, "AssistantAnswer");
+  return answerValidator(body) ? [] : [JSON.stringify(answerValidator.errors)];
+}
+
+/** Every line written to standard output while it runs: the backend's log lines and the connectors' diagnostics. */
+export function captureOutput(): { lines: string[]; stop(): void } {
+  const lines: string[] = [];
+  const original = process.stdout.write.bind(process.stdout);
+  process.stdout.write = ((chunk: string | Uint8Array, ...rest: unknown[]) => {
+    lines.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"));
+    return (original as (...args: unknown[]) => boolean)(chunk, ...rest);
+  }) as typeof process.stdout.write;
+  return { lines, stop: () => { process.stdout.write = original; } };
+}
+
+/** The `ai.query` events the hub has put in its security-event outbox. */
+export async function aiQueryEvents(system: StartedSystem): Promise<SecurityEvent[]> {
+  return (await system.hubSecurityEvents()).filter((event) => event.type === "ai.query");
+}
+
+/** The `ai-query` rows of F-006's access log, as the records mock stores them. */
+export function aiQueryEntries(system: StartedSystem): ColumnValues[] {
+  return system.records.accessLogRows().filter((row) => row.srih_action === "ai-query");
+}
+
+/** Calls the assistant mock has logged (a question is two: the new conversation and the activity). */
+export function mockCalls(system: StartedSystem) {
+  return system.assistant.mock.statusView(system.assistant.runId).requests;
+}
+
+/**
+ * Every business row of the records mock, as stored, in one text: equal before and after means nothing was changed.
+ * The access log is left out: asking writes its AI query entry there.
+ */
+export function recordsFingerprint(system: StartedSystem): string {
+  const contract = parse(readFileSync(RECORDS_CONTRACT, "utf8")) as { components: { schemas: { Record: { "x-schema-by-entity-set": Record<string, string> } } } };
+  const entitySets = Object.keys(contract.components.schemas.Record["x-schema-by-entity-set"]);
+  return JSON.stringify(entitySets.map((entitySet) => system.records.readRows(entitySet)));
+}
+
+/** The record's display name as the hub's own record door gives it to the same user (F-013 getRecord). */
+export async function displayNameThroughRecordDoor(system: StartedSystem, token: string, table: string, recordId: string): Promise<string | null> {
+  const nameField = recordDoorFieldsOf(table)?.nameField;
+  if (nameField === undefined) throw new Error(`The record doors do not offer ${table}.`);
+  const reply = await sendRequest(system.certificate, `${system.addresses.backend}/api/v1/records/${table}/${recordId}?fields=${nameField}`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (reply.status !== 200) throw new Error(`The record door answered ${reply.status} for ${table}.`);
+  return reply.json().displayName as string | null;
+}

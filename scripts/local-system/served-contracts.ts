@@ -32,6 +32,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/012-background-service-and-scheduled/contracts/job-control.openapi.yaml", servedBy: "background-service", feature: "F-012" },
   // F-013 T019: the three read doors.
   { path: "specs/013-record-screens-framework/contracts/records-bff.openapi.yaml", servedBy: "backend", feature: "F-013" },
+  // F-019 T022: the ask route; the AI control routes join it at T029.
+  { path: "specs/019-assistant-connector-and-ai/contracts/assistant-bff.openapi.yaml", servedBy: "backend", feature: "F-019" },
 ];
 
 // Mock contracts describe a stand-in that the start runs, not a door of the hub; vendor contracts describe the other
@@ -42,6 +44,7 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   { path: "specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml", reason: "Vendor interface: the Dataverse Web API slice that the record store connector calls." },
   { path: "specs/006-access-model/contracts/record-store-access.openapi.yaml", reason: "Vendor interface: F-006's overlay on the Dataverse Web API slice, called by the connector." },
   { path: "specs/007-document-store-connector/contracts/document-store-graph.openapi.yaml", reason: "Vendor interface: the Microsoft Graph slice that the document store connector calls." },
+  { path: "specs/019-assistant-connector-and-ai/contracts/assistant-copilot-studio.openapi.yaml", reason: "Vendor interface: the Copilot Studio conversation slice that the assistant connector calls; the assistant mock copies it." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/audit-labels-mock.openapi.yaml", reason: "Mock contract: stands in for the audit and labels service." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/privileged-access-mock.openapi.yaml", reason: "Mock contract: stands in for the privileged access tool." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/security-monitoring-mock.openapi.yaml", reason: "Mock contract: stands in for the security monitoring service." },

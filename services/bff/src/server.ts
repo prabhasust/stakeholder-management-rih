@@ -12,6 +12,8 @@
 // F-013: F-008's elevation routes are served at `/bff/v1/…` (DEC-F013-03) after steps 1 to 3, with F-004's token checks
 // as their authenticator. A test harness may add routes under `/api/test/` (the proving write door, DEC-F013-01); the
 // server refuses to start with them outside simulated mode or without the harness variable (LS-08).
+// F-019 (T022): `POST /api/v1/assistant/questions` joins step 6 (assistant/ask-route.ts). Its refusals before a
+// question exists (no or unverified token, the per-client limit) are written once to F-006's log (DEC-F019-13).
 import { createServer, type Server } from "node:https";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createAccessSettingsReader } from "./access/access-settings-reader";
@@ -47,6 +49,8 @@ import {
 } from "./job-control/relay";
 import type { AuthLog, LogReason } from "./logging/auth-log";
 import { StdoutAuthLog } from "./logging/stdout-auth-log";
+import { askAssistant, logRefusalBeforeQuestion, type AssistantServices } from "./assistant/ask-route";
+import type { SecurityEventOutbox } from "../../../packages/security-domain/src/ports";
 
 const MAX_AUTHORIZATION_CHARACTERS = 8192;
 
@@ -86,6 +90,13 @@ export interface BackendOptions {
    * with the routes there but no services given, every relayed request gets the contract's 503 (fail closed).
    */
   jobControl?: JobControlServices;
+  /**
+   * F-019 (T022): CON-11 and the user's assistant token, built by the caller for the profile's mode. Without them, or
+   * without the outbox, the ask route answers 503 and nothing is sent (fail closed).
+   */
+  assistant?: AssistantServices;
+  /** F-008's security-event outbox, where the assistant's `ai.query` events go (closes the outbox gap). */
+  securityEvents?: SecurityEventOutbox;
 }
 
 /** What a test route is given after the request steps passed: the caller, the request id and the parsed URL. */
@@ -167,11 +178,14 @@ const LOG_EXPORTS_PATH = "/api/v1/access-log/exports";
 const RECORD_LIST_PATH = /^\/api\/v1\/records\/([^/]+)$/;
 const RECORD_ONE_PATH = /^\/api\/v1\/records\/([^/]+)\/([^/]+)$/;
 const RECORD_SEARCH_PATH = /^\/api\/v1\/records\/([^/]+)\/search$/;
+// F-019's ask route (contracts/assistant-bff.openapi.yaml `askAssistant`).
+const ASSISTANT_ASK_PATH = "/api/v1/assistant/questions";
 
 type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
-  | "record-list" | "record-one" | "record-search";
+  | "record-list" | "record-one" | "record-search" | "assistant-ask";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
+  if (method === "POST" && path === ASSISTANT_ASK_PATH) return "assistant-ask";
   if (method === "POST" && RECORD_SEARCH_PATH.test(path)) return "record-search";
   if (method === "GET" && RECORD_LIST_PATH.test(path)) return "record-list";
   if (method === "GET" && RECORD_ONE_PATH.test(path)) return "record-one";
@@ -187,7 +201,7 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 }
 
 /** The routes that take a JSON body; every other route refuses one. */
-const BODY_ROUTES: readonly ApiRoute[] = ["setting-change", "impact", "scope-change", "log-export", "record-search"];
+const BODY_ROUTES: readonly ApiRoute[] = ["setting-change", "impact", "scope-change", "log-export", "record-search", "assistant-ask"];
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
 const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one"];
 
@@ -252,8 +266,13 @@ export function createBackendServer(options: BackendOptions): Server {
     response.setHeader("x-content-type-options", "nosniff");
     if (invalid) return refuse(response, "bad_request", "bad_request", requestId);
 
+    // F-019 (DEC-F019-13): the ask route's refusals before a question exists are written once to F-006's log.
+    const isAssistantAsk = apiRouteOf(request.method, url.pathname) === "assistant-ask";
     const clientAddress = request.socket.remoteAddress ?? "unknown";
-    if (!rateLimit.allow(clientAddress)) return refuse(response, "throttled", "throttled", requestId, rateLimit.retryAfterSeconds());
+    if (!rateLimit.allow(clientAddress)) {
+      if (isAssistantAsk && access) await logRefusalBeforeQuestion(access, requestId);
+      return refuse(response, "throttled", "throttled", requestId, rateLimit.retryAfterSeconds());
+    }
 
     const authorization = request.headers.authorization;
     const apiRoute = apiRouteOf(request.method, url.pathname);
@@ -284,6 +303,8 @@ export function createBackendServer(options: BackendOptions): Server {
       // else (T031: "nothing else"). F-006's access log keeps every other refusal of a verified token, as before.
       if (access && verifiedObjectId !== undefined && !MEMBERSHIP_REASONS.includes(outcome.reason)) {
         await logRefusal(access, { objectId: verifiedObjectId, requestId, action: "read", receipt: "role" });
+      } else if (access && isAssistantAsk && verifiedObjectId === undefined) {
+        await logRefusalBeforeQuestion(access, requestId);
       }
       return refuse(response, problemOfRefusal(outcome), outcome.reason, requestId);
     }
@@ -301,8 +322,12 @@ export function createBackendServer(options: BackendOptions): Server {
     if (BODY_ROUTES.includes(apiRoute)) {
       const read = await readJsonBody(request, MAX_SETTINGS_BODY_CHARACTERS);
       // The search door names its body when it is over the limit or not JSON (contract BadRequest, threat T-16).
-      if (!read.ok) return refuse(response, "bad_request", "bad_request", requestId, undefined, apiRoute === "record-search" ? "body" : undefined);
-      body = read.value;
+      // F-019: an unreadable question is still a question that passed sign-in, so the ask route answers it (400
+      // naming `question`) and writes its one AI query entry (FR-007).
+      if (!read.ok && apiRoute !== "assistant-ask") {
+        return refuse(response, "bad_request", "bad_request", requestId, undefined, apiRoute === "record-search" ? "body" : undefined);
+      }
+      body = read.ok ? read.value : undefined;
     } else if (apiRoute !== "me" && hasBody(request)) {
       return refuse(response, "bad_request", "bad_request", requestId);
     }
@@ -311,6 +336,16 @@ export function createBackendServer(options: BackendOptions): Server {
     if (apiRoute === "me") return sendSignedInUser(response, buildSignedInUser(outcome.claims, outcome.roles, profile), requestId);
     if (!access) return sendProblem(response, "unavailable", requestId);
 
+    if (apiRoute === "assistant-ask") {
+      // Without CON-11 or the outbox no question can be asked and logged: 503, nothing sent (fail closed).
+      if (!options.assistant || !options.securityEvents) return sendProblem(response, "unavailable", requestId);
+      const asked = await askAssistant(
+        { assistant: options.assistant, access, settingsReader, diagnostics: accessDiagnostics, securityEvents: options.securityEvents },
+        { claims: outcome.claims, requestId, body },
+      );
+      if (asked.kind === "answer") return sendJson(response, asked.body, requestId);
+      return sendProblem(response, asked.problem, requestId, asked.retryAfterSeconds, asked.field);
+    }
     if (apiRoute === "record-list" || apiRoute === "record-one" || apiRoute === "record-search") {
       const call: RecordDoorCall = { claims: outcome.claims, requestId, table: "", query: url.searchParams, body };
       const services: RecordDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };

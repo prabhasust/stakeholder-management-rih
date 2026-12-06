@@ -21,6 +21,7 @@ import type { MockRunManager } from "../../mocks/shared/run-manager";
 import type { AssistantMock } from "../../mocks/assistant/server";
 import type { AssistantTokenOptions } from "../../mocks/assistant/tokens";
 import type { StartedAssistantMock } from "../../scripts/simulated-assistant-services";
+import type { SecurityEvent } from "../../packages/security-domain/src/ports/records";
 import { createFrameworkWriteDoor } from "../stand-ins/framework-write-door";
 import { sendRequest } from "./identity-mock-harness";
 
@@ -64,6 +65,8 @@ export interface StartedSystem {
   assistant: AssistantMockControls;
   /** The local certificate every HTTPS part uses. */
   certificate: Buffer;
+  /** F-019: every event in the hub's F-008 security-event outbox that has not been delivered yet, oldest first. */
+  hubSecurityEvents(): Promise<SecurityEvent[]>;
   /** Signs in through the identity mock as a seeded user (hub user id or alias) and returns a backend bearer token. */
   tokenFor(seededUserIdOrAlias: string): Promise<string>;
   /**
@@ -98,6 +101,8 @@ export interface RecordsMockControls {
   requestLog(): MockRequestLogEntry[];
   /** One row as stored, bypassing access rules. */
   readRow(entitySet: string, id: string): ColumnValues | undefined;
+  /** F-019: every row of one entity set as stored, bypassing access rules (to show an ask changed no record). */
+  readRows(entitySet: string): ColumnValues[];
   /** Changes a seeded user's access in the records mock for the rest of the run; `reset()` undoes it. */
   changeUserAccess(hubUserId: string, changes: UserAccessChanges): void;
   /**
@@ -148,6 +153,7 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
     accessLogRows: () => mock.readRows(runId, ACCESS_LOG_ENTITY_SET),
     requestLog: () => manager.status(runId)?.requestLog ?? [],
     readRow: (entitySet, id) => mock.readRow(runId, entitySet, id),
+    readRows: (entitySet) => mock.readRows(runId, entitySet),
     changeUserAccess: (hubUserId, changes) => { mock.changeUserAccess(runId, hubUserId, changes); },
     reset: () => {
       if (!mock.resetRun(runId)) throw new Error(`The records run ${runId} could not be reset.`);
@@ -229,6 +235,11 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     background: context.background as SimulatedBackground,
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
     certificate: context.tls.cert,
+    async hubSecurityEvents() {
+      // Pending entries due by the end of time: every event not yet delivered (local delivery runs only on a tick).
+      const entries = await context.hub?.securityEvents.listDue(new Date(8.64e15)) ?? [];
+      return entries.map((entry) => entry.event);
+    },
     readySeconds: result.system.readySeconds,
     stop: result.system.stop,
     setMockFault: (runId, mode) => { manager.setFault(runId, mode); },
