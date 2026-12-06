@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.1.0",
+  "schemaVersion": "1.4.0",
   "profileId": "fixture-simulated",
   "mode": "sandbox",
   "environment": "developer",
@@ -102,6 +102,22 @@
   },
   "jobControl": { "baseUrl": "http://127.0.0.1:3410" },
   "simulatedDataMarker": true,
+  "trustStrip": {
+    "whoCanSee": [
+      { "ringFence": "network", "sensitivity": "general", "phrase": { "value": "People in the first team area can see this.", "status": "placeholder" } },
+      { "ringFence": "network", "sensitivity": "sensitive", "phrase": { "value": "A named group in the first team area can see this.", "status": "placeholder" } },
+      { "ringFence": "network", "sensitivity": "restricted", "phrase": { "value": "Only the people named on this record can see this.", "status": "placeholder" } },
+      { "ringFence": "retail-facing", "sensitivity": "general", "phrase": { "value": "People in the second team area can see this.", "status": "placeholder" } },
+      { "ringFence": "retail-facing", "sensitivity": "sensitive", "phrase": { "value": "A named group in the second team area can see this.", "status": "placeholder" } },
+      { "ringFence": "retail-facing", "sensitivity": "restricted", "phrase": { "value": "Only the people named on this record can see this.", "status": "placeholder" } },
+      { "ringFence": "network-and-retail-facing", "sensitivity": "general", "phrase": { "value": "People in both team areas can see this.", "status": "placeholder" } },
+      { "ringFence": "network-and-retail-facing", "sensitivity": "sensitive", "phrase": { "value": "A named group across both team areas can see this.", "status": "placeholder" } },
+      { "ringFence": "network-and-retail-facing", "sensitivity": "restricted", "phrase": { "value": "Only the people named on this record can see this.", "status": "placeholder" } },
+      { "ringFence": "hub-wide", "sensitivity": "general", "phrase": { "value": "Everyone who uses the hub can see this.", "status": "placeholder" } },
+      { "ringFence": "hub-wide", "sensitivity": "sensitive", "phrase": { "value": "A named group of hub users can see this.", "status": "placeholder" } },
+      { "ringFence": "hub-wide", "sensitivity": "restricted", "phrase": { "value": "Only the people named on this record can see this.", "status": "placeholder" } }
+    ]
+  },
   "shell": {
     "appName": { "value": "Stakeholder Hub (placeholder)", "status": "placeholder" },
     "logo": {

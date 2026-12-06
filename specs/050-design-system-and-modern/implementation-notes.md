@@ -12,7 +12,15 @@ runs".)
 
 - T002 — 2026-12-06 — `npm test -- tests/contract` — 695 passed, 2 failed (697). The 2 failures are the checks that need the generated token document: `design-system-contracts` "validates the token document the package writes" and `f010-contracts` "the design token schema refuses an undeclared token name in a set" (its 1.0.0 sample is not a 2.0.0 document; T007 replaces its sample with the generated document). Expected until T007, as the task says.
 
+- T004 — 2026-12-06 — `npm test -- tests/security/design-system-scans.test.ts` — 11 passed. These are scans that guard what must not be added, so they pass from the start; each one also runs on a bad file planted in a temporary folder and finds it (markup injection, an added package, an answer-key import, an `<img>` in an avatar file, a font request), which is how each is seen to fail first. The answer-key leak scan of built output and the records seed returns early until T012 writes the key (nothing to leak yet) and `apps/web/dist` exists only after a build.
+
+- T006 — 2026-12-06 — `npm test -- packages/design-tokens apps/web/src/shared/theme apps/web/src/shared/config scripts/check-token-use.test.ts services/bff/src/config` — tests written; 41 fail (see "First failing runs").
+
+- T010 — 2026-12-06 — `npm test -- services/bff/src/config apps/web/src/shared/config tests/unit tests/contract` — 3801 passed, 4 failed; the 4 failures all need T007's token package (token document, token schema sample, F-010 contrast and token tests). The T006 profile-loader and web-settings tests pass; T001's fixture-profile checks pass (6 of 6). F-010 and F-011 profile tests pass with the CR-driven changes listed below. (This run overlapped the T005 e2e baseline; unit tests use no fixed ports.)
+
 ## First failing runs (Observed)
+
+- **T006** (same command): 41 tests fail and the `scripts/check-token-use.test.ts` file fails to load, because the code the tests call does not exist yet: `SEMANTIC_TOKEN_NAMES`, `COMPONENT_TOKENS`, `buildTokenDocument`, `usedBy` on pairs and rows, `findTokenUseProblems`, `whoCanSeeResolverOf` and the `trustStrip` loader rules. `web-settings.test.ts` and `apply-tokens.test.ts` need the new tokens to fail for a behavioural reason and are listed in the same run.
 
 - **T001** (`npm test -- tests/contract/design-system-contracts.test.ts`): 14 failed, 12 passed (with record-door conventions).
   Findings, each fixed by T002 or a later task:
@@ -29,7 +37,7 @@ runs".)
 
 ## Decisions taken by default
 
-(none yet)
+- ASSUMPTION (T006, G3 condition 1; for the person who owns the spec to confirm at G5): the task text asks the loader to refuse "a phrase holding a ring-fence code as a whole word ... (`network`, ... matched on word boundaries, any case)" and also to accept "People who work on the network can see this." Both cannot hold for the bare word "network" in running text. Option chosen (fail closed where a code could leak, and keep ordinary English): the three hyphenated codes (`retail-facing`, `network-and-retail-facing`, `hub-wide`) are refused wherever they stand as a whole token, any case; the bare code `network` is refused in code form only (the whole phrase, quoted or in backticks, or joined to a code character such as `:` or `=`); the word "scope" is refused in any case; "networking" is accepted. Other option: refuse every whole-word "network", which would make the ordinary phrase impossible and fail the test the task itself names.
 
 ## Plan documents updated
 
@@ -55,4 +63,6 @@ Also changed (not a plan document): `scripts/local-system/served-contracts.ts` l
 
 - `tests/contract/records-bff-contract.test.ts`: the valid `RecordView` sample gains `trust` (CR-F050-02).
 - `tests/contract/register-bff-contract.test.ts`: the valid `StakeholderCard` sample gains `trust`; the list of files the register contract's cross-file `$ref`s land in gains `trust-facts.openapi.yaml` (CR-F050-03).
+- T010, fixture profiles are now 1.4.0 (CR-F050-01 C), so five tests that pinned 1.1.0 or one second-brand colour changed: `tests/unit/environment-profile-repair-group.test.ts` (shared fixture expected `1.4.0`), `tests/unit/environment-profile.test.ts` (same), `tests/unit/f010-fixture-profiles.test.ts` (second-brand overrides must include `color.brand.primary` and all be colours, not exactly one), `tests/support/access-backend.ts` (`raiseToRepairProfile` drops `trustStrip`, which belongs to 1.4.0 only). `web-mode-missing`, `web-mode-sandbox`, `web-mode-unrecognised` were raised to 1.4.0 with the same 12 phrases so each still differs from `simulated.json` in `mode` only.
+- Person to update: `infra/profiles/ust-internal.proposed.profile.json` is hosting configuration applied by a person; raise it to 1.4.0 with the same 12 phrases (T010). Not changed here.
 - `tests/contract/f010-contracts.test.ts`: the contrast report sample gains `schemaVersion`, `density` and `usedBy` (CR-F050-01 B). The token schema sample test is still failing until T007 (see Progress).
