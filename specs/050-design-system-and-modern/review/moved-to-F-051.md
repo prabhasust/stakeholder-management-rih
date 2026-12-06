@@ -93,6 +93,13 @@ because FR-061 is a Story 10 pattern and SC-015 needs rows 1 to 10 of design imp
 - The SIMULATED DATA tag, the focus ring, reduced motion and density are F-050's; F-051's components take them from the
   tokens and are covered by F-050's proof specs once their screens are added to `design-screens.ts`.
 
+- **BRU-14 (added by F-050 T044, coordinator ruling of 7 Dec 2026).** "Assessments and sentiment about individuals must be
+  professional and factual; the form shows this reminder." The reminder belongs to the forms that capture an assessment or
+  a sentiment, so it is F-051's composer's to show (FR-041 and Story 5 scenario 7 name the feed side). The feature that
+  owns the sentiment field is F-025: for the spec owner to confirm that F-025's form also shows the reminder. F-050 builds
+  no such form, so it builds no reminder. BRU-12 is not moved: it is covered here for the Email quick action (see
+  `implementation-notes.md`, "For the spec owner"), and F-051 covers it for the feed.
+
 ## Sources used
 
 | Path | Version | SHA-256 (12) |

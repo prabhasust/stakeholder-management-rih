@@ -13,7 +13,7 @@ import { DEFAULT_CONNECTOR_SETTINGS } from "../../connectors/record-store/settin
 import { createRequestContext } from "../../connectors/shared/request-context";
 import { fakeTokenFor, startAccessBackend, type AccessBackend } from "../support/access-backend";
 import {
-  answerKey, entriesOfRequest, recordIdOf, reviewer, runScriptedEvents, scriptedEvents, storedEntries, tokenBeforeFirstBulkIssue, userOf,
+  answerKey, entriesOfRequest, expectedLogEntries, recordIdOf, reviewer, runScriptedEvents, scriptedEvents, storedEntries, tokenBeforeFirstBulkIssue, userOf,
   type ScriptedRun,
 } from "../support/access-scripted-run";
 import { loadRecordsSeed } from "../support/records-fixtures";
@@ -149,7 +149,7 @@ describe("T-LOG-03 an administrator's refused restricted read names their role (
 });
 
 describe("T-LOG-14 a read of more than 100 logged records writes linked parts (FR-015, data-model section 8)", () => {
-  /** The 101 seeded bulk issues are retail-facing; 149 more make 250 for the second read. */
+  /** The seeded bulk issues are retail-facing; this adds enough more to make 250 for the second read. */
   async function addRetailIssues(count: number): Promise<void> {
     const { connector, context } = maker();
     for (let made = 0; made < count; made += 1) ok(await connector.createRecord(context(), "issue", sample.issue({ scope: "retail-facing" })));
@@ -171,14 +171,17 @@ describe("T-LOG-14 a read of more than 100 logged records writes linked parts (F
     return ids;
   }
 
-  it("fr_015 103 records give 2 parts and 250 give 3, and who saw what finds the 101st and the 250th", async () => {
-    // F-050 T012 superseded expectation: pack 2.7.0 adds two retail-facing issues (DS-TRUST-4 and -5) to the 101 bulk ones, so
-    // the first read now covers 103 records (2 parts, 100 and 3) and 147 more make the 250 of the second read.
+  it("fr_015 the pack's bulk read gives 2 parts and 250 give 3, and who saw what finds the 101st and the 250th", async () => {
+    // The size of the first read is the pack's own count (the answer key's EV-005 entry), not a number typed here: pack 2.7.0
+    // added two retail-facing issues (F-050 DS-TRUST-4 and -5) to the 101 bulk ones, so it is 103 (parts of 100 and 3), and
+    // the next pack that adds one will change the key and not this test.
     const reader = userOf(eventOf("EV-005").hubUserId);
-    const firstIds = expectParts(entriesOfRequest(world, run.requestIdOf["EV-005"]).sort(byPart), 103, [100, 3]);
+    const firstRead = expectedLogEntries.find((entry) => entry.eventId === "EV-005")!.recordCount as number;
+    expect(firstRead, "the pack's bulk read is more than 100 records").toBeGreaterThan(100);
+    const firstIds = expectParts(entriesOfRequest(world, run.requestIdOf["EV-005"]).sort(byPart), firstRead, [100, firstRead - 100]);
     expect(await whoSawRecord(firstIds[100])).toContain(run.requestIdOf["EV-005"]);
 
-    await addRetailIssues(147);
+    await addRetailIssues(250 - firstRead);
     const token = await tokenBeforeFirstBulkIssue(world, reader);
     const requestId = randomUUID();
     ok(await world.recordsFor(reader, requestId).changesSince("issue", token));

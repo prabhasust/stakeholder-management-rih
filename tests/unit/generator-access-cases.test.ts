@@ -88,7 +88,9 @@ function caseCounts(pack: Pack): Array<{ name: string; atLeast: number; found: n
     cellSizes.set(cell, (cellSizes.get(cell) ?? 0) + 1);
   }
   cases.push({ name: "101 logged records in one list", atLeast: 101, found: Math.max(0, ...cellSizes.values()) });
-  cases.push({ name: "101-record read in the scripted events", atLeast: 1, found: pack.expectedLogEntries.filter((entry) => entry.action === "read" && Number(entry.recordCount) >= 101).length });
+  // Exactly the bulk read the pack scripts: the 101 bulk issues plus F-050's two (pack 2.7.0), so 103. An equality again, so a
+  // pack that grows or shrinks the bulk read changes this number on purpose (T043 undoes the `>= 101` loosening).
+  cases.push({ name: "103-record read in the scripted events", atLeast: 1, found: pack.expectedLogEntries.filter((entry) => entry.action === "read" && entry.recordCount === 103).length });
   const documentIds = new Set(records.filter((record) => entitySetOf(record) === "srih_documents").map((record) => String(record.mockSeedForm.srih_documentid)));
   cases.push({ name: "record with a linked Document", atLeast: 1, found: records.filter((record) => entitySetOf(record) === "srih_links" && documentIds.has(String(record.mockSeedForm._srih_artefact_value))).length });
   return cases;
