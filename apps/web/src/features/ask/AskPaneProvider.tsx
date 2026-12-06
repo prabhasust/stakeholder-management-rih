@@ -5,6 +5,8 @@
 // Nothing is written to any browser storage, address or log.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AskClient } from "./api/ask-client";
+// Re-exported so a component such as the shell can name the client's type without importing an `api` module.
+export type { AskClient } from "./api/ask-client";
 import { useAskQuestion, type AskQuestionState } from "./hooks/useAskQuestion";
 
 export interface AskPane extends AskQuestionState {

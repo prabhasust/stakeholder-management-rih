@@ -4,7 +4,7 @@
 //
 // Until the person has accepted the privacy notice on this browser, none of the hub is shown: only the status strip, the
 // notice, and after Escape a panel that reopens it (FR-022, decision I4).
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { NAVIGATION_CATALOGUE } from "../../../../../../packages/navigation-catalogue";
 import type { WebSettings } from "../../../shared/config/web-settings";
 import { provingPage } from "../../framework-proving/ProvingPage";
@@ -15,9 +15,7 @@ import { featurePageOf, subPathOwners } from "../../../shared/shell/feature-page
 import { decideRoute, type RouteDecision } from "../../../shared/shell/route-decision";
 import { navigate } from "../../../shared/shell/routing";
 import { readTeamsHost } from "../../../shared/shell/teams-host";
-import type { AskClient } from "../../ask/api/ask-client";
-import { AskPaneProvider, useOptionalAskPane } from "../../ask/AskPaneProvider";
-import { AskPane } from "../../ask/components/AskPane";
+import { AskPaneProvider, useOptionalAskPane, type AskClient } from "../../ask/AskPaneProvider";
 import { useCurrentPath } from "../hooks/useCurrentPath";
 import { useNavigationCollapse } from "../hooks/useNavigationCollapse";
 import { usePrivacyNotice } from "../hooks/usePrivacyNotice";
@@ -70,6 +68,8 @@ export function pageFor(decision: RouteDecision, path: string): { title: string;
       return NOT_FOUND_PAGE;
   }
 }
+
+const AskPane = lazy(() => import("../../ask/components/AskPane").then((module) => ({ default: module.AskPane })));
 
 export function Shell({ settings, session, onSignOut, status, askClient }: ShellProps) {
   // F-014 (CR-F014-03): the register's pages, registered before the first route decision so a record address is
@@ -150,7 +150,8 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
           {/* A new path starts the boundary afresh, so a fault on one page does not stay on the next (FR-014). */}
           <PageErrorBoundary key={path}>{page.content}</PageErrorBoundary>
         </PageArea>
-        {ask && <AskPane />}
+        {/* The pane's code is fetched when it is first opened, so it does not add to the first load (F-010's budget). */}
+        {ask?.isOpen && <Suspense fallback={null}><AskPane /></Suspense>}
       </div>
       <BottomBar onOpenMore={() => setMoreOpen(true)} moreRef={moreButton} />
       <MorePanel
