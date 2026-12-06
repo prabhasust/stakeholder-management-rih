@@ -104,6 +104,20 @@ The list is now 40 tasks, which is the cap.
   - "page title serif from the display stack".
 - **T007** also builds `KpiStrip`, `ListRow`, `IconTile`, `FilterPills`, `Select`, `StatusBar`, `Breadcrumb`, `SidebarUser`
   and `SimulatedPill` (FR-065). The task count does not change, so the cap of 40 holds.
+- **T017 and T018 (person and organisation pages):** follow `design/design-system.md` §12.1 ("Before F-016 is merged"):
+  - `RecordHeader` with the large mint circle and the serif name;
+  - the "Roles across linked records" chips with counts, from the existing roles-seen read, counted only over records the
+    user may open;
+  - `PillTabs` over the existing sections;
+  - the two-column frame, with the existing sections as cards on the left and key facts, owners and the trust strip on the
+    right.
+
+  Actions appear only where their feature is merged.
+- **The phase-2 forms task:** the new person and organisation forms and their dialogs follow §12.4, with `FormField`,
+  `TextInput`, `SelectField`, `DateField`, `TextArea`, `RemovableChip`, `Callout` and `ActionBar`.
+- **The rebase task (T028):** when F-016's interaction screens are on the base, theme them to §12.1 (timeline and selected
+  interaction).
+- **Out of scope:** §12.2 (briefing) and §12.3 (capture) are patterns for F-019/F-030 and F-018. F-051 does not build them.
 
 **Stale approvals (expected)**: T005, T007, T009, T013 and T015 edit the contract text of F-050, F-010, F-013 and F-014 as CR-F051-01 to -04 allow (G3 approved them). Any task may update `plan.md`, `data-model.md` or `contracts/` wording only if the code shows a plan fault; each edit is listed in `implementation-notes.md`. G3 may report STALE for those files and G4 for `tasks.md` itself; a person re-approves them at the code gate (AGENTS.md "Stale approvals").
 

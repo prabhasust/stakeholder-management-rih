@@ -262,7 +262,112 @@ reaches any other screen.
   2. The coordinator compares every picture with the target and this file.
   3. The product owner reviews the working screen in the browser and records acceptance.
 
-## 12. Rules for every later screen (after acceptance)
+## 12. Screen patterns (owner concept screens, 7 Dec 2026)
+
+The product owner supplied three more concept screens in the same theme ("and this for where appropriate"). They are held
+outside the repository, for the same reason as reference 1. Each pattern below is the design to follow wherever that kind of
+screen is built. F-051 builds the parts its own screens use, and the owning feature builds the rest into the shared set.
+
+### 12.1 Record page ("stakeholder 360"): F-051 person and organisation pages; F-016 adds the history
+
+- **Record header:**
+  - a large mint initials circle (96 px);
+  - the name as a serif page title;
+  - the position and organisation on one muted line;
+  - "Relationship owner: <name>" below.
+  - On the right: the secondary action ("Create briefing", where the briefing feature exists) and the amber primary action
+    ("Log interaction", where F-016 is merged).
+- **Roles line:** "Roles across linked records", then one chip per role seen, with its count ("Policy setter · 8").
+  - The roles are those held on the links (D2), counted only over records the user may open.
+  - The info icon explains this.
+  - On the far right: the relationship status pill ("Owner-assessed: On track"), only when the feature that holds it (F-025)
+    is merged.
+- **Tabs:** "Overview", "Interactions", "Commitments", "Documents" (a tab only where its feature is merged). The selected tab
+  is a mint pill with a deep green underline.
+- **Role lens pills:** "All contexts", then one pill per role. They filter the person's linked activity. They arrive with
+  F-015.
+- **Two columns:**
+  - **Left, "Interaction history" (serif card title).** A vertical timeline. Each entry has:
+    - a date block (day number, month);
+    - an icon node on the line (meeting, email);
+    - the title, the type and duration, and a two-line summary;
+    - each participant with the role held in that interaction as a chip;
+    - footer chips (linked commitment, notes) and "Open source".
+    - The selected entry is tinted. Built by F-016 into the shared set (`Timeline`, `TimelineItem`).
+  - **Right, "Selected interaction".** The date and title, then:
+    - "Participants and roles" as a table (participant, organisation, role in this interaction), noting "Roles apply to this
+      interaction";
+    - a linked commitment card (responsible person, due date, status pill);
+    - a related position card (approved pill).
+  - Below the columns, a "Record stewardship" card: reviewed date, steward, and "Request correction" where the
+    data-quality feature exists.
+- **Before F-016 is merged:** F-051's person page uses the header, the roles line, the tabs and the two-column frame. The left
+  column holds the existing sections as cards. The right column holds the key facts card, the owners card and the trust
+  strip.
+
+### 12.2 Briefing with a message guard: F-019 and F-030
+
+- **Page header:** a serif headline, a version badge, the briefing's title, date and time, and a draft status pill ("Draft ·
+  Human review required"). On the right: "Preview" (secondary) and "Export draft" (amber).
+- **Three columns:**
+  - **"In this brief":** a section navigation, with the current section on a mint band and a deep green left bar.
+  - **The briefing document:** in a card, with a serif title and the sections Purpose, People and role context, Key talking
+    points, Open commitments (a table) and Sources.
+    - Each talking point carries a "From records" chip and a numbered citation link.
+    - An AI-drafted point sits on an amber-tinted row with an "AI draft" chip, and "Confirm" and "Remove" buttons. Nothing
+      AI-drafted shows as confirmed (NFR-AI-06).
+  - **"Message guard" panel:**
+    - an amber banner ("1 item needs review");
+    - side-by-side boxes "Draft statement" and "Approved position [n]", with "Use approved wording";
+    - "Evidence review" (statements from records, AI statements to confirm);
+    - "Source preview" (the source card with its approved pill and "Open source").
+
+### 12.3 Capture and review: F-018
+
+- **Page header:** a serif headline and a muted subtitle. An amber "AI suggestion · Not saved" pill on the right.
+- **Stepper:** "Source", "Review", "Save". The done step shows a tick, the current step a filled deep green circle on a mint
+  pill.
+- **Two cards:**
+  - **"Original email":** a "Source" chip, the subject, sender, recipient and time, and the body, with the parts the
+    suggestion used highlighted in amber tint. Then the attachment row and "Open in Outlook", and the line "Source remains
+    linked to the saved record".
+  - **"Review suggested record":** an "AI-generated" chip, then a form:
+    - title, type select, date field;
+    - a summary text area with citations;
+    - "People and role context", with a role select for each person;
+    - topics as removable chips;
+    - an amber callout for a possible follow-up, with "Add manually".
+- **Action bar:** fixed at the foot, reading "Nothing is saved until you confirm", with "Review source", "Discard"
+  (secondary) and "Confirm and save" (amber).
+
+### 12.4 Form pattern (every form, including F-051's new person and organisation forms)
+
+- **Fields:**
+  - each label sits above its field;
+  - inputs, selects and date fields are white with the card border, 10 px radius and 44 px height;
+  - a text area grows to its content;
+  - removable chips are used for multi-values.
+- **Grouping:** sections are separated by a hairline and a 16 px title.
+- **Errors:** an error message under the field in the danger colour, with an icon.
+- **Actions:** in a footer bar (secondary, then amber primary). Long forms use the fixed action bar of 12.3.
+
+### 12.5 Components these patterns add to §8
+
+| Component | Built by |
+|---|---|
+| `RecordHeader` (large circle, serif name, meta, actions) | F-051 |
+| `RoleCountChips` | F-051 |
+| `PillTabs` | F-051 |
+| `FormField`, `TextInput`, `SelectField`, `DateField`, `TextArea`, `RemovableChip` | F-051 |
+| `Callout` (amber and info) | F-051 |
+| `ActionBar` | F-051 |
+| `Timeline`, `TimelineItem`, `SelectedItemPanel` | F-016 |
+| `Stepper`, `SourceCard`, `HighlightedText` | F-018 |
+| `DocSectionNav`, `CitationLink`, `AiDraftRow`, `CompareBoxes`, `Banner` | F-019 / F-030 |
+
+Each is added to §8 when it is built, and reviewed in the browser like the first screen.
+
+## 13. Rules for every later screen (after acceptance)
 
 1. Read this file and the design target before planning any screen.
 2. Compose the shared components of §8. Do not restyle them inside a feature, and do not add a pattern without adding it
