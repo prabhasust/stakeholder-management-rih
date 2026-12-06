@@ -1,150 +1,186 @@
 # SRIH design system
 
-**Status:** Draft for the product owner's acceptance (F-051, 7 Dec 2026). After acceptance this file is the design
-reference for every feature that changes a screen.
+**Status:** version 2, a draft for the product owner's acceptance (F-051, 7 Dec 2026). After acceptance, this file is the
+design reference for every feature that changes a screen.
 
-**Owner of the decisions:** the product owner. The coordinator agent drafted this file from the owner's brief of 7 Dec 2026
-and the owner's reference screenshot.
+**Version 2 (about 08:30, 7 Dec 2026):** the product owner supplied a second reference and decided it is the theme ("take
+this theme for F-051"). It replaces the theme of version 1 (teal sidebar, amber header line, round title badges, kind strips).
+
+**Owner of the decisions:** the product owner. The coordinator agent drafted this file from the owner's brief and
+references.
 
 ## 1. Visual references
 
-1. **Owner reference screenshot (7 Dec 2026).** A stakeholder-engagement dashboard supplied by the product owner. It is held
-   outside the repository, because it shows another product's name and logo and people's names and photos. It is used only
-   for its theme, as the owner instructed ("do not get hung up on the logo and photos; look at the theme"):
-   - a full-height coloured sidebar with a white icon and label on every item;
-   - a white header with a coloured accent line, the page title in the brand colour and the user's avatar on the right;
-   - a light grey canvas with white cards;
-   - section titles with a round coloured icon badge;
-   - cards with a coloured top strip that shows the kind of item;
-   - a dashboard Home with a risk grid and donut charts;
-   - sentence-case controls, generous white space and calm colour.
-2. **Design target:** `specs/051-design-system-families-for/design/target.html`. Open it in a browser. It shows three panels,
-   drawn by the coordinator and confirmed by the owner on 7 Dec 2026 ("ok, go ahead with that"):
-   1. Home;
-   2. the stakeholder list;
-   3. a person record.
-
-We take the theme and the patterns from these references. We do not copy another product's name, logo, colours, icons,
-wording or exact layout (F-051 FR-027).
+1. **Theme reference (owner, 7 Dec 2026, version 2).** A concept of a relationship-intelligence workspace, supplied by the
+   product owner.
+   - **Held outside the repository**, because it shows a real organisation's name and logo.
+   - **We take only its theme and patterns**, never its name, logo, wording or exact layout (F-051 FR-027):
+     - a deep green full-height sidebar holding the product mark with a short tagline, icon-and-label navigation (the
+       current item on a pale mint pill), "Reports" and "Settings" at the foot, and the signed-in user's avatar, name and
+       role at the bottom;
+     - a warm off-white canvas;
+     - a top bar on the canvas holding a breadcrumb, a wide search field with its keyboard hint, a quiet "demo data" pill,
+       notifications and the avatar;
+     - a large **serif** page title with a muted subtitle;
+     - an **amber** primary button with dark text, and a white outlined secondary control;
+     - pill filters;
+     - a KPI strip of large numbers with labels, in one white card divided by hairlines;
+     - white cards with a thin warm border and large radius, with plain bold titles;
+     - list rows that start with a pale green rounded icon tile and show pale role chips, initials avatars, pale amber
+       status pills and a chevron;
+     - a table with a light grey header row;
+     - progress bars for status counts;
+     - generous white space.
+2. **Design target:** `specs/051-design-system-families-for/design/target.html` (redrawn for version 2). Open it in a
+   browser. It has two panels, Home and the stakeholder list with its detail panel, built only from the synthetic pack's
+   invented cast. This is the acceptance picture.
 
 ## 2. Why the app looks bare today (found 7 Dec 2026)
 
 | # | Cause | Where |
 |---|---|---|
-| C1 | **No real icons.** The icon set is Unicode characters (✓ ● ▲ ⌂ ✉ ☷). The navigation, buttons and cards have no icons at all, so nothing anchors the eye. | `apps/web/src/shared/components/Icon.tsx` |
-| C2 | **No brand surfaces.** The brand colour is a muted placeholder slate (#3F5B73), used only on button fills. The sidebar, header and page are all white or near-white, so nothing has visual weight. | `packages/design-tokens/base.ts` (`base.accent.60`), `shell.css` |
+| C1 | **No real icons.** The icon set is Unicode characters (✓ ● ▲ ⌂ ✉ ☷), so the navigation, buttons and cards have no icons. | `apps/web/src/shared/components/Icon.tsx` |
+| C2 | **No brand surfaces.** The brand colour is a muted placeholder slate (#3F5B73), used only on button fills. The sidebar, header and page are white or near-white, so nothing has visual weight. | `packages/design-tokens/base.ts`, `shell.css` |
 | C3 | **Upper-case buttons, locked in code.** `button.primary.case` is "uppercase", and the token validator accepts only that value. | `packages/design-tokens/tokens.ts` (`SAFE_VALUE`) |
-| C4 | **No type hierarchy.** Navigation group headings are large bold headings, so they compete with the page title. There are only two weights (400 and 600), and no medium weight for titles. The page title, section titles and labels look alike. | `tokens.ts` type tokens, `shell.css` |
-| C5 | **Pages are not composed.** Content sits straight on the canvas with no page header, card container or section title. Home holds one sentence and a button. F-050's `Card` exists, but pages do not use it consistently. | `features/shell/components/pages/HomePage.tsx`, `features/register/*` |
-| C6 | **Borders, not elevation.** Header, sidebar and cards use 1 px borders on white. The shadow tokens exist but are not used, so surfaces do not separate. | `shell.css`, `primitives.css` |
-| C7 | **Shell spacing is patched.** `body` padding is cancelled by a negative margin on `.shell`, so gutters are uneven. | `base.css`, `shell.css` |
-| C8 | **Header clutter.** The header holds "Mode: simulated", a large dark SIMULATED DATA block and a large upper-case name button. The status shouts and the page title is missing. | `Header.tsx`, `base.css` |
-| C9 | **Plain lists.** The stakeholder list is a plain table or grid of links, with no toolbar, no visible result count, no row selection, no detail panel and no designed loading, empty or error state in the list itself. | `StakeholderListPage.tsx`, `records.css` |
-| C10 | **Footer placeholders.** Two lines of placeholder text take space at the foot of every page. | `Footer.tsx` |
+| C4 | **No type hierarchy.** Navigation group headings are as large as page titles. There are two weights only, no display face, and no medium weight. | `tokens.ts`, `shell.css` |
+| C5 | **Pages are not composed.** Content sits on the canvas with no page header, card container or section title. Home is one sentence and a button. | `HomePage.tsx`, `features/register/*` |
+| C6 | **Undifferentiated surfaces.** Header, sidebar and cards are white with 1 px grey borders on a near-white page. | `shell.css`, `primitives.css` |
+| C7 | **Shell spacing is patched.** `body` padding is cancelled by a negative margin on `.shell`. | `base.css`, `shell.css` |
+| C8 | **Header clutter.** "Mode: simulated", a large dark SIMULATED DATA block and a large upper-case name button; no page title. | `Header.tsx`, `base.css` |
+| C9 | **Plain lists.** No toolbar, no visible result count, no row selection, no detail panel, and no designed loading, empty or error state. | `StakeholderListPage.tsx`, `records.css` |
+| C10 | **Footer placeholders.** Two lines of placeholder text on every page. | `Footer.tsx` |
 
 ## 3. Foundation decision
 
-- **Keep and extend the existing foundation.** F-050 built one design-token package, with three sets (light, dark,
-  contrast) and two densities. It also built a contrast report that fails the build, a token-use lint in fail mode and 30
-  primitives (Card, Chip, StatusPill, Avatar, Skeleton, EmptyState, ErrorState, Tabs, PreviewCard and others). That is a
-  consistent foundation. Changing it to the new theme is a matter of values and composition, not a rewrite.
-- **shadcn/ui: evaluated, not adopted.** The reasons:
-  - It needs Tailwind CSS and Radix UI. The product owner decided "not now" for Tailwind on 7 Dec 2026.
-  - Its components are copied in as source, which would sit beside the existing primitives as a second, competing set.
-  - Its styling model bypasses the token package, the contrast report and the token-use lint.
-  - A consistent foundation already exists, so the brief's condition for evaluating it is not met.
-- **Real icons, with no new package.** F-051 task T007 draws an in-house set of 22 outline SVG icons (`icon-paths.ts`,
-  `icon-name.ts`) behind the existing `Icon.tsx`, so callers do not change. This fixes cause C1 with no new dependency.
-  - Icons use a 24 px grid and a 1.75 px stroke, and are drawn at 16 px inline and 20 px in navigation and badges.
-  - Every icon is decorative (`aria-hidden`) unless it is the only content of a button, which then gets an accessible name.
-  - A new icon is added to this set, never drawn inside a feature.
+- **Keep and extend the existing foundation.** F-050's token package covers three sets (light, dark, contrast) and two
+  densities, with a contrast report that fails the build, a token-use lint in fail mode and 30 primitives. The new theme is
+  values and composition, not a rewrite.
+- **shadcn/ui: evaluated, not adopted.** It needs Tailwind CSS (the owner decided "not now" on 7 Dec 2026) and Radix UI. It
+  would also add a second, competing component set that bypasses the token package, the contrast report and the lint. A
+  consistent foundation already exists.
+- **Real icons, with no new package.** An in-house set of outline SVG icons (`icon-paths.ts`, `icon-name.ts`) sits behind the
+  existing `Icon.tsx`.
+  - Grid and stroke: 24 px grid and a 1.75 px stroke.
+  - Sizes: 18 px in navigation, 20 px in icon tiles, 16 px inline.
+  - Accessibility: decorative (`aria-hidden`) unless an icon is a button's only content, which then gets an accessible name.
+  - New icons: a new icon is added to this set, never drawn inside a feature.
+- **No font file.** The serif display face is a system serif stack (§5). F-050 FR-012 holds.
 
 ## 4. Layout
 
-- **Shell grid:** the sidebar, then a column holding the header and the page.
-  - Sidebar: 240 px wide at 1280 px and over. At 768 to 1279 px it shows icons only (64 px wide), with names as tooltips
-    and accessible names. Under 768 px it is a drawer opened from a menu button in the header.
-  - Header: 64 px high, with a 3 px accent line along the bottom.
-- **Page:** a page header (title, optional one-line description, right-aligned actions), then the content in cards.
-  - Content is full width with a 24 px gutter at 1280 px and over, and 16 px under 768 px.
-  - Cards are separated by a 24 px gap (16 px under 768 px).
-- **Master and detail (lists):** at 1280 px and over, the list takes about 60% and the detail panel about 40%, side by side.
-  At 768 to 1279 px, the panel overlays the list from the right at 420 px wide. Under 768 px, the panel opens as a
-  full-screen sheet with a back button.
-- **Home:** two columns at 1200 px and over (left 55%, right 45%), and one column under 1200 px.
+- **Sidebar (deep green, full height):**
+  - Width: 264 px at 1280 px and over. At 768 to 1279 px it shows icons only (72 px), with names as tooltips and
+    accessible names. Under 768 px it is a drawer opened from a menu button.
+  - Top: the product mark and app name (from the profile), with the tagline "Relationship intelligence".
+  - Middle: the navigation groups from FS §9.3. Each item is an icon and a label. The current item sits on a pale mint pill
+    with dark green text, and carries `aria-current`.
+  - Foot: "Reports" and "Settings" where the role has them, above a divider. At the very bottom, the user block: the
+    initials avatar, name and role, which opens the user menu (sign out, and any theme or density choice the shell offers).
+- **Top bar** (on the canvas, no fill, 64 px):
+  - Left: a breadcrumb ("Workspace / <page>").
+  - Right: the search field ("Search people, records and topics", with the Ctrl K or ⌘K hint) that opens the existing
+    palette; the "Simulated data" pill (the SIMULATED DATA marker, restyled, always visible in simulated mode); the
+    notifications button only when its feature exists; the avatar.
+- **Page:**
+  - A page header: a large serif title, a muted subtitle line, and the page's controls on the right (a period select, one
+    primary amber button).
+  - Under the header, optional pill filters.
+  - Then the content in cards. Gutters are 32 px at 1280 px and over, and 16 px under 768 px. Gaps between cards are 24 px.
+- **Master and detail (lists):** at 1280 px and over, the list takes about 60% and the detail panel about 40%. At 768 to
+  1279 px the panel overlays the list from the right, 440 px wide. Under 768 px the panel is a full-screen sheet with a back
+  button.
+- **Home:** a KPI strip across the top, then two columns at 1200 px and over (left about 60%, right about 40%). One column
+  under 1200 px.
 
 ## 5. Typography
 
-- **Font:** the system font stack `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`. No
-  font file is loaded (F-050 FR-012).
-- **Scale and weights:**
+- **Interface stack:** `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`.
+- **Display stack (page titles and KPI numbers only):** `ui-serif, "New York", Georgia, Cambria, "Times New Roman", serif`.
+  This is a system font, so no file is loaded.
 
-  | Role | Size and line height | Weight |
-  |---|---|---|
-  | Page title | 24/32 px | 500, brand colour |
-  | Section and card title | 18/26 px | 500, brand colour |
-  | Body | 14/20 px | 400 (15 px stays available as the comfortable-density body) |
-  | Label and table header | 12/16 px | 500, muted |
-  | Small | 12/16 px | 400, muted |
-  | Numbers in tiles | 22/28 px | 600, tabular figures |
+| Role | Face | Size and line height | Weight | Colour |
+|---|---|---|---|---|
+| Page title | display | 40/48 px (28/36 under 768 px) | 600 | deep green |
+| KPI number | display | 32/40 px | 600 | deep green |
+| Card title | interface | 20/28 px | 600 | text |
+| Row title | interface | 16/22 px | 600 | text |
+| Body | interface | 15/22 px | 400 | text |
+| Secondary line, label, table header | interface | 14/20 px | 400 or 500 | muted (table header in text colour) |
+| Chip and pill | interface | 13/18 px | 500 | chip's text colour |
 
-  A new weight token `font.weight.medium` = 500 is added.
-- **Case and voice:** sentence case everywhere: buttons, tabs, menus, labels and headings. `button.primary.case` becomes "none",
-  and the validator accepts "none" (CR on the token contract). Words follow FS §9.6.
+- **New weight token:** `font.weight.medium` = 500.
+- **Case:** sentence case everywhere. `button.primary.case` becomes "none", and the validator accepts "none".
+- **Voice:** words follow FS §9.6.
 
-## 6. Colour
-
-These are the default values of the light set. The client's brand setting can change the brand and accent. Dark and
-contrast values are worked out by the plan and proved by the contrast report.
+## 6. Colour (default light set; the brand setting may change brand and accent)
 
 | Role | Value | Use |
 |---|---|---|
-| Brand | #0F6E56 (deep teal) | sidebar fill, page and section titles, primary buttons, selected states, icon badges |
-| Brand dark | #085041 | current navigation item band, button hover |
-| Brand tint | #E1F5EE | selected row, avatar fill, sidebar group titles |
-| Accent | #EF9F27 (amber) | header line only (decorative) |
-| Canvas | #F1F3F4 | page background |
-| Card | #FFFFFF | cards, header, panels |
-| Text | #1F2A2E | body text |
-| Muted text | #5F6B70 | labels, metadata |
-| Hairline | #E3E6E8 | row dividers, input borders |
-| Status good, warning, bad | green, amber (`color.status.cooling`), red | chips and the risk grid, always with an icon and a word |
-| Kind strips | interaction #1D9E75, commitment #378ADD, issue #D4537E, risk #EF9F27 | 4 px top strip on a kind's card, always with an icon and the kind's word |
+| Brand deep green | #0E3B2E | sidebar fill, page title, KPI numbers, links |
+| Brand green hover | #164C3C | sidebar item hover |
+| Mint (selected) | #DCEFE3 | current navigation item, selected filter pill, selected row |
+| Mint text | #0E3B2E | text on mint |
+| Sidebar text | #E7F0EB | navigation labels on the sidebar |
+| Sidebar muted | #A9C3B7 | tagline, user role |
+| Accent amber | #F2A93B | primary button fill, notification dot |
+| Text on amber | #1E2A25 | primary button text |
+| Canvas | #F6F4EE | page background |
+| Card | #FFFFFF | cards, panels, inputs |
+| Card border | #E6E2D8 | card and input borders, row dividers |
+| Text | #1E2A25 | body text |
+| Muted text | #5E6862 | secondary lines, labels |
+| Table header | #EEF0EC | table header row |
+| Icon tile | #E6F0EA background, #1F5A45 icon | row icons |
+| Role chip | #E4EEE7 background, #23463A text | role and kind chips |
+| Status pill, attention | #FCE7B3 background, #5A3B00 text | "Due soon", "Review", "Follow up" |
+| Status good, warning, neutral | #3E9A57, #F0A12E, #B7BDB8 | status dots and progress bars, always with a word |
+| Focus ring | #0E3B2E, 2 px, offset 2 px | every control |
 
-The rule never changes: colour is never the only signal (NFR-UX-04).
+Dark and contrast values are worked out in the plan and proved by the contrast report. Colour is never the only signal
+(NFR-UX-04).
 
-## 7. Spacing, radius, elevation and density
+## 7. Shape, spacing, elevation and density
 
-- **Spacing:** the 8 px grid. Steps 4 (inside chips only), 8, 12, 16, 24, 32 px.
-- **Radius:** cards 10 px; buttons and inputs 8 px; chips are pills.
-- **Elevation:** cards and the header take `elevation.1` (a soft shadow), with no border. Open panels and menus take
-  `elevation.2`. A hairline border is used only inside a card (row dividers, inputs).
+- **Spacing:** the 8 px grid. Steps 4 (inside chips), 8, 12, 16, 24, 32, 40 px.
+- **Radius:**
+  - cards: 16 px;
+  - buttons, inputs and selects: 10 px;
+  - icon tiles: 12 px;
+  - navigation item: 12 px;
+  - chips and pills: full pill.
+- **Elevation:** cards are white with a 1 px card border and no shadow. Open panels, menus and the palette take
+  `elevation.2` (a soft shadow).
 - **Density:**
 
   | | Comfortable (default) | Compact |
   |---|---|---|
-  | Table row | 48 px | 36 px |
-  | Card padding | 16–20 px | 12 px |
-  | Control height | 36 px | 32 px |
+  | List row | 72 px for rows with a title and a secondary line | 48 px |
+  | Table row | 44 px | 36 px |
+  | Card padding | 24 px | 16 px |
+  | Control height | 44 px | 36 px |
 
-  The touch target stays at least 44 px on touch widths (NFR-UX-05).
+  The touch target is at least 44 px on touch widths.
 
-## 8. Shared components (every screen composes these; none is restyled locally)
+## 8. Shared components (every screen composes these; none is restyled inside a feature)
 
 | Component | Purpose |
 |---|---|
-| `AppShell`, `Sidebar`, `Header`, `UserMenu`, `HeaderSearch` | the frame on every signed-in page |
-| `Page` | page header (title, description, actions) and content area |
-| `Card`, `SectionTitle` | white card; title with a round brand icon badge |
-| `KindStrip` | the 4 px kind strip with icon and word |
-| `PrimaryButton`, `SecondaryButton`, `GhostButton`, `IconButton` | buttons; one primary per view |
-| `Toolbar`, `SearchField`, `FilterSelect`, `FilterChips` | list search and filters, with a "Clear filters" action |
-| `DataTable` | sortable columns, row selection, keyboard movement, sticky header, paging |
+| `AppShell`, `Sidebar`, `SidebarUser`, `TopBar`, `Breadcrumb`, `HeaderSearch`, `SimulatedPill` | the frame on every signed-in page |
+| `Page` | serif page title, subtitle, controls, optional filter pills, then content |
+| `Card` | white bordered card with an optional plain title and a right-aligned link ("View all interactions ›") |
+| `KpiStrip` | up to four large numbers with labels in one card, divided by hairlines; a figure appears only where its feature supplies it |
+| `ListRow` | icon tile, title and secondary line, chips, avatar and name, status pill, chevron; the whole row is the link |
+| `IconTile` | pale green rounded square holding an outline icon |
+| `FilterPills` | single-select pills ("All", then values); the selected pill is mint |
+| `PrimaryButton` (amber), `SecondaryButton` (white, outlined), `GhostButton`, `IconButton` | buttons; one primary per view |
+| `Select` | white outlined select with a chevron (for example a period) |
+| `Toolbar`, `SearchField`, `FilterSelect`, `FilterChips` | list search and filters, with "Clear filters" |
+| `DataTable` | light grey header row, hairline rows, sortable columns, row selection, keyboard movement, paging |
 | `CardGrid` | the card view of the same list |
 | `ViewToggle` | the existing component, restyled as joined icon buttons |
-| `DetailPanel` | master and detail panel with header, trust strip, key facts, sections and actions |
-| `StatusChip`, `Avatar`, `CountTile`, `Tabs`, `TrustStrip` | existing primitives, restyled |
-| `Skeleton`, `EmptyState`, `ErrorState` | loading, empty (with an action) and error (with "Try again") |
+| `DetailPanel` | master and detail panel: header, trust strip, key facts, sections, actions |
+| `RoleChip`, `StatusPill`, `StatusBar`, `Avatar`, `Tabs`, `TrustStrip` | existing primitives, restyled; `StatusBar` is a labelled progress bar with its count |
+| `Skeleton`, `EmptyState`, `ErrorState` | loading, empty (with an action), error (with "Try again") |
 
 A new visual pattern is added only to this file and this component set, never inside a feature.
 
@@ -153,70 +189,84 @@ A new visual pattern is added only to this file and this component set, never in
 This screen is built first. It is reviewed in the browser by the coordinator and then by the product owner before the design
 reaches any other screen.
 
-- **Page header:** the title "Stakeholders", the count line "64 people and organisations you can open" (the number is counted
-  only over records the user may open) and the primary action "New person" (only where the role allows it).
+- **Page header:**
+  - Title "Stakeholders" (serif).
+  - Subtitle "People and organisations you can open".
+  - On the right, the primary amber action "New person" (only where the role allows it).
+- **Filter pills:** "All", "People", "Organisations".
 - **Toolbar:**
   - search by name;
-  - filters for organisation, owner, status and kind (people or organisations), plus "role seen" where the list door already
-    supports it;
-  - the active filters shown as removable chips;
-  - "Clear filters";
-  - the view toggle (table or cards).
+  - filters for organisation, owner and status, plus "role seen" where the list door already supports it;
+  - active filters as removable chips, with "Clear filters";
+  - the result count ("64 stakeholders"), counted only over records the user may open;
+  - the view toggle.
 
   Filters use only what the existing list door accepts. No new door is added for filtering.
-- **Table:**
-  - Columns: name (with the initials avatar), position, organisation, status chip, last contact, owner.
-  - Sortable by every column shown.
-  - Paged, as F-013 pages lists.
-  - Rows are 48 px high in comfortable density.
+- **Table view:**
+  - Columns: name (with the initials avatar), position, organisation, status pill, last contact, owner.
+  - Light grey header, sortable by every column shown, paged as F-013 pages lists.
+- **Card view:** `ListRow` cards with the person icon tile, name, position and organisation, the status pill and the owner's
+  avatar.
 - **Selection:**
-  - **Selecting a row** opens the detail panel. Pointer: click. Keyboard: Up and Down move through the rows, Enter opens the
-    panel. The selected row has the brand tint and a 3 px brand bar on its left edge, so colour is not the only signal.
-  - **Bulk selection:** none, because there is no bulk action.
+  - Selecting a row (click, or Up and Down then Enter) opens the detail panel.
+  - The selected row is mint with a 3 px deep green bar on its left edge, and has `aria-selected`.
+  - There is no bulk selection, because there is no bulk action.
 - **Detail panel:**
-  - Header: avatar, name, position and organisation, the status chip and the sensitivity badge.
+  - Header: avatar, name (row-title size), position and organisation, the status pill and the sensitivity badge.
   - The trust strip.
-  - Key facts: owner, last contact, roles seen, organisation.
-  - Counts of linked commitments, issues and risks (each counted only over records the user may open).
-  - Actions: "Open full record" and, where the backend allows, "Edit".
+  - Key facts in a two-column list: owner, last contact, roles seen, organisation.
+  - Linked counts (commitments, issues, risks), counted only over records the user may open.
+  - Actions: "Open full record" (secondary) and "Edit" where the backend allows it.
   - Escape closes the panel and returns focus to the row. The panel reads only the fields it shows, through the existing door.
 - **States:**
-  - Loading: skeleton rows in the table, and a skeleton panel.
-  - Empty, no records: "No stakeholders yet", with "New person" where allowed.
-  - Empty, no match: "No stakeholders match these filters", with "Clear filters".
+  - Loading: skeleton rows and a skeleton panel.
+  - Empty: "No stakeholders yet", with "New person" where allowed.
+  - No match: "No stakeholders match these filters", with "Clear filters".
   - Error: the hub cannot be reached, with "Try again".
-  - Masked fields: "Hidden", with a lock.
-- **Keyboard focus:**
-  - A 2 px brand focus ring with a 2 px offset on every control.
-  - The table is reachable by Tab, and arrow keys move inside it.
-  - The panel traps focus while it overlays the list and returns focus to the row when it closes.
-- **Data:** the synthetic pack's invented cast (people, positions, organisations, statuses and owners), with enough rows to
-  page, filter and sort. No real data.
-- **Kept as it is:** everything the list does today. Search, card and table views, paging, links to records and the create
-  forms all keep working, and the existing behaviour tests keep their assertions.
+  - Masked field: "Hidden", with a lock.
+- **Focus:** the 2 px deep green ring with a 2 px offset on every control. The table is reachable by Tab, and arrow keys move
+  within it. The panel traps focus while it overlays the list.
+- **Data:** the synthetic pack's invented cast only.
+- **Kept as it is:** everything the list does today. Search, card and table views, paging, links to records and create forms
+  keep working, and the behaviour tests keep their assertions.
 
-## 10. Browser review
+## 10. Home (phase 1b, after the first screen is accepted)
 
-- **Viewports:** desktop **1440 × 900**, and narrow **390 × 844** (phone). A sanity pass at **1024 × 768** (tablet).
-- **What is captured for the first screen:**
+- **Page header:**
+  - Title: the greeting in serif, by Canberra time ("Good morning, <first name>").
+  - Subtitle: the app name and "Your overview".
+  - Controls on the right: the period select and the primary action where the role allows it.
+- **Filter pills:** role filter pills arrive with F-015 (Role lens). Until then there are none.
+- **KPI strip:** only the figures whose features are merged, for example "Active stakeholders" now; "Recent interactions",
+  "Open commitments" and "Due this week" when F-016 and F-021 supply them.
+- **Left column:** "Needs your attention" (`ListRow`s registered by features) and "Recent interactions" (a table, from F-016).
+- **Right column:**
+  - "Upcoming engagement" and "Weekly digest", filled by their features;
+  - "Stakeholders by organisation type", as status bars with counts;
+  - "Open risks" (F-023).
+- **Before a feature is merged:** a card whose feature is not merged shows a designed empty state, or is absent where the
+  spec says so. Never an invented number.
+
+## 11. Browser review
+
+- **Viewports:** desktop **1440 × 900** and narrow **390 × 844**. A sanity pass at **1024 × 768**.
+- **What is captured for the first screen:** at both viewports, in light, with the list and the panel also in dark and
+  contrast:
   - the list in table view and in card view;
-  - a row selected with the panel open;
-  - each state (loading, empty, no match, error);
-  - keyboard focus on a row and on the panel.
+  - a selected row with the panel open;
+  - the loading, empty, no-match and error states;
+  - keyboard focus on a row and inside the panel;
+  - the person page.
+- **Who reviews:**
+  1. The implementer captures the set and fixes the defects it finds (`evidence/phase1/defects.md`).
+  2. The coordinator compares every picture with the target and this file.
+  3. The product owner reviews the working screen in the browser and records acceptance.
 
-  Each at both viewports, in light; the list and the panel also in dark and contrast.
-- **Who looks, in order:**
-  1. The implementer runs the app, captures the set and lists defects.
-  2. The coordinator compares every picture with the target and this file, and sends defects back.
-  3. The product owner reviews the working screen in the browser and accepts it or asks for changes.
-
-  Nothing else is themed until the owner accepts.
-
-## 11. Rules for every later screen (after acceptance)
+## 12. Rules for every later screen (after acceptance)
 
 1. Read this file and the design target before planning any screen.
-2. Compose the shared components of §8. Do not restyle them inside a feature, and do not add a new visual pattern without
-   adding it here first.
+2. Compose the shared components of §8. Do not restyle them inside a feature, and do not add a pattern without adding it
+   here first.
 3. Use tokens only (the token-use lint fails otherwise).
 4. Capture screenshots at both review viewports. The coordinator reviews them in the browser before G5, and the G5 pack
    shows them next to the target.

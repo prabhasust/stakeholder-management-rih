@@ -212,6 +212,18 @@ This amendment overrides the phase plan below where they differ.
   read doors. No new door or dependency.
 - **Size:** 40 tasks, which is the cap.
 
+## Amendment B: theme version 2 (product owner, 7 Dec 2026)
+
+- `design/design-system.md` version 2 and `design/target.html` version 2 replace the version 1 values: the colours of §6,
+  the serif display stack of §5, the shapes of §7 and the components of §8.
+- Token and contract work (T004, T005, CR-F051-01) uses the version 2 values. Every new foreground and background pair goes
+  into the contrast report. That includes amber with dark text, mint with deep green, sidebar text on deep green, muted text
+  on the canvas, and the pill and chip pairs.
+- G3 decisions 1 and 2 about the amber header line and the sidebar group titles no longer apply: there is no accent line,
+  and sidebar labels use #E7F0EB on #0E3B2E. Decision 3 (the risk grid uses amber, never slate) stands.
+- The donut chart becomes `StatusBar` rows. The count read is unchanged.
+- No new dependency, door or font file.
+
 ## Phase plan
 
 - **Phase 1 = tasks 1 to 19.** The tokens, shell, theme components, sign-in, Home with the count read, the full screen list, the stakeholder list and the person page (FR-045). The last task writes the screenshots and `evidence/phase1/side-by-side.md`, then the build **stops** for the coordinator's review against the target (items S, H, C, B, K, T, F; `contracts/families-ui.md` §7).

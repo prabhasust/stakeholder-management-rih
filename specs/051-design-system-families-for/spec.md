@@ -84,6 +84,32 @@ Where they differ from the order or the stop in FR-045, they win.
 - **SC-019:** The owner's acceptance is recorded before any phase 1b or phase 2 task starts, and the defects list for the
   first screen has 0 open items.
 
+## Amendment B: theme version 2 (product owner, 7 Dec 2026, about 08:30)
+
+**Source:** the product owner supplied a second theme reference and decided: "take this theme for F-051. I need this."
+`design/design-system.md` version 2 and the redrawn `design/target.html` hold it. Where FR-046 to FR-058 name a look that
+version 2 changes, version 2 wins. The structure, the screen list, access rules, behaviour and proof requirements stay.
+
+- **FR-064:** These elements of FR-046 to FR-058 are replaced:
+  - **Sidebar:** deep green (#0E3B2E). The current item sits on a mint pill. "Reports" and "Settings" are at the foot, with
+    the user block (avatar, name, role) at the bottom.
+  - **Header:** replaced by a top bar on the canvas with a breadcrumb, a wide search field, the "Simulated data" pill and
+    the avatar. There is no accent line.
+  - **Canvas and cards:** a warm off-white canvas (#F6F4EE). Cards are white with a 1 px warm border, a 16 px radius and no
+    shadow.
+  - **Card titles:** plain titles with no round icon badge. Rows start with a pale green icon tile instead.
+  - **Kinds:** the kind of an item is shown by its icon tile and a chip with the kind's word, not by a coloured top strip.
+  - **Primary button:** amber (#F2A93B) with dark text. The secondary button is white and outlined.
+  - **Type:** page titles and KPI numbers use a system serif stack (no font file). Everything else uses the system sans
+    stack.
+  - **Home:** a KPI strip, "Needs your attention" rows, a recent interactions table, and status bars in place of donut
+    charts, as `design-system.md` §10.
+- **FR-065:** The pill filters, KPI strip, list row, icon tile, select, status bar, breadcrumb, sidebar user block and
+  simulated-data pill of `design-system.md` §8 are shared components, used by every screen that needs them.
+- **SC-020:** Every phase-1a screenshot matches `design/target.html` version 2 in these elements: the sidebar, top bar,
+  serif title, amber primary button, cards, icon tiles, chips and pills. The coordinator records each match in
+  `evidence/phase1/side-by-side.md`.
+
 ## User Scenarios & Testing
 
 Terms are as F-050 defines them (F-050 spec, "Terms"): **common theme**, **token**, **primitive**, **trust strip**, **themed screen**, and a record a user **may open**. In addition: the **brand setting** is the setting F-050 proved with a second brand; a **tile** is one of the four large links on Home; a **Home card** is a card a feature registers through the F-013 framework to appear in one row of Home; the **page, section-title and card components** are the three components every screen is made of (FR-049, FR-050, FR-058); a **type strip** is the 4 px coloured top edge of a card for a kind of item (FR-051); the **design target** is `design/target.html`; the **base** is the code on the branch at the rebase before G5. (src: F-050 spec "Terms" @ G2-approved `ea5835680ebf`; FS §9.4 S1 @ Functional Specification v1.5)

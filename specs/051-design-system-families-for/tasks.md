@@ -86,6 +86,25 @@ The product owner asked for a design foundation first, applied first to the stak
 
 The list is now 40 tasks, which is the cap.
 
+## Amendment B: theme version 2 (product owner, 7 Dec 2026, about 08:30). Overrides the look in every task below.
+
+- **Values and target:** every token value, colour, shape and component look comes from `design/design-system.md` version 2
+  and `design/target.html` version 2.
+- **Rework:** work already done in the snapshot (72f18db) is kept where it fits and changed where version 2 differs:
+  - the teal values become deep green, mint and amber;
+  - the round title badges become plain titles plus row icon tiles;
+  - the kind strips become icon tiles with a kind chip;
+  - the header becomes the top bar;
+  - the donut chart becomes `StatusBar` rows.
+- **Tests:** the assertions that version 2 changes, in T004, T006, T008, T014 and T039, follow version 2:
+  - "sidebar background equals the brand token": deep green;
+  - "titled cards show a badge": plain title, and rows have an icon tile;
+  - "accent line": none;
+  - "primary button filled brand": amber with dark text;
+  - "page title serif from the display stack".
+- **T007** also builds `KpiStrip`, `ListRow`, `IconTile`, `FilterPills`, `Select`, `StatusBar`, `Breadcrumb`, `SidebarUser`
+  and `SimulatedPill` (FR-065). The task count does not change, so the cap of 40 holds.
+
 **Stale approvals (expected)**: T005, T007, T009, T013 and T015 edit the contract text of F-050, F-010, F-013 and F-014 as CR-F051-01 to -04 allow (G3 approved them). Any task may update `plan.md`, `data-model.md` or `contracts/` wording only if the code shows a plan fault; each edit is listed in `implementation-notes.md`. G3 may report STALE for those files and G4 for `tasks.md` itself; a person re-approves them at the code gate (AGENTS.md "Stale approvals").
 
 **Tests**: Included. Every requirement has a task that writes a failing test, placed before the task that makes it pass. Each test task says what a caller observes (a response, a refusal, a value, a computed style, text on a screen). Test ids `TS-nn` are from `test-strategy.md`, which holds each pass and fail criterion in full; a test task names the TS rows it writes and must meet every criterion in them. Where a check can only pass from the start (a scan or a run that guards what must not be added), the same task also plants one bad example and shows the check finds it, so the test is seen to fail first.
