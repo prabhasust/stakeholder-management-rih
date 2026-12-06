@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { describe, expect, it } from "vitest";
+import { PACK_VERSION } from "../helpers/pack-version";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { buildLocalPack } from "../../data/synthetic/generate-pack";
 import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/name-screening";
@@ -63,12 +64,13 @@ const dayNumber = (isoDate: string) => Math.floor(Date.parse(`${isoDate.slice(0,
 const daysFromReference = (isoDate: string) => dayNumber(isoDate) - dayNumber(plan().referenceDate);
 const fullName = (given: string, family: string) => `${given}${family ? ` ${family}` : ""}`;
 
-describe("TS-12 pack 2.9.0 holds every FR-050 case", () => {
-  it("fr_050 the case list exists and the pack is version 2.9.0", () => {
+// F-050 took 2.9.0; F-028 then took the next minor (DEC-F028-01), worked out in tests/helpers/pack-version.ts.
+describe("TS-12 the current pack holds every FR-050 case", () => {
+  it("fr_050 the case list exists and the pack is the current version", () => {
     expect(plan().names).toHaveLength(4);
-    expect(JSON.parse(readFileSync(PATHS.packConfig, "utf8")).packVersion).toBe("2.9.0");
-    expect(key()?.packVersion).toBe("2.9.0");
-    expect(sample()?.packVersion).toBe("2.9.0");
+    expect(JSON.parse(readFileSync(PATHS.packConfig, "utf8")).packVersion).toBe(PACK_VERSION);
+    expect(key()?.packVersion).toBe(PACK_VERSION);
+    expect(sample()?.packVersion).toBe(PACK_VERSION);
   });
 
   it("fr_050 four name cases: one word, hyphenated, apostrophe and too long for a card", () => {

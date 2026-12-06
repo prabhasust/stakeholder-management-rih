@@ -10,7 +10,7 @@ The seed (questions, parts, sources and their access fields), the request log (F
 
 ## Business rules it applies
 
-AST-01 to AST-11 (`data-model.md` §10.2): token and run credential (an expired mock JWT gets 401; a mock JWT without the agent-invoke permission gets 403, AST-11); exact question match; per-part access copy from the seed (`userMaySee`); "no sources found" when nothing remains, with no added delay; scripted write refusal (`srih.writeRefused`); no hidden field; field logging without text; no model, no outside address, no change notifications; F-002 fault modes; pack-version check.
+AST-01 to AST-12 (`data-model.md` §10.2; AST-12 added by F-028, CR-F028-03: a seed question of kind `off-topic` or `opinion` gives one `srih.declined` event and no message, after the run's fault): token and run credential (an expired mock JWT gets 401; a mock JWT without the agent-invoke permission gets 403, AST-11); exact question match; per-part access copy from the seed (`userMaySee`); "no sources found" when nothing remains, with no added delay; scripted write refusal (`srih.writeRefused`); no hidden field; field logging without text; no model, no outside address, no change notifications; F-002 fault modes; pack-version check.
 
 ## Routes
 
@@ -31,7 +31,7 @@ Request log and status view are read through F-002's mock-control for the run (s
 | `slow` | 10,000 ms before the reply |
 | `throttled` | 429 with `Retry-After` in seconds (30 s default; a run setting may set 1 s). The HTTP-date form is tested against a stub client (T-FLT-10), not the mock |
 | `bad_data` | a stream that does not parse and has no end event |
-| `duplicate` | the message activity twice |
+| `duplicate` | the message activity twice; a decline (AST-12): the `srih.declined` event twice |
 
 The mode is recorded in each log entry.
 
@@ -41,7 +41,7 @@ The real assistant sends no change notifications to the hub; the mock sends none
 
 ## What it leaves out (SIM-M365-05; stated in its description)
 
-Generative answers and answer quality; real permission trimming and column security; in-region processing; conversation state beyond one question; topics, knowledge configuration, authentication flows of the real service, and its usage metering.
+The real agent's judgement of what is off-topic; generative answers and answer quality; real permission trimming and column security; in-region processing; conversation state beyond one question; topics, knowledge configuration, authentication flows of the real service, and its usage metering.
 
 ## Sources used
 

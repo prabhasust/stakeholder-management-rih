@@ -75,16 +75,20 @@ for (const path of ["/no-such-page", "/stakeholders/ABC"]) {
   });
 }
 
-test("no search, Ask, capture count or notification control exists yet", async ({ page }) => {
+// F-028 (T019) updated this test: the header's `ask` place now holds the Ask button (header-ask). Search, the capture count
+// and notifications are still not built, so their places stay reserved and empty. F-010's code owner accepts this at G5.
+test("no search, capture count or notification control exists yet, and the Ask button holds the ask place", async ({ page }) => {
   await signInToShell(page, engager);
   const header = page.getByRole("banner");
-  for (const name of [/search/i, /ask/i, /capture/i, /notification/i]) {
+  for (const name of [/search/i, /capture/i, /notification/i]) {
     await expect(header.getByRole("button", { name })).toHaveCount(0);
     await expect(header.getByRole("link", { name })).toHaveCount(0);
     await expect(header.getByRole("searchbox")).toHaveCount(0);
   }
-  // The reserved places are there, empty and hidden from screen readers.
-  for (const name of ["search", "ask", "capture-inbox", "notifications"]) {
+  await expect(header.getByTestId("header-ask")).toHaveCount(1);
+  await expect(page.getByTestId("header-place-ask")).toHaveCount(0);
+  // The other reserved places are there, empty and hidden from screen readers.
+  for (const name of ["search", "capture-inbox", "notifications"]) {
     await expect(page.getByTestId(`header-place-${name}`)).toBeEmpty();
     await expect(page.getByTestId(`header-place-${name}`)).toHaveAttribute("aria-hidden", "true");
   }

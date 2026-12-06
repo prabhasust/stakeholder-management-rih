@@ -1,0 +1,30 @@
+gate: G3
+feature: 028-ask-in-plain-english
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: architect
+date: "2026-12-07"
+conditions: []
+artifacts:
+  - path: specs/028-ask-in-plain-english/cost-model.md
+    sha256: "f51b769b35eb48848da4cf2710f266cb11dac7c445576a9d37c225ad667ca77b"
+  - path: specs/028-ask-in-plain-english/data-model.md
+    sha256: "f40449aded7cd7bd36a58050f7250425005d4c69bce2c7bd41357673a223ccd3"
+  - path: specs/028-ask-in-plain-english/plan.md
+    sha256: "4837be19cbd0f72449567364a0c9f2e989c95b7f3d4ba760dab977d305932ea4"
+  - path: specs/028-ask-in-plain-english/quickstart.md
+    sha256: "1055244d709c98ec96f8fb218259b1355bb64c06b5a7869656127f4b8e68b1d3"
+  - path: specs/028-ask-in-plain-english/research.md
+    sha256: "4d31c08f0723a1d10c4128648f020245bd4719dc235f9b7515ccb8b49178f759"
+  - path: specs/028-ask-in-plain-english/threat-model.md
+    sha256: "2893f33431ff18ede9887e5ed929c1d91776693323b5c07b1ca9c91e23aedbd1"
+  - path: specs/028-ask-in-plain-english/contracts/ask-pane-bff.openapi.yaml
+    sha256: "8f4b4be7bd1eea1c1be7c3eb13d2d1bc8644d2026b5edefc40e03a4fd23032ab"
+  - path: specs/028-ask-in-plain-english/contracts/ask-pane-ui.md
+    sha256: "0f419be1c091280964631b264362af2d3463d132ecfe47e8cf826fff015b7482"
+  - path: specs/028-ask-in-plain-english/contracts/assistant-configuration.schema.json
+    sha256: "f30e961f8800027a9a692569f8e30d20729bcb012f11928981b7c95d07c83b79"
+  - path: specs/028-ask-in-plain-english/contracts/declined-and-seed-changes.md
+    sha256: "b95a56437d88c4ffe1bbc2b5ab1faf422f3d2a1490a02049c55711f5b6998e35"
+notes: "Updated during implementation; re-approved at the code gate."

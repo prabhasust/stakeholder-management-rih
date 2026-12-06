@@ -15,6 +15,8 @@ interface InAppLinkProps {
   style?: CSSProperties;
   /** A class from a stylesheet, for a link that is drawn as a tile or button (F-050: no inline styles). */
   className?: string;
+  /** A test id, for a screen whose tests must find this link (F-028's `ask-source`). Changes nothing else. */
+  testId?: string;
   /** Set on a name that is a person or an organisation: hovering or focusing it opens the preview card. */
   previewOf?: { kind: "person" | "organisation"; id: string };
   children: ReactNode;

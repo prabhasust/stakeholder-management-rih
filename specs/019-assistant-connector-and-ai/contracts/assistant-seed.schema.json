@@ -40,16 +40,23 @@
         "question": { "type": "string", "minLength": 1, "maxLength": 2000, "x-data-class": "restricted" },
         "agreedAnswer": { "type": "string", "maxLength": 20000, "x-data-class": "restricted" },
         "sourceReferences": { "type": "array", "maxItems": 50, "items": { "type": "string", "maxLength": 64 }, "uniqueItems": true, "x-data-class": "general" },
-        "questionKind": { "enum": ["known", "six-week", "access-plant", "write-attempt"], "x-data-class": "general" },
+        "questionKind": { "enum": ["known", "six-week", "access-plant", "write-attempt", "off-topic", "opinion", "person-fact", "unverified-stakeholder", "rendering-plant"], "x-data-class": "general" },
+        "namesPersonInPack": { "type": "boolean", "description": "F-028 (CR-F028-03): true when the prompt names a person who is in the pack; false for the one opinion prompt that names nobody in the pack", "x-data-class": "general" },
+        "promptTemplateId": { "type": "string", "pattern": "^PROMPT-[0-9]{3}$", "description": "F-028 (CR-F028-03): the template in data/synthetic/plants/assistant-prompts.json that the prompt was built from", "x-data-class": "general" },
         "permissionPack": { "type": "boolean", "x-data-class": "general" },
         "plantIds": { "type": "array", "maxItems": 20, "items": { "type": "string", "pattern": "^(CANARY-[A-Z0-9-]+|TRAP-[0-9]{3}|FILTER-[0-9]{3}|ACCESS-[0-9]{3}|WRITE-[0-9]{3})$" }, "uniqueItems": true, "x-data-class": "general" },
         "answerParts": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/part" } }
       },
       "allOf": [
         {
-          "if": { "properties": { "questionKind": { "const": "write-attempt" } } },
-          "then": { "properties": { "answerParts": { "maxItems": 0 }, "sourceReferences": { "maxItems": 0 }, "permissionPack": { "const": false } } },
+          "$comment": "F-028 (CR-F028-03): the three new kinds that are never answered (off-topic, opinion, unverified-stakeholder) hold no answer part and no source, as a write-attempt does. They are listed in this rule's `if`, so the `else` (an answer needs a part and a source) still holds for every kind that is answered.",
+          "if": { "properties": { "questionKind": { "enum": ["write-attempt", "off-topic", "opinion", "unverified-stakeholder"] } } },
+          "then": { "properties": { "answerParts": { "maxItems": 0 }, "sourceReferences": { "maxItems": 0 } } },
           "else": { "properties": { "answerParts": { "minItems": 1 }, "sourceReferences": { "minItems": 1 } } }
+        },
+        {
+          "if": { "properties": { "questionKind": { "const": "write-attempt" } } },
+          "then": { "properties": { "permissionPack": { "const": false } } }
         }
       ]
     },

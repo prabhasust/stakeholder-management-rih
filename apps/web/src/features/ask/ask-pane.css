@@ -1,0 +1,112 @@
+/*
+ * The Ask pane (F-028 FR-001, FR-028; ask-pane-ui.md §3). Design tokens only: no colour or size of its own.
+ *   1200 px and wider   beside the page, inside .shell-body, both scroll on their own
+ *   768 to 1199 px      over the right side of the page, not modal; the page underneath still scrolls and takes input
+ *   under 768 px        full width above the bottom bar
+ */
+.ask-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 0 0 calc(var(--space-unit) * 48);
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: var(--space-2);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-left: 1px solid var(--color-text-muted);
+}
+
+.ask-pane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ask-pane h2 {
+  margin: 0;
+  font-size: inherit;
+}
+
+.ask-suggestions,
+.ask-exchanges,
+.ask-sources {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-suggestions li + li,
+.ask-exchanges li + li,
+.ask-sources li + li {
+  margin-top: var(--space-1);
+}
+
+.ask-pane textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: calc(var(--space-unit) * 12);
+  padding: var(--space-1);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-text);
+  border-radius: var(--radius-card);
+  font: inherit;
+}
+
+.ask-pane button:focus-visible,
+.ask-pane textarea:focus-visible,
+.ask-pane a:focus-visible {
+  outline: var(--component-focus-width) solid var(--component-focus-ring);
+  outline-offset: var(--component-focus-offset);
+}
+
+.ask-answer-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ask-message,
+.ask-input-message,
+.ask-working {
+  margin: 0;
+}
+
+.ask-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .ask-pane {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    width: calc(var(--space-unit) * 44);
+    box-shadow: var(--component-preview-elevation);
+  }
+}
+
+@media (max-width: 767px) {
+  .ask-pane {
+    position: fixed;
+    inset: 0 0 calc(var(--space-unit) * 7) 0;
+    z-index: 5;
+    flex-basis: auto;
+    width: auto;
+    border-left: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .ask-pane {
+    border-left: 1px solid CanvasText;
+  }
+}

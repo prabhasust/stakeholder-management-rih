@@ -14,6 +14,7 @@ import {
   castPlan, hubUsers, identitySeed, maySee, organisationReference, organisationTree, packVersion, PATHS, readJsonIfThere,
   recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf,
 } from "../support/register-pack";
+import { PACK_VERSION } from "../helpers/pack-version";
 
 /** The FR-030 cases, by item, as the spec lists them. The plan must name each one, and the seed must hold it. */
 const REQUIRED_CASES: Record<number, readonly string[]> = {
@@ -131,11 +132,11 @@ const CASE_CHECKS: Record<string, () => boolean> = {
   },
 };
 
-describe("TS-37 pack 2.9.0 holds every FR-030 case (FR-030)", () => {
-  it("fr_032 the pack is version 2.9.0 and every seed records it", () => {
-    expect(packVersion()).toBe("2.9.0");
-    expect(recordsSeed().packVersion).toBe("2.9.0");
-    expect(identitySeed().packVersion).toBe("2.9.0");
+describe("TS-37 the current pack holds every FR-030 case (FR-030)", () => {
+  it("fr_032 the pack is at the current version and every seed records it", () => {
+    expect(packVersion()).toBe(PACK_VERSION);
+    expect(recordsSeed().packVersion).toBe(PACK_VERSION);
+    expect(identitySeed().packVersion).toBe(PACK_VERSION);
   });
 
   it("fr_030 the register plan names every case of items 1 to 11", () => {
