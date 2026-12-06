@@ -15,8 +15,8 @@ import type { MyAccessActions } from "../records/records-client";
 import { RecordsProblem } from "../records/records-client";
 import { EmptyState } from "../shell/EmptyState";
 import { TimelineEntryRow } from "./TimelineEntry";
-import { TimelineFilters } from "./TimelineFilters";
-import type { TimelineClient, TimelineEntryView, TimelineFilterValues, TimelineSubject } from "./timeline-client";
+import { filterSummaryOf, TimelineFilters } from "./TimelineFilters";
+import type { FilterChoices, TimelineClient, TimelineEntryView, TimelineFilterValues, TimelineSubject } from "./timeline-client";
 import { useTimelineQuickActions } from "./timeline-place";
 import { useSessionTimelineClient } from "./timeline-session";
 
@@ -157,6 +157,26 @@ function EntryGroup({ title, entries }: { title: string; entries: TimelineEntryV
   );
 }
 
+/**
+ * The values the filters may offer, got once for each subject. A client with no such call, and a call that fails, give
+ * no controls: the timeline still shows, only without filters, because the choices are a convenience and never a gate.
+ */
+function useFilterChoices(client: TimelineClient, subject: TimelineSubject): FilterChoices | undefined {
+  const [choices, setChoices] = useState<FilterChoices | undefined>(undefined);
+  const { recordType, recordId } = subject;
+  useEffect(() => {
+    setChoices(undefined);
+    if (client.getFilterChoices === undefined) return;
+    let current = true;
+    client.getFilterChoices({ recordType, recordId }).then(
+      (offered) => { if (current) setChoices(offered); },
+      () => undefined,
+    );
+    return () => { current = false; };
+  }, [client, recordType, recordId]);
+  return choices;
+}
+
 interface TimelineProps {
   subject: TimelineSubject;
   /** The timeline client; when absent, the signed-in session's. */
@@ -173,18 +193,41 @@ export function Timeline({ subject, client, filters, getMyAccess, filterSummary,
   const sessionClient = useSessionTimelineClient();
   const timelineClient = client ?? sessionClient;
   if (timelineClient === undefined) throw new Error("A timeline needs a timeline client or a signed-in session.");
-  const { state, loadFirstPage, loadNextPage } = useTimelinePages(timelineClient, subject, JSON.stringify(filters ?? {}));
+  // The filters the user has chosen are held here and nowhere else: not in the address, not in storage (TB-W6, T-12).
+  // `filters` only gives the starting values.
+  const [chosen, setChosen] = useState<TimelineFilterValues>(filters ?? {});
+  const choices = useFilterChoices(timelineClient, subject);
+  const { state, loadFirstPage, loadNextPage } = useTimelinePages(timelineClient, subject, JSON.stringify(chosen));
+  const clearAll = () => {
+    setChosen({});
+    onClearFilters?.();
+  };
+  // The filter controls stay in place while a page loads, so a user who has just chosen a filter keeps their place.
+  const controls = (
+    <TimelineFilters
+      choices={choices} values={chosen} onChange={setChosen} onClearAll={clearAll}
+      summary={filterSummary ?? filterSummaryOf(chosen, choices)}
+    />
+  );
 
   if (state.firstPage === "loading") {
     return (
-      <div role="status" aria-busy="true">
-        <p>{LOADING_MESSAGE}</p>
+      <div data-testid="timeline">
+        {controls}
+        <div role="status" aria-busy="true">
+          <p>{LOADING_MESSAGE}</p>
+        </div>
       </div>
     );
   }
   if (state.firstPage !== "done") {
     const failure = failureShown(state.firstPage.failed);
-    return <ErrorState message={failure.message} onTryAgain={failure.canTryAgain ? () => void loadFirstPage() : undefined} />;
+    return (
+      <div data-testid="timeline">
+        {controls}
+        <ErrorState message={failure.message} onTryAgain={failure.canTryAgain ? () => void loadFirstPage() : undefined} />
+      </div>
+    );
   }
 
   const unfinished = state.entries.filter((entry) => entry.group !== "history");
@@ -193,7 +236,7 @@ export function Timeline({ subject, client, filters, getMyAccess, filterSummary,
 
   return (
     <div data-testid="timeline">
-      <TimelineFilters summary={filterSummary} onClearAll={onClearFilters} />
+      {controls}
       {!state.rollUpComplete && <p>{ROLL_UP_MESSAGE}</p>}
       {state.entries.length === 0 ? (
         <EmptyState text={EMPTY_MESSAGE} action={<LogOneAction subject={subject} getMyAccess={getMyAccess} />} />
