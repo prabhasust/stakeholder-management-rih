@@ -26,8 +26,11 @@ export interface StartedRecordsMock {
   baseUrl: string;
   /** The mock's throw-away certificate: CON-08 trusts this one server and nothing else. */
   certificatePem: string;
-  /** The run made at start: one token per seeded hub user, and the backend service persona's token. */
-  run: Pick<RecordStoreRun, "tokens" | "serviceToken">;
+  /**
+   * The run made at start: one token per seeded hub user, and the backend service persona's token. F-014 adds the
+   * directory sync identity's token, read only by the internal-people sync (IPS-03).
+   */
+  run: Pick<RecordStoreRun, "tokens" | "serviceToken" | "directorySyncToken">;
 }
 
 /**

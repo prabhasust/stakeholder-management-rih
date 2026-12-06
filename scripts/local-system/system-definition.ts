@@ -336,7 +336,7 @@ const backend: SystemPart = {
     const securityEvents = createInMemorySecurityEventOutbox();
     const elevationStore = createInMemoryElevationRecordStore();
     const jobVerifier = createMockTokenCallerVerifier();
-    const startedBackend = await startBackend({
+    const backendOptions = {
       profilePath: context.profilePath, port: context.ports.backend, certificatePath: context.tls.certificatePath, keyPath: context.tls.keyPath,
       // CON-08's diagnostics go to standard output beside the backend's own log lines, so one request id can be
       // followed from the request to the store (F-013 FR-033). Names and numbers only, never a value.

@@ -8,6 +8,7 @@ import type { DetailField } from "../../shared/records/DetailSections";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { RecordForm, type SendFieldChange } from "../../shared/records/RecordForm";
 import { useNarrowScreen } from "../../shared/records/RecordPage";
+import { ArchiveStakeholder } from "./ArchiveStakeholder";
 import { LinkedRecordsSection } from "./LinkedRecordsSection";
 import { ownerActionsOf, OwnersSection } from "./OwnersSection";
 import { ReadStateView } from "./ReadStateView";
@@ -81,6 +82,9 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
           person={person} onClose={() => setEditing(false)} onReload={onChanged}
           onSaved={() => { setEditing(false); onChanged(); }}
         />
+      )}
+      {onChanged !== undefined && !person.archived && person.registerActions.mayArchive && (
+        <ArchiveStakeholder kind="person" id={person.id} version={person.version} internalPerson={internal} onChanged={onChanged} />
       )}
       <DetailsSection rows={detailRows(person)} masked={person.maskedFields} />
       {internal || person.owners === undefined ? (
