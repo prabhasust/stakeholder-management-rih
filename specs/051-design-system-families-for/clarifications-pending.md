@@ -68,9 +68,37 @@ table" without choosing.
 
 **Recommended default**: A.
 
+## Added after spec feedback 1 (7 Dec 2026)
+
+Q1 to Q5 are accepted as written and unchanged. The two below are gaps in the owner's Home decision that no approved
+source fills. Defaults are applied in `spec.md` and marked `(assumed - pending review)`.
+
+## Q6 — When is it morning, afternoon or evening, and where does the first name come from?
+
+**Why it matters**: FR-039 asks for "Good morning, <first name>" (or afternoon or evening, Canberra time). FS §9.4 S1
+gives only the morning example; no source sets hours or says where the name comes from.
+
+| Option | Answer | Implications |
+|---|---|---|
+| A (default) | Morning before 12:00, afternoon 12:00 to 16:59, evening from 17:00, Canberra time; first name is the first word of the signed-in display name; no name if the session has none | Common convention; no new data; cheap to change (one table) |
+| B | Different hours (owner names them) | Same test, different answer-key times |
+
+**Recommended default**: A.
+
+## Q7 — Does the hero "Log an interaction" button of FS §9.4 S1 show?
+
+**Why it matters**: S1 lists a primary hero button; the owner's four Home points do not mention it.
+
+| Option | Answer | Implications |
+|---|---|---|
+| A (default) | Shown only where the "Log an interaction" tile is shown (same role rule), in sentence case (proposal P-04) | Nothing disabled; absent today because F-016 has not merged |
+| B | Not built in F-051 | Home has no hero button until a feature adds it |
+
+**Recommended default**: A.
+
 ## Proposal carried, not a question
 
-P-01 (F-050 FR-049 Proposal): under 768 CSS pixels a board or matrix opens in its table twin. Applied in FR-018; the
-product owner confirms at G2.
+P-03 (F-050 FR-049 Proposal, renamed from P-01 on 7 Dec 2026 to avoid a clash with the owner's P-01): under 768 CSS
+pixels a board or matrix opens in its table twin. Applied in FR-018; the product owner confirms at G2.
 
-assumed=5 open=0
+assumed=7 open=0

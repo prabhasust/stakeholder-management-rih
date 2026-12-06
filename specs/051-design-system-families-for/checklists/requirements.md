@@ -38,6 +38,11 @@
 - Iteration 2: all 16 items pass.
 - 0 `[NEEDS CLARIFICATION]` markers. Five questions carry an applied default marked `(assumed - pending review)`
   (13 lines in `spec.md`); they are listed in `clarifications-pending.md` (`assumed=5 open=0`) for the product owner at G2.
+- Iteration 3 (spec feedback 1, 7 Dec 2026): added Story 0 (FR-032 to FR-045, 17 scenarios, SC-012 to SC-015, A-06 to A-08,
+  P-04), renamed the board proposal P-01 to P-03, changed the record-search sentence in FR-015, extended FR-016, FR-025,
+  FR-026, FR-029 and FR-030, and added coverage rows. All 16 items pass again; every new FR has a scenario. The spec
+  now has 7 stories (0 to 6), 45 FRs, 3 NFRs and 15 SCs. The `(assumed - pending review)` lines are unchanged (Q1 to Q5);
+  A-06, A-07 and A-08 are assumptions for the product owner, not questions.
 - "Implementation details": the spec names no technology. It names existing features (F-010, F-013, F-050) and their
   requirement ids as sources, and words users see; these are what, not how.
 - The moved task text in `specs/050-design-system-and-modern/review/moved-to-F-051.md` names files and components;

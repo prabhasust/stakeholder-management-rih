@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "families-sample.schema.json",
+  "title": "SRIH style-guide sample, families block (F-051 FR-031)",
+  "description": "The 'families' block added to apps/web/src/features/style-guide/style-guide-sample.json by the pack generator (data/synthetic/families-sample.ts). F-050's style-guide-sample.schema.json describes the rest of the file; this block is validated on its own. Synthetic, simulated only, identical across two builds from the same configuration and seed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["simulated", "workRecord", "feed", "shell"],
+  "properties": {
+    "simulated": {"const": true},
+    "workRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["headers", "relatedList", "pinnedList", "drawer"],
+      "properties": {
+        "headers": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/header"}},
+        "relatedList": {"type": "object", "additionalProperties": false, "required": ["heading", "rows"], "properties": {
+          "heading": {"$ref": "#/$defs/words"},
+          "rows": {"type": "array", "maxItems": 50, "items": {"$ref": "#/$defs/row"}}}},
+        "pinnedList": {"type": "array", "maxItems": 50, "items": {"$ref": "#/$defs/row"}},
+        "drawer": {"$ref": "#/$defs/header"}
+      }
+    },
+    "feed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entries", "composer"],
+      "properties": {
+        "entries": {"type": "array", "minItems": 1, "maxItems": 50, "items": {"$ref": "#/$defs/feedEntry"}},
+        "composer": {"type": "object", "additionalProperties": false, "required": ["mentionNames", "attachment", "email", "markupText", "refusedMention"], "properties": {
+          "mentionNames": {"type": "array", "maxItems": 20, "items": {"$ref": "#/$defs/words"}},
+          "attachment": {"type": "object", "additionalProperties": false, "required": ["fileName", "type", "size"], "properties": {
+            "fileName": {"$ref": "#/$defs/words"}, "type": {"$ref": "#/$defs/words"}, "size": {"$ref": "#/$defs/words"}}},
+          "email": {"type": "object", "additionalProperties": false, "required": ["sender", "subject", "date"], "properties": {
+            "sender": {"$ref": "#/$defs/words"}, "subject": {"$ref": "#/$defs/words"}, "date": {"$ref": "#/$defs/words"}}},
+          "markupText": {"type": "string", "maxLength": 200},
+          "refusedMention": {"$ref": "#/$defs/words"}}}
+      }
+    },
+    "shell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["userDisplayName", "homeCards"],
+      "properties": {
+        "userDisplayName": {"$ref": "#/$defs/words"},
+        "homeCards": {"type": "array", "maxItems": 15, "items": {"type": "object", "additionalProperties": false, "required": ["row", "title"], "properties": {
+          "row": {"enum": ["to-confirm", "due-soon", "needs-attention"]},
+          "title": {"$ref": "#/$defs/words"},
+          "statusWord": {"enum": ["Overdue", "Due soon"]}}}}
+      }
+    }
+  },
+  "$defs": {
+    "words": {"type": "string", "minLength": 1, "maxLength": 200},
+    "header": {"type": "object", "additionalProperties": false, "required": ["recordType", "title", "statusWord", "facts"], "properties": {
+      "recordType": {"enum": ["commitment", "issue", "position", "risk"]},
+      "title": {"$ref": "#/$defs/words"},
+      "statusWord": {"$ref": "#/$defs/words"},
+      "facts": {"type": "array", "maxItems": 4, "items": {"type": "object", "additionalProperties": false, "required": ["factKey", "shown"], "properties": {
+        "factKey": {"enum": ["dueDate", "status", "owner", "madeTo", "priority", "nextReviewDate", "rating", "issue"]},
+        "shown": {"$ref": "#/$defs/words"}}}}}},
+    "row": {"type": "object", "additionalProperties": false, "required": ["caseId", "title", "dueDate", "statusWord"], "properties": {
+      "caseId": {"type": "string", "pattern": "^(FAM|DS)-[A-Z0-9-]{1,30}$"},
+      "title": {"$ref": "#/$defs/words"},
+      "dueDate": {"type": "string", "format": "date"},
+      "statusWord": {"$ref": "#/$defs/words"},
+      "editable": {"type": "boolean"}}},
+    "feedEntry": {"type": "object", "additionalProperties": false, "required": ["caseId", "entryKind", "typeWord", "occurredAt", "summary"], "properties": {
+      "caseId": {"type": "string", "pattern": "^(FAM|DS)-[A-Z0-9-]{1,30}$"},
+      "entryKind": {"enum": ["person", "system", "captured"]},
+      "writer": {"$ref": "#/$defs/words"},
+      "typeWord": {"$ref": "#/$defs/words"},
+      "occurredAt": {"type": "string", "format": "date-time"},
+      "summary": {"type": "string", "minLength": 1, "maxLength": 2000},
+      "people": {"type": "array", "maxItems": 20, "items": {"type": "object", "additionalProperties": false, "required": ["displayName", "roleWord"], "properties": {
+        "displayName": {"$ref": "#/$defs/words"}, "roleWord": {"$ref": "#/$defs/words"}}}},
+      "capturedSource": {"enum": ["email", "calendar"]},
+      "checked": {"enum": ["ai-suggested", "confirmed", "entered", "not-checked"]},
+      "sentiment": {"enum": ["positive", "neutral", "negative", null]},
+      "statusWord": {"$ref": "#/$defs/words"},
+      "notes": {"type": "array", "maxItems": 20, "items": {"type": "object", "additionalProperties": false, "required": ["writer", "occurredAt", "text"], "properties": {
+        "writer": {"$ref": "#/$defs/words"}, "occurredAt": {"type": "string", "format": "date-time"}, "text": {"type": "string", "minLength": 1, "maxLength": 2000}}}},
+      "maskedFields": {"type": "array", "maxItems": 20, "items": {"type": "string", "maxLength": 60}}}}
+  }
+}

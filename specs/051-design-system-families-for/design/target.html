@@ -1,0 +1,209 @@
+<!doctype html>
+<!--
+  F-051 design target (product owner decision, 7 Dec 2026). Static picture only: not product code, not loaded by the app.
+  Every screen of the hub must look like this after F-051: brand sidebar with icons, white header with an accent line,
+  grey canvas, white cards, round icon badges on section titles, coloured type strips, sentence case.
+  Names are from the synthetic pack's invented cast. Values below are proposals for tokens; the plan names the tokens.
+  Open in a browser to view. Three panels: Home, Stakeholders list, Person record.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>F-051 design target</title>
+<style>
+  :root {
+    --brand: #0F6E56; --brand-dark: #085041; --brand-light: #E1F5EE; --brand-line: #9FE1CB;
+    --accent: #EF9F27; --canvas: #F1F3F4; --card: #FFFFFF; --text: #1F2A2E; --muted: #5F6B70; --hair: #E3E6E8;
+    --ok: #3B8A1F; --warn: #BA7517; --bad: #C93B3A;
+    --t-interaction: #1D9E75; --t-commitment: #378ADD; --t-issue: #D4537E; --t-risk: #EF9F27;
+    --radius: 10px; --shadow: 0 1px 3px rgba(0,0,0,.08);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; } body { margin: 0; background: #ccc; color: var(--text); font-size: 14px; }
+  h2.panel { font-size: 13px; color: #333; margin: 24px 16px 8px; font-weight: 600; }
+  .app { display: grid; grid-template-columns: 232px 1fr; min-height: 760px; margin: 0 16px 24px; background: var(--canvas); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+  .side { background: var(--brand); color: #fff; padding: 18px 0; }
+  .mark { display: flex; gap: 10px; align-items: center; padding: 0 20px 22px; font-size: 17px; font-weight: 600; }
+  .mark .logo { width: 34px; height: 34px; border-radius: 9px; background: #fff; color: var(--brand); display: grid; place-items: center; font-weight: 700; }
+  .grp { font-size: 11px; letter-spacing: .04em; color: var(--brand-line); padding: 14px 20px 4px; }
+  .nav { display: flex; gap: 12px; align-items: center; padding: 9px 20px; color: #E8F6F0; }
+  .nav.on { background: var(--brand-dark); color: #fff; box-shadow: inset 4px 0 0 var(--brand-line); font-weight: 600; }
+  .ico { width: 18px; text-align: center; }
+  .head { background: #fff; border-bottom: 3px solid var(--accent); padding: 12px 28px; display: flex; justify-content: space-between; align-items: center; }
+  .sim { font-size: 11px; color: var(--muted); } .title { font-size: 24px; color: var(--brand); font-weight: 500; }
+  .search { border: 1px solid var(--hair); border-radius: 8px; padding: 7px 12px; color: var(--muted); min-width: 240px; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--brand-light); color: var(--brand-dark); display: grid; place-items: center; font-weight: 600; }
+  .body { padding: 22px 28px; display: grid; gap: 18px; }
+  .cols { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; align-items: start; }
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px; }
+  .sec { display: flex; align-items: center; gap: 10px; font-size: 18px; color: var(--brand); margin-bottom: 12px; }
+  .badge { width: 32px; height: 32px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-size: 15px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .tile { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; text-align: center; }
+  .tile .badge { margin: 0 auto 8px; }
+  .strips { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .strip { background: #fff; box-shadow: var(--shadow); border-top: 4px solid var(--t-interaction); padding: 12px 14px; }
+  .strip b { display: block; margin-bottom: 4px; } .strip small { color: var(--muted); }
+  .row { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--hair); }
+  .chip { border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+  .chip.ok { background: #EAF3DE; color: #27500A; } .chip.bad { background: #FCEBEB; color: #791F1F; } .chip.warn { background: #FAEEDA; color: #633806; }
+  .empty { border: 1px dashed var(--hair); border-radius: 8px; padding: 14px; color: var(--muted); text-align: center; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; text-align: center; color: #fff; font-size: 20px; font-weight: 600; }
+  .grid3 div { padding: 12px 0; } .g { background: #4C9A2A; } .a { background: #E08A2B; } .r { background: #D0453F; }
+  .donut { display: flex; gap: 18px; align-items: center; }
+  .btn { background: var(--brand); color: #fff; border-radius: 8px; padding: 8px 14px; display: inline-block; }
+  .btn2 { border: 1px solid var(--brand); color: var(--brand); border-radius: 8px; padding: 7px 14px; display: inline-block; }
+  .toggle { display: inline-flex; border: 1px solid var(--hair); border-radius: 8px; overflow: hidden; }
+  .toggle span { padding: 6px 10px; } .toggle .on { background: var(--brand); color: #fff; }
+  table { width: 100%; border-collapse: collapse; } th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 500; padding: 8px 6px; border-bottom: 1px solid var(--hair); }
+  td { padding: 10px 6px; border-bottom: 1px solid var(--hair); } td a { color: var(--brand); text-decoration: none; font-weight: 500; }
+  .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--hair); } .tabs span { padding: 8px 0; color: var(--muted); }
+  .tabs .on { color: var(--brand); border-bottom: 3px solid var(--brand); font-weight: 600; }
+  .counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .count { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; display: flex; gap: 12px; align-items: center; }
+  .count b { font-size: 22px; display: block; }
+</style>
+</head>
+<body>
+
+<h2 class="panel">1. Home ("My work")</h2>
+<div class="app">
+  <aside class="side">
+    <div class="mark"><span class="logo">S</span>Stakeholder hub</div>
+    <div class="grp">My work</div>
+    <div class="nav on"><span class="ico">⌂</span>Home</div>
+    <div class="nav"><span class="ico">✉</span>Capture inbox</div>
+    <div class="nav"><span class="ico">✓</span>My commitments</div>
+    <div class="grp">Relationships</div>
+    <div class="nav"><span class="ico">👤</span>Stakeholders</div>
+    <div class="nav"><span class="ico">▦</span>Organisations</div>
+    <div class="nav"><span class="ico">◎</span>Priority map</div>
+    <div class="grp">Engagement</div>
+    <div class="nav"><span class="ico">💬</span>Interactions</div>
+    <div class="nav"><span class="ico">!</span>Issues</div>
+    <div class="nav"><span class="ico">¶</span>Positions</div>
+    <div class="nav"><span class="ico">⚑</span>Risks</div>
+    <div class="grp">Insight</div>
+    <div class="nav"><span class="ico">▥</span>Dashboards</div>
+    <div class="nav"><span class="ico">▤</span>Briefings</div>
+  </aside>
+  <main>
+    <div class="head">
+      <div><div class="sim">Simulated data</div><div class="title">Good morning, Anna</div></div>
+      <div style="display:flex;gap:14px;align-items:center"><span class="search">⌕ Search &nbsp; Ctrl K</span><span class="avatar">AR</span></div>
+    </div>
+    <div class="body">
+      <div class="tiles">
+        <div class="tile"><div class="badge">💬</div>Log an interaction</div>
+        <div class="tile"><div class="badge">▤</div>Prepare a briefing</div>
+        <div class="tile"><div class="badge">✓</div>Check commitments</div>
+        <div class="tile"><div class="badge">👤</div>Find a stakeholder</div>
+      </div>
+      <div class="cols">
+        <div style="display:grid;gap:18px">
+          <div class="card">
+            <div class="sec"><span class="badge">✓</span>Due soon</div>
+            <div class="row"><span>Send the briefing pack to City Renewal Authority</span><span class="chip bad">Overdue</span></div>
+            <div class="row"><span>Confirm the round-table date with Alice Puri</span><span class="chip warn">Due 12 Dec 2026</span></div>
+            <div class="row" style="border:0"><span>Share the draft position with Energy Portfolio Office</span><span class="chip ok">Due 18 Dec 2026</span></div>
+          </div>
+          <div class="card">
+            <div class="sec"><span class="badge">↻</span>Recent changes</div>
+            <div class="strips">
+              <div class="strip"><b>Meeting logged</b>With Angus Kandasamy<br><small>2 days ago</small></div>
+              <div class="strip" style="border-top-color:var(--t-commitment)"><b>Commitment made</b>To Gas Transition Section<br><small>3 days ago</small></div>
+              <div class="strip" style="border-top-color:var(--t-issue)"><b>Issue updated</b>Depot access hours<br><small>4 days ago</small></div>
+              <div class="strip" style="border-top-color:var(--t-risk)"><b>Risk raised</b>Consultation timing<br><small>6 days ago</small></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="sec"><span class="badge">?</span>To confirm</div>
+            <div class="empty">Meetings and emails waiting for you to confirm will appear here.</div>
+          </div>
+        </div>
+        <div style="display:grid;gap:18px">
+          <div class="card">
+            <div class="sec"><span class="badge">▥</span>Open risks</div>
+            <div class="grid3">
+              <div class="a">1</div><div class="r">0</div><div class="r">2</div>
+              <div class="g">3</div><div class="a">1</div><div class="r">0</div>
+              <div class="g">6</div><div class="g">2</div><div class="a">1</div>
+            </div>
+            <div style="text-align:center;color:var(--muted);font-size:12px;margin-top:6px">Likelihood across, consequence up</div>
+          </div>
+          <div class="card">
+            <div class="sec"><span class="badge">◔</span>Stakeholders by organisation type</div>
+            <div class="donut">
+              <svg width="120" height="120" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="#1D9E75" stroke-width="5" stroke-dasharray="44 88"/><circle cx="18" cy="18" r="14" fill="none" stroke="#D4537E" stroke-width="5" stroke-dasharray="26 88" stroke-dashoffset="-44"/><circle cx="18" cy="18" r="14" fill="none" stroke="#EF9F27" stroke-width="5" stroke-dasharray="18 88" stroke-dashoffset="-70"/></svg>
+              <div style="line-height:1.9"><div><span style="color:#1D9E75">●</span> Government 50%</div><div><span style="color:#D4537E">●</span> Industry 30%</div><div><span style="color:#EF9F27">●</span> Community 20%</div><div style="color:var(--muted)">Total 64</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<h2 class="panel">2. Stakeholders list</h2>
+<div class="app">
+  <aside class="side">
+    <div class="mark"><span class="logo">S</span>Stakeholder hub</div>
+    <div class="grp">My work</div><div class="nav"><span class="ico">⌂</span>Home</div>
+    <div class="grp">Relationships</div><div class="nav on"><span class="ico">👤</span>Stakeholders</div><div class="nav"><span class="ico">▦</span>Organisations</div>
+  </aside>
+  <main>
+    <div class="head">
+      <div><div class="sim">Simulated data</div><div class="title">Stakeholders</div></div>
+      <div style="display:flex;gap:14px;align-items:center"><span class="search">⌕ Search &nbsp; Ctrl K</span><span class="avatar">AR</span></div>
+    </div>
+    <div class="body">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div class="sec" style="margin:0"><span class="badge">👤</span>People and organisations</div>
+          <div style="display:flex;gap:10px"><span class="search" style="min-width:200px">Filter by name</span><span class="toggle"><span class="on">▦</span><span>☰</span></span><span class="btn">New person</span></div>
+        </div>
+        <table>
+          <tr><th>Name</th><th>Position</th><th>Organisation</th><th>Status</th><th>Last contact</th><th>Owner</th></tr>
+          <tr><td><a>Alice Puri</a></td><td>Director</td><td>City Renewal Authority</td><td><span class="chip ok">Active</span></td><td>2 Dec 2026</td><td>Anna Ratnam</td></tr>
+          <tr><td><a>Angus Kandasamy</a></td><td>Senior adviser</td><td>Energy Portfolio Office</td><td><span class="chip ok">Active</span></td><td>28 Nov 2026</td><td>Aaron Santoso</td></tr>
+          <tr><td><a>Adele Ahmed</a></td><td>Manager</td><td>Gas Transition Section</td><td><span class="chip warn">Unverified</span></td><td>None yet</td><td>No primary owner</td></tr>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<h2 class="panel">3. Person record</h2>
+<div class="app">
+  <aside class="side">
+    <div class="mark"><span class="logo">S</span>Stakeholder hub</div>
+    <div class="grp">Relationships</div><div class="nav on"><span class="ico">👤</span>Stakeholders</div>
+  </aside>
+  <main>
+    <div class="head">
+      <div><div class="sim">Simulated data · <a style="color:var(--brand)">Back to stakeholders</a></div><div class="title">Alice Puri</div></div>
+      <div style="display:flex;gap:14px;align-items:center"><span class="search">⌕ Search &nbsp; Ctrl K</span><span class="avatar">AR</span></div>
+    </div>
+    <div class="body">
+      <div class="card" style="display:flex;gap:16px;align-items:center">
+        <span class="avatar" style="width:56px;height:56px;font-size:18px">AP</span>
+        <div style="flex:1"><div style="font-size:18px;font-weight:600">Alice Puri</div><div style="color:var(--muted)">Director · City Renewal Authority</div>
+          <div style="margin-top:8px;display:flex;gap:8px"><span class="chip warn">🔒 Ministerial – restricted</span><span class="chip ok">Active</span></div></div>
+        <span class="btn">Log an interaction</span><span class="btn2">Edit</span>
+      </div>
+      <div class="counts">
+        <div class="count"><span class="badge">✓</span><div><b>2</b>Open commitments</div></div>
+        <div class="count"><span class="badge">!</span><div><b>1</b>Issues</div></div>
+        <div class="count"><span class="badge">⚑</span><div><b>0</b>Risks</div></div>
+      </div>
+      <div class="card">
+        <div class="tabs"><span class="on">Summary</span><span>Details</span><span>Roles seen</span><span>Timeline</span></div>
+        <div style="padding-top:14px" class="sec"><span class="badge">👥</span>Owners</div>
+        <div class="row"><span>Primary owner</span><span>Anna Ratnam</span></div>
+        <div style="margin-top:12px"><span class="btn2">Add secondary owner</span></div>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

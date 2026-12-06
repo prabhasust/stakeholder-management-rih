@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "families-answer-key.schema.json",
+  "title": "SRIH families answer key (F-051 FR-030)",
+  "description": "Expected results for every F-051 FR-029 case and each test-user profile that tests it. Test material only: never loaded into the hub, the web bundle or a mock (FR-030; TS-20 build scan). Produced by the pack generator. Board and matrix entries are not here (review/moved-out.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "simulated", "referenceDate", "entries"],
+  "properties": {
+    "packVersion": {"type": "string", "pattern": "^2\\.(1[0-9]|[0-9])\\.[0-9]+$"},
+    "simulated": {"const": true},
+    "referenceDate": {"const": "2026-12-01"},
+    "entries": {"type": "array", "minItems": 1, "maxItems": 2000, "items": {"$ref": "#/$defs/entry"}}
+  },
+  "$defs": {
+    "words": {"type": "string", "minLength": 1, "maxLength": 200},
+    "profile": {"enum": ["se-lead", "engager-network", "engager-retail", "executive", "no-register"]},
+    "testId": {"type": "string", "pattern": "^TS-[0-9]{2}$"},
+    "uuid": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["factKey", "shown"],
+      "properties": {
+        "factKey": {"enum": ["dueDate", "status", "owner", "madeTo", "priority", "nextReviewDate", "rating", "issue"]},
+        "shown": {"type": "string", "minLength": 1, "maxLength": 200, "description": "The words shown, or exactly 'Hidden'"}
+      }
+    },
+    "trustStrip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sensitivity", "whoCanSee", "source", "checked"],
+      "properties": {
+        "sensitivity": {"enum": ["general", "sensitive", "restricted"]},
+        "whoCanSee": {"$ref": "#/$defs/words"},
+        "source": {"enum": ["hub", "directory", "email", "calendar", "imported"]},
+        "checked": {"enum": ["ai-suggested", "confirmed", "entered", "not-checked"]}
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "profile", "kind", "tests", "expected"],
+      "properties": {
+        "caseId": {"type": "string", "pattern": "^(FAM|DS)-[A-Z0-9-]{1,30}$"},
+        "profile": {"$ref": "#/$defs/profile"},
+        "kind": {"enum": ["header", "related-count", "pinned", "drawer", "feed-card", "notes", "mention", "command-bar", "trust-surfaces", "home-tiles", "greeting", "header-controls", "inline-edit"]},
+        "recordId": {"$ref": "#/$defs/uuid"},
+        "tests": {"type": "array", "minItems": 1, "maxItems": 10, "items": {"$ref": "#/$defs/testId"}},
+        "expected": {
+          "oneOf": [
+            {"type": "object", "additionalProperties": false, "required": ["recordType", "facts"], "properties": {
+              "recordType": {"enum": ["commitment", "issue", "position", "risk"]},
+              "facts": {"type": "array", "minItems": 1, "maxItems": 4, "items": {"$ref": "#/$defs/fact"}}}},
+            {"type": "object", "additionalProperties": false, "required": ["relatedCount"], "properties": {
+              "relatedCount": {"type": "integer", "minimum": 0, "maximum": 1000}}},
+            {"type": "object", "additionalProperties": false, "required": ["groups"], "properties": {
+              "groups": {"type": "array", "maxItems": 3, "items": {"type": "object", "additionalProperties": false, "required": ["group", "caseIds"], "properties": {
+                "group": {"enum": ["overdue", "due-soon", "rest"]},
+                "caseIds": {"type": "array", "maxItems": 100, "items": {"type": "string", "pattern": "^(FAM|DS)-[A-Z0-9-]{1,30}$"}}}}}}},
+            {"type": "object", "additionalProperties": false, "required": ["drawerFacts", "trust"], "properties": {
+              "drawerFacts": {"type": "array", "maxItems": 4, "items": {"$ref": "#/$defs/fact"}},
+              "trust": {"$ref": "#/$defs/trustStrip"}}},
+            {"type": "object", "additionalProperties": false, "required": ["entryKind", "writer", "typeWord", "relative", "exact", "chips", "sentiment", "aiLabel", "showMore"], "properties": {
+              "entryKind": {"enum": ["person", "system", "captured"]},
+              "writer": {"$ref": "#/$defs/words"},
+              "typeWord": {"$ref": "#/$defs/words"},
+              "relative": {"$ref": "#/$defs/words"},
+              "exact": {"type": "string", "pattern": "^[0-9]{1,2} [A-Z][a-z]{2} [0-9]{4}, [0-9]{1,2}:[0-9]{2} (am|pm)$"},
+              "chips": {"type": "array", "maxItems": 20, "items": {"$ref": "#/$defs/words"}},
+              "sentiment": {"enum": ["Positive", "Neutral", "Negative", "Hidden", "None"]},
+              "aiLabel": {"type": "boolean"},
+              "showMore": {"type": "boolean"},
+              "statusWord": {"$ref": "#/$defs/words"}}},
+            {"type": "object", "additionalProperties": false, "required": ["noteCount", "noteOrder"], "properties": {
+              "noteCount": {"type": "integer", "minimum": 0, "maximum": 100},
+              "noteOrder": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 60}}}},
+            {"type": "object", "additionalProperties": false, "required": ["mentionOutcome"], "properties": {
+              "mentionOutcome": {"enum": ["sendable", "cannot-send"]}}},
+            {"type": "object", "additionalProperties": false, "required": ["pages", "thisRecord", "create"], "properties": {
+              "pages": {"type": "array", "maxItems": 40, "items": {"$ref": "#/$defs/words"}},
+              "thisRecord": {"type": "array", "maxItems": 40, "items": {"$ref": "#/$defs/words"}},
+              "create": {"type": "array", "maxItems": 40, "items": {"$ref": "#/$defs/words"}},
+              "refusedCase": {"$ref": "#/$defs/words"}}},
+            {"type": "object", "additionalProperties": false, "required": ["surfaces"], "properties": {
+              "surfaces": {"type": "array", "minItems": 5, "maxItems": 5, "items": {"type": "object", "additionalProperties": false, "required": ["surface", "trust"], "properties": {
+                "surface": {"enum": ["record-page", "card", "feed-card", "quick-view-drawer", "preview-card"]},
+                "trust": {"$ref": "#/$defs/trustStrip"}}}}}},
+            {"type": "object", "additionalProperties": false, "required": ["registrations", "shown", "absent", "hero"], "properties": {
+              "registrations": {"enum": ["merged-only", "all-four-test-pages"]},
+              "shown": {"type": "array", "maxItems": 4, "items": {"enum": ["log-an-interaction", "prepare-a-briefing", "check-commitments", "find-a-stakeholder"]}},
+              "absent": {"type": "array", "maxItems": 4, "items": {"enum": ["log-an-interaction", "prepare-a-briefing", "check-commitments", "find-a-stakeholder"]}},
+              "hero": {"type": "boolean"}}},
+            {"type": "object", "additionalProperties": false, "required": ["clock", "greeting"], "properties": {
+              "clock": {"enum": ["09:00", "14:00", "19:00"]},
+              "greeting": {"$ref": "#/$defs/words"}}},
+            {"type": "object", "additionalProperties": false, "required": ["switchState", "shown"], "properties": {
+              "switchState": {"enum": ["none-registered", "ask-registered", "capture-registered"]},
+              "shown": {"type": "array", "maxItems": 3, "items": {"enum": ["search", "ask", "capture-inbox"]}}}},
+            {"type": "object", "additionalProperties": false, "required": ["inlineEditOffered"], "properties": {
+              "inlineEditOffered": {"type": "boolean"}}}
+          ]
+        }
+      }
+    }
+  }
+}

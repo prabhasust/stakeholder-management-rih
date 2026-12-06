@@ -9,20 +9,21 @@ F-050 has merged (`a227fd7`), so the plan can start once G2 is approved.
 
 | File | SHA-256 |
 |---|---|
-| `specs/051-design-system-families-for/spec.md` | `dcd731f10bb407c41ab2fe2780de0a6cf77cee88f7d0feb5f0e15de194447cb7` |
-| `specs/051-design-system-families-for/checklists/requirements.md` | `9051bfd46553c8bafd5b71c15b6ad05475ba457645d53112a6fbe8b69a22ac51` |
-| `specs/051-design-system-families-for/clarifications-pending.md` | `d430f71004eb5c94da6916d6747956ba41b2ff1d840af8bacad16f68272e578a` |
+| `specs/051-design-system-families-for/spec.md` | `e8e1218eda3dca3c2985d77f6b281eafe2c31d8a24507ec7167e6af5d8008dce` |
+| `specs/051-design-system-families-for/checklists/requirements.md` | `b9623a64d29f2f2e218f3dcc3656903100d5392b6cee790505295e8028f15de3` |
+| `specs/051-design-system-families-for/clarifications-pending.md` | `6ca470cd44f1ae8586ece953e007aee335ccddc500901e86ae83b2ce0b77eb8c` |
 | `.specify/feature.json` | `dca98684581de18e050666b762076399e78887ef852a72e53003ae78af464765` |
 
-These hashes come from `check_gate.py --hash`, run after the last edit to each file.
+These hashes are from `shasum -a 256`, taken after the last edit to each file in the feedback round. They have not been re-taken with `check_gate.py --hash` (not run); the pack step should do that.
 
-## 2. Summary in five lines
+## 2. Summary in six lines
 
+- **New after spec feedback 1: Story 0, "The shell and Home look modern" (FR-032 to FR-045), built first.** It carries the product owner's decisions of 7 Dec 2026: buttons, tabs and menu items in sentence case; a refined system font stack and type scale as tokens; a slim header with an original product mark, an initials-avatar user menu and a search entry that opens the command bar; a designed sign-in page; and a "My work" Home (greeting, four role-gated tiles, three card rows that stay empty until a feature registers a Home card, help strip). Before and after screenshots of four screens in three sets are compared with F-050's evidence (SC-012). Every Story 0 task goes in the first phase and the build stops after it.
 - The second half of F-050's G2-approved spec (Stories 4 to 7), restated in F-051's own numbers. A mapping table in the spec links each F-051 id to the F-050 id it carries. Nothing those requirements ask for has changed.
 - **Work record family** (FR-001 to FR-007): at most four header facts, one primary action, related-list counts, saved-views slot (filled by F-027), a board and a 5×5 risk matrix, each with a table twin, a quick-view drawer, and overdue then due-soon (0 to 7 days) items pinned first.
 - **Light social feed family** (FR-008 to FR-014): feed cards, a composer with mentions, attachments, email previews and one-level notes, "Noted" and "Follow" only, system entries, AI labels on captured items, no hidden fields, and F-050's conversation list reused.
 - **Keyboard shell** (FR-015 to FR-019): the Ctrl-K "Search and create" bar, collapsible navigation groups, the Ask pane frame (off until F-028), responsive layouts and reduced motion. **Adoption** (FR-021 to FR-023): F-013 framework components, an adoption guide for S1 to S21, and style-guide sections.
-- Proof as in F-050 (contrast, accessibility, performance, screenshots, earlier suites unchanged), backend refusal tests for command-bar entries and board moves (FR-028), and pack extensions with answer-key entries (FR-029 to FR-031). The spec has 6 stories, 31 FRs, 3 NFRs and 11 SCs.
+- Proof as in F-050 (contrast, accessibility, performance, screenshots, earlier suites unchanged), backend refusal tests for command-bar entries and board moves (FR-028), and pack extensions with answer-key entries (FR-029 to FR-031). The spec has 7 stories (0 to 6), 45 FRs, 3 NFRs and 15 SCs.
 
 ## 3. Trace coverage
 
@@ -30,6 +31,8 @@ These hashes come from `check_gate.py --hash`, run after the last edit to each f
 
 | Status | IDs |
 |---|---|
+| Covered (Story 0) | FS §9.3 header row; FS §9.4 S1 (page of the shell; rows empty until features register cards); design reference §1.1 |
+| Out of scope (new) | NFR-DAT-10 keyword search half: not added, by coordinator decision (new backend door; carrier open with the product owner) |
 | Covered | FS §9.4 S6 to S12, S21 (patterns), S1 to S21 (adoption guide); FS §2.2; FS §9.1 caution 2; FS §9.5, §9.6; FS 5.2 (position, risk fields), 5.4 (reminder, sentiment); FS-ACC-02, 03, 05; FS-POS-07; D2; NFR-UX-01, 03 to 07, 09, 10; NFR-SEC-D07; NFR-INT-09, 10; SIM-PRN-08; SIM-DAT-01 to 03; SYN-KEY, SYN-SAF, SYN-GEN, SYN-TIM, SYN-SEED, SYN-PRN rows; BI-02; design reference §1.1 to §1.3, §1.5, §2, §5; FE-12, 14 to 16, 19 to 22, 26, 31 to 35 |
 | Covered for look or display only | FS-COM-03, 05, FS-NOT-01 (behaviour: F-021, F-032); FS-RSK-01 (rating rule: F-023); FS-SOC-01 to 06 (behaviour: F-035); BRU-02 (confirm: F-018, F-020); BRU-12 (feed); NFR-AI-06; NFR-PRV-04; NFR-SEC-D08 |
 | Covered in part | FS §9.3 (Ask content and record search: F-028); FS §9.4 S2 (inbox: F-018); FS §9.7 (shell widths: F-050); FS §9.8 (F-027); BRU-14 (F-025's form, A-05); NFR-PERF-02, 11 (load test: F-036) |
@@ -37,9 +40,9 @@ These hashes come from `check_gate.py --hash`, run after the last edit to each f
 
 ## 4. Review results
 
-- **Observed**: the requirements checklist has 16 of 16 items ticked, after one fix round recorded in its notes.
-- **Observed** (grep): `spec.md` has 0 `[NEEDS CLARIFICATION]` markers and 13 lines marked "assumed - pending review" (5 questions, each applied in more than one place). `clarifications-pending.md` ends `assumed=5 open=0`.
-- **Observed**: `check_gate.py --gate G0 --gate G1` and `--baseline` passed at the start of this session.
+- **Observed**: the requirements checklist has 16 of 16 items ticked, after three fix rounds recorded in its notes.
+- **Observed** (grep, after feedback 1): `spec.md` has 0 `[NEEDS CLARIFICATION]` markers and 17 lines marked "assumed - pending review" (7 questions, each applied in more than one place). `clarifications-pending.md` ends `assumed=7 open=0`.
+- **Earlier observation, not repeated in the feedback round**: `check_gate.py --gate G0 --gate G1` and `--baseline` passed at the start of the first specify session. They were not re-run after feedback 1.
 - **Observed**: the client is not named in the spec. The baseline's BRU-12 text names the client, and the spec rewords it as "outside the hub".
 - **Not run**: no independent review and no traceability script yet.
 
@@ -55,9 +58,18 @@ These hashes come from `check_gate.py --hash`, run after the last edit to each f
 | Q4 BRU-14 reminder | In the composer each time it is open: "Keep what you write about people professional and factual." F-025's form is F-025's | Covers every place F-051 lets a person write about people | B: only with a sentiment field. C: not in F-051 |
 | Q5 Board column overflow | First page, then "Show all <n> in the table", opening the filtered table twin | One paging rule; nothing unbounded (FE-12) | B: paging inside columns. C: endless scroll (breaks FE-12) |
 
-**Proposal**: P-01 (carried from F-050 FR-049). Under 768 CSS pixels, a board or matrix opens in its table twin.
+**Decided by the product owner, 7 Dec 2026 (Source, not assumed)**: owner P-01 sentence case; owner P-02 font stack and type scale; shell refresh; My work Home; look may change but behaviour, data, access and DOM text stay; screenshot proof; Story 0 built first. Q1 to Q5 accepted as written by the coordinator (spec feedback 1).
 
-**Assumptions**: A-01 to A-05 are in `spec.md`. Check these in particular:
+**New assumed defaults, pending your review** (gaps in the Home decision):
+
+| Question | Default applied | If you pick another option |
+|---|---|---|
+| Q6 Greeting hours and first name | Morning before 12:00, afternoon 12:00 to 16:59, evening from 17:00, Canberra time; first word of the display name, none if absent | B: other hours |
+| Q7 Hero "Log an interaction" button of S1 (P-04) | Shown only where the tile shows, sentence case | B: not built here |
+
+**Proposals**: P-03 (renamed from P-01, carried from F-050 FR-049): under 768 CSS pixels, a board or matrix opens in its table twin. P-04: see Q7.
+
+**Assumptions**: A-01 to A-09 are in `spec.md`. A-06 (Home counts absent until their features merge), A-07 (= Q6) and A-08 (Home card registration is a framework change, not a door) are new. Check these in particular:
 - **A-02**: "Due soon" means 0 to 7 days.
 - **A-04**: no new read door. If the plan finds one is needed, it needs an ADR and a G3 change request.
 - **A-05**: whether F-025's sentiment form also shows BRU-14 is for you to confirm with F-025.
@@ -74,6 +86,8 @@ These hashes come from `check_gate.py --hash`, run after the last edit to each f
 
 ## 6. Changes since last approval
 
+**Spec feedback 1 (7 Dec 2026) applied**: Story 0 and FR-032 to FR-045 added (ids after FR-031, none moved); SC-012 to SC-015; FR-015 now says record search is added by the feature the product owner names; FR-016, FR-025, FR-026, FR-029, FR-030 extended; P-01 renamed P-03; coverage rows for FS §9.3 header, FS §9.4 S1, design reference §1.1 and NFR-DAT-10; Sources used and Gate status updated. Q1 to Q5 untouched. Effects on other artifacts are in `review/impact.md`: the plan may exceed 40 tasks, in which case the board and matrix move to F-021 and F-023 (FR-045).
+
 There is no earlier approval of F-051. The requirements come from F-050's spec, which was approved at G2 (`ea5835680ebf…`). This spec adds the following to F-050's text:
 - Q1 to Q5;
 - BRU-14 in the composer (coordinator ruling, 7 Dec 2026);
@@ -84,7 +98,7 @@ There is no earlier approval of F-051. The requirements come from F-050's spec, 
 ## 7. Agent self-check
 
 - A1, A4 and A6 were followed. No human-owned file was edited.
-- Files written: `spec.md`, `clarifications-pending.md`, `checklists/requirements.md`, `.specify/feature.json` and this pack.
+- Files written: `spec.md`, `clarifications-pending.md`, `checklists/requirements.md`, `.specify/feature.json` and this pack; in the feedback round, `review/impact.md`.
 - The specify list in `prompts/author-self-check.md` was applied:
   - every cited ID has a coverage row;
   - baseline numbers are restated: 4.5:1 and 3:1; 7 days; 5×5 and 1 to 5; 1200 and 768 px; 200% and 320 px; 3 s for 95%; 2.5 s, 200 ms and 0.1;
@@ -99,6 +113,6 @@ There is no earlier approval of F-051. The requirements come from F-050's spec, 
 
 ## 8. Recommendation (the agent's, not a decision)
 
-Confirm or change Q1 to Q5. Give Q1 and Q4 the most attention: they set a header that F-022 will build and words that users will see. Confirm P-01 and the board column rule, then approve G2.
+Confirm Q6 and Q7 (new), and A-06 to A-08. Q1 to Q5 were accepted by the coordinator. Confirm P-03, P-04 and the board column rule, then approve G2 again, because the spec changed after the first review.
 
 Waiting for human decision on G2.

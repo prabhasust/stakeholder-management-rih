@@ -1,0 +1,12 @@
+gate: G2
+feature: 051-design-system-families-for
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-07"
+conditions: []
+artifacts:
+  - path: specs/051-design-system-families-for/spec.md
+    sha256: "e8e1218eda3dca3c2985d77f6b281eafe2c31d8a24507ec7167e6af5d8008dce"
+notes: "G2 approved for F-051 by the coordinator agent under DLG-001, 7 Dec 2026. Spec review pass 2: 0 blocking findings. Story 0 (FR-032 to FR-045, SC-012 to SC-015) carries the product owner's decisions of 7 Dec 2026 (sentence case, system font stack, shell refresh, My work Home, screenshot proof, Story 0 first).\n\nDefaults accepted: Q1 to Q5 (option A, as in spec feedback 1); Q6 option A (morning before 12:00, afternoon 12:00 to 16:59, evening from 17:00, Canberra time; first word of the display name, none if absent); Q7 option A (hero \"Log an interaction\" shows only where its tile shows, in sentence case); A-06 (no summary line until the supplying features merge); P-03 (under 768 px a board or matrix opens as its table twin).\n\nThe plan must carry these clarifications (they settle the review's worth-fixing items; spec.md is not edited again):\n1. **Board and matrix are conditional on FR-045.** If the plan estimates more than 40 tasks, FR-004, FR-005, Story 1 scenarios 6 to 9 and their parts of SC-001, FR-023, FR-029 and FR-030 move out together, recorded in `review/moved-out.md`, and the plan says so. They are then F-021's and F-023's to specify; F-051 does not claim them.\n2. **\"A visible change\" (FR-044, SC-012) is tested as follows.** For each of the four screens, the plan lists the expected visible changes: sentence-case buttons and tabs, the type scale, and the slim header with product mark, search entry and avatar menu on every screen; additionally the S1 Home layout (greeting, tiles, three rows, help strip) on shell-home and the centred card on shell-sign-in. The coordinator checks each listed change in the screenshots at the stop after phase 1 and again at G5. A listed change that is not visible fails the screen. No pixel-difference threshold is used.\n3. **Capture inbox count (FR-036).** It is absent until the capture feature (F-018) is merged and switched on; F-010 FR-009 is the Ask switch only.\n4. The plan answers each worth-fixing item still open from spec review pass 1: fixed in the plan, or why not.\n\nPhase 1 of the tasks is Story 0 alone, ending in a stop for the coordinator's screenshot review (FR-045, SC-015)."
