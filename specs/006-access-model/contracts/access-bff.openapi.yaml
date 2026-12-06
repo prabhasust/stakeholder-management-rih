@@ -1,0 +1,611 @@
+openapi: 3.1.0
+info:
+  title: SRIH Backend-for-frontend - access model
+  version: 1.0.0
+  description: >-
+    F-006 operations of the backend-for-frontend (plan.md "Backend design"). Every operation first runs F-004's
+    checks unchanged (bearer token, signature, issuer, audience, scope access_as_user, mock-token guard, guest,
+    hub group; specs/004-sign-in-with-entra/contracts/bff-auth.openapi.yaml), then F-006's: the access settings
+    are read as the signed-in user (research R-02) and the user's roles, scopes, clearance and column profile are
+    worked out from the token's groups claim only (FR-032, D2); a role, scope, clearance or user id in a query or
+    body is never used (FR-003, BE-09) and, where a body is accepted, any property not declared here is refused 400.
+    Rule ids AM-01 to AM-12 are those of data-model.md section 7.
+    Refusals: 401 not signed in; 403 not allowed (no role, action not allowed, own draft, self-grant, settings
+    unusable); 404 for a record the user may not see and for one that does not exist, with the same body (AM-04).
+    Every refusal is written to the access log before the reply (FR-015, FR-017) and, after the entry is written,
+    sent as access.denied with detail door=backend-for-frontend;requestId=<id> (FR-035). Every entry, a refusal of
+    a user with no role included, is written by the backend service identity as an append-only create; logging
+    never depends on the caller's rights (AM-13). If the log entry cannot be written the operation does not
+    complete and the reply is 503 log_unavailable (FR-017), except (a) the settings repair (FR-028, D5) and (b) a
+    read logged only because of a ring-fenced scope or an opinion field that returns no sensitive or restricted
+    record: its entry is held in a bounded queue of at most 50 entries and retried, and a full queue fails closed
+    with 503 (AM-14). The browser never receives an access setting row except through getAccessSettings, which is
+    hub_administrator only (data-model section 3). Problem bodies follow F-004's shape (RFC 9457 plus requestId); the type values are the
+    fixed list in components.schemas.Problem. The refusal reason is never in a reply (BI-17, R-13).
+    Rate limit: F-004's limit applies unchanged to every path here (profile backend.rateLimit, default 120 requests
+    per minute per client address, fixed window); over it, 429 with Retry-After. Paths carry the major version
+    (API-10); F-004's /api/me predates this and is F-004's.
+    Every example uses synthetic data only (API-14).
+servers:
+  - url: https://localhost:4443
+    description: Local loopback (TLS 1.2 or higher). Hosted addresses are set by F-011.
+security:
+  - HubUserToken: []
+paths:
+  /api/v1/me/access:
+    get:
+      operationId: getMyAccess
+      summary: The areas and actions the signed-in user's roles allow (FR-007). Not the only control (FR-003).
+      description: >-
+        Worked out from the role rights table (data-model.md sections 3 and 4); never stored. A user whose groups map
+        to no role gets 403 (AM-01). Not logged as a read (it returns no record). Input limits: no query parameter,
+        no body; any query parameter returns 400.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The user's areas and, per record-kind class, the actions held somewhere.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyAccess'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/access/settings:
+    get:
+      operationId: getAccessSettings
+      summary: The seven access settings (hub_administrator only; open while settings are unusable to the repair group, FR-028).
+      description: >-
+        Allowed only to a user holding hub_administrator (AM-08) or, while the settings are unusable, a user whose
+        token carries identity.repairAdministratorGroupId (research R-09). Every other caller, whatever role they
+        hold, gets 403: the mapping rows show who holds which scope and are read only by the BFF to decide, never
+        sent to the browser (data-model section 3, CHK010). An allowed read of configuration is not
+        logged (FR-016 logs reads of records only); a refused one is logged like every refusal (FR-015). Input
+        limits: no query parameter, no body.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: >-
+            The settings as stored. state is complete or unusable; when unusable, the keys that could be read are
+            returned and problems names each missing or invalid key (never a value it could not parse).
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccessSettingsView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/access/settings/{key}:
+    put:
+      operationId: changeAccessSetting
+      summary: Change one access setting (hub_administrator only; FR-012). Takes effect on the next request.
+      description: >-
+        AM-08 (administrator only; the resulting set must be complete: one owning team per scope and level, every
+        opinion field hidden, and at least one group still mapped to hub_administrator) and AM-09 (refused 403 if the
+        change would give the acting administrator's own token a role, scope, clearance or the column profile it does
+        not hold now, or would widen the administrator's own access through another role they hold by removing a
+        field from access.hiddenFields or a scope from access.ringFencedScopes; a second administrator makes such a
+        change). AM-16 is the one exception, in repair mode only (settings unusable before the call, caller in the
+        repair administrator group): only two changes are accepted, restoring the last saved valid version of the
+        settings or mapping the repair group to hub_administrator in identity.hubGroupRoles; any other change in
+        repair mode is 403. Every repair is logged as action repair and sent as the SIM 5.2 event admin.action with action=repair_restore or action=repair_map_group in detail (no new event type; F-008's detail grammar, convergence feedback 1). Otherwise logged with
+        action settings-change, the key, the SHA-256 of the old and new value, and the outcome; sent as
+        permission.change (FR-034). In normal running a log failure means nothing is saved and the reply is 503.
+        In repair the row is saved even if the entry cannot be written; the
+        entry is held and written later with lateWrite=true, and the change history of the row is the durable
+        backstop (research R-05). The version of the row must be sent in If-Match (F-005 FR-043); a stale version
+        is 409. Input limits: key one of the seven names; body at most 4,000 characters of JSON (the srih_setting
+        value limit).
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [identity.hubGroupRoles, identity.hubGroupScopes, identity.hubGroupClearances, access.ringFencedScopes, access.hiddenFields, access.columnProfileRoles, access.sensitivityLevels]
+            x-data-class: general
+        - name: If-Match
+          in: header
+          required: true
+          schema: {type: string, maxLength: 100, x-data-class: general}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingChange'}
+      responses:
+        '200':
+          description: Saved. The reply holds the new version of the row.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingSaved'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/IncompleteSettings'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/LogOrStoreUnavailable'}
+  /api/v1/access/settings/impact:
+    post:
+      operationId: previewAccessSettingsImpact
+      summary: Counts of users and records that would gain or lose access under a proposed change (hub_administrator only; G2 note 3).
+      description: >-
+        Pure preview (research R-12, DEC-F006-12): nothing is saved, nothing is logged as a change. Returns four
+        totals only, gained and lost, with no breakdown by scope or level and no identifier, name or record content.
+        The record totals come from count-only queries by the backend service identity (no row is read). The user
+        totals come only from the seeded users in simulated mode; in production the user count is not built yet and
+        usersGainingAccess and usersLosingAccess are null. The directory is never called. Input limits as
+        changeAccessSetting.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImpactRequest'}
+      responses:
+        '200':
+          description: Counts only.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImpactCounts'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/records/{table}/{id}/scope-change:
+    post:
+      operationId: changeRecordScopeAndSensitivity
+      # CR-F013-02 part A (accepted at G3): a record door under F-013's conventions (RDC-01).
+      x-srih-door-kind: write
+      summary: Change a record's scope or sensitivity with its children and links, in one step (se_lead only; FR-013, FR-014).
+      description: >-
+        AM-07 decides first. A record that belongs to a parent, or a link, is refused 400 naming the field (Story 3
+        scenario 7). A record the user may not see is 404 like a missing one. Then the store's bound action
+        srih_ChangeScopeAndSensitivity applies the change to the record, its children and its links in one transaction
+        (research R-07; mock rule RS-14). Logged with action scope-change, old and new values and the counts re-set;
+        sent as permission.change. If the log cannot be written, nothing is changed and the reply is 503 (Story 4
+        scenario 10). Input limits: table one of the no-parent business tables of F-005 data-model section 2; id a
+        UUID; version at most 100 characters.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - name: table
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[a-z][a-z-]*$', maxLength: 40, x-data-class: general}
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid, x-data-class: general}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScopeChangeRequest'}
+      responses:
+        '200':
+          description: Changed, with what was re-set.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScopeChangeResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/LogOrStoreUnavailable'}
+  /api/v1/access-log/entries:
+    get:
+      operationId: listAccessLogEntries
+      summary: Log entries for one record or one period, in time order (compliance_reviewer only; FR-018, "who saw what").
+      description: >-
+        Exactly one of record or (from, to) is given. Every request, allowed or refused, is itself logged with action
+        log-read, what was asked about and how many entries came back (FR-030). For a period, settings changes in the
+        srih_setting change history that have no matching entry are listed with outcome gap (research R-05). Joining
+        Microsoft 365 audit events is F-008 (CON-12). Paged with a cursor; at most 100 entries per page (API-07).
+        Input limits: record "<table>:<uuid>" at most 80 characters; from and to ISO 8601 date-times with a time zone,
+        to after from, span at most 366 days; cursor opaque, at most 200 characters.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: record
+          in: query
+          schema: {type: string, pattern: '^[a-z_]+:[0-9a-f-]{36}$', maxLength: 80, x-data-class: security}
+        - name: from
+          in: query
+          schema: {type: string, format: date-time, x-data-class: security}
+        - name: to
+          in: query
+          schema: {type: string, format: date-time, x-data-class: security}
+        - name: cursor
+          in: query
+          schema: {type: string, maxLength: 200, x-data-class: security}
+        - name: pageSize
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 100, x-data-class: general}
+      responses:
+        '200':
+          description: One page of entries in time order.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccessLogPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/LogOrStoreUnavailable'}
+  /api/v1/access-log/exports:
+    post:
+      operationId: exportAccessReport
+      summary: Export the entries of one record or one period as a CSV access report (compliance_reviewer only; FR-004, D5).
+      description: >-
+        The reviewer's only export right (report class). Only a user holding compliance_reviewer may call it; any
+        other caller is 403, logged and sent as access.denied. **No entry is dropped** (FR-018, plan feedback 1, item
+        4): the export is paged. 10,000 entries is the page size, not a cap. Each call returns one page as CSV; when
+        more entries remain the reply carries X-Continuation-Token, and the caller sends it back as continuationToken
+        in the next call to get the next page (the same record or period; a token for a different query is 400). A
+        token is a position, never an authorisation: every page is decided afresh (CHK044). **Every page is itself
+        logged** with action export, the page number (page), the number of entries in that page (recordCount) and the
+        outcome, and sent as record.export. The report holds linked entries (partNumber, partCount) as separate lines.
+        Input limits as listAccessLogEntries; continuationToken opaque, at most 200 characters, valid for 15
+        minutes. Rate limit: F-004's, and at most 10 export calls per minute per user (a protection against log-write
+        load, threat S-28); over it, 429 with Retry-After.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExportRequest'}
+      responses:
+        '200':
+          description: One page of the report, at most 10,000 lines, one line per entry, the columns of AccessLogEntry.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+            X-Continuation-Token:
+              description: Present only when more entries remain after this page.
+              schema: {type: string, maxLength: 200, x-data-class: security}
+          content:
+            text/csv:
+              schema: {type: string, maxLength: 20000000, x-data-class: security}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/LogOrStoreUnavailable'}
+components:
+  securitySchemes:
+    HubUserToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Entra ID access token for this backend with scope access_as_user (F-004). Groups claim required (FR-032).
+  parameters:
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      schema: {type: string, format: uuid, x-data-class: general}
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: BE-13, API-08. A repeat with the same key within 24 hours returns the first reply and is not logged twice.
+      schema: {type: string, format: uuid, x-data-class: general}
+  headers:
+    RequestId:
+      schema: {type: string, format: uuid, x-data-class: general}
+    NoStore:
+      schema: {type: string, const: no-store, x-data-class: general}
+    RetryAfter:
+      schema: {type: integer, minimum: 1, x-data-class: general}
+  schemas:
+    RoleId:
+      type: string
+      enum: [engager, relationship_owner, se_lead, approver, data_steward, executive, hub_administrator, compliance_reviewer, support_admin]
+      x-data-class: general
+    Action:
+      type: string
+      enum: [view, create, edit, approve, export, delete]
+      x-data-class: general
+    KindClass:
+      type: string
+      enum: [business, report, configuration, technical]
+      x-data-class: general
+    Scope:
+      type: string
+      enum: [network, retail-facing, hub-wide, network-and-retail-facing]
+      x-data-class: general
+    TeamScope:
+      type: string
+      enum: [network, retail-facing]
+      x-data-class: general
+    Sensitivity:
+      type: string
+      enum: [general, sensitive, restricted]
+      x-data-class: general
+    Receipt:
+      type: string
+      enum: [role, action, scope, sensitivity, field]
+      x-data-class: security
+    MyAccess:
+      type: object
+      additionalProperties: false
+      required: [roles, areas, actions]
+      properties:
+        roles:
+          type: array
+          maxItems: 9
+          items: {$ref: '#/components/schemas/RoleId'}
+          x-data-class: general-personal
+        areas:
+          type: array
+          maxItems: 30
+          items:
+            type: string
+            enum: [home, capture-inbox, stakeholders, person, organisation, interaction, timeline, commitments, issues, positions, risks, accountability, priority-map, dashboards, briefing-pack, ask, data-quality, admin, migration-review, profile, activity-feed, access-log, operations]
+          x-data-class: general
+        actions:
+          type: object
+          additionalProperties: false
+          x-data-class: general
+          properties:
+            business: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/Action'}}
+            report: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/Action'}}
+            configuration: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/Action'}}
+            technical: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/Action'}}
+    AccessSettingsView:
+      type: object
+      additionalProperties: false
+      required: [state, settings, versions, problems]
+      properties:
+        state: {type: string, enum: [complete, unusable], x-data-class: general}
+        settings:
+          description: The schema of contracts/access-settings.schema.json; keys that could not be read are absent.
+          type: object
+          x-data-class: general
+          x-schema-ref: access-settings.schema.json
+        versions:
+          type: object
+          description: The row version of each key read, for If-Match.
+          additionalProperties: {type: string, maxLength: 100}
+          maxProperties: 7
+          x-data-class: general
+        problems:
+          type: array
+          maxItems: 20
+          x-data-class: general
+          items:
+            type: object
+            additionalProperties: false
+            required: [key, problem]
+            properties:
+              key: {type: string, maxLength: 100, x-data-class: general}
+              problem: {type: string, enum: [missing, invalid, owning-team-gap, opinion-field-not-hidden, no-administrator-mapping], x-data-class: general}
+    SettingChange:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        value:
+          description: The new JSON value for the key, valid against the key's property in access-settings.schema.json.
+          x-data-class: general
+          x-schema-ref: access-settings.schema.json
+    SettingSaved:
+      type: object
+      additionalProperties: false
+      required: [key, version, takesEffect]
+      properties:
+        key: {type: string, maxLength: 100, x-data-class: general}
+        version: {type: string, maxLength: 100, x-data-class: general}
+        takesEffect: {type: string, const: next-request, x-data-class: general}
+        logEntry: {type: string, enum: [written, held-for-late-write], x-data-class: security}
+    ImpactRequest:
+      type: object
+      additionalProperties: false
+      required: [key, value]
+      properties:
+        key:
+          type: string
+          enum: [identity.hubGroupRoles, identity.hubGroupScopes, identity.hubGroupClearances, access.ringFencedScopes, access.hiddenFields, access.columnProfileRoles]
+          x-data-class: general
+        value:
+          x-data-class: general
+          x-schema-ref: access-settings.schema.json
+    ImpactCounts:
+      type: object
+      additionalProperties: false
+      required: [usersGainingAccess, usersLosingAccess, recordsBecomingVisible, recordsBecomingHidden]
+      properties:
+        usersGainingAccess: {type: [integer, 'null'], minimum: 0, description: 'Null in production: the user count is not built yet (DEC-F006-12).', x-data-class: general}
+        usersLosingAccess: {type: [integer, 'null'], minimum: 0, description: 'Null in production: the user count is not built yet (DEC-F006-12).', x-data-class: general}
+        recordsBecomingVisible: {type: integer, minimum: 0, x-data-class: general}
+        recordsBecomingHidden: {type: integer, minimum: 0, x-data-class: general}
+    ScopeChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [version, scope, sensitivity]
+      properties:
+        version: {type: string, maxLength: 100, x-data-class: general}
+        scope: {$ref: '#/components/schemas/TeamScope'}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+    ScopeChangeResult:
+      type: object
+      additionalProperties: false
+      required: [id, version, scope, sensitivity, childrenReset, linksReset, documentsHeld]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        version: {type: string, maxLength: 100, x-data-class: general}
+        scope: {$ref: '#/components/schemas/TeamScope'}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        childrenReset: {type: integer, minimum: 0, x-data-class: general}
+        linksReset: {type: integer, minimum: 0, x-data-class: general}
+        documentsHeld: {type: integer, minimum: 0, description: 'Documents the record links to that now show moveStatus moving until F-007 completes the move (data-model section 13).', x-data-class: general}
+    AccessLogEntry:
+      type: object
+      additionalProperties: false
+      required: [id, time, user, requestId, action, outcome]
+      properties:
+        id: {type: string, format: uuid, x-data-class: security}
+        time: {type: string, format: date-time, x-data-class: security}
+        user:
+          type: string
+          description: 'The acting user (actingUser): the verified token object id, or the fixed token unknown. The writer of the row is the backend service identity and is not shown.'
+          pattern: '^([0-9a-f-]{36}|unknown)$'
+          x-data-class: security
+        requestId: {type: string, maxLength: 64, x-data-class: security}
+        action: {type: string, enum: [read, export, create, edit, archive, approve, scope-change, settings-change, log-read, job-action, repair], x-data-class: security}
+        outcome: {type: string, enum: [allowed, refused, failed, gap], x-data-class: security}
+        receipt: {$ref: '#/components/schemas/Receipt'}
+        recordTable:
+          type: string
+          description: 'The table as sent if it matches the table-name pattern, else invalid:<length> (AM-15).'
+          maxLength: 64
+          pattern: '^([a-z][a-z0-9_]{0,63}|invalid:[0-9]{1,5})$'
+          x-data-class: security
+        recordIds:
+          type: array
+          maxItems: 100
+          description: 'At most 100 ids per entry; a request over 100 ids is split into linked entries (partNumber, partCount), so every id is held.'
+          items: {type: string, maxLength: 40, pattern: '^([0-9a-f-]{36}|invalid:[0-9]{1,5})$'}
+          x-data-class: security
+        partNumber: {type: integer, minimum: 1, x-data-class: security}
+        partCount: {type: integer, minimum: 1, x-data-class: security}
+        page: {type: integer, minimum: 1, description: 'For an export entry: the page of the paged export.', x-data-class: security}
+        documentsHeld: {type: integer, minimum: 0, x-data-class: security}
+        recordCount: {type: integer, minimum: 0, x-data-class: security}
+        fieldNames: {type: array, maxItems: 50, items: {type: string, maxLength: 100}, x-data-class: security}
+        settingKey: {type: string, maxLength: 100, x-data-class: security}
+        oldValueHash: {type: string, pattern: '^[0-9a-f]{64}$', x-data-class: security}
+        newValueHash: {type: string, pattern: '^[0-9a-f]{64}$', x-data-class: security}
+        oldScope: {$ref: '#/components/schemas/Scope'}
+        newScope: {$ref: '#/components/schemas/Scope'}
+        oldSensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        newSensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        childrenReset: {type: integer, minimum: 0, x-data-class: security}
+        linksReset: {type: integer, minimum: 0, x-data-class: security}
+        queryRecord: {type: string, maxLength: 80, x-data-class: security}
+        queryFrom: {type: string, format: date-time, x-data-class: security}
+        queryTo: {type: string, format: date-time, x-data-class: security}
+        entriesReturned: {type: integer, minimum: 0, x-data-class: security}
+        detail:
+          type: string
+          maxLength: 500
+          description: Keys of data-model section 8 only (convergence feedback 1 rule 2; pr feedback 1 items 4 and 9 add refusal for a partial export). The retired keys count and repair are refused.
+          pattern: '^((adminRole|door|requestId|lateWrite|mode|action|refusal)=[A-Za-z0-9_.:-]{1,64})(;(adminRole|door|requestId|lateWrite|mode|action|refusal)=[A-Za-z0-9_.:-]{1,64})*$'
+          x-data-class: security
+    AccessLogPage:
+      type: object
+      additionalProperties: false
+      required: [entries]
+      properties:
+        entries: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/AccessLogEntry'}, x-data-class: security}
+        nextCursor: {type: string, maxLength: 200, x-data-class: security}
+    ExportRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        record: {type: string, pattern: '^[a-z_]+:[0-9a-f-]{36}$', maxLength: 80, x-data-class: security}
+        from: {type: string, format: date-time, x-data-class: security}
+        to: {type: string, format: date-time, x-data-class: security}
+        continuationToken: {type: string, maxLength: 200, description: 'From X-Continuation-Token of the previous page. Omit for the first page.', x-data-class: security}
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, requestId]
+      properties:
+        type:
+          type: string
+          enum:
+            - urn:srih:problem:bad_request
+            - urn:srih:problem:not_signed_in
+            - urn:srih:problem:not_allowed
+            - urn:srih:problem:not_found
+            - urn:srih:problem:conflict
+            - urn:srih:problem:incomplete_settings
+            - urn:srih:problem:throttled
+            - urn:srih:problem:unavailable
+            - urn:srih:problem:log_unavailable
+            # CR-F013-02 part B (accepted at G3): types the backend already sends.
+            - urn:srih:problem:identity_unavailable
+            - urn:srih:problem:outcome_unknown
+          x-data-class: general
+        title: {type: string, maxLength: 200, x-data-class: general}
+        status: {type: integer, x-data-class: general}
+        detail: {type: string, maxLength: 500, x-data-class: general}
+        requestId: {type: string, format: uuid, x-data-class: general}
+        field:
+          type: string
+          maxLength: 100
+          description: The name (never the value) of the parameter, body property or record field at fault (400 and 422 only).
+          x-data-class: general
+  responses:
+    BadRequest:
+      description: Input outside the limits, an undeclared property, a filter or sort on a hidden field, a child or link sent a scope change (field named), or a role, scope or user sent in the body.
+      headers: {X-Request-Id: {$ref: '#/components/headers/RequestId'}}
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    NotSignedIn:
+      description: F-004 token checks failed. WWW-Authenticate is sent.
+      headers: {X-Request-Id: {$ref: '#/components/headers/RequestId'}}
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    NotAllowed:
+      description: >-
+        Refused (AM-01, AM-02, AM-03, AM-07, AM-08, AM-09, AM-10). The body is the same for every reason: "Your account
+        does not have access." Logged with a receipt; access.denied sent.
+      headers: {X-Request-Id: {$ref: '#/components/headers/RequestId'}}
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    NotFound:
+      description: The record does not exist or the user may not see it; the same body for both (AM-04, FR-008).
+      headers: {X-Request-Id: {$ref: '#/components/headers/RequestId'}}
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    Conflict:
+      description: The version sent in If-Match or the body is out of date; nothing changed.
+      headers: {X-Request-Id: {$ref: '#/components/headers/RequestId'}}
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    IncompleteSettings:
+      description: The change would leave a scope and level with no owning team, a team with no scope, an opinion field not hidden, or no group mapped to hub_administrator (AM-08); field names the key; settings unchanged (Story 3 scenario 4).
+      headers: {X-Request-Id: {$ref: '#/components/headers/RequestId'}}
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    Throttled:
+      description: Over the rate limit (F-004 backend.rateLimit).
+      headers:
+        X-Request-Id: {$ref: '#/components/headers/RequestId'}
+        Retry-After: {$ref: '#/components/headers/RetryAfter'}
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    Unavailable:
+      description: Identity or record store unavailable; nothing returned.
+      headers: {X-Request-Id: {$ref: '#/components/headers/RequestId'}}
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    LogOrStoreUnavailable:
+      description: >-
+        type log_unavailable when the access log entry could not be written, so the operation did not complete
+        (FR-017); type unavailable when the store could not be reached. Nothing of a record is returned or changed.
+      headers: {X-Request-Id: {$ref: '#/components/headers/RequestId'}}
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}

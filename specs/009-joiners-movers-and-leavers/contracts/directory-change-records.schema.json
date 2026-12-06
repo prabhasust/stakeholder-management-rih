@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "directory-change-records.schema.json",
+  "title": "Planned directory changes (sys-001-changes.json), pack 2.6.0 (raised from 2.5.0 by F-014, DEC-F014-06)",
+  "description": "SYN 8 content type 24 as dated records (FR-019). Built by script from the cast and the identity seed (FR-023); no prose. Read by the identity mock's engine intake and by tests. data-model.md §2.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packId", "packVersion", "seedName", "simulated", "generation", "changes"],
+  "properties": {
+    "packId": {"type": "string", "minLength": 1, "maxLength": 64},
+    "packVersion": {"const": "2.6.0"},
+    "seedName": {"const": "sys-001-changes"},
+    "simulated": {"const": true},
+    "generation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generatorVersion", "configVersion", "fixedSeed", "reviewRecordId"],
+      "properties": {
+        "generatorVersion": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
+        "configVersion": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
+        "fixedSeed": {"type": "string", "maxLength": 32},
+        "reviewRecordId": {"type": "string", "pattern": "^GEN-009(-R\\d+)?$"}
+      }
+    },
+    "changes": {
+      "type": "array",
+      "description": "At least 14: one of each of the 12 kinds, a second mover (the other direction) and the leaver_disabled that precedes joiner_reenabled for the same account (FR-019 item 9).",
+      "minItems": 14,
+      "maxItems": 100,
+      "items": {"$ref": "#/$defs/changeRecord"}
+    }
+  },
+  "$defs": {
+    "uuid": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"},
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["accountEnabled", "groupIds"],
+      "properties": {
+        "accountEnabled": {"type": "boolean"},
+        "groupIds": {"type": "array", "maxItems": 50, "uniqueItems": true, "items": {"$ref": "#/$defs/uuid"}}
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["directoryObjectId", "change"],
+      "properties": {
+        "directoryObjectId": {"$ref": "#/$defs/uuid"},
+        "change": {"enum": ["enable_account", "disable_account", "add_membership", "remove_membership"]},
+        "groupId": {"$ref": "#/$defs/uuid"}
+      }
+    },
+    "changeRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["changeId", "directoryObjectId", "changeKind", "engineAction", "offsetDays", "playedAtRunTime", "steps", "before", "after", "simulated"],
+      "properties": {
+        "changeId": {"type": "string", "pattern": "^CHG-SIM-\\d{3}$"},
+        "directoryObjectId": {"$ref": "#/$defs/uuid"},
+        "changeKind": {"enum": ["history_leave", "history_join", "joiner", "mover", "leaver_removed", "leaver_disabled", "acting_role_start", "acting_role_end", "scope_removal", "clearance_gain", "clearance_loss", "joiner_reenabled"]},
+        "engineAction": {"enum": ["joiner", "mover", "leaver", "none"]},
+        "offsetDays": {"type": "integer", "minimum": -400, "maximum": 30},
+        "playedAtRunTime": {"type": "boolean"},
+        "steps": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"$ref": "#/$defs/step"}},
+        "before": {"$ref": "#/$defs/state"},
+        "after": {"$ref": "#/$defs/state"},
+        "targetScope": {"enum": ["Network", "Retail-facing"]},
+        "simulated": {"const": true}
+      },
+      "allOf": [
+        {"if": {"properties": {"changeKind": {"const": "mover"}}}, "then": {"required": ["targetScope"], "properties": {"engineAction": {"const": "mover"}}}, "else": {"not": {"required": ["targetScope"]}}},
+        {"if": {"properties": {"changeKind": {"enum": ["history_leave", "history_join"]}}}, "then": {"properties": {"playedAtRunTime": {"const": false}, "engineAction": {"const": "none"}}}},
+        {"if": {"properties": {"changeKind": {"enum": ["joiner", "joiner_reenabled"]}}}, "then": {"properties": {"engineAction": {"const": "joiner"}}}},
+        {"if": {"properties": {"changeKind": {"enum": ["leaver_removed", "leaver_disabled"]}}}, "then": {"properties": {"engineAction": {"const": "leaver"}}}}
+      ]
+    }
+  }
+}

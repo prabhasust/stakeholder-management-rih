@@ -18,6 +18,10 @@ export interface ConnectorError {
   retryable: boolean;
   retryAfterMilliseconds?: number;
   omittedFieldNames?: string[];
+  /** The field a bad_data refusal names, never its value. */
+  fieldName?: string;
+  /** The rule that refused the call, for example RS-01. */
+  ruleId?: string;
 }
 
 export interface ConnectorSuccessResult<T> {
@@ -62,6 +66,8 @@ export function createFailureResult(input: {
   retryCount: number;
   retryAfterMilliseconds?: number;
   omittedFieldNames?: string[];
+  fieldName?: string;
+  ruleId?: string;
 }): ConnectorFailureResult {
   return {
     status: "failure",
@@ -71,6 +77,8 @@ export function createFailureResult(input: {
       retryable: input.category === "timeout" || input.category === "unavailable" || input.category === "throttled",
       retryAfterMilliseconds: input.retryAfterMilliseconds,
       omittedFieldNames: input.omittedFieldNames,
+      fieldName: input.fieldName,
+      ruleId: input.ruleId,
     },
     durationMilliseconds: input.durationMilliseconds,
     retryCount: input.retryCount,

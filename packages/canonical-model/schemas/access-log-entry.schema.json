@@ -1,0 +1,53 @@
+{
+  "$id": "srih:canonical/access-log-entry",
+  "title": "AccessLogEntry",
+  "description": "F-006 data-model section 8 (FR-015 to FR-018, FR-030, FR-035, FR-038). Append-only; written by the backend service identity only (AM-13). Every field is class security. No field value, token, opinion value or contact detail is ever held. time and writer are set by the store.",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_accesslogentry",
+  "x-scope-rule": "append-only-log",
+  "x-includes": [],
+  "x-required-on-create": ["id", "actingUser", "requestId", "action", "outcome"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid", "x-data-class": "security" },
+    "time": { "type": "string", "format": "date-time", "readOnly": true, "x-data-class": "security" },
+    "writer": { "type": "string", "format": "uuid", "readOnly": true, "x-data-class": "security" },
+    "actingUser": { "type": "string", "pattern": "^([0-9a-f-]{36}|unknown)$", "x-data-class": "security" },
+    "requestId": { "type": "string", "maxLength": 64, "x-data-class": "security" },
+    "action": {
+      "type": "string",
+      "enum": ["read", "export", "create", "edit", "archive", "approve", "scope-change", "settings-change", "log-read", "job-action", "repair"],
+      "x-data-class": "security"
+    },
+    "outcome": { "type": "string", "enum": ["allowed", "refused", "failed", "gap"], "x-data-class": "security" },
+    "receipt": { "type": "string", "enum": ["role", "action", "scope", "sensitivity", "field"], "x-data-class": "security" },
+    "recordTable": { "type": "string", "maxLength": 64, "pattern": "^([a-z][a-z0-9_]{0,63}|invalid:[0-9]{1,5})$", "x-data-class": "security" },
+    "recordIds": { "type": "string", "maxLength": 4000, "x-data-class": "security" },
+    "recordCount": { "type": "integer", "minimum": 0, "x-data-class": "security" },
+    "partNumber": { "type": "integer", "minimum": 1, "x-data-class": "security" },
+    "partCount": { "type": "integer", "minimum": 1, "x-data-class": "security" },
+    "fieldNames": { "type": "string", "maxLength": 2000, "x-data-class": "security" },
+    "settingKey": { "type": "string", "maxLength": 100, "x-data-class": "security" },
+    "oldValueHash": { "type": "string", "pattern": "^[0-9a-f]{64}$", "x-data-class": "security" },
+    "newValueHash": { "type": "string", "pattern": "^[0-9a-f]{64}$", "x-data-class": "security" },
+    "oldScope": { "type": "string", "enum": ["network", "retail-facing", "hub-wide", "network-and-retail-facing"], "x-data-class": "security" },
+    "newScope": { "type": "string", "enum": ["network", "retail-facing", "hub-wide", "network-and-retail-facing"], "x-data-class": "security" },
+    "oldSensitivity": { "type": "string", "enum": ["general", "sensitive", "restricted"], "x-data-class": "security" },
+    "newSensitivity": { "type": "string", "enum": ["general", "sensitive", "restricted"], "x-data-class": "security" },
+    "childrenReset": { "type": "integer", "minimum": 0, "x-data-class": "security" },
+    "linksReset": { "type": "integer", "minimum": 0, "x-data-class": "security" },
+    "documentsHeld": { "type": "integer", "minimum": 0, "x-data-class": "security" },
+    "queryRecord": { "type": "string", "maxLength": 80, "x-data-class": "security" },
+    "queryFrom": { "type": "string", "format": "date-time", "x-data-class": "security" },
+    "queryTo": { "type": "string", "format": "date-time", "x-data-class": "security" },
+    "entriesReturned": { "type": "integer", "minimum": 0, "x-data-class": "security" },
+    "detail": {
+      "type": "string",
+      "maxLength": 500,
+      "pattern": "^(adminRole|door|requestId|lateWrite|mode|action|refusal)=[A-Za-z0-9_.:-]{1,64}(;(adminRole|door|requestId|lateWrite|mode|action|refusal)=[A-Za-z0-9_.:-]{1,64})*$",
+      "description": "key=value pairs joined by ';'. Keys of data-model section 8 only; values in F-008's value pattern (convergence feedback 1 rule 2). refusal names why the rest of a partial export was refused (pr feedback 1 item 9).",
+      "x-data-class": "security"
+    },
+    "page": { "type": "integer", "minimum": 1, "x-data-class": "security" }
+  }
+}

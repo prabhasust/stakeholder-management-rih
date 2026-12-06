@@ -45,6 +45,17 @@ describe("F-004 identity mock boundary", () => {
     expect(reaching.map((module) => module.source)).toEqual([]);
   });
 
+  // F-009 T017 (T-20): the directory change route and the engine intake can change who has access in a run. They are
+  // test control only: nothing that ships may reach them, by import or by name.
+  it("T-20 no product file reaches the identity mock's change route or engine intake", () => {
+    for (const folder of ["apps", "services", "connectors", "packages"]) {
+      for (const path of sourceFiles(folder)) {
+        const text = readFileSync(path, "utf8");
+        expect(text, path).not.toMatch(/directory-change-route|identity-engine-intake|applyDirectoryChangeRoute|registerIdentityIntake/);
+      }
+    }
+  });
+
   describe("the built web app", () => {
     let built: string;
     beforeAll(async () => {
@@ -109,9 +120,13 @@ describe("F-012 product code boundary", () => {
   });
 
   it("T-13 has dependency-cruiser report zero violations over a non-zero module count", () => {
+    // The config's exclusions plus `__probe`: root-quality-commands.test.ts writes a short-lived probe file under
+    // packages/ and scripts/ (F-006 T003), and a file that disappears mid-scan would fail this run for no reason.
+    // A command-line --exclude replaces the config's, so the config's folders are repeated here.
+    const exclude = "(^|/)(dist|build|generated|__probe)/";
     const report = JSON.parse(execFileSync(
       "./node_modules/.bin/depcruise",
-      ["--config", ".dependency-cruiser.cjs", "--output-type", "json", ...productFolders, "mocks", "scripts"],
+      ["--config", ".dependency-cruiser.cjs", "--exclude", exclude, "--output-type", "json", ...productFolders, "mocks", "scripts"],
       { encoding: "utf8", maxBuffer: 20_000_000 },
     )) as { summary: { totalCruised: number; error: number; violations: Array<{ from: string; to: string; rule: { name: string } }> } };
     expect(report.summary.totalCruised).toBeGreaterThan(10);

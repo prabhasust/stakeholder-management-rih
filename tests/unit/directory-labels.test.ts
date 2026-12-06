@@ -31,6 +31,13 @@ interface Graph { displayName: string; jobTitle?: string }
 const records = () => builtDirectoryPack().pack.items.filter((item) => item.kind === "directory");
 
 describe("directory labels", () => {
+  it("reads the FS §2.2 Security role cells, one for each hub role, as the baseline words them (F-010)", () => {
+    const roleCells = firstColumn("governance/baseline/functional-spec.md", "### 2.2 ");
+    expect(roleCells).toHaveLength(9);
+    expect(readDirectoryLabels().roleCells).toEqual(roleCells);
+    expect(roleCells[0]).toBe("SRIH Engager");
+  });
+
   it("reads the persona and character cells of the two baseline tables", () => {
     const labels = readDirectoryLabels();
     expect(labels.personaCells).toEqual(personaCells);
@@ -40,7 +47,11 @@ describe("directory labels", () => {
   });
 
   it("names each group SIM plus a verbatim persona cell, or the Others character cell for the non-hub group", () => {
-    const names = records().filter((item) => item.directory?.itemKind === "group").map((item) => (item.realInterfaceForm as unknown as Graph).displayName);
+    const allNames = records().filter((item) => item.directory?.itemKind === "group").map((item) => (item.realInterfaceForm as unknown as Graph).displayName);
+    // F-006 (T029) adds eight team groups, named for their scope and level rather than a persona cell.
+    const teamGroup = /^SIM (team (network|retail-facing)|owning team (network|retail-facing) (general|sensitive|restricted))$/;
+    expect(allNames.filter((name) => teamGroup.test(name))).toHaveLength(8);
+    const names = allNames.filter((name) => !teamGroup.test(name));
     const expected = [...personaCells, "Others"].map((cell) => `SIM ${cell}`);
     expect(names.slice().sort()).toEqual(expected.slice().sort());
   });

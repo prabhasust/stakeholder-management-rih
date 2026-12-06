@@ -1,6 +1,7 @@
 // Fixed mock persona and credential behavior for FR-010 and FR-011.
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { resolveSeededUserId, seededUsers } from "../../data/synthetic/seeded-users";
 
 export interface MockPersona {
   personaId: string;
@@ -39,7 +40,98 @@ const FIXED_PERSONAS: readonly MockPersona[] = [
     sensitivity: "synthetic",
     displayName: "SIMULATED DATA",
   },
+  // F-006: the BFF's backend service identity against the records mock (constitution 1.2.0 P6, DEC-F006-20).
+  // It may append an access log entry and count records by scope and sensitivity, nothing else.
+  {
+    personaId: "MOCK-RECORDS-SERVICE-PERSONA",
+    scope: ["access-log:create", "records:count"],
+    sensitivity: "synthetic",
+    displayName: "SIMULATED DATA",
+  },
+  // F-014 (RS-18, ADR-F014-03): the directory sync's identity. It may upsert an internal person by hub user, nothing else.
+  {
+    personaId: "MOCK-RECORDS-DIRECTORY-SYNC-PERSONA",
+    scope: ["internal-person:upsert"],
+    sensitivity: "synthetic",
+    displayName: "SIMULATED DATA",
+  },
+  // F-014 (RS-19, DEC-F014-13): the audit call context of CON-08's contract tests. It may read a change history with
+  // its earlier and new values, nothing else. No user route and no product code is given its token.
+  {
+    personaId: "MOCK-RECORDS-AUDIT-PERSONA",
+    scope: ["history-values:read"],
+    sensitivity: "synthetic",
+    displayName: "SIMULATED DATA",
+  },
 ];
+
+/** The persona id of the records mock's backend service identity (F-006). */
+export const RECORDS_SERVICE_PERSONA_ID = "MOCK-RECORDS-SERVICE-PERSONA";
+
+/** The persona id of the directory sync against the records mock (F-014, `records-directory-sync`, RS-18). */
+export const RECORDS_DIRECTORY_SYNC_PERSONA_ID = "MOCK-RECORDS-DIRECTORY-SYNC-PERSONA";
+
+/** The persona id of the audit call context against the records mock (F-014, `records-audit`, RS-19). */
+export const RECORDS_AUDIT_PERSONA_ID = "MOCK-RECORDS-AUDIT-PERSONA";
+
+/**
+ * The id the records mock writes as `createdby` of an entry its backend service identity creates. The overlay contract
+ * types `_createdby_value` as a uuid (AccessLogEntryRow), so the writer is this fixed synthetic uuid, not the persona id.
+ */
+export const RECORDS_SERVICE_WRITER_ID = "00000000-0000-4000-8000-00000000f006";
+
+type Level = "general" | "sensitive" | "restricted";
+type TeamScope = "network" | "retail-facing";
+
+/**
+ * A synthetic hub user the records mock judges access for (data-model §6, §11). Its `personaId` is its hub user id.
+ * Test configuration, not a product decision (F-006).
+ */
+export interface SeededHubUser {
+  personaId: string;
+  scopes: TeamScope[];
+  /** Per team scope the user holds. */
+  clearance: Partial<Record<TeamScope, Level>>;
+  hubWideClearance: Level;
+  holdsColumnProfile: boolean;
+  /** The hub groups the user is in (`sys-001`, T046). The records mock works out the user's roles from them. */
+  groupIds: string[];
+  displayName: "SIMULATED DATA";
+}
+
+// The users come from the pack side (the loader of the generated seeded-hub-users.json), so the seed's viewer
+// lists and the mock's user list cannot drift apart. Read on first use, so the generator can import this module.
+let seededHubUsers: readonly SeededHubUser[] | undefined;
+
+function loadedSeededHubUsers(): readonly SeededHubUser[] {
+  seededHubUsers ??= seededUsers().map((user) => ({
+    personaId: user.hubUserId,
+    scopes: [...user.scopes],
+    clearance: { ...user.clearance },
+    hubWideClearance: user.hubWideClearance,
+    holdsColumnProfile: user.holdsColumnProfile,
+    groupIds: [...user.groupIds],
+    displayName: "SIMULATED DATA" as const,
+  }));
+  return seededHubUsers;
+}
+
+const copyOf = (user: SeededHubUser): SeededHubUser => ({ ...user, scopes: [...user.scopes], clearance: { ...user.clearance }, groupIds: [...user.groupIds] });
+
+/** Returns copies of the seeded hub users (the 44 of the identity seed; never an alias). */
+export function listSeededUsers(): SeededHubUser[] {
+  return loadedSeededHubUsers().map(copyOf);
+}
+
+/**
+ * Returns one seeded hub user, found by its hub user id or by an alias id (SEED-USER-00n, T031 (c)); nothing for any
+ * other id, so an unknown persona is still refused.
+ */
+export function findSeededUser(personaId: string): SeededHubUser | undefined {
+  const hubUserId = resolveSeededUserId(personaId);
+  const user = hubUserId === undefined ? undefined : loadedSeededHubUsers().find((candidate) => candidate.personaId === hubUserId);
+  return user ? copyOf(user) : undefined;
+}
 
 const SIMULATION_CAST_PATH = "data/synthetic/generated/simulation/simulation-cast.json";
 
@@ -72,16 +164,17 @@ export function findFixedPersona(personaId: string): MockPersona | undefined {
 }
 
 /** Issues an opaque credential that only works for one run and mock service. */
-export function issueMockCredential(personaId: string, runId: string): MockCredential {
-  const persona = findFixedPersona(personaId);
-  if (!persona) throw new Error("Unknown synthetic persona");
+export function issueMockCredential(personaId: string, runId: string, nowMilliseconds = Date.now()): MockCredential {
+  const fixedPersona = findFixedPersona(personaId);
+  const seededUser = findSeededUser(personaId);
+  if (!fixedPersona && !seededUser) throw new Error("Unknown synthetic persona");
   return {
     credential: `MOCK-TOKEN-${randomUUID()}`,
     personaId,
     runId,
-    expiresAt: Date.now() + 60 * 60 * 1000,
-    scope: [...persona.scope],
-    sensitivity: persona.sensitivity,
+    expiresAt: nowMilliseconds + 60 * 60 * 1000,
+    scope: fixedPersona ? [...fixedPersona.scope] : [...seededUser!.scopes],
+    sensitivity: "synthetic",
   };
 }
 
@@ -91,19 +184,33 @@ export function isMockCredentialAccepted(
   personaId: string,
   runId: string,
   issuedCredential?: MockCredential,
+  nowMilliseconds = Date.now(),
 ): boolean {
   if (!credential?.startsWith("MOCK-TOKEN-")) return false;
   if (!issuedCredential) return false;
   return issuedCredential.credential === credential
     && issuedCredential.personaId === personaId
     && issuedCredential.runId === runId
-    && issuedCredential.expiresAt >= Date.now();
+    && issuedCredential.expiresAt >= nowMilliseconds;
 }
 
 export interface SyntheticMockRecord {
   scope?: string[];
   sensitivity?: "synthetic";
   [key: string]: unknown;
+}
+
+export interface ItemWithViewers {
+  permittedViewers?: readonly string[];
+  [key: string]: unknown;
+}
+
+/**
+ * Access copy for the audit mock (SIM-MCK-16): an item goes only to a persona it names.
+ * An item that names nobody goes to nobody, so a missing list fails closed.
+ */
+export function filterByPermittedViewers<T extends ItemWithViewers>(items: readonly T[], personaId: string): T[] {
+  return items.filter((item) => item.permittedViewers?.includes(personaId) === true);
 }
 
 /** Filters records by the synthetic persona scope and sensitivity carried in the credential. */

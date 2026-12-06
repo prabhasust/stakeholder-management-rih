@@ -13,7 +13,8 @@ describe("sign-in messages", () => {
     ["not_allowed", accessText],
     ["guest_account", accessText],
     ["down", downText],
-    ["identity_unavailable", downText],
+    // F-009 CR-F009-01 (product owner): the backend's 503 has its own words.
+    ["identity_unavailable", "We can't confirm your access right now. Try again in a few minutes."],
     ["bad_data", wrongText],
     ["duplicate", wrongText],
     ["slow_notice", "Signing in is taking longer than usual."],

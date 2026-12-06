@@ -1,9 +1,10 @@
 // Reconciliation of the Local pack against the table of required values for FR-005, FR-006 and SYN-CHK-08.
 // It reads its targets only from the table it is given, and the pack, plants and seeds it is asked to check.
 // It never reads the Synthetic Data Specification or the generator's plan (ADR-F048-03).
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isFaultFixture, reconcileSeedWithPack } from "./derive-seeds";
+import { mockSeedFileNames } from "./seed-files";
 import { integrityFailures } from "./local-interactions";
 import { writePayloadFreeAudit } from "./observability";
 import type { MockSeed } from "./seed-access";
@@ -384,7 +385,7 @@ export function runReconcileCommand(argv: readonly string[], io: CommandIo): num
     const table = JSON.parse(readFileSync(tablePath as string, "utf8")) as RequiredValuesTable;
     const pack = JSON.parse(readFileSync(join(packFolder as string, PACK_FILE), "utf8")) as SyntheticDataPack;
     const plants = JSON.parse(readFileSync(join(packFolder as string, PLANTS_FILE), "utf8")) as PlantsFile;
-    const seeds = readdirSync(seedsFolder as string).filter((name) => name.endsWith(".json")).sort()
+    const seeds = mockSeedFileNames(seedsFolder as string)
       .map((name) => JSON.parse(readFileSync(join(seedsFolder as string, name), "utf8")) as MockSeed);
     const result = reconcile({ pack, plants, seeds }, table);
     if (argv.includes("--json")) io.stdout(`${JSON.stringify(result, null, 2)}\n`);

@@ -13,7 +13,12 @@ export type RefusalReason =
   | "mock_token_refused"
   | "guest_account"
   | "no_hub_group"
-  | "group_claim_missing";
+  | "no_hub_role"
+  | "group_claim_missing"
+  // F-009 (data-model §3): the directory, not the token, decides. Logged as these reasons only (FR-011, NFR-SEC-L01).
+  | "membership_unconfirmed"
+  | "account_disabled"
+  | "token_predates_change";
 
 /** What a token says about itself before anything has been checked. Never trust these values. */
 export interface UnverifiedToken {
@@ -30,6 +35,8 @@ export interface VerifiedClaims {
   scp?: string;
   acct?: number;
   groups?: string[];
+  /** F-009: when the token was issued, in seconds since 1970. The gain rule compares it with the directory read. */
+  iat?: number;
 }
 
 /**

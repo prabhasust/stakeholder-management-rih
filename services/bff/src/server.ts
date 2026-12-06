@@ -1,19 +1,53 @@
 // The backend server on `node:https`, TLS 1.2 or higher (FR-005, FR-006, NFR-002).
 // Every request to /api/* goes through the same steps, and the first failure ends it with no hub data:
-//   1 request identifier  2 rate limit  3 input limits  4 token checks (auth-decision.ts)  5 the route
+//   1 request identifier  2 rate limit  3 input limits  4 token checks (auth-decision.ts)
+//   5 F-006 request validation (no body where the route takes none; at most 4,000 characters of JSON where it takes one)
+//   6 the route
 // Each request to /api/* writes exactly one log line (FR-011). Nothing is remembered between requests:
 // the token is checked again every time (Story 2 scenario 3).
+// F-009: when the profile names the background service (`jobControl`), the job-control relay routes join step 6:
+// their input limits are checked before step 4, and the relay decides on the confirmed groups (job-control/relay.ts).
+// F-006: a 403 of step 4 for a verified token (no hub group, no groups claim) is also written to the access log by the
+// service identity and sent as access.denied (AM-13); the decision itself is F-004's and unchanged.
+// F-013: F-008's elevation routes are served at `/bff/v1/…` (DEC-F013-03) after steps 1 to 3, with F-004's token checks
+// as their authenticator. A test harness may add routes under `/api/test/` (the proving write door, DEC-F013-01); the
+// server refuses to start with them outside simulated mode or without the harness variable (LS-08).
 import { createServer, type Server } from "node:https";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { decideAuthOutcome } from "./auth/auth-decision";
+import { createAccessSettingsReader } from "./access/access-settings-reader";
+import { logRefusal } from "./access/refusal-log";
+import { changeRecordScopeAndSensitivity } from "./api/scope-change-route";
+import { listAccessLogEntries } from "./api/access-log-routes";
+import { createAccessReportExport, type ExportOutcome } from "./api/access-report-export";
+import { serveReportExport } from "./api/access-report-export-route";
+import { hasBody, MAX_SETTINGS_BODY_CHARACTERS, readJsonBody } from "./api/access-request-validation";
+import {
+  changeAccessSetting, getAccessSettings, previewAccessSettingsImpact, refusalBeforeSettingsReplay, sendJson, type RouteOutcome,
+} from "./api/access-settings-routes";
+import { createIdempotentReplies } from "./api/idempotent-replies";
+import { decideMyAccess, sendMyAccess, type BackendAccessServices } from "./api/me-access-route";
+import { createElevationRoutes, type ElevationRouteDependencies } from "./api/elevation-routes";
+import { createCursorKey, type CursorKey } from "./api/record-cursor";
+import {
+  getRecordDoor, listRecordsDoor, searchRecordsDoor, type RecordDoorCall, type RecordDoorOutcome, type RecordDoorServices,
+} from "./api/record-doors";
+import { registerOperationTakesBody, registerRouteOf, serveRegisterDoor, type RegisterDoorServices } from "./api/register-doors";
+import type { RegisterDoorOutcome, RegisterReplies } from "./api/register-door-call";
+import { createAccessDiagnostics } from "./logging/access-diagnostics";
+import { decideAuthOutcomeWithCaller, type AuthOutcome, type MembershipSource } from "./auth/auth-decision";
+import { groupsOfNamedUser } from "./directory-access/confirm-membership";
 import { JoseTokenVerifier } from "./auth/jose-token-verifier";
-import type { TokenVerifier } from "./auth/token-verifier";
+import type { TokenVerifier, VerifiedClaims } from "./auth/token-verifier";
+import type { CallerAuthenticator } from "../../../packages/security-domain/src/ports";
 import { sendLiveness, sendReadiness } from "./api/health-routes";
 import { buildSignedInUser, sendSignedInUser } from "./api/me-route";
 import { sendProblem, type ProblemKind } from "./api/problem";
 import { ClientRateLimit } from "./api/rate-limit";
 import { resolveRequestId } from "./api/request-id";
 import type { EnvironmentProfile } from "./config/environment-profile";
+import {
+  matchRelayRoute, MAX_RELAY_BODY_CHARACTERS, relayJobControl, type JobControlServices, type RelayedReply, type RelayRoute,
+} from "./job-control/relay";
 import type { AuthLog, LogReason } from "./logging/auth-log";
 import { StdoutAuthLog } from "./logging/stdout-auth-log";
 
@@ -28,19 +62,205 @@ export interface BackendOptions {
   authLog?: AuthLog;
   /** The identity mock's local certificate, trusted for key reads in simulated mode only. */
   trustedCertificate?: Buffer;
+  /** F-006's access services. Without them every F-006 route replies 503 and no refusal is access-logged. */
+  access?: BackendAccessServices;
+  /**
+   * F-008's elevation services (F-013 DEC-F013-03). The routes are served at the contract's own base, `/bff/v1/…`; the
+   * caller comes from F-004's token checks. Without them every `/bff/` call replies 503.
+   */
+  elevation?: Omit<ElevationRouteDependencies, "authenticator">;
+  /**
+   * Test only (F-013 DEC-F013-01, LS-08): routes under `/api/test/`, such as the proving write door. Refused at start
+   * unless the mode is `simulated` and the test harness variable is set, so no other build can carry them (T-08).
+   */
+  testRoutes?: TestRoutes;
+  /**
+   * The read doors' cursor key (F-013 R-09, OI-F013-04). Simulated mode makes one at each start when none is given; a
+   * hosted backend must be given the key every instance shares, or every read door answers 503.
+   */
+  cursorKey?: CursorKey;
+  /**
+   * F-009: the directory pick-up's membership record and the hub clock. Required: every request is decided on what
+   * the directory last said, so a backend with no pick-up confirms nobody (FR-010).
+   */
+  membership: MembershipSource;
+  /**
+   * F-009 (T034): what the job-control relay needs. The relay routes exist only when the profile has `jobControl`;
+   * with the routes there but no services given, every relayed request gets the contract's 503 (fail closed).
+   */
+  jobControl?: JobControlServices;
+}
+
+/** What a test route is given after the request steps passed: the caller, the request id and the parsed URL. */
+export interface TestRouteCall {
+  claims: VerifiedClaims;
+  roles: readonly string[];
+  requestId: string;
+  url: URL;
+  access?: BackendAccessServices;
+}
+
+/** Handles a request under `/api/test/`; resolves false when the path is not one of its own (then 404). */
+export type TestRoutes = (request: IncomingMessage, response: ServerResponse, call: TestRouteCall) => Promise<boolean>;
+
+const TEST_PATH_PREFIX = "/api/test/";
+const ELEVATION_BASE = "/bff";
+
+/** LS-08: test routes only in simulated mode, and only when the test harness started the backend. */
+function assertTestRoutesAllowed(options: BackendOptions): void {
+  if (options.testRoutes === undefined) return;
+  if (options.profile.mode !== "simulated" || process.env.SRIH_TEST_HARNESS !== "1") {
+    throw new Error("The backend refuses test routes outside a simulated test harness.");
+  }
+}
+
+/** The background service's reply, passed back unchanged: status, body, content type and Retry-After. */
+function sendRelayed(response: ServerResponse, reply: RelayedReply, requestId: string): void {
+  response.statusCode = reply.status;
+  response.setHeader("x-request-id", requestId);
+  response.setHeader("cache-control", "no-store");
+  if (reply.contentType !== undefined) response.setHeader("content-type", reply.contentType);
+  if (reply.retryAfter !== undefined) response.setHeader("retry-after", reply.retryAfter);
+  response.end(reply.body);
+}
+
+/**
+ * The relay body rule: none, optional or required JSON within the input limit. A value of undefined means no body.
+ * The body is read even where none is taken, because a client may send an empty POST body in chunks: empty is none.
+ */
+async function readRelayBody(request: IncomingMessage, route: RelayRoute): Promise<{ ok: true; value: unknown } | { ok: false }> {
+  let text = "";
+  if (hasBody(request)) {
+    request.setEncoding("utf8");
+    for await (const chunk of request) {
+      text += String(chunk);
+      if (text.length > MAX_RELAY_BODY_CHARACTERS) return { ok: false };
+    }
+  }
+  if (text === "") return route.body === "required" ? { ok: false } : { ok: true, value: undefined };
+  if (route.body === "none") return { ok: false };
+  try {
+    return { ok: true, value: JSON.parse(text) as unknown };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** The reasons `confirmMembership` gives (data-model §3). */
+const MEMBERSHIP_REASONS: readonly string[] = ["membership_unconfirmed", "account_disabled", "token_predates_change"];
+
+/** The problem reply for a refusal of the token checks. The reason itself goes to the log only. */
+function problemOfRefusal(outcome: Extract<AuthOutcome, { kind: "refused" }>): ProblemKind {
+  if (outcome.status === 503) return "identity_unavailable";
+  if (outcome.reason === "token_predates_change") return "token_predates_change";
+  return outcome.status === 401 ? "not_signed_in" : "not_allowed";
+}
+
+/** The routes served under /api. A path not listed, or sent with another method, is 404. */
+const ME_PATH = "/api/me";
+const MY_ACCESS_PATH = "/api/v1/me/access";
+const SETTINGS_PATH = "/api/v1/access/settings";
+const SETTING_KEY_PREFIX = `${SETTINGS_PATH}/`;
+const IMPACT_PATH = `${SETTINGS_PATH}/impact`;
+/** /api/v1/records/{table}/{id}/scope-change; the route checks the table and the id against the input limits. */
+const SCOPE_CHANGE_PATH = /^\/api\/v1\/records\/([a-z][a-z-]{0,39})\/([^/]+)\/scope-change$/;
+const LOG_ENTRIES_PATH = "/api/v1/access-log/entries";
+const LOG_EXPORTS_PATH = "/api/v1/access-log/exports";
+// F-013's read doors. The table and the id are checked by the door itself against the contract's limits.
+const RECORD_LIST_PATH = /^\/api\/v1\/records\/([^/]+)$/;
+const RECORD_ONE_PATH = /^\/api\/v1\/records\/([^/]+)\/([^/]+)$/;
+const RECORD_SEARCH_PATH = /^\/api\/v1\/records\/([^/]+)\/search$/;
+
+type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
+  | "record-list" | "record-one" | "record-search" | "register-read" | "register-write";
+
+function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
+  // F-014's register doors: every operation of the register contract, and no other method or path under it.
+  // "register-read" is any register door that takes no body (every GET, and archive, confirm and end secondary owner).
+  const registerRoute = registerRouteOf(method, path);
+  if (registerRoute) return registerOperationTakesBody(registerRoute.operation) ? "register-write" : "register-read";
+  if (method === "POST" && RECORD_SEARCH_PATH.test(path)) return "record-search";
+  if (method === "GET" && RECORD_LIST_PATH.test(path)) return "record-list";
+  if (method === "GET" && RECORD_ONE_PATH.test(path)) return "record-one";
+  if (method === "GET" && path === LOG_ENTRIES_PATH) return "log-entries";
+  if (method === "POST" && path === LOG_EXPORTS_PATH) return "log-export";
+  if (method === "POST" && SCOPE_CHANGE_PATH.test(path)) return "scope-change";
+  if (method === "GET" && path === ME_PATH) return "me";
+  if (method === "GET" && path === MY_ACCESS_PATH) return "my-access";
+  if (method === "GET" && path === SETTINGS_PATH) return "settings";
+  if (method === "POST" && path === IMPACT_PATH) return "impact";
+  if (method === "PUT" && path.startsWith(SETTING_KEY_PREFIX)) return "setting-change";
+  return undefined;
+}
+
+/** The routes that take a JSON body; every other route refuses one. */
+const BODY_ROUTES: readonly ApiRoute[] = ["setting-change", "impact", "scope-change", "log-export", "record-search", "register-write"];
+/** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
+const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read"];
+
+/** The first value of a request header, or undefined when it was not sent. */
+/**
+ * Whether a reply is kept for a repeated Idempotency-Key. A reply that says the outcome is unknown or the service was
+ * unavailable is not: the caller is told to look and try again, and a repeat must then really be tried again.
+ */
+const RETRY_PROBLEMS: readonly ProblemKind[] = ["unavailable", "outcome_unknown", "log_unavailable", "throttled"];
+function isFinalOutcome(routed: RouteOutcome): boolean {
+  return routed.kind !== "problem" || !RETRY_PROBLEMS.includes(routed.problem);
+}
+
+/** A path the backend does not serve: 404 with the request id and no body. */
+function sendNotFound(response: ServerResponse, requestId: string): void {
+  response.statusCode = 404;
+  response.setHeader("x-request-id", requestId);
+  response.end();
+}
+
+/** A declared door not built yet: 501 with the request id and no body. */
+function sendNotImplemented(response: ServerResponse, requestId: string): void {
+  response.statusCode = 501;
+  response.setHeader("x-request-id", requestId);
+  response.end();
+}
+
+function headerOf(request: IncomingMessage, name: string): string | undefined {
+  const value = request.headers[name];
+  return typeof value === "string" ? value : undefined;
 }
 
 export function createBackendServer(options: BackendOptions): Server {
+  assertTestRoutesAllowed(options);
   const { profile } = options;
   const verifier = options.verifier
     ?? new JoseTokenVerifier(profile, { trustedCertificate: profile.mode === "simulated" ? options.trustedCertificate : undefined });
   const authLog = options.authLog ?? new StdoutAuthLog();
   const rateLimit = new ClientRateLimit(profile.backend.rateLimit);
+  const { access } = options;
+  const settingsReader = createAccessSettingsReader();
+  // One reply store for the server's life: a repeat of a settings change or a scope change gets its first reply.
+  const idempotentReplies = createIdempotentReplies();
+  // F-014's register write doors keep their replies the same way, with the sends still being served (FR-010, FR-027).
+  const registerReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
+  // The access report export (T089): its per-user call limit, continuation tokens and kept CSV replies.
+  const reportExport = { exporter: createAccessReportExport(), replies: createIdempotentReplies<ExportOutcome>() };
+  // F-008's elevation routes (DEC-F013-03). Who is calling is decided by F-004's token checks, as on /api/*, with
+  // F-009's membership check from the last directory read (FR-010): the same decision as every other route.
+  const elevationAuthenticator: CallerAuthenticator = {
+    async authenticate(bearerToken) {
+      if (bearerToken === undefined) return undefined;
+      const { outcome } = await decideAuthOutcomeWithCaller(`Bearer ${bearerToken}`, verifier, profile, options.membership);
+      return outcome.kind === "allowed" ? { directoryId: outcome.claims.oid, roles: outcome.roles } : undefined;
+    },
+  };
+  const elevationRoutes = options.elevation ? createElevationRoutes({ ...options.elevation, authenticator: elevationAuthenticator }) : undefined;
+  // F-013's read doors: the cursor key is made here in simulated mode, so a restart makes old cursors invalid (R-09).
+  // A hosted backend is given its shared key (OI-F013-04, F-011); without one every read door answers 503.
+  const cursorKey = options.cursorKey ?? (profile.mode === "simulated" ? createCursorKey() : undefined);
+  const accessDiagnostics = createAccessDiagnostics();
 
   /** Ends the request with a problem reply and writes the one log line for it. */
-  function refuse(response: ServerResponse, kind: ProblemKind, reason: LogReason, requestId: string, retryAfterSeconds?: number): void {
+  function refuse(response: ServerResponse, kind: ProblemKind, reason: LogReason, requestId: string, retryAfterSeconds?: number, field?: string): void {
     authLog.write({ eventType: "request.refused", outcome: "refused", reason, requestId, mode: profile.mode });
-    sendProblem(response, kind, requestId, retryAfterSeconds);
+    sendProblem(response, kind, requestId, retryAfterSeconds, field);
   }
 
   async function handleApi(request: IncomingMessage, response: ServerResponse, url: URL): Promise<void> {
@@ -52,27 +272,185 @@ export function createBackendServer(options: BackendOptions): Server {
     if (!rateLimit.allow(clientAddress)) return refuse(response, "throttled", "throttled", requestId, rateLimit.retryAfterSeconds());
 
     const authorization = request.headers.authorization;
-    if (url.search !== "" || (authorization !== undefined && authorization.length > MAX_AUTHORIZATION_CHARACTERS)) {
+    const apiRoute = apiRouteOf(request.method, url.pathname);
+    // F-009: the job-control relay routes exist only when the profile names the background service (T034). Their
+    // path values, query and Idempotency-Key are checked here, before the token (contract order: input limits first).
+    const relayMatch = profile.jobControl
+      ? matchRelayRoute(request.method, url, { idempotencyKey: headerOf(request, "idempotency-key"), elevationRef: headerOf(request, "x-elevation-ref") })
+      : undefined;
+    if (relayMatch?.kind === "bad_request") return refuse(response, "bad_request", "bad_request", requestId);
+    const relayRoute = relayMatch?.route;
+    // Only the log entries route, the list and record doors and the relay's list routes take a query string, each with
+    // its own input limits; on any other path one is refused. Search keeps its keyword out of the address, so it takes
+    // none (FE-17, BE-20).
+    const isQueryAllowed = (apiRoute !== undefined && QUERY_ROUTES.includes(apiRoute)) || relayRoute !== undefined;
+    if ((url.search !== "" && !isQueryAllowed) || (authorization !== undefined && authorization.length > MAX_AUTHORIZATION_CHARACTERS)) {
       return refuse(response, "bad_request", "bad_request", requestId);
     }
-    if (request.method !== "GET" || url.pathname !== "/api/me") {
-      response.statusCode = 404;
-      response.setHeader("x-request-id", requestId);
-      response.end();
+    // A test route exists only when the test harness mounted one (LS-08); the command's backend has none.
+    const isTestRoute = options.testRoutes !== undefined && url.pathname.startsWith(TEST_PATH_PREFIX);
+    if (apiRoute === undefined && relayRoute === undefined && !isTestRoute) return sendNotFound(response, requestId);
+
+    const { outcome, verifiedObjectId } = await decideAuthOutcomeWithCaller(authorization, verifier, profile, options.membership);
+    if (outcome.kind === "unavailable") return refuse(response, "identity_unavailable", "identity_unavailable", requestId);
+    if (outcome.kind === "refused") {
+      // Logging never depends on the caller's rights: a verified user with no hub group is logged like any refusal.
+      // A refusal before verification names nobody: nothing an unverified token says is trusted.
+      // F-009: a membership refusal is written once, with its data-model §3 reason, by `refuse` below, and nowhere
+      // else (T031: "nothing else"). F-006's access log keeps every other refusal of a verified token, as before.
+      if (access && verifiedObjectId !== undefined && !MEMBERSHIP_REASONS.includes(outcome.reason)) {
+        await logRefusal(access, { objectId: verifiedObjectId, requestId, action: "read", receipt: "role" });
+      }
+      return refuse(response, problemOfRefusal(outcome), outcome.reason, requestId);
+    }
+    if (relayRoute !== undefined) return serveRelay(request, response, relayRoute, outcome, requestId);
+    if (apiRoute === undefined) {
+      // Only a test route gets here. It reads its own body; every step above has already run for it.
+      authLog.write({ eventType: "sign_in.succeeded", outcome: "succeeded", requestId, objectId: outcome.claims.oid, mode: profile.mode });
+      const handled = await options.testRoutes?.(request, response, { claims: outcome.claims, roles: outcome.roles, requestId, url, access });
+      if (!handled) sendNotFound(response, requestId);
       return;
     }
-
-    const outcome = await decideAuthOutcome(authorization, verifier, profile);
-    if (outcome.kind === "unavailable") return refuse(response, "identity_unavailable", "identity_unavailable", requestId);
-    if (outcome.kind === "refused") return refuse(response, outcome.status === 401 ? "not_signed_in" : "not_allowed", outcome.reason, requestId);
+    // A route that takes no body refuses one: it could carry a role or a user, so it is refused, never read. A route
+    // that takes one reads at most 4,000 characters of JSON.
+    let body: unknown;
+    if (BODY_ROUTES.includes(apiRoute)) {
+      const read = await readJsonBody(request, MAX_SETTINGS_BODY_CHARACTERS);
+      // The search door names its body when it is over the limit or not JSON (contract BadRequest, threat T-16).
+      if (!read.ok) return refuse(response, "bad_request", "bad_request", requestId, undefined, apiRoute === "record-search" || apiRoute === "register-write" ? "body" : undefined);
+      body = read.value;
+    } else if (apiRoute !== "me" && hasBody(request)) {
+      return refuse(response, "bad_request", "bad_request", requestId);
+    }
 
     authLog.write({ eventType: "sign_in.succeeded", outcome: "succeeded", requestId, objectId: outcome.claims.oid, mode: profile.mode });
-    sendSignedInUser(response, buildSignedInUser(outcome.claims, profile), requestId);
+    if (apiRoute === "me") return sendSignedInUser(response, buildSignedInUser(outcome.claims, outcome.roles, profile), requestId);
+    if (!access) return sendProblem(response, "unavailable", requestId);
+
+    if (apiRoute === "record-list" || apiRoute === "record-one" || apiRoute === "record-search") {
+      const call: RecordDoorCall = { claims: outcome.claims, requestId, table: "", query: url.searchParams, body };
+      const services: RecordDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };
+      let served: RecordDoorOutcome;
+      if (apiRoute === "record-search") served = await searchRecordsDoor(services, { ...call, table: RECORD_SEARCH_PATH.exec(url.pathname)?.[1] ?? "" });
+      else if (apiRoute === "record-list") served = await listRecordsDoor(services, { ...call, table: RECORD_LIST_PATH.exec(url.pathname)?.[1] ?? "" });
+      else {
+        const [, table = "", id = ""] = RECORD_ONE_PATH.exec(url.pathname) ?? [];
+        served = await getRecordDoor(services, { ...call, table, id });
+      }
+      if (served.kind === "ok") return sendJson(response, served.body, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field);
+    }
+    if (apiRoute === "register-read" || apiRoute === "register-write") {
+      const route = registerRouteOf(request.method, url.pathname)!;
+      const services: RegisterDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: registerReplies,
+        groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId),
+      };
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const served = await serveRegisterDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      // A door the contract declares that its task has not built yet (F-014 T019 to T035).
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      // The register contract answers a stale If-Match with 412 (F-006's own routes keep 409).
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, 412);
+    }
+    if (apiRoute === "my-access") {
+      const decided = await decideMyAccess(access, settingsReader, outcome.claims, requestId);
+      if (decided.kind === "allowed") return sendMyAccess(response, decided.body, requestId);
+      return sendProblem(response, decided.kind, requestId);
+    }
+    if (apiRoute === "log-export") {
+      return serveReportExport(response, access, reportExport, {
+        claims: outcome.claims, requestId, idempotencyKey: headerOf(request, "idempotency-key"), body,
+      });
+    }
+    const repairGroupId = profile.identity.repairAdministratorGroupId;
+    let routed: RouteOutcome;
+    if (apiRoute === "log-entries") routed = await listAccessLogEntries(access, outcome.claims, requestId, url.searchParams);
+    else if (apiRoute === "settings") routed = await getAccessSettings(access, outcome.claims, requestId, repairGroupId);
+    else if (apiRoute === "impact") routed = await previewAccessSettingsImpact(access, outcome.claims, requestId, body);
+    else {
+      // The two changing routes take an Idempotency-Key (contract). A repeat is decided against the current settings
+      // first, then its input is checked, and only then is its kept reply given (pr feedback 2 item 1, pr feedback 3
+      // item 1; FR-008, FR-015): a refusal is logged and sent as usual, an allowed repeat with bad input gets the 400,
+      // and only an allowed repeat with valid input gets the kept reply, with no second store call, entry or event.
+      const idempotencyKey = headerOf(request, "idempotency-key");
+      if (!idempotentReplies.isValidKey(idempotencyKey)) return sendProblem(response, "bad_request", requestId, undefined, "Idempotency-Key");
+      const replayKey = `${request.method} ${url.pathname}`;
+      const [, table = "", id = ""] = SCOPE_CHANGE_PATH.exec(url.pathname) ?? [];
+      // The seven setting keys are letters and dots, so the path segment is compared as sent, never decoded.
+      const settingKey = url.pathname.slice(SETTING_KEY_PREFIX.length);
+      const ifMatch = headerOf(request, "if-match");
+      const replayed = idempotentReplies.replayOf(outcome.claims.oid, replayKey, idempotencyKey);
+      if (replayed) {
+        // Until F-049 the scope change refuses every caller (CR-F006-04), so its decision is the route itself.
+        const refusal = apiRoute === "scope-change"
+          ? await changeRecordScopeAndSensitivity(access, outcome.claims, requestId, { table, id, idempotencyKey, body })
+          : await refusalBeforeSettingsReplay(access, outcome.claims, requestId, repairGroupId, settingKey, ifMatch, body);
+        routed = refusal ?? replayed;
+      } else {
+        routed = apiRoute === "scope-change"
+          ? await changeRecordScopeAndSensitivity(access, outcome.claims, requestId, { table, id, idempotencyKey, body })
+          : await changeAccessSetting(access, outcome.claims, requestId, repairGroupId, settingKey, ifMatch, body);
+        if (isFinalOutcome(routed)) idempotentReplies.keep(outcome.claims.oid, replayKey, idempotencyKey, routed);
+      }
+    }
+    if (routed.kind === "problem") return sendProblem(response, routed.problem, requestId, undefined, routed.field);
+    // Settings and totals change with every saved change, so no browser or proxy keeps them.
+    sendJson(response, routed.body, requestId);
+  }
+
+  /**
+   * F-008's elevation routes at `/bff/v1/…` (DEC-F013-03), through the same first steps as /api/*: request
+   * identifier, rate limit and input limits. The token checks are F-004's, run by the routes' authenticator.
+   */
+  async function handleElevation(request: IncomingMessage, response: ServerResponse, url: URL): Promise<void> {
+    const { requestId, invalid } = resolveRequestId(request.headers["x-request-id"]);
+    response.setHeader("x-content-type-options", "nosniff");
+    if (invalid) return refuse(response, "bad_request", "bad_request", requestId);
+    const clientAddress = request.socket.remoteAddress ?? "unknown";
+    if (!rateLimit.allow(clientAddress)) return refuse(response, "throttled", "throttled", requestId, rateLimit.retryAfterSeconds());
+    const authorization = request.headers.authorization;
+    if (authorization !== undefined && authorization.length > MAX_AUTHORIZATION_CHARACTERS) return refuse(response, "bad_request", "bad_request", requestId);
+    if (!elevationRoutes) return sendProblem(response, "unavailable", requestId);
+    // The routes match the contract's paths, which are written without the `/bff` base.
+    request.url = `${url.pathname.slice(ELEVATION_BASE.length)}${url.search}`;
+    const handled = await elevationRoutes(request, response);
+    if (!handled) sendNotFound(response, requestId);
+  }
+
+  /**
+   * F-009 (T034, data-model §11): a job-control request whose token and membership passed. The relay decides on the
+   * confirmed groups and roles the decision left in `outcome`; a refusal is 403 and nothing is sent.
+   */
+  async function serveRelay(
+    request: IncomingMessage, response: ServerResponse, relayRoute: RelayRoute,
+    outcome: Extract<AuthOutcome, { kind: "allowed" }>, requestId: string,
+  ): Promise<void> {
+    const read = await readRelayBody(request, relayRoute);
+    if (!read.ok) return refuse(response, "bad_request", "bad_request", requestId);
+    authLog.write({ eventType: "sign_in.succeeded", outcome: "succeeded", requestId, objectId: outcome.claims.oid, mode: profile.mode });
+    const settings = profile.jobControl!;
+    const timeLimitMilliseconds = profile.identity.keyFetchTimeLimitSeconds * 1000;
+    if (!options.jobControl) {
+      // Routes without the services to relay: the contract's "does not answer" 503, nothing sent (fail closed).
+      return sendRelayed(response, {
+        status: 503, contentType: "application/problem+json",
+        body: JSON.stringify({ type: "urn:srih:problem:dependency-unavailable", title: "The background service is not available.", status: 503, correlationId: requestId }),
+      }, requestId);
+    }
+    const caller = { oid: outcome.claims.oid, confirmedGroups: outcome.claims.groups ?? [], roles: outcome.roles, requestId };
+    const relayed = await relayJobControl(relayRoute, read.value, caller, { baseUrl: settings.baseUrl, timeLimitMilliseconds }, options.jobControl);
+    if (relayed.kind === "refused") return sendProblem(response, "not_allowed", requestId);
+    return sendRelayed(response, relayed.reply, requestId);
   }
 
   async function route(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? "/", "https://localhost");
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) return handleApi(request, response, url);
+    if (url.pathname.startsWith(`${ELEVATION_BASE}/`)) return handleElevation(request, response, url);
     if (request.method === "GET" && url.pathname === "/health/live") return sendLiveness(response);
     if (request.method === "GET" && url.pathname === "/health/ready") return sendReadiness(response, verifier);
     response.statusCode = 404;

@@ -1,0 +1,1216 @@
+openapi: 3.1.0
+info:
+  title: Record store (Dataverse Web API) - the slice CON-08 uses
+  version: 1.3.0
+  description: |
+    1.3.0 (F-014 CR-F014-01): change sets (`$batch`, one atomicity group of 2 to 10 writes), the directory sync's
+    upsert of an internal person by its hub user, the `In`, `Above` and `Under` filter functions, the audit entry's
+    `changedata` (given to the audit call context only, RS-19), and the organisation's source, verified, earlier name
+    and name-changed date. [Confirm, OI-F014-01] the hierarchy operators and the `$batch` JSON form against the
+    vendor before the sandbox run.
+
+    Contract for the part of the Dataverse Web API that the record store connector (CON-08)
+    calls and that the records mock (SYS-006 mock) serves. Both read this one file
+    (FR-007, SIM-CON-03, SIM-MCK-01).
+
+    Conventions: this is a consumed vendor interface. SIM-M365-01 (baseline) requires the mock
+    to use the vendor's addresses, field names, paging and error format, so the hub's own
+    API-04, API-06, API-07 and API-10 conventions do not apply to this file. API-05 (limits),
+    API-09 (x-data-class), API-13 and API-14 (synthetic examples) do.
+
+    [Confirm] Web API version v9.2, the search API shape and the audit action codes against
+    Microsoft Learn before build (MS-01). Owner: architect, before the first sandbox run. The sandbox parity run
+    corrects the mock if they differ (CF-22).
+
+    Field names, classes and the scope rule per table: see data-model.md. The nine free-text
+    fields that were unclassified (OI-02) are classified by the compliance owner (DEC-F005-03,
+    plan gate feedback #1, 2026-12-01) and are in the schemas below. One field,
+    AiSuggestion.srih_suggestedvalue, takes the class of the target field named by the same row
+    (`x-data-class: by-target-field`); the class is fixed for each target field.
+
+    Choice columns: scope, sensitivity and state are shown with their integer option values and
+    `x-enum-keys`. The other small value lists (interaction type, status values, side and so on)
+    are shown by key. Whether each becomes an integer choice column in the real solution is part
+    of DEC-F005-02 (plan.md); if it does, this contract changes them to integers with
+    `x-enum-keys` before the sandbox run, as a contract version 1.1.0.
+  x-copies: "Dataverse Web API v9.2 and Dataverse search v2.0 [Confirm]"
+  x-connector: CON-08
+  x-system: SYS-006
+servers:
+  - url: "https://127.0.0.1:{port}/api/data/v9.2"
+    description: Records mock, simulated mode (loopback, TLS 1.2 or higher)
+    variables:
+      port:
+        default: "3443"
+  - url: "https://{environmentHost}/api/data/v9.2"
+    description: Sandbox record store (UST simulation tenant), set by a person. Live is never configured in this repository.
+    variables:
+      environmentHost:
+        default: sandbox.invalid
+security:
+  - delegatedUser: []
+tags:
+  - name: records
+  - name: search
+  - name: changes
+  - name: history
+paths:
+  /{entitySet}:
+    parameters:
+      - $ref: "#/components/parameters/EntitySet"
+      - $ref: "#/components/parameters/ClientRequestId"
+    get:
+      operationId: listRecords
+      tags: [records, changes]
+      summary: List records with a filter and chosen fields, one page at a time; or start change tracking
+      description: |
+        Used by listRecords and listChangesSince. The user's own token applies row and column
+        security (MS-18). Archived records are left out unless the filter asks for statecode 1
+        (the port's `includeArchived`). With `Prefer: odata.track-changes` the last page carries
+        `@odata.deltaLink`. No record leaves a user's scope in F-005 (RS-13), so the only records
+        that appear as changed because of visibility are archived ones, in the store's order.
+      x-rate-limit: "Service protection limits per user [Confirm]; the connector enforces its own limit (Q6, open)"
+      parameters:
+        - $ref: "#/components/parameters/Select"
+        - $ref: "#/components/parameters/Filter"
+        - $ref: "#/components/parameters/OrderBy"
+        - $ref: "#/components/parameters/DeltaToken"
+        - $ref: "#/components/parameters/SkipToken"
+        - $ref: "#/components/parameters/Prefer"
+      responses:
+        "200":
+          description: One page of records the user may see
+          headers:
+            Preference-Applied:
+              schema: {type: string, maxLength: 200}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RecordPage"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorised"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "429": {$ref: "#/components/responses/Throttled"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+  /{entitySet}({id}):
+    parameters:
+      - $ref: "#/components/parameters/EntitySet"
+      - $ref: "#/components/parameters/RecordId"
+      - $ref: "#/components/parameters/ClientRequestId"
+    get:
+      operationId: readRecord
+      tags: [records]
+      summary: Read one record by its identifier
+      description: A record the user may not see returns 404, the same as a record that does not exist (RS-09).
+      x-rate-limit: "As listRecords"
+      parameters:
+        - $ref: "#/components/parameters/Select"
+      responses:
+        "200":
+          description: The record, with secured columns null for a user without the column profile (RS-10)
+          headers:
+            ETag:
+              schema: {type: string, maxLength: 64}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Record"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorised"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "429": {$ref: "#/components/responses/Throttled"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+    patch:
+      operationId: writeRecord
+      tags: [records]
+      summary: Create a record (If-None-Match *), change it (If-Match version) or archive it (statecode 1)
+      description: |
+        createRecord sends `If-None-Match: *` with a connector-generated id, so a retried create
+        cannot make a second record (412 means it already exists). updateRecord and
+        archiveRecord send `If-Match` with the version read; a stale version gives 412 (RS-11).
+        A body that sets `srih_scope` or `srih_sensitivity` on an existing record is refused with
+        400 `SRIH:RS-13:<column>` and nothing is saved (DEC-F005-06 option B). There is no restore
+        of an archived record. There is no hard delete through the connector (Decision Q2).
+      x-rate-limit: "As listRecords"
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          schema: {type: string, maxLength: 64}
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: {type: string, const: "*"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Record"}
+      responses:
+        "204":
+          description: Saved
+          headers:
+            OData-EntityId:
+              schema: {type: string, maxLength: 300}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorised"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "412": {$ref: "#/components/responses/PreconditionFailed"}
+        "429": {$ref: "#/components/responses/Throttled"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+    delete:
+      operationId: deleteRecord
+      tags: [records]
+      summary: Hard delete. Offered by the mock because the real interface has it (FR-030, SIM 5.16); never called by CON-08
+      description: The mock applies RS-09 to it, so a record the user may not see returns 404, the same as a missing one.
+      x-connector-uses: false
+      x-rate-limit: "As listRecords"
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          schema: {type: string, maxLength: 64}
+      responses:
+        "204": {description: Deleted}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorised"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "429": {$ref: "#/components/responses/Throttled"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+  /{entitySet}({id})/{navigationProperty}/$ref:
+    parameters:
+      - $ref: "#/components/parameters/EntitySet"
+      - $ref: "#/components/parameters/RecordId"
+      - $ref: "#/components/parameters/ClientRequestId"
+      - name: navigationProperty
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [srih_interaction_topic, srih_commitment_consulted, srih_commitment_informed]
+    post:
+      operationId: associateRecords
+      tags: [records]
+      summary: Associate two records on a many-to-many relationship (topics, consulted, informed)
+      x-rate-limit: "As listRecords"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: ["@odata.id"]
+              properties:
+                "@odata.id": {type: string, maxLength: 300, x-data-class: general}
+      responses:
+        "204": {description: Associated}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorised"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "429": {$ref: "#/components/responses/Throttled"}
+  /$batch:
+    parameters:
+      - $ref: "#/components/parameters/ClientRequestId"
+    post:
+      operationId: applyChangeSet
+      tags: [records]
+      summary: "F-014: apply 2 to 10 writes as one change set, all or none"
+      description: |
+        One atomicity group in the JSON batch form. Each request is a create (`If-None-Match: *`) or a change
+        (`If-Match`) of one record, judged by the same rules as writeRecord, as the signed-in user. If any request
+        fails, nothing is applied and the reply is that request's status and error. A service identity is refused.
+        [Confirm, OI-F014-01] the JSON batch form against the vendor.
+      x-rate-limit: "As listRecords"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ChangeSetRequest"}
+      responses:
+        "200":
+          description: Every write applied
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChangeSetResponse"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorised"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "412": {$ref: "#/components/responses/PreconditionFailed"}
+        "429": {$ref: "#/components/responses/Throttled"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+  /contacts(srih_hubuser={hubUser}):
+    parameters:
+      - name: hubUser
+        in: path
+        required: true
+        schema: {$ref: "#/components/schemas/Uuid"}
+      - $ref: "#/components/parameters/ClientRequestId"
+    patch:
+      operationId: writeInternalPerson
+      tags: [records]
+      summary: "F-014: the directory sync's upsert of an internal person by its hub user (RS-18)"
+      description: |
+        The directory sync identity only (RS-18). `If-None-Match: *` creates the internal person with the fixed values
+        (personType internal, scope hub-wide, sensitivity general, source directory, verified true, responsible person
+        and hub user both the hub user); 412 means it exists. `If-Match: *` then changes the directory fields only
+        (firstname, lastname, jobtitle, srih_branch, emailaddress1, telephone1). A change that changes nothing adds
+        no history entry. Any other body, any other route and any user token presenting this identity are refused 403.
+      x-rate-limit: "As listRecords"
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          schema: {type: string, const: "*"}
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: {type: string, const: "*"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Person"}
+      responses:
+        "204":
+          description: Saved, or nothing to change
+          headers:
+            ETag:
+              schema: {type: string, maxLength: 64}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorised"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "412": {$ref: "#/components/responses/PreconditionFailed"}
+        "429": {$ref: "#/components/responses/Throttled"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+  /audits:
+    parameters:
+      - $ref: "#/components/parameters/ClientRequestId"
+    get:
+      operationId: readChangeHistory
+      tags: [history]
+      summary: Read the change history of one record (filter on _objectid_value)
+      description: |
+        RS-09 applies to the record the history is about. For a record the user may not see, and
+        for an id that does not exist, the reply is 404 with the same body (not an empty list),
+        so the history cannot show that a hidden record exists (L-04). The connector returns
+        `not_found`. An entry holds the action, the user and the time, and no field name or value.
+      x-rate-limit: "As listRecords"
+      parameters:
+        - name: $filter
+          in: query
+          required: true
+          schema: {type: string, maxLength: 200, pattern: "^_objectid_value eq [0-9a-f-]{36}$"}
+        - $ref: "#/components/parameters/Select"
+      responses:
+        "200":
+          description: Audit entries, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [value]
+                properties:
+                  "@odata.context": {type: string, maxLength: 300, x-data-class: general}
+                  value:
+                    type: array
+                    maxItems: 5000
+                    items: {$ref: "#/components/schemas/AuditEntry"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorised"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "429": {$ref: "#/components/responses/Throttled"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+  /query:
+    servers:
+      - url: "https://127.0.0.1:{port}/api/search/v2.0"
+        variables:
+          port:
+            default: "3443"
+      - url: "https://{environmentHost}/api/search/v2.0"
+        variables:
+          environmentHost:
+            default: sandbox.invalid
+    parameters:
+      - $ref: "#/components/parameters/ClientRequestId"
+    post:
+      operationId: searchRecords
+      tags: [search]
+      summary: Keyword search across interactions, commitments, issues, risks, people, organisations and positions
+      description: |
+        Returns only records the user may see, and matches only columns the user may read
+        (RS-09, RS-10). Results carry the id, table and one display column; the caller reads
+        the record by id for anything more. Search by meaning is not part of F-005 (Decision Q3).
+
+        Searched columns (CHK018 option A): the name, title and subject column of each table, and
+        free text whose class is `general` or `sensitive` (interaction summary, decisions and
+        outcomes; issue state of play and description; commitment description and closure note;
+        risk description and actions; the body of a position's versions, which returns the
+        position). A person is also matched on position title, branch, work email and work
+        phone (F-014 CR-F014-05 part B, FR-001). Never an `opinion` column, never free text of class `restricted`, and never
+        an archived record. Results are ranked by the store and capped at 100 per call; `skip`
+        is the cursor for the next 100. `Count` counts only records the user may see.
+      x-rate-limit: "As listRecords"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SearchRequest"}
+      responses:
+        "200":
+          description: Matching records the user may see
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SearchResponse"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorised"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "429": {$ref: "#/components/responses/Throttled"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+components:
+  securitySchemes:
+    delegatedUser:
+      type: http
+      scheme: bearer
+      description: |
+        The signed-in user's own delegated token (CF-06, MS-18). In simulated mode, a run-bound
+        mock token (prefix MOCK-TOKEN-) issued by the F-002 mock framework; the mock refuses any
+        other token, including a real one (SIM-M365-04).
+  parameters:
+    EntitySet:
+      name: entitySet
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors]
+    RecordId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    ClientRequestId:
+      name: x-ms-client-request-id
+      in: header
+      required: true
+      description: The hub request identifier (UUID v4), logged by the mock (FR-012). [Confirm] the header the real service records.
+      schema: {type: string, format: uuid}
+    Select:
+      name: $select
+      in: query
+      required: true
+      description: Comma-separated column names; always sent (MS-10)
+      schema: {type: string, minLength: 1, maxLength: 2000, pattern: "^[a-z_0-9@.]+(,[a-z_0-9@.]+)*$"}
+    Filter:
+      name: $filter
+      in: query
+      required: false
+      description: >
+        OData filter. The mock supports: eq, ne, gt, ge, lt, le, and, or, contains(), and any() on srih_links for role
+        filters (FR-019); and (F-014) Microsoft.Dynamics.CRM.In with 1 to 100 values, and Microsoft.Dynamics.CRM.Above
+        and Under on accounts by accountid. Above and Under return only rows the user may see and no count of the rest.
+        The longer limit is for an In of 100 ids.
+      schema: {type: string, maxLength: 8000}
+    OrderBy:
+      name: $orderby
+      in: query
+      required: false
+      description: >
+        F-013 CR-F013-01: one column and its direction, then the table's id column ascending, so paging never shows a
+        record twice. A column hidden from the caller is refused 400 (SRIH:RS-10:<column>). Any other form is 400.
+        [Confirm, OI-F013-01] Dataverse $orderby with paging.
+      schema: {type: string, maxLength: 200, pattern: "^[a-z_0-9]+ (asc|desc),[a-z_0-9]+ asc$"}
+    DeltaToken:
+      name: $deltatoken
+      in: query
+      required: false
+      schema: {type: string, maxLength: 200}
+    SkipToken:
+      name: $skiptoken
+      in: query
+      required: false
+      schema: {type: string, maxLength: 2000}
+    Prefer:
+      name: Prefer
+      in: header
+      required: false
+      description: "odata.maxpagesize=1..100 as the connector sends it; odata.track-changes; odata.include-annotations"
+      schema: {type: string, maxLength: 300}
+  headers:
+    RetryAfter:
+      description: Seconds to wait before trying again (SIM-M365-02)
+      schema: {type: integer, minimum: 1, maximum: 3600}
+  responses:
+    BadRequest:
+      description: |
+        Bad data. For a hub rule (RS-01 to RS-08 and RS-13) the message starts with the token
+        `SRIH:<rule id>:<column>`, which the connector reads to name the field. The token is
+        hub-defined and emitted by both the mock and the real store's rule (ADR-001).
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ODataError"}
+    Unauthorised:
+      description: No token, an expired token, or a token the mock did not issue
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ODataError"}
+    Forbidden:
+      description: The user lacks the privilege for the operation on the table
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ODataError"}
+    NotFound:
+      description: No such record, or one the user may not see (the same reply for both)
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ODataError"}
+    PreconditionFailed:
+      description: The version sent is out of date (conflict), or a create found the id already exists
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ODataError"}
+    Throttled:
+      description: Too many requests
+      headers:
+        Retry-After: {$ref: "#/components/headers/RetryAfter"}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ODataError"}
+    Unavailable:
+      description: The service is unavailable
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ODataError"}
+  schemas:
+    ODataError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code: {type: string, maxLength: 20, x-data-class: general}
+            message: {type: string, maxLength: 2000, x-data-class: general}
+    Scope:
+      type: integer
+      enum: [100000000, 100000001, 100000002, 100000003]
+      x-enum-keys: [network, retail-facing, network-and-retail-facing, hub-wide]
+      x-data-class: general
+      x-note: "Option values are a Proposal; keys are mapped by key, never by display text"
+    Sensitivity:
+      type: integer
+      enum: [100000000, 100000001, 100000002]
+      x-enum-keys: [general, sensitive, restricted]
+      x-data-class: general
+    RecordState:
+      type: integer
+      enum: [0, 1]
+      x-enum-keys: [active, archived]
+      x-data-class: general
+    Uuid: {type: string, format: uuid}
+    Bind:
+      type: string
+      maxLength: 300
+      pattern: "^/[a-z_]+\\([0-9a-f-]{36}\\)$"
+    Text200: {type: string, maxLength: 200}
+    Text4000: {type: string, maxLength: 4000}
+    Rating1to5: {type: integer, minimum: 1, maximum: 5}
+    Common:
+      type: object
+      description: Columns every table has (data-model.md section 3)
+      properties:
+        "@odata.etag": {type: string, maxLength: 64, readOnly: true, x-data-class: general, x-canonical: version}
+        srih_scope: {$ref: "#/components/schemas/Scope", x-canonical: scope, x-immutable-after-create: true}
+        srih_sensitivity: {$ref: "#/components/schemas/Sensitivity", x-canonical: sensitivity, x-immutable-after-create: true}
+        statecode: {$ref: "#/components/schemas/RecordState", x-canonical: state}
+        statuscode: {type: integer, minimum: 1, maximum: 2, x-data-class: general}
+        createdon: {type: string, format: date-time, readOnly: true, x-data-class: general, x-canonical: createdOn}
+        modifiedon: {type: string, format: date-time, readOnly: true, x-data-class: general, x-canonical: modifiedOn}
+        _ownerid_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: owningTeam}
+    Responsible:
+      type: object
+      properties:
+        _srih_responsibleperson_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: responsiblePerson}
+        "srih_responsibleperson@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: responsiblePerson}
+    Record:
+      description: One row of the table named by entitySet; x-schema-by-entity-set says which schema applies
+      oneOf:
+        - $ref: "#/components/schemas/StakeholderGroup"
+        - $ref: "#/components/schemas/Organisation"
+        - $ref: "#/components/schemas/Person"
+        - $ref: "#/components/schemas/Role"
+        - $ref: "#/components/schemas/Interaction"
+        - $ref: "#/components/schemas/Link"
+        - $ref: "#/components/schemas/Issue"
+        - $ref: "#/components/schemas/Position"
+        - $ref: "#/components/schemas/PositionVersion"
+        - $ref: "#/components/schemas/Commitment"
+        - $ref: "#/components/schemas/Risk"
+        - $ref: "#/components/schemas/Document"
+        - $ref: "#/components/schemas/RelationshipAssignment"
+        - $ref: "#/components/schemas/Assessment"
+        - $ref: "#/components/schemas/CaptureItem"
+        - $ref: "#/components/schemas/BriefingPack"
+        - $ref: "#/components/schemas/BriefingSource"
+        - $ref: "#/components/schemas/AiSuggestion"
+        - $ref: "#/components/schemas/KnowledgeSession"
+        - $ref: "#/components/schemas/MigrationBatch"
+        - $ref: "#/components/schemas/MigrationRow"
+        - $ref: "#/components/schemas/Topic"
+        - $ref: "#/components/schemas/Category"
+        - $ref: "#/components/schemas/Setting"
+        - $ref: "#/components/schemas/AiFieldMode"
+        - $ref: "#/components/schemas/ElevationRequest"
+        - $ref: "#/components/schemas/ElevationStep"
+        - $ref: "#/components/schemas/SecurityEventOutbox"
+        - $ref: "#/components/schemas/ReadCursor"
+      x-schema-by-entity-set:
+        srih_stakeholdergroups: StakeholderGroup
+        accounts: Organisation
+        contacts: Person
+        srih_roles: Role
+        srih_interactions: Interaction
+        srih_links: Link
+        srih_issues: Issue
+        srih_positions: Position
+        srih_positionversions: PositionVersion
+        srih_commitments: Commitment
+        srih_risks: Risk
+        srih_documents: Document
+        srih_relationshipassignments: RelationshipAssignment
+        srih_assessments: Assessment
+        srih_captureitems: CaptureItem
+        srih_briefingpacks: BriefingPack
+        srih_briefingsources: BriefingSource
+        srih_aisuggestions: AiSuggestion
+        srih_knowledgesessions: KnowledgeSession
+        srih_migrationbatches: MigrationBatch
+        srih_migrationrows: MigrationRow
+        srih_topics: Topic
+        srih_categories: Category
+        srih_settings: Setting
+        srih_aifieldmodes: AiFieldMode
+        srih_elevationrequests: ElevationRequest
+        srih_elevationsteps: ElevationStep
+        srih_securityeventoutboxes: SecurityEventOutbox
+        srih_readcursors: ReadCursor
+    RecordPage:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        "@odata.context": {type: string, maxLength: 300, x-data-class: general}
+        "@odata.nextLink": {type: string, maxLength: 2000, x-data-class: general}
+        "@odata.deltaLink": {type: string, maxLength: 2000, x-data-class: general}
+        value:
+          type: array
+          maxItems: 100
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/Record"
+              - $ref: "#/components/schemas/DeletedEntity"
+    DeletedEntity:
+      type: object
+      additionalProperties: false
+      required: ["@odata.context", id, reason]
+      properties:
+        "@odata.context": {type: string, maxLength: 300, x-data-class: general}
+        id: {$ref: "#/components/schemas/Uuid", x-data-class: general}
+        reason: {type: string, enum: [deleted, changed], x-data-class: general}
+    AuditEntry:
+      type: object
+      additionalProperties: false
+      required: [auditid, action, createdon, _userid_value, _objectid_value]
+      properties:
+        auditid: {$ref: "#/components/schemas/Uuid", x-data-class: security}
+        action: {type: integer, minimum: 1, maximum: 200, x-data-class: security, x-note: "Mapped to create, change, archive [Confirm codes]"}
+        createdon: {type: string, format: date-time, x-data-class: security}
+        _userid_value: {$ref: "#/components/schemas/Uuid", x-data-class: security}
+        _objectid_value: {$ref: "#/components/schemas/Uuid", x-data-class: security}
+        objecttypecode: {type: string, maxLength: 64, x-data-class: security}
+        changedata:
+          type: string
+          maxLength: 8000
+          x-data-class: security
+          description: >
+            F-014 (RS-19, DEC-F014-13): JSON `{"changedAttributes":[{"logicalName","oldValue","newValue"}]}`, the earlier and
+            new value of each audited column the change changed. Given to the audit call context only (records-audit in the mock), never to a user.
+    ChangeSetRequest:
+      type: object
+      additionalProperties: false
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          minItems: 2
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, atomicityGroup, method, url, body]
+            properties:
+              id: {type: string, maxLength: 10, x-data-class: general}
+              atomicityGroup: {type: string, maxLength: 40, x-data-class: general}
+              method: {type: string, const: PATCH, x-data-class: general}
+              url: {type: string, maxLength: 300, x-data-class: general}
+              headers:
+                type: object
+                additionalProperties: false
+                properties:
+                  If-Match: {type: string, maxLength: 64, x-data-class: general}
+                  If-None-Match: {type: string, const: "*", x-data-class: general}
+              body: {$ref: "#/components/schemas/Record"}
+    ChangeSetResponse:
+      type: object
+      additionalProperties: false
+      required: [responses]
+      properties:
+        responses:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, status]
+            properties:
+              id: {type: string, maxLength: 10, x-data-class: general}
+              status: {type: integer, minimum: 200, maximum: 299, x-data-class: general}
+              headers:
+                type: object
+                additionalProperties: false
+                properties:
+                  ETag: {type: string, maxLength: 64, x-data-class: general}
+                  OData-EntityId: {type: string, maxLength: 300, x-data-class: general}
+    SearchRequest:
+      type: object
+      additionalProperties: false
+      required: [search, entities]
+      properties:
+        search: {type: string, minLength: 1, maxLength: 100, x-data-class: general}
+        entities:
+          type: string
+          maxLength: 2000
+          description: >
+            JSON array naming the seven searchable tables (FR-002). F-013 CR-F013-01: an item may instead be
+            {"name": "<table>", "selectColumns": ["<column>", ...]} (1 to 60 columns the table declares), so the
+            hit carries those columns. [Confirm, OI-F013-01] the vendor's per-entity selectColumns.
+          x-data-class: general
+        top: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        skip: {type: integer, minimum: 0, maximum: 10000, x-data-class: general}
+        count: {type: boolean, x-data-class: general}
+    SearchResponse:
+      type: object
+      additionalProperties: false
+      required: [Value]
+      properties:
+        Count: {type: integer, minimum: -1, x-data-class: general}
+        Value:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [Id, EntityName, Attributes]
+            properties:
+              Id: {$ref: "#/components/schemas/Uuid", x-data-class: general}
+              EntityName: {type: string, enum: [srih_interaction, srih_commitment, srih_issue, srih_risk, contact, account, srih_position, srih_positionversion], x-data-class: general}
+              Attributes:
+                type: object
+                description: >
+                  The hit's one display column; with selectColumns (F-013 CR-F013-01), exactly the columns asked for,
+                  a column hidden from the caller as null (RS-10). The connector checks those against the table's row
+                  schema.
+                maxProperties: 60
+                additionalProperties: {type: [string, number, boolean, "null"], maxLength: 4000}
+                properties:
+                  name: {$ref: "#/components/schemas/Text200", x-data-class: public}
+                  fullname: {$ref: "#/components/schemas/Text200", x-data-class: general-personal}
+                  srih_subject: {$ref: "#/components/schemas/Text200", x-data-class: general}
+                  srih_title: {$ref: "#/components/schemas/Text200", x-data-class: general}
+    StakeholderGroup:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_name]
+      x-scope-rule: reference
+      properties:
+        srih_stakeholdergroupid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_name: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: name}
+        srih_description: {$ref: "#/components/schemas/Text4000", x-data-class: general, x-canonical: description}
+        _srih_parentgroup_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: parentGroup}
+        "srih_parentgroup@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: parentGroup}
+        srih_livefromrelease: {type: string, enum: [F, MVP, R2, R3], x-data-class: general, x-canonical: liveFromRelease}
+        srih_active: {type: boolean, x-data-class: general, x-canonical: active}
+    Organisation:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]
+      unevaluatedProperties: false
+      x-required-on-create: [name, srih_scope, srih_sensitivity, "srih_responsibleperson@odata.bind"]
+      x-scope-rule: no-parent
+      properties:
+        accountid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        name: {$ref: "#/components/schemas/Text200", x-data-class: public, x-canonical: name}
+        _srih_group_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: group}
+        "srih_group@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: group}
+        _parentaccountid_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: parentOrganisation}
+        "parentaccountid@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: parentOrganisation}
+        srih_organisationtype: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: organisationType}
+        srih_status: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: status}
+        _srih_steward_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: steward}
+        "srih_steward@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: steward}
+        srih_nextreviewdate: {type: string, format: date, x-data-class: general, x-canonical: nextReviewDate}
+        srih_source: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: source}
+        srih_verified: {type: boolean, x-data-class: general, x-canonical: verified, description: "F-014: a row without it reads as true"}
+        srih_earliername: {type: ["string", "null"], maxLength: 200, x-data-class: public, x-canonical: earlierName}
+        srih_namechangedon: {type: ["string", "null"], format: date, x-data-class: general, x-canonical: nameChangedOn}
+    Person:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]
+      unevaluatedProperties: false
+      description: No role field (FR-015). No prohibited-data column is declared, so any is refused (RS-08).
+      x-required-on-create: [lastname, srih_persontype, srih_scope, srih_sensitivity, "srih_responsibleperson@odata.bind"]
+      x-scope-rule: no-parent
+      properties:
+        contactid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        firstname: {type: string, maxLength: 100, x-data-class: general-personal, x-canonical: givenName}
+        lastname: {type: string, maxLength: 100, x-data-class: general-personal, x-canonical: familyName}
+        fullname: {$ref: "#/components/schemas/Text200", readOnly: true, x-data-class: general-personal, x-canonical: fullName}
+        _parentcustomerid_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: organisation}
+        "parentcustomerid_account@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: organisation}
+        jobtitle: {$ref: "#/components/schemas/Text200", x-data-class: general-personal, x-canonical: positionTitle}
+        srih_branch: {$ref: "#/components/schemas/Text200", x-data-class: general-personal, x-canonical: branch}
+        emailaddress1: {type: string, format: email, maxLength: 100, x-data-class: general-personal, x-canonical: workEmail}
+        telephone1: {type: string, maxLength: 50, x-data-class: general-personal, x-canonical: workPhone}
+        srih_persontype: {type: string, enum: [external, internal], x-data-class: general-personal, x-canonical: personType}
+        srih_personstatus: {type: string, enum: [active, moved, left], x-data-class: general-personal, x-canonical: personStatus}
+        _srih_steward_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: steward}
+        "srih_steward@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: steward}
+        srih_nextreviewdate: {type: string, format: date, x-data-class: general-personal, x-canonical: nextReviewDate}
+        srih_source: {$ref: "#/components/schemas/Text200", x-data-class: general-personal, x-canonical: source}
+        srih_verified: {type: boolean, x-data-class: general-personal, x-canonical: verified}
+        _srih_hubuser_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: hubUser}
+        "srih_hubuser@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: hubUser}
+    Role:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_name, srih_side]
+      x-scope-rule: reference
+      properties:
+        srih_roleid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_name: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: name}
+        srih_side: {type: string, enum: [stakeholder, client], x-data-class: general, x-canonical: side}
+        srih_description: {$ref: "#/components/schemas/Text4000", x-data-class: general, x-canonical: description}
+        srih_active: {type: boolean, x-data-class: general, x-canonical: active}
+        srih_order: {type: integer, minimum: 0, maximum: 1000, x-data-class: general, x-canonical: order}
+    Interaction:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_subject, srih_interactiontype, srih_occurredat, srih_status, srih_scope, srih_sensitivity, "srih_responsibleperson@odata.bind"]
+      x-scope-rule: no-parent
+      properties:
+        srih_interactionid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_subject: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: subject}
+        srih_interactiontype: {type: string, enum: [meeting, email, call, briefing, workshop, informal], x-data-class: general, x-canonical: interactionType, x-setting: true}
+        srih_occurredat: {type: string, format: date-time, x-data-class: general, x-canonical: occurredAt}
+        srih_sourcetype: {type: string, maxLength: 50, x-data-class: general, x-canonical: sourceType}
+        srih_sourcelink: {type: string, maxLength: 2000, x-data-class: general, x-canonical: sourceLink}
+        srih_status: {type: string, enum: [draft, confirmed], x-data-class: general, x-canonical: status}
+        srih_summary: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: summary}
+        srih_decisions: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: decisions}
+        srih_outcomes: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: outcomes}
+        srih_notes: {$ref: "#/components/schemas/Text4000", x-data-class: opinion, x-secured: true, x-canonical: notes}
+        srih_stakeholderviews: {$ref: "#/components/schemas/Text4000", x-data-class: opinion, x-secured: true, x-canonical: stakeholderViews}
+        srih_sentiment: {type: [string, "null"], enum: [positive, neutral, negative, null], x-data-class: opinion, x-secured: true, x-canonical: sentiment, x-setting: true}
+    Link:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: ["srih_person@odata.bind", "srih_artefact@odata.bind", "srih_role@odata.bind", srih_rolesource]
+      x-scope-rule: link-stricter
+      properties:
+        srih_linkid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_person_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: person}
+        "srih_person@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: person}
+        _srih_artefact_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: artefact}
+        "srih_artefact@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: artefact, x-artefact-tables: [srih_interactions, srih_issues, srih_positions, srih_commitments, srih_risks, srih_documents]}
+        srih_linktype: {type: string, maxLength: 100, x-data-class: general, x-canonical: linkType}
+        _srih_role_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: role}
+        "srih_role@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: role}
+        srih_rolesource: {type: string, enum: [user, ai-confirmed], x-data-class: general, x-canonical: roleSource}
+        srih_linkdate: {type: string, format: date, x-data-class: general, x-canonical: linkDate}
+    Issue:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_title, srih_issuetype, srih_scope, srih_sensitivity, "srih_responsibleperson@odata.bind"]
+      x-scope-rule: no-parent
+      properties:
+        srih_issueid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_title: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: title}
+        srih_issuetype: {type: string, enum: [issue, opportunity, sensitivity, emerging-topic], x-data-class: general, x-canonical: issueType}
+        _srih_category_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: category}
+        "srih_category@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: category}
+        srih_stateofplay: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: stateOfPlay}
+        srih_description: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-secured: true, x-canonical: description}
+        srih_status: {type: string, maxLength: 50, x-data-class: general, x-canonical: status}
+    Position:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_title, srih_scope, srih_sensitivity, "srih_responsibleperson@odata.bind"]
+      x-scope-rule: no-parent
+      properties:
+        srih_positionid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_title: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: title}
+        srih_positiontype: {type: string, maxLength: 50, x-data-class: general, x-canonical: positionType}
+        _srih_issue_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: issue}
+        "srih_issue@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: issue}
+        _srih_currentapprovedversion_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: currentApprovedVersion}
+        "srih_currentapprovedversion@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: currentApprovedVersion}
+        srih_status: {type: string, maxLength: 50, x-data-class: general, x-canonical: status}
+        _srih_approver_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: approver}
+        "srih_approver@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: approver}
+        srih_nextreviewdate: {type: string, format: date, x-data-class: general, x-canonical: nextReviewDate}
+    PositionVersion:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: ["srih_position@odata.bind", srih_versionnumber, srih_body]
+      x-scope-rule: "child-of:srih_position"
+      properties:
+        srih_positionversionid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_position_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: position}
+        "srih_position@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: position}
+        srih_versionnumber: {type: integer, minimum: 1, maximum: 10000, x-data-class: general, x-canonical: versionNumber}
+        srih_body: {type: string, maxLength: 20000, x-data-class: sensitive, x-canonical: body}
+        srih_status: {type: string, maxLength: 50, x-data-class: general, x-canonical: status}
+        srih_locked: {type: boolean, x-data-class: general, x-canonical: locked}
+        _srih_submittedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: submittedBy}
+        "srih_submittedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: submittedBy}
+        srih_submittedon: {type: string, format: date-time, x-data-class: general, x-canonical: submittedOn}
+        _srih_approvedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: approvedBy}
+        "srih_approvedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: approvedBy}
+        srih_approvedon: {type: string, format: date-time, x-data-class: general, x-canonical: approvedOn}
+    Commitment:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]
+      unevaluatedProperties: false
+      description: Consulted and informed use associateRecords.
+      x-required-on-create: [srih_title, srih_madeby, srih_scope, srih_sensitivity, "srih_responsibleperson@odata.bind"]
+      x-scope-rule: no-parent
+      properties:
+        srih_commitmentid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_title: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: title}
+        srih_madeby: {type: string, enum: [client, stakeholder], x-data-class: general, x-canonical: madeBy}
+        srih_description: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: description}
+        srih_closurenote: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: closureNote}
+        srih_duedate: {type: string, format: date, x-data-class: general, x-canonical: dueDate}
+        srih_status: {type: string, maxLength: 50, x-data-class: general, x-canonical: status}
+        _srih_sourceinteraction_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: sourceInteraction}
+        "srih_sourceinteraction@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: sourceInteraction}
+    Risk:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]
+      unevaluatedProperties: false
+      description: rating is calculated by a later feature (F-023).
+      x-required-on-create: [srih_title, srih_scope, srih_sensitivity, "srih_responsibleperson@odata.bind"]
+      x-scope-rule: no-parent
+      properties:
+        srih_riskid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_title: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: title}
+        _srih_category_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: category}
+        "srih_category@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: category}
+        srih_description: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: description}
+        srih_actions: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: actions}
+        srih_likelihood: {$ref: "#/components/schemas/Rating1to5", x-data-class: general, x-canonical: likelihood}
+        srih_consequence: {$ref: "#/components/schemas/Rating1to5", x-data-class: general, x-canonical: consequence}
+        srih_rating: {type: [integer, "null"], minimum: 1, maximum: 25, readOnly: true, x-data-class: general, x-canonical: rating}
+        srih_status: {type: string, maxLength: 50, x-data-class: general, x-canonical: status}
+        srih_escalated: {type: boolean, x-data-class: general, x-canonical: escalated}
+        _srih_escalatedto_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: escalatedTo}
+        "srih_escalatedto@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: escalatedTo}
+        srih_escalatedon: {type: string, format: date-time, x-data-class: general, x-canonical: escalatedOn}
+    Document:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_title, srih_url, srih_scope, srih_sensitivity, "srih_responsibleperson@odata.bind"]
+      x-scope-rule: no-parent
+      properties:
+        srih_documentid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_title: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: title}
+        srih_url: {type: string, maxLength: 2000, x-data-class: general, x-canonical: url}
+        srih_driveid: {type: string, maxLength: 200, x-data-class: general, x-canonical: driveId}
+        srih_driveitemid: {type: string, maxLength: 200, x-data-class: general, x-canonical: driveItemId}
+        srih_documenttype: {type: string, maxLength: 100, x-data-class: general, x-canonical: documentType}
+        srih_sensitivitylabel: {type: string, maxLength: 100, x-data-class: general, x-canonical: sensitivityLabel}
+        srih_documentdate: {type: string, format: date, x-data-class: general, x-canonical: documentDate}
+    RelationshipAssignment:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: ["srih_stakeholder@odata.bind", "srih_internaluser@odata.bind", srih_assignmenttype]
+      x-scope-rule: "child-of:<stakeholder>"
+      properties:
+        srih_relationshipassignmentid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_stakeholder_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: stakeholder}
+        "srih_stakeholder@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: stakeholder}
+        _srih_internaluser_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: internalUser}
+        "srih_internaluser@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: internalUser}
+        srih_assignmenttype: {type: string, enum: [primary-owner, secondary, steward], x-data-class: general-personal, x-canonical: assignmentType}
+        srih_start: {type: string, format: date, x-data-class: general-personal, x-canonical: start}
+        srih_end: {type: string, format: date, x-data-class: general-personal, x-canonical: end}
+    Assessment:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      description: |
+        All assessment content is opinion and secured. priorityScore is calculated by a later
+        feature (F-025). An assessment is a child of its stakeholder (an account or a contact):
+        it takes the stakeholder's scope and sensitivity (RS-02; CHK005 option A).
+      x-required-on-create: ["srih_stakeholder@odata.bind"]
+      x-scope-rule: "child-of:<stakeholder>"
+      properties:
+        srih_assessmentid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_stakeholder_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: stakeholder}
+        "srih_stakeholder@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: stakeholder}
+        srih_statusrating: {type: [string, "null"], enum: [strong, steady, cooling, at-risk, null], x-data-class: opinion, x-secured: true, x-canonical: statusRating, x-setting: true}
+        srih_sentiment: {type: [string, "null"], enum: [positive, neutral, negative, null], x-data-class: opinion, x-secured: true, x-canonical: sentiment, x-setting: true}
+        srih_power: {type: [integer, "null"], minimum: 1, maximum: 5, x-data-class: opinion, x-secured: true, x-canonical: power}
+        srih_proximity: {type: [integer, "null"], minimum: 1, maximum: 5, x-data-class: opinion, x-secured: true, x-canonical: proximity}
+        srih_interest: {type: [integer, "null"], minimum: 1, maximum: 5, x-data-class: opinion, x-secured: true, x-canonical: interest}
+        srih_urgency: {type: [integer, "null"], minimum: 1, maximum: 5, x-data-class: opinion, x-secured: true, x-canonical: urgency}
+        srih_priorityscore: {type: [number, "null"], readOnly: true, x-data-class: opinion, x-secured: true, x-canonical: priorityScore}
+        srih_comment: {type: [string, "null"], maxLength: 4000, x-data-class: opinion, x-secured: true, x-canonical: comment}
+        _srih_assessedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: assessedBy}
+        "srih_assessedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: assessedBy}
+        srih_assessedon: {type: string, format: date-time, x-data-class: general-personal, x-canonical: assessedOn}
+    CaptureItem:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_sourcetype, srih_status, srih_scope, srih_sensitivity]
+      x-scope-rule: no-parent
+      properties:
+        srih_captureitemid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_sourcetype: {type: string, maxLength: 50, x-data-class: general, x-canonical: sourceType}
+        srih_sourcereference: {type: string, maxLength: 2000, x-data-class: general, x-canonical: sourceReference}
+        srih_proposedmatches: {type: string, maxLength: 4000, x-data-class: general-personal, x-canonical: proposedMatches}
+        srih_proposedsummaryandfields: {$ref: "#/components/schemas/Text4000", x-data-class: restricted, x-canonical: proposedSummaryAndFields}
+        srih_status: {type: string, enum: [new, confirmed, dismissed], x-data-class: general, x-canonical: status}
+        _srih_user_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: user}
+        "srih_user@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: user}
+    BriefingPack:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_subject, srih_status, srih_scope, srih_sensitivity]
+      x-scope-rule: no-parent
+      properties:
+        srih_briefingpackid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_subject: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: subject}
+        srih_timeframe: {type: string, maxLength: 100, x-data-class: general, x-canonical: timeFrame}
+        srih_rolefilter: {type: string, maxLength: 200, x-data-class: general, x-canonical: roleFilter}
+        srih_status: {type: string, enum: [ai-draft, reviewed], x-data-class: general, x-canonical: status}
+        _srih_generatedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: generatedBy}
+        "srih_generatedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: generatedBy}
+        srih_generatedon: {type: string, format: date-time, x-data-class: general, x-canonical: generatedOn}
+        srih_exportlink: {type: string, maxLength: 2000, x-data-class: general, x-canonical: exportLink}
+        srih_body: {type: string, maxLength: 20000, x-data-class: sensitive, x-canonical: body, x-note: "A pack drawing on restricted records takes the pack's own sensitivity (record level), not a different field class"}
+    BriefingSource:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: ["srih_briefingpack@odata.bind", srih_sourcerecord]
+      x-scope-rule: "child-of:srih_briefingpack"
+      properties:
+        srih_briefingsourceid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_briefingpack_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: briefingPack}
+        "srih_briefingpack@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: briefingPack}
+        srih_sourcerecord: {type: string, maxLength: 300, x-data-class: general, x-canonical: sourceRecord}
+        srih_quotedlinereference: {type: string, maxLength: 300, x-data-class: general, x-canonical: quotedLineReference}
+    AiSuggestion:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      description: |
+        The suggested value takes the class of the target field named by srih_targetrecord and
+        srih_field, looked up in the canonical model (fixed for each target field). When that
+        class is `opinion`, the value is secured like any opinion column (RS-10). A suggestion is
+        a child of its target record (RS-02).
+      x-required-on-create: [srih_targetrecord, srih_field]
+      x-scope-rule: "child-of:<target record>"
+      properties:
+        srih_aisuggestionid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_targetrecord: {type: string, maxLength: 300, x-data-class: general, x-canonical: targetRecord}
+        srih_field: {type: string, maxLength: 100, x-data-class: general, x-canonical: field}
+        srih_suggestedvalue: {$ref: "#/components/schemas/Text4000", x-data-class: by-target-field, x-data-class-from: [srih_targetrecord, srih_field], x-canonical: suggestedValue}
+        srih_sources: {type: string, maxLength: 4000, x-data-class: general, x-canonical: sources}
+        srih_action: {type: [string, "null"], enum: [accepted, edited, rejected, null], x-data-class: general, x-canonical: action}
+        _srih_user_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: user}
+        "srih_user@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: user}
+        srih_time: {type: string, format: date-time, x-data-class: general, x-canonical: time}
+    KnowledgeSession:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_date, srih_scope, srih_sensitivity]
+      x-scope-rule: no-parent
+      properties:
+        srih_knowledgesessionid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_participant_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: participant}
+        "srih_participant@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: participant}
+        _srih_facilitator_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: facilitator}
+        "srih_facilitator@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: facilitator}
+        srih_date: {type: string, format: date, x-data-class: general, x-canonical: date}
+        srih_recordsproposed: {type: integer, minimum: 0, maximum: 100000, x-data-class: general, x-canonical: recordsProposed}
+        srih_recordsconfirmed: {type: integer, minimum: 0, maximum: 100000, x-data-class: general, x-canonical: recordsConfirmed}
+        srih_transcriptlink: {type: string, maxLength: 2000, x-data-class: general, x-canonical: transcriptLink}
+    MigrationBatch:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_source, srih_status, srih_scope, srih_sensitivity]
+      x-scope-rule: no-parent
+      properties:
+        srih_migrationbatchid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_source: {type: string, maxLength: 200, x-data-class: general, x-canonical: source}
+        srih_status: {type: string, maxLength: 50, x-data-class: general, x-canonical: status}
+    MigrationRow:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: ["srih_migrationbatch@odata.bind", srih_status]
+      x-scope-rule: "child-of:srih_migrationbatch"
+      properties:
+        srih_migrationrowid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_migrationbatch_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: migrationBatch}
+        "srih_migrationbatch@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: migrationBatch}
+        srih_status: {type: string, maxLength: 50, x-data-class: general, x-canonical: status}
+        srih_matchresult: {type: string, maxLength: 200, x-data-class: general, x-canonical: matchResult}
+        srih_verified: {type: boolean, x-data-class: general, x-canonical: verified}
+        srih_rowdata: {type: string, maxLength: 20000, x-data-class: restricted, x-canonical: rowData}
+    Topic:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_name]
+      x-scope-rule: reference
+      properties:
+        srih_topicid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_name: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: name}
+        _srih_parent_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: parent}
+        "srih_parent@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: parent}
+        srih_active: {type: boolean, x-data-class: general, x-canonical: active}
+    Category:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_name]
+      x-scope-rule: reference
+      properties:
+        srih_categoryid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_name: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: name}
+        _srih_parent_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: parent}
+        "srih_parent@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: parent}
+        srih_active: {type: boolean, x-data-class: general, x-canonical: active}
+    Setting:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_key, srih_value]
+      x-scope-rule: reference
+      properties:
+        srih_settingid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_key: {type: string, maxLength: 100, pattern: "^[a-z][a-zA-Z0-9.]*$", x-data-class: general, x-canonical: key}
+        srih_value: {$ref: "#/components/schemas/Text4000", x-data-class: general, x-canonical: value}
+        srih_description: {$ref: "#/components/schemas/Text4000", x-data-class: general, x-canonical: description}
+    AiFieldMode:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_table, srih_column, srih_mode]
+      x-scope-rule: reference
+      properties:
+        srih_aifieldmodeid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_table: {type: string, maxLength: 100, x-data-class: general, x-canonical: table}
+        srih_column: {type: string, maxLength: 100, x-data-class: general, x-canonical: column}
+        srih_mode: {type: string, enum: [off, suggest, auto], x-data-class: general, x-canonical: mode}
+        _srih_approvedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: approvedBy}
+        "srih_approvedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: approvedBy}
+        srih_approvedon: {type: string, format: date-time, x-data-class: general, x-canonical: approvedOn}
+    # The four tables of F-008 (CR-F008-03, data-model.md section 2 of specs/008-audit-labels-security-monitoring).
+    # Class `security`; scope rule `security` (hub-wide, restricted). Privileges are rule RS-14 of the mock:
+    # the two audit tables take create and read only, the outbox updates its four delivery columns only, the
+    # cursor table updates `srih_cursor` and `srih_updatedat` only, and nothing is deleted.
+    ElevationRequest:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_requestid, srih_requesterid, srih_role, srih_reason, srih_requestedminutes, srih_submittedat]
+      x-alternate-key: [srih_requestid]
+      x-scope-rule: security
+      properties:
+        srih_elevationrequestid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: id}
+        srih_requestid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: requestId}
+        srih_requesterid: {type: string, maxLength: 128, x-data-class: security, x-canonical: requesterId}
+        srih_role: {type: string, maxLength: 100, x-data-class: security, x-canonical: role}
+        srih_scopesopened: {type: string, maxLength: 2000, x-data-class: security, x-canonical: scopesOpened, x-note: "A JSON list written as text"}
+        srih_levelsopened: {type: string, maxLength: 200, x-data-class: security, x-canonical: levelsOpened, x-note: "A JSON list written as text"}
+        srih_reason: {type: string, maxLength: 500, x-data-class: security, x-canonical: reason}
+        srih_requestedminutes: {type: integer, minimum: 1, maximum: 100000, x-data-class: security, x-canonical: requestedMinutes}
+        srih_submittedat: {type: string, format: date-time, x-data-class: security, x-canonical: submittedAt}
+    ElevationStep:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_stepid, srih_requestid, srih_step, srih_stepat, srih_actorid]
+      x-alternate-key: [srih_stepid]
+      x-scope-rule: security
+      properties:
+        srih_elevationstepid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: id}
+        srih_stepid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: stepId}
+        srih_requestid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: requestId}
+        srih_step: {type: string, enum: [requested, refused_at_submission, approved, refused, approval_refused_by_hub, lapsed, started, ended, ended_early, removal_failed, tool_accepted], x-data-class: security, x-canonical: step}
+        srih_stepat: {type: string, format: date-time, x-data-class: security, x-canonical: at}
+        srih_actorid: {type: string, maxLength: 128, x-data-class: security, x-canonical: actorId}
+        srih_detailcode: {type: string, maxLength: 64, x-data-class: security, x-canonical: detailCode}
+        srih_toolrequestid: {type: string, maxLength: 64, x-data-class: security, x-canonical: toolRequestId}
+        srih_tooldecidedat: {type: string, format: date-time, x-data-class: security, x-canonical: toolDecidedAt}
+    SecurityEventOutbox:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_eventkey, srih_event, srih_status, srih_attempts, srih_nextattemptat]
+      x-alternate-key: [srih_eventkey]
+      x-scope-rule: security
+      properties:
+        srih_securityeventoutboxid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: id}
+        srih_eventkey: {type: string, maxLength: 200, x-data-class: security, x-canonical: eventKey}
+        srih_event: {type: string, maxLength: 4000, x-data-class: security, x-canonical: event, x-note: "The SecurityEvent written as JSON text"}
+        srih_status: {type: string, enum: [pending, delivered, held], x-data-class: security, x-canonical: status}
+        srih_attempts: {type: integer, minimum: 0, maximum: 1000000, x-data-class: security, x-canonical: attempts}
+        srih_nextattemptat: {type: string, format: date-time, x-data-class: security, x-canonical: nextAttemptAt}
+        srih_lasterrorcategory: {type: [string, "null"], enum: [unauthorised, forbidden, not_found, conflict, throttled, unavailable, timeout, bad_data, duplicate, null], x-data-class: security, x-canonical: lastErrorCategory}
+    ReadCursor:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_feed, srih_updatedat]
+      x-alternate-key: [srih_feed]
+      x-scope-rule: security
+      properties:
+        srih_readcursorid: {$ref: "#/components/schemas/Uuid", x-data-class: security, x-canonical: id}
+        srih_feed: {type: string, enum: [requests, approval_attempts], x-data-class: security, x-canonical: feed}
+        srih_cursor: {type: [string, "null"], maxLength: 128, pattern: "^[A-Za-z0-9_.~-]+$", x-data-class: security, x-canonical: cursor}
+        srih_updatedat: {type: string, format: date-time, x-data-class: security, x-canonical: updatedAt}

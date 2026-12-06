@@ -1,23 +1,38 @@
 // @vitest-environment jsdom
 // FR-001, FR-003, FR-004, NFR-SEC-A01, NFR-SEC-A12, threat T-15, PV-06: what a person sees before, during and after sign-in.
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App, type AppDeps } from "../../apps/web/src/app/App";
 import { BffError } from "../../apps/web/src/shared/api/bff-client";
+import { PRIVACY_NOTICE_SEEN_KEY } from "../../apps/web/src/shared/shell/browser-marks";
+import { webSettingsFixture } from "../helpers/web-settings-fixture";
 
-afterEach(cleanup);
+// These tests are about sign-in, not the privacy notice (F-010 FR-022): the person has read it on this browser before.
+beforeEach(() => window.localStorage.setItem(PRIVACY_NOTICE_SEEN_KEY, "yes"));
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
 
 const user = {
   objectId: "o1", tenantId: "t1", displayName: "Synthetic Person", userPrincipalName: "synthetic.person@example.invalid",
   groupIds: ["g1", "g2"], hubGroupIds: ["g1"], simulated: true,
+  roles: ["engager" as const], environmentMode: "simulated" as const,
 };
 
-function depsWith(overrides: Partial<AppDeps["bff"]> & { redirect?: "signed_in" | "cancelled" | "none"; simulated?: boolean }): AppDeps {
+// F-010 T065 (FR-010, D3): the marker follows `environmentMode` on both sides, never the old `simulated` flag.
+// `webMode` is the web app's setting (copied unchecked); `backendMode` is the mode in the GET /api/me answer.
+interface DepsOptions extends Partial<AppDeps["bff"]> {
+  redirect?: "signed_in" | "cancelled" | "none";
+  webMode?: unknown;
+  backendMode?: "simulated" | "sandbox" | "live";
+}
+
+function depsWith(overrides: DepsOptions): AppDeps {
+  const backendMode = overrides.backendMode ?? "simulated";
+  const answer = { ...user, environmentMode: backendMode };
   return {
-    settings: {
-      authority: "https://127.0.0.1:3101/runs/default/evo-sim/v2.0", clientId: "c", backendScope: "api://b/access_as_user",
-      simulated: overrides.simulated ?? true, slowNoticeSeconds: 3, timeLimitSeconds: 8, sessionTimeoutMinutes: 30,
-    },
+    settings: webSettingsFixture("simulated", { environmentMode: "webMode" in overrides ? overrides.webMode : "simulated" }),
     client: {
       completeRedirect: async () => overrides.redirect ?? "signed_in",
       startSignIn: vi.fn(async () => {}),
@@ -25,7 +40,7 @@ function depsWith(overrides: Partial<AppDeps["bff"]> & { redirect?: "signed_in" 
       clearCache: vi.fn(),
       getToken: async () => "t",
     },
-    bff: { getSignedInUser: overrides.getSignedInUser ?? (async () => user) },
+    bff: { getSignedInUser: overrides.getSignedInUser ?? (async () => answer) },
   };
 }
 
@@ -47,12 +62,16 @@ describe("sign-in page", () => {
     expect(await screen.findByTestId("hub-content")).toBeTruthy();
   });
 
-  it("shows the user's own name and groups after a 200", async () => {
+  it("shows the shell with the user's name and role labels after a 200, and no account name or group id (FR-004)", async () => {
     render(<App deps={depsWith({})} />);
     const content = await screen.findByTestId("hub-content");
-    expect(content.textContent).toContain("Synthetic Person");
-    expect(content.textContent).toContain("g1");
-    expect(content.textContent).toContain("g2");
+    fireEvent.click(screen.getByTestId("user-menu-button"));
+    expect(screen.getByTestId("user-menu").textContent).toContain("Synthetic Person");
+    expect(screen.getByTestId("user-menu-role").textContent).toBe("SRIH Engager");
+    expect(content.textContent).not.toContain("synthetic.person@example.invalid");
+    expect(content.textContent).not.toContain("g1");
+    expect(content.textContent).not.toContain("g2");
+    expect(screen.queryByText("Signed in")).toBeNull();
   });
 
   it("a 401 shows the not_signed_in message and no hub content", async () => {
@@ -76,12 +95,33 @@ describe("sign-in page", () => {
     expect(await screen.findByText(/^You could not be signed in\./)).toBeTruthy();
   });
 
-  it("shows the SIMULATED DATA marker when simulated is true, and not otherwise", async () => {
-    render(<App deps={depsWith({ simulated: true })} />);
-    await waitFor(() => expect(screen.getAllByText("SIMULATED DATA").length).toBeGreaterThan(0));
-    cleanup();
-    render(<App deps={depsWith({ simulated: false })} />);
+  it.each([
+    ["simulated", "simulated"],
+    ["sandbox", "sandbox"],
+    [null, "simulated"],
+    ["Live", "live"],
+    ["live", "sandbox"],
+  ] as const)("shows the SIMULATED DATA marker in the shell when the web mode is %s and the backend says %s", async (webMode, backendMode) => {
+    render(<App deps={depsWith({ webMode, backendMode })} />);
     await screen.findByTestId("hub-content");
+    expect(screen.getByTestId("simulated-data-marker").textContent).toContain("SIMULATED DATA");
+  });
+
+  it("hides the marker in the shell only when the web app and the backend both say live", async () => {
+    render(<App deps={depsWith({ webMode: "live", backendMode: "live" })} />);
+    await screen.findByTestId("hub-content");
+    expect(screen.queryByText("SIMULATED DATA")).toBeNull();
+  });
+
+  it.each(["simulated", "sandbox", null, "Live"])("shows the marker on the sign-in page when the web mode is %s", async (webMode) => {
+    render(<App deps={depsWith({ redirect: "none", webMode })} />);
+    await screen.findByText("Sign in with your organisation account");
+    expect(screen.getByTestId("simulated-data-marker").textContent).toContain("SIMULATED DATA");
+  });
+
+  it("hides the marker on the sign-in page only when the web mode is live (the backend has not answered yet)", async () => {
+    render(<App deps={depsWith({ redirect: "none", webMode: "live" })} />);
+    await screen.findByText("Sign in with your organisation account");
     expect(screen.queryByText("SIMULATED DATA")).toBeNull();
   });
 });

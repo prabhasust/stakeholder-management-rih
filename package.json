@@ -23,9 +23,18 @@
     "scenario:samples": "tsx mocks/scenario-engine/cli.ts --samples",
     "scenario:reference-week": "tsx mocks/scenario-engine/cli.ts --reference-week",
     "probe": "tsx mocks/ring-fence-probe/probe.ts",
+    "check:access-platform": "tsx scripts/access/check-platform-match.ts",
     "dev:web": "vite --config apps/web/vite.config.ts",
     "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
-    "generate:api-types": "openapi-typescript specs/004-sign-in-with-entra/contracts/bff-auth.openapi.yaml -o apps/web/src/shared/api/bff-types.ts"
+    "test:e2e:mode-sandbox": "tsx scripts/run-e2e-with-profile.ts tests/fixtures/environment-profiles/web-mode-sandbox.json shell-marker.spec.ts shell-closing-verification.spec.ts framework-list.spec.ts",
+    "test:e2e:mode-missing": "tsx scripts/run-e2e-with-profile.ts tests/fixtures/environment-profiles/web-mode-missing.json shell-marker.spec.ts shell-closing-verification.spec.ts",
+    "test:e2e:mode-unrecognised": "tsx scripts/run-e2e-with-profile.ts tests/fixtures/environment-profiles/web-mode-unrecognised.json shell-marker.spec.ts shell-closing-verification.spec.ts",
+    "test:e2e:second-brand": "tsx scripts/run-e2e-with-profile.ts tests/fixtures/environment-profiles/second-brand.json shell-colour-signals.spec.ts",
+    "tokens:contrast": "tsx packages/design-tokens/write-contrast-report.ts",
+    "test:perf:shell": "playwright test --config tests/performance/playwright.shell.config.ts",
+    "test:perf:framework": "playwright test --config tests/performance/playwright.framework.config.ts",
+    "test:perf:register": "playwright test --config tests/performance/playwright.register.config.ts",
+    "generate:api-types": "openapi-typescript specs/010-web-app-shell/contracts/bff-me.openapi.yaml -o apps/web/src/shared/api/bff-types.ts && openapi-typescript specs/013-record-screens-framework/contracts/records-bff.openapi.yaml -o apps/web/src/shared/records/records-types.ts && openapi-typescript specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml -o apps/web/src/features/register/register-types.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

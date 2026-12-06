@@ -1,0 +1,805 @@
+// CON-08, the record store connector (FR-001 to FR-005, FR-043; connector specification §3).
+// It acts as the signed-in user: a service identity is refused before any call, and the user's own token
+// is the only credential sent. Every operation takes one record and returns a ConnectorResult; none
+// throws for an expected failure. It keeps no queue and no copy of a change (D12).
+import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
+import { CircuitBreaker } from "../shared/circuit-breaker";
+import { filterDataClasses } from "../shared/data-class-filter";
+import { createPerUserRateLimiter, type PerUserRateLimiter, type RequestUsage } from "../shared/rate-limiter";
+import { createPayloadFreeDiagnostic } from "../shared/request-context";
+import { isEligibleRetryCategory, retryConnectorCall } from "../shared/retry";
+import { createFailureResult, createSuccessResult, type ConnectorResult } from "../shared/result";
+import type { SharedErrorCategory } from "../shared/types";
+import { isRepeatableForWrite, rowHoldsValues } from "./write-once";
+import { isConnectorFailure, makeFailure, type ConnectorFailure } from "./failure";
+import { loadAccessContracts, validateAgainstContract, type RecordStoreContract } from "./contract";
+import {
+  ACCESS_LOG_ENTITY_SET, ACCESS_LOG_ORDER, accessLogBodyOf, accessLogEntryOfRow, accessLogFilterOf, splitStoredLogRow, countFilterOf, archiveBody, associationOf, AUDIT_SELECT, auditFilterOf, displayOf, entitySetOf, equalsTerm, FieldError,
+  fieldOfColumn, fromRow, hasRoleTerm, idColumnOfTable, idOfDeletedEntry, includeArchivedTerm, isTableName, knownClassOf, schemaNameFor,
+  SCOPE_CHANGE_ACTION, searchEntities, searchEntitiesFor, selectOf, tableOfEntityName, toHistoryEntry, toWriteBody, vendorColumnOf,
+  withoutSecuredNulls, type ChangeHistoryEntry,
+  AUDIT_SELECT_WITH_VALUES, hierarchyTerm, inTerm, isRecordId, toAuditedHistoryEntry, withStoredDefaults, type AuditedChangeHistoryEntry,
+} from "./mapping";
+import {
+  isServiceCallContext, type AccessLogEntryInput, type AccessLogEntryPage, type AccessLogListPort, type AccessLogListQuery,
+  type CallContext, type CountCell, type ListQuery, type RecordFields,
+  type RecordStorePort, type Relationship, type ScopeChangePort, type ScopeChangeResult, type SearchHit, type SearchOptions,
+  type ServiceCallContext, type StoredRecord,
+  isAuditCallContext, isDirectorySyncCallContext, type AuditCallContext, type ChangeSetResult, type ChangeSetWrite,
+  type DirectorySyncCallContext, type HierarchyPageQuery, type InternalPersonFields, type RegisterStorePort,
+} from "./port";
+import type { RecordStoreConnectorSettings } from "./settings";
+import { interpretVendorReply, type VendorReply } from "./vendor-errors";
+import { DATA_API_PATH, SEARCH_API_PATH, WebApiClient, type WebApiRequest } from "./web-api-client";
+import type { TableName } from "../../packages/canonical-model/types";
+
+export type { CallContext } from "./port";
+
+const TARGET = "CON-08";
+const MAX_PAGE_SIZE = 100;
+const MAX_FIELDS = 60;
+const MAX_KEYWORD = 100;
+/** F-013 CR-F013-01: a search names at most five tables. */
+const MAX_SEARCH_TABLES = 5;
+const FIXED_AT_CREATION = ["scope", "sensitivity"];
+/** F-014 (ADR-F014-02): a change set holds 2 to 10 writes. */
+const MIN_CHANGE_SET_WRITES = 2;
+const MAX_CHANGE_SET_WRITES = 10;
+const OPERATIONS = [
+  "health", "capabilities", "createRecord", "readRecord", "listRecords", "updateRecord", "archiveRecord",
+  "associate", "searchRecords", "listChangesSince", "readChangeHistory",
+];
+
+/** What one call learns on the way, for its diagnostic: the fields it dropped and the attempts it repeated. */
+interface CallNotes {
+  omittedFieldNames: string[];
+  retryCount: number;
+}
+const callNotes = new AsyncLocalStorage<CallNotes>();
+
+type Json = Record<string, unknown>;
+type CallSpec = Omit<WebApiRequest, "userToken" | "requestIdentifier" | "attemptTimeoutMilliseconds">;
+
+function refuse(fieldName?: string): never {
+  throw makeFailure("bad_data", { fieldName });
+}
+
+function requireTable(table: unknown): asserts table is TableName {
+  if (!isTableName(table)) refuse();
+}
+
+function requireWithin(value: number | undefined, minimum: number, maximum: number, fieldName: string): void {
+  if (value !== undefined && (!Number.isInteger(value) || value < minimum || value > maximum)) refuse(fieldName);
+}
+
+/**
+ * The `$orderby` of a sorted list (F-013 CR-F013-01): the field's column and direction, then the id ascending, so the
+ * order is total and paging never shows a record twice. A field the table cannot read is refused before any call.
+ */
+function orderByOf(table: TableName, orderBy: NonNullable<ListQuery["orderBy"]>): string {
+  const column = vendorColumnOf(table, orderBy.field);
+  if (!column || (orderBy.direction !== "asc" && orderBy.direction !== "desc")) refuse("orderBy");
+  return `${column} ${orderBy.direction},${idColumnOfTable(table)} asc`;
+}
+
+/** What the connector needs of the Web API client; a unit test passes a fake that sends nothing. */
+export type WebApiSender = Pick<WebApiClient, "originText" | "send">;
+
+export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort {
+  private readonly client: WebApiSender;
+  private readonly contract: RecordStoreContract;
+
+  // One breaker for the store: it is the store that is down, not one user's calls.
+  private readonly breaker: CircuitBreaker;
+  private readonly limiter: PerUserRateLimiter;
+
+  public constructor(private readonly settings: RecordStoreConnectorSettings, contract?: RecordStoreContract, client?: WebApiSender) {
+    this.client = client ?? new WebApiClient(settings);
+    this.limiter = createPerUserRateLimiter({
+      timeoutMilliseconds: settings.callBudgetMilliseconds, retryLimit: settings.retryLimit,
+      backOffMilliseconds: settings.backOffMilliseconds, circuitBreakerOpenMilliseconds: settings.breakerOpenMilliseconds,
+      processingLocation: settings.processingLocation, approvedDataClasses: [...settings.approvedDataClasses],
+      rateLimit: settings.requestLimit,
+    });
+    this.breaker = new CircuitBreaker(settings.breakerOpenMilliseconds, settings.breakerFailureThreshold);
+    // F-005's contract with F-006's overlay: without it the access log, count and scope-change operations would be
+    // refused as bad data by every connector built with the defaults.
+    this.contract = contract ?? loadAccessContracts();
+  }
+
+  // ----- the call wrapper -----
+
+  /** Runs one operation as the caller: refuses a service identity, then turns what it throws into a result. */
+  private async run<T>(operation: string, context: CallContext, work: () => Promise<T>): Promise<ConnectorResult<T>> {
+    const refusal = context.identity.kind !== "signed-in" ? makeFailure("forbidden") : undefined;
+    return this.runChecked(operation, context, refusal, work);
+  }
+
+  /**
+   * Runs one of the two service operations (F-006): anything but a context made by createServiceCallContext is
+   * refused as not_allowed before a request is built, so a user's token never reaches the log or the count.
+   */
+  private async runAsService<T>(operation: string, context: ServiceCallContext, work: () => Promise<T>): Promise<ConnectorResult<T>> {
+    const refusal = isServiceCallContext(context) ? undefined : makeFailure("not_allowed");
+    return this.runChecked(operation, context, refusal, work);
+  }
+
+  private async runChecked<T>(
+    operation: string, context: Pick<CallContext, "requestContext">, refusal: ConnectorFailure | undefined, work: () => Promise<T>,
+  ): Promise<ConnectorResult<T>> {
+    const startedAt = Date.now();
+    const elapsed = (): number => Date.now() - startedAt;
+    const notes: CallNotes = { omittedFieldNames: [], retryCount: 0 };
+    let result: ConnectorResult<T>;
+    try {
+      if (refusal) throw refusal;
+      const value = await callNotes.run(notes, work);
+      result = createSuccessResult({ operation, value, durationMilliseconds: elapsed(), retryCount: notes.retryCount });
+    } catch (error) {
+      const failure = toFailure(error);
+      result = createFailureResult({
+        operation, category: failure.category, durationMilliseconds: elapsed(), retryCount: notes.retryCount,
+        retryAfterMilliseconds: failure.retryAfterMilliseconds, fieldName: failure.fieldName, ruleId: failure.ruleId,
+      });
+    }
+    // One diagnostic per call: names and numbers only, never a value, a record id or a token (FR-012).
+    this.settings.onDiagnostic?.(createPayloadFreeDiagnostic({
+      target: TARGET, operation, outcome: result.status === "success" ? "success" : result.error.category,
+      durationMilliseconds: elapsed(), retryCount: notes.retryCount, omittedFieldNames: notes.omittedFieldNames,
+      requestIdentifier: context.requestContext.requestIdentifier, correlationIdentifier: context.requestContext.correlationIdentifier,
+    }));
+    return result;
+  }
+
+  /** Where this connector sends its calls. Used to check which mode the factory chose. */
+  public get target(): { mode: "simulated" | "sandbox"; baseUrl: string } {
+    return { mode: this.settings.mode, baseUrl: this.settings.baseUrl };
+  }
+
+  /** The requests each user has made in their current window, against half of the configured limit. */
+  public requestUsage(): RequestUsage[] {
+    return this.limiter.usageReport();
+  }
+
+  /**
+   * Drops the fields whose data class the store is not approved to receive (CF-09, FR-011); their names go to
+   * the diagnostic and the rest is sent. A name the table does not declare has no class to judge: it is kept
+   * here so the mapping refuses it as bad_data, naming the field, and nothing is sent (T-DM-01, T-DM-10).
+   */
+  private approvedFields(table: TableName, fields: RecordFields): RecordFields {
+    const classes: Record<string, string> = {};
+    const declared: RecordFields = {};
+    const undeclared: RecordFields = {};
+    for (const [field, value] of Object.entries(fields)) {
+      const dataClass = knownClassOf(table, field);
+      if (!dataClass) { undeclared[field] = value; continue; }
+      declared[field] = value;
+      // A suggested value takes the class of the field it targets; every class is approved here, so the strictest stands in.
+      classes[field] = dataClass === "by-target-field" ? "restricted" : dataClass;
+    }
+    const filtered = filterDataClasses({
+      value: declared, approvedDataClasses: classes, targetApprovedDataClasses: [...this.settings.approvedDataClasses],
+      processingLocation: this.settings.processingLocation,
+    });
+    callNotes.getStore()?.omittedFieldNames.push(...filtered.omittedFieldNames);
+    return { ...filtered.value, ...undeclared };
+  }
+
+  /**
+   * Sends a request as the user and returns the reply, or throws the failure its status stands for. A throttled,
+   * unavailable or timed-out attempt is repeated within the call budget (FR-005); see `guarded`.
+   */
+  private async call(context: CallContext, spec: CallSpec, table?: TableName): Promise<VendorReply> {
+    return this.guarded(isEligibleRetryCategory, () => this.attempt(context, spec, table));
+  }
+
+  /**
+   * Runs the attempts of one call: refuses at once while the breaker is open, waits as the store asked
+   * (`Retry-After`) and ends as `throttled` when that is longer than the budget left. The breaker counts a call
+   * that ended unavailable or timed out; any answer from the store other than throttled resets it.
+   */
+  private async guarded<T>(isEligible: (category: SharedErrorCategory) => boolean, attempt: () => Promise<T>): Promise<T> {
+    if (!this.breaker.canPass()) throw makeFailure("unavailable");
+    let attempts = 0;
+    try {
+      const value = await retryConnectorCall(() => { attempts += 1; return attempt(); }, {
+        retryLimit: this.settings.retryLimit,
+        backOffMilliseconds: this.settings.backOffMilliseconds,
+        timeoutMilliseconds: this.settings.callBudgetMilliseconds,
+        attemptTimeoutMilliseconds: this.settings.attemptTimeoutMilliseconds,
+        jitter: true,
+        throttledWhenRetryAfterExceedsBudget: true,
+        isEligible,
+      });
+      this.breaker.recordSuccess();
+      return value;
+    } catch (error) {
+      const category = isConnectorFailure(error) ? error.category : undefined;
+      if (category === "unavailable" || category === "timeout") this.breaker.recordFailure();
+      else if (category !== "throttled") this.breaker.recordSuccess();
+      throw error;
+    } finally {
+      const notes = callNotes.getStore();
+      if (notes) notes.retryCount += Math.max(0, attempts - 1);
+    }
+  }
+
+  /**
+   * A save that is repeated only when the store did not apply it (write-once.ts). If a repeat is refused as
+   * out of date or as already existing, the record is read: when it holds what was sent, the call succeeded.
+   */
+  private async write(context: CallContext, table: TableName, id: string, spec: CallSpec, body: Json): Promise<VendorReply> {
+    let attempts = 0;
+    try {
+      return await this.guarded(isRepeatableForWrite, () => { attempts += 1; return this.attempt(context, spec, table); });
+    } catch (error) {
+      if (attempts > 1 && isConnectorFailure(error) && error.category === "conflict") {
+        const stored = await this.attempt(context, { method: "GET", path: `${DATA_API_PATH}/${entitySetOf(table)}(${id})` }, table).catch(() => undefined);
+        if (stored && rowHoldsValues(stored.body as Json, body)) return { status: 204, headers: {}, body: undefined };
+      }
+      throw error;
+    }
+  }
+
+  /** One request, one reply. */
+  private async attempt(context: CallContext, spec: CallSpec, table?: TableName): Promise<VendorReply> {
+    // Half of the configured limit for each user (NFR-003); a user over it is told to wait, and no request is sent.
+    const turn = this.limiter.tryAcquire(context.identity.reference);
+    if (!turn.allowed) throw makeFailure("throttled", { retryAfterMilliseconds: turn.waitMilliseconds });
+    const reply = await this.client.send({
+      ...spec,
+      userToken: context.userToken,
+      requestIdentifier: context.requestContext.requestIdentifier,
+      attemptTimeoutMilliseconds: this.settings.attemptTimeoutMilliseconds,
+    });
+    const failure = interpretVendorReply(reply, (column) => (table ? fieldOfColumn(table, column) : undefined));
+    if (failure) throw makeFailure(failure.category, failure);
+    return reply;
+  }
+
+  private checkAgainstContract(schemaName: string, value: unknown): void {
+    if (validateAgainstContract(this.contract, schemaName, value).length > 0) throw makeFailure("bad_data");
+  }
+
+  // The version a write left the record at: the reply says it, or one more read does.
+  private async versionAfterWrite(context: CallContext, table: TableName, id: string, reply: VendorReply): Promise<string> {
+    const sent = reply.headers.etag;
+    if (typeof sent === "string" && sent !== "") return sent;
+    return (await this.fetchRecord(context, table, id, [])).version;
+  }
+
+  private async fetchRecord(context: CallContext, table: TableName, id: string, fields: string[]): Promise<StoredRecord> {
+    const reply = await this.call(context, {
+      method: "GET", path: `${DATA_API_PATH}/${entitySetOf(table)}(${id})`, query: { $select: selectOf(table, fields) },
+    }, table);
+    this.checkAgainstContract(schemaNameFor(table), withoutSecuredNulls(table, reply.body as Json));
+    return withStoredDefaults(table, fields, fromRow(table, reply.body as Json)) as StoredRecord;
+  }
+
+  // ----- operations -----
+
+  public async health(context: CallContext): Promise<ConnectorResult<{ status: "ok" | "unavailable"; mode: string }>> {
+    return this.run("health", context, async () => {
+      try {
+        await this.call(context, {
+          method: "GET", path: `${DATA_API_PATH}/${entitySetOf("setting")}`,
+          query: { $select: selectOf("setting", []) }, headers: { Prefer: "odata.maxpagesize=1" },
+        });
+        return { status: "ok" as const, mode: this.settings.mode };
+      } catch (error) {
+        const failure = toFailure(error);
+        if (failure.category === "unavailable" || failure.category === "timeout" || failure.category === "throttled") {
+          return { status: "unavailable" as const, mode: this.settings.mode };
+        }
+        throw error;
+      }
+    });
+  }
+
+  public capabilities(): ConnectorResult<string[]> {
+    return createSuccessResult({ operation: "capabilities", value: [...OPERATIONS] });
+  }
+
+  public async createRecord(context: CallContext, table: TableName, fields: RecordFields): Promise<ConnectorResult<{ id: string; version: string }>> {
+    return this.run("createRecord", context, async () => {
+      requireTable(table);
+      const body = toWriteBody(table, this.approvedFields(table, fields));
+      // The id is made once, here, so a retry of this call can never make a second record (R-06).
+      const id = randomUUID();
+      const reply = await this.write(context, table, id, {
+        method: "PATCH", path: `${DATA_API_PATH}/${entitySetOf(table)}(${id})`, headers: { "If-None-Match": "*" }, body,
+      }, body);
+      return { id, version: await this.versionAfterWrite(context, table, id, reply) };
+    });
+  }
+
+  public async readRecord(context: CallContext, table: TableName, id: string, fields: string[]): Promise<ConnectorResult<StoredRecord>> {
+    return this.run("readRecord", context, async () => {
+      requireTable(table);
+      requireWithin(fields.length, 1, MAX_FIELDS, "fields");
+      return this.fetchRecord(context, table, id, fields);
+    });
+  }
+
+  public async listRecords(context: CallContext, table: TableName, query: ListQuery): Promise<ConnectorResult<{ records: StoredRecord[]; nextCursor?: string }>> {
+    return this.run("listRecords", context, async () => {
+      requireTable(table);
+      requireWithin(query.pageSize, 1, MAX_PAGE_SIZE, "pageSize");
+      requireWithin(query.fields?.length, 1, MAX_FIELDS, "fields");
+      const terms = [
+        ...Object.entries(query.where ?? {}).map(([field, value]) => equalsTerm(table, field, value)),
+        ...(query.hasRole ? [hasRoleTerm(query.hasRole)] : []),
+        ...(query.includeArchived ? [includeArchivedTerm()] : []),
+        // F-014: 1 to 100 values, checked here, so a longer list is refused before anything is sent.
+        ...(query.whereIn ? [inTerm(table, query.whereIn.field, query.whereIn.values)] : []),
+      ];
+      const page = await this.readPage(context, table, {
+        $select: selectOf(table, query.fields ?? []),
+        ...(terms.length > 0 ? { $filter: terms.join(" and ") } : {}),
+        ...(query.orderBy ? { $orderby: orderByOf(table, query.orderBy) } : {}),
+        ...(query.cursor ? { $skiptoken: query.cursor } : {}),
+      }, `odata.maxpagesize=${query.pageSize ?? MAX_PAGE_SIZE}`);
+      const records = uniqueById(page.entries.map((entry) => withStoredDefaults(table, query.fields ?? [], fromRow(table, entry)) as StoredRecord));
+      return { records, ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}) };
+    });
+  }
+
+  public async updateRecord(context: CallContext, table: TableName, id: string, version: string, changes: RecordFields): Promise<ConnectorResult<{ version: string }>> {
+    return this.run("updateRecord", context, async () => {
+      refuseAccessLogChange(table);
+      requireTable(table);
+      // RS-13: scope and sensitivity are fixed at creation, so a change that names either goes nowhere.
+      for (const field of FIXED_AT_CREATION) if (field in changes) throw makeFailure("bad_data", { fieldName: field, ruleId: "RS-13" });
+      return { version: await this.writeExisting(context, table, id, version, toWriteBody(table, this.approvedFields(table, changes))) };
+    });
+  }
+
+  public async archiveRecord(context: CallContext, table: TableName, id: string, version: string): Promise<ConnectorResult<{ version: string }>> {
+    return this.run("archiveRecord", context, async () => {
+      refuseAccessLogChange(table);
+      requireTable(table);
+      return { version: await this.writeExisting(context, table, id, version, archiveBody(table)) };
+    });
+  }
+
+  private async writeExisting(context: CallContext, table: TableName, id: string, version: string, body: Json): Promise<string> {
+    const reply = await this.write(context, table, id, {
+      method: "PATCH", path: `${DATA_API_PATH}/${entitySetOf(table)}(${id})`, headers: { "If-Match": version }, body,
+    }, body);
+    return this.versionAfterWrite(context, table, id, reply);
+  }
+
+  public async associate(context: CallContext, table: TableName, id: string, relationship: Relationship, targetId: string): Promise<ConnectorResult<Record<string, never>>> {
+    return this.run("associate", context, async () => {
+      refuseAccessLogChange(table);
+      requireTable(table);
+      const association = associationOf(table, relationship, targetId);
+      if (!association) refuse("relationship");
+      await this.call(context, {
+        method: "POST", path: `${DATA_API_PATH}/${entitySetOf(table)}(${id})/${association.navigation}/$ref`,
+        body: { "@odata.id": `${this.client.originText}${DATA_API_PATH}${association.targetPath}` },
+      }, table);
+      return {};
+    });
+  }
+
+  public async searchRecords(context: CallContext, keyword: string, options: SearchOptions = {}): Promise<ConnectorResult<{ hits: SearchHit[]; count: number; nextCursor?: string }>> {
+    return this.run("searchRecords", context, async () => {
+      if (typeof keyword !== "string" || keyword.length < 1 || keyword.length > MAX_KEYWORD) refuse("keyword");
+      requireWithin(options.top, 1, MAX_PAGE_SIZE, "top");
+      const skip = options.cursor === undefined ? 0 : Number(options.cursor);
+      requireWithin(skip, 0, 10000, "cursor");
+      requireWithin(options.tables?.length, 1, MAX_SEARCH_TABLES, "tables");
+      requireWithin(options.fields?.length, 1, MAX_FIELDS, "fields");
+      const entities = options.tables === undefined ? searchEntities() : searchEntitiesFor(options.tables, options.fields);
+      const reply = await this.call(context, {
+        method: "POST", path: `${SEARCH_API_PATH}/query`,
+        body: { search: keyword, entities, top: options.top ?? MAX_PAGE_SIZE, skip, count: true },
+      });
+      this.checkAgainstContract("SearchResponse", reply.body);
+      const found = reply.body as { Count: number; Value: Array<{ Id: string; EntityName: string; Attributes: Json }> };
+      const hits = found.Value.flatMap((hit): SearchHit[] => {
+        const table = tableOfEntityName(hit.EntityName);
+        if (!table) return [];
+        // Fields come back only when they were asked for; a hidden one is null, as in a record read (RS-10). The chosen
+        // columns are checked against the table's own row schema, as a record read is.
+        if (options.fields === undefined || options.tables === undefined) return [{ table, id: hit.Id, display: displayOf(hit.Attributes) }];
+        this.checkAgainstContract(schemaNameFor(table), withoutSecuredNulls(table, hit.Attributes));
+        const fields = { fields: fromRow(table, hit.Attributes) };
+        return [{ table, id: hit.Id, display: displayOf(hit.Attributes), ...fields }];
+      });
+      const next = skip + found.Value.length;
+      return { hits, count: found.Count, ...(next < found.Count ? { nextCursor: String(next) } : {}) };
+    });
+  }
+
+  public async listChangesSince(context: CallContext, table: TableName, changeToken?: string): Promise<ConnectorResult<{ changed: StoredRecord[]; nextChangeToken: string }>> {
+    return this.run("listChangesSince", context, async () => {
+      requireTable(table);
+      const changed: StoredRecord[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await this.readPage(context, table, {
+          $select: selectOf(table, []),
+          ...(changeToken ? { $deltatoken: changeToken } : {}),
+          ...(cursor ? { $skiptoken: cursor } : {}),
+        }, `odata.track-changes,odata.maxpagesize=${MAX_PAGE_SIZE}`);
+        changed.push(...page.entries.map((entry) => changeEntryOf(table, entry)));
+        cursor = page.nextCursor;
+        if (!cursor && !page.nextChangeToken) refuse();
+        if (!cursor) return { changed: uniqueById(changed), nextChangeToken: page.nextChangeToken as string };
+      } while (cursor);
+      return refuse();
+    });
+  }
+
+  /**
+   * The change history of one record. As the signed-in user: action, user and time only. As the audit call context
+   * (F-014 DEC-F014-13; contract tests only): also each audited column's earlier and new value. The values are asked
+   * for only after the private-mark check, so a cast or any other context follows the user path (and a service
+   * identity there is refused). Outside simulated mode the audited read answers `unavailable` and sends nothing.
+   */
+  public readChangeHistory(context: AuditCallContext, table: TableName, id: string): Promise<ConnectorResult<AuditedChangeHistoryEntry[]>>;
+  public readChangeHistory(context: CallContext, table: TableName, id: string): Promise<ConnectorResult<ChangeHistoryEntry[]>>;
+  public async readChangeHistory(
+    context: CallContext | AuditCallContext, table: TableName, id: string,
+  ): Promise<ConnectorResult<ChangeHistoryEntry[]> | ConnectorResult<AuditedChangeHistoryEntry[]>> {
+    if (isAuditCallContext(context)) return this.readAuditedChangeHistory(context, table, id);
+    return this.readUserChangeHistory(context as CallContext, table, id);
+  }
+
+  private async readAuditedChangeHistory(context: AuditCallContext, table: TableName, id: string): Promise<ConnectorResult<AuditedChangeHistoryEntry[]>> {
+    const refusal = this.settings.mode === "simulated" ? undefined : makeFailure("unavailable");
+    return this.runChecked("readChangeHistory", context, refusal, async () => {
+      requireTable(table);
+      if (!isRecordId(id)) refuse("id");
+      const sender: CallContext = { identity: context.identity, userToken: context.auditToken, requestContext: context.requestContext };
+      const reply = await this.call(sender, {
+        method: "GET", path: `${DATA_API_PATH}/audits`, query: { $filter: auditFilterOf(id), $select: AUDIT_SELECT_WITH_VALUES },
+      }, table);
+      const rows = (reply.body as { value?: unknown })?.value;
+      if (!Array.isArray(rows)) refuse();
+      for (const row of rows) this.checkAgainstContract("AuditEntry", row);
+      return rows.flatMap((row) => toAuditedHistoryEntry(table, row as Json) ?? []);
+    });
+  }
+
+  private async readUserChangeHistory(context: CallContext, table: TableName, id: string): Promise<ConnectorResult<ChangeHistoryEntry[]>> {
+    return this.run("readChangeHistory", context, async () => {
+      requireTable(table);
+      const reply = await this.call(context, {
+        method: "GET", path: `${DATA_API_PATH}/audits`, query: { $filter: auditFilterOf(id), $select: AUDIT_SELECT },
+      }, table);
+      const rows = (reply.body as { value?: unknown })?.value;
+      if (!Array.isArray(rows)) refuse();
+      for (const row of rows) this.checkAgainstContract("AuditEntry", row);
+      return rows.flatMap((row) => toHistoryEntry(row as Json) ?? []);
+    });
+  }
+
+  // ----- F-014 CR-F014-01: change sets, the hierarchy and the directory sync -----
+
+  /**
+   * Applies 2 to 10 writes as one change set, all or none, as the signed-in user (ADR-F014-02). Two change sets made
+   * on one version cannot both be applied: the second is refused `conflict` and none of its writes is kept. Repeated
+   * only when the store did not apply it (503, 429); a timeout comes back as `timeout`.
+   */
+  public async applyChangeSet(context: CallContext, writes: ChangeSetWrite[]): Promise<ConnectorResult<ChangeSetResult>> {
+    return this.run("applyChangeSet", context, async () => {
+      if (!Array.isArray(writes) || writes.length < MIN_CHANGE_SET_WRITES || writes.length > MAX_CHANGE_SET_WRITES) refuse("writes");
+      const requests = writes.map((write, index) => this.changeSetRequestOf(write, index));
+      const reply = await this.guarded(isRepeatableForWrite, () => this.attempt(context, {
+        method: "POST", path: `${DATA_API_PATH}/$batch`, body: { requests },
+      }));
+      this.checkAgainstContract("ChangeSetResponse", reply.body);
+      const responses = (reply.body as { responses: Array<{ headers?: { ETag?: string } }> }).responses;
+      if (responses.length !== writes.length) refuse();
+      return {
+        written: writes.map((write, index) => ({
+          table: write.action === "end-assignment" ? "relationship-assignment" as const : write.table, id: write.id, version: responses[index].headers?.ETag ?? "",
+        })),
+      };
+    });
+  }
+
+  /** One write of a change set as a `$batch` request: the same body and version header a single write sends. */
+  private changeSetRequestOf(write: ChangeSetWrite, index: number): Json {
+    if (!isRecordId(write?.id)) refuse("id");
+    const table: TableName = write.action === "end-assignment" ? "relationship-assignment" : write.table;
+    requireTable(table);
+    refuseAccessLogChange(table);
+    let headers: Record<string, string>;
+    let body: Json;
+    if (write.action === "create") {
+      headers = { "If-None-Match": "*" };
+      body = toWriteBody(table, this.approvedFields(table, write.fields));
+    } else if (write.action === "update") {
+      for (const field of FIXED_AT_CREATION) if (field in write.changes) throw makeFailure("bad_data", { fieldName: field, ruleId: "RS-13" });
+      headers = { "If-Match": write.version };
+      body = toWriteBody(table, this.approvedFields(table, write.changes));
+    } else if (write.action === "end-assignment") {
+      headers = { "If-Match": write.version };
+      body = toWriteBody(table, { end: write.end });
+    } else {
+      return refuse("action");
+    }
+    return {
+      id: String(index + 1), atomicityGroup: "change-set", method: "PATCH",
+      url: `${DATA_API_PATH}/${entitySetOf(table)}(${write.id})`, headers, body,
+    };
+  }
+
+  /**
+   * The organisations above one that the user may see (FR-020), from the store's `Above` operator. A level the user
+   * may not see is left out and nothing says how many were. Outside simulated mode: `unavailable`, no call, until
+   * OI-F014-01 confirms the real operator.
+   */
+  public async listAbove(context: CallContext, table: "organisation", id: string, fields: string[]): Promise<ConnectorResult<{ records: StoredRecord[] }>> {
+    return this.runSimulatedOnly("listAbove", context, async () => {
+      if (table !== "organisation") refuse("table");
+      requireWithin(fields?.length, 1, MAX_FIELDS, "fields");
+      // One page of 100 is more levels than any hierarchy holds; a reply with a next page is not one this store gives.
+      const page = await this.readPage(context, table, {
+        $select: selectOf(table, fields), $filter: hierarchyTerm("Above", id),
+      }, `odata.maxpagesize=${MAX_PAGE_SIZE}`);
+      if (page.nextCursor) refuse();
+      return { records: uniqueById(page.entries.map((entry) => withStoredDefaults(table, fields, fromRow(table, entry)) as StoredRecord)) };
+    });
+  }
+
+  /** One page of the organisations under one that the user may see (FR-024), from `Under`; otherwise as listAbove. */
+  public async listUnder(
+    context: CallContext, table: "organisation", id: string, query: HierarchyPageQuery,
+  ): Promise<ConnectorResult<{ records: StoredRecord[]; nextCursor?: string }>> {
+    return this.runSimulatedOnly("listUnder", context, async () => {
+      if (table !== "organisation") refuse("table");
+      requireWithin(query.pageSize, 1, MAX_PAGE_SIZE, "pageSize");
+      requireWithin(query.fields?.length, 1, MAX_FIELDS, "fields");
+      const fields = query.fields ?? [];
+      const page = await this.readPage(context, table, {
+        $select: selectOf(table, fields), $filter: hierarchyTerm("Under", id), ...(query.cursor ? { $skiptoken: query.cursor } : {}),
+      }, `odata.maxpagesize=${query.pageSize ?? MAX_PAGE_SIZE}`);
+      const records = uniqueById(page.entries.map((entry) => withStoredDefaults(table, fields, fromRow(table, entry)) as StoredRecord));
+      return { records, ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}) };
+    });
+  }
+
+  /** A user operation that F-014 allows in simulated mode only (OI-F014-01). */
+  private async runSimulatedOnly<T>(operation: string, context: CallContext, work: () => Promise<T>): Promise<ConnectorResult<T>> {
+    const refusal = context.identity.kind !== "signed-in" ? makeFailure("forbidden")
+      : this.settings.mode !== "simulated" ? makeFailure("unavailable") : undefined;
+    return this.runChecked(operation, context, refusal, work);
+  }
+
+  /**
+   * The directory sync's upsert of one hub user's internal person (FR-023, RS-18; ADR-F014-03). It first creates the
+   * person with the fixed values; if the hub user already has one (412), it changes the directory fields only. Any
+   * context but one made by createDirectorySyncCallContext is refused `not_allowed` before a request is built.
+   */
+  public async writeInternalPerson(context: DirectorySyncCallContext, person: InternalPersonFields): Promise<ConnectorResult<{ id: string; version: string }>> {
+    const refusal = isDirectorySyncCallContext(context) ? undefined : makeFailure("not_allowed");
+    return this.runChecked("writeInternalPerson", context, refusal, async () => {
+      if (!isRecordId(person?.hubUser)) refuse("hubUser");
+      const sender: CallContext = { identity: context.identity, userToken: context.directorySyncToken, requestContext: context.requestContext };
+      const path = `${DATA_API_PATH}/${entitySetOf("person")}(srih_hubuser=${person.hubUser})`;
+      const directory = toWriteBody("person", this.approvedFields("person", directoryFieldsOf(person)));
+      const fixed = toWriteBody("person", {
+        personType: "internal", scope: "hub-wide", sensitivity: "general", source: "directory", verified: true,
+        responsiblePerson: person.hubUser, hubUser: person.hubUser,
+      });
+      const send = (headers: Record<string, string>, body: Json): Promise<VendorReply> =>
+        this.guarded(isRepeatableForWrite, () => this.attempt(sender, { method: "PATCH", path, headers, body }, "person"));
+      let reply: VendorReply;
+      try {
+        reply = await send({ "If-None-Match": "*" }, { ...directory, ...fixed });
+      } catch (error) {
+        // 412: the hub user already has an internal person, so this is a change of its directory fields.
+        if (!isConnectorFailure(error) || error.category !== "conflict") throw error;
+        reply = await send({ "If-Match": "*" }, directory);
+      }
+      const id = /\(([0-9a-f-]{36})\)$/i.exec(String(reply.headers["odata-entityid"] ?? ""))?.[1];
+      const version = reply.headers.etag;
+      if (!id || typeof version !== "string") return refuse();
+      return { id, version };
+    });
+  }
+
+  // ----- the scope change (F-006 RS-14) -----
+
+  /**
+   * Moves a no-parent record to another team scope or level, with its children and links, in one store step that
+   * also writes the `scope-change` access log entry (FR-013, FR-014). Sent once and never repeated: a conflict, a
+   * timeout or a throttled reply comes back at once. After a timeout or a throttle the caller cannot know whether
+   * the change was applied, and says so (outcome unknown).
+   */
+  public async changeScopeAndSensitivity(
+    context: CallContext, table: TableName, id: string, version: string,
+    // Wider than ScopeChangeTarget on purpose: the target comes from a request, so a non-team scope is refused here.
+    target: { scope: string; sensitivity: string }, log: { requestId: string; detail?: string },
+  ): Promise<ConnectorResult<ScopeChangeResult>> {
+    return this.run("changeScopeAndSensitivity", context, async () => {
+      requireTable(table);
+      if (!SCOPE_CHANGE_TARGETS.includes(target?.scope)) refuse("scope");
+      if (!COUNTABLE_SENSITIVITIES.includes(target?.sensitivity)) refuse("sensitivity");
+      const body = {
+        Scope: target.scope, Sensitivity: target.sensitivity, LogRequestId: log.requestId,
+        ...(log.detail === undefined ? {} : { LogDetail: log.detail }),
+      };
+      const reply = await this.guarded(() => false, () => this.attempt(context, {
+        method: "POST", path: `${DATA_API_PATH}/${entitySetOf(table)}(${id})/${SCOPE_CHANGE_ACTION}`,
+        headers: { "If-Match": version }, body,
+      }, table));
+      return scopeChangeReplyOf(reply.body);
+    });
+  }
+
+  // ----- the two service operations (F-006; constitution 1.2.0 P6, DEC-F006-20) -----
+
+  /**
+   * Appends one access log entry as the backend service identity (AM-13). The entry's `id` is the BFF's
+   * logEntryId and is written as `srih_accesslogentryid`, so each security event names its exact entry. The store
+   * sets the time and the writer. A timed-out create is not repeated here: it may have been applied, and the BFF's
+   * bounded queue decides what happens next.
+   */
+  public async appendAccessLogEntry(context: ServiceCallContext, entry: AccessLogEntryInput): Promise<ConnectorResult<{ id: string }>> {
+    return this.runAsService("appendAccessLogEntry", context, async () => {
+      if (typeof entry?.id !== "string" || entry.id === "") refuse("id");
+      const body = accessLogBodyOf(entry);
+      this.checkAgainstContract("AccessLogEntryCreate", body);
+      await this.guarded(isRepeatableForWrite, () => this.attempt(asSender(context), {
+        method: "POST", path: `${DATA_API_PATH}/${ACCESS_LOG_ENTITY_SET}`, body,
+      }));
+      return { id: entry.id };
+    });
+  }
+
+  /**
+   * Counts the records of one table in one (scope, sensitivity) cell as the backend service identity, for the
+   * impact preview (R-12, DEC-F006-12). It asks for `$count` only: no row, no column and no id is returned.
+   * It is a read, so a timeout or a throttle is retried like every other read.
+   */
+  public async countRecords(context: ServiceCallContext, table: TableName, cell: CountCell): Promise<ConnectorResult<number>> {
+    return this.runAsService("countRecords", context, async () => {
+      requireTable(table);
+      if (!COUNTABLE_SCOPES.includes(cell?.scope)) refuse("scope");
+      if (!COUNTABLE_SENSITIVITIES.includes(cell?.sensitivity)) refuse("sensitivity");
+      const reply = await this.call(asSender(context), {
+        method: "GET", path: `${DATA_API_PATH}/${entitySetOf(table)}/$count`,
+        query: { $filter: countFilterOf(cell.scope, cell.sensitivity) },
+      }, table);
+      return countOf(reply.body);
+    });
+  }
+
+  /**
+   * One page of access log entries for the compliance reviewer (F-006 RS-15), oldest first. Called as the signed-in
+   * user: the store refuses anyone without compliance_reviewer (forbidden), and a service identity is refused here
+   * before any call, as for every user operation (DEC-F006-20). Each row is checked against the overlay contract.
+   */
+  public async listAccessLogEntries(context: CallContext, query: AccessLogListQuery): Promise<ConnectorResult<AccessLogEntryPage>> {
+    return this.run("listAccessLogEntries", context, async () => {
+      requireWithin(query.pageSize, 1, MAX_PAGE_SIZE, "pageSize");
+      const filter = accessLogFilterOf(query);
+      const reply = await this.call(context, {
+        method: "GET", path: `${DATA_API_PATH}/${ACCESS_LOG_ENTITY_SET}`,
+        query: {
+          $orderby: ACCESS_LOG_ORDER, $top: String(query.pageSize ?? MAX_PAGE_SIZE),
+          ...(filter === undefined ? {} : { $filter: filter }), ...(query.cursor ? { $skiptoken: query.cursor } : {}),
+        },
+      });
+      const body = reply.body as Json | undefined;
+      const rows = body?.value;
+      if (!body || !Array.isArray(rows)) return refuse();
+      for (const row of rows as Json[]) {
+        // The columns the BFF wrote are checked against the create schema, and the two the store sets by type
+        // (contract gap, see splitStoredLogRow).
+        const { created, storeColumnsValid } = splitStoredLogRow(row);
+        this.checkAgainstContract("AccessLogEntryCreate", created);
+        if (!storeColumnsValid) refuse();
+      }
+      const nextCursor = tokenOf(body["@odata.nextLink"], "$skiptoken");
+      return { entries: (rows as Json[]).map(accessLogEntryOfRow), ...(nextCursor ? { nextCursor } : {}) };
+    });
+  }
+
+  // One page of a table: its entries checked against the contract, the cursor for the next page and, on the
+  // last page of a change feed, the token to ask from next time.
+  private async readPage(
+    context: CallContext, table: TableName, query: Record<string, string>, prefer: string,
+  ): Promise<{ entries: Json[]; nextCursor?: string; nextChangeToken?: string }> {
+    const reply = await this.call(context, {
+      method: "GET", path: `${DATA_API_PATH}/${entitySetOf(table)}`, query, headers: { Prefer: prefer },
+    }, table);
+    const body = reply.body as Json | undefined;
+    const entries = body?.value;
+    if (!body || !Array.isArray(entries)) return refuse();
+    this.checkAgainstContract("RecordPage", { ...body, value: [] });
+    for (const entry of entries as Json[]) {
+      if (idOfDeletedEntry(entry)) this.checkAgainstContract("DeletedEntity", entry);
+      else this.checkAgainstContract(schemaNameFor(table), withoutSecuredNulls(table, entry));
+    }
+    return {
+      entries: entries as Json[],
+      nextCursor: tokenOf(body["@odata.nextLink"], "$skiptoken"),
+      nextChangeToken: tokenOf(body["@odata.deltaLink"], "$deltatoken"),
+    };
+  }
+}
+
+const COUNTABLE_SCOPES: readonly unknown[] = ["network", "retail-facing", "hub-wide", "network-and-retail-facing"];
+const COUNTABLE_SENSITIVITIES: readonly unknown[] = ["general", "sensitive", "restricted"];
+/** A scope change moves a record to one team scope only (CHK019). */
+const SCOPE_CHANGE_TARGETS: readonly unknown[] = ["network", "retail-facing"];
+
+const SCOPE_CHANGE_REPLY_KEYS = ["ChildrenReset", "LinksReset", "DocumentsHeld", "Version", "LogEntryId"];
+
+/**
+ * The bound action's reply: the new version, three counts and the id of the entry the store wrote. The contract
+ * declares exactly these five properties (additionalProperties false), so any other one is refused.
+ */
+function scopeChangeReplyOf(body: unknown): ScopeChangeResult {
+  const reply = (body ?? {}) as Json;
+  if (Object.keys(reply).some((key) => !SCOPE_CHANGE_REPLY_KEYS.includes(key))) return refuse();
+  const counts = [reply.ChildrenReset, reply.LinksReset, reply.DocumentsHeld];
+  if (counts.some((count) => typeof count !== "number" || !Number.isInteger(count) || count < 0)) return refuse();
+  if (typeof reply.Version !== "string" || typeof reply.LogEntryId !== "string") return refuse();
+  return {
+    version: reply.Version, childrenReset: reply.ChildrenReset as number, linksReset: reply.LinksReset as number,
+    documentsHeld: reply.DocumentsHeld as number, logEntryId: reply.LogEntryId,
+  };
+}
+
+/** RS-15: the access log is append-only, so no change, archive or link to it is ever sent (NFR-DAT-02). */
+function refuseAccessLogChange(table: unknown): void {
+  if (table === "access-log-entry") throw makeFailure("bad_data", { ruleId: "RS-15" });
+}
+
+/**
+ * The service identity sends its own token where a user's call sends the user's. The rate limiter keys on the
+ * identity reference, so the service identity has its own allowance and never uses a user's.
+ */
+function asSender(context: ServiceCallContext): CallContext {
+  return { identity: context.identity, userToken: context.serviceToken, requestContext: context.requestContext };
+}
+
+/** A `$count` reply is one whole number; the real store sends it as text, the fake as a number. */
+function countOf(body: unknown): number {
+  const count = typeof body === "string" && /^[0-9]{1,9}$/.test(body.trim()) ? Number(body.trim()) : body;
+  if (typeof count !== "number" || !Number.isInteger(count) || count < 0) return refuse();
+  return count;
+}
+
+function tokenOf(link: unknown, name: string): string | undefined {
+  return typeof link === "string" ? (new URL(link).searchParams.get(name) ?? undefined) : undefined;
+}
+
+// A change-feed entry is a record, or a notice that a record left the view (it was archived).
+function changeEntryOf(table: TableName, entry: Json): StoredRecord {
+  const removedId = idOfDeletedEntry(entry);
+  return removedId ? ({ id: removedId, version: "" } as StoredRecord) : (fromRow(table, entry) as StoredRecord);
+}
+
+/** The directory fields of an internal person (RS-18), by canonical name, leaving out any the directory did not give. */
+function directoryFieldsOf(person: InternalPersonFields): RecordFields {
+  const fields: RecordFields = {
+    givenName: person.givenName, familyName: person.familyName, positionTitle: person.positionTitle,
+    branch: person.branch, workEmail: person.workEmail, workPhone: person.workPhone,
+  };
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+}
+
+/** A page returns each record once, even if the store sent a row twice. */
+function uniqueById<T extends { id: string }>(records: T[]): T[] {
+  const seen = new Set<string>();
+  return records.filter((record) => (seen.has(record.id) ? false : (seen.add(record.id), true)));
+}
+
+function toFailure(error: unknown): ConnectorFailure {
+  if (isConnectorFailure(error)) return error;
+  if (error instanceof FieldError) return makeFailure("bad_data", { fieldName: error.fieldName });
+  // Anything else is unexpected content; the message could hold a value, so none is passed on.
+  return makeFailure("bad_data");
+}
+
+export { TARGET as RECORD_STORE_CONNECTOR_ID };

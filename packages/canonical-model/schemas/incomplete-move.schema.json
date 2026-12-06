@@ -1,0 +1,21 @@
+{
+  "$id": "srih:canonical/incomplete-move",
+  "title": "IncompleteMove",
+  "description": "F-006 data-model section 13 (DEC-F006-21; field names a Proposal F-007 confirms). One held move of a Document while a scope change waits for F-007 to move it. Created only by the bound scope-change action; completed only by F-007's completeMove. Takes the access of the Document it holds.",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_incompletemove",
+  "x-scope-rule": "held-move",
+  "x-includes": [],
+  "x-required-on-create": ["documentId", "fromScope", "fromSensitivity", "toScope", "toSensitivity", "requestId", "state"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "documentId": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "fromScope": { "type": "string", "enum": ["network", "retail-facing", "hub-wide", "network-and-retail-facing"], "x-data-class": "general" },
+    "fromSensitivity": { "type": "string", "enum": ["general", "sensitive", "restricted"], "x-data-class": "general" },
+    "toScope": { "type": "string", "enum": ["network", "retail-facing"], "x-data-class": "general" },
+    "toSensitivity": { "type": "string", "enum": ["general", "sensitive", "restricted"], "x-data-class": "general" },
+    "requestId": { "type": "string", "maxLength": 64, "x-data-class": "security" },
+    "state": { "type": "string", "enum": ["held", "completed"], "x-data-class": "general" }
+  }
+}

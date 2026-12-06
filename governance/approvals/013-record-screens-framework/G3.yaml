@@ -1,0 +1,32 @@
+gate: G3
+feature: 013-record-screens-framework
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-04"
+conditions: []
+artifacts:
+  - path: specs/013-record-screens-framework/cost-model.md
+    sha256: "5639b2d8b6f5b4a953863470d2a88192bf5bde116fb331d17d4f3b5546fd0db9"
+  - path: specs/013-record-screens-framework/data-model.md
+    sha256: "faf05b27d1ead02d557944f22363d7dcf6f636fcd4d6f20e430bd91b6898483b"
+  - path: specs/013-record-screens-framework/plan.md
+    sha256: "9b1632e952167f971e5a57f2266ba502498ec09e95eaa91bef0ea7cfba3c05b8"
+  - path: specs/013-record-screens-framework/quickstart.md
+    sha256: "dc4d26255f80bd520050bb00b72485fd09cefaf73a2506d7c98f1e5afbca7fb3"
+  - path: specs/013-record-screens-framework/research.md
+    sha256: "9ca0a591b2c1b704d1cc3b14ea5ff2ebf502b8dc41acfcf172a5370fd6b3d4b5"
+  - path: specs/013-record-screens-framework/threat-model.md
+    sha256: "222cb78afba8d34b5a682bf230b558a9f84ea3686678b438298bae4278ffcc0c"
+  - path: specs/013-record-screens-framework/contracts/building-blocks-ui.md
+    sha256: "59faf3de666ee341ba6802adcc943aabcf108f361936f5f4a20505d7c4015f44"
+  - path: specs/013-record-screens-framework/contracts/framework-answer-key.schema.json
+    sha256: "0fd46b74fa65451cf50c5b8d191e00c63046bcc4ca7675021e5761eb69f11252"
+  - path: specs/013-record-screens-framework/contracts/local-system.md
+    sha256: "49186cf0f1e2e057cb3760bdb33a296cb3c95c03c7565ecc663aac4f05143d83"
+  - path: specs/013-record-screens-framework/contracts/record-door-conventions.md
+    sha256: "40440ee1ef3a036813647ab6e1f923adc1403e3747fdfcc6ae25f4d9dd9fa54a"
+  - path: specs/013-record-screens-framework/contracts/records-bff.openapi.yaml
+    sha256: "c3eaddd34dbf4b83cc52f8cd77e7a9ad309f5b5a0465d340113a83c37861a580"
+notes: "Updated during implementation; re-approved at the code gate."

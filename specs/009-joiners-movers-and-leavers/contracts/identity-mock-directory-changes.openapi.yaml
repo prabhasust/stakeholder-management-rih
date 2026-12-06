@@ -1,0 +1,324 @@
+openapi: 3.1.0
+info:
+  title: Identity mock — F-009 additions (SIM 5.16 change operation; Graph member accounts read)
+  version: 1.1.0
+  description: |
+    Additions to the identity mock (F-004, mock version 1.0.0; `specs/004-sign-in-with-entra/contracts/identity-mock.openapi.yaml`).
+    Read together with that file; nothing in it changes. Test-only: the mock never ships (NFR-INT-10, GTE-INT-02).
+    Labels: the Graph read copies the documented Microsoft Graph v1.0 interface (SIM-M365-01); the control route and
+    engine intake are mock-only (SIM 5.16 "applies a joiner, mover or leaver change on request").
+    Every reply carries `request-id` and `client-request-id` (when sent). No body property not declared here is sent
+    or accepted (additionalProperties false). Fault modes `down`, `slow`, `throttled`, `bad_data` and `duplicate`
+    (SIM-MCK-05) apply to every operation below except the status route, as for the 1.0.0 operations.
+servers:
+  - url: https://127.0.0.1:{port}
+    variables:
+      port: {default: "8443"}
+security:
+  - mockControl: []
+paths:
+  /runs/{runId}/graph/v1.0/groups/{groupId}/members:
+    get:
+      operationId: listGroupMemberAccounts
+      summary: Members of one group, with account state only (CON-01 pick-up read, FR-012, FR-015)
+      description: |
+        Copies `GET /groups/{id}/members` (Graph v1.0) with `$select=id,accountEnabled`. Only `id` and
+        `accountEnabled` are returned for user members; members that are not users are returned with `@odata.type`
+        and `id` only and are skipped by CON-01. Paged by `@odata.nextLink` with `$skiptoken`.
+      security:
+        - graphApplicationToken: []
+      parameters:
+        - $ref: "#/components/parameters/runId"
+        - name: groupId
+          in: path
+          required: true
+          schema: {type: string, pattern: "^[0-9a-fA-F-]{36}$"}
+        - name: $select
+          in: query
+          required: true
+          schema: {type: string, const: "id,accountEnabled"}
+        - name: $top
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 999, default: 100}
+        - name: $skiptoken
+          in: query
+          schema: {type: string, maxLength: 64, pattern: "^[A-Za-z0-9_-]+$"}
+        - $ref: "#/components/parameters/clientRequestId"
+      responses:
+        "200":
+          description: One page of members
+          headers:
+            request-id: {$ref: "#/components/headers/requestId"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MemberAccountPage"}
+        "400": {$ref: "#/components/responses/GraphError"}
+        "401": {$ref: "#/components/responses/GraphError"}
+        "403": {$ref: "#/components/responses/GraphError"}
+        "404": {$ref: "#/components/responses/GraphError"}
+        "429":
+          description: Throttled (fault mode `throttled`)
+          headers:
+            Retry-After: {schema: {type: integer, minimum: 1, maximum: 120}}
+            request-id: {$ref: "#/components/headers/requestId"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GraphError"}
+        "502":
+          description: Malformed reply (fault mode `bad_data`); body is deliberately not a Graph error
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: false, required: [unexpected], properties: {unexpected: {const: malformed}}}
+        "503": {$ref: "#/components/responses/GraphError"}
+
+  /runs/{runId}/graph/v1.0/users/{userId}:
+    get:
+      operationId: getUserAccount
+      summary: One user's account state (CON-01 pick-up read for a user who left every pick-up group; data-model §1)
+      description: |
+        Copies `GET /users/{id}` (Graph v1.0) with `$select=id,accountEnabled`. Returns only `id` and
+        `accountEnabled`. A user who does not exist gives 404 `Request_ResourceNotFound`. Fault modes apply as for
+        the member read. F-014 (CR-F014-02) may instead ask `$select=id,accountEnabled,businessPhones,department`
+        and gets those four fields; no other `$select` is accepted.
+      security:
+        - graphApplicationToken: []
+      parameters:
+        - $ref: "#/components/parameters/runId"
+        - name: userId
+          in: path
+          required: true
+          schema: {type: string, pattern: "^[0-9a-fA-F-]{36}$"}
+        - name: $select
+          in: query
+          required: true
+          schema: {type: string, enum: ["id,accountEnabled", "id,accountEnabled,businessPhones,department"]}
+        - $ref: "#/components/parameters/clientRequestId"
+      responses:
+        "200":
+          description: The user's account state
+          headers:
+            request-id: {$ref: "#/components/headers/requestId"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/UserAccount"}
+        "400": {$ref: "#/components/responses/GraphError"}
+        "401": {$ref: "#/components/responses/GraphError"}
+        "403": {$ref: "#/components/responses/GraphError"}
+        "404": {$ref: "#/components/responses/GraphError"}
+        "429":
+          description: Throttled (fault mode `throttled`)
+          headers:
+            Retry-After: {schema: {type: integer, minimum: 1, maximum: 120}}
+            request-id: {$ref: "#/components/headers/requestId"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GraphError"}
+        "502":
+          description: Malformed reply (fault mode `bad_data`)
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: false, required: [unexpected], properties: {unexpected: {const: malformed}}}
+        "503": {$ref: "#/components/responses/GraphError"}
+
+  /runs/{runId}/directory-changes:
+    post:
+      operationId: applyDirectoryChange
+      summary: Apply one joiner, mover or leaver step to a seeded user (FR-014, FR-027)
+      description: |
+        Mock-control only: the bearer must start `MOCK-TOKEN-` and be accepted for this run (as the 1.0.0 control
+        routes, `control-auth.ts`). A real Entra ID token is refused 401; a Graph application token is refused 401.
+        The change is logged in the run's request log (`operationId: applyDirectoryChange`) and undone by the run's
+        reset. A change already in effect replies 200 with `applied: false` (a duplicate counts as one).
+        Rate limit: the mock-control limit of 1.0.0 applies (429 with Retry-After).
+      parameters:
+        - $ref: "#/components/parameters/runId"
+        - $ref: "#/components/parameters/clientRequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/DirectoryChange"}
+      responses:
+        "200":
+          description: Applied, or already in effect
+          headers:
+            request-id: {$ref: "#/components/headers/requestId"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DirectoryChangeResult"}
+        "400": {$ref: "#/components/responses/ControlProblem"}
+        "401": {$ref: "#/components/responses/ControlProblem"}
+        "403": {$ref: "#/components/responses/ControlProblem"}
+        "404": {$ref: "#/components/responses/ControlProblem"}
+        "413": {$ref: "#/components/responses/ControlProblem"}
+        "429": {$ref: "#/components/responses/ControlProblem"}
+
+  /runs/{runId}/status:
+    get:
+      operationId: getIdentityMockStatus
+      summary: Status page (1.0.0 operation; F-009 changes two lists)
+      description: |
+        Unchanged route and authentication. In 1.1.0 `leftOut` no longer lists "Joiner, mover or leaver change on
+        request (SIM 5.16)", and `cannotProve` lists what simulation cannot prove (FR-016, SIM-MCK-07, SIM §13).
+      parameters:
+        - $ref: "#/components/parameters/runId"
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mockVersion, leftOut, cannotProve]
+                properties:
+                  mockVersion: {const: "1.1.0"}
+                  leftOut: {type: array, items: {type: string, maxLength: 200}, maxItems: 30}
+                  cannotProve:
+                    type: array
+                    minItems: 2
+                    items:
+                      enum:
+                        - "How fast a real directory change reaches the platform (token issue, SharePoint and Dataverse group evaluation)"
+                        - "How platform teams tied to directory groups (Dataverse group teams, SharePoint groups) follow a change"
+        "401": {$ref: "#/components/responses/ControlProblem"}
+        "403": {$ref: "#/components/responses/ControlProblem"}
+        "429": {$ref: "#/components/responses/ControlProblem"}
+
+components:
+  securitySchemes:
+    mockControl:
+      type: http
+      scheme: bearer
+      description: Mock-control credential, prefix `MOCK-TOKEN-`, accepted per run.
+    graphApplicationToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Mock application token holding the `Directory.Read.All` role, signed with this run's keys (`verifyMockToken`).
+  parameters:
+    runId:
+      name: runId
+      in: path
+      required: true
+      schema: {type: string, pattern: "^[A-Za-z0-9-]{1,64}$"}
+    clientRequestId:
+      name: client-request-id
+      in: header
+      schema: {type: string, format: uuid}
+  headers:
+    requestId:
+      schema: {type: string, format: uuid}
+  responses:
+    GraphError:
+      description: Graph error body (copied format)
+      headers:
+        request-id: {$ref: "#/components/headers/requestId"}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/GraphError"}
+    ControlProblem:
+      description: Mock-control problem body
+      content:
+        application/problem+json:
+          schema: {$ref: "#/components/schemas/ControlProblem"}
+  schemas:
+    MemberAccount:
+      type: object
+      additionalProperties: false
+      required: ["@odata.type", id]
+      properties:
+        "@odata.type": {type: string, enum: ["#microsoft.graph.user", "#microsoft.graph.group", "#microsoft.graph.servicePrincipal"]}
+        id: {type: string, pattern: "^[0-9a-fA-F-]{36}$"}
+        accountEnabled: {type: boolean, description: "Present for user members only"}
+    UserAccount:
+      type: object
+      additionalProperties: false
+      required: [id, accountEnabled]
+      properties:
+        "@odata.context": {type: string, maxLength: 512}
+        id: {type: string, pattern: "^[0-9a-fA-F-]{36}$"}
+        accountEnabled: {type: boolean}
+        # F-014 CR-F014-02: only when the `$select` asked for them.
+        businessPhones: {type: array, maxItems: 8, items: {type: string, maxLength: 32}}
+        department: {type: [string, "null"], maxLength: 128}
+    MemberAccountPage:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        "@odata.context": {type: string, maxLength: 512}
+        "@odata.nextLink": {type: string, format: uri, maxLength: 1024}
+        value: {type: array, maxItems: 999, items: {$ref: "#/components/schemas/MemberAccount"}}
+    GraphError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, innerError]
+          properties:
+            code: {type: string, enum: [InvalidAuthenticationToken, Authorization_RequestDenied, Request_ResourceNotFound, BadRequest, TooManyRequests, ServiceUnavailable]}
+            message: {type: string, maxLength: 512}
+            innerError:
+              type: object
+              additionalProperties: false
+              required: [date, request-id]
+              properties:
+                date: {type: string, format: date-time}
+                request-id: {type: string, format: uuid}
+                client-request-id: {type: string, format: uuid}
+    DirectoryChange:
+      type: object
+      additionalProperties: false
+      required: [directoryObjectId, change]
+      properties:
+        directoryObjectId: {type: string, pattern: "^[0-9a-fA-F-]{36}$"}
+        change: {type: string, enum: [enable_account, disable_account, add_membership, remove_membership]}
+        groupId: {type: string, pattern: "^[0-9a-fA-F-]{36}$"}
+      allOf:
+        - if: {properties: {change: {enum: [add_membership, remove_membership]}}}
+          then: {required: [groupId]}
+          else: {not: {required: [groupId]}}
+      description: Request body at most 1024 bytes (413 above).
+    DirectoryChangeResult:
+      type: object
+      additionalProperties: false
+      required: [applied, directoryObjectId, change, accountEnabled, groupIds, appliedAt]
+      properties:
+        applied: {type: boolean}
+        directoryObjectId: {type: string, pattern: "^[0-9a-fA-F-]{36}$"}
+        change: {type: string, enum: [enable_account, disable_account, add_membership, remove_membership]}
+        accountEnabled: {type: boolean}
+        groupIds: {type: array, maxItems: 200, uniqueItems: true, items: {type: string, pattern: "^[0-9a-fA-F-]{36}$"}}
+        appliedAt: {type: string, format: date-time, description: "Simulated time of the run's clock"}
+    ControlProblem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status]
+      properties:
+        type: {type: string, enum: ["urn:srih:mock:bad_request", "urn:srih:mock:not_signed_in", "urn:srih:mock:not_allowed", "urn:srih:mock:unknown_user", "urn:srih:mock:unknown_group", "urn:srih:mock:too_large", "urn:srih:mock:throttled", "urn:srih:mock:no_planned_change"]}
+        title: {type: string, maxLength: 200}
+        status: {type: integer, enum: [400, 401, 403, 404, 413, 422, 429]}
+        requestId: {type: string, format: uuid}
+
+x-engine-intake:
+  description: |
+    Engine intake registered by the identity mock for SYS-001 on mock-control's
+    `POST /v1/mock-runs/{runId}/engine-events` (F-043 contract, unchanged). For `eventType: identity.change` the
+    intake finds the one planned change record in `sys-001-changes.json` whose `directoryObjectId` is the event's
+    person and whose `engineAction` equals the event's action (`joiner`, `mover`, `leaver`); for a mover,
+    `details.scope` must equal the record's `targetScope`. It applies the record's `steps` through
+    `applyDirectoryChange` and replies 202 with `{changeId, applied: [DirectoryChangeResult]}`. None or more than
+    one planned change, or a scope mismatch: 422 `urn:srih:mock:no_planned_change` (the engine reports the step as
+    not matching its expected result).
+    Added by CR-F009-05 (convergence feedback 1): the action `planned` with `details.change` names one record by its
+    `changeId`; it is played only when it is the event person's and `playedAtRunTime` is true. A history record
+    (`playedAtRunTime: false`, FR-019 item 1) is already in the seed and is refused with reason
+    `history-not-replayed`; any other mismatch is refused `no-planned-change`. As built, the reply shape is F-043's
+    (implementation-notes, T014 assumption).
+  pamBridge: |
+    The privileged access mock (F-008) calls `applyDirectoryChange` in-process through its optional
+    `onSupportGroupChange` hook on approval (`add_membership`, support group) and on finish (`remove_membership`),
+    except when `removal_fails` is set (FR-027). Mock to mock, simulated mode only; CON-01 never reads it.

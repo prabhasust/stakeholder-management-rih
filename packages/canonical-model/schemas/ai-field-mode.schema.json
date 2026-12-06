@@ -1,0 +1,17 @@
+{
+  "$id": "srih:canonical/ai-field-mode",
+  "title": "AI Field Mode (auto is held as a value but never set in this build)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_aifieldmode",
+  "x-scope-rule": "reference",
+  "x-includes": ["common"],
+  "x-required-on-create": ["table", "column", "mode"],
+  "properties": {
+    "table": { "type": "string", "maxLength": 100, "x-data-class": "general" },
+    "column": { "type": "string", "maxLength": 100, "x-data-class": "general" },
+    "mode": { "type": "string", "enum": ["off", "suggest", "auto"], "x-data-class": "general" },
+    "approvedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "approvedOn": { "type": "string", "format": "date-time", "x-data-class": "general" }
+  }
+}

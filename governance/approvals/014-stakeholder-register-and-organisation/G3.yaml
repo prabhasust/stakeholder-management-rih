@@ -1,0 +1,30 @@
+gate: G3
+feature: 014-stakeholder-register-and-organisation
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: architect
+date: "2026-12-06"
+conditions: []
+artifacts:
+  - path: specs/014-stakeholder-register-and-organisation/cost-model.md
+    sha256: "714e64a149785d802e10572f64f6e1a9d9a0c751dab2a39d54a50f7b51b780b2"
+  - path: specs/014-stakeholder-register-and-organisation/data-model.md
+    sha256: "653e07ee11c2b5bb7bceefdb4991fd57e5448a9701d258e063137ef4f620e76d"
+  - path: specs/014-stakeholder-register-and-organisation/plan.md
+    sha256: "cfc6ea22e2c19254b396bdbdc370a38e844dc70803154076398e7488186eb289"
+  - path: specs/014-stakeholder-register-and-organisation/quickstart.md
+    sha256: "5580bcd92365607dd77763e55b6146c0ff786838b98746e302a8e51d59c31b6e"
+  - path: specs/014-stakeholder-register-and-organisation/research.md
+    sha256: "673b05e987dd9e33779b31a5ea11c9f41961852e9b9e83960b826d4e505917a6"
+  - path: specs/014-stakeholder-register-and-organisation/threat-model.md
+    sha256: "084d780dea8bcc644c3c9426bf7762a6c8b76f8330e158fb975104a4cb4c7a48"
+  - path: specs/014-stakeholder-register-and-organisation/contracts/internal-people-sync.md
+    sha256: "07272f36f71c2c15b051b548bb95998f60019077eb90177cdc2ce6dbc1fa214f"
+  - path: specs/014-stakeholder-register-and-organisation/contracts/register-answer-key.schema.json
+    sha256: "d1ebd13c2015e630833b7f791e55fdaaad7038f7550c032d1620c519f4af0124"
+  - path: specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml
+    sha256: "1225110917035dd234d21725899d6f1e4a71bf74ee20d3b44e5caf774be7a768"
+  - path: specs/014-stakeholder-register-and-organisation/contracts/register-screens-ui.md
+    sha256: "7ac2574bcfdca6683ef20d3fac586afd6fa0e9d9e4a14ec5fbc77bbaaaef1dfc"
+notes: "Updated during implementation; re-approved at the code gate."

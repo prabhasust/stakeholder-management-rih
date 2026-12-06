@@ -1,0 +1,12 @@
+gate: G4
+feature: 006-access-model
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-04"
+conditions: []
+artifacts:
+  - path: specs/006-access-model/tasks.md
+    sha256: "65061c4fe827a2007c8dc62fd143f1552e9a2ad0939f92defb8c34d096114e95"
+notes: "Updated during implementation; re-approved at the code gate."

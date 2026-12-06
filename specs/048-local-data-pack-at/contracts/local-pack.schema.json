@@ -25,15 +25,24 @@
     "connectorId": {"type": "string", "pattern": "^CON-[0-9]{2}$"},
     "personaId": {"type": "string", "enum": ["MOCK-READONLY-PERSONA", "MOCK-TEST-PERSONA"]},
     "serviceIdentityId": {"type": "string", "enum": ["MOCK-BACKGROUND-SERVICE-PERSONA"]},
-    "viewerId": {"description": "A persona, or a service identity (flow runs seeded for the flows mock, F-012).", "oneOf": [{"$ref": "#/$defs/personaId"}, {"$ref": "#/$defs/serviceIdentityId"}]},
+    "seededUserId": {"description": "A seeded hub user, named by its hub user id: the object id of its account in the identity seed (F-006 T031, FR-019).", "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"},
+    "viewerId": {"description": "A persona, or a service identity (flow runs seeded for the flows mock, F-012), or a seeded hub user (hub records seeded for the records mock, F-005; pack 2.1.0; by hub user id from F-006).", "oneOf": [{"$ref": "#/$defs/personaId"}, {"$ref": "#/$defs/serviceIdentityId"}, {"$ref": "#/$defs/seededUserId"}]},
     "packItem": {
       "type": "object",
       "additionalProperties": false,
       "required": ["itemId", "kind", "scope", "sensitivity", "realInterfaceForm", "mockSeedForm", "simulatedMarking", "dateOffsetDays", "seedTargets", "permittedViewers"],
       "properties": {
         "itemId": {"type": "string", "minLength": 1, "maxLength": 64},
-        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "risk", "issue", "export", "flow-run", "directory"]},
-        "scope": {"type": "string", "enum": ["network", "retail-facing", "flows:general", "directory:evo-sim", "directory:gov-sim"]},
+        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "risk", "issue", "export", "flow-run", "directory", "audit-event", "document-labels", "organisation", "person", "link", "position", "position-version", "assessment", "role", "setting", "stakeholder-group", "hub-interaction", "hub-commitment", "hub-document", "relationship-assignment", "category"]},
+        "hubRecord": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["table", "entitySet"],
+          "description": "Pack 2.1.0 (F-005): present only on a hub-only record that seeds the records store (SYS-006).",
+          "properties": {"table": {"type": "string", "minLength": 1}, "entitySet": {"type": "string", "minLength": 1}}
+        },
+        "responsiblePersonId": {"$ref": "#/$defs/seededUserId"},
+        "scope": {"type": "string", "enum": ["network", "retail-facing", "flows:general", "network-and-retail-facing", "hub-wide", "directory:evo-sim", "directory:gov-sim"]},
         "sensitivity": {"type": "string", "enum": ["general", "sensitive", "restricted"]},
         "simulatedMarking": {"type": "boolean", "const": true},
         "realInterfaceForm": {"type": "object", "additionalProperties": true},
@@ -46,7 +55,32 @@
         "permittedViewers": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/viewerId"}},
         "startOffsetMinutes": {"type": "integer", "minimum": -43200, "maximum": 43200, "description": "Flow-run items only: minutes from T."},
         "endOffsetMinutes": {"type": "integer", "minimum": -43200, "maximum": 43200, "description": "Flow-run items only: minutes from T."},
-        "accessPlant": {"type": "boolean", "description": "Flow-run items only: true for the access plant of the flows connector."},
+        "accessPlant": {"type": "boolean", "description": "Flow-run and audit-event items only: true for the access plant of the flows connector or of the audit and labels connector, and false on the ordinary items of those kinds (also set false on document-label items)."},
+        "audit": {
+          "description": "Audit-event items only (content type 25, added by F-008): what happened, who did it and to which pack document.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["operation", "actorPersonId", "objectItemId", "responsiblePersonId", "dateOffsetMinutes"],
+          "properties": {
+            "operation": {"type": "string", "enum": ["read", "change", "export", "permission_change", "admin_action"]},
+            "actorPersonId": {"type": "string", "minLength": 1, "maxLength": 64},
+            "objectItemId": {"type": "string", "minLength": 1, "maxLength": 64},
+            "responsiblePersonId": {"type": "string", "minLength": 1, "maxLength": 64},
+            "dateOffsetMinutes": {"type": "integer", "minimum": -43200, "maximum": 0, "description": "Whole minutes from T (SYN-TIM-01)."}
+          }
+        },
+        "documentLabel": {
+          "description": "Document-label items only (content type 27, added by F-008): the pack document the label belongs to and where it sits in the simulated drive.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["objectItemId", "driveId", "itemIdInDrive", "responsiblePersonId"],
+          "properties": {
+            "objectItemId": {"type": "string", "minLength": 1, "maxLength": 64},
+            "driveId": {"type": "string", "pattern": "^(SIM-DRIVE-[0-9]{2}|drive-[a-z][a-z0-9-]{0,40})$", "description": "SIM-DRIVE-nn, or drive-{scope}: one drive per scope (F-007 FR-033, CR-F007-02, additive)"},
+            "itemIdInDrive": {"type": "string", "pattern": "^(SIM-ITEM-[0-9]{3}|sim-[A-Z0-9-]{3,40})$", "description": "SIM-ITEM-nnn, or sim-{itemId}: the same id as the document's in sys-004 (F-007 FR-033, CR-F007-02, additive)"},
+            "responsiblePersonId": {"type": "string", "minLength": 1, "maxLength": 64}
+          }
+        },
         "interaction": {"$ref": "#/$defs/interactionDetail"},
         "commitment": {"$ref": "#/$defs/commitmentDetail"},
         "directory": {
@@ -79,7 +113,9 @@
       "allOf": [
         {"if": {"properties": {"kind": {"const": "interaction"}}}, "then": {"required": ["interaction"]}, "else": {"not": {"required": ["interaction"]}}},
         {"if": {"properties": {"kind": {"const": "commitment"}}}, "then": {"required": ["commitment"]}, "else": {"not": {"required": ["commitment"]}}},
-        {"if": {"properties": {"kind": {"const": "directory"}}}, "then": {"required": ["directory"]}, "else": {"not": {"required": ["directory"]}}}
+        {"if": {"properties": {"kind": {"const": "directory"}}}, "then": {"required": ["directory"]}, "else": {"not": {"required": ["directory"]}}},
+        {"if": {"properties": {"kind": {"const": "audit-event"}}}, "then": {"required": ["audit"]}, "else": {"not": {"required": ["audit"]}}},
+        {"if": {"properties": {"kind": {"const": "document-labels"}}}, "then": {"required": ["documentLabel"]}, "else": {"not": {"required": ["documentLabel"]}}}
       ]
     },
     "interactionDetail": {

@@ -1,0 +1,72 @@
+// T006 (T-ROLE-02 unit part, R-13; FR-001, FR-004, FR-033, FR-038): one spelling of the roles, the class of each
+// record kind (data-model section 2) and the receipt each internal refusal reason gives (data-model section 1).
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { kindClassOf, receiptFor, ROLE_IDS, type RefusalReason } from "../../packages/access-model";
+import { loadTableSchema } from "../../packages/canonical-model/schemas";
+import { TABLE_NAMES, type TableName } from "../../packages/canonical-model/types";
+
+// Data-model section 2, by canonical table name: the expected class of every F-005 table.
+const EXPECTED_CLASS: Record<(typeof TABLE_NAMES)[number], string> = {
+  organisation: "business", person: "business", interaction: "business", link: "business", issue: "business",
+  position: "business", "position-version": "business", commitment: "business", risk: "business", document: "business",
+  "relationship-assignment": "business", assessment: "business", "capture-item": "business", "briefing-pack": "business",
+  "briefing-source": "business", "ai-suggestion": "business", "knowledge-session": "business", "migration-batch": "business",
+  "migration-row": "business",
+  "stakeholder-group": "configuration", role: "configuration", topic: "configuration", category: "configuration",
+  setting: "configuration", "ai-field-mode": "configuration",
+};
+
+function storeTableOf(table: TableName): string {
+  return loadTableSchema(table)["x-table"];
+}
+
+describe("T-ROLE-02 the role identifiers are those of role-identifiers.json (FR-033)", () => {
+  it("fr_033 ROLE_IDS equals the contract's list, in order", () => {
+    const contract = JSON.parse(readFileSync("specs/006-access-model/contracts/role-identifiers.json", "utf8")) as { roles: Array<{ id: string }> };
+    expect([...ROLE_IDS]).toEqual(contract.roles.map((role) => role.id));
+  });
+});
+
+describe("kindClassOf gives the class of data-model section 2 (FR-004)", () => {
+  it.each(TABLE_NAMES)("fr_004 %s has its section 2 class", (table) => {
+    expect(kindClassOf(storeTableOf(table))).toBe(EXPECTED_CLASS[table]);
+  });
+
+  it("fr_004 the access log is report and the held move is business", () => {
+    expect(kindClassOf("srih_accesslogentry")).toBe("report");
+    expect(kindClassOf("srih_incompletemove")).toBe("business");
+  });
+
+  it("fr_004 an unknown table has no class, so nothing is granted on it", () => {
+    expect(kindClassOf("srih_unknowntable")).toBeUndefined();
+  });
+});
+
+describe("R-13 receiptFor gives the receipt of data-model section 1 (FR-038)", () => {
+  const receipts: Array<[RefusalReason, string | undefined]> = [
+    ["no_role", "role"],
+    ["settings_unusable", "role"],
+    ["action_not_allowed", "action"],
+    ["own_draft", "action"],
+    ["scope_change_refused", "action"],
+    ["self_grant_refused", "action"],
+    ["out_of_scope", "scope"],
+    ["below_clearance", "scope"],
+    ["not_found", "scope"],
+    ["hidden_field", "field"],
+    ["log_not_writable", undefined],
+  ];
+
+  it("fr_038 covers all 11 refusal reasons", () => {
+    expect(receipts).toHaveLength(11);
+  });
+
+  it.each(receipts)("fr_038 %s gives receipt %s", (reason, receipt) => {
+    expect(receiptFor(reason)).toBe(receipt);
+  });
+
+  it("fr_038 out of scope, below clearance and not found give one receipt, so a refusal never shows that a record exists", () => {
+    expect(new Set([receiptFor("out_of_scope"), receiptFor("below_clearance"), receiptFor("not_found")])).toEqual(new Set(["scope"]));
+  });
+});

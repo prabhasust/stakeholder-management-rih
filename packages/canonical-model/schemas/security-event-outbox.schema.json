@@ -1,0 +1,22 @@
+{
+  "$id": "srih:canonical/security-event-outbox",
+  "title": "SecurityEventOutbox",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_securityeventoutbox",
+  "x-scope-rule": "security",
+  "x-includes": ["common"],
+  "x-required-on-create": ["eventKey", "event", "status", "attempts", "nextAttemptAt"],
+  "properties": {
+    "eventKey": { "type": "string", "maxLength": 200, "x-data-class": "security" },
+    "event": { "type": "string", "maxLength": 4000, "x-data-class": "security" },
+    "status": { "type": "string", "enum": ["pending", "delivered", "held"], "x-data-class": "security" },
+    "attempts": { "type": "integer", "minimum": 0, "maximum": 1000000, "x-data-class": "security" },
+    "nextAttemptAt": { "type": "string", "format": "date-time", "x-data-class": "security" },
+    "lastErrorCategory": {
+      "type": ["string", "null"],
+      "enum": ["unauthorised", "forbidden", "not_found", "conflict", "throttled", "unavailable", "timeout", "bad_data", "duplicate", null],
+      "x-data-class": "security"
+    }
+  }
+}

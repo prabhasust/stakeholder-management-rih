@@ -1,42 +1,86 @@
 // The route guard (FR-003, FR-009, NFR-SEC-A12): nothing of the hub renders until sign-in has completed with a 200
-// from GET /api/me. Before that, and after any failure, only the sign-in page shows.
-import { SignedInHome } from "../features/sign-in/components/SignedInHome";
+// from GET /api/me. Before that, and after any failure, only the sign-in page shows. Once signed in, the shell shows
+// (F-010 FR-001, FR-004).
+import { useCallback, useMemo } from "react";
+import { HubUnavailable } from "../features/shell/components/HubUnavailable";
+import { Shell } from "../features/shell/components/Shell";
+import { StatusStrip } from "../features/shell/components/StatusStrip";
+import { useShellSession } from "../features/shell/hooks/useShellSession";
 import { SignInPage } from "../features/sign-in/components/SignInPage";
+import { createRegisterClient } from "../features/register/register-client";
+import { RegisterSessionProvider } from "../features/register/register-session";
 import { useSessionTimeout } from "../features/sign-in/hooks/useSessionTimeout";
 import { useSignIn } from "../features/sign-in/hooks/useSignIn";
 import type { AppDeps } from "../features/sign-in/sign-in-deps";
 import type { SignedInUser } from "../shared/api/bff-client";
-import { SimulatedDataMarker } from "../shared/SimulatedDataMarker";
+import { clearListViewStates } from "../shared/records/list-view-state";
+import { createRecordsClient } from "../shared/records/records-client";
+import { RecordsSessionProvider } from "../shared/records/records-context";
+import type { Situation } from "../shared/situation";
 
 export type { AppDeps };
 
+interface SignedInSessionProps {
+  deps: AppDeps;
+  user: SignedInUser;
+  onSignOut: () => void;
+  /** Ends the session: the idle time-out, or a refusal the shell has confirmed. */
+  onEnd: (situation?: Situation) => void;
+}
+
 // Its own component so the idle timer runs only while a user is signed in.
-function SignedInSession(props: { user: SignedInUser; timeoutMinutes: number; onSignOut: () => void; onTimeout: () => void }) {
-  useSessionTimeout({ timeoutMinutes: props.timeoutMinutes, onTimeout: props.onTimeout });
-  return <SignedInHome user={props.user} onSignOut={props.onSignOut} />;
+function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps) {
+  useSessionTimeout({ timeoutMinutes: deps.settings.sessionTimeoutMinutes, onTimeout: () => onEnd() });
+  const session = useShellSession(deps, user, onEnd);
+  // F-013: the record building blocks' client, over the same sign-in client; a 401 clears its cache as F-004's does.
+  const records = useMemo(
+    () => ({ client: createRecordsClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }), userId: user.objectId }),
+    [deps.client, user.objectId],
+  );
+  // F-014: the register screens' client, over the same sign-in client, so the register calls only the BFF too.
+  const register = useMemo(
+    () => createRegisterClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
+    [deps.client],
+  );
+  // Kept list views belong to this session only: sign-out drops them (F-013 FR-015, R-15).
+  const signOut = useCallback(() => {
+    clearListViewStates();
+    onSignOut();
+  }, [onSignOut]);
+  if (session.status === "unavailable") {
+    // The whole shell is replaced: no name, role or navigation from before (F-010 FR-012).
+    return (
+      <HubUnavailable
+        webMode={deps.settings.environmentMode} backendMode={undefined}
+        accessUnconfirmed={session.accessUnconfirmed} onTryAgain={session.tryAgain}
+      />
+    );
+  }
+  const status = <StatusStrip webMode={deps.settings.environmentMode} backendMode={session.environmentMode} />;
+  return (
+    <RecordsSessionProvider session={records}>
+      <RegisterSessionProvider client={register} user={{ id: user.objectId, displayName: user.displayName }}>
+        <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} />
+      </RegisterSessionProvider>
+    </RecordsSessionProvider>
+  );
 }
 
 export function App({ deps }: { deps: AppDeps }) {
   const { state, signIn, signOut, endSession } = useSignIn(deps);
+  if (state.status === "signed_in") {
+    return <SignedInSession deps={deps} user={state.user} onSignOut={signOut} onEnd={endSession} />;
+  }
   return (
     <>
-      <SimulatedDataMarker show={deps.settings.simulated} />
-      {state.status === "signed_in" ? (
-        <SignedInSession
-          user={state.user}
-          timeoutMinutes={deps.settings.sessionTimeoutMinutes}
-          onSignOut={signOut}
-          onTimeout={endSession}
-        />
-      ) : (
-        <SignInPage
-          onSignIn={signIn}
-          busy={state.status === "signing_in"}
-          slow={state.status === "signing_in" && state.slow === true}
-          situation={state.status === "signed_out" ? state.situation : undefined}
-          retryAfterSeconds={state.status === "signed_out" ? state.retryAfterSeconds : undefined}
-        />
-      )}
+      <StatusStrip webMode={deps.settings.environmentMode} backendMode={undefined} />
+      <SignInPage
+        onSignIn={signIn}
+        busy={state.status === "signing_in"}
+        slow={state.status === "signing_in" && state.slow === true}
+        situation={state.status === "signed_out" ? state.situation : undefined}
+        retryAfterSeconds={state.status === "signed_out" ? state.retryAfterSeconds : undefined}
+      />
     </>
   );
 }

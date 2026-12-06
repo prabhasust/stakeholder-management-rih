@@ -1,0 +1,34 @@
+gate: G3
+feature: 010-web-app-shell
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/010-web-app-shell/cost-model.md
+    sha256: "898492c4022fc13cd0132aa75cb44518c6ef35c893c175bfb84cbe5e9a0daaf4"
+  - path: specs/010-web-app-shell/data-model.md
+    sha256: "f894eed7d9263e942da32a0cf2090966bddc47a8b0dc7eb1f0fc45af7ecd9d04"
+  - path: specs/010-web-app-shell/plan.md
+    sha256: "5d9c0a90b723ec6fed65923ee14febe014abdb8b19a13831752bfbbe7c3ad309"
+  - path: specs/010-web-app-shell/quickstart.md
+    sha256: "b97d13cd79105c2be7437981b23cac1ffa51ce2b287af33cc320cdaf7766cff4"
+  - path: specs/010-web-app-shell/research.md
+    sha256: "695c6fa2dc057d65887cf8ef35fcb4b7618125273c784cc4398bdde7345cac4d"
+  - path: specs/010-web-app-shell/threat-model.md
+    sha256: "ab3331f8e9fdc2a5eefc812fa354700f73eb429c58a958f51cec15f64081e31c"
+  - path: specs/010-web-app-shell/contracts/bff-me.openapi.yaml
+    sha256: "aaafca25b4657e071a927907f2ea99b0854b086765c19e503e643e380d65f311"
+  - path: specs/010-web-app-shell/contracts/contrast-report.schema.json
+    sha256: "3b5fd2b2caf4f9b024c68c03a3035075a3d428921c498b3db5e3eb58b67cc52f"
+  - path: specs/010-web-app-shell/contracts/design-tokens.schema.json
+    sha256: "3e23a186c3175b431f996683487362e6401319d8f0813fb74de99e1e7aa6573e"
+  - path: specs/010-web-app-shell/contracts/environment-profile.schema.json
+    sha256: "e9ac2dac18a8880b491cdc29f0b597056df6d5511ffce64de97d10f45d8fd8e7"
+  - path: specs/010-web-app-shell/contracts/shell-answer-key.schema.json
+    sha256: "5f2e909dd2466bfa53e2edff68c9331e02f0fa24b3c38cfc3fa4c45a66ea3a8e"
+  - path: specs/010-web-app-shell/contracts/shell-ui.md
+    sha256: "dc56315f67fafd798978a5dfc5c66171570bcc40d239d7f83c990f97c3bf4998"
+notes: "Approved (product owner, also security lead and tech lead under WVR-001). Plan feedback 1 items 1 to 5 are fixed; the pass-2 review has no blocking finding.\n\nDecisions: DG-01 accept CR-F010-01. DG-02 decided (accept). DG-03 to DG-09 accept as recommended. DG-14 accept the reading: a role change shows at the next /api/me call (sign-in, focus at most once a minute, or after a 401/403); the server refuses the call anyway, so no control is weakened. Reword the spec edge case at its next change. DG-13: no reorder. The checklist stage does not run for this feature, and a reorder would make the approved spec stale for no gain; record this in implementation-notes.md. DG-15: the constant lists Microsoft Teams hosts only (teams.microsoft.com, *.teams.microsoft.com, teams.cloud.microsoft, *.cloud.microsoft, *.office.com, *.microsoft365.com) with a comment that the security lead confirms it against Microsoft's Teams tab guidance in sandbox mode; F-011 owns the hosted value. DG-10, DG-11 and DG-12 stay open for a person before G5 (DG-11 before the tasks that sign in seeded users).\n\nCarry into tasks:\n1. A full page load counts as sign-in: exactly one /api/me call. Make the fake-clock test count unambiguous.\n2. Identity seed: F-008 has already regenerated GEN-004 on pack 2.3.0 with a review record. Build the F-010 membership change on top of F-008's seed once it merges; do not regenerate a competing seed. If F-008 has not merged when the seed task starts, stop that task and say so.\n3. The role identifiers stay exactly as F-006 approved: engager, relationship_owner, se_lead, approver, data_steward, executive, hub_administrator, compliance_reviewer, support_admin."

@@ -230,10 +230,14 @@ describe("identity mock contract: throttled reply and status page", () => {
     const reply = await harness.request("/runs/default/status", { headers: { authorization: `Bearer ${harness.controlCredential}` } });
     expect(reply.status).toBe(200);
     const status = reply.json();
-    expect(schema("IdentityMockStatus")(status)).toBe(true);
-    expect(status.mockVersion).toBe("1.0.0");
+    // F-009 (identity mock 1.1.0, FR-016, ADR-005) changes the version, takes the joiner, mover or leaver line out of
+    // leftOut and adds cannotProve. Everything else still matches this 1.0.0 contract.
+    const { cannotProve, ...unchangedPart } = status;
+    expect(schema("IdentityMockStatus")({ ...unchangedPart, mockVersion: "1.0.0" })).toBe(true);
+    expect(status.mockVersion).toBe("1.1.0");
+    expect(cannotProve).toHaveLength(2);
     expect(status.copiesInterface.identityPlatform).toBe("Microsoft identity platform v2.0 endpoints");
-    expect(status.leftOut.join(" ").toLowerCase()).toMatch(/joiner, mover or leaver/);
+    expect(status.leftOut.join(" ").toLowerCase()).not.toMatch(/joiner, mover or leaver/);
   });
 
   it("the status page needs the mock-control credential: 401 without, 403 for another run's", async () => {

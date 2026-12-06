@@ -1,0 +1,9 @@
+generationId: GEN-004
+outcome: approved
+seedSha256: 1a281cd18c12b6b17ff5058030e9fa66d1a6f6d8a5fe57ef831d399a95bbcce9
+feature: 004-sign-in-with-entra
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the directory seed (FR-033), under WVR-001"
+date: "2026-12-03"
+checked: "GEN-004 differs from the approved GEN-003 only in packVersion (2.2.0 to 2.3.0) and generationId; every account and group name is the same invented name already reviewed. Screening against a real office-holder list has not been done; the pack stays not cleared for a client (manifest decision 5)."

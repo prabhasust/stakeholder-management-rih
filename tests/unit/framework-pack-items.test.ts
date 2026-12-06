@@ -1,0 +1,106 @@
+// T007 (TS-32; FR-041, SYN-SAF-01, SYN-SAF-02, SYN-SAF-06, SYN-SEED-01): the Local pack holds every item the record
+// screens framework is proved on, the new items come last, their names pass screening and their addresses are
+// simulation-domain only.
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { FRAMEWORK_ITEM_IDS } from "../../data/synthetic/framework-items";
+import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/name-screening";
+import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
+import type { MockSeedItem } from "../../data/synthetic/seed-access";
+import { builtLocalPack } from "../helpers/built-local-pack";
+
+const ARCHIVED = 1;
+const MORE_THAN_ONE_LARGEST_PAGE = 100;
+const ORGANISATION_NAME_MAX_LENGTH = 200;
+
+const recordsSeedRows = (): MockSeedItem[] =>
+  (builtLocalPack().seeds.find((seed) => seed.targetSysId === "SYS-006")?.records ?? []).filter((row) => !row.itemId.startsWith("FAULT-"));
+const rowsOf = (entitySet: string) => recordsSeedRows().filter((row) => row.mockSeedForm["@srih.entitySet"] === entitySet);
+const frameworkItems = () => builtLocalPack().pack.items.filter((item) => FRAMEWORK_ITEM_IDS.includes(item.itemId));
+
+/** The number of active issues each seeded hub user may see, from F-006's access answer key. */
+function activeIssuesSeenPerUser(): number[] {
+  const activeIssueIds = new Set(rowsOf("srih_issues").filter((row) => row.mockSeedForm.statecode !== ARCHIVED).map((row) => String(row.mockSeedForm.srih_issueid)));
+  const counts = new Map<string, number>();
+  for (const row of builtLocalPack().access.answerKey.accessExpectations.recordVisibility) {
+    if (row.visible && activeIssueIds.has(row.recordId)) counts.set(row.hubUserId, (counts.get(row.hubUserId) ?? 0) + 1);
+  }
+  return [...counts.values()];
+}
+
+describe("TS-32 the pack holds every FR-041 item", () => {
+  // F-014 raised the pack one more minor version, to 2.6.0 (DEC-F014-06); F-013's items are still in it.
+  it("fr_041 is pack version 2.6.0 (DEC-F013-05, raised by DEC-F014-06)", () => {
+    expect(builtLocalPack().pack.packVersion).toBe("2.6.0");
+  });
+
+  it("fr_041 has a proving list (issues) in which one seeded user sees more than 100 active records", () => {
+    expect(Math.max(...activeIssuesSeenPerUser())).toBeGreaterThan(MORE_THAN_ONE_LARGEST_PAGE);
+  });
+
+  it("fr_041 has seeded users in two scopes, at each clearance, and one role holder without the column profile", () => {
+    const users = builtLocalPack().access.seededHubUsersFile.seededHubUsers;
+    const scopes = new Set(users.flatMap((user) => user.scopes));
+    const clearances = new Set(users.flatMap((user) => Object.values(user.clearance)));
+    expect([...scopes].sort()).toEqual(["network", "retail-facing"]);
+    expect([...clearances].sort()).toEqual(["general", "restricted", "sensitive"]);
+    expect(users.some((user) => user.roles.length > 0 && !user.holdsColumnProfile)).toBe(true);
+  });
+
+  it("fr_041 holds at least two archived issues in the records seed", () => {
+    const archived = rowsOf("srih_issues").filter((row) => row.mockSeedForm.statecode === ARCHIVED);
+    expect(archived.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("fr_041 holds an issue whose title looks like markup, with an ampersand and quotes", () => {
+    const titles = rowsOf("srih_issues").map((row) => String(row.mockSeedForm.srih_title));
+    const markup = titles.filter((title) => /<b>.+<\/b>/.test(title) && title.includes("&") && title.includes("\""));
+    expect(markup).toHaveLength(1);
+  });
+
+  it("fr_041 holds an organisation whose name is exactly 200 characters, with no leading or trailing space", () => {
+    const longNames = rowsOf("accounts").map((row) => String(row.mockSeedForm.name)).filter((name) => name.length === ORGANISATION_NAME_MAX_LENGTH);
+    expect(longNames).toHaveLength(1);
+    expect(longNames[0].trim()).toBe(longNames[0]);
+    expect(longNames[0].startsWith("Synthetic Organisation ")).toBe(true);
+  });
+
+  it("dec_f013_08 holds the setting row records.listPageSize = 25", () => {
+    const rows = rowsOf("srih_settings").filter((row) => row.mockSeedForm.srih_key === "records.listPageSize");
+    expect(rows.map((row) => row.mockSeedForm.srih_value)).toEqual(["25"]);
+  });
+
+  it("fr_041 plans 3 to 6 search terms, one of which matches only a record some seeded user may not see", () => {
+    const terms = builtLocalPack().framework.answerKey.searchTerms;
+    expect(terms.length).toBeGreaterThanOrEqual(3);
+    expect(terms.length).toBeLessThanOrEqual(6);
+    expect(terms.some((term) => term.matchesOnlyHiddenFor.length > 0)).toBe(true);
+  });
+
+  it("syn_seed_01 adds the new items last, routed to the records seed, so no earlier answer-key position changes", () => {
+    const items = builtLocalPack().pack.items;
+    expect(items.slice(-FRAMEWORK_ITEM_IDS.length).map((item) => item.itemId)).toEqual([...FRAMEWORK_ITEM_IDS]);
+    expect(frameworkItems().map((item) => item.seedTargets)).toEqual(FRAMEWORK_ITEM_IDS.map(() => ["SYS-006"]));
+  });
+});
+
+describe("TS-32 the new items are safe (SYN-SAF-01, SYN-SAF-02, SYN-SAF-06)", () => {
+  it("syn_saf_02 the 200-character organisation name matches no entry of the test office-holder list", () => {
+    const list = parseOfficeHolderList(readFileSync("tests/fixtures/name-screening/test-office-holder-list.csv"), "test list");
+    const names = frameworkItems().filter((item) => item.kind === "organisation").map((item) => String(item.realInterfaceForm.name));
+    expect(names).toHaveLength(1);
+    expect(matchAgainstList(names[0], list.entries, loadScreeningResources())).toBeNull();
+  });
+
+  it("syn_saf_06 every address in the new items is on a simulation (.invalid) domain", () => {
+    const text = JSON.stringify(frameworkItems());
+    // An email address has a local part before "@" (unlike the "@srih.entitySet" key); a web address has "://".
+    const hosts = [...text.matchAll(/(?:[a-z0-9._-]@|:\/\/)([a-z0-9.-]+)/gi)].map((match) => match[1]);
+    expect(hosts.filter((host) => !host.endsWith(".invalid"))).toEqual([]);
+  });
+
+  it("syn_saf_01 every new item carries the simulated marking", () => {
+    expect(frameworkItems()).toHaveLength(FRAMEWORK_ITEM_IDS.length);
+    expect(frameworkItems().every((item) => item.simulatedMarking === true)).toBe(true);
+  });
+});

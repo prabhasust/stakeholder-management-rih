@@ -35,12 +35,23 @@ ticked by a person before CON-01 may be set to `live`; no live use happens in th
 | `listGroupMembers` | read | `GET {graphBaseUrl}/groups/{id}/members?$select=id,displayName&$top={pageSize}` | sync, paged | yes |
 | (service token) | read | `POST {tokenUrl}` `grant_type=client_credentials`, scope `https://graph.microsoft.com/.default` | sync | yes |
 
+> **Added by F-009** (source: `specs/009-joiners-movers-and-leavers/connector-specification-con-01-f009.md`, §3 Operations and §3 Callers):
+> **Add** `listGroupMemberAccounts(groupObjectId)`: `GET {graphBaseUrl}/v1.0/groups/{id}/members?$select=id,accountEnabled&$top=999`, all pages by `@odata.nextLink` (same-origin rule). Returns `{objectId, accountEnabled}` for user members. Other member types are counted in `skippedMemberCount`. All or nothing. **Add** `getUserAccount(userObjectId)`: `GET {graphBaseUrl}/v1.0/users/{id}?$select=id,accountEnabled`, returning `{objectId, accountEnabled}`; 404 → `not_found`. Called only for a user in the previous membership record who is absent from every pick-up group in this run, so a disabled leaver is kept and refused 401.
+> Callers: the directory pick-up in the backend (`services/bff/src/directory-access/`), as the service, on a schedule and on demand (F-009 FR-012, FR-013).
+
+> **Added by F-014** (source: `specs/014-stakeholder-register-and-organisation/architecture/CR-F014-02-directory-connector-phone-and-unit.md`, DEC-F014-02):
+> `listUsers` and `getUserAccount` take an optional `{ workContact: true }`. With it, `$select` also names `businessPhones` and `department` (`listUsers`: the eight fields plus the two; `getUserAccount`: `id,accountEnabled,businessPhones,department`), and each user or account carries `workPhone` (the first of `businessPhones`, or null) and `unit` (`department`, or null). Both fields are class `general-personal`. A `businessPhones` that is not a list of text is `bad_data`. Without the option each call sends and returns exactly what it did before (F-009 P-03 unchanged).
+> Caller: the internal-people sync in the backend (`services/bff/src/directory-access/internal-people-sync.ts`, ADR-F014-03), as the service. **No new scope**: `Directory.Read.All` already reads both fields; the register owner adds "internal people, F-014 FR-023" to its reason (OI-F014-02, a person).
+
 ## 4. Authentication and permissions
 
 | Identity used | Type | Permission | Register entry |
 |---|---|---|---|
 | CON-01 service identity (`directoryConnector.clientId`) | application | `Directory.Read.All` (one read-only permission, FR-012; decided, ADR-003 option C). The narrower pair `User.Read.All` + `GroupMember.Read.All` is a change to make before any client deployment | Proposed in ADR-003; **not yet in the register** (O-01). No code names the scope until the register marks it approved. The identity mock's read role is named `Directory.Read.All` |
 | Credential (decided, CHK022) | Simulated mode: the mock's stand-in secret, read by name through `SecretStore` (`LocalVaultStandIn`). Sandbox mode: a certificate held by the person running it. Hosted: a managed identity or federated credential through a Key Vault adapter (F-011). No long-lived secret outside simulated mode | — | — |
+
+> **Added by F-009** (source: `specs/009-joiners-movers-and-leavers/connector-specification-con-01-f009.md`, §5 Permission):
+> `Directory.Read.All` (application), already approved for the UST environment. **No new scope.** Register owner adds F-009 to `used_by` (P-04, a person).
 
 ## 5. Data
 
@@ -69,6 +80,10 @@ ticked by a person before CON-01 may be set to `live`; no live use happens in th
 | Members that are not users | A member whose `@odata.type` is not `#microsoft.graph.user` (a nested group or service principal) is skipped and counted in diagnostics; the listing is not `bad_data`. Direct members only: nested groups are not expanded (F-009 decides if they must be) | Real Graph returns mixed pages; parity with sandbox (IT-115) |
 | Freshness | Not cached; each call reads the directory | QP-18; no cache (IA-12) |
 
+> **Added by F-009** (source: `specs/009-joiners-movers-and-leavers/connector-specification-con-01-f009.md`, "Nested groups" and §6 Limits):
+> Nested groups **decided** (product owner as architect, plan feedback 1, 2026-12-04; DEC-F009-05 option (a)): not expanded. `members` returns direct members only. A pick-up group must hold its users directly. A nested group member is skipped and counted. Real tokens carry transitive groups, so a user reaching a hub group only through nesting is **not confirmed** and is refused (fail closed). The client's identity team is told in the run book.
+> Limits for the pick-up's two reads: own `callTimeLimitSeconds` (default 20) and `retryLimit` (default 3) from `directoryPickup`. Retried categories: **`timeout`, `unavailable`, `throttled` only** (a time-out, 429, 503, 504).
+
 ## 7. Errors
 
 | Vendor response | Taxonomy | What the hub does |
@@ -82,6 +97,10 @@ ticked by a person before CON-01 may be set to `live`; no live use happens in th
 | No reply within the time limit | `timeout` | Retry, then circuit |
 | Body fails the contract schema | `bad_data` | Fail; no partial list; reported |
 | Same `id` twice in one listing | `duplicate` | Keep one item; count reported in diagnostics |
+
+> **Added by F-009** (source: `specs/009-joiners-movers-and-leavers/connector-specification-con-01-f009.md`, §4 Data classes and §7 Faults):
+> Data classes: `general-personal` only (SYS-001). `refusedGroupIds` (F-008 `supportGroupId`) refused before any request: Q7, IA-16.
+> Faults of the two F-009 reads: `down` (503) → `unavailable`, retried; `slow` (10 s) → succeeds within the limit; `throttled` (429, `Retry-After`) → retried after at least `Retry-After`; `bad_data` (502) → `bad_data`, **reported, not retried**; `duplicate` → one member kept, `duplicateCount` +1. Same for `getUserAccount`.
 
 ## 8. Modes
 
@@ -102,6 +121,10 @@ ticked by a person before CON-01 may be set to `live`; no live use happens in th
 | The request identifier in the request context given to CON-01 reaches CON-01's diagnostics and the target's log (FR-017 segment 2; the web-app-to-backend segment is in `tests/integration/request-id.test.ts`; the full chain is F-005's) | `tests/integration/con-01-request-id.test.ts` | Graph `client-request-id` seen in the sign-in and audit logs, person-run |
 | Mode refusal (live in a simulation environment), location refusal | `tests/unit/con-01-modes.test.ts` | n/a |
 
+> **Added by F-009** (source: `specs/009-joiners-movers-and-leavers/connector-specification-con-01-f009.md`, §8 Modes and §10 Tests):
+> Modes unchanged: simulated (identity mock), sandbox (Evo-Sim, run by a person), live refused.
+> Tests: contract TS-F009-CON-01 (both reads); faults TS-F009-CON-02; disabled account kept TS-F009-CONF-09; Q7 TS-F009-CON-03; no write TS-F009-CON-04; parity IT-115 in sandbox by a person.
+
 ## 10. What the simulation cannot prove (SIM-PRN-09)
 
 Real Graph throttling thresholds; real permission consent and least-privilege behaviour; directory
@@ -116,6 +139,8 @@ scheduled run (F-009) reads again.
 ## 12. Certification checklist
 
 Unticked in this build; ticked by a person before any live use (NFR-INT-12, F-036).
+
+> **Added by F-009** (source: `specs/009-joiners-movers-and-leavers/connector-specification-con-01-f009.md`, §12 Certification): unchanged; unticked; not live in this build.
 
 - [ ] Catalogue entry complete, with owner, data classes and residency
 - [ ] Approvals for the target system recorded

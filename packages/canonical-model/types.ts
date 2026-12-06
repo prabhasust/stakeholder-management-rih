@@ -1,0 +1,478 @@
+// The hub's canonical record types, one per FS section 5.2 table (FR-013, DEC-F005-08).
+// Written by hand from data-model.md and kept equal to the JSON schemas in ./schemas by
+// tests/unit/canonical-model.test.ts. Names are canonical: no Dataverse column appears here.
+
+export type Scope = "network" | "retail-facing" | "network-and-retail-facing" | "hub-wide";
+export type Sensitivity = "general" | "sensitive" | "restricted";
+export type RecordState = "active" | "archived";
+export type DataClass = "public" | "general" | "general-personal" | "opinion" | "sensitive" | "restricted" | "security";
+
+/** Columns every table has (data-model.md section 3). A field not read is absent. */
+export interface RecordBase {
+  id: string;
+  scope?: Scope;
+  sensitivity?: Sensitivity;
+  /** Set by the store from scope and sensitivity; never sent by the hub. */
+  owningTeam?: string;
+  state?: RecordState;
+  /** The row version, sent back as If-Match on change. */
+  version?: string;
+  createdOn?: string;
+  modifiedOn?: string;
+}
+
+/** The accountable hub user, held on stakeholders and artefacts (FR-021). */
+export interface Responsible {
+  responsiblePerson?: string;
+}
+
+export interface StakeholderGroup extends RecordBase {
+  name?: string;
+  description?: string;
+  parentGroup?: string;
+  liveFromRelease?: "F" | "MVP" | "R2" | "R3";
+  active?: boolean;
+}
+
+export interface Organisation extends RecordBase, Responsible {
+  name?: string;
+  group?: string;
+  parentOrganisation?: string;
+  organisationType?: string;
+  status?: string;
+  steward?: string;
+  nextReviewDate?: string;
+  /** F-014 CR-F014-01 D: where the record came from (an import, the register). */
+  source?: string;
+  /** F-014 CR-F014-01 D: false until a data steward confirms it (FR-025); a record stored without it reads as true. */
+  verified?: boolean;
+  /** F-014 CR-F014-01 D: the name before the last rename, and the day of that rename (FR-021). */
+  earlierName?: string | null;
+  nameChangedOn?: string | null;
+}
+
+/** A person has no role: the role is held on the link to an interaction (decision D2). */
+export interface Person extends RecordBase, Responsible {
+  givenName?: string;
+  familyName?: string;
+  fullName?: string;
+  organisation?: string;
+  positionTitle?: string;
+  branch?: string;
+  workEmail?: string;
+  workPhone?: string;
+  personType?: "external" | "internal";
+  personStatus?: "active" | "moved" | "left";
+  steward?: string;
+  nextReviewDate?: string;
+  source?: string;
+  verified?: boolean;
+  hubUser?: string;
+}
+
+export interface Role extends RecordBase {
+  name?: string;
+  side?: "stakeholder" | "client";
+  description?: string;
+  active?: boolean;
+  order?: number;
+}
+
+export interface Interaction extends RecordBase, Responsible {
+  subject?: string;
+  interactionType?: "meeting" | "email" | "call" | "briefing" | "workshop" | "informal";
+  occurredAt?: string;
+  sourceType?: string;
+  sourceLink?: string;
+  status?: "draft" | "confirmed";
+  summary?: string;
+  decisions?: string;
+  outcomes?: string;
+  notes?: string | null;
+  stakeholderViews?: string | null;
+  sentiment?: "positive" | "neutral" | "negative" | null;
+}
+
+export interface Link extends RecordBase {
+  person?: string;
+  artefact?: string;
+  linkType?: string;
+  role?: string;
+  roleSource?: "user" | "ai-confirmed";
+  linkDate?: string;
+}
+
+export interface Issue extends RecordBase, Responsible {
+  title?: string;
+  issueType?: "issue" | "opportunity" | "sensitivity" | "emerging-topic";
+  category?: string;
+  stateOfPlay?: string;
+  description?: string;
+  status?: string;
+}
+
+export interface Position extends RecordBase, Responsible {
+  title?: string;
+  positionType?: string;
+  issue?: string;
+  currentApprovedVersion?: string;
+  status?: string;
+  approver?: string;
+  nextReviewDate?: string;
+}
+
+export interface PositionVersion extends RecordBase {
+  position?: string;
+  versionNumber?: number;
+  body?: string;
+  status?: string;
+  locked?: boolean;
+  submittedBy?: string;
+  submittedOn?: string;
+  approvedBy?: string;
+  approvedOn?: string;
+}
+
+export interface Commitment extends RecordBase, Responsible {
+  title?: string;
+  madeBy?: "client" | "stakeholder";
+  description?: string;
+  closureNote?: string;
+  dueDate?: string;
+  status?: string;
+  sourceInteraction?: string;
+}
+
+export interface Risk extends RecordBase, Responsible {
+  title?: string;
+  category?: string;
+  description?: string;
+  actions?: string;
+  likelihood?: number;
+  consequence?: number;
+  /** Calculated by F-023; this build holds the read-only column. */
+  rating?: number | null;
+  status?: string;
+  escalated?: boolean;
+  escalatedTo?: string;
+  escalatedOn?: string;
+}
+
+export interface Document extends RecordBase, Responsible {
+  title?: string;
+  url?: string;
+  /** The SharePoint drive (document library) that holds the file; with `driveItemId` it names the file (ADR-002, F-007). */
+  driveId?: string;
+  driveItemId?: string;
+  documentType?: string;
+  sensitivityLabel?: string;
+  documentDate?: string;
+}
+
+export interface RelationshipAssignment extends RecordBase {
+  stakeholder?: string;
+  internalUser?: string;
+  assignmentType?: "primary-owner" | "secondary" | "steward";
+  start?: string;
+  end?: string;
+}
+
+export interface Assessment extends RecordBase {
+  stakeholder?: string;
+  statusRating?: "strong" | "steady" | "cooling" | "at-risk" | null;
+  sentiment?: "positive" | "neutral" | "negative" | null;
+  power?: number | null;
+  proximity?: number | null;
+  interest?: number | null;
+  urgency?: number | null;
+  /** Calculated by F-025; this build holds the read-only column. */
+  priorityScore?: number | null;
+  comment?: string | null;
+  assessedBy?: string;
+  assessedOn?: string;
+}
+
+export interface CaptureItem extends RecordBase {
+  sourceType?: string;
+  sourceReference?: string;
+  proposedMatches?: string;
+  proposedSummaryAndFields?: string;
+  status?: "new" | "confirmed" | "dismissed";
+  user?: string;
+}
+
+export interface BriefingPack extends RecordBase {
+  subject?: string;
+  timeFrame?: string;
+  roleFilter?: string;
+  status?: "ai-draft" | "reviewed";
+  generatedBy?: string;
+  generatedOn?: string;
+  exportLink?: string;
+  body?: string;
+}
+
+export interface BriefingSource extends RecordBase {
+  briefingPack?: string;
+  sourceRecord?: string;
+  quotedLineReference?: string;
+}
+
+export interface AiSuggestion extends RecordBase {
+  targetRecord?: string;
+  field?: string;
+  /** Takes the data class of the target field named by targetRecord and field. */
+  suggestedValue?: string | null;
+  sources?: string;
+  action?: "accepted" | "edited" | "rejected" | null;
+  user?: string;
+  time?: string;
+}
+
+export interface KnowledgeSession extends RecordBase {
+  participant?: string;
+  facilitator?: string;
+  date?: string;
+  recordsProposed?: number;
+  recordsConfirmed?: number;
+  transcriptLink?: string;
+}
+
+export interface MigrationBatch extends RecordBase {
+  source?: string;
+  status?: string;
+}
+
+export interface MigrationRow extends RecordBase {
+  migrationBatch?: string;
+  status?: string;
+  matchResult?: string;
+  verified?: boolean;
+  rowData?: string;
+}
+
+export interface Topic extends RecordBase {
+  name?: string;
+  parent?: string;
+  active?: boolean;
+}
+
+export interface Category extends RecordBase {
+  name?: string;
+  parent?: string;
+  active?: boolean;
+}
+
+export interface Setting extends RecordBase {
+  key?: string;
+  value?: string;
+  description?: string;
+}
+
+export interface AiFieldMode extends RecordBase {
+  table?: string;
+  column?: string;
+  /** auto is held as a value but never set in this build. */
+  mode?: "off" | "suggest" | "auto";
+  approvedBy?: string;
+  approvedOn?: string;
+}
+
+// The four tables of F-008 (CR-F008-03, data-model.md section 2 of that feature). Lists are held as JSON text.
+// `id` is the store's own row identifier; the hub's identifiers are `requestId`, `stepId`, `eventKey` and `feed`.
+export interface ElevationRequestRow extends RecordBase {
+  requestId?: string;
+  requesterId?: string;
+  role?: string;
+  scopesOpened?: string;
+  levelsOpened?: string;
+  reason?: string;
+  requestedMinutes?: number;
+  submittedAt?: string;
+}
+
+export interface ElevationStepRow extends RecordBase {
+  stepId?: string;
+  requestId?: string;
+  step?: string;
+  at?: string;
+  actorId?: string;
+  detailCode?: string;
+  toolRequestId?: string;
+  toolDecidedAt?: string;
+}
+
+export interface SecurityEventOutboxRow extends RecordBase {
+  eventKey?: string;
+  event?: string;
+  status?: "pending" | "delivered" | "held";
+  attempts?: number;
+  nextAttemptAt?: string;
+  lastErrorCategory?: string | null;
+}
+
+export interface ReadCursorRow extends RecordBase {
+  feed?: "requests" | "approval_attempts";
+  cursor?: string | null;
+  updatedAt?: string;
+}
+
+/**
+ * One access log entry (F-006 data-model section 8). It has no RecordBase columns: it is append-only, written by the
+ * backend service identity, and `time` and `writer` are set by the store. Every field is class security.
+ */
+export interface AccessLogEntryRow {
+  id?: string;
+  time?: string;
+  writer?: string;
+  actingUser?: string;
+  requestId?: string;
+  action?: "read" | "export" | "create" | "edit" | "archive" | "approve" | "scope-change" | "settings-change" | "log-read" | "job-action" | "repair";
+  outcome?: "allowed" | "refused" | "failed" | "gap";
+  receipt?: "role" | "action" | "scope" | "sensitivity" | "field";
+  recordTable?: string;
+  /** At most 100 ids, newline-separated (R-04). */
+  recordIds?: string;
+  recordCount?: number;
+  partNumber?: number;
+  partCount?: number;
+  fieldNames?: string;
+  settingKey?: string;
+  oldValueHash?: string;
+  newValueHash?: string;
+  oldScope?: Scope;
+  newScope?: Scope;
+  oldSensitivity?: Sensitivity;
+  newSensitivity?: Sensitivity;
+  childrenReset?: number;
+  linksReset?: number;
+  documentsHeld?: number;
+  queryRecord?: string;
+  queryFrom?: string;
+  queryTo?: string;
+  entriesReturned?: number;
+  detail?: string;
+  page?: number;
+}
+
+/** A Document held mid-move until F-007 moves it (F-006 data-model section 13, DEC-F006-21). */
+export interface IncompleteMoveRow {
+  id?: string;
+  documentId?: string;
+  fromScope?: Scope;
+  fromSensitivity?: Sensitivity;
+  toScope?: "network" | "retail-facing";
+  toSensitivity?: Sensitivity;
+  requestId?: string;
+  state?: "held" | "completed";
+}
+
+/** The table a record belongs to, by the name of its schema file. */
+export interface TableTypes {
+  "stakeholder-group": StakeholderGroup;
+  organisation: Organisation;
+  person: Person;
+  role: Role;
+  interaction: Interaction;
+  link: Link;
+  issue: Issue;
+  position: Position;
+  "position-version": PositionVersion;
+  commitment: Commitment;
+  risk: Risk;
+  document: Document;
+  "relationship-assignment": RelationshipAssignment;
+  assessment: Assessment;
+  "capture-item": CaptureItem;
+  "briefing-pack": BriefingPack;
+  "briefing-source": BriefingSource;
+  "ai-suggestion": AiSuggestion;
+  "knowledge-session": KnowledgeSession;
+  "migration-batch": MigrationBatch;
+  "migration-row": MigrationRow;
+  topic: Topic;
+  category: Category;
+  setting: Setting;
+  "ai-field-mode": AiFieldMode;
+  "elevation-request": ElevationRequestRow;
+  "elevation-step": ElevationStepRow;
+  "security-event-outbox": SecurityEventOutboxRow;
+  "read-cursor": ReadCursorRow;
+  "access-log-entry": AccessLogEntryRow;
+  "incomplete-move": IncompleteMoveRow;
+}
+
+export type TableName = keyof TableTypes;
+
+export const TABLE_NAMES = [
+  "stakeholder-group", "organisation", "person", "role", "interaction", "link", "issue", "position",
+  "position-version", "commitment", "risk", "document", "relationship-assignment", "assessment",
+  "capture-item", "briefing-pack", "briefing-source", "ai-suggestion", "knowledge-session",
+  "migration-batch", "migration-row", "topic", "category", "setting", "ai-field-mode",
+] as const satisfies readonly TableName[];
+
+/** The four tables F-008 adds (CR-F008-03). They are not FS section 5.2 tables, so `TABLE_NAMES` stays at 25. */
+export const SECURITY_TABLE_NAMES = [
+  "elevation-request", "elevation-step", "security-event-outbox", "read-cursor",
+] as const satisfies readonly TableName[];
+
+/** Every table the record store port knows: the 25 and the four security tables. */
+export const ALL_TABLE_NAMES: readonly TableName[] = [...TABLE_NAMES, ...SECURITY_TABLE_NAMES];
+
+/**
+ * The two tables F-006 adds (data-model sections 8 and 13). They are not in `ALL_TABLE_NAMES`: no user operation of
+ * the port reads or writes them. The log is reached only through the service operations, and a held move only
+ * through its Document.
+ */
+export const ACCESS_TABLE_NAMES = ["access-log-entry", "incomplete-move"] as const satisfies readonly TableName[];
+
+/**
+ * Lists the fields of one table and fails to compile if the list leaves out a field of the
+ * type, or names one the type does not have. The test then compares the list with the schema.
+ */
+function fieldsOf<Record>() {
+  return <const Fields extends readonly (keyof Record)[]>(
+    fields: Fields & (Exclude<keyof Record, Fields[number]> extends never ? unknown : never),
+  ): readonly string[] => fields as readonly string[];
+}
+
+const BASE_FIELDS = ["id", "scope", "sensitivity", "owningTeam", "state", "version", "createdOn", "modifiedOn"] as const;
+
+export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
+  "stakeholder-group": fieldsOf<StakeholderGroup>()([...BASE_FIELDS, "name", "description", "parentGroup", "liveFromRelease", "active"]),
+  organisation: fieldsOf<Organisation>()([...BASE_FIELDS, "responsiblePerson", "name", "group", "parentOrganisation", "organisationType", "status", "steward", "nextReviewDate", "source", "verified", "earlierName", "nameChangedOn"]),
+  person: fieldsOf<Person>()([...BASE_FIELDS, "responsiblePerson", "givenName", "familyName", "fullName", "organisation", "positionTitle", "branch", "workEmail", "workPhone", "personType", "personStatus", "steward", "nextReviewDate", "source", "verified", "hubUser"]),
+  role: fieldsOf<Role>()([...BASE_FIELDS, "name", "side", "description", "active", "order"]),
+  interaction: fieldsOf<Interaction>()([...BASE_FIELDS, "responsiblePerson", "subject", "interactionType", "occurredAt", "sourceType", "sourceLink", "status", "summary", "decisions", "outcomes", "notes", "stakeholderViews", "sentiment"]),
+  link: fieldsOf<Link>()([...BASE_FIELDS, "person", "artefact", "linkType", "role", "roleSource", "linkDate"]),
+  issue: fieldsOf<Issue>()([...BASE_FIELDS, "responsiblePerson", "title", "issueType", "category", "stateOfPlay", "description", "status"]),
+  position: fieldsOf<Position>()([...BASE_FIELDS, "responsiblePerson", "title", "positionType", "issue", "currentApprovedVersion", "status", "approver", "nextReviewDate"]),
+  "position-version": fieldsOf<PositionVersion>()([...BASE_FIELDS, "position", "versionNumber", "body", "status", "locked", "submittedBy", "submittedOn", "approvedBy", "approvedOn"]),
+  commitment: fieldsOf<Commitment>()([...BASE_FIELDS, "responsiblePerson", "title", "madeBy", "description", "closureNote", "dueDate", "status", "sourceInteraction"]),
+  risk: fieldsOf<Risk>()([...BASE_FIELDS, "responsiblePerson", "title", "category", "description", "actions", "likelihood", "consequence", "rating", "status", "escalated", "escalatedTo", "escalatedOn"]),
+  document: fieldsOf<Document>()([...BASE_FIELDS, "responsiblePerson", "title", "url", "driveId", "driveItemId", "documentType", "sensitivityLabel", "documentDate"]),
+  "relationship-assignment": fieldsOf<RelationshipAssignment>()([...BASE_FIELDS, "stakeholder", "internalUser", "assignmentType", "start", "end"]),
+  assessment: fieldsOf<Assessment>()([...BASE_FIELDS, "stakeholder", "statusRating", "sentiment", "power", "proximity", "interest", "urgency", "priorityScore", "comment", "assessedBy", "assessedOn"]),
+  "capture-item": fieldsOf<CaptureItem>()([...BASE_FIELDS, "sourceType", "sourceReference", "proposedMatches", "proposedSummaryAndFields", "status", "user"]),
+  "briefing-pack": fieldsOf<BriefingPack>()([...BASE_FIELDS, "subject", "timeFrame", "roleFilter", "status", "generatedBy", "generatedOn", "exportLink", "body"]),
+  "briefing-source": fieldsOf<BriefingSource>()([...BASE_FIELDS, "briefingPack", "sourceRecord", "quotedLineReference"]),
+  "ai-suggestion": fieldsOf<AiSuggestion>()([...BASE_FIELDS, "targetRecord", "field", "suggestedValue", "sources", "action", "user", "time"]),
+  "knowledge-session": fieldsOf<KnowledgeSession>()([...BASE_FIELDS, "participant", "facilitator", "date", "recordsProposed", "recordsConfirmed", "transcriptLink"]),
+  "migration-batch": fieldsOf<MigrationBatch>()([...BASE_FIELDS, "source", "status"]),
+  "migration-row": fieldsOf<MigrationRow>()([...BASE_FIELDS, "migrationBatch", "status", "matchResult", "verified", "rowData"]),
+  topic: fieldsOf<Topic>()([...BASE_FIELDS, "name", "parent", "active"]),
+  category: fieldsOf<Category>()([...BASE_FIELDS, "name", "parent", "active"]),
+  setting: fieldsOf<Setting>()([...BASE_FIELDS, "key", "value", "description"]),
+  "ai-field-mode": fieldsOf<AiFieldMode>()([...BASE_FIELDS, "table", "column", "mode", "approvedBy", "approvedOn"]),
+  "elevation-request": fieldsOf<ElevationRequestRow>()([...BASE_FIELDS, "requestId", "requesterId", "role", "scopesOpened", "levelsOpened", "reason", "requestedMinutes", "submittedAt"]),
+  "elevation-step": fieldsOf<ElevationStepRow>()([...BASE_FIELDS, "stepId", "requestId", "step", "at", "actorId", "detailCode", "toolRequestId", "toolDecidedAt"]),
+  "security-event-outbox": fieldsOf<SecurityEventOutboxRow>()([...BASE_FIELDS, "eventKey", "event", "status", "attempts", "nextAttemptAt", "lastErrorCategory"]),
+  "read-cursor": fieldsOf<ReadCursorRow>()([...BASE_FIELDS, "feed", "cursor", "updatedAt"]),
+  "access-log-entry": fieldsOf<AccessLogEntryRow>()([
+    "id", "time", "writer", "actingUser", "requestId", "action", "outcome", "receipt", "recordTable", "recordIds",
+    "recordCount", "partNumber", "partCount", "fieldNames", "settingKey", "oldValueHash", "newValueHash", "oldScope",
+    "newScope", "oldSensitivity", "newSensitivity", "childrenReset", "linksReset", "documentsHeld", "queryRecord",
+    "queryFrom", "queryTo", "entriesReturned", "detail", "page",
+  ]),
+  "incomplete-move": fieldsOf<IncompleteMoveRow>()(["id", "documentId", "fromScope", "fromSensitivity", "toScope", "toSensitivity", "requestId", "state"]),
+};

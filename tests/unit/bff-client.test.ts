@@ -5,7 +5,7 @@ import { createBffClient } from "../../apps/web/src/shared/api/bff-client";
 const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const user = {
   objectId: "o1", tenantId: "t1", displayName: "Synthetic User", userPrincipalName: "synthetic@example.invalid",
-  groupIds: ["g1"], hubGroupIds: ["g1"], simulated: true,
+  groupIds: ["g1"], hubGroupIds: ["g1"], simulated: true, roles: ["engager"], environmentMode: "simulated",
 };
 
 function clientWith(makeReply: () => Response, onRefused = vi.fn()) {

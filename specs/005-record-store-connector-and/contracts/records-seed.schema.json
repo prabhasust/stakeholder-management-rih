@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "records-seed.schema.json",
+  "title": "SRIH records seed (SYS-006), a profile of F-003 mock-seed.schema.json",
+  "description": "Adds the rules F-005 needs to F-003's mock seed contract without adding a top-level field. Every records-seed file must pass both this schema and specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json. Each mockSeedForm must also pass the contract schema of its table in record-store-webapi.openapi.yaml (x-schema-by-entity-set). The two fault fixtures are F-048's (one duplicate, one malformed, listed in the pack's plants) and are exempt from the row rules.",
+  "allOf": [{ "$ref": "../../003-synthetic-data-pack-and/contracts/mock-seed.schema.json" }],
+  "type": "object",
+  "properties": {
+    "seedName": { "const": "sys-006" },
+    "targetSysId": { "const": "SYS-006" },
+    "targetConId": { "const": "CON-08" },
+    "marker": { "const": "SIMULATED DATA" },
+    "records": {
+      "type": "array",
+      "minItems": 56,
+      "items": {
+        "type": "object",
+        "required": ["itemId", "scope", "sensitivity", "responsiblePersonId", "permittedViewers", "dateOffset", "realInterfaceForm", "mockSeedForm", "rebasingRuleId", "simulatedMarking"],
+        "properties": {
+          "itemId": { "type": "string", "pattern": "^(PACK-[A-Z]+-[0-9]{3,4}|INT-[0-9]{3}|COM-[0-9]{3}|PLANT-ACCESS-[0-9]{3}|FAULT-SYS-006-(DUPLICATE|MALFORMED))$" },
+          "scope": { "enum": ["network", "retail-facing", "network-and-retail-facing", "hub-wide"] },
+          "sensitivity": { "enum": ["general", "sensitive", "restricted"] },
+          "permittedViewers": { "type": "array", "items": { "type": "string", "pattern": "^([0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|MOCK-(READONLY|TEST)-PERSONA)$" } }
+        },
+        "if": { "properties": { "itemId": { "pattern": "^FAULT-" } } },
+        "then": {},
+        "else": {
+          "required": ["dataClass"],
+          "properties": {
+            "responsiblePersonId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" },
+            "mockSeedForm": {
+              "type": "object",
+              "required": ["@srih.entitySet"],
+              "properties": {
+                "@srih.entitySet": { "enum": ["accounts", "contacts", "srih_interactions", "srih_links", "srih_commitments", "srih_issues", "srih_positions", "srih_positionversions", "srih_risks", "srih_assessments", "srih_roles", "srih_settings", "srih_stakeholdergroups", "srih_documents", "srih_relationshipassignments", "srih_categories"] }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "x-note": "minItems 56 = 54 records (nine kinds x two scopes x three sensitivity levels) + 2 fault fixtures (FR-041). The seed now holds far more: the pack's 150 interactions, 20 commitments and 4 access plants are turned into rows of their tables, and the hub-only records come from the pack as well (F-048 generator, pack 2.1.0). An access plant is an ordinary seeded record and may also count among the 54 (CHK007), so plants add no minimum of their own. An assessment takes its scope and sensitivity from its stakeholder (CHK005). The count test checks the per-kind minimum; this bound is only a first guard. permittedViewers is the pack item's list (the two mock personas, or the test persona alone for the access plant); which seeded hub user may read a row is decided by RS-09 from its scope and sensitivity. '@srih.entitySet' is seed metadata that tells the mock which table a row belongs to; the mock removes it before serving the row, so it never appears in a Web API reply."
+}

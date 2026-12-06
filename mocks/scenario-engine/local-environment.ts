@@ -3,7 +3,11 @@
 import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { EngineIntakeRegistry, sharedIntakeRegistry } from "../shared/engine-intake-registry";
+import { BackendRouter } from "../shared/backend-router";
 import { createMockControlServer } from "../shared/mock-control-server";
+import { mountAuditLabelsMock } from "../sys-010-audit-labels";
+import { mountPrivilegedAccessMock, type PrivilegedAccessMockOptions } from "../sys-012-privileged-access";
+import { mountSecurityMonitoringMock } from "../sys-011-security-monitoring";
 import { MockRunManager } from "../shared/run-manager";
 import { startProxy } from "../direct-call-proxy/proxy-server";
 import type { ProxyLog } from "../direct-call-proxy/proxy-log";
@@ -46,6 +50,13 @@ export interface EnvironmentOptions {
   mockControlOperationLimit?: number;
   /** False runs no proxy. Otherwise the proxy starts on this port (0 picks a free one), with this wait for the slow fault. */
   proxy?: false | { port?: number; sleep?: (milliseconds: number) => Promise<void> };
+  /**
+   * F-013 (R-12): the run manager every mock of the started system shares, so one mock-control reset or fault reaches
+   * them all. Without it the environment makes its own, as before.
+   */
+  manager?: MockRunManager;
+  /** F-009 (FR-027): where the privileged access mock tells its support-group changes (the identity mock bridge). */
+  onSupportGroupChange?: PrivilegedAccessMockOptions["onSupportGroupChange"];
 }
 
 const MAX_MOCK_RUNS = 1000;
@@ -53,11 +64,17 @@ const MAX_MOCK_RUNS = 1000;
 export async function startSimulationEnvironment(options: EnvironmentOptions = {}): Promise<SimulationEnvironment> {
   const settings = options.settings ?? loadSimulationSettings();
   const intakeRegistry = options.intakeRegistry ?? sharedIntakeRegistry;
-  const manager = new MockRunManager(MAX_MOCK_RUNS, intakeRegistry);
+  const manager = options.manager ?? new MockRunManager(MAX_MOCK_RUNS, intakeRegistry);
   const testOnlyTarget = new TestOnlyTarget();
   testOnlyTarget.registerWith(intakeRegistry);
 
-  const server = createMockControlServer({ manager, intakeRegistry, operationLimit: options.mockControlOperationLimit });
+  // The three F-008 backend mocks share this one server and its run manager, so one start brings them all up (SIM-MCK-14).
+  const backendRouter = new BackendRouter();
+  mountAuditLabelsMock(backendRouter, manager);
+  mountSecurityMonitoringMock(backendRouter, manager);
+  mountPrivilegedAccessMock(backendRouter, manager, { onSupportGroupChange: options.onSupportGroupChange });
+
+  const server = createMockControlServer({ manager, intakeRegistry, operationLimit: options.mockControlOperationLimit, backendRouter });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(options.mockControlPort ?? 0, "127.0.0.1", resolve);

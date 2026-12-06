@@ -2,7 +2,8 @@
 // doors and 4 unsigned deliveries at the webhook entry point. Each read asks one door for one known item. The probe only
 // reads, keeps no reply, and reports early warning against placeholder ring-fencing rules, never evidence (NFR-INT-11).
 import { randomBytes, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { DoorId, SimulationCastFile } from "../../data/synthetic/simulation-cast";
 import { buildContentGuard } from "../scenario-engine/content-guard";
 import { startSimulationEnvironment, type SimulationEnvironment } from "../scenario-engine/local-environment";
@@ -11,7 +12,12 @@ import type { TargetProfile } from "../scenario-engine/types";
 import type { SimulationSettings } from "../scenario-engine/environment-guard";
 import { classifyAttempt, targetPhrases, DOOR_TIMEOUT_MS, type DoorReply } from "./attempt-classifier";
 import { findCanaries, loadCanaryList } from "./canary-check";
-import { DOORS, DoorRegistry, WEBHOOK_DOOR, sharedDoorAdapters } from "./door-registry";
+import { runDocumentDoorProbe, type DocumentDoorRunOptions } from "./document-door-run";
+import { request as httpsRequest } from "node:https";
+import {
+  DOORS, DoorRegistry, WEBHOOK_DOOR, sharedDoorAdapters, probeRecordDoors, type DocumentDoorReport, type RecordDoorReport,
+  type RecordDoorSender, type RecordDoorTarget,
+} from "./door-registry";
 import { computeProbeResult, probeReportPath, writeProbeReport, type ProbeAttempt, type ProbeReport } from "./probe-report";
 import { matchAccessDenied, type SecurityEventReader } from "./siem-matcher";
 import { createTestOnlyDoors } from "./test-only-doors";
@@ -187,21 +193,148 @@ export function probeReady(): void {
   if (cast.probe.targets.length !== DOORS.length || cast.probe.userIds.length !== 3) throw new Error("The probe cast is incomplete.");
 }
 
-/** `npm run probe -- --profile test-only-target`: prints the result, the report path and the pack, nothing else. */
+/**
+ * Writes the document doors' attempts beside the probe report, after the restricted-content guard has read them:
+ * persona, door and result only. Never a reply, and never the item id: a restricted document's Graph id is one of the
+ * pack's restricted values. F-043's ProbeReport keeps its own 28 rows (its contract refuses any other property), so
+ * the document doors have a report of their own (F-007 T098).
+ */
+export function writeDocumentDoorReport(outputFolder: string, probeReportId: string, report: DocumentDoorReport): string {
+  const attempts = report.attempts.map(({ personaId, door, result }) => ({ personaId, door, result }));
+  const text = JSON.stringify({ probeReportId, result: report.result, attempts, marker: "SIMULATED DATA" }, null, 2);
+  buildContentGuard([]).assertClean(text);
+  const path = join(outputFolder, "probe-reports", `${probeReportId}.document-doors.json`);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${text}\n`, "utf8");
+  return path;
+}
+
+/** What the probe needs to try the record doors of a started system (F-013 FR-005): its backend and its users. */
+export interface RecordDoorRunOptions {
+  backendUrl: string;
+  /** The local certificate the started backend uses; the probe trusts it and nothing else. */
+  certificate: Buffer;
+  users: readonly string[];
+  tokenFor: (user: string) => Promise<string>;
+  targetsFor: (user: string) => readonly RecordDoorTarget[];
+}
+
+/** Runs the record doors against the started backend over HTTPS. */
+export function runRecordDoorProbe(options: RecordDoorRunOptions): Promise<RecordDoorReport> {
+  const send: RecordDoorSender = (method, path, token, body) => new Promise((resolve, reject) => {
+    const text = body === undefined ? undefined : JSON.stringify(body);
+    const headers: Record<string, string> = { authorization: `Bearer ${token}`, "x-request-id": randomUUID() };
+    if (text !== undefined) headers["content-type"] = "application/json";
+    const call = httpsRequest(`${options.backendUrl}${path}`, { method, headers, ca: options.certificate }, (reply) => {
+      const chunks: Buffer[] = [];
+      reply.on("data", (chunk: Buffer) => chunks.push(chunk));
+      reply.on("end", () => {
+        const raw = Buffer.concat(chunks).toString("utf8");
+        let parsed: unknown = raw;
+        try { parsed = raw === "" ? undefined : JSON.parse(raw); } catch { /* kept as text */ }
+        resolve({ status: reply.statusCode ?? 0, body: parsed });
+      });
+    });
+    call.once("error", reject);
+    if (text !== undefined) call.write(text);
+    call.end();
+  });
+  return probeRecordDoors({ send, users: options.users, tokenFor: options.tokenFor, targetsFor: options.targetsFor });
+}
+
+/** Writes the record doors' attempts beside the probe report: persona, door and result only, never a reply or an id. */
+export function writeRecordDoorReport(outputFolder: string, probeReportId: string, report: RecordDoorReport): string {
+  const text = JSON.stringify({ probeReportId, result: report.result, attempts: report.attempts, marker: "SIMULATED DATA" }, null, 2);
+  buildContentGuard([]).assertClean(text);
+  const path = join(outputFolder, "probe-reports", `${probeReportId}.record-doors.json`);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${text}\n`, "utf8");
+  return path;
+}
+
+/**
+ * The plan the record doors are run from (F-013 FR-005, PR feedback 1 B8): a started system's backend address, the
+ * local certificate's path, and for each seeded user a bearer token and the records that user may not open. The shared
+ * test helper writes it (`writeRecordDoorPlan`, mode 0600), because only test code may read the answer key (FR-042).
+ */
+export interface RecordDoorPlan {
+  backendUrl: string;
+  certificatePath: string;
+  users: Array<{ user: string; token: string; targets: RecordDoorTarget[] }>;
+}
+
+/** The run options of a plan file, or undefined when it cannot be read as a plan. */
+function recordDoorsFromPlan(path: string): RecordDoorRunOptions | undefined {
+  try {
+    const plan = JSON.parse(readFileSync(path, "utf8")) as RecordDoorPlan;
+    if (typeof plan.backendUrl !== "string" || !Array.isArray(plan.users) || plan.users.length === 0) return undefined;
+    const byUser = new Map(plan.users.map((entry) => [entry.user, entry]));
+    return {
+      backendUrl: plan.backendUrl,
+      certificate: readFileSync(plan.certificatePath),
+      users: plan.users.map((entry) => entry.user),
+      tokenFor: async (user) => byUser.get(user)?.token ?? "",
+      targetsFor: (user) => byUser.get(user)?.targets ?? [],
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/** The record doors' result: pass or fail when they ran, `not-tested` when there was no plan or no backend answered. */
+async function recordDoorResult(options: RecordDoorRunOptions | undefined): Promise<RecordDoorReport | "not-tested"> {
+  if (options === undefined) return "not-tested";
+  try {
+    return await runRecordDoorProbe(options);
+  } catch {
+    // A backend that cannot be reached tested nothing: it is never counted as a pass.
+    return "not-tested";
+  }
+}
+
+/** The command's options: `--profile <local|test-only-target>` and `--record-doors <plan>`, each at most once. */
+function parseProbeArguments(argv: readonly string[]): { profile: TargetProfile; planPath?: string } | undefined {
+  const values: Record<string, string> = {};
+  for (let index = 0; index < argv.length; index += 2) {
+    const [name, value] = [argv[index], argv[index + 1]];
+    if ((name !== "--profile" && name !== "--record-doors") || value === undefined || name in values) return undefined;
+    values[name] = value;
+  }
+  const profile = values["--profile"] ?? "local";
+  if (profile !== "local" && profile !== "test-only-target") return undefined;
+  return { profile, planPath: values["--record-doors"] };
+}
+
+/**
+ * `npm run probe -- --profile test-only-target --record-doors <plan>`: prints the result, the report paths and the
+ * pack, nothing else. The four document doors (F-007) run after F-043's seven, then every record door of the started
+ * system the plan names (F-013). A leak through any door fails the run (exit 1). Without a plan, or when its backend
+ * does not answer, the record doors are `not-tested` and the run is `incomplete` (exit 1), never a pass (B8).
+ */
 export async function runProbeCli(
-  argv: readonly string[], io: { write(line: string): void }, options: { environment?: SimulationEnvironment } = {},
+  argv: readonly string[],
+  io: { write(line: string): void },
+  options: { environment?: SimulationEnvironment; wrapDocumentPort?: DocumentDoorRunOptions["wrapPort"] } = {},
 ): Promise<number> {
-  const flag = argv.indexOf("--profile");
-  const profile = flag === -1 ? "local" : argv[flag + 1];
-  if (argv.length !== (flag === -1 ? 0 : 2) || (profile !== "local" && profile !== "test-only-target")) {
+  const parsed = parseProbeArguments(argv);
+  if (parsed === undefined) {
     io.write("error=unknown-option");
     return 2;
   }
   const environment = options.environment ?? await startSimulationEnvironment();
   try {
-    const report = await runProbe(createProbeOptions({ environment, profile, runId: hex32(), faultedSystems: new Set() }));
-    io.write(`result=${report.result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} pack=${packIdentifier()}`);
-    return report.result === "pass" ? 0 : 1;
+    const report = await runProbe(createProbeOptions({ environment, profile: parsed.profile, runId: hex32(), faultedSystems: new Set() }));
+    const documents = await runDocumentDoorProbe({ manager: environment.manager, wrapPort: options.wrapDocumentPort });
+    const documentReport = writeDocumentDoorReport(environment.outputFolder, report.probeReportId, documents);
+    const records = await recordDoorResult(parsed.planPath === undefined ? undefined : recordDoorsFromPlan(parsed.planPath));
+    const recordPart = records === "not-tested"
+      ? " recordDoors=not-tested"
+      : ` recordDoors=${records.result} recordReport=${writeRecordDoorReport(environment.outputFolder, report.probeReportId, records)}`;
+    const failed = report.result === "fail" || documents.result === "fail" || (records !== "not-tested" && records.result === "fail");
+    const result = failed ? "fail" : records === "not-tested" ? "incomplete" : report.result;
+    io.write(`result=${result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} documentDoors=${documents.result} documentReport=${documentReport}${recordPart} pack=${packIdentifier()}`);
+    // Exit 0 for a pass only; a fail or an incomplete run (F-043's own result word) is 1.
+    return result === "pass" ? 0 : 1;
   } finally {
     if (!options.environment) await environment.close();
   }

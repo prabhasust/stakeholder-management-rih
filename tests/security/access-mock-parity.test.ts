@@ -1,0 +1,121 @@
+// T093 (T-PAR-01; R-16, FR-026, SIM-MCK-16): the hub's access decision (packages/access-model, from the token groups
+// and the seeded settings as the BFF reads them) and the records mock's own copy (access-rules.ts with the persona's
+// groups and its copy of the settings) both equal the answer key, so neither copy drifts from the other unseen.
+// - recordVisibility: every row, the visible flag and the empty fields.
+// - actionOutcomes: the hub on every row. The mock's copy judges `view` only (role-rights-copy.ts), so it is compared
+//   on the `view` rows of the tables it classifies; the rows it has no copy for are counted, never silently passed.
+// The mock is early warning only (NFR-INT-11). Synthetic data only.
+import { readFileSync } from "node:fs";
+import { beforeAll, describe, expect, it } from "vitest";
+import { tableOfEntitySet } from "../../connectors/record-store/mapping";
+import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
+import { canSeeRecord, isColumnHiddenFrom, withSettingsAccess } from "../../mocks/record-store/access-rules";
+import { canonicalFieldOf, columnNamesOf } from "../../mocks/record-store/columns";
+import { findSeededUser } from "../../mocks/shared/persona";
+import {
+  accessOf, decideAction, kindClassOf, type Action, type KindClass, type RecordFacts, type Scope, type Sensitivity, type UserAccess,
+} from "../../packages/access-model";
+import type { SettingsRead } from "../../packages/access-model/settings";
+import { createAccessSettingsReader } from "../../services/bff/src/access/access-settings-reader";
+import { storeTableOf } from "../../services/bff/src/access/access-controlled-records";
+import { seededSettingsStore } from "../support/seeded-access-settings";
+
+interface Visibility { hubUserId: string; recordId: string; visible: boolean; emptyFields: string[] }
+interface Outcome { hubUserId: string; action: string; kind: string; kindClass: string; qualifier?: string; expected: "allowed" | "refused" }
+const key = JSON.parse(readFileSync("data/synthetic/answer-key/access-answer-key.json", "utf8")) as {
+  seededHubUsers: SeededHubUserEntry[];
+  accessExpectations: { recordVisibility: Visibility[]; actionOutcomes: Outcome[] };
+};
+interface SeedRecord { itemId: string; scope: Scope; sensitivity: Sensitivity; mockSeedForm: Record<string, unknown> }
+const seed = JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as { records: SeedRecord[] };
+const OTHER_USER = "0e5a1000-0000-5000-8000-0000000000aa";
+/** The tables the mock's role copy classifies (role-rights-copy.ts); other kinds have no mock copy. */
+const MOCK_JUDGED_KINDS = new Set(["accounts", "contacts", "srih_interactions", "srih_links", "srih_issues", "srih_positions", "srih_positionversions",
+  "srih_commitments", "srih_risks", "srih_documents", "srih_assessments", "srih_stakeholdergroups", "srih_roles", "srih_settings"]);
+
+/** Each seed record by its id, with its table. */
+const recordsById = new Map(seed.records.filter((record) => !record.itemId.startsWith("FAULT-")).map((record) => {
+  const entitySet = String(record.mockSeedForm["@srih.entitySet"]);
+  return [String(record.mockSeedForm[`${storeTableOf(tableOfEntitySet(entitySet))}id`]), { ...record, entitySet }] as const;
+}));
+
+let settings: SettingsRead;
+beforeAll(async () => {
+  const read = await createAccessSettingsReader().read(seededSettingsStore());
+  if (read.kind !== "complete") throw new Error(`The seeded settings should be complete, got ${read.kind}`);
+  settings = read;
+});
+
+const hubUserOf = (hubUserId: string): UserAccess => accessOf(key.seededHubUsers.find((user) => user.hubUserId === hubUserId)!.groupIds, settings, hubUserId);
+const mockUserOf = (hubUserId: string) => withSettingsAccess(findSeededUser(hubUserId)!);
+
+/** The facts of one seed record, as the BFF gives them to the decision. */
+function factsOf(record: { entitySet: string; scope: Scope; sensitivity: Sensitivity }): RecordFacts {
+  const table = storeTableOf(tableOfEntitySet(record.entitySet));
+  return { table, kindClass: kindClassOf(table)!, scope: record.scope, sensitivity: record.sensitivity, hasParent: false, isLink: record.entitySet === "srih_links" };
+}
+
+/** The hidden fields of one record's table that the mock returns as null to this user, by canonical name. */
+function mockEmptyFields(user: ReturnType<typeof mockUserOf>, entitySet: string): string[] {
+  return columnNamesOf(entitySet).filter((column) => isColumnHiddenFrom(user, entitySet, column)).flatMap((column) => canonicalFieldOf(entitySet, column) ?? []);
+}
+
+describe("T-PAR-01 the hub decision and the mock's copy on every recordVisibility row (R-16)", () => {
+  it("both equal the answer key's visible flag and empty fields", () => {
+    const rows = key.accessExpectations.recordVisibility;
+    expect(rows.length).toBeGreaterThan(10_000);
+    const differences: string[] = [];
+    for (const row of rows) {
+      const record = recordsById.get(row.recordId)!;
+      const hub = hubUserOf(row.hubUserId);
+      const mock = mockUserOf(row.hubUserId);
+      const hubVisible = decideAction(hub, "view", factsOf(record)).allowed;
+      const mockVisible = canSeeRecord(mock, record.entitySet, record.scope, record.sensitivity);
+      // The hub's empty fields for this record: its hidden fields that belong to the record's table.
+      const hubEmpty = hub.hiddenFields.filter((field) => field.startsWith(`${tableOfEntitySet(record.entitySet)}.`));
+      const expectedEmpty = [...row.emptyFields].sort().join();
+      if (hubVisible !== row.visible) differences.push(`hub ${row.hubUserId} ${record.itemId}`);
+      if (mockVisible !== row.visible) differences.push(`mock ${row.hubUserId} ${record.itemId}`);
+      if (row.visible && [...hubEmpty].sort().join() !== expectedEmpty) differences.push(`hub fields ${row.hubUserId} ${record.itemId}`);
+      if (row.visible && [...mockEmptyFields(mock, record.entitySet)].sort().join() !== expectedEmpty) differences.push(`mock fields ${row.hubUserId} ${record.itemId}`);
+    }
+    expect(differences.length, differences.slice(0, 10).join("\n")).toBe(0);
+  }, 120_000);
+});
+
+/** The record an actionOutcomes row is about, as T-ACT-02 builds it: in the user's scope, owned and drafted as its qualifier says. */
+function factsForOutcome(row: Outcome, user: SeededHubUserEntry): RecordFacts {
+  let table = row.kind;
+  try { table = storeTableOf(tableOfEntitySet(row.kind)); } catch { /* a kind no store table holds (job-action, run-history, the log) */ }
+  return {
+    table, kindClass: row.kindClass as KindClass, scope: user.scopes[0] ?? "hub-wide", sensitivity: "general", hasParent: false, isLink: row.kind === "srih_links",
+    responsiblePerson: row.qualifier === "own" || row.qualifier === "owned-stakeholder" ? user.hubUserId : OTHER_USER,
+    status: row.qualifier === "in-review" ? "in-review" : "draft",
+    submittedBy: row.qualifier === "own-draft" ? user.hubUserId : OTHER_USER,
+    // F-014 CR-F014-06: the data steward's confirm right is about an unverified stakeholder.
+    ...(row.qualifier === "unverified-stakeholder" ? { verified: false } : {}),
+  };
+}
+
+describe("T-PAR-01 the hub decision and the mock's copy on actionOutcomes (R-16)", () => {
+  const rows = key.accessExpectations.actionOutcomes;
+  const userOf = (hubUserId: string) => key.seededHubUsers.find((user) => user.hubUserId === hubUserId)!;
+
+  it("the hub decision equals the answer key on every row", () => {
+    const differences = rows.filter((row) => decideAction(hubUserOf(row.hubUserId), row.action as Action, factsForOutcome(row, userOf(row.hubUserId))).allowed !== (row.expected === "allowed"))
+      .map((row) => `${row.hubUserId} ${row.action} ${row.kind} ${row.qualifier ?? ""}`);
+    expect(differences.length, differences.slice(0, 10).join("\n")).toBe(0);
+  });
+
+  it("the mock's copy equals the answer key on every view row of the tables it classifies, and the rest are counted", () => {
+    const viewRows = rows.filter((row) => row.action === "view" && MOCK_JUDGED_KINDS.has(row.kind));
+    const differences = viewRows.filter((row) => {
+      const facts = factsForOutcome(row, userOf(row.hubUserId));
+      return canSeeRecord(mockUserOf(row.hubUserId), row.kind, facts.scope!, facts.sensitivity!) !== (row.expected === "allowed");
+    }).map((row) => `${row.hubUserId} view ${row.kind}`);
+    expect(differences.length, differences.slice(0, 10).join("\n")).toBe(0);
+    // The mock has no copy of the other actions or of the kinds no store table holds: counted, so a change is seen.
+    expect(viewRows.length).toBeGreaterThan(0);
+    expect(rows.length - viewRows.length).toBeGreaterThan(0);
+  });
+});

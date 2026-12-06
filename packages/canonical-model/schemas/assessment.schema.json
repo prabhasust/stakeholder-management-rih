@@ -1,0 +1,23 @@
+{
+  "$id": "srih:canonical/assessment",
+  "title": "Assessment (all content is opinion; priorityScore is calculated by F-025)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_assessment",
+  "x-scope-rule": "child-of:<stakeholder>",
+  "x-includes": ["common"],
+  "x-required-on-create": ["stakeholder"],
+  "properties": {
+    "stakeholder": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "statusRating": { "type": ["string", "null"], "enum": ["strong", "steady", "cooling", "at-risk", null], "x-data-class": "opinion", "x-secured": true },
+    "sentiment": { "type": ["string", "null"], "enum": ["positive", "neutral", "negative", null], "x-data-class": "opinion", "x-secured": true },
+    "power": { "type": ["integer", "null"], "minimum": 1, "maximum": 5, "x-data-class": "opinion", "x-secured": true },
+    "proximity": { "type": ["integer", "null"], "minimum": 1, "maximum": 5, "x-data-class": "opinion", "x-secured": true },
+    "interest": { "type": ["integer", "null"], "minimum": 1, "maximum": 5, "x-data-class": "opinion", "x-secured": true },
+    "urgency": { "type": ["integer", "null"], "minimum": 1, "maximum": 5, "x-data-class": "opinion", "x-secured": true },
+    "priorityScore": { "type": ["number", "null"], "readOnly": true, "x-data-class": "opinion", "x-secured": true },
+    "comment": { "type": ["string", "null"], "maxLength": 4000, "x-data-class": "opinion", "x-secured": true },
+    "assessedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "assessedOn": { "type": "string", "format": "date-time", "x-data-class": "general-personal" }
+  }
+}

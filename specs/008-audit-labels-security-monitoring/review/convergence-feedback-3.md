@@ -1,0 +1,14 @@
+# convergence gate feedback #3
+
+Convergence feedback 2 (product owner, under WVR-001). Not approved: 9 of 124 tasks are open. The base branch with F-005 is now merged into sdd/F-008 (commit 196554c), so nothing is held any more. Decisions and work:
+
+1. Build T104 to T107 and T124 now. CON-08 (connectors/record-store) and the records mock are on the branch. Write T104 first and record it failing before T105 to T107.
+2. Pack 2.3.0 and GEN-004. The merge raised the pack to 2.3.0 because F-005 and F-008 each changed 2.2.0. The identity seed GEN-004 has its review record (governance/approvals/004-sign-in-with-entra/directory-review-GEN-004.yaml). Run npm run generate so the generation log records the review and its hash (the id stays GEN-004), commit the record with the log, then re-run the start tests then finish and tick T098, T099, T102 and T112. Update every F-008 document that says pack 2.2.0.
+3. Seed routing rule. F-005 already used R10. The merge renamed F-008's SYS-010 rule (audit-event, document-labels) to R11. Update plan.md D-OD3-7, mock-specifications.md, implementation-notes.md and any test or document that names R10 for SYS-010.
+4. Label source (decision). Keep one source: packages/security-domain/src/settings.ts is the only reader. Add the sensitivity label list (id, name, level), the retention label list and monthlyLabelCallCap to SecuritySettings, and derive sensitivityLabelMapping from the list so it is not held twice. infra/profiles/proposed/label-settings.simulation.json stays only as the simulated profile values for that reader, with the same keys. The mock and tests read labels through SecuritySettings.
+5. Stale documents. Bring analysis.md, nfr-evidence.md, threat-model-results.md, release-notes-draft.md and uat.md in line with OD-3 decisions 1 to 6 (CON-12 built, delegated labelling, labels as settings, no record labels, metering with a cap).
+6. tasks.md wording. Ticks only, as AGENTS.md says. Record the differences between the T086 to T093 and T102 text and what was built (event counts, no Sites.Selected) in implementation-notes.md.
+7. Test-first gap (constitution P10). For the CON-12 connector and the forward job, record red evidence by moving the code aside and watching T089 and its job test fail, as F-005 did. If that is not possible, list the gap for the code gate.
+8. Merge fixes to keep. The merge changed test page-token values to the test-only prefix and moved two mock messages and the $skiptoken field name into constants, so the secret scan does not read them as credentials. Do not undo these.
+9. Checks. Run build, test, lint, type-check, check_residency.py, check_graph_scopes.py and check_traceability.py for 008. Run the Spectral contract lint if it is installed; if not, say so. The proxy-log test is a known load flake that passes alone; note it and do not chase it.
+10. Commit each task as T### [FR-###] summary. Then refresh the G6 pack.

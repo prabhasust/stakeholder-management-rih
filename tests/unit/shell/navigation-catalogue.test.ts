@@ -1,0 +1,59 @@
+// F-010 FR-004, FR-006, FS-ACC-01: the shared navigation catalogue and the role labels.
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  HUB_ROLE_IDS,
+  HUB_ROLE_LABELS,
+  NAVIGATION_CATALOGUE,
+  NAVIGATION_GROUPS,
+} from "../../../packages/navigation-catalogue";
+
+describe("navigation catalogue (FS §9.3)", () => {
+  it("holds 15 items in 5 groups, in FS §9.3 order, with the paths of data-model.md 1.2", () => {
+    expect(NAVIGATION_CATALOGUE.map((item) => [item.groupKey, item.itemKey, item.title, item.path])).toEqual([
+      ["my-work", "home", "Home", "/"],
+      ["my-work", "capture-inbox", "Capture inbox", "/capture-inbox"],
+      ["my-work", "my-commitments", "My commitments", "/my-commitments"],
+      ["relationships", "stakeholders", "Stakeholders", "/stakeholders"],
+      ["relationships", "organisations", "Organisations", "/organisations"],
+      ["relationships", "priority-map", "Priority map", "/priority-map"],
+      ["engagement", "interactions", "Interactions", "/interactions"],
+      ["engagement", "issues", "Issues", "/issues"],
+      ["engagement", "positions", "Positions", "/positions"],
+      ["engagement", "risks", "Risks", "/risks"],
+      ["engagement", "accountability", "Accountability", "/accountability"],
+      ["insight", "dashboards", "Dashboards", "/dashboards"],
+      ["insight", "briefings", "Briefings", "/briefings"],
+      ["care", "data-quality", "Data quality", "/data-quality"],
+      ["care", "admin", "Admin", "/admin"],
+    ]);
+    expect(NAVIGATION_GROUPS.map((group) => group.title)).toEqual(["My work", "Relationships", "Engagement", "Insight", "Care"]);
+  });
+
+  // F-014 CR-F014-03 builds Stakeholders and Organisations; every other item is still not built.
+  it("marks home, stakeholders and organisations as built, and nothing else", () => {
+    expect(NAVIGATION_CATALOGUE.filter((item) => item.built).map((item) => item.itemKey)).toEqual(["home", "stakeholders", "organisations"]);
+  });
+});
+
+describe("hub role labels (FS §2.2)", () => {
+  it("holds the nine identifiers in the fixed order", () => {
+    expect(HUB_ROLE_IDS).toEqual([
+      "engager", "relationship_owner", "se_lead", "approver", "data_steward",
+      "executive", "hub_administrator", "compliance_reviewer", "support_admin",
+    ]);
+  });
+
+  it("has a label for each identifier, and each label equals the FS §2.2 cell", () => {
+    const text = readFileSync("governance/baseline/functional-spec.md", "utf8").split("\n");
+    const start = text.findIndex((line) => line.startsWith("### 2.2"));
+    const cells: string[] = [];
+    for (const line of text.slice(start + 1)) {
+      if (line.startsWith("|")) cells.push(line.split("|")[1].trim());
+      else if (cells.length > 0) break;
+    }
+    const roleCells = cells.slice(2); // the first two rows are the column titles and the line under them
+    expect(roleCells).toHaveLength(9);
+    HUB_ROLE_IDS.forEach((id, index) => expect(HUB_ROLE_LABELS[id]).toBe(roleCells[index]));
+  });
+});

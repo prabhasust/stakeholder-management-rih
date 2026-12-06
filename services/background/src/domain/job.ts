@@ -9,7 +9,9 @@ export type ItemState = "pending" | "in-progress" | "done" | "held-aside" | "dis
 /** The shared connector error categories (CF-08), spelled the same way as connectors/shared. */
 export type FailureCategory =
   | "unauthorised" | "forbidden" | "not_found" | "conflict" | "throttled"
-  | "unavailable" | "timeout" | "bad_data" | "duplicate";
+  | "unavailable" | "timeout" | "bad_data" | "duplicate"
+  // F-006 added these two to the shared connector categories; kept here so the two lists stay the same.
+  | "not_allowed" | "log_unavailable";
 
 export type TriggerRule = "simulation" | "client";
 export type CallerKind = "scenario-engine" | "test-runner" | "hub-administrator" | "hub-user" | "ust-support" | "unauthenticated";

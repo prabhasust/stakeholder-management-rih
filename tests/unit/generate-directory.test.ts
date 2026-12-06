@@ -70,8 +70,9 @@ describe("the directory records", () => {
     const evoIds = users().filter((item) => item.directory?.tenantKey === "evo-sim").map((item) => graph(item).id);
     const govIds = users().filter((item) => item.directory?.tenantKey === "gov-sim").map((item) => graph(item).id);
     expect(holders(groupNamed("SIM Others")).sort()).toEqual(evoIds.slice().sort());
-    expect(holders(groupNamed("SIM Relationship owner (also engagers)"))).toHaveLength(8);
-    expect(holders(groupNamed("SIM Engager"))).toHaveLength(20 + 5);
+    // F-010 (DG-04): the storyline regulatory manager moves from the engager group to this one, so this group holds one more and the engager group one fewer.
+    expect(holders(groupNamed("SIM Relationship owner (also engagers)"))).toHaveLength(8 + 1);
+    expect(holders(groupNamed("SIM Engager"))).toHaveLength(20 + 5 - 1);
     expect(memberships.filter((link) => govIds.includes(link.memberObjectId))).toEqual([]);
   });
 
@@ -120,5 +121,40 @@ describe("the directory records", () => {
     original.personas[0].accounts = 19;
     writeFileSync(broken, JSON.stringify(original));
     expect(() => buildWithLog({ configPath: broken })).toThrow(/DIR-CHK-01/);
+  });
+});
+
+// F-010 FR-026, DG-03, DG-04, SYN-SAF-01, SYN-SAF-02, SYN-SAF-06: the seed gives every role its own account and the shell its answers.
+describe("the directory for the shell (F-010)", () => {
+  const identity = () => builtDirectoryPack().directory.answerKey.entries;
+  const userRecords = () => identitySeedOf(builtDirectoryPack()).records.filter((record) => record.itemKind === "user");
+  const outcomeOf = (itemId: string) => identity().find((entry) => entry.itemId === itemId)?.expectedOutcome;
+
+  it("gives both board-report-reader accounts the outcome not_allowed, as the account that holds no hub group", () => {
+    const readers = users().filter((item) => item.directory?.personaKey === "board-report-reader");
+    expect(readers).toHaveLength(2);
+    for (const reader of readers) expect(outcomeOf(reader.itemId), reader.itemId).toBe("not_allowed");
+    const noGroup = users().filter((item) => item.directory?.accountKind === "no_hub_group");
+    for (const account of noGroup) expect(outcomeOf(account.itemId), account.itemId).toBe("not_allowed");
+  });
+
+  it("gives every other active hub account the outcome signed_in", () => {
+    const others = users().filter((item) => item.directory?.accountKind === "hub_user_active" && item.directory.personaKey !== "board-report-reader");
+    expect(others.length).toBeGreaterThan(0);
+    for (const account of others) expect(outcomeOf(account.itemId), account.itemId).toBe("signed_in");
+  });
+
+  it("holds the storyline regulatory manager in the relationship-owner group only, so it holds one role", () => {
+    const memberships = directoryItems().filter((item) => item.directory?.itemKind === "membership").map((item) => item.realInterfaceForm as { groupObjectId: string; memberObjectId: string });
+    const groupNamed = (name: string) => graph(directoryItems().find((item) => item.directory?.itemKind === "group" && graph(item).displayName === name) as PackItem).id;
+    const manager = users().find((item) => item.directory?.storylineRole === "regulatory-manager") as PackItem;
+    const held = memberships.filter((link) => link.memberObjectId === graph(manager).id).map((link) => link.groupObjectId).sort();
+    expect(held).toEqual([groupNamed("SIM Relationship owner (also engagers)"), groupNamed("SIM Others")].sort());
+  });
+
+  it("has as many accounts in the identity answer key as in the seed and the pack, every address on a simulation domain", () => {
+    expect(identity().filter((entry) => entry.accountKind !== undefined)).toHaveLength(userRecords().length);
+    expect(users()).toHaveLength(userRecords().length);
+    for (const form of users().map(graph)) expect(form.mail).toMatch(/@(evo-sim|gov-sim)\.example$/);
   });
 });

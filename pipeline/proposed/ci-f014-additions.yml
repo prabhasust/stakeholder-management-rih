@@ -1,0 +1,34 @@
+# Proposed F-014 additions to the delivery workflow (T038; SC-010, NFR-001, NFR-PERF-02, NFR-PERF-03, NFR-INT-11).
+# Install by a person, as jobs in .github/workflows/ci.yml. This build agent does not write under .github/ (AGENTS.md);
+# see F-014-handoff.md. Every job runs in simulated mode against the mocks, with no tenant. Sandbox runs are a person's.
+name: F-014 additional checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  register-performance:
+    name: register-performance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Starts the system in simulated mode on the Local pack, signs in each seeded user and measures the list, person
+      # and organisation pages and the search. It fails the build when SC-010 is missed: 95% of page loads within 3 s
+      # (NFR-PERF-02) or 95% of searches within 5 s (NFR-PERF-03). It also fails when a door makes more store calls than
+      # its budget (NFR-PERF-10). The run takes about six minutes (it waits out the identity mock's token limit).
+      - run: npm run test:perf:register
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: register-performance
+          path: test-results/register-performance.json

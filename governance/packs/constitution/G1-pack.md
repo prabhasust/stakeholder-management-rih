@@ -1,58 +1,61 @@
-**Ready for review.** This is a G1 pack for one PATCH amendment, 1.1.0 → 1.1.1. It does not
+**Ready for review.** This is a G1 pack for the wave W1 replanning. It proposes **two MINOR
+amendments**, 1.3.0 → 1.4.0: a P3 reuse rule and a P10 served-when-started rule. It does not
 approve anything.
 
-# G1 pack: constitution amendment after F-004, prepared by an agent for human review
+# G1 pack: constitution replanning at the end of wave W1, prepared by an agent for human review
 
 ## 1. What you are approving
 
-This is a project-level replanning stage on branch `sdd/R-F-004`. There is no active feature.
+This is a project-level replanning stage on branch `sdd/R-W1`. There is no active feature.
 
 | Artifact | Version | SHA-256 |
 |---|---:|---|
-| `governance/packs/constitution/constitution.draft.md` | 1.1.1 (proposed) | `189269216006c37bd0dbba6620d264136f90fc89457ce82e89c517c56cef4835` |
-| `governance/packs/constitution/amendment-notes.md` | F-004 replanning | reasons and evidence for the change |
-| `.specify/memory/constitution.md` (current, not edited) | 1.1.0 | `9d434b4e4a811f76c821f71d1dd307dd74a2be75da06a4cd920518a260d7a118` |
+| `governance/packs/constitution/constitution.draft.md` (proposed) | 1.4.0 | `9734819833431bf4dd0ccedbd1e9682bdc9e34eb15439c78b6fb79377a87d066` |
+| `.specify/memory/constitution.md` (current, not edited) | 1.3.0 | `f2aec5bc14b1d98bd59af6cb83a29060aa3cf7f0d6a0818ce0343beb78c3d3aa` |
+| `governance/packs/constitution/amendment-notes.md` | W1 replanning | `b1beba9303cd5fd975de86942a07d35fdfcf03a9bc0af810fb797ad448b476fe` |
+| `docs/roadmap.md` (W2 handoff added, proposed items only) | W1 replanning | `01e05818b523565c940e13595484b70b464f0447f9aec3da6de5f3c7e9d2e8a4` |
 
 ## 2. Summary in five lines
 
-- F-004 is the third feature in a row (after F-011 and F-043) where tests were not seen to fail
-  before their code. In F-004, the code for T037 to T044 was written before its tests.
-- The pr review called the missing red runs "not blocking", so P10 was treated as advisory.
-- P10 now says: run the test and see it fail before writing the code, record that run as Observed
-  evidence, and report a test never seen to fail as a P10 gap, never as a pass.
-- The MUST is not loosened, and no other principle, article or the mission changes.
-- The human-owned controls (E06 rule, commit-order check, tasks-template wording) are still
-  proposals for the tech lead.
+- Wave W1 is closed. All 13 W1 features in `features.yml` are merged; F-009 moved to W2.
+- **P10 amendment:** a new route, door, job or mock counts as built only when the started system
+  serves it and a test reaches it through the start path. This gap reached convergence in F-007
+  (T098) and F-006 (T120).
+- **P3 amendment:** each shared concept has one definition, reused from merged features. Four
+  duplicates appeared across F-006, F-008, F-010 and F-012: the role mapping, the door value, rule
+  id RS-14 and the fail-closed default.
+- Other recurring lessons (test-first gaps, checks not run, cross-feature contract edits, glossary
+  backlog) are already covered by existing rules. They need tooling or controls, so they go to
+  the roadmap's "Handoff to W2" and not into the constitution.
+- The two amendments are separate edits, and each can be accepted alone.
 
 ## 3. Trace coverage
 
-Only P10 changed. Its source and checks are the same as in 1.1.0.
+Only P3 and P10 change. Every other principle keeps the sources and checks it has in 1.3.0.
 
-| Principle | Source | Check and evidence |
+| Principle | Source | How it is checked |
 |---|---|---|
-| P10 (amended) | AGENTS.md ("a test must fail before the code makes it pass"), NFR-SEC-D07, NFR-INT-07, NFR-INT-09, NFR-INT-10; A6 rule 3 (Observed or Inferred) | E06 review of the recorded failing runs at G5; GTE-SPEC-02, GTE-DATA-01, GTE-ARCH-03, GTE-TEST-01. **Review-only today:** no script checks that the test commit came before the code commit |
-| P1 to P9, P11 to P20 | Unchanged; see the 1.1.0 G1 pack table in git history | Unchanged |
-
-**Evidence for the change** (from `amendment-notes.md`): F-004 `implementation-notes.md` lines
-154 and 192, `reviews/pr-review.md` lines 21 and 28, `pr-feedback-1.md` item 1, F-011
-`implementation-notes.md` lines 36 and 44, and the F-043 notes (T136).
+| P3 The simplest approved solution (amended) | BI-20, NFR-MNT-02; reuse rule from W1 replanning (F-006 notes: door value, RS-14 / CR-F006-02, hub-roles; F-008 and F-012 fail-closed, 1.2.0 log) | Plan review and E06 (reviewer); each plan's Constitution Check names what it reused. No catalogue control, so this is review-only |
+| P10 Test first (amended) | AGENTS.md, NFR-SEC-D07, NFR-INT-07, NFR-INT-09, NFR-INT-10; served-when-started rule from F-007 T098 and F-006 T120 | GTE-SPEC-02, GTE-DATA-01, GTE-ARCH-03, GTE-TEST-01 (CI and reviewer); E06 reviews the start-path evidence. **Review-only until** a shared start-path test helper exists (W2 prerequisite) |
+| P1, P2, P4 to P9, P11 to P20; Articles 1 to 9 | Unchanged from 1.3.0 | Unchanged from 1.3.0 |
 
 ## 4. Review results
 
 **Observed checks (this session)**
-- `python3 governance/scripts/check_gate.py --gate G0` passed. Waiver WVR-001 is in force until
-  2027-03-31.
-- A grep of `governance/prompts`, `scripts`, `evals` and `gates` for a fail-first control found
-  none.
-- `git diff --stat` shows that only the draft, the amendment notes and this pack changed.
+- `python3 governance/scripts/check_gate.py --gate G0`: `GATE CHECK PASSED` (waiver WVR-001 in
+  force until 2027-03-31).
+- `diff` of the live constitution against the draft before editing: identical.
+- A grep of every `## Phase N: Convergence` section in `specs/0*/tasks.md` gave the evidence table
+  in `amendment-notes.md`.
+- No `[ALL_CAPS]` placeholder tokens are left in the draft (grep count 0).
+- `git diff --stat`: three files changed (draft, amendment notes, roadmap), plus this pack.
 
 | G1 checklist item | Result |
 |---|---|
-| E00 constitution review has no Critical findings | Not run |
-| Each principle is testable and has a source | P10: yes. Its control is review-only (stated in the text) |
-| Amendment procedure followed (Part C) | Version bump, dated Amendment log, affected open features and earliest gate recorded |
-| No MUST loosened | Yes. The change only tightens how compliance is shown |
-| Security lead consulted | Not needed under Part C rule 1, because guardrails, tool governance and human approval are untouched |
+| E00 constitution review has no Critical findings | Not run. An independent reviewer should run E00 on the draft |
+| Amendment procedure followed (Part C) | Yes: MINOR bump, dated 2026-12-04, two log rows, affected features and gates named |
+| No MUST loosened | Yes. Both amendments only add restrictions |
+| Security lead consulted | Not required by Part C rule 1 (no guardrail, tool or approval change); approvers may consult anyway |
 | Approval record created | Not run. This is a human action |
 
 Build, test, lint, type-check, scan, residency and Graph-scope checks do not apply to a
@@ -60,46 +63,58 @@ documentation-only stage, and none were run.
 
 ## 5. Assumptions and open questions
 
-- **Needs human decision:** PATCH or MINOR. The agent proposes PATCH because it clarifies how an
-  existing MUST is evidenced. If you read the recording duty as a new rule, use 1.2.0 with the
-  same text.
-- **Needs human decision:** Install the controls in amendment-notes candidate 2:
-  (a) an E06 reject rule;
-  (b) a commit-order check under `governance/scripts/`;
-  (c) tasks-template wording.
-  Without them, P10 stays review-only.
-- **Needs human decision:** Allow the gitleaks, depcruise and Spectral commands in non-interactive
-  sessions. This is the fourth `not run` in a row.
-- **Open features affected:** F-005 and F-008. Their G5 packs should show Observed failing runs.
+- **Needs human decision:** Accept P10, P3, both or neither. If you reject one, delete its
+  sentence block and its log row, and set the version to match.
+- **Needs human confirmation:** F-008's `handoff.md` says T098, T099, T102 and T112 were not built
+  because start-local mounts no mocks. `tasks.md` ticks all four. The code now mounts the three
+  mocks through F-043's local environment (`mocks/scenario-engine/local-environment.ts:66-68`,
+  started by `scripts/start-local.ts:18`; **Inferred**), so `handoff.md` looks stale. It is not
+  counted as evidence for P10.
+- **ASSUMPTION:** The P3 rule "look for an existing definition in the merged features" is read at
+  plan stage. It does not require any search tool beyond reading `specs/` and the code.
+- **PROPOSAL:** The tasks template adds one "served when started" test task per new route or
+  door, and drops "tests are optional" (pending since 1.1.0).
+- **Patch for a person:** Part C rule 6 says the roadmap is "not present in this checkout". It is
+  now present; this round did not change that wording.
+- The W2 foundation prerequisites and carried debt are in `docs/roadmap.md` → "Handoff to W2".
+  Everything there is marked `(proposed)`. `features.yml` was not edited.
 
 ## 6. Changes since last approval
 
-Text changes from 1.1.0: P10 wording, the version and date line, the sync impact report, and a
-new Part C "Amendment log" table. No principle or article was added or removed. No template or
-human-owned file was edited, and nothing under `specs/` was touched.
+The last approved version is 1.3.0 (after F-006, identical to the draft before this round). This
+round changed `constitution.draft.md` (P3, P10, version, header, two log rows, three source rows),
+`amendment-notes.md`, `docs/roadmap.md` (F-009 annotation, F-012 replay annotation, new "Handoff
+to W2" section) and this pack.
 
 ## 7. Agent self-check
 
-- Did not edit `.specify/memory/constitution.md` or any other human-owned file.
-- Followed `prompts/replan.md`: the default is no change, and this change is earned under its
-  "recurring failure" test. It meets the threshold the F-043 notes set in advance.
-- No injection-suspect content was found.
+- Did not edit `.specify/memory/constitution.md`, `features.yml`, any `specs/` folder, any
+  template or any human-owned file.
+- Followed `prompts/wave-replan.md`, `prompts/replan.md` and `prompts/roadmap.md` (UPDATE mode:
+  no item deleted or reordered).
+- Skipped Spec Kit's template propagation (governance step 3: only on a person's request).
+- Extension hooks: `.specify/extensions.yml` has no `before_constitution` or
+  `after_constitution` hook.
+- No stop events. No injection-suspect content.
 
 ## 8. Recommendation
 
-**Recommendation only:** Accept 1.1.1 together with at least control (a) from amendment-notes
-candidate 2. If you accept, copy the draft over `.specify/memory/constitution.md` and create the
-G1 approval record for that file's hash. If you reject, the constitution stays at 1.1.0. Then
-revert the draft to match it and record the gap only as a proposal.
+**Recommendation only:** Accept 1.4.0. Both rules are cheap to follow and address gaps that each
+cost a convergence round. If you reject both, copy `.specify/memory/constitution.md` over the
+draft to reset it to 1.3.0, and "no change" stands. The roadmap handoff is independent of this
+decision.
 
 ## Sources used
 
 | Path | Version | SHA-256 (first 12) |
 |---|---|---|
-| `governance/packs/constitution/constitution.draft.md` | 1.1.1 (proposed) | `189269216006` |
-| `.specify/memory/constitution.md` | 1.1.0 | `9d434b4e4a81` |
+| `governance/packs/constitution/constitution.draft.md` | 1.4.0 (proposed) | `973481983343` |
+| `.specify/memory/constitution.md` | 1.3.0 (current) | `f2aec5bc14b1` |
+| `prompts/wave-replan.md` | Unversioned | `82adfcb0f88b` |
 | `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
-| `specs/004-sign-in-with-entra/implementation-notes.md` | After pr feedback #3 | `e72cd2866b6d` |
-| `specs/004-sign-in-with-entra/reviews/pr-review.md` | Final pass | `6dfa2942e462` |
-| `specs/004-sign-in-with-entra/analysis.md` | G4 | `ad77ac02654f` |
-| `specs/011-azure-hosting-as-code/implementation-notes.md` | After converge | `395baa11b432` |
+| `prompts/roadmap.md` | Unversioned | `6b0fbeb9cb1a` |
+| `docs/roadmap.md` | After this round | `01e05818b523` |
+| `specs/006-access-model/implementation-notes.md` | As merged | `8528a64a8334` |
+| `specs/006-access-model/tasks.md` | As merged | `54690420476a` |
+| `specs/007-document-store-connector/tasks.md` | As merged | `610b6a5f47ed` |
+| `governance/templates/F15-gate-pack-template.md` | 2.0.0 | not re-hashed |

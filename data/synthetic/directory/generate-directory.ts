@@ -12,7 +12,8 @@ import type { MockSeed, MockSeedItem } from "../seed-access";
 import { createSeededRandom } from "../seeded-random";
 import type { DirectoryAccountKind, PackItem } from "../types";
 import type { InventedNames } from "./derive-invented-names";
-import { failedDirectoryChecks, type DirectoryConfig } from "./directory-checks";
+import type { HubRoleId } from "../../../packages/navigation-catalogue";
+import { failedDirectoryChecks, rolesOfGroupKeys, type AccessPlacementConfig, type AccountPlacement, type DirectoryConfig } from "./directory-checks";
 import { DEFAULT_BASELINE, DirectoryStopped, readDirectoryLabels, type BaselineFiles, type DirectoryLabels } from "./directory-labels";
 
 export { DirectoryStopped };
@@ -30,6 +31,8 @@ export interface DirectoryOptions {
   /** The log as it stands. Absent means there is none yet, so this is the first generation. */
   logPath?: string;
   reviewFolder?: string;
+  /** F-010: the file that points at the fixture profile the shell answer key is made from. */
+  shellConfigPath?: string;
 }
 
 export interface DirectoryInputs {
@@ -59,6 +62,14 @@ export interface IdentityAnswerKey {
 
 export interface Directory {
   items: PackItem[];
+  /** F-010: the planned accounts with their roles, the group object ids, the labels and the configuration used. */
+  accounts: DirectoryAccount[];
+  /** Group key (a persona key, the non-hub group key or an F-006 team group key) to the group's object id. */
+  groupIds: Record<string, string>;
+  labels: DirectoryLabels;
+  config: DirectoryConfig;
+  /** F-006: the team placement and persona-role table the access settings are made from (directory.json `access`). */
+  access?: AccessPlacementConfig;
   tenants: NonNullable<MockSeed["tenants"]>;
   answerKey: IdentityAnswerKey;
   hashes: { configHash: string; nameListHash: string; baselineHashes: DirectoryLabels["baselineHashes"] };
@@ -78,9 +89,23 @@ export interface GenerationLogEntry {
   review: { recordPath: string; recordSha256: string | null; outcome: "pending" | "approved" | "rejected" };
 }
 
+/** F-009: one generation of the change records (`sys-001-changes.json`), reviewed like the identity seed. */
+export interface ChangeRecordGenerationEntry {
+  generationId: string;
+  generatedOn: string;
+  packVersion: string;
+  configHash: string;
+  recordCount: number;
+  regenerationOf: string | null;
+  seedSha256: string;
+  review: { recordPath: string; recordSha256: string | null; outcome: "pending" | "approved" | "rejected" };
+}
+
 export interface GenerationLog {
   logVersion: "1.0.0";
   entries: GenerationLogEntry[];
+  /** F-009: the generations of the change records, kept apart so the directory's own numbering is unchanged. */
+  changeRecordGenerations?: ChangeRecordGenerationEntry[];
 }
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
@@ -185,22 +210,108 @@ function directoryItem(itemId: string, config: DirectoryConfig, tenantKey: "evo-
   };
 }
 
-function buildItems(inputs: DirectoryInputs, config: DirectoryConfig, labels: DirectoryLabels, names: InventedNames, govTitles: readonly string[]): PackItem[] {
-  const accounts = planAccounts(config, labels, govTitles);
+// --- F-006 team groups and placements (T029; test configuration, A-04) ---
+
+/**
+ * The eight team groups: two scope teams and six owning teams, one per (scope, level) (FR-009). Their names are made
+ * from the configuration's identifiers, not written text, and start with the simulated-data marker (DIR-CHK-07).
+ * They are not hub groups: membership of a team gives a scope and a clearance, never entry to the hub, which only a
+ * persona group gives (F-004 FR-004; the profile's 11 hub groups stay as F-004 and F-010 test them, pr feedback 1).
+ * The backend reads team membership from the token's `groups` claim, which holds every group of the user.
+ */
+function teamGroups(access: AccessPlacementConfig | undefined): Array<{ key: string; displayName: string; hubGroup: false }> {
+  if (!access) return [];
+  return [
+    ...access.scopeTeams.map((team) => ({ key: team.groupKey, displayName: `SIM team ${team.scope}`, hubGroup: false as const })),
+    ...access.owningTeams.map((team) => ({ key: team.groupKey, displayName: `SIM owning team ${team.scope} ${team.level}`, hubGroup: false as const })),
+  ];
+}
+
+/** The placement of each planned account, by its position in `accounts`; an account with none holds no team group. */
+function placementsOf(accounts: readonly PlannedAccount[], access: AccessPlacementConfig | undefined): Array<AccountPlacement | undefined> {
+  const seenOfPersona = new Map<string, number>();
+  return accounts.map((account) => {
+    if (!access || account.accountKind !== "hub_user_active") return undefined;
+    const placement = access.placements.find((entry) => (account.personaKey !== null && entry.personaKey === account.personaKey)
+      || (account.storylineRole !== null && entry.storylineRole === account.storylineRole));
+    if (!placement) return undefined;
+    const key = account.personaKey ?? account.storylineRole ?? "";
+    const index = seenOfPersona.get(key) ?? 0;
+    seenOfPersona.set(key, index + 1);
+    return placement.accounts[index];
+  });
+}
+
+/** The group keys a placement adds to its account: extra role groups, then each scope team and its owning team. */
+function teamGroupKeysOf(placement: AccountPlacement | undefined, access: AccessPlacementConfig | undefined): string[] {
+  if (!placement || !access) return [];
+  const keys = [...(placement.alsoInGroups ?? [])];
+  for (const team of access.scopeTeams) {
+    const level = placement.clearance[team.scope];
+    if (level === undefined) continue;
+    const owning = access.owningTeams.find((candidate) => candidate.scope === team.scope && candidate.level === level);
+    if (!owning) throw new DirectoryStopped(`The directory configuration has no owning team for ${team.scope} ${level}. Nothing was written.`);
+    keys.push(team.groupKey, owning.groupKey);
+  }
+  return keys;
+}
+
+/** One planned account as the shell answer key needs it (F-010): who it is, which groups it holds, which roles those give. */
+export interface DirectoryAccount {
+  itemId: string;
+  tenantKey: "evo-sim" | "gov-sim";
+  accountKind: DirectoryAccountKind;
+  displayName: string;
+  personaKey: string | null;
+  storylineRole: string | null;
+  groupKeys: string[];
+  /** In `HubRoleId` order. Empty for an account that holds no hub group, and for the board reader. */
+  roles: HubRoleId[];
+}
+
+interface BuiltItems {
+  items: PackItem[];
+  accounts: DirectoryAccount[];
+  /** Persona or group key to the group's object id, so a profile's `hubGroupRoles` can be checked against the seed. */
+  groupIds: Record<string, string>;
+}
+
+/** The words the cast plan gives the directory: Gov-Sim job titles, and (F-014) the client's own units. */
+interface CastPlanWords {
+  govTitles: readonly string[];
+  clientUnits: readonly string[];
+}
+
+/**
+ * F-014 CR-F014-02: the unit of each Evo-Sim account, the client units taken in turn. A Gov-Sim mailbox has none.
+ * No account gets a work phone: no fictional-use range is recorded in the world facts file (F-003 D-001).
+ */
+function unitsOf(accounts: readonly PlannedAccount[], clientUnits: readonly string[]): Array<string | undefined> {
+  if (clientUnits.length === 0) throw new DirectoryStopped("The cast plan has no client units for the Evo-Sim accounts. Nothing was written.");
+  let evoSimIndex = 0;
+  return accounts.map((account) => (account.tenantKey === "evo-sim" ? clientUnits[evoSimIndex++ % clientUnits.length] : undefined));
+}
+
+function buildItems(inputs: DirectoryInputs, config: DirectoryConfig, labels: DirectoryLabels, names: InventedNames, words: CastPlanWords): BuiltItems {
+  const accounts = planAccounts(config, labels, words.govTitles);
+  const units = unitsOf(accounts, words.clientUnits);
   const domainOf = new Map(config.tenants.map((tenant) => [tenant.tenantKey, tenant.mailDomain]));
   const pairs = assignNames(accounts.length, names, inputs.fixedSeed, inputs.excludedFullNames, [...domainOf.values()]);
 
-  // Groups: one hub group for each persona line of SIM 6.2, then the one non-hub group from SYN 5.3 "Others".
+  // Groups: one hub group for each persona line of SIM 6.2, then the one non-hub group from SYN 5.3 "Others",
+  // then F-006's eight team groups. Appended last, so the identifiers of the groups before them do not move.
   const groups = [
     ...config.personas.map((persona) => ({ key: persona.personaKey, displayName: `SIM ${cellOf(labels.personaCells, persona.simRow, "SIM 6.2")}`, hubGroup: true })),
     { key: config.nonHubGroup.groupKey, displayName: `SIM ${cellOf(labels.characterCells, config.nonHubGroup.characterRow, "SYN 5.3")}`, hubGroup: false },
+    ...teamGroups(config.access),
   ].map((group, index) => ({ ...group, itemId: numbered("GROUP", index + 1), id: objectIdFor(inputs.fixedSeed, `group|${group.key}`) }));
 
   const users = accounts.map((account, index) => {
     const itemId = numbered("USER", index + 1);
     const { given, family } = pairs[index];
     const address = `${given}.${family}@${domainOf.get(account.tenantKey)}`.toLowerCase();
-    return { account, itemId, id: objectIdFor(inputs.fixedSeed, itemId), form: { id: objectIdFor(inputs.fixedSeed, itemId), displayName: `${given} ${family}`, givenName: given, surname: family, userPrincipalName: address, mail: address, jobTitle: account.jobTitle, accountEnabled: account.accountKind !== "disabled_leaver" } };
+    const unit = units[index];
+    return { account, itemId, id: objectIdFor(inputs.fixedSeed, itemId), form: { id: objectIdFor(inputs.fixedSeed, itemId), displayName: `${given} ${family}`, givenName: given, surname: family, userPrincipalName: address, mail: address, jobTitle: account.jobTitle, accountEnabled: account.accountKind !== "disabled_leaver", ...(unit === undefined ? {} : { department: unit }) } };
   });
 
   const items: PackItem[] = [];
@@ -222,34 +333,65 @@ function buildItems(inputs: DirectoryInputs, config: DirectoryConfig, labels: Di
       items.push(directoryItem(numbered("MEMBER", memberNumber), config, user.account.tenantKey, [], "general", { groupObjectId: group.id, memberObjectId: user.id }, { itemKind: "membership" }));
     }
   }
-  return items;
+  // F-006: the placement memberships come after every other one, so the earlier membership identifiers do not move.
+  const placements = placementsOf(accounts, config.access);
+  const placedKeys = users.map((_, index) => teamGroupKeysOf(placements[index], config.access));
+  users.forEach((user, index) => {
+    for (const key of placedKeys[index]) {
+      const group = groups.find((candidate) => candidate.key === key);
+      if (!group) throw new DirectoryStopped(`The directory configuration places an account in an unknown group ${key}. Nothing was written.`);
+      memberNumber += 1;
+      items.push(directoryItem(numbered("MEMBER", memberNumber), config, user.account.tenantKey, [], "general", { groupObjectId: group.id, memberObjectId: user.id }, { itemKind: "membership" }));
+    }
+  });
+  // F-010's account list carries every group the account really holds, the F-006 placement groups included, so the
+  // shell answer key matches the memberships written above.
+  const planned: DirectoryAccount[] = users.map((user, index) => {
+    const groupKeys = [...user.account.groupKeys, ...placedKeys[index]];
+    return {
+      itemId: user.itemId, tenantKey: user.account.tenantKey, accountKind: user.account.accountKind,
+      displayName: user.form.displayName, personaKey: user.account.personaKey, storylineRole: user.account.storylineRole,
+      groupKeys, roles: rolesOfGroupKeys(groupKeys, config),
+    };
+  });
+  return { items, accounts: planned, groupIds: Object.fromEntries(groups.map((group) => [group.key, group.id])) };
 }
 
 // --- The answer key ---
 
+type Outcome = NonNullable<AnswerKeyEntry["expectedOutcome"]>;
+
 const OUTCOME = { hub_user_active: "signed_in", no_hub_group: "not_allowed", disabled_leaver: "not_signed_in", gov_sim_mailbox: "not_signed_in" } as const;
 
-function accountTests(kind: DirectoryAccountKind): AnswerKeyEntry["connectorTests"] {
-  const kindTest = { testId: "FR-035-account-kind", expectedResult: `Outcome ${OUTCOME[kind]}, the same in every mode` };
+/** The backend refuses an active hub account whose groups grant no role, as it refuses one with no hub group (F-010 step 9). */
+function outcomeOf(kind: DirectoryAccountKind, roles: readonly HubRoleId[]): Outcome {
+  return kind === "hub_user_active" && roles.length === 0 ? "not_allowed" : OUTCOME[kind];
+}
+
+function accountTests(kind: DirectoryAccountKind, roles: readonly HubRoleId[]): AnswerKeyEntry["connectorTests"] {
+  const kindTest = { testId: "FR-035-account-kind", expectedResult: `Outcome ${outcomeOf(kind, roles)}, the same in every mode` };
   const listed = { testId: "CON-01-contract-list-users", expectedResult: "Listed once, with the values in the seed" };
+  if (kind === "hub_user_active" && roles.length === 0) return [{ testId: "F010-no-hub-role", expectedResult: "A valid token is refused as not allowed (no_hub_role); no hub data" }, kindTest, listed];
   if (kind === "hub_user_active") return [{ testId: "IT-102-sign-in", expectedResult: "Signs in; the backend answers 200 with exactly the groups seeded" }, kindTest, listed, { testId: "IT-115-parity", expectedResult: "Same outcome in simulated and sandbox mode" }];
   if (kind === "no_hub_group") return [{ testId: "FR-034-not-allowed", expectedResult: "A valid token is refused as not allowed; no hub data" }, kindTest, listed];
   if (kind === "disabled_leaver") return [{ testId: "FR-005-not-signed-in", expectedResult: "Sign-in is refused and no token is issued" }, kindTest, listed];
   return [{ testId: "FR-005-not-signed-in", expectedResult: "A Gov-Sim token is refused by the backend as not signed in; no hub data" }, kindTest, listed];
 }
 
-function buildAnswerKey(inputs: DirectoryInputs, items: readonly PackItem[]): IdentityAnswerKey {
+function buildAnswerKey(inputs: DirectoryInputs, items: readonly PackItem[], accounts: readonly DirectoryAccount[]): IdentityAnswerKey {
+  const rolesOf = new Map(accounts.map((account) => [account.itemId, account.roles]));
   const entries: AnswerKeyEntry[] = items.map((item) => {
     const base = { itemId: item.itemId, seededBackends: [IDENTITY_TARGET] as ["SYS-001"] };
     if (item.directory?.itemKind === "user") {
       const kind = item.directory.accountKind as DirectoryAccountKind;
-      return { ...base, accountKind: kind, expectedOutcome: OUTCOME[kind], connectorTests: accountTests(kind) };
+      const roles = rolesOf.get(item.itemId) ?? [];
+      return { ...base, accountKind: kind, expectedOutcome: outcomeOf(kind, roles), connectorTests: accountTests(kind, roles) };
     }
     if (item.directory?.itemKind === "group") return { ...base, connectorTests: [{ testId: "CON-01-contract-list-groups", expectedResult: "Listed once, with the values in the seed" }] };
     return { ...base, connectorTests: [{ testId: "CON-01-contract-list-members", expectedResult: "Listed once under its group" }] };
   });
   // The service-level tests use the first hub user and the two fault fixtures the seed holds (FR-031, FR-029).
-  const first = entries.find((entry) => entry.accountKind === "hub_user_active") as AnswerKeyEntry;
+  const first = entries.find((entry) => entry.expectedOutcome === "signed_in") as AnswerKeyEntry;
   first.connectorTests.push(
     { testId: "FR-037-guest-account", expectedResult: "A token for this account with the guest claim is refused as not allowed" },
     { testId: "IT-124-identity-down", expectedResult: "With the identity service down, no request is accepted and the reply is 503" },
@@ -276,18 +418,25 @@ export function buildDirectory(inputs: DirectoryInputs): Directory {
   const config = readJson<DirectoryConfig>(configPath);
   const names = readNameList(namesPath);
   const labels = readDirectoryLabels(options.baseline ?? DEFAULT_BASELINE);
+  const castPlan = readJson<Array<{ personKind: string; position: string; unit: string }>>(options.castPlanPath ?? "data/synthetic/persons/cast-plan.json");
   // Gov-Sim job titles are the positions the F-048 cast plan already holds; nothing is written here.
-  const govTitles = readJson<Array<{ personKind: string; position: string }>>(options.castPlanPath ?? "data/synthetic/persons/cast-plan.json")
-    .filter((person) => person.personKind === "government").map((person) => person.position);
+  const govTitles = castPlan.filter((person) => person.personKind === "government").map((person) => person.position);
+  // F-014 CR-F014-02: Evo-Sim units are the client units the cast plan already holds, each once, in name order.
+  const clientUnits = [...new Set(castPlan.filter((person) => person.personKind === "evoenergy").map((person) => person.unit))].sort();
 
-  const items = buildItems(inputs, config, labels, names, govTitles);
-  const failed = failedDirectoryChecks(items, config);
+  const { items, accounts, groupIds } = buildItems(inputs, config, labels, names, { govTitles, clientUnits });
+  const failed = failedDirectoryChecks(items, config, accounts, groupIds);
   if (failed.length > 0) throw new DirectoryStopped(`directory-check-failed ${failed.join(",")}`);
 
   return {
     items,
+    accounts,
+    groupIds,
+    labels,
+    config,
+    access: config.access,
     tenants: config.tenants,
-    answerKey: buildAnswerKey(inputs, items),
+    answerKey: buildAnswerKey(inputs, items, accounts),
     hashes: { configHash: sha256(canonicalJson(config)), nameListHash: sha256(canonicalJson(names)), baselineHashes: labels.baselineHashes },
   };
 }
@@ -320,7 +469,11 @@ export const seedFileText = (seed: MockSeed): string => `${canonicalJson(seed)}\
 
 /** Reads the review record for its hash and outcome only. Its text, which holds a name, is never kept. */
 function readReview(reviewFolder: string, generationId: string): GenerationLogEntry["review"] {
-  const recordPath = join(reviewFolder, `directory-review-${generationId}.yaml`);
+  return readReviewAt(join(reviewFolder, `directory-review-${generationId}.yaml`));
+}
+
+/** The same, for a record at a given path (F-009's change-record reviews live in the F-009 approvals folder). */
+export function readReviewAt(recordPath: string): GenerationLogEntry["review"] {
   if (!existsSync(recordPath)) return { recordPath, recordSha256: null, outcome: "pending" };
   const bytes = readFileSync(recordPath);
   const outcome = /^outcome:\s*(approved|rejected)\s*$/m.exec(bytes.toString("utf8"))?.[1];

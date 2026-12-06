@@ -255,6 +255,11 @@ def unmet_before_start(f: dict) -> list[str]:
     mine = ids.index(f["wave"]) if f.get("wave") in ids else 0
     unmet += [wid for wid in ids[:mine] if not wave_closed(wid)]
     deps = [d for d in f.get("deps_all", f["depends_on"]) if not load_state(d).get("closed")]
+    if f.get("start_early"):
+        # A person allowed this feature to start its spec while the wave's foundation is still
+        # being built. Its own dependencies still block. The foundation must be merged before its
+        # plan gate is approved (the coordinator merges the base in first).
+        deps = [d for d in deps if d in f["depends_on"]]
     unmet += deps
     if not f.get("foundation") and not deps and f.get("wave") and not entry_passed(f["wave"]):
         unmet.append("entry-check")
@@ -379,6 +384,10 @@ def feature_dir(wt: Path, number=None) -> Path | None:
     return None
 
 
+# The most tasks one feature may approve at the tasks gate; more than this does not finish in one build run.
+MAX_TASKS = 40  # lowered from 60 (product owner, 2026-12-04): smaller features finish faster
+
+
 def task_counts(text: str) -> tuple[int, int]:
     items = re.findall(r"^\s*[-*]\s*\[([ xX])\]\s*T\d+", text, re.M)
     return sum(1 for i in items if i.strip()), len(items)
@@ -493,6 +502,9 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
                 analysis = read(fd / "analysis.md")
                 if not total:
                     blocking.append("tasks.md missing or has no tasks")
+                elif total > MAX_TASKS:
+                    # A feature this large does not finish in one build run; split it (product owner, 2026-12-04).
+                    blocking.append(f"{total} tasks is more than {MAX_TASKS}; split the extra stories into a follow-up feature")
                 if not analysis:
                     blocking.append("analysis.md missing (analyze step produced no report)")
                 elif critical_count(analysis):

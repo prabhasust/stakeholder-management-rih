@@ -2,7 +2,11 @@
 // The profile is the simulated fixture with the issuer addresses pointed at the mock's real port.
 import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
+import type { BackendAccessServices } from "../../services/bff/src/api/me-access-route";
+import type { MembershipSource } from "../../services/bff/src/auth/auth-decision";
 import type { TokenVerifier } from "../../services/bff/src/auth/token-verifier";
+import type { JobControlServices } from "../../services/bff/src/job-control/relay";
+import { agreeingMembership } from "../support/agreeing-membership";
 import { parseEnvironmentProfile, type EnvironmentProfile } from "../../services/bff/src/config/environment-profile";
 import type { AuthLog, AuthLogEntry } from "../../services/bff/src/logging/auth-log";
 import { createBackendServer } from "../../services/bff/src/server";
@@ -36,6 +40,15 @@ export interface BackendOptions {
    */
   changeCheckedProfile?: (profile: EnvironmentProfile) => EnvironmentProfile;
   verifier?: TokenVerifier;
+  /** F-006's access services (tests/support/access-backend.ts); absent, the F-006 routes reply 503. */
+  access?: BackendAccessServices;
+  /**
+   * F-009's membership record and clock. Absent, the directory agrees with every token (tests/support/agreeing-membership.ts),
+   * so the tests written before F-009 check what they always checked. F-009's own tests pass a real pick-up's record.
+   */
+  membership?: MembershipSource;
+  /** F-009's job-control relay services (T034); absent, the relay routes answer 503 when the profile names them. */
+  jobControl?: JobControlServices;
 }
 
 /** The simulated fixture profile, with the issuer pointed at the mock when one is given. */
@@ -62,6 +75,9 @@ export async function startBackendForTest(options: BackendOptions = {}): Promise
     authLog: log,
     verifier: options.verifier,
     trustedCertificate: certificate,
+    access: options.access,
+    membership: options.membership ?? agreeingMembership(),
+    jobControl: options.jobControl,
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const baseUrl = `https://127.0.0.1:${(server.address() as AddressInfo).port}`;

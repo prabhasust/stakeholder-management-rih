@@ -17,6 +17,7 @@ import { systemClock } from "./adapters/system-clock";
 import { HeldAsideActions } from "./domain/held-aside";
 import type { ActsAsLookup, Job, JobRunContext } from "./domain/job";
 import { JobRunner } from "./domain/job-runner";
+import type { AccessDecisionSource } from "./domain/ports/access-decision-source";
 import type { AuditLog } from "./domain/ports/audit-log";
 import type { CallerVerifier } from "./domain/ports/caller-verifier";
 import type { Clock } from "./domain/ports/clock";
@@ -45,6 +46,11 @@ export interface BackgroundServiceOptions {
   alertDelivery: AlertDelivery;
   hubUsers: HubUserDirectory;
   elevation: ElevationCheck;
+  /**
+   * F-006's decision for a person's job action (FR-025; adapters/access-decision-source.ts). Without it every person
+   * is refused manual trigger, send-back and discard (fail closed); the caller kind alone never allows them.
+   */
+  access?: AccessDecisionSource;
   /** The settings source. Defaults to the process environment. */
   env?: Record<string, string | undefined>;
   /** Overrides JOB_CONTROL_PORT. Zero picks a free port. */
@@ -135,7 +141,7 @@ export async function startBackgroundService(options: BackgroundServiceOptions):
   }
   for (const job of options.jobs ?? []) await runner.register(job);
 
-  const policy = new TriggerPolicy({ rule: settings.triggerRule, audit: options.auditLog });
+  const policy = new TriggerPolicy({ rule: settings.triggerRule, audit: options.auditLog, access: options.access });
   const actions = new HeldAsideActions({ items, history, policy, elevation: options.elevation, runner, clock });
   const router = createRouter({ verifier: options.verifier, policy, runner, actions, history, items, alerts, audit: options.auditLog, clock });
   const server = createApiServer(router, { rateLimitPerMinute: settings.rateLimitPerMinute, clock });

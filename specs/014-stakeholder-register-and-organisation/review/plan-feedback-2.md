@@ -1,0 +1,8 @@
+# plan gate feedback #2
+
+Plan feedback 2 (coordinator agent, acting for the product owner under the overnight delegation of 4-5 December 2026). This decides the pass-2 findings. Feedback 1 stands except where narrowed here.
+1. Blocking 1 (reviewer history door): take the reviewer's recommended, smallest fix. Remove getStakeholderHistory from F-014: drop the door, HistoryEntry, HistoryPage, sequence S6, CR-F014-06 part B and the history_not_allowed reason; keep CR-F014-06 part A. Prove FR-012's and FR-025's "audited" requirement at the connector level with a CON-08 history-values contract test under TS-15 and TS-25 that reads the store as the mock's audit persona. The compliance reviewer's history read is designed with F-006 by the feature named under OI-F014-08. FR-021, FR-012 and Story 3 sc. 9 stay met from the owner-assignments table and the stored earlier name, as feedback 1 decided.
+2. Blocking 2 (D14 confirmation, FR-020): no agent rework. FR-020 stays as written: the compliance owner and the security lead record the D14 confirmation in the G3 approval record (option a). Change OI-F014-10 and the P7 row to say exactly that (due at G3, not G5), and remove the reading that feedback 1 item 16 moved it to G5.
+3. Worth fixing: every place that calls listUnder (organisation page roll-up, listOrganisationPeople, the listStakeholders organisation filter) takes the same fallback as the tree and duplicate doors outside simulated mode until OI-F014-01 closes: 503 with the standard body. Add the case to TS-24's non-simulated check.
+4. Worth fixing: list data-model §1.2 earlierName (business users see only the latest rename; most restrictive) in the approver's assumed-defaults table.
+Change nothing else. Then rerun the self-check.

@@ -1,0 +1,122 @@
+openapi: 3.1.0
+info:
+  title: SRIH Seedless Mock Runs (addition to the F-002 mock-control interface)
+  version: 1.0.0
+  description: >
+    Additive operation on the F-002 loopback mock-control server (research R-04). The security
+    monitoring and privileged access mocks have no seed (Synthetic Data Specification v1.3,
+    section 8.3), but F-002's createMockRun requires one. This operation creates a run for those
+    two backends only, with the same response shape, credential and lifecycle as an F-002 run.
+    F-002's contract and operations are unchanged.
+servers:
+  - url: http://127.0.0.1:3000
+security:
+  - MockPersonaToken: []
+paths:
+  /v1/seedless-mock-runs:
+    post:
+      operationId: createSeedlessMockRun
+      summary: Create an isolated, empty mock run for sys-011 or sys-012
+      security:
+        - MockPersonaToken: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9-]{8,128}$'
+            x-data-class: security
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [personaId, backend]
+              properties:
+                personaId:
+                  type: string
+                  maxLength: 64
+                  x-data-class: security
+                backend:
+                  type: string
+                  enum: [sys-011, sys-012]
+                  description: Any other backend is refused with 400; seeded backends use F-002 createMockRun
+                  x-data-class: security
+      responses:
+        '201':
+          description: Run created, ready, no seed
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [runId, state, faultMode, ready, credential]
+                properties:
+                  runId:
+                    type: string
+                    maxLength: 64
+                    x-data-class: security
+                  state:
+                    type: string
+                    enum: [ready]
+                    x-data-class: security
+                  faultMode:
+                    type: string
+                    enum: [none]
+                    x-data-class: security
+                  ready:
+                    type: boolean
+                    x-data-class: security
+                  credential:
+                    type: string
+                    pattern: '^MOCK-TOKEN-[0-9a-f-]{36}$'
+                    x-data-class: security
+        '400':
+          description: Unknown persona, a backend other than sys-011 or sys-012, or an undeclared property
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No mock bearer token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          description: F-002 operation limit reached; Retry-After 60
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                x-data-class: security
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  securitySchemes:
+    MockPersonaToken:
+      type: http
+      scheme: bearer
+      description: Mock persona credential (prefix MOCK-TOKEN-), as in F-002
+  schemas:
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [category, retryable]
+      properties:
+        category:
+          type: string
+          enum: [bad_request, unauthorised, throttled]
+          x-data-class: security
+        retryable:
+          type: boolean
+          x-data-class: security
+        retryAfterSeconds:
+          type: integer
+          minimum: 1
+          x-data-class: security

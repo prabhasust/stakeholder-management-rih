@@ -6,10 +6,18 @@ export type CircuitBreakerState = "closed" | "open";
 export class CircuitBreaker {
   private state: CircuitBreakerState = "closed";
   private openedAtMilliseconds: number | undefined;
+  private consecutiveFailures = 0;
 
-  public constructor(private readonly openPeriodMilliseconds: number) {
+  /** The threshold defaults to 1, so F-002 callers still open on the first failure. */
+  public constructor(
+    private readonly openPeriodMilliseconds: number,
+    private readonly failureThreshold: number = 1,
+  ) {
     if (!Number.isFinite(openPeriodMilliseconds) || openPeriodMilliseconds <= 0) {
       throw new Error("Circuit-breaker open period must be greater than zero");
+    }
+    if (!Number.isInteger(failureThreshold) || failureThreshold < 1) {
+      throw new Error("Circuit-breaker failure threshold must be at least one");
     }
   }
 
@@ -20,19 +28,23 @@ export class CircuitBreaker {
     if (nowMilliseconds - this.openedAtMilliseconds >= this.openPeriodMilliseconds) {
       this.state = "closed";
       this.openedAtMilliseconds = undefined;
+      this.consecutiveFailures = 0;
       return true;
     }
     return false;
   }
 
-  /** Opens the circuit after repeated target failure. */
+  /** Opens the circuit once the consecutive failures reach the threshold. */
   public recordFailure(nowMilliseconds: number = Date.now()): void {
+    this.consecutiveFailures += 1;
+    if (this.consecutiveFailures < this.failureThreshold) return;
     this.state = "open";
     this.openedAtMilliseconds = nowMilliseconds;
   }
 
   /** Closes the circuit after a successful call. */
   public recordSuccess(): void {
+    this.consecutiveFailures = 0;
     this.state = "closed";
     this.openedAtMilliseconds = undefined;
   }

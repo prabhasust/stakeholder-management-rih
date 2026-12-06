@@ -1,0 +1,12 @@
+gate: G5
+feature: 008-audit-labels-security-monitoring
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/008-audit-labels-security-monitoring/tasks.md
+    sha256: "bae535b17c58496b87fbc92c44638de64826affeeba7dff250b95f44efc43d8d"
+notes: "Approved (product owner, also architect, security lead and tech lead under WVR-001). PR feedback 1 is fixed; the pass-2 review has no blocking finding. The remaining \"blocking checks\" are the stale G2, G3 and G4 documents, which this approval re-approves as they stand, together with F-005's record-store contract at 1.1.0 (CR-F008-03).\n\nConfirmed: the P10 table in implementation-notes.md, with the eight behaviour-critical tasks proven by deliberate break and the rest accepted with their evidence kind; action=restricted_record_not_found and restricted_record_unreadable (PROPOSAL accepted); a 24-hour replay window and 60 calls a minute per caller as stated defaults; the 9 traceability gaps with their named carriers; and scan and contract lint recorded as not run (no gitleaks, no Spectral).\n\nCarried to the next replanning: the T071 test for a request submitted exactly at the period end; one assertion that fails when mayBeSeenBy is wrong (T089); whoever mounts the background service passes createRecordAuditClassifier (handoff.md); the run-manager/status circular dependency; the T043 task text still says hub_admin (history only); a tamper-evident audit chain (each audit row carries the hash of the previous one) as a PROPOSAL."

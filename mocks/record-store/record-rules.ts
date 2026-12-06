@@ -1,0 +1,316 @@
+// The record rules of the records mock that judge a write (FR-003, FR-014 to FR-017, FR-023, FR-025, FR-026,
+// FR-032, FR-043). RS-01 to RS-08, RS-11, RS-12, RS-13 and F-006's RS-15 are here; RS-09 and RS-10 are the access rules in
+// access-rules.ts. A rule that refuses answers 400 with `SRIH:<rule>:<column>` at the start of the message,
+// as the real store's rule does (ADR-001), so the connector can name the field. A copy of the real rules:
+// early warning, not proof (NFR-INT-11).
+import {
+  entitySetOfTable, isReadOnlyColumn, recordStoreContract, requiredOnCreate, schemaNameOfEntitySet,
+  scopeOptionOf, scopeRuleOf, sensitivityOptionOf,
+} from "./columns";
+import { etagOf, findVisibleRow, headerText, type OperationContext } from "./operation-context";
+import { owningTeamOf } from "./owning-team";
+import { loadMergedOpenApiContract, type OpenApiContract } from "../../connectors/shared/openapi-contract";
+import { badRequestReply, forbiddenReply, preconditionFailedReply, type Reply } from "./reply";
+import { accessOf, ARCHIVED_STATE, type ColumnValues, type StoredRow } from "./store";
+
+const ACTIVE_STATE = 0;
+const SENSITIVITY_ORDER = ["general", "sensitive", "restricted"];
+const BIND_SUFFIX = "@odata.bind";
+const ADDRESS = /^\/([a-z_]+)\(([0-9a-f-]{36})\)$/;
+const SETTING_INTERNAL_ONLY_TYPES = "interaction.internalOnlyTypes";
+
+// Where a child names its parent: the lookup column, or for an AI suggestion the text `<table>:<id>`.
+// Also read by the scope-change action (RS-14), which re-sets a record's children.
+export const PARENT_COLUMN: Record<string, string> = {
+  srih_positionversions: "srih_position@odata.bind",
+  srih_briefingsources: "srih_briefingpack@odata.bind",
+  srih_migrationrows: "srih_migrationbatch@odata.bind",
+  srih_relationshipassignments: "srih_stakeholder@odata.bind",
+  srih_assessments: "srih_stakeholder@odata.bind",
+  srih_aisuggestions: "srih_targetrecord",
+};
+
+export interface RuleOutcome {
+  /** Set when a rule refused the write. */
+  refusal?: Reply;
+  /** The body to save, with the values the store fills in. */
+  body: ColumnValues;
+}
+
+/** The message the connector reads: the rule, then the column that broke it. */
+export function ruleRefusal(ruleId: string, column: string, explanation: string): Reply {
+  return badRequestReply(`SRIH:${ruleId}:${column} ${explanation}`);
+}
+
+interface Target {
+  entitySet: string;
+  id: string;
+}
+
+function targetOf(value: unknown): Target | undefined {
+  const match = typeof value === "string" ? ADDRESS.exec(value) : null;
+  return match ? { entitySet: match[1], id: match[2] } : undefined;
+}
+
+// The parent of a child record, from the lookup or the `<table>:<id>` text the child carries.
+function parentTarget(entitySet: string, body: ColumnValues): Target | undefined {
+  const column = PARENT_COLUMN[entitySet];
+  if (!column) return undefined;
+  if (column === "srih_targetrecord") {
+    const [table, id] = String(body[column] ?? "").split(":");
+    const parentSet = table ? entitySetOfTable(table) : undefined;
+    return parentSet && id ? { entitySet: parentSet, id } : undefined;
+  }
+  return targetOf(body[column]);
+}
+
+// ----- RS-11, RS-12, RS-13: judging a change to a record that exists -----
+
+/**
+ * RS-11: a change that carries an out-of-date version is refused with 412 and the earlier change stays.
+ * A change that sends no version is not judged here (a create sends none).
+ */
+export function checkVersion(context: OperationContext, row: StoredRow): Reply | undefined {
+  const sentVersion = headerText(context.headers["if-match"]);
+  if (sentVersion !== undefined && sentVersion !== etagOf(row)) {
+    return preconditionFailedReply("The version of the record has changed.");
+  }
+  return undefined;
+}
+
+/** RS-12: an archived record is never restored, from any writer. */
+export function checkNoRestore(row: StoredRow, body: ColumnValues): Reply | undefined {
+  if (row.columns.statecode === ARCHIVED_STATE && body.statecode === ACTIVE_STATE) {
+    return ruleRefusal("RS-12", "statecode", "An archived record is not restored.");
+  }
+  return undefined;
+}
+
+/** RS-13: scope and sensitivity are fixed when the record is created, whoever writes. */
+export function checkNoScopeChange(row: StoredRow, body: ColumnValues): Reply | undefined {
+  for (const column of ["srih_scope", "srih_sensitivity"]) {
+    if (column in body && body[column] !== row.columns[column]) {
+      return ruleRefusal("RS-13", column, "Scope and sensitivity cannot change after the record is created.");
+    }
+  }
+  return undefined;
+}
+
+// ----- RS-08 and RS-06 (values): the shape of what was sent -----
+
+// RS-08: a column the table does not declare, or one the store sets, is refused. RS-06: a value that is not
+// of the column's type, size or list is refused. Both read the contract, so the mock keeps no list of its own.
+function checkShape(entitySet: string, body: ColumnValues): Reply | undefined {
+  const storeSet = Object.keys(body).find((column) => isReadOnlyColumn(entitySet, column));
+  if (storeSet) return ruleRefusal("RS-08", storeSet, "The store sets this column; it cannot be written.");
+  const problems = recordStoreContract().validateDetailed(schemaNameOfEntitySet(entitySet) as string, body);
+  const undeclared = problems.find((problem) => problem.keyword === "unevaluatedProperties");
+  if (undeclared) return ruleRefusal("RS-08", undeclared.property, "The table has no such column.");
+  const wrongValue = problems[0];
+  return wrongValue ? ruleRefusal("RS-06", wrongValue.property, `The value is not accepted (${wrongValue.keyword}).`) : undefined;
+}
+
+// ----- RS-01, RS-02, RS-03: scope and sensitivity at creation -----
+
+const optionsOf = (scope: string, sensitivity: string): ColumnValues => ({
+  srih_scope: scopeOptionOf(scope), srih_sensitivity: sensitivityOptionOf(sensitivity),
+});
+
+// What a link between two records spans: the shared scope, or both scopes when they differ (decision Q8).
+// Exported with stricterOf for the scope-change action, which re-sets each link by this rule (RS-03 within RS-14).
+export function sharedScope(first: string, second: string): string {
+  if (first === second) return first;
+  if (first === "hub-wide") return second;
+  if (second === "hub-wide") return first;
+  return "network-and-retail-facing";
+}
+
+export function stricterOf(first: string, second: string): string {
+  return SENSITIVITY_ORDER.indexOf(first) >= SENSITIVITY_ORDER.indexOf(second) ? first : second;
+}
+
+// The values a record must take, or a refusal when the rule needs a parent the writer cannot find.
+function expectedAccess(context: OperationContext, entitySet: string, body: ColumnValues, ruleId: string): { scope: string; sensitivity: string } | Reply | undefined {
+  const rule = scopeRuleOf(entitySet);
+  if (rule === "reference") return { scope: "hub-wide", sensitivity: "general" };
+  // F-008's four tables: only a user cleared to restricted reads them (CR-F008-03; the compliance reviewer reads).
+  if (rule === "security") return { scope: "hub-wide", sensitivity: "restricted" };
+  if (rule === "link-stricter") {
+    const parents = ["srih_person@odata.bind", "srih_artefact@odata.bind"].map((column) => ({ column, target: targetOf(body[column]) }));
+    if (parents.some((parent) => !parent.target)) return undefined;
+    const rows = parents.map((parent) => ({ column: parent.column, row: findVisibleRow(context, parent.target!.entitySet, parent.target!.id) }));
+    const missing = rows.find((entry) => !entry.row);
+    if (missing) return ruleRefusal(ruleId, missing.column, "The record to link does not exist.");
+    const [person, artefact] = rows.map((entry) => accessOf(entry.row as StoredRow));
+    return {
+      scope: sharedScope(person.scope as string, artefact.scope as string),
+      sensitivity: stricterOf(person.sensitivity as string, artefact.sensitivity as string),
+    };
+  }
+  const parent = parentTarget(entitySet, body);
+  if (!parent) return undefined;
+  const parentRow = findVisibleRow(context, parent.entitySet, parent.id);
+  if (!parentRow) return ruleRefusal(ruleId, PARENT_COLUMN[entitySet], "The parent record does not exist.");
+  const access = accessOf(parentRow);
+  return { scope: access.scope as string, sensitivity: access.sensitivity as string };
+}
+
+function applyScopeRule(context: OperationContext, entitySet: string, body: ColumnValues): RuleOutcome {
+  const rule = scopeRuleOf(entitySet);
+  const ruleId = rule === "link-stricter" ? "RS-03" : rule.startsWith("child-of") ? "RS-02" : "RS-01";
+  if (rule === "no-parent") {
+    for (const column of ["srih_scope", "srih_sensitivity"]) {
+      if (body[column] === undefined) return { refusal: ruleRefusal(ruleId, column, "A value is required when the record is created."), body };
+    }
+    return { body };
+  }
+  const expected = expectedAccess(context, entitySet, body, ruleId);
+  if (expected === undefined) return { body };
+  if ("status" in expected) return { refusal: expected, body };
+  const wanted = optionsOf(expected.scope, expected.sensitivity);
+  for (const column of ["srih_scope", "srih_sensitivity"]) {
+    if (body[column] !== undefined && body[column] !== wanted[column]) {
+      return { refusal: ruleRefusal(ruleId, column, "The value must be the one the parent, the link or the reference rule gives."), body };
+    }
+  }
+  return { body: { ...body, ...wanted } };
+}
+
+// ----- RS-04, RS-07 and the hub user pair: links and reference values -----
+
+// An external person holds a stakeholder-side role; an internal person holds a client-side role (FR-016).
+const SIDE_OF_PERSON_TYPE: Record<string, string> = { external: "stakeholder", internal: "client" };
+
+function checkLink(context: OperationContext, body: ColumnValues): Reply | undefined {
+  const roleColumn = "srih_role@odata.bind";
+  const roleTarget = targetOf(body[roleColumn]);
+  if (!roleTarget) return ruleRefusal("RS-04", "srih_role", "A link has exactly one role.");
+  const role = context.store.find(roleTarget.entitySet, roleTarget.id);
+  const personTarget = targetOf(body["srih_person@odata.bind"]);
+  const person = personTarget ? findVisibleRow(context, personTarget.entitySet, personTarget.id) : undefined;
+  if (!role) return ruleRefusal("RS-04", "srih_role", "The role does not exist.");
+  if (person && role.columns.srih_side !== SIDE_OF_PERSON_TYPE[String(person.columns.srih_persontype)]) {
+    return ruleRefusal("RS-04", "srih_role", "The role's side does not match the person's type.");
+  }
+  return undefined;
+}
+
+// RS-07: a retired reference value is refused on a new record or link; records that already hold it keep it.
+function checkNoRetiredValue(context: OperationContext, body: ColumnValues): Reply | undefined {
+  for (const [column, value] of Object.entries(body)) {
+    const target = column.endsWith(BIND_SUFFIX) ? targetOf(value) : undefined;
+    const row = target ? context.store.find(target.entitySet, target.id) : undefined;
+    if (row?.columns.srih_active === false) {
+      return ruleRefusal("RS-07", column.slice(0, -BIND_SUFFIX.length), "A retired value is not accepted on a new record or link.");
+    }
+  }
+  return undefined;
+}
+
+// FR-022: an internal person is linked to exactly one hub user, and a hub user to one internal person.
+function checkHubUserPair(context: OperationContext, body: ColumnValues): Reply | undefined {
+  if (body.srih_persontype !== "internal") return undefined;
+  const hubUser = targetOf(body["srih_hubuser@odata.bind"]);
+  if (!hubUser) return ruleRefusal("RS-06", "srih_hubuser", "An internal person is linked to one hub user.");
+  const taken = context.store.rowsOf("contacts").some((row) => row.columns._srih_hubuser_value === hubUser.id);
+  return taken ? ruleRefusal("RS-06", "srih_hubuser", "This hub user is already linked to an internal person.") : undefined;
+}
+
+// ----- RS-05: confirming an interaction -----
+
+function internalOnlyTypes(context: OperationContext): string[] {
+  const setting = context.store.rowsOf("srih_settings").find((row) => row.columns.srih_key === SETTING_INTERNAL_ONLY_TYPES);
+  return String(setting?.columns.srih_value ?? "").split(",").map((type) => type.trim().toLowerCase()).filter((type) => type !== "");
+}
+
+// An interaction becomes Confirmed only with an internal person link and, unless its type is set as internal only,
+// an external person link (FR-017). `id` is the interaction, which has no links yet when it is being created.
+function checkCanConfirm(context: OperationContext, id: string, interactionType: unknown): Reply | undefined {
+  const personTypes = context.store.linksOfArtefact(id).map((link) => {
+    const person = context.store.find("contacts", String(link.columns._srih_person_value));
+    return person?.columns.srih_persontype;
+  });
+  const hasInternal = personTypes.includes("internal");
+  const hasExternal = personTypes.includes("external") || internalOnlyTypes(context).includes(String(interactionType).toLowerCase());
+  return hasInternal && hasExternal ? undefined : ruleRefusal("RS-05", "srih_status", "Confirming needs an internal person link and, unless internal only, an external person link.");
+}
+
+// ----- the entry points -----
+
+/** Judges a create and returns the body to save, with scope, sensitivity and owning team filled in. */
+export function prepareCreate(context: OperationContext, entitySet: string, id: string, body: ColumnValues): RuleOutcome {
+  const refuse = (refusal: Reply | undefined): RuleOutcome | undefined => (refusal ? { refusal, body } : undefined);
+  if (entitySet === "srih_links" && !targetOf(body["srih_role@odata.bind"])) return { refusal: ruleRefusal("RS-04", "srih_role", "A link has exactly one role."), body };
+
+  const shape = refuse(checkShape(entitySet, body));
+  if (shape) return shape;
+  const scoped = applyScopeRule(context, entitySet, body);
+  if (scoped.refusal) return scoped;
+  const filled = scoped.body;
+
+  const rules = [
+    entitySet === "srih_links" ? checkLink(context, filled) : undefined,
+    checkNoRetiredValue(context, filled),
+    entitySet === "contacts" ? checkHubUserPair(context, filled) : undefined,
+  ];
+  const broken = rules.find((refusal) => refusal !== undefined);
+  if (broken) return { refusal: broken, body };
+
+  const missing = requiredOnCreate(entitySet).find((column) => filled[column] === undefined || filled[column] === null);
+  if (missing) return { refusal: ruleRefusal("RS-06", missing, "A value is required when the record is created."), body };
+
+  if (entitySet === "srih_interactions" && filled.srih_status === "confirmed") {
+    const cannotConfirm = checkCanConfirm(context, id, filled.srih_interactiontype);
+    if (cannotConfirm) return { refusal: cannotConfirm, body };
+  }
+  return { body: { ...filled, _ownerid_value: owningTeamOf(filled) } };
+}
+
+/** The rules that judge a change to an existing record, in the order they apply. */
+export function refuseChange(context: OperationContext, row: StoredRow, body: ColumnValues): Reply | undefined {
+  const refusal = checkVersion(context, row)
+    ?? checkNoRestore(row, body)
+    ?? checkNoScopeChange(row, body)
+    ?? checkShape(row.entitySet, body)
+    ?? checkNoRetiredValue(context, body);
+  if (refusal) return refusal;
+  const isConfirming = row.entitySet === "srih_interactions" && body.srih_status === "confirmed" && row.columns.srih_status !== "confirmed";
+  return isConfirming ? checkCanConfirm(context, row.id, body.srih_interactiontype ?? row.columns.srih_interactiontype) : undefined;
+}
+
+// ----- RS-15: the access log (F-006 data-model section 8, record-store-access.openapi.yaml) -----
+
+const RECORD_STORE_CONTRACT_FILE = "specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml";
+const ACCESS_OVERLAY_CONTRACT_FILE = "specs/006-access-model/contracts/record-store-access.openapi.yaml";
+const STORE_SET_COLUMNS = ["createdon", "createdby", "_createdby_value"];
+let accessContract: OpenApiContract | undefined;
+
+// F-005's slice with F-006's overlay merged in: the same two files CON-08 reads, so the mock keeps no column list.
+function accessLogContract(): OpenApiContract {
+  accessContract ??= loadMergedOpenApiContract(RECORD_STORE_CONTRACT_FILE, ACCESS_OVERLAY_CONTRACT_FILE);
+  return accessContract;
+}
+
+/** RS-15: only the backend service identity creates an entry; a signed-in user is refused. */
+export function refuseAccessLogWriter(isServiceIdentity: boolean): Reply | undefined {
+  return isServiceIdentity ? undefined
+    : forbiddenReply("SRIH:RS-15:srih_accesslogentryid Only the backend service identity writes the access log.");
+}
+
+/**
+ * RS-15 and RS-08 for a create: the store sets the time and the writer, so a body that sends either is refused,
+ * and the body must fit the overlay's AccessLogEntryCreate schema (its id included, no undeclared column).
+ */
+export function checkAccessLogCreate(body: ColumnValues): Reply | undefined {
+  const storeSet = STORE_SET_COLUMNS.find((column) => column in body);
+  if (storeSet) return ruleRefusal("RS-08", storeSet, "The store sets this value.");
+  if (accessLogContract().validate("AccessLogEntryCreate", body).length > 0) {
+    return ruleRefusal("RS-15", "srih_accesslogentryid", "The entry does not fit the access log schema.");
+  }
+  return undefined;
+}
+
+/** RS-15: an entry is never changed or deleted, by anyone, the service identity included (NFR-DAT-02). */
+export function accessLogChangeRefusal(): Reply {
+  return forbiddenReply("SRIH:RS-15:srih_accesslogentryid The access log is append-only.");
+}

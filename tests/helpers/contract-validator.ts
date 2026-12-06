@@ -6,6 +6,8 @@ import addFormats from "ajv-formats";
 import { parse } from "yaml";
 
 export const CONTRACT_FOLDER = "specs/004-sign-in-with-entra/contracts";
+/** F-010 holds the 1.1.0 profile and signed-in-user contracts (ADR-F010-01, ADR-F010-02). */
+export const F010_CONTRACT_FOLDER = "specs/010-web-app-shell/contracts";
 
 export interface OpenApiDocument {
   openapi: string;
@@ -22,13 +24,13 @@ export interface OpenApiOperation {
 export type Validator = ((value: unknown) => boolean) & { errors?: unknown };
 
 /** Reads and parses one OpenAPI file from the contracts folder. */
-export function loadOpenApi(fileName: string): OpenApiDocument {
-  return parse(readFileSync(`${CONTRACT_FOLDER}/${fileName}`, "utf8")) as OpenApiDocument;
+export function loadOpenApi(fileName: string, folder: string = CONTRACT_FOLDER): OpenApiDocument {
+  return parse(readFileSync(`${folder}/${fileName}`, "utf8")) as OpenApiDocument;
 }
 
 /** Reads one JSON file from the contracts folder. */
-export function loadJsonSchema(fileName: string): Record<string, unknown> {
-  return JSON.parse(readFileSync(`${CONTRACT_FOLDER}/${fileName}`, "utf8")) as Record<string, unknown>;
+export function loadJsonSchema(fileName: string, folder: string = CONTRACT_FOLDER): Record<string, unknown> {
+  return JSON.parse(readFileSync(`${folder}/${fileName}`, "utf8")) as Record<string, unknown>;
 }
 
 /**
@@ -36,10 +38,10 @@ export function loadJsonSchema(fileName: string): Record<string, unknown> {
  * The two sub-rules `strictTypes` and `strictRequired` are off because the approved schemas state
  * their if/then rules in a way those two rules reject (a `required` or `properties` inside `then`).
  */
-export function compileJsonSchema(fileName: string): Validator {
+export function compileJsonSchema(fileName: string, folder: string = CONTRACT_FOLDER): Validator {
   const ajv = new Ajv2020({ strict: true, strictTypes: false, strictRequired: false, allErrors: true });
   addFormats(ajv);
-  return ajv.compile(loadJsonSchema(fileName)) as Validator;
+  return ajv.compile(loadJsonSchema(fileName, folder)) as Validator;
 }
 
 /** Validates a value against one named schema in an OpenAPI file's components. */

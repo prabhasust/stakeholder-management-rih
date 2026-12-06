@@ -2,7 +2,7 @@
 // F-004 adds `startLocalSuite`: one command starts mock-control, the identity mock, the backend and the flows mock,
 // with no tenant and no internet (FR-023, FR-033, NFR-004, SIM-MCK-14, SIM-PRN-12).
 import { randomBytes, randomUUID } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import type { Server as SecureServer } from "node:https";
 import type { AddressInfo } from "node:net";
@@ -17,11 +17,24 @@ import { loadSimulationSettings, type SimulationSettings } from "../mocks/scenar
 import { startEngineServer } from "../mocks/scenario-engine/engine-server";
 import { startSimulationEnvironment, type SimulationEnvironment } from "../mocks/scenario-engine/local-environment";
 import { loadMockControlContract, loadMockControlExtensionContract } from "../mocks/shared/contract-loader";
+import { createRecordStoreMock } from "../mocks/record-store/server";
+import { createDocumentsMock, DEFAULT_DOCUMENTS_MOCK_PORT } from "../mocks/document-store/server";
 import { createMockControlServer } from "../mocks/shared/mock-control-server";
-import { MockRunManager } from "../mocks/shared/run-manager";
+import { MockRunManager, SEEDLESS_BACKENDS, type SeedlessBackend } from "../mocks/shared/run-manager";
 import { loadEnvironmentProfile } from "../services/bff/src/config/environment-profile";
 import { startBackend } from "../services/bff/src/start-backend";
+import { mockSeedFileNames } from "../data/synthetic/seed-files";
 import { createLocalCertificate } from "./create-local-certificate";
+import { createSimulatedAccessServices, type StartedRecordsMock } from "./simulated-access-services";
+import { DEFAULT_LOCAL_PROFILE, startLocalSystem } from "./local-system/start-system";
+import { startLocalInternalPeopleSync } from "./simulated-internal-people-sync";
+import { createPickupDirectory } from "./simulated-pickup-directory";
+import { createInMemoryElevationRecordStore, createInMemorySecurityEventOutbox } from "../tests/support/in-memory-elevation-store";
+import { sharedJobTriggers, type JobTriggerRegistry } from "../mocks/scenario-engine/target-map";
+import type { JobControlServices } from "../services/bff/src/job-control/relay";
+import { registerHubJobs, type LocalHub } from "./hub-job-triggers";
+import { createLocalHubClock } from "./local-hub-clock";
+import type { SupportGroupChange } from "../mocks/sys-012-privileged-access";
 export interface PlaceholderResult {
   name: string;
   success: boolean;
@@ -58,6 +71,15 @@ export function startLocalPlaceholders(placeholders: Array<{ name: string; run: 
 }
 
 const runningServers: Server[] = [];
+// Servers that close themselves (the records mock is HTTPS and has its own close).
+const runningClosers: Array<() => Promise<void>> = [];
+
+export interface StartedRecordStore {
+  url: string;
+  packVersion: string;
+  seedItemCount: number;
+}
+let startedRecordStore: StartedRecordStore | undefined;
 
 async function listenOnLoopback(server: Server, port: number): Promise<number> {
   await new Promise<void>((resolve, reject) => {
@@ -69,14 +91,16 @@ async function listenOnLoopback(server: Server, port: number): Promise<number> {
 }
 
 /**
- * Starts the self-contained loopback mocks: the mock-control service and the flows mock (F-012, SIM-MCK-14).
- * The two share one run manager, so the control API resets and sets faults on flows mock runs.
- * Port 0 picks a free port, which tests use.
+ * Starts the self-contained loopback mocks: the mock-control service, the flows mock (F-012) and the records
+ * mock (F-005, SIM-MCK-14). They share one run manager, so the control API resets and sets faults on the runs
+ * of each. Port 0 picks a free port, which tests use; the records mock then takes a free port too.
  */
 export async function startLocalMockSuite(
   contractPath = "specs/002-connector-framework-and-mock/contracts/mock-control.openapi.yaml",
   port = 3000,
   flowsPort = Number(process.env.FLOWS_MOCK_PORT ?? 3007),
+  recordsPort = port === 0 ? 0 : Number(process.env.RECORDS_MOCK_PORT ?? 3443),
+  documentsPort = port === 0 ? 0 : Number(process.env.DOCUMENTS_MOCK_PORT ?? DEFAULT_DOCUMENTS_MOCK_PORT),
 ): Promise<boolean> {
   try {
     loadMockControlContract(contractPath);
@@ -90,12 +114,55 @@ export async function startLocalMockSuite(
     process.stderr.write(`local-start: mock-control url=http://127.0.0.1:${controlPort} result=ready\n`);
     const flowsMockPort = await listenOnLoopback(flows.server, flowsPort);
     process.stderr.write(`local-start: flows-mock url=http://127.0.0.1:${flowsMockPort} result=ready\n`);
+    const records = await startRecordsMock(flows.manager, recordsPort);
+    runningClosers.push(records.close);
+    startedRecordStore = records.recordStore;
+    const documents = await startDocumentsMock(flows.manager, documentsPort);
+    runningClosers.push(documents.close);
+    startedDocumentStore = documents.documentStore;
   } catch (error) {
-    process.stderr.write(`local-start: flows-mock result=failure reason=${(error as Error).message}\n`);
+    process.stderr.write(`local-start: mock result=failure reason=${(error as Error).message}\n`);
     await stopLocalMockSuite();
     return false;
   }
   return true;
+}
+
+export interface StartedDocumentStore {
+  url: string;
+  packVersion: string;
+  fileCount: number;
+  folderCount: number;
+}
+let startedDocumentStore: StartedDocumentStore | undefined;
+
+// The documents mock (F-007) refuses a seed of another pack version the same way: its first run loads and checks the
+// seed, so a stale seed stops the whole start (SYN-SEED-04). It shares the run manager with the other mocks.
+async function startDocumentsMock(manager: MockRunManager, port: number): Promise<{ documentStore: StartedDocumentStore; close: () => Promise<void> }> {
+  const mock = createDocumentsMock({ manager });
+  const run = mock.createRun("SEED-USER-004");
+  const listening = await mock.listen(port);
+  const seed = mock.seedSummary(run.runId);
+  const documentStore = { url: listening.url, packVersion: seed?.packVersion ?? "", fileCount: seed?.fileCount ?? 0, folderCount: seed?.folderCount ?? 0 };
+  process.stderr.write(`local-start: document-store url=${listening.url} packVersion=${documentStore.packVersion} result=ready\n`);
+  return { documentStore, close: listening.close };
+}
+
+// The records mock refuses to start from a seed of another pack version (SYN-SEED-04): making one run
+// loads the seed and checks it, so a bad seed stops the whole start. Both local starts use this helper (F-005).
+// `connection` is what the backend's simulated access services need to call the mock (F-006, T120).
+async function startRecordsMock(
+  manager: MockRunManager,
+  port: number,
+): Promise<{ recordStore: StartedRecordStore; connection: StartedRecordsMock; close: () => Promise<void> }> {
+  const mock = createRecordStoreMock({ manager });
+  const run = mock.createRun("SEED-USER-004");
+  const listening = await mock.listen(port);
+  const seed = mock.seedSummary(run.runId);
+  const recordStore = { url: listening.url, packVersion: seed?.packVersion ?? "", seedItemCount: seed?.itemCount ?? 0 };
+  process.stderr.write(`local-start: record-store url=${listening.url} packVersion=${recordStore.packVersion} result=ready\n`);
+  const connection = { baseUrl: listening.url, certificatePem: listening.certificatePem, run };
+  return { recordStore, connection, close: listening.close };
 }
 
 export interface LocalSimulationOptions {
@@ -105,6 +172,8 @@ export interface LocalSimulationOptions {
   /** 0 picks a free port; each defaults to its setting (3000, 3001, 3002). */
   ports?: { mockControl?: number; engine?: number; proxy?: number };
   settings?: SimulationSettings;
+  /** F-009 (T053): where the simulation's privileged access mock tells its support-group changes. */
+  onSupportGroupChange?: (change: SupportGroupChange) => void;
 }
 
 export interface LocalSimulation {
@@ -118,13 +187,21 @@ export interface LocalSimulation {
 }
 
 const portOf = (url: string): number => Number(new URL(url).port);
-const seedNames = (): string[] => readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json")).map((name) => name.replace(".json", ""));
+// Mock seeds only: F-009's change records in the same folder are the identity mock's input, not a run's seed.
+const seedNames = (): string[] => mockSeedFileNames("data/synthetic/seeds").map((name) => name.replace(".json", ""));
 
 /** A mock is ready when a run can be made from its seed; the run is ended again at once. */
 async function checkMock(environment: SimulationEnvironment, seed: string): Promise<void> {
   const handle = await environment.mockControl().createRun("MOCK-TEST-PERSONA", seed, seed.toUpperCase());
   if (!handle) throw new Error(`No mock run could be made from seed ${seed}.`);
   environment.manager.end(handle.runId);
+}
+
+/** SYS-011 and SYS-012 have no seed (FR-034): each is ready when an empty run can be made for it. The run is ended again at once. */
+async function checkSeedlessMock(environment: SimulationEnvironment, backend: SeedlessBackend): Promise<void> {
+  const run = environment.manager.createSeedless("MOCK-TEST-PERSONA", backend);
+  if (run.state !== "ready") throw new Error(`The ${backend} run is not ready.`);
+  environment.manager.end(run.runId);
 }
 
 /** The engine is ready when its health says every part is, which includes the government side and the test-only target. */
@@ -171,13 +248,18 @@ export async function startLocalSimulation(options: LocalSimulationOptions = {})
     loadMockControlExtensionContract();
     const created = await startSimulationEnvironment({
       settings, outputFolder, controlCredential: credential, proxy: false, mockControlPort: options.ports?.mockControl ?? portOf(settings.mockControlUrl),
+      onSupportGroupChange: options.onSupportGroupChange,
     });
     closers.push(created.close);
     writeCredentialFile(outputFolder, credential);
     return created;
   });
 
-  const dependentParts = ["direct-call-proxy", "scenario-engine", "ring-fence-probe", ...seedNames().map((seed) => `mock-${seed.toUpperCase()}`)];
+  const dependentParts = [
+    "direct-call-proxy", "scenario-engine", "ring-fence-probe",
+    ...seedNames().map((seed) => `mock-${seed.toUpperCase()}`),
+    ...SEEDLESS_BACKENDS.map((backend) => `mock-${backend.toUpperCase()}`),
+  ];
   if (!environment) {
     for (const name of dependentParts) await part(name, async () => { throw new Error("Mock control did not start."); });
   } else {
@@ -196,6 +278,7 @@ export async function startLocalSimulation(options: LocalSimulationOptions = {})
       }),
       part("ring-fence-probe", async () => probeReady()),
       ...seedNames().map((seed) => part(`mock-${seed.toUpperCase()}`, () => checkMock(environment, seed))),
+      ...SEEDLESS_BACKENDS.map((backend) => part(`mock-${backend.toUpperCase()}`, () => checkSeedlessMock(environment, backend))),
     ]);
   }
 
@@ -210,10 +293,37 @@ export async function startLocalSimulation(options: LocalSimulationOptions = {})
 
 /** Closes every mock the last start opened. Tests call it; the start command runs until it is stopped. */
 export async function stopLocalMockSuite(): Promise<void> {
+  startedRecordStore = undefined;
+  startedDocumentStore = undefined;
   for (const server of runningServers.splice(0)) {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
+  for (const close of runningClosers.splice(0)) await close();
+}
+
+export interface LocalSuite {
+  ready: boolean;
+  /** The mocks that came up, by name. */
+  mocks: string[];
+  recordStore?: StartedRecordStore;
+  documentStore?: StartedDocumentStore;
+  close(): Promise<void>;
+}
+
+/**
+ * The loopback mocks alone (mock-control, flows, records and documents) on free ports, and what the records and
+ * documents mocks started from (F-005, F-007, SIM-MCK-14). The one command, `startLocalSuite` (F-004), starts them the same way.
+ */
+export async function startLocalMocks(): Promise<LocalSuite> {
+  const ready = await startLocalMockSuite(undefined, 0, 0, 0, 0);
+  return {
+    ready,
+    mocks: ready ? ["mock-control", "flows", "record-store", "document-store"] : [],
+    recordStore: startedRecordStore,
+    documentStore: startedDocumentStore,
+    close: stopLocalMockSuite,
+  };
 }
 
 /**
@@ -238,7 +348,7 @@ export async function runSmokeStart(
       server.listen(0, "127.0.0.1", resolve);
     });
     const packVersion = (JSON.parse(readFileSync(packPath, "utf8")) as { packVersion: string }).packVersion;
-    for (const fileName of readdirSync(seedFolder).filter((name) => name.endsWith(".json")).sort()) {
+    for (const fileName of mockSeedFileNames(seedFolder)) {
       const seedName = fileName.replace(/\.json$/, "");
       const seedVersion = (JSON.parse(readFileSync(`${seedFolder}/${fileName}`, "utf8")) as { packVersion?: string }).packVersion;
       if (seedVersion !== packVersion) {
@@ -269,29 +379,43 @@ export interface LocalSuiteOptions {
   profilePath?: string;
   /** For tests only: a seed other than the generated one (see `assertSeedOptionAllowed`). */
   identitySeedPath?: string;
-  ports?: { control?: number; backend?: number; flows?: number };
+  ports?: { control?: number; backend?: number; flows?: number; records?: number; documents?: number };
+  /** F-009 (T047): where the hub's job triggers go. Default: the registry the `local` engine profile uses. */
+  jobs?: JobTriggerRegistry;
+  /** F-009 (T034, T047): the job-control relay's services. Absent, every relay route answers 503 (fail closed). */
+  jobControl?: JobControlServices;
 }
+
+// The hub's shared parts (F-009 T047) are described beside the job triggers, so this file and the one start
+// (scripts/local-system/) both name them without importing each other.
+export type { LocalHub };
 
 export interface RunningSuite {
   controlUrl: string;
   identityUrl: string;
   backendUrl: string;
   flowsUrl: string;
+  /** What the records mock started from (F-005, SIM-MCK-14). */
+  recordStore: StartedRecordStore;
   /** The F-002 mock-control credential of the `default` run. */
   controlCredential: string;
   /** The local stand-in for the key vault; holds the CON-01 service credential made at this start. */
   secrets: SecretStore;
+  /** F-009: the hub clock, shared stores and job handles. */
+  hub: LocalHub;
   readySeconds: number;
   stop: () => Promise<void>;
 }
 
-const FIXTURE_PROFILE = "tests/fixtures/environment-profiles/simulated.json";
+// The default local profile (F-009) is defined beside the one start (F-013), and named here too for older callers.
+export { DEFAULT_LOCAL_PROFILE };
 // The profile a person places for the pilot (H2). The file name is an assumption: no approved source names it.
 const PLACED_PROFILE = "environments/ust-profile.json";
-const GENERATED_SEED = "data/synthetic/seeds/sys-001.json";
+export const GENERATED_SEED = "data/synthetic/seeds/sys-001.json";
 const DEFAULT_CONTROL_PORT = 3000;
 const DEFAULT_BACKEND_PORT = 4443;
 const DEFAULT_FLOWS_PORT = 3007;
+const DEFAULT_RECORDS_PORT = 3443;
 // Where the web dev server runs (T070). The identity mock may send a browser back only to these addresses.
 const WEB_ORIGIN = "https://127.0.0.1:5173";
 
@@ -323,7 +447,7 @@ export async function startLocalSuite(options: LocalSuiteOptions = {}): Promise<
   const startedAt = Date.now();
   assertSeedOptionAllowed(options.identitySeedPath);
 
-  const profilePath = options.profilePath ?? (existsSync(PLACED_PROFILE) ? PLACED_PROFILE : FIXTURE_PROFILE);
+  const profilePath = options.profilePath ?? (existsSync(PLACED_PROFILE) ? PLACED_PROFILE : DEFAULT_LOCAL_PROFILE);
   const profile = loadEnvironmentProfile(profilePath);
   const { certificatePath, keyPath } = createLocalCertificate();
   const tls = { cert: readFileSync(certificatePath), key: readFileSync(keyPath) };
@@ -370,10 +494,44 @@ export async function startLocalSuite(options: LocalSuiteOptions = {}): Promise<
     identity.setBaseUrl(identityUrl);
     process.stderr.write(`local-start: identity-mock url=${identityUrl} result=ready\n`);
 
-    const backend: SecureServer = await startBackend({
+    // The records mock shares the run manager, so mock-control reaches its runs too (F-005). It starts before the
+    // backend, because in simulated mode the backend's access services call it (F-006, T120).
+    const records = await startRecordsMock(manager, options.ports?.records ?? Number(process.env.RECORDS_MOCK_PORT ?? DEFAULT_RECORDS_PORT));
+    started.push({ close: (done: () => void) => { void records.close().then(done); } });
+
+    // F-009 (T047): one hub clock, one outbox and one elevation store for the backend and the simulation's jobs.
+    const clock = createLocalHubClock();
+    const securityEvents = createInMemorySecurityEventOutbox();
+    const elevationStore = createInMemoryElevationRecordStore();
+    const access = createSimulatedAccessServices(profile.mode, records.connection);
+    const startedBackend = await startBackend({
       profilePath, port: options.ports?.backend ?? DEFAULT_BACKEND_PORT, certificatePath, keyPath,
+      // Built for simulated mode only; any other mode gets none, and every F-006 route answers 503 (fail closed).
+      access,
+      // F-009 (T031): the pick-up reads the identity mock through CON-01, built here because the backend never
+      // imports the connector. Its events are queued in this process, like F-006's (simulated-access-services.ts).
+      pickupDirectory: createPickupDirectory(profile, secrets, readFileSync(certificatePath)),
+      securityEvents,
+      clock,
+      jobControl: options.jobControl,
+      // F-009 (T055): the elevation store `elevation-reconcile` fills is the one the active-elevation check reads.
+      elevationStore,
     });
+    const backend = startedBackend.server;
     started.push(backend);
+    // A scenario's `tick {job: directory-pickup}` and `tick {job: directory-pickup-health}` run them on demand (FR-013).
+    // F-014 (IPS-01): the internal-people sync runs after each pick-up from now on, not for the read at start, and on demand.
+    const internalPeopleSync = startLocalInternalPeopleSync({
+      profile, secrets, certificate: readFileSync(certificatePath), records: records.connection, access: () => access,
+      directoryPickup: startedBackend.directoryPickup, clock,
+    });
+    const hubJobs = registerHubJobs(options.jobs ?? sharedJobTriggers, {
+      clock, directoryPickup: startedBackend.directoryPickup, pickupHealth: startedBackend.pickupHealth,
+      extra: { "internal-people-sync": () => internalPeopleSync.runNow() },
+    });
+    const hub: LocalHub = {
+      clock, securityEvents, elevationStore, identityRun: () => identity.stateFor("default"), directoryPickup: startedBackend.directoryPickup, pickupHealth: startedBackend.pickupHealth, internalPeopleSync, jobs: hubJobs,
+    };
     const backendUrl = `https://127.0.0.1:${(backend.address() as AddressInfo).port}`;
     process.stderr.write(`local-start: backend url=${backendUrl} result=ready\n`);
 
@@ -382,12 +540,16 @@ export async function startLocalSuite(options: LocalSuiteOptions = {}): Promise<
     const flowsUrl = `http://127.0.0.1:${(flows.server.address() as AddressInfo).port}`;
     process.stderr.write(`local-start: flows-mock url=${flowsUrl} result=ready\n`);
 
+    // The documents mock too (F-007): same run manager, its own port (3444 by default).
+    const documents = await startDocumentsMock(manager, options.ports?.documents ?? Number(process.env.DOCUMENTS_MOCK_PORT ?? DEFAULT_DOCUMENTS_MOCK_PORT));
+    started.push({ close: (done: () => void) => { void documents.close().then(done); } });
+
     const readySeconds = Math.round((Date.now() - startedAt) / 10) / 100;
     // The time is written next to the machine it was measured on, so SC-006 can be read honestly.
     process.stderr.write(
       `local-start: ready-in-seconds=${readySeconds} os=${platform()} ${release()} cpus=${cpus().length} memory-gb=${Math.round(totalmem() / 1024 ** 3)}\n`,
     );
-    return { controlUrl, identityUrl, backendUrl, flowsUrl, controlCredential: manager.getRun("default")?.credential.credential ?? "", secrets, readySeconds, stop };
+    return { controlUrl, identityUrl, backendUrl, flowsUrl, recordStore: records.recordStore, controlCredential: manager.getRun("default")?.credential.credential ?? "", secrets, hub, readySeconds, stop };
   } catch (error) {
     await stop();
     throw error;
@@ -395,7 +557,7 @@ export async function startLocalSuite(options: LocalSuiteOptions = {}): Promise<
 }
 
 /** Reads `--profile <path>` and `--identity-seed <path>` from the command line. */
-function readCommandLine(argv: string[]): LocalSuiteOptions {
+function readCommandLine(argv: string[]): { profilePath?: string; identitySeedPath?: string } {
   const valueOf = (flag: string) => {
     const at = argv.indexOf(flag);
     return at >= 0 ? argv[at + 1] : undefined;
@@ -404,8 +566,9 @@ function readCommandLine(argv: string[]): LocalSuiteOptions {
 }
 
 /**
- * `--smoke` runs the NFR-001 smoke start and exits. Otherwise one command starts everything and runs until stopped:
- * the sign-in suite (F-004, with the flows mock of F-012) and the whole simulation (F-043).
+ * `--smoke` runs the NFR-001 smoke start and exits. Otherwise one command starts everything built and runs until
+ * stopped (F-013 FR-001): the one system definition, on the settings ports, through the same `startLocalSystem` the
+ * test helper calls (`scripts/local-system/`).
  */
 async function main(): Promise<void> {
   if (process.argv.includes("--smoke")) {
@@ -414,23 +577,11 @@ async function main(): Promise<void> {
     process.stdout.write(`local-start: smoke seeds=${result.seeds} elapsedMs=${result.elapsedMs} result=${result.success ? "success" : "failure"}\n`);
     process.exit(result.success ? 0 : 1);
   }
-  try {
-    const suite = await startLocalSuite(readCommandLine(process.argv.slice(2)));
-    // The suite's mock-control service already holds port 3000, so the simulation's own mock control takes a free port.
-    // The engine and the proxy keep their settings (3001, 3002); the engine reads the mock-control address it was given.
-    const simulation = await startLocalSimulation({ ports: { mockControl: 0 } });
-    const stopAll = async () => { await simulation.close(); await suite.stop(); };
-    if (!simulation.ok) {
-      await stopAll();
-      process.exit(1);
-    }
-    const shutdown = () => { void stopAll().then(() => process.exit(0)); };
-    process.once("SIGINT", shutdown);
-    process.once("SIGTERM", shutdown);
-  } catch (error) {
-    process.stderr.write(`local-start: failed. ${(error as Error).message}\n`);
-    process.exit(1);
-  }
+  const result = await startLocalSystem({ ports: "settings", ...readCommandLine(process.argv.slice(2)) });
+  if (!result.ok) process.exit(1);
+  const shutdown = () => { void result.system.stop().then(() => process.exit(0)); };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
 }
 
 if (process.argv[1]?.endsWith("start-local.ts")) {

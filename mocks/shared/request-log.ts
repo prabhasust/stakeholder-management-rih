@@ -4,6 +4,18 @@ import { randomUUID } from "node:crypto";
 /** Who made the request: the scenario engine's intake, a control operation, or the hub's own call (FR-016). */
 export type RequestOrigin = "scenario-engine" | "control" | "hub";
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Returns the id the caller sent in `x-ms-client-request-id`, so one id can be followed
+ * across every hop (FR-012). Anything that is not a UUID is replaced, never logged.
+ */
+export function callerRequestIdentifier(headers: Record<string, string | string[] | undefined>): string {
+  const sent = headers["x-ms-client-request-id"];
+  const value = Array.isArray(sent) ? sent[0] : sent;
+  return value !== undefined && UUID_PATTERN.test(value) ? value : randomUUID();
+}
+
 export interface MockRequestLogEntry {
   requestIdentifier: string;
   fieldNames: string[];

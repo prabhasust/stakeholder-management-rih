@@ -76,8 +76,22 @@ function loadSimulationSeed(seedName: string): MockSeed {
   };
 }
 
-/** Loads only a fixed approved synthetic seed. */
-export function loadMockSeed(seedName: string, options: LoadSeedOptions = {}): MockSeed {
+export interface LoadMockSeedOptions {
+  /** When given, a seed built from any other pack version is refused (SYN-SEED-04). */
+  expectedPackVersion?: string;
+}
+
+/** Returns the date a seed item falls on: the simulation time plus the item's day offset (SYN-TIM-01). */
+export function rebaseSeedDate(offsetDays: number, simulationNow: Date): string {
+  const millisecondsPerDay = 24 * 60 * 60 * 1000;
+  return new Date(simulationNow.getTime() + offsetDays * millisecondsPerDay).toISOString();
+}
+
+/**
+ * Loads only a fixed approved synthetic seed. A seed from another pack version would hold items the pack no longer
+ * has (SYN-SEED-04), so `assertSeedPackVersion` refuses it; F-005's records seed relies on the same check.
+ */
+export function loadMockSeed(seedName: string, options: LoadSeedOptions & LoadMockSeedOptions = {}): MockSeed {
   if (!/^[-A-Za-z0-9]+$/.test(seedName) || seedName.length > 128) {
     throw new Error("Synthetic seed name is invalid");
   }
@@ -97,6 +111,10 @@ export function loadMockSeed(seedName: string, options: LoadSeedOptions = {}): M
   }
   if (!Array.isArray(seed.records) || seed.records.length === 0) {
     throw new Error("Synthetic seed records are invalid");
+  }
+  // F-008: a caller may name the pack version it expects; a seed with no recorded version counts as "".
+  if (options.expectedPackVersion !== undefined && (seed.packVersion ?? "") !== options.expectedPackVersion) {
+    throw new Error("Synthetic seed was built from another pack version");
   }
   if (inSeedsFolder) {
     assertSeedPackVersion(seedName, seed.packVersion);

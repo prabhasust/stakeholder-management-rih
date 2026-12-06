@@ -1,10 +1,25 @@
 // Seed access metadata for FR-008 and SYN-SEED-02.
+import { isClearedForRecord, seededUsersWhoMaySee, type SeededUser } from "./seeded-users";
 import type { Sensitivity } from "./types";
 
 export interface MockSeedItem {
   itemId: string;
-  /** Present on flow-run items (content type 26) only. */
-  kind?: "flow-run";
+  /** Present on flow-run items (content type 26) and the SYS-010 items (content types 25 and 27) only. */
+  kind?: "flow-run" | "audit-event" | "document-labels" | "document";
+  /** Documents seed (SYS-004, F-007) items only: where the file sits, its parent record, its type, label and plant (data-model §6). */
+  parentRecordId?: string;
+  parentTable?: string;
+  driveId?: string;
+  folderPath?: string;
+  graphItemId?: string;
+  fileName?: string;
+  documentType?: string;
+  sensitivityLabelId?: string;
+  plant?: { kind: "access-plant" | "canary" | "injection-trap"; id: string };
+  /** SYS-010 items only: the pack document the event or label is about, and, for an audit event, what happened. */
+  objectItemId?: string;
+  operation?: string;
+  actorPersonId?: string;
   scope: string;
   sensitivity: Sensitivity;
   responsiblePersonId: string;
@@ -54,4 +69,35 @@ export function createSeedAccessMetadata(
   responsiblePersonId = "MOCK-READONLY-PERSONA",
 ): { scope: string; sensitivity: Sensitivity; responsiblePersonId: string; permittedViewers: string[] } {
   return { scope, sensitivity, responsiblePersonId, permittedViewers: [responsiblePersonId] };
+}
+
+/**
+ * RS-09: a user sees a record only when cleared to its sensitivity for the record's scope (the hub-wide clearance for
+ * `hub-wide`, both scopes for a link spanning both; F-006 T031 (a), data-model section 6).
+ */
+export function userMaySee(
+  user: Pick<SeededUser, "clearance" | "hubWideClearance"> & Partial<Pick<SeededUser, "roles">>,
+  scope: string,
+  sensitivity: Sensitivity,
+  entitySet?: string,
+): boolean {
+  // F-006 (T046): with a table named, a business row also needs a role that views business records (data-model
+  // section 3, decision D5), and a configuration row needs any role (FR-006). Written here with this file's own
+  // lists, apart from the mock's and the answer key's.
+  const roles = user.roles ?? [];
+  if (entitySet !== undefined && BUSINESS_ENTITY_SETS.has(entitySet) && !roles.some((role) => ROLES_THAT_VIEW_BUSINESS.has(role))) return false;
+  if (entitySet !== undefined && CONFIGURATION_ENTITY_SETS.has(entitySet) && roles.length === 0) return false;
+  return isClearedForRecord(user, scope, sensitivity);
+}
+
+const BUSINESS_ENTITY_SETS: ReadonlySet<string> = new Set([
+  "accounts", "contacts", "srih_interactions", "srih_links", "srih_issues", "srih_positions", "srih_positionversions",
+  "srih_commitments", "srih_risks", "srih_documents", "srih_assessments",
+]);
+const CONFIGURATION_ENTITY_SETS: ReadonlySet<string> = new Set(["srih_roles", "srih_settings", "srih_stakeholdergroups"]);
+const ROLES_THAT_VIEW_BUSINESS: ReadonlySet<string> = new Set(["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"]);
+
+/** The hub user ids of every seeded user who may see a record with this scope and sensitivity. */
+export function computePermittedViewers(scope: string, sensitivity: Sensitivity): string[] {
+  return seededUsersWhoMaySee(scope, sensitivity).map((user) => user.hubUserId);
 }

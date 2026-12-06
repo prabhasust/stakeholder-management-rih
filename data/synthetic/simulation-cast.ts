@@ -10,11 +10,16 @@ import type { OfficeHolderEntry } from "./office-holder-list";
 import { createSeededRandom, pickFrom } from "./seeded-random";
 import type { AnswerKeyRecord, Sensitivity, SyntheticPerson } from "./types";
 
+// `background-service` (F-006 DEC-F006-09) names the background service's job actions in an access.denied event's
+// `door=`. It is not one of the probe's seven targets: the probe attacks only the doors a retail identity could reach.
 export type DoorId =
   | "records-interface" | "document-links" | "reports" | "assistant"
-  | "backend-for-frontend" | "connector-endpoints" | "webhook-entry-point";
+  | "backend-for-frontend" | "connector-endpoints" | "webhook-entry-point"
+  | "background-service";
 type Side = "client" | "government";
-type PersonRole = "engager" | "approver" | "support-administrator" | "pam-approver" | "retail-probe-user" | "official";
+// `directory-change-user`: F-009 CR-F009-05, a directory account whose planned change a scenario plays.
+type PersonRole =
+  | "engager" | "approver" | "support-administrator" | "pam-approver" | "retail-probe-user" | "official" | "directory-change-user";
 type ItemKind =
   | "email" | "document" | "transcript" | "meeting" | "interaction" | "commitment" | "risk" | "issue" | "export"
   | "directory-change" | "policy-item" | "consultation" | "submission";
@@ -261,4 +266,40 @@ export function buildSimulationCast(input: {
   };
   const testOnlyTarget = { ...cast, items: items.filter((item) => item.handedItem === true) };
   return { cast, testOnlyTarget, answerKey: items.map(answerKeyFor) };
+}
+
+/** One directory account of the identity seed, as the F-009 cast additions read it. */
+export interface DirectoryCastAccount {
+  directoryObjectId: string;
+  userPrincipalName: string;
+  displayName: string;
+  accountEnabled: boolean;
+  /** The seeded UST support administrators (`ust-support-administrator`) keep their cast role. */
+  isSupportAdministrator: boolean;
+}
+
+/**
+ * F-009 CR-F009-05: adds to the cast each directory account a scenario plays a planned change or an elevation for,
+ * after F-043's nine people, in the order given, numbered on from them. Each is the seed's own account: its address,
+ * its invented name (already reviewed with the identity seed) and its account state. No person is made up here.
+ * An account already in the cast by address is not added twice.
+ */
+export function withDirectoryCastAdditions(build: SimulationCastBuild, accounts: readonly DirectoryCastAccount[]): SimulationCastBuild {
+  const people = [...build.cast.people];
+  for (const account of accounts) {
+    if (people.some((person) => person.address === account.userPrincipalName)) continue;
+    const number = personNumber(people.length);
+    people.push({
+      personId: `PERSON-${number}`,
+      inventedName: account.displayName,
+      side: "client",
+      address: account.userPrincipalName,
+      role: account.isSupportAdministrator ? "support-administrator" : "directory-change-user",
+      scope: "stakeholder:general",
+      sensitivity: "general",
+      personaId: `MOCK-PERSON-${number}`,
+      accountState: account.accountEnabled ? "active" : "inactive",
+    });
+  }
+  return { ...build, cast: { ...build.cast, people }, testOnlyTarget: { ...build.testOnlyTarget, people } };
 }

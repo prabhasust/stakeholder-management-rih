@@ -1,0 +1,11 @@
+# convergence gate feedback #1
+
+Convergence feedback 1 (product owner, also the synthetic-data owner, the F-004, F-005 and F-006 owner, architect and tech lead under WVR-001). This is the written G10 restart decision for the stop note governance/stops/2026-12-04-013-implement-gen-010-review.md, and the converge stop note 2026-12-04-013-converge-before-implement-finished.md: both are resolved by this text. Restart implement at T009 now and build every open task (T009 to T013, T015 to T019, T024 to T037) in the foreground, never a background subagent. Tick each task as soon as its tests pass.
+
+Decided: option A.
+1. GEN-010 is reviewed: governance/approvals/004-sign-in-with-entra/directory-review-GEN-010.yaml is committed on this branch by the coordinator (only generationId and packVersion changed from GEN-009). After it is present, run npm run generate once so the generation log records its hash; do not regenerate again in this feature unless a task needs a pack change.
+2. CR-F013-03 (I accept it as the F-005 and F-006 owner): the three 2.4.0 pins read 2.5.0 (specs/006-access-model/contracts/access-answer-key.schema.json packVersion.const; tests/unit/generator-access-pack.test.ts NEW_PACK_VERSION; tests/unit/all-seeds-pack-version.test.ts line 20); T-DM-13 (tests/integration/record-validation-reference.test.ts) leaves records.listPageSize out of its comparison, as it already does for F-006's access settings; T-MCK-02 (tests/integration/records-mock-access-rules.test.ts) compares its default list only with rows of statecode 0, and keeps its archived-row coverage by also listing with archived rows included. Record CR-F013-03 in change-requests.md with before and after. Every other F-005, F-006, F-007, F-008 and F-010 test passes unchanged.
+3. The answer key is built from every row, archived ones included (this run's choice), so F-006's visibility, grant, refusal and open-by-id tests pass.
+4. If anything else blocks a task, apply the plan's recommended or most restrictive option, record it as ASSUMPTION in implementation-notes.md, and continue with the other tasks. Stop only for a change to security, data handling, another feature's public interface, cost or scope, after finishing everything else.
+
+No commits (the coordinator snapshots every 15 minutes). Run build, test, lint and type-check before you finish.

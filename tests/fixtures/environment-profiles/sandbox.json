@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "1.1.0",
   "profileId": "fixture-sandbox",
   "mode": "sandbox",
   "environment": "sandbox",
@@ -13,6 +13,10 @@
     "hubGroupIds": [
       "0e5a1000-0000-5000-8000-0000000000c1",
       "0e5a1000-0000-5000-8000-0000000000c2"
+    ],
+    "hubGroupRoles": [
+      { "groupId": "0e5a1000-0000-5000-8000-0000000000c1", "roles": ["engager"] },
+      { "groupId": "0e5a1000-0000-5000-8000-0000000000c2", "roles": ["relationship_owner"] }
     ],
     "clockSkewSeconds": 60,
     "keyFetchTimeLimitSeconds": 5,
@@ -43,5 +47,52 @@
     "processingLocation": "Australia",
     "approvedDataClasses": ["general", "general-personal"]
   },
-  "simulatedDataMarker": false
+  "directoryPickup": {
+    "groupIds": [
+      "0e5a1000-0000-5000-8000-0000000000c1",
+      "0e5a1000-0000-5000-8000-0000000000c2"
+    ],
+    "everyMinutes": 15,
+    "anchor": "00:00:00Z",
+    "membershipMaxAgeMinutes": 60,
+    "alertAfterMinutes": 30,
+    "callTimeLimitSeconds": 20,
+    "retryLimit": 3
+  },
+  "jobControl": { "baseUrl": "https://jobs.sandbox-fixture.example" },
+  "simulatedDataMarker": true,
+  "shell": {
+    "appName": { "value": "Stakeholder Hub (placeholder)", "status": "placeholder" },
+    "logo": {
+      "path": "/assets/srih-placeholder-logo.svg",
+      "altText": { "value": "Placeholder logo", "status": "placeholder" }
+    },
+    "help": { "value": "https://help.hub-sim.example/placeholder", "status": "placeholder" },
+    "supportContact": { "value": "Placeholder support contact: support@hub-sim.example", "status": "placeholder" },
+    "privacyNotice": {
+      "value": "Placeholder privacy notice. This hub holds information about people you work with.\n\nOnly use it for your work. Ask your hub administrator if you are not sure.",
+      "status": "placeholder"
+    },
+    "acknowledgementOfCountry": {
+      "value": "Placeholder acknowledgement of Country. The client sets the real text.",
+      "status": "placeholder"
+    },
+    "navigation": [
+      { "itemKey": "home", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive", "hub_administrator", "compliance_reviewer", "support_admin"] },
+      { "itemKey": "capture-inbox", "roles": ["engager", "relationship_owner", "se_lead"] },
+      { "itemKey": "my-commitments", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
+      { "itemKey": "stakeholders", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
+      { "itemKey": "organisations", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
+      { "itemKey": "priority-map", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
+      { "itemKey": "interactions", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
+      { "itemKey": "issues", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
+      { "itemKey": "positions", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
+      { "itemKey": "risks", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
+      { "itemKey": "accountability", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
+      { "itemKey": "dashboards", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
+      { "itemKey": "briefings", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
+      { "itemKey": "data-quality", "roles": ["se_lead", "data_steward"] },
+      { "itemKey": "admin", "roles": ["hub_administrator"] }
+    ]
+  }
 }

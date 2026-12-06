@@ -1,0 +1,12 @@
+gate: G2
+feature: 010-web-app-shell
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-03"
+conditions: []
+artifacts:
+  - path: specs/010-web-app-shell/spec.md
+    sha256: "f8d8e959c8ae2dd720fbf0d591d7ffc3048a649b03b41b2b3b4b7a070195ac1f"
+notes: "Approved (product owner, under WVR-001). D1 to D5 and P1 to P3 are applied; the pass-2 review has no blocking finding. Carry these into the plan:\n1. Sign-in pages have no Header: the marker shows there as a minimal status strip of its own, so FR-001 and FR-010 agree.\n2. FR-030: when a navigation row allows several roles, the refused-page message names all of them in plain words.\n3. Keep only the file names already in decisions D2, D3 and the token migration.\n4. OI-02: Teams single sign-on stays with F-018; raise at replanning that F-018's brief names it.\n5. Put FR-025 to FR-031 in number order.\nThe /api/me role-name change and any routing library need an ADR and a G3 change request at plan, as the spec flags."

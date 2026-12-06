@@ -1,0 +1,26 @@
+{
+  "_note": "PLACEHOLDER values for the simulation environment (research R-15, A-02, A-03). A person places this under environments/ and sets SRIH_SECURITY_SETTINGS to it. Addresses are filled in when the mocks start.",
+  "maxElevationMinutes": 240,
+  "supportRoles": [
+    { "roleId": "placeholder-support-role-a", "scopes": ["placeholder-scope-a"], "levels": ["general", "sensitive"] },
+    { "roleId": "placeholder-support-role-b", "scopes": ["placeholder-scope-a", "placeholder-scope-b"], "levels": ["general", "sensitive", "restricted"] }
+  ],
+  "approverGroupId": "placeholder-elevation-approvers",
+  "supportGroupId": "placeholder-ust-support",
+  "elevationRetentionYears": 7,
+  "exportAlertThresholdRows": 500,
+  "sensitivityLabels": [
+    { "id": "placeholder-label-general", "name": "Placeholder general", "level": "general" },
+    { "id": "placeholder-label-sensitive", "name": "Placeholder sensitive", "level": "sensitive" },
+    { "id": "placeholder-label-restricted", "name": "Placeholder restricted", "level": "restricted" }
+  ],
+  "retentionLabels": [
+    { "id": "placeholder-retention-a", "displayName": "placeholder-retention-a" }
+  ],
+  "monthlyLabelCallCap": 1000,
+  "reconcileIntervalSeconds": 30,
+  "securityMonitorAddress": "http://127.0.0.1:3000/v1/mock-runs/RUN-ID",
+  "privilegedAccessAddress": "http://127.0.0.1:3000/v1/mock-runs/RUN-ID",
+  "auditLabelsAddress": "http://127.0.0.1:3000/v1/mock-runs/RUN-ID/m365",
+  "modes": { "auditLabels": "simulated", "securityMonitoring": "simulated", "privilegedAccess": "simulated" }
+}
