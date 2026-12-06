@@ -6,14 +6,14 @@ import type { AssistantCitation, AssistantReply } from "../../../../connectors/a
 import type { ProblemKind } from "../api/problem";
 
 /** The `outcome` values a 200 reply carries (contract `AssistantAnswer`). */
-export type AnswerOutcome = "answered" | "no_sources_found" | "answer_withheld" | "write_refused" | "ai_switched_off" | "ai_unavailable";
+export type AnswerOutcome = "answered" | "no_sources_found" | "answer_withheld" | "write_refused" | "declined" | "ai_switched_off" | "ai_unavailable";
 
 /**
  * The logged `aiOutcome` (data-model §1). Two outcomes are split here: `answer_withheld` is `denied` (access reason)
  * or `withheld_unapproved_source`; a problem reply is logged by its problem kind.
  */
 export type AiOutcome =
-  | "answered" | "no_sources_found" | "denied" | "withheld_unapproved_source" | "refused" | "ai_switched_off" | "ai_unavailable"
+  | "answered" | "no_sources_found" | "denied" | "withheld_unapproved_source" | "refused" | "declined" | "ai_switched_off" | "ai_unavailable"
   | "throttled" | "timeout" | "bad_data" | "bad_request" | "unavailable";
 
 /** One source as the reply gives it (contract `AnswerSource`). */
@@ -37,10 +37,12 @@ export interface AssistantAnswer {
 export type ReplyView =
   | { outcome: "answered"; answerText: string; citations: AssistantCitation[] }
   | { outcome: "no_sources_found" }
-  | { outcome: "write_refused" };
+  | { outcome: "write_refused" }
+  | { outcome: "declined" };
 
 export function answerViewOf(reply: AssistantReply): ReplyView {
   if (reply.kind === "write_refused") return { outcome: "write_refused" };
+  if (reply.kind === "declined") return { outcome: "declined" };
   if (reply.kind === "no_message" || reply.answerText.trim() === "" || reply.citations.length === 0) return { outcome: "no_sources_found" };
   return { outcome: "answered", answerText: reply.answerText, citations: reply.citations };
 }
@@ -62,14 +64,15 @@ export function failureViewOf(category: string): FailureView {
 /** The event `result` and the access-log `outcome` of each logged `aiOutcome` (data-model §1 and §5.2). */
 export function resultsOf(aiOutcome: AiOutcome): { eventResult: "allowed" | "denied" | "failed"; entryOutcome: "allowed" | "refused" | "failed" } {
   if (aiOutcome === "answered" || aiOutcome === "no_sources_found") return { eventResult: "allowed", entryOutcome: "allowed" };
-  if (aiOutcome === "denied" || aiOutcome === "withheld_unapproved_source" || aiOutcome === "refused" || aiOutcome === "ai_switched_off") {
+  // `declined` is with `refused`: the assistant would not answer, and nothing was read (CR-F028-01).
+  if (aiOutcome === "denied" || aiOutcome === "withheld_unapproved_source" || aiOutcome === "refused" || aiOutcome === "declined" || aiOutcome === "ai_switched_off") {
     return { eventResult: "denied", entryOutcome: "refused" };
   }
   return { eventResult: "failed", entryOutcome: "failed" };
 }
 
 /** The `aiOutcome` logged for each 200 outcome that needs no source read. */
-export function aiOutcomeOf(outcome: "no_sources_found" | "write_refused" | "ai_unavailable"): AiOutcome {
+export function aiOutcomeOf(outcome: "no_sources_found" | "write_refused" | "declined" | "ai_unavailable"): AiOutcome {
   return outcome === "write_refused" ? "refused" : outcome;
 }
 

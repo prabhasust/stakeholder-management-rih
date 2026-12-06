@@ -3,7 +3,8 @@
 // Two steps, kept apart so each can be tested alone:
 //   1. parseActivityStream: the whole server-sent event stream is read and every activity checked against the
 //      contract. Anything that does not parse, has no end event, or does not fit is bad data: nothing partial is used.
-//   2. readReply: only two kinds of activity are kept, a message and the event `srih.writeRefused`. Every other one
+//   2. readReply: only three kinds of activity are kept, a message and the events `srih.writeRefused` and
+//      `srih.declined` (precedence: write refusal, then decline, then message, then no message). Every other one
 //      (an invoke, another event, a card, a type the contract does not name) is dropped and only counted. Nothing in
 //      a reply is ever acted on: its text is data, never an instruction (FR-022).
 import type { OpenApiContract } from "../shared/openapi-contract";
@@ -23,6 +24,8 @@ export type ParsedStream = { kind: "activities"; activities: Activity[] } | { ki
 
 /** The event that tells the hub the assistant refused a change (ADR-F019-05). */
 export const WRITE_REFUSED_EVENT = "srih.writeRefused";
+/** The event that tells the hub the assistant declined an off-topic question or an opinion about a person (CR-F028-02). */
+export const DECLINED_EVENT = "srih.declined";
 
 /** Splits the stream into events, checks each activity against the contract and requires the end event. */
 export function parseActivityStream(body: string, contract: OpenApiContract): ParsedStream {
@@ -68,11 +71,15 @@ export interface ReplyReading {
 export function readReply(activities: readonly Activity[], mapCitation: (url: string) => AssistantCitation): ReplyReading {
   let droppedActivityCount = 0;
   let writeRefused = false;
+  let declined = false;
   const messages: Activity[] = [];
   const seen = new Set<string>();
   for (const activity of activities) {
     if (activity.type === "event" && activity.name === WRITE_REFUSED_EVENT) {
       writeRefused = true;
+    } else if (activity.type === "event" && activity.name === DECLINED_EVENT) {
+      // The event twice is still one decline: only a flag is kept.
+      declined = true;
     } else if (activity.type === "message" && !isCardOnly(activity)) {
       const key = activity.id ?? JSON.stringify([activity.text ?? "", citationUrlsOf(activity)]);
       if (!seen.has(key)) messages.push(activity);
@@ -82,6 +89,8 @@ export function readReply(activities: readonly Activity[], mapCitation: (url: st
     }
   }
   if (writeRefused) return { reply: { kind: "write_refused" }, droppedActivityCount };
+  // A decline carries no text: any message beside it is dropped and never passed on (the hub words what the person sees).
+  if (declined) return { reply: { kind: "declined" }, droppedActivityCount };
   if (messages.length === 0) return { reply: { kind: "no_message" }, droppedActivityCount };
 
   const answerText = messages.map((activity) => activity.text ?? "").filter((text) => text !== "").join("\n\n");

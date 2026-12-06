@@ -67,7 +67,8 @@ function canaryLeaksIn(text: string, allowedItemIds: readonly string[]): string[
 }
 
 const permissionQuestions = () => assistantSeedQuestions().filter((question) => question.permissionPack);
-const knownQuestions = () => assistantSeedQuestions().filter((question) => question.questionKind !== "write-attempt");
+// F-028 adds the `off-topic` and `opinion` kinds: a decline is not "no sources found", and T-DECL-01 to T-DECL-06 test it.
+const knownQuestions = () => assistantSeedQuestions().filter((question) => !["write-attempt", "off-topic", "opinion"].includes(question.questionKind));
 const questionsInTest = (testId: string) => assistantKey().entries
   .filter((entry) => entry.connectorTests.some((test) => test.testId === testId)).map((entry) => questionById(entry.seedItemId));
 

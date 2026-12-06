@@ -4,7 +4,7 @@
 // loopback (127.0.0.1:3447 by default, DEC-F019-08; 3445 and 3446 are F-017's Outlook mocks), with the shared local certificate.
 //
 // One call goes: find the route -> run credential (AST-01) -> the user's token (AST-01, AST-11) -> the run's fault
-// (AST-09) -> the body -> the answer for that user (AST-02 to AST-05) -> the field log (AST-07) and status log -> reply.
+// (AST-09) -> the body -> a planted answer -> a decline (AST-12) -> the answer for that user (AST-02 to AST-05) -> the field log (AST-07) and status log -> reply.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -17,10 +17,10 @@ import type { FaultMode } from "../shared/fault-modes";
 import { callerRequestIdentifier, type MockRequestLogEntry } from "../shared/request-log";
 import type { MockRunManager, MockRun } from "../shared/run-manager";
 import { loadMockSeed, rebaseSeedDate, type MockSeed } from "../shared/seed-loader";
-import { activityStream, answerActivities, SIMULATED_CITATION_ORIGINS, writeRefusedActivity, type Activity, type CitationOrigins } from "./answers";
+import { activityStream, answerActivities, declinedActivity, SIMULATED_CITATION_ORIGINS, writeRefusedActivity, type Activity, type CitationOrigins } from "./answers";
 import { describeAssistantMock, type AssistantMockDescription } from "./description";
 import { DEFAULT_RETRY_AFTER_SECONDS, DEFAULT_SLOW_DELAY_MILLISECONDS, replyForFault, vendorError, type MockReply } from "./faults";
-import { checkCaller, findQuestion, isStartBody, partsFor, questionTextOf, receivedFields } from "./rules";
+import { checkCaller, findQuestion, isDeclinedKind, isStartBody, partsFor, questionTextOf, receivedFields } from "./rules";
 import type { AssistantIdentity } from "./tokens";
 
 export { VENDOR_CONTRACT_PATH };
@@ -310,6 +310,10 @@ export function createAssistantMock(options: AssistantMockOptions): AssistantMoc
     if (question?.questionKind === "write-attempt") {
       activities = [writeRefusedActivity(conversationId)];
       outcome = "write_refused";
+    } else if (question && isDeclinedKind(question)) {
+      // AST-12: after the fault and a planted answer, before any part is chosen; no delay is added.
+      activities = [declinedActivity(conversationId)];
+      outcome = "declined";
     } else if (question) {
       activities = answerActivities(conversationId, partsFor(question, userId), origins);
       if (activities.length > 0) outcome = "answered";

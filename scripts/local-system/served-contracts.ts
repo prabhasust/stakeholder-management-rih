@@ -36,6 +36,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml", servedBy: "backend", feature: "F-014" },
   // F-019 T022: the ask route; the AI control routes join it at T029.
   { path: "specs/019-assistant-connector-and-ai/contracts/assistant-bff.openapi.yaml", servedBy: "backend", feature: "F-019" },
+  // F-028 T013 (CR-F028-07): the Ask pane's one new route, the suggested questions.
+  { path: "specs/028-ask-in-plain-english/contracts/ask-pane-bff.openapi.yaml", servedBy: "backend", feature: "F-028" },
 ];
 
 // Mock contracts describe a stand-in that the start runs, not a door of the hub; vendor contracts describe the other

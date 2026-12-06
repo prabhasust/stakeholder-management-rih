@@ -53,6 +53,7 @@ import {
 import type { AuthLog, LogReason } from "./logging/auth-log";
 import { StdoutAuthLog } from "./logging/stdout-auth-log";
 import { askAssistant, logRefusalBeforeQuestion, type AssistantServices } from "./assistant/ask-route";
+import { readSuggestedQuestionsRoute } from "./assistant/suggested-questions-route";
 import {
   changeAiFieldModeRoute, changeAiSwitchRoute, listAiFieldModesRoute, readAiFieldModeRoute, readAiSwitchRoute,
   type AiControlCall, type AiControlServices,
@@ -187,6 +188,8 @@ const RECORD_ONE_PATH = /^\/api\/v1\/records\/([^/]+)\/([^/]+)$/;
 const RECORD_SEARCH_PATH = /^\/api\/v1\/records\/([^/]+)\/search$/;
 // F-019's ask route (contracts/assistant-bff.openapi.yaml `askAssistant`).
 const ASSISTANT_ASK_PATH = "/api/v1/assistant/questions";
+// F-028's one route: the Ask pane's suggested questions (contracts/ask-pane-bff.openapi.yaml `readSuggestedQuestions`).
+const SUGGESTED_QUESTIONS_PATH = "/api/v1/assistant/suggested-questions";
 // F-019's AI controls (T029). A field is checked against the AI-enabled field list by the route itself (400 naming
 // `column` for any other), so the path takes any two segments here.
 const AI_SWITCH_PATH = "/api/v1/ai/switch";
@@ -194,11 +197,12 @@ const AI_FIELD_MODES_PATH = "/api/v1/ai/field-modes";
 const AI_FIELD_MODE_PATH = /^\/api\/v1\/ai\/field-modes\/([^/]+)\/([^/]+)$/;
 
 type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
-  | "record-list" | "record-one" | "record-search" | "register-read" | "register-write" | "assistant-ask"
+  | "record-list" | "record-one" | "record-search" | "register-read" | "register-write" | "assistant-ask" | "suggested-questions"
   | "ai-switch-read" | "ai-switch-change" | "ai-field-modes" | "ai-field-mode-read" | "ai-field-mode-change";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
   if (method === "POST" && path === ASSISTANT_ASK_PATH) return "assistant-ask";
+  if (method === "GET" && path === SUGGESTED_QUESTIONS_PATH) return "suggested-questions";
   if (path === AI_SWITCH_PATH) return method === "GET" ? "ai-switch-read" : method === "PUT" ? "ai-switch-change" : undefined;
   if (method === "GET" && path === AI_FIELD_MODES_PATH) return "ai-field-modes";
   if (AI_FIELD_MODE_PATH.test(path)) return method === "GET" ? "ai-field-mode-read" : method === "PUT" ? "ai-field-mode-change" : undefined;
@@ -387,6 +391,11 @@ export function createBackendServer(options: BackendOptions): Server {
       );
       if (asked.kind === "answer") return sendJson(response, asked.body, requestId);
       return sendProblem(response, asked.problem, requestId, asked.retryAfterSeconds, asked.field);
+    }
+    if (apiRoute === "suggested-questions") {
+      const routed = await readSuggestedQuestionsRoute({ access }, { claims: outcome.claims, requestId });
+      if (routed.kind === "problem") return sendProblem(response, routed.problem, requestId, undefined, routed.field);
+      return sendJson(response, routed.body, requestId);
     }
     if (apiRoute.startsWith("ai-")) {
       const routed = await serveAiControl(apiRoute, { access, settingsReader }, { claims: outcome.claims, requestId }, url.pathname, body);
