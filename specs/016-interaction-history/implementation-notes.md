@@ -458,6 +458,48 @@ Ports 3000 and 5173 were free in this part of the session, so the browser runs t
 12. **RC-F016-RL** reading level; **gitleaks**; **install the CI job**.
 13. **Re-approve at the code gate** the plan documents under "Plan documents updated", and the code-gate lists above.
 
+## Closing run, 7 Dec (this section replaces the T036 to T040 figures and "Needs a person" list above)
+
+All Observed, simulated mode, Local pack 2.8.0, with another feature's build running on the same machine.
+
+### Progress
+
+- T036, 09:30, `npm run test:perf:interactions`: 4 of 4 passed. Person page p95 1,317 ms (budget 3,000), organisation page p95 1,800 ms (3,000), keyword filter p95 296 ms (5,000). Store calls per timeline page: person 8 of 8; organisation 9 of 14. Local start ready in 1 second (budget 5 minutes). Ticked.
+- T038, 09:30, `npm test -- --config vitest.interaction-offline.config.ts`: 42 files, 406 of 408 passed; the 2 failures are the `getInteraction` budget below, not an offline or access failure. `interaction-request-id` shows the request id on all 12 doors. Residency passed (0 region problems, 12 unrecorded locations of other features); Graph scopes passed. `gitleaks`: **not run**, not installed. Ticked.
+- Self-check: `interaction-request-id` now also checks the five write replies against `WriteResult`: 18 of 18 passed on the first run (a check of existing behaviour, not fail-first).
+- `npm run build`, `npm run lint`, `npm run type-check`, `check_traceability.py --feature 016 --stage implement`: passed.
+- `npm test`: 738 files, 6,536 tests passed, 11 failed, 23 skipped, 4 todo. Each failure was run again (below).
+- `npm run test:e2e`: 367 passed, 3 skipped, 0 failed.
+
+### The 11 failures of the full run, run again
+
+| Tests | Result alone | Cause |
+|---|---|---|
+| `interaction-store-calls` (2) | still fail | the budget miss below |
+| `f009-on-demand` (1), and `records-offline` (1), which re-runs it (1,277 of 1,278 inside) | still fail | date: `tests/helpers/simulation-harness.ts` fixes TODAY at 9 Dec 2026 and the test expects Monday 09:00 of that week to be ahead of the real clock. That passed on 7 Dec. F-016 changed neither file. Inferred: it fails on every branch now |
+| `access-offline` (1) | passes after a fix | the child run prints 1.75 MB, over `spawnSync`'s 1 MB default. Added `maxBuffer`, as `records-offline` already has. No assertion changed |
+| `start-command` (2), `tls-web-dev-server` (file) | pass (9 of 9) | port 3000 was held by another process |
+| `hosting-template-*` (2), `internal-people-sync` (1), `use-shell-session` (1) | pass | load |
+
+`records-offline` took 582 s of its 600 s limit, so it can time out on a loaded machine.
+
+### Decisions taken by default
+
+- ASSUMPTION (T036, T039): `getInteraction` makes 8 store calls against the plan's 7 when the owner is not one of the interaction's people (7 when they are). The extra read names the owner. Every way left to remove it changes something that needs approval: a CON-08 list option that reads two sets of people at once (F-005's public interface), or a cache of names across requests (data handling, IA-12). The budget and its test are unchanged, so two tests stay red. T036 is ticked on the measures its own text lists (timeline pages, keyword filter, start time), which all pass.
+
+### Needs a person
+
+1. **`getInteraction` budget** (8 against 7): approve a CON-08 change request, or change the plan's figure.
+2. **A type the administrator adds cannot be picked on the form** (FR-026, Story 9 scenario 1). The backend accepts it, but no door gives a creator the list of types; a door or field for that is a public API change (G3). Until then the form offers the six default types.
+3. **F-009's date-bound test** (above), for the F-009 owner; it also fails `records-offline`.
+4. **GEN-014 and GEN-009-R4 reviews**, then remove the seed hold.
+5. **DEC-F016-09** (calendar event), then CR-F016-06; **DEC-F016-12** is still Open.
+6. **Sandbox runs**, OI-F016-01, OI-F016-02, OI-F016-08, OI-F017-03.
+7. **RC-F016-RL** reading level; **gitleaks**; **install the CI job**.
+8. **Re-approve at the code gate** the documents under "Plan documents updated" and the code-gate lists above. `threat-model.md` and `test-strategy.md` now number the two source threats T-22 and T-23 (they had reused T-20 and T-21).
+9. **Other features' tests changed** to match the approved screens and pack: `framework-record-page.spec.ts`, `outlook-mock-seed.test.ts` (pack 2.8.0), `access-offline.test.ts` (buffer), and those listed under "Decisions taken by default". `interaction-routes.spec.ts` now follows UI-05.
+10. The Interactions page asks both restore lists to decide its links, so a visit by a user without the right writes refusals to the access log.
+
 ## How to read this change
 
 One paragraph per part of the pull request, in reading order.

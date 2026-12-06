@@ -7,7 +7,7 @@ import { callBackend, type DoorReply } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { interactionDoors } from "../support/interaction-doors";
 import { creators, interactionWrites, newInteractionBody, storedVersionOf } from "../support/interaction-writes";
-import { sweepProfilePath } from "../support/register-doors";
+import { registerContractErrors, sweepProfilePath } from "../support/register-doors";
 
 let system: StartedSystem;
 const replies = new Map<string, DoorReply>();
@@ -48,6 +48,15 @@ const DOORS: ReadonlyArray<[door: string, status: number]> = [
 ];
 
 const accessLogOf = (reply: DoorReply) => system.records.readRows("srih_accesslogentries").filter((row) => row.srih_requestid === reply.requestId);
+
+// Every interaction write answers F-014's WriteResult, which refuses a property it does not declare.
+describe("the interaction write replies match the contract", () => {
+  it.each(["createInteraction", "updateInteraction", "confirmInteraction", "removeInteraction", "restoreInteraction"])("fr_029 %s answers a WriteResult and nothing more", (door) => {
+    const reply = replies.get(door)!;
+    expect(registerContractErrors("WriteResult", reply.body), reply.text).toEqual([]);
+    expect(registerContractErrors("WriteResult", { ...(reply.body as object), undeclared: true })).not.toEqual([]);
+  });
+});
 
 describe("the request id on every interaction door (NFR-INT-10)", () => {
   it.each(DOORS)("nfr_int_10 %s: the reply, the store's call log and the access log carry the caller's id", (door, status) => {
