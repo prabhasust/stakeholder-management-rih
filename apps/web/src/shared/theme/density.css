@@ -32,5 +32,8 @@ textarea,
 
 a.tile,
 .shell a[href]:not(p a):not(li a) {
+  /* An inline link ignores `min-height`, so a link outside running text is laid out as a box that can have one. */
+  display: inline-flex;
+  align-items: center;
   min-height: var(--size-target-min);
 }
