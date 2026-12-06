@@ -1,4 +1,5 @@
-// T020 (US1; FR-007, NFR-SEC-L01, FS-ACC-08; data-model §1 and §5; DEC-F019-13): what the hub writes down about each
+// T020 (US1 scenario 8; FR-007, NFR-SEC-L01, NFR-AI-13, FS-ACC-08, FS-AIG-04; data-model §1 and §5; DEC-F019-13):
+// what the hub writes down about each
 // question, through the started system. Every request that passes sign-in and the hub-role check gives exactly one
 // `ai.query` security event and one `ai-query` access-log entry, and nothing anywhere holds the question or answer
 // text. A request refused before it is a question (401, 403, the backend's own 429) gives one F-006 refusal entry

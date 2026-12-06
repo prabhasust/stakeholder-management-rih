@@ -2,6 +2,8 @@
 // The seed on disk (data/synthetic/seeds/sys-009.json) is read and checked: its schema, its sources, its counts and
 // the SB-03 rule that nothing hidden reaches it. The checks of SB-01 to SB-05 are also run on tampered copies, so a
 // seed with one hidden thing planted, or one question short, is shown to fail. The first, NFR-AI-07, is F-003's.
+// The counts are Story 4 scenario 20 (SYN-KEY-05, at least 60 questions with agreed answers); the seed is built by
+// script with no model running (SYN-GEN-04, WVR-002).
 import { readFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020";
 import addFormats from "ajv-formats";

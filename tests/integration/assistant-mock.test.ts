@@ -2,6 +2,7 @@
 // the way CON-11 asks it. Expected parts come from the answer key; the stream parser and the contract check are the
 // harness's own (tests/helpers/assistant-mock-harness.ts), not the mock's.
 // Tests: T-CTR-01 mock half, T-MCK-04, T-MCK-05, T-MCK-07, T-MCK-08, T-SEED-04, AST-03, AST-04, AST-05, AST-07, AST-11.
+// T-SEED-04 is Story 4 scenario 7 (SIM-DAT-05, SYN-TIM-01): dates re-based to the simulation's T at start.
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -50,7 +51,7 @@ describe("T-CTR-01 mock half: every reply fits the vendor contract, with no unde
   }, 120_000);
 
   it("a refusal is an error body of the contract", async () => {
-    const refused = await askMock(target(), assistantSeedQuestions()[0].question, { token: "not-a-token", runCredential: system.assistant.runCredential });
+    const refused = await askMock(target(), assistantSeedQuestions()[0].question, { token: "test-only-not-a-token", runCredential: system.assistant.runCredential });
     expect(refused.start.status).toBe(401);
     expect(vendorSchemaProblems("Error", JSON.parse(refused.start.text))).toEqual([]);
   });

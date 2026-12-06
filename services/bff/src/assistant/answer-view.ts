@@ -2,7 +2,7 @@
 // The outcome list is data-model §1, in one place. This file decides `no_sources_found` (the connector only maps the
 // vendor's shape, plan feedback 2 item 10), turns a connector failure into its outcome or problem, and builds each
 // source's title and link from the hub's own read of the source as the user, never from the assistant's text.
-import type { AssistantCitation, AssistantFailureCategory, AssistantReply } from "../../../../connectors/assistant/port";
+import type { AssistantCitation, AssistantReply } from "../../../../connectors/assistant/port";
 import type { ProblemKind } from "../api/problem";
 
 /** The `outcome` values a 200 reply carries (contract `AssistantAnswer`). */
@@ -52,9 +52,9 @@ export type FailureView =
 
 /**
  * The assistant's own 401 or 403 is never passed on as the hub's: a hub 401 would tell the web app that the hub's
- * sign-in failed. Those, and an assistant that is down, are `200 ai_unavailable`.
+ * sign-in failed. Those, an assistant that is down, and any category CON-11 does not name are `200 ai_unavailable`.
  */
-export function failureViewOf(category: AssistantFailureCategory): FailureView {
+export function failureViewOf(category: string): FailureView {
   if (category === "throttled" || category === "timeout" || category === "bad_data") return { kind: "problem", problem: category, aiOutcome: category };
   return { kind: "outcome", outcome: "ai_unavailable", aiOutcome: "ai_unavailable" };
 }

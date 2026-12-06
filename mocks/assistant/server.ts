@@ -66,6 +66,19 @@ export interface AssistantStatusView {
   requests: AssistantStatusEntry[];
 }
 
+/**
+ * A test-only answer to one exact question text: one message with this text, citing these addresses in order. It
+ * lets a source-check test (T023, T-SCK-01 to T-SCK-06) make the assistant cite a source the seed never would: a
+ * record the asker may not open, a web page, a draft record. `beforeReply` runs after the mock has built its reply
+ * and before it sends it, so a test can change the world between the reply and the hub's check (T-SCK-05, T-SCK-06).
+ */
+export interface PlantedAnswer {
+  question: string;
+  text: string;
+  citationUrls: readonly string[];
+  beforeReply?: () => void | Promise<void>;
+}
+
 export interface ListeningAssistantMock {
   url: string;
   certificatePem: string;
@@ -87,6 +100,19 @@ export interface AssistantMock {
   simulationNow(runId: string): Date | undefined;
   /** A source's date, re-based to the run's T (SYN-TIM-01). */
   sourceDate(runId: string, itemId: string): string | undefined;
+  /** Test-only: answers one exact question text with a planted message until the run is reset (PlantedAnswer). */
+  plantAnswer(runId: string, planted: PlantedAnswer): void;
+}
+
+/** The planted answer as one message activity citing each address in order. */
+function plantedActivity(conversationId: string, planted: PlantedAnswer): Activity {
+  return {
+    id: `${conversationId}-planted`,
+    type: "message",
+    textFormat: "plain",
+    text: planted.text,
+    entities: planted.citationUrls.map((url, index) => ({ "@type": "Claim", position: index + 1, appearance: { url } })),
+  };
 }
 
 /** A run's state: built from the seed when the run is made, and again on every reset. */
@@ -98,6 +124,8 @@ class AssistantRunState {
   public readonly conversations = new Map<string, string>();
   public readonly statusLog: AssistantStatusEntry[] = [];
   public readonly fieldLog: MockRequestLogEntry[] = [];
+  /** Test-only planted answers, by exact question text (plantAnswer). A reset builds a new state, so they go too. */
+  public readonly planted = new Map<string, PlantedAnswer>();
 
   public constructor(seed: MockSeed, public readonly simulationNow: Date) {
     this.questions = (seed.questionSet ?? []) as AssistantQuestion[];
@@ -250,7 +278,7 @@ export function createAssistantMock(options: AssistantMockOptions): AssistantMoc
     sendReply(response, { status: 200, headers: { "x-ms-conversationid": conversationId }, contentType: "text/event-stream", body: activityStream([]) });
   }
 
-  function askInConversation(response: ServerResponse, state: AssistantRunState, run: MockRun, userId: string, conversationId: string, body: unknown, fieldNames: string[], log: Log): void {
+  async function askInConversation(response: ServerResponse, state: AssistantRunState, run: MockRun, userId: string, conversationId: string, body: unknown, fieldNames: string[], log: Log): Promise<void> {
     const activity = (body as { activity?: Record<string, unknown> } | undefined)?.activity;
     const names = [...fieldNames, "conversationId", ...Object.keys(activity ?? {}).map((name) => `activity.${name}`)];
     // A conversation is the user's own, and lasts one question.
@@ -264,6 +292,12 @@ export function createAssistantMock(options: AssistantMockOptions): AssistantMoc
       return sendReply(response, vendorError(400, "BadRequest", "The request body does not fit the interface."));
     }
     state.conversations.delete(conversationId);
+    const planted = state.planted.get(questionText);
+    if (planted) {
+      log("planted", userId, "planted", names);
+      await planted.beforeReply?.();
+      return sendReply(response, { status: 200, contentType: "text/event-stream", body: activityStream([plantedActivity(conversationId, planted)]) });
+    }
     const question = findQuestion(state.questions, questionText);
     let activities: Activity[] = [];
     let outcome = "no_sources_found";
@@ -329,5 +363,10 @@ export function createAssistantMock(options: AssistantMockOptions): AssistantMoc
     },
     simulationNow: (runId) => stateOf(runId)?.simulationNow,
     sourceDate: (runId, itemId) => stateOf(runId)?.sourceDates.get(itemId),
+    plantAnswer(runId, planted) {
+      const state = stateOf(runId);
+      if (!state) throw new Error(`The assistant mock has no run ${runId}.`);
+      state.planted.set(planted.question, planted);
+    },
   };
 }

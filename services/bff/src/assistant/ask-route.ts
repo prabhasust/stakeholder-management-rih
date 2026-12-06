@@ -182,7 +182,7 @@ export async function askAssistant(dependencies: AskRouteDependencies, call: Ask
   ));
   if (asked === "budget_exceeded") return finish("timeout", [], { kind: "problem", problem: "timeout" });
   if (asked.status === "failure") {
-    const failure = failureViewOf(asked.error.category as Parameters<typeof failureViewOf>[0]);
+    const failure = failureViewOf(asked.error.category);
     if (failure.kind === "outcome") return finish(failure.aiOutcome, [], plain(failure.outcome));
     const retryAfterSeconds = asked.error.retryAfterMilliseconds === undefined ? undefined : Math.ceil(asked.error.retryAfterMilliseconds / 1000);
     return finish(failure.aiOutcome, [], { kind: "problem", problem: failure.problem, retryAfterSeconds });

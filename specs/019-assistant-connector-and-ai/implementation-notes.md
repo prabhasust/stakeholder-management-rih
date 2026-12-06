@@ -64,6 +64,11 @@ One row per test task, filled as each test is seen failing before its code.
 | T009 | `tests/security/assistant-mock-security.test.ts` | Failed to load: cannot find module `mocks/assistant/tokens` (before T013) |
 | T010 | `tests/integration/assistant-start.test.ts` | Failed to load: cannot find module `mocks/assistant/server` (before T013, T015) |
 | T018 | `tests/unit/assistant-connector.test.ts`, `tests/contract/assistant-reply-reader.test.ts` | Failed: cannot find module `connectors/assistant/conversation-client` and `connectors/assistant/reply-reader` (before T021) |
+| T019 | `tests/integration/assistant-ask.test.ts` | Failed to load, 2026-12-06 12:07: cannot find module `services/bff/src/assistant/answer-view` (before T022) |
+| T019 | `tests/integration/assistant-performance.test.ts` | **Not seen failing on its own** (**Inferred**): it was written in the same step and first run after T022. It asks through the same route, which answered 404 for every request in the 12:07 run of T020 (below), so it could not have passed before T022 |
+| T020 | `tests/integration/assistant-ai-query-entry.test.ts` | Failed 12 of 12, 2026-12-06 12:07: every ask answered 404 (no route), and T-LOG-03's 429 left 0 refusal entries (before T022) |
+| T016 (T-KEY-03) | `tests/security/assistant-answer-key-isolation.test.ts` | **Passed at once**: no code opens the key, so there was nothing to make fail. The second case shows that the trace can fail: one deliberate read of `assistant-answer-key.json` is caught |
+| T023 | `tests/integration/assistant-source-check.test.ts` | Failed 5 of 11, 2026-12-06 12:27: every T-SCK-03 case (draft interaction, capture item `new`, migration row not verified, position version that is not the current approved one, archived issue) was `answered` (before T026). **Passed at once:** T-SCK-01, T-SCK-02, T-SCK-04, T-SCK-05, and both T-SCK-06 cases. T022's interim reads already fail closed (§5 "before T026"): a source the user cannot read is `denied`, a web page is unapproved, and `denied` wins. The fail-before evidence for those rules is T022's own (§5) |
 | T-START-01 routes part (T035) | `tests/integration/assistant-start.test.ts` | Its failing-first evidence is T019, T020 and T028, which reach the same six BFF operations through `startSystem()` and fail before T022 and T029 (TF1 item 7); T035 also runs it once against a backend started without the assistant module and records that failure |
 
 ## 4. Spec wording for re-approval at G5 (DEC-F019-14)
@@ -93,6 +98,41 @@ No task edits `spec.md`. Proposals:
 - **ASSUMPTION (reply shape, T013).** One message activity per visible answer part, each citing that part's sources; nothing left, or an unknown question, is a stream with no activity (`no_message`, which the BFF answers `no_sources_found`). The status view also names the operation and the fault mode (mock specification: "the mode is recorded in each log entry").
 - **Difference (T015, `sim-local.json`).** T015 asks for the assistant address in the simulation settings. F-043's environment guard (`mocks/scenario-engine/environment-guard.ts`, `LOOPBACK_URL`) accepts only `http://` loopback door addresses, and the assistant mock is https only (T-TLS-01). Setting `doors.assistant` to `https://127.0.0.1:3445` made every start fail ("Setting doors.assistant must be a loopback address", **Observed**). Most restrictive choice: `doors.assistant` stays `null` and F-043's guard is not widened; the started system carries the address as `addresses["assistant-mock"]`. T027 (probe door) is where a person decides whether the guard should accept https; noted for CR-F019-05's owner list.
 - **Edit outside F-019's folder (T015).** `scripts/local-system/served-contracts.ts` lists the vendor contract as excluded (a vendor interface, as F-005's and F-007's are); `scripts/local-system/system-definition.ts` and `start-system.ts` gain the `assistant-mock` part and its port; `tests/helpers/started-system.ts` gains the assistant controls. These are the edits T015 names or needs, and are listed in CR-F019-05 (T040).
+- **OPEN CONFLICT for the mid-build review (T022, A4 rule 4: not settled by the implementer).** Two approved texts disagree on the ids in the AI query entry:
+  - data-model §5.2 (F-019): `recordIds` = "records as `<table>:<id>`, documents as `document:<driveId>:<itemId>`".
+  - `specs/006-access-model/contracts/record-store-access.openapi.yaml` 1.1.0 `srih_recordids` (F-006): "each a uuid or `invalid:<length>` (AM-15)". F-006's writer enforces this (`services/bff/src/access/access-log.ts` `safeId`).
+
+  Built: F-006's AM-15 is left unchanged, because loosening a security-log input rule is a security change (A1 stop condition). A record source is passed as its uuid id, which keeps it. A document source is passed as `document:<driveId>:<itemId>`, which AM-15 stores as `invalid:<length>`. The table of a record source is not in the entry. **Needs a person** (architect with the F-006 owner): change §5.2 to the uuid form and say how documents are named, or accept a CR to F-006's AM-15. T-LOG-01 checks the uuid form only.
+- **ASSUMPTION (titles, T022).** The title comes from the hub's own read as the user:
+  - The record doors' name field where F-013 has one.
+  - Otherwise a fixed name-like field of the canonical model: `role.name`, `link.linkType`, `stakeholder-group.name`, `position-version.versionNumber`.
+  - Otherwise the table's plain name, for example "Assessment".
+  - A name field hidden from the user comes back masked, and the plain name is shown instead.
+  - A document's title is F-007's `readDocumentDetails` title.
+- **ASSUMPTION (links, T022, DEC-F019-09).** F-013 has no general record page route yet, only the simulated proving page at `/framework/records/…`. The record link is therefore `/records/{table}/{id}`, the form the hub's own citation uses. The document link is `/documents/{driveId}/{itemId}`, F-024's working shape. Both are built by `linkOf` in `answer-view.ts`.
+- **ASSUMPTION (the event's level, T022).** Data-model §5.1 says "the most restrictive among returned sources". The event takes the highest sensitivity, and the scope of the first source at that level. §5.1 does not rank two team scopes.
+- **ASSUMPTION (before T026, fail closed).** T022 reads every cited source as the user, for its title and level. A source the hub cannot read gives `answer_withheld`, logged `denied`. A citation that is not a hub table or document gives `withheld_unapproved_source`. Every source is read, and `denied` wins. T026 completes SCK-01 to SCK-07, including `permissionTest=failed` (already in the detail for `denied`) and the special rows of SCK-03.
+- **ASSUMPTION (connector failures, T022).** `answer-view.ts` maps them now, because T020's cases need them:
+  - `throttled`, `timeout` and `bad_data` become problems 429, 504 and 502.
+  - `unavailable`, `unauthorised` and `forbidden` become `200 ai_unavailable`.
+  - T032 keeps this mapping and adds the retry. The 28,000 ms budget is a race in `ask-route.ts`; T032 adds the connector's own budget.
+- **DEC-F019-13 as built (T022).** Data-model §1 says the ask route's 401 and the backend's 429 are "logged once by F-006 as a refusal entry (`logRefusal`)". The server did not do that before: it logged only a verified user's 403. On the ask route only, a 401 with no verified token and the per-client 429 now write one F-006 refusal entry, with these values:
+  - caller `unverified` (acting user `unknown`): nothing an unverified request says is trusted;
+  - action `read`, receipt `role`, detail `door=backend-for-frontend;requestId=…`.
+
+  No `access.denied` event is sent for these, because F-006's event needs a directory id. Other routes are unchanged.
+- **Unreadable body (T022).** On the ask route, a body that is not JSON or is over 4,000 characters is a question that passed sign-in. It gets `400 bad_request` naming `question`, plus its AI query entry (FR-007). Before, the server refused it with no field.
+- **Documents read as the user (T022; CR-F019-05 h, i1).** The documents mock issued tokens only for the six alias users. U1 to U4 are not aliases, so the backend could not read a document as them.
+  - A run setting `tokensForHubUsers` is added to the documents mock. It is opt-in, so F-007's runs are unchanged. The started system turns it on.
+  - The backend reads through F-007's documents gateway (`readDocumentDetails`, folder checked first) over CON-05 in simulated mode.
+  - CON-12 labels are not wired into the local backend, so the label check reads `unknown`. The assistant does not use it.
+- **Difference (T-NOC-01, T019).** The task names a "memory snapshot". A heap snapshot of the test process cannot be used: the test itself holds the question and the answer it compares. The test checks instead that none of these hold the question or answer text:
+  - the backend's standard output (its log lines and both connectors' diagnostics);
+  - F-006's access log;
+  - the hub's outbox;
+  - the mock's status view and field log.
+
+  `ask-route.ts` keeps no state between requests (no module-level store), which the reviewer can see. A person may ask for a separate-process snapshot at G5.
 - **Reverted by Decision CF1 (§10), 2026-12-06:** the pack-version part of the next bullet (the three `packVersion` pins and the five tests moved to 2.6.0) is undone; those files are again byte-identical to `868205b`. The content edits stay, and T040 files CR-F019-05 for them and for the other unnamed edits it lists. The bullet is kept as the record of what was done on 2026-12-05.
 - **Edits outside F-019's folder that no F-019 CR names (T012), kept and handed to a person.** DEC-F019-01 raises the pack to 2.6.0 and re-derives all 25 seeds. Other features' files pinned 2.5.0, and the generator refuses its own output against two of them (`directory-changes-answer-key-invalid`):
   - `specs/006-access-model/contracts/access-answer-key.schema.json`, `specs/009-joiners-movers-and-leavers/contracts/access-change-answer-key.schema.json`, `specs/009-joiners-movers-and-leavers/contracts/directory-change-records.schema.json`: `packVersion` const 2.5.0 → 2.6.0, with the description line extended.
@@ -108,7 +148,42 @@ No task edits `spec.md`. Proposals:
 
 ## 6. Plan documents updated
 
-(none)
+- `architecture/change-requests.md`: **CR-F019-05** added by T040 (edits outside F-019's folder that no other CR names), for re-approval at G5. Under the AGENTS.md stale-approval rule, G3 may now show stale for this plan document.
+
+**T040 check (Observed, 2026-12-06).** `git diff --stat 868205b -- . ':!specs/019-assistant-connector-and-ai' ':!connectors/assistant' ':!mocks/assistant' ':!services/bff/src/assistant' ':!data/synthetic/seeds' ':!data/synthetic/generated' ':!data/synthetic/answer-key' ':!governance'` gives "44 files changed, 3038 insertions(+), 79 deletions(-)". File to CR:
+
+| File | CR |
+|---|---|
+| `data/synthetic/assistant-answer-key.ts`, `data/synthetic/assistant-question-set.ts` | F-019's own (new) |
+| `data/synthetic/derive-seeds.ts`, `data/synthetic/generate-pack.ts` | CR-F019-05 g1 |
+| `data/synthetic/documents-seed.ts` | CR-F019-05 d |
+| `data/synthetic/reconcile-local-pack.ts` | CR-F019-03 (two rules); CR-F019-05 e (`P-FILTER-PLANTS`) |
+| `data/synthetic/test-plants.ts` | CR-F019-03 |
+| `mocks/document-store/server.ts` | CR-F019-05 h |
+| `packages/access-model/vocabulary.ts` | CR-F019-05 a3 |
+| `packages/canonical-model/schemas/access-log-entry.schema.json` | CR-F019-02 |
+| `packages/canonical-model/types.ts` | CR-F019-05 a4 |
+| `scripts/local-system/served-contracts.ts` | CR-F019-05 i2 |
+| `scripts/local-system/start-system.ts`, `scripts/local-system/system-definition.ts` | CR-F019-05 i1 ("Extended" line for the part) |
+| `services/bff/src/api/problem.ts` | CR-F019-04 |
+| `services/bff/src/server.ts` | CR-F019-05 g2 |
+| `services/bff/src/start-backend.ts` | "Extended" line (outbox gap); CR-F019-05 g3 |
+| `specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json` | CR-F019-01 |
+| `specs/006-access-model/contracts/access-bff.openapi.yaml` | CR-F019-04 (Problem types); CR-F019-05 a1 |
+| `specs/006-access-model/contracts/record-store-access.openapi.yaml` | CR-F019-05 a2 |
+| `specs/006-access-model/data-model.md` | CR-F019-02 |
+| `specs/048-local-data-pack-at/contracts/plants.schema.json` | CR-F019-05 c |
+| `tests/contract/seed-routing.test.ts` | CR-F019-03 |
+| `tests/helpers/started-system.ts` | CR-F019-05 i3 |
+| `tests/integration/local-start-simulation.test.ts` (changed after the check above, in the full-suite run) | CR-F019-05 i4 |
+| `tests/integration/record-validation-reference.test.ts` | CR-F019-05 f4 |
+| `tests/unit/access-plants.test.ts` | CR-F019-05 f2 |
+| `tests/unit/framework-pack-items.test.ts` | CR-F019-05 f3 |
+| `tests/unit/outcome-unknown-problem.test.ts` | CR-F019-05 b |
+| `tests/unit/test-plants.test.ts` | CR-F019-05 f1 |
+| `tests/**/assistant-*.test.ts`, `tests/helpers/assistant-*.ts`, `tests/unit/assistant-seed.test.ts` | F-019's own |
+
+Every listed file is named. No owner has refused an edit yet; they decide at G5.
 
 ## 7. Progress
 
@@ -134,21 +209,62 @@ No task edits `spec.md`. Proposals:
 | T015 | 2026-12-06 11:59 | `npm test -- tests/integration/assistant-mock.test.ts tests/integration/assistant-start.test.ts`: 18 passed through `startSystem()` with outbound network blocked in the start test (**Observed**) |
 | T021 | 2026-12-06 11:59 | `npm test -- tests/unit/assistant-connector.test.ts tests/contract/assistant-reply-reader.test.ts`: 22 passed; the T013 contract-file case now passes (**Observed**) |
 | CF1 revert | 2026-12-06 | Pack back to 2.5.0, version pins and version-only tests restored, `npm run generate`, `npm run validate` ("Pack validation passed"), `npm run reconcile` (success). Then `npm test -- tests/unit tests/contract tests/security/start-token.test.ts tests/security/assistant-mode.test.ts`: 3,534 tests, 3,531 passed, 3 failed (**Observed**); the 3 are listed in §10. `start-token` passes again: the system starts. No task ticked; implement resumes at T008 |
+| T016, T017 | 2026-12-06 | T-KEY-03 written (`tests/security/assistant-answer-key-isolation.test.ts`). It passed at once; a deliberate-read case proves the trace can fail (§3). `npm test -- tests/security/assistant-answer-key-isolation.test.ts tests/contract/assistant-answer-key.test.ts`: 17 passed (**Observed**) |
+| T019, T020 | 2026-12-06 12:07 | `npm test -- tests/integration/assistant-ask.test.ts tests/integration/assistant-ai-query-entry.test.ts`: the ask file failed to load (`answer-view` missing); the entry file failed 12 of 12 with 404s and 0 refusal entries (as intended, before T022) (**Observed**) |
+| T022 | 2026-12-06 | Same command: 24 passed. `tests/integration/assistant-performance.test.ts`: 65 of 65 within 30 s, slowest 558 ms. Mock, start, security, description and served-contracts: 39 passed (**Observed**) |
+| T040 | 2026-12-06 | CR-F019-05 filed; the command's output and the file→CR mapping are in §6 (**Observed**) |
+| Full suite | 2026-12-06 | `npm test`: 7 files failed, 595 passed (602) (**Observed**). (1) T-SEED-01 version case: fails by design under CF1 (§10). (2) `door-inventory` fr_003: the five AI control operations (`readAiSwitch`, `changeAiSwitch`, `listAiFieldModes`, `readAiFieldMode`, `changeAiFieldMode`) answer 404. T022 serves `assistant-bff.openapi.yaml` (CR-F019-05 i2), and T029 builds those routes; this is open until T029. (3) `local-start-simulation`: fixed by CR-F019-05 i4; passes alone. (4) `foundation-scan`: my test literal `"not-a-token"` matched the secret pattern; renamed `"test-only-not-a-token"`; passes alone. (5) and (6) the two hosting-template bicep files: load time-outs, as at T002. (7) `records-offline`: its nested run hit the 5 s time-out in `records-mock-access-decision` under load. That file passes alone in 1.2 s; `npm test -- tests/integration/records-offline.test.ts` alone: 1 passed in 175 s. Re-run of (3), (4) and the time-out file: 4 files passed (**Observed**) |
+| T012 | 2026-12-06 | **Not ticked.** Its test is "`npm test` passes". It does not pass: (1) fails by design under CF1, and (2) is open until T029 |
+| Restart | 2026-12-06 12:20 | Continuation run after the mid-build checkpoint. A person started this run, which is the go-ahead for T023 onwards (§7a). `check_gate.py --feature 019 --gate G4`: passed (**Observed**). T012 stays unticked for the reason in the row above |
+| T023 | 2026-12-06 12:27 | `npm test -- tests/integration/assistant-source-check.test.ts`: 5 failed, 6 passed (**Observed**). The 5 failures are the five T-SCK-03 cases, each answered instead of withheld (before T026). The other 6 passed at once; see §3 |
 
 ## 7a. Mid-build state (recorded for the coordinator, TF1 item 9)
 
-The run stopped before T022, for the reason in the stop note, not at the planned mid-build stop.
-- **Tasks done:** T001 to T007, T011 and T018.
-- **Tasks done in part:**
-  - T012: the pack and seeds are built; it waits on the reviews.
-  - T016 and T017: the key is built; T-KEY-03 waits.
-  - T021: the connector is built; one case waits on T013.
-- **Tests passing (Observed):** the feature's own suites listed above.
-- **Open differences:** §4 item 1, and the edits outside F-019's folder in §5.
+**2026-12-06: the planned mid-build stop after T022 (TF1 item 9).** The implementer waits for the coordinator's written go-ahead before T023.
+- **Tasks done:**
+  - T001 to T011 except T012;
+  - T013 to T022;
+  - T040.
+- **Not done:**
+  - T012 (§7, "T012" row);
+  - T023 to T039, T041, T042.
+- **Tests passing (Observed):**
+  - every F-019 suite;
+  - the full suite except the files listed in §7 "Full suite".
+- **First-failing rows so far:** §3 (T003, T004, T007, T008 to T010, T018, T019, T020; T-KEY-03 passed first, with the reason given).
+- **Open differences:**
+  1. The data-model §5.2 vs F-006 AM-15 conflict on how sources are named (§5). Needs a person.
+  2. The T-NOC-01 "memory snapshot" difference (§5).
+  3. `door-inventory` fails until T029 builds the five AI control routes.
+  4. The T022 ASSUMPTIONs in §5.
+  5. CR-F019-05, which awaits each owner.
+  6. §4 item 1.
 
 ## 8. How to read this change
 
-This covers the work up to the stop. T039 rewrites it for the finished feature. Read in this order:
+This covers the work up to the mid-build stop after T022. T039 rewrites it for the finished feature.
+
+**Added since the last stop (T008 to T010, T013 to T017, T019 to T022), read in this order:**
+
+1. **The ask route**, `services/bff/src/assistant/ask-route.ts` `askAssistant`. It runs four steps:
+   1. Check the body (`questionOf`).
+   2. Ask CON-11 as the user, within 28,000 ms (`withinBudget`).
+   3. Decide the outcome and read every cited source as the user (`readSources`).
+   4. Write the one AI query entry, then reply (`finish`).
+
+   `logRefusalBeforeQuestion` is DEC-F019-13's refusal entry.
+2. **`answer-view.ts`**: the outcome list in one file. `answerViewOf` decides `no_sources_found`; `failureViewOf` maps connector failures; `linkOf` is the one link function; `mostRestrictiveOf` gives the event's level.
+3. **`ai-query-entry.ts`**: the two records per question, with no text field.
+4. **`services/bff/src/server.ts`**: search for `assistant-ask` to see where the route joins the steps. **`start-backend.ts`** passes the outbox (the outbox gap).
+5. **The mock**, `mocks/assistant/server.ts` `handle`. Read the order of checks first, then `rules.ts` (one function per rule), `answers.ts`, `faults.ts` and `tokens.ts`.
+6. **The wiring**, `scripts/simulated-assistant-services.ts`: CON-11 to the mock, the user's assistant token, and F-007's documents gateway as the user.
+7. **The tests**:
+   - `tests/integration/assistant-mock.test.ts`, the mock rules through the started system.
+   - `tests/integration/assistant-ask.test.ts`, what a caller sees.
+   - `tests/integration/assistant-ai-query-entry.test.ts`, what the hub writes down.
+   - `tests/security/assistant-mock-security.test.ts` and `tests/security/assistant-answer-key-isolation.test.ts`.
+
+**The earlier work, read in this order:**
 
 1. **The seed** (`data/synthetic/assistant-question-set.ts`, called from `generate-pack.ts`). It holds the 65 questions as data. Each part of an answer names its sources, and each source carries its scope and sensitivity.
    - `buildAssistantQuestionSet` assembles the set in this order: the permission pack, the six-week question, the access plant, the other known questions, then the write attempts.

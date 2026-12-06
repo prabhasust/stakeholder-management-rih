@@ -36,7 +36,10 @@ describe("F-043 local start", () => {
     for (const part of ["scenario-engine", "ring-fence-probe", "direct-call-proxy", "mock-control"]) {
       expect(lines.some((line) => readyLine(part).test(line)), part).toBe(true);
     }
-    for (const seed of seedNames) expect(lines.some((line) => readyLine(`mock-${seed.toUpperCase()}`).test(line)), seed).toBe(true);
+    // F-019 (CR-F019-05 i4): the assistant seed sys-009 is served by its own part, `assistant-mock`, which replaced the
+    // readiness-only `mock-SYS-009`; every other seed keeps its readiness part.
+    const partOfSeed = (seed: string) => (seed === "sys-009" ? "assistant-mock" : `mock-${seed.toUpperCase()}`);
+    for (const seed of seedNames) expect(lines.some((line) => readyLine(partOfSeed(seed)).test(line)), seed).toBe(true);
     const elapsed = lines.find((line) => line.startsWith("local-start: elapsed-seconds="));
     expect(elapsed).toMatch(/^local-start: elapsed-seconds=\d+(\.\d+)?$/);
     expect(lines[lines.length - 1]).toBe(elapsed);

@@ -2,6 +2,7 @@
 // FR-022; connector specification §3, §7; contracts/assistant-port.md). The stub stands in for the assistant, so each
 // test can hand the connector exactly the reply it is about and count the calls. One test uses a real HTTPS server on
 // loopback to see the headers the conversation client sends (T-HDR-01 client part).
+// Story 1 scenario 4 (FS-ASK-04: a service identity is refused, no call) and scenario 5 (FS-ASK-06: no write operation).
 import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:https";
 import type { AddressInfo } from "node:net";

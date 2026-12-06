@@ -1,6 +1,7 @@
 // T019 (US1; FR-001, FR-003, FR-006, FR-016, FR-021, FR-022): asking the hub's assistant route through the started
 // system, the way the web app will. Every expected answer comes from the answer key (FR-030), never from the mock.
-// Synthetic data only.
+// Synthetic data only. Story 1 scenarios 1 to 4 (FS-ASK-02, FS-ASK-03, FS-ASK-04, FS-AIG-03, NFR-AI-06) and Story 4
+// scenario 18 (FS-ASK-06, BRU-02).
 //   T-ASK-01 a known question answered with the key's parts and sources, titles and links from the hub's own reads
 //   T-ASK-02 an unknown question: no sources found        T-ASK-03 (b) a reply with no text or citation: the same
 //   T-ASK-05 the question's input limits                  T-ID-01 the user's own identity on both mock calls

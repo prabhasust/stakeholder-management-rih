@@ -18,9 +18,9 @@ import { ACCESS_LOG_ENTITY_SET, type ColumnValues } from "../../mocks/record-sto
 import type { FaultMode } from "../../mocks/shared/fault-modes";
 import type { MockRequestLogEntry } from "../../mocks/shared/request-log";
 import type { MockRunManager } from "../../mocks/shared/run-manager";
-import type { AssistantMock } from "../../mocks/assistant/server";
+import type { AssistantMock, PlantedAnswer } from "../../mocks/assistant/server";
 import type { AssistantTokenOptions } from "../../mocks/assistant/tokens";
-import type { StartedAssistantMock } from "../../scripts/simulated-assistant-services";
+import type { StartedAssistantMock, StartedDocumentsMock } from "../../scripts/simulated-assistant-services";
 import type { SecurityEvent } from "../../packages/security-domain/src/ports/records";
 import { createFrameworkWriteDoor } from "../stand-ins/framework-write-door";
 import { sendRequest } from "./identity-mock-harness";
@@ -63,6 +63,8 @@ export interface StartedSystem {
   background: SimulatedBackground;
   /** F-019: the assistant mock's address, run and test controls. */
   assistant: AssistantMockControls;
+  /** F-019: the documents mock's run, and a delete as one of its users (T-SCK-06). */
+  documents: DocumentsMockControls;
   /** The local certificate every HTTPS part uses. */
   certificate: Buffer;
   /** F-019: every event in the hub's F-008 security-event outbox that has not been delivered yet, oldest first. */
@@ -124,6 +126,16 @@ export interface AssistantMockControls {
   tokenFor(hubUserId: string, options?: AssistantTokenOptions): string;
   setFault(mode: FaultMode): void;
   reset(): void;
+  /** Test-only: the mock answers this exact question with a planted message (T023; mocks/assistant/server.ts). */
+  plantAnswer(planted: PlantedAnswer): void;
+}
+
+/** What a test may do to the documents mock's run (F-019 T023): delete an item as a user, through its own door. */
+export interface DocumentsMockControls {
+  url: string;
+  runId: string;
+  /** Sends `DELETE /v1.0/drives/{driveId}/items/{itemId}` with the user's run token; returns the status. */
+  deleteItem(hubUserId: string, driveId: string, itemId: string): Promise<number>;
 }
 
 /** The thrown error of a start that did not succeed: the reason, and the part when one failed. */
@@ -173,6 +185,22 @@ function assistantControls(manager: MockRunManager, started: StartedAssistantMoc
     setFault: (mode) => { manager.setFault(runId, mode); },
     reset: () => {
       if (!mock.resetRun(runId)) throw new Error(`The assistant run ${runId} could not be reset.`);
+    },
+    plantAnswer: (planted) => { mock.plantAnswer(runId, planted); },
+  };
+}
+
+function documentsControls(started: StartedDocumentsMock): DocumentsMockControls {
+  return {
+    url: started.url,
+    runId: started.run.runId,
+    async deleteItem(hubUserId, driveId, itemId) {
+      const token = started.run.tokens[hubUserId];
+      if (token === undefined) throw new Error(`The documents run has no token for ${hubUserId}.`);
+      const reply = await sendRequest(Buffer.from(started.certificatePem), `${started.url}/v1.0/drives/${encodeURIComponent(driveId)}/items/${encodeURIComponent(itemId)}`, {
+        method: "DELETE", headers: { authorization: `Bearer ${token}` },
+      });
+      return reply.status;
     },
   };
 }
@@ -234,6 +262,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     records: recordsControls(manager, recordStore),
     background: context.background as SimulatedBackground,
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
+    documents: documentsControls(context.documentsMock as StartedDocumentsMock),
     certificate: context.tls.cert,
     async hubSecurityEvents() {
       // Pending entries due by the end of time: every event not yet delivered (local delivery runs only on a tick).
