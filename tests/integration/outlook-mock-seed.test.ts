@@ -9,13 +9,14 @@ import { createOutlookCalendarMock } from "../../mocks/outlook-calendar/server";
 import { createOutlookMailMock } from "../../mocks/outlook-mail/server";
 import { MockRunManager } from "../../mocks/shared/run-manager";
 import { temporaryFolder } from "../helpers/directory-build";
+import { PACK_VERSION as PACK_VERSION_NOW } from "../helpers/pack-version";
 import { isFixture, readJson, readSeed } from "../support/outlook-seed-files";
 
 /**
  * The pack version after F-019's merge (code gate decision 1 item 3; CR-F019-06): F-014 took 2.6.0, F-017 2.7.0 and
- * F-019 2.8.0. A literal on purpose, so the test does not depend on which branch it runs on.
+ * F-019 2.8.0. F-028 takes the next minor (DEC-F028-01), worked out in tests/helpers/pack-version.ts, never a literal.
  */
-const PACK_VERSION = "2.8.0";
+const PACK_VERSION = PACK_VERSION_NOW;
 const SEEDS = "data/synthetic/seeds";
 const CONFIG = "data/synthetic/config/pack.json";
 const anchorT = Date.parse(`${(JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { calendarAnchorT: string }).calendarAnchorT}T00:00:00Z`);
@@ -39,7 +40,7 @@ function withoutVersion(text: string): unknown {
 }
 
 describe("T-SEED-02 versions", () => {
-  it("puts both Outlook seeds at the pack version 2.8.0", () => {
+  it("puts both Outlook seeds at the current pack version", () => {
     expect(readSeed("sys-002").packVersion).toBe(PACK_VERSION);
     expect(readSeed("sys-021").packVersion).toBe(PACK_VERSION);
   });

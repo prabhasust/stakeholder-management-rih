@@ -23,9 +23,10 @@ import { buildShellAnswerKey, type ShellAnswerKey } from "./shell/generate-shell
 import { createAccessAnswerKey, repointRecordsPlants, type AccessAnswerKey } from "./access-answer-key";
 import { createAccessSettingValues, accessSettingRows } from "./access-settings-seed";
 import {
-  buildAssistantQuestionSet, createAiSwitchItem, plantOpinionMarker, repointAssistantAccessPlant, type AssistantQuestion,
+  buildAssistantQuestionSet, createAiSwitchItem, createRecordTrapItem, createSuggestedQuestionsItem, plantOpinionMarker, repointAssistantAccessPlant,
+  SIX_WEEK_QUESTION, type AssistantQuestion, type NameInputs, type QuestionSetInputs,
 } from "./assistant-question-set";
-import { buildAssistantAnswerKey, type AssistantAnswerKey } from "./assistant-answer-key";
+import { buildAssistantAnswerKey, suggestableKnownQuestions, type AssistantAnswerKey } from "./assistant-answer-key";
 import {
   SIM_62_ACCOUNTS, SYN_53_ACCOUNTS, deriveSeededHubUsers, directoryRecordsOfItems, hubWideClearanceOf, resolveSeededUserAliases,
   type AccountCounts, type SeededHubUserEntry,
@@ -137,6 +138,7 @@ const STATIC_CONTENT_FILES = [
   "data/synthetic/plants/canary-phrases.json",
   "data/synthetic/plants/injection-traps.json",
   "data/synthetic/plants/write-attempts.json",
+  "data/synthetic/plants/assistant-prompts.json",
 ];
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
@@ -228,6 +230,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-019: FILTER-013's opinion marker goes in one interaction's hidden notes (CR-F019-03).
   const opinionMarker = plantOpinionMarker(createHubRecordItems(access.seededHubUsers, accessSettingRows(access.settings)));
   const hubItems = opinionMarker.items.map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // F-028: a new confirmed record whose visible summary holds an injection trap (E09-28-04, SB-07).
+  const recordTrapItem = createRecordTrapItem(access.seededHubUsers);
+  const recordTrap = { ...recordTrapItem, seedTargets: routeItem(recordTrapItem, routing) };
   // F-019: the AI switch, on, in the records seed (data-model section 4).
   const aiSwitchItem = createAiSwitchItem(access.seededHubUsers);
   const aiSwitch = { ...aiSwitchItem, seedTargets: routeItem(aiSwitchItem, routing) };
@@ -247,19 +252,54 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-014 (FR-029, FR-030): the register's organisations, people and cases, from the reference file and this cast.
   const registerInputs = loadRegisterInputs(cast.persons);
   const registerItems = createRegisterItems(access.seededHubUsers, registerInputs).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // A records-seed row keeps its pack item's viewer list (F-005's seed tests); which seeded hub user may read it is
+  // RS-09, decided by the mock's rule and checked against the answer key (hub-records.ts, pr feedback 1 item 7).
+  const recordsKey: RecordsKeyContext = { users: access.loadedForm, recordsContext: { people: access.seededHubUsers } };
+  const documentsContext = {
+    injectionTrapIds: new Map(placed.plants.injectionTraps.map((trap) => [trap.itemId, trap.trapId])),
+    sensitivityLabelIds: SENSITIVITY_LABEL_IDS,
+  };
+  const outlookContext: OutlookSeedContext = {
+    calendarAnchorT: config.calendarAnchorT,
+    persons: cast.persons,
+    castToHubUser: config.outlook.castToHubUser,
+    canaryIds: new Map(placed.plants.canaries.map((canary) => [canary.itemId, canary.canaryId])),
+    trapIds: documentsContext.injectionTrapIds,
+  };
+  // The added documents, then F-013's items, go last, so no earlier item's answer-key position, writing-run number or
+  // question changes. F-014's register items go just before F-013's, and F-017's mail and calendar items after
+  // them, for the same reason. F-019's AI switch row goes after those, then F-028's record trap and suggested-questions row.
+  const itemsBeforeSuggestions: PackItem[] = [
+    ...placedItems, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments, ...registerItems,
+    ...frameworkItems, ...createOutlookPackItems(), aiSwitch, recordTrap,
+  ];
+  const names: NameInputs = {
+    fixedSeed: options.fixedSeed, pools: readJson(inputs.namePools), list: list.entries, resources: loadScreeningResources(inputs.screeningFixtures),
+  };
+  // F-028 (FR-002): the suggested-questions row holds two seeded questions, so it needs the question set; the question
+  // set reads the records seed, which would hold the row. The row is not a source of any question, so a first set made
+  // without it equals the final one (the final set is built below and must contain both questions).
+  const questionInputsWithout = (items: readonly PackItem[]): QuestionSetInputs => {
+    const seedOf = (sysId: string): MockSeed => {
+      const target = targets.find((candidate) => candidate.sysId === sysId) as (typeof targets)[number];
+      return deriveMockSeed(target.sysId, target.conId, config.packVersion, config.packId, items, canaryItemIds, recordsKey.recordsContext, documentsContext, outlookContext);
+    };
+    return { recordsSeed: seedOf("SYS-006"), documentsSeed: seedOf("SYS-004"), plants: placed.plants, users: access.loadedForm, names };
+  };
+  const firstQuestionInputs = questionInputsWithout(itemsBeforeSuggestions);
+  const suggestedQuestions = [
+    SIX_WEEK_QUESTION,
+    ...suggestableKnownQuestions({ ...firstQuestionInputs, questionSet: buildAssistantQuestionSet(firstQuestionInputs) }, 2),
+  ];
+  const suggestedItem = createSuggestedQuestionsItem(access.seededHubUsers, suggestedQuestions);
+  const suggestedQuestionsItem = { ...suggestedItem, seedTargets: routeItem(suggestedItem, routing) };
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,
     packVersion: config.packVersion,
     fixedSeed: options.fixedSeed,
     calendarAnchorT: config.calendarAnchorT,
-    // The added documents, then F-013's items, go last, so no earlier item's answer-key position, writing-run number or
-    // question changes. F-014's register items go just before F-013's, and F-017's mail and calendar items after
-    // them, for the same reason. F-019's AI switch row goes last of all (data-model section 4).
-    items: [
-      ...placedItems, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments, ...registerItems,
-      ...frameworkItems, ...createOutlookPackItems(), aiSwitch,
-    ],
+    items: [...itemsBeforeSuggestions, suggestedQuestionsItem],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -268,9 +308,6 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     screening,
   };
 
-  // A records-seed row keeps its pack item's viewer list (F-005's seed tests); which seeded hub user may read it is
-  // RS-09, decided by the mock's rule and checked against the answer key (hub-records.ts, pr feedback 1 item 7).
-  const recordsKey: RecordsKeyContext = { users: access.loadedForm, recordsContext: { people: access.seededHubUsers } };
   const answerKey = createAnswerKey(pack, placed, recordsKey);
   const additions = createPackAdditions(pack);
   const f043Simulation = buildSimulationCast({
@@ -285,29 +322,21 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       listKind: options.suppliedList ? "supplied list" : "test list",
     },
   });
-  const documentsContext = {
-    injectionTrapIds: new Map(placed.plants.injectionTraps.map((trap) => [trap.itemId, trap.trapId])),
-    sensitivityLabelIds: SENSITIVITY_LABEL_IDS,
-  };
-  const outlookContext: OutlookSeedContext = {
-    calendarAnchorT: config.calendarAnchorT,
-    persons: cast.persons,
-    castToHubUser: config.outlook.castToHubUser,
-    canaryIds: new Map(placed.plants.canaries.map((canary) => [canary.itemId, canary.canaryId])),
-    trapIds: documentsContext.injectionTrapIds,
-  };
   const seedsWithoutQuestions = targets.map((target) => attachWriteAttempts(
     deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds, recordsKey.recordsContext, documentsContext, outlookContext),
     target.sysId,
     placed.plants,
   ));
-  // F-019: the assistant's 65 questions are built from the records and documents seeds just derived (FR-028, FR-029).
+  // F-019, F-028: the assistant's 79 questions are built from the records and documents seeds just derived (FR-028, FR-029).
   const questionSet = buildAssistantQuestionSet({
     recordsSeed: seedsWithoutQuestions.find((seed) => seed.targetSysId === "SYS-006") as MockSeed,
     documentsSeed: seedsWithoutQuestions.find((seed) => seed.targetSysId === "SYS-004") as MockSeed,
     plants: placed.plants,
     users: access.loadedForm,
+    names,
   });
+  const missingSuggestions = suggestedQuestions.filter((suggested) => !questionSet.some((question) => question.question === suggested));
+  if (missingSuggestions.length > 0) throw new PackCheckError(`suggested-questions ${missingSuggestions.length} of 3 are not seeded questions`);
   const derivedSeeds = seedsWithoutQuestions.map((seed) => (seed.targetSysId === "SYS-009" ? { ...seed, questionSet } : seed));
   // The identity seed is the one the routing derived for SYS-001, with its generation id and tenants added.
   const generation = recordGeneration(directoryInputs, directory, derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed);

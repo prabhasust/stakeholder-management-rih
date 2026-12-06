@@ -8,7 +8,7 @@
   "required": ["packId", "packVersion", "seedName", "simulated", "generation", "changes"],
   "properties": {
     "packId": {"type": "string", "minLength": 1, "maxLength": 64},
-    "packVersion": {"const": "2.8.0"},
+    "packVersion": {"const": "2.9.0"},
     "seedName": {"const": "sys-001-changes"},
     "simulated": {"const": true},
     "generation": {

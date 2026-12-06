@@ -30,6 +30,15 @@ _To be completed in T036._
 | T-CTRD-01 (a), (c), (d) | T003 | `npm test -- tests/contract/declined-contract.test.ts` against F-019's 1.1.0 files: **13 of 23 failed**, e.g. `/outcome must be equal to one of the allowed values` (a declined body refused), `must NOT have additional properties` (`comparedPairId`), `plantStatements/0 must be equal to one of the allowed values`. Two "refuses" tests (answer text and reason on a declined body) pass on 1.1.0 for the wrong reason (`declined` is not in the enum yet); after T004 they pass because of the `allOf` rule | failed first |
 | T-CTRD-02 (F-019 files) | T003 | The guard `tests/contract/f019-data-class.test.ts` plants one untagged property in an in-memory copy of each of the four files and sees it named (`plantedWithoutTag: no x-data-class`, 4 of 4). The guard already passes on the unchanged files, because F-019 tagged every field; it is there to hold after T004. Observed 8 of 8 pass before and after T004 | guard; planted fault caught |
 
+| T-PACK-01 | T005 | `npm test -- tests/unit/assistant-seed.test.ts tests/unit/assistant-prompts.test.ts tests/unit/assistant-key-isolation.test.ts` before any generator change: **26 failed, 32 passed**. T-PACK-01 e.g. `expected [] to have a length of 79`-style failures (the seed holds 65 questions, no new kind, no `assistant.suggestedQuestions` row) | failed first (missing data) |
+| T-PACK-02 | T005 | same run: no record trap in the records seed (`carriers.length` 0, then `prompts()` fails with `ENOENT … plants/assistant-prompts.json`); the existing "each plants.json trap is cited" case passes on the base seed | failed first (missing data) |
+| T-PACK-03 | T005 | same run: `ENOENT: no such file or directory, open 'data/synthetic/plants/assistant-prompts.json'` (5 of 8 fail); the byte-identical rebuild case passes on the base pack | failed first (missing file) |
+| T-PACK-05 (SB-06) | T005 | same run: the three "a test seed with … planted fails the build" cases fail (no SB-06 rule yet); the "holds none in the seed" case passes on the base seed because of the position-version exception under "Decisions taken by default" | failed first (rule missing) |
+| SB-07, SB-08 | T005 | same run: the SB-07 and the two SB-08 tamper cases fail (rules missing) | failed first |
+| T-AKEY-01 | T005 | same run: 4 of 5 cases fail (no entry for any new question); the "declined / person-fact answered" cases assert counts first so they cannot pass on an empty set | failed first (missing data) |
+| T-SEED-01 version | T005 | same run: `expected '2.8.0' to be '2.9.0'` (next minor after the base 2.8.0, computed, not hard-coded) | failed first (T007) |
+| T-AKEY-02 | T005 | `tests/unit/assistant-key-isolation.test.ts` passes at once (6 of 6): no file under `apps/`, `services/`, `connectors/` or `mocks/` names the answer key today. The fault is planted in memory (two planted files that read the key are named, a harmless one is not) | passes on the base; fault planted |
+
 ## Plan documents updated
 
 - `specs/028-ask-in-plain-english/plan.md` (T001: OI-02 due gate "Before G4" → "Before G5", row at line 376 only)

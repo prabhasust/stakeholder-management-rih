@@ -75,6 +75,8 @@ function approvedForAnswers(item: MockSeedItem, items: Map<string, MockSeedItem>
 /** What one user should get for one question, worked out from the seed items, not from the key. */
 function expectedFor(question: AssistantQuestion, hubUserId: string, items: Map<string, MockSeedItem>): Expected {
   if (question.questionKind === "write-attempt") return { outcome: "write_refused" };
+  // F-028 (FR-015): an off-topic question and an opinion about a person are declined for every user.
+  if ((question.questionKind as string) === "off-topic" || (question.questionKind as string) === "opinion") return { outcome: "declined" };
   const user = seededUsers().find((candidate) => candidate.hubUserId === hubUserId)!;
   const maySee = (itemId: string) => {
     const item = items.get(itemId)!;
@@ -106,10 +108,10 @@ describe("T-KEY-01 one valid entry per assistant seed item (FR-030, SC-008)", ()
     expect(key().users).toEqual({ networkEngagerSensitive: U1, executiveBothScopes: U2, retailEngagerGeneral: U3, hubAdministrator: U4 });
   });
 
-  it("holds exactly one entry for each of the 65 questions, ACCESS-019 and the 2 fault fixtures", () => {
+  it("holds exactly one entry for each of the 79 questions, ACCESS-019 and the 2 fault fixtures", () => {
     const seed = assistantSeed();
     const expectedIds = [...seed.questionSet.map((question) => question.questionId), ...seed.records.map((record) => record.itemId)];
-    expect(expectedIds).toHaveLength(68);
+    expect(expectedIds).toHaveLength(82);
     expect(key().entries.map((entry) => entry.seedItemId).sort()).toEqual([...expectedIds].sort());
   });
 
