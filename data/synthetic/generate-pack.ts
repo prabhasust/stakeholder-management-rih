@@ -301,6 +301,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     identitySeedSha256: sha256Of(frameworkInputs.identitySeedText),
     users: access.seededHubUsers,
     registerItems,
+    allOrganisationItems: pack.items.filter((item) => item.mockSeedForm?.["@srih.entitySet"] === "accounts"),
     register: registerInputs,
     hubAccounts: directory.items.filter((item) => item.directory?.itemKind === "user" && item.directory.accountKind === "hub_user_active").map((item) => {
       const form = item.realInterfaceForm;

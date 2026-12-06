@@ -13,11 +13,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { PATHS } from "../support/register-pack";
 import {
-  allCards, keyUsers, problemWithoutRequestId, REFERENCE_LISTS, registerDoors, seedTable, userMayOpen, type SeedRow,
+  allCards, keyUsers, problemWithoutRequestId, REFERENCE_LISTS, registerDoors, seedTable, sweepProfilePath, userMayOpen, type SeedRow,
 } from "../support/register-doors";
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
+// The sweep calls every door for every key user, so the backend's rate limit is raised for it (sweepProfilePath).
+beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 const CANARY = (JSON.parse(readFileSync(PATHS.registerPlan, "utf8")) as { canary: { phrase: string } }).canary.phrase;

@@ -10,10 +10,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RECORD_DOORS, type RecordDoorTarget } from "../../mocks/ring-fence-probe/door-registry";
 import { runProbeCli, type RecordDoorPlan } from "../../mocks/ring-fence-probe/probe";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
-import { keyUsers, REGISTER_PROBE_DOORS, seedTable, userMayOpen, type SeedRow } from "../support/register-doors";
+import { keyUsers, REGISTER_PROBE_DOORS, seedTable, sweepProfilePath, userMayOpen, type SeedRow } from "../support/register-doors";
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
+// The probe calls every door for every key user, so the backend's rate limit is raised for it (sweepProfilePath).
+beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 const unique = (rows: SeedRow[]) => [...new Map(rows.map((row) => [row.id, row])).values()];

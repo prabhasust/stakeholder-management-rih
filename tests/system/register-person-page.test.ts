@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import {
-  keyEntries, onRunDay, problemWithoutRequestId, registerContractErrors, registerDoors, seedTable, type KeyEntry,
+  keyEntries, onRunDay, problemWithoutRequestId, registerContractErrors, registerDoors, seedRow, seedTable, userMayOpen, type KeyEntry,
 } from "../support/register-doors";
 
 let system: StartedSystem;
@@ -64,6 +64,15 @@ describe("TS-06 the person page (FR-003)", () => {
     const entries = keyEntries().filter((entry) => entry.rolesSeen !== undefined);
     for (const entry of entries) {
       const reply = await openPage(entry, entry.rolesSeen!.person);
+      // A case may name a user who may not open the person (REG-4-4, other-scope link): the key then holds no role,
+      // and the page is the same 404 as a random id, so nothing about the person reaches that user (FR-002).
+      if (!userMayOpen(entry.seededUser, seedRow(entry.rolesSeen!.person)!)) {
+        expect(entry.rolesSeen!.roles, `${entry.caseId} ${entry.seededUser} key`).toEqual([]);
+        const random = await openPage(entry, randomUUID());
+        expect(reply.status, `${entry.caseId} ${entry.seededUser}`).toBe(404);
+        expect(problemWithoutRequestId(reply.body), `${entry.caseId} ${entry.seededUser}`).toEqual(problemWithoutRequestId(random.body));
+        continue;
+      }
       expect(reply.status, entry.caseId).toBe(200);
       const shown = (reply.body.rolesSeen as Array<{ roleId: string; count: number; lastDate: string; retired: boolean }>)
         .map(({ roleId, count, lastDate, retired }) => ({ roleId, count, lastDate, retired }))

@@ -2,7 +2,9 @@
 // seeded user, checks replies against the register contract, and reads the register answer key and the records seed,
 // so every expected value comes from the pack (FR-030, FR-031) and never from a hand-written fixture.
 // Test-only: nothing here is loaded by the hub or a mock (tests/security/answer-key-not-loaded.test.ts).
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { userSeesRecord } from "../../data/synthetic/access-answer-key";
@@ -10,6 +12,7 @@ import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
 import { callBackend, type DoorReply } from "../helpers/record-doors";
 import { dereference, followRef, type Json } from "../helpers/openapi-refs";
 import type { StartedSystem } from "../helpers/started-system";
+import { DEFAULT_LOCAL_PROFILE } from "../../scripts/local-system/start-system";
 import { PATHS, recordsSeed, type Row, type SeedRecord } from "./register-pack";
 
 export type { DoorReply };
@@ -25,6 +28,22 @@ export const BUILT_READ_DOORS = [
 export const REGISTER_PROBE_DOORS = [
   "register-list", "register-search", "register-person", "register-organisation", "register-organisation-people", "register-reference-values",
 ] as const;
+
+/**
+ * The local profile with the backend's per-address rate limit raised, for the sweeps that call every register door
+ * for every seeded user (TS-03, TS-05). Thousands of calls from one test address would otherwise be throttled (429),
+ * which the probe counts as "not tested". The rate limit itself is F-010's and is tested there; F-013's e2e setup
+ * raises it the same way (tests/e2e/global-setup.ts).
+ */
+export function sweepProfilePath(): string {
+  const profile = JSON.parse(readFileSync(DEFAULT_LOCAL_PROFILE, "utf8"));
+  // 10,000 is the highest value the profile schema allows.
+  profile.backend.rateLimit = { requests: 10_000, unit: "minute" };
+  const folder = mkdtempSync(join(tmpdir(), "srih-register-sweep-"));
+  const path = join(folder, "profile.json");
+  writeFileSync(path, JSON.stringify(profile, null, 2));
+  return path;
+}
 
 export const REFERENCE_LISTS = ["stakeholder-group", "role", "category", "organisation-type", "organisation-status"] as const;
 export type ReferenceList = typeof REFERENCE_LISTS[number];

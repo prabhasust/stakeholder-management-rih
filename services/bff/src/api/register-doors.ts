@@ -293,6 +293,29 @@ export async function listStakeholdersDoor(services: RegisterDoorServices, call:
   return cardPage(services, reader, sources, bound, values.cursor, pageSize);
 }
 
+/**
+ * The card rows of the search hits, in the store's hit order. A hit whose row the user's read does not return (hidden,
+ * gone, or archived when archived records are left out) is dropped.
+ */
+async function rowsOfHits(
+  reader: RegisterReader, hits: ReadonlyArray<{ table: TableName; id: string }>, includeArchived: boolean,
+): Promise<{ ok: true; value: Array<{ table: TableName; row: StoredRecord }> } | { ok: false; failure: ConnectorFailureResult }> {
+  const rowsById = new Map<string, StoredRecord>();
+  for (const table of ["person", "organisation"] as const) {
+    const ids = hits.filter((hit) => hit.table === table).map((hit) => hit.id);
+    if (ids.length === 0) continue;
+    const read = await reader.listIn(table, "id", ids, { fields: cardFieldsOf(table), includeArchived });
+    if (!read.ok) return read;
+    for (const row of read.value) rowsById.set(`${table}:${row.id}`, row);
+  }
+  const rows: Array<{ table: TableName; row: StoredRecord }> = [];
+  for (const hit of hits) {
+    const row = rowsById.get(`${hit.table}:${hit.id}`);
+    if (row !== undefined) rows.push({ table: hit.table, row });
+  }
+  return { ok: true, value: rows };
+}
+
 const SEARCH_PROPERTIES = ["keyword", "kind", "personType", "includeArchived", "pageSize", "cursor"];
 
 /** POST /api/v1/register/stakeholders/search: a keyword search; only hits the user may open, counted on this page. */
@@ -320,10 +343,13 @@ export async function searchStakeholdersDoor(services: RegisterDoorServices, cal
   const wantOrganisations = kind !== "person" && personType === undefined;
   // People are also found by their organisation's name (R-13), so organisations are searched for a person search too.
   const tables: TableName[] = wantPeople ? ["person", "organisation"] : ["organisation"];
-  const fields = [...new Set([...PERSON_CARD_FIELDS, ...ORGANISATION_CARD_FIELDS])];
-  const found = await searchRecords(reader.request, keyword, { tables, fields, top: pageSize, cursor: skip });
+  // The store's search takes one field list for every table it searches, and a person field is not an organisation
+  // column, so the search returns ids only. Each table's card fields are then read as the user, by id (R-08).
+  const found = await searchRecords(reader.request, keyword, { tables, top: pageSize, cursor: skip });
   if (found.status === "failure") return problemOf(reader, found, "many");
-  const hits = onceEach(found.value.hits).map((hit) => ({ table: hit.table, row: { ...(hit.fields ?? {}), id: hit.id, version: "" } as StoredRecord }));
+  const hitRows = await rowsOfHits(reader, onceEach(found.value.hits), includeArchived === true);
+  if (!hitRows.ok) return problemOf(reader, hitRows.failure, "many");
+  const hits = hitRows.value;
   const keep = (table: TableName, row: StoredRecord) => (includeArchived === true || row.state !== "archived")
     && (table !== "person" || personType === undefined || (row.personType ?? "external") === personType);
 

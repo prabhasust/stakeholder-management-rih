@@ -28,6 +28,11 @@ export interface RegisterAnswerKeyInputs {
   identitySeedSha256: string;
   users: readonly SeededHubUserEntry[];
   registerItems: readonly PackItem[];
+  /**
+   * Every organisation item of the pack, earlier features' included (F-005, F-013). The register lists every
+   * organisation the user may open, so "the organisations a user sees" is worked out over all of them.
+   */
+  allOrganisationItems: readonly PackItem[];
   register: RegisterInputs;
   /** F-009's membership record: the active hub user accounts, which each get one internal person (DEC-F014-15). */
   hubAccounts: readonly HubAccount[];
@@ -138,7 +143,9 @@ export function createRegisterAnswerKey(inputs: RegisterAnswerKeyInputs): Regist
   const assignsByScope = (user: SeededHubUserEntry) => user.roles.some((role) => ASSIGN_BY_SCOPE_ROLES.includes(role));
   const outcome = (allowed: boolean) => (allowed ? "allowed" : "refused");
 
-  const visibleOrganisationIds = (user: SeededHubUserEntry) => [...index.organisations.values()].filter((entry) => entry.row.statecode !== ARCHIVED && sees(user, entry)).map((entry) => entry.id).sort();
+  // Over every organisation of the records seed, not only the register's: the list door shows them all (FR-001, FR-002).
+  const allOrganisations = indexOf(inputs.allOrganisationItems).organisations;
+  const visibleOrganisationIds = (user: SeededHubUserEntry) => [...allOrganisations.values()].filter((entry) => entry.row.statecode !== ARCHIVED && sees(user, entry)).map((entry) => entry.id).sort();
 
   const duplicate = (user: SeededHubUserEntry, inputId: string) => {
     const input = plan.duplicateInputs.find((candidate) => candidate.inputId === inputId)!;
