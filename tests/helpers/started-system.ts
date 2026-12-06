@@ -80,6 +80,11 @@ export interface StartedSystem {
    * this are the same sync; this one waits for the run and shows its result.
    */
   runInternalPeopleSync(): Promise<SyncRunResult>;
+  /**
+   * Stops the scheduled directory pick-up. It reads on clock slots (each quarter hour) and each read starts the
+   * internal-people sync, so a test that compares internal people with the seed alone must stop it.
+   */
+  stopScheduledPickup(): void;
   /** F-014 (T030): sets a hub user's job title in the identity mock's default run, as a directory change. `resetMocks()` undoes it. */
   changeDirectoryJobTitle(hubUserId: string, jobTitle: string): void;
   /** Sets an F-002 fault mode on any run of the one manager (`default` is the identity mock's run). */
@@ -237,6 +242,11 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       const sync = context.hub?.internalPeopleSync;
       if (sync === undefined) throw new Error("The system started no internal-people sync.");
       return sync.runNow();
+    },
+    stopScheduledPickup() {
+      const pickup = context.hub?.directoryPickup;
+      if (pickup === undefined) throw new Error("The system started no directory pick-up.");
+      pickup.stop();
     },
     changeDirectoryJobTitle(hubUserId, jobTitle) {
       const user = context.hub?.identityRun().findUserById(hubUserId);

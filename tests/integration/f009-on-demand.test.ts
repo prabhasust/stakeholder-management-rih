@@ -18,14 +18,17 @@ import { afterEach, describe, expect, it } from "vitest";
 import { registerHubJobs } from "../../scripts/hub-job-triggers";
 import { createLocalHubClock } from "../../scripts/local-hub-clock";
 import { startBackend, type StartedBackend } from "../../services/bff/src/start-backend";
-import { play, startSimulation, TODAY, type Simulation } from "../helpers/simulation-harness";
+import { play, startSimulation, type Simulation } from "../helpers/simulation-harness";
 import { changeRecord, ScriptedDirectory } from "../support/f009-change-world";
 import { createInMemorySecurityEventOutbox } from "../support/in-memory-elevation-store";
 
 const PROFILE_PATH = "tests/fixtures/environment-profiles/simulated.json";
 const JOINER = changeRecord("CHG-SIM-003");
 const JOINED_GROUP = JOINER.steps[0].groupId!;
-// Mon 09:00, 09:15 and 10:00 of TODAY's week, in the time zone the engine resolves weekday names in.
+// The hub clock only moves forward, so the scenario's week must be ahead of the real clock: a fixed date stops working
+// once it has passed.
+const NEXT_WEEK = new Date(Date.now() + 7 * 24 * 60 * 60_000);
+// Mon 09:00, 09:15 and 10:00 of NEXT_WEEK's week, in the time zone the engine resolves weekday names in.
 const HOUR_SCENARIO = `scenario: F-009 test fixture - the hour on demand
 mode: step
 steps:
@@ -84,7 +87,7 @@ describe("TS-F009-SIM/01 and HLT-05 (trigger) the pick-up and its health check o
     expect(simulation.env.localJobs.has("directory-pickup-health")).toBe(true);
 
     const groupsPerRead = directory.groupReads.length;
-    const { run } = await play(simulation.env, "hour-on-demand", { scenarioRoot: scenarioRoot(), timingMode: "step", targetProfile: "local", today: TODAY });
+    const { run } = await play(simulation.env, "hour-on-demand", { scenarioRoot: scenarioRoot(), timingMode: "step", targetProfile: "local", today: NEXT_WEEK });
 
     // Step 1: exactly one read, at Mon 09:00 simulated.
     await run.trigger();
