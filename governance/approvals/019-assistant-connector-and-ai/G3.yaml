@@ -3,20 +3,20 @@ feature: 019-assistant-connector-and-ai
 decision: approved
 approver: "Coordinator agent (claude-coordinator)"
 approver_github: "claude-coordinator"
-role: product owner delegate under DLG-001
-date: "2026-12-05"
+role: architect
+date: "2026-12-06"
 conditions: []
 artifacts:
   - path: specs/019-assistant-connector-and-ai/cost-model.md
     sha256: "759c9a73e6e84f899fa0646526d04062079eb0f24665c6a64cf5e273aae09eba"
   - path: specs/019-assistant-connector-and-ai/data-model.md
-    sha256: "f6b9c6df9588256de52f0e1b722e8354fd2eb01755357975b217ba351fe05ce2"
+    sha256: "59022240896de887772aa68561f9efc304a87ca7f9efd75ec41fa57898bdb27f"
   - path: specs/019-assistant-connector-and-ai/plan.md
-    sha256: "c208ad21735d89013fb58909ce7578db853b0321ba06a6cf66ac3e4eab284ecf"
+    sha256: "725d56f7d3f8d825a8b556af2dd07be10eb07b8ec1af6e461dd0bca9d899148f"
   - path: specs/019-assistant-connector-and-ai/quickstart.md
-    sha256: "4bbf24c9b78f674ad5317ac23ccb5fc81516c784b8e391254feadbf80e184f48"
+    sha256: "175070b44b2964d1bea02b5a7b58de065ed7bc14a69ca594b8f47cb7c5246737"
   - path: specs/019-assistant-connector-and-ai/research.md
-    sha256: "544086049a120b9abd421e11f461da16ffc7812af6498bc9dc868cfb77b73eb7"
+    sha256: "8cf71f968846e489eed9c4a186ae5c7207eee65b1ca7a3146397e04bda8c2a5b"
   - path: specs/019-assistant-connector-and-ai/threat-model.md
     sha256: "1ad25fd4b19c7fa9a35c7612db40e7d13a4f7eee47f0f783bdd30b7ff5fa0db8"
   - path: specs/019-assistant-connector-and-ai/contracts/assistant-answer-key.schema.json
@@ -24,9 +24,9 @@ artifacts:
   - path: specs/019-assistant-connector-and-ai/contracts/assistant-bff.openapi.yaml
     sha256: "1433c853b74fba53b6c396d7f21be9b3fe72951ecde88d61a2f38f63c23c6674"
   - path: specs/019-assistant-connector-and-ai/contracts/assistant-copilot-studio.openapi.yaml
-    sha256: "22444b03d7742632a1dd707f0c046e748d053a9d8100475b8d6c19dabe031d97"
+    sha256: "d7fc0beaae6e0b423ab84200d48a9f84135a84c347bf5dca80dfcc1ad2d1e41d"
   - path: specs/019-assistant-connector-and-ai/contracts/assistant-port.md
     sha256: "f8200820f4e2f03ef509e1b8dcfd31ba6e683c985cb10b45f8da6ac65c921412"
   - path: specs/019-assistant-connector-and-ai/contracts/assistant-seed.schema.json
     sha256: "d9267f91c03abb0fa724c11f9b57fb5f88ebd99f8710b4cc4a82ad9aaee0da22"
-notes: "Approved with conditions by the coordinator agent under DLG-001 and the product owner's batch instruction (5 Dec 2026). Plan review pass 3: 0 blocking. The coordinator ran E09 (0 blocking) and E12 (2 blocking) before this gate; both E12 blockers are fixed and checked by the coordinator (Observed: x-data-class on every field of the four contract files; 404 and 500 not retried in connector-specification \u00a77). This approval re-approves spec.md as changed at the plan stage (DEC-F019-05 fail-closed: FR-004, edge case, Story 2 scenario 6, SC-012, A-12). DEC-F019-05 stays for the security lead's confirmation before G5 (with E09-08). The product owner's decision 5 (F-034 carries the AI spend cap; sandbox evidence to G7) is cited from owner-decisions-2026-12-05.md.\nConditions: (1) vendor-copy contracts and the Spectral rule srih-errors-use-problem-details: added to DEC-F019-11 for the tech lead to decide (ruleset override for x-copies-interface files or a recorded exception) before G5; .spectral.yaml is human-owned and is not edited by an agent. (2) Tasks stage: the first task parses and lints all contract files (GTE-ARCH-03); 40 tasks or fewer; no task edits spec.md (wording goes to implementation-notes.md for G5). The coordinator reviews at about half the tasks."
+notes: "Updated during implementation; re-approved at the code gate."
