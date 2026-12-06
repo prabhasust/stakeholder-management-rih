@@ -158,6 +158,12 @@ const isoDate = (daysBeforeT: number) => hubDaysBeforeT(daysBeforeT).slice(0, 10
 /** The instant of a day (days before T) and a UTC time of day, such as `01:00:00Z`. */
 export const instantOf = (when: { daysBeforeT: number; time: string }) => `${isoDate(when.daysBeforeT)}T${when.time}`;
 
+/**
+ * An item's date offset from T. The pack contract holds an item's offset at 0 or below (local-pack.schema.json), so an
+ * interaction or commitment dated after T has offset 0; the row's own date column holds the real date.
+ */
+const offsetOf = (daysBeforeT: number) => Math.min(0, -daysBeforeT);
+
 /** The scope's record owner (hub-records.ts): a seeded engager who holds the scope cleared to restricted. */
 function ownerOfScope(scope: string, people: readonly RecordPerson[]): RecordPerson {
   return scope === "network" || scope === "retail-facing" ? recordOwnerFor(scope, people) : recordOwnerOfBothScopes(people);
@@ -229,7 +235,7 @@ function build(people: readonly RecordPerson[], inputs: InteractionInputs): Buil
   // A link is held where its interaction is, at the interaction's level, so a user who may read the interaction reads
   // its links and the people who are hidden from that user are left off by the person's own row (FR-020).
   const placementOfLink = (scope: string, sensitivity: Sensitivity, daysBeforeT: number): Placement => ({
-    scope, sensitivity, responsiblePersonId: ownerOfScope(scope, people).hubUserId, dateOffset: -daysBeforeT,
+    scope, sensitivity, responsiblePersonId: ownerOfScope(scope, people).hubUserId, dateOffset: offsetOf(daysBeforeT),
   });
 
   // 1. The pack's 150 interactions: their planned links from the cast, and one internal person on each.
@@ -277,7 +283,7 @@ function build(people: readonly RecordPerson[], inputs: InteractionInputs): Buil
       ...(topics.length > 0 ? { "@srih.topics": topics } : {}), ...(entry.removal ? { srih_removal: entry.removal } : {}),
       _srih_responsibleperson_value: owner.hubUserId,
     };
-    const item = makeHubRecordItem("interaction", FIRST + planned.index, row, { scope, sensitivity, responsiblePersonId: owner.hubUserId, dateOffset: -entry.when.daysBeforeT }, "sensitive");
+    const item = makeHubRecordItem("interaction", FIRST + planned.index, row, { scope, sensitivity, responsiblePersonId: owner.hubUserId, dateOffset: offsetOf(entry.when.daysBeforeT) }, "sensitive");
     if (entry.removal) {
       item.mockSeedForm.statecode = REMOVED;
       item.realInterfaceForm.statecode = REMOVED;
@@ -304,7 +310,7 @@ function build(people: readonly RecordPerson[], inputs: InteractionInputs): Buil
     const item = makeHubRecordItem("commitment", FIRST + index, {
       srih_title: commitment.title, srih_madeby: "client", srih_description: `${commitment.title}.`, srih_status: commitment.status,
       srih_duedate: isoDate(-commitment.daysAfterT), _srih_sourceinteraction_value: source.rowId, _srih_responsibleperson_value: responsible.hubUserId,
-    }, { scope: source.scope, sensitivity: source.sensitivity, responsiblePersonId: responsible.hubUserId, dateOffset: commitment.daysAfterT }, "sensitive");
+    }, { scope: source.scope, sensitivity: source.sensitivity, responsiblePersonId: responsible.hubUserId, dateOffset: 0 }, "sensitive");
     items.push(item);
     inventedTextItemIds.push(item.itemId);
   });

@@ -7,6 +7,7 @@ import { isFaultFixture, reconcileSeedWithPack } from "./derive-seeds";
 import { mockSeedFileNames } from "./seed-files";
 import { integrityFailures } from "./local-interactions";
 import { writePayloadFreeAudit } from "./observability";
+import { HELD_AT_REVIEWED_VERSION } from "./held-seeds";
 import type { MockSeed } from "./seed-access";
 import type { PlantsFile } from "./test-plants";
 import type { PackItem, SyntheticDataPack, SyntheticPerson } from "./types";
@@ -344,7 +345,7 @@ function faultFixturesInEachSeed(inputs: Inputs): Outcome {
 function seedAndIntegrityChecks(inputs: Inputs): ValueResult[] {
   const { pack, seeds } = inputs;
   const check = (valueId: string, outcome: Outcome): ValueResult => ({ valueId, kind: "placement", required: { target: null }, ...outcome, outcome: outcome.outcome, reason: outcome.reason });
-  const otherVersion = seeds.filter((seed) => seed.packVersion !== pack.packVersion || seed.packId !== pack.packId);
+  const otherVersion = seeds.filter((seed) => seed.packVersion !== (HELD_AT_REVIEWED_VERSION[seed.seedName] ?? pack.packVersion) || seed.packId !== pack.packId);
   const unrouted = seeds.filter((seed) => !reconcileSeedWithPack(pack, seed));
   const failures = integrityFailures(pack.items, pack.syntheticPersons);
   return [

@@ -37,6 +37,8 @@ describe("T-ID-02 each seeded user gets exactly the rows they may see", () => {
       .filter((record) => expectedViewers(record).includes(userId))
       // F-016 CR-F016-02 A: the pack's viewer lists ignore drafts; another user's draft is not listed (RS-20).
       .filter((record) => !hidesDraftInteraction(record.mockSeedForm.srih_status, record.mockSeedForm._srih_responsibleperson_value, userId))
+      // F-016 (pack 2.8.0): a removed interaction (`statecode` 1) is not in the default list.
+      .filter((record) => record.mockSeedForm.statecode !== 1)
       .map((record) => record.mockSeedForm.srih_interactionid as string)
       .sort();
     expect((await listAllIds(personaId)).sort()).toEqual(expected);

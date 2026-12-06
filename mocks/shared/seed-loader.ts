@@ -3,6 +3,7 @@
 // it a `generationId`, a person has recorded an approved review of exactly that seed (FR-033).
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { HELD_AT_REVIEWED_VERSION } from "../../data/synthetic/held-seeds";
 import { assertSeedReviewed } from "./seed-review-check";
 
 export interface MockSeed {
@@ -41,7 +42,8 @@ export function currentPackVersion(): string {
 
 /** Refuses a seed built from another pack version (FR-028). The message names both versions, which are not secrets. */
 export function assertSeedPackVersion(seedName: string, seedVersion: string | undefined): void {
-  const expected = currentPackVersion();
+  // A seed held at its reviewed generation (data/synthetic/held-seeds.ts) is expected at that version, not the pack's.
+  const expected = HELD_AT_REVIEWED_VERSION[seedName] ?? currentPackVersion();
   if (seedVersion !== expected) {
     throw new Error(`Seed ${seedName} was built from pack version ${seedVersion ?? "(none)"}, but the pack is at pack version ${expected}. Run npm run generate.`);
   }

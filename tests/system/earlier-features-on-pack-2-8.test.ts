@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { buildPackFiles } from "../../data/synthetic/generate-pack";
 import { PACK_VERSION, PATHS, readJsonIfThere } from "../support/interaction-pack";
 
@@ -27,7 +28,8 @@ describe("TS-31 F-014's answer key is made again by F-014's generator over the n
     expect(onDisk?.packVersion).toBe(PACK_VERSION);
     // The identity seed's generation id counts the directory step's log, which an in-memory build does not read, so
     // only the entries and the records seed hash are compared (the same reason as outlook-mock-seed.test.ts).
-    expect(JSON.stringify(built.register.answerKey.entries)).toBe(JSON.stringify(onDisk?.entries));
+    // The file is written with sorted keys (canonicalJson), so both sides are put in that form before they are compared.
+    expect(canonicalJson(built.register.answerKey.entries)).toBe(canonicalJson(onDisk?.entries));
     expect(onDisk?.generatedFrom.recordsSeedSha256).toBe(sha256Of(PATHS.recordsSeed));
   }, 240_000);
 

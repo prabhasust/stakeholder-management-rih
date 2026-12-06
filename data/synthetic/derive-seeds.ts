@@ -5,6 +5,7 @@ import { DOCUMENTS_TARGET, deriveDocumentsSeedItems, type DocumentsSeedContext }
 import { FLOW_DEFINITIONS, FLOWS_SERVICE_PERSONA } from "./flow-run-items";
 import { RECORDS_TARGET, deriveRecordsSeedItem, type RecordsSeedContext } from "./hub-records";
 import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext, type OutlookSeedContext } from "./mail-calendar-forms";
+import { HELD_AT_REVIEWED_VERSION } from "./held-seeds";
 import type { MockSeed, MockSeedItem } from "./seed-access";
 import type { PackItem, SyntheticDataPack } from "./types";
 
@@ -231,7 +232,7 @@ export function reconcileSeedWithPack(
   recordsContext?: RecordsSeedContext,
   outlookContext?: OutlookSeedContext,
 ): boolean {
-  if (seed.packId !== pack.packId || seed.packVersion !== pack.packVersion) return false;
+  if (seed.packId !== pack.packId || seed.packVersion !== (HELD_AT_REVIEWED_VERSION[seed.seedName] ?? pack.packVersion)) return false;
   if (!seed.seedName || !/^[-A-Za-z0-9]+$/.test(seed.seedName)) return false;
   if (!/^SYS-[0-9]+$/.test(seed.targetSysId) || !/^CON-[0-9]+$/.test(seed.targetConId)) return false;
   if (!Array.isArray(seed.records)) return false;

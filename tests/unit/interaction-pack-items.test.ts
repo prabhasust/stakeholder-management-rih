@@ -219,7 +219,8 @@ describe("TS-29 pack 2.8.0 holds every FR-031 case (FR-030, FR-031)", () => {
       try { return !holds(); } catch { return true; }
     }).map(([kind]) => kind);
     expect(missing).toEqual([]);
-  });
+    // Every check reads the whole 2.8.0 seed (more than 1,000 links), so the default five seconds is too tight.
+  }, 60_000);
 });
 
 describe("TS-29 every confirmed interaction meets FR-021 (FS-DM-02)", () => {

@@ -10,6 +10,7 @@ import { reconcileCatalogueSeeds } from "./reconcile-seeds";
 import { validatePackSafety } from "./validate-safety";
 import type { SyntheticDataPack } from "./types";
 import { auditEventCountFor } from "./audit-items";
+import { HELD_AT_REVIEWED_VERSION } from "./held-seeds";
 
 const ADDITIONS_SCHEMA_PATH = "specs/008-audit-labels-security-monitoring/contracts/pack-additions.schema.json";
 const SECURITY_MONITORING_CONTRACT_PATH = "specs/008-audit-labels-security-monitoring/contracts/security-monitoring-mock.openapi.yaml";
@@ -114,7 +115,9 @@ function changeRecordsProblems(packVersion: string): string[] {
   const ajv = new Ajv2020({ strict: true, strictTypes: false, strictRequired: false });
   addFormats(ajv);
   if (!ajv.compile(readJson<object>(CHANGE_RECORDS_SCHEMA))(records)) return ["change records do not match their contract"];
-  return records.packVersion === packVersion ? [] : [`change records are at ${records.packVersion}, the pack at ${packVersion}`];
+  // The change records are held at their reviewed generation (held-seeds.ts).
+  const expected = HELD_AT_REVIEWED_VERSION["sys-001-changes"] ?? packVersion;
+  return records.packVersion === expected ? [] : [`change records are at ${records.packVersion}, held at ${expected}`];
 }
 
 /** Validates a generated pack and catalogue reconciliation. */

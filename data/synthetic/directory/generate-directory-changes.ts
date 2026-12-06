@@ -18,6 +18,7 @@ import {
   buildAccessChangeAnswerKey, type AccessChangeAnswerKey, type AccountState, type ChangeKind, type ElevationKind,
   type PlannedChangeForKey, type PlannedElevationForKey,
 } from "./access-change-answer-key";
+import { HELD_AT_REVIEWED_VERSION } from "../held-seeds";
 import { readReviewAt, type ChangeRecordGenerationEntry, type GenerationLog } from "./generate-directory";
 
 export type { ChangeRecordGenerationEntry };
@@ -359,7 +360,8 @@ export function buildDirectoryChanges(inputs: DirectoryChangesInputs): BuiltDire
   // 2. The change records, under the generation id the log decides.
   const fileWith = (reviewRecordId: string): ChangeRecordsFile => ({
     packId: inputs.pack.packId,
-    packVersion: inputs.pack.packVersion,
+    // The change records are held at their reviewed generation (held-seeds.ts); the answer key above is at the pack's version.
+    packVersion: HELD_AT_REVIEWED_VERSION[CHANGE_RECORDS_SEED_NAME] ?? inputs.pack.packVersion,
     seedName: CHANGE_RECORDS_SEED_NAME,
     simulated: true,
     generation: { generatorVersion: config.generatorVersion, configVersion: config.configVersion, fixedSeed: inputs.pack.fixedSeed, reviewRecordId },
@@ -377,7 +379,7 @@ export function buildDirectoryChanges(inputs: DirectoryChangesInputs): BuiltDire
       generationId,
       // The pack's fixed date, so the entry does not depend on the day the generator is run.
       generatedOn: inputs.pack.calendarAnchorT,
-      packVersion: inputs.pack.packVersion,
+      packVersion: changeRecords.packVersion,
       configHash: sha256(canonicalJson(config)),
       recordCount: changeRecords.changes.length,
       regenerationOf: latest?.generationId ?? null,

@@ -150,7 +150,10 @@ describe("TS-34 part C: the new ListQuery options (FR-001, FR-004, FR-009, FR-01
   const idsOf = (result: ConnectorResult<{ records: StoredRecord[] }>) => ok(result).records.map((record) => record.id).sort();
 
   it("fr_001 linkedPersonIn gives the interactions linked to any of 1 to 100 people", async () => {
-    const people = [...new Set(seededLinks().map((link) => idOf(link, "_srih_person_value")))].slice(0, 3);
+    // The first three external people of the links F-005 and F-014 seeded: F-016's pack 2.8.0 links the two internal people
+    // to every pack interaction, which is more than one page, and this test is of the option, not of paging.
+    const external = new Set(seedRowsOf("contacts").filter((row) => row.mockSeedForm.srih_persontype === "external").map((row) => idOf(row, "contactid")));
+    const people = [...new Set(seededLinks().filter((link) => !/^PACK-LNK-5\d{3}$/.test(link.itemId)).map((link) => idOf(link, "_srih_person_value")).filter((id) => external.has(id)))].slice(0, 3);
     // T006 correction: a link may name another table's record (a Document); only an interaction is listed here.
     const interactionIds = new Set(seededInteractions().map((row) => idOf(row, "srih_interactionid")));
     const expected = new Set(seededLinks().filter((link) => people.includes(idOf(link, "_srih_person_value")) && link.mockSeedForm.statecode === 0)
@@ -244,7 +247,9 @@ describe("TS-34 part C: the new ListQuery options (FR-001, FR-004, FR-009, FR-01
   it("fr_035 removal lists the removed interactions of one kind only when includeArchived is set", async () => {
     const created = ok(await harness.connector.createRecord(lead(), "interaction", sample.interaction()));
     ok(await harness.connector.updateRecord(lead(), "interaction", created.id, created.version, { state: "archived", removal: "soft-deleted" }));
-    expect(idsOf(await list({ removal: "soft-deleted", includeArchived: true }))).toEqual([created.id]);
+    // Pack 2.8.0 seeds one soft-deleted interaction (F-016 FR-031 item 14); it is listed with the new one.
+    const seededSoftDeleted = seededInteractions().filter((row) => row.mockSeedForm.srih_removal === "soft-deleted").map((row) => idOf(row, "srih_interactionid"));
+    expect(idsOf(await list({ removal: "soft-deleted", includeArchived: true }))).toEqual([...seededSoftDeleted, created.id].sort());
     expect(idsOf(await list({ removal: "archived", includeArchived: true }))).not.toContain(created.id);
     expect(refusalOf(await list({ removal: "soft-deleted" })).category, "removal needs includeArchived").toBe("bad_data");
     expect(idsOf(await list({}))).not.toContain(created.id);

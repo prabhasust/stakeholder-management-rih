@@ -39,6 +39,7 @@ import {
   createInteractionItems, INTERACTION_PLAN_PATH, interactionInventedTextItemIds, packInteractionsOf, sourceRecordsOf,
   type InteractionInputs, type InteractionPlan, type SeededSourceRecord,
 } from "./interaction-items";
+import { HELD_AT_REVIEWED_VERSION } from "./held-seeds";
 import { createInteractionAnswerKey, type InteractionAnswerKey } from "./interaction-answer-key";
 import { createFrameworkAnswerKey, type FrameworkAnswerKey, type FrameworkAnswerKeyInputs } from "./framework-answer-key";
 import { buildLocalCast } from "./local-cast";
@@ -312,7 +313,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     placed.plants,
   ));
   // The identity seed is the one the routing derived for SYS-001, with its generation id and tenants added.
-  const generation = recordGeneration(directoryInputs, directory, derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed);
+  // The identity seed is held at its reviewed pack version (held-seeds.ts), so the bump alone starts no new generation.
+  const derivedIdentity = derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed;
+  const generation = recordGeneration(directoryInputs, directory, { ...derivedIdentity, packVersion: HELD_AT_REVIEWED_VERSION["sys-001"] });
   const seeds = derivedSeeds.map((seed) => (seed.targetSysId === "SYS-001" ? generation.seed : seed));
   for (const seed of seeds) if (!reconcileSeedWithPack(pack, seed, recordsKey.recordsContext, outlookContext)) throw new PackCheckError(`seed-reconciliation ${seed.seedName}`);
   const answerKeyWithDocuments = addDocumentsAnswerKey(answerKey, seeds, sys010Items);
