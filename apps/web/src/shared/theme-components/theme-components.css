@@ -1,82 +1,201 @@
 /*
- * The look of the themed building blocks (F-051 FR-049 to FR-052; design-system.md 7 and 8). Tokens only: a second
- * brand changes them with no change here.
+ * The look of the themed building blocks (F-051 FR-049 to FR-052; design-system.md 5 to 8, version 2). Tokens only: a
+ * second brand changes them with no change here.
  */
 .theme-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-width: 0;
 }
 
-.page-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
 .page-description {
+  margin: calc(var(--space-1) * -1) 0 0;
   color: var(--color-text-muted);
+  font-size: var(--font-size-title-3);
 }
 
 .page-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-sm);
 }
 
-/* White on the grey canvas with a soft shadow and no border. */
+/* White on the warm canvas with a thin border, a large radius and no shadow. */
 .theme-card {
   min-width: 0;
-  padding: var(--space-2);
+  padding: var(--density-pad);
   background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
   border-radius: var(--component-card-radius);
-  box-shadow: var(--component-card-elevation);
 }
 
-.theme-card-kind {
-  border-top: var(--size-strip) solid;
-}
-
-.kind-interaction { border-top-color: var(--component-strip-interaction); }
-.kind-commitment { border-top-color: var(--component-strip-commitment); }
-.kind-issue { border-top-color: var(--component-strip-issue); }
-.kind-risk { border-top-color: var(--component-strip-risk); }
-
-.kind-label {
-  margin: 0 0 var(--space-1);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-small);
+.section-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
 }
 
 .section-title {
+  margin: 0;
+  font-size: var(--component-type-heading-size);
+  font-weight: var(--component-type-heading-weight);
+  line-height: var(--component-type-heading-line);
+}
+
+.kind-label {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
   margin: 0 0 var(--space-sm);
-  color: var(--component-title-text);
-  font-size: var(--font-size-title-2);
+}
+
+.kind-chip {
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--component-chip-ink-good);
+  background: var(--component-chip-tint-good);
+  border-radius: var(--component-chip-radius);
+  font-size: var(--component-type-chip-size);
   font-weight: var(--font-weight-medium);
 }
 
-.icon-badge {
+.icon-tile {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--size-badge);
-  height: var(--size-badge);
-  color: var(--component-badge-icon);
-  background: var(--component-badge-background);
-  border-radius: 50%;
+  width: var(--size-tile);
+  height: var(--size-tile);
+  color: var(--component-tile-icon);
+  background: var(--component-tile-background);
+  border-radius: var(--component-tile-radius);
 }
 
-.icon-badge .icon {
+.icon-tile .icon {
   width: var(--size-icon-large);
   height: var(--size-icon-large);
   margin: 0;
+}
+
+.list-row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.list-row-title {
+  font-size: var(--component-type-row-title-size);
+  font-weight: var(--font-weight-strong);
+}
+
+.list-row-secondary {
+  color: var(--color-text-muted);
+  font-size: var(--component-type-label-size);
+}
+
+.list-row-aside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}
+
+.filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.filter-pills-label {
+  margin-right: var(--space-1);
+  font-weight: var(--font-weight-strong);
+}
+
+.filter-pill {
+  min-height: var(--density-control);
+  padding: 0 var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-chip-radius);
+}
+
+.filter-pill[aria-pressed="true"] {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+  border-color: var(--component-toggle-selected-text);
+  font-weight: var(--font-weight-strong);
+}
+
+.kpi-strip {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: 0;
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding: 0 var(--space-sm);
+  border-left: 1px solid var(--component-divider-border);
+}
+
+.kpi:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.kpi dt {
+  color: var(--color-text-muted);
+  font-size: var(--component-type-label-size);
+}
+
+.kpi dd {
+  margin: 0;
+  color: var(--component-title-text);
+  font-family: var(--component-type-display-family);
+  font-size: var(--component-type-number-size);
+  font-weight: var(--font-weight-strong);
+  font-variant-numeric: var(--component-type-number-variant);
+  line-height: var(--line-height-title);
+}
+
+.status-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-1) 0;
+}
+
+.status-track {
+  display: block;
+  height: var(--space-1);
+  overflow: hidden;
+  background: var(--component-table-header);
+  border-radius: var(--component-chip-radius);
+}
+
+.status-fill {
+  display: block;
+  width: calc(var(--size-share, 0) * 100%);
+  height: 100%;
+  background: var(--component-chip-border-status-good);
+}
+
+.breadcrumb {
+  margin: 0;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.breadcrumb strong {
+  color: var(--color-text);
 }
 
 .toolbar {
@@ -95,31 +214,34 @@
 
 .search-field .icon {
   position: absolute;
-  left: var(--space-1);
+  left: var(--space-sm);
   color: var(--color-text-muted);
 }
 
 .search-field input {
   min-width: var(--size-search);
   min-height: var(--density-control);
-  padding-left: calc(var(--size-icon) + var(--space-2));
+  padding-left: calc(var(--size-icon) + var(--space-3));
 }
 
 .filter-select label {
   display: block;
   color: var(--color-text-muted);
-  font-size: var(--font-size-small);
+  font-size: var(--component-type-chip-size);
 }
 
 .filter-select select {
+  width: 100%;
   min-height: var(--density-control);
   max-width: var(--size-search);
+  text-overflow: ellipsis;
 }
 
 .button-ghost {
   min-height: var(--density-control);
   color: var(--component-link-text);
   background: transparent;
+  border-color: transparent;
 }
 
 .button-ghost:hover {
@@ -135,6 +257,7 @@
   padding: 0;
   color: var(--component-title-text);
   background: transparent;
+  border-color: transparent;
 }
 
 .button-icon .icon {
@@ -155,18 +278,73 @@
   align-items: center;
   gap: var(--space-xs);
   padding: var(--space-xs) var(--space-sm);
-  color: var(--component-avatar-brand-text);
-  background: var(--component-avatar-brand-background);
+  color: var(--component-chip-ink-good);
+  background: var(--component-chip-tint-good);
+  border-color: transparent;
   border-radius: var(--component-chip-radius);
-  font-size: var(--font-size-small);
+  font-size: var(--component-type-chip-size);
 }
 
 .filter-chip .icon {
   margin: 0;
 }
 
-/* Touch widths need a 44px target (NFR-UX-05). */
+/* Master and detail: beside the list on a wide screen. */
+.detail-panel {
+  position: sticky;
+  top: var(--space-2);
+  min-width: 0;
+  max-height: calc(100vh - var(--space-4));
+  overflow-y: auto;
+  padding: var(--density-pad);
+  color: var(--color-text);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+
+/* Over the list on a narrower screen: from the right. */
+dialog.detail-panel-overlay {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: var(--size-panel);
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  border-radius: var(--component-card-radius) 0 0 var(--component-card-radius);
+  box-shadow: var(--component-panel-elevation);
+}
+
+.detail-panel-close {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  background: transparent;
+  border-color: transparent;
+}
+
+.detail-panel-overlay .detail-panel-close {
+  margin: 0 0 var(--space-sm);
+}
+
+/* Beside the list the cross is enough; the word is still read by a screen reader. */
+aside.detail-panel .detail-panel-close-words {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A phone: the whole screen. */
 @media (max-width: 767px) {
+  dialog.detail-panel-overlay {
+    width: 100%;
+    border-radius: 0;
+  }
+
   .button-icon {
     width: var(--size-touch);
     height: var(--size-touch);
@@ -179,6 +357,7 @@
   }
 
   .button-ghost,
+  .filter-pill,
   .filter-chip,
   .filter-select select {
     min-height: var(--size-touch);

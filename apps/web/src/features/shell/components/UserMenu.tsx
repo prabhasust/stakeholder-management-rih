@@ -1,11 +1,20 @@
 // The user menu (F-010 FR-004, FR-020, threats T-03, T-04): the user's name, their roles as the FS §2.2 labels, and Sign out.
 // It is given the view only, so it cannot show an account name or an id. React escapes the name; nothing here builds markup.
+// F-051 FR-035: the button is the initials avatar (no photo). At the foot of the sidebar it also shows the name and
+// role; both open the same menu.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { HUB_ROLE_LABELS } from "../../../../../../packages/navigation-catalogue";
+import { Avatar } from "../../../shared/components/Avatar";
 import type { ShellUserView } from "../../../shared/shell/shell-user-view";
 import { useDensity } from "../hooks/useDensity";
 
-export function UserMenu({ view, onSignOut }: { view: ShellUserView; onSignOut: () => void }) {
+interface UserMenuProps {
+  view: ShellUserView;
+  onSignOut: () => void;
+  variant?: "avatar" | "sidebar";
+}
+
+export function UserMenu({ view, onSignOut, variant = "avatar" }: UserMenuProps) {
   const [open, setOpen] = useState(false);
   const { density, choose } = useDensity();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -32,17 +41,23 @@ export function UserMenu({ view, onSignOut }: { view: ShellUserView; onSignOut: 
   }
 
   return (
-    <div className="user-menu">
+    <div className={variant === "sidebar" ? "user-menu sidebar-user" : "user-menu"}>
       <button
         ref={buttonRef}
         type="button"
-        data-testid="user-menu-button"
+        data-testid={variant === "sidebar" ? "sidebar-user-button" : "user-menu-button"}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`User menu, ${view.displayName}`}
+        aria-label={variant === "sidebar" ? `Your account, ${view.displayName}` : `User menu, ${view.displayName}`}
         onClick={() => setOpen((was) => !was)}
       >
-        <span className="user-menu-name">{view.displayName}</span>
+        <Avatar name={view.displayName} besideName />
+        {variant === "sidebar" ? (
+          <span className="sidebar-user-words">
+            <span className="sidebar-user-name">{view.displayName}</span>
+            <span className="sidebar-user-role">{view.roles.length > 0 ? HUB_ROLE_LABELS[view.roles[0]] : ""}</span>
+          </span>
+        ) : <span className="user-menu-name">{view.displayName}</span>}
       </button>
       {open && (
         <div ref={menuRef} role="menu" data-testid="user-menu" onKeyDown={onKeyDown}>

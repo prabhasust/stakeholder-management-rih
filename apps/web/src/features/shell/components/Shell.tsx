@@ -30,6 +30,8 @@ import { Navigation } from "./Navigation";
 import { PageArea } from "./PageArea";
 import { PageErrorBoundary } from "./PageErrorBoundary";
 import { PrivacyNotice, PrivacyNoticePanel } from "./PrivacyNotice";
+import { SidebarBrand } from "./SidebarBrand";
+import { UserMenu } from "./UserMenu";
 import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { NotReadyYetPage } from "./pages/NotReadyYetPage";
@@ -100,7 +102,7 @@ export function Shell({ settings, session, onSignOut, status }: ShellProps) {
           onOpenPrivacyNotice={notice.show} />
       ) : (
         // Nothing of the hub until the notice is accepted: the strip, and the panel once the notice is closed.
-        <div className="shell">
+        <div className="shell shell-notice">
           {status}
           {!notice.open && <PrivacyNoticePanel onReopen={notice.show} />}
         </div>
@@ -142,14 +144,18 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
     // `hub-content` is F-004's name for "the hub is showing": the route-guard tests look for it before and after sign-in.
     <div className={host === "teams" ? "shell shell-in-teams" : "shell"} data-testid="hub-content">
       <a className="skip-link" href="#main-content" data-testid="skip-link">Skip to main content</a>
-      <Header shell={settings.shell} view={session.view} onSignOut={onSignOut} status={status} host={host} />
-      <div className="shell-body">
+      {/* The stylesheet places the sidebar on the left; it follows the header here so the Tab order stays F-010's. */}
+      <Header shell={settings.shell} view={session.view} onSignOut={onSignOut} status={status} host={host} pageTitle={page.title} />
+      <div className={collapsed ? "shell-sidebar sidebar-collapsed" : "shell-sidebar"}>
+        {/* Teams shows its own brand, so the tab has none (F-010 FR-028). */}
+        {host !== "teams" && <SidebarBrand shell={settings.shell} />}
         <Navigation allowedKeys={session.allowedItemKeys} currentPath={path} collapsed={collapsed} onToggleCollapse={toggle} />
-        <PageArea title={page.title}>
-          {/* A new path starts the boundary afresh, so a fault on one page does not stay on the next (FR-014). */}
-          <PageErrorBoundary key={path}>{page.content}</PageErrorBoundary>
-        </PageArea>
+        <UserMenu view={session.view} onSignOut={onSignOut} variant="sidebar" />
       </div>
+      <PageArea title={page.title}>
+        {/* A new path starts the boundary afresh, so a fault on one page does not stay on the next (FR-014). */}
+        <PageErrorBoundary key={path}>{page.content}</PageErrorBoundary>
+      </PageArea>
       <BottomBar onOpenMore={() => setMoreOpen(true)} moreRef={moreButton} />
       <MorePanel
         open={moreOpen}

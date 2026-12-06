@@ -23,12 +23,28 @@ a {
   color: var(--component-link-text);
 }
 
-/* A plain button is the filled, rounded action in sentence case. Quieter buttons override this in their own files. */
+/* The page title is the large serif of the theme (design-system.md 5). */
+h1 {
+  margin: 0 0 var(--space-1);
+  color: var(--component-title-text);
+  font-family: var(--component-type-display-family);
+  font-size: var(--component-type-page-title-size);
+  font-weight: var(--component-type-page-title-weight);
+  line-height: var(--line-height-title);
+}
+
+@media (max-width: 767px) {
+  h1 {
+    font-size: var(--space-4);
+  }
+}
+
+/* A plain button is the quiet white outlined one. The one amber action of a view is `button-primary` (primitives.css). */
 button {
   padding: var(--space-1) var(--space-2);
-  color: var(--component-button-primary-foreground);
-  background: var(--component-button-primary-background);
-  border: 0;
+  color: var(--component-button-secondary-foreground);
+  background: var(--color-surface);
+  border: 1px solid var(--component-button-secondary-border);
   border-radius: var(--radius-small);
   font: inherit;
   font-weight: var(--font-weight-medium);
@@ -53,13 +69,18 @@ textarea {
 }
 
 /*
- * The SIMULATED DATA tag: small, muted and unfilled, so it is always there without shouting over the page title
- * (DEC-F051-10). The words stay "SIMULATED DATA" in the page; only the letter case on screen changes.
+ * The SIMULATED DATA tag: a quiet mint pill, always there without shouting over the page title (DEC-F051-10;
+ * design-system.md 4). The words stay "SIMULATED DATA" in the page; only the letter case on screen changes.
  */
 .simulated-data-marker {
+  display: inline-block;
   margin-bottom: var(--space-xs);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-small);
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--component-chip-ink-good);
+  background: var(--component-chip-tint-good);
+  border-radius: var(--component-chip-radius);
+  font-size: var(--component-type-label-size);
+  white-space: nowrap;
 }
 
 .simulated-data-words {

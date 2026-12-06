@@ -2,7 +2,8 @@
 // marks, Details, Owners (or "Responsible person" for an internal person), Roles seen, and the linked Commitments,
 // Issues, Risks and Documents. No timeline and no assessment (F-016, F-025). A person the user may not open and one
 // that does not exist show F-013's same not-found page, so the page never says which.
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { clearEditRequest, isEditRequestedFor } from "./edit-request";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { formatDate } from "../../shared/format/date-time";
 import { ProfileBand } from "../../shared/families/people-directory/ProfileBand";
@@ -108,7 +109,9 @@ function countTilesOf(linked: PersonRecordView["linked"]): CountTile[] {
  */
 export function PersonRecordContent({ person, onChanged }: { person: PersonRecordView; onChanged?: () => void }) {
   const internal = person.details.personType === "internal";
-  const [editing, setEditing] = useState(false);
+  // Already open when the user chose Edit in the list's detail panel.
+  const [editing, setEditing] = useState(() => isEditRequestedFor(person.id));
+  useEffect(() => clearEditRequest(), []);
   const client = useRegisterClient();
   // The person's own record has no last contact; the card view of the same record does, and asks for nothing else.
   const card = useRegisterRead(`person-card:${person.id}:${person.version}`, () => client.getPersonCard(person.id));

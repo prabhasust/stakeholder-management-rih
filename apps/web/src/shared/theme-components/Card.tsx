@@ -1,8 +1,8 @@
-// The white card every screen is composed of (F-051 FR-049, FR-050; design-system.md 8). A titled card has an icon
-// badge; a card of a kind has a coloured top strip together with the kind's icon and word, so colour is never alone.
+// The white bordered card every screen is composed of (F-051 FR-049, FR-050; design-system.md 8, version 2). Its title
+// is plain bold text. A card of a kind starts with that kind's icon tile and its word, so colour is never the signal.
 import { useId, type ReactNode } from "react";
-import { Icon } from "../components/Icon";
 import type { IconName } from "../components/icon-name";
+import { IconTile } from "./IconTile";
 import { SectionTitle } from "./SectionTitle";
 import "./theme-components.css";
 
@@ -15,27 +15,26 @@ const KINDS: Record<RecordKind, { word: string; icon: IconName }> = {
   risk: { word: "Risk", icon: "risks" },
 };
 
-// A title always comes with its icon: the type check refuses one without the other.
-type CardHeading = { title: string; icon: IconName } | { title?: undefined; icon?: undefined };
-
-type CardProps = CardHeading & {
+interface CardProps {
+  title?: string;
+  /** A link or control on the right of the title, for example "View all interactions". */
+  aside?: ReactNode;
   kind?: RecordKind;
   testId?: string;
   children: ReactNode;
-};
+}
 
-export function Card({ title, icon, kind, testId, children }: CardProps) {
+export function Card({ title, aside, kind, testId, children }: CardProps) {
   const headingId = useId();
-  const className = kind === undefined ? "theme-card" : `theme-card theme-card-kind kind-${kind}`;
   return (
-    <section className={className} data-testid={testId} aria-labelledby={title === undefined ? undefined : headingId}>
+    <section className="theme-card" data-testid={testId} aria-labelledby={title === undefined ? undefined : headingId}>
       {kind !== undefined && (
         <p className="kind-label">
-          <Icon name={KINDS[kind].icon} />
-          {KINDS[kind].word}
+          <IconTile icon={KINDS[kind].icon} />
+          <span className="kind-chip">{KINDS[kind].word}</span>
         </p>
       )}
-      {title !== undefined && <SectionTitle id={headingId} icon={icon} title={title} />}
+      {title !== undefined && <SectionTitle id={headingId} title={title} aside={aside} />}
       {children}
     </section>
   );

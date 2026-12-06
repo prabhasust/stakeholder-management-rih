@@ -1,5 +1,5 @@
 // F-051 T004 (TS-02; FR-032, FR-033, FR-053; SC-013): in the running app, controls are in sentence case, the page title
-// is 24 px medium in the brand colour, and no font file or font service is requested.
+// is the 40 px serif of theme version 2 in the brand colour, the primary action is amber, and no font is requested.
 import { expect, test } from "@playwright/test";
 import { DESIGN_SCREENS, showScreen } from "./design-screens";
 
@@ -25,9 +25,12 @@ test("the page title uses the type tokens and no font is fetched", async ({ page
   await showScreen(page, stakeholderList, "light");
 
   const title = page.getByTestId("page-title");
-  await expect(title).toHaveCSS("font-size", "24px");
-  await expect(title).toHaveCSS("font-weight", "500");
-  await expect(title).toHaveCSS("color", "rgb(15, 110, 86)");
+  await expect(title).toHaveCSS("font-size", "40px");
+  await expect(title).toHaveCSS("font-weight", "600");
+  await expect(title).toHaveCSS("color", "rgb(14, 59, 46)");
+  await expect(title).toHaveCSS("font-family", /^ui-serif, "New York", Georgia/);
   await expect(page.locator("body")).toHaveCSS("font-family", /^system-ui, -apple-system, "Segoe UI"/);
+  await expect(page.getByRole("main").getByRole("button", { name: "New person" })).toHaveCSS("background-color", "rgb(242, 169, 59)");
+  await expect(page.getByTestId("shell-navigation").locator("..")).toHaveCSS("background-color", "rgb(14, 59, 46)");
   expect(fontRequests).toEqual([]);
 });

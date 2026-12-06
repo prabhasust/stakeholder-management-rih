@@ -9,20 +9,28 @@ const light = (name: string) => (DESIGN_TOKENS.sets.light as Record<string, { va
 const pair = (foreground: string, background: string): TokenPair | undefined =>
   TOKEN_PAIRS.find((candidate) => candidate.foreground === foreground && candidate.background === background);
 
-describe("the theme's light values (design-system.md section 6)", () => {
+describe("the theme's light values (design-system.md version 2, section 6)", () => {
   it.each([
-    ["color.brand.primary", "#0F6E56"], ["color.brand.dark", "#085041"], ["color.brand.light", "#E1F5EE"],
-    ["color.brand.accent", "#EF9F27"], ["color.canvas", "#F1F3F4"], ["color.surface", "#FFFFFF"], ["color.text", "#1F2A2E"],
-    ["color.text.muted", "#5F6B70"], ["color.border.hairline", "#E3E6E8"], ["color.kind.interaction", "#1D9E75"],
-    ["color.kind.commitment", "#378ADD"], ["color.kind.issue", "#D4537E"], ["color.kind.risk", "#EF9F27"],
+    ["color.sidebar.background", "#0E3B2E"], ["color.sidebar.hover", "#164C3C"], ["color.sidebar.text", "#E7F0EB"],
+    ["color.sidebar.muted", "#A9C3B7"], ["color.sidebar.current.background", "#DCEFE3"], ["color.brand.primary", "#0E3B2E"],
+    ["color.brand.light", "#DCEFE3"], ["color.brand.accent", "#F2A93B"], ["color.brand.onAccent", "#1E2A25"],
+    ["color.canvas", "#F6F4EE"], ["color.surface", "#FFFFFF"], ["color.border.hairline", "#E6E2D8"], ["color.text", "#1E2A25"],
+    ["color.text.muted", "#5E6862"], ["color.table.header", "#EEF0EC"], ["color.tile.background", "#E6F0EA"],
+    ["color.tile.icon", "#1F5A45"], ["color.tint.good.background", "#E4EEE7"], ["color.tint.warn.background", "#FCE7B3"],
+    ["color.focus.ring", "#0E3B2E"],
   ])("%s is %s", (name, value) => expect(light(name)).toBe(value));
 
   it.each([
     ["button.primary.case", "none"], ["button.secondary.case", "none"], ["tab.label.case", "none"], ["menu.item.case", "none"],
-    ["font.weight.medium", "500"], ["font.size.body", "14px"], ["font.size.title.1", "24px"], ["font.size.title.2", "18px"],
-    ["font.size.small", "12px"], ["font.size.number", "22px"], ["radius.card", "10px"], ["radius.small", "8px"],
-    ["focus.ring.width", "2px"], ["density.control.comfortable", "36px"], ["density.row.comfortable", "48px"],
+    ["font.weight.medium", "500"], ["font.size.body", "15px"], ["font.size.title.1", "40px"], ["font.size.title.2", "20px"],
+    ["font.size.small", "14px"], ["font.size.chip", "13px"], ["font.size.number", "32px"], ["radius.card", "16px"],
+    ["radius.small", "10px"], ["radius.tile", "12px"], ["focus.ring.width", "2px"], ["density.control.comfortable", "44px"],
+    ["density.control.compact", "36px"], ["density.row.comfortable", "44px"], ["density.list.comfortable", "72px"],
   ])("%s is %s", (name, value) => expect(light(name)).toBe(value));
+
+  it("has a system serif for page titles, with no font file", () => {
+    expect(light("font.family.display")).toBe('ui-serif, "New York", Georgia, Cambria, "Times New Roman", serif');
+  });
 
   it("uses the system font stack: no font file", () => {
     expect(light("font.family")).toBe('system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif');
@@ -39,16 +47,19 @@ describe("the theme's light values (design-system.md section 6)", () => {
 });
 
 describe("the new contrast pairs (G3 decisions 1 to 3)", () => {
-  it("checks the sidebar group title at 4.5 to 1", () => {
-    expect(pair("color.brand.light", "color.brand.primary")?.kind).toBe("text");
+  it.each([
+    ["color.sidebar.text", "color.sidebar.background"], ["color.sidebar.muted", "color.sidebar.background"],
+    ["color.brand.onAccent", "color.brand.accent"], ["color.sidebar.current.text", "color.sidebar.current.background"],
+  ])("checks %s on %s at 4.5 to 1", (foreground, background) => {
+    expect(pair(foreground, background)?.kind).toBe("text");
   });
 
   it.each(["color.status.good", "color.status.cooling", "color.status.risk"])("checks the white count on %s at 3 to 1", (fill) => {
     expect(pair("color.brand.onPrimary", fill)?.kind).toBe("large-text-or-interface");
   });
 
-  it("leaves the decorative accent line, kind strips and dividers out, and says why", () => {
-    const decorative = ["color.brand.accent", "color.kind.interaction", "color.kind.commitment", "color.kind.issue", "color.kind.risk", "color.border.hairline"];
+  it("leaves the undrawn colours and decorative dividers out, and says why", () => {
+    const decorative = ["color.brand.line", "color.sidebar.rule", "color.kind.interaction", "color.kind.commitment", "color.kind.issue", "color.kind.risk", "color.border.hairline"];
     expect(PAIRS_LEFT_OUT.map((entry) => entry.token).sort()).toEqual([...decorative].sort());
     for (const entry of PAIRS_LEFT_OUT) expect(entry.reason.length).toBeGreaterThan(20);
     expect(TOKEN_PAIRS.filter((candidate) => decorative.includes(candidate.foreground))).toEqual([]);

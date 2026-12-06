@@ -49,6 +49,12 @@ const THEME_TOKEN_NAMES = [
   "color.tint.bad.background", "color.tint.bad.text", "color.tint.neutral.background", "color.tint.neutral.text",
   "font.weight.medium", "font.size.number", "space.xs", "space.sm",
   "button.secondary.case", "tab.label.case", "menu.item.case",
+  // Theme version 2 (design-system.md sections 5 to 7).
+  "color.brand.onAccent", "color.brand.accentHover",
+  "color.sidebar.background", "color.sidebar.text", "color.sidebar.muted", "color.sidebar.hover", "color.sidebar.rule",
+  "color.sidebar.current.background", "color.sidebar.current.text",
+  "color.table.header", "color.tile.background", "color.tile.icon",
+  "font.family.display", "font.size.chip", "radius.tile", "density.list.comfortable", "density.list.compact",
 ] as const;
 
 export const SEMANTIC_TOKEN_NAMES = [...TOKEN_NAMES, ...NEW_TOKEN_NAMES, ...THEME_TOKEN_NAMES] as const;

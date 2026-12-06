@@ -1,15 +1,12 @@
-// A section heading with a round brand-colour icon badge (F-051 FR-049; design-system.md 8).
-import { Icon } from "../components/Icon";
-import type { IconName } from "../components/icon-name";
+// A card's plain bold heading, with an optional link or control on the right (design-system.md 8, version 2).
+import type { ReactNode } from "react";
 import "./theme-components.css";
 
-export function SectionTitle({ icon, title, id }: { icon: IconName; title: string; id?: string }) {
+export function SectionTitle({ title, id, aside }: { title: string; id?: string; aside?: ReactNode }) {
   return (
-    <h2 id={id} className="section-title">
-      <span className="icon-badge" aria-hidden="true">
-        <Icon name={icon} />
-      </span>
-      {title}
-    </h2>
+    <div className="section-title-row">
+      <h2 id={id} className="section-title">{title}</h2>
+      {aside}
+    </div>
   );
 }

@@ -1,6 +1,8 @@
 // Stakeholder cards as cards or as a table (F-014 FR-001, FR-005, FR-014, FR-024; UI-01). Each card and each row shows
 // the name (the link that opens the record), title, organisation, status, last contact ("27 Nov 2026", Canberra time)
-// and primary owner, or "No primary owner" in words. The list page and the organisation's people section both use it.
+// and primary owner, or "No primary owner" in words. The list page and the organisation's people section both use it;
+// the list page also passes a selection, which opens its detail panel (design-system.md 9).
+import { Avatar } from "../../shared/components/Avatar";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { PERSON_STATUS_TONES } from "../../shared/components/status-tones";
 import { formatDate } from "../../shared/format/date-time";
@@ -9,6 +11,7 @@ import type { StakeholderCard } from "./register-client";
 import { REGISTER_WORDS } from "./register-messages";
 import { CardMarks } from "./RegisterBadges";
 import { recordPathOf } from "./register-paths";
+import { useRowSelection, type RowProps, type RowSelection } from "./useRowSelection";
 import "../../shared/records/records.css";
 import "./register.css";
 
@@ -46,11 +49,16 @@ function gridPersonOf(card: StakeholderCard): GridPerson {
   };
 }
 
-function TableRow({ card }: { card: StakeholderCard }) {
+function TableRow({ card, rowProps }: { card: StakeholderCard; rowProps: RowProps }) {
   const words = cardWords(card);
   return (
-    <tr data-stakeholder-id={card.id}>
-      <th scope="row"><NameLink card={card} /></th>
+    <tr {...rowProps} data-stakeholder-id={card.id} aria-selected={rowProps["data-selected"]}>
+      <th scope="row">
+        <span className="register-name">
+          <Avatar name={card.displayName} besideName />
+          <NameLink card={card} />
+        </span>
+      </th>
       <td>{card.positionTitle ?? ""}</td>
       <td data-testid="stakeholder-organisation">{words.organisation}</td>
       <td><CardMarks card={card} /></td>
@@ -60,20 +68,27 @@ function TableRow({ card }: { card: StakeholderCard }) {
   );
 }
 
-export function StakeholderCards({ cards, view }: { cards: readonly StakeholderCard[]; view: "table" | "cards" }) {
-  if (view === "cards") return <PeopleGrid people={cards.map(gridPersonOf)} />;
+interface StakeholderCardsProps {
+  cards: readonly StakeholderCard[];
+  view: "table" | "cards";
+  selection?: RowSelection;
+}
+
+export function StakeholderCards({ cards, view, selection }: StakeholderCardsProps) {
+  const rowPropsOf = useRowSelection(cards.map((card) => card.id), selection);
+  if (view === "cards") return <PeopleGrid people={cards.map(gridPersonOf)} rowPropsOf={rowPropsOf} />;
   return (
-    // The card surface, row dividers and header row come from records.css; `register-table` only keeps short values on one line.
+    // The card surface, row dividers and header row come from records.css; `register-table` adds the selected row.
     <div className="list-table-wrap">
       <table data-testid="list-table" className="list-table register-table">
         <thead>
           <tr>
-            {["Name", "Title", "Organisation", "Status", "Last contact", "Primary owner"].map((heading) => (
+            {["Name", "Position", "Organisation", "Status", "Last contact", "Primary owner"].map((heading) => (
               <th key={heading} scope="col">{heading}</th>
             ))}
           </tr>
         </thead>
-        <tbody>{cards.map((card) => <TableRow key={card.id} card={card} />)}</tbody>
+        <tbody>{cards.map((card) => <TableRow key={card.id} card={card} rowProps={rowPropsOf(card.id)} />)}</tbody>
       </table>
     </div>
   );

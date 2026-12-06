@@ -4,19 +4,17 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Card } from "./Card";
-import { Page } from "./Page";
-import { SectionTitle } from "./SectionTitle";
+import { Page } from "./Page";import { SectionTitle } from "./SectionTitle";
 
 afterEach(cleanup);
 
 describe("Card", () => {
-  it("with a title shows a decorative icon badge, then the title as a heading that names the card", () => {
-    render(<Card title="Due soon" icon="commitments">Body</Card>);
+  it("with a title shows a plain heading that names the card, with no badge, and the link on its right", () => {
+    render(<Card title="Due soon" aside={<a href="/all">View all</a>}>Body</Card>);
     const card = screen.getByRole("region", { name: "Due soon" });
-    const badge = card.querySelector(".icon-badge")!;
-    expect(badge.getAttribute("aria-hidden")).toBe("true");
-    expect(badge.querySelector("[data-icon='commitments'] svg")).not.toBeNull();
+    expect(card.querySelector(".icon-tile")).toBeNull();
     expect(screen.getByRole("heading", { level: 2, name: "Due soon" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "View all" })).toBeTruthy();
   });
 
   it.each([
@@ -24,44 +22,34 @@ describe("Card", () => {
     ["commitment", "Commitment", "commitments"],
     ["issue", "Issue", "issues"],
     ["risk", "Risk", "risks"],
-  ] as const)("of kind %s shows the strip class, the word %s and its icon, so colour is not the only signal", (kind, word, icon) => {
+  ] as const)("of kind %s shows its icon tile and the word %s, so colour is not the signal", (kind, word, icon) => {
     const { container } = render(<Card kind={kind}>Body</Card>);
-    const card = container.firstElementChild!;
-    expect(card.classList.contains(`kind-${kind}`)).toBe(true);
-    expect(card.querySelector(".kind-label")!.textContent).toBe(word);
-    expect(card.querySelector(`[data-icon='${icon}']`)).not.toBeNull();
+    const label = container.querySelector(".kind-label")!;
+    expect(label.textContent).toBe(word);
+    expect(label.querySelector(`.icon-tile [data-icon='${icon}']`)).not.toBeNull();
   });
 
-  it("with no title shows no badge and no heading", () => {
-    const { container } = render(<Card>Body</Card>);
-    expect(container.querySelector(".icon-badge")).toBeNull();
+  it("with no title shows no heading", () => {
+    render(<Card>Body</Card>);
     expect(screen.queryByRole("heading")).toBeNull();
-  });
-
-  it("cannot be given a title without an icon (checked by the type check)", () => {
-    // @ts-expect-error a titled card needs its icon
-    const wrong = <Card title="No icon">Body</Card>;
-    expect(wrong).toBeTruthy();
   });
 });
 
 describe("SectionTitle", () => {
-  it("is a level 2 heading with a decorative badge", () => {
-    render(<SectionTitle icon="people" title="People" />);
-    expect(screen.getByRole("heading", { level: 2, name: "People" }).querySelector(".icon-badge [data-icon='people']")).not.toBeNull();
+  it("is a plain level 2 heading", () => {
+    render(<SectionTitle title="People" />);
+    expect(screen.getByRole("heading", { level: 2, name: "People" }).textContent).toBe("People");
   });
 });
 
 describe("Page", () => {
-  it("shows the one-line description and the actions above the content", () => {
-    const { container } = render(<Page description="3 people" actions={<button type="button">New person</button>}>Content</Page>);
-    const header = container.querySelector(".page-header")!;
-    expect(header.textContent).toBe("3 peopleNew person");
-    expect(container.querySelector(".theme-page")!.textContent).toBe("3 peopleNew personContent");
+  it("shows the one-line subtitle, the actions and the filters before the content", () => {
+    const { container } = render(<Page description="3 people" actions={<button type="button">New person</button>} filters={<span>Show</span>}>Content</Page>);
+    expect(container.querySelector(".theme-page")!.textContent).toBe("3 peopleNew personShowContent");
   });
 
-  it("draws no header when it has nothing to put there", () => {
+  it("draws no empty subtitle or action row", () => {
     const { container } = render(<Page>Content</Page>);
-    expect(container.querySelector(".page-header")).toBeNull();
+    expect(container.querySelector(".page-description, .page-actions")).toBeNull();
   });
 });

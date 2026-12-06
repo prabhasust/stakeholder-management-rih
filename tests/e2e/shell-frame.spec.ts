@@ -75,10 +75,12 @@ for (const path of ["/no-such-page", "/stakeholders/ABC"]) {
   });
 }
 
-test("no search, Ask, capture count or notification control exists yet", async ({ page }) => {
+// F-051 (CR-F051-02) adds one search button, which opens the existing palette; nothing else has arrived.
+test("no Ask, capture count or notification control exists yet, and no search field beyond the palette button", async ({ page }) => {
   await signInToShell(page, engager);
   const header = page.getByRole("banner");
-  for (const name of [/search/i, /ask/i, /capture/i, /notification/i]) {
+  await expect(header.getByRole("button", { name: /search/i })).toHaveCount(1);
+  for (const name of [/\bask\b/i, /capture/i, /notification/i]) {
     await expect(header.getByRole("button", { name })).toHaveCount(0);
     await expect(header.getByRole("link", { name })).toHaveCount(0);
     await expect(header.getByRole("searchbox")).toHaveCount(0);

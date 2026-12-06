@@ -56,9 +56,18 @@ export const TOKEN_PAIRS: readonly TokenPair[] = [
   // Page and section titles in the brand colour.
   text("color.brand.primary", "color.surface", "UI-07"),
   text("color.brand.primary", "color.canvas", "UI-07"),
-  // The sidebar: group titles (G3 decision 2) and the bar on the current item.
-  text("color.brand.light", "color.brand.primary", "UI-07"),
-  part("color.brand.line", "color.brand.dark", "UI-07"),
+  // The sidebar: labels, tagline and group titles, hover, the current item's pill and the focus ring on the green.
+  text("color.sidebar.text", "color.sidebar.background", "UI-07"),
+  text("color.sidebar.muted", "color.sidebar.background", "UI-07"),
+  text("color.sidebar.text", "color.sidebar.hover", "UI-07"),
+  text("color.sidebar.current.text", "color.sidebar.current.background", "UI-07"),
+  part("color.sidebar.current.background", "color.sidebar.background", "UI-07"),
+  // The amber action and its hover shade; the table header row; the icon tile.
+  text("color.brand.onAccent", "color.brand.accent", "UI-08"),
+  text("color.brand.onAccent", "color.brand.accentHover", "UI-08"),
+  text("color.text", "color.table.header", "UI-07"),
+  text("color.text.muted", "color.table.header", "UI-07"),
+  part("color.tile.icon", "color.tile.background", "UI-07"),
   // The selected row, the avatar on the brand tint and the selection bar.
   text("color.text", "color.brand.light", "UI-01", "UI-07"),
   text("color.text.muted", "color.brand.light", "UI-07"),
@@ -78,10 +87,11 @@ export const TOKEN_PAIRS: readonly TokenPair[] = [
 
 /** Theme colours that are in no pair, and why: each is decoration that carries no information on its own. */
 export const PAIRS_LEFT_OUT: ReadonlyArray<{ token: SemanticTokenName; reason: string }> = [
-  { token: "color.brand.accent", reason: "The line under the header is decorative; nothing depends on seeing it (G3 decision 1)." },
-  { token: "color.kind.interaction", reason: "A kind strip always has an icon and the kind's word beside it (G3 decision 1)." },
-  { token: "color.kind.commitment", reason: "A kind strip always has an icon and the kind's word beside it (G3 decision 1)." },
-  { token: "color.kind.issue", reason: "A kind strip always has an icon and the kind's word beside it (G3 decision 1)." },
-  { token: "color.kind.risk", reason: "A kind strip always has an icon and the kind's word beside it (G3 decision 1)." },
+  { token: "color.kind.interaction", reason: "No screen draws it: a kind is shown by its icon tile and its word." },
+  { token: "color.kind.commitment", reason: "No screen draws it: a kind is shown by its icon tile and its word." },
+  { token: "color.kind.issue", reason: "No screen draws it: a kind is shown by its icon tile and its word." },
+  { token: "color.kind.risk", reason: "No screen draws it: a kind is shown by its icon tile and its word." },
+  { token: "color.brand.line", reason: "No screen draws it since version 2 removed the bar on the green." },
+  { token: "color.sidebar.rule", reason: "A decorative divider inside the sidebar; the groups are also named in words." },
   { token: "color.border.hairline", reason: "Hairlines only divide rows inside a card; inputs and controls use color.border (3 to 1)." },
 ];

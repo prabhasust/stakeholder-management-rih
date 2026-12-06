@@ -1,22 +1,35 @@
 /*
- * The fixed measures of the layout (design-system.md 4): sidebar, header, gutter, panel and control sizes. They are
- * structure, not brand, so a profile does not override them. Screens read them as custom properties.
+ * The fixed measures of the layout (design-system.md 4 and 7): sidebar, top bar, gutter, panel and control sizes. They
+ * are structure, not brand, so a profile does not override them. Screens read them as custom properties.
  */
 :root {
-  --size-sidebar: 240px;
-  --size-rail: 64px;
+  --size-sidebar: 264px;
+  --size-rail: 72px;
   --size-header: 64px;
   --size-accent-line: 3px;
-  --size-gutter: 24px;
-  --size-panel: 420px;
-  --size-badge: 32px;
+  --size-gutter: 32px;
+  --size-panel: 440px;
+  --size-tile: 44px;
   --size-icon: 16px;
+  --size-icon-nav: 18px;
   --size-icon-large: 20px;
-  --size-strip: 4px;
   --size-avatar: 36px;
-  --size-avatar-large: 56px;
-  --size-search: 240px;
+  --size-avatar-large: 96px;
+  --size-search: 220px;
+  --size-search-header: 380px;
   --size-touch: 44px;
+}
+
+/* Card padding follows the person's spacing choice (design-system.md 7). */
+:root,
+[data-density="comfortable"] {
+  --density-pad: var(--space-3);
+  --density-list: var(--density-list-comfortable);
+}
+
+[data-density="compact"] {
+  --density-pad: var(--space-2);
+  --density-list: var(--density-list-compact);
 }
 
 @media (max-width: 767px) {

@@ -12,7 +12,7 @@
     "catalogue": {
       "description": "One row per semantic and component token: its tier, group and whether a profile may override it. Base tokens are listed under base only.",
       "type": "object",
-      "maxProperties": 200,
+      "maxProperties": 260,
       "propertyNames": {"$ref": "#/$defs/tokenName"},
       "additionalProperties": {
         "type": "object",
@@ -101,7 +101,10 @@
         "color.tint.good.background", "color.tint.good.text", "color.tint.warn.background", "color.tint.warn.text",
         "color.tint.bad.background", "color.tint.bad.text", "color.tint.neutral.background", "color.tint.neutral.text",
         "font.weight.medium", "font.size.number", "space.xs", "space.sm",
-        "button.secondary.case", "tab.label.case", "menu.item.case"
+        "button.secondary.case", "tab.label.case", "menu.item.case",
+        "color.brand.onAccent", "color.brand.accentHover", "color.sidebar.background", "color.sidebar.text", "color.sidebar.muted", "color.sidebar.hover",
+        "color.sidebar.rule", "color.sidebar.current.background", "color.sidebar.current.text", "color.table.header", "color.tile.background", "color.tile.icon",
+        "font.family.display", "font.size.chip", "radius.tile", "density.list.comfortable", "density.list.compact"
       ],
       "properties": {
         "color.brand.primary": {"$ref": "#/$defs/colour"},
@@ -192,7 +195,24 @@
         "space.sm": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "12px"}}},
         "button.secondary.case": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "none"}}},
         "tab.label.case": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "none"}}},
-        "menu.item.case": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "none"}}}
+        "menu.item.case": {"allOf": [{"$ref": "#/$defs/token"}], "properties": {"value": {"const": "none"}}},
+        "color.brand.onAccent": {"$ref": "#/$defs/colour"},
+        "color.brand.accentHover": {"$ref": "#/$defs/colour"},
+        "color.sidebar.background": {"$ref": "#/$defs/colour"},
+        "color.sidebar.text": {"$ref": "#/$defs/colour"},
+        "color.sidebar.muted": {"$ref": "#/$defs/colour"},
+        "color.sidebar.hover": {"$ref": "#/$defs/colour"},
+        "color.sidebar.rule": {"$ref": "#/$defs/colour"},
+        "color.sidebar.current.background": {"$ref": "#/$defs/colour"},
+        "color.sidebar.current.text": {"$ref": "#/$defs/colour"},
+        "color.table.header": {"$ref": "#/$defs/colour"},
+        "color.tile.background": {"$ref": "#/$defs/colour"},
+        "color.tile.icon": {"$ref": "#/$defs/colour"},
+        "font.family.display": {"$ref": "#/$defs/token"},
+        "font.size.chip": {"$ref": "#/$defs/length"},
+        "radius.tile": {"$ref": "#/$defs/length"},
+        "density.list.comfortable": {"$ref": "#/$defs/length"},
+        "density.list.compact": {"$ref": "#/$defs/length"}
       }
     }
   }

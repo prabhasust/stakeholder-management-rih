@@ -2,8 +2,8 @@
 // A base token is never a CSS custom property and no screen reads one: semantic tokens (tokens.ts) point at a base
 // token by name and the package turns that into a value when it builds each set. Changing a base value is how the
 // contrast report is satisfied (README rule); the semantic names stay as they are. Every value is a PLACEHOLDER
-// (FS 9.1 caution 1): neutral greys, a deep teal brand and an amber accent (design/design-system.md section 6), taken
-// from no organisation's brand.
+// (FS 9.1 caution 1): warm neutrals, a deep green brand and an amber accent (design/design-system.md section 6,
+// version 2), taken from no organisation's brand.
 
 type SetName = "light" | "dark" | "contrast";
 
@@ -12,38 +12,54 @@ type Triple = readonly [light: string, dark: string, contrast: string];
 
 /** `base.<group>.<step>`, for example `base.grey.90`. */
 export const BASE_TOKENS = {
-  // Neutrals: the canvas, the card, text, borders.
-  "base.grey.0": ["#FFFFFF", "#1B1F23", "#000000"],
-  "base.grey.3": ["#F1F3F4", "#121518", "#000000"],
-  "base.grey.5": ["#F6F8F8", "#262C33", "#0A0A0A"],
-  "base.grey.10": ["#E3E6E8", "#333A41", "#8C8C8C"],
-  "base.grey.15": ["#E8EBED", "#3A424B", "#262626"],
-  "base.grey.50": ["#848E93", "#7D8995", "#FFFFFF"],
-  "base.grey.70": ["#5F6B70", "#B8C1CA", "#E6E6E6"],
-  "base.grey.90": ["#1F2A2E", "#F1F3F5", "#FFFFFF"],
-  // The brand and what is drawn on it. `tint` fills a selected row and an avatar; `line` is the bar on the current item.
-  "base.accent.0": ["#FFFFFF", "#04120E", "#000000"],
-  "base.accent.10": ["#E1F5EE", "#103328", "#1F1F00"],
-  "base.accent.30": ["#9FE1CB", "#06231B", "#000000"],
-  "base.accent.60": ["#0F6E56", "#4DB89A", "#FFFF66"],
-  "base.accent.80": ["#085041", "#78D3B8", "#FFD400"],
-  "base.amber.50": ["#EF9F27", "#F2B35A", "#FFC857"],
-  "base.link.50": ["#0F6E56", "#6FD0B2", "#8CD9FF"],
-  "base.focus.50": ["#0F6E56", "#6FD0B2", "#FFFF66"],
-  // The four kinds of item (design-system.md section 6): a decorative strip, always with an icon and the kind's word.
+  // Warm neutrals: the canvas, the card, text, borders.
+  "base.grey.0": ["#FFFFFF", "#1A201D", "#000000"],
+  "base.grey.3": ["#F6F4EE", "#111613", "#000000"],
+  "base.grey.5": ["#F2F1EB", "#242C28", "#0A0A0A"],
+  "base.grey.10": ["#E6E2D8", "#333D38", "#8C8C8C"],
+  "base.grey.15": ["#E4EEE7", "#34403A", "#262626"],
+  // Control edges: darker than the card border so an input is still found at 3:1.
+  "base.grey.50": ["#8A877B", "#7F8C85", "#FFFFFF"],
+  "base.grey.70": ["#5E6862", "#B6C2BB", "#E6E6E6"],
+  "base.grey.90": ["#1E2A25", "#EEF3F0", "#FFFFFF"],
+  // The brand and what is drawn on it. `10` is the mint that fills a selected row, pill and avatar.
+  "base.accent.0": ["#FFFFFF", "#06140F", "#000000"],
+  "base.accent.10": ["#DCEFE3", "#1B3A2E", "#1F1F00"],
+  "base.accent.30": ["#A9C3B7", "#06231B", "#000000"],
+  "base.accent.60": ["#0E3B2E", "#8FCFB2", "#FFFF66"],
+  "base.accent.80": ["#164C3C", "#B3E2CC", "#FFD400"],
+  // The amber action, its hover shade and the dark words on it.
+  "base.amber.50": ["#F2A93B", "#F2B35A", "#FFC857"],
+  "base.amber.60": ["#E39A2C", "#F6C27A", "#FFD98A"],
+  "base.amber.ink": ["#1E2A25", "#1E1500", "#000000"],
+  "base.link.50": ["#0E3B2E", "#8FCFB2", "#8CD9FF"],
+  "base.focus.50": ["#0E3B2E", "#8FCFB2", "#FFFF66"],
+  // The sidebar is its own surface: it stays deep green in the light and dark sets while the brand ink gets lighter in dark.
+  "base.side.background": ["#0E3B2E", "#0A2A21", "#000000"],
+  "base.side.text": ["#E7F0EB", "#E7F0EB", "#FFFFFF"],
+  "base.side.muted": ["#A9C3B7", "#A9C3B7", "#E6E6E6"],
+  "base.side.hover": ["#164C3C", "#143B2F", "#262626"],
+  "base.side.rule": ["#2C5A4B", "#24493C", "#8C8C8C"],
+  "base.side.current": ["#DCEFE3", "#DCEFE3", "#FFFF66"],
+  "base.side.current-text": ["#0E3B2E", "#0E3B2E", "#000000"],
+  // The table header row and the icon tile at the start of a list row.
+  "base.table.header": ["#EEF0EC", "#242C28", "#0A0A0A"],
+  "base.tile.background": ["#E6F0EA", "#1F332A", "#000000"],
+  "base.tile.icon": ["#1F5A45", "#9BD3B8", "#FFFF66"],
+  // The four kinds of item: kept for later charts; a kind is shown by its icon tile and its word.
   "base.kind.interaction": ["#1D9E75", "#3FC298", "#66FFC2"],
   "base.kind.commitment": ["#378ADD", "#6FB0F0", "#99CCFF"],
   "base.kind.issue": ["#D4537E", "#E884A6", "#FFB3D9"],
   "base.kind.risk": ["#EF9F27", "#F2B35A", "#FFC857"],
   // Meaning colours: each is always shown with an icon and a word (UI-C3). The tint pairs are the status chips.
-  "base.status.good": ["#3B7F22", "#6FCF74", "#66FF8C"],
+  "base.status.good": ["#3E9A57", "#6FCF74", "#66FF8C"],
   "base.status.steady": ["#546E7A", "#9DB4C0", "#CCE0F5"],
   "base.status.cooling": ["#A96A12", "#F2B35A", "#FFC857"],
   "base.status.risk": ["#C93B3A", "#FF8A80", "#FF9494"],
-  "base.tint.good": ["#EAF3DE", "#1E3315", "#000000"],
-  "base.tint.good-text": ["#27500A", "#C3E8A8", "#66FF8C"],
-  "base.tint.warn": ["#FAEEDA", "#3A2A0E", "#000000"],
-  "base.tint.warn-text": ["#633806", "#F6D29B", "#FFC857"],
+  "base.tint.good": ["#E4EEE7", "#1F3A2E", "#000000"],
+  "base.tint.good-text": ["#23463A", "#CDE9DA", "#66FF8C"],
+  "base.tint.warn": ["#FCE7B3", "#3A2A0E", "#000000"],
+  "base.tint.warn-text": ["#5A3B00", "#F6D29B", "#FFC857"],
   "base.tint.bad": ["#FCEBEB", "#3D1818", "#000000"],
   "base.tint.bad-text": ["#791F1F", "#F7BDBD", "#FF9494"],
   "base.tint.neutral": ["#ECEFF1", "#2C333A", "#000000"],
@@ -64,8 +80,9 @@ export const BASE_TOKENS = {
   "base.chart.s3": ["#43678A", "#9DBCD8", "#BDD8F0"],
   "base.chart.s4": ["#335576", "#B5D2EA", "#D4E7F7"],
   "base.chart.s5": ["#234260", "#CFE6F8", "#EBF5FF"],
-  // Shadows: three steps (FR-003). The contrast set draws an outline instead, so each is none there.
-  "base.shadow.1": ["0 1px 3px #00000017", "0 1px 3px #00000066", "none"],
+  // Shadows: three steps (FR-003). Step 1 is the card's thin warm border drawn as a 1px ring with no blur
+  // (design-system.md 7: cards have a border and no shadow).
+  "base.shadow.1": ["0 0 0 1px #E6E2D8", "0 0 0 1px #333D38", "none"],
   "base.shadow.2": ["0 4px 12px #00000033", "0 4px 12px #00000080", "none"],
   "base.shadow.3": ["0 8px 24px #00000040", "0 8px 24px #000000A6", "none"],
 } as const satisfies Record<string, Triple>;

@@ -1,18 +1,23 @@
-// The body of a page (F-051 FR-051; design-system.md 4): a header row with a one-line description and the page's
-// actions, then the content in cards. The page title itself is the shell's one `h1` (PageArea), so it is not here.
+// The body of a page (F-051 FR-051; design-system.md 4): a muted subtitle under the title, the page's actions,
+// optional filter pills, then the content in cards. The title itself is the shell's one `h1` (PageArea). On a wide
+// screen the stylesheet draws the actions beside that title; in the page's order they stay first, so Tab reaches them
+// before the content.
 import type { ReactNode } from "react";
 import "./theme-components.css";
 
-export function Page({ description, actions, children }: { description?: ReactNode; actions?: ReactNode; children: ReactNode }) {
-  const hasHeader = Boolean(description) || Boolean(actions);
+interface PageProps {
+  description?: ReactNode;
+  actions?: ReactNode;
+  filters?: ReactNode;
+  children: ReactNode;
+}
+
+export function Page({ description, actions, filters, children }: PageProps) {
   return (
     <div className="theme-page">
-      {hasHeader && (
-        <div className="page-header">
-          <div className="page-description">{description}</div>
-          <div className="page-actions">{actions}</div>
-        </div>
-      )}
+      {Boolean(description) && <p className="page-description">{description}</p>}
+      {Boolean(actions) && <div className="page-actions">{actions}</div>}
+      {filters}
       {children}
     </div>
   );
