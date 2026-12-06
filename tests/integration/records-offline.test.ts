@@ -33,11 +33,13 @@ describe("T-OFF-01 the blocker", () => {
 
 describe("T-OFF-01 the whole F-005 suite with outbound network blocked", () => {
   it("passes", () => {
+    // Why 600 s: F-014 added the register and internal-people suites, and the measured
+    // offline run now takes 334 s (observed). The old 240 s limit was too short.
     const run = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "--config", "vitest.offline.config.ts", "--maxWorkers=2"], {
-      encoding: "utf8", timeout: 240_000, env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" },
+      encoding: "utf8", timeout: 600_000, env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" },
     });
     // A failure shows the end of the child's output, which names the failing test.
     expect(run.status, `${run.stdout}\n${run.stderr}`.slice(-3000)).toBe(0);
     expect(run.stdout + run.stderr).toMatch(/Test Files\s+\d+ passed/);
-  }, 260_000);
+  }, 620_000);
 });

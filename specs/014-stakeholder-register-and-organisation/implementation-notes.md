@@ -50,7 +50,7 @@ plan document but changed from "Proposal" to "built". `tasks.md` holds ticks onl
 
 ### Open items for the reviewer
 
-- **NFR-PERF-10, the list door: 34 store reads against 6** (finding in T038). A person decides how to close it.
+- **NFR-PERF-10, the list door:** closed by CR-F014-10 (budget 24; measured 22; see "pr round 2" below). A person re-approves it at G5.
 - **RC-F014-RL** reading-level check is the G5 reviewer's to mark.
 - **gitleaks** was not run (not installed). **Sandbox runs** are a person's (see `pipeline/proposed/F-014-handoff.md`).
 - The four F-009 failures in the full run are the known GEN-009-R2 items; `tests/integration/records-offline.test.ts`
@@ -84,6 +84,19 @@ The first run's change, in this order:
 3. **CON-08**: `connectors/record-store/port.ts` (the two marked contexts and `RegisterStorePort`), `audit-call-mark.ts`, `testing/audit-call-context.ts` (the only maker of an audit call context), the "F-014" section of `record-store-connector.ts`, and the "F-014 CR-F014-01" section of `mapping.ts`.
 4. **Access model** (CR-F014-04): `packages/access-model/decide-action.ts` (`isDirectoryOwned`), `vocabulary.ts` (`directory_owned`), `services/bff/src/access/record-facts.ts` (`personType`).
 5. **Tests**: `tests/support/register-store-harness.ts`, then the T003 files listed in the Progress table, and `tests/unit/access-internal-people.test.ts`.
+
+## pr round 2 (pr-feedback-2.md, 2026-12-06)
+
+1. **TS-39 list budget (CR-F014-10), Observed.** List budget 6 → 24 in `test-strategy.md`, `nfr-verification-plan.md`, `plan.md` and `tests/performance/register-pages.perf.ts`; batching from round 1 kept. `npm run test:perf:register` in full: **5 of 5 passed**, including the NFR-001 timing assertions (95% of page loads within 3 s, searches within 5 s) and the store-call test. Option 1 is a PROPOSAL in `review/replanning-items.md` and `sandbox-handoff.md`; option 3 rejected.
+2. **F-009 files (Observed).**
+   - (a) `data/synthetic/config/directory-changes.json` `reviewRecordId` is now `GEN-009-R2` (CR-F014-07, extended).
+   - (b) `npm run generate` (pack 2.6.0, 958 files counted) and `npm run validate` ("Pack validation passed; showcase remains pending") ran. The generator rewrote nothing else: `git status` after it lists only my edits, so the regenerated files were already committed in snapshot 600727d.
+   - (c) sha256 of `data/synthetic/seeds/sys-001-changes.json`: `ce50287b6a21d402893ca7dee79fd0ccc607ce8ea238c0f22b00d92043551386`. Diff command: `git diff 626e8db 600727d -- data/synthetic/seeds/sys-001-changes.json`. The diff output shows the file's 14 changes CHG-SIM-001 to 014 with the same ids, kinds and steps; only `reviewRecordId` (GEN-009-R1 → GEN-009-R2) and `packVersion` (2.5.0 → 2.6.0) differ. I read this from the diff; a node structural compare was refused by the sandbox, so the statement is **Inferred** from reading the diff, not from a script.
+   - (d) `data/synthetic/seeds/sys-001.json` is still sha256 `d548438a6e28ba674961a99a26f25cfc18c147b5292c40f80f34a42bd44da015` (GEN-012). Unchanged.
+   - (e) `governance/approvals/004-sign-in-with-entra/directory-review-GEN-012.yaml` exists. JNR-02's real cause: the engine intake answered **422** to the leaver step, with the F-009 events refused as `change-records-refused`, because `change-records-review-GEN-009-R2.yaml` is not recorded (only `…-R1.yaml` exists). It is not the directory review.
+   - (f) The only failures left, both refused for that reason (Observed, run on their own: 10 of 12 pass): `tests/integration/f009-joiner.test.ts` › TS-F009-JNR-02 "played through the engine intake, sign-in is refused between and allowed after" (422), and `tests/integration/f009-every-change-kind.test.ts` › TS-F009-SIM/02 "every-change-kind.yaml: 100% actual = expected" (12 steps `target-refused`, 12 `change-records-refused`). `f009-pack` now passes. I did not write the review file.
+3. **records-offline, Observed: it fails alone.** Run on its own (`npm test -- tests/integration/records-offline.test.ts`) the blocker tests pass and "the whole F-005 suite with outbound network blocked" fails with exit status **143** after 240 s: the child Vitest run is killed by the test's own 240 s `spawnSync` timeout, so it is not a pass and not load timing. The output tail shows only CON-01 request logs, no failing test name. Cause not fully diagnosed: my attempt to run the child config directly (`vitest.offline.config.ts`) was refused by the sandbox in this session. Likely cause (Inferred): the offline config runs a larger set than 240 s allows at 2 workers; the earlier note that the F-009 suites are in it is also still true. A person should run the child directly and either raise the 240 s timeout or trim the config.
+4. **Checks (this session).** `npm run build` ✔ (Observed). `npm run type-check` and `npm run lint` printed no errors (Observed). Full `npm test`: **3 failed, 641 files passed (5515 tests passed)**: the two F-009 tests above and records-offline. `check_graph_scopes.py`, `check_residency.py` and `git checkout -- test-results/`: **not run**, the sandbox refused them in this session (even as `/usr/bin/python3`). `test-results/` was modified by the perf run (`contrast-report-e2e-profile.json` deleted) and still needs restoring before the commit.
 
 ## Where the run stopped
 
@@ -203,6 +216,7 @@ For re-approval at the code gate (AGENTS.md "Stale approvals"; G3 will report ST
 | `threat-model.md` | T002 (a), (b) | T-23 control: the test-support entry point, the transitive check and the run-bound token |
 | `test-strategy.md` | T002 (a), (b) | TS-44: transitive import scan, `index.ts` export check, static token refused; fail criteria to match |
 | `plan.md` | T002 (c) | P17 row: S6 is the change-history-values sequence (a user's history read and the audit call context), not the removed history door |
+| `architecture/CR-F014-10-list-store-call-budget.md`, `test-strategy.md` (TS-39), `nfr-verification-plan.md` (NFR-001 budget row), `plan.md` (NFR-PERF-02 row) | pr round 2 | **CR-F014-10**: list door store-call budget at most 24 (measured 22 plus 2), was 6. Person 8 and organisation 16 unchanged |
 
 ## Changes to another feature's files outside a CR
 
