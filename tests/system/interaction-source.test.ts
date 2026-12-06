@@ -1,4 +1,4 @@
-// T028 (TS-21; FR-023, NFR-002, SC-007, FS-INT-05, FS-ACC-03, FS-ACC-04, NFR-PRV-03; G3 items 1 and 2): "View source".
+// T028 (TS-21; FR-023, NFR-002, NFR-23, SC-007, FS-INT-05, FS-ACC-03, FS-ACC-04, NFR-PRV-03; G3 items 1 and 2): "View source".
 // The email or document an interaction was made from is read as the signed-in user, through the mail and documents
 // gateways over the two mocks, and the answer carries the header only. Every expected outcome is read from the answer
 // key (FR-032); no outcome is typed here.

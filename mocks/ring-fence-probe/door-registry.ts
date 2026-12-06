@@ -140,7 +140,8 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "getTimeline") return send("POST", "/api/v1/timeline/query", token, { recordType, recordId: target.id, pageSize: 100 });
   if (door === "getTimelineFilterChoices") return send("POST", "/api/v1/timeline/filter-choices", token, { recordType, recordId: target.id });
   if (door === "getInteraction") return send("GET", `/api/v1/interactions/${id}`, token);
-  if (door === "listRemovedInteractions") return send("GET", "/api/v1/interactions/removed", token);
+  // The door requires the kind of removal (T035); without it the reply is 400 and the door would count as not tested.
+  if (door === "listRemovedInteractions") return send("GET", "/api/v1/interactions/removed?removal=soft-deleted&pageSize=100", token);
   if (door === "listSourceDocuments") return send("GET", "/api/v1/interactions/source-documents", token);
   if (door === "getInteractionSource") return send("GET", `/api/v1/interactions/${id}/source`, token);
   return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);

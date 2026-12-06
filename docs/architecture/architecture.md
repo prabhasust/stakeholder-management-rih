@@ -2968,10 +2968,10 @@ Revert the F-017 merge commit; the generic `mock-SYS-002` and `mock-SYS-021` par
 | `specs/017-outlook-mail-and-calendar/plan.md` | G3 draft | see the G3 pack |
 | `docs/architecture/architecture.md` | before this change | `56910bbc11e4` |
 
-## 12. F-016 interaction history and the timeline building block (Proposal, plan stage)
+## 12. F-016 interaction history and the timeline building block (built; awaiting G5)
 
 **Source**: `specs/016-interaction-history/plan.md`, ADR-F016-01 to ADR-F016-06, CR-F016-01 to CR-F016-06.
-**Status**: Proposal for G3; nothing here is built yet. Labels as in the plan.
+**Status**: built in simulated mode (T037, implement stage). The plan text below is kept as approved; section 12.8 says what the build changed and where each sequence is found in the code. Labels as in the plan.
 
 ### 12.1 Context (delta)
 
@@ -3183,6 +3183,28 @@ No change to shared/timeline or timeline/ files (test diff empty)
 
 Revert the F-016 merge commits (CR-F016-01 to CR-F016-06 with them) and run `npm run generate` to rebuild pack 2.7.0.
 No data migration: `removal` is optional and the type pattern accepts every earlier value.
+
+### 12.8 As built (T037, implement stage)
+
+Each sequence, checked against the code (Observed: each file and function below was found by search in this session; the failure paths are exercised by the tests named in `specs/016-interaction-history/implementation-notes.md`).
+
+| Sequence | Where it is in the code |
+|---|---|
+| S1 person timeline | `getTimelineDoor` and `openSubject` (`services/bff/src/api/interaction-doors.ts`) -> `mergeTimeline` (`timeline/timeline-merge.ts`) -> `interactionEntryKind.page`, `readGroup`, `readChunk` (`interactions/interaction-entry-kind.ts`) -> `entryPeopleOf` (`interactions/entry-people.ts`) -> `visibleReferencesOf` (`register/stakeholder-cards.ts`) |
+| S2 organisation timeline | `openSubject` calls `rollUpOf` (`register/roll-up.ts`); `readGroup` reads chunks of 100 people and merges them |
+| S3 log and confirm | `createInteractionDoor`, `confirmInteractionDoor` (`api/interaction-write-doors.ts`); the confirm rules in `interactions/confirm-rules.ts`; the types setting in `interactions/interaction-types.ts`; the change log in `withChangeLogged` (`access/access-logging-steps.ts`) |
+| S4 two saves | `updateInteractionDoor` (`api/interaction-write-doors.ts`), `If-Match` on the stored version |
+| S5 soft delete and restore | `removeInteractionDoor`, `restoreInteractionDoor`, `refuseHardDeleteDoor` (`api/interaction-write-doors.ts`); `listRemovedInteractionsDoor` (`api/interaction-removed-door.ts`); the kind and its rights in `interactions/removal.ts`; `restoreRecord` through the gateway (`records/records-gateway.ts`, CON-08 `port.ts`) |
+| S6 view source | `getInteractionSourceDoor`, `listSourceDocumentsDoor` (`api/interaction-source-doors.ts`) -> `interactions/source-view.ts` (`readSavedMessage`, `readDocumentDetails`); the calendar read `readEventOpenedByUser` is not built (CR-F016-06 waits for DEC-F016-09), so a calendar event answers `source_unavailable` |
+| S7 a later feature adds a kind | `registerTimelineEntryKind` (`timeline/entry-kinds.ts`) and `registerEntryKindDisplay` (`apps/web/src/shared/timeline/entry-kind-display.ts`); `tests/unit/timeline-block-neutral.test.ts` holds that the shared block names no feature's kind |
+
+**Where the build differs from the plan text above**
+
+1. S5: the restore takes no `If-Match`; the door uses the stored version (the contract asks for none). Recorded for the code gate.
+2. S5: the restore list is at `/interactions/removed?removal=soft-deleted|archived`; the door requires `removal`.
+3. S3: `interaction.types` is changed through F-006's settings door (`api/access-settings-routes.ts`), not read through `GET /api/v1/access/settings` (the contract fixes that reply at seven settings). A code in the stored list can never be removed, only retired (coordinator decision, no service identity: P6).
+4. S1 and S2: the measured store calls for one page are above the plan's figure for a person (12, plan 8) and equal to it for an organisation (14). See `implementation-notes.md` (T036, T039). The plan figure left out the role read and the second read of organisations, which `entryPeopleOf` makes.
+5. S6: the calendar branch makes no call (as the plan says until DEC-F016-09).
 
 ### 12.7 Sources
 

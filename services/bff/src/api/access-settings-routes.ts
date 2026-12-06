@@ -78,27 +78,17 @@ async function readAsCaller(services: BackendAccessServices, claims: VerifiedCla
   return { rows, typesRow: await readTypesRow(store), read, user: accessOf(claims.groups, read, claims.oid) };
 }
 
-/** The most pages of interactions read to find the type codes in use (100 each); more than that fails closed. */
-const MOST_PAGES_FOR_CODES_IN_USE = 50;
-
 /**
- * The type codes some interaction already holds, which a new list may not drop. Read as the caller; undefined when the
- * store cannot say, so a list is never accepted on a guess.
+ * The codes of the stored types list, none of which a new list may drop (FR-026: types retire, they are never deleted).
+ * Counting every stored code as "in use" needs no read of interactions, so no service identity (plan principle P6), and
+ * it fails closed: a code can only be retired. Empty when there is no stored list yet; undefined when the stored value
+ * cannot be read as a list, so a list is never accepted on a guess.
  */
-async function typeCodesInUse(services: BackendAccessServices, claims: VerifiedClaims, requestId: string): Promise<string[] | undefined> {
-  const token = services.storeTokenFor(claims);
-  if (token === undefined) return undefined;
-  const store = services.gateway.forUser({ reference: claims.oid, token }, requestId);
-  const codes = new Set<string>();
-  let cursor: string | undefined;
-  for (let page = 0; page < MOST_PAGES_FOR_CODES_IN_USE; page += 1) {
-    const listed = await store.listRecords("interaction", { fields: ["interactionType"], pageSize: 100, cursor });
-    if (listed.status === "failure") return undefined;
-    for (const record of listed.value.records) if (typeof record.interactionType === "string") codes.add(record.interactionType);
-    cursor = listed.value.nextCursor;
-    if (cursor === undefined) return [...codes];
-  }
-  return undefined;
+function storedTypeCodes(typesRow: AccessSettingRow | undefined): string[] | undefined {
+  if (typesRow === undefined) return [];
+  const stored = parsedValue(typesRow.valueText);
+  if (!Array.isArray(stored)) return undefined;
+  return stored.flatMap((type) => (typeof type === "object" && type !== null && typeof (type as { code?: unknown }).code === "string" ? [(type as { code: string }).code] : []));
 }
 
 /** Logs the refusal and gives the problem to send: 403, or 503 when the refusal itself could not be logged. */
@@ -164,9 +154,8 @@ async function decideChange(
   const mode = view.read.kind === "complete" ? "normal" : "repair";
   // The last valid version of the rows is not readable: the change history holds no values. A restore is therefore
   // refused until F-049 builds it (CR-F006-04); only the mapping repair works.
-  // The codes in use matter only to a change of the types, and only an administrator's change gets as far as the check.
-  const isTypesChange = change.key === INTERACTION_TYPES_KEY && view.user.roles.includes("hub_administrator");
-  const codesInUse = isTypesChange ? await typeCodesInUse(services, claims, requestId) : [];
+  // The stored codes matter only to a change of the types: none may be dropped, only retired.
+  const codesInUse = change.key === INTERACTION_TYPES_KEY ? storedTypeCodes(view.typesRow) : [];
   if (codesInUse === undefined) return problem("unavailable");
   const decision = decideSettingsChange(view.user, tokenGroupsOf(claims), view.read, change.key, change.value, mode, undefined, repairGroupId, codesInUse);
   // A list of types that breaks a rule is a bad request about the value; the 422 is for access settings that would leave the hub unusable.
