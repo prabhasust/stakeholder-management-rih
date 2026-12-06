@@ -51,6 +51,7 @@ Each shows the shared `ai` icon (`aria-hidden`) and the word "Ask". `aria-expand
 - **Tab** order inside the pane: heading's Close, suggestions, question box, Ask, then exchanges' source links.
 - **Enter** in the question box adds a new line; **Ctrl+Enter** (or **Cmd+Enter**) asks; the **Ask** button asks.
 - **Esc** while focus is in the pane closes it.
+- **Closing clears** (Close button or Esc): the exchanges are removed and any question in flight is cancelled, so opening the pane again shows it empty (DEC-F028-05; FR-008). Moving to another page does not close the pane.
 - Opening moves focus to the question box; closing returns focus to the control that opened it.
 - Every control shows the shared visible focus style (design tokens).
 

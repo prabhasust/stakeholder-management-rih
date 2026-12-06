@@ -3248,13 +3248,13 @@ No direct call is added (NFR-INT-06). No new connector, mock, store, region or p
  B6 (new): Teams host frame around the same web app; no data passes through Teams (CON-04 platform only)
 ```
 
-**Trust boundaries added:** B5, the person who translates the versioned configuration into the real agent (checked by T-HAND-07 before each sandbox run); B6, the Teams frame (same MSAL sign-in, same token, same code). B1 and B2 are F-019's and unchanged.
+**Trust boundaries added:** B5, the person who translates the versioned configuration into the real agent (checked by T-HAND-07 before each sandbox run); B6, the Teams frame (same MSAL sign-in, same token, same code; the web app may be framed only by the Teams hosts, F-010's `frame-ancestors` control, checked in T-TEAMS-01; the pane sends nothing to the host). B1 and B2 are F-019's and unchanged.
 
 **Data flows added:**
 1. Opening the pane reads the suggested questions as the user (one GET; not cached).
 2. A question goes as `{question}` only, with the request id; the reply is held in memory in the pane and nowhere else.
 3. A decline goes from the agent's topic as event `srih.declined` → CON-11 `declined` → BFF `200 {outcome: declined, requestId}` and one AI query entry → the pane's fixed `MSG-DECLINED`.
-4. Sign-out aborts any question in flight and drops a late reply.
+4. Sign-out, and closing the pane, abort any question in flight, clear the exchanges and drop a late reply.
 
 ### 13.3 Processing locations
 
@@ -3279,7 +3279,8 @@ No bearer -> 401 -> MSG-SIGNED-OUT; no hub role -> 403 -> MSG-NOT-ALLOWED; over 
 Row missing, not JSON, not strings, empty, more than 5 items or an item out of limits
   -> 200 {questions: []}; diagnostic suggested_questions_unreadable (key and reason only); no suggestions; asking works
 Setting store down -> 503 unavailable -> no suggestions; asking works
-Esc or Close -> isOpen=false; focus -> openedBy
+Esc or Close -> resetAskPane(): controller.abort() if a question is in flight; exchanges = []; isOpen=false; paneSession + 1;
+  focus -> openedBy. Opening the pane again starts empty (DEC-F028-05); a late reply is dropped (S4)
 ```
 
 **S2 — ask from the pane and see the reply**
@@ -3325,19 +3326,23 @@ Failure paths:
 The stream also holds srih.writeRefused -> write_refused wins (A-04) -> MSG-WRITE-REFUSED; aiOutcome=refused
 The stream holds srih.declined and a message -> declined; the text is dropped, never shown or logged
 An event with any other name -> dropped; then message or no message as F-019
+Mock fault duplicate -> the event arrives twice; the reader returns one kind for the whole stream -> one declined reply,
+  one ai-query entry, one ai.query event (T-DECL-06). Other faults (down, throttled, bad_data, slow) are decided before the
+  reply kind, so they never give declined (order: token -> fault -> planted -> AST-12 -> AST-03, then duplicate)
+Alerting: the event is type ai.query, so F-008's repeated_denials (access.denied only) is not fed (T-DECL-07)
 Access log or outbox not writable -> 503 unavailable -> MSG-HUB-UNAVAILABLE; nothing else shown
 Probe: the assistant door counts declined as "nothing given" (CR-F028-05); an outcome it does not know fails the probe
 ```
 
-**S4 — sign-out with a question in flight**
+**S4 — sign-out or close with a question in flight**
 
 ```text
 User -> Web app: Ask (question in flight, inFlight.paneSession = 7)
-User -> Web app: Sign out (UserMenu)
-App.tsx sign-out wrapper -> resetAskPane(): controller.abort(); exchanges = []; isOpen=false; paneSession = 8
+User -> Web app: Sign out (UserMenu), or Close / Esc on the pane (same resetAskPane())
+App.tsx sign-out wrapper (or the pane's close handler) -> resetAskPane(): controller.abort(); exchanges = []; isOpen=false; paneSession = 8
 App.tsx -> clearListViewStates(); useSignIn.signOut(): clearSessionMarks(); MSAL clearCache(); logoutRedirect
 (late) BFF --> Web app: reply -> request aborted, or reply paneSession 7 != 8 -> dropped; nothing shown, nothing kept
-Next sign-in -> the pane is empty
+Next sign-in, or the next time the pane is opened after a close -> the pane is empty
 
 Failure paths:
 The BFF had already finished the question -> its AI query entry stands (the question was asked); the reply is never shown
@@ -3371,7 +3376,8 @@ Person (sandbox, after F-019 OI-01, OI-02, OI-05 and the on-behalf-of token sour
 Person -> Hand-off: T-HAND-07 field-by-field comparison; then T-HAND-01 to T-HAND-06 and T-HAND-08
 
 Failure paths:
-Web search on, a tool, action or connector added, crossRegion true, retention not 90 -> T-CONF-01 fails; no merge
+Web search on, modelGeneralKnowledge true, a tool, action or connector added, a system topic not on the list or escalation on,
+  a non-Microsoft model, crossRegion true, retention not 90, a required instruction missing from the text -> T-CONF-01 fails; no merge
 A hidden column not excluded -> T-CONF-02 fails
 The file changed without a new CHANGELOG entry and hash -> T-CONF-03 fails
 The loaded agent differs from the file -> T-HAND-07 fails; the person stops the sandbox run and records the difference

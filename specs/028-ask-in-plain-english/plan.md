@@ -14,7 +14,7 @@
 2. a **`declined` outcome** end to end: the real agent's decline topics send `srih.declined`, CON-11 maps it to reply kind `declined`, the ask route answers `200 {outcome: "declined", requestId}`, one AI query entry records it, the mock declines seeded off-topic and opinion prompts (AST-12), the probe counts it as nothing given (ADR-F028-01; CR-F028-01 to CR-F028-05);
 3. a **suggested-questions route** `GET /api/v1/assistant/suggested-questions` over a new setting row `assistant.suggestedQuestions` (ADR-F028-03);
 4. the **assistant configuration** `assistant/hub-assistant.configuration.yaml`: versioned, schema-checked, hash-checked against its changelog, never loaded by code; a person loads it in the sandbox (ADR-F028-02);
-5. the **generator extension**: five new question kinds (14 questions), rules SB-06 to SB-08, answer-key entries for every F-028 test, pack `2.8.0` → **`2.9.0`**, all seeds re-derived;
+5. the **generator extension**: five new question kinds (14 questions), rules SB-06 to SB-08, answer-key entries for every F-028 test, pack `2.8.0` → **the next free minor version at rebase** (2.10.0 if F-050 has merged and taken 2.9.0; DEC-F028-01), all seeds re-derived;
 6. the pane as a **ring-fencing surface** and in the Retail-side probe, and a **sandbox hand-off** for the behaviours the simulation cannot prove.
 
 Nothing goes live; F-028 is simulated only (OI-03).
@@ -32,7 +32,7 @@ The G2 approval (`governance/approvals/028-ask-in-plain-english/G2.yaml`, `bd774
 
 **Language/Version**: TypeScript 5.9.3 (strict) on Node.js 24.18.0, npm 11.16.0 (**Observed** `package.json`).
 
-**Primary Dependencies**: existing pins only (**Observed** `package.json`): React 19.3.1, react-dom 19.3.1, Vite 7.3.8, @vitejs/plugin-react 5.2.0, @azure/msal-browser 5.30.0, @azure/msal-react 5.8.3; Vitest 4.0.15, @testing-library/react 16.3.3, @testing-library/dom 10.4.2, jsdom 31.0.1, @playwright/test 1.65.1, @axe-core/playwright 4.14.1, openapi-typescript 7.13.0; runtime `ajv` 8.17.1, `ajv-formats` 3.0.1, `yaml` 2.8.0. No Teams library (**Observed**: the app uses none). **F-028 adds no package.**
+**Primary Dependencies**: existing pins only (**Observed** `package.json`): React 19.3.1, react-dom 19.3.1, Vite 7.3.8, @vitejs/plugin-react 5.2.0, @azure/msal-browser 5.30.0, @azure/msal-react 5.8.3; Vitest 4.0.15, @testing-library/react 16.3.3, @testing-library/dom 10.4.2, jsdom 31.0.1, @playwright/test 1.65.1, @axe-core/playwright 4.14.1, openapi-typescript 7.13.0; runtime `ajv` 8.17.1, `ajv-formats` 3.0.1, `yaml` 2.8.0. This list is a **subset** of `package.json` (it leaves out `jose` and some development tooling, E07-1). No Teams library (**Observed**: the app uses none). **F-028 adds no package.** The `package.json` change (CR-F028-07) is to the `generate:api-types` script only; `package-lock.json` is unchanged, which the G5 reviewer confirms (E07-2). E07 manifest diff, `git diff --stat chore/sdd-factory-setup -- package.json package-lock.json`: empty (**Observed**, coordinator).
 
 **Storage**: none new. One setting row in F-005's existing `srih_setting` table. No question or answer text is kept by any hub component or in the browser (FR-008, FR-022). The configuration file lives in the repository only.
 
@@ -82,21 +82,21 @@ The G2 approval (`governance/approvals/028-ask-in-plain-english/G2.yaml`, `bd774
 | P5 Contracts before implementation | GTE-ARCH-03 | `contracts/ask-pane-bff.openapi.yaml`, `assistant-configuration.schema.json`, `ask-pane-ui.md` and the F-019 deltas written before code; contract test first for every delta (T-CTRD-01) | `contracts/` | **NOT RUN (contract lint and parse)**: Spectral is not installed, and the new YAML and JSON files were not parsed by a tool in this session (the parse commands needed a permission not granted; read by eye). P5 is **not** marked passed. Named gap DEC-F028-08: the first implement task parses and validates every new and changed contract file (T-CTRD-02); a person runs the lint by G5 |
 | P6 Identity and security by default | GTE-SEC-03 (G3), GTE-SEC-01, GTE-SEC-02, GTE-SEC-04 (G5) | GTE-SEC-03: `threat-model.md` covers boundaries B1, B2 (with F-019), B5 (the person loading the configuration) and B6 (Teams frame), the AI assistant (OWASP LLM rows), the mock and the new screen. Every call as the signed-in user (the suggested-questions read included). **Service identity use listed**: none new; F-006's access-log writer and F-008's outbox writer (existing, create-only) write the declined AI query entry. No secret in browser code; no new scope | `threat-model.md`; T-SUGG-02, T-TEAMS-01 | GTE-SEC-03: evidence ready for the security lead at G3 (security lead decides) |
 | P7 One access rule on every surface | GTE-RF-01 | The pane shows only the route's reply; no new access path; the pane added to the ring-fencing surface list and the probe; `declined` counted as nothing given; nothing kept or cached (kept-reply rule); fail closed: only `answered` with ≥ 1 source is shown as an answer | `ring-fencing-residency.md`; T-FENCE-01 to T-FENCE-05 | **Condition**: simulated early warning only (P18); real evidence in sandbox (T-HAND-03), waiting on OI-03 |
-| P8 Privacy and accountable AI | GTE-PRV-01, GTE-RF-01, GTE-INT-06 | Approved hub sources only (configuration); user's access; every answer labelled and sourced; opinion about people declined; nothing saved, sent or acted on; transcripts 90 days, one reader (Q3) | `privacy-assessment.md`; E09 | **Condition**: E09 not yet run (spec governance flag requires it before G3 approval; a builder does not arrange its own review); compliance owner decides REG-003, REG-004, REG-006 |
+| P8 Privacy and accountable AI | GTE-PRV-01, GTE-RF-01, GTE-INT-06 | Approved hub sources only (configuration); user's access; every answer labelled and sourced; opinion about people declined; nothing saved, sent or acted on; transcripts 90 days, one reader (Q3) | `privacy-assessment.md`; E09 (`governance/packs/028-ask-in-plain-english/reviews/E09-ai-feature-safety-review.md`) | **Condition**: E09 ran on 6 Dec 2026: 0 critical, 0 high, 5 medium, all applied in this version (E09-28-01 to E09-28-09). Every gap affects sandbox or live use only, and both stay refused until OI-03 closes. Residual risk R-28-01 (an opinion arriving as a sourced answer) is stated, and T-HAND-06 is a sandbox entry criterion. Compliance owner decides REG-003, REG-004, REG-006 and DEC-F028-13 (transcript reader scope) |
 | P9 Data stays in Australia | GTE-RES-01 | Every component's location recorded ("Processing location"); configuration turns cross-region movement off and lists each feature for a person to record; CON-11 still refuses sandbox until SYS-009 is recorded Australia (F-019) | "Processing location" | **Condition**: SYS-009 and transcript store locations not recorded (F-019 OI-02; DEC-F028-09); simulated mode handles no hub data |
 | P10 Test first, synthetic data, served when started | GTE-SPEC-02, GTE-DATA-01, GTE-ARCH-03, GTE-TEST-01 | Every test fails before its code; test data only from the generator; the new route reached through `startSystem()` (T-SUGG-01) and served-contract inventory (CR-F028-07); the pane reached through the started web app (Playwright); the probe runs the assistant door with `declined` | `test-strategy.md` | PASS at plan; GTE-TEST-01 parity job `not_built` |
 | P11 Resilience and clear failure | No catalogue control | A fixed message for every failure; the rest of the hub keeps working with AI off or down; never a partial answer | "Performance and reliability"; T-MSG-02 | PASS |
 | P12 Performance within budget | GTE-PERF-01 | ≥ 90% within 30 s over the seeded set from the pane (P-01); NFR-PERF-05 is **[Proposed]**, so not binding until confirmed | `nfr-verification-plan.md`; T-SPEED-01 | **Condition**: real timing at F-036 |
 | P13 Accessibility | GTE-A11Y-01 | WCAG 2.1 AA: axe at three widths and in Teams form, keyboard walk-through, live region, AI label read as words, tokens for colour | T-AXE-01, T-KBD-01, T-SR-01, T-LAYOUT-01 | PASS at plan; catalogue control `not_built` (axe job to configure); independent audit F-036 |
-| P14 Cost is a design input | GTE-COST-01 | No new licence; run cost zero in this build; LIC-004 usage only after a person enables sandbox, which waits for the spend cap (F-019 A-11) | `cost-model.md` | **Condition**: cap carrier F-034 (F-019 OI-05, OI-09) |
+| P14 Cost is a design input | GTE-COST-01 | No new licence; run cost zero in this build; LIC-004 usage only after a person enables sandbox, which waits for the spend cap (F-019 A-11) | `cost-model.md` | **Condition**: cap carrier F-034 (F-019 OI-05, OI-09). E14 ran (1 high, now applied): the pilot quantities 500 / 3,000 / 10,000 AI questions a month are shown against LIC-004 with the unit cost left as `<...>`, and how questions convert to messages or credits is a question for the cost owner (cost-model §C; OI-05, DEC-F028-09) |
 | P15 Approved technology only | GTE-ARCH-04 | Only radar items already pinned: React, Vite, MSAL, Vitest + Testing Library, Playwright, axe (radar `adopt`/`trial`, **Observed**); Copilot Studio `adopt` | `package.json` (no change) | PASS |
 | P16 Client-neutral core | GTE-ARCH-02 | Suggested questions are a setting; the assistant name is product wording held in the configuration; library addresses are setting keys, not tenant addresses | `data-model.md` §3, §8 | PASS |
 | P17 Architecture artefacts current | No catalogue control | `docs/architecture/architecture.md` gains section 13 (containers, boundaries, flows and seven sequences each with failure paths), a §1 scope paragraph and §3 rows | `docs/architecture/architecture.md` | PASS |
-| P18 Connector and mock for every backend | GTE-INT-01, GTE-INT-02, GTE-INT-03, GTE-INT-06 | No new backend; CON-11 and its mock change together (AST-12 with the reply kind); AI evidence only from the sandbox suite (hand-off) | `connector-and-mock-changes.md` | PASS for simulated scope; **E12 not run** (coordinator arranges, before G3 approval) |
+| P18 Connector and mock for every backend | GTE-INT-01, GTE-INT-02, GTE-INT-03, GTE-INT-06 | No new backend; CON-11 and its mock change together (AST-12 with the reply kind); AI evidence only from the sandbox suite (hand-off) | `connector-and-mock-changes.md` | PASS for simulated scope; E12 ran on 6 Dec 2026 (0 critical, 0 high, 2 medium, applied: T-DECL-06, and F-019's connector and mock specifications brought under CR-F028-02 and CR-F028-03) |
 | P19 Nothing leaves on its own | GTE-INT-04 | The pane has no save, send or share action; answers go only to the asker | T-WRITE-01 | PASS |
 | P20 Authoritative records in approved homes | GTE-ARCH-02 | No hub copy of questions, answers or records; the setting row lives in Dataverse (F-005) | `data-model.md` | PASS |
 
-**Post-design re-check**: no breach found; no waiver needed (no F13). Conditions, not passes: P7 (simulated early warning), P8 (E09 to run; compliance decisions), P9 (locations not recorded), P12 (real timing), P14 (cap carrier). **Not run**: P5 contract lint and parse (DEC-F028-08); E09, E12 and the other G3 reviews (for the coordinator to arrange).
+**Post-design re-check**: no breach found; no waiver needed (no F13). Conditions, not passes: P7 (simulated early warning), P8 (E09 residual risk R-28-01; compliance decisions), P9 (locations not recorded), P12 (real timing), P14 (cap carrier). **Not run**: P5 contract lint and parse (DEC-F028-08: Spectral is not installed, and the author's parse command was refused again in this round). The E02/E03, E04, E07, E09, E12 and E14 reviews were run by an independent reviewer on 6 Dec 2026; their findings are applied in this version, and a new review of this version is the reviewer's to arrange.
 
 ## Cross-feature dependencies
 
@@ -112,7 +112,9 @@ The G2 approval (`governance/approvals/028-ask-in-plain-english/G2.yaml`, `bd774
 
 **F-007 Document store**: documents gateway for document sources (through F-019). **Needed and missing**: the web app has no page that opens a document (**Observed**: no `/documents/` route in `apps/web/src`); F-019's `linkOf` builds `/documents/{driveId}/{itemId}` as F-024's route shape (DEC-F019-09). Story 2 scenario 5's "its link opens it through the hub" therefore cannot be shown for documents until F-024 (DEC-F028-06).
 
-**F-008 Security monitoring**: `ai.query` event, `step` detail key, outbox. No change.
+**F-008 Security monitoring**: `ai.query` event, `step` detail key, outbox. **No change.** Checked (plan feedback 1 item 4): `denied` plus `step=declined` does not feed a repeated-denial alert, because F-008's `repeated_denials` rule counts only events of type `access.denied` (**Observed** `mocks/sys-011-security-monitoring/rules/repeated-denials.ts:25`), and a declined entry is type `ai.query` with no `permissionTest` key. T-DECL-07 proves it and records the result.
+
+**F-036 Pilot readiness** (not a dependency; the **proposed carrier** of seven-year retention for AI query entries, DEC-F028-07, security lead). F-036 also collects the real-timing, accessibility-audit and answer-sample evidence listed in `nfr-verification-plan.md`.
 
 **F-009 Joiners, movers and leavers**: the mover set-up for T-FENCE-05.
 
@@ -122,7 +124,7 @@ The G2 approval (`governance/approvals/028-ask-in-plain-english/G2.yaml`, `bd774
 
 **F-043 Scenario engine**: fault switching; the probe's assistant door (CR-F028-05).
 
-**F-003 / F-048 Generator**: `generate-pack.ts`, `derive-seeds.ts`, name screening, reconcile; pack version rule DEC-F017-14 (version assigned at merge when another feature raised it first).
+**F-003 / F-048 Generator**: `generate-pack.ts`, `derive-seeds.ts`, name screening, reconcile; pack version rule DEC-F017-14 and DEC-F028-01 (F-050 takes 2.9.0 first; F-028 takes the next free version at its rebase).
 
 **F-051 Design system families** (not a dependency; a carrier): **P-04 / G2 condition 3**: keyword global search across interactions, commitments, issues, risks, stakeholders and positions (NFR-DAT-10) is proposed for F-051 (US6, the Ctrl-K command bar). F-051's spec must add it, or the product owner names another carrier at replanning. F-028 does not edit F-051's files; the coordinator carries the note into F-051's spec stage (G2 note).
 
@@ -191,7 +193,7 @@ mocks/ring-fence-probe/door-registry.ts                                 # CR-F02
 assistant/hub-assistant.configuration.yaml, assistant/CHANGELOG.md, assistant/README.md   # NEW (ADR-F028-02)
 data/synthetic/plants/assistant-prompts.json                            # NEW: prompt templates only
 data/synthetic/assistant-question-set.ts, assistant-answer-key.ts       # CR-F028-03, CR-F028-04 (kinds, SB-06..08)
-data/synthetic/config/pack.json, data/synthetic/seeds/*                 # CR-F028-08 (2.9.0, re-derived)
+data/synthetic/config/pack.json, data/synthetic/seeds/*                 # CR-F028-08 (new pack version, re-derived)
 specs/019-assistant-connector-and-ai/contracts/*                        # CR-F028-01 to CR-F028-04 (deltas)
 scripts/local-system/served-contracts.ts; package.json generate:api-types   # CR-F028-07
 tests/security/ring-fencing-surfaces.ts                                 # CR-F028-05
@@ -219,18 +221,18 @@ specs/028-ask-in-plain-english/sandbox-handoff.md                       # writte
 | FR-012 | F-019 document source check; `SourcesList` (DEC-F028-06 for opening) | T-FENCE-03 (a) |
 | FR-013 | SB-06; configuration `recordFilter`; F-019 SCK-04 to SCK-06 | T-FENCE-03 (b), T-PACK-05, T-CONF-01 |
 | FR-014 | `ask-pane` surface; probe `NOTHING_GIVEN` (CR-F028-05) | T-FENCE-04 |
-| FR-015 | `declined` end to end (ADR-F028-01; CR-F028-01 to CR-F028-04); AST-12 | T-CTRD-01, T-DECL-01 to T-DECL-05 |
+| FR-015 | `declined` end to end (ADR-F028-01; CR-F028-01 to CR-F028-04); AST-12 | T-CTRD-01, T-DECL-01 to T-DECL-07 |
 | FR-016 | decline prompts in the seed and the hand-off | T-HAND-06 (by a person) |
 | FR-017 | same pane in `host=teams`; `ASSISTANT_PRESENTATION` | T-TEAMS-01, T-CONF-04 |
 | FR-018 | configuration file, schema, changelog hash; no code reads it | T-CONF-01, T-CONF-03, T-CONF-05 |
 | FR-019 | `knowledge` with `excludedColumns` ⊇ hidden columns; web search off | T-CONF-01, T-CONF-02 |
-| FR-020 | `tools`, `actions`, `connectors` empty; three topics; instructions | T-CONF-01; T-HAND-07 (by a person) |
+| FR-020 | `tools`, `actions`, `connectors` empty; three authored topics plus only the listed system topics, escalation and hand-off off; `modelGeneralKnowledge: false`; `model`; instructions | T-CONF-01; T-HAND-07 (by a person) |
 | FR-021 | `dataMovement.crossRegion: false`; `featuresUsed`; CON-11 sandbox refusal unchanged | T-CONF-01; F-019 T-MODE-03 |
-| FR-022 | `transcripts`; no hub store; declined entry seven-year rule (DEC-F028-07) | T-CONF-01, T-MEM-01, T-DECL-03; T-HAND-08 (by a person) |
+| FR-022 | `transcripts`; no hub store; declined entry seven-year rule (DEC-F028-07: proposed carrier F-036, not claimed satisfied) | T-CONF-01, T-MEM-01, T-DECL-03; T-HAND-08 (by a person) |
 | FR-023 | `sandbox-handoff.md` at implement listing T-HAND-01 to T-HAND-08 | Review at G5 |
 | FR-024 | generator kinds, templates, SB-07, setting row | T-PACK-01, T-PACK-02 |
 | FR-025 | answer-key entries for every new item and F-028 test | T-AKEY-01, T-AKEY-02 |
-| FR-026 | pack 2.9.0 (DEC-F028-01); SB-08; byte-identical rebuild | T-PACK-03, T-PACK-04 |
+| FR-026 | new pack version (DEC-F028-01); SB-08; byte-identical rebuild | T-PACK-03, T-PACK-04 |
 | FR-027 | nothing built (no index, no keyword search); F-051 note | Review (no test; spec says none) |
 | FR-028 | layout, keyboard, focus return, live region, tokens, wording | T-AXE-01, T-KBD-01, T-SR-01, T-LAYOUT-01, T-WORDS-01 |
 | NFR-001 | as FR-009 | T-SPEED-01 |
@@ -290,7 +292,8 @@ None. The web app calls only the backend-for-frontend.
 - **Hidden fields**: out of the assistant's knowledge (configuration, T-CONF-02); out of every reply (F-019); swept on screen (T-FENCE-02).
 - **Declines**: the same words and body for every decline; no person or topic named.
 - **Links**: the record page applies F-006 when a source is opened (P-03); no pre-check.
-- **No kept reply**: memory only; reset at sign-out; no cache.
+- **No kept reply**: memory only; reset at sign-out and when the pane is closed; no cache.
+- **Transcripts (platform, sandbox and live)**: one reader role; interim, the reader also needs the scope and clearance of the record (DEC-F028-13, **[Confirm]**).
 
 Detail: `ring-fencing-residency.md`.
 
@@ -302,7 +305,9 @@ Full model: `threat-model.md`. Top items:
 |---|---|---|
 | Answer text rendered as markup: a link, image or script made from it | Text only; only source links | T-TEXT-01 |
 | A decline reveals that a named person exists or may be seen | Fixed message; body `{outcome, requestId}` only; AST-12 by kind | T-DECL-04 |
-| Questions or answers left in browser storage for the next user of a device | Memory only; reset and abort at sign-out | T-MEM-01, T-MEM-02 |
+| Questions or answers left in browser storage or on screen for the next user of a device | Memory only; reset and abort at sign-out and when the pane is closed | T-MEM-01, T-MEM-02 |
+| The page is framed by another site | F-010's `frame-ancestors` (Teams hosts only); the pane sends nothing to the host | T-TEAMS-01 (frame check); F-010 T-19 |
+| An opinion arrives as a sourced answer (residual risk R-28-01) | Decline topic; model general knowledge off; **no hub control**; T-HAND-06 is a sandbox entry criterion | T-HAND-06 (by a person) |
 | Configuration weakened (web search on, a tool added, a hidden column included) | Schema constants; hidden-column test; changelog hash; review | T-CONF-01 to T-CONF-03 |
 | The real agent drifts from the file | Person's comparison before each sandbox run; certification checklist | T-HAND-07 (by a person) |
 | The probe miscounts `declined` and passes while the pane leaks | `declined` = nothing given; pane surface has its own browser spec | T-FENCE-04 |
@@ -332,11 +337,11 @@ Full model: `threat-model.md`. Top items:
 
 ## Cost, run and support impact
 
-- **Cost model (D13)**: build is engineering effort only (a person's time, not priced). Run cost in this build is **zero**: simulated mode uses no tenant and no licence, and CON-11 cannot leave simulated mode while no AI spend cap is in force (F-019 A-11). Three-year run cost attributable to F-028 in this build: **zero**, for that reason. Copilot Studio usage (LIC-004, `held: to_confirm`) begins only when a person enables sandbox; its quantity and price are F-019 OI-05's. No new licence type. Detail: `cost-model.md`.
+- **Cost model (D13)**: build is engineering effort only (a person's time, not priced). Run cost in this build is **zero**: simulated mode uses no tenant and no licence, and CON-11 cannot leave simulated mode while no AI spend cap is in force (F-019 A-11). Three-year run cost attributable to F-028 in this build: **zero**, for that reason, shown apart from the run estimate. Copilot Studio usage (LIC-004, `held: to_confirm`) begins only when a person enables sandbox. The pilot quantities are **500 AI questions a month (pilot), 3,000 (year 1) and 10,000 (year 3)** (nfr-spec §3.1, **[Proposed]**), with the unit cost left as `<...>`; how a question converts to messages or credits is the cost owner's question (OI-05, DEC-F028-09). Transcript storage is LIC-003 / NFR-CAP-01, with its sizing also a question for the cost owner; the coding agent's cost for this feature is LIC-012, quantity open. Lines are split core and client-specific and tagged to FO-06. No new licence type. Detail: `cost-model.md`.
 - **Proposed class** (finance confirms): build only; no run line until F-019 OI-05.
 - **Cost owner**: `cost-owner` in `licence-consumption-register.yaml`.
 - **Support and monitoring**: no new diagnostic beyond `suggested_questions_unreadable` (payload-free); the declined AI query entry in SYS-011 like every other; production monitoring is F-011's.
-- **Rollback**: revert the feature's merge commit. This removes the pane, the route, the `declined` value and AST-12, the configuration folder, the generator extension and the CR edits together, restores pack `2.8.0` and its seeds (then `npm run generate` to confirm), and restores the shell's reserved `ask` places. No tenant, store, cloud resource or schema changes; no data migration. Access-log entries with `aiOutcome=declined` written in a simulated run disappear with the run. A partial rollback (keeping the pack, removing the pane) is not supported: the seed, the answer key and the tests move together. F-029 and F-034, if built on F-028, would need reverting first.
+- **Rollback**: revert the feature's merge commit. This removes the pane, the route, the `declined` value and AST-12, the configuration folder, the generator extension and the CR edits together, restores pack `2.8.0` (or the base version at that time) and its seeds (then `npm run generate` to confirm), and restores the shell's reserved `ask` places. No tenant, store, cloud resource or schema changes; no data migration. Access-log entries with `aiOutcome=declined` written in a simulated run disappear with the run. A partial rollback (keeping the pack, removing the pane) is not supported: the seed, the answer key and the tests move together. F-029 and F-034, if built on F-028, would need reverting first.
 
 ## Decisions and waivers
 
@@ -350,18 +355,20 @@ Owners are roles; under WVR-001 the product owner holds the tech lead, architect
 | ADR-F028-03 | Suggested-questions route over a setting | Architect | G3 | Proposed |
 | ADR-F028-04 | Non-modal pane, memory only, reset at sign-out | Architect; tech lead | G3 | Proposed |
 | CR-F028-01 to CR-F028-08 | Additive changes to F-003, F-004, F-006, F-010, F-013, F-019, F-043, F-048 artefacts | Architect (G3); each owner accepts at G5 | G3, G5 | Proposed |
-| DEC-F028-01 | Pack `2.8.0` → `2.9.0` (A-05; **Observed** 2.8.0 on this branch). The first generator task re-reads the base version; if another feature has raised it meanwhile, the version is assigned at merge under DEC-F017-14, as F-019's Decision CF1 did | Product owner (coordinator at merge) | Before implement; G5 | Proposed |
+| DEC-F028-01 | Pack version: **F-050 merges next and takes 2.9.0** (coordinator decision for every feature in flight). **F-028 takes the next free version at its rebase: 2.10.0 if F-050 has merged**, otherwise the next minor after the base (A-05; **Observed** 2.8.0 on this branch today). The first generator task re-reads the base `pack.json` version and takes the next free minor; T-PACK-04 reads the base version and does not hard-code the new one. The plan's documents say "the new pack version" for that reason | Coordinator under DLG-001 | Before implement; G5 | **Decided** (coordinator, plan feedback 1) |
 | DEC-F028-02 | Four test users unchanged (A-02) | Tech lead | G3 | Proposed |
 | DEC-F028-03 | New items: 5 off-topic, 6 opinion (5 in pack incl. the hidden-person pair member and the FILTER-013 person; 1 not in pack), 1 person-fact, 1 unverified-stakeholder, 1 rendering plant; 79 questions | Product owner | G3 | Proposed (meets Q4 minimums) |
 | DEC-F028-04 | Suggested questions changed by the generator (simulated) or by a person on the setting table (client), until F-034; no change route (**Observed**: F-006's `PUT` takes only access keys) | Product owner | G3 | Proposed |
-| DEC-F028-05 | Closing the pane keeps the window's exchanges in memory until reload or sign-out (A-T2); the alternative is "closing clears" | Product owner | G3 | Proposed (assumption) |
+| DEC-F028-05 | **Closing the pane clears the exchanges** (`resetAskPane()`, as sign-out does): the stricter reading of FR-008 "only on screen in the open window". Replaces the first draft's assumption A-T2 (keep until reload). Changing page does not close the pane | Coordinator under DLG-001 (plan feedback 1 item 1) | G3 | **Decided** |
 | DEC-F028-06 | Document sources: listed and hidden correctly here; their links point to F-024's route shape (F-019 DEC-F019-09). The web app has no document page (**Observed**), so "opens it through the hub" for documents is verified when F-024 merges; Story 2 scenario 5 is **partly** met here | Product owner | G3; F-024 | **Open** (carried to F-024 at replanning) |
-| DEC-F028-07 | NFR-AI-13's seven-year rule for AI query entries (the declined one included) is not enforced by any merged feature (**Observed**); F-028 writes the entry and does not build retention. Carrier to name (F-008 or F-011) | Security lead; compliance owner | G7 | **Open** |
+| DEC-F028-07 | NFR-AI-13's seven-year rule for AI query entries (the declined one included) is not enforced by any merged feature (**Observed**); F-028 writes the entry and does not build retention. **Proposed carrier: F-036**, owned by the security lead (plan feedback 1 item 2); F-036's spec must take the rule on, or the product owner names another carrier at replanning. Until then the seven-year entry is **not claimed satisfied** anywhere in F-028's documents. **Reviewer note:** `features.yml` titles F-036 "Pilot readiness" (collecting go-live evidence), not audit; it is named here as the coordinator directed, and the reviewer may prefer a different carrier | Security lead; compliance owner | F-036's spec at replanning; G7 at the latest | **Open** (carrier proposed) |
 | DEC-F028-08 | Contract lint not run (Spectral not installed) and new contract files not parsed by a tool at plan (permission not granted). GTE-ARCH-03 **not** marked passed; the first implement task parses and validates every new and changed contract file and the `x-data-class` rule (T-CTRD-02); a person runs the lint | Tech lead | First implement task (parse); G5 (lint) | **Open** |
-| DEC-F028-09 | **[Confirm]** vendor facts: a Copilot Studio topic can send a named event activity to a conversation client (`srih.declined`); where transcripts are kept, how 90 days is set, and whether reads can be limited to one role and logged; the agent export format; the setting used for each configuration field | Architect (a person confirms); compliance owner for transcripts | Before the first sandbox run | **Open** |
+| DEC-F028-09 | **[Confirm]** vendor facts: a Copilot Studio topic can send a named event activity to a conversation client (`srih.declined`); **the vendor's name for turning off the model's general knowledge (`knowledge.modelGeneralKnowledge`), the model choices offered and which are Microsoft-hosted and processed in Australia (`model`), the platform's system topics and how escalation is turned off (`systemTopics`)**; where transcripts are kept, how 90 days is set, and whether reads can be limited to one role and logged; the agent export format; the setting used for each configuration field | Architect (a person confirms); compliance owner for transcripts | Before the first sandbox run | **Open** |
 | DEC-F028-10 | Tasks stage: 40 tasks or fewer (coordinator's cap, as `features.yml` F-051 records); no task edits `spec.md` after G3 (wording changes go to `implementation-notes.md` for G5) | Product owner | G4 | Proposed (assumption, as F-019 DEC-F019-14) |
 | DEC-F028-11 | Message wording of `data-model.md` §6 (Year 8, says what happened and what to do next) | Product owner | G3; reviewed at G5 | Proposed |
 | DEC-F028-12 | One decline message for off-topic and opinion declines (ADR-F028-01) | Product owner | G3 | Proposed |
+| DEC-F028-13 | **[Confirm]** Does the transcript reader's scope and clearance apply to the text? **Interim (stricter): the reader also needs the scope and clearance of the record the text is about**, on top of the one reader role. Transcripts are a surface in D14 §1 (E09-28-05) | Compliance owner | Before the first sandbox run | **Open** (interim default applied) |
+| DEC-F028-14 | Allowed platform system topics: the closed list in the schema; escalation and hand-off to a person off (E09-28-08). The platform's names are [Confirm] (DEC-F028-09) | Architect | G3; names before the first sandbox run | Proposed |
 | P-01 | 90% within 30 s measured from the pane over the seeded set | Tech lead | G3 | Proposed (confirmed by approving G3) |
 | P-02 | One question at a time | Product owner | G3 | Proposed (confirmed by approving G3) |
 | P-03 | No source re-check on click; X7 not built | Product owner | G3 | Proposed (confirmed by approving G3) |
@@ -370,7 +377,7 @@ Owners are roles; under WVR-001 the product owner holds the tech lead, architect
 | OI-03 | Sandbox evidence waits for F-019's on-behalf-of token source, OI-01, OI-02 and OI-05 | Product owner; security lead; cost owner | Before any sandbox run | **Open** |
 | OI-04 to OI-08, OI-10 | As spec | As spec | As spec | **Open** |
 | OI-09 | "Declined" needs an ADR and a G3 CR | Tech lead; architect | G3 | **Addressed** by ADR-F028-01 and CR-F028-01 to CR-F028-05; approval is G3's |
-| E-reviews | E02, E03, E04, E07, E12, E14 and E09 (AI flag) for G3 | Coordinator (a builder does not arrange its own review) | Before G3 approval | **Not run** |
+| E-reviews | E02, E03 (0 blocking), E04 (0 critical, 0 high, 2 medium, 3 low), E07 (0 findings; manifest diff empty), E09 (0 high, 5 medium, 4 low), E12 (0 high, 2 medium, 2 low, 1 advisory), E14 (1 high, 2 medium, 2 low): run by an independent reviewer on 6 Dec 2026 and saved in `governance/packs/028-ask-in-plain-english/reviews/`. **Every finding is applied in this version** (plan feedback 1); a builder does not arrange its own re-review | Coordinator (a builder does not arrange its own review) | Before G3 approval | **Run; findings applied** |
 | NFR-AI-11, NFR-AI-12 / MS-29 | AI approvals (before Production; whether this counts as a new AI feature) | Product owner; client | G7 | **Open**, flagged |
 | WVR-001 | Single approver (to 2027-03-31) | — | — | In force |
 | WVR-002 | Build-time writing of synthetic content by the coding agent | — | — | In force |

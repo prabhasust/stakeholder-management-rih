@@ -11,13 +11,14 @@
 | Source links | opens the record or document page | the record page applies F-006 at the moment of opening (no pre-check from the pane, P-03) | F-006, F-013 | T-FENCE-05 |
 | Suggested questions | product wording, no record data | any hub role | the BFF | T-SUGG-01, T-SUGG-02 |
 | Decline reply | nothing about any record or person | none needed: fixed text | the BFF | T-DECL-04 |
+| **Platform transcripts** (sandbox and live only; E09-28-05) | the raw text of every question and reply, including withheld and declined replies and text about people. One role reads them, whatever its scope | **Not decided by the hub**: the platform keeps them 90 days and the reader role is one role (`SRIH Compliance Reviewer`, configuration `transcripts`). **Interim (stricter): the reader also needs the scope and clearance of the record the text is about** until the compliance owner decides **[Confirm]** (DEC-F028-13); every read is logged (`readsLogged`) | the platform (client environment), recorded by a person | T-HAND-08 (person); T-CONF-01 (setting stated) |
 
 ## 2. Ring-fencing checks
 
 - **Same rule on every surface (P7):** the pane adds no access path; it shows only the route's reply. A record the user may not open gives the same "no sources found" as an unknown question, or "the answer could not be shown" with no detail (F-019 PF1).
 - **The pane joins the ring-fencing pack (FR-014):** `ask-pane` surface in `tests/security/ring-fencing-surfaces.ts`, checked by `tests/e2e/ask-pane-ring-fence.spec.ts`; the Retail-side probe's Network questions asked from the pane give "no sources found".
 - **Fail closed:** the probe counts `declined` as nothing given; an unknown outcome on screen is shown as a non-answer message, never as an answer (the pane shows an answer only for `answered` with ≥ 1 source).
-- **No kept reply (P7):** nothing cached or kept in the browser or the hub; a reply in flight at sign-out is dropped.
+- **No kept reply (P7):** nothing cached or kept in the browser or the hub; the exchanges are cleared when the pane is closed and at sign-out (DEC-F028-05); a reply in flight at either is dropped.
 - **Hidden fields:** never in the assistant's knowledge (configuration, T-CONF-02), never in a reply (F-019), swept on screen (T-FENCE-02).
 - **Unverified records:** left out (FR-013); O8 open with the client (OI-06).
 
@@ -41,6 +42,7 @@ Simulated evidence is early warning only (CF-21; P18). Real evidence is the sand
 
 - Confirm the Ask pane surface rule above (REG-001 candidate).
 - Confirm that SYS-009's location and the transcript store's location are recorded before any sandbox run (REG-002 candidate).
+- **[Confirm] (compliance owner, DEC-F028-13):** does the transcript reader's scope and clearance apply to the text it reads? The interim default is the stricter one: yes, the reader needs the scope and clearance of the record as well as the reader role. Decide before the first sandbox run.
 
 ## Sources used
 

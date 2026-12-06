@@ -23,10 +23,10 @@ No field is in the prohibited class (FS-DM-07): ☑ (no customer, health, life-s
 
 | Field | Screens | Search | Reports | Exports | Notifications | AI answers | Logged? |
 |---|---|---|---|---|---|---|---|
-| Question text | the asker's pane only, while the page is loaded | No | No | No | No | sent to the assistant as the user | Never (no text in any log) |
+| Question text | the asker's pane only, until the pane is closed, the user signs out or the page is reloaded (DEC-F028-05) | No | No | No | No | sent to the assistant as the user | Never (no text in any log) |
 | Answer text, sources | the asker's pane only | No | No | No | No | is the AI answer | Source ids only, not for `declined` |
-| AI query entry | F-006 and F-008 log views (compliance reviewer, security) | No | Access reports | Access-log export (F-006 rules) | Security alerts (F-008) for `denied` only | No | Is the log |
-| Transcript | Copilot Studio, SRIH Compliance Reviewer only (Q3) | No | No | No | No | No | Each read logged (Q3) |
+| AI query entry | F-006 and F-008 log views (compliance reviewer, security) | No | Access reports | Access-log export (F-006 rules) | No alert for a declined entry: F-008's `repeated_denials` counts only `access.denied` events (checked, `contracts/declined-and-seed-changes.md` §6) | No | Is the log |
+| Transcript (raw text, including withheld and declined replies) | Copilot Studio, SRIH Compliance Reviewer only (Q3); **interim: the reader also needs the scope and clearance of the record the text is about** until the compliance owner decides **[Confirm]** (DEC-F028-13) | No | No | No | No | No | Each read logged (Q3) |
 
 ## 4. Where it goes
 
@@ -36,7 +36,7 @@ No field is in the prohibited class (FS-DM-07): ☑ (no customer, health, life-s
 | BFF, CON-11 (in transit) | workstation or CI now; UST Azure Australian region when hosted (F-011) | none |
 | Assistant mock (simulated) | loopback | none (keeps no text, F-019 AST-07) |
 | SYS-009 Copilot Studio (sandbox, a person) | **not recorded** (F-019 OI-02); sandbox refused until Australia | transcripts 90 days (Q3) **[Confirm]** |
-| Access log, security outbox, SYS-011 | as F-006 and F-008 | seven years (NFR-AI-13); **not enforced by any merged feature today** (DEC-F028-07) |
+| Access log, security outbox, SYS-011 | as F-006 and F-008 | seven years (NFR-AI-13); **not enforced by any merged feature today**; proposed carrier **F-036 (audit)**, owned by the security lead; **not claimed satisfied** until then (DEC-F028-07) |
 
 ## 5. Automated-decision relevance
 
