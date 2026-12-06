@@ -3,13 +3,17 @@
  * document. Comfortable rows are 48 px and controls 40 px; compact rows are 36 px and controls 32 px. A target is never
  * smaller than `size.target.min` in either, so compact is closer together and never harder to hit. The numbers are tokens
  * (`density.*`, `size.target.min`); this file only picks between them.
+ *
+ * The style guide puts `data-density` on its own wrapper to show either spacing without changing the person's choice, so the
+ * two rules below match any element that carries the attribute, not only the document.
  */
-:root {
+:root,
+[data-density="comfortable"] {
   --density-row: var(--density-row-comfortable);
   --density-control: var(--density-control-comfortable);
 }
 
-:root[data-density="compact"] {
+[data-density="compact"] {
   --density-row: var(--density-row-compact);
   --density-control: var(--density-control-compact);
 }

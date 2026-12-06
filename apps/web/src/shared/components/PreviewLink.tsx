@@ -142,6 +142,7 @@ export function PreviewLink({ path, previewOf, accessibleName, style, className,
           data-placement={placement}
           data-align={align}
           className="preview-card"
+          data-testid="preview-card"
           onMouseEnter={() => clearTimeout(leaveTimer.current)}
           onMouseLeave={closeSoon}
         >

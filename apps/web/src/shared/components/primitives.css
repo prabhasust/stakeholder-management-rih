@@ -198,6 +198,8 @@
 .preview-card[data-align="end"] { left: auto; right: 0; }
 .preview-card[data-placement="below"] { top: 100%; margin-top: var(--space-1); }
 .preview-card[data-placement="above"] { bottom: 100%; margin-bottom: var(--space-1); }
+/* The card drawn still, as the style guide shows it: in the flow of the page and not over it. */
+.preview-card-still { position: static; display: inline-block; }
 .preview-who { display: flex; gap: var(--space-2); align-items: center; }
 .preview-name { margin: 0; font-weight: bold; }
 .preview-line { margin: 0; display: flex; gap: var(--space-1); align-items: center; flex-wrap: wrap; color: var(--component-text-muted); }
