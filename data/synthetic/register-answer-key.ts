@@ -27,16 +27,20 @@ export interface RegisterAnswerKeyInputs {
   recordsSeedSha256: string;
   identitySeedSha256: string;
   users: readonly SeededHubUserEntry[];
-  registerItems: readonly PackItem[];
+  /** The register's items, and (F-016) the records seed's interaction and link rows, which Roles seen and last contact count. */
+  registerItems: readonly ItemRow[];
   /**
    * Every organisation item of the pack, earlier features' included (F-005, F-013). The register lists every
    * organisation the user may open, so "the organisations a user sees" is worked out over all of them.
    */
-  allOrganisationItems: readonly PackItem[];
+  allOrganisationItems: readonly ItemRow[];
   register: RegisterInputs;
   /** F-009's membership record: the active hub user accounts, which each get one internal person (DEC-F014-15). */
   hubAccounts: readonly HubAccount[];
 }
+
+/** What the key reads of an item: its row and where it is held. */
+type ItemRow = Pick<PackItem, "mockSeedForm" | "scope" | "sensitivity">;
 
 interface Held { id: string; row: Row; scope: string; sensitivity: Sensitivity; entitySet: string }
 
@@ -46,8 +50,8 @@ const RECORDS_BACKEND = { system: "SYS-006", connector: "CON-08", connectorTests
 const DIRECTORY_BACKEND = { system: "SYS-001", connector: "CON-01", connectorTests: [{ test: "listUsers with workContact through CON-01", expected: "pass" }] };
 
 /** The register's rows by table, with their placement, from the register items. */
-function indexOf(items: readonly PackItem[]) {
-  const held = (item: PackItem): Held => {
+function indexOf(items: readonly ItemRow[]) {
+  const held = (item: ItemRow): Held => {
     const row = item.mockSeedForm;
     const entitySet = String(row["@srih.entitySet"]);
     const idColumn = Object.keys(row).find((column) => column.endsWith("id") && !column.startsWith("_") && typeof row[column] === "string" && /^5eed/.test(String(row[column]))) ?? "";

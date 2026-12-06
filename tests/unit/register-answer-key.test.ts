@@ -37,8 +37,8 @@ describe("TS-37 the register answer key (FR-031)", () => {
     expect(validate(key()), JSON.stringify(validate.errors?.slice(0, 2))).toBe(true);
   });
 
-  it("syn_key_04 the key is for pack 2.7.0 and for the seeds in the repository", () => {
-    expect(key()?.packVersion).toBe("2.7.0");
+  it("syn_key_04 the key is for pack 2.8.0 (F-016, DEC-F016-06) and for the seeds in the repository", () => {
+    expect(key()?.packVersion).toBe("2.8.0");
     expect(key()?.generatedFrom.recordsSeedSha256).toBe(sha256Of(PATHS.recordsSeed));
     expect(key()?.generatedFrom.identitySeedSha256).toBe(sha256Of(PATHS.identitySeed));
   });

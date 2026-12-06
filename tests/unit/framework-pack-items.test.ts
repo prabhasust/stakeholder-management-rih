@@ -9,6 +9,7 @@ import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
 import type { MockSeedItem } from "../../data/synthetic/seed-access";
 import { builtLocalPack } from "../helpers/built-local-pack";
 import { createOutlookPackItems } from "../../data/synthetic/mail-calendar-forms";
+import { createInteractionItems } from "../../data/synthetic/interaction-items";
 
 const ARCHIVED = 1;
 const MORE_THAN_ONE_LARGEST_PAGE = 100;
@@ -32,8 +33,8 @@ function activeIssuesSeenPerUser(): number[] {
 describe("TS-32 the pack holds every FR-041 item", () => {
   // F-014 raised the pack one more minor version, to 2.6.0 (DEC-F014-06), and F-017 to 2.7.0 (DEC-F017-14); F-013's
   // items are still in it.
-  it("fr_041 is pack version 2.7.0 (DEC-F013-05, raised by DEC-F014-06 and DEC-F017-14)", () => {
-    expect(builtLocalPack().pack.packVersion).toBe("2.7.0");
+  it("fr_041 is pack version 2.8.0 (DEC-F013-05, raised by DEC-F014-06, DEC-F017-14 and DEC-F016-06)", () => {
+    expect(builtLocalPack().pack.packVersion).toBe("2.8.0");
   });
 
   it("fr_041 has a proving list (issues) in which one seeded user sees more than 100 active records", () => {
@@ -80,9 +81,10 @@ describe("TS-32 the pack holds every FR-041 item", () => {
   });
 
   it("syn_seed_01 adds the new items last, routed to the records seed, so no earlier answer-key position changes", () => {
-    // F-017 appends its mail and calendar items after these, for the same reason; the framework items come right
-    // before them, after every earlier item.
-    const allItems = builtLocalPack().pack.items;
+    // F-017 appends its mail and calendar items after these, for the same reason, and F-016 appends its interaction items
+    // after F-017's (pack 2.8.0); the framework items come right before F-017's, after every earlier item.
+    const everyItem = builtLocalPack().pack.items;
+    const allItems = everyItem.slice(0, everyItem.length - createInteractionItems().length);
     const items = allItems.slice(0, allItems.length - createOutlookPackItems().length);
     expect(allItems.slice(items.length).map((item) => item.itemId)).toEqual(createOutlookPackItems().map((item) => item.itemId));
     expect(items.slice(-FRAMEWORK_ITEM_IDS.length).map((item) => item.itemId)).toEqual([...FRAMEWORK_ITEM_IDS]);

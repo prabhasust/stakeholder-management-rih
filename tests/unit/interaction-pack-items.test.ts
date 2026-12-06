@@ -319,7 +319,8 @@ describe("TS-29 every value is synthetic and safe (FR-034)", () => {
       const row = record.mockSeedForm;
       if (typeof row.emailaddress1 === "string") expect(row.emailaddress1, String(row.contactid)).toMatch(/@(evo-sim|gov-sim)\.example$|@example\.invalid$/);
     }
-    expect(readFileSync(PATHS.recordsSeed, "utf8")).not.toMatch(/@(?!evo-sim\.example|gov-sim\.example|example\.invalid)[a-z0-9.-]+\.[a-z]{2,}/i);
+    // An address has a name before the "@"; the seed's own column markers ("@srih.entitySet", "@srih.topics") do not.
+    expect(readFileSync(PATHS.recordsSeed, "utf8")).not.toMatch(/[a-z0-9._-]@(?!evo-sim\.example|gov-sim\.example|example\.invalid)[a-z0-9.-]+\.[a-z]{2,}/i);
   });
 
   it("syn_saf_09 no government, financial or health identifier field is present on an added row", () => {

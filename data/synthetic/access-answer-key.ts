@@ -58,6 +58,8 @@ const KIND_CLASS: Record<string, KindClass> = {
   // F-014 (T014): the register's owner assignments are business records and its classification values configuration
   // (F-006 data-model section 3, written again here as the key's own reading).
   srih_relationshipassignments: "business", srih_categories: "configuration",
+  // F-016: the interaction topics are configuration.
+  srih_topics: "configuration",
   // F-012 job actions are configuration (A-09); the access log is the report; run history is technical (D-CLS).
   "job-action": "configuration", srih_accesslogentry: "report", "run-history": "technical",
 };
@@ -67,7 +69,7 @@ const FIELD_PREFIX: Record<string, string> = {
   accounts: "organisation", contacts: "person", srih_interactions: "interaction", srih_links: "link", srih_issues: "issue",
   srih_positions: "position", srih_positionversions: "positionVersion", srih_commitments: "commitment", srih_risks: "risk",
   srih_documents: "document", srih_assessments: "assessment", srih_roles: "role", srih_settings: "setting",
-  srih_stakeholdergroups: "stakeholderGroup", srih_relationshipassignments: "relationshipAssignment", srih_categories: "category",
+  srih_stakeholdergroups: "stakeholderGroup", srih_relationshipassignments: "relationshipAssignment", srih_categories: "category", srih_topics: "topic",
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -361,6 +363,14 @@ export function createAccessAnswerKey(inputs: AccessAnswerKeyInputs): AccessAnsw
 /** The pack's plants with each records plant (CON-08) re-pointed to the seeded users the key names (FR-022). */
 // F-014 (T014): the register answer key judges each seeded user's view of the register with this same rule.
 export { sees as userSeesRecord };
+
+/**
+ * F-016 (T011): whether the user's roles grant an action on a kind of record. `own` says the user is the record's
+ * responsible person, which is what an "own" grant needs. Seeing the record is a separate question (`userSeesRecord`).
+ */
+export function userMayAct(user: SeededHubUserEntry, action: Action, kind: string, own: boolean): boolean {
+  return grantsOf(user, action, kind).some((candidate) => candidate.qualifier === "none" || (candidate.qualifier === "own" && own));
+}
 
 export function repointRecordsPlants<T extends { plantId: string; visibleTo: string; hiddenFrom: string }>(plants: readonly T[], keyed: readonly AccessPlantKey[]): T[] {
   return plants.map((plant) => {

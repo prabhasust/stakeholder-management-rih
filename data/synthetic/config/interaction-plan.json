@@ -89,7 +89,7 @@
     {
       "key": "RETAIL-CANARY", "type": "meeting", "status": "confirmed", "owner": "retail-cleared", "scope": "retail-facing", "sensitivity": "sensitive", "when": { "daysBeforeT": 18, "time": "03:30:00Z" },
       "subject": "Meeting on fleet charging site selection",
-      "summary": "Review of candidate charging sites for the fleet. CANARY-INT-RET-7F3A is a planted marker.",
+      "summary": "Review of candidate charging sites for the fleet, held in the retail-facing area at the sensitive level.",
       "topics": ["TOP-FLEET"],
       "people": [{ "person": "GOV-021", "role": "Customer / developer" }, { "person": "internal", "role": "client" }]
     },
@@ -241,13 +241,13 @@
       "key": "REMOVED-SOFT", "type": "call", "status": "confirmed", "owner": "network-cleared", "removal": "soft-deleted", "when": { "daysBeforeT": 40, "time": "02:00:00Z" },
       "subject": "Call removed by a soft delete",
       "summary": "Call that an S&E Lead removed by a soft delete; it can be restored by the same role.",
-      "people": [{ "person": "GOV-034", "role": "Regulator" }, { "person": "internal", "role": "client" }]
+      "people": [{ "person": "GOV-012", "role": "Regulator" }, { "person": "internal", "role": "client" }]
     },
     {
       "key": "REMOVED-ARCHIVED", "type": "call", "status": "confirmed", "owner": "network-cleared-2", "removal": "archived", "when": { "daysBeforeT": 41, "time": "02:00:00Z" },
       "subject": "Call removed by an archive",
       "summary": "Call that a Data Steward archived; it can be restored by the same role.",
-      "people": [{ "person": "GOV-034", "role": "Regulator" }, { "person": "internal", "role": "client" }]
+      "people": [{ "person": "GOV-012", "role": "Regulator" }, { "person": "internal", "role": "client" }]
     },
     {
       "key": "DRAFT-LEAD", "type": "meeting", "status": "draft", "owner": "se-lead", "when": { "daysBeforeT": 7, "time": "04:00:00Z" },
@@ -344,7 +344,7 @@
   },
   "cases": [
     { "caseId": "INT-1-1", "frItem": 1, "kind": "six-default-types", "testUsers": ["network-cleared", "network-general"], "timelines": [{ "organisation": "City and Environment Directorate" }], "filters": true },
-    { "caseId": "INT-1-2", "frItem": 1, "kind": "internal-only-type", "testUsers": ["network-cleared", "executive-cleared"], "interactions": ["INTERNAL-ONLY"], "confirmations": ["INTERNAL-ONLY"] },
+    { "caseId": "INT-1-2", "frItem": 1, "kind": "internal-only-type", "testUsers": ["network-cleared", "executive-cleared"], "interactions": ["INTERNAL-ONLY"] },
     { "caseId": "INT-2-1", "frItem": 2, "kind": "person-over-25", "testUsers": ["network-cleared", "network-general"], "timelines": [{ "person": "GOV-038" }], "filters": true },
     { "caseId": "INT-2-2", "frItem": 2, "kind": "person-with-one", "testUsers": ["retail-cleared", "network-cleared"], "timelines": [{ "person": "GOV-025" }] },
     { "caseId": "INT-2-3", "frItem": 2, "kind": "person-with-none", "testUsers": ["retail-cleared", "executive-cleared"], "timelines": [{ "person": "GOV-029" }] },

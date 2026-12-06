@@ -15,6 +15,9 @@ export const ACTIVE_STATE = 0;
 export const ARCHIVED_STATE = 1;
 
 const ENTITY_SET_MARKER = "@srih.entitySet";
+/** F-016: the seed column that lists an interaction's topic ids, and the relationship the store attaches them on. */
+const TOPICS_MARKER = "@srih.topics";
+const TOPIC_NAVIGATION = "srih_interaction_topic";
 const PACK_FILE = "data/synthetic/generated/pack.json";
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 const DATE_VALUE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?Z)?$/;
@@ -163,12 +166,16 @@ export class RecordStore {
         continue;
       }
       const entitySet = form[ENTITY_SET_MARKER] as string;
-      const columns = Object.fromEntries(Object.entries(form).filter(([name]) => name !== ENTITY_SET_MARKER));
+      const columns = Object.fromEntries(Object.entries(form).filter(([name]) => name !== ENTITY_SET_MARKER && name !== TOPICS_MARKER));
       // The store sets every record's owning team, seeded rows included (FR-009, record owner = owning team).
       const seeded = this.addRow(entitySet, {
         statecode: ACTIVE_STATE, _ownerid_value: owningTeamOf(columns), ...rebaseDates(columns, days), createdon: createdOn, modifiedon: createdOn,
       });
       this.seededIds.add(seeded.id);
+      // F-016: an interaction's topics are many-to-many rows, which a seed row cannot hold as a column, so the seed names
+      // them in a marker column and the store attaches them here, as a write to the relationship would.
+      const topicIds = Array.isArray(form[TOPICS_MARKER]) ? (form[TOPICS_MARKER] as string[]) : [];
+      for (const topicId of topicIds) this.associate(seeded, TOPIC_NAVIGATION, `/srih_topics(${topicId})`);
     }
   }
 

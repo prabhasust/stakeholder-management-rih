@@ -35,6 +35,11 @@ import { createHubRecordItems } from "./hub-records";
 import { createFrameworkItems } from "./framework-items";
 import { createRegisterItems, loadRegisterInputs, registerInventedNameItemIds } from "./register-items";
 import { createRegisterAnswerKey, type RegisterAnswerKey } from "./register-answer-key";
+import {
+  createInteractionItems, INTERACTION_PLAN_PATH, interactionInventedTextItemIds, packInteractionsOf, sourceRecordsOf,
+  type InteractionInputs, type InteractionPlan, type SeededSourceRecord,
+} from "./interaction-items";
+import { createInteractionAnswerKey, type InteractionAnswerKey } from "./interaction-answer-key";
 import { createFrameworkAnswerKey, type FrameworkAnswerKey, type FrameworkAnswerKeyInputs } from "./framework-answer-key";
 import { buildLocalCast } from "./local-cast";
 import { isRecordsItem, recordsConnectorTests, recordsFaultFixtureEntries, type RecordsKeyContext } from "./records-answer-key";
@@ -100,10 +105,14 @@ export interface BuiltPack {
   changeScenarios: Map<string, string>;
   /** F-014: the register answer key, written before the register items, and the log of that order (SYN-GEN-03). */
   register: { answerKey: RegisterAnswerKey; generationLog: RegisterGenerationLog };
+  /** F-016: the interaction answer key, written before the interaction items, and the log of that order (SYN-GEN-03). */
+  interaction: { answerKey: InteractionAnswerKey; generationLog: InteractionGenerationLog };
 }
 
 /** data/synthetic/generated/register-generation-log.json: each register step, in the order written, with its hash. */
 export interface RegisterGenerationLog { packVersion: string; entries: Array<{ step: "register-answer-key" | "register-items"; order: number; sha256: string }> }
+/** data/synthetic/generated/interaction-generation-log.json: the same, for the interaction key and items. */
+export interface InteractionGenerationLog { packVersion: string; entries: Array<{ step: "interaction-answer-key" | "interaction-items"; order: number; sha256: string }> }
 
 /** data/synthetic/generated/seeded-hub-users.json (data-model section 11). */
 export interface SeededHubUsersFile { packVersion: string; accountCounts: AccountCounts; seededHubUsers: SeededHubUserEntry[] }
@@ -228,6 +237,36 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-014 (FR-029, FR-030): the register's organisations, people and cases, from the reference file and this cast.
   const registerInputs = loadRegisterInputs(cast.persons);
   const registerItems = createRegisterItems(access.seededHubUsers, registerInputs).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+
+  const documentsContext = {
+    injectionTrapIds: new Map(placed.plants.injectionTraps.map((trap) => [trap.itemId, trap.trapId])),
+    sensitivityLabelIds: SENSITIVITY_LABEL_IDS,
+  };
+  const outlookContext: OutlookSeedContext = {
+    calendarAnchorT: config.calendarAnchorT,
+    persons: cast.persons,
+    castToHubUser: config.outlook.castToHubUser,
+    canaryIds: new Map(placed.plants.canaries.map((canary) => [canary.itemId, canary.canaryId])),
+    trapIds: documentsContext.injectionTrapIds,
+  };
+  // F-016 (FR-030, FR-031): the interaction items. An interaction's source link names a record of the mail, calendar or
+  // documents seed, so those three seeds are derived first from every item that comes before these (they do not change).
+  const earlierItems = [...placedItems, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments, ...registerItems, ...frameworkItems, ...createOutlookPackItems()];
+  const sourceSeedRecords = (sysId: string, conId: string) => deriveMockSeed(
+    sysId, conId, config.packVersion, config.packId, earlierItems, canaryItemIds, { people: access.seededHubUsers }, documentsContext, outlookContext,
+  ).records as unknown as SeededSourceRecord[];
+  const sourceTargets = (sysId: string) => targets.find((target) => target.sysId === sysId)!;
+  const interactionInputs: InteractionInputs = {
+    plan: readJson<InteractionPlan>(INTERACTION_PLAN_PATH),
+    register: registerInputs,
+    packInteractions: packInteractionsOf(placedItems),
+    sources: sourceRecordsOf({
+      email: sourceSeedRecords("SYS-002", sourceTargets("SYS-002").conId),
+      "calendar-event": sourceSeedRecords("SYS-021", sourceTargets("SYS-021").conId),
+      document: sourceSeedRecords("SYS-004", sourceTargets("SYS-004").conId).filter((record) => typeof record.driveId === "string"),
+    }),
+  };
+  const historyItems = createInteractionItems(access.seededHubUsers, interactionInputs).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,
@@ -237,7 +276,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     // The added documents, then F-013's items, go last, so no earlier item's answer-key position, writing-run number or
     // question changes. F-014's register items go just before F-013's, and F-017's mail and calendar items after
     // them, for the same reason.
-    items: [...placedItems, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments, ...registerItems, ...frameworkItems, ...createOutlookPackItems()],
+    // F-016's interaction items go last, for the same reason.
+    items: [...earlierItems, ...historyItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -265,17 +305,6 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       listKind: options.suppliedList ? "supplied list" : "test list",
     },
   });
-  const documentsContext = {
-    injectionTrapIds: new Map(placed.plants.injectionTraps.map((trap) => [trap.itemId, trap.trapId])),
-    sensitivityLabelIds: SENSITIVITY_LABEL_IDS,
-  };
-  const outlookContext: OutlookSeedContext = {
-    calendarAnchorT: config.calendarAnchorT,
-    persons: cast.persons,
-    castToHubUser: config.outlook.castToHubUser,
-    canaryIds: new Map(placed.plants.canaries.map((canary) => [canary.itemId, canary.canaryId])),
-    trapIds: documentsContext.injectionTrapIds,
-  };
   const derivedSeeds = targets.map((target) => attachQuestionSet(
     deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds, recordsKey.recordsContext, documentsContext, outlookContext),
     target.sysId,
@@ -316,13 +345,29 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   };
   const frameworkKey = createFrameworkAnswerKey(frameworkInputs);
 
-  // F-014 (FR-031): the register answer key, over the seeds just derived; writeLocalPack writes it before the items.
+  // F-016 (FR-032): the interaction answer key, over the records seed just derived; writeLocalPack writes it before the items.
+  const recordsSeedRows = recordsSeed.records.map((record) => ({ itemId: record.itemId, scope: record.scope, sensitivity: record.sensitivity, mockSeedForm: record.mockSeedForm as Record<string, unknown> }));
+  const interactionKey = createInteractionAnswerKey({ packVersion: pack.packVersion, users: access.seededHubUsers, inputs: interactionInputs, rows: recordsSeedRows });
+  const interactionGenerationLog: InteractionGenerationLog = {
+    packVersion: pack.packVersion,
+    entries: [
+      { step: "interaction-answer-key", order: 1, sha256: sha256Of(`${canonicalJson(interactionKey)}\n`) },
+      { step: "interaction-items", order: 2, sha256: hashCanonicalJson(historyItems) },
+    ],
+  };
+
+  // F-014 (FR-031): the register answer key, over the seeds just derived; writeLocalPack writes it before the items. Its
+  // Roles seen and last contact count every link of the records seed, so it reads the seed's interaction and link rows too
+  // (F-016: a removed interaction is not contact).
+  const registerItemIds = new Set(registerItems.map((item) => item.itemId));
+  const linkedRows = recordsSeedRows.filter((row) => ["srih_interactions", "srih_links"].includes(String(row.mockSeedForm["@srih.entitySet"]))
+    && !registerItemIds.has(row.itemId) && !row.itemId.startsWith("FAULT-") && row.mockSeedForm.statecode !== 1);
   const registerKey = createRegisterAnswerKey({
     packVersion: pack.packVersion,
     recordsSeedSha256: sha256Of(frameworkInputs.recordsSeedText),
     identitySeedSha256: sha256Of(frameworkInputs.identitySeedText),
     users: access.seededHubUsers,
-    registerItems,
+    registerItems: [...registerItems, ...linkedRows],
     allOrganisationItems: pack.items.filter((item) => item.mockSeedForm?.["@srih.entitySet"] === "accounts"),
     register: registerInputs,
     hubAccounts: directory.items.filter((item) => item.directory?.itemKind === "user" && item.directory.accountKind === "hub_user_active").map((item) => {
@@ -363,7 +408,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   if (userSetProblems.length > 0) throw new PackCheckError(`user-set-reconcile ${userSetProblems.join("; ")}`);
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
-  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey)];
+  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey)];
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: safetyTexts });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   // F-017 (SYN-SAF-02): every address in the mail and calendar seeds is on one of the two simulation domains.
@@ -381,8 +426,11 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     pack, plants, seeds, directory: { answerKey: directory.answerKey, log: directoryChanges.log },
     shellAnswerKey: buildShellAnswerKey(directory, { packId: config.packId, packVersion: config.packVersion }, directoryInputs.options.shellConfigPath),
     answerKey: [...addOutlookAnswerKey(answerKeyWithDocuments, seeds, seededHubUsersFile), ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
-    writingAudit: createWritingAudit(pack.items, new Set(registerInventedNameItemIds(access.seededHubUsers, registerInputs))), report, simulation, additions,
+    writingAudit: createWritingAudit(pack.items, new Set([
+      ...registerInventedNameItemIds(access.seededHubUsers, registerInputs), ...interactionInventedTextItemIds(access.seededHubUsers, interactionInputs),
+    ])), report, simulation, additions,
     register: { answerKey: registerKey, generationLog: registerGenerationLog },
+    interaction: { answerKey: interactionKey, generationLog: interactionGenerationLog },
     access: { seededHubUsersFile, aliases: access.aliases, answerKey: accessKey },
     framework: { answerKey: frameworkKey, inputs: frameworkInputs },
     directoryChanges: { answerKey: directoryChanges.answerKey, changeRecords: directoryChanges.changeRecords },
@@ -610,6 +658,9 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   // and the log says so; the log holds order and hashes only, so two builds stay byte-identical.
   file(join(places.answerKeyPath, "register-answer-key.json"), built.register.answerKey);
   file(join(places.outputPath, "register-generation-log.json"), built.register.generationLog);
+  // F-016 (FR-032, SYN-KEY-01): the interaction answer key, before the items it describes, and its log.
+  file(join(places.answerKeyPath, "interaction-answer-key.json"), built.interaction.answerKey);
+  file(join(places.outputPath, "interaction-generation-log.json"), built.interaction.generationLog);
   file(join(places.outputPath, "pack.json"), built.pack);
   file(join(places.outputPath, "plants.json"), built.plants);
   writeFileSync(join(places.outputPath, "name-screen-report.md"), built.report, "utf8");

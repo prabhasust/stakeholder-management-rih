@@ -20,7 +20,7 @@ import { SeedReviewRefused } from "../../mocks/shared/seed-review-check";
 import { builtDirectoryPack, temporaryFolder } from "../helpers/directory-build";
 
 // F-014 raised the pack from 2.5.0 to 2.6.0 (DEC-F014-06), and F-017 to 2.7.0 (DEC-F017-14).
-const PACK_VERSION = "2.7.0";
+const PACK_VERSION = "2.8.0"; // F-016 raised it from 2.7.0 (DEC-F016-06)
 const SEEDS = "data/synthetic/seeds";
 const CHANGES_PATH = `${SEEDS}/sys-001-changes.json`;
 const ANSWER_KEY_PATH = "data/synthetic/answer-key/access-change-answer-key.json";

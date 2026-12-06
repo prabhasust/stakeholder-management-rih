@@ -8,7 +8,18 @@
   "properties": {
     "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
     "writtenBeforeItems": { "const": true },
-    "entries": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/entry" } }
+    "simulatedMarking": { "const": "SIMULATED DATA" },
+    "now": { "type": "string", "format": "date-time", "description": "The instant the upcoming and history groups are worked out against (the plan's `now`)." },
+    "entries": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/entry" } },
+    "sources": {
+      "type": "array",
+      "description": "Each seeded interaction that names a source, with the source's type (T007 reads this list).",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["interactionId", "sourceType"],
+        "properties": { "interactionId": { "$ref": "#/$defs/id" }, "sourceType": { "type": "string", "enum": ["email", "calendar-event", "document"] } }
+      }
+    },
+    "commitmentOrder": { "type": "array", "description": "The commitment ids in the order the timeline shows them: overdue (oldest first), then upcoming (soonest first).", "items": { "$ref": "#/$defs/id" } }
   },
   "$defs": {
     "id": { "type": "string", "minLength": 1, "maxLength": 64 },
@@ -30,7 +41,7 @@
             "properties": {
               "person": { "$ref": "#/$defs/id" },
               "organisationName": { "type": ["string", "null"] },
-              "roles": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/id" } }
+              "roles": { "type": "array", "description": "Empty for a draft's person whose role is not yet chosen.", "items": { "$ref": "#/$defs/id" } }
             }
           }
         }

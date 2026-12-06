@@ -10,7 +10,7 @@ import { currentPackVersion, temporaryFolder } from "../helpers/directory-build"
  * the test does not depend on which branch it runs on (code gate decision 2, pr feedback 2). This branch stays at 2.5.0
  * until the rebase on the merged F-014, so this case fails here until then, as the code gate accepted.
  */
-const F017_PACK_VERSION = "2.7.0";
+const F017_PACK_VERSION = "2.8.0"; // F-016 raised F-017's 2.7.0 by one more minor version (DEC-F016-06)
 
 describe("pack version of every seed", () => {
   it("is the version in the pack configuration, for every seed under data/synthetic/seeds/", () => {
@@ -27,7 +27,7 @@ describe("pack version of every seed", () => {
   // same 2.5.0 (F-009 plan.md; F-013 GEN-010, CR-F013-03), so after their merge it is one shared 2.5.0.
   // F-014 raises it to 2.6.0 (DEC-F014-06), and F-017 by one more minor version to 2.7.0 (DEC-F017-14; code gate
   // decision 1 item 1).
-  it("is F-017's pack version 2.7.0 (rule D4, DEC-F017-14, code gate decision 1)", () => {
+  it("is F-016's pack version 2.8.0, one minor above F-017's 2.7.0 (rule D4, DEC-F017-14, DEC-F016-06)", () => {
     expect(currentPackVersion()).toBe(F017_PACK_VERSION);
   });
 

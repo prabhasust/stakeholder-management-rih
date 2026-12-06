@@ -33,6 +33,8 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_settings: "configuration",
   // F-014 (T014): the classification values (organisation type and status), which the records seed now holds.
   srih_categories: "configuration",
+  // F-016: the interaction topics, a configuration list the records seed now holds.
+  srih_topics: "configuration",
 };
 
 /**
