@@ -247,6 +247,12 @@ After the fix: `npm run type-check` passed. Both files' tests pass (44 of 44). F
 - **GEN-009-R2.** The `f009-pack.test.ts` byte-for-byte checks and `f009-every-change-kind.test.ts` fail. This needs a decision by F-009's owner (item 2).
 - **`served-contracts.test.ts` fr_003.** `register-bff.openapi.yaml` is not yet listed in `scripts/local-system/served-contracts.ts`. T016 adds it, and T016 is blocked behind GEN-012. Listing it as excluded to get a pass would be false.
 
+## Verification fix, second attempt (prompts/fix-failures.md, 2026-12-06, Observed)
+
+`.sdd-verify/verify.log`: lint passed. **The type check failed** with one error: `tests/unit/register/register-client.test.ts(6,38): TS2307 Cannot find module '../../../apps/web/src/features/register/register-client'`. I re-ran `npm run type-check` and got the same single error.
+
+**No change made.** This is the test-first failure that T015 intends (T015 is ticked). The missing module `apps/web/src/features/register/register-client.ts` is T017's to build, and T017 comes after T016, which is still open (tasks.md "US1: T015 → T016 → T017"). T017 also builds `register-types.ts` through `npm run generate:api-types`, which the client depends on. A stub client written now would do T017's work out of order, while the builder is still running T016. A stub that only satisfies the import would hide the failing test without meeting the task, so neither is a safe minimal fix. The type check will pass when T017 is built. If the verification step must pass between tasks, a person decides whether the verification step should run before T017 is done (Needs input).
+
 ## Traceability (after_implement hook, Observed)
 
 **Second run (latest):** **TRACEABILITY FAILED**, with 16 requirements without a test, down from 25: BI-001, BRU-003, BRU-006, BRU-008, FS-ADM-01, FS-INT-06, FS-MIG-03, FS-NOT-07, FS-R2-03, FS-REG-02, FS-REG-04, FS-REG-06 to FS-REG-09, SYN-SAF-05. Every one belongs to a task from T015 onward, all open. No requirement lacks a task, and no ID is unknown.
