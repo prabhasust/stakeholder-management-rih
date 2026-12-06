@@ -41,7 +41,8 @@ describe("TS-20 Roles seen (FR-016)", () => {
     const differences = rolesSeenEntries().flatMap((entry) => {
       const { links, interactions, roles } = inputsFor(entry);
       const shown = sortedByRole(rolesSeenOf(links, interactions, roles)).map(({ roleId, count, lastDate, retired }) => ({ roleId, count, lastDate, retired }));
-      const expected = sortedByRole(entry.rolesSeen!.roles);
+      // The key file keeps its keys in alphabetical order, so both sides are put in one field order before comparing.
+      const expected = sortedByRole(entry.rolesSeen!.roles).map(({ roleId, count, lastDate, retired }) => ({ roleId, count, lastDate, retired }));
       return JSON.stringify(shown) === JSON.stringify(expected) ? [] : [`${entry.caseId} ${entry.seededUser}: ${JSON.stringify(shown)} != ${JSON.stringify(expected)}`];
     });
     expect(differences).toEqual([]);

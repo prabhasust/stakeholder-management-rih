@@ -351,7 +351,8 @@ paths:
         free text whose class is `general` or `sensitive` (interaction summary, decisions and
         outcomes; issue state of play and description; commitment description and closure note;
         risk description and actions; the body of a position's versions, which returns the
-        position). Never an `opinion` column, never free text of class `restricted`, and never
+        position). A person is also matched on position title, branch, work email and work
+        phone (F-014 CR-F014-05 part B, FR-001). Never an `opinion` column, never free text of class `restricted`, and never
         an archived record. Results are ranked by the store and capped at 100 per call; `skip`
         is the cursor for the next 100. `Count` counts only records the user may see.
       x-rate-limit: "As listRecords"
