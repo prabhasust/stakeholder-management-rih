@@ -2,7 +2,8 @@
 
 ## pr gate feedback #1 (7 Dec 2026), added at the top
 - `contracts/design-system-ui.md` component token list: three tokens added in code (`component.nav.text`, `component.nav.hover.background`, `component.nav.current.background`). The contract text was not edited (plan documents are not this round's to change); the spec owner should add them at G5.
-- `tasks.md`: unchanged. T042 and T045 stay unticked until the full e2e run is green.
+- `tasks.md`: only T042 and T045 ticked (full e2e, second-brand and `npm test` green; see `implementation-notes.md`).
+- `tests/e2e/register-badges.spec.ts` (F-014 TS-08): changed to look for the one sensitivity element in the trust strip.
 - F-010 and F-013 rule kept: the page heading stays the one `h1` (F-010 FR-003, FR-020); see `implementation-notes.md`, point 6 of the pr feedback round.
 
 ## Spec feedback 1 (earlier)
