@@ -22,6 +22,8 @@ export default defineConfig({
       // F-014 (T037, TS-41; NFR-INT-09, NFR-INT-10): the register and internal-people suites run with no network
       // beyond loopback, and no tenant.
       "tests/**/register-*.test.ts", "tests/**/internal-people-*.test.ts",
+      // F-019 (T035, T-OFF-01; NFR-004, NFR-INT-09): the whole F-019 suite, T-START-01 and T-PERF-01 among it.
+      "tests/**/assistant-*.test.ts", "tests/unit/f019-*.test.ts",
     ],
   },
   esbuild: { jsx: "automatic" },

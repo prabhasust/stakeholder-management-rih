@@ -16,7 +16,8 @@
     "requestId": { "type": "string", "maxLength": 64, "x-data-class": "security" },
     "action": {
       "type": "string",
-      "enum": ["read", "export", "create", "edit", "archive", "approve", "scope-change", "settings-change", "log-read", "job-action", "repair"],
+      "enum": ["read", "export", "create", "edit", "archive", "approve", "scope-change", "settings-change", "log-read", "job-action", "repair", "ai-query"],
+      "description": "ai-query is added by F-019 CR-F019-02: one entry per question asked of the assistant (FR-007).",
       "x-data-class": "security"
     },
     "outcome": { "type": "string", "enum": ["allowed", "refused", "failed", "gap"], "x-data-class": "security" },
@@ -44,8 +45,8 @@
     "detail": {
       "type": "string",
       "maxLength": 500,
-      "pattern": "^(adminRole|door|requestId|lateWrite|mode|action|refusal)=[A-Za-z0-9_.:-]{1,64}(;(adminRole|door|requestId|lateWrite|mode|action|refusal)=[A-Za-z0-9_.:-]{1,64})*$",
-      "description": "key=value pairs joined by ';'. Keys of data-model section 8 only; values in F-008's value pattern (convergence feedback 1 rule 2). refusal names why the rest of a partial export was refused (pr feedback 1 item 9).",
+      "pattern": "^(adminRole|door|requestId|lateWrite|mode|action|refusal|aiOutcome)=[A-Za-z0-9_.:-]{1,64}(;(adminRole|door|requestId|lateWrite|mode|action|refusal|aiOutcome)=[A-Za-z0-9_.:-]{1,64})*$",
+      "description": "key=value pairs joined by ';'. Keys of data-model section 8 only; values in F-008's value pattern (convergence feedback 1 rule 2). refusal names why the rest of a partial export was refused (pr feedback 1 item 9). aiOutcome is the outcome of one assistant question (F-019 CR-F019-02, data-model section 1).",
       "x-data-class": "security"
     },
     "page": { "type": "integer", "minimum": 1, "x-data-class": "security" }

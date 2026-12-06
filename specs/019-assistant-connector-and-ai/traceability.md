@@ -1,0 +1,168 @@
+# Traceability — 019-assistant-connector-and-ai (stage: implement)
+
+| ID | Tasks | Tests |
+|---|---|---|
+| BI-013 | T024 | 0 |
+| BI-016 | T023 | 1 |
+| BI-017 | T033 | 3 |
+| BI-018 | T028 | 0 |
+| BI-019 | T033 | 0 |
+| BRU-002 | T019, T028 | 0 |
+| BRU-006 | T023 | 0 |
+| BRU-012 | T033 | 1 |
+| FR-001 | T018, T019, T021, T022 | 33 |
+| FR-002 | T006, T018, T021 | 61 |
+| FR-003 | T018, T019, T021, T022 | 45 |
+| FR-004 | T023, T026 | 60 |
+| FR-005 | T007, T011, T024, T026 | 55 |
+| FR-006 | T019, T022, T024 | 39 |
+| FR-007 | T003, T005, T020, T022 | 38 |
+| FR-008 | T019, T022, T030, T032, T035 | 57 |
+| FR-009 | T003, T005, T018, T030, T031, T032 | 40 |
+| FR-010 | T028, T029, T030, T032 | 48 |
+| FR-011 | T033, T034, T038 | 36 |
+| FR-012 | T001, T004, T006, T018, T021 | 51 |
+| FR-013 | T030, T031, T033 | 36 |
+| FR-014 | T004, T006, T033, T034 | 35 |
+| FR-015 | T004, T006, T033, T034, T036 | 42 |
+| FR-016 | T019, T021, T022, T037, T038 | 37 |
+| FR-017 | T033, T034 | 56 |
+| FR-018 | T028, T029 | 23 |
+| FR-019 | T003, T005, T028, T029 | 34 |
+| FR-020 | T037 | 27 |
+| FR-021 | T012, T018, T019, T021, T022 | 22 |
+| FR-022 | T018, T019, T021, T036 | 30 |
+| FR-023 | T004, T006, T037 | 34 |
+| FR-024 | T008, T009, T013, T014, T030, T038 | 29 |
+| FR-025 | T008, T009, T013 | 26 |
+| FR-026 | T001, T008, T013, T014 | 26 |
+| FR-027 | T008, T009, T010, T015, T035 | 18 |
+| FR-028 | T002, T003, T005, T007, T011 | 29 |
+| FR-029 | T007, T011, T012 | 24 |
+| FR-030 | T016, T017 | 21 |
+| FR-031 | T002, T007, T012, T039 | 22 |
+| FR-032 | T007, T011, T037 | 21 |
+| FR-033 | T002, T024, T026, T037 | 35 |
+| FR-034 | T025, T027 | 23 |
+| FS-ACC-03 | T024 | 8 |
+| FS-ACC-04 | T024 | 13 |
+| FS-ACC-05 | T024 | 3 |
+| FS-ACC-06 | T023 | 0 |
+| FS-ACC-08 | T020 | 4 |
+| FS-ACC-09 | T019 | 4 |
+| FS-ACC-10 | T024 | 10 |
+| FS-AIC-01 | T028 | 0 |
+| FS-AIC-02 | T037 | 0 |
+| FS-AIC-03 | T037 | 0 |
+| FS-AIC-05 | T037 | 0 |
+| FS-AIG-01 | T028 | 0 |
+| FS-AIG-02 | T028 | 0 |
+| FS-AIG-03 | T019 | 0 |
+| FS-AIG-04 | T020 | 0 |
+| FS-AIG-05 | T022 | 1 |
+| FS-AIG-06 | T028 | 0 |
+| FS-ASK-01 | T007, T011 | 1 |
+| FS-ASK-02 | T019 | 0 |
+| FS-ASK-03 | T019 | 0 |
+| FS-ASK-04 | T018 | 0 |
+| FS-ASK-05 | T037 | 0 |
+| FS-ASK-06 | T018 | 0 |
+| FS-ASK-07 | T037 | 0 |
+| FS-BRF-04 | T037 | 0 |
+| FS-DM-08 | T007 | 3 |
+| FS-POS-06 | T023 | 0 |
+| NFR-001 | T019, T035 | 17 |
+| NFR-002 | T010, T015, T035 | 20 |
+| NFR-003 | T004, T036 | 9 |
+| NFR-004 | T002, T035, T039 | 6 |
+| NFR-AI-01 | T004 | 2 |
+| NFR-AI-02 | T037 | 0 |
+| NFR-AI-03 | T037 | 0 |
+| NFR-AI-04 | T023 | 0 |
+| NFR-AI-05 | T024 | 1 |
+| NFR-AI-06 | T019 | 0 |
+| NFR-AI-07 | T007 | 1 |
+| NFR-AI-08 | T019 | 1 |
+| NFR-AI-09 | T004, T037 | 1 |
+| NFR-AI-10 | T037 | 0 |
+| NFR-AI-11 | T037 | 1 |
+| NFR-AI-12 | T037 | 1 |
+| NFR-AI-13 | T020 | 0 |
+| NFR-ARC-01 | T019 | 1 |
+| NFR-ARC-02 | T004 | 3 |
+| NFR-AVL-10 | T028 | 1 |
+| NFR-INT-02 | T033 | 2 |
+| NFR-INT-03 | T030 | 16 |
+| NFR-INT-05 | T004 | 9 |
+| NFR-INT-08 | T004 | 10 |
+| NFR-INT-09 | T035 | 6 |
+| NFR-INT-10 | T009 | 20 |
+| NFR-INT-11 | T024 | 15 |
+| NFR-INT-12 | T037 | 3 |
+| NFR-INT-13 | T033 | 3 |
+| NFR-PERF-05 | T019, T035 | 0 |
+| NFR-RF-01 | T025 | 7 |
+| NFR-RF-04 | T025 | 3 |
+| NFR-SEC-A11 | T018 | 11 |
+| NFR-SEC-L01 | T020 | 12 |
+| NFR-SEC-L03 | T023 | 5 |
+| NFR-SEC-S03 | T036 | 0 |
+| SIM-CON-01 | T006, T021 | 3 |
+| SIM-CON-02 | T033 | 3 |
+| SIM-CON-03 | T001, T018 | 7 |
+| SIM-CON-04 | T006 | 8 |
+| SIM-CON-05 | T030 | 7 |
+| SIM-CON-06 | T018, T021 | 7 |
+| SIM-CON-07 | T004 | 9 |
+| SIM-CON-08 | T033 | 6 |
+| SIM-CON-09 | T034, T037 | 3 |
+| SIM-CON-10 | T009 | 5 |
+| SIM-DAT-05 | T008 | 0 |
+| SIM-DAT-06 | T011 | 4 |
+| SIM-DAT-07 | T016 | 2 |
+| SIM-DAT-10 | T007 | 5 |
+| SIM-ENV-05 | T010, T035 | 5 |
+| SIM-M365-01 | T008, T013 | 8 |
+| SIM-M365-02 | T014, T030 | 6 |
+| SIM-M365-03 | T008, T014 | 2 |
+| SIM-M365-04 | T009 | 7 |
+| SIM-M365-05 | T008 | 4 |
+| SIM-M365-06 | T037 | 1 |
+| SIM-MCK-01 | T001 | 9 |
+| SIM-MCK-02 | T009, T015 | 5 |
+| SIM-MCK-03 | T037 | 4 |
+| SIM-MCK-04 | T008, T013 | 7 |
+| SIM-MCK-05 | T014, T030 | 14 |
+| SIM-MCK-06 | T008, T014 | 13 |
+| SIM-MCK-07 | T008, T014 | 7 |
+| SIM-MCK-08 | T004, T033 | 8 |
+| SIM-MCK-09 | T008 | 4 |
+| SIM-MCK-10 | T008 | 11 |
+| SIM-MCK-11 | T004, T033 | 4 |
+| SIM-MCK-12 | T019 | 14 |
+| SIM-MCK-13 | T008 | 8 |
+| SIM-MCK-14 | T010, T015 | 10 |
+| SIM-MCK-15 | T007 | 12 |
+| SIM-MCK-16 | T008, T013 | 12 |
+| SIM-MCK-17 | T008 | 6 |
+| SIM-MCK-18 | T009 | 11 |
+| SIM-PRN-08 | T007 | 8 |
+| SYN-CHK-19 | T007, T012 | 4 |
+| SYN-GEN-04 | T007, T011 | 0 |
+| SYN-KEY-03 | T016 | 1 |
+| SYN-KEY-04 | T016 | 11 |
+| SYN-KEY-05 | T007 | 0 |
+| SYN-KEY-06 | T016, T017 | 11 |
+| SYN-PRN-09 | T007 | 3 |
+| SYN-SEED-01 | T007, T011 | 13 |
+| SYN-SEED-02 | T003, T007 | 10 |
+| SYN-SEED-03 | T008 | 8 |
+| SYN-SEED-04 | T007, T012 | 10 |
+| SYN-SEED-05 | T007, T011 | 4 |
+| SYN-SEED-06 | T007, T011 | 2 |
+| SYN-TIM-01 | T008 | 9 |
+
+Requirements without tasks: none
+Tasks without trace IDs: none
+IDs in tasks not in spec: none
+Requirements without tests: BI-013, BI-018, BI-019, BRU-002, BRU-006, FS-ACC-06, FS-AIC-01, FS-AIC-02, FS-AIC-03, FS-AIC-05, FS-AIG-01, FS-AIG-02, FS-AIG-03, FS-AIG-04, FS-AIG-06, FS-ASK-02, FS-ASK-03, FS-ASK-04, FS-ASK-05, FS-ASK-06, FS-ASK-07, FS-BRF-04, FS-POS-06, NFR-AI-02, NFR-AI-03, NFR-AI-04, NFR-AI-06, NFR-AI-10, NFR-AI-13, NFR-PERF-05, NFR-SEC-S03, SIM-DAT-05, SYN-GEN-04, SYN-KEY-05

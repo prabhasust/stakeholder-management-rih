@@ -5,6 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { FILTER_013 } from "../../data/synthetic/assistant-question-set";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/name-screening";
 import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
@@ -130,11 +131,11 @@ const CASE_CHECKS: Record<string, () => boolean> = {
   },
 };
 
-describe("TS-37 pack 2.7.0 holds every FR-030 case (FR-030)", () => {
-  it("fr_032 the pack is version 2.7.0 and every seed records it", () => {
-    expect(packVersion()).toBe("2.7.0");
-    expect(recordsSeed().packVersion).toBe("2.7.0");
-    expect(identitySeed().packVersion).toBe("2.7.0");
+describe("TS-37 pack 2.8.0 holds every FR-030 case (FR-030)", () => {
+  it("fr_032 the pack is version 2.8.0 and every seed records it", () => {
+    expect(packVersion()).toBe("2.8.0");
+    expect(recordsSeed().packVersion).toBe("2.8.0");
+    expect(identitySeed().packVersion).toBe("2.8.0");
   });
 
   it("fr_030 the register plan names every case of items 1 to 11", () => {
@@ -211,7 +212,17 @@ describe("TS-37 the register's people and organisations come from the reference 
     const earlier = JSON.parse(execFileSync("git", ["show", `${PACK_2_5_0_COMMIT}:${PATHS.recordsSeed}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as ReturnType<typeof recordsSeed>;
     expect(earlier.packVersion).toBe("2.5.0");
     const now = new Map(recordsSeed().records.map((record) => [record.itemId, record.mockSeedForm]));
-    const changed = earlier.records.filter((record) => JSON.stringify(now.get(record.itemId)) !== JSON.stringify(record.mockSeedForm)).map((record) => record.itemId);
+    // One earlier record is changed on purpose, and only in one field: F-019 plants FILTER-013's opinion marker in the
+    // hidden notes of one confirmed Network General interaction (CR-F019-03). Every other field of it, and every other
+    // record, is as it was in 2.5.0.
+    const withF019Marker = (form: Record<string, unknown>) => ({ ...form, [FILTER_013.field]: `${String(form[FILTER_013.field] ?? "")} ${FILTER_013.marker}`.trim() });
+    const changed = earlier.records
+      .filter((record) => {
+        const unchanged = JSON.stringify(now.get(record.itemId)) === JSON.stringify(record.mockSeedForm);
+        const markerOnly = JSON.stringify(now.get(record.itemId)) === JSON.stringify(withF019Marker(record.mockSeedForm));
+        return !unchanged && !markerOnly;
+      })
+      .map((record) => record.itemId);
     expect(changed).toEqual([]);
   });
 

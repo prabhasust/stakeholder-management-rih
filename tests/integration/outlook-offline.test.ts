@@ -4,17 +4,16 @@
 // that the run passed.
 //
 // The two pack-version cases are left out of that run (pr feedback 1 item j). They test the pack version, not the
-// network, and they assert the literal 2.7.0 (pr feedback 2), so they fail on this branch until F-017 is rebased on
-// F-014 and given 2.7.0 (pr feedback 1 items 1 and 3).
-// Leaving them out keeps this test about network failures only. They still run, and are still expected to fail until
-// then, in the full `npm test`.
+// network, and they assert a literal (now 2.8.0, after F-019's merge; code gate decision 1 item 3), which depends on
+// the branch's pack, not on a blocked network.
+// Leaving them out keeps this test about network failures only. They still run in the full `npm test`.
 import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
 /** The names of the two pack-version cases (`outlook-mock-seed.test.ts`, `all-seeds-pack-version.test.ts`). */
 const PACK_VERSION_CASES = [
-  "puts both Outlook seeds at F-017's pack version 2.7.0",
-  "is F-017's pack version 2.7.0",
+  "puts both Outlook seeds at the pack version 2.8.0",
+  "is F-019's pack version 2.8.0",
 ];
 
 const escapeForRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -1,7 +1,8 @@
 openapi: 3.1.0
 info:
   title: SRIH record store Web API slice - access model additions (overlay on F-005)
-  version: 1.0.0
+  # 1.1.0 (F-019 CR-F019-02, additive): srih_action gains ai-query.
+  version: 1.1.0
   description: >-
     Additions F-006 makes to the Dataverse Web API slice that CON-08 and the records mock both read (F-005
     contracts/record-store-webapi.openapi.yaml, not edited here: plan-context.md rule 3). The records mock's contract
@@ -193,7 +194,7 @@ components:
         srih_accesslogentryid: {type: string, format: uuid, description: 'The BFF-generated logEntryId of the entry, so each security event traces to its exact entry (data-model section 8).', x-data-class: security}
         srih_requestid: {type: string, maxLength: 64, x-data-class: security}
         srih_actinguser: {type: string, pattern: '^([0-9a-f-]{36}|unknown)$', description: 'The signed-in user the entry is about, from the verified token (AM-13).', x-data-class: security}
-        srih_action: {type: string, enum: [read, export, create, edit, archive, approve, scope-change, settings-change, log-read, job-action, repair], x-data-class: security}
+        srih_action: {type: string, enum: [read, export, create, edit, archive, approve, scope-change, settings-change, log-read, job-action, repair, ai-query], x-data-class: security}
         srih_outcome: {type: string, enum: [allowed, refused, failed, gap], x-data-class: security}
         srih_receipt: {type: string, enum: [role, action, scope, sensitivity, field], x-data-class: security}
         srih_recordtable: {type: string, maxLength: 64, pattern: '^([a-z][a-z0-9_]{0,63}|invalid:[0-9]{1,5})$', x-data-class: security}

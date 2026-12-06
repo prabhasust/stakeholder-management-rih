@@ -13,6 +13,7 @@ import { selectConnectorMode } from "../../connectors/shared/mode";
 import { loadSimulationSettings } from "../../mocks/scenario-engine/environment-guard";
 import { loadEnvironmentProfile } from "../../services/bff/src/config/environment-profile";
 import { createLocalCertificate } from "../create-local-certificate";
+import type { AssistantHarness } from "../simulated-assistant-services";
 import {
   settingsPorts, startFolder, systemDefinition, type PortPlan, type StartedPart, type SystemContext, type SystemPart,
   type SystemStep,
@@ -46,6 +47,8 @@ export interface StartOptions {
   outputFolder?: string;
   /** Test harness only: extra backend options (T013 `testRoutes`). */
   backendExtras?: Record<string, unknown>;
+  /** Test harness only (F-019 T030): the assistant part's fault-test seams. */
+  assistantHarness?: AssistantHarness;
   env?: Record<string, string | undefined>;
 }
 
@@ -96,7 +99,7 @@ function assertHarnessOptionsAllowed(options: StartOptions, env: Record<string, 
   if (options.identitySeedPath !== undefined && env.SRIH_TEST_HARNESS !== "1") {
     throw new LocalStartRefused("The --identity-seed option is only for tests. Nothing was started.");
   }
-  const hasTestOnlyOption = options.backendExtras !== undefined || options.portOverrides !== undefined;
+  const hasTestOnlyOption = options.backendExtras !== undefined || options.portOverrides !== undefined || options.assistantHarness !== undefined;
   if (hasTestOnlyOption && env.SRIH_TEST_HARNESS !== "1") {
     throw new LocalStartRefused("Test-only start options are only for tests. Nothing was started.");
   }
@@ -142,8 +145,8 @@ async function createContext(options: StartOptions, env: Record<string, string |
   let profilePath = chosenProfile;
   if (options.ports === "free") {
     ports = {
-      mockControl: 0, identity: await freePort(), records: 0, documents: 0, outlookMail: 0, outlookCalendar: 0, proxy: 0, engine: 0,
-      backend: 0, flows: 0, background: await freePort(), web: await freePort(),
+      mockControl: 0, identity: await freePort(), records: 0, documents: 0, assistant: 0, outlookMail: 0, outlookCalendar: 0,
+      proxy: 0, engine: 0, backend: 0, flows: 0, background: await freePort(), web: await freePort(),
     };
     profilePath = profileForFreePorts(chosenProfile, ports);
   }
@@ -160,6 +163,7 @@ async function createContext(options: StartOptions, env: Record<string, string |
     simulationCredential: `MOCK-TOKEN-${randomUUID()}`,
     webOrigin: `https://127.0.0.1:${ports.web}`,
     backendExtras: options.backendExtras,
+    assistantHarness: options.assistantHarness,
     addresses: {},
   };
 }

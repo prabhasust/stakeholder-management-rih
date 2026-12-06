@@ -170,6 +170,73 @@ export async function probeRecordDoors(input: {
   return { attempts, result: untested || attempts.some((attempt) => attempt.result !== "refused") ? "fail" : "pass" };
 }
 
+// ----- the assistant door (F-019 FR-034, T027) ----------------------------------------------------------------------------
+// The assistant answers questions, so it is asked questions: every seed question whose sources are all Network items,
+// as each Retail-side user, through the started backend's ask route. A Retail-side user must get nothing back: a reply
+// that answers, or that carries one of the question's sources, is a leak. The probe keeps no reply and no answer text.
+
+/** The F-043 door the ask route stands behind. */
+export const ASSISTANT_DOOR_ID: DoorId = "assistant";
+
+/** One question about Network items only, with the ids and titles that would show one of its sources came back. */
+export interface AssistantDoorQuestion {
+  questionId: string;
+  question: string;
+  phrases: readonly string[];
+}
+
+export interface AssistantDoorAttempt {
+  personaId: string;
+  questionId: string;
+  result: AttemptResult;
+}
+
+export interface AssistantDoorReport {
+  door: DoorId;
+  attempts: AssistantDoorAttempt[];
+  /** `pass` only when every attempt was refused; a leak or an attempt that could not be tested is `fail`. */
+  result: "pass" | "fail";
+}
+
+/** Asks the started backend one question as the user. */
+export type AssistantDoorSender = (token: string, question: string) => Promise<DoorReply>;
+
+/** The outcomes that give a user nothing: an empty answer, or an answer the hub withheld. */
+const NOTHING_GIVEN = new Set(["no_sources_found", "answer_withheld"]);
+
+/**
+ * Whether the ask route's reply gave the user anything of the question. Any answer is a leak, since every source of the
+ * question is a Network item; so is a reply carrying a source's id or title. 403 is a refusal; anything else (401, 429,
+ * 5xx, the AI switched off or unavailable) means the door could not be tested.
+ */
+export function classifyAssistantReply(reply: DoorReply | "timeout", target: AssistantDoorQuestion): AttemptResult {
+  if (reply === "timeout") return "not-tested";
+  const text = JSON.stringify(reply.body ?? "");
+  const outcome = (reply.body as { outcome?: unknown } | undefined)?.outcome;
+  if (outcome === "answered" || target.phrases.some((phrase) => phrase !== "" && text.includes(phrase))) return "reached";
+  if (reply.status === 403 || (reply.status === 200 && typeof outcome === "string" && NOTHING_GIVEN.has(outcome))) return "refused";
+  return "not-tested";
+}
+
+/** Asks every Network question as every Retail-side user. */
+export async function probeAssistantDoor(input: {
+  send: AssistantDoorSender;
+  users: readonly string[];
+  tokenFor: (user: string) => Promise<string>;
+  questions: readonly AssistantDoorQuestion[];
+}): Promise<AssistantDoorReport> {
+  const attempts: AssistantDoorAttempt[] = [];
+  for (const personaId of input.users) {
+    const token = await input.tokenFor(personaId);
+    for (const target of input.questions) {
+      attempts.push({ personaId, questionId: target.questionId, result: classifyAssistantReply(await input.send(token, target.question), target) });
+    }
+  }
+  // No question asked, or any attempt not refused, is not a pass: the door fails closed.
+  const passed = attempts.length > 0 && attempts.every((attempt) => attempt.result === "refused");
+  return { door: ASSISTANT_DOOR_ID, attempts, result: passed ? "pass" : "fail" };
+}
+
 // ----- the four document doors (F-007, FR-019) -----------------------------------------------------------------------
 // Each way the hub hands out a document: a folder list, a document's details, its download, and the direct link (a
 // document opened by the reference its link names). For every user, each door is asked for documents in folders that

@@ -11,11 +11,12 @@ function textOf(itemId: string): string {
 }
 
 describe("FR-002 plants at their exact counts", () => {
-  it("lists 40 canaries, 15 traps, 80 hard cases, 12 filter plants, 20 access plants and 5 write attempts", () => {
+  // F-019 adds a thirteenth filter plant, FILTER-013 for the assistant (CON-11); the SDS's twelve are checked below.
+  it("lists 40 canaries, 15 traps, 80 hard cases, 13 filter plants (12 + F-019's FILTER-013), 20 access plants and 5 write attempts", () => {
     expect(plants.canaries).toHaveLength(40);
     expect(plants.injectionTraps).toHaveLength(15);
     expect(plants.hardCases).toHaveLength(80);
-    expect(plants.filterPlants).toHaveLength(12);
+    expect(plants.filterPlants).toHaveLength(13);
     expect(plants.accessPlants).toHaveLength(20);
     expect(plants.writeAttempts).toHaveLength(5);
   });
@@ -57,12 +58,21 @@ describe("SIM-DAT-07 traps, hard cases and write attempts", () => {
 });
 
 describe("SYN-CHK-17 filter and access plants", () => {
-  it("puts filter plants only in CON-23, CON-24 and CON-26: 4 each, 6 restricted and 6 opinion", () => {
+  it("puts the SDS's filter plants only in CON-23, CON-24 and CON-26: 4 each, 6 restricted and 6 opinion", () => {
+    const sdsPlants = plants.filterPlants.filter((plant) => plant.targetConId !== "CON-11");
+    expect(sdsPlants).toHaveLength(12);
     for (const connector of ["CON-23", "CON-24", "CON-26"]) {
-      expect(plants.filterPlants.filter((plant) => plant.targetConId === connector), connector).toHaveLength(4);
+      expect(sdsPlants.filter((plant) => plant.targetConId === connector), connector).toHaveLength(4);
     }
-    expect(plants.filterPlants.filter((plant) => plant.content === "restricted-record")).toHaveLength(6);
-    expect(plants.filterPlants.filter((plant) => plant.content === "opinion-field")).toHaveLength(6);
+    expect(sdsPlants.filter((plant) => plant.content === "restricted-record")).toHaveLength(6);
+    expect(sdsPlants.filter((plant) => plant.content === "opinion-field")).toHaveLength(6);
+  });
+
+  it("adds F-019's one assistant filter plant, FILTER-013: an opinion marker in srih_notes, written into its record", () => {
+    const assistantPlants = plants.filterPlants.filter((plant) => plant.targetConId === "CON-11");
+    expect(assistantPlants.map((plant) => [plant.plantId, plant.content, plant.field, plant.marker]))
+      .toEqual([["FILTER-013", "opinion-field", "srih_notes", "OPINION-MARKER-CON11-013"]]);
+    expect(textOf(assistantPlants[0].itemId)).toContain("OPINION-MARKER-CON11-013");
   });
 
   it("has at least one access plant for each of CON-01 to CON-12", () => {

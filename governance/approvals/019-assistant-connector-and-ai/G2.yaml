@@ -1,0 +1,12 @@
+gate: G2
+feature: 019-assistant-connector-and-ai
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product-owner
+date: "2026-12-05"
+conditions: []
+artifacts:
+  - path: specs/019-assistant-connector-and-ai/spec.md
+    sha256: "8ab43460ad0d989bb2fe2a912fbd72736355d1da57309bd93f0eb3f8822bfd48"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."
