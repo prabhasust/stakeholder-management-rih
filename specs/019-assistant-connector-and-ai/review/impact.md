@@ -130,3 +130,24 @@ Tasks feedback 1 (`review/tasks-feedback-1.md`, 2026-12-05) decides the two bloc
 | `test-strategy.md` (G3) | Not edited. New ids T-CTL-11 to T-CTL-13, T-PERM-05 and the six-operation T-START-01 part are listed by T039 for the strategy's next revision | At G5 or the next plan revision (a person) |
 | `governance/approvals/019-assistant-connector-and-ai/G4.yaml` | Lists `test-strategy.md`, `connector-specification.md`, `mock-specification.md`, `architecture/change-requests.md`, ADR-F019-01 to 05 with hashes; records the Spectral lint condition (due by G5) | The coordinator, when approving G4 |
 | `governance/packs/019-assistant-connector-and-ai/G4-pack.md` | Hashes, findings states, recommendation | Done by the agent |
+
+## Convergence feedback 1 (Decision CF1, convergence gate)
+
+Convergence feedback 1 (`review/convergence-feedback-1.md`, 2026-12-06) is the coordinator's G10 decision under DLG-001, carrying the product owner's "One bump, F-014 first":
+- F-019 does not raise the pack version on this branch; F-014 alone takes 2.6.0.
+- F-019's version is assigned at merge.
+- DEC-F019-01 is superseded.
+
+No requirement, scenario, success criterion, plan document or contract of F-019 changes. What this touches:
+
+| Artifact | Change | State |
+|---|---|---|
+| Pack and seeds | Pack back to 2.5.0; seeds regenerated. `sys-001.json` = GEN-010 and `sys-001-changes.json` = GEN-009-R1, byte for byte (**Observed**) | Done |
+| F-006 and F-009 contract schemas; F-006, F-007, F-009 and F-013 version tests; F-009 generation log and scenario file | Restored to `868205b` | Done |
+| `implementation-notes.md` | §10 records CF1, the revert, both hashes, the one test expected to fail for the version, and DEC-F019-01 as superseded. §2, §5, §7 and §9 point to it | Done |
+| `tasks.md` | Only Phase 11 T040 changes: the version edits leave the CR; the remaining unnamed edits are listed. T007, T012 and the Phase 3 goal still say 2.6.0; under CF1 item 3 they are read through `implementation-notes.md` §10 and not edited | Done; G4 re-approved at the code gate |
+| `governance/stops/2026-12-05-019-implement-gen-011-review.md` | "Answered" section added; stop closed | Done |
+| `governance/packs/019-assistant-connector-and-ai/G6-pack.md`, `uat.md` | G6 pack marked withdrawn (premature convergence run); `uat.md` pack version corrected. Both are revised when convergence runs after implement | Done |
+| `tests/unit/assistant-seed.test.ts` T-SEED-01 "records the new pack version" | Fails on this branch by design (CF1 item 2); its expected value is set when the coordinator assigns the version at merge | Code gate (coordinator) |
+| `docs/architecture/architecture.md` (lines naming `sys-009 (2.6.0)`) | Not edited at this gate; brought in line with the version assigned at merge | T038 or merge |
+| Implement | Resumes at T008; stops at the Phase 5 checkpoint after T022 | Next run |

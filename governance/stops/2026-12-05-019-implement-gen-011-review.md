@@ -57,3 +57,16 @@ Nothing was changed apart from this section and the Progress row in `implementat
   - `npm run build`, `npm run type-check` and `npm run lint` pass (Observed).
   - `check_residency.py` and `check_graph_scopes.py` pass (Observed).
   - The full `npm test` fails only for the reasons in item 1 and on `served-contracts`, which T015 and T022 close (Observed).
+
+## Answered: Decision CF1 (2026-12-06)
+
+The written G10 decision is `specs/019-assistant-connector-and-ai/review/convergence-feedback-1.md`: the coordinator under DLG-001, carrying the product owner's "One bump, F-014 first". It does not pick option A, B or C as written:
+- F-014 alone takes pack 2.6.0.
+- F-019 keeps 2.5.0 on this branch. Its version is assigned at merge by the coordinator.
+- DEC-F019-01 is superseded.
+
+Applied on 2026-12-06 (**Observed**):
+- **Item 1 no longer holds.** The pack is back at 2.5.0. `sys-001.json` is byte-identical to the reviewed GEN-010 (`e325f29b2…`), and `sys-001-changes.json` to GEN-009-R1 (`552e380fe…`). No new generation exists and no review is needed. `tests/security/start-token.test.ts` passes.
+- **Item 2's version edits are reverted.** The F-019 content edits that remain go to CR-F019-05 (T040).
+
+Details are in `specs/019-assistant-connector-and-ai/implementation-notes.md` §10. Implement resumes at T008. This stop is closed.

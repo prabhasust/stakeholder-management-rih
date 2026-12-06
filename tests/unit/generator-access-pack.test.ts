@@ -15,8 +15,7 @@ import { PACK_CONFIG } from "../helpers/directory-build";
 import { identitySeedIsReviewed, REAL_IDENTITY_SEED, SKIPPED_UNTIL_REVIEWED } from "../helpers/real-identity-seed";
 
 // F-006 wrote this at 2.4.0; F-009 and F-013 both raise the pack to 2.5.0 (F-009 plan.md; F-013 GEN-010) and every seed must follow.
-// F-019 raises the pack again, to 2.6.0 (the assistant seed).
-const NEW_PACK_VERSION = "2.6.0";
+const NEW_PACK_VERSION = "2.5.0";
 const SEEDS = "data/synthetic/seeds";
 const ACCESS_KEYS = [
   "identity.hubGroupRoles", "identity.hubGroupScopes", "identity.hubGroupClearances", "access.ringFencedScopes",

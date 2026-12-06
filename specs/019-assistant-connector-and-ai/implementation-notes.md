@@ -22,7 +22,7 @@ Test: `tests/contract/assistant-contract-files.test.ts` (17 cases).
 
 | Check | Command or file | Result (**Observed** 2026-12-05) |
 |---|---|---|
-| Pack base version | `data/synthetic/config/pack.json` `packVersion` | `2.5.0`; new version (base minor + 1, DEC-F019-01) **`2.6.0`**, as the plan expects |
+| Pack base version | `data/synthetic/config/pack.json` `packVersion` | `2.5.0`; new version (base minor + 1, DEC-F019-01) **`2.6.0`**, as the plan expects. **Superseded by Decision CF1 (§10):** F-019 stays at 2.5.0 on this branch; its version is assigned at merge |
 | U1 (first Network engager cleared Sensitive with the column profile) | `data/synthetic/generated/seeded-hub-users.json`, file order | `0e5a1000-0000-5000-8000-ac15e6d010c5`: unchanged |
 | U2 (first executive, both scopes) | same | `0e5a1000-0000-5000-8000-1c38d549135e`: unchanged |
 | U3 (first Retail-facing engager, General) | same | `0e5a1000-0000-5000-8000-c47f46ebfaf4`: unchanged |
@@ -85,6 +85,7 @@ No task edits `spec.md`. Proposals:
 - **ASSUMPTION (several messages, T021).** Distinct message activities have their texts joined with a blank line and their citations listed once each. A message with no text that only carries attachments is a card and is dropped.
 - **ASSUMPTION (citation entities, T021, [Confirm]).** Any entity with an `appearance.url` is read as a cited source, whatever its `@type`. The vendor's shape is a [Confirm] in the contract.
 - **ASSUMPTION (data-class filter refusal, T021).** The filter runs over every field of the two calls, each with its class from the contract. If it would drop any field, or the location is not Australia, nothing is sent and the result is `forbidden`, naming the dropped fields. A question with a field missing is not asked.
+- **Reverted by Decision CF1 (§10), 2026-12-06:** the pack-version part of the next bullet (the three `packVersion` pins and the five tests moved to 2.6.0) is undone; those files are again byte-identical to `868205b`. The content edits stay, and T040 files CR-F019-05 for them and for the other unnamed edits it lists. The bullet is kept as the record of what was done on 2026-12-05.
 - **Edits outside F-019's folder that no F-019 CR names (T012), kept and handed to a person.** DEC-F019-01 raises the pack to 2.6.0 and re-derives all 25 seeds. Other features' files pinned 2.5.0, and the generator refuses its own output against two of them (`directory-changes-answer-key-invalid`):
   - `specs/006-access-model/contracts/access-answer-key.schema.json`, `specs/009-joiners-movers-and-leavers/contracts/access-change-answer-key.schema.json`, `specs/009-joiners-movers-and-leavers/contracts/directory-change-records.schema.json`: `packVersion` const 2.5.0 → 2.6.0, with the description line extended.
   - Tests moved to 2.6.0: `generator-access-pack`, `framework-answer-key`, `framework-pack-items`, `f009-pack`, `all-seeds-pack-version`.
@@ -120,6 +121,7 @@ No task edits `spec.md`. Proposals:
 | T021 | 2026-12-05 | **Not ticked.** Same command: 21 of 22 passed (**Observed**). The one failing case, "the connector and the mock load the same contract file", reads `mocks/assistant/server.ts`, which T013 writes. `npm run type-check` exit 0 and `npm run lint` exit 0 (**Observed**) |
 | Stop | 2026-12-05 | Stopped under G01: `governance/stops/2026-12-05-019-implement-gen-011-review.md`. T008 to T010, T013 to T015, T019, T020 and T022 need the started system or come after it. The mid-build stop after T022 was not reached |
 | Restart check | 2026-12-05 20:03 | Continuation run. The stop is still true: neither `directory-review-GEN-011.yaml` nor `change-records-review-GEN-009-R2.yaml` exists under `governance/approvals/`; `npm test -- tests/security/start-token.test.ts`: 4 of 4 failed with "The seed GEN-011 has no review record yet" (**Observed**). Every unticked task (T008 to T010, T012 to T017, T019 to T039) has a test that runs through `startSystem()`, or is checked by such a test, so none can be ticked. `npm run build`, `npm run type-check`, `npm run lint`, `check_residency.py`, `check_graph_scopes.py`: all exit 0 (**Observed**). No code changed in this run |
+| CF1 revert | 2026-12-06 | Pack back to 2.5.0, version pins and version-only tests restored, `npm run generate`, `npm run validate` ("Pack validation passed"), `npm run reconcile` (success). Then `npm test -- tests/unit tests/contract tests/security/start-token.test.ts tests/security/assistant-mode.test.ts`: 3,534 tests, 3,531 passed, 3 failed (**Observed**); the 3 are listed in §10. `start-token` passes again: the system starts. No task ticked; implement resumes at T008 |
 
 ## 7a. Mid-build state (recorded for the coordinator, TF1 item 9)
 
@@ -169,4 +171,62 @@ To try it: `npm run generate`, then `npm test -- tests/unit/assistant-seed.test.
 | 2 | `tests/contract/served-contracts.test.ts` "fr_003 no OpenAPI file under specs/ is left unlisted" | F-019's two contract files are not listed yet. | The task list makes T015 and T022 serve them (§7). T015 and T022 are blocked by group 1. Adding a "served" entry now would claim a door that nothing serves. Excluding the files would be wrong, because both are served by design. |
 | 3 | `tests/unit/assistant-connector.test.ts` "the connector and the mock load the same contract file" | `mocks/assistant/server.ts` does not exist yet. | T013 writes that file, and T013 is blocked by group 1 (§7, T021 row). This test is failing first on purpose, so it stays as it is. |
 
-**Next human action:** the synthetic-data owner reviews GEN-011 and GEN-009-R2 and writes the two review records. The run then restarts under G10 as the stop note describes.
+**Next human action (as of 2026-12-05):** the synthetic-data owner reviews GEN-011 and GEN-009-R2 and writes the two review records. The run then restarts under G10 as the stop note describes. **Answered on 2026-12-06 by Decision CF1 (§10), which took a different route: no new generation, so no review is needed.** Group 1 is closed (`start-token` passes, **Observed**). Groups 2 and 3 stay open until T013, T015 and T022.
+
+## 10. Decision CF1: one version bump, F-014 first (G10 restart, 2026-12-06)
+
+**Source:** `S/review/convergence-feedback-1.md`. This is the coordinator under DLG-001, carrying the product owner's decision of 6 Dec 2026, "One bump, F-014 first". It is the written G10 decision that answers `governance/stops/2026-12-05-019-implement-gen-011-review.md`. Neither stop-note option A nor option C applies as written: the pack is not raised on this branch, and its version is assigned at merge instead.
+
+**What it decides:**
+1. **F-014 alone takes pack 2.6.0. F-019 does not raise the pack version on this branch.**
+2. **F-019's own content additions stay, under 2.5.0.** These are the assistant seed, the CON-11 plant and the answer key.
+3. **F-019's version is assigned when it merges after F-014:** the next minor version at merge, under the DEC-F017-14 rule. The coordinator decides it at the code gate.
+4. **The coordinator reviews at the Phase 5 checkpoint after T022.** Every other decision stands.
+
+**DEC-F019-01 is superseded by CF1.** DEC-F019-01 was "the new version is base minor + 1, set on this branch in T012". From now on, T012 and T007 are read as follows:
+- **T012**'s "set the new pack version from T002" is deferred to the merge.
+- **T012**'s other steps stay done: the CR-F019-03 reconcile rules, the seed-routing count, and the re-derived F-019 content in `sys-004`, `sys-006` and `sys-009`.
+- **T007**'s T-SEED-06 "records the new version" is read the same way.
+
+Under CF1, this record is kept here, not in `plan.md` or `tasks.md`.
+
+**What was reverted (2026-12-06, Observed).** Every file below is again byte-identical to the pre-implement commit `868205b`:
+- `data/synthetic/config/pack.json`: `packVersion` 2.6.0 → 2.5.0.
+- The `packVersion` const in three contract schemas:
+  - `specs/006-access-model/contracts/access-answer-key.schema.json`
+  - `specs/009-joiners-movers-and-leavers/contracts/access-change-answer-key.schema.json`
+  - `specs/009-joiners-movers-and-leavers/contracts/directory-change-records.schema.json`
+- The version-only test edits of §5:
+  - `tests/unit/generator-access-pack.test.ts`
+  - `tests/unit/framework-answer-key.test.ts`
+  - `tests/unit/f009-pack.test.ts`. This drops the build-from-committed-log helper, which was needed only for revision R2.
+  - `tests/unit/all-seeds-pack-version.test.ts`. This is F-007's T111 test as it was: every seed at the configured version, the 2.5.0 pin, and the loader refusing a seed of another version. T007 had rewritten it, and in doing so removed the loader-refusal case.
+- In `tests/unit/framework-pack-items.test.ts`, only the version case is restored ("fr_041 is pack version 2.5.0"). The framework-block case that names F-019's `ai.enabled` row stays.
+- The generation records restored so that no new generation exists:
+  - `data/synthetic/directory/generation-log.json`, which no longer lists GEN-011 or GEN-009-R2.
+  - `tests/scenarios/f009/every-change-kind.yaml`, which again names pack 2.5.0 and review GEN-009-R1.
+
+**Seeds regenerated and checked (Observed, 2026-12-06).** I ran `npm run generate`, `npm run validate` and `npm run reconcile`. All three pass.
+
+| File | SHA-256 | Expected (CF1) | Result |
+|---|---|---|---|
+| `data/synthetic/seeds/sys-001.json` | `e325f29b242c64079dd18dc4b0fa4ce191278f5faa216dc745dc47c955df93da` | reviewed GEN-010, `e325f29b242c64079dd18dc4b0fa4ce191278f5faa216dc745dc47c955df93da` | **Identical** |
+| `data/synthetic/seeds/sys-001-changes.json` | `552e380fe3cf89f15a312591a6cf579f92990c0a4027ba9fab5f7edf780252cb` | GEN-009-R1: its `seedSha256` in the generation log, and the file at `868205b` | **Identical** |
+
+`git diff 868205b` over `data/synthetic/seeds/`, `answer-key/`, `generated/`, `inputs/` and `directory/` now shows changes only where F-019 adds content:
+- seeds `sys-004`, `sys-006` and `sys-009`;
+- answer keys `access-answer-key`, `answer-key`, `framework-answer-key`, `question-set`, `writing-audit`, and the new `assistant-answer-key`;
+- generated files `pack`, `plants` and `canonical-hashes`.
+
+Every other seed is unchanged. No new generation was made, so no new review is needed.
+
+**Tests expected to fail on this branch only (CF1 item 2):** these are the pack-version tests that require a new version for new seed content.
+- `tests/unit/assistant-seed.test.ts` › "T-SEED-01 the assistant seed is built, marked and valid" › "records the new pack version and the SIMULATED DATA marker". It expects `2.6.0` and reads `2.5.0` (**Observed**).
+
+It passes once the coordinator assigns F-019's version at merge. Its expected value then becomes that version, not `2.6.0`, which F-014 takes. No other test fails for the version (**Observed** in the run above).
+
+**Other failures in the same run, not caused by CF1 (Observed):**
+- `tests/contract/served-contracts.test.ts` (§9 group 2; closed by T015 and T022).
+- `tests/unit/assistant-connector.test.ts` "the connector and the mock load the same contract file" (§9 group 3; closed by T013).
+
+**Next:** `/speckit-implement` resumes at T008, the first unticked task. It stops at the Phase 5 checkpoint after T022 for the coordinator's review. The convergence assessment runs only after implement finishes (CF1).
