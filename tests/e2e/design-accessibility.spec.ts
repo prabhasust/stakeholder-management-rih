@@ -31,7 +31,7 @@ const SCREENS = [...DESIGN_SCREENS, STYLE_GUIDE];
 
 /** Presses Tab up to `limit` times and returns the focused elements' focus styles, in order. */
 async function walkWithKeyboard(page: Page, limit: number) {
-  const seen: Array<{ label: string; outlineColor: string; outlineWidth: string; outlineOffset: string }> = [];
+  const seen: Array<{ label: string; inSidebar: boolean; outlineColor: string; outlineWidth: string; outlineOffset: string }> = [];
   for (let press = 0; press < limit; press += 1) {
     await page.keyboard.press("Tab");
     const style = await page.evaluate(() => {
@@ -40,6 +40,7 @@ async function walkWithKeyboard(page: Page, limit: number) {
       const computed = getComputedStyle(element);
       return {
         label: element.getAttribute("aria-label") ?? element.textContent?.trim().slice(0, 40) ?? element.tagName,
+        inSidebar: element.closest(".shell-sidebar") !== null,
         outlineColor: computed.outlineColor,
         outlineWidth: computed.outlineWidth,
         outlineOffset: computed.outlineOffset,
@@ -67,15 +68,19 @@ for (const screen of SCREENS) {
         expect(result.violations.map((violation) => `${violation.id}: ${violation.nodes.length}`)).toEqual([]);
       });
 
-      test("every focused control shows the focus ring: token colour, 3px wide, 2px offset", async ({ page }) => {
+      // F-051 theme version 2: the ring is 2px, and on the deep green sidebar it takes the sidebar's light text colour,
+      // because the brand colour would not show there.
+      test("every focused control shows the focus ring: token colour, 2px wide, 2px offset", async ({ page }) => {
         await showScreen(page, screen, set);
-        const ring = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-focus-ring").trim());
+        const token = (name: string) => page.evaluate((property) => getComputedStyle(document.documentElement).getPropertyValue(property).trim(), name);
+        const ring = await token("--color-focus-ring");
+        const sidebarRing = await token("--component-sidebar-text");
         expect(ring, "the token --color-focus-ring is set").toMatch(/^#[0-9a-f]{6}$/i);
         const walked = await walkWithKeyboard(page, 12);
         expect(walked.length, "the keyboard reaches at least one control").toBeGreaterThan(0);
         for (const focused of walked) {
-          expect(focused.outlineColor, focused.label).toBe(asRgb(ring));
-          expect(focused.outlineWidth, focused.label).toBe("3px");
+          expect(focused.outlineColor, focused.label).toBe(asRgb(focused.inSidebar ? sidebarRing : ring));
+          expect(focused.outlineWidth, focused.label).toBe("2px");
           expect(focused.outlineOffset, focused.label).toBe("2px");
         }
       });

@@ -45,3 +45,98 @@
 .register-detail-row { display: flex; gap: var(--space-1); flex-wrap: wrap; }
 .register-detail-row dd { margin: 0; }
 .register-list-controls { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+
+/* ----- the stakeholder list: toolbar, rows, the selected row and the detail panel (design-system.md 9) ----- */
+.register-toolbar {
+  display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: flex-end;
+  padding: var(--space-2);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+.register-toolbar .list-search { margin: 0; }
+/* Search, the archived choice and the view toggle share the first line; the four filters have the second to themselves. */
+.register-toolbar .list-filter { order: 1; flex: 1 1 100%; }
+.register-toolbar .list-filter-row > div { max-width: none; }
+.register-toolbar .register-list-controls { margin-left: auto; min-height: var(--density-control); }
+.register-count { margin: 0 0 var(--space-1); color: var(--component-text-muted); }
+/* "No stakeholders yet" and "No stakeholders match" sit in the middle of a card, like the error message. */
+[data-testid="stakeholder-list"] .empty-state { padding: var(--space-4) var(--space-2); text-align: center; background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
+[data-testid="stakeholder-list"] .empty-state p { margin: 0 0 var(--space-sm); font-size: var(--component-type-heading-size); }
+
+/* About 60 to 40 when the panel is open beside the list; below 1280px the panel is a dialog over the list instead. */
+.register-results-split { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+.register-results-list { min-width: 0; }
+/* Beside the panel there is room for who, where and status only; the panel shows the position, last contact and owner. */
+.register-results-split .register-table :is(th, td):is(:nth-child(2), :nth-child(5), :nth-child(6)) { display: none; }
+.register-results-split .register-table .register-marks { flex-wrap: wrap; }
+.register-table thead th:first-child { min-width: calc(var(--space-unit) * 28); }
+
+.register-name { display: inline-flex; gap: var(--space-sm); align-items: center; }
+.register-name a { color: var(--color-text); font-weight: var(--font-weight-strong); }
+.register-table tbody th, .register-table tbody td { height: var(--density-list); }
+.register-table tbody tr { cursor: pointer; }
+.register-table tbody tr:hover { background: var(--component-table-header); }
+.register-table tbody tr:focus-visible, .people-grid-card:focus-visible { outline: var(--component-focus-width) solid var(--component-focus-ring); outline-offset: calc(var(--component-focus-width) * -1); }
+/* The chosen row: mint with a deep green bar on its left edge, and aria-selected says the same. */
+.register-table tbody tr[data-selected], .people-grid-card[data-selected] { background: var(--component-toggle-selected-background); }
+.register-table tbody tr[data-selected] > th, .people-grid-card[data-selected] { box-shadow: inset var(--size-accent-line) 0 0 var(--component-toggle-selected-text); }
+
+.panel-body { display: flex; flex-direction: column; gap: var(--space-2); }
+.panel-header { display: flex; gap: var(--space-sm); align-items: center; }
+.panel-name { margin: 0; font-size: var(--component-type-heading-size); line-height: var(--line-height-title); overflow-wrap: anywhere; }
+.panel-marks, .panel-chips { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin: 0; }
+.panel-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm) var(--space-2); margin: 0; }
+.panel-facts dt { color: var(--component-text-muted); font-size: var(--component-type-label-size); }
+.panel-facts dd { margin: 0; overflow-wrap: anywhere; }
+.panel-chip { padding: var(--space-xs) var(--space-sm); color: var(--component-chip-ink-good); background: var(--component-chip-tint-good); border-radius: var(--component-chip-radius); font-size: var(--component-type-chip-size); }
+.panel-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+
+/* Below the wide layout the values wrap, so every column fits a tablet without scrolling sideways. */
+@media (max-width: 1279px) {
+  .register-table .register-marks { flex-wrap: wrap; white-space: normal; }
+  .register-table thead th, .register-table td[data-testid="stakeholder-last-contact"], .register-table td[data-testid="stakeholder-primary-owner"] { white-space: normal; }
+  .register-table thead th:first-child { min-width: calc(var(--space-unit) * 22); }
+}
+
+@media (max-width: 767px) {
+  .register-toolbar .list-search, .register-toolbar .list-filter { flex: 1 1 100%; }
+  .register-toolbar .register-list-controls { margin-left: 0; }
+  /* Two filters to a line, so the list starts on the first screen of a phone. */
+  .register-toolbar .list-filter-row > div { flex: 1 1 40%; }
+  [data-testid="stakeholder-list"] .filter-pill { padding: 0 var(--space-2); }
+  .register-record .header-band-who .avatar { width: var(--size-tile); height: var(--size-tile); font-size: var(--component-type-heading-size); }
+  .register-record .header-band-name { font-size: var(--component-type-number-size); }
+}
+
+/* ----- record pages: header, roles line and two columns (design-system.md 12.1) ----- */
+.register-record .header-band { border: 1px solid var(--component-card-border); box-shadow: none; }
+.register-record .header-band-who .avatar { width: var(--size-avatar-large); height: var(--size-avatar-large); font-size: var(--component-type-number-size); }
+.register-record .header-band-name { color: var(--component-title-text); font-family: var(--component-type-display-family); font-size: var(--font-size-title-1); line-height: var(--line-height-title); overflow-wrap: anywhere; }
+/* The header band already shows the name large, so the copy in the title row is kept for screen readers and shows on focus. */
+.register-record .title-row-name:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.register-roles-line { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-sm); align-items: center; }
+.register-roles-line p { margin: 0; }
+
+.register-columns { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; margin-top: var(--space-2); }
+.register-column-main, .register-column-side { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.register-column-main > * { min-width: 0; }
+/* Every section of a record page is a card. */
+.register-columns section:not(.trust-strip) {
+  padding: var(--density-pad);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+.register-columns section section { padding: 0; border: 0; }
+.register-columns section + section { margin-top: var(--space-2); }
+/* The page heading above already says "Person" or "Organisation". */
+.register-record [data-testid="record-type"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.register-columns h3 { margin: 0 0 var(--space-sm); font-size: var(--component-type-heading-size); }
+.register-column-main .record-tabs { margin-top: 0; }
+.register-column-side .count-tiles { margin: 0; grid-template-columns: repeat(auto-fit, minmax(calc(var(--space-unit) * 12), 1fr)); }
+.register-column-side .count-tile { box-shadow: none; border-color: var(--component-card-border); }
+
+@media (max-width: 1023px) {
+  .register-columns { grid-template-columns: minmax(0, 1fr); }
+}

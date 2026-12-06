@@ -68,6 +68,15 @@ textarea {
   font: inherit;
 }
 
+/* A tick box or radio button takes the brand colour; density.css sets its target size. */
+input[type="checkbox"],
+input[type="radio"] {
+  margin: 0 var(--space-xs) 0 0;
+  padding: 0;
+  vertical-align: middle;
+  accent-color: var(--component-title-text);
+}
+
 /*
  * The SIMULATED DATA tag: a quiet mint pill, always there without shouting over the page title (DEC-F051-10;
  * design-system.md 4). The words stay "SIMULATED DATA" in the page; only the letter case on screen changes.

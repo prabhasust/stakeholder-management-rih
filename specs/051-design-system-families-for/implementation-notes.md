@@ -29,16 +29,29 @@ session) unless marked **Inferred** or **not run**.
 - ASSUMPTION: **The theme sample is its own file**, `data/synthetic/generated/theme-sample.json`, not a `theme` block inside
   `style-guide-sample.json` (`families-sample.schema.json` describes the latter). F-050's sample schema refuses undeclared
   properties. The new file matches `families-sample.schema.json` exactly. The contract test reads this path.
-- ASSUMPTION: **Colour choices made while building the theme** (design-system.md 6; G3 decisions 1 to 3). Sidebar group
-  titles use `color.brand.light` (the paler tint), not `color.brand.line`. Input borders use `color.border`, because the
-  hairline `#E3E6E8` is below 3:1; the hairline is used only for dividers inside cards. The product mark is a white square
-  with a brand letter, as in the target (the data model had it the other way round).
-- ASSUMPTION: **Base values changed to pass contrast, same hue**: muted text, avatar grey `#E8EBED`, status good `#3B7F22`,
-  cooling `#A96A12`; the second brand's light avatar is `#F4EAE3`.
-- ASSUMPTION: **Extra tokens** beyond `data-model.md` §1: status tint pairs, the number size, `space.xs` and `space.sm`.
-- ASSUMPTION: **The environment-profile schema changed** (the change request says it does not): it had to name the new colour
-  overrides, and `button.primary.case` is now only `"none"`.
-- ASSUMPTION: **In the dark set the sidebar is a mid teal with dark text**, because it follows `color.brand.primary`.
-  Point for the coordinator's screenshot review.
+- ASSUMPTION: **Theme version 2 colours** (Amendment B). Input borders are darker (`#8A877B`) than the design's hairline,
+  which is below 3:1. The warning status colour stays `#A96A12` for the same reason. A card's thin border is the elevation
+  token drawn as a 1px ring (none in the contrast set).
+- ASSUMPTION: **Extra tokens** beyond `data-model.md` §1: sidebar, table header and tile colours, the amber hover and its
+  text, the display font, chip size, tile radius and list row heights. The two token schemas and the environment-profile
+  schema name them (top-level limit 200 raised to 260). The second brand overrides them too. The four "kind" colours are
+  no longer drawn.
+- ASSUMPTION: **The dark set keeps a deep green sidebar.**
+- ASSUMPTION: **F-010's frame rules win where the design differs**: under 768px the bottom bar and "More" stay (the design
+  shows a drawer); the sidebar becomes a rail below 1200px (design: 1280); Reports and Settings stay in the catalogue's
+  groups; "Mode: simulated" is kept for screen readers and not drawn.
+- ASSUMPTION: **The search box says "Search people, records and topics"** as the design does. It opens F-010's palette,
+  which today finds pages and records on screen only. **Point for the owner.**
+- ASSUMPTION: **No column sorting** on the stakeholder list: the list door takes no sort, and no new door is allowed.
+  Sorting only the page shown would mislead. **Point for the owner.**
+- ASSUMPTION: **The count line says "More than 25 stakeholders"** while there are further pages: the list door gives no
+  total, and no extra requests are made to count.
+- ASSUMPTION: **Beside the open panel the table shows name, organisation and status**; position, last contact and owner
+  are in the panel. On a phone the table still scrolls sideways inside its card, as before; the card view does not.
+- ASSUMPTION: **Cards keep the person's initials circle** (not the design's person icon tile), and the owner is a name
+  without a second circle, so a card has one avatar as F-050's tests expect.
+- ASSUMPTION: **Person and organisation pages**: the key facts and trust strip stay in the header band, where F-050 puts
+  them; the right column holds the linked counts and owners. Owners are now visible on every tab.
+- ASSUMPTION: **The checkbox stays 32px**: `density.css` sets that minimum target size.
 - The token-use check was already in fail mode; `scripts/check-token-use.test.ts` already proves a planted literal is found,
   so no second `tests/unit/token-use.test.ts` was written.

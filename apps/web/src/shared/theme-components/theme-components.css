@@ -291,6 +291,7 @@
 
 /* Master and detail: beside the list on a wide screen. */
 .detail-panel {
+  box-sizing: border-box;
   position: sticky;
   top: var(--space-2);
   min-width: 0;
@@ -319,9 +320,19 @@ dialog.detail-panel-overlay {
 .detail-panel-close {
   display: flex;
   align-items: center;
-  margin-left: auto;
   background: transparent;
   border-color: transparent;
+}
+
+/* Beside the list the cross sits in the corner, level with the name; the content keeps clear of it. */
+aside.detail-panel .detail-panel-close {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+}
+
+aside.detail-panel .panel-header {
+  padding-right: var(--space-4);
 }
 
 .detail-panel-overlay .detail-panel-close {

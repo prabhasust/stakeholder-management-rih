@@ -4,7 +4,8 @@
 // role; both open the same menu.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { HUB_ROLE_LABELS } from "../../../../../../packages/navigation-catalogue";
-import { Avatar } from "../../../shared/components/Avatar";
+import { initialsOf } from "../../../shared/components/initials";
+import "../../../shared/components/primitives.css";
 import type { ShellUserView } from "../../../shared/shell/shell-user-view";
 import { useDensity } from "../hooks/useDensity";
 
@@ -19,6 +20,7 @@ export function UserMenu({ view, onSignOut, variant = "avatar" }: UserMenuProps)
   const { density, choose } = useDensity();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const firstRole = view.roles.length > 0 ? HUB_ROLE_LABELS[view.roles[0]] : "";
 
   // On open, focus moves to the first item so the keyboard can use the menu at once.
   useEffect(() => {
@@ -48,14 +50,16 @@ export function UserMenu({ view, onSignOut, variant = "avatar" }: UserMenuProps)
         data-testid={variant === "sidebar" ? "sidebar-user-button" : "user-menu-button"}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={variant === "sidebar" ? `Your account, ${view.displayName}` : `User menu, ${view.displayName}`}
+        // The accessible name holds every word the button shows (WCAG 2.5.3).
+        aria-label={variant === "sidebar" ? `Your account, ${view.displayName}, ${firstRole}` : `User menu, ${view.displayName}`}
         onClick={() => setOpen((was) => !was)}
       >
-        <Avatar name={view.displayName} besideName />
+        {/* The initials are drawn by the stylesheet: as page text they would count as words missing from the name. */}
+        <span className="avatar avatar-drawn" data-testid="avatar" data-initials={initialsOf(view.displayName)} aria-hidden="true" />
         {variant === "sidebar" ? (
           <span className="sidebar-user-words">
-            <span className="sidebar-user-name">{view.displayName}</span>
-            <span className="sidebar-user-role">{view.roles.length > 0 ? HUB_ROLE_LABELS[view.roles[0]] : ""}</span>
+            <span className="sidebar-user-name">{view.displayName}</span>{" "}
+            <span className="sidebar-user-role">{firstRole}</span>
           </span>
         ) : <span className="user-menu-name">{view.displayName}</span>}
       </button>

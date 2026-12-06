@@ -120,17 +120,19 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
   const mayEdit = onChanged !== undefined && !internal && !person.archived && person.allowedActions.includes("edit");
   const name = person.displayName ?? "";
   return (
-    <article data-testid="person-page">
+    <article data-testid="person-page" className="register-record">
       <TitleRow listName="Stakeholders" listPath={STAKEHOLDERS_PATH} name={name} typeLabel="Person" />
       <ProfileBand kind="person" name={name} sensitivity={person.sensitivity} trust={person.trust} facts={bandFacts(person, lastContact)} />
       <RecordBadges personStatus={person.details.personStatus} archived={person.archived} unverified={person.unverified} sensitivity={person.sensitivity} />
-      <ChipsRow
-        topics={[]}
-        roles={person.rolesSeen.map((role) => ({ name: role.roleName, count: role.count, lastDate: role.lastDate }))}
-        allowedActions={person.allowedActions}
-      />
+      <div className="register-roles-line">
+        {person.rolesSeen.length > 0 && <p className="register-strong">Roles across linked records</p>}
+        <ChipsRow
+          topics={[]}
+          roles={person.rolesSeen.map((role) => ({ name: role.roleName, count: role.count, lastDate: role.lastDate }))}
+          allowedActions={person.allowedActions}
+        />
+      </div>
       <QuickLinkRow recordId={person.id} />
-      <CountTiles tiles={countTilesOf(person.linked)} />
       {mayEdit && !editing && <SecondaryButton label="Edit" onClick={() => setEditing(true)} />}
       {mayEdit && editing && (
         <PersonEdit
@@ -144,25 +146,24 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
       {onChanged !== undefined && !person.archived && person.unverified && person.registerActions.mayConfirm && (
         <ConfirmRecord kind="person" id={person.id} version={person.version} onChanged={onChanged} />
       )}
-      <RecordTabs tabs={[
-        {
-          id: "summary",
-          label: "Summary",
-          content: (
-            <>
-              {internal || person.owners === undefined ? (
-                <section data-testid="responsible-person">
-                  <h3>Responsible person</h3>
-                  <p>{person.responsiblePerson?.displayName ?? "Not paired with a hub user yet."}</p>
-                </section>
-              ) : <OwnersSection owners={person.owners} actions={ownerActionsOf("person", person, onChanged)} />}
-              <LinkedRecordsSection linked={person.linked} />
-            </>
-          ),
-        },
-        { id: "details", label: "Details", content: <DetailsSection rows={detailRows(person)} masked={person.maskedFields} /> },
-        { id: "roles-seen", label: "Roles seen", content: <RolesSeenSection roles={person.rolesSeen} /> },
-      ]} />
+      <div className="register-columns">
+        <div className="register-column-main">
+          <RecordTabs tabs={[
+            { id: "summary", label: "Summary", content: <LinkedRecordsSection linked={person.linked} /> },
+            { id: "details", label: "Details", content: <DetailsSection rows={detailRows(person)} masked={person.maskedFields} /> },
+            { id: "roles-seen", label: "Roles seen", content: <RolesSeenSection roles={person.rolesSeen} /> },
+          ]} />
+        </div>
+        <div className="register-column-side">
+          <CountTiles tiles={countTilesOf(person.linked)} />
+          {internal || person.owners === undefined ? (
+            <section data-testid="responsible-person">
+              <h3>Responsible person</h3>
+              <p>{person.responsiblePerson?.displayName ?? "Not paired with a hub user yet."}</p>
+            </section>
+          ) : <OwnersSection owners={person.owners} actions={ownerActionsOf("person", person, onChanged)} />}
+        </div>
+      </div>
     </article>
   );
 }

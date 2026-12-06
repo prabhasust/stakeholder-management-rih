@@ -196,18 +196,14 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
   const noun = kind === "organisation" ? "organisation" : "stakeholder";
   const isNarrowed = view.keyword !== undefined || Object.keys(view.filter).length > 0 || view.includeArchived;
 
-  const newRecord = mayCreate && (
-    <PrimaryButton
-      label={kind === "organisation" ? "New organisation" : "New person"}
-      onClick={() => navigate(kind === "organisation" ? NEW_ORGANISATION_PATH : NEW_PERSON_PATH)}
-    />
-  );
+  const newLabel = kind === "organisation" ? "New organisation" : "New person";
+  const openNewForm = () => navigate(kind === "organisation" ? NEW_ORGANISATION_PATH : NEW_PERSON_PATH);
 
   return (
     <section data-testid="stakeholder-list" aria-label={kind === "organisation" ? "Organisations" : "Stakeholders"}>
       <Page
         description={kind === "organisation" ? "Organisations you can open" : "People and organisations you can open"}
-        actions={newRecord || undefined}
+        actions={mayCreate ? <PrimaryButton label={newLabel} onClick={openNewForm} /> : undefined}
         filters={kind === undefined && (
           <FilterPills
             label="Show"
@@ -256,7 +252,8 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
             // An empty result and a match on hidden records only look the same: no count (FR-002).
             return isNarrowed
               ? <EmptyState text={`No ${noun}s match these filters`} action={<SecondaryButton label="Clear filters" onClick={clearAll} />} />
-              : <EmptyState text={`No ${noun}s yet`} action={newRecord || null} />;
+              // The page keeps one amber action, so the repeat of it here is the quiet button.
+              : <EmptyState text={`No ${noun}s yet`} action={mayCreate ? <SecondaryButton label={newLabel} onClick={openNewForm} /> : null} />;
           }}
         </ReadStateView>
       </Page>

@@ -76,15 +76,13 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
   const { details } = organisation;
   const name = organisation.displayName ?? "";
   return (
-    <article data-testid="organisation-page">
+    <article data-testid="organisation-page" className="register-record">
       <TitleRow listName="Organisations" listPath={ORGANISATIONS_PATH} name={name} typeLabel="Organisation" />
       <ProfileBand kind="organisation" name={name} sensitivity={organisation.sensitivity} trust={organisation.trust} facts={bandFacts(organisation)} />
       <RecordBadges organisationStatus={details.organisationStatus} archived={organisation.archived} unverified={organisation.unverified} sensitivity={organisation.sensitivity} />
-      <CountTiles tiles={countTilesOf(organisation)} />
       {details.earlierName !== null && details.nameChangedOn !== null && (
         <p data-testid="organisation-earlier-name">Previously called {details.earlierName} until {formatDate(details.nameChangedOn)}</p>
       )}
-      <DetailsSection rows={detailRows(organisation)} masked={organisation.maskedFields} />
       {onChanged !== undefined && !organisation.archived && organisation.registerActions.mayMove && (
         <MoveOrganisation id={organisation.id} version={organisation.version} onChanged={onChanged} />
       )}
@@ -94,11 +92,19 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
       {onChanged !== undefined && !organisation.archived && organisation.unverified && organisation.registerActions.mayConfirm && (
         <ConfirmRecord kind="organisation" id={organisation.id} version={organisation.version} onChanged={onChanged} />
       )}
-      <OrganisationTree organisationId={organisation.id} />
-      <OwnersSection owners={organisation.owners} actions={ownerActionsOf("organisation", organisation, onChanged)} />
-      {!organisation.rollUpComplete && <p data-testid="roll-up-incomplete">{REGISTER_WORDS.rollUpIncomplete}</p>}
-      <LinkedRecordsSection linked={organisation.linked} />
-      <OrganisationPeople organisationId={organisation.id} />
+      <div className="register-columns">
+        <div className="register-column-main">
+          <DetailsSection rows={detailRows(organisation)} masked={organisation.maskedFields} />
+          <OrganisationTree organisationId={organisation.id} />
+          {!organisation.rollUpComplete && <p data-testid="roll-up-incomplete">{REGISTER_WORDS.rollUpIncomplete}</p>}
+          <LinkedRecordsSection linked={organisation.linked} />
+          <OrganisationPeople organisationId={organisation.id} />
+        </div>
+        <div className="register-column-side">
+          <CountTiles tiles={countTilesOf(organisation)} />
+          <OwnersSection owners={organisation.owners} actions={ownerActionsOf("organisation", organisation, onChanged)} />
+        </div>
+      </div>
     </article>
   );
 }

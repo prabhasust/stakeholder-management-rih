@@ -87,7 +87,8 @@ describe("user menu", () => {
   it("is an initials avatar that opens the name, roles, Spacing and Sign out", () => {
     render(<UserMenu view={view} onSignOut={() => {}} />);
     const button = screen.getByTestId("user-menu-button");
-    expect(button.querySelector("[data-testid='avatar']")!.textContent).toBe("SP");
+    // The initials are generated content, so the button's words are all in its accessible name.
+    expect(button.querySelector("[data-testid='avatar']")!.getAttribute("data-initials")).toBe("SP");
     expect(button.querySelector("img")).toBeNull();
     fireEvent.click(button);
     expect(screen.getByRole("menu").textContent).toBe("Synthetic PersonSRIH EngagerComfortableCompactSign out");
@@ -96,6 +97,7 @@ describe("user menu", () => {
   it("in the sidebar shows the avatar, name and first role", () => {
     render(<UserMenu view={view} onSignOut={() => {}} variant="sidebar" />);
     const button = screen.getByTestId("sidebar-user-button");
-    expect(button.textContent).toBe("SPSynthetic PersonSRIH Engager");
+    expect(button.textContent).toBe("Synthetic Person SRIH Engager");
+    expect(button.getAttribute("aria-label")).toBe("Your account, Synthetic Person, SRIH Engager");
   });
 });

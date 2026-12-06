@@ -53,7 +53,7 @@
 .list-table-wrap { overflow-x: auto; background: var(--color-surface); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
 .list-table { width: 100%; border-collapse: collapse; }
 .list-table th, .list-table td { height: var(--density-row); padding: var(--space-1) var(--space-sm); text-align: left; border-bottom: 1px solid var(--component-divider-border); }
-.list-table thead th { height: auto; color: var(--component-text-muted); font-size: var(--font-size-small); font-weight: var(--font-weight-medium); }
+.list-table thead th { height: auto; color: var(--component-text-muted); background: var(--component-table-header); font-size: var(--font-size-small); font-weight: var(--font-weight-medium); }
 .list-table tbody tr:last-child > * { border-bottom: 0; }
 .list-table tbody th { font-weight: var(--font-weight-medium); }
 .list-table tbody th a { text-decoration: none; }
@@ -96,17 +96,22 @@
 .detail-fields.is-narrow { grid-template-columns: 1fr; }
 .detail-field dt { color: var(--component-text-muted); font-size: var(--font-size-small); }
 .detail-field dd { margin: 0; overflow-wrap: anywhere; }
-.record-tabs { display: flex; gap: var(--space-1); flex-wrap: wrap; margin: var(--space-2) 0 var(--space-1); border-bottom: 1px solid var(--component-tabs-border); }
+.record-tabs { display: flex; gap: var(--space-1); flex-wrap: wrap; margin: var(--space-2) 0; }
+/* Pill tabs: the chosen one is mint with a green underline, and bold (design-system.md 12.1). */
 .record-tab {
   min-height: var(--density-control);
-  padding: 0 var(--space-2);
-  color: var(--component-text-muted);
-  background: transparent;
-  border: 0;
-  border-bottom: var(--size-accent-line) solid transparent;
-  border-radius: 0;
+  padding: 0 var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-chip-radius);
 }
-.record-tab[aria-selected="true"] { color: var(--component-title-text); border-bottom-color: var(--component-tabs-indicator); font-weight: var(--font-weight-strong); }
+.record-tab[aria-selected="true"] {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+  border-color: var(--component-toggle-selected-background);
+  box-shadow: inset 0 calc(var(--size-accent-line) * -1) 0 var(--component-toggle-selected-text);
+  font-weight: var(--font-weight-strong);
+}
 
 /* ----- forms ----- */
 .record-form { display: flex; flex-direction: column; gap: var(--space-2); max-width: calc(var(--space-unit) * 80); padding: var(--space-3); background: var(--component-card-background); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
@@ -132,10 +137,10 @@
 /* A record page has two titles: the page heading ("Person") and the title row's name. F-010 FR-003 and FR-020 keep the
    heading as the page's one h1, first in the page area and the target of focus on a page change, so it stays and is drawn
    as the small label above the title row. The title row's name is then the title a person reads (pr feedback #1 point 6). */
-.shell-page-area:has(.title-row) > h1 { margin: 0 0 var(--space-1); color: var(--component-text-muted); font-size: var(--font-size-small); font-weight: var(--font-weight-regular); line-height: var(--line-height-body); }
+.shell-page-area:has(.title-row) > h1 { margin: 0 0 var(--space-1); color: var(--component-text-muted); font-family: var(--font-family); font-size: var(--font-size-small); font-weight: var(--font-weight-regular); line-height: var(--line-height-body); }
 .title-row { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-2); }
 .title-row-main { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
-.title-row-name { margin: 0; overflow-wrap: anywhere; font-size: var(--font-size-title-1); line-height: var(--line-height-title); }
+.title-row-name { margin: 0; overflow-wrap: anywhere; color: var(--component-title-text); font-family: var(--component-type-display-family); font-size: var(--font-size-title-1); line-height: var(--line-height-title); }
 .more-actions { position: relative; }
 .more-actions .panel-list { position: absolute; z-index: 2; min-width: calc(var(--space-unit) * 24); padding: var(--space-1); background: var(--color-surface); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); box-shadow: var(--component-preview-elevation); }
 .header-band { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2); background: var(--component-card-background); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
