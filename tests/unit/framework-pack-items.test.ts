@@ -8,6 +8,7 @@ import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/n
 import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
 import type { MockSeedItem } from "../../data/synthetic/seed-access";
 import { builtLocalPack } from "../helpers/built-local-pack";
+import { createOutlookPackItems } from "../../data/synthetic/mail-calendar-forms";
 
 const ARCHIVED = 1;
 const MORE_THAN_ONE_LARGEST_PAGE = 100;
@@ -29,9 +30,10 @@ function activeIssuesSeenPerUser(): number[] {
 }
 
 describe("TS-32 the pack holds every FR-041 item", () => {
-  // F-014 raised the pack one more minor version, to 2.6.0 (DEC-F014-06); F-013's items are still in it.
-  it("fr_041 is pack version 2.6.0 (DEC-F013-05, raised by DEC-F014-06)", () => {
-    expect(builtLocalPack().pack.packVersion).toBe("2.6.0");
+  // F-014 raised the pack one more minor version, to 2.6.0 (DEC-F014-06), and F-017 to 2.7.0 (DEC-F017-14); F-013's
+  // items are still in it.
+  it("fr_041 is pack version 2.7.0 (DEC-F013-05, raised by DEC-F014-06 and DEC-F017-14)", () => {
+    expect(builtLocalPack().pack.packVersion).toBe("2.7.0");
   });
 
   it("fr_041 has a proving list (issues) in which one seeded user sees more than 100 active records", () => {
@@ -78,7 +80,11 @@ describe("TS-32 the pack holds every FR-041 item", () => {
   });
 
   it("syn_seed_01 adds the new items last, routed to the records seed, so no earlier answer-key position changes", () => {
-    const items = builtLocalPack().pack.items;
+    // F-017 appends its mail and calendar items after these, for the same reason; the framework items come right
+    // before them, after every earlier item.
+    const allItems = builtLocalPack().pack.items;
+    const items = allItems.slice(0, allItems.length - createOutlookPackItems().length);
+    expect(allItems.slice(items.length).map((item) => item.itemId)).toEqual(createOutlookPackItems().map((item) => item.itemId));
     expect(items.slice(-FRAMEWORK_ITEM_IDS.length).map((item) => item.itemId)).toEqual([...FRAMEWORK_ITEM_IDS]);
     expect(frameworkItems().map((item) => item.seedTargets)).toEqual(FRAMEWORK_ITEM_IDS.map(() => ["SYS-006"]));
   });

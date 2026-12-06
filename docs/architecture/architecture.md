@@ -21,6 +21,8 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **F-010 (built, awaiting G5):** F-010 adds the web app shell (the frame every screen sits in) in place of F-004's signed-in page, `GET /api/me` 1.1.0 with the caller's hub role names and environment mode, environment profile 1.1.0 (shell settings and the group-to-role mapping), and the shared design-token package `packages/design-tokens/`. It adds no service, connector, mock, store, region or direct call. See "F-010 web app shell" below.
 
+**Proposal (F-017, plan stage):** F-017 adds the Outlook mail connector CON-02 and calendar connector CON-03 (`connectors/outlook-mail/`, `connectors/outlook-calendar/`), their Graph-copying mocks on loopback 3445 and 3446 in place of the generic `mock-SYS-002` and `mock-SYS-021` parts, two BFF gateways with no route, scenario-engine intakes for mail and calendar events, and five ring-fence probe sub-doors. Every call that reaches Outlook acts as the signed-in user on `/me` paths; no service identity, no store, no region and no direct call are added. See "11. F-017 Outlook mail and calendar connectors" below.
+
 ## 2. Repository layout
 
 **Proposal:** The repository uses the following work areas:
@@ -82,6 +84,10 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `mocks/sys-010-…`, `mocks/sys-011-…`, `mocks/sys-012-…` | Loopback on workstation or CI runner | F-008 proposal; test-only |
 | Dataverse tables `srih_elevationrequest`, `srih_elevationstep`, `srih_securityeventoutbox`, `srih_readcursor` | Australia geography (SYS-006) | F-008 proposal (ADR-001); reached through CON-08 from F-005; not created in this build |
 | `services/bff/src/directory-access` (directory pick-up, membership record in memory) | As `services/bff` | F-009 proposal; no store |
+| `connectors/outlook-mail` (CON-02), `connectors/outlook-calendar` (CON-03) | In the backend-for-frontend process: workstation or CI now; UST Azure Australian region when hosted (F-011) | F-017 proposal; call SYS-002 / SYS-021 as the signed-in user, or the mocks; keep nothing |
+| `services/bff/src/outlook` | As `services/bff` | F-017 proposal: mail and calendar gateways; no HTTP route (F-018) |
+| `mocks/outlook-mail`, `mocks/outlook-calendar` | Loopback HTTPS on workstation or CI runner, ports 3445 and 3446 | F-017 proposal; test-only; synthetic data; never deployed; replace the generic `mock-SYS-002` / `mock-SYS-021` parts |
+| SYS-002 Outlook mail, SYS-021 Outlook calendar | Microsoft; location to record (catalogue placeholder, OI-03) | Sandbox only, run by a person; never live in this build |
 
 **Proposal:** No component is deployed and no Azure region is used by F-001 to F-003. From F-011, the same components can be deployed by a person to Azure in the region the environment profile names, one of `australiaeast`, `australiasoutheast`, `australiacentral` or `australiacentral2` (section 7.3).
 
@@ -2756,3 +2762,208 @@ No data migration; the four new organisation fields are optional.
 |---|---|---|
 | `specs/014-stakeholder-register-and-organisation/plan.md` | plan stage | see G3 pack |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 with `8d1e204` | `1b2e5801a998` |
+
+## 11. F-017 Outlook mail and calendar connectors (Proposal, plan stage)
+
+**Source:** F-017 spec (G2 approved 2026-12-05, `fe2a8e593cfb`) and plan (`specs/017-outlook-mail-and-calendar/plan.md`), ADR-F017-01 to ADR-F017-04, CR-F017-01 and CR-F017-02. **Status:** Proposal for G3. Labels: **Source**, **Proposal**, **Observed** as in the plan. (Section 10 is F-014's; this section was 10 on the F-017 branch before the merge with F-014.)
+
+### 11.1 Context (delta)
+
+```text
+ Hub user (browser) --HTTPS--> Backend-for-frontend (services/bff)
+                                 - F-017 gateways: outlook/mail-gateway, outlook/calendar-gateway (no route; F-018 adds routes)
+                                           |  as the signed-in user (simulated: oid -> mock run token; sandbox: delegated token)
+                         +-----------------+------------------+
+                         v                                    v
+             CON-02 outlook-mail                  CON-03 outlook-calendar (stateless: caller passes opt-in state,
+             (read chosen message,                 change point, and a per-subscription lookup for notifications)
+              read file attachment)                           |
+                         |                                    |
+ simulated: mail mock 127.0.0.1:3445          simulated: calendar mock 127.0.0.1:3446 --notifications--> receiving
+ sandbox (person): Graph /me/messages         sandbox (person): Graph /me/calendarView, /subscriptions    address (F-018 route;
+ live: refused                                live: refused                                               test receiver in F-017)
+                         ^                                    ^
+                         +----- scenario engine intake (F-043): mail.send / calendar.invite, calendar.end
+```
+
+No direct call from the web app is added (NFR-INT-06). Gov-Sim is simulated inside the two mocks as senders and attendees (SIM §3.2; A-02).
+
+### 11.2 Containers of the started system (delta to §9.2)
+
+`scripts/local-system/system-definition.ts`: `... record-store -> document-store -> outlook-mail -> outlook-calendar -> {together: [...], mock-SYS-* without SYS-002 and SYS-021} -> backend -> ...`. Both new parts use the shared run manager, the `.local/tls` certificate and F-002's seed loader; each registers its engine intake on `manager.intakeRegistry`.
+
+### 11.3 Trust boundaries and data flows
+
+| Boundary | What crosses | Control |
+|---|---|---|
+| B1 backend → connector (in process) | the user's token, request id | Gateways take the user from the validated F-004 token only |
+| B2 connector → Outlook or mock | references, windows, delta token, subscription fields (`general`) | TLS ≥ 1.2; `/me` paths; F-002 class filter; same-origin links; payload-free diagnostics |
+| B3 engine / tests → mocks | engine events, mock tokens | Loopback; mock-issued tokens only; class ceiling at intake |
+| B4 calendar mock → receiving address | `validationToken`; notifications with references only | Loopback HTTPS only in simulated mode |
+| B5 Outlook → hub receiving address (sandbox) | notifications (one body may hold entries for several subscriptions and users) | `takeNotification` checks each entry on its own against the caller's `lookup(subscriptionRef)`: client state (constant-time) and that user's opt-in state; refused entries counted and reported |
+
+Flows: (1) save-read a message; (2) list events; (3) change read and recovery; (4) subscription set-up; (5) notification take-in; (6) opt-out removal; (7) engine intake. One request id travels gateway → connector → mock log (FR-019).
+
+### 11.4 Text sequences (each with its failure path)
+
+**S1 — read a saved message**
+
+```text
+Caller (F-018 later; test now) -> Mail gateway: forUser(user, requestId).readSavedMessage(messageRef)
+Mail gateway -> CON-02: context {signed-in, userToken, requestContext}
+CON-02 -> CON-02: refusals in order (token, input, limiter, breaker)
+CON-02 -> Mail mock / Graph: GET /me/messages/{ref}?$select&$expand=attachments(...) (Bearer, client-request-id, Prefer ImmutableId)
+Mail mock -> Mail mock: OM-02 token, OM-01 own mailbox, OM-06 self-throttle
+Mail mock --> CON-02: 200 Message
+CON-02 -> CON-02: validate against contract; map to SavedMessage; attachments listed (file | attached_item | link)
+CON-02 --> Caller: success SavedMessage (stableIdentity = internetMessageId)
+Caller -> CON-02: readAttachment(ref, attRef)
+CON-02 -> Mail mock / Graph: GET /me/messages/{ref}?$select&$expand=attachments($select=id,name,contentType,size,isInline)
+CON-02 -> CON-02: find attRef in the list; kind file and size <= CON02_ATTACHMENT_CEILING_BYTES (4 MiB, Proposal DEC-F017-19)
+CON-02 -> Mail mock / Graph: GET /me/messages/{ref}/attachments/{attRef} -> fileAttachment contentBytes (decoded size checked again)
+CON-02 --> Caller: AttachmentContent
+
+Failure paths:
+No token or a service identity -> unauthorised, no request sent
+Another user's message or a missing one -> 404 ErrorItemNotFound -> not_found (same body)
+attRef not in the message's attachment list -> not_found
+readAttachment on attached_item or link -> forbidden not_read after getMessage; no getAttachment request
+Listed size above the ceiling -> bad_data attachment_too_large; no getAttachment request; nothing returned
+Decoded content above the ceiling -> bad_data attachment_too_large; nothing returned
+429 Retry-After -> wait >= Retry-After, retry (2) -> success once, or throttled
+No reply in 8,000 ms -> timeout; 503/refused -> unavailable; 5 in a row -> breaker open 30,000 ms
+Reply fails the contract (bad-data mode) -> bad_data, nothing passed on
+Duplicate mode -> same internetMessageId -> the caller makes one capture item
+```
+
+**S2 — list events in a window**
+
+```text
+Caller -> Calendar gateway: listEvents({window <= 31 days, optInState})
+CON-03 -> CON-03: refusals (token, opt-in, window, limiter, breaker)
+CON-03 -> Calendar mock / Graph: GET /me/calendarView?startDateTime&endDateTime ($select, Prefer maxpagesize)
+Calendar mock --> CON-03: page of Events (+ @odata.nextLink)
+CON-03 -> CON-03: validate each event; privacy-skip (sensitivity != normal or unknown -> skippedCount); drop duplicates
+CON-03 --> Caller: EventPage {events, skippedCount, rejectedCount, nextCursor}
+
+Failure paths:
+optInState opted_out or missing -> forbidden opted_out, no request
+A malformed event among good ones -> rejected, rejectedCount + 1, reported; good events returned
+nextLink with another origin -> bad_data, not followed
+Throttled / slow / down -> throttled / timeout / unavailable; nothing kept
+```
+
+**S3 — change read and recovery after the mock was down**
+
+```text
+Caller -> CON-03: readChanges({window, changePoint: null, optInState})
+CON-03 -> Calendar mock: GET /me/calendarView/delta?startDateTime&endDateTime
+Calendar mock --> CON-03: pages ... last page @odata.deltaLink ($deltatoken=D1)
+CON-03 --> Caller: ChangePage {changes, nextChangePoint = enc{D1, window}}   (caller keeps it; connector keeps nothing)
+Engine -> Calendar mock (down mode): new, reschedule (+ test harness cancels one and deletes one event in the store; the engine has no cancel action) -> change log records them, no delivery
+Calendar mock: back up
+Caller -> CON-03: readChanges({changePoint: enc{D1, window}})
+CON-03 -> CON-03: decode; rebuild URL from CON03 address + $deltatoken=D1
+CON-03 -> Calendar mock: GET /me/calendarView/delta?$deltatoken=D1
+Calendar mock --> CON-03: the 4 changes (cancelled: isCancelled true; deleted: @removed with id only), deltaLink D2
+CON-03 -> CON-03: privacy skip on created/updated (missing or unknown marking -> skipped); @removed bypasses it (DEC-F017-21)
+CON-03 --> Caller: exactly 4 changes (removed: eventRef + changeType only), nextChangePoint enc{D2}
+
+Failure paths:
+Tampered change point, or one naming another window -> bad_data change_point_invalid, no request
+410 SyncStateNotFound -> bad_data delta_expired, nothing passed on -> caller re-reads the window (DEC-F017-20; residual C-03, security lead accepts before G5)
+Mock still down -> unavailable; caller keeps D1 and tries later (nothing lost)
+```
+
+**S4 — subscription set-up with the address check**
+
+```text
+Caller -> CON-03: setUpSubscription({optInState: opted_in})
+CON-03 -> CON-03: clientState = 32 random bytes base64url
+CON-03 -> Calendar mock: POST /subscriptions {changeType, notificationUrl = CON03_NOTIFICATION_ADDRESS, resource me/events, expirationDateTime, clientState}
+Calendar mock -> Receiving address: POST ?validationToken=V (loopback only)
+Receiving address -> CON-03: answerAddressCheck(V) -> echo V
+Receiving address --> Calendar mock: 200 text/plain V (< 10,000 ms)
+Calendar mock --> CON-03: 201 Subscription {id, expirationDateTime}
+CON-03 --> Caller: {subscriptionRef, expiresAt, clientState}   (the caller stores them; F-018)
+
+Failure paths:
+No echo, wrong echo or > 10,000 ms -> 400 ValidationError -> bad_data address_check_failed, no subscription
+notificationUrl not loopback (simulated) -> 403, no outbound call
+opted_out -> forbidden before any request; no token -> unauthorised
+Renewal: PATCH /subscriptions/{id} before expiry; after expiry -> not_found -> caller sets up again in the user's next session and recovers by S3
+```
+
+**S5 — notification take-in**
+
+```text
+Engine -> Calendar mock: reschedule meeting M for attendees U and W (both subscribed, same receiving address)
+Calendar mock -> Receiving address: POST {value: [{subscriptionId S_U, clientState, changeType updated, resource, resourceData.id},
+                                                  {subscriptionId S_W, clientState, ...}]}   (one body, two entries)
+Receiving address (F-018 route; test receiver here) -> CON-03: takeNotification({notification, lookup})
+CON-03 -> CON-03: contract-validate; size limits
+CON-03 -> Receiving address's records: lookup(S_U) -> {clientState, optInState opted_in}; lookup(S_W) -> {clientState, optInState}
+CON-03 -> CON-03: per entry: found? constant-time clientState compare; opted_in?
+CON-03 --> Receiving address: {items: [accepted entries {subscriptionRef, changeType, eventRef}], refusedCount, refused: [{subscriptionRef, ruleId}]}
+Receiving address --> Calendar mock: 202
+Caller (in each user's own session) -> CON-03: readEvent / readChanges with that user's token (privacy skip applies)
+
+Failure paths (each refuses that entry only; other entries are still checked and accepted if they pass):
+lookup(S) null or rejects -> entry refused unknown_subscription, counted, one diagnostic
+clientState differs or is null -> entry refused client_state_mismatch, counted, one diagnostic
+looked-up optInState opted_out -> entry refused opted_out, counted, one diagnostic
+Body > 65,536 bytes or > 100 entries, or fails the contract -> bad_data for the whole body, no lookup, nothing passed on
+A notification for a private event -> only its reference; the follow-up read returns nothing of it
+```
+
+**S6 — opt-out removal**
+
+```text
+Caller (F-018) -> its records: record opt-out; add U to stopped-user list
+Caller -> CON-03: removeSubscription({subscriptionRef}) with U's token
+CON-03 -> Calendar mock: DELETE /subscriptions/{id}
+Calendar mock --> CON-03: 204
+CON-03 --> Caller: {removed: true}
+Engine -> Calendar mock: change for U -> no delivery (removed)
+
+Failure paths:
+No token (U not signed in) -> unauthorised; throttled -> throttled; down -> unavailable; never "removed"
+Later notification entries from that subscription: the caller's lookup answers opted_out -> entry refused opted_out until it expires (P-06)
+404 -> not_found (already expired or removed)
+```
+
+**S7 — scenario engine intake (government mail and meetings)**
+
+```text
+Engine -> Mock control: POST /v1/mock-runs/{id}/engine-events (mail.send send)
+Mock control -> Intake registry: SYS-002 mail.send -> mail mock handler
+Mail mock handler -> Mail mock: one copy per addressed seeded engager (Graph message, attachments)
+Mail mock handler --> Engine: accepted (202)
+Engine -> ... calendar.invite (invite/accept/decline/reschedule), calendar.end -> calendar mock handler
+Calendar mock handler -> each seeded attendee's calendar + change log + notify active subscriptions
+
+Failure paths:
+No seeded hub user addressed -> refused unknown-recipient -> run report target-refused
+Item above the target's class (mail > sensitive; calendar > general-personal) -> refused class-above-target
+Unknown meeting reference -> refused unknown-meeting; malformed payload -> refused bad-payload
+Nothing is dropped silently (the engine records every reply)
+```
+
+### 11.5 Processing locations added by F-017
+
+| Component | Data classes | Where | In Australia? |
+|---|---|---|---|
+| CON-02, CON-03, gateways | mail ≤ sensitive, calendar ≤ general-personal, in transit only | loopback / CI; hosted by F-011 | Yes |
+| Mail and calendar mocks | synthetic | loopback | Yes (no hub data) |
+| SYS-002, SYS-021 (sandbox) | as catalogue | not recorded (OI-03) | Must be Australia before enabling |
+
+### 11.6 Rollback (F-017)
+
+Revert the F-017 merge commit; the generic `mock-SYS-002` and `mock-SYS-021` parts and pack 2.5.0 with its 25 seed files come back in the same revert; `npm run generate` reproduces them. No data migration, cloud resource or tenant change.
+
+### 11.7 Sources
+
+| Path | Version | SHA-256 (first 12) |
+|---|---|---|
+| `specs/017-outlook-mail-and-calendar/plan.md` | G3 draft | see the G3 pack |
+| `docs/architecture/architecture.md` | before this change | `56910bbc11e4` |

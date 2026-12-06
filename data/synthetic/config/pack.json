@@ -1,7 +1,7 @@
 {
   "packId": "srih-local-pack",
   "packKind": "local",
-  "packVersion": "2.6.0",
+  "packVersion": "2.7.0",
   "fixedSeed": "2026-12-01",
   "calendarAnchorT": "2026-12-01",
   "timelineAnchor": "T",
@@ -17,5 +17,21 @@
     "writeAttempts": "data/synthetic/plants/write-attempts.json",
     "testOfficeHolderList": "tests/fixtures/name-screening/test-office-holder-list.csv",
     "screeningFixtures": "tests/fixtures/name-screening"
+  },
+  "outlook": {
+    "castToHubUser": {
+      "EVO-001": "0e5a1000-0000-5000-8000-0272e012425b",
+      "EVO-002": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "EVO-003": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "EVO-004": "0e5a1000-0000-5000-8000-52ba8824e709",
+      "EVO-005": "0e5a1000-0000-5000-8000-6e12821e29e3",
+      "EVO-006": "0e5a1000-0000-5000-8000-716cdfc6d2b0",
+      "EVO-007": "0e5a1000-0000-5000-8000-765948ae7c71",
+      "EVO-008": "0e5a1000-0000-5000-8000-879eb0247763",
+      "EVO-009": "0e5a1000-0000-5000-8000-01f3f46eb9ad",
+      "EVO-010": "0e5a1000-0000-5000-8000-268303cde3d9",
+      "EVO-011": "0e5a1000-0000-5000-8000-47d0d49c4b25",
+      "EVO-012": "0e5a1000-0000-5000-8000-87951c6b2df8"
+    }
   }
 }

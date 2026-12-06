@@ -16,6 +16,10 @@ afterEach(async () => { vi.restoreAllMocks(); await running?.stop(); running = u
 // Mock seeds only: F-009's sys-001-changes.json is the identity mock's input, not a mock of its own.
 const seedNames = mockSeedFileNames("data/synthetic/seeds").map((name) => name.replace(".json", ""));
 const readyLine = (part: string) => new RegExp(`^local-start: part=${part}( url=\\S+)? result=ready$`);
+// F-017 CR-F017-02 (ADR-F017-02): the mail and calendar seeds are served by their own mocks, not a generic part, so
+// one seed still has exactly one ready part.
+const OUTLOOK_PART_FOR_SEED: Record<string, string> = { "sys-002": "outlook-mail", "sys-021": "outlook-calendar" };
+const partForSeed = (seed: string) => OUTLOOK_PART_FOR_SEED[seed] ?? `mock-${seed.toUpperCase()}`;
 const start = (lines: string[] = []) => startSystem({ write: (line) => lines.push(line), outputFolder: mkdtempSync(join(tmpdir(), "f043-start-")) });
 
 describe("F-043 local start", () => {
@@ -36,7 +40,7 @@ describe("F-043 local start", () => {
     for (const part of ["scenario-engine", "ring-fence-probe", "direct-call-proxy", "mock-control"]) {
       expect(lines.some((line) => readyLine(part).test(line)), part).toBe(true);
     }
-    for (const seed of seedNames) expect(lines.some((line) => readyLine(`mock-${seed.toUpperCase()}`).test(line)), seed).toBe(true);
+    for (const seed of seedNames) expect(lines.some((line) => readyLine(partForSeed(seed)).test(line)), seed).toBe(true);
     const elapsed = lines.find((line) => line.startsWith("local-start: elapsed-seconds="));
     expect(elapsed).toMatch(/^local-start: elapsed-seconds=\d+(\.\d+)?$/);
     expect(lines[lines.length - 1]).toBe(elapsed);

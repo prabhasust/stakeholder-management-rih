@@ -55,7 +55,10 @@ describe("T-KEY-01 the access answer key", () => {
   });
 
   it("carries the seeded users of seeded-hub-users.json", () => {
-    expect(key().seededHubUsers).toEqual(usersFile());
+    // F-017 (DEC-F017-13, data-model §8) adds the calendar opt-in mark to each engager in the users file only; it is
+    // not an access field, so the access key does not hold it. Every other field is compared as before.
+    const withoutOptIn = usersFile().map(({ calendarOptIn: _optIn, ...user }) => user);
+    expect(key().seededHubUsers).toEqual(withoutOptIn);
   });
 
   it("holds an action outcome for every seeded user, each of the six actions and every seeded kind, with its class", () => {

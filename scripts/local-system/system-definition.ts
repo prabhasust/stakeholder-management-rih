@@ -21,6 +21,8 @@ import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 import { pickWebSettings } from "../../apps/web/src/shared/config/web-settings";
 import { LocalVaultStandIn, type SecretStore } from "../../connectors/shared/secret-store";
 import { createDocumentsMock, DEFAULT_DOCUMENTS_MOCK_PORT } from "../../mocks/document-store/server";
+import { createOutlookCalendarMock, DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT } from "../../mocks/outlook-calendar/server";
+import { createOutlookMailMock, DEFAULT_OUTLOOK_MAIL_MOCK_PORT } from "../../mocks/outlook-mail/server";
 import { startProxy } from "../../mocks/direct-call-proxy/proxy-server";
 import { createFlowsMock, type FlowsMock } from "../../mocks/flows/server";
 import { createIdentityMockServer, type IdentityMockServer } from "../../mocks/identity/identity-mock-server";
@@ -43,7 +45,7 @@ import { createLocalHubClock } from "../local-hub-clock";
 import { localSecurityJobs } from "../local-security-jobs";
 import { bridgeSupportGroupToIdentity } from "../pam-identity-bridge";
 import { startSimulatedBackground, type SimulatedBackground } from "../start-background-simulated";
-import { createSimulatedAccessServices, type StartedRecordsMock } from "../simulated-access-services";
+import { createSimulatedAccessServices, type StartedOutlookMocks, type StartedRecordsMock } from "../simulated-access-services";
 import { createSimulatedElevationServices } from "../simulated-elevation-services";
 import { startLocalInternalPeopleSync } from "../simulated-internal-people-sync";
 import { createPickupDirectory } from "../simulated-pickup-directory";
@@ -60,6 +62,9 @@ export interface PortPlan {
   identity: number;
   records: number;
   documents: number;
+  /** F-017: the mail mock (SYS-002) and the calendar mock (SYS-021). */
+  outlookMail: number;
+  outlookCalendar: number;
   proxy: number;
   engine: number;
   backend: number;
@@ -99,6 +104,8 @@ export interface SystemContext {
   recordsMock?: StartedRecordsMock;
   /** The records mock itself and its run id, for the test helper's fault, log and request-log controls (F-013 T016). */
   recordStore?: { mock: RecordStoreMock; runId: string };
+  /** F-017: the mail and calendar mocks, their runs and per-user tokens, for the token map and the test helper. */
+  outlook?: Partial<StartedOutlookMocks>;
   engineUrl?: string;
   background?: SimulatedBackground;
   addresses: Record<string, string>;
@@ -245,6 +252,39 @@ const documentStore: SystemPart = {
     return {
       name: "document-store", url: listening.url, stop: listening.close,
       ready: async () => { if (!mock.seedSummary(run.runId)) throw new Error("The documents mock has no seed loaded."); },
+    };
+  },
+};
+
+/** The seeds the two Outlook mocks load themselves (F-017). */
+const OUTLOOK_SEEDS = new Set(["sys-002", "sys-021"]);
+
+/** F-017's mail mock (SYS-002), on the same run manager. Making its run loads and checks the seed. */
+const outlookMail: SystemPart = {
+  name: "outlook-mail",
+  async start(context) {
+    const mock = createOutlookMailMock({ manager: needed(context.manager, "Mock control") });
+    const run = mock.createRun();
+    const listening = await mock.listen(context.ports.outlookMail);
+    context.outlook = { ...context.outlook, mail: { mock, ...run, baseUrl: `${listening.url}/v1.0`, certificatePem: listening.certificatePem } };
+    return {
+      name: "outlook-mail", url: listening.url, stop: listening.close,
+      ready: async () => { if (!mock.seedSummary(run.runId)) throw new Error("The mail mock has no seed loaded."); },
+    };
+  },
+};
+
+/** F-017's calendar mock (SYS-021), on the same run manager. */
+const outlookCalendar: SystemPart = {
+  name: "outlook-calendar",
+  async start(context) {
+    const mock = createOutlookCalendarMock({ manager: needed(context.manager, "Mock control") });
+    const run = mock.createRun();
+    const listening = await mock.listen(context.ports.outlookCalendar);
+    context.outlook = { ...context.outlook, calendar: { mock, ...run, baseUrl: `${listening.url}/v1.0`, certificatePem: listening.certificatePem } };
+    return {
+      name: "outlook-calendar", url: listening.url, stop: listening.close,
+      ready: async () => { if (!mock.seedSummary(run.runId)) throw new Error("The calendar mock has no seed loaded."); },
     };
   },
 };
@@ -449,10 +489,13 @@ export function systemDefinition(): SystemStep[] {
     identityMock,
     recordStore,
     documentStore,
+    outlookMail,
+    outlookCalendar,
     {
       together: [
         directCallProxy, scenarioEngine, ringFenceProbe,
-        ...seedNames().map(seededMock),
+        // F-017 (ADR-F017-02): the mail and calendar seeds have their own mocks above, so no generic part is made for them.
+        ...seedNames().filter((seed) => !OUTLOOK_SEEDS.has(seed)).map(seededMock),
         ...SEEDLESS_BACKENDS.map(seedlessMock),
       ],
     },
@@ -489,6 +532,8 @@ export function settingsPorts(settings: SimulationSettings, profile: Environment
     identity: Number(new URL(profile.identity.trustedIssuer).port),
     records: Number(env.RECORDS_MOCK_PORT ?? 3443),
     documents: Number(env.DOCUMENTS_MOCK_PORT ?? DEFAULT_DOCUMENTS_MOCK_PORT),
+    outlookMail: Number(env.OUTLOOK_MAIL_MOCK_PORT ?? DEFAULT_OUTLOOK_MAIL_MOCK_PORT),
+    outlookCalendar: Number(env.OUTLOOK_CALENDAR_MOCK_PORT ?? DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT),
     proxy: settings.proxyPort,
     engine: settings.scenarioEnginePort,
     backend: 4443,
