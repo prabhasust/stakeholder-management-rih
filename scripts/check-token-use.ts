@@ -24,7 +24,8 @@ const DEFAULT_ROOTS = ["apps/web/src"];
 
 const COLOUR = /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/;
 // A length literal: a number with a unit, other than 0 and the relative units that carry no fixed size.
-const LENGTH = /(?<![\w.-])-?\d*\.?\d+(?:px|rem|em|vh|vw|pt)\b/;
+// The 1 px hairline border and a full-viewport height or width (100vh, 100vw) are allowed (research R-11): no token names them.
+const LENGTH = /(?<![\w.-])-?(?!(?:1px|100vh|100vw)\b)\d*\.?\d+(?:px|rem|em|vh|vw|pt)\b/;
 const DURATION = /(?<![\w.-])\d*\.?\d+m?s\b/;
 // A custom property read that is not a token: tokens are --color-, --font-, --radius-, --space-, --elevation-,
 // --motion-, --density-, --size-, --focus-, --line-, --button- and --component- names.

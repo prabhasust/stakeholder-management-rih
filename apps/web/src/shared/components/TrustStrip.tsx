@@ -37,7 +37,8 @@ export function TrustStrip({ sensitivity, trust }: TrustStripProps) {
   return (
     <section className="trust-strip" aria-label={TRUST_STRIP_NAME}>
       <span className="trust-strip-part" data-trust-part="sensitivity">
-        {level === "general" ? <span>{GENERAL_SENSITIVITY_WORD}</span> : <SensitivityBadge level={level} />}
+        {/* The test id keeps F-013's locator for a sensitive record's badge; a general record has none. */}
+        {level === "general" ? <span>{GENERAL_SENSITIVITY_WORD}</span> : <span data-testid="sensitivity-badge"><SensitivityBadge level={level} /></span>}
       </span>
       <span className="trust-strip-part" data-trust-part="who-can-see">{trust.whoCanSee}</span>
       <span className="trust-strip-part" data-trust-part="source">

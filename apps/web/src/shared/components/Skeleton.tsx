@@ -13,7 +13,7 @@ interface SkeletonProps {
 }
 
 export function Skeleton({ shape, rows }: SkeletonProps) {
-  const reserved = { "--skeleton-rows": rows } as CSSProperties;
+  const reserved = { "--size-skeleton-rows": rows } as CSSProperties;
   return (
     <div role="status" aria-busy="true" aria-live="polite" className="skeleton" data-testid="skeleton" data-shape={shape} style={reserved}>
       {Array.from({ length: shape === "header" ? 2 : rows }, (_, index) => <span key={index} className="skeleton-block" data-skeleton-block />)}

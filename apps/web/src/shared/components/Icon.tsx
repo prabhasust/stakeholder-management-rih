@@ -6,7 +6,7 @@
 /** The icons the shared components use. */
 export type IconName =
   | "lock" | "ai" | "source" | "good" | "steady" | "cooling" | "risk" | "overdue" | "error"
-  | "hub" | "directory" | "email" | "calendar" | "imported";
+  | "hub" | "directory" | "email" | "calendar" | "imported" | "expand" | "collapse" | "follow";
 
 // "︎" asks for the plain text form of a character that could also show as a coloured picture.
 const GLYPH: Record<IconName, string> = {
@@ -24,6 +24,9 @@ const GLYPH: Record<IconName, string> = {
   email: "✉︎", // envelope
   calendar: "▦︎", // grid: a calendar meeting
   imported: "⇩︎", // arrow down to a line: brought in
+  expand: "▾", // a section that is open
+  collapse: "▸", // a section that is closed
+  follow: "☆︎", // outline star: follow
 };
 
 /**

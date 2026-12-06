@@ -42,6 +42,13 @@ describe("findTokenUseProblems", () => {
     expect(findTokenUseProblems([join(root, "web")])).toEqual([]);
   });
 
+  it("accepts the 1px hairline border and a full-viewport height, but not 2px or 90vw (research R-11)", () => {
+    const root = planted({ "web/Hairline.css": ".a { border: 1px solid var(--color-border); min-height: 100vh; }\n" });
+    expect(findTokenUseProblems([join(root, "web")])).toEqual([]);
+    const bad = planted({ "web/Thick.css": ".a { border: 2px solid var(--color-border); }\n.b { max-width: 90vw; }\n" });
+    expect(findTokenUseProblems([join(bad, "web")]).map((problem) => problem.line)).toEqual([1, 2]);
+  });
+
   it("skips the theme folder and the token package, which are allowed to hold values", () => {
     const root = planted({ "apps/web/src/shared/theme/base.css": "body { margin: 8px; color: #123456; }\n", "packages/design-tokens/x.css": "a { color: #123456; }\n" });
     expect(findTokenUseProblems([root])).toEqual([]);

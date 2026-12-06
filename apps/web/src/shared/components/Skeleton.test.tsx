@@ -25,7 +25,7 @@ describe("Skeleton", () => {
 
   it("nfr_ux_10 reserves the content's height by rows, so the page does not jump", () => {
     render(<Skeleton shape="list" rows={5} />);
-    expect(screen.getByRole("status").style.getPropertyValue("--skeleton-rows")).toBe("5");
+    expect(screen.getByRole("status").style.getPropertyValue("--size-skeleton-rows")).toBe("5");
   });
 
   it("fr_013 has no shimmer: no animation is named in its markup", () => {

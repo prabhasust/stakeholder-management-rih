@@ -16,12 +16,14 @@
   top: var(--space-1);
 }
 
+/* The header, navigation and footer are on the card surface; the page behind them is the canvas (F-050 FR-001, FR-042). */
 .shell-header {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--color-text-muted);
+  background: var(--component-card-background);
+  border-bottom: 1px solid var(--component-card-border);
 }
 
 .shell-logo {
@@ -45,7 +47,8 @@
 .shell-navigation {
   flex: 0 0 calc(var(--space-unit) * 28);
   padding: var(--space-2);
-  border-right: 1px solid var(--color-text-muted);
+  background: var(--component-card-background);
+  border-right: 1px solid var(--component-card-border);
 }
 
 .shell-navigation ul {
@@ -59,15 +62,15 @@
   padding: var(--space-1);
 }
 
+/* Bold, not the "strong" weight token: F-010's non-colour signal check reads weight 700 (NFR-UX-04). */
 .nav-current {
   font-weight: bold;
 }
-
 /* The bar beside the current item: a shape, so colour is not the only signal (FR-021). */
 .nav-current-mark {
   display: inline-block;
   width: calc(var(--space-unit) * 0.5);
-  height: 1em;
+  height: var(--font-size-body);
   margin-right: var(--space-1);
   background: currentColor;
   vertical-align: middle;
@@ -84,7 +87,8 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-2);
-  border-top: 1px solid var(--color-text-muted);
+  background: var(--component-card-background);
+  border-top: 1px solid var(--component-card-border);
 }
 
 .placeholder-label {
@@ -275,18 +279,19 @@
     justify-content: space-around;
     align-items: center;
     padding: var(--space-1);
-    background: var(--color-surface);
-    border-top: 1px solid var(--color-text-muted);
+    background: var(--component-card-background);
+    border-top: 1px solid var(--component-card-border);
   }
 }
 
 /* The dialogs: More panel, privacy notice, command palette. */
 dialog {
-  max-width: min(calc(var(--space-unit) * 80), 90vw);
+  max-width: min(calc(var(--space-unit) * 80), 100%);
   color: var(--color-text);
   background: var(--color-surface);
   border: 1px solid var(--color-text);
-  border-radius: var(--radius-card);
+  border-radius: var(--component-card-radius);
+  box-shadow: var(--component-dialog-elevation);
 }
 
 .command-palette input {
@@ -309,7 +314,7 @@ dialog {
 
 /* The active option is marked by an outline and bold text, not by colour alone (FR-021). */
 .command-palette [aria-selected="true"] {
-  outline: 2px solid var(--color-text);
+  outline: var(--component-focus-width) solid var(--component-focus-ring);
   font-weight: bold;
 }
 
@@ -325,7 +330,7 @@ dialog {
   }
 
   .simulated-data-marker {
-    border: 2px solid CanvasText;
+    border: var(--component-focus-width) solid CanvasText;
   }
 }
 
@@ -342,6 +347,6 @@ dialog {
   .simulated-data-marker {
     color: var(--color-text);
     background: var(--color-surface);
-    border: 2px solid var(--color-text);
+    border: var(--component-focus-width) solid var(--color-text);
   }
 }

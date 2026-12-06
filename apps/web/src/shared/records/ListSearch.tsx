@@ -3,6 +3,7 @@
 // body, never in the address (FR-015).
 import { useId, useState, type FormEvent } from "react";
 import { SecondaryButton } from "../components/SecondaryButton";
+import "./records.css";
 
 export const KEYWORD_LIMIT_MESSAGE = "Enter 1 to 100 characters.";
 const MOST_KEYWORD_CHARACTERS = 100;
@@ -42,9 +43,9 @@ export function ListSearch({ label, keyword, onSearch, onClear }: ListSearchProp
   }
 
   return (
-    <form role="search" onSubmit={submit} noValidate data-testid="list-search" style={{ display: "flex", gap: "var(--space-1)", alignItems: "flex-end", flexWrap: "wrap" }}>
+    <form role="search" onSubmit={submit} noValidate data-testid="list-search" className="list-search">
       <div>
-        <label htmlFor={inputId} style={{ display: "block" }}>{label}</label>
+        <label htmlFor={inputId}>{label}</label>
         <input
           id={inputId}
           type="search"
@@ -53,7 +54,7 @@ export function ListSearch({ label, keyword, onSearch, onClear }: ListSearchProp
           aria-invalid={showLimit}
           aria-describedby={showLimit ? messageId : undefined}
         />
-        {showLimit && <p id={messageId} data-testid="keyword-limit" style={{ margin: 0 }}>{KEYWORD_LIMIT_MESSAGE}</p>}
+        {showLimit && <p id={messageId} data-testid="keyword-limit" className="list-words">{KEYWORD_LIMIT_MESSAGE}</p>}
       </div>
       <button type="submit">Search</button>
       {keyword !== undefined && <SecondaryButton label="Clear search" onClick={clear} />}
