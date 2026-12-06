@@ -160,6 +160,13 @@ No task edits `spec.md`. Proposals:
 - **Difference (the assistant mock serves the scenario engine's SYS-009 run, T030, T-MCK-06).** The engine's `fault.set` makes its own `sys-009` run through mock control. Before, the mock served only the runs it had made itself, so a call with the engine run's credential was a 401 and the fault could never be seen. Now any run of the `sys-009` seed whose credential the manager accepts is served. The credential check is unchanged.
 - **ASSUMPTION (where T-FLT-09's started-system part lives, T030/T031).** "A 404 or 500 through the started system gives 200 `ai_unavailable`" needs a started system; it is in `assistant-faults.test.ts` (a second system whose connector names an agent the mock does not publish, so every conversation address is a 404), and `assistant-retry.test.ts` stays a unit test with no system.
 - **ASSUMPTION (the test-only start option, T030).** TF1 item 8's "test-only clock the connector factory accepts" is `createAssistantConnector({ clock })`. It reaches the started system through one test-only start option, `assistantHarness`, which also carries the connector settings T-FLT-01 and T-FLT-09 need, the mock's Retry-After (T-FLT-02) and the token options (T-FLT-07). The start refuses it unless the test-harness marker is set, as it already does for `backendExtras` (CR-F019-05 k1).
+- **Differences between `docs/architecture/architecture.md` §10 and the code (T038 check, 2026-12-06).** S1, S2, S3, S5 and S6 match the code: the routes, the order of checks, the outcomes, the retry set, the breaker, the modes and the refusals. Not matching:
+  1. §10.2 and S4 name the seed at **2.6.0**. This branch is at 2.5.0, and F-019 takes 2.8.0 at merge (CF1, mid-build decision 6).
+  2. **S7, the on-behalf-of exchange, is not built.** It is sandbox-only. `scripts/simulated-assistant-services.ts` gives the ask route no services outside simulated mode, so in sandbox the route answers 503 (fail closed) until a person's sandbox wiring adds the exchange (T-OBO-01, `sandbox-handoff.md`).
+  3. S5 says "Scenario engine → mock-control: PUT fault". The engine's `fault.set` reaches the engine's own SYS-009 run (T-MCK-06), not the run the backend's CON-11 uses (`run-book.md` §3).
+  4. S3: a `PUT /api/v1/ai/switch` with no `ai.enabled` row gives 503 and nothing is created (§5, the switch change). S3 does not name this case.
+
+  **The architecture document is not changed here**, because it is a plan document owned by the architect. **PROPOSAL:** the architect updates §10 for items 1 to 4 at G5.
 - **ASSUMPTION (`ai_setting_missing`, T029).** F-006's access diagnostics take five fixed categories, and F-006 is not changed. The ask route writes its own one-line diagnostic `{"diagnostic":"ai_setting_missing","requestId":…}` to standard output, in the same shape and with nothing else in it.
 - **Reverted by Decision CF1 (§10), 2026-12-06:** the pack-version part of the next bullet (the three `packVersion` pins and the five tests moved to 2.6.0) is undone; those files are again byte-identical to `868205b`. The content edits stay, and T040 files CR-F019-05 for them and for the other unnamed edits it lists. The bullet is kept as the record of what was done on 2026-12-05.
 - **Edits outside F-019's folder that no F-019 CR names (T012), kept and handed to a person.** DEC-F019-01 raises the pack to 2.6.0 and re-derives all 25 seeds. Other features' files pinned 2.5.0, and the generator refuses its own output against two of them (`directory-changes-answer-key-invalid`):
@@ -261,6 +268,8 @@ Every listed file is named. No owner has refused an edit yet; they decide at G5.
 | T034 | 2026-12-06 | `connectors/assistant/SPEC.md` written. `npm test -- tests/unit/assistant-connector-spec.test.ts tests/unit/assistant-factory.test.ts tests/unit/assistant-settings.test.ts tests/security/assistant-mode.test.ts`: 49 passed (**Observed**). Code against specification: no difference found. §6's "500 ms back-off" is the setting 250 that F-002's `calculateRetryDelay` doubles on the first retry, as `settings.ts` says; the test checks the doubled value |
 | T037 | 2026-12-06 | `S/sandbox-handoff.md` written. Checks for a person: T-OBO-01, T-SBX-00, T-SBX-01 with FR-033, FR-032, T-WRT-03, the [Confirm] facts, the permission, Spectral, the semantics gap, DEC-F019-05, OI-02 and OI-05. Carried: every out-of-scope id of the spec's coverage table, each with its carrier and gate. `npm test -- tests/unit/f019-carried-requirements.test.ts`: 12 passed (**Observed**) |
 | T041 | 2026-12-06 | `npm test -- tests/unit/f019-carried-requirements.test.ts`: 12 failed before T037, then 12 passed. `python3 governance/scripts/check_traceability.py --feature 019 --stage converge`: "Requirements without tasks: none; Tasks without trace IDs: none; IDs in tasks not in spec: none". **Requirements without tests:** first `BI-019, NFR-SEC-S03`. BI-19 is FR-017's source, which T-OUT-01 tests, so it was added to that test's header. **NFR-SEC-S03 is left to open task T036**, which maps threat S-03 (**Observed**: TRACEABILITY FAILED on that one id) |
+| T035 | 2026-12-06 | T-START-01's BFF part added: the six operations are read from `assistant-bff.openapi.yaml` and each answers 200 as U4. **Failing-first evidence** is T019, T020 and T028, which reached the same routes through `startSystem()` and failed before T022 and T029 (§3; TF1 item 7). **Seam run (Observed):** a backend started with `backendExtras: { assistant: undefined }` fails the same check with exactly `["askAssistant"]` (503, fail closed); that case is kept as a test. **Offline (T-OFF-01, Observed):** `npm test -- --config vitest.offline.config.ts assistant- f019-` ran 32 files, 344 of 345 passed, the only failure being the CF1 version case (§10). **Numbers (Observed, simulated, not evidence of real timing; that is F-036's):** T-PERF-01 65 of 65 (100%) within 30 s, slowest 293 ms. T-START-01 every part ready in 710 ms, against a limit of 300 s |
+| T038 | 2026-12-06 | `S/run-book.md` and `S/release-notes.md` written. Every run-book step names a command or a file. The release notes list each shared file the diff from `868205b` shows outside F-019's folders, with its change request (`git diff --name-only 868205b` and `git ls-files --others`). Architecture §10 was checked against the code: 4 differences, listed in §5 (**Observed**) |
 | T042 | 2026-12-06 | `npm test -- tests/unit/assistant-connector-spec.test.ts`: 14 of 42 failed, then 42 passed after data-model §12 and connector specification §8 were changed (§6) (**Observed**) |
 
 ## 7a. Mid-build state (recorded for the coordinator, TF1 item 9)
@@ -285,9 +294,98 @@ Every listed file is named. No owner has refused an edit yet; they decide at G5.
   5. CR-F019-05, which awaits each owner.
   6. §4 item 1.
 
+**The coordinator's mid-build decisions (`review/midbuild-decisions.md`, DLG-001, 2026-12-06), as applied:**
+1. **§5.2 against F-006 AM-15.** AM-15 is unchanged. Record sources go into `recordIds` as their uuid, and T-LOG-01 stays. Document sources are stored by AM-15 as `invalid:<length>`, a known audit gap. **PROPOSAL** for the architect and the F-006 owner at G5 (CR-F019-05, "Proposal from mid-build decision 1"): (a) name a document by a uuid the hub assigns, or (b) add a separate `srih_documentids` field to F-006's contract. Data-model §5.2 is **superseded in part by mid-build decision 1**; its text is not changed.
+2. **T-NOC-01's "memory snapshot".** Accepted as built, a deviation for re-approval at G5. The test checks that no log, cache, store or error body holds the question or answer text.
+3. **door-inventory.** Failed until T029, as expected. It passes since T029 (§7, T029 row).
+4. **The T022 interim titles and links** (`/records/{table}/{id}`, `/documents/{driveId}/{itemId}`). Accepted as interim, for re-approval at G5. The confirmers are the F-024 owner (document links) and the F-013 owner (record pages).
+5. **CR-F019-05.** Each owner's acceptance is taken by the coordinator under DLG-001, for a person's re-approval at G5. The build did not stop for owner acceptance. Rows k1 to k3 were added on the same terms.
+6. **Pack version and T012.** T012 stays unticked on this branch, and the seeds stay at 2.5.0. `tests/unit/assistant-seed.test.ts` asserts the literal `"2.8.0"` and is expected to fail until the rebase after F-017 merges. At the rebase: set 2.8.0, raise the F-006 and F-009 pins (CR-F019-06, filed then), regenerate, then `npm run validate` and `npm test` must pass.
+7. **§4 item 1.** Accepted: an empty or too-long question is `400 bad_request` naming `question`. The spec wording change waits for the product owner; spec.md is not edited.
+8. **`doors.assistant` (T015).** Accepted as built; F-043's guard is not widened. **PROPOSAL** for the F-043 owner at G5: widen the guard to accept an https loopback address, so the seven-door run tests the assistant door too. Until then the started system's door is run by `--assistant-door` (§5, the probe's assistant door).
+
+## 7b. Threat rows and their checks (T036, `threat-model.md`)
+
+Each row maps to tests that pass in this session (**Observed**, §7 and the T036 row), or to a check by a named person (`sandbox-handoff.md`).
+
+| Rows | Test ids (files under `tests/`) or person's check |
+|---|---|
+| S-01 | T-ID-01 (`unit/assistant-connector.test.ts`) |
+| S-02 | T-MCK-02 (`security/assistant-mock-security.test.ts`) |
+| S-03 | (a) simulated part: `security/assistant-token-audience.test.ts` (the hub token is refused by the assistant; the audiences differ; no token in output). (a) to (c) in sandbox: **T-OBO-01, security lead, G6** |
+| T-01 | T-FLT-03 (`integration/assistant-faults.test.ts`), T-CTR-01 |
+| T-02, T-03 | T-CTL-03, T-CTL-06 (`integration/assistant-ai-controls.test.ts`, `security/assistant-ai-controls-refusal.test.ts`) |
+| R-01 | T-LOG-01 (`integration/assistant-ai-query-entry.test.ts`), T-RID-01 |
+| I-01, I-02, I-09 | T-SCK-01, T-SCK-04, T-SCK-06 (`integration/assistant-source-check.test.ts`) |
+| E-03 | T-FLT-07 (`integration/assistant-faults.test.ts`) |
+| I-03 | T-PERM-03 (`integration/assistant-permission-pack.test.ts`) |
+| I-04 | T-SEED-02 (`unit/assistant-seed.test.ts`), T-OPN-01 |
+| I-05 | T-NOC-01 (mid-build decision 2), T-MOV-01 (`integration/assistant-mover.test.ts`) |
+| I-06 | T-DCF-01 (`integration/assistant-data-class.test.ts`, `unit/assistant-factory.test.ts`, contract tests) |
+| I-07 | T-KEY-03 (`security/assistant-answer-key-isolation.test.ts`) |
+| I-08 | T-ASK-01, T-SCK-01 |
+| D-01 | T-FLT-01 to T-FLT-05, T-CTL-07 (`integration/assistant-faults.test.ts`), T-FLT-08 to T-FLT-11 (`unit/assistant-retry.test.ts`) |
+| D-02 | T-LOG-03, T-FLT-02, T-FLT-11 |
+| E-01 | T-MODE-02 (`unit/assistant-settings.test.ts`), T-MODE-03 (`security/assistant-mode.test.ts`) |
+| E-02 | T-MCK-09 |
+| A-01, A-03 | T-INJ-01, T-CTR-01; A-03's rendering is F-028's own test (OI-11, `sandbox-handoff.md`) |
+| A-02 | T-PERM-01, T-CAN-01, T-OPN-01 (`integration/assistant-permission-pack.test.ts`); in sandbox **T-SBX-01, test lead with the security lead, G6** |
+| A-04 | T-WRT-01, T-WRT-02 |
+| A-08 | **T-WRT-03 and the §12 configuration check, test lead and tech lead, G6** |
+| A-05 | T-ASK-01, T-ASK-03; uncited content: **T-SBX-01, G6** |
+| A-06 | T-MODE-03 |
+| A-07 | E09 review (run, 0 blocking); carried to F-028 (OI-11) and F-036 (`sandbox-handoff.md`) |
+| C-01, C-02 | T-FLT-04; T-MAP-01, T-SCK-02 |
+| L-01 | T-MODE-03; **T-SBX-00, architect or security lead, G6** |
+| L-02 to L-05 | T-OPN-01, T-LOG-01, T-NOC-01 |
+
 ## 8. How to read this change
 
-This covers the work up to the mid-build stop after T022. T039 rewrites it for the finished feature.
+**For the finished feature (T039).** Read the files in the order a question travels. Then read the controls, the failures, and the tests.
+
+**One line per module, in reading order:**
+1. `services/bff/src/assistant/ask-route.ts`: one question, from body check to AI query entry. The AI switch is read first, and the answer goes out only after the source check.
+2. `services/bff/src/assistant/ai-switch.ts`: reads `ai.enabled` as the user. Anything but JSON `true` is off.
+3. `connectors/assistant/index.ts`: the factory, and the only place the mode is read.
+4. `connectors/assistant/assistant-connector.ts`, in this order:
+   - `askQuestion`: refuse a service identity, check the length, run the data-class filter;
+   - the request limit, then the breaker;
+   - `askWithRetry` → `askOnce`: one new conversation per attempt.
+5. `connectors/assistant/vendor-errors.ts`: status → category, and the retry flag (time-out, 429, 502, 503, 504).
+6. `connectors/assistant/conversation-client.ts`, `reply-reader.ts`, `mapping.ts`: HTTPS calls; which activities are kept; which citations are the hub's.
+7. `services/bff/src/assistant/answer-view.ts`: the outcome list, `no_sources_found`, and failure → outcome or problem.
+8. `services/bff/src/assistant/source-check.ts`: SCK-01 to SCK-07 as the user. `denied` wins over unapproved.
+9. `services/bff/src/assistant/ai-query-entry.ts`: the one entry and the one event, with no text.
+10. `services/bff/src/assistant/ai-controls-routes.ts` and `ai-enabled-fields.ts`: the switch and field modes. The caller is decided before the body is read. A change is logged before it is saved.
+11. `mocks/assistant/server.ts` `handle`: the mock's order of checks, then `rules.ts`, `answers.ts`, `faults.ts`, `tokens.ts`.
+12. `scripts/simulated-assistant-services.ts`: wiring in simulated mode, and the test-only `AssistantHarness`.
+13. `mocks/ring-fence-probe/door-registry.ts` and `probe.ts`: the assistant door, which fails closed.
+14. `data/synthetic/assistant-question-set.ts` and `assistant-answer-key.ts`: the 65 questions and what each user should get.
+
+**The tests to read first:**
+- `tests/integration/assistant-ask.test.ts` (what a caller sees);
+- `tests/integration/assistant-source-check.test.ts`;
+- `tests/integration/assistant-faults.test.ts` (every fault, through the started system);
+- `tests/unit/assistant-retry.test.ts` (what is retried and what the breaker counts);
+- `tests/integration/assistant-permission-pack.test.ts`;
+- `tests/integration/assistant-ai-controls.test.ts`.
+
+**Plan documents updated:** §6 (data-model §12, connector specification §8, CR-F019-05).
+
+**Spec wording proposed for re-approval at G5:** §4 item 1.
+
+**Test ids added by tasks feedback 1 and not yet in `test-strategy.md`**, for the strategy's next revision:
+- `T-CTL-11` (switched off in flight);
+- `T-CTL-12` (read rule);
+- `T-CTL-13` (list operation);
+- `T-PERM-05` (support administrator);
+- the six-operation part of `T-START-01`.
+
+**Not done:** T012 (mid-build decision 6, at the rebase).
+
+To try it: `npm run start:local`, then follow `run-book.md`.
+
+### Earlier notes (kept from the mid-build stop after T022)
 
 **Added since the last stop (T008 to T010, T013 to T017, T019 to T022), read in this order:**
 

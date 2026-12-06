@@ -43,6 +43,13 @@
 | j3 | `tests/system/access-probe-records.test.ts` (F-013) | Its passing run also gives `--assistant-door`, since a run with the assistant door untested is now `incomplete` | T027 (j1) | F-013 owner |
 | k1 | `scripts/local-system/start-system.ts`, `scripts/local-system/system-definition.ts` (F-013) | A test-only start option `assistantHarness` (connector settings, the breaker's clock, the mock's Retry-After, the token options), refused without the harness marker like `backendExtras`, and handed to the assistant part | T030 (FR-008, FR-009; TF1 item 8: the breaker's clock seam, no 30 s wait) | F-013 owner |
 | k2 | `tests/helpers/started-system.ts` (F-013) | Passes `assistantHarness` through to the start | T030 (k1) | F-013 owner |
+| k3 | `vitest.offline.config.ts` (F-005 / F-009) | Two include patterns, so the whole F-019 suite also runs with no network beyond loopback | T035 (named by the task; T-OFF-01, NFR-004, NFR-INT-09) | F-005 owner |
+
+**Proposal from mid-build decision 1 (`review/midbuild-decisions.md`), for the architect and the F-006 owner at G5.** F-006's AM-15 is unchanged, so a document source in an AI query entry is stored as `invalid:<length>`. This is a known audit gap: a reader cannot tell which document was cited. **PROPOSAL**, one of:
+- (a) name a document by a uuid the hub assigns, so it passes AM-15 as a record id does; or
+- (b) add a separate `srih_documentids` field to F-006's access-log contract for document sources.
+
+Nothing is built for either until a person chooses.
 
 **Check (T040, Observed 2026-12-06).** The command in T040 lists 44 tracked files. Each is named by a row of CR-F019-01 to CR-F019-05, or is F-019's own (`assistant-*` files, `data/synthetic/assistant-*.ts`, `tests/helpers/assistant-*.ts`). New untracked files are F-019's own (`scripts/simulated-assistant-services.ts`, `services/bff/src/assistant/*`, `tests/**/assistant-*`). The output and the mapping are in `implementation-notes.md` §6.
 

@@ -73,6 +73,8 @@ describe("T-START-01 (mock part) the assistant mock starts with the others", () 
     expect(system.partNames).toContain("assistant-mock");
     expect(system.addresses["assistant-mock"]).toMatch(/^https:\/\/127\.0\.0\.1:\d+$/);
     expect(startedIn).toBeLessThan(300_000);
+    // Recorded as evidence in implementation-notes (T035); real timing is F-036's.
+    console.log(`T-START-01 observed: every part ready in ${startedIn} ms`);
     const health = await sendToMock(system.assistant, "GET", "/_srih/health", { "x-srih-mock-run": system.assistant.runCredential });
     expect(health.status).toBe(200);
   });
