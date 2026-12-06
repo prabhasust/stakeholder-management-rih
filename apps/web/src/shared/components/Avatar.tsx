@@ -1,5 +1,5 @@
 // The avatar of F-050 FR-011: the initials of a name on a neutral round background. The hub holds no photograph of a person,
-// so this component takes no picture and renders no <img>, whatever it is given. Beside a visible name it is hidden from
+// so this component takes no picture and renders no image element, whatever it is given. Beside a visible name it is hidden from
 // screen readers (the name is already read); alone it is an image role named with the full name. A name that is too long
 // to show on a card is shortened by the card; here the full name is on focus (title) and to a screen reader (aria-label).
 import { initialsOf } from "./initials";

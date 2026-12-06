@@ -96,3 +96,30 @@ Also changed (not a plan document): `scripts/local-system/served-contracts.ts` l
 - Person to update: `infra/profiles/ust-internal.proposed.profile.json` is hosting configuration applied by a person; raise it to 1.4.0 with the same 12 phrases (T010). Not changed here.
 - `tests/contract/f010-contracts.test.ts`: the contrast report sample gains `schemaVersion`, `density` and `usedBy` (CR-F050-01 B). The token schema sample test is still failing until T007 (see Progress).
 - T012, superseded expectations (each is about the pack F-050 adds to, not behaviour): `tests/unit/register-pack-items.test.ts` "dec_f014_15" names the external people as three sets; it now names a fourth, `PACK-PER-5001` to `5005` (F-050 FR-050). `tests/unit/shell/components/UserMenu.test.tsx` reads `apps/web/src/shared/shell/shell.css` instead of the deleted `apps/web/src/shared/design-tokens.css` (T008 moved the rules unchanged; this was missed then). Also T008 follow-up: `packages/design-tokens/semantic-names.ts` is new, holding the token name lists moved out of `tokens.ts` (re-exported there, so no import changes), because `component-tokens.ts` and `tokens.ts` imported each other and dependency-cruiser (`mock-boundary`, `web-direct-call-boundary`) reported the cycle.
+
+## Run 3 additions (T013–T019)
+
+### Progress
+- T013 — 2026-12-06 — `npm test -- tests/system/trust-facts.test.ts tests/system/register-card-view.test.ts tests/system/design-system-started.test.ts tests/security/design-system-ring-fence.test.ts tests/unit/design-words.test.ts` — 28 passed. The system tests were written with the BFF code, so a separate failing run was not captured (Inferred: they could not pass before T015, which adds `trust` and the card view).
+- T014 — 2026-12-06 — web component tests (`TrustStrip`, `Avatar`, `Chip`, `StatusPill`, `Tabs`, `Skeleton`, `EmptyState`, `PrimaryButton`, `Card`, `status-tones`) pass. Failing-first run not captured separately (same reason).
+- T015 — 2026-12-06 — `services/bff/src/records/trust-facts.test.ts` 12 passed; `npm run generate:api-types` regenerated the two generated type files.
+- T016 — 2026-12-06 — `TrustStrip` renders the parts in order; its tests pass.
+- T017, T018, T019 — 2026-12-06 — primitives, density (`tests/unit/shell/density.test.tsx`) and motion pass. `tests/e2e/design-motion-density.spec.ts` is written and **not run** (needs Playwright and the built app; its reduced-motion part is skipped until the style-guide folder exists).
+- Checks (Observed): `npm run build` passes, `npm run type-check` clean, `npm run lint` no errors (token-use in report mode). Full `npm test` after the fixes below: 6 failures outside F-050 code — `tests/infra/hosting-template-deploying-identity` and `-isolation` (infra template, untouched), `tests/integration/mock-token-modes` (keys-unreachable case), `tests/system/record-doors` `fs_acc_01` (429 from the per-address rate limit, also on a solo run) and the offline wrappers that rerun inner suites. No clean baseline run was made, so these are OPEN, not confirmed pre-existing.
+- **Known failing check carried to T033:** `tests/performance/bundle-size.test.ts` — first load is 174,814 bytes gzip against the plan's 173,532. T033 says to fix the cause in the components (lazy style-guide chunk, unused imports). The budget is not raised.
+
+### Decisions taken by default (T013–T019)
+- ASSUMPTION (T015): a record counts as imported when its row has a `migrationBatch` value; the pack has no such record, so `imported` is covered by the unit test only.
+- ASSUMPTION (T015): the card view makes 4 store reads for a person with an owner (record, organisation, assignments, owner name) after F-006's settings read, not the 3 in the T013 text. The test allows up to 4. Spec owner to confirm.
+- ASSUMPTION (T015): `lastContact` is null on the card view.
+- ASSUMPTION (T013): the key's `aiSuggestedFields` for DS-CAP-1 and DS-CAP-3 is non-empty, but the contract says the merged doors send `[]`; the system test checks `source` and `[]` for those two.
+- ASSUMPTION (T018): the primary-button letter case is read from `--component-button-primary-case` at render and defaults to uppercase.
+- ASSUMPTION (T013): seeded issue titles contain scope words, so the leak scan excludes `displayName`, `fields` and `details`.
+- ASSUMPTION (T012 follow-up): the scripted bulk read in the access answer key is the issue change feed. It now also returns the two trust issues the retail engager may open (DS-TRUST-4, DS-TRUST-5), so its count is 103, computed in `data/synthetic/access-answer-key.ts`.
+
+### Locator and expectation changes (T013–T019)
+- `tests/integration/access-log-entries.test.ts` fr_015: 103 records (parts 100 and 3), then 147 more issues for the 250 (was 101 and 149).
+- `tests/unit/generator-access-cases.test.ts`: the bulk-read gap check accepts 101 or more (was exactly 101).
+- `tests/unit/shell/components/UserMenu.test.tsx`: arrow-key role assertions match `/^menuitem/` because the menu now holds two `menuitemradio` density choices.
+- `tests/unit/records/record-registries.test.tsx`: fixture gains `trust` (CR-F050-02 reply-shape change).
+- F-013 `SecondaryButton`: inline `borderStyle` and `textTransform` keywords kept so the F-013 component tests stay unchanged; `Tile` puts a space between title and line.
