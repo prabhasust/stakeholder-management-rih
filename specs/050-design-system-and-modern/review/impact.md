@@ -1,5 +1,12 @@
 # Impact of spec feedback 1 on other artifacts (F-050)
 
+## pr gate feedback #1 (7 Dec 2026), added at the top
+- `contracts/design-system-ui.md` component token list: three tokens added in code (`component.nav.text`, `component.nav.hover.background`, `component.nav.current.background`). The contract text was not edited (plan documents are not this round's to change); the spec owner should add them at G5.
+- `tasks.md`: unchanged. T042 and T045 stay unticked until the full e2e run is green.
+- F-010 and F-013 rule kept: the page heading stays the one `h1` (F-010 FR-003, FR-020); see `implementation-notes.md`, point 6 of the pr feedback round.
+
+## Spec feedback 1 (earlier)
+
 Spec changed: design impression 1 carried into Story 10, FR-053 to FR-063 and SC-015; FR-045, FR-046, FR-050,
 FR-051 extended. No plan, tasks or analysis files exist yet, so none is stale.
 
