@@ -3,10 +3,11 @@
 // no content outside by itself; "Email" may only open a draft in the user's own mail program for the person to review.
 // Two checks: (1) choosing Email in the style guide's profile card, with F-024 merged, makes no request of any kind and
 // opens no window; (2) the files that make up the action hold no way to send (no network call, no mail address link).
+// This test sits in the style-guide folder because it reads the build state, which only that folder may do (FR-045).
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CommonPatternsSection, type BuildState } from "../../features/style-guide/sections/CommonPatternsSection";
+import { CommonPatternsSection, type BuildState } from "./sections/CommonPatternsSection";
 
 afterEach(() => {
   cleanup();

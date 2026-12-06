@@ -240,3 +240,51 @@ Range: the merge point `950e095` (F-014, F-017 and main merged into F-050) to th
 - traceability ✘ (`check_traceability.py --feature 050 --stage tasks` TRACEABILITY FAILED: 31 requirements without tasks, the same list as G4's `traceability.md`; 29 are in `review/moved-to-F-051.md`; BRU-012 and BRU-014 are named in neither and are for the spec owner; no task lacks a trace ID)
 - e2e ✘ (512 passed, 2 failed, 58 skipped: `register-confirm.spec.ts` after `register-archive.spec.ts`; passes 5 of 5 alone). Mode scripts ✔ (sandbox 15, live 1, missing 14, unrecognised 14 passed)
 - probe: documentDoors pass, outlookDoors pass, recordDoors not-tested (no backend in the standalone probe), result incomplete; record doors checked by `register-ring-fence` and `access-ring-fencing-pack` tests ✔ (33 tests with the threat and scan files)
+
+## Convergence (T041 to T045), 2026-12-07
+
+Applied: the coordinator's rulings in `governance/approvals/050-design-system-and-modern/G4.yaml` (notes) and `review/midbuild-decisions.md`.
+
+### Progress
+- T041 — 2026-12-07 — Observed: `npm test -- tests/system/record-doors.test.ts` 16 of 16 passed (was 15 of 16, `fs_acc_01` 429). `npm test -- tests/integration/design-system-offline.test.ts` 1 passed (14 s). The F-005 offline run alone: `npm test -- --config vitest.offline.config.ts --maxWorkers=2` 142 files passed, 577 s. See "T041 causes" below.
+- T042 — 2026-12-07 — NOT VERIFIED, task left unticked: the fix is in (see below) but `npm run test:e2e` could not start (port 3000 held by a process this session cannot see). Next step: free the port and run the full `npm run test:e2e`.
+- T043 — 2026-12-07 — Observed: `npm test -- tests/integration/access-log-entries.test.ts tests/unit/generator-access-cases.test.ts` 16 passed.
+- T044 — 2026-12-07 — Observed: `npm test -- apps/web/src/features/style-guide/email-action-sends-nothing.test.tsx tests/unit/style-guide-build-state-scan.test.ts` 6 passed.
+- T045 — 2026-12-07 — results below.
+
+### T041 causes (Observed unless marked)
+1. **`record-doors` `fs_acc_01` 429.** The file starts one system with the default limit of 120 requests a minute per address and reads every page for every seeded user. Counted from the framework answer key: the `fr_009` sweep made 19 page calls at the merge point `950e095` and makes 23 now (F-050's issue records, ids 1001 to 1019, are in the key); the sort sweep (48) and search sweep (about 25) are unchanged. So F-050's pack growth took a file that was a few requests under the limit over it. The door code adds no request: `trust` is built from the row the door already read (`git diff 950e095 HEAD -- services/bff/src/api/record-doors.ts`). That the base passed is the coordinator's Observed run of 21:53; this session did not run the base. Fix (ruling, option 2): `tests/system/record-doors.test.ts` starts under `sweepProfilePath()`, the raised test-only profile the register sweeps use. The assertion and the limiter are unchanged. This is a **test set-up change to F-013's file**, listed for G5.
+2. **`records-offline` status 143.** Not the 1 MiB buffer (the wrapper already sets 256 MiB). The child run reached the 600 s limit (ETIMEDOUT) twice in this session. Run alone, the F-005 offline config takes 577 s (142 files passed), too close to 600 s to hold when the machine is busy. Fix (ruling): the limit is not raised and no suite is skipped; suites move into wrappers of their own, as F-019 did. `vitest.design-system-offline.config.ts` and `tests/integration/design-system-offline.test.ts` run F-050's card-view, trust-facts, started-system, pack and security suites (14 s). `vitest.register-offline.config.ts` and `tests/integration/register-offline.test.ts` take F-014's `register-*` and `internal-people-*` suites out of `vitest.offline.config.ts`, with the same patterns. A person should check the split is acceptable for F-014's TS-41 evidence, and that F-019's own wrapper (`assistant-offline`) does not clash at rebase (A new run of `records-offline` after the split was not made; the full `npm test` below passed it).
+
+### T042 fix (not yet verified)
+`register-confirm` failed after `register-archive` because the archive spec archives the last person its steward may open, one started system serves every spec, and F-050's unverified record can be that person (ASSUMPTION, not shown). Fix: `resetRecords(request)` added to `tests/e2e/framework-support.ts` (same mock-control reset `framework-form.spec.ts` uses, with its own copy left alone); both specs call it in `beforeEach` and `afterEach`. No spec is skipped, reordered or retried.
+
+### T043
+`tests/unit/generator-access-cases.test.ts`: the `>= 101` filter is an exact `=== 103` again, named "103-record read". `tests/integration/access-log-entries.test.ts`: the first read's size is read from the pack's answer key (`expectedLogEntries`, EV-005) and the extra issues for the second read are `250 - that size`. Reason: pack 2.7.0 adds two retail issues (DS-TRUST-4 and -5) to the 101 bulk ones; findings F-1 and F-2 are closed.
+
+### For the spec owner (T044)
+- **BRU-12** (the hub never sends content outside by itself) applies to F-050's "Email" quick action, which opens a draft in the user's own mail program and is never sent by the hub. Per the ruling, covered here by `apps/web/src/features/style-guide/email-action-sends-nothing.test.tsx`: choosing Email makes no fetch, XHR, beacon or socket call and opens no window; the action's source files hold no send call, and the scan is shown to find a planted one. F-050 has no real Email carrier yet (the registry is empty; the style guide passes a no-op), so the test proves the card and registry cannot send, not a future carrier. The test sits in the style-guide folder because only that folder may read the build state (`style-guide-build-state-scan.test.ts` found it in `shared/components`). Question for the spec owner: BRU-12 for the feed stays with F-051 (FR-038, FR-041); confirm.
+- **BRU-14** (assessments and sentiment: "professional and factual" reminder on the form). F-050 builds no such form. Added to `review/moved-to-F-051.md` for F-051's composer, naming F-025 as the sentiment feature. Question for the spec owner: build here, carry to F-051 (decided: carried), or out of scope. `spec.md` not edited.
+
+### T045 final run, 2026-12-07 (Observed)
+- build ✔ (`npm run build`: foundation placeholders accepted)
+- test ✘ (`npm test`: 731 files passed, 3 failed; 6,221 tests passed, 3 failed, 23 skipped, 4 todo; 687 s). The two offline wrappers and `record-doors` passed. Failures: (a) `tests/unit/style-guide-build-state-scan.test.ts`: my T044 test was in `shared/components`; moved into the style-guide folder, rerun with the new test: 6 passed ✔. (b) `tests/system/start-command.test.ts` (2 tests) and `tests/integration/tls-web-dev-server.test.ts`: `listen EADDRINUSE 127.0.0.1:3000` (mock-control). Rerun alone, same error. Something on this computer holds port 3000 that this session cannot see or identify (`ps`, `lsof` and `curl` need approval). It may be a server left behind by a timed-out offline child, or another session's; nothing was killed. These tests passed in the T040 run. NOT green until a person frees the port and reruns.
+- lint ✔ (`npm run lint`, `token-use: 0 findings`)
+- type-check ✔ (`npm run type-check`; the script is `type-check`, not `typecheck`)
+- residency ✔ (0 region problems, 12 unrecorded locations), graph-scopes ✔ (0 problems)
+- e2e not run (port 3000, as above); `register-archive` and `register-confirm` rerun is the first thing to do after the port is freed.
+- scan: not run (no `npm run scan` script exists); gitleaks: not run (not installed)
+- `tmp-f050/`: does not exist. The F-050 section of `docs/architecture/architecture.md` is §13, not §11 (renumbered at the `950e095` base merge); `plan.md` and `tasks.md` still say §11, as expected.
+
+### Continuation run, 2026-12-07 (Observed)
+- T042 — `npm run test:e2e` still fails at global setup: `listen EADDRINUSE 127.0.0.1:3000` (mock-control). The holder is not visible to this session (`lsof` needs approval) and is not mine to kill. BLOCKED on a person freeing port 3000.
+- T045 — unticked: its own record shows `npm test` red (3 files, port 3000) and e2e not run, so not all checks are green. Tickable after the port is freed and `npm test` and `npm run test:e2e` pass.
+- Next step for a person: find the holder with `lsof -nP -iTCP:3000 -sTCP:LISTEN`, free the port, run `npm run test:e2e` then `npm test`, and tick T042 and T045.
+
+### Plan documents updated (convergence)
+None. Files outside F-050's own tests changed: `vitest.offline.config.ts`, the two new `vitest.*-offline.config.ts`, `tests/integration/register-offline.test.ts`, `tests/integration/design-system-offline.test.ts`, `tests/system/record-doors.test.ts`, `tests/e2e/framework-support.ts`, `tests/e2e/register-archive.spec.ts`, `tests/e2e/register-confirm.spec.ts`.
+
+### Fix-failures run, 2026-12-07 (Observed)
+- `.sdd-verify/verify.log` failures: `tests/system/start-command.test.ts` fr_001 and fr_002, both `part=mock-control ... listen EADDRINUSE 127.0.0.1:3000`. Rerun alone: same two failures. The other three tests in the file pass.
+- Root cause: something on this computer holds port 3000. It is not F-050 code or a wrong test. No change was made, and no test was weakened or skipped. `lsof` needs approval here, so the holder could not be identified or freed.
+- Needs a person: free port 3000, then run `npm test` and `npm run test:e2e`.
