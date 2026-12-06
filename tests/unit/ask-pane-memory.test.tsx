@@ -87,6 +87,14 @@ describe("T-MEM-02 (component part) a reply after the session ended is dropped",
     expect(screen.queryByTestId("ask-answer-text")).toBeNull();
   });
 
+  it("the Ask button says the pane is open while it is open (aria-expanded true), and closed after Close", () => {
+    const { fetchMock } = backend();
+    openPane(fetchMock);
+    expect(screen.getByTestId("header-ask").getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(screen.getByTestId("ask-close"));
+    expect(screen.getByTestId("header-ask").getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("Esc inside the pane closes and clears it", async () => {
     const { fetchMock } = backend();
     openPane(fetchMock);

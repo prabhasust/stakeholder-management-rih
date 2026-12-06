@@ -152,6 +152,54 @@ Note on the wip snapshots: the workflow's 15-minute snapshot commit can capture 
 
 **Unticked, and why:** T032 (its test says `npm run probe` passes; it prints `incomplete` and exits 1, as on the base). T036 (the first-load budget test fails by 184 bytes, `start-command` could not bind port 3000, and the traceability script fails on NFR-030 and NFR-034, which are in `traceability.md` only). Everything else is ticked with a passing run behind it. **For a person:** F-010's code owner and the tech lead choose between raising the 173,532-byte budget (PROPOSAL: re-measure the base on `main`, then raise it by the pane's share) and cutting 184 bytes more from the shell wiring; the author of `traceability.md` drops NFR-030 and NFR-034.
 
+## Pr feedback 1 (coordinator, 7 Dec 2026): what was done, all **Observed** in this session unless marked
+
+**T037, bundle budget (closed).** The budget is not raised (173,532 bytes gzip, F-010's number).
+
+| Measure | Bytes gzip |
+|---|---|
+| Recorded before (earlier notes, before the lazy pane) | 175,574 |
+| Before this round (fresh build at the start of the session) | 173,716 (184 over) |
+| After this round | **173,463** (69 under) |
+
+What moved out of the first load: (1) the code behind `send` in the shared client is now `shared/api/bff-send.ts`, fetched on first use (`createBffClient` imports it when the pane first sends); (2) the provider now holds the shared backend client (`bff`), not an Ask client, and the pane's own code builds the Ask client (`useAskSession`), so `api/lazy-ask-client.ts` and its test are gone (its checks live on in `tests/unit/ask-client.test.ts`, against `createAskClient`); (3) `useAskPane`, the version that throws outside a provider, is its own file `ask/useAskPane.tsx`, used only by the pane; the button uses `useOptionalAskPane` and shows nothing without a pane; (4) the provider is plain functions with two stable refs (`sessionReset`, `opener`) instead of memoised callbacks, and `openPane` takes the opener the button names (the `document.activeElement` fallback had no caller); (5) `sendMe` spreads its optional call options, so a call with none still gives fetch no `signal`. **Tests changed to match:** three pane test files pass `bff={bff}` to the provider; `ask-pane-memory` imports `useAskPane` from its new file; `bff-client-signal` waits for the request to start (`vi.waitFor`) instead of one tick, because `send` now loads on first use. No behaviour a caller sees changed. Margin left: 69 bytes. F-050 is fixing its own overage under the same budget; whichever merges second must still fit.
+
+**T038, `start-command`.** After waiting for F-050's browser runs to end (a 120 s quiet period; I did not stop them), `npm test -- tests/system/start-command.test.ts` run alone: **5 of 5 passed**, including `fr_001` and `fr_002`. The earlier failures were `EADDRINUSE 127.0.0.1:3000` held by F-050's Playwright runs, not F-028's seed, prompts or start parts.
+
+**T039, traceability.** `python3 governance/scripts/check_traceability.py --feature 028 --stage implement` now prints **TRACEABILITY PASSED**. `spec.md` is not edited. The spec cites "NFR-30" and "NFR-34" only in FR-027 (traced from FS-ASK-01), which is a prohibition: F-028 builds no index and no keyword search. The tests now carrying those ids are in `tests/unit/ask-builds-no-keyword-search.test.ts` (the Ask pane contract adds only `/api/v1/assistant/suggested-questions`; no assistant route is a search or index route; the pane client calls only the two assistant routes). It passes at once, being a test of something not built. `traceability.md` still maps both ids to T031; no change needed.
+
+**Numbering note.** The feedback calls the pack-version item "T040" and the probe item "T042"; in `tasks.md` the pack-version task is **T042** and the probe task is **T040**. These notes use the `tasks.md` numbers.
+
+**T042 (the feedback's "T040"), pack version: deferred to the rebase, not ticked.** `pack.json` stays 2.8.0. Seeds byte-identical: `sys-001.json` `3f771cab8cec…` and `sys-001-changes.json` `0dcb00b6ed00…` (Observed by the coordinator now; the probe report below also names `pack=srih-local-pack@2.8.0`). At the rebase: F-050 merges first (2.9.0), F-028 takes 2.10.0, the coordinator drafts the GEN reviews for the product owner.
+
+**T040 and T032 (the feedback's "T042"), probe evidence.** The probe was run against a started system (`startSystem`), with `system.writeRecordDoorPlan()` and `system.writeAssistantDoorPlan()`, as `--record-doors <plan> --assistant-door <plan>` (profile `test-only-target`). The printed result: `result=pass`, `documentDoors=pass`, `outlookDoors=pass`, `recordDoors=pass`, `assistantDoor=pass`, exit 0, `pack=srih-local-pack@2.8.0`. Record door report: 88 attempts, all `refused`. Assistant door report: 330 attempts, all `refused` (the `declined` outcome counts as nothing given, `door-registry.ts` `NOTHING_GIVEN`). Reports: `.sim-output/probe-reports/b63411da19095905affa0d0ae755967f.record-doors.json` and `….assistant-door.json` (same id prefix; `.sim-output` is not tracked). The existing tests `tests/system/access-probe-records.test.ts` and `tests/security/assistant-ring-fence-probe.test.ts` make the same runs. `gitleaks` and Spectral: `not run` (not installed); hand-offs for a person.
+
+**T041, mutation checks.** The pane code came before its tests (T014 to T019), so these tests were **not** failing-first. For each, one mutation was made, the test run, and the mutation reverted (the files were re-read after each revert; `git diff` shows them as they were).
+
+| Test (task) | Mutation | Result |
+|---|---|---|
+| ask-pane-reply "fail closed", "link leaves the hub" (T014, T016) | `pane-reply.ts`: the `sources.length === 0` check made `false` | 2 failed |
+| ask-pane-reply AI label (T014, T018) | `ReplyView.tsx`: the `AiLabel` removed | 2 failed; browser `ask-pane-core`: 8 failed, 12 passed (T015) |
+| ask-pane-reply T-TEXT-01 (T014, T018) | `ReplyView.tsx`: answer text through `dangerouslySetInnerHTML` | 1 failed ("holds no element node") |
+| ask-pane-input length (T014) | `useAskQuestion.ts`: the 2,000-character check removed | 1 failed |
+| ask-pane-memory (T017) | `useAskQuestion.ts`: `setExchanges([])` removed from `reset` | 3 failed |
+| ask-client, ask-pane-input suggestion (T016) | `ask-client.ts`: `page` added to the body | 2 failed |
+| bff-client-signal, ask-pane-memory (T016, T017) | `bff-send.ts`: `signal` not passed on | 3 failed |
+| ask-messages word limit (T016) | `MSG-QUESTION-EMPTY` made 25 words | 1 failed |
+| shell-frame, header `ask` place (T019) | `Header.tsx`: the ask place not rendered | browser `shell-frame` "…the Ask button holds the ask place" failed |
+| aria-expanded (T018, T019) | `AskButton.tsx`: `aria-expanded` fixed `false` | **Not caught** by any existing test (the tests only checked "false" after closing). **Gap found and closed:** `ask-pane-memory` now has a test that the button says `true` while open; with the mutation it fails, without it passes |
+
+No test was found that cannot fail. Note: the workflow's snapshot commit can capture a mutation mid-run; the working tree is the reverted, correct state.
+
+**T036, closing.** See "Closing results" below (refreshed at the end of this round).
+
+**Hand-offs and housekeeping from this feedback.**
+- `specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json` is added to CR-F028-03 (`architecture/change-requests.md`).
+- F-010 files changed, listed in the G5 pack for F-010's code owner: `apps/web/src/features/shell/components/Header.tsx`, `BottomBar.tsx`, `Shell.tsx` and `tests/e2e/shell-frame.spec.ts`.
+- The proposed `.dependency-cruiser.cjs` rule `no-read-of-assistant-configuration` is in the G5 pack for a person. The file is not edited.
+- `features.yml` and `docs/roadmap.md` differ from `main` because of merges of the base into this branch (the F-051 entry and R-F-019). They are not edited by F-028.
+- `tasks.md` is changed by ticks only: T037, T038, T039, T040 (probe), T041 and T032 by the evidence above, and T036 once the closing table below is complete. **T042 (pack version) is not ticked.**
+
 ## How to read this change (T036)
 
 **Order of the commits.** The workflow's `wip` snapshots are time-ordered, not task-ordered; read the work by task, in this order: (1) contracts and data (T002 to T007: the F-019 contract edits, the seed and answer key, the pack); (2) the `declined` outcome end to end (T008 to T011: mock rule AST-12, connector port and reader, `answer-view.ts`); (3) the suggested-questions route and the generated types (T012, T013); (4) the pane (T014, T016 to T018) and its wiring into the shell (T019, T023); (5) the ring-fence surface (T020, T021); (6) the faults, speed and accessibility work (T027 to T030); (7) the assistant configuration and hand-off (T024 to T026); (8) these notes, the run book and the release notes (T031 to T036).
