@@ -22,6 +22,13 @@ export type LinkedRecord = Schemas["LinkedRecord"];
 export type RoleSeen = Schemas["RoleSeen"];
 export type OwnersSection = Schemas["OwnersSection"];
 export type OwnerAssignment = Schemas["OwnerAssignment"];
+export type PersonCreate = Schemas["PersonCreate"];
+export type PersonChange = Schemas["PersonChange"];
+export type OrganisationCreate = Schemas["OrganisationCreate"];
+export type DuplicateCheckRequest = Schemas["DuplicateCheckRequest"];
+export type DuplicateCheckResult = Schemas["DuplicateCheckResult"];
+export type DuplicateMatch = Schemas["DuplicateMatch"];
+export type ReferenceValue = Schemas["ReferenceValue"];
 
 /** The register's reference lists, as the contract names them in the address. */
 export type ReferenceList = "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status";
@@ -78,6 +85,8 @@ export interface RegisterClient {
   listOrganisationPeople: (id: string, query: PagingQuery) => Promise<CardPage>;
   listReferenceValues: (list: ReferenceList, query: ReferenceQuery) => Promise<ReferenceValuePage>;
   getOrganisationTree: (id: string) => Promise<TreeView>;
+  /** The likely duplicates the user may open, before a save (FR-008). Changes nothing, so it takes no key. */
+  checkDuplicates: (request: DuplicateCheckRequest) => Promise<DuplicateCheckResult>;
   /** A new user action: every retry of it sends the same Idempotency-Key (F-013 FR-024). */
   newWriteAction: () => WriteAction;
   sendWrite: (action: WriteAction, write: RegisterWrite) => Promise<unknown>;
@@ -140,6 +149,7 @@ export function createRegisterClient(options: RegisterClientOptions): RegisterCl
     listOrganisationPeople: async (id, query) => (await get(`/organisations/${segment(id)}/people${queryText({ ...query })}`)) as CardPage,
     listReferenceValues: async (list, query) => (await get(`/reference-values/${segment(list)}${queryText({ ...query })}`)) as ReferenceValuePage,
     getOrganisationTree: async (id) => (await get(`/organisations/${segment(id)}/tree`)) as TreeView,
+    checkDuplicates: async (request) => (await send("/duplicate-check", { method: "POST", body: withoutUndefined(request) })) as DuplicateCheckResult,
     newWriteAction: () => ({ idempotencyKey: crypto.randomUUID() }),
     sendWrite: (action, write) => {
       const headers: Record<string, string> = { "Idempotency-Key": action.idempotencyKey };

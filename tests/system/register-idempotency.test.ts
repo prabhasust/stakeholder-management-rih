@@ -92,12 +92,14 @@ describe("TS-13 a stale version", () => {
     const token = await system.tokenFor(user);
     const created = await registerWrites.createOrganisation(system, token, newOrganisationBody(organisation, scope, "general"));
     expect(created.status, created.text).toBe(201);
-    const other = storedOrganisation(system, organisation.id)!;
-    const theirs = await registerWrites.updateOrganisation(system, token, created.body.id, { organisationStatus: other.status }, { version: created.body.version });
+    // Reference values as the register holds them (ids), never an older seeded row's words.
+    const other = newOrganisationBody(organisation, scope, "general");
+    const theirs = await registerWrites.updateOrganisation(system, token, created.body.id, { organisationStatus: other.organisationStatus }, { version: created.body.version });
     expect(theirs.status, theirs.text).toBe(200);
+    const versionAfterTheirs = storedOrganisation(system, created.body.id);
     const mine = await registerWrites.updateOrganisation(system, token, created.body.id, { organisationType: other.organisationType }, { version: created.body.version });
     expect(mine.status, mine.text).toBe(412);
-    expect(storedOrganisation(system, created.body.id)!.status).toBe(other.status);
+    expect(storedOrganisation(system, created.body.id)).toEqual(versionAfterTheirs);
   });
 
   it("fr_010 the same key with a stale version after the first succeeded replays the first reply, never a second change", async () => {

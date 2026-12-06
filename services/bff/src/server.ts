@@ -32,6 +32,7 @@ import {
   getRecordDoor, listRecordsDoor, searchRecordsDoor, type RecordDoorCall, type RecordDoorOutcome, type RecordDoorServices,
 } from "./api/record-doors";
 import { registerOperationTakesBody, registerRouteOf, serveRegisterDoor, type RegisterDoorServices } from "./api/register-doors";
+import type { RegisterDoorOutcome, RegisterReplies } from "./api/register-door-call";
 import { createAccessDiagnostics } from "./logging/access-diagnostics";
 import { decideAuthOutcomeWithCaller, type AuthOutcome, type MembershipSource } from "./auth/auth-decision";
 import { JoseTokenVerifier } from "./auth/jose-token-verifier";
@@ -235,6 +236,8 @@ export function createBackendServer(options: BackendOptions): Server {
   const settingsReader = createAccessSettingsReader();
   // One reply store for the server's life: a repeat of a settings change or a scope change gets its first reply.
   const idempotentReplies = createIdempotentReplies();
+  // F-014's register write doors keep their replies the same way, with the sends still being served (FR-010, FR-027).
+  const registerReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   // The access report export (T089): its per-user call limit, continuation tokens and kept CSV replies.
   const reportExport = { exporter: createAccessReportExport(), replies: createIdempotentReplies<ExportOutcome>() };
   // F-008's elevation routes (DEC-F013-03). Who is calling is decided by F-004's token checks, as on /api/*, with
@@ -338,13 +341,15 @@ export function createBackendServer(options: BackendOptions): Server {
     }
     if (apiRoute === "register-read" || apiRoute === "register-write") {
       const route = registerRouteOf(request.method, url.pathname)!;
-      const services: RegisterDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };
-      const served = await serveRegisterDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body });
-      if (served.kind === "ok") return sendJson(response, served.body, requestId);
+      const services: RegisterDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: registerReplies };
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const served = await serveRegisterDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
       // A door the contract declares that its task has not built yet (F-014 T019 to T035).
       if (served.kind === "not_built") return sendNotImplemented(response, requestId);
       const { kind, retryAfterSeconds, field } = served.problem;
-      return sendProblem(response, kind, requestId, retryAfterSeconds, field);
+      // The register contract answers a stale If-Match with 412 (F-006's own routes keep 409).
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, 412);
     }
     if (apiRoute === "my-access") {
       const decided = await decideMyAccess(access, settingsReader, outcome.claims, requestId);

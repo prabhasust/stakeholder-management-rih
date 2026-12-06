@@ -7,8 +7,10 @@
 //   masking, and F-006's logging step for the rows returned.
 // - The access settings are read once per door call and shared by every read of that call; the page size setting is
 //   taken from the same read (ASSUMPTION, recorded in implementation-notes: one door call is one request, IA-12).
-import type { CallContext, ListQuery, RegisterStorePort, StoredRecord } from "../../../../connectors/record-store/port";
-import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
+import type {
+  CallContext, ChangeSetResult, ChangeSetWrite, ListQuery, RegisterStorePort, StoredRecord,
+} from "../../../../connectors/record-store/port";
+import type { ConnectorFailureResult, ConnectorResult } from "../../../../connectors/shared/result";
 import { canSee, kindClassOf, type UserAccess } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { listRecords, readOne } from "../access/access-reads";
@@ -54,6 +56,11 @@ export interface RegisterReader {
   listAbove(id: string, fields: string[]): Promise<ReadResult<StoredRecord[]>>;
   /** The organisations under one that the user may open, up to `maxPages` pages of 100. */
   listUnder(id: string, fields: string[], maxPages: number): Promise<ReadResult<RowsRead>>;
+  /**
+   * F-014's change set (ADR-F014-02), as the signed-in user: 2 to 10 writes, all or none. The caller decides and logs
+   * first (register-write-doors.ts); this only sends it. Unavailable when the store has no change sets.
+   */
+  applyChangeSet(writes: ChangeSetWrite[]): Promise<ConnectorResult<ChangeSetResult>>;
 }
 
 export interface RegisterReadServices {
@@ -198,6 +205,10 @@ export function createRegisterReader(services: RegisterReadServices, claims: Ver
         if (cursor === undefined) return { ok: true, value: { rows: onceEach(rows), complete: true } };
       }
       return { ok: true, value: { rows: onceEach(rows), complete: false } };
+    },
+    async applyChangeSet(writes) {
+      if (!registerStore) return failure("applyChangeSet", "unavailable");
+      return registerStore.applyChangeSet(callContext, writes);
     },
   };
   return reader;

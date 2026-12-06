@@ -49,7 +49,10 @@ describe("TS-14 no user writes an internal person", () => {
       if (page.status === 200) triedByAReader += 1;
       for (const change of [{ positionTitle: "Changed by a user" }, { workEmail: `changed.${randomUUID().slice(0, 6)}@client-sim.example` }, { familyName: "Changed" }]) {
         const reply = await registerWrites.updatePerson(system, token, internalPersonId, change, { version });
-        expect(reply.status, `${user} ${Object.keys(change)[0]}: ${reply.text}`).toBe(page.status === 200 ? 403 : 404);
+        // A reader is refused 403. One who may not read the person gets the refusal the page gave: 404 for a person
+        // out of their sight, 403 for a user with no hub role at all (AM-01, refused before any record is looked at).
+        expect(reply.status, `${user} ${Object.keys(change)[0]}: ${reply.text}`).toBe(page.status === 200 ? 403 : page.status);
+        expect([403, 404]).toContain(reply.status);
         expect(storeWrites(system, [reply.requestId])).toEqual([]);
       }
     }

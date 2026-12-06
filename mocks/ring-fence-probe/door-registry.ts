@@ -73,8 +73,9 @@ export function registerDoorAdapter(door: DoorId, adapter: DoorAdapter): void {
 
 export const RECORD_DOORS = [
   "record-list", "record-one", "record-search",
-  // F-014 T016: the register's six read doors. `checkDuplicates` joins at T019 and `getOrganisationTree` at T026.
+  // F-014 T016: the register's six read doors; T019 `checkDuplicates`. `getOrganisationTree` joins at T026.
   "register-list", "register-search", "register-person", "register-organisation", "register-organisation-people", "register-reference-values",
+  "register-duplicate-check",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -120,6 +121,15 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "register-person") return send("GET", `/api/v1/register/people/${id}`, token);
   if (door === "register-organisation") return send("GET", `/api/v1/register/organisations/${id}`, token);
   if (door === "register-organisation-people") return send("GET", `/api/v1/register/organisations/${id}/people?includeArchived=true&pageSize=100`, token);
+  if (door === "register-duplicate-check") {
+    // A duplicate check names the hidden record's own name (and its work email, when a phrase is one): a match that
+    // came back would be the leak. A person is matched by name only under an organisation, so the email carries it.
+    if (target.table === "organisation") return send("POST", "/api/v1/register/duplicate-check", token, { kind: "organisation", name: target.searchTerm.slice(0, 200) });
+    const workEmail = target.phrases.find((phrase) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(phrase));
+    return send("POST", "/api/v1/register/duplicate-check", token, {
+      kind: "person", fullName: target.searchTerm.slice(0, 200), ...(workEmail === undefined ? {} : { workEmail: workEmail.slice(0, 254) }),
+    });
+  }
   return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);
 }
 

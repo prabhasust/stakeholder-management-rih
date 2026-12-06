@@ -54,7 +54,7 @@ export const RING_FENCING_SURFACES: readonly RingFencingSurface[] = [
 /**
  * F-014's register surfaces (FR-002, NFR-RF-01; T016). They are kept in their own list so F-006's pack, which names
  * its own surfaces exactly and runs a mover check for each, stays as F-006 built it (ASSUMPTION, recorded in F-014's
- * implementation-notes). `checkDuplicates` joins at T019 and `getOrganisationTree` at T026.
+ * implementation-notes). `checkDuplicates` joined at T019; `getOrganisationTree` joins at T026.
  */
 export const REGISTER_SURFACES: readonly RingFencingSurface[] = [
   { id: "register-list", builtBy: "F-014", checkedBy: "tests/security/register-ring-fence.test.ts",
@@ -69,6 +69,8 @@ export const REGISTER_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "The people of an organisation and its visible units the user may open; a hidden organisation gives the missing id's reply" },
   { id: "register-reference-values", builtBy: "F-014", checkedBy: "tests/system/register-reference-values-read.test.ts",
     roleRule: "Every role holder reads the reference lists (configuration view); retired values only when asked for, marked retired" },
+  { id: "register-duplicate-check", builtBy: "F-014", checkedBy: "tests/system/register-duplicates.test.ts",
+    roleRule: "Only likely duplicates the user may open are returned; a hidden-only match gives the no-match reply; a hidden organisation is treated as an unknown id" },
 ];
 
 /** What happens to a surface built after this list (FR-036). */

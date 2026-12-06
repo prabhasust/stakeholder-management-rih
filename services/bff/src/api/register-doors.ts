@@ -16,9 +16,6 @@ import type { ListQuery, StoredRecord } from "../../../../connectors/record-stor
 import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { searchRecords } from "../access/access-reads";
-import type { AccessSettingsReader } from "../access/access-settings-reader";
-import type { VerifiedClaims } from "../auth/token-verifier";
-import type { AccessDiagnostics } from "../logging/access-diagnostics";
 import { lastContactOf, linkedListsOf } from "../register/linked-records";
 import { freshStates, mergedPage, statesOfText, statesText, type PageSource } from "../register/merged-pages";
 import { artefactsOf, assignmentsOf, contactOf, hubUserNamesOf } from "../register/register-facts";
@@ -30,26 +27,16 @@ import {
   cardsOf, newOrganisationCache, ORGANISATION_CARD_FIELDS, PERSON_CARD_FIELDS, referenceRowOf, rollUpOf, visibleReferencesOf,
 } from "../register/stakeholder-cards";
 import { nearestVisible, requestedOrganisation, type OrganisationRef } from "../register/visible-organisation";
-import type { BackendAccessServices } from "./me-access-route";
-import { issueCursor, nextSearchCursor, readCursor, readSearchCursor, type CursorKey } from "./record-cursor";
-import { problemOfStoreFailure, type DoorProblem } from "./register-problems";
+import { issueCursor, nextSearchCursor, readCursor, readSearchCursor } from "./record-cursor";
+import type { RegisterDoor, RegisterDoorCall, RegisterDoorOutcome, RegisterDoorServices, RegisterOperation, RegisterRoute } from "./register-door-call";
+import { problemOfStoreFailure } from "./register-problems";
+import {
+  checkDuplicatesDoor, createOrganisationDoor, createPersonDoor, updateOrganisationDoor, updatePersonDoor,
+} from "./register-write-doors";
 
 // ----- the route table: every operation of the contract, and nothing else -----
 
-export type RegisterOperation =
-  | "listStakeholders" | "searchStakeholders" | "createPerson" | "getPersonRecord" | "updatePerson"
-  | "createOrganisation" | "getOrganisationRecord" | "updateOrganisation" | "getOrganisationTree" | "listOrganisationPeople"
-  | "archiveStakeholder" | "confirmStakeholder" | "changePrimaryOwner" | "addSecondaryOwner" | "endSecondaryOwner"
-  | "checkDuplicates" | "listReferenceValues" | "addReferenceValue" | "changeReferenceValue";
-
-export interface RegisterRoute {
-  operation: RegisterOperation;
-  /** The path values, as sent; each door checks its own against the contract's limits. */
-  id?: string;
-  kind?: string;
-  list?: string;
-  assignmentId?: string;
-}
+export type { RegisterDoorCall, RegisterDoorOutcome, RegisterDoorServices, RegisterOperation, RegisterRoute } from "./register-door-call";
 
 const BASE = "/api/v1/register";
 const SEGMENT = "([^/]+)";
@@ -99,30 +86,6 @@ export function registerOperationTakesBody(operation: RegisterOperation): boolea
 }
 
 // ----- the doors -----
-
-/** What every door needs from the server. */
-export interface RegisterDoorServices {
-  access: BackendAccessServices;
-  /** Undefined when no key is configured: every list door then answers 503 (fail closed), as F-013's do. */
-  cursorKey: CursorKey | undefined;
-  settingsReader: AccessSettingsReader;
-  diagnostics: AccessDiagnostics;
-  /** The hub clock, for which owners are current. */
-  now?: () => Date;
-}
-
-export interface RegisterDoorCall {
-  claims: VerifiedClaims;
-  requestId: string;
-  route: RegisterRoute;
-  query: URLSearchParams;
-  body?: unknown;
-}
-
-export type RegisterDoorOutcome =
-  | { kind: "ok"; body: unknown }
-  | { kind: "problem"; problem: DoorProblem }
-  | { kind: "not_built" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CURSOR = /^[A-Za-z0-9_-]{1,2048}$/;
@@ -571,13 +534,19 @@ export async function listReferenceValuesDoor(services: RegisterDoorServices, ca
 }
 
 /** The doors built so far. Every other operation of the route table answers 501 until its task. */
-const BUILT_DOORS: Partial<Record<RegisterOperation, (services: RegisterDoorServices, call: RegisterDoorCall) => Promise<RegisterDoorOutcome>>> = {
+const BUILT_DOORS: Partial<Record<RegisterOperation, RegisterDoor>> = {
   listStakeholders: listStakeholdersDoor,
   searchStakeholders: searchStakeholdersDoor,
   getPersonRecord: getPersonRecordDoor,
   getOrganisationRecord: getOrganisationRecordDoor,
   listOrganisationPeople: listOrganisationPeopleDoor,
   listReferenceValues: listReferenceValuesDoor,
+  // The write doors answer with the record's page, read again after the change as the user (contract 200/201 body).
+  checkDuplicates: checkDuplicatesDoor,
+  createPerson: (services, call) => createPersonDoor(services, call, getPersonRecordDoor),
+  updatePerson: (services, call) => updatePersonDoor(services, call, getPersonRecordDoor),
+  createOrganisation: (services, call) => createOrganisationDoor(services, call, getOrganisationRecordDoor),
+  updateOrganisation: (services, call) => updateOrganisationDoor(services, call, getOrganisationRecordDoor),
 };
 
 /** Serves one register operation. */

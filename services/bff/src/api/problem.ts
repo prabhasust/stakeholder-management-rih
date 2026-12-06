@@ -51,10 +51,12 @@ export function statusOf(kind: ProblemKind): number {
 
 /**
  * Writes the problem body with its headers. `retryAfterSeconds` is for `throttled` only; `field` names the
- * parameter or setting key at fault (400 and 422 only), never its value.
+ * parameter or setting key at fault (400 and 422 only), never its value. `conflictStatus` 412 is the register
+ * contract's status for a stale If-Match (F-014); F-006's routes keep 409. The body is the same either way.
  */
-export function sendProblem(response: ServerResponse, kind: ProblemKind, requestId: string, retryAfterSeconds?: number, field?: string): void {
-  const { status, title, detail, type } = PROBLEMS[kind];
+export function sendProblem(response: ServerResponse, kind: ProblemKind, requestId: string, retryAfterSeconds?: number, field?: string, conflictStatus?: 412): void {
+  const { title, detail, type } = PROBLEMS[kind];
+  const status = kind === "conflict" && conflictStatus !== undefined ? conflictStatus : PROBLEMS[kind].status;
   response.statusCode = status;
   response.setHeader("content-type", "application/problem+json");
   response.setHeader("x-request-id", requestId);

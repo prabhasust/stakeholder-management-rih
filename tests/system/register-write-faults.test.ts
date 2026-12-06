@@ -78,8 +78,12 @@ const WRITE_CASES: readonly WriteCase[] = [
     door: "updateOrganisation", user: steward, target: (user) => ({ entitySet: "accounts", id: organisationFor(user).id }),
     prepare: async (on, token, user) => {
       const organisation = organisationFor(user);
-      const otherGroup = seedTable("accounts").map((row) => String(row.row._srih_group_value)).find((group) => group !== String(organisation.row._srih_group_value));
-      return write(on, token, "PATCH", `/api/v1/register/organisations/${organisation.id}`, { group: otherGroup }, await versionOf(on, token, "organisations", organisation.id));
+      // An active organisation type other than its own (the pack's only other stakeholder group is retired, which the
+      // door rightly refuses, FR-026).
+      const active = new Set(seedTable("srih_categories").filter((row) => row.row.srih_active !== false).map((row) => row.id));
+      const otherType = seedTable("accounts").map((row) => String(row.row.srih_organisationtype))
+        .find((type) => active.has(type) && type !== String(organisation.row.srih_organisationtype));
+      return write(on, token, "PATCH", `/api/v1/register/organisations/${organisation.id}`, { organisationType: otherType }, await versionOf(on, token, "organisations", organisation.id));
     },
   },
   {

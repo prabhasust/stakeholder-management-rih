@@ -88,7 +88,9 @@ describe("TS-09 create, per role, as F-006 says", () => {
     const primary = reread.body.owners.primary;
     expect(primary.user.id).toBe(user);
     expect(primary.end ?? null).toBeNull();
-    expect(Date.parse(primary.start)).toBeGreaterThanOrEqual(before - 60_000);
+    // The store keeps an assignment's start as a date (CON-05 `srih_start`, format date): the day of the create, UTC.
+    const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
+    expect([dayOf(before), dayOf(Date.now())]).toContain(String(primary.start).slice(0, 10));
   });
 
   it("fr_007 a new organisation carries the scope sent, verified, source hub, and the creator as primary owner", async () => {

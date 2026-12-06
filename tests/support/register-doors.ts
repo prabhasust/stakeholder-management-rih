@@ -22,11 +22,13 @@ export const REGISTER_CONTRACT = "specs/014-stakeholder-register-and-organisatio
 /** The six read doors T016 builds, by operation id. `checkDuplicates` and `getOrganisationTree` come with T019, T026. */
 export const BUILT_READ_DOORS = [
   "listStakeholders", "searchStakeholders", "getPersonRecord", "getOrganisationRecord", "listOrganisationPeople", "listReferenceValues",
+  "checkDuplicates",
 ] as const;
 
-/** The probe's ids for the six read doors (mocks/ring-fence-probe/door-registry.ts `RECORD_DOORS`). */
+/** The probe's ids for the read doors built so far (mocks/ring-fence-probe/door-registry.ts `RECORD_DOORS`). */
 export const REGISTER_PROBE_DOORS = [
   "register-list", "register-search", "register-person", "register-organisation", "register-organisation-people", "register-reference-values",
+  "register-duplicate-check",
 ] as const;
 
 /**

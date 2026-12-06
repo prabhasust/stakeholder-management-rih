@@ -49,8 +49,9 @@ export const registerWrites = {
 
 /** The records mock's store writes for some request ids: a change set or a single write, nothing read. */
 export function storeWrites(system: StartedSystem, requestIds: readonly string[]) {
+  // A change set is one store call; the mock also notes each write inside it (`applyChangeSet:write:…`), not counted.
   return system.records.requestLog().filter((entry) => requestIds.includes(entry.requestIdentifier)
-    && (entry.outcome.startsWith("applyChangeSet") || entry.outcome.startsWith("writeRecord")));
+    && ((entry.outcome.startsWith("applyChangeSet") && !entry.outcome.startsWith("applyChangeSet:write:")) || entry.outcome.startsWith("writeRecord")));
 }
 
 // ----- what F-006 says a seeded user may do -----
@@ -134,7 +135,12 @@ export function newPersonBody(organisation: string, scope: string, sensitivity: 
 
 /** A new organisation's create body, its group, type and status copied from a seeded organisation. */
 export function newOrganisationBody(template: SeedRow, scope: string, sensitivity: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
-  const fields = fromRow("organisation", template.row);
+  // Some older seeded organisations hold a word ("agency", "active") where the register holds a reference value's id.
+  // The contract takes ids only, so such a template's references are taken from a register organisation instead.
+  const referencesOf = (row: SeedRow) => fromRow("organisation", row.row);
+  const isUuid = (value: unknown) => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+  const usable = (row: SeedRow) => ["group", "organisationType", "status"].every((field) => isUuid(referencesOf(row)[field]));
+  const fields = referencesOf(usable(template) ? template : seedTable("accounts").find(usable)!);
   return {
     name: `Test organisation ${randomUUID().slice(0, 8)}`, group: fields.group, organisationType: fields.organisationType,
     organisationStatus: fields.status, scope, sensitivity, ...extra,

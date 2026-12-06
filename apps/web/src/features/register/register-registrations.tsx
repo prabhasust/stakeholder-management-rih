@@ -1,11 +1,17 @@
 // What the register registers in the shell (F-014 CR-F014-03): the page of the Stakeholders item, which owns the
-// record addresses under it (`/stakeholders/people/<id>`, `/stakeholders/organisations/<id>`), and the page of the
-// Organisations item. Role hiding stays the shell's: a page is asked to render only once the user's roles allow it.
-// Returns the call that takes both away again.
+// record addresses under it (`/stakeholders/people/<id>`, `/stakeholders/organisations/<id>`, and the two create
+// forms), and the page of the Organisations item. Role hiding stays the shell's: a page is asked to render only once
+// the user's roles allow it. The header's quick create (+) gets "Person" and "Organisation" (F-013 FR-021, UI-04): it
+// lists them only when the user's actions allow `create` on business records, and the create door decides again.
+// Returns the call that takes all of it away again.
+import { registerQuickCreate } from "../../shared/records/quick-create-registry";
 import { registerFeaturePage, type FeaturePageView } from "../../shared/shell/feature-pages";
+import { navigate } from "../../shared/shell/routing";
+import { OrganisationForm } from "./OrganisationForm";
 import { OrganisationRecordPage } from "./OrganisationRecordPage";
+import { PersonForm } from "./PersonForm";
 import { PersonRecordPage } from "./PersonRecordPage";
-import { registerPageOf } from "./register-paths";
+import { NEW_ORGANISATION_PATH, NEW_PERSON_PATH, registerPageOf } from "./register-paths";
 import { StakeholderListPage } from "./StakeholderListPage";
 
 /** The page an address under the register shows, or null when the register has none there (the shell's not found). */
@@ -14,16 +20,38 @@ function registerPage(path: string): FeaturePageView {
   if (page === undefined) return null;
   if (page.page === "person") return { title: "Person", content: <PersonRecordPage key={page.id} id={page.id} /> };
   if (page.page === "organisation") return { title: "Organisation", content: <OrganisationRecordPage key={page.id} id={page.id} /> };
+  if (page.page === "new-person") return { title: "New person", content: <PersonForm key="new-person" /> };
+  if (page.page === "new-organisation") return { title: "New organisation", content: <OrganisationForm key="new-organisation" /> };
   return page.kind === "organisation"
     ? { title: "Organisations", content: <StakeholderListPage key="organisations" kind="organisation" /> }
     : { title: "Stakeholders", content: <StakeholderListPage key="stakeholders" /> };
 }
 
+// The shell registers once before its first route decision and again from an effect (Shell.tsx). A page registration
+// replaces the earlier one by its item key; the quick-create list keeps every entry, so the earlier pair is taken away
+// here first, and the menu never shows "Person" twice.
+let removeQuickCreates: (() => void) | undefined;
+
+function registerQuickCreates(): () => void {
+  removeQuickCreates?.();
+  const removePerson = registerQuickCreate({ label: "Person", kindClass: "business", run: () => navigate(NEW_PERSON_PATH) });
+  const removeOrganisation = registerQuickCreate({ label: "Organisation", kindClass: "business", run: () => navigate(NEW_ORGANISATION_PATH) });
+  const removeBoth = () => {
+    removePerson();
+    removeOrganisation();
+    if (removeQuickCreates === removeBoth) removeQuickCreates = undefined;
+  };
+  removeQuickCreates = removeBoth;
+  return removeBoth;
+}
+
 export function registerRegisterPages(): () => void {
   const removeStakeholders = registerFeaturePage("stakeholders", { ownsSubPaths: true, render: registerPage });
   const removeOrganisations = registerFeaturePage("organisations", { ownsSubPaths: false, render: registerPage });
+  const removeCreates = registerQuickCreates();
   return () => {
     removeStakeholders();
     removeOrganisations();
+    removeCreates();
   };
 }

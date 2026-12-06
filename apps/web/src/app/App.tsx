@@ -59,7 +59,7 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
   const status = <StatusStrip webMode={deps.settings.environmentMode} backendMode={session.environmentMode} />;
   return (
     <RecordsSessionProvider session={records}>
-      <RegisterSessionProvider client={register}>
+      <RegisterSessionProvider client={register} user={{ id: user.objectId, displayName: user.displayName }}>
         <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} />
       </RegisterSessionProvider>
     </RecordsSessionProvider>
