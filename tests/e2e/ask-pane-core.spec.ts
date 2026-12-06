@@ -68,7 +68,8 @@ async function newestReply(page: Page) {
     sources: await exchange.getByTestId("ask-source").allInnerTexts(),
     hrefs: await exchange.getByTestId("ask-source").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href") ?? "")),
     label: await exchange.getByTestId("ask-ai-label").count(),
-    messageId: await exchange.getByTestId("ask-message").getAttribute("data-message-id").catch(() => null),
+    // getAttribute waits for the element, so look only when there is one (an answer has no message).
+    messageId: (await exchange.getByTestId("ask-message").count()) > 0 ? await exchange.getByTestId("ask-message").getAttribute("data-message-id") : null,
   };
 }
 
@@ -111,7 +112,8 @@ test("T-PANE-02 a suggestion sends exactly {question: its text} and shows the sa
   await signInAsAsker(page);
   await openAskPane(page);
   const suggestion = page.getByTestId("ask-suggestion").first();
-  const text = (await suggestion.innerText()).trim();
+  // textContent, not innerText: the button's style may show capitals, but the text sent is as written.
+  const text = ((await suggestion.textContent()) ?? "").trim();
   const [request] = await Promise.all([page.waitForRequest((candidate) => candidate.url().endsWith("/api/v1/assistant/questions")), suggestion.click()]);
   expect(request.postDataJSON()).toEqual({ question: text });
   await expect(page.getByTestId("ask-working")).toHaveCount(0);
