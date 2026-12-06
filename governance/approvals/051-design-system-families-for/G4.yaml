@@ -8,5 +8,5 @@ date: "2026-12-07"
 conditions: []
 artifacts:
   - path: specs/051-design-system-families-for/tasks.md
-    sha256: "6c494ee0fd6944ab24d7f7e73a31b9712e72a17a0e8b3e084706641e1dd3f8a8"
-notes: "Amendment A: 40 tasks; phase 1a ends with the owner's browser review."
+    sha256: "fdbd08b3391f28f02e4b24a9ce29efae93dfca820f66e4b0ab12cc87fef47574"
+notes: "Amendment B: theme version 2; 40 tasks; owner browser review after phase 1a."
