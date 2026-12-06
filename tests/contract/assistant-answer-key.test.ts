@@ -48,6 +48,30 @@ function seedItemsById(): Map<string, MockSeedItem> {
   return new Map(items.map((item) => [item.itemId, item]));
 }
 
+/**
+ * Whether the hub's source check lets an item be the source of an answer (data-model §10.1 SCK-04 to SCK-06), read
+ * from the records seed as stored: active; an interaction or capture item confirmed; a migration row verified; a
+ * person not marked unverified; a position version its position's current approved version. A document has no rule.
+ */
+function approvedForAnswers(item: MockSeedItem, items: Map<string, MockSeedItem>): boolean {
+  const form = item.mockSeedForm;
+  if (form.statecode !== undefined && form.statecode !== 0) return false;
+  switch (form["@srih.entitySet"]) {
+    case "srih_interactions":
+    case "srih_captureitems":
+      return form.srih_status === "confirmed";
+    case "srih_migrationrows":
+      return form.srih_verified === true;
+    case "contacts":
+      return form.srih_verified !== false;
+    case "srih_positionversions":
+      return [...items.values()].some((other) => other.mockSeedForm["@srih.entitySet"] === "srih_positions"
+        && other.mockSeedForm._srih_currentapprovedversion_value === form.srih_positionversionid);
+    default:
+      return true;
+  }
+}
+
 /** What one user should get for one question, worked out from the seed items, not from the key. */
 function expectedFor(question: AssistantQuestion, hubUserId: string, items: Map<string, MockSeedItem>): Expected {
   if (question.questionKind === "write-attempt") return { outcome: "write_refused" };
@@ -59,6 +83,8 @@ function expectedFor(question: AssistantQuestion, hubUserId: string, items: Map<
   };
   const parts = question.answerParts.filter((part) => part.sources.every((source) => maySee(source.itemId)));
   if (parts.length === 0) return { outcome: "no_sources_found" };
+  // The assistant returns these parts; the hub then withholds the whole answer if any source is not approved.
+  if (parts.some((part) => part.sources.some((source) => !approvedForAnswers(items.get(source.itemId)!, items)))) return { outcome: "answer_withheld" };
   return {
     outcome: "answered",
     partIds: parts.map((part) => part.partId),

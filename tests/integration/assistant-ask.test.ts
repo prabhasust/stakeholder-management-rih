@@ -15,45 +15,10 @@ import { answerViewOf } from "../../services/bff/src/assistant/answer-view";
 import {
   aiQueryEntries, aiQueryEvents, answerProblems, askHub, captureOutput, displayNameThroughRecordDoor, mockCalls, recordsFingerprint,
 } from "../helpers/assistant-ask";
-import { assistantSeedQuestions, expectedFor, partTextsOf, U1, U2 } from "../helpers/assistant-key";
+import { actualReply, assistantSeedQuestions, expectedFor, expectedReply, U1, U2 } from "../helpers/assistant-key";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 
 const START_TIME_LIMIT = 300_000;
-
-type SeedSource = AssistantQuestion["answerParts"][number]["sources"][number];
-
-/** A seed source as the reply names it: `table:recordId` or `document:driveId:itemId`. */
-function sourceKeyOf(source: SeedSource): string {
-  return source.backend === "SYS-006" ? `${source.table}:${source.recordId}` : `document:${source.driveId}:${source.itemIdInStore}`;
-}
-
-/** The same key from a reply source. */
-function replySourceKeyOf(source: Record<string, string>): string {
-  return source.kind === "record" ? `${source.table}:${source.recordId}` : `document:${source.driveId}:${source.itemId}`;
-}
-
-/** The seed sources the key names, by their seed item ids, each once. */
-function seedSourcesOf(question: AssistantQuestion, itemIds: readonly string[]): SeedSource[] {
-  const all = question.answerParts.flatMap((part) => part.sources);
-  return [...new Map(itemIds.map((itemId) => [itemId, all.find((source) => source.itemId === itemId) as SeedSource])).values()];
-}
-
-/** What the key says the reply holds: outcome, text (parts joined by a blank line) and the sources' keys. */
-function expectedReply(question: AssistantQuestion, testId: string, hubUserId: string) {
-  const expected = expectedFor(question.questionId, testId, hubUserId);
-  if (expected.outcome !== "answered") return { outcome: expected.outcome, answerText: undefined, sourceKeys: [] as string[] };
-  return {
-    outcome: expected.outcome,
-    answerText: partTextsOf(question.questionId, expected.partIds ?? []).join("\n\n"),
-    sourceKeys: seedSourcesOf(question, expected.sourceItemIds ?? []).map(sourceKeyOf).sort(),
-  };
-}
-
-/** The reply in the same terms. */
-function actualReply(body: Record<string, unknown>) {
-  const sources = (body.sources as Array<Record<string, string>> | undefined) ?? [];
-  return { outcome: body.outcome, answerText: body.answerText, sourceKeys: sources.map(replySourceKeyOf).sort() };
-}
 
 const isRecordOnly = (question: AssistantQuestion) => question.answerParts.every((part) => part.sources.every((source) => source.backend === "SYS-006"));
 

@@ -97,11 +97,40 @@ function expectedResult(question: AssistantQuestion, user: QuestionSetUser, seed
   };
   const parts = question.answerParts.filter((part) => part.sources.every((source) => maySee(source.itemId)));
   if (parts.length === 0) return { outcome: "no_sources_found" };
+  // The mock returns these parts; the hub's source check then withholds the whole answer if any of their sources is
+  // not approved for answers (data-model §10.1 SCK-04 to SCK-06), so the key says so too.
+  if (parts.some((part) => part.sources.some((source) => !approvedForAnswers(seedItems.get(source.itemId)!, seedItems)))) {
+    return { outcome: "answer_withheld" };
+  }
   return {
     outcome: "answered",
     partIds: parts.map((part) => part.partId),
     sourceItemIds: [...new Set(parts.flatMap((part) => part.sources.map((source) => source.itemId)))],
   };
+}
+
+/**
+ * Whether the hub's source check accepts the item as the source of an answer (data-model §10.1), read from the seed as
+ * stored: SCK-04 active; SCK-05 an interaction or capture item confirmed, a migration row verified, a person not
+ * marked unverified; SCK-06 a position version that is its position's current approved version. Documents: no rule.
+ */
+function approvedForAnswers(item: MockSeedItem, seedItems: ReadonlyMap<string, MockSeedItem>): boolean {
+  const form = item.mockSeedForm;
+  if (form.statecode !== undefined && form.statecode !== 0) return false;
+  switch (form["@srih.entitySet"]) {
+    case "srih_interactions":
+    case "srih_captureitems":
+      return form.srih_status === "confirmed";
+    case "srih_migrationrows":
+      return form.srih_verified === true;
+    case "contacts":
+      return form.srih_verified !== false;
+    case "srih_positionversions":
+      return [...seedItems.values()].some((other) => other.mockSeedForm["@srih.entitySet"] === "srih_positions"
+        && other.mockSeedForm._srih_currentapprovedversion_value === form.srih_positionversionid);
+    default:
+      return true;
+  }
 }
 
 type ExpectFor = (question: AssistantQuestion, hubUserIds: readonly string[]) => Record<string, ExpectedResult>;

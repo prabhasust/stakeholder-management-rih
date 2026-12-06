@@ -6,7 +6,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveSeededUserId } from "../../data/synthetic/seeded-users";
-import type { RecordDoorPlan } from "../../mocks/ring-fence-probe/probe";
+import type { AssistantDoorPlan, RecordDoorPlan } from "../../mocks/ring-fence-probe/probe";
+import { seededUsersPerScope } from "../security/ring-fencing-surfaces";
 import { frameworkKey } from "./framework-key";
 import type { SimulatedBackground } from "../../scripts/start-background-simulated";
 import { startLocalSystem, type StartOptions } from "../../scripts/local-system/start-system";
@@ -77,6 +78,12 @@ export interface StartedSystem {
    * token and two such issues. Mode 0600: it holds bearer tokens. Returns the file's path.
    */
   writeRecordDoorPlan(): Promise<string>;
+  /**
+   * F-019 T025: writes the plan `npm run probe -- --assistant-door <plan>` runs the assistant door from: this system's
+   * backend address, the local certificate's path, and a token for each Retail-side seeded user (the one team scope
+   * `retail-facing`). Mode 0600: it holds bearer tokens. Returns the file's path.
+   */
+  writeAssistantDoorPlan(): Promise<string>;
   /** Returns every mock run to its seed through mock control, with no restart (FR-007, LS-07). */
   resetMocks(): Promise<void>;
   /** Sets an F-002 fault mode on any run of the one manager (`default` is the identity mock's run). */
@@ -287,6 +294,15 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       }
       const plan: RecordDoorPlan = { backendUrl: context.addresses.backend, certificatePath: context.tls.certificatePath, users };
       const path = join(mkdtempSync(join(tmpdir(), "srih-record-door-plan-")), "record-door-plan.json");
+      writeFileSync(path, JSON.stringify(plan), { mode: 0o600 });
+      return path;
+    },
+
+    async writeAssistantDoorPlan() {
+      const users: AssistantDoorPlan["users"] = [];
+      for (const user of seededUsersPerScope()["retail-facing"]) users.push({ user, token: await tokenFor(user) });
+      const plan: AssistantDoorPlan = { backendUrl: context.addresses.backend, certificatePath: context.tls.certificatePath, users };
+      const path = join(mkdtempSync(join(tmpdir(), "srih-assistant-door-plan-")), "assistant-door-plan.json");
       writeFileSync(path, JSON.stringify(plan), { mode: 0o600 });
       return path;
     },

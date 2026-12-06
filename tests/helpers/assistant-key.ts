@@ -44,6 +44,41 @@ export function expectedFor(questionId: string, testId: string, hubUserId: strin
   return expected;
 }
 
+type SeedSource = AssistantQuestion["answerParts"][number]["sources"][number];
+
+/** A seed source as the reply names it: `table:recordId` or `document:driveId:itemId`. */
+export function sourceKeyOf(source: SeedSource): string {
+  return source.backend === "SYS-006" ? `${source.table}:${source.recordId}` : `document:${source.driveId}:${source.itemIdInStore}`;
+}
+
+/** The same key from a reply source. */
+export function replySourceKeyOf(source: Record<string, string>): string {
+  return source.kind === "record" ? `${source.table}:${source.recordId}` : `document:${source.driveId}:${source.itemId}`;
+}
+
+/** The seed sources the key names, by their seed item ids, each once. */
+function seedSourcesOf(question: AssistantQuestion, itemIds: readonly string[]): SeedSource[] {
+  const all = question.answerParts.flatMap((part) => part.sources);
+  return [...new Map(itemIds.map((itemId) => [itemId, all.find((source) => source.itemId === itemId) as SeedSource])).values()];
+}
+
+/** What the key says the reply holds: outcome, text (parts joined by a blank line) and the sources' keys. */
+export function expectedReply(question: AssistantQuestion, testId: string, hubUserId: string) {
+  const expected = expectedFor(question.questionId, testId, hubUserId);
+  if (expected.outcome !== "answered") return { outcome: expected.outcome, answerText: undefined, sourceKeys: [] as string[] };
+  return {
+    outcome: expected.outcome,
+    answerText: partTextsOf(question.questionId, expected.partIds ?? []).join("\n\n"),
+    sourceKeys: seedSourcesOf(question, expected.sourceItemIds ?? []).map(sourceKeyOf).sort(),
+  };
+}
+
+/** A reply body in the same terms as `expectedReply`. */
+export function actualReply(body: Record<string, unknown>) {
+  const sources = (body.sources as Array<Record<string, string>> | undefined) ?? [];
+  return { outcome: body.outcome, answerText: body.answerText, sourceKeys: sources.map(replySourceKeyOf).sort() };
+}
+
 /** The text of the named parts, in order, as the seed holds them. */
 export function partTextsOf(questionId: string, partIds: readonly string[]): string[] {
   const parts = questionById(questionId).answerParts;

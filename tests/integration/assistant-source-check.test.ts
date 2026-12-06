@@ -76,7 +76,7 @@ describe("T023 the hub's source check through the started system (US2)", () => {
     // A table that has a responsible person needs one on create; U2 is it.
     const owner = TABLE_FIELDS[table].includes("responsiblePerson") ? { responsiblePerson: U2 } : {};
     const created = await records.createRecord(asUser(U2), table, { scope: "network", sensitivity: "general", ...owner, ...fields });
-    if (created.status === "failure") throw new Error(`Could not create the ${table} for the case: ${created.error.category} ${created.error.message ?? ""}`);
+    if (created.status === "failure") throw new Error(`Could not create the ${table} for the case: ${created.error.category} ${created.error.ruleId ?? ""} ${created.error.fieldName ?? ""}`);
     return created.value;
   }
 

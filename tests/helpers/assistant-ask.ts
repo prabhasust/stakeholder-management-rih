@@ -1,8 +1,11 @@
 // Asking the hub's assistant route through the started system, and reading what the hub wrote down about it (F-019
 // T019, T020). Expected values come from the answer key (assistant-key.ts); this file only sends and reads.
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { parse } from "yaml";
+import { DEFAULT_LOCAL_PROFILE } from "../../scripts/local-system/start-system";
 import type { SecurityEvent } from "../../packages/security-domain/src/ports/records";
 import type { ColumnValues } from "../../mocks/record-store/store";
 import { recordDoorFieldsOf } from "../../services/bff/src/records/record-door-fields";
@@ -22,6 +25,19 @@ export interface AskOptions {
   rawBody?: string;
   /** A UUID v4; a new one when not given. */
   requestId?: string;
+}
+
+/**
+ * A copy of the default local profile whose backend allows `requests` a minute from one client address. Every test
+ * user asks from 127.0.0.1, so a pack of a few hundred questions would meet the 120-a-minute limit, which is not what
+ * the pack tests (the limit has its own tests). Returns the copy's path; the original is not changed.
+ */
+export function profileWithBackendRateLimit(requests: number): string {
+  const profile = JSON.parse(readFileSync(DEFAULT_LOCAL_PROFILE, "utf8")) as { backend: { rateLimit: { requests: number; unit: string } } };
+  profile.backend.rateLimit = { requests, unit: "minute" };
+  const path = join(mkdtempSync(join(tmpdir(), "srih-assistant-profile-")), "profile.json");
+  writeFileSync(path, JSON.stringify(profile));
+  return path;
 }
 
 /** POST /api/v1/assistant/questions through the started backend. */
