@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import {
-  keyEntries, problemWithoutRequestId, registerContractErrors, registerDoors, seedTable, type KeyEntry,
+  keyEntries, onRunDay, problemWithoutRequestId, registerContractErrors, registerDoors, seedTable, type KeyEntry,
 } from "../support/register-doors";
 
 let system: StartedSystem;
@@ -68,7 +68,9 @@ describe("TS-06 the person page (FR-003)", () => {
       const shown = (reply.body.rolesSeen as Array<{ roleId: string; count: number; lastDate: string; retired: boolean }>)
         .map(({ roleId, count, lastDate, retired }) => ({ roleId, count, lastDate, retired }))
         .sort((a, b) => a.roleId.localeCompare(b.roleId));
-      const expected = [...entry.rolesSeen!.roles].sort((a, b) => a.roleId.localeCompare(b.roleId));
+      // The key's dates are at the pack's day T; the started store shows them moved to the run day.
+      const expected = [...entry.rolesSeen!.roles].map((role) => ({ ...role, lastDate: onRunDay(role.lastDate) }))
+        .sort((a, b) => a.roleId.localeCompare(b.roleId));
       expect(shown, `${entry.caseId} ${entry.seededUser}`).toEqual(expected);
     }
   }, 120_000);

@@ -1,0 +1,125 @@
+// F-014 (FR-001, FR-002, FR-004, FR-014, FR-020, A-06): the cards of one list page, with everything a card shows read
+// for the whole page at once (R-08): the nearest visible organisation of each, last contact, primary owner and, for an
+// organisation, its status and the last contact over its people and its visible units' people.
+import type { StoredRecord } from "../../../../connectors/record-store/port";
+import type { TableName } from "../../../../packages/canonical-model/types";
+import { lastContactOf, rollUpPeople, ROLL_UP_PEOPLE_LIMIT } from "./linked-records";
+import { assignmentsOf, contactOf, hubUserNamesOf, lastContactByPerson, primaryOwnerIdOf } from "./register-facts";
+import { organisationReaderOf, readOrganisationsInto, STORE_PAGE_SIZE, type RegisterReader } from "./register-reads";
+import { organisationCardOf, personCardOf, type StakeholderCard } from "./register-views";
+import { referenceRefOf, type ReferenceRow } from "./reference-values";
+import { nearestVisible, type OrganisationRef, type OrganisationRow, type ReadResult } from "./visible-organisation";
+
+/** The fields a card is built from, besides the facts F-006 adds. */
+export const PERSON_CARD_FIELDS = ["fullName", "givenName", "familyName", "positionTitle", "organisation", "personType", "personStatus", "hubUser", "verified", "state"];
+export const ORGANISATION_CARD_FIELDS = ["name", "parentOrganisation", "status", "verified", "state"];
+
+/** The organisations a door call has read, and the ids it has asked for (found or not). */
+export interface OrganisationCache {
+  known: Map<string, OrganisationRow>;
+  checked: Set<string>;
+}
+
+export function newOrganisationCache(): OrganisationCache {
+  return { known: new Map(), checked: new Set() };
+}
+
+/** The nearest visible organisation for each stored reference, reading the referenced ones in one batch first. */
+export async function visibleReferencesOf(reader: RegisterReader, ids: readonly string[], cache: OrganisationCache): Promise<ReadResult<Map<string, OrganisationRef | null>>> {
+  const batch = await readOrganisationsInto(reader, ids, cache.known, cache.checked);
+  if (!batch.ok) return batch;
+  const organisationReader = organisationReaderOf(reader, cache.known, cache.checked);
+  const refs = new Map<string, OrganisationRef | null>();
+  for (const id of new Set(ids)) {
+    const visible = await nearestVisible(organisationReader, id);
+    if (!visible.ok) return visible;
+    refs.set(id, visible.value);
+  }
+  return { ok: true, value: refs };
+}
+
+/**
+ * The people an organisation's roll-up covers (A-06): its own and those of its visible units, at most 300, first by
+ * record id. `complete` is false when there were more units or people than that.
+ */
+export async function rollUpOf(reader: RegisterReader, organisationId: string, unitPages: number): Promise<ReadResult<{ people: string[]; complete: boolean; units: StoredRecord[] }>> {
+  const units = await reader.listUnder(organisationId, ["name", "parentOrganisation"], unitPages);
+  if (!units.ok) return units;
+  const organisations = [organisationId, ...units.value.rows.map((row) => row.id)];
+  const people = await reader.listIn("person", "organisation", organisations, { fields: ["organisation"] });
+  if (!people.ok) return people;
+  const capped = rollUpPeople(people.value.map((row) => row.id));
+  return { ok: true, value: { people: capped.ids, complete: capped.complete && units.value.complete, units: units.value.rows } };
+}
+
+/** The cards of one page, in the page's order. */
+export async function cardsOf(
+  reader: RegisterReader, page: ReadonlyArray<{ table: TableName; row: StoredRecord }>, cache: OrganisationCache, now: Date,
+): Promise<ReadResult<StakeholderCard[]>> {
+  const people = page.filter((entry) => entry.table === "person").map((entry) => entry.row);
+  const organisations = page.filter((entry) => entry.table === "organisation").map((entry) => entry.row);
+  const textOf = (value: unknown) => (typeof value === "string" ? [value] : []);
+
+  const references = await visibleReferencesOf(reader, [...people.flatMap((row) => textOf(row.organisation)), ...organisations.flatMap((row) => textOf(row.parentOrganisation))], cache);
+  if (!references.ok) return references;
+
+  // An organisation card's last contact is over its people and its visible units' people (A-06): one roll-up each.
+  const rolledUp = new Map<string, string[]>();
+  for (const organisation of organisations) {
+    const rollUp = await rollUpOf(reader, organisation.id, 1);
+    if (!rollUp.ok) return rollUp;
+    rolledUp.set(organisation.id, rollUp.value.people.slice(0, ROLL_UP_PEOPLE_LIMIT));
+  }
+  const contact = await contactOf(reader, [...people.map((row) => row.id), ...[...rolledUp.values()].flat()]);
+  if (!contact.ok) return contact;
+  const lastContact = lastContactByPerson(contact.value);
+
+  const assignments = await assignmentsOf(reader, page.map((entry) => entry.row.id));
+  if (!assignments.ok) return assignments;
+  const ownerIds = new Map(page.map((entry) => [entry.row.id, primaryOwnerIdOf(assignments.value.get(entry.row.id) ?? [], now)]));
+  const names = await hubUserNamesOf(reader, [...ownerIds.values()].filter((id): id is string => id !== undefined));
+  if (!names.ok) return names;
+  const ownerOf = (id: string) => {
+    const owner = ownerIds.get(id);
+    return owner === undefined ? null : names.value(owner);
+  };
+
+  const statusRows = new Map<string, ReferenceRow>();
+  const statusIds = organisations.flatMap((row) => textOf(row.status));
+  if (statusIds.length > 0) {
+    const statuses = await reader.listIn("category", "id", statusIds, { fields: ["name", "parent", "active"], includeArchived: true });
+    if (!statuses.ok) return statuses;
+    for (const row of statuses.value) statusRows.set(row.id, referenceRowOf(row));
+  }
+
+  const cards = page.map(({ table, row }): StakeholderCard => {
+    if (table === "person") {
+      return personCardOf(row, {
+        organisation: typeof row.organisation === "string" ? references.value.get(row.organisation) ?? null : null,
+        lastContact: lastContact.get(row.id) ?? null,
+        primaryOwner: ownerOf(row.id),
+      });
+    }
+    const covered = new Set(rolledUp.get(row.id) ?? []);
+    return organisationCardOf(row, {
+      organisation: typeof row.parentOrganisation === "string" ? references.value.get(row.parentOrganisation) ?? null : null,
+      lastContact: lastContactOf(contact.value.links.filter((link) => covered.has(link.person)), contact.value.interactions),
+      primaryOwner: ownerOf(row.id),
+      organisationStatus: referenceRefOf(row.status, statusRows),
+    });
+  });
+  return { ok: true, value: cards };
+}
+
+/** A reference row as reference-values.ts reads it. */
+export function referenceRowOf(row: StoredRecord): ReferenceRow {
+  return {
+    id: row.id,
+    version: String(row.version ?? ""),
+    name: typeof row.name === "string" ? row.name : null,
+    parent: typeof row.parent === "string" ? row.parent : null,
+    active: row.active !== false,
+  };
+}
+
+export { STORE_PAGE_SIZE };

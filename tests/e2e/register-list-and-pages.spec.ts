@@ -137,7 +137,7 @@ test("UI-03 the organisation page shows its sections and its people, each with a
 
 test("UI-03 a renamed organisation says what it was called and until when", async ({ page }) => {
   const renamed = seedRows("accounts").find((candidate) => typeof candidate.srih_earliername === "string")!;
-  const entry = key().find((candidate) => candidate.record?.id === renamed.accountid && candidate.record.found === true)!;
+  const entry = key().find((candidate) => candidate.record?.id === renamed.accountid && candidate.record?.found === true)!;
   await signInAsSeeded(page, entry.seededUser);
   await moveTo(page, `/stakeholders/organisations/${String(renamed.accountid)}`);
   await expect(page.getByTestId("organisation-earlier-name")).toHaveText(`Previously called ${String(renamed.srih_earliername)} until ${canberraDate(String(renamed.srih_namechangedon))}`);

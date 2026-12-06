@@ -51,6 +51,26 @@ export const RING_FENCING_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Only the requester ends their own elevation; any other caller, whatever role, gets the not-found reply, logged" },
 ];
 
+/**
+ * F-014's register surfaces (FR-002, NFR-RF-01; T016). They are kept in their own list so F-006's pack, which names
+ * its own surfaces exactly and runs a mover check for each, stays as F-006 built it (ASSUMPTION, recorded in F-014's
+ * implementation-notes). `checkDuplicates` joins at T019 and `getOrganisationTree` at T026.
+ */
+export const REGISTER_SURFACES: readonly RingFencingSurface[] = [
+  { id: "register-list", builtBy: "F-014", checkedBy: "tests/security/register-ring-fence.test.ts",
+    roleRule: "Only people and organisations the user may open are listed; every card value, filter value and last contact is worked out over visible records; a hidden organisation filter gives the unknown id's empty page" },
+  { id: "register-search", builtBy: "F-014", checkedBy: "tests/security/register-ring-fence.test.ts",
+    roleRule: "Only hits the user may open are returned and counted, on this page only; a page that dropped a hidden hit has no next cursor" },
+  { id: "register-person-page", builtBy: "F-014", checkedBy: "tests/system/register-person-page.test.ts",
+    roleRule: "A person the user may not open is the same 404 as a missing id; Roles seen and linked lists count visible, confirmed links only" },
+  { id: "register-organisation-page", builtBy: "F-014", checkedBy: "tests/system/register-organisation-page.test.ts",
+    roleRule: "An organisation the user may not open is the same 404 as a missing id; the roll-up covers visible people of visible units only" },
+  { id: "register-organisation-people", builtBy: "F-014", checkedBy: "tests/security/register-ring-fence.test.ts",
+    roleRule: "The people of an organisation and its visible units the user may open; a hidden organisation gives the missing id's reply" },
+  { id: "register-reference-values", builtBy: "F-014", checkedBy: "tests/system/register-reference-values-read.test.ts",
+    roleRule: "Every role holder reads the reference lists (configuration view); retired values only when asked for, marked retired" },
+];
+
 /** What happens to a surface built after this list (FR-036). */
 export const LATER_SURFACES_RULE =
   "Each later surface (AI context, documents, reports, the activity feed, notifications) is added to this list by the feature that builds it, with its role rule and its test, before that feature's code gate.";

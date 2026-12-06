@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import {
-  allOrganisationPeople, isArchived, keyEntries, organisationOfPerson, problemWithoutRequestId, registerContractErrors,
+  allOrganisationPeople, isArchived, keyEntries, onRunDay, organisationOfPerson, problemWithoutRequestId, registerContractErrors,
   registerDoors, seedTable, userMayOpen,
 } from "../support/register-doors";
 
@@ -40,7 +40,8 @@ describe("TS-07 the organisation page (FR-004)", () => {
       expect(reply.status, label).toBe(200);
       expect(registerContractErrors("OrganisationRecordView", reply.body), label).toEqual([]);
       const page = reply.body;
-      expect(page.lastContact, `${label} lastContact`).toBe(entry.record!.lastContact);
+      // The key's dates are at the pack's day T; the started store shows them moved to the run day.
+      expect(page.lastContact, `${label} lastContact`).toBe(onRunDay(entry.record!.lastContact));
       for (const list of ["commitments", "issues", "risks", "documents"] as const) {
         expect((page.linked[list] as Array<{ id: string }>).map((row) => row.id).sort(), `${label} ${list}`).toEqual([...entry.record![list]].sort());
       }

@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import {
-  allCards, keyEntries, organisationOfPerson, registerContractErrors, registerDoors, seedRow, seedTable, userMayOpen, type Card,
+  allCards, keyEntries, onRunDay, organisationOfPerson, registerContractErrors, registerDoors, seedRow, seedTable, userMayOpen, type Card,
   type StakeholderQuery,
 } from "../support/register-doors";
 
@@ -88,7 +88,8 @@ describe("TS-04 the list door gives the key's ids (FR-001, FR-002)", () => {
     expect(entries.length).toBeGreaterThan(0);
     for (const entry of entries) {
       const cards = await allCards(system, await tokenFor(entry.seededUser), { kind: "person", includeArchived: true });
-      expect(cards.find((card) => card.id === entry.record!.id)?.lastContact, `${entry.caseId} ${entry.seededUser}`).toBe(entry.record!.lastContact);
+      // The key's dates are at the pack's day T; the started store shows them moved to the run day.
+      expect(cards.find((card) => card.id === entry.record!.id)?.lastContact, `${entry.caseId} ${entry.seededUser}`).toBe(onRunDay(entry.record!.lastContact));
     }
   }, 120_000);
 

@@ -63,5 +63,7 @@ export function createSimulatedAccessServices(
     impactUsers: seededUsers().map((user) => ({ groupIds: user.groupIds })),
     scopeChanges: connector,
     accessLogEntries: connector,
+    // F-014: the hierarchy queries and change sets, as the signed-in user (CR-F014-01).
+    registerStore: connector,
   };
 }
