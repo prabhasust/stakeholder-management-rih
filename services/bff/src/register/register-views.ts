@@ -4,10 +4,11 @@
 // no owning team leaves here (FS 9.6, data-model §4). Which buttons show (`registerActions`) is read from F-006's
 // decision and role table only; no role name is tested (data-model §3).
 import type { StoredRecord } from "../../../../connectors/record-store/port";
-import { decideAction, grantHeld, ROLE_RIGHTS, type Action, type UserAccess } from "../../../../packages/access-model";
+import { decideAction, type Action, type UserAccess } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { factsOf, hiddenFieldsOf } from "../access/record-facts";
 import type { LinkedLists } from "./linked-records";
+import { mayChangePrimaryOwner } from "./owners";
 import type { ReferenceValueRef } from "./reference-values";
 import type { RoleSeen } from "./roles-seen";
 import type { OrganisationRef } from "./visible-organisation";
@@ -75,14 +76,6 @@ export function displayNameOf(kind: StakeholderKind, row: StoredRecord): string 
   return kind === "person" ? personNameOf(row) : text(row.name) ?? "";
 }
 
-/**
- * Whether the user holds an "edit by scope" grant: `edit` on the business class with no further condition. Only such
- * a user may change a primary owner or name another user as one (DEC-F014-12, R-03), read from F-006's role table.
- */
-export function holdsEditByScope(user: UserAccess): boolean {
-  return user.roles.some((role) => ROLE_RIGHTS[role].edit.some((grant) => grant.kindClass === "business" && grant.condition === "any" && grantHeld(grant, user)));
-}
-
 /** Which register buttons show for this user on this record. Every door decides again when used. */
 export function registerActionsOf(user: UserAccess, kind: StakeholderKind, row: StoredRecord): RegisterActions {
   const facts = factsOf(tableOf(kind), row);
@@ -91,7 +84,7 @@ export function registerActionsOf(user: UserAccess, kind: StakeholderKind, row: 
   const archived = row.state === "archived";
   return {
     mayEdit,
-    mayChangePrimaryOwner: mayEdit && holdsEditByScope(user),
+    mayChangePrimaryOwner: mayEdit && mayChangePrimaryOwner(user),
     mayChangeSecondaryOwners: mayEdit,
     mayArchive: !archived && may("delete"),
     // The confirm door asks F-006's approve (granted on an unverified stakeholder) and edit (CR-F014-06 part A).

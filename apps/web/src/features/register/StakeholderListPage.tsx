@@ -1,6 +1,6 @@
 // The stakeholder list (F-014 FR-001, FR-002, FR-005, FR-017, FR-022, FR-024; contract register-screens-ui.md UI-01).
-// People and organisations the user may open, as cards or a table, with search, filters by organisation, owner and
-// status, and "Include archived". `/organisations` shows the same list with organisations only.
+// People and organisations the user may open, as cards or a table, with search, filters by organisation, owner, role
+// seen and status, and "Include archived". `/organisations` shows the same list with organisations only.
 //
 // How it works:
 // 1. The view (filters, keyword, archived choice, page, cursor stack, cards or table) is kept for the session with
@@ -29,11 +29,15 @@ const STATUS_OPTIONS = [
   { value: "left", label: "Left" },
 ];
 
-/** The filter choices: organisations the user may open and the owners (internal people paired with a hub user). */
+/**
+ * The filter choices: organisations the user may open, the owners (internal people paired with a hub user), the
+ * roles (FR-017: people seen in a role; a retired role is offered too, as it still shows on records) and the statuses.
+ */
 async function filterChoices(client: RegisterClient): Promise<ListFilter[]> {
-  const [organisations, owners] = await Promise.all([
+  const [organisations, owners, roles] = await Promise.all([
     client.listStakeholders({ kind: "organisation", pageSize: 100 }),
     client.listStakeholders({ personType: "internal", pageSize: 100 }),
+    client.listReferenceValues("role", { includeRetired: true, pageSize: 100 }),
   ]);
   return [
     { field: "organisation", label: "organisation", options: organisations.cards.map((card) => ({ value: card.id, label: card.displayName })) },
@@ -41,6 +45,11 @@ async function filterChoices(client: RegisterClient): Promise<ListFilter[]> {
       field: "owner",
       label: "owner",
       options: owners.cards.filter((card) => card.hubUser !== undefined).map((card) => ({ value: card.hubUser!, label: card.displayName })),
+    },
+    {
+      field: "roleSeen",
+      label: "role seen",
+      options: roles.values.map((role) => ({ value: role.id, label: role.active ? role.name : `${role.name} (no longer in use)` })),
     },
     { field: "status", label: "status", options: STATUS_OPTIONS },
   ];

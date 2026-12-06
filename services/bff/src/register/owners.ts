@@ -7,7 +7,7 @@
 // - A primary-owner change is one change set on the stakeholder's version: end each current primary assignment, start
 //   the new one, and set the responsible person (FR-013), all or none. Two changes sent with the same version cannot
 //   both be applied: the second's version is stale (412).
-import type { ChangeSetWrite, StoredRecord } from "../../../../connectors/record-store/port";
+import type { ChangeSetWrite, RecordFields, StoredRecord } from "../../../../connectors/record-store/port";
 import {
   accessOf, decideAction, grantHeld, ROLE_RIGHTS, type AccessSettings, type RecordFacts, type UserAccess,
 } from "../../../../packages/access-model";
@@ -47,12 +47,14 @@ export function currentAssignments(assignments: readonly StoredRecord[], type: "
 /** The store keeps an assignment's start and end as a date (CON-05, format date): the day of `now`, in UTC. */
 export const dayOf = (now: Date): string => now.toISOString().slice(0, 10);
 
-/** A new owner assignment. No scope or level is sent: it takes its stakeholder's (RS-02). */
+/** A new owner assignment's fields, starting today. No scope or level is sent: it takes its stakeholder's (RS-02). */
+export function assignmentFieldsOf(table: StakeholderTable, stakeholderId: string, hubUserId: string, type: "primary-owner" | "secondary", now: Date): RecordFields {
+  return { stakeholder: `${table}:${stakeholderId}`, internalUser: hubUserId, assignmentType: type, start: dayOf(now) };
+}
+
+/** A new owner assignment as one write of a change set. */
 export function newAssignment(table: StakeholderTable, stakeholderId: string, hubUserId: string, type: "primary-owner" | "secondary", id: string, now: Date): ChangeSetWrite {
-  return {
-    action: "create", table: "relationship-assignment", id,
-    fields: { stakeholder: `${table}:${stakeholderId}`, internalUser: hubUserId, assignmentType: type, start: dayOf(now) },
-  };
+  return { action: "create", table: "relationship-assignment", id, fields: assignmentFieldsOf(table, stakeholderId, hubUserId, type, now) };
 }
 
 /**

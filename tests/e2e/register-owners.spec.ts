@@ -29,25 +29,28 @@ async function openPerson(page: Page, id: string): Promise<{ registerActions: Re
 /** The first external person a user may open, from F-006's access key. */
 const personFor = (user: string) => externalPeople().find((row) => readerOf(String(row.contactid), (candidate) => candidate.hubUserId === user) === user)!;
 
-test("UI-05 the owner actions show exactly as registerActions allows, for each of the four owner-relevant roles", async ({ page }) => {
-  // A Relationship Owner with a team scope may also hold SRIH Engager; neither role changes owners.
-  const relationshipOwner = seededUsers().find((user) => user.roles.includes("relationship_owner") && user.scopes.length > 0
-    && !user.roles.includes("se_lead") && !user.roles.includes("data_steward"))!.hubUserId;
-  const cases: Array<[string[], string]> = [
-    [["se_lead"], userWithRoles(["se_lead"])], [["data_steward"], userWithRoles(["data_steward"])],
-    [["engager"], userWithRoles(["engager"])], [["relationship_owner"], relationshipOwner],
-  ];
-  for (const [roles, user] of cases) {
+// A Relationship Owner with a team scope may also hold SRIH Engager; neither role changes owners.
+const relationshipOwner = () => seededUsers().find((user) => user.roles.includes("relationship_owner") && user.scopes.length > 0
+  && !user.roles.includes("se_lead") && !user.roles.includes("data_steward"))!.hubUserId;
+const OWNER_ROLE_CASES: Array<[string, () => string]> = [
+  ["S&E lead", () => userWithRoles(["se_lead"])], ["data steward", () => userWithRoles(["data_steward"])],
+  ["engager", () => userWithRoles(["engager"])], ["relationship owner", relationshipOwner],
+];
+
+// One test per role: each signs in on a fresh page.
+for (const [role, userOf] of OWNER_ROLE_CASES) {
+  test(`UI-05 the owner actions show exactly as registerActions allows, for a ${role}`, async ({ page }) => {
+    const user = userOf();
     await signInAsSeeded(page, user);
     const person = personFor(user);
     const body = await openPerson(page, String(person.contactid));
     const ownersSection = page.getByTestId("owners");
-    await expect(ownersSection.getByRole("button", { name: "Change primary owner", exact: true }), roles.join()).toHaveCount(body.registerActions.mayChangePrimaryOwner ? 1 : 0);
-    await expect(ownersSection.getByRole("button", { name: "Add secondary owner", exact: true }), roles.join()).toHaveCount(body.registerActions.mayChangeSecondaryOwners ? 1 : 0);
+    await expect(ownersSection.getByRole("button", { name: "Change primary owner", exact: true })).toHaveCount(body.registerActions.mayChangePrimaryOwner ? 1 : 0);
+    await expect(ownersSection.getByRole("button", { name: "Add secondary owner", exact: true })).toHaveCount(body.registerActions.mayChangeSecondaryOwners ? 1 : 0);
     const ends = ownersSection.getByTestId("secondary-owners").getByRole("button", { name: /^End/ });
-    await expect(ends, roles.join()).toHaveCount(body.registerActions.mayChangeSecondaryOwners ? (body.owners?.secondary.length ?? 0) : 0);
-  }
-});
+    await expect(ends).toHaveCount(body.registerActions.mayChangeSecondaryOwners ? (body.owners?.secondary.length ?? 0) : 0);
+  });
+}
 
 test("UI-05 the picker lists internal people and sends the chosen one's hub user id", async ({ page }) => {
   const lead = userWithRoles(["se_lead"]);

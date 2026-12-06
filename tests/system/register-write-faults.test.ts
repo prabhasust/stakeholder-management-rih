@@ -101,10 +101,11 @@ const WRITE_CASES: readonly WriteCase[] = [
     door: "endSecondaryOwner", user: steward, target: (user) => ({ entitySet: "contacts", id: personFor(user).id }),
     prepare: async (on, token, user) => {
       const person = personFor(user);
-      const page = await registerDoors.getPersonRecord(on, token, person.id);
-      const secondary = (page.body.owners?.secondary ?? [])[0] as { assignmentId: string; version: string } | undefined;
-      const assignment = secondary?.assignmentId ?? randomUUID();
-      return write(on, token, "POST", `/api/v1/register/people/${person.id}/secondary-owners/${assignment}/end`, undefined, secondary?.version ?? "1");
+      const secondaryOf = async () => ((await registerDoors.getPersonRecord(on, token, person.id)).body.owners?.secondary ?? [])[0] as { assignmentId: string; version: string } | undefined;
+      // A person with no secondary owner gets one first (the user, as the add case does), before the fault is set.
+      if ((await secondaryOf()) === undefined) await write(on, token, "POST", `/api/v1/register/people/${person.id}/secondary-owners`, { user })();
+      const secondary = (await secondaryOf())!;
+      return write(on, token, "POST", `/api/v1/register/people/${person.id}/secondary-owners/${secondary.assignmentId}/end`, undefined, secondary.version);
     },
   },
   {

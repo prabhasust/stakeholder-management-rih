@@ -342,7 +342,9 @@ export function createBackendServer(options: BackendOptions): Server {
     }
     if (apiRoute === "register-read" || apiRoute === "register-write") {
       const route = registerRouteOf(request.method, url.pathname)!;
-      const services: RegisterDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: registerReplies };
+      const services: RegisterDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: registerReplies, membership: options.membership.record,
+      };
       const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
       const served = await serveRegisterDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
       if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);

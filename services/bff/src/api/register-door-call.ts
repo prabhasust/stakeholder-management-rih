@@ -3,6 +3,7 @@
 // each other (dependency-cruiser refuses an import cycle).
 import type { AccessSettingsReader } from "../access/access-settings-reader";
 import type { VerifiedClaims } from "../auth/token-verifier";
+import type { MembershipRecord } from "../directory-access/membership-record";
 import type { AccessDiagnostics } from "../logging/access-diagnostics";
 import type { IdempotentReplies } from "./idempotent-replies";
 import type { BackendAccessServices } from "./me-access-route";
@@ -49,6 +50,11 @@ export interface RegisterDoorServices {
   now?: () => Date;
   /** The write doors' kept replies; without them every write door answers 503 (fail closed). */
   replies?: RegisterReplies;
+  /**
+   * F-009's membership record, as the last directory read left it: which groups each hub user is in. A named owner's
+   * access is worked out from it (FR-015). Without it a door that names an owner answers 503 (fail closed).
+   */
+  membership?: () => MembershipRecord;
 }
 
 export interface RegisterDoorCall {

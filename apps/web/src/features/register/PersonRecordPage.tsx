@@ -9,7 +9,7 @@ import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { RecordForm, type SendFieldChange } from "../../shared/records/RecordForm";
 import { useNarrowScreen } from "../../shared/records/RecordPage";
 import { LinkedRecordsSection } from "./LinkedRecordsSection";
-import { OwnersSection } from "./OwnersSection";
+import { ownerActionsOf, OwnersSection } from "./OwnersSection";
 import { ReadStateView } from "./ReadStateView";
 import { DetailsSection, RecordBadges, type DetailRow } from "./RecordFacts";
 import type { PersonRecordView } from "./register-client";
@@ -65,7 +65,7 @@ function PersonEdit({ person, onClose, onSaved, onReload }: { person: PersonReco
   return <RecordForm fields={EDIT_FIELDS} shown={shown} sendChange={sendChange} onSaved={onSaved} onCancel={onClose} onReload={onReload} narrow={narrow} />;
 }
 
-/** The page's content once the person is read; the owner and archive actions are added by their tasks. */
+/** The page's content once the person is read: Edit and the owner actions (T022); archive is added by its task. */
 export function PersonRecordContent({ person, onChanged }: { person: PersonRecordView; onChanged?: () => void }) {
   const internal = person.details.personType === "internal";
   const [editing, setEditing] = useState(false);
@@ -88,7 +88,7 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
           <h3>Responsible person</h3>
           <p>{person.responsiblePerson?.displayName ?? "Not paired with a hub user yet."}</p>
         </section>
-      ) : <OwnersSection owners={person.owners} />}
+      ) : <OwnersSection owners={person.owners} actions={ownerActionsOf("person", person, onChanged)} />}
       <RolesSeenSection roles={person.rolesSeen} />
       <LinkedRecordsSection linked={person.linked} />
     </article>

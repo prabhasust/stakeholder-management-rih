@@ -21,8 +21,9 @@
 import { randomUUID } from "node:crypto";
 import type { ChangeSetWrite, RecordFields, StoredRecord } from "../../../../connectors/record-store/port";
 import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
-import { decideAction, refusal, type Decision } from "../../../../packages/access-model";
+import { decideAction, refusal, type Decision, type RecordFacts } from "../../../../packages/access-model";
 import { refuse, withChangeLogged } from "../access/access-logging-steps";
+import { accessOfNamedUser, mayChangePrimaryOwner, mayOpen, newAssignment } from "../register/owners";
 import { factsOf, storeTableOf } from "../access/record-facts";
 import { likelyDuplicates } from "../register/duplicates";
 import { createRegisterReader, organisationReaderOf, type RegisterReader } from "../register/register-reads";
@@ -39,11 +40,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The contract's If-Match: the version the form read, at most 100 characters. */
 const MAX_VERSION = 100;
 
-const refused = (field: string): RegisterDoorOutcome => ({ kind: "problem", problem: { kind: "bad_request", field } });
-const problem = (kind: DoorProblem["kind"]): RegisterDoorOutcome => ({ kind: "problem", problem: { kind } });
-const unavailable = problem("unavailable");
+// The helpers below are shared with the owner doors (register-owner-doors.ts), which change a record the same way.
+export const refused = (field: string): RegisterDoorOutcome => ({ kind: "problem", problem: { kind: "bad_request", field } });
+export const problem = (kind: DoorProblem["kind"]): RegisterDoorOutcome => ({ kind: "problem", problem: { kind } });
+export const unavailable = problem("unavailable");
 
-type StakeholderTable = "person" | "organisation";
+export type StakeholderTable = "person" | "organisation";
 
 /**
  * The problem for a failed read or write of a changing door. As the read doors answer, except:
@@ -52,7 +54,7 @@ type StakeholderTable = "person" | "organisation";
  * - a stale version: 412 conflict (the server sends conflict with 412 on the register's doors).
  * A failed settings read is told as the store failure it was, never as a refusal.
  */
-function problemOfWrite(reader: RegisterReader, failure: ConnectorFailureResult): RegisterDoorOutcome {
+export function problemOfWrite(reader: RegisterReader, failure: ConnectorFailureResult): RegisterDoorOutcome {
   const cause = reader.settingsStoreFailure() ?? failure;
   if (cause.error.category === "timeout") return problem("outcome_unknown");
   if (cause.error.category === "conflict") return problem("conflict");
@@ -60,19 +62,19 @@ function problemOfWrite(reader: RegisterReader, failure: ConnectorFailureResult)
 }
 
 /** A refusal F-006 has logged: 403, or 503 log_unavailable when the refusal could not be logged (FR-017). */
-async function refusedAndLogged(reader: RegisterReader, operation: string, action: "create" | "edit", table: StakeholderTable, decision: Decision, id?: string): Promise<RegisterDoorOutcome> {
+export async function refusedAndLogged(reader: RegisterReader, operation: string, action: "create" | "edit", table: StakeholderTable, decision: Decision, id?: string): Promise<RegisterDoorOutcome> {
   const logged = await refuse(reader.request, operation, action, storeTableOf(table), decision, id);
   return logged.error.category === "log_unavailable" ? problem("log_unavailable") : problem("not_allowed");
 }
 
 /** The Idempotency-Key header: a uuid, or the door answers 400 naming it. */
-function keyOf(call: RegisterDoorCall): { key: string } | { refusal: RegisterDoorOutcome } {
+export function keyOf(call: RegisterDoorCall): { key: string } | { refusal: RegisterDoorOutcome } {
   const key = call.headers?.idempotencyKey;
   return key !== undefined && UUID.test(key) ? { key } : { refusal: refused("Idempotency-Key") };
 }
 
 /** The If-Match header of a change: the version sent, at most 100 characters. */
-function versionOf(call: RegisterDoorCall): string | undefined {
+export function versionOf(call: RegisterDoorCall): string | undefined {
   const version = call.headers?.ifMatch;
   return version !== undefined && version.length >= 1 && version.length <= MAX_VERSION ? version : undefined;
 }
@@ -87,7 +89,7 @@ function isFinal(outcome: RegisterDoorOutcome): boolean {
  * Serves one change once per caller, operation, record and key: a repeat gets the kept reply; a repeat sent while the
  * first is still being served waits for the first and gets its reply (FR-010, FR-027 "in flight").
  */
-async function once(services: RegisterDoorServices, call: RegisterDoorCall, key: string, change: () => Promise<RegisterDoorOutcome>): Promise<RegisterDoorOutcome> {
+export async function once(services: RegisterDoorServices, call: RegisterDoorCall, key: string, change: () => Promise<RegisterDoorOutcome>): Promise<RegisterDoorOutcome> {
   const replies = services.replies!;
   const caller = call.claims.oid;
   const route = `${call.route.operation} ${call.route.id ?? ""}`;
@@ -117,37 +119,50 @@ async function pageAfterChange(services: RegisterDoorServices, call: RegisterDoo
 }
 
 /** The reader of a changing door: undefined when the store token or the kept replies are missing (fail closed). */
-async function readyReader(services: RegisterDoorServices, call: RegisterDoorCall): Promise<RegisterReader | undefined> {
+export async function readyReader(services: RegisterDoorServices, call: RegisterDoorCall): Promise<RegisterReader | undefined> {
   if (services.replies === undefined) return undefined;
   return createRegisterReader(services, call.claims, call.requestId, services.access.registerStore);
 }
 
 /**
- * The create decision on the facts the new record would have. The new record's primary owner is the signed-in user;
- * naming another is the owner doors' (T021), so until then it is refused (`primary_owner_by_scope_only`, 403).
+ * FR-015: a named owner must be able to open the stakeholder, judged on their own access (owners.ts). One who may not
+ * is 400 naming `owner` (`owner_cannot_open`). Call after `reader.user()`, which reads this request's settings.
+ */
+export function namedOwnerProblem(services: RegisterDoorServices, reader: RegisterReader, hubUserId: string, facts: RecordFacts): RegisterDoorOutcome | undefined {
+  if (services.membership === undefined) return unavailable;
+  const named = accessOfNamedUser(services.membership(), reader.request.settings, hubUserId);
+  return mayOpen(named, facts) ? undefined : { kind: "problem", problem: problemOfRefusal("owner_cannot_open") };
+}
+
+/**
+ * The create decision on the facts the new record would have, and its primary owner. With no `primaryOwner`, or the
+ * signed-in user named, the creator is the primary owner (FR-014). Naming anyone else needs an "edit by scope" grant
+ * (DEC-F014-12): without one it is refused 403 (`primary_owner_by_scope_only`), the same refusal a primary-owner change
+ * gets; with one, the named user must be able to open the new record (FR-015).
  * A scope the user does not belong to, or a level above their clearance, is refused 403 too: there is no record yet
  * to be missing (ASSUMPTION recorded in implementation-notes, T018).
  */
 async function decideCreate(
-  reader: RegisterReader, operation: string, table: StakeholderTable, facts: RecordFields, primaryOwner: string | undefined,
+  services: RegisterDoorServices, reader: RegisterReader, operation: string, table: StakeholderTable, facts: RecordFields, primaryOwner: string | undefined,
 ): Promise<{ owner: string } | { refusal: RegisterDoorOutcome }> {
   const user = await reader.user();
   const storeFailure = reader.settingsStoreFailure();
   if (storeFailure !== undefined) return { refusal: problemOfWrite(reader, storeFailure) };
   const decision = decideAction(user, "create", factsOf(table, { ...facts, responsiblePerson: user.hubUserId }));
   if (!decision.allowed) return { refusal: await refusedAndLogged(reader, operation, "create", table, decision) };
-  if (primaryOwner !== undefined && primaryOwner !== user.hubUserId) {
-    const logged = await refuse(reader.request, operation, "create", storeTableOf(table), refusal("action_not_allowed"));
-    return { refusal: logged.error.category === "log_unavailable" ? problem("log_unavailable") : { kind: "problem", problem: problemOfRefusal("primary_owner_by_scope_only") } };
+  if (primaryOwner === undefined || primaryOwner === user.hubUserId) return { owner: user.hubUserId };
+  if (!mayChangePrimaryOwner(user)) {
+    return { refusal: await refusedAndLogged(reader, operation, "create", table, refusal("action_not_allowed")) };
   }
-  return { owner: user.hubUserId };
+  const ownerRefusal = namedOwnerProblem(services, reader, primaryOwner, factsOf(table, { ...facts, responsiblePerson: primaryOwner }));
+  return ownerRefusal ? { refusal: ownerRefusal } : { owner: primaryOwner };
 }
 
 /**
  * The edit decision on the stored record, read as the user. One the user may not open is the same 404 as a missing
  * one (FS-ACC-04); one they may open but not change is 403 (an internal person: `directory_owned`).
  */
-async function decideEdit(
+export async function decideEdit(
   reader: RegisterReader, operation: string, table: StakeholderTable, id: string, fields: string[],
 ): Promise<{ row: StoredRecord } | { refusal: RegisterDoorOutcome }> {
   await reader.user();
@@ -204,12 +219,7 @@ async function createWithOwner(
   const id = randomUUID();
   const writes: ChangeSetWrite[] = [
     { action: "create", table, id, fields: { ...fields, responsiblePerson: owner, verified: true, source: "hub" } },
-    {
-      action: "create", table: "relationship-assignment", id: randomUUID(),
-      // No scope or level is sent: an assignment takes its stakeholder's, set by the store (RS-02, child of its parent).
-      // The store keeps the start as a date (CON-05 `srih_start`, format date): today, on the hub clock, in UTC.
-      fields: { stakeholder: `${table}:${id}`, internalUser: owner, assignmentType: "primary-owner", start: now.toISOString().slice(0, 10) },
-    },
+    newAssignment(table, id, owner, "primary-owner", randomUUID(), now),
   ];
   const written = await withChangeLogged(reader.request, {
     operation, action: "create", storeTable: storeTableOf(table), id: undefined, call: () => reader.applyChangeSet(writes), newIdOf: () => id,
@@ -227,11 +237,11 @@ async function updateWithVersion(
   return written.status === "success" ? undefined : problemOfWrite(reader, written);
 }
 
-const clock = (services: RegisterDoorServices) => (services.now ?? (() => new Date()))();
+export const clock = (services: RegisterDoorServices) => (services.now ?? (() => new Date()))();
 const refusalOf = <T>(check: InputCheck<T>) => (check.ok ? undefined : refused(check.field));
 
 /** The id from the path, and no query string: a change takes none. */
-function checkedId(call: RegisterDoorCall): RegisterDoorOutcome | undefined {
+export function checkedId(call: RegisterDoorCall): RegisterDoorOutcome | undefined {
   if (call.route.id === undefined || !UUID.test(call.route.id)) return refused("id");
   for (const parameter of call.query.keys()) return refused(parameter.slice(0, 60));
   return undefined;
@@ -247,7 +257,7 @@ export async function createPersonDoor(services: RegisterDoorServices, call: Reg
   const reader = await readyReader(services, call);
   if (!reader) return unavailable;
   const { scope, sensitivity, personType, organisation, primaryOwner, fields } = input.value;
-  const decided = await decideCreate(reader, "createPerson", "person", { scope, sensitivity, personType }, primaryOwner);
+  const decided = await decideCreate(services, reader, "createPerson", "person", { scope, sensitivity, personType }, primaryOwner);
   if ("refusal" in decided) return decided.refusal;
   return once(services, call, key.key, async () => {
     const organisationRefusal = await organisationProblem(reader, organisation, "organisation");
@@ -297,7 +307,7 @@ export async function createOrganisationDoor(services: RegisterDoorServices, cal
   const reader = await readyReader(services, call);
   if (!reader) return unavailable;
   const { scope, sensitivity, primaryOwner, fields } = input.value;
-  const decided = await decideCreate(reader, "createOrganisation", "organisation", { scope, sensitivity }, primaryOwner);
+  const decided = await decideCreate(services, reader, "createOrganisation", "organisation", { scope, sensitivity }, primaryOwner);
   if ("refusal" in decided) return decided.refusal;
   return once(services, call, key.key, async () => {
     if (typeof fields.parentOrganisation === "string") {

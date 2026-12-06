@@ -8,7 +8,7 @@ import { formatDate } from "../../shared/format/date-time";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { LinkedRecordsSection } from "./LinkedRecordsSection";
 import { OrganisationPeople } from "./OrganisationPeople";
-import { OwnersSection } from "./OwnersSection";
+import { ownerActionsOf, OwnersSection } from "./OwnersSection";
 import { ReadStateView } from "./ReadStateView";
 import { DetailsSection, RecordBadges, type DetailRow } from "./RecordFacts";
 import type { OrganisationRecordView } from "./register-client";
@@ -35,8 +35,11 @@ function detailRows(organisation: OrganisationRecordView): DetailRow[] {
   ];
 }
 
-/** The page's content once the organisation is read; the tree, move and archive actions are added by their tasks. */
-export function OrganisationRecordContent({ organisation }: { organisation: OrganisationRecordView }) {
+/**
+ * The page's content once the organisation is read, with the owner actions (T022); the tree, move and archive actions
+ * are added by their tasks. `onChanged` reads the page again after a change.
+ */
+export function OrganisationRecordContent({ organisation, onChanged }: { organisation: OrganisationRecordView; onChanged?: () => void }) {
   const { details } = organisation;
   return (
     <article data-testid="organisation-page">
@@ -46,7 +49,7 @@ export function OrganisationRecordContent({ organisation }: { organisation: Orga
         <p data-testid="organisation-earlier-name">Previously called {details.earlierName} until {formatDate(details.nameChangedOn)}</p>
       )}
       <DetailsSection rows={detailRows(organisation)} masked={organisation.maskedFields} />
-      <OwnersSection owners={organisation.owners} />
+      <OwnersSection owners={organisation.owners} actions={ownerActionsOf("organisation", organisation, onChanged)} />
       {!organisation.rollUpComplete && <p data-testid="roll-up-incomplete">{REGISTER_WORDS.rollUpIncomplete}</p>}
       <LinkedRecordsSection linked={organisation.linked} />
       <OrganisationPeople organisationId={organisation.id} />
@@ -58,5 +61,5 @@ export function OrganisationRecordPage({ id }: { id: string }) {
   const client = useRegisterClient();
   const { state, tryAgain } = useRegisterRead(`organisation:${id}`, () => client.getOrganisationRecord(id));
   if (state.status === "failed" && state.kind === "not_found") return <NotFoundRecord />;
-  return <ReadStateView state={state} tryAgain={tryAgain}>{(organisation) => <OrganisationRecordContent organisation={organisation} />}</ReadStateView>;
+  return <ReadStateView state={state} tryAgain={tryAgain}>{(organisation) => <OrganisationRecordContent organisation={organisation} onChanged={tryAgain} />}</ReadStateView>;
 }

@@ -20,6 +20,14 @@ export interface RoleSeen {
   lastDate: string;
 }
 
+/**
+ * The people whose Roles seen, as the user sees it, holds this role (the list's `roleSeen` filter, FR-017): the same
+ * links count as for Roles seen on the page, so a person is listed under a role exactly when their page shows it.
+ */
+export function peopleSeenInRole(links: readonly LinkRow[], interactions: readonly InteractionRow[], roleId: string): string[] {
+  return [...new Set(contactLinksOf(links, interactions).filter((link) => link.role === roleId).map((link) => link.person))];
+}
+
 /** Roles seen, by role id: from the links that count as contact, named from the role list. */
 export function rolesSeenOf(
   links: readonly LinkRow[], interactions: readonly InteractionRow[], roles: ReadonlyMap<string, RoleRow>,

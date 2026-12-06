@@ -7,8 +7,9 @@
 //   GET  /api/v1/register/organisations/{id}/people       listOrganisationPeople
 //   GET  /api/v1/register/reference-values/{list}         listReferenceValues
 // T019's five write-side doors (checkDuplicates, createPerson, updatePerson, createOrganisation, updateOrganisation)
-// are in register-write-doors.ts and are served from the table at the end of this file. Every other operation answers
-// 501 until the task that builds it.
+// are in register-write-doors.ts, and T021's three owner doors (changePrimaryOwner, addSecondaryOwner,
+// endSecondaryOwner) in register-owner-doors.ts; all are served from the table at the end of this file. Every other
+// operation answers 501 until the task that builds it.
 //
 // Each door does three things, in this order, as F-013's doors do:
 //   1 checks every input against its limit and refuses with 400 naming the parameter, before the store is asked;
@@ -24,7 +25,7 @@ import { artefactsOf, assignmentsOf, contactOf, hubUserNamesOf } from "../regist
 import { createRegisterReader, onceEach, organisationReaderOf, organisationRowOf, type RegisterReader } from "../register/register-reads";
 import { ownersSectionOf, organisationRecordViewOf, personNameOf, personRecordViewOf } from "../register/register-views";
 import { isReferenceList, referenceRefOf, tableOfList, valuesOfList, type ReferenceRow } from "../register/reference-values";
-import { rolesSeenOf, type RoleRow } from "../register/roles-seen";
+import { peopleSeenInRole, rolesSeenOf, type RoleRow } from "../register/roles-seen";
 import {
   cardsOf, newOrganisationCache, ORGANISATION_CARD_FIELDS, PERSON_CARD_FIELDS, referenceRowOf, rollUpOf, visibleReferencesOf,
 } from "../register/stakeholder-cards";
@@ -35,6 +36,7 @@ import { problemOfStoreFailure } from "./register-problems";
 import {
   checkDuplicatesDoor, createOrganisationDoor, createPersonDoor, updateOrganisationDoor, updatePersonDoor,
 } from "./register-write-doors";
+import { addSecondaryOwnerDoor, changePrimaryOwnerDoor, endSecondaryOwnerDoor } from "./register-owner-doors";
 
 // ----- the route table: every operation of the contract, and nothing else -----
 
@@ -234,8 +236,8 @@ export async function listStakeholdersDoor(services: RegisterDoorServices, call:
     for (const table of tables) narrow(table, current);
   }
   if (roleSeen !== undefined) {
-    // People whose Roles seen, as worked out for this user, holds the role: a link with the role on a confirmed
-    // interaction the user may open (FR-017).
+    // People whose Roles seen, as worked out for this user, holds the role (roles-seen.ts, FR-017): the links with the
+    // role that the user may open, counted only on confirmed interactions the user may open.
     const links = await reader.listAll("link", { where: { role: roleSeen }, fields: ["person", "artefact", "role", "linkDate"] });
     if (!links.ok) return problemOf(reader, links.failure, "many");
     const linkRows = links.value.rows.map((row) => ({ id: row.id, person: String(row.person), artefact: String(row.artefact), role: roleSeen, linkDate: null }));
@@ -243,8 +245,8 @@ export async function listStakeholdersDoor(services: RegisterDoorServices, call:
     const interactions = artefacts.length === 0 ? { ok: true as const, value: [] as StoredRecord[] }
       : await reader.listIn("interaction", "id", artefacts, { fields: ["status"] });
     if (!interactions.ok) return problemOf(reader, interactions.failure, "many");
-    const confirmed = new Set(interactions.value.filter((row) => row.status === "confirmed").map((row) => row.id));
-    narrow("person", linkRows.filter((link) => confirmed.has(link.artefact)).map((link) => link.person));
+    const interactionRows = interactions.value.map((row) => ({ id: row.id, status: typeof row.status === "string" ? row.status : null }));
+    narrow("person", peopleSeenInRole(linkRows, interactionRows, roleSeen));
   }
 
   const sources: PageSource[] = [];
@@ -556,7 +558,16 @@ const BUILT_DOORS: Partial<Record<RegisterOperation, RegisterDoor>> = {
   updatePerson: (services, call) => updatePersonDoor(services, call, getPersonRecordDoor),
   createOrganisation: (services, call) => createOrganisationDoor(services, call, getOrganisationRecordDoor),
   updateOrganisation: (services, call) => updateOrganisationDoor(services, call, getOrganisationRecordDoor),
+  // The owner doors answer the owners section from the stakeholder's page, read again after the change.
+  changePrimaryOwner: (services, call) => changePrimaryOwnerDoor(services, call, pageDoorOf(call)),
+  addSecondaryOwner: (services, call) => addSecondaryOwnerDoor(services, call, pageDoorOf(call)),
+  endSecondaryOwner: (services, call) => endSecondaryOwnerDoor(services, call, pageDoorOf(call)),
 };
+
+/** The page door of the stakeholder an owner door's path names (`{kind}`: people or organisations). */
+function pageDoorOf(call: RegisterDoorCall): RegisterDoor {
+  return call.route.kind === "organisations" ? getOrganisationRecordDoor : getPersonRecordDoor;
+}
 
 /** Serves one register operation. */
 export async function serveRegisterDoor(services: RegisterDoorServices, call: RegisterDoorCall): Promise<RegisterDoorOutcome> {
