@@ -234,7 +234,8 @@ describe("TS-29 every confirmed interaction meets FR-021 (FS-DM-02)", () => {
       if (!kinds.includes("internal")) failures.push(`${row.srih_subject}: no internal person`);
       if (!kinds.includes("external") && !internalOnly.has(String(row.srih_interactiontype))) failures.push(`${row.srih_subject}: no external person`);
     }
-    expect(failures).toEqual([]);
+    // The first few only, so a failure names the rule without printing every interaction.
+    expect({ count: failures.length, first: failures.slice(0, 5) }).toEqual({ count: 0, first: [] });
   });
 });
 

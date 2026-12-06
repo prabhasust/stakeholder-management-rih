@@ -8,6 +8,7 @@
 - T004, 21:47, `npm test -- tests/unit/access-interaction-drafts.test.ts tests/unit/access-removal-rights.test.ts tests/unit/access-owned-stakeholder.test.ts tests/unit/access-interaction-types-setting.test.ts tests/security/ring-fencing-surfaces.test.ts` — tests written, first run fails for missing behaviour (below). Observed. Passes only after T008.
 - T005, 21:47, `npm test -- tests/unit/shell/feature-pages.test.tsx tests/system/record-door-interaction-fields.test.ts tests/system/body-limit.test.ts` and `npm run test:e2e -- interaction-routes.spec.ts` — tests written, first run fails for missing behaviour (below). Observed. Passes after T009 (page content from T023).
 - T003 to T005: `npm run type-check` and `npm run lint` pass with the new test files. Observed.
+- T010, 00:50, `npm test -- tests/unit/interaction-pack-items.test.ts tests/unit/interaction-answer-key.test.ts tests/system/earlier-features-on-pack-2-8.test.ts` — tests written, first run: 34 tests, 24 failed, 10 passed (no plan, key, log, items or pack 2.8.0 yet). Passes after T011 and T012. Observed. The 10 that pass at first are guards or checks over nothing yet: "the earlier items are unchanged", "every link names a person in the seed", "the 150 pack interactions are in the seed", "10 organisations and 40 people", "no services/ or mocks/ module names the key", three checks over the added rows (empty now; "there are added items" fails), and the nested run of earlier suites (green before the change; it guards T012).
 
 ## Observed fail-first runs
 

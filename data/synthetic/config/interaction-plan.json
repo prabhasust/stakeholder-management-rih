@@ -1,0 +1,397 @@
+{
+  "source": "F-016 T011 (FR-030 to FR-034; data-model section 1.5 and R-14). The plan the interaction items (interaction-items.ts) and the interaction answer key (interaction-answer-key.ts) are both made from. Every person is a cast person (GOV-nnn) or the seeded internal person of the interaction's scope; every value is invented. Dates are days before T (a negative number is after T) and a UTC time of day.",
+  "writtenUnder": "WVR-002: the topic names, type names, subjects, summaries, notes, decisions, outcomes and stakeholder views below were written by the build-time coding agent in a professional, factual register and are recorded in the writing audit (answer-key/writing-audit.json) under WVR-002 and screened against the test office-holder list (tests/unit/interaction-pack-items.test.ts).",
+  "now": { "dayOffset": 0, "time": "12:00:00Z" },
+  "linkPeople": { "exactlyOne": "GOV-025", "none": "GOV-029", "mostLinked": "GOV-038" },
+  "types": [
+    { "code": "meeting", "name": "Meeting", "internalOnly": false, "active": true },
+    { "code": "email", "name": "Email", "internalOnly": false, "active": true },
+    { "code": "call", "name": "Call", "internalOnly": false, "active": true },
+    { "code": "briefing", "name": "Briefing", "internalOnly": false, "active": true },
+    { "code": "workshop", "name": "Workshop", "internalOnly": true, "active": true },
+    { "code": "informal", "name": "Informal talk", "internalOnly": false, "active": true },
+    { "code": "fax", "name": "Fax", "internalOnly": false, "active": false }
+  ],
+  "topics": [
+    { "key": "TOP-GAS", "name": "Gas network transition", "active": true },
+    { "key": "TOP-ELEC", "name": "Household electrification", "active": true },
+    { "key": "TOP-FLEET", "name": "Fleet and depot charging", "active": true },
+    { "key": "TOP-PRICE", "name": "Pricing and regulation", "active": true },
+    { "key": "TOP-PLAN", "name": "Estate and precinct planning", "active": true },
+    { "key": "TOP-HARD", "name": "Customer support and hardship", "active": true },
+    { "key": "TOP-OLD", "name": "Network access review (closed)", "active": false }
+  ],
+  "testUserProfiles": {
+    "network-cleared": { "role": "engager", "scope": "network", "clearance": "restricted", "pick": 0 },
+    "network-cleared-2": { "role": "engager", "scope": "network", "clearance": "restricted", "pick": 1 },
+    "network-cleared-3": { "role": "engager", "scope": "network", "clearance": "restricted", "pick": 2 },
+    "network-limited": { "scope": "network", "clearanceBelow": "restricted", "pick": 0 },
+    "network-general": { "role": "engager", "scope": "network", "clearance": "general", "pick": 0 },
+    "retail-cleared": { "role": "engager", "scope": "retail-facing", "clearance": "restricted", "pick": 0 },
+    "se-lead": { "role": "se_lead", "scope": "network", "clearance": "restricted", "pick": 0 },
+    "data-steward": { "role": "data_steward", "scope": "network", "clearance": "restricted", "pick": 0 },
+    "executive-cleared": { "role": "executive", "scope": "network", "clearance": "restricted", "pick": 0 },
+    "approver-cleared": { "role": "approver", "scope": "network", "clearance": "restricted", "pick": 0 },
+    "hub-admin": { "role": "hub_administrator", "pick": 0 }
+  },
+  "interactions": [
+    {
+      "key": "INTERNAL-ONLY", "type": "workshop", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": 20, "time": "01:00:00Z" },
+      "subject": "Internal working session on briefing materials",
+      "summary": "Internal team session to agree the structure of the next briefing pack. No external attendee.",
+      "people": [{ "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "ONE-LINK", "type": "call", "status": "confirmed", "owner": "retail-cleared", "scope": "retail-facing", "when": { "daysBeforeT": 15, "time": "03:00:00Z" },
+      "subject": "Call on estate connection enquiries",
+      "summary": "Short call to confirm who handles estate connection enquiries and the usual response times.",
+      "people": [{ "person": "GOV-025", "role": "Owner" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "SAME-ORG-PAIR", "type": "meeting", "status": "confirmed", "owner": "network-cleared-2", "when": { "daysBeforeT": 12, "time": "02:30:00Z" },
+      "subject": "Gas transition timing review with two officers",
+      "summary": "Review of the proposed timing for the next stage of the gas network transition, with two officers of the same section.",
+      "decisions": "Both officers will circulate the timing assumptions to their branch before the next review.",
+      "topics": ["TOP-GAS", "TOP-PLAN"],
+      "people": [{ "person": "GOV-003", "role": "Policy setter" }, { "person": "GOV-004", "role": "Regulator" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "MOVED-PERSON", "type": "briefing", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": 30, "time": "01:00:00Z" },
+      "subject": "Briefing on shareholder reporting changes",
+      "summary": "Briefing on the reporting changes that apply to the next shareholder cycle.",
+      "topics": ["TOP-PRICE"],
+      "people": [{ "person": "GOV-010", "role": "Policy setter" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "RENAME-BEFORE", "type": "meeting", "status": "confirmed", "owner": "retail-cleared", "scope": "retail-facing", "when": { "daysBeforeT": 140, "time": "02:00:00Z" },
+      "subject": "Meeting on sustainability targets for new estates",
+      "summary": "Discussion of the sustainability targets the section is preparing for new estates.",
+      "people": [{ "person": "GOV-027", "role": "Owner" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "RENAME-AFTER", "type": "meeting", "status": "confirmed", "owner": "retail-cleared", "scope": "retail-facing", "when": { "daysBeforeT": 45, "time": "02:00:00Z" },
+      "subject": "Meeting on net zero precinct targets",
+      "summary": "Discussion of the precinct targets after the section's change of name.",
+      "people": [{ "person": "GOV-028", "role": "Owner" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "TWO-ROLES", "type": "meeting", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": 8, "time": "04:00:00Z" },
+      "subject": "Planning coordination meeting with one officer in two roles",
+      "summary": "The officer spoke both as the policy owner and as the regulatory contact for this item.",
+      "people": [{ "person": "GOV-005", "role": "Policy setter" }, { "person": "GOV-005", "role": "Regulator" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "RETIRED-ROLE", "type": "call", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": 60, "time": "05:00:00Z" },
+      "subject": "Call with a former liaison contact",
+      "summary": "Call held while the person still acted as the liaison contact. That role has since been retired.",
+      "people": [{ "person": "GOV-009", "role": "Former Liaison" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "RETAIL-CANARY", "type": "meeting", "status": "confirmed", "owner": "retail-cleared", "scope": "retail-facing", "sensitivity": "sensitive", "when": { "daysBeforeT": 18, "time": "03:30:00Z" },
+      "subject": "Meeting on fleet charging site selection",
+      "summary": "Review of candidate charging sites for the fleet. CANARY-INT-RET-7F3A is a planted marker.",
+      "topics": ["TOP-FLEET"],
+      "people": [{ "person": "GOV-021", "role": "Customer / developer" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "HIDDEN-PERSON", "type": "meeting", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": 25, "time": "00:30:00Z" },
+      "subject": "Joint meeting on the energy portfolio work programme",
+      "summary": "Review of the work programme with two officers; one of them is held at a higher level of access.",
+      "people": [{ "person": "GOV-013", "role": "Policy setter" }, { "person": "GOV-001", "role": "Owner" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "DRAFT-A", "type": "call", "status": "draft", "owner": "network-cleared", "when": { "daysBeforeT": 3, "time": "06:00:00Z" },
+      "subject": "Draft note of a call on gas transition timing",
+      "summary": "Draft note kept by its owner until the call outcome is agreed.",
+      "people": [{ "person": "GOV-004", "role": "Policy setter" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "DRAFT-B", "type": "meeting", "status": "draft", "owner": "network-cleared-2", "when": { "daysBeforeT": 2, "time": "06:30:00Z" },
+      "subject": "Draft note of a planning meeting",
+      "summary": "Draft note of a planning meeting, kept by its owner.",
+      "people": [{ "person": "GOV-004", "role": "Policy setter" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "DRAFT-NO-ROLE", "type": "meeting", "status": "draft", "owner": "network-cleared", "when": { "daysBeforeT": 4, "time": "05:00:00Z" },
+      "subject": "Draft note with a person whose role is not yet chosen",
+      "summary": "Draft note that cannot be confirmed until each person has a role.",
+      "people": [{ "person": "GOV-004", "role": null }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "DRAFT-NO-INTERNAL", "type": "meeting", "status": "draft", "owner": "network-cleared", "when": { "daysBeforeT": 5, "time": "05:00:00Z" },
+      "subject": "Draft note with no internal attendee recorded",
+      "summary": "Draft note that cannot be confirmed until an internal person is added.",
+      "people": [{ "person": "GOV-004", "role": "Policy setter" }]
+    },
+    {
+      "key": "DRAFT-NO-EXTERNAL", "type": "meeting", "status": "draft", "owner": "network-cleared", "when": { "daysBeforeT": 6, "time": "05:00:00Z" },
+      "subject": "Draft note with no external attendee recorded",
+      "summary": "Draft note of a team discussion that cannot be confirmed until an external person is added, because the type is not internal only.",
+      "people": [{ "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "FOUR-FIELDS", "type": "meeting", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": 22, "time": "02:00:00Z" },
+      "subject": "Meeting on project delivery milestones",
+      "summary": "Review of the delivery milestones for the next quarter and the dependencies between them.",
+      "decisions": "The milestone dates will be confirmed in writing by the end of the month.",
+      "outcomes": "A shared milestone schedule will be circulated, and the next review is set for six weeks later.",
+      "notes": "The officers were open to a staged approach. They asked for the dependency list in advance of the next review.",
+      "stakeholderViews": "The directorate supports the staged approach, subject to confirming resourcing for the first stage.",
+      "topics": ["TOP-PLAN"],
+      "people": [{ "person": "GOV-017", "role": "Policy setter" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "TOPICS-ONE", "type": "meeting", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": 34, "time": "03:00:00Z" },
+      "subject": "Meeting on depot charging connections",
+      "summary": "Discussion of connection timing for depot charging.",
+      "topics": ["TOP-FLEET"],
+      "people": [{ "person": "GOV-017", "role": "Customer / developer" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "RETIRED-TOPIC", "type": "meeting", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": 210, "time": "03:00:00Z" },
+      "subject": "Meeting under the former network access review",
+      "summary": "Meeting held while the network access review was open. The topic has since been closed to new choices.",
+      "topics": ["TOP-OLD", "TOP-GAS"],
+      "people": [{ "person": "GOV-018", "role": "Regulator" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "RETIRED-TYPE", "type": "fax", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": 300, "time": "02:00:00Z" },
+      "subject": "Fax exchange on a building services query",
+      "summary": "Exchange of faxes on a building services query, from the time the fax type was still in use.",
+      "people": [{ "person": "GOV-019", "role": "Owner" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "UPCOMING", "type": "meeting", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": -10, "time": "23:00:00Z" },
+      "subject": "Scheduled meeting on project delivery arrangements",
+      "summary": "Meeting scheduled to settle the delivery arrangements for the next stage.",
+      "people": [{ "person": "GOV-018", "role": "Policy setter" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "LATER-TODAY", "type": "call", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": 0, "time": "15:00:00Z" },
+      "subject": "Call later today on building services timing",
+      "summary": "Call arranged for the afternoon of day T to confirm building services timing.",
+      "people": [{ "person": "GOV-019", "role": "Owner" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "DRAFT-AFTER-T", "type": "meeting", "status": "draft", "owner": "network-cleared-2", "when": { "daysBeforeT": -5, "time": "23:30:00Z" },
+      "subject": "Draft plan for a future meeting",
+      "summary": "Draft plan for a meeting not yet held, kept by its owner.",
+      "people": [{ "person": "GOV-019", "role": "Owner" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "SAME-TIME-A", "type": "meeting", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": 3, "time": "03:00:00Z" },
+      "subject": "Coordination meeting on delivery staging",
+      "summary": "First of two meetings held at the same time on the same day by different attendees.",
+      "people": [{ "person": "GOV-017", "role": "Policy setter" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "SAME-TIME-B", "type": "meeting", "status": "confirmed", "owner": "network-cleared-2", "when": { "daysBeforeT": 3, "time": "03:00:00Z" },
+      "subject": "Briefing on delivery staging",
+      "summary": "Second of two meetings held at the same time on the same day by different attendees.",
+      "people": [{ "person": "GOV-017", "role": "Owner" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "SOURCE-EMAIL", "type": "email", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": 9, "time": "01:00:00Z" },
+      "subject": "Email exchange on a regulatory timeline question",
+      "summary": "Email exchange confirming the regulatory timeline for the next review.",
+      "source": { "sourceType": "email", "state": "present", "mailboxOf": "network-cleared" },
+      "people": [{ "person": "GOV-032", "role": "Regulator" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "SOURCE-CALENDAR", "type": "meeting", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": 11, "time": "01:00:00Z" },
+      "subject": "Meeting recorded from a calendar event",
+      "summary": "Meeting recorded from an event in the saving user's calendar.",
+      "source": { "sourceType": "calendar-event", "state": "present", "mailboxOf": "network-cleared" },
+      "people": [{ "person": "GOV-032", "role": "Regulator" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "SOURCE-DOCUMENT", "type": "briefing", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": 14, "time": "01:00:00Z" },
+      "subject": "Briefing based on a network document",
+      "summary": "Briefing built from a document the network team may open.",
+      "source": { "sourceType": "document", "state": "present", "packItem": "SRC-005" },
+      "people": [{ "person": "GOV-032", "role": "Regulator" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "SOURCE-DOCUMENT-HIDDEN", "type": "briefing", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": 16, "time": "01:00:00Z" },
+      "subject": "Briefing based on a retail-facing document",
+      "summary": "Briefing built from a document held in the retail-facing area, which a network-only user may not open.",
+      "source": { "sourceType": "document", "state": "present", "packItem": "SRC-003" },
+      "people": [{ "person": "GOV-033", "role": "Regulator" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "SOURCE-GONE", "type": "email", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": 19, "time": "01:00:00Z" },
+      "subject": "Email exchange whose original message has been removed",
+      "summary": "Email exchange recorded earlier; the original message no longer exists in the mailbox.",
+      "source": { "sourceType": "email", "state": "gone", "link": "AAMkAD-GONE-0001" },
+      "people": [{ "person": "GOV-033", "role": "Regulator" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "SOFT-TARGET", "type": "meeting", "status": "confirmed", "owner": "network-cleared", "when": { "daysBeforeT": 26, "time": "02:00:00Z" },
+      "subject": "Meeting recorded in error for a soft delete",
+      "summary": "Meeting entered by mistake; used to test the soft delete and restore.",
+      "people": [{ "person": "GOV-033", "role": "Regulator" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "ARCHIVE-TARGET", "type": "meeting", "status": "confirmed", "owner": "network-cleared-2", "when": { "daysBeforeT": 27, "time": "02:00:00Z" },
+      "subject": "Meeting that is due to be archived",
+      "summary": "Meeting that is no longer relevant; used to test the archive and restore.",
+      "people": [{ "person": "GOV-033", "role": "Regulator" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "REMOVED-SOFT", "type": "call", "status": "confirmed", "owner": "network-cleared", "removal": "soft-deleted", "when": { "daysBeforeT": 40, "time": "02:00:00Z" },
+      "subject": "Call removed by a soft delete",
+      "summary": "Call that an S&E Lead removed by a soft delete; it can be restored by the same role.",
+      "people": [{ "person": "GOV-034", "role": "Regulator" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "REMOVED-ARCHIVED", "type": "call", "status": "confirmed", "owner": "network-cleared-2", "removal": "archived", "when": { "daysBeforeT": 41, "time": "02:00:00Z" },
+      "subject": "Call removed by an archive",
+      "summary": "Call that a Data Steward archived; it can be restored by the same role.",
+      "people": [{ "person": "GOV-034", "role": "Regulator" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "DRAFT-LEAD", "type": "meeting", "status": "draft", "owner": "se-lead", "when": { "daysBeforeT": 7, "time": "04:00:00Z" },
+      "subject": "Draft note owned by an S&E Lead",
+      "summary": "Draft note kept by an S&E Lead.",
+      "people": [{ "person": "GOV-034", "role": "Regulator" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "DRAFT-STEWARD", "type": "meeting", "status": "draft", "owner": "data-steward", "when": { "daysBeforeT": 7, "time": "05:00:00Z" },
+      "subject": "Draft note owned by a Data Steward",
+      "summary": "Draft note kept by a Data Steward.",
+      "people": [{ "person": "GOV-034", "role": "Regulator" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "RETAIL-TARGET", "type": "meeting", "status": "confirmed", "owner": "retail-cleared", "scope": "retail-facing", "when": { "daysBeforeT": 28, "time": "02:00:00Z" },
+      "subject": "Retail-facing meeting outside a network-only role",
+      "summary": "Meeting held in the retail-facing area; a user who holds only the network scope cannot see it.",
+      "people": [{ "person": "GOV-036", "role": "Customer / developer" }, { "person": "internal", "role": "client" }]
+    },
+    {
+      "key": "OWNED-STAKEHOLDER", "type": "meeting", "status": "confirmed", "owner": "network-cleared-2", "when": { "daysBeforeT": 33, "time": "02:00:00Z" },
+      "subject": "Meeting with an officer whose relationship has an owner",
+      "summary": "Meeting recorded by one engager with an officer whose relationship is owned by another colleague.",
+      "people": [{ "person": "GOV-001", "role": "Owner" }, { "person": "internal", "role": "client" }]
+    }
+  ],
+  "commitments": [
+    { "key": "COMMIT-UPCOMING-1", "title": "Provide the timing assumptions to the branch", "interaction": "SAME-ORG-PAIR", "status": "open", "daysAfterT": 20, "owner": "network-cleared-2" },
+    { "key": "COMMIT-UPCOMING-2", "title": "Confirm the milestone dates in writing", "interaction": "FOUR-FIELDS", "status": "in-progress", "daysAfterT": 45, "owner": "network-cleared" }
+  ],
+  "forms": {
+    "create-meeting": {
+      "operation": "createInteraction",
+      "input": { "type": "meeting", "subject": "Planning update with the Gas Transition Section", "when": { "daysBeforeT": 1, "time": "04:00:00Z" }, "scope": "network", "sensitivity": "general", "topics": ["TOP-GAS"], "people": [{ "person": "GOV-004", "role": "Policy setter" }, { "person": "internal", "role": "client" }] }
+    },
+    "retry-create": {
+      "operation": "retry",
+      "input": { "sameAs": "create-meeting", "sentTwiceWithOneIdempotencyKey": true }
+    },
+    "create-missing-subject": {
+      "operation": "createInteraction",
+      "input": { "type": "meeting", "subject": "", "when": { "daysBeforeT": 1, "time": "04:00:00Z" }, "scope": "network", "sensitivity": "general", "people": [{ "person": "GOV-004", "role": "Policy setter" }, { "person": "internal", "role": "client" }] },
+      "refusal": { "field": "subject", "reason": "required" }
+    },
+    "create-unknown-type": {
+      "operation": "createInteraction",
+      "input": { "type": "carrier-pigeon", "subject": "Meeting with an unknown type", "when": { "daysBeforeT": 1, "time": "04:00:00Z" }, "scope": "network", "sensitivity": "general", "people": [{ "person": "GOV-004", "role": "Policy setter" }, { "person": "internal", "role": "client" }] },
+      "refusal": { "field": "interactionType", "reason": "not_on_list" }
+    },
+    "create-retired-type": {
+      "operation": "createInteraction",
+      "input": { "type": "fax", "subject": "Fax sent after the type was retired", "when": { "daysBeforeT": 1, "time": "04:00:00Z" }, "scope": "network", "sensitivity": "general", "people": [{ "person": "GOV-004", "role": "Policy setter" }, { "person": "internal", "role": "client" }] },
+      "refusal": { "field": "interactionType", "reason": "retired_value" }
+    },
+    "create-retired-topic": {
+      "operation": "createInteraction",
+      "input": { "type": "meeting", "subject": "Meeting under a retired topic", "when": { "daysBeforeT": 1, "time": "04:00:00Z" }, "scope": "network", "sensitivity": "general", "topics": ["TOP-OLD"], "people": [{ "person": "GOV-004", "role": "Policy setter" }, { "person": "internal", "role": "client" }] },
+      "refusal": { "field": "topics", "reason": "retired_value" }
+    },
+    "create-unknown-person": {
+      "operation": "createInteraction",
+      "input": { "type": "meeting", "subject": "Meeting naming a person who is not on the register", "when": { "daysBeforeT": 1, "time": "04:00:00Z" }, "scope": "network", "sensitivity": "general", "people": [{ "person": "GOV-999", "role": "Policy setter" }, { "person": "internal", "role": "client" }] },
+      "refusal": { "field": "people", "reason": "person_not_found" }
+    },
+    "create-role-side-mismatch": {
+      "operation": "createInteraction",
+      "input": { "type": "meeting", "subject": "Meeting giving an external person a client role", "when": { "daysBeforeT": 1, "time": "04:00:00Z" }, "scope": "network", "sensitivity": "general", "people": [{ "person": "GOV-004", "role": "client" }, { "person": "internal", "role": "client" }] },
+      "refusal": { "field": "people", "reason": "role_side_mismatch" }
+    },
+    "update-owned-stakeholder": {
+      "operation": "updateInteraction",
+      "input": { "target": "OWNED-STAKEHOLDER", "change": { "summary": "Meeting recorded by one engager with an officer whose relationship is owned by another colleague. Follow-up agreed." } }
+    },
+    "conflict-update": {
+      "operation": "conflict",
+      "input": { "target": "OWNED-STAKEHOLDER", "change": { "subject": "Meeting with an officer whose relationship has an owner (updated)" }, "ifMatch": "stale" }
+    },
+    "hard-delete": {
+      "operation": "refuseHardDelete",
+      "input": { "target": "SOFT-TARGET" }
+    },
+    "add-type": {
+      "operation": "settingChange",
+      "input": { "key": "interaction.types", "add": { "code": "site-visit", "name": "Site visit", "internalOnly": false, "active": true } }
+    },
+    "add-topic": {
+      "operation": "addReferenceValue",
+      "input": { "list": "topic", "name": "Energy efficiency programs", "active": true }
+    },
+    "retire-topic": {
+      "operation": "changeReferenceValue",
+      "input": { "list": "topic", "topic": "TOP-HARD", "active": false }
+    }
+  },
+  "cases": [
+    { "caseId": "INT-1-1", "frItem": 1, "kind": "six-default-types", "testUsers": ["network-cleared", "network-general"], "timelines": [{ "organisation": "City and Environment Directorate" }], "filters": true },
+    { "caseId": "INT-1-2", "frItem": 1, "kind": "internal-only-type", "testUsers": ["network-cleared", "executive-cleared"], "interactions": ["INTERNAL-ONLY"], "confirmations": ["INTERNAL-ONLY"] },
+    { "caseId": "INT-2-1", "frItem": 2, "kind": "person-over-25", "testUsers": ["network-cleared", "network-general"], "timelines": [{ "person": "GOV-038" }], "filters": true },
+    { "caseId": "INT-2-2", "frItem": 2, "kind": "person-with-one", "testUsers": ["retail-cleared", "network-cleared"], "timelines": [{ "person": "GOV-025" }] },
+    { "caseId": "INT-2-3", "frItem": 2, "kind": "person-with-none", "testUsers": ["retail-cleared", "executive-cleared"], "timelines": [{ "person": "GOV-029" }] },
+    { "caseId": "INT-3-1", "frItem": 3, "kind": "organisation-two-levels-down", "testUsers": ["network-cleared", "network-limited"], "timelines": [{ "organisation": "Energy Policy Branch" }, { "organisation": "Gas Transition Section" }] },
+    { "caseId": "INT-3-2", "frItem": 3, "kind": "two-people-one-organisation", "testUsers": ["network-cleared"], "timelines": [{ "organisation": "Gas Transition Section" }, { "person": "GOV-003" }] },
+    { "caseId": "INT-3-3", "frItem": 3, "kind": "hidden-organisation-visible-unit", "testUsers": ["network-limited", "network-cleared"], "timelines": [{ "organisation": "Economic Policy Branch" }] },
+    { "caseId": "INT-3-4", "frItem": 3, "kind": "moved-branch", "testUsers": ["network-cleared"], "timelines": [{ "person": "GOV-010" }] },
+    { "caseId": "INT-4-1", "frItem": 4, "kind": "before-and-after-rename", "testUsers": ["retail-cleared"], "timelines": [{ "organisation": "Net Zero Precincts Section" }, { "person": "GOV-027" }] },
+    { "caseId": "INT-5-1", "frItem": 5, "kind": "two-roles-one-interaction", "testUsers": ["network-cleared"], "timelines": [{ "person": "GOV-005" }] },
+    { "caseId": "INT-5-2", "frItem": 5, "kind": "retired-role-link", "testUsers": ["network-cleared"], "timelines": [{ "person": "GOV-009" }] },
+    { "caseId": "INT-6-1", "frItem": 6, "kind": "each-sensitivity-and-scope", "testUsers": ["retail-cleared", "network-general"], "timelines": [{ "person": "GOV-022" }] },
+    { "caseId": "INT-6-2", "frItem": 6, "kind": "retail-canary", "testUsers": ["retail-cleared", "network-cleared"], "interactions": ["RETAIL-CANARY"], "timelines": [{ "person": "GOV-021" }], "masked": ["RETAIL-CANARY"] },
+    { "caseId": "INT-6-3", "frItem": 6, "kind": "visible-interaction-hidden-person", "testUsers": ["network-limited", "network-cleared"], "interactions": ["HIDDEN-PERSON"], "timelines": [{ "person": "GOV-001" }] },
+    { "caseId": "INT-7-1", "frItem": 7, "kind": "draft-linked-to-open-person", "testUsers": ["network-cleared", "network-cleared-2", "network-general"], "drafts": ["DRAFT-A", "DRAFT-B"], "timelines": [{ "person": "GOV-004" }] },
+    { "caseId": "INT-7-2", "frItem": 7, "kind": "draft-no-role", "testUsers": ["network-cleared", "network-cleared-2"], "drafts": ["DRAFT-NO-ROLE"] },
+    { "caseId": "INT-7-3", "frItem": 7, "kind": "draft-no-internal", "testUsers": ["network-cleared", "network-cleared-2"], "drafts": ["DRAFT-NO-INTERNAL"] },
+    { "caseId": "INT-7-4", "frItem": 7, "kind": "draft-no-external", "testUsers": ["network-cleared", "network-cleared-2"], "drafts": ["DRAFT-NO-EXTERNAL"] },
+    { "caseId": "INT-8-1", "frItem": 8, "kind": "four-text-fields", "testUsers": ["network-cleared"], "interactions": ["FOUR-FIELDS"], "masked": ["FOUR-FIELDS"] },
+    { "caseId": "INT-8-2", "frItem": 8, "kind": "no-column-profile", "testUsers": ["executive-cleared", "approver-cleared"], "interactions": ["FOUR-FIELDS"], "masked": ["FOUR-FIELDS"] },
+    { "caseId": "INT-9-1", "frItem": 9, "kind": "topics-list", "testUsers": ["network-cleared"], "timelines": [{ "organisation": "Gas Transition Section" }], "filters": true },
+    { "caseId": "INT-9-2", "frItem": 9, "kind": "one-and-several-topics", "testUsers": ["network-cleared"], "interactions": ["TOPICS-ONE", "SAME-ORG-PAIR"], "timelines": [{ "organisation": "Major Projects Delivery" }], "filters": true },
+    { "caseId": "INT-9-3", "frItem": 9, "kind": "retired-topic", "testUsers": ["network-cleared"], "interactions": ["RETIRED-TOPIC"], "timelines": [{ "person": "GOV-018" }] },
+    { "caseId": "INT-9-4", "frItem": 9, "kind": "retired-type", "testUsers": ["network-cleared"], "interactions": ["RETIRED-TYPE"], "timelines": [{ "person": "GOV-019" }] },
+    { "caseId": "INT-10-1", "frItem": 10, "kind": "upcoming", "testUsers": ["network-cleared", "network-general"], "timelines": [{ "person": "GOV-018" }] },
+    { "caseId": "INT-10-2", "frItem": 10, "kind": "later-on-day-t", "testUsers": ["network-cleared"], "timelines": [{ "person": "GOV-019" }] },
+    { "caseId": "INT-10-3", "frItem": 10, "kind": "draft-after-t", "testUsers": ["network-cleared", "network-cleared-2"], "drafts": ["DRAFT-AFTER-T"], "timelines": [{ "person": "GOV-019" }] },
+    { "caseId": "INT-10-4", "frItem": 10, "kind": "overdue-commitments", "testUsers": ["network-cleared"] },
+    { "caseId": "INT-10-5", "frItem": 10, "kind": "upcoming-commitments", "testUsers": ["network-cleared"] },
+    { "caseId": "INT-11-1", "frItem": 11, "kind": "source-email", "testUsers": ["network-cleared", "network-cleared-2"], "sources": ["SOURCE-EMAIL"] },
+    { "caseId": "INT-11-2", "frItem": 11, "kind": "source-calendar-event", "testUsers": ["network-cleared", "network-cleared-2"], "sources": ["SOURCE-CALENDAR"] },
+    { "caseId": "INT-11-3", "frItem": 11, "kind": "source-document", "testUsers": ["network-cleared", "network-general"], "sources": ["SOURCE-DOCUMENT"] },
+    { "caseId": "INT-11-4", "frItem": 11, "kind": "source-document-hidden", "testUsers": ["network-cleared", "se-lead"], "sources": ["SOURCE-DOCUMENT-HIDDEN"] },
+    { "caseId": "INT-11-5", "frItem": 11, "kind": "source-gone", "testUsers": ["network-cleared", "network-cleared-2"], "sources": ["SOURCE-GONE"] },
+    { "caseId": "INT-12-1", "frItem": 12, "kind": "same-date-and-time", "testUsers": ["network-cleared"], "interactions": ["SAME-TIME-A", "SAME-TIME-B"], "timelines": [{ "person": "GOV-017" }] },
+    { "caseId": "INT-13-1", "frItem": 13, "kind": "create-by-role", "testUsers": ["network-cleared", "network-cleared-3", "retail-cleared", "se-lead"], "writes": ["create-meeting", "create-missing-subject", "create-unknown-type", "create-retired-type", "create-retired-topic", "create-unknown-person", "create-role-side-mismatch"] },
+    { "caseId": "INT-13-2", "frItem": 13, "kind": "create-refused", "testUsers": ["executive-cleared", "approver-cleared", "hub-admin"], "writes": ["create-meeting"] },
+    { "caseId": "INT-13-3", "frItem": 13, "kind": "retry", "testUsers": ["network-cleared"], "writes": ["retry-create"] },
+    { "caseId": "INT-13-4", "frItem": 13, "kind": "conflicting-save", "testUsers": ["network-cleared-2"], "writes": ["conflict-update"] },
+    { "caseId": "INT-13-5", "frItem": 13, "kind": "owned-stakeholder-update", "testUsers": ["network-cleared", "network-cleared-3", "network-cleared-2"], "writes": ["update-owned-stakeholder"] },
+    { "caseId": "INT-13-6", "frItem": 13, "kind": "retired-and-unknown-values", "testUsers": ["network-cleared", "hub-admin"], "writes": ["create-unknown-type", "create-retired-type", "create-retired-topic", "add-type", "add-topic", "retire-topic", "hard-delete"] },
+    { "caseId": "INT-14-1", "frItem": 14, "kind": "soft-delete-by-lead", "testUsers": ["se-lead", "data-steward"], "removals": [{ "interaction": "SOFT-TARGET", "action": "soft-delete" }, { "interaction": "SOFT-TARGET", "action": "restore" }] },
+    { "caseId": "INT-14-2", "frItem": 14, "kind": "archive-by-steward", "testUsers": ["data-steward", "se-lead"], "removals": [{ "interaction": "ARCHIVE-TARGET", "action": "archive" }, { "interaction": "ARCHIVE-TARGET", "action": "restore" }] },
+    { "caseId": "INT-14-3", "frItem": 14, "kind": "restore-by-same-role", "testUsers": ["se-lead", "data-steward"], "removals": [{ "interaction": "REMOVED-SOFT", "action": "restore" }, { "interaction": "REMOVED-ARCHIVED", "action": "restore" }, { "interaction": "REMOVED-SOFT", "action": "list-removed" }, { "interaction": "REMOVED-ARCHIVED", "action": "list-removed" }] },
+    { "caseId": "INT-14-4", "frItem": 14, "kind": "restore-by-other-role", "testUsers": ["network-cleared", "executive-cleared"], "removals": [{ "interaction": "REMOVED-SOFT", "action": "restore" }, { "interaction": "REMOVED-ARCHIVED", "action": "restore" }, { "interaction": "REMOVED-SOFT", "action": "list-removed" }] },
+    { "caseId": "INT-14-5", "frItem": 14, "kind": "own-draft-removal", "testUsers": ["se-lead", "data-steward"], "removals": [{ "interaction": "DRAFT-LEAD", "action": "soft-delete" }, { "interaction": "DRAFT-LEAD", "action": "archive" }, { "interaction": "DRAFT-STEWARD", "action": "archive" }, { "interaction": "DRAFT-STEWARD", "action": "soft-delete" }] },
+    { "caseId": "INT-14-6", "frItem": 14, "kind": "other-users-draft-removal", "testUsers": ["se-lead", "data-steward"], "removals": [{ "interaction": "DRAFT-A", "action": "soft-delete" }, { "interaction": "DRAFT-A", "action": "archive" }] },
+    { "caseId": "INT-14-7", "frItem": 14, "kind": "outside-scope-removal", "testUsers": ["data-steward"], "removals": [{ "interaction": "RETAIL-TARGET", "action": "archive" }, { "interaction": "RETAIL-TARGET", "action": "soft-delete" }] },
+    { "caseId": "INT-14-8", "frItem": 14, "kind": "other-roles-refused", "testUsers": ["network-cleared", "executive-cleared", "approver-cleared"], "removals": [{ "interaction": "SOFT-TARGET", "action": "soft-delete" }, { "interaction": "SOFT-TARGET", "action": "archive" }] }
+  ]
+}
