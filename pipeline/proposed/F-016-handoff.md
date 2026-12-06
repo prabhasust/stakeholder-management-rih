@@ -16,13 +16,11 @@ Who installs it: the tech lead. To make it a required check, the product owner a
 
 ## Read this before you make the job required
 
-- **The job fails today on one check.** In the build session (Observed) the page-load and keyword budgets passed (p95
-  1,315 ms person, 1,803 ms organisation, 298 ms keyword) and the person timeline's store-call check failed.
-- **The store-call budgets are not met for two doors.** The vitest check `tests/system/interaction-store-calls.test.ts`
-  measured (Observed) 12 store calls for a person's timeline page (plan 8) and 11 for `getInteraction` (plan 7). The
-  organisation page is at its budget (14 of 14) and a create is at 6 of 6. The browser job above also counts store
-  calls for the two timelines, so it fails on the person page until a person decides: change the code (batch the
-  organisation and role reads in `entryPeopleOf`, which touches F-014's shared reader) or change the budget in the plan.
+- **The job passes today.** Observed on the build machine: p95 1,317 ms person page, 1,800 ms organisation page, 296 ms
+  keyword filter; the two timeline store-call checks are inside their budgets (person 8 of 8).
+- **One store-call budget is still missed, outside this job.** `tests/system/interaction-store-calls.test.ts` measures 8
+  store calls for `getInteraction` against the plan's 7 when the owner is not one of the interaction's people. The
+  ordinary `npm test` job is red on those two tests until a person decides (see the G5 pack).
 - No new package: the job uses Playwright, already in `package.json`.
 
 ## What a person must still run in sandbox mode
