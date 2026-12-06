@@ -55,3 +55,51 @@ session) unless marked **Inferred** or **not run**.
 - ASSUMPTION: **The checkbox stays 32px**: `density.css` sets that minimum target size.
 - The token-use check was already in fail mode; `scripts/check-token-use.test.ts` already proves a planted literal is found,
   so no second `tests/unit/token-use.test.ts` was written.
+- ASSUMPTION: **The avatar and loading-bar fill is `#E3EDE6`**, one step off the "good" status tint `#E4EEE7`. A brand
+  replaces the first and not the second, so the second-brand check could not tell them apart when they were equal.
+- ASSUMPTION: **T019 follows Amendment A**: 30 images at 1440 × 900, 390 × 844 and 1024 × 768 replace the 13 images and
+  the Home and sign-in shots of the older task text (those screens are phase 1b). Run with
+  `npm run test:e2e:shots-families`.
+
+## Not done in this run
+
+- **T016 (screen list) is not built and not ticked.** The task depends on T011 and T015 (themed sign-in and Home), which
+  Amendment A moved to phase 1b. `tests/e2e/design-screens.ts` keeps its 12 entries; `tests/unit/design-screen-list.test.ts`
+  and `scripts/list-routes.ts` do not exist yet. It should be done straight after T015.
+- Phase 1b (T010 to T015) and phase 2 (T020 to T038) are not started, as Amendment A says.
+
+## Tests written after the code
+
+The rule is test first. These three browser specs were written after the code they check, so they were never seen to
+fail: `tests/e2e/design-shell-theme.spec.ts` (T008), `tests/e2e/design-register-list.spec.ts` (T039, browser part) and
+`tests/e2e/design-register-theme.spec.ts` (T017, person page). The component tests of T039
+(`StakeholderListPage.test.tsx`) were written first.
+
+## Existing tests changed (for the code owners)
+
+No `expect` line about roles, allowed keys, 403 or 404 changed (TS-22, checked by diff against `main`).
+
+- `tests/e2e/design-accessibility.spec.ts`: focus ring 2px (was 3px, design-system §9); the ring on sidebar controls is
+  the sidebar text colour.
+- `tests/e2e/register-accessibility.spec.ts`: the one tab stop on a list row counts as an action; the view toggle is
+  pressed with Enter.
+- `tests/e2e/shell-colour-signals.spec.ts`: page padding is four space units.
+- `tests/e2e/shell-frame.spec.ts`, `shell-responsive.spec.ts`, `design-theme.spec.ts`: the version 2 frame and values.
+- `Header.test.tsx`, `shell-theme.test.tsx`, `Card.test.tsx`, `theme-tokens.test.ts`: the version 2 frame, account
+  button name and token values.
+
+## Plan documents updated
+
+- `specs/010-web-app-shell/contracts/shell-ui.md` (CR-F051-02). The Home and sign-in parts are left for phase 1b.
+- The two design-token schemas (010 and 050) and the environment-profile schema (010): names of the new tokens.
+
+## How to read this change
+
+1. `packages/design-tokens/base.ts` and `component-tokens.ts`: every colour, size and shape of theme version 2.
+2. `apps/web/src/shared/theme-components/`: the shared building blocks the screens are made of.
+3. The shell: `apps/web/src/features/shell/components/` and `shared/shell/shell.css`.
+4. The stakeholder list: start at `features/register/StakeholderListPage.tsx`, then `useRowSelection.ts` (mouse and
+   keyboard on a row) and `StakeholderPanel.tsx` (the detail panel). `edit-request.ts` carries "Edit" from the panel to
+   the person page.
+5. The record pages: `PersonRecordPage.tsx`, `OrganisationRecordPage.tsx` and `register.css`.
+6. What it looks like: `evidence/phase1/` (images, `side-by-side.md`, `defects.md`).

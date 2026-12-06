@@ -143,6 +143,8 @@ test.describe("the preview card (FR-016, FR-027, FR-048; T-06)", () => {
     page.on("request", (request) => { if (request.url().includes("view=card")) cardRequests.push(request.url()); });
     const link = page.getByTestId("stakeholder-list").getByRole("link").first();
 
+    // Signing in leaves the pointer where the first name now loads. A hover has to arrive from somewhere else.
+    await page.mouse.move(0, 0);
     await link.hover();
     const card = page.getByRole("dialog");
     await expect(card).toBeVisible();
@@ -171,6 +173,7 @@ test.describe("the preview card (FR-016, FR-027, FR-048; T-06)", () => {
       status: 404, contentType: "application/problem+json",
       body: JSON.stringify({ type: "urn:srih:problem:not_found", title: "Not found", status: 404 }),
     }));
+    await page.mouse.move(0, 0);
     await page.getByTestId("stakeholder-list").getByRole("link").first().hover();
     await expect(page.getByRole("dialog")).toHaveText(NOT_FOUND_WORDS);
   });

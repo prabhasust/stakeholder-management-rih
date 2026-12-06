@@ -17,7 +17,9 @@ export const BASE_TOKENS = {
   "base.grey.3": ["#F6F4EE", "#111613", "#000000"],
   "base.grey.5": ["#F2F1EB", "#242C28", "#0A0A0A"],
   "base.grey.10": ["#E6E2D8", "#333D38", "#8C8C8C"],
-  "base.grey.15": ["#E4EEE7", "#34403A", "#262626"],
+  // The avatar and skeleton fill. One step off the "good" tint below: a brand replaces this one and not the status tint,
+  // so the two must not share a value.
+  "base.grey.15": ["#E3EDE6", "#34403A", "#262626"],
   // Control edges: darker than the card border so an input is still found at 3:1.
   "base.grey.50": ["#8A877B", "#7F8C85", "#FFFFFF"],
   "base.grey.70": ["#5E6862", "#B6C2BB", "#E6E6E6"],
