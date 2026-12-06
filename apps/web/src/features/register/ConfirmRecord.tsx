@@ -9,6 +9,8 @@ import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { useSave } from "../../shared/records/useSave";
 import { registerSaveMessage, REGISTER_WORDS } from "./register-messages";
 import { useRegisterClient } from "./register-session";
+import "../../shared/components/primitives.css";
+import "./register.css";
 
 export interface ConfirmRecordProps {
   kind: "person" | "organisation";
@@ -49,16 +51,15 @@ function ConfirmDialog({ kind, id, version, onChanged, onClose }: ConfirmRecordP
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby={headingId} data-testid="confirm-record"
-      style={{ border: "1px solid var(--color-border)", padding: "var(--space-2)", display: "flex", flexDirection: "column", gap: "var(--space-1)", maxWidth: "100%" }}>
-      <p id={headingId} style={{ margin: 0 }}>{REGISTER_WORDS.confirmRecord}</p>
+    <div role="dialog" aria-modal="true" aria-labelledby={headingId} data-testid="confirm-record" className="register-panel">
+      <p id={headingId} className="register-panel-title">{REGISTER_WORDS.confirmRecord}</p>
       {refusal && (
         <div role="alert" data-testid="confirm-problem">
-          {refusal.map((line) => <p key={line} style={{ margin: 0 }}>{line}</p>)}
+          {refusal.map((line) => <p key={line} className="register-line">{line}</p>)}
         </div>
       )}
-      <div style={{ display: "flex", gap: "var(--space-1)", flexWrap: "wrap" }}>
-        <button type="button" onClick={() => { void confirm(); }} disabled={state.saving}>{state.saving ? "Saving" : "Confirm this record"}</button>
+      <div className="register-buttons">
+        <button type="button" className="button-primary" onClick={() => { void confirm(); }} disabled={state.saving}>{state.saving ? "Saving" : "Confirm this record"}</button>
         <SecondaryButton label="Cancel" onClick={onClose} disabled={state.saving} />
       </div>
     </div>

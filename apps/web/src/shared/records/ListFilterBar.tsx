@@ -35,7 +35,7 @@ export function ListFilterBar({ filters, active, onChange, onClear }: ListFilter
   const baseId = useId();
   return (
     <div data-testid="list-filters" className="list-filter">
-      <div className="list-filter-row">
+      <div className="list-filter-row" role="group" aria-label="Filters">
         {filters.map((filter) => (
           <div key={filter.field}>
             <label htmlFor={`${baseId}-${filter.field}`}>Filter by {filter.label}</label>

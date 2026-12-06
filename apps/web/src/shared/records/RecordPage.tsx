@@ -191,7 +191,7 @@ function ShownRecord({ record, reload, typeLabel, headerFacts, statusField, tabs
 }
 
 /** Tabs with **Summary** first: arrow keys move between them, and only the chosen tab's panel is shown. */
-function RecordTabs({ tabs }: { tabs: ReadonlyArray<{ id: string; label: string; content: ReactNode }> }) {
+export function RecordTabs({ tabs }: { tabs: ReadonlyArray<{ id: string; label: string; content: ReactNode }> }) {
   const [chosen, setChosen] = useState(tabs[0].id);
   const baseId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);

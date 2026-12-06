@@ -5,6 +5,7 @@
 // and a screen narrower than 768 CSS pixels opens in that list. It draws only the nodes it is given: a level the user may not
 // see is not in the tree, so there is no gap and no count of what is missing.
 import { useState, type CSSProperties } from "react";
+import { InAppLink } from "../../components/InAppLink";
 import { OrgChartList } from "./OrgChartList";
 import { pathTo, visibleNodes, type ChartNode } from "./org-chart-model";
 import "../../components/primitives.css";
@@ -22,6 +23,8 @@ const NARROW_QUERY = `(max-width: ${NARROW_BELOW - 1}px)`;
 interface OrganisationChartProps {
   tree: ChartNode;
   selectedId: string;
+  /** The page of an organisation. When given, a node other than the one being shown gets an "Open" link to its page, with the preview card. */
+  pathOf?: (id: string) => string;
 }
 
 function startsNarrow(): boolean {
@@ -60,8 +63,9 @@ function ChartBranch({ node, open, selectedId, onToggle, onSelect }: {
   );
 }
 
-export function OrganisationChart({ tree, selectedId: firstSelectedId }: OrganisationChartProps) {
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set([tree.id]));
+export function OrganisationChart({ tree, selectedId: firstSelectedId, pathOf }: OrganisationChartProps) {
+  // The top is open, and so is each node on the way down to the selected one, so the selected node is in view; the rest start closed.
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set([tree.id, ...pathTo(tree, firstSelectedId).slice(0, -1).map((node) => node.id)]));
   const [selectedId, setSelectedId] = useState(firstSelectedId);
   const [scale, setScale] = useState(1);
   const [asList, setAsList] = useState(startsNarrow);
@@ -93,6 +97,11 @@ export function OrganisationChart({ tree, selectedId: firstSelectedId }: Organis
           {path.map((node) => <li key={node.id}>{node.name}</li>)}
         </ol>
       </nav>
+      {pathOf !== undefined && selectedId !== firstSelectedId && path.length > 0 && (
+        <p>
+          <InAppLink path={pathOf(selectedId)} previewOf={{ kind: "organisation", id: selectedId }}>{`Open ${path[path.length - 1].name}`}</InAppLink>
+        </p>
+      )}
       {asList ? (
         <OrgChartList nodes={visibleNodes(tree, open)} selectedId={selectedId} open={open} onToggle={toggle} onSelect={setSelectedId} />
       ) : (

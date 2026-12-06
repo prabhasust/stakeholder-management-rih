@@ -3,8 +3,8 @@
 // `navigate`, so the app is not reloaded. The page that opens asks the backend, which decides whether the user may
 // see it (FR-017, FR-020): the link is never the access control.
 // A link to a person or an organisation can also open the hover preview card (F-050 FR-016): give it `previewOf`.
-import type { CSSProperties, MouseEvent, ReactNode } from "react";
-import { navigate } from "../shell/routing";
+import type { CSSProperties, ReactNode } from "react";
+import { PlainLink } from "./PlainLink";
 import { PreviewLink } from "./PreviewLink";
 
 interface InAppLinkProps {
@@ -20,26 +20,7 @@ interface InAppLinkProps {
   children: ReactNode;
 }
 
-/** Whether the click asks the browser for a new tab or window, which the browser should handle itself. */
-function isNewTabClick(event: MouseEvent<HTMLAnchorElement>): boolean {
-  return event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0;
-}
-
 /** A link inside the hub that moves the page without reloading the app. */
-export function InAppLink({ path, accessibleName, style, className, previewOf, children }: InAppLinkProps) {
-  if (previewOf !== undefined) {
-    return <PreviewLink path={path} previewOf={previewOf} accessibleName={accessibleName} style={style} className={className}>{children}</PreviewLink>;
-  }
-
-  function open(event: MouseEvent<HTMLAnchorElement>) {
-    if (isNewTabClick(event)) return;
-    event.preventDefault();
-    navigate(path);
-  }
-
-  return (
-    <a href={path} aria-label={accessibleName} style={style} className={className} onClick={open}>
-      {children}
-    </a>
-  );
+export function InAppLink({ previewOf, ...link }: InAppLinkProps) {
+  return previewOf === undefined ? <PlainLink {...link} /> : <PreviewLink {...link} previewOf={previewOf} />;
 }

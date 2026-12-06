@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { MaskedValue } from "../../shared/components/MaskedValue";
 import { StakeholderMarks, StakeholderStatus } from "./RegisterBadges";
+import "./register.css";
 
 export interface DetailRow {
   /** The field's name in the contract, to tell whether it is masked. */
@@ -14,7 +15,7 @@ export interface DetailRow {
 /** The status, sensitivity, "Archived" and "Unverified" marks of a record page. */
 export function RecordBadges(props: { personStatus?: string; organisationStatus?: { name: string } | null; archived: boolean; unverified: boolean; sensitivity: string }) {
   return (
-    <p data-testid="record-badges" style={{ display: "flex", gap: "var(--space-1)", flexWrap: "wrap" }}>
+    <p data-testid="record-badges" className="register-badges">
       <StakeholderStatus personStatus={props.personStatus} organisationStatus={props.organisationStatus} />
       <StakeholderMarks archived={props.archived} unverified={props.unverified} sensitivity={props.sensitivity} />
     </p>
@@ -28,9 +29,9 @@ export function DetailsSection({ rows, masked }: { rows: readonly DetailRow[]; m
       <h3>Details</h3>
       <dl>
         {rows.map((row) => (
-          <div key={row.field} style={{ display: "flex", gap: "var(--space-1)", flexWrap: "wrap" }}>
+          <div key={row.field} className="register-detail-row">
             <dt>{row.label}:</dt>
-            <dd style={{ margin: 0 }}>{masked.includes(row.field) ? <MaskedValue /> : row.value ?? ""}</dd>
+            <dd>{masked.includes(row.field) ? <MaskedValue /> : row.value ?? ""}</dd>
           </div>
         ))}
       </dl>

@@ -11,7 +11,9 @@ const DATE_FORMAT = new Intl.DateTimeFormat("en-AU", {
   year: "numeric",
 });
 
-const TIME_FORMAT = new Intl.DateTimeFormat("en-AU", {
+const DATE_NUMBERS_FORMAT = new Intl.DateTimeFormat("en-AU", { timeZone: CANBERRA_TIME_ZONE, day: "numeric", month: "numeric", year: "numeric" });
+
+const TIME_FORMAT =new Intl.DateTimeFormat("en-AU", {
   timeZone: CANBERRA_TIME_ZONE,
   hour: "numeric",
   minute: "2-digit",
@@ -65,6 +67,20 @@ export function formatTime(isoInstant: string): string {
  */
 export function formatDateTime(isoInstant: string): string {
   return `${formatDate(isoInstant)}, ${formatTime(isoInstant)}`;
+}
+
+/** The Canberra calendar day of an instant as a whole number of days, so two instants can be counted in days apart. */
+function canberraDayNumber(isoInstant: string): number {
+  const parts = DATE_NUMBERS_FORMAT.formatToParts(toInstant(isoInstant));
+  return Date.UTC(Number(partOf(parts, "year")), Number(partOf(parts, "month")) - 1, Number(partOf(parts, "day"))) / (24 * 60 * 60 * 1000);
+}
+
+/**
+ * Whole Canberra calendar days from `isoInstant` to `now` ("Days since last contact"). A date after `now` is 0 days.
+ * @throws RangeError when either value is not a date
+ */
+export function daysSince(isoInstant: string, now: string): number {
+  return Math.max(0, canberraDayNumber(now) - canberraDayNumber(isoInstant));
 }
 
 const MINUTE = 60 * 1000;

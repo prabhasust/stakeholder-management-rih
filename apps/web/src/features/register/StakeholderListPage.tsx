@@ -22,6 +22,7 @@ import { useRegisterClient } from "./register-session";
 import { ReadStateView } from "./ReadStateView";
 import { StakeholderCards } from "./StakeholderCards";
 import { useRegisterRead } from "./useRegisterRead";
+import "./register.css";
 
 const STATUS_OPTIONS = [
   { value: "active", label: "Active" },
@@ -111,7 +112,7 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
         />
       )}
       {view.keyword !== undefined && <p data-testid="search-words">Showing records that match “{view.keyword}”.</p>}
-      <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", alignItems: "center" }}>
+      <div className="register-list-controls">
         {view.keyword === undefined && (
           <span>
             <input

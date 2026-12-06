@@ -63,7 +63,7 @@ export function TitleRow({ listName, listPath, name, typeLabel, primaryAction, m
     <div className="title-row" data-testid="title-row">
       <InAppLink path={listPath}>{`Back to ${listName}`}</InAppLink>
       <div className="title-row-main">
-        <h2 className="title-row-name"><TruncatedText text={name} maxCharacters={NAME_PLACE} /></h2>
+        <h2 className="title-row-name" data-testid="record-name"><TruncatedText text={name} maxCharacters={NAME_PLACE} /></h2>
         <span data-testid="record-type">{typeLabel}</span>
         {primaryAction !== undefined && <PrimaryButton label={primaryAction.label} onClick={primaryAction.run} />}
         {moreActions.length > 0 && (

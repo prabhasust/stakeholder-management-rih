@@ -7,6 +7,7 @@ import { SensitivityBadge, type SensitivityLevel } from "../../shared/components
 import { StatusChip } from "../../shared/components/StatusChip";
 import { PERSON_STATUS_TONES } from "../../shared/components/status-tones";
 import type { StakeholderCard } from "./register-client";
+import "./register.css";
 
 /** The status of a person ("Active", "Moved", "Left") or an organisation (its status value's name). */
 export function StakeholderStatus({ personStatus, organisationStatus }: { personStatus?: string; organisationStatus?: { name: string } | null }) {
@@ -40,7 +41,7 @@ export function StakeholderMarks({ archived, unverified, sensitivity }: { archiv
 /** Every mark of one card, in one place. */
 export function CardMarks({ card }: { card: StakeholderCard }) {
   return (
-    <span style={{ display: "inline-flex", gap: "var(--space-1)", flexWrap: "wrap" }}>
+    <span className="register-marks">
       <StakeholderStatus personStatus={card.personStatus} organisationStatus={card.organisationStatus} />
       <StakeholderMarks archived={card.archived} unverified={card.unverified} sensitivity={card.sensitivity} />
     </span>

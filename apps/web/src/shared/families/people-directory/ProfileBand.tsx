@@ -11,7 +11,8 @@ interface ProfileBandProps {
   positionTitle?: string;
   /** The organisation a person works in, as a link. */
   organisation?: { name: string; path: string };
-  status: { tone: StatusTone; word: string };
+  /** Left out when the page draws the record's status with its other marks, so it is not shown twice. */
+  status?: { tone: StatusTone; word: string };
   owners?: readonly string[];
   sensitivity: string;
   trust: TrustFacts;

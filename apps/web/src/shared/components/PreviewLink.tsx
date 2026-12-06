@@ -3,7 +3,7 @@
 // and asks the loader for the card view once per opening. It stays open while the pointer is on it, closes on Escape with focus
 // left on the link, sits below the link or above it when there is no room, and on a touch screen with no hover it does not
 // open at all, so a tap just follows the link.
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { RecordsProblem } from "../records/records-client";
 import { navigate } from "../shell/routing";
 import { PreviewBody, previewName, type PreviewState } from "./PreviewCard";
@@ -89,18 +89,27 @@ export function PreviewLink({ path, previewOf, accessibleName, style, className,
     setPlacement(roomBelow < cardHeight && anchorBox.top >= cardHeight ? "above" : "below");
   }, [open, state.status]);
 
+  // While the card is open, Escape closes it wherever focus is: the pointer may be resting on the link with focus elsewhere.
+  // It is heard first and not passed on, so it does not also close a dialog the link sits in. Focus goes back to the link
+  // only when it was inside the card or on the link, never pulled from somewhere else.
+  useEffect(() => {
+    if (!open) return;
+    function onEscape(event: globalThis.KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      const focused = document.activeElement;
+      close();
+      if (focused !== null && (card.current?.contains(focused) === true || focused === link.current)) link.current?.focus();
+    }
+    document.addEventListener("keydown", onEscape, true);
+    return () => document.removeEventListener("keydown", onEscape, true);
+  }, [open, close]);
+
   function onClick(event: MouseEvent<HTMLAnchorElement>) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
     close();
     navigate(path);
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key !== "Escape" || !open) return;
-    event.stopPropagation();
-    close();
-    link.current?.focus();
   }
 
   return (
@@ -117,7 +126,6 @@ export function PreviewLink({ path, previewOf, accessibleName, style, className,
         onMouseLeave={closeSoon}
         onFocus={show}
         onBlur={(event) => { if (!card.current?.contains(event.relatedTarget)) closeSoon(); }}
-        onKeyDown={onKeyDown}
       >
         {children}
       </a>
@@ -131,7 +139,6 @@ export function PreviewLink({ path, previewOf, accessibleName, style, className,
           className="preview-card"
           onMouseEnter={() => clearTimeout(leaveTimer.current)}
           onMouseLeave={closeSoon}
-          onKeyDown={onKeyDown}
         >
           <PreviewBody state={state} />
         </div>
