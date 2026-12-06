@@ -1,16 +1,13 @@
 // @vitest-environment jsdom
 // T037 (F-050 TS-05, TS-06, TS-22; threat model T-01, T-06, T-14, T-15 and privacy P-05): the threats that can be checked
 // without the started system. Each has a pass criterion and a fail criterion from `threat-model.md`, and each check is shown to
-// find a planted fault, so a pass means the check can see one. T-11 and T-12 (command bar, board moves) are F-051's. The backend's
+// find a planted fault, so a pass means the check can see one. T-15 (a preview shows no hidden field) renders a component, so it is
+// in `design-system-preview-hidden.test.tsx`. T-11 and T-12 (command bar, board moves) are F-051's. The backend's
 // 429 with Retry-After is F-010's own test (`tests/unit/bff-request-pipeline.test.ts`), and the trust facts on every merged
 // reply are checked on the started system in `tests/system/trust-facts.test.ts`.
 import { readFileSync } from "node:fs";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { buildTrustFacts } from "../../services/bff/src/records/trust-facts";
-import { PreviewBody } from "../../apps/web/src/shared/components/PreviewCard";
-import type { PreviewData } from "../../apps/web/src/shared/components/preview-context";
 import { applyTokens } from "../../apps/web/src/shared/theme/apply-tokens";
 import { DESIGN_TOKENS, isSafeTokenValue } from "../../packages/design-tokens";
 import { loadContractFile, type Json } from "../helpers/openapi-refs";
@@ -58,26 +55,6 @@ describe("T-14 sourceLink is null on every merged reply", () => {
 
   it("t_14 planted fault: a link to a record is found by the check", () => {
     expect(nonNull([{ sourceLink: { table: "person", id: "x" } }])).toHaveLength(1);
-  });
-});
-
-describe("T-15 no preview shows a hidden field", () => {
-  const trust = buildTrustFacts({}, PHRASE);
-  const hiddenTitle = "A Hidden Title";
-  const data = (maskedFields: string[]): PreviewData => ({
-    kind: "person", id: "x", name: "Teodora Ash-Venn", positionTitle: hiddenTitle, organisationName: "Westmere Coordination Agency",
-    sensitivity: "general", trust, maskedFields,
-  });
-  const shown = (previewData: PreviewData) => renderToStaticMarkup(createElement(PreviewBody, { state: { status: "ready", data: previewData } }));
-
-  it("t_15 a masked field shows Hidden and its value is not in the card", () => {
-    const html = shown(data(["positionTitle"]));
-    expect(html).toContain("Hidden");
-    expect(html).not.toContain(hiddenTitle);
-  });
-
-  it("t_15 planted fault: an unmasked field shows its value, which the check would find", () => {
-    expect(shown(data([]))).toContain(hiddenTitle);
   });
 });
 
