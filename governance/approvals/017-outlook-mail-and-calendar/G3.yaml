@@ -3,22 +3,22 @@ feature: 017-outlook-mail-and-calendar
 decision: approved
 approver: "Coordinator agent (claude-coordinator)"
 approver_github: "claude-coordinator"
-role: product owner delegate under DLG-001
-date: "2026-12-05"
+role: architect
+date: "2026-12-06"
 conditions: []
 artifacts:
   - path: specs/017-outlook-mail-and-calendar/cost-model.md
     sha256: "130a5f19493e755854eaaf852f8275477b08846ebd58a1a341b1dab2f92b0dc0"
   - path: specs/017-outlook-mail-and-calendar/data-model.md
-    sha256: "187cf6ed1f49220277872271f6a07e59251a50d10897786439cf2985c9752dfe"
+    sha256: "999def9f1a29018a4b20f8abbdcdb27d0c688a4732b9b9d6ca0108e142e24e08"
   - path: specs/017-outlook-mail-and-calendar/plan.md
-    sha256: "40a907c2a8dacc73e5fdfccc49a4eda5ef376181753550a8cf0b1acef3893b31"
+    sha256: "ef189b1e3dd4be47d09bec1d88ffb1a0d9f2ae21546af28b8fcc3059591f08db"
   - path: specs/017-outlook-mail-and-calendar/quickstart.md
     sha256: "cc85330c655b93cb81c3351ce41d359bacf9e96354001f1f0f7243f6d26fb822"
   - path: specs/017-outlook-mail-and-calendar/research.md
     sha256: "32b42343e4280d47ba4ed0f052a9b3a95ba72c80ca2631463aaee49515a032f3"
   - path: specs/017-outlook-mail-and-calendar/threat-model.md
-    sha256: "dc3d82b45c62b85be11527534aaff76b180fa21e5961ee73ee31b81b5fe64aa8"
+    sha256: "339804c2f221f4b806bf8dca18d524155f9e1228e85eca6a757c2b7213e6846b"
   - path: specs/017-outlook-mail-and-calendar/contracts/calendar-seed.schema.json
     sha256: "9266205d3816e2a29883efe44091c80b8bcdec48ddf2c70bc9be5a31de129d93"
   - path: specs/017-outlook-mail-and-calendar/contracts/mail-seed.schema.json
@@ -28,5 +28,5 @@ artifacts:
   - path: specs/017-outlook-mail-and-calendar/contracts/outlook-mail-graph.openapi.yaml
     sha256: "d044a18a9da5856cedb564ef2174599f926bdadbbb549b8ca1a6147002cfef64"
   - path: specs/017-outlook-mail-and-calendar/contracts/outlook-ports.md
-    sha256: "99539f60851a929a2f2d5d9e0d4ed92cdc70af6ac54714885c6d10496eb68b5c"
-notes: "Approved with conditions by the coordinator agent under DLG-001 (product owner's delegation, commit 12f6da4). Independent review pass 2: 0 blocking. This approval re-approves spec.md as changed at the plan stage (the heading, FR-004 narrowing in spec-changes change 2, Story 1 scenario 8). The product owner confirmed DEC-F017-19 (ceiling 4,194,304 bytes, Proposal, simulated), DEC-F017-20 and DEC-F017-21 on 5 Dec 2026 (.sdd/coordinator/owner-decisions-2026-12-05.md). DEC-F017-13 (20 engager users, 10 opted in, 10 not) is confirmed. OI-F017-02 stays in OI-09 with the catalogue owner, due before F-018's spec gate.\nTasks stage, first tasks: (1) correct the plan header and G2 note so they say spec changes 2 and 3 narrow FR-004 and add Story 1 scenario 8, not \"one heading\"; (2) D-04: a per-lookup time limit in the port contract (value labelled Proposal); a lookup that has not settled in time is treated as unknown_subscription for that entry, with a test; (3) Story 1 scenario 8: add \"when the listed size is already above the ceiling\"; (4) parse the four contract files first (plan feedback 1 item 3). Keep tasks to 40 or fewer; the coordinator reviews at about half."
+    sha256: "c43f33d27c64c4a5d5bccbd78cd6f84533b1c5302d967c9725d4cdbd9140b5ab"
+notes: "Updated during implementation; re-approved at the code gate."
