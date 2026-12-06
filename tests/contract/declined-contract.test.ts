@@ -102,7 +102,7 @@ describe("T-CTRD-01 (d) the answer-key schema's declined outcome (CR-F028-04)", 
 
   const user = (id: string) => ({ [id]: { outcome: "declined" } });
   const document = (entry: Record<string, unknown>) => ({
-    packVersion: "2.9.0",
+    packVersion: "2.8.0",
     users: {
       networkEngagerSensitive: USER_ID,
       executiveBothScopes: "0e5a1000-0000-5000-8000-1c38d549135e",

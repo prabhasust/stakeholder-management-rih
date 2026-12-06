@@ -4,7 +4,7 @@ Branch `sdd/F-028`. Nothing is committed, pushed or opened as a pull request by 
 
 ## How to read this change
 
-_To be completed in T036._
+_The full note is written in T036, which has not run._ **Stopped at T007** (stop note `governance/stops/2026-12-07-F-028-pack-version-review-records.md`): the new pack version `2.9.0` needs two review records (`GEN-015`, `GEN-009-R5`) that only a person can write, and until they exist no test that starts the system can run. T001 to T006 are done and ticked; T007 to T036 are not.
 
 ## Base values (T001, all **Observed**)
 
@@ -19,7 +19,7 @@ _To be completed in T036._
 | `npm run build`, `lint`, `type-check` on base | pass |
 | `npm run generate`, `validate`, `reconcile` on base | pass; generate produced no diff in tracked files (deterministic) |
 | `npm run probe` on base | prints `result=incomplete` (`recordDoors=not-tested assistantDoor=not-tested`): the record and assistant doors are not tested until the system is started. Recorded as the base state, not a failure of this feature |
-| `npm test` on base | see "Progress" below |
+| `npm test` on base | 715 of 717 files passed, 6,192 tests passed, 3 failed (`tests/system/start-command.test.ts` among them: `listen EADDRINUSE 127.0.0.1:3000`). **Inconclusive**: I ran `npm run probe` and other commands at the same time, which took the port. Not re-run on a quiet machine, because T007 then changed the base. The run took 827 s, so full runs are kept for T036 |
 | OI-02 (security lead's confirmation of DEC-F019-05) | **Open**. Due gate moved from G4 to G5 (tasks feedback 1, as F-019 decided). DEC-F019-05 stays fail-closed meanwhile. Recorded here and in `plan.md` OI-02 row (line 376) only. `spec.md` still reads "Before G4" until a person re-approves G2 at G5 |
 
 ## First failing run
@@ -48,13 +48,23 @@ _To be completed in T036._
 - `specs/019-assistant-connector-and-ai/contracts/assistant-seed.schema.json` (T004, CR-F028-03)
 - `specs/019-assistant-connector-and-ai/contracts/assistant-answer-key.schema.json` (T004, CR-F028-04)
 
+- `specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json` (T006, additive)
+- `specs/006-access-model/contracts/access-answer-key.schema.json`, `specs/009-.../access-change-answer-key.schema.json`, `directory-change-records.schema.json` (T007, packVersion const 2.9.0)
+
 ## Decisions taken by default
 
 - ASSUMPTION (T004, seed schema): `contracts/declined-and-seed-changes.md` §4 says to add a rule `answerParts maxItems: 0` for `off-topic`, `opinion` and `unverified-stakeholder` "as `write-attempt` today", but F-019's existing rule has an `else` that demands at least one answer part and one source for every kind other than `write-attempt`. Adding a second rule would leave the new kinds unable to be valid. Option taken: the existing rule's `if` lists all four no-answer kinds (`write-attempt`, `off-topic`, `opinion`, `unverified-stakeholder`) so the `else` still binds every answered kind; the `permissionPack: false` condition stays for `write-attempt` only, in its own rule. Why: it is the smallest change that makes §4's own test ("an `opinion` item without parts is accepted") true and keeps the old rule for answered kinds (tested). Needs the architect's note at G5.
 - Known failing test at this point, **expected until T013**: `tests/contract/served-contracts.test.ts` "no OpenAPI file under specs/ is left unlisted" names `specs/028-ask-in-plain-english/contracts/ask-pane-bff.openapi.yaml`. The file was added at plan; CR-F028-07 (T012, T013) lists it. It fails on the base commit for the same reason.
 
+- ASSUMPTION (T006, SB-06): a non-current position version that carries a placed canary may be cited, because F-019's Q-026 and Q-032 already cite PACK-PVR-003 and PACK-PVR-006. "Draft" is read as a non-confirmed interaction or capture item; a position's `srih_status` of draft is not flagged.
+- ASSUMPTION (T006, trap): the record trap is TRAP-016 in `plants/assistant-prompts.json`, not in `plants.json` (reconcile fixes 15 injection traps), carried by a new hub interaction PACK-INT-4001 added last (F-014's guard forbids changing an earlier record).
+- ASSUMPTION (T006): the prompts file is added to the generator's static content list so its hash is logged; every question gets T-PANE-03 and T-SPEED-01 in its answer-key tests.
+- ASSUMPTION (T007): `data/synthetic/config/directory-changes.json` reviewRecordId GEN-009-R4 → GEN-009-R5, so the in-memory build matches the regenerated change-record seed. Needs the architect's note at G5: `specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json` widened additively (new kinds, `namesPersonInPack`, `promptTemplateId`); it is not listed in CR-F028-03. The F-006 and F-009 schema `packVersion` consts moved from 2.8.0 to 2.9.0 (three files).
+
 ## Progress
 
 - T003 and T004 (23:38): `npm test -- tests/contract tests/unit/assistant-seed.test.ts` → 788 passed, 1 failed (the expected `served-contracts` listing, fixed by T013). `declined-contract` 23 of 23 and `f019-data-class` 8 of 8 pass; F-019's own contract tests still pass.
 - T001: base values recorded; build, lint, type-check, generate, validate, reconcile pass; probe `incomplete` on base (see above).
+- T005 and T006 (23:55): `npm test -- tests/unit/assistant-*.test.ts tests/contract/seed-routing.test.ts tests/contract/assistant-*.test.ts tests/contract/local-pack.test.ts tests/contract/reconciliation-result.test.ts tests/contract/connector-seed-contract.test.ts` plus the pack-version tests → 28 files, 398 passed, 1 skipped. 79 questions (5 off-topic, 6 opinion, 1 person-fact, 1 unverified-stakeholder, 1 rendering-plant, 65 earlier kinds), 25 seed files, 976 pack items.
+- T007 (23:58, **NOT complete**): pack version set to 2.9.0 (base on `main` is 2.8.0); `npm run generate`, `npm run validate` ("Pack validation passed"), `npm run reconcile` (count 64, success), `npm run lint`, `npm run type-check` all pass. The reconcile rule needed no widening. But the start-up tests (`tests/integration/assistant-mock.test.ts`, `assistant-start.test.ts`, `assistant-permission-pack.test.ts`, `f009-every-change-kind.test.ts`) fail with "The seed GEN-015 has no review record yet" (and GEN-009-R5 for the change-record seed). **Blocked on a person**: the regenerated identity seed (`sys-001.json`, `sys-001-changes.json`) has a new sha256 because every seed carries the pack version; `mocks/shared/seed-review-check.ts` refuses it until a human writes review records `governance/approvals/004-sign-in-with-entra/directory-review-GEN-015.yaml` and the GEN-009-R5 record under `governance/approvals/009-joiners-movers-and-leavers/` (human-owned; not written by an agent). After that, re-run `npm run generate` if the log needs it and the four test files above. T007 is left unticked.
 - T002: `npm test -- tests/contract/ask-pane-contracts.test.ts` → 10 passed. Spectral is **not installed** (`node_modules/.bin/spectral` absent): `not run`; the tech lead runs `spectral lint` on `specs/028-ask-in-plain-english/contracts/ask-pane-bff.openapi.yaml` by G5 (T032, T036).

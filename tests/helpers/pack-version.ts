@@ -11,5 +11,10 @@ export function nextMinorVersion(version: string): string {
   return `${major}.${Number(minor) + 1}.0`;
 }
 
-/** The version `data/synthetic/config/pack.json` and every seed carry on this branch. */
-export const PACK_VERSION = nextMinorVersion(BASE_PACK_VERSION);
+/**
+ * The version `data/synthetic/config/pack.json` and every seed carry on this branch.
+ * ASSUMPTION (G10 ruling on the T007 stop note, G4.yaml 7 Dec 2026): the bump is deferred to the rebase before G5, because
+ * a new version changes the two directory seeds, which need a person's review record. Until then the branch stays at the
+ * base version. At the rebase this becomes `nextMinorVersion(BASE_PACK_VERSION)` (or later, if F-050 has taken 2.9.0).
+ */
+export const PACK_VERSION = BASE_PACK_VERSION;
