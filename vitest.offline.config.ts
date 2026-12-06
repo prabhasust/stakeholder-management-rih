@@ -21,7 +21,8 @@ export default defineConfig({
       "apps/web/src/shared/api/bff-client.test.ts",
       // F-014 (T037, TS-41; NFR-INT-09, NFR-INT-10): the register and internal-people suites run with no network
       // beyond loopback, and no tenant.
-      "tests/**/register-*.test.ts", "tests/**/internal-people-*.test.ts",    ],
+      "tests/**/register-*.test.ts", "tests/**/internal-people-*.test.ts",
+    ],
   },
   esbuild: { jsx: "automatic" },
 });
