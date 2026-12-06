@@ -66,10 +66,15 @@ export function createRegisterAnswerKey(inputs: RegisterAnswerKeyInputs): Regist
   const sees = (user: SeededHubUserEntry, held: Held | undefined) => held !== undefined && userSeesRecord(user, held.entitySet, held.scope, held.sensitivity);
 
   const parentOf = (id: string) => index.organisations.get(id)?.row._parentaccountid_value as string | undefined;
-  /** The ancestors a user sees, nearest first, stopping at the first one hidden from them (FR-020; G2 decision 2). */
+  /**
+   * The ancestors a user sees, nearest first. A hidden level is skipped and the chain goes on above it, so what the
+   * user sees is the hierarchy with that level removed (FR-020; the spec's "top organisation"; G2 decision 2).
+   */
   const visibleAncestors = (user: SeededHubUserEntry, id: string): string[] => {
     const chain: string[] = [];
-    for (let parent = parentOf(id); parent !== undefined && sees(user, index.organisations.get(parent)); parent = parentOf(parent)) chain.push(parent);
+    for (let parent = parentOf(id); parent !== undefined; parent = parentOf(parent)) {
+      if (sees(user, index.organisations.get(parent))) chain.push(parent);
+    }
     return chain;
   };
   const topOf = (user: SeededHubUserEntry, id: string) => visibleAncestors(user, id).at(-1) ?? id;

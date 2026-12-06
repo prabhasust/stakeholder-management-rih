@@ -4,7 +4,7 @@
   "organisationPlacement": {
     "default": { "scope": "network", "sensitivity": "general" },
     "byName": {
-      "ACT Government": { "scope": "hub-wide", "sensitivity": "general" },
+      "ACT Government": { "scope": "hub-wide", "sensitivity": "sensitive" },
       "Gas Transition Section": { "scope": "network", "sensitivity": "sensitive" },
       "Chief Minister, Treasury and Economic Development Directorate": { "scope": "network", "sensitivity": "restricted" },
       "Cabinet Coordination Unit": { "scope": "network", "sensitivity": "sensitive" },
@@ -94,6 +94,7 @@
     "network-cleared-2": { "role": "engager", "scope": "network", "clearance": "restricted", "pick": 1 },
     "network-cleared-3": { "role": "engager", "scope": "network", "clearance": "restricted", "pick": 2 },
     "network-limited": { "scope": "network", "clearanceBelow": "restricted", "pick": 0 },
+    "network-general": { "scope": "network", "clearance": "general", "pick": 0 },
     "retail-cleared": { "role": "engager", "scope": "retail-facing", "clearance": "restricted", "pick": 0 },
     "data-steward": { "role": "data_steward", "pick": 0 }
   },
@@ -114,7 +115,7 @@
     { "caseId": "REG-5-3", "frItem": 5, "kind": "same-name-other-unit", "testUsers": ["network-cleared"], "input": "REG-DUP-003" },
     { "caseId": "REG-5-4", "frItem": 5, "kind": "look-alike-pair", "testUsers": ["network-cleared"], "input": "REG-DUP-004" },
     { "caseId": "REG-5-5", "frItem": 5, "kind": "hidden-only-match", "testUsers": ["network-limited", "network-cleared"], "input": "REG-DUP-005" },
-    { "caseId": "REG-5-6", "frItem": 5, "kind": "hidden-ancestor-same-name", "testUsers": ["network-limited"], "input": "REG-DUP-006" },
+    { "caseId": "REG-5-6", "frItem": 5, "kind": "hidden-ancestor-same-name", "testUsers": ["network-general"], "input": "REG-DUP-006" },
     { "caseId": "REG-5-7", "frItem": 5, "kind": "same-organisation-name", "testUsers": ["network-cleared"], "input": "REG-DUP-007" },
     { "caseId": "REG-6-1", "frItem": 6, "kind": "one-primary-no-secondary", "testUsers": ["network-cleared"], "focusPersonId": "GOV-001" },
     { "caseId": "REG-6-2", "frItem": 6, "kind": "one-primary-one-secondary", "testUsers": ["network-cleared"], "focusPersonId": "GOV-003" },

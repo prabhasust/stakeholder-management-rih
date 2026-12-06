@@ -78,6 +78,16 @@ describe("TS-37 the register answer key (FR-031)", () => {
     expect(log?.entries.find((entry) => entry.step === "register-answer-key")?.sha256).toBe(sha256Of(PATHS.registerKey));
   });
 
+  // FR-030 item 5 under FR-020's visible top (hidden levels skipped): the hidden-ancestor pair still gives no warning,
+  // and the same-name pair in another unit of the same top organisation still warns.
+  it("fr_030 item 5: the hidden-ancestor same-name pair has no match; the other-unit pair has one", () => {
+    const matchesOf = (caseId: string) => (key()?.entries ?? []).filter((entry) => entry.caseId === caseId)
+      .map((entry) => (entry.duplicate as { matches: unknown[] }).matches.length);
+    expect(matchesOf("REG-5-6").length).toBeGreaterThan(0);
+    for (const count of matchesOf("REG-5-6")) expect(count).toBe(0);
+    for (const count of matchesOf("REG-5-3")) expect(count).toBeGreaterThan(0);
+  });
+
   it("syn_key_01 the key marks itself simulated and holds no name outside the cast", () => {
     const text = readFileSync(PATHS.registerKey, "utf8");
     expect(text).toContain("SIMULATED DATA");
