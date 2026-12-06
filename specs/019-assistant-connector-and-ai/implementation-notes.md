@@ -550,3 +550,9 @@ Other checks:
 - `assistant-source-check` T-SCK-03 (5 cases), `assistant-permission-pack` T-PERM-01 and T-CAN-01, and `assistant-mock` AST-03. These cover T023/T024 work in progress: there are uncommitted changes to the answer key and its helpers, and `assistant-permission-pack.test.ts` is untracked. They need the builder to finish those tasks, not a one-line fix.
 - `assistant-seed` T-SEED-01: the known pack-version case (CF1 item 2 above). It waits for the coordinator to assign the version.
 - `proxy-log`, `door-inventory`, `access-offline` and `access-probe-records`: other features' system or started-system tests. `proxy-log` is a known load time-out (see above). This attempt did not check the other three on their own (**Inferred** to be load-related, not proven).
+
+## Verification fix attempt 2 (2026-12-06): no change made
+
+**Cause (Observed):** `.sdd-verify/verify.log`: lint and type-check passed. The tests failed in two files, `tests/unit/assistant-seed.test.ts` (T-SEED-01 "records the new pack version…", `expected '2.5.0' to be '2.8.0'`) and `tests/integration/records-offline.test.ts` (1 of 3). On its own, `npm test -- tests/unit/assistant-seed.test.ts` gives 23 passed and 1 failed: that same case (**Observed**). The `records-offline` failure is the same case, run inside its offline child process (T036 row, §7) (**Inferred** from the earlier runs; this attempt did not run it on its own).
+
+**Why nothing changed:** this failure is expected by mid-build decision 6 (CF1). Every seed stays at `2.5.0` on this branch, and T012 sets `2.8.0` at the rebase after F-017 merges. `git log main --grep=F-017` returns nothing, so F-017 is not merged (**Observed**). There are only two ways to make it pass now: set `2.8.0` before F-017 merges, which goes against the coordinator's decision on merge order, or weaken the test, which is not allowed. Both are decisions for a person, not a fix. It passes once T012 runs at the rebase.

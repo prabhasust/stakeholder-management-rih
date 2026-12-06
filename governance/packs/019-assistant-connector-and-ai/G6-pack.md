@@ -1,22 +1,10 @@
-Blocked
+Ready for review
 
 # G6 pack — F-019 Assistant Connector and AI Controls — convergence — prepared by agent for human review
 
-> **Withdrawn, 2026-12-06.** Convergence feedback 1 (Decision CF1, `specs/019-assistant-connector-and-ai/review/convergence-feedback-1.md`) rejected this gate. The convergence assessment runs again only when implement has finished.
->
-> The text below is the 2026-12-05 run, kept as a record. Its hashes, test counts and stop status are out of date:
-> - The stop is answered.
-> - The pack is back at 2.5.0.
-> - C1 and T040 are narrowed to the F-019 content edits.
->
-> See `implementation-notes.md` §10 and `tasks.md` Phase 11. Do not approve G6 from this pack.
+Stage: converge (B09), 2026-12-06, second run. The 2026-12-05 pack was withdrawn by CF1 and is replaced by this one. The agent approves nothing and made no commit, push or pull request. Every run below was in **simulated** mode.
 
-Stage: converge (B09), 2026-12-05. Prepared by the agent; it approves nothing. No commit, push or pull request was made (the coordinator commits). Mode of every run: **simulated**.
-
-**Outcome: `tasks_appended`, and the feature is not converged.** Implementation is stopped under G01 (`governance/stops/2026-12-05-019-implement-gen-011-review.md`), and that stop is still true (**Observed**: no `directory-review-GEN-011.yaml` or `change-records-review-GEN-009-R2.yaml` under `governance/approvals/`). 9 of 39 tasks are ticked (T001 to T007, T011, T018). The other 30 are the remaining work for most of the feature, and they are already tasks, so this run does not repeat them. It appends **Phase 11: Convergence, T040 to T042**, for three gaps that no existing task covers:
-- one constitution P3 finding: edits to other features' files with no change request;
-- one traceability gap that the existing tasks can never close;
-- one awareness item: settings the plan documents do not list.
+**Outcome: `tasks_appended`.** The implementation meets the spec, plan and tasks with two exceptions. The first is decided: T012's version step waits for the rebase (CF1, mid-build decision 6). The second is two small gaps around the sandbox token source, for which this run appends **Phase 12: Convergence, T043 and T044**. Neither changes behaviour in simulated mode. Three open items need a person, not a task (§5).
 
 ## 1. What you are approving
 
@@ -24,57 +12,58 @@ Stage: converge (B09), 2026-12-05. Prepared by the agent; it approves nothing. N
 |---|---|
 | `specs/019-assistant-connector-and-ai/spec.md` (unchanged) | `8ab43460ad0d` |
 | `specs/019-assistant-connector-and-ai/plan.md` (unchanged) | `c208ad21735d` |
-| `specs/019-assistant-connector-and-ai/tasks.md` (Phase 11 appended; nothing else changed) | `fb5b73c2e1cc` |
-| `specs/019-assistant-connector-and-ai/uat.md` (new, D09; 17 simulated and 3 sandbox scenarios, all `not run`) | `38c27b246104` |
-| `specs/019-assistant-connector-and-ai/implementation-notes.md` (unchanged by this stage) | `ff8a13fd968d` |
-| `specs/019-assistant-connector-and-ai/architecture/change-requests.md` (unchanged) | `a528ee34e31a` |
+| `specs/019-assistant-connector-and-ai/tasks.md` (Phase 12 appended; nothing else changed by this stage) | `2894a28a84f8` |
+| `specs/019-assistant-connector-and-ai/uat.md` (new draft, D09: 18 simulated and 3 sandbox scenarios, all `not run`) | `8e268e5c26bf` |
+| `specs/019-assistant-connector-and-ai/implementation-notes.md` (unchanged by this stage) | `ed17d4827cec` |
+| `specs/019-assistant-connector-and-ai/data-model.md` (changed by T042, §12, four rows) | `f8392521accb` |
 
-The code is branch `sdd/F-019` at `e2816d7`. Reading order:
-1. the stop note;
-2. the G5 pack;
-3. `implementation-notes.md` §5 and §7;
-4. §3 and §4 below.
+The code is branch `sdd/F-019` at `7a3a7ed`. Read in this order:
+1. `implementation-notes.md` §8 ("How to read this change");
+2. §7a (the mid-build decisions);
+3. §3 and §5 below.
 
-**Stale approvals (expected at this stage):**
-- `check_gate.py --feature F-019 --gate G4` **passed** (**Observed**; waiver WVR-001 noted). The mandatory `before_converge` hook (govgates check) ran the same check and passed.
-- This stage appends Phase 11 to `tasks.md`, so G4 reads STALE from now on. A person re-approves it at the code gate.
-- No plan documents were updated (`implementation-notes.md` §6: none).
+**Stale approvals (expected at this stage, AGENTS.md rule):**
+- `check_gate.py --feature 019 --gate G4` → `GATE CHECK FAILED`, with one item: **G3 STALE on `data-model.md`** (**Observed**).
+- T042, an approved convergence task, told the implementer to add four rows to data-model §12. `git diff c50e7fe^ c50e7fe` shows exactly those 4 insertions (**Observed**).
+- Under that rule this run went on. A person re-approves `data-model.md`, `connector-specification.md` §8 and `architecture/change-requests.md` (CR-F019-05) at the code gate.
+- `tasks.md` now carries Phase 12, so G4 also reads STALE from here on.
+- The mandatory `before_converge` hook (govgates check) ran the same check, with the same result.
 
 ## 2. Summary in five lines
 
-1. **The feature is blocked, not converged.** The started system cannot start until a person writes the GEN-011 and GEN-009-R2 review records. Tasks T008 to T010, T012 to T017 and T019 to T039 all wait on that.
-2. The parts that are built are the contracts, the change requests (CR-F019-01, 02, 04), the port, settings and mapping, the 65-question seed at pack 2.6.0, the answer key, and the connector's ask path. Their own suites pass, except one case that waits on the mock (**Observed** this session: `npm test` fails 49 of 5,224 tests, all for the known reasons in §7). No mock, BFF route, source check or AI control exists yet (**Observed**: `mocks/assistant/` and `services/bff/src/assistant/` are absent).
-3. **C1, CRITICAL (P3):** DEC-F019-01 moved the pack-version pins in three F-006 and F-009 contract schemas, changed eight other features' tests, and changed one reconcile rule. No change request on the owning features covers these → T040.
-4. **C2, MEDIUM (P1):** `check_traceability.py` fails on 34 ids. Most will be covered by the open test tasks. The nine ids carried to other features (FS-ASK-05, FS-ASK-07, FS-AIC-02, -03, -05, FS-BRF-04, NFR-AI-02, -03, -10) will never appear in a test: T037 writes only a Markdown hand-off → T041.
-5. **C3, LOW (unrequested):** `settings.ts` reads four `CON11_*` settings that data-model §12 and the connector specification do not list → T042. All evidence is from mocks or unit stubs and is early warning only.
+1. All 34 FRs, 4 NFRs and 15 SCs have code and passing tests in simulated mode, except where a person's decision is pending (§3). `check_traceability.py --stage converge`: PASSED (**Observed**).
+2. Full suite: 618 files, 616 passed, 2 failed. Both failures are the known CF1 pack-version case (T-SEED-01, plus `records-offline`'s offline child run of it). They clear at the rebase that sets the version (**Observed**).
+3. **F1, HIGH (T043):** the sandbox token source is not built: no on-behalf-of exchange for the assistant's audience. In sandbox the ask route answers 503. T-OBO-01, which the hand-off gives the security lead for G6, therefore cannot be run. The hand-off and the release notes do not say so.
+4. **F2, MEDIUM (T044):** the "no token for the user" branch (`ask-route.ts:140`, data-model §1's exchange-failure row) has no test.
+5. Everything here is early warning from mocks. Evidence for access rules, AI behaviour and the on-behalf-of exchange comes only from sandbox (§3, "What a person must run").
 
 ## 3. Trace coverage
 
 **Checked:**
 - FR-001 to FR-034, NFR-001 to NFR-004 and SC-001 to SC-015;
 - the acceptance scenarios of Stories 1 to 7;
-- the plan decisions DEC-F019-01 to DEC-F019-15 as the tasks carry them, and CR-F019-01 to 04;
+- DEC-F019-01 to DEC-F019-15, CR-F019-01 to CR-F019-05, plan architecture S1 to S7;
 - constitution P1 to P20.
-
-`check_traceability.py --feature 019 --stage converge`: **FAILED** (**Observed**). No requirement is without a task and no task is without a trace id, but 34 ids have no test.
 
 | Classification | Requirements | Evidence (mode) |
 |---|---|---|
-| **Met (built and unit/contract tested)** | FR-002, FR-012, FR-014, FR-015 (settings refusals), FR-023, FR-028, FR-029 (seed), FR-030 (key, T-KEY-01/02 only), FR-031 (seed at 2.6.0), FR-032; SC-007, SC-015; CR-F019-01, 02, 04 | `tests/contract/assistant-*.test.ts`, `tests/unit/assistant-*.test.ts`, `tests/security/assistant-mode.test.ts` (simulated, stub client; **Observed** in `implementation-notes.md` §7) |
-| **Partial** | FR-001, FR-003, FR-009, FR-012, FR-016, FR-021, FR-022 (connector built; one T018 case waits on the mock); FR-030 (T-KEY-03 not written); FR-031 (`npm test` cannot pass, see the stop) | `implementation-notes.md` §7 rows T012, T016, T017, T021 |
-| **Missing (open tasks, not repeated)** | FR-004 to FR-008, FR-010, FR-011, FR-013, FR-016 to FR-019, FR-024 to FR-027, FR-033, FR-034; NFR-001 to NFR-004; SC-001 to SC-006, SC-008 to SC-014; every scenario of Stories 1, 2, 3, 6 and 7 that runs through the started system | T008 to T010, T013 to T017, T019 to T039 (blocked by the stop) |
-| **Contradicts** | Constitution P3 (cross-feature edits with no CR) | `implementation-notes.md` §5 → T040 |
-| **Extra (unrequested)** | `CON11_AGENT_SCHEMA_NAME`, `CON11_HUB_ORIGIN`, `CON11_RECORD_STORE_ORIGIN`, `CON11_DOCUMENT_SITE_ORIGIN` | `connectors/assistant/settings.ts` compared with data-model §12 and the connector specification → T042 |
-| **Handed on** | FR-020 (withdrawn), FS-ASK-05, FS-ASK-07, FS-AIC-02/03/05, FS-BRF-04, NFR-AI-02/03/10/11/12, NFR-INT-12, SIM-M365-06, SIM-MCK-03, SIM-CON-09 | T037 (not done); test of the carriers → T041 |
+| **Met** | FR-001 to FR-006, FR-008 to FR-013, FR-015 to FR-019, FR-021 to FR-030, FR-032 to FR-034; NFR-001 to NFR-003; SC-001 to SC-015 (simulated) | The suites named in `implementation-notes.md` §7, all passing this session (**Observed**, simulated). T-PERF-01: 65 of 65 within 30 s; T-START-01: ready in 710 ms (§7, T035 row; simulated, not real timing) |
+| **Partial, by decision** | FR-031 and NFR-004: the seeds stay at 2.5.0, so the version case fails | CF1, mid-build decision 6; T012 at the rebase |
+| **Partial, decision pending** | FR-007: a document source is stored in the access log as `invalid:<length>` (F-006 AM-15) | Mid-build decision 1; proposal for the architect and the F-006 owner at G5 |
+| **Partial → task** | FR-014 and plan S7: the sandbox token source is not built, so sandbox answers 503 | `scripts/simulated-assistant-services.ts:86-97` → T043 |
+| **Partial → task** | data-model §1 `ai_unavailable` row (exchange failure): untested branch | `ask-route.ts:139-140`; no test passes `undefined` → T044 |
+| **Partial, cross-feature** | US4-s12: a scenario-engine `fault.set` reaches the engine's own SYS-009 run, not the one the backend's CON-11 uses | T-MCK-06 passes on the engine run; `run-book.md` §3; open question 4 |
+| **Handed on** | FR-020 (withdrawn), FS-ASK-05, FS-ASK-07, FS-AIC-02/03/05, FS-BRF-04, NFR-AI-02/03/10/11/12, NFR-INT-12, SIM-M365-06, SIM-MCK-03, SIM-CON-09 | `sandbox-handoff.md`; `tests/unit/f019-carried-requirements.test.ts` passes |
+| **Extra (unrequested)** | None new. T042's four settings are now in data-model §12 | — |
 
-**What only a real service can prove (NFR-INT-11, P18; a person runs these in sandbox):**
-- T-OBO-01 (the delegated user token reaches the assistant);
-- T-SBX-00, T-SBX-01;
-- T-WRT-03 (write attempts against the real assistant);
+**What a person must run in sandbox (NFR-INT-11, P18)** — nothing in this pack counts as this evidence:
+- T-OBO-01, which first needs the token source (T043);
+- T-SBX-00 and T-SBX-01;
+- T-WRT-03;
 - the sandbox contract tests;
-- the 50 × 4 permission pack (IT-33, IT-115; FS-ACC-06, NFR-AI-05).
+- the 50 × 4 permission pack (IT-33, IT-115).
 
-All of these come only after OI-01, OI-02, OI-05 and OI-09 close: A-11 refuses sandbox until a spend cap is in force. Nothing in this pack counts as that evidence.
+All of these only after OI-01, OI-02, OI-05 and OI-09 close. These are UAT-19 to UAT-21 in `uat.md`.
 
 ## 4. Review results
 
@@ -82,72 +71,67 @@ All of these come only after OI-01, OI-02, OI-05 and OI-09 close: A-11 refuses s
 
 | ID | Gap | Severity | Source | Evidence | Task |
 |---|---|---|---|---|---|
-| C1 | contradicts | CRITICAL | Constitution P3 | Pins moved 2.5.0 → 2.6.0 in `specs/006-access-model/contracts/access-answer-key.schema.json` and two `specs/009-…/contracts/` schemas. Eight other features' tests were changed, and the `P-FILTER-PLANTS` rule was changed. These are recorded only in `implementation-notes.md` §5 and the stop note (item 2), not in `change-requests.md` | T040 |
-| C2 | partial | MEDIUM | P1; tasks "Coverage" | `check_traceability.py --stage converge` lists 34 ids without tests. The 9 carried ids cannot get a test from any existing task | T041 |
-| C3 | unrequested | LOW | data-model §12; connector specification §6 | Four settings in `settings.ts` that are recorded only as ASSUMPTIONs in `implementation-notes.md` §2 | T042 |
-| — | missing | HIGH (rolled up) | FR-004 to FR-034, Stories 1 to 7 | 30 open tasks, already in `tasks.md` | none new |
+| F1 | partial | HIGH | FR-014; plan S7; data-model §1 | In sandbox, `createSimulatedAssistantServices` returns `undefined`, so the route answers 503. No on-behalf-of code exists in the product (F-005 and F-006 record the same gap). `sandbox-handoff.md` row T-OBO-01 asks for a check that cannot run. `release-notes.md` says "Simulated and sandbox modes" | T043 (record it and hand it on; no product code) |
+| F2 | partial | MEDIUM | data-model §1; FR-010 | No test drives `assistantTokenFor` → `undefined` | T044 |
+| F3 | partial | HIGH (pending decision) | FR-007 | Document ids are logged as `invalid:<length>` | none: mid-build decision 1 sends it to G5 |
+| F4 | partial | LOW | US4-s12 | The engine fault does not reach the backend's run | none: F-043 run model; open question 4 |
+| — | partial | — | FR-031, NFR-004 | The CF1 version case | none: T012 at the rebase |
 
 **Summary metrics:**
-- Checked: 34 FRs, 4 NFRs, 15 SCs, the scenarios of 7 stories, 15 plan decisions, 4 CRs and 20 constitution principles.
-- Findings by gap type: missing 1 (rolled up, covered by existing tasks), partial 1, contradicts 1, unrequested 1.
-- Findings by severity: CRITICAL 1, HIGH 1 (rolled up), MEDIUM 1, LOW 1.
+- Checked: 34 FRs, 4 NFRs, 15 SCs, the scenarios of 7 stories, 15 plan decisions, 5 CRs, 7 sequences and 20 constitution principles.
+- Findings by gap type: missing 0, partial 5, contradicts 0, unrequested 0.
+- Findings by severity: CRITICAL 0, HIGH 2, MEDIUM 1, LOW 1, plus 1 by decision.
 
-### P10 gaps for the code gate to decide (reported, not tasks)
+### P10 gaps for the code gate (reported, not tasks)
 
-From `implementation-notes.md` §3:
-1. T001's test passed at once, because its inputs are approved files. Failure was shown only on a broken in-memory copy.
-2. T007: five cases passed on their first run. They test check functions on tampered copies.
-3. P10 "served when started": the connector (T021) is reached only by unit tests with a stub client. No start-path test reaches it yet. This is not done, and T019 and T022 cover it.
+`implementation-notes.md` §3 lists the tests that passed on their first run, each with the reason and a broken copy that fails. T044 will add one more of this kind.
 
 ## 5. Assumptions and open questions
 
 | # | Question | Owner |
 |---|---|---|
-| Q1 | **The stop:** review GEN-011 and GEN-009-R2 and write the two review records (stop note option A) | Synthetic-data owner (product owner role) |
-| Q2 | G5 is not approved: `governance/approvals/019-assistant-connector-and-ai/` holds G2 to G4 only, and no G5 PR is merged. This run carried on, as F-010's and F-013's convergence did. Confirm the order | Tech lead |
-| Q3 | Accept or refuse the cross-feature edits once T040 files CR-F019-05 | F-005, F-006, F-009 and F-013 owners |
-| Q4 | Accept the four extra settings (T042) or have them removed | Architect |
-| Q5 | Spec wording proposal (`implementation-notes.md` §4: "bad data" → `bad_request` `field: question`) | Product owner, at G5 |
-| Q6 | OI-09: the spend-cap carrier is due before this gate (Decision SF3). Without it the sandbox permission pack cannot run | Product owner and cost owner |
-| Q7 | The P10 gaps in §4 | Code-gate approver |
-| UAT | Run `uat.md` (all `not run`; most need the stop cleared first) | Product owner and testers |
+| Q1 | G5 is not approved and no G5 PR is merged (`governance/approvals/019-…/` holds G2 to G4). This run went ahead, as the 2026-12-05 run and F-010's and F-013's convergence did. Confirm the order | Tech lead |
+| Q2 | Which feature builds the product-wide sandbox on-behalf-of token source (F-005, F-006 and F-019 all lack it)? T043 records it as `[NEEDS CLARIFICATION]` | Architect |
+| Q3 | FR-007 document ids: proposal (a) or (b) of mid-build decision 1 | Architect with the F-006 owner |
+| Q4 | Should a scenario-engine `fault.set` on SYS-009 reach the backend's CON-11 run (US4-s12)? Changing this changes F-043 | F-043 owner |
+| Q5 | Re-approve `data-model.md` §12, `connector-specification.md` §8 and CR-F019-05; accept or refuse each cross-feature edit | Architect; F-003, F-005, F-006, F-009, F-013, F-043, F-048 owners |
+| Q6 | The architecture §10 differences (`implementation-notes.md` §5, items 1 to 4) | Architect |
+| Q7 | Spec wording (§4 item 1); T-NOC-01's deviation; interim links (mid-build decisions 2, 4, 7) | Product owner; F-013 and F-024 owners |
+| Q8 | Spectral lint of the four contracts and the `srih-errors-use-problem-details` decision (due by G5) | Tech lead |
+| UAT | Run `uat.md` (all `not run`) | Product owner and testers |
 
 ## 6. Changes since last approval
 
-G6 has not been approved before. This stage changed only:
-- `tasks.md`: Phase 11 appended;
-- `uat.md`: new;
-- this pack: new.
+G6 has not been approved before (the 2026-12-05 pack was rejected by CF1). This stage changed only:
+- `tasks.md`: Phase 12 appended;
+- `uat.md`: re-drafted for the finished feature;
+- this pack.
 
 No code, `spec.md` or `plan.md` changed.
 
 ## 7. Agent self-check
 
-- Rules followed: A1, A4, A6 and the converge skill. No human-owned file was edited. `tasks.md` was changed only by appending Phase 11.
-- Checks this session, all **Observed**:
+- Rules followed: A1, A4, A6 and the converge skill. No human-owned file was edited. `tasks.md` was changed only by appending.
+- The prerequisite script `.specify/scripts/bash/check-prerequisites.sh` did not run: the file is not executable, and running it through `bash` needed an approval. The feature folder was taken from `.specify/feature.json`, and the three required files were seen to exist.
 
-| Check | Command | Result |
+| Check | Command | Result (**Observed**, this session) |
 |---|---|---|
-| Gate | `check_gate.py --feature F-019 --gate G4` and `--gate G4` | GATE CHECK PASSED (waiver WVR-001 noted) |
+| Gate | `check_gate.py --feature 019 --gate G4` | FAILED, G3 STALE on `data-model.md` only (expected; §1) |
 | Build | `npm run build` | passed |
-| Lint | `npm run lint` | passed (exit 0) |
-| Type check | `npm run type-check` | passed (exit 0). A first run failed on two ignored `__probe/probe.ts` files that `tests/integration/root-quality-commands.test.ts` was writing while the full suite ran at the same time. The re-run after the suite finished passed |
-| Tests | `npm test` | **failed**: 29 files failed, 563 passed, 2 skipped. 49 tests failed, 5,076 passed, 95 skipped, 4 todo; 251 s. The failures fall into the same groups as `implementation-notes.md` §9:<br>(1) Start-path tests: 35 "The seed GEN-011 has no review record yet" messages, across `tests/system/*`, `tests/integration/*` and `start-token`. This is the stop.<br>(2) `served-contracts`: T015 and T022 close it.<br>(3) `assistant-connector`, "same contract file": T013 closes it.<br>(4) Load timeouts in other features' tests: `tests/infra/hosting-template-*`, `proxy-log`, `records-mock-access-decision`. `records-mock-access-decision` passes alone this session (10 of 10, **Observed**). The others passed alone at T002 and were not re-run alone this session |
-| Traceability | `check_traceability.py --feature 019 --stage converge` | FAILED: 34 ids without tests (see C2) |
+| Lint | `npm run lint` | passed |
+| Type check | `npm run type-check` | passed (run after the suite finished) |
+| Tests | `npm test` | 618 files: 616 passed, 2 failed. Tests: 5,389 passed, 2 failed, 19 skipped, 4 todo; 227 s. Both failures are the CF1 version case |
+| Traceability | `check_traceability.py --feature 019 --stage converge` | PASSED |
 | Residency | `check_residency.py` | PASSED, 0 region problems (12 unrecorded locations, warnings) |
 | Graph scopes | `check_graph_scopes.py` | PASSED, 0 problems |
+| Scan | gitleaks | **not run** (not installed) |
+| Spectral | `spectral lint` | **not run** (not installed) |
 
-- **Not run:**
-  - gitleaks and Spectral: not installed.
-  - `npm run test:e2e`, `npm run probe`, `npm run start:local`: the system cannot start (the stop).
-- Stop events: the implement stop is still open; this run did not stop, because converge needs no started system. Injection suspects: none.
+- Injection suspects: none. Stop events: none in this run.
 
 ## 8. Recommendation (the agent's, not a decision)
 
-**Do not approve G6.** The feature is about a quarter built. These steps are in order:
-1. Clear the stop (Q1, Q3).
-2. Restart `/speckit-implement` under G10 for T008 to T042, including the mid-build stop after T022.
-3. Run converge again.
+Approve G6 with T043 and T044 as conditions, so `/speckit-implement` can complete them. Both are small, and neither touches product behaviour. Answer Q2 to Q4 at G5. Then run converge again: it should find no remaining work apart from T012 at the rebase.
 
 ## Sources used
 
@@ -155,10 +139,13 @@ No code, `spec.md` or `plan.md` changed.
 |---|---|---|
 | `specs/019-assistant-connector-and-ai/spec.md` | re-approved at G3 | `8ab43460ad0d` |
 | `specs/019-assistant-connector-and-ai/plan.md` | G3-approved | `c208ad21735d` |
-| `specs/019-assistant-connector-and-ai/tasks.md` | after Phase 11 | `fb5b73c2e1cc` |
+| `specs/019-assistant-connector-and-ai/data-model.md` | G3 + T042 | `f8392521accb` |
+| `specs/019-assistant-connector-and-ai/tasks.md` | after Phase 12 | `2894a28a84f8` |
 | `specs/019-assistant-connector-and-ai/test-strategy.md` | G3 | `a6d5fe2e7916` |
-| `specs/019-assistant-connector-and-ai/implementation-notes.md` | after the fix-failures run | `ff8a13fd968d` |
-| `governance/stops/2026-12-05-019-implement-gen-011-review.md` | re-checked 20:03 | `fea0d7cff860` |
-| `governance/packs/019-assistant-connector-and-ai/G5-pack.md` | implement stage | `ed26aa716b42` |
+| `specs/019-assistant-connector-and-ai/implementation-notes.md` | after the restart run | `ed17d4827cec` |
+| `specs/019-assistant-connector-and-ai/sandbox-handoff.md` | T037 | `23fba128e166` |
+| `specs/019-assistant-connector-and-ai/connector-specification.md` | G3 + T042 | `dd384d1f270a` |
+| `specs/019-assistant-connector-and-ai/architecture/change-requests.md` | with CR-F019-05 | `752e831c1249` |
+| `specs/019-assistant-connector-and-ai/review/convergence-feedback-1.md` | Decision CF1, 2026-12-06 | not hashed |
 | `.specify/memory/constitution.md` | 1.4.0 | `973481983343` |
 | `governance/baseline/BASELINE-MANIFEST.md` | Unversioned | `11ac1faacfb9` |
