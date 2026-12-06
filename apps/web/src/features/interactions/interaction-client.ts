@@ -20,6 +20,9 @@ export type InteractionCreate = Schemas["InteractionCreate"];
 export type InteractionChange = Schemas["InteractionChange"];
 export type SourceView = Schemas["SourceView"];
 export type SourceDocumentPage = Schemas["SourceDocumentPage"];
+export type Removal = Schemas["Removal"];
+export type RemovedInteraction = Schemas["RemovedInteraction"];
+export type RemovedInteractionPage = Schemas["RemovedInteractionPage"];
 
 /** One write: a create (POST) or a change (PATCH) of the interaction `id`, on the version the page read. */
 export type InteractionWrite =
@@ -37,6 +40,15 @@ export interface InteractionClient extends TimelineClient {
   getInteractionSource: (id: string) => Promise<SourceView>;
   /** The documents the user may open, to choose a source from. */
   listSourceDocuments: () => Promise<SourceDocumentPage>;
+  /** Archive or soft delete, on the version the page read (FR-035). */
+  removeInteraction: (action: WriteAction, id: string, ifMatch: string, removal: Removal) => Promise<{ id: string; version: string }>;
+  /**
+   * Bring a removed interaction back. The restore list gives no version (a removed interaction has no page to read one
+   * from), so none is sent and the backend uses the version it reads.
+   */
+  restoreInteraction: (action: WriteAction, id: string) => Promise<{ id: string; version: string }>;
+  /** One page of the removed interactions of one kind, for the holder of that kind's right. */
+  listRemovedInteractions: (removal: Removal, cursor?: string) => Promise<RemovedInteractionPage>;
 }
 
 export type InteractionClientOptions = TimelineClientOptions;
@@ -79,6 +91,12 @@ export function createInteractionClient(options: InteractionClientOptions): Inte
     },
     getInteractionSource: async (id) => (await send(`/${encodeURIComponent(id)}/source`, { method: "GET" })) as SourceView,
     listSourceDocuments: async () => (await send("/source-documents", { method: "GET" })) as SourceDocumentPage,
+    removeInteraction: async (action, id, ifMatch, removal) =>
+      (await send(`/${encodeURIComponent(id)}/removal`, { method: "POST", headers: { "Idempotency-Key": action.idempotencyKey, "If-Match": ifMatch }, body: { removal } })) as { id: string; version: string },
+    restoreInteraction: async (action, id) =>
+      (await send(`/${encodeURIComponent(id)}/restore`, { method: "POST", headers: { "Idempotency-Key": action.idempotencyKey } })) as { id: string; version: string },
+    listRemovedInteractions: async (removal, cursor) =>
+      (await send(`/removed?removal=${removal}&pageSize=100${cursor === undefined ? "" : `&cursor=${encodeURIComponent(cursor)}`}`, { method: "GET" })) as RemovedInteractionPage,
     confirmInteraction: async (action, id, ifMatch) =>
       (await send(`/${encodeURIComponent(id)}/confirm`, { method: "POST", headers: { "Idempotency-Key": action.idempotencyKey, "If-Match": ifMatch } })) as { id: string; version: string },
   };

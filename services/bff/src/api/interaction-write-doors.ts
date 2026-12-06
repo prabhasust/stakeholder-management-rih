@@ -22,6 +22,8 @@ import { decideAction, refusal } from "../../../../packages/access-model";
 import { decideInteractionEdit } from "../access/access-changes";
 import { withChangeLogged } from "../access/access-logging-steps";
 import { factsOf, storeTableOf } from "../access/record-facts";
+import { createFailureResult } from "../../../../connectors/shared/result";
+import { isRemoval, removalFacts, REMOVAL_FIELDS, type Removal } from "../interactions/removal";
 import { interactionChangeOf, interactionCreateOf, proposedAccessOf, type InteractionInput, type PersonOnInteraction } from "../interactions/interaction-write-input";
 import { isRemoved } from "../interactions/interaction-view";
 import type { RegisterReader } from "../register/register-reads";
@@ -42,7 +44,7 @@ const NO_SOURCE_TYPE = "synthetic";
 
 /** What a write door is given beyond a read door: the interaction's id, and the two write headers. */
 export interface InteractionWriteCall extends InteractionDoorCall {
-  operation: "createInteraction" | "updateInteraction" | "confirmInteraction" | "refuseHardDelete";
+  operation: "createInteraction" | "updateInteraction" | "confirmInteraction" | "removeInteraction" | "restoreInteraction" | "refuseHardDelete";
   id?: string;
   headers: { idempotencyKey?: string; ifMatch?: string };
 }
@@ -333,6 +335,98 @@ export async function confirmInteractionDoor(services: RegisterDoorServices, cal
     if ("kind" in applied) return applied;
     const now = await versionNow(reader, id);
     return "version" in now ? { kind: "ok", body: { id, version: now.version } } : now;
+  });
+}
+
+/** The body of a removal (contract RemovalRequest): the kind, and nothing else. */
+function removalOf(body: unknown): { removal: Removal } | { field: string } {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return { field: "body" };
+  const sent = body as Record<string, unknown>;
+  const unknownField = Object.keys(sent).find((name) => name !== "removal");
+  if (unknownField !== undefined) return { field: unknownField.slice(0, 60) };
+  return isRemoval(sent.removal) ? { removal: sent.removal } : { field: "removal" };
+}
+
+/**
+ * The interaction a removal or a restore is about, read as the user: one the user may not open (another user's draft, out
+ * of scope or level) is the same 404 as a missing one. A removed interaction is read too: it is what a restore is about,
+ * and a second removal is answered as such.
+ */
+async function interactionToChange(reader: RegisterReader, id: string): Promise<{ stored: StoredRecord } | { refusal: RegisterDoorOutcome }> {
+  await reader.user();
+  const settingsFailure = reader.settingsStoreFailure();
+  if (settingsFailure !== undefined) return { refusal: problemOfWrite(reader, settingsFailure) };
+  const read = await reader.readOne("interaction", id, REMOVAL_FIELDS);
+  if (!read.ok) return { refusal: problemOfWrite(reader, read.failure) };
+  return read.value === undefined ? { refusal: problem("not_found") } : { stored: read.value };
+}
+
+/**
+ * POST /interactions/{id}/removal: archive or soft delete (FR-035). F-006 decides the right of the kind asked for, so a
+ * user who holds only the other kind's right is refused 403, and the interaction is kept: state archived and the kind in
+ * one write, the links and topics untouched. The change is logged before the store is asked.
+ */
+export async function removeInteractionDoor(services: RegisterDoorServices, call: InteractionWriteCall): Promise<RegisterDoorOutcome> {
+  const idRefusal = checkedId(call);
+  if (idRefusal) return idRefusal;
+  const key = keyOf(call);
+  if ("refusal" in key) return key.refusal;
+  const version = versionOf(call);
+  if (version === undefined) return refused("If-Match");
+  const input = removalOf(call.body);
+  if ("field" in input) return refused(input.field);
+  const reader = await readyReader(services, call);
+  if (!reader) return unavailable;
+  const id = call.id!.toLowerCase();
+
+  const opened = await interactionToChange(reader, id);
+  if ("refusal" in opened) return opened.refusal;
+  const { stored } = opened;
+  const decision = decideAction(await reader.user(), "delete", removalFacts(stored, input.removal));
+  if (!decision.allowed) return refusedAndLogged(reader, "removeInteraction", "delete", "interaction", decision, id);
+
+  return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
+    if (isRemoved(stored)) return refused("removal");
+    const written = await withChangeLogged(reader.request, {
+      operation: "removeInteraction", action: "delete", storeTable: storeTableOf("interaction"), id,
+      call: () => reader.request.store.updateRecord("interaction", id, version, { state: "archived", removal: input.removal }),
+    });
+    if (written.status !== "success") return problemOfWrite(reader, written);
+    return { kind: "ok", body: { id, version: written.value.version } };
+  });
+}
+
+/**
+ * POST /interactions/{id}/restore: bring a removed interaction back (FR-035). It is decided as the right of the kind that
+ * removed it, so any current holder of that right in scope may restore it and a person who no longer holds it may not.
+ * The page of a removed interaction cannot be read, so the list gives the web no version: when If-Match is not sent the
+ * version read here is used. The kept reply of a repeat is given only after the decision is made again.
+ */
+export async function restoreInteractionDoor(services: RegisterDoorServices, call: InteractionWriteCall): Promise<RegisterDoorOutcome> {
+  const idRefusal = checkedId(call);
+  if (idRefusal) return idRefusal;
+  const key = keyOf(call);
+  if ("refusal" in key) return key.refusal;
+  const reader = await readyReader(services, call);
+  if (!reader) return unavailable;
+  const id = call.id!.toLowerCase();
+
+  const opened = await interactionToChange(reader, id);
+  if ("refusal" in opened) return opened.refusal;
+  const { stored } = opened;
+  if (!isRemoved(stored)) return refused("removal");
+  // The stored `removal` is in the facts, so F-006 asks for the right of the kind that removed it.
+  const decision = decideAction(await reader.user(), "delete", factsOf("interaction", stored));
+  if (!decision.allowed) return refusedAndLogged(reader, "restoreInteraction", "delete", "interaction", decision, id);
+
+  return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
+    const written = await withChangeLogged(reader.request, {
+      operation: "restoreInteraction", action: "delete", storeTable: storeTableOf("interaction"), id,
+      call: () => reader.request.store.restoreRecord?.("interaction", id, versionOf(call) ?? String(stored.version))
+        ?? Promise.resolve(createFailureResult({ operation: "restoreRecord", category: "unavailable", durationMilliseconds: 0, retryCount: 0 })),
+    });
+    if (written.status !== "success") return problemOfWrite(reader, written);
+    return { kind: "ok", body: { id, version: written.value.version } };
   });
 }
 

@@ -1,10 +1,10 @@
 // The places a feature fills for the interaction feature to show (F-016 contracts/timeline-building-block.md TB-02, FR-025).
 // Two lists, each empty until a feature fills it, and nothing is shown for an empty list:
-// - The timeline's actions: "Log an interaction" from F-016, "New commitment" (F-021), "Save an email" (F-018). The block
+// - The timeline's actions: "Log an interaction" from F-016, and the actions later features fill (F-018, F-021). The block
 //   offers an action only when the user's access allows `create` on the action's record class, the same rule as F-013's
-//   quick create.
-// - The interaction page's follow-up places: "Add commitment" (F-021), "Add issue" (F-022), "Add risk" (F-023). The page
-//   offers one only when a feature has filled it and the door lists it for this user.
+//   quick create. The block names none of them, so a feature adds its own by registering it (SC-008).
+// - The interaction page's follow-up places, which F-021 to F-023 fill. The page offers one only when a feature has filled
+//   it and the door lists it for this user.
 // Both only guide the user: the door that creates the record decides again on the server.
 import { useSyncExternalStore } from "react";
 import type { KindClass } from "../records/quick-create-registry";
@@ -62,8 +62,8 @@ export const useTimelineQuickActions = quickActions.use;
 
 // ----- the interaction page's follow-up places -----
 
-/** The three places, named as the door lists them (contract InteractionView `followUpPlaces`). */
-export type FollowUpPlaceKey = "add-commitment" | "add-issue" | "add-risk";
+/** A place, named as the door lists it (contract InteractionView `followUpPlaces`). The interaction page knows the three names. */
+export type FollowUpPlaceKey = string;
 
 /** What a feature is handed when its place is chosen: the interaction, and each of its people with their roles. */
 export interface FollowUpHandOver {

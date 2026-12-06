@@ -4,7 +4,7 @@
 // - "Add commitment", "Add issue" and "Add risk" are shown only when a later feature has filled the place and the door lists
 //   it for the user (FR-025).
 // - Edit is shown only when the door says the user may (`mayEdit`). There is no Delete: an interaction is archived or
-//   soft-deleted, never hard-deleted (FR-025), and those buttons come with their own tasks.
+//   soft-deleted, never hard-deleted (FR-025); "Soft delete" and "Archive" are shown as the door's hints say (UI-04).
 // - A missing interaction and one the user may not open are the same page (FS-ACC-04).
 import { useRef, useState, type ReactNode } from "react";
 import { InAppLink } from "../../shared/components/InAppLink";
@@ -14,7 +14,7 @@ import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { SensitivityBadge } from "../../shared/components/SensitivityBadge";
 import { StatusChip } from "../../shared/components/StatusChip";
 import { formatDate, formatTime } from "../../shared/format/date-time";
-import { useFollowUpPlaces, type FollowUpPlaceKey } from "../../shared/timeline/timeline-place";
+import { useFollowUpPlaces } from "../../shared/timeline/timeline-place";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { RecordsProblem, type WriteAction } from "../../shared/records/records-client";
 import { ReadStateView } from "../register/ReadStateView";
@@ -22,6 +22,7 @@ import { useRegisterRead } from "../register/useRegisterRead";
 import type { InteractionView } from "./interaction-client";
 import { FORM_WORDS, interactionSaveMessage } from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
+import { RemoveInteraction } from "./RemoveInteraction";
 import { SourcePanel } from "./SourcePanel";
 
 type FieldName = keyof InteractionView["fields"];
@@ -108,7 +109,7 @@ function ConfirmDraft({ view, reload }: { view: InteractionView; reload: () => v
 }
 
 /** The three follow-up places, in the page's order, with the words that name them. */
-const FOLLOW_UP_PLACES: readonly { place: FollowUpPlaceKey; label: string }[] = [
+const FOLLOW_UP_PLACES: readonly { place: InteractionView["interactionActions"]["followUpPlaces"][number]; label: string }[] = [
   { place: "add-commitment", label: "Add commitment" },
   { place: "add-issue", label: "Add issue" },
   { place: "add-risk", label: "Add risk" },
@@ -149,6 +150,7 @@ function InteractionFacts({ view, reload }: { view: InteractionView; reload: () 
         {view.sensitivity !== "general" && <SensitivityBadge level={view.sensitivity} />}
         {view.interactionActions.mayEdit && <InAppLink path={`/interactions/${view.id}/edit`}>Edit</InAppLink>}
         {view.interactionActions.mayConfirm && <ConfirmDraft view={view} reload={reload} />}
+        <RemoveInteraction view={view} />
       </header>
       <dl>
         <dt>Type</dt><dd>{withRetired(view.type)}</dd>

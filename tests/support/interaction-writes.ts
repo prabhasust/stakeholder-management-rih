@@ -41,7 +41,29 @@ export const interactionWrites = {
     callBackend(system, token, "GET", `/api/v1/interactions/${id}`, { requestId }),
   hardDelete: (system: StartedSystem, token: string, id: string): Promise<DoorReply> =>
     callBackend(system, token, "DELETE", `/api/v1/interactions/${id}`, {}),
+  /** Archive or soft delete (T035). `removal` is the kind the contract names: `archived` or `soft-deleted`. */
+  remove: (system: StartedSystem, token: string, id: string, body: unknown, options: WriteOptions = {}): Promise<DoorReply> =>
+    callBackend(system, token, "POST", `/api/v1/interactions/${id}/removal`, { body, headers: headersOf(options), requestId: options.requestId }),
+  restore: (system: StartedSystem, token: string, id: string, options: WriteOptions = {}): Promise<DoorReply> =>
+    callBackend(system, token, "POST", `/api/v1/interactions/${id}/restore`, { headers: headersOf(options), requestId: options.requestId }),
+  /** The restore list (T035): the interactions of one removal kind. */
+  listRemoved: (system: StartedSystem, token: string, query: string, requestId?: string): Promise<DoorReply> =>
+    callBackend(system, token, "GET", `/api/v1/interactions/removed${query === "" ? "" : `?${query}`}`, { requestId }),
 };
+
+/** The version a stored interaction is at, read past every rule: a removed interaction is on no page a test could read it from. */
+export const storedVersionOf = (system: StartedSystem, id: string): string => system.records.readVersion("srih_interactions", id) ?? "no-version";
+
+/** The removal cases of the answer key (FR-032): what each seeded user's steps on one interaction must come to. */
+export interface KeyRemovalStep {
+  interaction: string;
+  action: "archive" | "soft-delete" | "restore" | "list-removed";
+  outcome: { expect: string; field?: string; reason?: string; appearsOn?: string[]; absentFrom?: string[] };
+}
+export function keyRemovalCases(): Array<{ caseId: string; seededUser: string; steps: KeyRemovalStep[] }> {
+  const key = JSON.parse(readFileSync(PATHS.interactionKey, "utf8")) as { entries: Array<{ caseId: string; seededUser: string; removals?: KeyRemovalStep[] }> };
+  return key.entries.filter((entry) => entry.removals !== undefined).map((entry) => ({ caseId: entry.caseId, seededUser: entry.seededUser, steps: entry.removals! }));
+}
 
 // ----- what F-006 says a seeded user may do with an interaction -----
 

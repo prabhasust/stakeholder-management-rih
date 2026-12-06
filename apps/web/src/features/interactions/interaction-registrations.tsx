@@ -18,6 +18,9 @@ import type { TimelineSubject } from "../../shared/timeline/timeline-client";
 import { registerTimelineQuickAction } from "../../shared/timeline/timeline-place";
 import { InteractionForm } from "./InteractionForm";
 import { InteractionRecordPage } from "./InteractionRecordPage";
+import { InteractionsHomePage } from "./InteractionsHomePage";
+import { REMOVAL_WORDS } from "./interaction-messages";
+import { RemovedInteractionsPage } from "./RemovedInteractionsPage";
 
 const NEW_INTERACTION_PATH = "/interactions/new";
 /** The five addresses of the item: the list, one interaction, its edit form, the new form and the removed list. */
@@ -27,6 +30,15 @@ const RECORD_ADDRESS = /^\/interactions\/([^/]+)$/;
 /** A plain symbol, hidden from screen readers by the block: the type word says the same. */
 const INTERACTION_ICON = "◉";
 
+const REMOVED_ADDRESS = "/interactions/removed";
+
+/** The restore list of the kind in the address's `removal`, or null (not found) when the address names none (UI-05). */
+function removedListPage(): FeaturePageView {
+  const removal = new URLSearchParams(window.location.search).get("removal");
+  if (removal !== "soft-deleted" && removal !== "archived") return null;
+  return { title: REMOVAL_WORDS.listTitleOf[removal], content: <RemovedInteractionsPage key={removal} removal={removal} /> };
+}
+
 /** The page an address under Interactions shows, or null (the shell's not found) for any other address. */
 function interactionPage(path: string): FeaturePageView {
   if (!INTERACTION_ADDRESS.test(path)) return null;
@@ -34,9 +46,10 @@ function interactionPage(path: string): FeaturePageView {
   const edit = EDIT_ADDRESS.exec(path);
   if (edit !== null) return { title: "Edit interaction", content: <InteractionForm key={edit[1]} editId={edit[1]} /> };
   const one = RECORD_ADDRESS.exec(path);
-  // "removed" is the removed list (a later task), not an interaction's id.
+  // "removed" is the restore list of one kind, not an interaction's id (UI-05).
+  if (path === REMOVED_ADDRESS) return removedListPage();
   if (one !== null && one[1] !== "removed") return { title: "Interaction", content: <InteractionRecordPage key={one[1]} id={one[1]} /> };
-  return { title: "Interactions", content: <p data-testid="interactions-page">Interactions</p> };
+  return { title: "Interactions", content: <InteractionsHomePage /> };
 }
 
 /** The new form's address for a timeline: a person's timeline starts the form with that person on it. */

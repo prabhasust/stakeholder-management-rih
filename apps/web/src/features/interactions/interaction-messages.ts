@@ -43,6 +43,22 @@ export const SOURCE_WORDS = {
   loading: "Opening the source…",
 } as const;
 
+/**
+ * UI-04, UI-05, UI-07 M-18 and M-19: removing and restoring. The role word names who holds the right of each kind (FS 2.2);
+ * the screens use it to say who can do it, and never to decide what is shown (the door's hints decide that).
+ */
+export const REMOVAL_WORDS = {
+  roleWordOf: { "soft-deleted": "SRIH S&E Lead", archived: "SRIH Data Steward" },
+  buttonOf: { "soft-deleted": "Soft delete", archived: "Archive" },
+  listTitleOf: { "soft-deleted": "Soft-deleted interactions", archived: "Archived interactions" },
+  confirm: (roleWord: string) => `This takes the interaction out of every list and timeline. It is kept, and a ${roleWord} can restore it.`, // UI-04
+  cancel: "Cancel",
+  restore: "Restore",
+  notAllowed: (roleWord: string) => `Only a ${roleWord} can do this.`, // M-18
+  nothingToRestore: "Nothing to restore.", // M-19
+  loading: "Loading…",
+} as const;
+
 /** The words of the form's source choice (UI-02, FR-024). */
 export const SOURCE_FORM_WORDS = {
   legend: "Source",

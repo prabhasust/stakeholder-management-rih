@@ -19,7 +19,10 @@ type AsUser<Port, Skipped extends keyof Port = never> = {
 };
 
 /** F-016 CR-F016-02 D: `disassociate` is the one operation of F-016's port that access-controlled changes use. */
-export type UserRecordStore = AsUser<RecordStorePort, "capabilities"> & Pick<AsUser<InteractionStorePort>, "disassociate" | "listRelated">;
+export type UserRecordStore = AsUser<RecordStorePort, "capabilities"> & Pick<AsUser<InteractionStorePort>, "disassociate" | "listRelated">
+  // F-016 T035: the restore of a removed interaction. Optional so a store that cannot restore (a test double) needs none;
+  // the gateway always supplies it, answering "unavailable" when the connector has none.
+  & Partial<Pick<AsUser<InteractionStorePort>, "restoreRecord">>;
 
 export interface RecordsGateway {
   /** The record store as one signed-in user, for one web request. */
@@ -56,6 +59,8 @@ export function createRecordsGateway(connector: RecordStorePort & Partial<Intera
         // A connector with no `disassociate` cannot take a topic off: the reply says unavailable (fail closed).
         disassociate: (...rest) => noted("disassociate", async () => connector.disassociate?.(context, ...rest)
           ?? createFailureResult({ operation: "disassociate", category: "unavailable", durationMilliseconds: 0, retryCount: 0 })),
+        restoreRecord: (...rest) => noted("restoreRecord", async () => connector.restoreRecord?.(context, ...rest)
+          ?? createFailureResult({ operation: "restoreRecord", category: "unavailable", durationMilliseconds: 0, retryCount: 0 })),
         // The topics of an interaction (F-016): a connector with no `listRelated` cannot read them, so the reply is unavailable.
         listRelated: (...rest) => noted("listRelated", async () => connector.listRelated?.(context, ...rest)
           ?? createFailureResult({ operation: "listRelated", category: "unavailable", durationMilliseconds: 0, retryCount: 0 })),

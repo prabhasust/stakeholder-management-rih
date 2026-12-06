@@ -33,7 +33,10 @@ import {
 } from "./api/record-doors";
 import { getInteractionDoor, getTimelineDoor, getTimelineFilterChoicesDoor } from "./api/interaction-doors";
 import { getInteractionSourceDoor, listSourceDocumentsDoor } from "./api/interaction-source-doors";
-import { confirmInteractionDoor, createInteractionDoor, refuseHardDeleteDoor, updateInteractionDoor } from "./api/interaction-write-doors";
+import { listRemovedInteractionsDoor } from "./api/interaction-removed-door";
+import {
+  confirmInteractionDoor, createInteractionDoor, refuseHardDeleteDoor, removeInteractionDoor, restoreInteractionDoor, updateInteractionDoor,
+} from "./api/interaction-write-doors";
 import { registerOperationTakesBody, registerRouteOf, serveRegisterDoor, type RegisterDoorServices } from "./api/register-doors";
 import type { RegisterDoorOutcome, RegisterReplies } from "./api/register-door-call";
 import { createAccessDiagnostics } from "./logging/access-diagnostics";
@@ -184,13 +187,17 @@ const INTERACTION_CONFIRM_PATH = /^\/api\/v1\/interactions\/([^/]+)\/confirm$/;
 // The two source reads (T029): "View source" for one interaction, and the documents a source may be chosen from.
 const INTERACTION_SOURCE_PATH = /^\/api\/v1\/interactions\/([^/]+)\/source$/;
 const SOURCE_DOCUMENTS_PATH = "/api/v1/interactions/source-documents";
+// The removal doors (T035): remove takes a small body (the kind), restore takes none, and the restore list takes a query.
+const INTERACTION_REMOVAL_PATH = /^\/api\/v1\/interactions\/([^/]+)\/removal$/;
+const INTERACTION_RESTORE_PATH = /^\/api\/v1\/interactions\/([^/]+)\/restore$/;
+const REMOVED_LIST_PATH = "/api/v1/interactions/removed";
 
 // F-016's person timeline read (getTimeline). It takes a body, like the search, so it keeps the 4,000-character limit.
 const TIMELINE_QUERY_PATH = "/api/v1/timeline/query";
 // getTimelineFilterChoices takes a body of the same size and is served by the same branch (F-016 T027).
 const TIMELINE_CHOICES_PATH = "/api/v1/timeline/filter-choices";
 
-type ApiRoute = "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-source" | "timeline-query" |"me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
+type ApiRoute = "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-removal" | "interaction-restore" | "interaction-removed" | "interaction-source" | "timeline-query" |"me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
   | "record-list" | "record-one" | "record-search" | "register-read" | "register-write";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
@@ -200,6 +207,9 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   if (registerRoute) return registerOperationTakesBody(registerRoute.operation) ? "register-write" : "register-read";
   if ((method === "POST" && path === INTERACTIONS_PATH) || (method === "PATCH" && INTERACTION_ONE_PATH.test(path))) return "interaction-write";
   if (method === "POST" && INTERACTION_CONFIRM_PATH.test(path)) return "interaction-confirm";
+  if (method === "POST" && INTERACTION_REMOVAL_PATH.test(path)) return "interaction-removal";
+  if (method === "POST" && INTERACTION_RESTORE_PATH.test(path)) return "interaction-restore";
+  if (method === "GET" && path === REMOVED_LIST_PATH) return "interaction-removed";
   if (method === "GET" && (path === SOURCE_DOCUMENTS_PATH || INTERACTION_SOURCE_PATH.test(path))) return "interaction-source";
   // getInteraction, and the always-refused hard delete: neither takes a body or a query.
   if ((method === "GET" || method === "DELETE") && INTERACTION_ONE_PATH.test(path)) return "interaction-read";
@@ -219,9 +229,9 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 }
 
 /** The routes that take a JSON body; every other route refuses one. */
-const BODY_ROUTES: readonly ApiRoute[] = ["setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "interaction-write", "timeline-query"];
+const BODY_ROUTES: readonly ApiRoute[] = ["setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query"];
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
-const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read"];
+const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed"];
 
 /** The first value of a request header, or undefined when it was not sent. */
 /**
@@ -345,7 +355,7 @@ export function createBackendServer(options: BackendOptions): Server {
       const limit = apiRoute === "interaction-write" ? MAX_INTERACTION_BODY_CHARACTERS : MAX_SETTINGS_BODY_CHARACTERS;
       const read = await readJsonBody(request, limit);
       // The search, register and interaction doors name their body when it is over the limit or not JSON (contract BadRequest, threat T-16).
-      const namesBody = apiRoute === "record-search" || apiRoute === "register-write" || apiRoute === "interaction-write" || apiRoute === "timeline-query";
+      const namesBody = apiRoute === "record-search" || apiRoute === "register-write" || apiRoute === "interaction-write" || apiRoute === "interaction-removal" || apiRoute === "timeline-query";
       if (!read.ok) return refuse(response, "bad_request", "bad_request", requestId, undefined, namesBody ? "body" : undefined);
       body = read.value;
     } else if (apiRoute !== "me" && hasBody(request)) {
@@ -357,12 +367,15 @@ export function createBackendServer(options: BackendOptions): Server {
     if (!access) return sendProblem(response, "unavailable", requestId);
 
     // F-016's interaction doors: the two form writes (a body of up to 32,000 characters), the page, and the refused delete.
-    if (apiRoute === "interaction-write" || apiRoute === "interaction-read" || apiRoute === "interaction-confirm") {
+    if (apiRoute === "interaction-write" || apiRoute === "interaction-read" || apiRoute === "interaction-confirm" || apiRoute === "interaction-removal" || apiRoute === "interaction-restore") {
       const services: RegisterDoorServices = {
         access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: interactionReplies,
       };
-      const id = (INTERACTION_CONFIRM_PATH.exec(url.pathname) ?? INTERACTION_ONE_PATH.exec(url.pathname))?.[1];
-      const operation = apiRoute === "interaction-confirm" ? "confirmInteraction" : request.method === "POST" ? "createInteraction" : request.method === "PATCH" ? "updateInteraction" : "refuseHardDelete";
+      const id = (INTERACTION_CONFIRM_PATH.exec(url.pathname) ?? INTERACTION_REMOVAL_PATH.exec(url.pathname) ?? INTERACTION_RESTORE_PATH.exec(url.pathname) ?? INTERACTION_ONE_PATH.exec(url.pathname))?.[1];
+      const operation = apiRoute === "interaction-confirm" ? "confirmInteraction"
+        : apiRoute === "interaction-removal" ? "removeInteraction"
+          : apiRoute === "interaction-restore" ? "restoreInteraction"
+            : request.method === "POST" ? "createInteraction" : request.method === "PATCH" ? "updateInteraction" : "refuseHardDelete";
       const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
       const door = { claims: outcome.claims, requestId, body };
       let served: RegisterDoorOutcome;
@@ -370,12 +383,24 @@ export function createBackendServer(options: BackendOptions): Server {
       else if (operation === "createInteraction") served = await createInteractionDoor(services, { ...door, operation, headers });
       else if (operation === "confirmInteraction") served = await confirmInteractionDoor(services, { ...door, operation, id, headers });
       else if (operation === "updateInteraction") served = await updateInteractionDoor(services, { ...door, operation, id, headers });
+      else if (operation === "removeInteraction") served = await removeInteractionDoor(services, { ...door, operation, id, headers });
+      else if (operation === "restoreInteraction") served = await restoreInteractionDoor(services, { ...door, operation, id, headers });
       else served = await refuseHardDeleteDoor(services, { ...door, operation: "refuseHardDelete", id, headers });
       if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
       if (served.kind === "not_built") return sendNotImplemented(response, requestId);
       const { kind, retryAfterSeconds, field } = served.problem;
       // The interaction contract answers a stale If-Match with 412, as the register's does.
       return sendProblem(response, kind, requestId, retryAfterSeconds, field, 412);
+    }
+
+    // F-016's restore list (T035): the interactions of one removal kind, for the holders of that kind's right.
+    if (apiRoute === "interaction-removed") {
+      const services: RegisterDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };
+      const served = await listRemovedInteractionsDoor(services, { claims: outcome.claims, requestId, body: undefined, query: url.searchParams });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field);
     }
 
     // F-016's two source reads. Neither takes a body or a query.
