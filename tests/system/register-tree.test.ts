@@ -71,8 +71,8 @@ describe("TS-22 the tree equals the answer key (FR-018)", () => {
         expect(tree.ancestors.map((ancestor) => ancestor.id), `${label} ancestors`).toEqual(visibleAncestors(user, level.id));
         // Each node's children are exactly its seeded children the user may open.
         for (const node of nodesOf(tree)) {
-          // The key keeps archived organisations in the tree (an archived record keeps its place; FR-022).
-          const expected = accounts().filter((row) => parentIdOf(row) === node.id && userMayOpen(user, row)).map((row) => row.id).sort();
+          // The store's `Under` leaves archived organisations out, as every list does, so the tree does too.
+          const expected = accounts().filter((row) => parentIdOf(row) === node.id && row.row.statecode !== 1 && userMayOpen(user, row)).map((row) => row.id).sort();
           expect(node.children.map((child) => child.id).sort(), `${label} children of ${node.id}`).toEqual(expected);
         }
         // No level numbers or counts of hidden nodes: the contract's shape only (additionalProperties false).

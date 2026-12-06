@@ -19,16 +19,16 @@ export type { DoorReply };
 
 export const REGISTER_CONTRACT = "specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml";
 
-/** The six read doors T016 builds, by operation id. `checkDuplicates` and `getOrganisationTree` come with T019, T026. */
+/** The read doors built so far, by operation id: T016's six, `checkDuplicates` (T019) and `getOrganisationTree` (T026). */
 export const BUILT_READ_DOORS = [
   "listStakeholders", "searchStakeholders", "getPersonRecord", "getOrganisationRecord", "listOrganisationPeople", "listReferenceValues",
-  "checkDuplicates",
+  "checkDuplicates", "getOrganisationTree",
 ] as const;
 
 /** The probe's ids for the read doors built so far (mocks/ring-fence-probe/door-registry.ts `RECORD_DOORS`). */
 export const REGISTER_PROBE_DOORS = [
   "register-list", "register-search", "register-person", "register-organisation", "register-organisation-people", "register-reference-values",
-  "register-duplicate-check",
+  "register-duplicate-check", "register-organisation-tree",
 ] as const;
 
 /**

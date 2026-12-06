@@ -108,8 +108,8 @@ export function organisationCreateOf(body: unknown): InputCheck<OrganisationCrea
 }
 
 /**
- * PATCH /organisations/{id}: OrganisationChange. A move (`parentOrganisation`) and a rename (`name`) are taken by the
- * contract but are T026's (the move dialog and the rename's earlier name); until then they are refused by name.
+ * PATCH /organisations/{id}: OrganisationChange. A move (`parentOrganisation`, or null for the top) and a rename
+ * (`name`) are taken when `movesAndRenames` is true (T026); otherwise they are refused by name.
  */
 export function organisationChangeOf(body: unknown, movesAndRenames: boolean): InputCheck<RecordFields> {
   const rules: Record<string, Rule> = { group: uuid, organisationType: uuid, organisationStatus: uuid };

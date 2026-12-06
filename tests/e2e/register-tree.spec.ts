@@ -24,10 +24,12 @@ async function openOrganisation(page: Page, id: string): Promise<void> {
 
 const energyPolicyBranch = () => organisations().find((row) => nameOf(row) === "Energy Policy Branch")!;
 const idOf = (row: Record<string, unknown>) => String(row.accountid);
-/** A data steward (who may edit any record she may open) who may open the three organisations these tests use. */
+/** A data steward or S&E lead (who may edit any record they may open) who may open the three organisations these tests use. */
 const networkUser = () => {
   const needed = ["City and Environment Directorate", "Energy Policy Branch", "Net Zero Precincts Section"].map((name) => organisations().find((row) => nameOf(row) === name)!);
-  return seededUsers().find((user) => user.roles.includes("data_steward") && needed.every((row) => mayOpen(user.hubUserId, row)))!.hubUserId;
+  const user = seededUsers().find((candidate) => (candidate.roles.includes("data_steward") || candidate.roles.includes("se_lead")) && needed.every((row) => mayOpen(candidate.hubUserId, row)));
+  if (!user) throw new Error("No seeded data steward or S&E lead may open the three organisations the tree tests use.");
+  return user.hubUserId;
 };
 
 test("UI-03 the tree is a nested list that expands and collapses by keyboard, with no level numbers or hidden counts", async ({ page }) => {

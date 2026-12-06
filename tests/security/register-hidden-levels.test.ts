@@ -90,7 +90,7 @@ describe("TS-24 a hidden level shows as if it were not there (FR-020)", () => {
     }
     const top = above.at(-1) ?? unit.id;
     const before = await viewsOf(user, unit, top);
-    expect(JSON.stringify(before), "a hidden id in a view").not.toContain(hidden.id);
+    for (const [name, view] of Object.entries(before)) expect(JSON.stringify(view), `a hidden id in ${name}`).not.toContain(hidden.id);
     for (const [name, view] of Object.entries(before)) {
       if (typeof view === "object" && view !== null && "status" in view) expect((view as { status: number }).status, name).toBe(200);
     }

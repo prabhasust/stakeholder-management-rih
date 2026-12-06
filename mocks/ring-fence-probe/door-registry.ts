@@ -73,9 +73,9 @@ export function registerDoorAdapter(door: DoorId, adapter: DoorAdapter): void {
 
 export const RECORD_DOORS = [
   "record-list", "record-one", "record-search",
-  // F-014 T016: the register's six read doors; T019 `checkDuplicates`. `getOrganisationTree` joins at T026.
+  // F-014 T016: the register's six read doors; T019 `checkDuplicates`; T026 `getOrganisationTree`.
   "register-list", "register-search", "register-person", "register-organisation", "register-organisation-people", "register-reference-values",
-  "register-duplicate-check",
+  "register-duplicate-check", "register-organisation-tree",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -120,6 +120,7 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "register-search") return send("POST", "/api/v1/register/stakeholders/search", token, { keyword: target.searchTerm, includeArchived: true, pageSize: 100 });
   if (door === "register-person") return send("GET", `/api/v1/register/people/${id}`, token);
   if (door === "register-organisation") return send("GET", `/api/v1/register/organisations/${id}`, token);
+  if (door === "register-organisation-tree") return send("GET", `/api/v1/register/organisations/${id}/tree`, token);
   if (door === "register-organisation-people") return send("GET", `/api/v1/register/organisations/${id}/people?includeArchived=true&pageSize=100`, token);
   if (door === "register-duplicate-check") {
     // A duplicate check names the hidden record's own name (and its work email, when a phrase is one): a match that

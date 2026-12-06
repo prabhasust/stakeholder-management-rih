@@ -29,7 +29,8 @@ import { peopleSeenInRole, rolesSeenOf, type RoleRow } from "../register/roles-s
 import {
   cardsOf, newOrganisationCache, ORGANISATION_CARD_FIELDS, PERSON_CARD_FIELDS, referenceRowOf, rollUpOf, visibleReferencesOf,
 } from "../register/stakeholder-cards";
-import { nearestVisible, requestedOrganisation, type OrganisationRef } from "../register/visible-organisation";
+import { organisationTreeOf } from "../register/organisation-tree";
+import { nearestVisible, requestedOrganisation, visibleAbove, type OrganisationRef } from "../register/visible-organisation";
 import { issueCursor, nextSearchCursor, readCursor, readSearchCursor } from "./record-cursor";
 import type { RegisterDoor, RegisterDoorCall, RegisterDoorOutcome, RegisterDoorServices, RegisterOperation, RegisterRoute } from "./register-door-call";
 import { problemOfStoreFailure } from "./register-problems";
@@ -470,6 +471,39 @@ export async function getOrganisationRecordDoor(services: RegisterDoorServices, 
   }));
 }
 
+/** The pages of 100 the tree reads under its focus; a hierarchy with more is cut and says so (`truncated`). */
+const MAX_TREE_PAGES = 20;
+
+/**
+ * GET /api/v1/register/organisations/{id}/tree: the visible ancestors and the visible organisations below, at most 500
+ * nodes (FR-018). The focus is read first as the user, so a hidden or missing id is the same 404 as on the page door;
+ * a visible one with no hierarchy queries answers 503 and no part of a tree (CR-F014-01).
+ */
+export async function getOrganisationTreeDoor(services: RegisterDoorServices, call: RegisterDoorCall): Promise<RegisterDoorOutcome> {
+  const refusal = checkedIdOnly(call);
+  if (refusal) return refusal;
+  const reader = readerOf(services, call);
+  if (!reader) return unavailable;
+  const read = await reader.readOne("organisation", call.route.id!, ["name", "parentOrganisation"]);
+  if (!read.ok) return problemOf(reader, read.failure, "one");
+  if (read.value === undefined) return notFound;
+  if (!await reader.hierarchyAvailable()) return unavailable;
+  const focus = organisationRowOf(read.value);
+
+  const cache = newOrganisationCache();
+  cache.known.set(focus.id, focus);
+  cache.checked.add(focus.id);
+  const above = await visibleAbove(organisationReaderOf(reader, cache.known, cache.checked), focus.id);
+  if (!above.ok) return above.failure.error.category === "unavailable" ? unavailable : problemOf(reader, above.failure, "one");
+  const under = await reader.listUnder(focus.id, ["name", "parentOrganisation"], MAX_TREE_PAGES);
+  if (!under.ok) return under.failure.error.category === "unavailable" ? unavailable : problemOf(reader, under.failure, "one");
+
+  return ok(organisationTreeOf(
+    { id: focus.id, name: focus.name }, above.value.map((row) => ({ id: row.id, name: row.name })),
+    under.value.rows.map(organisationRowOf), under.value.complete,
+  ));
+}
+
 /** The stakeholder groups and categories an organisation names, each read in one batch. */
 async function referenceRowsOf(reader: RegisterReader, groupIds: unknown[], categoryIds: unknown[]) {
   const ids = (values: unknown[]) => values.filter((value): value is string => typeof value === "string");
@@ -550,6 +584,7 @@ const BUILT_DOORS: Partial<Record<RegisterOperation, RegisterDoor>> = {
   searchStakeholders: searchStakeholdersDoor,
   getPersonRecord: getPersonRecordDoor,
   getOrganisationRecord: getOrganisationRecordDoor,
+  getOrganisationTree: getOrganisationTreeDoor,
   listOrganisationPeople: listOrganisationPeopleDoor,
   listReferenceValues: listReferenceValuesDoor,
   // The write doors answer with the record's page, read again after the change as the user (contract 200/201 body).

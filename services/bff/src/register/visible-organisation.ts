@@ -64,7 +64,7 @@ async function nearestFirst(reader: OrganisationReader, rows: readonly Organisat
 }
 
 /** The visible organisations above one, nearest first. */
-async function visibleAbove(reader: OrganisationReader, id: string): Promise<ReadResult<OrganisationRow[]>> {
+export async function visibleAbove(reader: OrganisationReader, id: string): Promise<ReadResult<OrganisationRow[]>> {
   const above = await reader.listAbove(id);
   if (!above.ok) return above;
   return nearestFirst(reader, above.value);

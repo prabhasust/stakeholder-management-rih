@@ -7,7 +7,9 @@ import { InAppLink } from "../../shared/components/InAppLink";
 import { formatDate } from "../../shared/format/date-time";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { LinkedRecordsSection } from "./LinkedRecordsSection";
+import { MoveOrganisation } from "./MoveOrganisation";
 import { OrganisationPeople } from "./OrganisationPeople";
+import { OrganisationTree } from "./OrganisationTree";
 import { ownerActionsOf, OwnersSection } from "./OwnersSection";
 import { ReadStateView } from "./ReadStateView";
 import { DetailsSection, RecordBadges, type DetailRow } from "./RecordFacts";
@@ -49,6 +51,10 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
         <p data-testid="organisation-earlier-name">Previously called {details.earlierName} until {formatDate(details.nameChangedOn)}</p>
       )}
       <DetailsSection rows={detailRows(organisation)} masked={organisation.maskedFields} />
+      {onChanged !== undefined && !organisation.archived && organisation.registerActions.mayMove && (
+        <MoveOrganisation id={organisation.id} version={organisation.version} onChanged={onChanged} />
+      )}
+      <OrganisationTree organisationId={organisation.id} />
       <OwnersSection owners={organisation.owners} actions={ownerActionsOf("organisation", organisation, onChanged)} />
       {!organisation.rollUpComplete && <p data-testid="roll-up-incomplete">{REGISTER_WORDS.rollUpIncomplete}</p>}
       <LinkedRecordsSection linked={organisation.linked} />

@@ -26,6 +26,7 @@ import { refuse, withChangeLogged } from "../access/access-logging-steps";
 import { accessOfNamedUser, mayChangePrimaryOwner, mayOpen, newAssignment } from "../register/owners";
 import { factsOf, storeTableOf } from "../access/record-facts";
 import { likelyDuplicates } from "../register/duplicates";
+import { renameFieldsOf } from "../register/organisation-change";
 import { createRegisterReader, organisationReaderOf, type RegisterReader } from "../register/register-reads";
 import {
   duplicateCheckOf, organisationChangeOf, organisationCreateOf, personChangeOf, personCreateOf, type InputCheck,
@@ -322,7 +323,33 @@ export async function createOrganisationDoor(services: RegisterDoorServices, cal
   });
 }
 
-/** PATCH /organisations/{id}: only the fields sent change. A move and a rename are T026's. */
+/**
+ * A new parent for an organisation (`null` moves it to the top). The parent must be one the user may open (a hidden or
+ * unknown id is the same 400 naming `parentOrganisation`) and must not be the organisation itself or any organisation
+ * below it, which would make it its own ancestor. "Below" is asked of the store as the user, so it needs the hierarchy
+ * queries: without them the move is 503 and nothing is written.
+ */
+async function moveProblem(reader: RegisterReader, id: string, newParent: unknown): Promise<RegisterDoorOutcome | undefined> {
+  if (newParent === null) return undefined;
+  const parent = String(newParent);
+  if (parent === id) return { kind: "problem", problem: problemOfRefusal("would_make_own_ancestor", "parentOrganisation") };
+  const parentRefusal = await organisationProblem(reader, parent, "parentOrganisation");
+  if (parentRefusal) return parentRefusal;
+  const below = await reader.listUnder(id, ["name"], MAX_MOVE_CHECK_PAGES);
+  if (!below.ok) return below.failure.error.category === "unavailable" ? unavailable : problemOfWrite(reader, below.failure);
+  // A hierarchy too big to read in full cannot be proved safe, so the move is not made (the most restrictive answer).
+  if (!below.value.complete) return unavailable;
+  return below.value.rows.some((row) => row.id === parent)
+    ? { kind: "problem", problem: problemOfRefusal("would_make_own_ancestor", "parentOrganisation") } : undefined;
+}
+
+/** The pages of 100 the own-ancestor check reads under the organisation being moved. */
+const MAX_MOVE_CHECK_PAGES = 10;
+
+/**
+ * PATCH /organisations/{id}: only the fields sent change. A move changes the parent and nothing else (A-08). A rename
+ * keeps the name it replaces and the Canberra date in the same write (FR-021). Both are decided as `edit` (FR-019).
+ */
 export async function updateOrganisationDoor(services: RegisterDoorServices, call: RegisterDoorCall, page: RegisterDoor): Promise<RegisterDoorOutcome> {
   const idRefusal = checkedId(call);
   if (idRefusal) return idRefusal;
@@ -330,7 +357,7 @@ export async function updateOrganisationDoor(services: RegisterDoorServices, cal
   if ("refusal" in key) return key.refusal;
   const version = versionOf(call);
   if (version === undefined) return refused("If-Match");
-  const input = organisationChangeOf(call.body, false);
+  const input = organisationChangeOf(call.body, true);
   if (!input.ok) return refusalOf(input)!;
   const reader = await readyReader(services, call);
   if (!reader) return unavailable;
@@ -340,7 +367,15 @@ export async function updateOrganisationDoor(services: RegisterDoorServices, cal
   return once(services, call, key.key, async () => {
     const referenceRefusal = await referencesProblem(reader, input.value);
     if (referenceRefusal) return referenceRefusal;
-    const failed = await updateWithVersion(reader, "updateOrganisation", "organisation", id, version, input.value);
+    const { name, ...others } = input.value as Record<string, unknown>;
+    if (Object.hasOwn(others, "parentOrganisation")) {
+      const moveRefusal = await moveProblem(reader, id, others.parentOrganisation);
+      if (moveRefusal) return moveRefusal;
+    }
+    const changes: RecordFields = { ...others, ...(typeof name === "string" ? renameFieldsOf(decided.row.name, name, clock(services)) : {}) } as RecordFields;
+    // The same name sent again is no change: nothing is written and the page is read as it is.
+    if (Object.keys(changes).length === 0) return pageAfterChange(services, call, page, id, false);
+    const failed = await updateWithVersion(reader, "updateOrganisation", "organisation", id, version, changes);
     return failed ?? pageAfterChange(services, call, page, id, false);
   });
 }
@@ -357,6 +392,9 @@ export async function checkDuplicatesDoor(services: RegisterDoorServices, call: 
   if (services.access.registerStore === undefined) return unavailable;
   const reader = createRegisterReader(services, call.claims, call.requestId, services.access.registerStore);
   if (!reader) return unavailable;
+  // Outside simulated mode the store answers no hierarchy query; the reply is then 503 whatever was sent, so it never
+  // depends on a hidden record (TS-24).
+  if (!await reader.hierarchyAvailable()) return unavailable;
   const found = await likelyDuplicates(reader, input.value);
   if (!found.ok) {
     if (found.failure.error.category === "unavailable") return unavailable;
