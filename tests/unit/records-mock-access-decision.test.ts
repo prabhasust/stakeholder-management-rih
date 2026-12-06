@@ -55,7 +55,8 @@ describe("T-ACC-04 mock decision for every seed item", () => {
         expect(decided, `${record.itemId} ${user.personaId}`).toBe(expected);
       }
     }
-  });
+    // F-016 (pack 2.8.0) adds some 900 rows to this loop, so the default five seconds is not enough.
+  }, 60_000);
 
   // One grant and one refusal per (scope, sensitivity), each read from the answer key, never written here.
   const cells = [

@@ -17,7 +17,8 @@ const key = JSON.parse(readFileSync("data/synthetic/answer-key/access-answer-key
   accessExpectations: { recordVisibility: Array<{ hubUserId: string; recordId: string; visible: boolean }> };
 };
 const seed = JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as { records: Array<{ mockSeedForm: Record<string, unknown> }> };
-const interactionIds = new Set(seed.records.filter((record) => record.mockSeedForm["@srih.entitySet"] === "srih_interactions").map((record) => String(record.mockSeedForm.srih_interactionid)));
+// A removed interaction (F-016: soft-deleted or archived, `statecode` 1) is not in the list, so it is not counted.
+const interactionIds = new Set(seed.records.filter((record) => record.mockSeedForm["@srih.entitySet"] === "srih_interactions" && record.mockSeedForm.statecode !== 1).map((record) => String(record.mockSeedForm.srih_interactionid)));
 const engagerIn = (scope: string) => key.seededHubUsers.find((user) => user.roles.join() === "engager" && user.scopes.join() === scope)!;
 const reader = engagerIn("network");
 
