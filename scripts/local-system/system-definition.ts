@@ -46,7 +46,7 @@ import { bridgeSupportGroupToIdentity } from "../pam-identity-bridge";
 import { startSimulatedBackground, type SimulatedBackground } from "../start-background-simulated";
 import { createSimulatedAccessServices, type StartedRecordsMock } from "../simulated-access-services";
 import {
-  createSimulatedAssistantServices, startSimulatedAssistantMock, type StartedAssistantMock, type StartedDocumentsMock,
+  createSimulatedAssistantServices, startSimulatedAssistantMock, type AssistantHarness, type StartedAssistantMock, type StartedDocumentsMock,
 } from "../simulated-assistant-services";
 import { createSimulatedElevationServices } from "../simulated-elevation-services";
 import { createPickupDirectory } from "../simulated-pickup-directory";
@@ -90,6 +90,8 @@ export interface SystemContext {
   webOrigin: string;
   /** Extra backend options a test harness adds (T013 `testRoutes`); never set by the command. */
   backendExtras?: Record<string, unknown>;
+  /** F-019 T030: the assistant part's fault-test seams a test harness adds; never set by the command. */
+  assistantHarness?: AssistantHarness;
   // Filled in by the parts, in order.
   flows?: FlowsMock;
   manager?: MockRunManager;
@@ -275,6 +277,7 @@ const assistantMock: SystemPart = {
       identity: needed(context.identity, "The identity mock"),
       identityUrl: `https://127.0.0.1:${portOf(needed(context.identity, "The identity mock").server)}`,
       port: context.ports.assistant,
+      harness: context.assistantHarness,
     });
     context.assistantMock = started;
     return {
@@ -383,6 +386,7 @@ const backend: SystemPart = {
       // F-019 (T022): CON-11 to the assistant mock and the documents gateway, as the signed-in user.
       assistant: createSimulatedAssistantServices(
         context.profile.mode, needed(context.assistantMock, "The assistant mock"), needed(context.documentsMock, "The documents mock"), access,
+        context.assistantHarness,
       ),
       elevation: createSimulatedElevationServices(context.profile.mode),
       // F-009 (T031): the pick-up reads the identity mock through CON-01, built here because the backend never

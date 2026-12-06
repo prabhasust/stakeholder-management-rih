@@ -19,6 +19,8 @@ export default defineConfig({
       "tests/unit/pickup-health*.test.ts", "tests/unit/auth-decision-membership.test.ts",
       "tests/unit/support-access.test.ts", "apps/web/src/features/sign-in/access-refused.test.tsx",
       "apps/web/src/shared/api/bff-client.test.ts",
+      // F-019 (T035, T-OFF-01; NFR-004, NFR-INT-09): the whole F-019 suite, T-START-01 and T-PERF-01 among it.
+      "tests/**/assistant-*.test.ts", "tests/unit/f019-*.test.ts",
     ],
   },
   esbuild: { jsx: "automatic" },

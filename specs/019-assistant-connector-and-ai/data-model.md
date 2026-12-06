@@ -179,6 +179,10 @@ Approved for SYS-009: `general`, `general-personal`, `sensitive`, `restricted` (
 | attempt limit | `CON11_ATTEMPT_TIMEOUT_MS` | 20,000 | 1,000 to 25,000 |
 | question budget | fixed | 28,000 ms | — |
 | request limit | `CON11_REQUEST_LIMIT` | 1,000 per second (simulation only) | given to F-002 `createPerUserRateLimiter` in `index.ts` (plan feedback 2 item 8); the sandbox value is set by a person from the vendor's published limits **[Confirm]** |
+| agent schema name (T042) | `CON11_AGENT_SCHEMA_NAME` | `srih_hubAssistant`, the simulated agent | letters, digits and underscores, up to 100 (the contract's pattern). Sandbox: the published agent's name, set by a person **[Confirm]**. **Assumption**: no approved source names the agent; plan P16 makes the agent name a setting |
+| hub address for citations (T042) | `CON11_HUB_ORIGIN` | simulated: the local backend, `https://127.0.0.1:4443` | https only. Sandbox: the simulation tenant's hub address **[Confirm]**; unset matches no record-page citation, so every answer citing one is withheld (fail closed). Source: §9 |
+| records store address for citations (T042) | `CON11_RECORD_STORE_ORIGIN` | simulated: the records mock, `https://127.0.0.1:3443` | https only. Sandbox: the simulation tenant's Dataverse address **[Confirm]**; unset fails closed as above. Source: §9 |
+| document site address for citations (T042) | `CON11_DOCUMENT_SITE_ORIGIN` | simulated: the documents mock, `https://127.0.0.1:3444` | https only. Sandbox: the hub site's address **[Confirm]**; unset fails closed as above. Source: §9 |
 | mock run credential | `CON11_MOCK_RUN_CREDENTIAL` | not set | `index.ts` puts it in the extra-headers map as `x-srih-mock-run` when it is set; the local start command sets it for the run in simulated mode. The conversation client sends every header in the map and holds no mode check (CF-19, plan feedback 2 item 6). In sandbox the factory refuses the setting if it is present, so the map is empty |
 
 Each refusal says which condition is missing, in plain words.

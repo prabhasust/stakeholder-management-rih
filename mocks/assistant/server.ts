@@ -43,7 +43,8 @@ export interface AssistantMockOptions {
   /** Where the seed is read from; a test gives a temporary copy. */
   seedsFolder?: string;
   slowDelayMilliseconds?: number;
-  retryAfterSeconds?: number;
+  /** The `throttled` fault's Retry-After; a function is read on each call, so a test can change it (T030, T-FLT-02). */
+  retryAfterSeconds?: number | (() => number);
   citationOrigins?: CitationOrigins;
   agentSchemaName?: string;
 }
@@ -196,7 +197,8 @@ const headerOf = (request: IncomingMessage, name: string): string | undefined =>
 export function createAssistantMock(options: AssistantMockOptions): AssistantMock {
   const { manager, identity } = options;
   const slowDelay = options.slowDelayMilliseconds ?? DEFAULT_SLOW_DELAY_MILLISECONDS;
-  const retryAfter = options.retryAfterSeconds ?? DEFAULT_RETRY_AFTER_SECONDS;
+  const retryAfterSetting = options.retryAfterSeconds ?? DEFAULT_RETRY_AFTER_SECONDS;
+  const retryAfterNow = (): number => (typeof retryAfterSetting === "function" ? retryAfterSetting() : retryAfterSetting);
   const origins = options.citationOrigins ?? SIMULATED_CITATION_ORIGINS;
   const agentSchemaName = options.agentSchemaName ?? DEFAULT_AGENT_SCHEMA_NAME;
   // The classes of every field a call may carry, from the one contract file (AST-07).
@@ -206,10 +208,14 @@ export function createAssistantMock(options: AssistantMockOptions): AssistantMoc
 
   const stateOf = (runId: string): AssistantRunState | undefined => manager.getBackendState<AssistantRunState>(runId);
 
-  /** AST-01: the run whose credential the caller sent; none for a missing or unknown credential. */
+  /**
+   * AST-01: the run whose credential the caller sent; none for a missing or unknown credential. A run of this mock's
+   * seed that the scenario engine made through mock control counts too, so its `fault.set` reaches the calls made
+   * with its credential (T-MCK-06).
+   */
   function runFor(credential: string | undefined): MockRun | undefined {
     if (!credential) return undefined;
-    const runId = [...runIds].find((candidate) => manager.isCredentialAccepted(candidate, credential));
+    const runId = manager.runIds().find((candidate) => manager.getRun(candidate)?.seedName === SEED_NAME && manager.isCredentialAccepted(candidate, credential));
     return runId ? manager.getRun(runId) : undefined;
   }
 
@@ -245,16 +251,16 @@ export function createAssistantMock(options: AssistantMockOptions): AssistantMoc
     }
 
     // 2. The run's fault (AST-09): down, throttled and bad_data answer at once; slow waits first.
-    const faultReply = replyForFault(run.faultMode, retryAfter);
+    const faultReply = replyForFault(run.faultMode, retryAfterNow());
     if (faultReply) {
       log(String(faultReply.status), caller.userId);
       if (route.operation === "startConversation" && faultReply.status === 200) faultReply.headers = { "x-ms-conversationid": randomUUID() };
       return sendReply(response, faultReply);
     }
-    if (run.faultMode === "slow") await sleep(slowDelay);
-
-    // 3. The query and the body, as the contract allows them.
+    // 3. The query and the body, as the contract allows them. The body is read before a `slow` wait, as a real
+    // service receives the request and then is slow: a call the caller has stopped waiting for is still logged.
     const body = parseJson(await readBody(request));
+    if (run.faultMode === "slow") await sleep(slowDelay);
     const fieldNames = ["agentSchemaName", "api-version", "x-ms-client-request-id", "x-srih-mock-run"];
     if (url.searchParams.get("api-version") !== API_VERSION) {
       log("400", caller.userId, "unknown", fieldNames);

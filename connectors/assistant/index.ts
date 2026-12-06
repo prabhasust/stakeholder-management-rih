@@ -23,6 +23,11 @@ export interface AssistantConnectorOptions {
   onDiagnostic?: (diagnostic: AssistantDiagnostic) => void;
   /** Test seam: a stub in place of the HTTPS client. */
   conversationClient?: ConversationClient;
+  /**
+   * Test seam (T030, T-FLT-05): the clock the breaker and the request limiter read, so a test can pass the breaker's
+   * 30,000 ms open period without waiting. Default `Date.now`; product code never sets it.
+   */
+  clock?: () => number;
 }
 
 /** Builds the connector for the mode, or throws AssistantSettingsError naming what is wrong. */
@@ -46,5 +51,6 @@ export function createAssistantConnector(options: AssistantConnectorOptions): As
     : { method: "POST" as const, path: `/copilotstudio/dataverse-backed/authenticated/bots/${encodeURIComponent(settings.agentSchemaName)}/conversations`, healthyStatus: 401 };
   return new AssistantConnector({
     settings, contract: loadVendorContract(), client, extraHeaderNames: Object.keys(extraHeaders), healthCheck, onDiagnostic: options.onDiagnostic,
+    now: options.clock,
   });
 }

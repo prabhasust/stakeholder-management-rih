@@ -10,10 +10,9 @@
 //   T-CTL-13 the list of field modes: empty before any is set, then the row that was set
 // Synthetic data only.
 import { createHash, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SIMULATED_CITATION_ORIGINS } from "../../mocks/assistant/answers";
-import { askHub, callHub, contractProblems, mockCalls } from "../helpers/assistant-ask";
+import { askHub, callHub, contractProblems, mockCalls, networkInteraction, recordDoorStatuses } from "../helpers/assistant-ask";
 import { U1, U4 } from "../helpers/assistant-key";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 
@@ -24,15 +23,6 @@ const SEVEN_FIELDS = ["summary", "sentiment", "topics", "people", "organisations
 
 /** The hash the access log holds for a setting value: SHA-256 of its JSON text (F-006 FR-031). */
 const valueHash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
-
-/** A seeded Network General interaction (U1 may open it): its id and subject. */
-function networkInteraction(): { id: string; subject: string } {
-  const seed = JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as { records: Array<{ scope: string; sensitivity: string; mockSeedForm: Record<string, unknown> }> };
-  const row = seed.records.find((record) => record.mockSeedForm["@srih.entitySet"] === "srih_interactions" && record.scope === "network"
-    && record.sensitivity === "general" && record.mockSeedForm.srih_status === "confirmed" && record.mockSeedForm.statecode === 0);
-  if (!row) throw new Error("The records seed has no confirmed Network General interaction.");
-  return { id: String(row.mockSeedForm.srih_interactionid), subject: String(row.mockSeedForm.srih_subject) };
-}
 
 describe("T028 the AI controls through the started system (US3)", () => {
   let system: StartedSystem;
@@ -83,12 +73,7 @@ describe("T028 the AI controls through the started system (US3)", () => {
       expect(reply.status).toBe(200);
       expect(reply.json()).toEqual({ outcome: "ai_switched_off", requestId: reply.json().requestId });
       expect(mockCalls(system).length).toBe(callsBefore);
-      const doors = await Promise.all([
-        callHub(system, "GET", "/api/v1/records/interaction?fields=subject", asU1),
-        callHub(system, "GET", `/api/v1/records/interaction/${interaction.id}?fields=subject`, asU1),
-        callHub(system, "POST", "/api/v1/records/interaction/search", asU1, { keyword: interaction.subject.slice(0, 20), fields: ["subject"] }),
-      ]);
-      expect(doors.map((door) => door.status)).toEqual([200, 200, 200]);
+      expect(await recordDoorStatuses(system, asU1)).toEqual([200, 200, 200]);
     } finally {
       await setSwitch(true);
     }

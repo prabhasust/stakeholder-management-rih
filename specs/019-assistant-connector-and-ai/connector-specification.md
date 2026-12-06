@@ -87,6 +87,20 @@ The F-002 filter (`filterDataClasses`) runs before every send with SYS-009's app
 
 Same code in every mode; only settings change (FR-014, IA-19).
 
+**Settings (T042; the full list is `data-model.md` §12).** `connectors/assistant/settings.ts` reads these and nothing else:
+
+| Variable | Default | Sandbox rule | Source |
+|---|---|---|---|
+| `CON11_MODE` | `simulated` | `live` refused | this section |
+| `CON11_SIMULATED_URL` | `https://127.0.0.1:3445` | not used | DEC-F019-08 |
+| `CON11_SANDBOX_URL` | none | required | this section |
+| `CON11_PROCESSING_LOCATION`, `CON11_CROSS_REGION_MOVEMENT_OFF`, `CON11_PERMISSION_APPROVED`, `CON11_SPEND_CAP_IN_FORCE` | not set | the four conditions above; each unmet one refuses sandbox | this section, `data-model.md` §12 |
+| `CON11_ATTEMPT_TIMEOUT_MS` | 20,000 | 1,000 to 25,000 | §6 |
+| `CON11_REQUEST_LIMIT` | 1,000 per second (simulation only) | required, from the vendor's limits **[Confirm]** | §6 |
+| `CON11_MOCK_RUN_CREDENTIAL` | not set | refused if set | §5, CF-19 |
+| `CON11_AGENT_SCHEMA_NAME` | `srih_hubAssistant` (the simulated agent) | the published agent's schema name, set by a person **[Confirm]**; letters, digits and underscores, up to 100 | **Assumption** (no approved source names the agent; plan P16: the agent name is a setting) |
+| `CON11_HUB_ORIGIN`, `CON11_RECORD_STORE_ORIGIN`, `CON11_DOCUMENT_SITE_ORIGIN` | the local backend, records mock and documents mock on loopback | the simulation tenant's addresses **[Confirm]**, https only; one left unset matches no citation, so every answer citing that kind is withheld (fails closed) | `data-model.md` §9 (the citation forms `mapping.ts` reads) |
+
 ## 9. Tests
 
 Contract tests in simulated mode (sandbox by a person, IT-115); one test per fault type (down; slow, 10 s; throttled, 429; bad data; duplicate); data-class filter test; request-id test (FR-013). Retry rule (T-FLT-09), breaker failure set (T-FLT-08), Retry-After date form (T-FLT-10), per-user request limit (T-FLT-11), extra headers from settings (T-HDR-01). Detail: `test-strategy.md` T-CTR-01, T-FLT-01 to T-FLT-11, T-HDR-01, T-DCF-01, T-RID-01, T-MODE-01 to T-MODE-03; by a person T-SBX-00, T-SBX-01, T-WRT-03.

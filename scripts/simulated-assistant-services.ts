@@ -6,10 +6,11 @@
 // assistant token, and F-007's documents gateway over the documents mock for a document source's details.
 import type { IdentityMockServer } from "../mocks/identity/identity-mock-server";
 import { createAssistantMock, type AssistantMock } from "../mocks/assistant/server";
-import { identityOfIdentityMock, type AssistantIdentity } from "../mocks/assistant/tokens";
+import { identityOfIdentityMock, type AssistantIdentity, type AssistantTokenOptions } from "../mocks/assistant/tokens";
 import type { DocumentsRun } from "../mocks/document-store/server";
 import type { MockRunManager } from "../mocks/shared/run-manager";
 import { createAssistantConnector } from "../connectors/assistant";
+import type { AssistantVariables } from "../connectors/assistant/settings";
 import { createDocumentStoreConnector, type DocumentLabelsPort } from "../connectors/document-store";
 import type { EnvironmentProfile } from "../services/bff/src/config/environment-profile";
 import type { BackendAccessServices } from "../services/bff/src/api/me-access-route";
@@ -36,15 +37,31 @@ export interface StartedDocumentsMock {
   run: DocumentsRun;
 }
 
+/**
+ * Test harness only (F-019 T030; LS-08): what a fault test changes in the assistant part. The start refuses it
+ * unless the test harness marker is set, so `npm run start:local` never uses it.
+ */
+export interface AssistantHarness {
+  /** Extra CON11_* settings for CON-11: a shorter attempt limit (T-FLT-01) or another agent name (T-FLT-09). */
+  connectorVariables?: AssistantVariables;
+  /** The clock CON-11's breaker reads, so a test passes the 30,000 ms open period without waiting (T-FLT-05). */
+  clock?: () => number;
+  /** The mock's `throttled` Retry-After in seconds, read on each call (T-FLT-02). */
+  retryAfterSeconds?: () => number;
+  /** The options of the user's assistant token, read on each question: expired or without the permission (T-FLT-07). */
+  tokenOptions?: () => AssistantTokenOptions | undefined;
+}
+
 /** Starts the assistant mock on the run manager every mock shares, with one run made from its seed. */
 export async function startSimulatedAssistantMock(input: {
   manager: MockRunManager;
   identity: IdentityMockServer;
   identityUrl: string;
   port: number;
+  harness?: AssistantHarness;
 }): Promise<StartedAssistantMock> {
   const identity = identityOfIdentityMock(input.identity, input.identityUrl);
-  const mock = createAssistantMock({ manager: input.manager, identity });
+  const mock = createAssistantMock({ manager: input.manager, identity, retryAfterSeconds: input.harness?.retryAfterSeconds });
   // Making the run loads and checks the seed, so a seed of another pack version stops the start (AST-10).
   const run = mock.createRun();
   const listening = await mock.listen(input.port);
@@ -75,12 +92,15 @@ export function createSimulatedAssistantServices(
   assistant: StartedAssistantMock,
   documents: StartedDocumentsMock,
   access: BackendAccessServices | undefined,
+  harness?: AssistantHarness,
 ): AssistantServices | undefined {
   if (mode !== "simulated" || !access) return undefined;
   const connector = createAssistantConnector({
-    variables: { CON11_MODE: "simulated", CON11_SIMULATED_URL: assistant.url, CON11_MOCK_RUN_CREDENTIAL: assistant.runCredential },
+    // The harness may add settings, never replace the mode, the address or the run credential.
+    variables: { ...harness?.connectorVariables, CON11_MODE: "simulated", CON11_SIMULATED_URL: assistant.url, CON11_MOCK_RUN_CREDENTIAL: assistant.runCredential },
     trustedCertificatePem: assistant.certificatePem,
     onDiagnostic: writeDiagnostic("assistant-connector"),
+    clock: harness?.clock,
   });
   const documentStore = createDocumentStoreConnector({
     environment: "developer", mode: "simulated", simulatedUrl: documents.url, processingLocation: "Australia",
@@ -96,7 +116,7 @@ export function createSimulatedAssistantServices(
   });
   return {
     connector,
-    assistantTokenFor: (claims) => assistant.identity.issueToken(claims.oid),
+    assistantTokenFor: (claims) => assistant.identity.issueToken(claims.oid, harness?.tokenOptions?.()),
     documentDetailsFor(claims, requestId) {
       const documentsToken = documents.run.tokens[claims.oid];
       const recordsToken = access.storeTokenFor(claims);

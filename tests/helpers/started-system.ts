@@ -21,7 +21,7 @@ import type { MockRequestLogEntry } from "../../mocks/shared/request-log";
 import type { MockRunManager } from "../../mocks/shared/run-manager";
 import type { AssistantMock, PlantedAnswer } from "../../mocks/assistant/server";
 import type { AssistantTokenOptions } from "../../mocks/assistant/tokens";
-import type { StartedAssistantMock, StartedDocumentsMock } from "../../scripts/simulated-assistant-services";
+import type { AssistantHarness, StartedAssistantMock, StartedDocumentsMock } from "../../scripts/simulated-assistant-services";
 import type { SecurityEvent } from "../../packages/security-domain/src/ports/records";
 import { createFrameworkWriteDoor } from "../stand-ins/framework-write-door";
 import { sendRequest } from "./identity-mock-harness";
@@ -45,6 +45,8 @@ export interface SystemOptions {
    * backend's `testRoutes`. Off by default; the backend accepts it only in simulated mode under the test harness.
    */
   provingWriteDoor?: boolean;
+  /** F-019 T030: the assistant part's fault-test seams (connector settings, breaker clock, Retry-After, token). */
+  assistantHarness?: AssistantHarness;
 }
 
 export interface StartedSystem {
@@ -236,6 +238,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     backendExtras: options.provingWriteDoor === true
       ? { ...options.backendExtras, testRoutes: createFrameworkWriteDoor() }
       : options.backendExtras,
+    assistantHarness: options.assistantHarness,
     // Only files under tests/ set this; it is what lets the harness options through (LS-08).
     env: { ...process.env, SRIH_TEST_HARNESS: "1" },
   };

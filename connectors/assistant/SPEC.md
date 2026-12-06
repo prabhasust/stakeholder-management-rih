@@ -1,0 +1,19 @@
+# CON-11 assistant connector — what it is and how to read it
+
+The approved specification is `specs/019-assistant-connector-and-ai/connector-specification.md` (D11). This file points to it and says where each part lives. Where this code and that specification differ, the code is changed, not the specification; any difference is listed in `specs/019-assistant-connector-and-ai/implementation-notes.md`. `tests/unit/assistant-connector-spec.test.ts` checks that the limits in §6 equal the defaults in `settings.ts`.
+
+- **Target.** SYS-009, the Copilot Studio assistant, through the port `AssistantPort` (`specs/019-assistant-connector-and-ai/contracts/assistant-port.md`). Only the backend-for-frontend calls it; the web app never does.
+- **As the user.** Every call carries the signed-in user's delegated token. No secret, key or application permission is held here, and no token, question or answer is logged.
+- **Modes.** Simulated (the assistant mock on `https://127.0.0.1:3445`) and sandbox, which is refused until a person records its four conditions. Live is refused. The same code runs in both; only the settings differ.
+- **Nothing kept.** One new conversation per question, read to the end and then forgotten: no store, no cache.
+
+| File | What it holds |
+|---|---|
+| `index.ts` | `createAssistantConnector`: the only place the settings, and so the mode, are read; the address, the reachability check and the extra headers for the mode |
+| `settings.ts` | The `CON11_*` settings, the §6 limits, and the refusals for live and for sandbox without its four conditions |
+| `assistant-connector.ts` | `askQuestion`, `health`, `capabilities`; the data-class filter before any send; the request limit, the breaker and one retry in a new conversation |
+| `conversation-client.ts` | The two HTTPS calls (start a conversation, ask in it), TLS 1.2 or higher, https only; reads the whole reply |
+| `reply-reader.ts` | Keeps message activities and the write refusal event; drops and counts every other activity |
+| `vendor-errors.ts` | Vendor status → failure category, and whether one retry may help (§7) |
+| `mapping.ts` | The vendor contract's data classes, and a citation address → a hub record or document |
+| `port.ts` | The port's types, operations and input limits |

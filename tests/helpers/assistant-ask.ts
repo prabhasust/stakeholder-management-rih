@@ -116,3 +116,26 @@ export async function displayNameThroughRecordDoor(system: StartedSystem, token:
   if (reply.status !== 200) throw new Error(`The record door answered ${reply.status} for ${table}.`);
   return reply.json().displayName as string | null;
 }
+
+/** A seeded Network General interaction (U1 may open it): its id and subject. */
+export function networkInteraction(): { id: string; subject: string } {
+  const seed = JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as { records: Array<{ scope: string; sensitivity: string; mockSeedForm: Record<string, unknown> }> };
+  const row = seed.records.find((record) => record.mockSeedForm["@srih.entitySet"] === "srih_interactions" && record.scope === "network"
+    && record.sensitivity === "general" && record.mockSeedForm.srih_status === "confirmed" && record.mockSeedForm.statecode === 0);
+  if (!row) throw new Error("The records seed has no confirmed Network General interaction.");
+  return { id: String(row.mockSeedForm.srih_interactionid), subject: String(row.mockSeedForm.srih_subject) };
+}
+
+/**
+ * The statuses of the three record doors (list, read one, search) for a Network General interaction, as the user.
+ * AI being off or the assistant being down must never close them (FR-010; T-CTL-01, T-CTL-07).
+ */
+export async function recordDoorStatuses(system: StartedSystem, token: string): Promise<number[]> {
+  const interaction = networkInteraction();
+  const doors = await Promise.all([
+    callHub(system, "GET", "/api/v1/records/interaction?fields=subject", token),
+    callHub(system, "GET", `/api/v1/records/interaction/${interaction.id}?fields=subject`, token),
+    callHub(system, "POST", "/api/v1/records/interaction/search", token, { keyword: interaction.subject.slice(0, 20), fields: ["subject"] }),
+  ]);
+  return doors.map((door) => door.status);
+}
