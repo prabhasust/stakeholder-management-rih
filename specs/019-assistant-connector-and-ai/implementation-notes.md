@@ -229,4 +229,23 @@ It passes once the coordinator assigns F-019's version at merge. Its expected va
 - `tests/contract/served-contracts.test.ts` (§9 group 2; closed by T015 and T022).
 - `tests/unit/assistant-connector.test.ts` "the connector and the mock load the same contract file" (§9 group 3; closed by T013).
 
+**Full suite after the revert (Observed, 2026-12-06).** `npm test`: 5,201 tests, 5,166 passed, 12 failed.
+- **Three failures are known:**
+  - the CF1 version case above;
+  - `served-contracts`;
+  - the T013 contract-file case.
+- **Nine are load-related time-outs in other features' tests**, the same kind §2 records at baseline:
+  - `hosting-template-*` (4 files, 6 cases);
+  - `proxy-log`;
+  - `access-started-backend`;
+  - `local-start`.
+
+  Run alone, all of them pass. `access-started-backend`, `local-start` and `proxy-log` passed when re-run with the hosting files. The four hosting files passed on their own: 26 of 26.
+- **No test fails because the system cannot start.**
+
+Other checks:
+- `npm run build`, `npm run lint` and `npm run type-check` exit 0.
+- `check_residency.py` passed: 0 region problems; 12 locations not recorded, as before.
+- `check_graph_scopes.py` passed: 0 problems.
+
 **Next:** `/speckit-implement` resumes at T008, the first unticked task. It stops at the Phase 5 checkpoint after T022 for the coordinator's review. The convergence assessment runs only after implement finishes (CF1).

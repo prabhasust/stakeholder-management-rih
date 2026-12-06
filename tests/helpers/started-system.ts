@@ -18,6 +18,9 @@ import { ACCESS_LOG_ENTITY_SET, type ColumnValues } from "../../mocks/record-sto
 import type { FaultMode } from "../../mocks/shared/fault-modes";
 import type { MockRequestLogEntry } from "../../mocks/shared/request-log";
 import type { MockRunManager } from "../../mocks/shared/run-manager";
+import type { AssistantMock } from "../../mocks/assistant/server";
+import type { AssistantTokenOptions } from "../../mocks/assistant/tokens";
+import type { StartedAssistantMock } from "../../scripts/simulated-assistant-services";
 import { createFrameworkWriteDoor } from "../stand-ins/framework-write-door";
 import { sendRequest } from "./identity-mock-harness";
 
@@ -57,6 +60,8 @@ export interface StartedSystem {
   records: RecordsMockControls;
   /** The background service and the mock bearers it accepts. */
   background: SimulatedBackground;
+  /** F-019: the assistant mock's address, run and test controls. */
+  assistant: AssistantMockControls;
   /** The local certificate every HTTPS part uses. */
   certificate: Buffer;
   /** Signs in through the identity mock as a seeded user (hub user id or alias) and returns a backend bearer token. */
@@ -102,6 +107,20 @@ export interface RecordsMockControls {
   reset(): void;
 }
 
+/** What a test may do to the assistant mock's run (F-019): ask it directly, read its logs, reset it, set a fault. */
+export interface AssistantMockControls {
+  url: string;
+  certificatePem: string;
+  runId: string;
+  /** The run credential the mock requires in `x-srih-mock-run` (AST-01). Never printed. */
+  runCredential: string;
+  mock: AssistantMock;
+  /** A token for the assistant's audience as the seeded user: expired or without the invoke permission on request. */
+  tokenFor(hubUserId: string, options?: AssistantTokenOptions): string;
+  setFault(mode: FaultMode): void;
+  reset(): void;
+}
+
 /** The thrown error of a start that did not succeed: the reason, and the part when one failed. */
 export class SystemStartFailed extends Error {
   /** The exit code `npm run start:local` gives for the same failure (LS-04). */
@@ -132,6 +151,22 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
     changeUserAccess: (hubUserId, changes) => { mock.changeUserAccess(runId, hubUserId, changes); },
     reset: () => {
       if (!mock.resetRun(runId)) throw new Error(`The records run ${runId} could not be reset.`);
+    },
+  };
+}
+
+function assistantControls(manager: MockRunManager, started: StartedAssistantMock): AssistantMockControls {
+  const { mock, runId } = started;
+  return {
+    url: started.url,
+    certificatePem: started.certificatePem,
+    runId,
+    runCredential: started.runCredential,
+    mock,
+    tokenFor: (hubUserId, options) => started.identity.issueToken(hubUserId, options),
+    setFault: (mode) => { manager.setFault(runId, mode); },
+    reset: () => {
+      if (!mock.resetRun(runId)) throw new Error(`The assistant run ${runId} could not be reset.`);
     },
   };
 }
@@ -192,6 +227,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     recordsMock: context.recordsMock as StartedRecordsMock,
     records: recordsControls(manager, recordStore),
     background: context.background as SimulatedBackground,
+    assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
     certificate: context.tls.cert,
     readySeconds: result.system.readySeconds,
     stop: result.system.stop,
