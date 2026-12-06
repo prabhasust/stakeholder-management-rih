@@ -1,0 +1,9 @@
+# convergence gate feedback #1
+
+Convergence feedback 1 (coordinator agent under DLG-001; the product owner's decision of 6 Dec 2026, "One bump, F-014 first"). This is the written G10 decision that answers governance/stops/2026-12-05-019-implement-gen-011-review.md. Resume /speckit-implement at the first unticked task; do not run the convergence assessment until implement is finished.
+
+Decided:
+1. Pack version: F-014 alone takes pack 2.6.0. F-019 does not raise the pack version. Revert DEC-F019-01's bump on this branch: data/synthetic/config/pack.json back to 2.5.0; revert the packVersion const edits in specs/006-access-model/contracts/access-answer-key.schema.json and specs/009-joiners-movers-and-leavers/contracts/*.schema.json; revert the version-only edits to other features' tests listed in implementation-notes.md §5. Regenerate the seeds: data/synthetic/seeds/sys-001.json must then be byte-identical to the reviewed GEN-010 (sha256 e325f29b242c64079dd18dc4b0fa4ce191278f5faa216dc745dc47c955df93da) and the change records identical to GEN-009-R1, so no new generation and no review is needed. Check both hashes and record them in implementation-notes.md (Observed).
+2. F-019's own content additions (assistant seed, CON-11 plant, answer key) stay, under 2.5.0. The tests that require a unique version per seed content (the pack-version tests) are expected to fail on this branch only; record them by name in implementation-notes.md. The version is assigned when F-019 merges after F-014 (the next minor at merge, DEC-F017-14 rule), decided by the coordinator at the code gate.
+3. DEC-F019-01 is changed accordingly: record it as superseded by this decision in implementation-notes.md (not in plan.md or tasks.md).
+4. Continue T008 onward. Every other decision stands. The coordinator reviews at the Phase 5 checkpoint after T022.

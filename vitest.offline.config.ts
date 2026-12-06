@@ -22,6 +22,7 @@ export default defineConfig({
       // F-014 (T037, TS-41; NFR-INT-09, NFR-INT-10): the register and internal-people suites run with no network
       // beyond loopback, and no tenant.
       "tests/**/register-*.test.ts", "tests/**/internal-people-*.test.ts",
+      // F-019's suites run in their own wrapper, `vitest.assistant-offline.config.ts` (T-OFF-01), to keep this run under 600 s.
     ],
   },
   esbuild: { jsx: "automatic" },

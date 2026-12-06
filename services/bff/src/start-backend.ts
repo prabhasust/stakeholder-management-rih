@@ -5,6 +5,7 @@
 // The caller builds CON-01 and hands in its two reads, because the backend never imports the identity connector.
 // F-009 (T044, FR-011, FR-025): access changes and the late pick-up event go to the F-008 outbox the caller shares; the
 // health timer runs apart from the read timer, so a stopped pick-up still raises its event.
+// F-019 (T022): the caller hands in CON-11 (`assistant`); the outbox is passed to the server too (the outbox gap).
 import { readFileSync } from "node:fs";
 import type { Server } from "node:https";
 import { hasActiveElevation } from "../../../packages/security-domain/src/elevation/active-check";
@@ -55,6 +56,8 @@ export interface StartBackendOptions {
   elevationCheck?: ActiveElevationCheck;
   /** F-008's elevation store, shared with the reconcile job (T047). */
   elevationStore?: ElevationRecordStore;
+  /** F-019 (T022): CON-11 and the user's assistant token, built by the caller. Absent, the ask route answers 503. */
+  assistant?: BackendOptions["assistant"];
 }
 
 export interface StartedBackend {
@@ -110,6 +113,9 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
     elevation: options.elevation,
     testRoutes: options.testRoutes,
     jobControl: options.jobControl,
+    // F-019 (T022): the outbox this start already holds now reaches the server, for the assistant's `ai.query` events.
+    assistant: options.assistant,
+    securityEvents: options.securityEvents,
     membership: { record: () => directoryPickup.record(), clock, maxAgeMinutes: settings.membershipMaxAgeMinutes },
   });
   await new Promise<void>((resolve, reject) => {

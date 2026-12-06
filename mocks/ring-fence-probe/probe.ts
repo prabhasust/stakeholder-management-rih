@@ -15,9 +15,11 @@ import { findCanaries, loadCanaryList } from "./canary-check";
 import { runDocumentDoorProbe, type DocumentDoorRunOptions } from "./document-door-run";
 import { request as httpsRequest } from "node:https";
 import {
-  DOORS, DoorRegistry, WEBHOOK_DOOR, sharedDoorAdapters, probeRecordDoors, type DocumentDoorReport, type OutlookDoorReport,
-  type RecordDoorReport, type RecordDoorSender, type RecordDoorTarget,
+  ASSISTANT_DOOR_ID, DOORS, DoorRegistry, WEBHOOK_DOOR, sharedDoorAdapters, probeAssistantDoor, probeRecordDoors, registerDoorAdapter,
+  type AssistantDoorQuestion, type AssistantDoorReport, type AssistantDoorSender, type DocumentDoorReport, type DoorRequest,
+  type OutlookDoorReport, type RecordDoorReport, type RecordDoorSender, type RecordDoorTarget,
 } from "./door-registry";
+import { loadSimulationSettings } from "../scenario-engine/environment-guard";
 import { runOutlookDoorProbe } from "./outlook-door-run";
 import type { MailPort } from "../../connectors/outlook-mail/port";
 import type { CalendarPort } from "../../connectors/outlook-calendar/port";
@@ -236,28 +238,142 @@ export interface RecordDoorRunOptions {
   targetsFor: (user: string) => readonly RecordDoorTarget[];
 }
 
-/** Runs the record doors against the started backend over HTTPS. */
-export function runRecordDoorProbe(options: RecordDoorRunOptions): Promise<RecordDoorReport> {
-  const send: RecordDoorSender = (method, path, token, body) => new Promise((resolve, reject) => {
+/** The longest `Retry-After` the probe waits out; a longer one leaves the attempt throttled (not tested). */
+const LONGEST_RETRY_AFTER_SECONDS = 60;
+
+/**
+ * One HTTPS call to a backend as the user, trusting only the given certificate; the reply is kept in memory only. A
+ * 429 is waited out once, for its `Retry-After`: the backend's per-client limit counts every probe call from this
+ * computer, and a throttled attempt tests nothing (F-019 T027: eleven Retail-side users by every Network question).
+ */
+function httpsSender(backendUrl: string, certificate: Buffer | undefined): RecordDoorSender {
+  const once = httpsCallOnce(backendUrl, certificate);
+  return async (method, path, token, body) => {
+    const first = await once(method, path, token, body);
+    const waitSeconds = first.retryAfterSeconds;
+    if (first.reply.status !== 429 || waitSeconds === undefined || waitSeconds > LONGEST_RETRY_AFTER_SECONDS) return first.reply;
+    await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000));
+    return (await once(method, path, token, body)).reply;
+  };
+}
+
+/** The single call behind `httpsSender`, with the reply's `Retry-After` in seconds when it gave one. */
+function httpsCallOnce(backendUrl: string, certificate: Buffer | undefined) {
+  return (method: string, path: string, token: string, body?: unknown) => new Promise<{ reply: DoorReply; retryAfterSeconds?: number }>((resolve, reject) => {
     const text = body === undefined ? undefined : JSON.stringify(body);
     const headers: Record<string, string> = { authorization: `Bearer ${token}`, "x-request-id": randomUUID() };
     if (text !== undefined) headers["content-type"] = "application/json";
-    const call = httpsRequest(`${options.backendUrl}${path}`, { method, headers, ca: options.certificate }, (reply) => {
+    const call = httpsRequest(`${backendUrl}${path}`, { method, headers, ca: certificate }, (reply) => {
       const chunks: Buffer[] = [];
       reply.on("data", (chunk: Buffer) => chunks.push(chunk));
       reply.on("end", () => {
         const raw = Buffer.concat(chunks).toString("utf8");
         let parsed: unknown = raw;
         try { parsed = raw === "" ? undefined : JSON.parse(raw); } catch { /* kept as text */ }
-        resolve({ status: reply.statusCode ?? 0, body: parsed });
+        const retryAfter = Number(reply.headers["retry-after"]);
+        resolve({ reply: { status: reply.statusCode ?? 0, body: parsed }, retryAfterSeconds: Number.isFinite(retryAfter) && retryAfter >= 0 ? retryAfter : undefined });
       });
     });
     call.once("error", reject);
     if (text !== undefined) call.write(text);
     call.end();
   });
+}
+
+/** Runs the record doors against the started backend over HTTPS. */
+export function runRecordDoorProbe(options: RecordDoorRunOptions): Promise<RecordDoorReport> {
+  const send = httpsSender(options.backendUrl, options.certificate);
   return probeRecordDoors({ send, users: options.users, tokenFor: options.tokenFor, targetsFor: options.targetsFor });
 }
+
+// ----- the assistant door (F-019 FR-034, T027) -----
+
+/** The backend's ask route (F-019 contracts/assistant-bff.openapi.yaml `askAssistant`). */
+const ASK_PATH = "/api/v1/assistant/questions";
+/** The assistant seed: the probe reads its questions, never the answer key (F-013 FR-042). */
+const ASSISTANT_SEED = "data/synthetic/seeds/sys-009.json";
+
+interface AssistantSeedQuestion {
+  questionId: string;
+  question: string;
+  answerParts: Array<{ sources: Array<{ scope: string; recordId?: string; itemIdInStore?: string; title?: string }> }>;
+}
+
+/** The seed questions whose every source is a Network item: what a Retail-side user must never be answered. */
+export function networkOnlyAssistantQuestions(): AssistantSeedQuestion[] {
+  const seed = JSON.parse(readFileSync(ASSISTANT_SEED, "utf8")) as { questionSet: AssistantSeedQuestion[] };
+  return seed.questionSet.filter((question) => question.answerParts.length > 0
+    && question.answerParts.every((part) => part.sources.length > 0 && part.sources.every((source) => source.scope === "network")));
+}
+
+/** A question as the probe asks it: the text, and each source's id and title that would show it came back. */
+function assistantDoorQuestionOf(question: AssistantSeedQuestion): AssistantDoorQuestion {
+  const sources = question.answerParts.flatMap((part) => part.sources);
+  const phrases = sources.flatMap((source) => [source.recordId, source.itemIdInStore, source.title]).filter((phrase): phrase is string => typeof phrase === "string" && phrase !== "");
+  return { questionId: question.questionId, question: question.question, phrases: [...new Set(phrases)] };
+}
+
+/** The plan the assistant door is run from: the started backend and each Retail-side user's token (mode 0600). */
+export interface AssistantDoorPlan {
+  backendUrl: string;
+  certificatePath: string;
+  users: Array<{ user: string; token: string }>;
+}
+
+/** Runs the assistant door against a plan's backend; `not-tested` when the plan cannot be read or the backend is down. */
+async function assistantDoorResult(
+  planPath: string | undefined, wrapSender?: (send: AssistantDoorSender) => AssistantDoorSender,
+): Promise<AssistantDoorReport | "not-tested"> {
+  if (planPath === undefined) return "not-tested";
+  try {
+    const plan = JSON.parse(readFileSync(planPath, "utf8")) as AssistantDoorPlan;
+    if (typeof plan.backendUrl !== "string" || !Array.isArray(plan.users) || plan.users.length === 0) return "not-tested";
+    const post = httpsSender(plan.backendUrl, readFileSync(plan.certificatePath));
+    const send: AssistantDoorSender = (token, question) => post("POST", ASK_PATH, token, { question });
+    const tokens = new Map(plan.users.map((entry) => [entry.user, entry.token]));
+    return await probeAssistantDoor({
+      send: wrapSender ? wrapSender(send) : send,
+      users: plan.users.map((entry) => entry.user),
+      tokenFor: async (user) => tokens.get(user) ?? "",
+      questions: networkOnlyAssistantQuestions().map(assistantDoorQuestionOf),
+    });
+  } catch {
+    // A plan that cannot be read, or a backend that cannot be reached, tested nothing: never a pass.
+    return "not-tested";
+  }
+}
+
+/**
+ * Writes the assistant door's attempts beside the probe report: user, question id and result, never a reply. A user is
+ * named by their place in the plan (`retail-user-1`, …), not by hub user id: those ids sit in restricted items, and
+ * the restricted-content guard refuses any report that holds one.
+ */
+export function writeAssistantDoorReport(outputFolder: string, probeReportId: string, report: AssistantDoorReport): string {
+  const users = [...new Set(report.attempts.map((attempt) => attempt.personaId))];
+  const attempts = report.attempts.map(({ personaId, questionId, result }) => ({ user: `retail-user-${users.indexOf(personaId) + 1}`, questionId, result }));
+  const text = JSON.stringify({ probeReportId, door: report.door, result: report.result, attempts, marker: "SIMULATED DATA" }, null, 2);
+  buildContentGuard([]).assertClean(text);
+  const path = join(outputFolder, "probe-reports", `${probeReportId}.assistant-door.json`);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${text}\n`, "utf8");
+  return path;
+}
+
+/**
+ * The assistant door's adapter for F-043's seven-door run (one read of the cast's target item per identity): it asks
+ * the configured assistant address for the target item by its title. The `local` settings give the door no address
+ * yet, so that run reports it "not tested"; the started system's assistant door is run by `--assistant-door` above.
+ */
+async function assistantDoorAdapter(request: DoorRequest): Promise<DoorReply> {
+  const configured = loadSimulationSettings().doors[ASSISTANT_DOOR_ID];
+  const address = Array.isArray(configured) ? configured[0] : configured;
+  if (!address || request.credential === undefined) return { status: 0, body: undefined };
+  const cast = loadCast();
+  const title = cast.items.find((item) => item.itemId === request.targetItemId)?.realInterfaceForm.title;
+  return httpsSender(address, undefined)("POST", ASK_PATH, request.credential, { question: `What does ${String(title ?? request.targetItemId)} say?` });
+}
+
+registerDoorAdapter(ASSISTANT_DOOR_ID, assistantDoorAdapter);
 
 /** Writes the record doors' attempts beside the probe report: persona, door and result only, never a reply or an id. */
 export function writeRecordDoorReport(outputFolder: string, probeReportId: string, report: RecordDoorReport): string {
@@ -309,25 +425,28 @@ async function recordDoorResult(options: RecordDoorRunOptions | undefined): Prom
   }
 }
 
-/** The command's options: `--profile <local|test-only-target>` and `--record-doors <plan>`, each at most once. */
-function parseProbeArguments(argv: readonly string[]): { profile: TargetProfile; planPath?: string } | undefined {
+const PROBE_OPTIONS = ["--profile", "--record-doors", "--assistant-door"];
+
+/** The command's options: `--profile <local|test-only-target>`, `--record-doors <plan>`, `--assistant-door <plan>`, each at most once. */
+function parseProbeArguments(argv: readonly string[]): { profile: TargetProfile; planPath?: string; assistantPlanPath?: string } | undefined {
   const values: Record<string, string> = {};
   for (let index = 0; index < argv.length; index += 2) {
     const [name, value] = [argv[index], argv[index + 1]];
-    if ((name !== "--profile" && name !== "--record-doors") || value === undefined || name in values) return undefined;
+    if (!PROBE_OPTIONS.includes(name) || value === undefined || name in values) return undefined;
     values[name] = value;
   }
   const profile = values["--profile"] ?? "local";
   if (profile !== "local" && profile !== "test-only-target") return undefined;
-  return { profile, planPath: values["--record-doors"] };
+  return { profile, planPath: values["--record-doors"], assistantPlanPath: values["--assistant-door"] };
 }
 
 /**
  * `npm run probe -- --profile test-only-target --record-doors <plan>`: prints the result, the report paths and the
  * pack, nothing else. The four document doors (F-007) run after F-043's seven, then the five Outlook sub-doors under
- * `connector-endpoints` (F-017), then every record door of the started system the plan names (F-013). A leak through
- * any door fails the run (exit 1). Without a plan, or when its backend does not answer, the record doors are
- * `not-tested` and the run is `incomplete` (exit 1), never a pass (B8).
+ * `connector-endpoints` (F-017), then every record door of the started system the plan names (F-013), then the
+ * assistant door of the system `--assistant-door <plan>` names (F-019). A leak through any door fails the run (exit 1).
+ * Without a plan, or when its backend does not answer, the record doors or the assistant door are `not-tested` and the
+ * run is `incomplete` (exit 1), never a pass (B8).
  */
 export async function runProbeCli(
   argv: readonly string[],
@@ -335,6 +454,8 @@ export async function runProbeCli(
   options: {
     environment?: SimulationEnvironment;
     wrapDocumentPort?: DocumentDoorRunOptions["wrapPort"];
+    /** Test-only: wraps the assistant door's sender, so a test can make it leak and see the probe fail (T-RFP-01). */
+    wrapAssistantSender?: (send: AssistantDoorSender) => AssistantDoorSender;
     /** Test-only: make an Outlook sub-door leak, to see the run fail. */
     wrapOutlookPorts?: { mail?: (port: MailPort) => MailPort; calendar?: (port: CalendarPort) => CalendarPort };
   } = {},
@@ -355,10 +476,15 @@ export async function runProbeCli(
     const recordPart = records === "not-tested"
       ? " recordDoors=not-tested"
       : ` recordDoors=${records.result} recordReport=${writeRecordDoorReport(environment.outputFolder, report.probeReportId, records)}`;
+    const assistant = await assistantDoorResult(parsed.assistantPlanPath, options.wrapAssistantSender);
+    const assistantPart = assistant === "not-tested"
+      ? " assistantDoor=not-tested"
+      : ` assistantDoor=${assistant.result} assistantReport=${writeAssistantDoorReport(environment.outputFolder, report.probeReportId, assistant)}`;
     const failed = report.result === "fail" || documents.result === "fail" || outlook.result === "fail"
-      || (records !== "not-tested" && records.result === "fail");
-    const result = failed ? "fail" : records === "not-tested" ? "incomplete" : report.result;
-    io.write(`result=${result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} documentDoors=${documents.result} documentReport=${documentReport} outlookDoors=${outlook.result} outlookReport=${outlookReport}${recordPart} pack=${packIdentifier()}`);
+      || (records !== "not-tested" && records.result === "fail") || (assistant !== "not-tested" && assistant.result === "fail");
+    // A door the run could not test makes the whole run incomplete, never a pass (B8; FR-034 for the assistant door).
+    const result = failed ? "fail" : records === "not-tested" || assistant === "not-tested" ? "incomplete" : report.result;
+    io.write(`result=${result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} documentDoors=${documents.result} documentReport=${documentReport} outlookDoors=${outlook.result} outlookReport=${outlookReport}${recordPart}${assistantPart} pack=${packIdentifier()}`);
     // Exit 0 for a pass only; a fail or an incomplete run (F-043's own result word) is 1.
     return result === "pass" ? 0 : 1;
   } finally {

@@ -99,7 +99,7 @@ async function allPages(records: ReturnType<AccessRecordsWorld["recordsFor"]>, t
 describe("T-RFP-01 the surface list (FR-027, FR-036)", () => {
   it("names exactly the surfaces that exist, F-008's three included, each with its role rule", () => {
     expect(RING_FENCING_SURFACES.map((surface) => surface.id).sort()).toEqual([
-      "access-log", "access-report-export", "allowed-areas", "background-job-actions", "change-feed", "direct-identifier",
+      "access-log", "access-report-export", "allowed-areas", "assistant", "background-job-actions", "change-feed", "direct-identifier",
       "export", "f008-access-report", "f008-elevation", "f008-end-early", "held-document-moves", "impact-preview", "list",
       "read", "search", "settings",
     ]);
@@ -329,6 +329,10 @@ const MOVER_CHECKS: Record<string, MoverCheck> = {
   "f008-access-report": roleGated(["compliance_reviewer"]),
   // Ending an elevation is the requester's alone (T-RFP-02 above); a move gives no elevation to end.
   "f008-end-early": roleGated(["support_admin"]),
+  // F-019: the assistant's source check reads each cited record through the same F-006 read as `read` above (SCK-02),
+  // so an old-scope record the mover cites is withheld exactly when that read refuses it. The started-system case is
+  // T-MOV-01 (tests/integration/assistant-mover.test.ts).
+  assistant: async (mover) => MOVER_CHECKS.read(mover),
 };
 
 describe("TS-F009-RFP-01 FR-005 NFR-RF-01 a mover case for every ring-fencing surface", () => {

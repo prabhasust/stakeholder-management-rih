@@ -12,6 +12,7 @@ import type { AddressInfo } from "node:net";
 import { randomUUID } from "node:crypto";
 import { loadFolderLayout, type FolderLayout } from "../../connectors/document-store/folder-layout";
 import { createLocalCertificate } from "../../scripts/create-local-certificate";
+import { seededUsers } from "../../data/synthetic/seeded-users";
 import { issueMockCredential } from "../shared/persona";
 import type { MockRunManager, MockRun } from "../shared/run-manager";
 import { loadMockSeed } from "../shared/seed-loader";
@@ -59,6 +60,12 @@ export interface DocumentsRunSettings {
   auditRunId?: string;
   /** T for the seed's day offsets; now when not given. */
   simulationNow?: Date;
+  /**
+   * F-019 (CR-F019-05): also issue a user token for each seeded hub user, keyed by hub user id, so the started
+   * backend can read a document as the signed-in user (the assistant's document sources). Off by default: the six
+   * alias tokens and the two fixed personas are unchanged.
+   */
+  tokensForHubUsers?: boolean;
 }
 
 export interface DocumentsRun {
@@ -411,7 +418,8 @@ export function createDocumentsMock(options: DocumentsMockOptions): DocumentsMoc
       const readOnly = (settings.readOnlyPersonas ?? {}) as ReadOnlyFolders;
       const issuedTokens: Record<string, string> = {};
       const groups: Record<string, string[]> = {};
-      for (const userId of userPersonaIds()) {
+      const hubUserIds = settings.tokensForHubUsers === true ? seededUsers().map((user) => user.hubUserId) : [];
+      for (const userId of [...userPersonaIds(), ...hubUserIds]) {
         const persona = documentsPersona(userId);
         if (!persona) continue;
         const credential = issueMockCredential(userId, run.runId).credential;
