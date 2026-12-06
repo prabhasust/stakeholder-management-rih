@@ -1,10 +1,44 @@
-// The actions a timeline offers to start a new entry (F-016 contracts/timeline-building-block.md TB-02, FR-025): "Log
-// an interaction" from F-016, and others from later features. A feature registers its action here; the block offers
-// it only when the user's access allows `create` on the action's record class, the same rule as F-013's quick create.
-// The list only guides the user: the door that creates the record decides again on the server.
+// The places a feature fills for the interaction feature to show (F-016 contracts/timeline-building-block.md TB-02, FR-025).
+// Two lists, each empty until a feature fills it, and nothing is shown for an empty list:
+// - The timeline's actions: "Log an interaction" from F-016, "New commitment" (F-021), "Save an email" (F-018). The block
+//   offers an action only when the user's access allows `create` on the action's record class, the same rule as F-013's
+//   quick create.
+// - The interaction page's follow-up places: "Add commitment" (F-021), "Add issue" (F-022), "Add risk" (F-023). The page
+//   offers one only when a feature has filled it and the door lists it for this user.
+// Both only guide the user: the door that creates the record decides again on the server.
 import { useSyncExternalStore } from "react";
 import type { KindClass } from "../records/quick-create-registry";
 import type { TimelineSubject } from "./timeline-client";
+
+/** A list that tells its readers when it changes, as React's `useSyncExternalStore` wants. */
+function createPlaceList<Place>() {
+  let places: readonly Place[] = [];
+  const listeners = new Set<() => void>();
+  const notify = () => { for (const listener of listeners) listener(); };
+  return {
+    /** Adds `place`, taking away any earlier one `replaces` names. Returns the way to take it away again. */
+    add(place: Place, replaces: (earlier: Place) => boolean): () => void {
+      places = [...places.filter((earlier) => !replaces(earlier)), place];
+      notify();
+      return () => {
+        places = places.filter((registered) => registered !== place);
+        notify();
+      };
+    },
+    use(): readonly Place[] {
+      return useSyncExternalStore(
+        (listener) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+        () => places,
+        () => places,
+      );
+    },
+  };
+}
+
+// ----- the timeline's actions -----
 
 export interface TimelineQuickAction {
   /** Names the action, for example "log-an-interaction". A second action with the same key replaces the first. */
@@ -16,31 +50,39 @@ export interface TimelineQuickAction {
   run: (subject: TimelineSubject) => void;
 }
 
-let actions: readonly TimelineQuickAction[] = [];
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  for (const listener of listeners) listener();
-}
+const quickActions = createPlaceList<TimelineQuickAction>();
 
 /** Adds one action. Returns the way to take it away again. */
 export function registerTimelineQuickAction(action: TimelineQuickAction): () => void {
-  actions = [...actions.filter((registered) => registered.key !== action.key), action];
-  notify();
-  return () => {
-    actions = actions.filter((registered) => registered !== action);
-    notify();
-  };
+  return quickActions.add(action, (earlier) => earlier.key === action.key);
 }
 
 /** The registered actions, read again whenever one is added or taken away. */
-export function useTimelineQuickActions(): readonly TimelineQuickAction[] {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => actions,
-    () => actions,
-  );
+export const useTimelineQuickActions = quickActions.use;
+
+// ----- the interaction page's follow-up places -----
+
+/** The three places, named as the door lists them (contract InteractionView `followUpPlaces`). */
+export type FollowUpPlaceKey = "add-commitment" | "add-issue" | "add-risk";
+
+/** What a feature is handed when its place is chosen: the interaction, and each of its people with their roles. */
+export interface FollowUpHandOver {
+  interactionId: string;
+  people: Array<{ personId: string; displayName: string; roles: Array<{ roleId: string; roleName: string }> }>;
 }
+
+export interface FollowUpPlaceRegistration {
+  place: FollowUpPlaceKey;
+  /** Starts the new record, which then opens linked to the interaction and its people. */
+  run: (handOver: FollowUpHandOver) => void;
+}
+
+const followUpPlaces = createPlaceList<FollowUpPlaceRegistration>();
+
+/** Fills one place. A second registration of the same place replaces the first. Returns the way to empty it again. */
+export function registerFollowUpPlace(registration: FollowUpPlaceRegistration): () => void {
+  return followUpPlaces.add(registration, (earlier) => earlier.place === registration.place);
+}
+
+/** The places features have filled, read again whenever one is filled or emptied. */
+export const useFollowUpPlaces = followUpPlaces.use;

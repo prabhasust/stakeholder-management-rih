@@ -8,8 +8,9 @@
 //   professional-and-factual reminder (BRU-14).
 // - One save is one user action with one Idempotency-Key, reused by its retries (F-013 FR-024).
 // - Source (T029): No source, an Email pasted as a link or id, or a Document chosen from the documents the user may open.
-// ASSUMPTION (T023): the topic choice waits for its door (the filter choices, T027); until then the form offers the six
-// default types and no topics.
+// - Topics (T033): the active topics of the `topic` list as check boxes; a retired one the interaction holds stays ticked.
+// ASSUMPTION (T023, still true): there is no door that gives a creator the list of types, so the form offers the six
+// default types and, when editing, the type the interaction holds (marked retired when it is).
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
@@ -26,6 +27,7 @@ import { FORM_WORDS, SOURCE_FORM_WORDS, fieldProblemWords, interactionSaveMessag
 import { useInteractionClient } from "./interaction-session";
 import { PeopleGrid, type PersonRow } from "./PeopleGrid";
 import { SourceChooser, type SourceChoice } from "./SourceChooser";
+import { TopicChooser, type HeldTopic } from "./TopicChooser";
 
 const INTERACTIONS_PATH = "/interactions";
 /** The six types in use while the setting `interaction.types` is not read by the screen (see the assumption above). */
@@ -61,11 +63,13 @@ interface Values {
   rows: PersonRow[];
   /** The source chosen. An interaction that already has one starts with its kind and no reference (it is never sent back). */
   source: SourceChoice;
+  /** The ids of the topics ticked. */
+  topics: string[];
 }
 
 const EMPTY: Values = {
   type: "", occurredAt: "", subject: "", team: "", sensitivity: "general",
-  texts: { summary: "", notes: "", decisions: "", outcomes: "", stakeholderViews: "" }, rows: [], source: { kind: "none", reference: "" },
+  texts: { summary: "", notes: "", decisions: "", outcomes: "", stakeholderViews: "" }, rows: [], source: { kind: "none", reference: "" }, topics: [],
 };
 
 const pad = (number: number) => String(number).padStart(2, "0");
@@ -84,8 +88,16 @@ function valuesOf(view: InteractionView): Values {
     heldRoleName: person.roles.find((role) => role?.id === link.roleId)?.name,
   })));
   const source: SourceChoice = { kind: view.source?.sourceType ?? "none", reference: "" };
-  return { type: view.type.code, occurredAt: localInputOf(view.occurredAt), subject: view.subject, team: "", sensitivity: view.sensitivity, texts, rows, source };
+  const topics = heldTopicsOf(view).map((topic) => topic.id);
+  return { type: view.type.code, occurredAt: localInputOf(view.occurredAt), subject: view.subject, team: "", sensitivity: view.sensitivity, texts, rows, source, topics };
 }
+
+/** The topics an interaction holds. A reference the door could not resolve is null and is not listed. */
+function heldTopicsOf(view: InteractionView): HeldTopic[] {
+  return view.topics.flatMap((topic) => (topic === null ? [] : [topic]));
+}
+
+const sameIds = (first: readonly string[], second: readonly string[]) => JSON.stringify([...first].sort()) === JSON.stringify([...second].sort());
 
 /**
  * The source as the doors take it: a new one only when a reference was given, `null` to take one away, and nothing when it
@@ -115,6 +127,8 @@ function changeOf(before: Values, after: Values, masked: readonly string[]): Int
     ...(after.subject !== before.subject ? { subject: after.subject.trim() } : {}),
     ...(Object.keys(fields).length > 0 ? { fields } : {}),
     ...(peopleChanged ? { people: after.rows.filter((row) => row.roleId !== "").map((row) => ({ person: row.personId, role: row.roleId })) } : {}),
+    // The whole new list, as the door takes it; nothing when the topics are as they were.
+    ...(sameIds(before.topics, after.topics) ? {} : { topics: after.topics }),
     ...sourceChangeOf(before.source, after.source),
   };
 }
@@ -126,6 +140,7 @@ function createOf(values: Values): InteractionCreate {
     people: values.rows.filter((row) => row.roleId !== "").map((row) => ({ person: row.personId, role: row.roleId })),
     scope: values.team as InteractionCreate["scope"], sensitivity: values.sensitivity as InteractionCreate["sensitivity"],
     ...(Object.keys(fields).length > 0 ? { fields } : {}),
+    ...(values.topics.length > 0 ? { topics: values.topics } : {}),
     ...newSourceOf(values.source),
   };
 }
@@ -165,6 +180,7 @@ export function InteractionForm({ editId }: { editId?: string }) {
   const client = useInteractionClient();
   const narrow = useNarrowScreen();
   const roles = useReferenceChoices("role");
+  const topicChoices = useReferenceChoices("topic");
   const { state, save } = useSave();
   const editing = editId !== undefined;
   const [loaded, setLoaded] = useState<{ view: InteractionView; before: Values } | undefined>(undefined);
@@ -271,6 +287,10 @@ export function InteractionForm({ editId }: { editId?: string }) {
             />
           ))}
         </FieldGrid>
+        <TopicChooser
+          active={topicChoices.status === "ready" ? topicChoices.choices : []} held={loaded === undefined ? [] : heldTopicsOf(loaded.view)}
+          selected={values.topics} onChange={(topics) => setValues((current) => ({ ...current, topics }))}
+        />
         <SourceChooser
           value={values.source} keptKind={loaded?.before.source.kind}
           onChange={(source) => { setSourceNeeded(false); setValues((current) => ({ ...current, source })); }}

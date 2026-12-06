@@ -140,6 +140,8 @@ export interface RecordStoreMock {
   /** Test hooks: read the run's tables directly, bypassing access rules. */
   rowCount(runId: string, entitySet: string): number;
   readRow(runId: string, entitySet: string, id: string): ColumnValues | undefined;
+  /** The version (`If-Match` text) of one row, for a test that sends a change to a row no door reads back (F-016 T032). */
+  readVersion(runId: string, entitySet: string, id: string): string | undefined;
   /** Every row of one table, as copies (F-006: the tests read every access log entry a suite wrote). */
   readRows(runId: string, entitySet: string): ColumnValues[];
   auditActions(runId: string, id: string): string[];
@@ -453,6 +455,10 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
     readRow: (runId, entitySet, id) => {
       const row = storeOf(runId)?.find(entitySet, id);
       return row ? { ...row.columns } : undefined;
+    },
+    readVersion: (runId, entitySet, id) => {
+      const row = storeOf(runId)?.find(entitySet, id);
+      return row ? `W/"${row.version}"` : undefined;
     },
     readRows: (runId, entitySet) => (storeOf(runId)?.rowsOf(entitySet) ?? []).map((row) => ({ ...row.columns })),
     auditActions: (runId, id) => storeOf(runId)?.auditActionsOf(id) ?? [],

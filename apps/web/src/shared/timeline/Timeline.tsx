@@ -115,8 +115,11 @@ function useTimelinePages(client: TimelineClient, subject: TimelineSubject, filt
   return { state, loadFirstPage, loadNextPage };
 }
 
-/** "Log one": the first registered action the user may use, or nothing when there is none (FR-025). */
-function LogOneAction({ subject, getMyAccess }: { subject: TimelineSubject; getMyAccess?: () => Promise<MyAccessActions> }) {
+/**
+ * The actions features have filled for this timeline and the user may use, each by its own name, or nothing when there
+ * are none (FR-025). On an empty timeline the first is "Log one", beside the sentence; the others keep their names.
+ */
+function TimelineActions({ subject, getMyAccess, empty }: { subject: TimelineSubject; getMyAccess?: () => Promise<MyAccessActions>; empty: boolean }) {
   const registered = useTimelineQuickActions();
   const { recordType, recordId } = subject;
   const [allowed, setAllowed] = useState<ReturnType<typeof allowedQuickCreates>>([]);
@@ -140,7 +143,13 @@ function LogOneAction({ subject, getMyAccess }: { subject: TimelineSubject; getM
   }, [registered, getMyAccess, recordType, recordId]);
 
   if (allowed.length === 0) return null;
-  return <SecondaryButton label="Log one" onClick={allowed[0].run} />;
+  const named = empty ? allowed.slice(1) : allowed;
+  return (
+    <div data-testid="timeline-places" style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-1)" }}>
+      {empty && <SecondaryButton label="Log one" onClick={allowed[0].run} />}
+      {named.map((action) => <SecondaryButton key={action.label} label={action.label} onClick={action.run} />)}
+    </div>
+  );
 }
 
 function EntryGroup({ title, entries }: { title: string; entries: TimelineEntryView[] }) {
@@ -239,9 +248,10 @@ export function Timeline({ subject, client, filters, getMyAccess, filterSummary,
       {controls}
       {!state.rollUpComplete && <p>{ROLL_UP_MESSAGE}</p>}
       {state.entries.length === 0 ? (
-        <EmptyState text={EMPTY_MESSAGE} action={<LogOneAction subject={subject} getMyAccess={getMyAccess} />} />
+        <EmptyState text={EMPTY_MESSAGE} action={<TimelineActions subject={subject} getMyAccess={getMyAccess} empty />} />
       ) : (
         <>
+          <TimelineActions subject={subject} getMyAccess={getMyAccess} empty={false} />
           <EntryGroup title="Upcoming and overdue" entries={unfinished} />
           <EntryGroup title="History" entries={history} />
         </>

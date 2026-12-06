@@ -688,7 +688,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            list: "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status";
+            list: "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status" | "topic";
             name: string;
             active: boolean;
             version: string;
@@ -803,7 +803,7 @@ export interface components {
         Kind: "people" | "organisations";
         /** @description person or organisation; absent, both. */
         KindFilter: "person" | "organisation";
-        List: "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status";
+        List: "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status" | "topic";
         /** @description People of this type only (implies kind person; with kind organisation it is 400 naming personType). The owner picker (register-screens-ui.md UI-05) uses internal: every internal person is hub-wide and general, so every role holder may read them (G2 decision 1), and each card carries the paired hubUser id that OwnerRequest.user needs. */
         PersonTypeFilter: "external" | "internal";
         IncludeArchived: boolean;

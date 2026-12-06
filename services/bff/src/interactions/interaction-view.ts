@@ -11,6 +11,7 @@ import type { RegisterReader } from "../register/register-reads";
 import { hubUserNamesOf } from "../register/register-facts";
 import { TimelineReadFailure } from "../timeline/entry-kinds";
 import { entryPeopleOf } from "./entry-people";
+import { filledFollowUpPlaces, type FollowUpRegistration } from "./follow-up-places";
 import { interactionTypesOf, typeRefOf } from "./interaction-types";
 
 /** The five text fields, in the order the page shows them. */
@@ -37,18 +38,21 @@ export const isRemoved = (row: StoredRecord): boolean => row.state === "archived
  * What the buttons may offer. The decisions are asked of F-006 on this interaction's own facts: an edit needs the
  * linked stakeholders' owners (Q6), the two removals are two different rights, and a restore is the right of the kind
  * that removed it. Every write door decides again.
- * ASSUMPTION (T022): the follow-up places (commitment, issue, risk) are not offered until those features exist.
+ * The follow-up places are the ones a later feature has filled and whose record this user may create where the interaction
+ * is (F-006 `create`): none until F-021 to F-023 fill them (FR-025).
  */
 async function interactionActionsOf(reader: RegisterReader, user: UserAccess, row: StoredRecord) {
   const facts = factsOf("interaction", row);
   const mayEdit = (await decideInteractionEdit(reader.request, row.id, row)).allowed;
+  const mayCreateThere = ({ table }: FollowUpRegistration) =>
+    decideAction(user, "create", factsOf(table, { scope: facts.scope, sensitivity: facts.sensitivity, responsiblePerson: user.hubUserId })).allowed;
   return {
     mayEdit,
     mayConfirm: mayEdit && row.status === "draft",
     maySoftDelete: decideAction(user, "delete", { ...facts, removalKind: "soft-delete" }).allowed,
     mayArchive: decideAction(user, "delete", { ...facts, removalKind: "archive" }).allowed,
     mayRestore: false,
-    followUpPlaces: [] as string[],
+    followUpPlaces: filledFollowUpPlaces().filter(mayCreateThere).map((registration) => registration.place) as string[],
   };
 }
 

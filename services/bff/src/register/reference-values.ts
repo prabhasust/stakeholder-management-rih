@@ -7,7 +7,8 @@
 // - category is every other category row. The two parent rows themselves are values of no list (ASSUMPTION, T015).
 import type { TableName } from "../../../../packages/canonical-model/types";
 
-export const REFERENCE_LISTS = ["stakeholder-group", "role", "category", "organisation-type", "organisation-status"] as const;
+// F-016 CR-F016-03 B: `topic` is the sixth list, the topics an interaction can be on (its own table, retired by `active`).
+export const REFERENCE_LISTS = ["stakeholder-group", "role", "category", "organisation-type", "organisation-status", "topic"] as const;
 export type ReferenceList = typeof REFERENCE_LISTS[number];
 
 /** The names of the two parent categories that hold the organisation types and statuses (DEC-F014-05). */
@@ -48,6 +49,7 @@ export function isReferenceList(text: string): text is ReferenceList {
 export function tableOfList(list: ReferenceList): TableName {
   if (list === "stakeholder-group") return "stakeholder-group";
   if (list === "role") return "role";
+  if (list === "topic") return "topic";
   return "category";
 }
 

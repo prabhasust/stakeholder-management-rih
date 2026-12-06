@@ -1,6 +1,8 @@
 // An interaction's page (F-016 UI-01; FR-016, FR-018, FR-025): the type, date, subject, status word, owner and
 // sensitivity, the people with one chip for each role, the five text boxes, the topics and the source.
 // - A text box the user may not read says "Hidden", never nothing (FR-016); a box with no text says so.
+// - "Add commitment", "Add issue" and "Add risk" are shown only when a later feature has filled the place and the door lists
+//   it for the user (FR-025).
 // - Edit is shown only when the door says the user may (`mayEdit`). There is no Delete: an interaction is archived or
 //   soft-deleted, never hard-deleted (FR-025), and those buttons come with their own tasks.
 // - A missing interaction and one the user may not open are the same page (FS-ACC-04).
@@ -8,9 +10,11 @@ import { useRef, useState, type ReactNode } from "react";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { MaskedValue } from "../../shared/components/MaskedValue";
 import { RoleChip } from "../../shared/components/RoleChip";
+import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { SensitivityBadge } from "../../shared/components/SensitivityBadge";
 import { StatusChip } from "../../shared/components/StatusChip";
 import { formatDate, formatTime } from "../../shared/format/date-time";
+import { useFollowUpPlaces, type FollowUpPlaceKey } from "../../shared/timeline/timeline-place";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { RecordsProblem, type WriteAction } from "../../shared/records/records-client";
 import { ReadStateView } from "../register/ReadStateView";
@@ -103,6 +107,39 @@ function ConfirmDraft({ view, reload }: { view: InteractionView; reload: () => v
   );
 }
 
+/** The three follow-up places, in the page's order, with the words that name them. */
+const FOLLOW_UP_PLACES: readonly { place: FollowUpPlaceKey; label: string }[] = [
+  { place: "add-commitment", label: "Add commitment" },
+  { place: "add-issue", label: "Add issue" },
+  { place: "add-risk", label: "Add risk" },
+];
+
+/**
+ * Where follow-up work starts (UI-01; FR-025). A place is shown only when a feature has filled it and the door lists it for
+ * this user, so an unfilled place, or one for a record the user may not create, is simply not here. Choosing one hands the
+ * filling feature the interaction and each person with their roles, so the new record opens linked to them.
+ */
+function FollowUpPlaces({ view }: { view: InteractionView }) {
+  const filled = useFollowUpPlaces();
+  const shown = FOLLOW_UP_PLACES.flatMap(({ place, label }) => {
+    const registration = filled.find((candidate) => candidate.place === place);
+    return registration !== undefined && view.interactionActions.followUpPlaces.includes(place) ? [{ label, registration }] : [];
+  });
+  if (shown.length === 0) return null;
+  const handOver = {
+    interactionId: view.id,
+    people: view.people.map((person) => ({
+      personId: person.id, displayName: person.displayName,
+      roles: person.roles.flatMap((role) => (role === null ? [] : [{ roleId: role.id, roleName: role.name }])),
+    })),
+  };
+  return (
+    <section aria-label="Follow-up work" data-testid="follow-up-places" style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-1)" }}>
+      {shown.map(({ label, registration }) => <SecondaryButton key={label} label={label} onClick={() => registration.run(handOver)} />)}
+    </section>
+  );
+}
+
 function InteractionFacts({ view, reload }: { view: InteractionView; reload: () => void }) {
   return (
     <>
@@ -120,6 +157,7 @@ function InteractionFacts({ view, reload }: { view: InteractionView; reload: () 
         {view.source !== null && <><dt>Source</dt><dd>{SOURCE_KIND_WORDS[view.source.sourceType]}</dd></>}
       </dl>
       {view.source !== null && <SourcePanel interactionId={view.id} sourceType={view.source.sourceType} />}
+      <FollowUpPlaces view={view} />
       <People view={view} />
       {view.topics.length > 0 && (
         <section>
