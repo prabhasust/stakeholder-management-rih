@@ -33,7 +33,7 @@ describe("T012 the suggested-questions route (US1)", () => {
   let system: StartedSystem;
   let records: RecordStoreConnector;
   const tokens: Record<string, string> = {};
-  /** The setting row as the seed made it, so every case can put it back. */
+  /** The setting row as the seed made it (the records run goes back to it after each case). */
   let original: { id: string; value: string } | undefined;
 
   const asAdministrator = (): CallContext => ({
@@ -60,9 +60,10 @@ describe("T012 the suggested-questions route (US1)", () => {
     for (const user of [...USERS, U5]) tokens[user] = await system.tokenFor(user);
     original = await row();
   }, START_TIME_LIMIT);
-  afterEach(async () => {
+  afterEach(() => {
     system?.records.setFault("none");
-    if (original) await setValue(original.value);
+    // The records run alone goes back to its seed (the identity keys stay, so the tokens above still work).
+    system?.records.reset();
   });
   afterAll(async () => { await system?.stop(); });
 

@@ -16,8 +16,35 @@ export class BffError extends Error {
   }
 }
 
+/** One call to a backend route other than `/api/me` (F-028: the Ask pane's two routes). */
+export interface BffRequest {
+  method: "GET" | "POST";
+  /** A backend-for-frontend path on the app's own origin, starting `/api/`. */
+  path: string;
+  /** Sent as JSON when given. */
+  body?: unknown;
+  /** The request id to send; a new one when not given. The caller keeps it to match the reply's `requestId`. */
+  requestId?: string;
+  /** Stops the request when aborted (F-028 CR-F028-06). Without one the request behaves exactly as before. */
+  signal?: AbortSignal;
+}
+
+/** A reply as the screen needs it: the status, the wait time of a 429, and the JSON body if there was one. */
+export interface BffReply {
+  status: number;
+  retryAfterSeconds?: number;
+  body: unknown;
+}
+
 export interface BffClient {
-  getSignedInUser: () => Promise<SignedInUser>;
+  getSignedInUser: (options?: { signal?: AbortSignal }) => Promise<SignedInUser>;
+  /**
+   * Sends one request with the user's token. A 401 clears the sign-in cache. A network failure is a `BffError("down")`;
+   * an aborted request throws the browser's own `AbortError`, so the caller can tell a cancel from a failure.
+   * Optional so a test's fake of the sign-in call alone still fits; `createBffClient` always provides it, and the
+   * app shows no Ask pane for a client without it.
+   */
+  send?: (request: BffRequest) => Promise<BffReply>;
 }
 
 export interface BffClientOptions {
@@ -46,24 +73,54 @@ function predatesChange(reply: Response): boolean {
   return reply.status === 401 && (reply.headers.get("WWW-Authenticate") ?? "").includes(TOKEN_PREDATES_CHANGE);
 }
 
-export function createBffClient(options: BffClientOptions): BffClient {
+export function createBffClient(options: BffClientOptions): BffClient & Required<Pick<BffClient, "send">> {
   const baseUrl = options.baseUrl ?? "";
   const doFetch = options.fetchImpl ?? fetch;
 
-  async function sendMe(token: string): Promise<Response> {
+  // A cancel is not a failure: the browser's AbortError goes to the caller as it is.
+  const isAbort = (error: unknown): boolean => error instanceof DOMException && error.name === "AbortError";
+
+  async function sendMe(token: string, signal?: AbortSignal): Promise<Response> {
     try {
       return await doFetch(`${baseUrl}/api/me`, {
         headers: { Authorization: `Bearer ${token}`, "X-Request-Id": newRequestId() },
+        ...(signal ? { signal } : {}),
       });
-    } catch {
+    } catch (error) {
+      if (isAbort(error)) throw error;
       throw new BffError("down");
     }
   }
 
-  async function getSignedInUser(): Promise<SignedInUser> {
-    let reply = await sendMe(await options.getToken());
+  async function send(request: BffRequest): Promise<BffReply> {
+    const token = await options.getToken();
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}`, "X-Request-Id": request.requestId ?? newRequestId() };
+    if (request.body !== undefined) headers["Content-Type"] = "application/json";
+    let reply: Response;
+    try {
+      reply = await doFetch(`${baseUrl}${request.path}`, {
+        method: request.method,
+        headers,
+        body: request.body === undefined ? undefined : JSON.stringify(request.body),
+        ...(request.signal ? { signal: request.signal } : {}),
+      });
+    } catch (error) {
+      if (isAbort(error)) throw error;
+      throw new BffError("down");
+    }
+    if (reply.status === 401) options.onRefused();
+    const retryAfter = Number(reply.headers.get("Retry-After"));
+    return {
+      status: reply.status,
+      retryAfterSeconds: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
+      body: await reply.json().catch(() => undefined),
+    };
+  }
+
+  async function getSignedInUser(callOptions?: { signal?: AbortSignal }): Promise<SignedInUser> {
+    let reply = await sendMe(await options.getToken(), callOptions?.signal);
     // A joiner's token predates the group: one new token, one more try. A second such reply is a plain 401 (T-06).
-    if (predatesChange(reply)) reply = await sendMe(await options.getToken({ forceRefresh: true }));
+    if (predatesChange(reply)) reply = await sendMe(await options.getToken({ forceRefresh: true }), callOptions?.signal);
     if (reply.status === 401) { options.onRefused(); throw new BffError("not_signed_in"); }
     if (reply.status === 403) { options.onRefused(); throw new BffError("not_allowed"); }
     if (reply.status === 429) throw new BffError("throttled", Number(reply.headers.get("Retry-After")) || undefined);
@@ -74,5 +131,5 @@ export function createBffClient(options: BffClientOptions): BffClient {
     return body;
   }
 
-  return { getSignedInUser };
+  return { getSignedInUser, send };
 }

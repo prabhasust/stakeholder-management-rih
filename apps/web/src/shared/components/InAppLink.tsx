@@ -11,6 +11,8 @@ interface InAppLinkProps {
   /** The link's accessible name, when its visible text alone would not say what it opens. */
   accessibleName?: string;
   style?: CSSProperties;
+  /** A test id, for a screen whose tests must find this link (F-028's `ask-source`). Changes nothing else. */
+  testId?: string;
   children: ReactNode;
 }
 
@@ -20,7 +22,7 @@ function isNewTabClick(event: MouseEvent<HTMLAnchorElement>): boolean {
 }
 
 /** A link inside the hub that moves the page without reloading the app. */
-export function InAppLink({ path, accessibleName, style, children }: InAppLinkProps) {
+export function InAppLink({ path, accessibleName, style, testId, children }: InAppLinkProps) {
   function open(event: MouseEvent<HTMLAnchorElement>) {
     if (isNewTabClick(event)) return;
     event.preventDefault();
@@ -28,7 +30,7 @@ export function InAppLink({ path, accessibleName, style, children }: InAppLinkPr
   }
 
   return (
-    <a href={path} aria-label={accessibleName} style={style} onClick={open}>
+    <a href={path} aria-label={accessibleName} style={style} data-testid={testId} onClick={open}>
       {children}
     </a>
   );

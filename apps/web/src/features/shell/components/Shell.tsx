@@ -15,6 +15,9 @@ import { featurePageOf, subPathOwners } from "../../../shared/shell/feature-page
 import { decideRoute, type RouteDecision } from "../../../shared/shell/route-decision";
 import { navigate } from "../../../shared/shell/routing";
 import { readTeamsHost } from "../../../shared/shell/teams-host";
+import type { AskClient } from "../../ask/api/ask-client";
+import { AskPaneProvider, useOptionalAskPane } from "../../ask/AskPaneProvider";
+import { AskPane } from "../../ask/components/AskPane";
 import { useCurrentPath } from "../hooks/useCurrentPath";
 import { useNavigationCollapse } from "../hooks/useNavigationCollapse";
 import { usePrivacyNotice } from "../hooks/usePrivacyNotice";
@@ -39,6 +42,8 @@ interface ShellProps {
   onSignOut: () => void;
   /** The status strip, shown in the header. */
   status?: ReactNode;
+  /** F-028: the Ask pane's client. Without one there is no pane and the Ask place stays reserved, as before. */
+  askClient?: AskClient;
 }
 
 const NOT_FOUND_PAGE = { title: "Page not found", content: <NotFoundPage /> };
@@ -66,7 +71,7 @@ export function pageFor(decision: RouteDecision, path: string): { title: string;
   }
 }
 
-export function Shell({ settings, session, onSignOut, status }: ShellProps) {
+export function Shell({ settings, session, onSignOut, status, askClient }: ShellProps) {
   // F-014 (CR-F014-03): the register's pages, registered before the first route decision so a record address is
   // never decided before its owner is known; the effect registers again after a remount and removes them on unmount.
   useState(registerRegisterPages);
@@ -81,11 +86,15 @@ export function Shell({ settings, session, onSignOut, status }: ShellProps) {
     if (item) navigate(item.path);
   }, [teams.page]);
 
+  const frame = (
+    <ShellFrame settings={settings} session={session} onSignOut={onSignOut} status={status} host={teams.host}
+      onOpenPrivacyNotice={notice.show} />
+  );
   return (
     <>
       {notice.accepted ? (
-        <ShellFrame settings={settings} session={session} onSignOut={onSignOut} status={status} host={teams.host}
-          onOpenPrivacyNotice={notice.show} />
+        // F-028: the pane's state sits above the page area, so moving to another page keeps the pane and its exchanges.
+        askClient ? <AskPaneProvider client={askClient}>{frame}</AskPaneProvider> : frame
       ) : (
         // Nothing of the hub until the notice is accepted: the strip, and the panel once the notice is closed.
         <div className="shell">
@@ -111,6 +120,12 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   const page = proving ? provingPage(proving) : pageFor(decision, path);
   const { collapsed, toggle } = useNavigationCollapse();
   const [moreOpen, setMoreOpen] = useState(false);
+  // F-028: signing out first aborts any question in flight and empties the pane, so nothing arrives later (T-MEM-02).
+  const ask = useOptionalAskPane();
+  const signOut = () => {
+    ask?.resetAskPane();
+    onSignOut();
+  };
   const moreButton = useRef<HTMLButtonElement>(null);
 
   // F-013 DEC-F013-02: the proving pages' quick-create entry and record-page slots, only while a proving page is shown
@@ -128,13 +143,14 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
     // `hub-content` is F-004's name for "the hub is showing": the route-guard tests look for it before and after sign-in.
     <div className={host === "teams" ? "shell shell-in-teams" : "shell"} data-testid="hub-content">
       <a className="skip-link" href="#main-content" data-testid="skip-link">Skip to main content</a>
-      <Header shell={settings.shell} view={session.view} onSignOut={onSignOut} status={status} host={host} />
+      <Header shell={settings.shell} view={session.view} onSignOut={signOut} status={status} host={host} />
       <div className="shell-body">
         <Navigation allowedKeys={session.allowedItemKeys} currentPath={path} collapsed={collapsed} onToggleCollapse={toggle} />
         <PageArea title={page.title}>
           {/* A new path starts the boundary afresh, so a fault on one page does not stay on the next (FR-014). */}
           <PageErrorBoundary key={path}>{page.content}</PageErrorBoundary>
         </PageArea>
+        {ask && <AskPane />}
       </div>
       <BottomBar onOpenMore={() => setMoreOpen(true)} moreRef={moreButton} />
       <MorePanel

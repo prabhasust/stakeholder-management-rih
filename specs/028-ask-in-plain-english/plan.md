@@ -182,7 +182,7 @@ apps/web/src/features/ask/                 # NEW (FE-01)
   ├── assistant-presentation.ts            # ASSISTANT_PRESENTATION (name, icon)
   ├── ask-types.ts, suggested-types.ts     # generated (npm run generate:api-types)
   └── ask-pane.css                         # tokens only (FE-26)
-apps/web/src/features/shell/components/Header.tsx, BottomBar.tsx; apps/web/src/features/shell/Shell.tsx; apps/web/src/app/App.tsx   # CR-F028-06
+apps/web/src/features/shell/components/Header.tsx, BottomBar.tsx; apps/web/src/features/shell/components/Shell.tsx; apps/web/src/app/App.tsx   # CR-F028-06
 apps/web/src/shared/api/bff-client.ts                                  # CR-F028-06 (optional signal)
 services/bff/src/assistant/suggested-questions-route.ts                 # NEW: GET /api/v1/assistant/suggested-questions
 services/bff/src/assistant/answer-view.ts, ask-route.ts                 # CR-F028-01 (declined)

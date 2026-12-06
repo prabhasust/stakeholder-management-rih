@@ -4,6 +4,8 @@
 // Inside a Teams tab, Teams shows its own header, so this becomes a slim bar: the status strip and the user menu only.
 import type { ReactNode } from "react";
 import type { ShellWebSettings } from "../../../shared/config/web-settings";
+import { useOptionalAskPane } from "../../ask/AskPaneProvider";
+import { AskButton } from "../../ask/components/AskButton";
 import { QuickCreate } from "../../../shared/records/QuickCreate";
 import { useOptionalRecordsSession } from "../../../shared/records/records-context";
 import type { ShellHost } from "../../../shared/shell/teams-host";
@@ -23,10 +25,13 @@ interface HeaderProps {
 
 export function Header({ shell, view, onSignOut, status, host = "browser" }: HeaderProps) {
   const records = useOptionalRecordsSession();
+  const ask = useOptionalAskPane();
   if (host === "teams") {
     return (
       <header className="shell-header teams-bar" data-testid="teams-bar">
         <div className="shell-header-status">{status}</div>
+        {/* F-028 FR-017: the same Ask button and pane as the browser form, so the two forms give the same result. */}
+        {ask && <AskButton testId="teams-bar-ask" />}
         <UserMenu view={view} onSignOut={onSignOut} />
       </header>
     );
@@ -37,7 +42,10 @@ export function Header({ shell, view, onSignOut, status, host = "browser" }: Hea
       <span className="shell-app-name" data-testid="shell-app-name">{shell.appName.value}</span>
       <div className="shell-header-status">{status}</div>
       {RESERVED_PLACES.map((name) => (
-        <div key={name} className="header-place" data-testid={`header-place-${name}`} aria-hidden="true" />
+        // F-028: the `ask` place holds the Ask button once the pane exists; with no pane it stays reserved and empty.
+        name === "ask" && ask
+          ? <AskButton key={name} testId="header-ask" />
+          : <div key={name} className="header-place" data-testid={`header-place-${name}`} aria-hidden="true" />
       ))}
       {/* F-013 FR-021: the quick create (+), shown only when a feature registered an action the user may use. */}
       <QuickCreate getMyAccess={records?.client.getMyAccess} />
