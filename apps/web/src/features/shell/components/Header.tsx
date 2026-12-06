@@ -43,7 +43,7 @@ export function Header({ shell, view, onSignOut, status, host = "browser" }: Hea
       <div className="shell-header-status">{status}</div>
       {RESERVED_PLACES.map((name) => (
         // F-028: the `ask` place holds the Ask button once the pane exists; with no pane it stays reserved and empty.
-        name === "ask" && ask
+        name === "ask" && false
           ? <AskButton key={name} testId="header-ask" />
           : <div key={name} className="header-place" data-testid={`header-place-${name}`} aria-hidden="true" />
       ))}
