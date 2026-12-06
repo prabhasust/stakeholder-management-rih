@@ -291,6 +291,8 @@ test.describe("TS-40 responsive pass, forms in one column at the phone width (T0
     await page.getByRole("button", { name: "Create" }).click();
     await page.getByRole("menuitem", { name: "Person" }).click();
     const fields = page.getByTestId("record-form").locator("input, select, textarea");
+    // The form is loaded when it is opened (register-registrations.tsx), so wait for its first field before counting.
+    await expect(fields.first()).toBeVisible();
     const lefts = new Set<number>();
     for (let index = 0; index < await fields.count(); index += 1) lefts.add(Math.round((await fields.nth(index).boundingBox())?.x ?? 0));
     expect(lefts.size).toBe(1);

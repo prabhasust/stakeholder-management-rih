@@ -1,4 +1,4 @@
-// F-014 T032 (TS-28; FR-024, FR-025, FS-REG-10, FS-MIG-03): `confirmStakeholder` on the started system.
+// F-014 T032 (TS-28; FR-024, FR-025, FS-REG-10, FS-MIG-03, BRU-06 for the flag; the AI part is F-028's): `confirmStakeholder` on the started system.
 // - The unverified flag shows in the list, in search and on the page.
 // - A Data Steward who may edit the record confirms it: the flag clears, and CON-08's history, read as the audit call
 //   context, holds who and when, and `verified` earlier false and new true.

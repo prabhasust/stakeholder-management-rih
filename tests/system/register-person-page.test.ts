@@ -1,4 +1,4 @@
-// F-014 T015 (TS-06; FR-003, FR-005, FR-014, FR-016, FR-020): `getPersonRecord` on the started system, as each seeded
+// F-014 T015 (TS-06; FR-003, FR-005, FR-014, FR-016, FR-020, FS-REG-09): `getPersonRecord` on the started system, as each seeded
 // user of the register answer key. The page's sections equal the key: the organisation shown is the nearest one the
 // user may open, the linked commitments, issues, risks and documents are the key's, each with its stored status or its
 // document type and date, with no "open" filter; Roles seen is the key's; there is no timeline or assessment section. A

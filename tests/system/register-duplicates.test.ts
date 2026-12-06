@@ -1,4 +1,4 @@
-// F-014 T018 (TS-12; FR-008, FR-009, FR-020, FS-ACC-04, threat T-03, T-04): the duplicate check on the started system.
+// F-014 T018 (TS-12; FR-008, FR-009, FR-020, FS-ACC-04, FS-REG-02, BI-01, threat T-03, T-04): the duplicate check on the started system.
 // - Each of the answer key's duplicate inputs, for each seeded user the key names, gives the key's matches: the same
 //   work email; the same name under the same visible top organisation (units included); the same organisation name.
 //   Letter case and surrounding spaces are ignored.

@@ -92,7 +92,12 @@ describe("TS-02 the register's door inventory (FR-028)", () => {
       ["PUT", `/api/v1/register/people/${randomUUID()}`],
       ["GET", "/api/v1/register/people"],
       ["GET", "/api/v1/register/export"],
+      // Left out of F-014 on purpose, each carried elsewhere: the duplicate merge (FS-R2-03, Release 2), the owner-changed
+      // notification (FS-NOT-07, F-032) and the administrator's screens (FS-ADM-01, F-034) have no register door here.
+      // The real directorate restructure (SYN-SAF-05, P-02) is a person's: nothing in the register plays it.
       ["POST", `/api/v1/register/people/${randomUUID()}/merge`],
+      ["POST", `/api/v1/register/people/${randomUUID()}/notify`],
+      ["GET", "/api/v1/register/admin"],
     ];
     for (const [method, path] of undeclared) {
       const reply = await callBackend(system, token, method, path);

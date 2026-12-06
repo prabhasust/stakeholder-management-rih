@@ -43,6 +43,7 @@ test("a Compliance Reviewer gets the same refusal for every record address under
   const itemAnswer = await page.getByTestId("page-area").innerText();
   for (const path of ["/stakeholders/people/00000000-0000-4000-8000-000000000001", "/stakeholders/organisations/ORG-ZZZ"]) {
     await openSignedIn(page, path);
-    await expect(page.getByTestId("page-area"), path).toHaveText(itemAnswer);
+    // Same text as the item's own refusal, compared as the user sees it (innerText), waiting for the page to settle.
+    await expect.poll(() => page.getByTestId("page-area").innerText(), { message: path }).toBe(itemAnswer);
   }
 });

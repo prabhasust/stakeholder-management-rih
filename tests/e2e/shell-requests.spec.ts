@@ -37,5 +37,9 @@ test("every shell page, by navigation and by a full load, calls only the web ori
   await page.getByTestId("shell-footer").getByRole("button", { name: "Privacy notice" }).click();
 
   expect([...origins].filter((origin) => origin !== webOrigin && origin !== identityOrigin)).toEqual([]);
-  expect([...backendCalls]).toEqual(["GET /api/me"]);
+  // Shell pages call GET /api/me only. The Stakeholders page (F-014) also reads the user's access and the register's
+  // list and its role list, all GET; nothing else may be called, and no call changes anything.
+  expect([...backendCalls].sort()).toEqual([
+    "GET /api/me", "GET /api/v1/me/access", "GET /api/v1/register/reference-values/role", "GET /api/v1/register/stakeholders",
+  ]);
 });
