@@ -2,11 +2,11 @@
 
 **Ready for review.** Every task is built except **T012**, which stays open by mid-build decision 6 (CF1: the pack version is set at the rebase after F-017 merges). One test fails by design because of that: the CF1 version case. Everything is in simulated mode only.
 
-Every result below is **Observed** on 2026-12-06 unless it is labelled otherwise. This pack replaces the mid-build pack written after T022.
+Every result below is **Observed** on 2026-12-06 unless it is labelled otherwise. This pack replaces the mid-build pack written after T022. **Refreshed after pr feedback 1** (`implementation-notes.md` §11): document sources are now logged as uuid v5 (option (a)); T043 and T044 are done; a positive SCK-06 case is added.
 
 ## 1. What you are reviewing
 
-**Ticked:** T001 to T011, T013 to T042.
+**Ticked:** T001 to T011, T013 to T044.
 
 **Ticked since the mid-build stop:**
 
@@ -22,8 +22,11 @@ Every result below is **Observed** on 2026-12-06 unless it is labelled otherwise
 | T038 | The run book and release notes |
 | T039 | The final run, and the "How to read this change" note |
 | T042 | The four `CON11_*` settings |
+| T043 | The sandbox on-behalf-of token source recorded as not built; T-OBO-01 precondition; UAT-19 and UAT-20 depend on it; release notes corrected |
+| T044 | The "no assistant token" path tested: `200 ai_unavailable`, 0 mock calls, one text-free entry and event |
+| pr feedback 1 | Document sources logged as uuid v5 (`document-log-id.ts`); data-model §5.2 updated; T-LOG-01 document case; positive SCK-06 case |
 
-**Not ticked:** **T012.** Mid-build decision 6: the seeds stay at 2.5.0 on this branch, and 2.8.0 is set at the rebase.
+**Not ticked:** **T012.** Mid-build decision 6 and pr feedback 1 item 3: the seeds stay at 2.5.0 on this branch, `sys-001` stays byte-identical to GEN-010 (hash checked), and 2.8.0 is set at the rebase after F-017 merges.
 
 ## 2. Summary in five lines
 
@@ -52,29 +55,29 @@ Every result below is **Observed** on 2026-12-06 unless it is labelled otherwise
 | build | ✔ `foundation: all placeholders build-accepted` |
 | lint | ✔ exit 0 |
 | type check | ✔ exit 0 |
-| test (`npm test`) | ✘ 615 of 618 files passed. See the three failures below this table |
-| offline (`--config vitest.offline.config.ts`) | ✘ 124 of 125 files passed. The one failure is the CF1 case |
+| test (`npm test`, continuation re-run after pr feedback 1) | ✘ 617 of 619 files passed; 5,397 of 5,422 tests passed, 2 failed, 19 skipped. The first run after the feedback had 616 files and 4 failed tests; see the failures below this table |
+| offline (`--config vitest.offline.config.ts`) | ✘ 124 of 125 files passed. The one failure is the CF1 case (earlier run, not repeated after pr feedback 1) |
 | generate, validate, reconcile | ✔ All three pass, and no data file changes |
 | probe (`npm run probe`, no options) | `result=incomplete`: document doors pass; record doors and the assistant door are `not-tested` because no plan was given (F-043's existing behaviour). The assistant door through a started system passes in T-RFP-01 |
 | `start:local` | ✔ Every part is ready, `assistant-mock` on `https://127.0.0.1:3445` among them, in 1.42 s |
 | scan | **not run**: gitleaks is not installed |
-| residency | ✔ Passed: 0 region problems; 12 unrecorded locations, which are warnings |
-| graph scopes | ✔ Passed: 0 problems |
+| residency | ✔ Passed: 0 region problems; 12 unrecorded locations, which are warnings. Run with the session's uv `python3`, not `/usr/bin/python3` first on PATH (that needs an approval this run did not have) |
+| graph scopes | ✔ Passed: 0 problems (same Python note) |
 | gate (`check_gate.py --gate G4`) | ✘ **G3 STALE** only for `data-model.md`, which T042 told me to change. Under the AGENTS.md rule for stale approvals, a person re-approves it here |
 
-**The three failing test files:**
-1. `assistant-seed`, T-SEED-01: the CF1 version case. It fails by design.
-2. `records-offline`, T-OFF-01: the same CF1 case fails inside its child run, which runs the `assistant-*` files since CR-F019-05 k3.
-3. `records-mock-orderby-search`: the `sys-006` seed was missing because I ran `npm run generate` while the suite was running. It passes when run alone.
+**The failing test files (re-run: 1 and 2 only):**
+1. `assistant-seed`, T-SEED-01: the CF1 version case, `expected '2.5.0' to be '2.8.0'`. It fails by design until the rebase (pr feedback 1 item 3).
+2. `records-offline`, T-OFF-01: in the first run its child was killed (status 143) under full-suite load, the named load fragility (pr feedback 1 item 5, `implementation-notes.md` §11), not a defect. In the re-run the child exited 1; it runs the `assistant-*` files, so the CF1 case fails inside it (**Inferred**).
+3. First run only: `system/start-command`, TS-01 and TS-02: `listen EADDRINUSE 127.0.0.1:3000`, a fixed port held by another process. Alone: 5 of 5 passed; in the re-run it passed in the full suite.
 
 ## 5. Decisions for the reviewer
 
 1. **Re-approve the plan documents** changed by the tasks:
-   - `data-model.md` §12, four rows (T042);
+   - `data-model.md` §12, four rows (T042), and §5.2, the uuid v5 document id (pr feedback 1 item 1);
    - `connector-specification.md` §8, the Settings table;
    - `architecture/change-requests.md`: CR-F019-05, row g2 extended, and new rows k1 to k3.
 2. **Accept the coordinator's mid-build decisions 1 to 8** (`implementation-notes.md` §7a). The coordinator took them under DLG-001; they need a person's re-approval:
-   - the §5.2 source naming against F-006 AM-15, with PROPOSAL (a) or (b);
+   - the §5.2 source naming against F-006 AM-15: **decided (a)** by pr feedback 1. File the PROPOSAL decision record in `implementation-notes.md` §11 in `governance/decisions/` (product owner);
    - the T-NOC-01 difference;
    - the interim links;
    - the owners' acceptance of CR-F019-05;
@@ -93,7 +96,8 @@ Every result below is **Observed** on 2026-12-06 unless it is labelled otherwise
    - Step 1: the pack version (CF1).
    - Step 10: a scenario fault does not reach the backend's run.
    - Step 13: the assistant door needs `--assistant-door <plan>`.
-6. **Person checks before G6** (`sandbox-handoff.md`): T-OBO-01, T-SBX-00, T-SBX-01 and T-WRT-03, plus Spectral and the permission register PROPOSAL.
+6. **Person checks before G6** (`sandbox-handoff.md`): T-OBO-01, T-SBX-00, T-SBX-01 and T-WRT-03, plus Spectral and the permission register PROPOSAL. T-OBO-01 first needs someone to build the sandbox on-behalf-of token source; who builds it is open, and the architect owns that question (T043).
+7. **Carried for persons (pr feedback 1 item 6):** W4, run gitleaks once before merge; W6, each owner accepts their CR-F019-05 row.
 
 ## 6. Changes in this run
 
@@ -115,6 +119,9 @@ Every result below is **Observed** on 2026-12-06 unless it is labelled otherwise
   - `data-model.md` §12, `connector-specification.md` §8 and `change-requests.md`;
   - `tasks.md`: ticks only;
   - `implementation-notes.md`.
+- **pr feedback 1:**
+  - new: `services/bff/src/assistant/document-log-id.ts`, `tests/unit/assistant-document-log-id.test.ts`;
+  - changed: `services/bff/src/assistant/{source-check,ai-query-entry}.ts`, `scripts/simulated-assistant-services.ts` (harness option), `tests/integration/assistant-{ai-query-entry,source-check,faults}.test.ts`, `tests/unit/f019-carried-requirements.test.ts`, `connectors/assistant/SPEC.md`, and in the feature folder `data-model.md` §5.2, `sandbox-handoff.md`, `release-notes.md`, `uat.md`, `architecture/change-requests.md`, `implementation-notes.md` and `tasks.md` (ticks T043, T044); `G6-pack.md` rows on these items.
 - No dependency added. Nothing committed, pushed or deployed.
 
 ## 7. Agent self-check (`prompts/author-self-check.md`, implement list)
@@ -140,11 +147,11 @@ Review §5 items 1 to 4, and then decide G5. The CF1 version case stays red unti
 |---|---|---|
 | `specs/019-assistant-connector-and-ai/spec.md` | approved at G2 | 8ab43460ad0d |
 | `specs/019-assistant-connector-and-ai/plan.md` | approved at G3 | c208ad21735d |
-| `specs/019-assistant-connector-and-ai/data-model.md` | G3, §12 extended by T042 | f8392521accb |
-| `specs/019-assistant-connector-and-ai/tasks.md` | G4, ticks added | 313862be7aae |
-| `specs/019-assistant-connector-and-ai/implementation-notes.md` | this run | 179234b2d806 |
+| `specs/019-assistant-connector-and-ai/data-model.md` | G3, §12 extended by T042, §5.2 by pr feedback 1 | ca84c29e91da |
+| `specs/019-assistant-connector-and-ai/tasks.md` | G4, Phase 12 added at converge, ticks added | c7e546252afa |
+| `specs/019-assistant-connector-and-ai/implementation-notes.md` | pr feedback 1, continuation re-run | ee3b98a85f7c |
 | `specs/019-assistant-connector-and-ai/connector-specification.md` | G3, §8 extended by T042 | dd384d1f270a |
-| `specs/019-assistant-connector-and-ai/architecture/change-requests.md` | this run | 752e831c1249 |
-| `specs/019-assistant-connector-and-ai/sandbox-handoff.md` | this run | 23fba128e166 |
+| `specs/019-assistant-connector-and-ai/architecture/change-requests.md` | pr feedback 1 | 18a1bfcc1438 |
+| `specs/019-assistant-connector-and-ai/sandbox-handoff.md` | pr feedback 1 (T043) | 9973017340e6 |
 | `specs/019-assistant-connector-and-ai/run-book.md` | this run | 360f88e299d9 |
-| `specs/019-assistant-connector-and-ai/release-notes.md` | this run | c510b6b2c5ba |
+| `specs/019-assistant-connector-and-ai/release-notes.md` | pr feedback 1 (T043) | 713a60fe1fc9 |

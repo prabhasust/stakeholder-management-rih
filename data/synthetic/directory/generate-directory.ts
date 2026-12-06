@@ -276,8 +276,25 @@ interface BuiltItems {
   groupIds: Record<string, string>;
 }
 
-function buildItems(inputs: DirectoryInputs, config: DirectoryConfig, labels: DirectoryLabels, names: InventedNames, govTitles: readonly string[]): BuiltItems {
-  const accounts = planAccounts(config, labels, govTitles);
+/** The words the cast plan gives the directory: Gov-Sim job titles, and (F-014) the client's own units. */
+interface CastPlanWords {
+  govTitles: readonly string[];
+  clientUnits: readonly string[];
+}
+
+/**
+ * F-014 CR-F014-02: the unit of each Evo-Sim account, the client units taken in turn. A Gov-Sim mailbox has none.
+ * No account gets a work phone: no fictional-use range is recorded in the world facts file (F-003 D-001).
+ */
+function unitsOf(accounts: readonly PlannedAccount[], clientUnits: readonly string[]): Array<string | undefined> {
+  if (clientUnits.length === 0) throw new DirectoryStopped("The cast plan has no client units for the Evo-Sim accounts. Nothing was written.");
+  let evoSimIndex = 0;
+  return accounts.map((account) => (account.tenantKey === "evo-sim" ? clientUnits[evoSimIndex++ % clientUnits.length] : undefined));
+}
+
+function buildItems(inputs: DirectoryInputs, config: DirectoryConfig, labels: DirectoryLabels, names: InventedNames, words: CastPlanWords): BuiltItems {
+  const accounts = planAccounts(config, labels, words.govTitles);
+  const units = unitsOf(accounts, words.clientUnits);
   const domainOf = new Map(config.tenants.map((tenant) => [tenant.tenantKey, tenant.mailDomain]));
   const pairs = assignNames(accounts.length, names, inputs.fixedSeed, inputs.excludedFullNames, [...domainOf.values()]);
 
@@ -293,7 +310,8 @@ function buildItems(inputs: DirectoryInputs, config: DirectoryConfig, labels: Di
     const itemId = numbered("USER", index + 1);
     const { given, family } = pairs[index];
     const address = `${given}.${family}@${domainOf.get(account.tenantKey)}`.toLowerCase();
-    return { account, itemId, id: objectIdFor(inputs.fixedSeed, itemId), form: { id: objectIdFor(inputs.fixedSeed, itemId), displayName: `${given} ${family}`, givenName: given, surname: family, userPrincipalName: address, mail: address, jobTitle: account.jobTitle, accountEnabled: account.accountKind !== "disabled_leaver" } };
+    const unit = units[index];
+    return { account, itemId, id: objectIdFor(inputs.fixedSeed, itemId), form: { id: objectIdFor(inputs.fixedSeed, itemId), displayName: `${given} ${family}`, givenName: given, surname: family, userPrincipalName: address, mail: address, jobTitle: account.jobTitle, accountEnabled: account.accountKind !== "disabled_leaver", ...(unit === undefined ? {} : { department: unit }) } };
   });
 
   const items: PackItem[] = [];
@@ -400,11 +418,13 @@ export function buildDirectory(inputs: DirectoryInputs): Directory {
   const config = readJson<DirectoryConfig>(configPath);
   const names = readNameList(namesPath);
   const labels = readDirectoryLabels(options.baseline ?? DEFAULT_BASELINE);
+  const castPlan = readJson<Array<{ personKind: string; position: string; unit: string }>>(options.castPlanPath ?? "data/synthetic/persons/cast-plan.json");
   // Gov-Sim job titles are the positions the F-048 cast plan already holds; nothing is written here.
-  const govTitles = readJson<Array<{ personKind: string; position: string }>>(options.castPlanPath ?? "data/synthetic/persons/cast-plan.json")
-    .filter((person) => person.personKind === "government").map((person) => person.position);
+  const govTitles = castPlan.filter((person) => person.personKind === "government").map((person) => person.position);
+  // F-014 CR-F014-02: Evo-Sim units are the client units the cast plan already holds, each once, in name order.
+  const clientUnits = [...new Set(castPlan.filter((person) => person.personKind === "evoenergy").map((person) => person.unit))].sort();
 
-  const { items, accounts, groupIds } = buildItems(inputs, config, labels, names, govTitles);
+  const { items, accounts, groupIds } = buildItems(inputs, config, labels, names, { govTitles, clientUnits });
   const failed = failedDirectoryChecks(items, config, accounts, groupIds);
   if (failed.length > 0) throw new DirectoryStopped(`directory-check-failed ${failed.join(",")}`);
 

@@ -13,7 +13,7 @@
 |---|---|---|
 | 1 | `npm run generate` | Pack `2.6.0`; 25 seeds re-derived; `sys-009.json` holds 65 questions; build passes SB-01 to SB-05 |
 | 2 | `npm run validate` and `npm run reconcile` | Both pass (CR-F019-03 rules) |
-| 3 | `npm run start:local` | A line `local-start: part=assistant-mock url=https://127.0.0.1:3445 result=ready`; all parts ready in under 300 s |
+| 3 | `npm run start:local` | A line `local-start: part=assistant-mock url=https://127.0.0.1:3447 result=ready`; all parts ready in under 300 s |
 | 4 | As U2, `POST /api/v1/assistant/questions` with a known question (from `sys-009.json`) | 200 `answered`, `aiGenerated: true`, sources with titles and links ([contract](./contracts/assistant-bff.openapi.yaml)) |
 | 5 | Same question as U3 | the U3 entry of `assistant-answer-key.json` (parts or `no_sources_found`) |
 | 6 | An unknown question | 200 `no_sources_found` |

@@ -73,7 +73,7 @@ describe("T-MODE-01 sandbox with all four conditions (FR-014)", () => {
 
   it("uses the mock's address in simulated mode, through the same client", () => {
     createAssistantConnector({ variables: { CON11_MODE: "simulated" } });
-    expect(built[0]).toMatchObject({ baseUrl: "https://127.0.0.1:3445", minTlsVersion: "TLSv1.2", extraHeaders: {} });
+    expect(built[0]).toMatchObject({ baseUrl: "https://127.0.0.1:3447", minTlsVersion: "TLSv1.2", extraHeaders: {} });
   });
 });
 

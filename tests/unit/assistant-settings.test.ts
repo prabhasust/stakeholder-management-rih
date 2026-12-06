@@ -19,7 +19,7 @@ describe("simulated mode, the build's mode", () => {
   it("starts with none of the sandbox flags set, on the loopback mock address", () => {
     const settings = readAssistantSettings({});
     expect(settings.mode).toBe("simulated");
-    expect(settings.baseUrl).toBe("https://127.0.0.1:3445");
+    expect(settings.baseUrl).toBe("https://127.0.0.1:3447");
   });
 
   it("uses the limits of the connector specification §6 by default", () => {
@@ -54,7 +54,7 @@ describe("the attempt limit is 1,000 to 25,000 ms", () => {
 
 describe("addresses are https only", () => {
   it("refuses an http:// simulated address", () => {
-    expect(() => readAssistantSettings({ CON11_SIMULATED_URL: "http://127.0.0.1:3445" })).toThrow(/https/);
+    expect(() => readAssistantSettings({ CON11_SIMULATED_URL: "http://127.0.0.1:3447" })).toThrow(/https/);
   });
 
   it("refuses an http:// sandbox address", () => {

@@ -151,3 +151,24 @@ No requirement, scenario, success criterion, plan document or contract of F-019 
 | `tests/unit/assistant-seed.test.ts` T-SEED-01 "records the new pack version" | Fails on this branch by design (CF1 item 2); its expected value is set when the coordinator assigns the version at merge | Code gate (coordinator) |
 | `docs/architecture/architecture.md` (lines naming `sys-009 (2.6.0)`) | Not edited at this gate; brought in line with the version assigned at merge | T038 or merge |
 | Implement | Resumes at T008; stops at the Phase 5 checkpoint after T022 | Next run |
+
+## pr feedback 1 (2026-12-06)
+
+| Artifact | Effect | Status |
+|---|---|---|
+| `data-model.md` §5.2 | Document sources are logged as uuid v5 of `<driveId>:<itemId>` (option (a)). F-006 AM-15 and its contract are unchanged, so no F-006 artifact changes | Done; re-approved at G5 |
+| `architecture/change-requests.md` | Proposal note under CR-F019-05 marked decided (a) | Done |
+| `uat.md` UAT-06, UAT-19, UAT-20; `release-notes.md`; `sandbox-handoff.md` T-OBO-01 | Document-id gap removed; sandbox token-source precondition added (T043) | Done |
+| `governance/packs/019-assistant-connector-and-ai/G5-pack.md`, `G6-pack.md` | Refreshed to match T043, T044 and the decision | Done |
+| `governance/decisions/` | Decision record is a PROPOSAL in `implementation-notes.md` §11 (human-owned folder) | Product owner |
+
+## pr feedback 2 (2026-12-06, rebase round)
+
+| Artifact | Effect | Status |
+|---|---|---|
+| `plan.md`, `research.md`, `data-model.md` §12, `connector-specification.md`, `mock-specification.md`, `contracts/assistant-copilot-studio.openapi.yaml` (server URL), `quickstart.md`, `run-book.md`, `uat.md`, `release-notes.md` | Assistant mock port 3445 to **3447** (F-017's Outlook mocks hold 3445 and 3446); DEC-F019-08 changes | Done; re-approved at G3 and G5 |
+| `docs/architecture/architecture.md` | F-019 section renumbered 12 (was 10); port 3447 | Done |
+| `specs/006-access-model/contracts/access-answer-key.schema.json`, two F-009 contracts | packVersion const 2.8.0 (CR-F019-06) | Done; re-approved at G5 |
+| `tasks.md` | T012 ticked, nothing else | Done |
+| `governance/approvals/` | GEN-014 and GEN-009-R4 reviews | Product owner (not written by the agent) |
+| `governance/packs/019-assistant-connector-and-ai/G5-pack.md` | Hashes and counts predate the rebase; not refreshed here | Coordinator or next pack run |

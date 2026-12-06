@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-019";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-019";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -52,6 +52,30 @@ export const RING_FENCING_SURFACES: readonly RingFencingSurface[] = [
   // F-019 (FR-004, FR-034): the AI context surface, added by the feature that builds it (LATER_SURFACES_RULE).
   { id: "assistant", builtBy: "F-019", checkedBy: "tests/integration/assistant-source-check.test.ts",
     roleRule: "Any hub role may ask; every cited source is read again as the user through the same read paths, and any source the user may not open withholds the whole answer, logged and alerted" },
+];
+
+/**
+ * F-014's register surfaces (FR-002, NFR-RF-01; T016). They are kept in their own list so F-006's pack, which names
+ * its own surfaces exactly and runs a mover check for each, stays as F-006 built it (ASSUMPTION, recorded in F-014's
+ * implementation-notes). `checkDuplicates` joined at T019; `getOrganisationTree` at T026.
+ */
+export const REGISTER_SURFACES: readonly RingFencingSurface[] = [
+  { id: "register-list", builtBy: "F-014", checkedBy: "tests/security/register-ring-fence.test.ts",
+    roleRule: "Only people and organisations the user may open are listed; every card value, filter value and last contact is worked out over visible records; a hidden organisation filter gives the unknown id's empty page" },
+  { id: "register-search", builtBy: "F-014", checkedBy: "tests/security/register-ring-fence.test.ts",
+    roleRule: "Only hits the user may open are returned and counted, on this page only; a page that dropped a hidden hit has no next cursor" },
+  { id: "register-person-page", builtBy: "F-014", checkedBy: "tests/system/register-person-page.test.ts",
+    roleRule: "A person the user may not open is the same 404 as a missing id; Roles seen and linked lists count visible, confirmed links only" },
+  { id: "register-organisation-page", builtBy: "F-014", checkedBy: "tests/system/register-organisation-page.test.ts",
+    roleRule: "An organisation the user may not open is the same 404 as a missing id; the roll-up covers visible people of visible units only" },
+  { id: "register-organisation-people", builtBy: "F-014", checkedBy: "tests/security/register-ring-fence.test.ts",
+    roleRule: "The people of an organisation and its visible units the user may open; a hidden organisation gives the missing id's reply" },
+  { id: "register-reference-values", builtBy: "F-014", checkedBy: "tests/system/register-reference-values-read.test.ts",
+    roleRule: "Every role holder reads the reference lists (configuration view); retired values only when asked for, marked retired" },
+  { id: "register-duplicate-check", builtBy: "F-014", checkedBy: "tests/system/register-duplicates.test.ts",
+    roleRule: "Only likely duplicates the user may open are returned; a hidden-only match gives the no-match reply; a hidden organisation is treated as an unknown id" },
+  { id: "register-organisation-tree", builtBy: "F-014", checkedBy: "tests/system/register-tree.test.ts",
+    roleRule: "An organisation the user may not open is the same 404 as a missing id; the ancestors and units shown are ones the user may open, a hidden level is skipped, and no level number or count of hidden nodes is given" },
 ];
 
 /** What happens to a surface built after this list (FR-036). */

@@ -170,7 +170,7 @@ Approved for SYS-009: `general`, `general-personal`, `sensitive`, `restricted` (
 | Setting | Variable | Default | Rule |
 |---|---|---|---|
 | mode | `CON11_MODE` | `simulated` | `live` refused (F-002 `selectConnectorMode`) |
-| simulated address | `CON11_SIMULATED_URL` | `https://127.0.0.1:3445` | https only |
+| simulated address | `CON11_SIMULATED_URL` | `https://127.0.0.1:3447` | https only |
 | sandbox address | `CON11_SANDBOX_URL` | none | required for sandbox |
 | processing location | `CON11_PROCESSING_LOCATION` | not set | sandbox needs `Australia` (FR-015, OI-02). Not read in simulated mode (see "Location passed to the filter") |
 | cross-region data movement off | `CON11_CROSS_REGION_MOVEMENT_OFF` | `false` | sandbox needs `true`: a person has confirmed that data movement across regions is off for the agent's environment (MS-27, NFR-AI-01, OI-02; plan feedback 2 item 12) |
@@ -187,7 +187,7 @@ Approved for SYS-009: `general`, `general-personal`, `sensitive`, `restricted` (
 
 Each refusal says which condition is missing, in plain words.
 
-**Location passed to the filter (plan feedback 2 item 3; CF-09, CF-12).** The F-002 filter refuses every send unless it is given the location `"Australia"`. In **simulated** mode `index.ts` passes `"Australia"`: the mock is on loopback on the same workstation or CI runner (port 3445) and nothing leaves the machine, as F-005 does for its records mock (`connectors/record-store/settings.ts`, `processingLocation: "Australia"`, **Observed**). In **sandbox** mode `index.ts` passes the value of `CON11_PROCESSING_LOCATION`; the factory has already refused sandbox unless it is `Australia`.
+**Location passed to the filter (plan feedback 2 item 3; CF-09, CF-12).** The F-002 filter refuses every send unless it is given the location `"Australia"`. In **simulated** mode `index.ts` passes `"Australia"`: the mock is on loopback on the same workstation or CI runner (port 3447) and nothing leaves the machine, as F-005 does for its records mock (`connectors/record-store/settings.ts`, `processingLocation: "Australia"`, **Observed**). In **sandbox** mode `index.ts` passes the value of `CON11_PROCESSING_LOCATION`; the factory has already refused sandbox unless it is `Australia`.
 
 **Who set each sandbox flag (plan feedback 2 item 16; FR-014, FR-015, FR-023).** The four flags are self-declared settings, so the sandbox evidence records, for each one, the person who set it, the date, and the record entry it rests on:
 

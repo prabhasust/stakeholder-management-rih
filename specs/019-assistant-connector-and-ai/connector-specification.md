@@ -81,7 +81,7 @@ The F-002 filter (`filterDataClasses`) runs before every send with SYS-009's app
 
 | Mode | Address | Allowed when |
 |---|---|---|
-| simulated | `CON11_SIMULATED_URL` (`https://127.0.0.1:3445`) | always (the build's mode) |
+| simulated | `CON11_SIMULATED_URL` (`https://127.0.0.1:3447`) | always (the build's mode) |
 | sandbox | `CON11_SANDBOX_URL` | a person sets it, and all of: processing location `Australia` (OI-02, FR-015), **data movement across regions confirmed off** for the agent's environment (OI-02, MS-27, NFR-AI-01; plan feedback 2 item 12), permission approved (OI-01, FR-023), AI spend cap in force (OI-05, FR-014, A-11). Each missing condition is named in the refusal. Each flag is recorded in the sandbox evidence with the person who set it and the record entry it rests on (`data-model.md` §12; plan feedback 2 item 16) |
 | live | — | refused in every simulation environment (F-002 `selectConnectorMode`); never set by this feature |
 
@@ -92,7 +92,7 @@ Same code in every mode; only settings change (FR-014, IA-19).
 | Variable | Default | Sandbox rule | Source |
 |---|---|---|---|
 | `CON11_MODE` | `simulated` | `live` refused | this section |
-| `CON11_SIMULATED_URL` | `https://127.0.0.1:3445` | not used | DEC-F019-08 |
+| `CON11_SIMULATED_URL` | `https://127.0.0.1:3447` | not used | DEC-F019-08 |
 | `CON11_SANDBOX_URL` | none | required | this section |
 | `CON11_PROCESSING_LOCATION`, `CON11_CROSS_REGION_MOVEMENT_OFF`, `CON11_PERMISSION_APPROVED`, `CON11_SPEND_CAP_IN_FORCE` | not set | the four conditions above; each unmet one refuses sandbox | this section, `data-model.md` §12 |
 | `CON11_ATTEMPT_TIMEOUT_MS` | 20,000 | 1,000 to 25,000 | §6 |

@@ -1,6 +1,7 @@
 // Deterministic Local pack and seed generator for FR-001 to FR-020 (extends the F-003 generator, research R1).
 // F-012 adds content type 26 (flow-run) and the flows answer-key entries.
 // The whole pack is built in memory first. Files are written only after every check has passed (FR-012).
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { canonicalJson, hashCanonicalJson } from "./canonical-json";
@@ -9,6 +10,7 @@ import { createAuditItems, ordinaryDocuments, SENSITIVITY_LABEL_IDS, toAuditEven
 import { createInputAnswerKeyEntries, createSys010AnswerKeyEntries } from "./connector-answer-key";
 import { createDocumentLabelItems, toDocumentLabelItem } from "./document-labels";
 import { documentsAnswerKeyFields, documentsFaultFixtureEntries } from "./documents-answer-key";
+import { outlookAnswerKeyEntries, outlookOptInSummary, type OutlookAnswerKeyEntry, type OutlookOptInSummary } from "./outlook-answer-key";
 import { createAddedDocumentItems } from "./documents-seed";
 import { createElevationInputs, createGroupSetup } from "./elevation-inputs";
 import { createFaultFixtures } from "./fault-fixtures";
@@ -35,6 +37,8 @@ import {
 } from "./directory/generate-change-scenarios";
 import { createHubRecordItems } from "./hub-records";
 import { createFrameworkItems } from "./framework-items";
+import { createRegisterItems, loadRegisterInputs, registerInventedNameItemIds } from "./register-items";
+import { createRegisterAnswerKey, type RegisterAnswerKey } from "./register-answer-key";
 import { createFrameworkAnswerKey, type FrameworkAnswerKey, type FrameworkAnswerKeyInputs } from "./framework-answer-key";
 import { buildLocalCast } from "./local-cast";
 import { isRecordsItem, recordsConnectorTests, recordsFaultFixtureEntries, type RecordsKeyContext } from "./records-answer-key";
@@ -51,7 +55,11 @@ import type { PlantsFile, PlacedPlants } from "./test-plants";
 import type { AnswerKeyRecord, OrganisationReference, PackItem, SyntheticDataPack, WorldFact, WritingAuditRecord } from "./types";
 import { buildSimulationCast, withDirectoryCastAdditions } from "./simulation-cast";
 import type { SimulationCastBuild } from "./simulation-cast";
-import { validatePackSafety } from "./validate-safety";
+import { outlookAddressProblems, validatePackSafety } from "./validate-safety";
+import {
+  applyOutlookClassCaps, calendarOptInOf, castToHubUserProblems, createOutlookPackItems, isOutlookTarget,
+  type OutlookConfig, type OutlookSeedContext,
+} from "./mail-calendar-forms";
 
 export interface SuppliedList {
   entries: OfficeHolderEntry[];
@@ -78,7 +86,7 @@ export interface BuiltPack {
   /** F-010: what the web app shell should show for each seeded account (written by `writeLocalPack`). */
   shellAnswerKey: ShellAnswerKey;
   /** The pack items' entries, then F-043's, then F-008's, which give each connector test and its result as a pair. */
-  answerKey: Array<AnswerKeyRecord | ConnectorAnswerKeyEntry>;
+  answerKey: Array<AnswerKeyRecord | ConnectorAnswerKeyEntry | OutlookAnswerKeyEntry | OutlookOptInSummary>;
   /** The assistant's question set (F-019), as the sys-009 seed holds it. */
   questionSet: AssistantQuestion[];
   /** The assistant answer key (F-019 T017), one entry per assistant seed item. */
@@ -97,7 +105,12 @@ export interface BuiltPack {
   directoryChanges: Pick<BuiltDirectoryChanges, "answerKey" | "changeRecords">;
   /** F-009 (T048): the engine scenario files of FR-019, by file name (written by `writeLocalPack`). */
   changeScenarios: Map<string, string>;
+  /** F-014: the register answer key, written before the register items, and the log of that order (SYN-GEN-03). */
+  register: { answerKey: RegisterAnswerKey; generationLog: RegisterGenerationLog };
 }
+
+/** data/synthetic/generated/register-generation-log.json: each register step, in the order written, with its hash. */
+export interface RegisterGenerationLog { packVersion: string; entries: Array<{ step: "register-answer-key" | "register-items"; order: number; sha256: string }> }
 
 /** data/synthetic/generated/seeded-hub-users.json (data-model section 11). */
 export interface SeededHubUsersFile { packVersion: string; accountCounts: AccountCounts; seededHubUsers: SeededHubUserEntry[] }
@@ -108,6 +121,8 @@ interface PackConfig {
   packVersion: string;
   calendarAnchorT: string;
   inputs: Record<string, string>;
+  /** F-017: the fixed map from an Evoenergy cast person to the seeded hub user whose mailbox and calendar it stands for. */
+  outlook: OutlookConfig;
 }
 
 // Static content written by the build-time coding agent; each file is audited as pending review (NFR-AI-11, NFR-AI-12).
@@ -125,6 +140,8 @@ const STATIC_CONTENT_FILES = [
 ];
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
+/** The SHA-256 of a file's text, as `sha256sum` gives it for the bytes written. */
+const sha256Of = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 
 // The invented-name list the directory draws from; F-013 builds its maximum-length organisation name from it.
 const INVENTED_NAMES_PATH = "data/synthetic/config/invented-names.json";
@@ -185,6 +202,12 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-019 (DEC-F019-03): ACCESS-019 is re-pointed to two seeded users and also routed to the documents store.
   const repointed = repointAssistantAccessPlant(placedBeforeF019.items, placedBeforeF019.plants, access.loadedForm);
   checkPackIntegrity(repointed.items, cast.persons);
+  // F-017 (DEC-F017-15): mail is capped at sensitive and calendar at general-personal. This runs after the plants are
+  // placed, so no canary or trap moves; a canary whose item loses its restriction moves to Retail-facing (A-08).
+  const canaryItemIds = new Set(repointed.plants.canaries.map((canary) => canary.itemId));
+  const placedItems = applyOutlookClassCaps(repointed.items, canaryItemIds);
+  const outlookProblems = castToHubUserProblems(config.outlook.castToHubUser, access.seededHubUsers, cast.persons);
+  if (outlookProblems.length > 0) throw new PackCheckError(`outlook-cast-to-hub-user ${outlookProblems.join("; ")}`);
 
   // F-008: the SYS-010 audit events and document labels, derived from the routed pack documents and routed to SYS-010
   // through the seed routing table (F-008 convergence feedback 1, decision 7).
@@ -221,6 +244,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     resources: loadScreeningResources(inputs.screeningFixtures),
     familyNames: readJson<{ familyNames: string[] }>(INVENTED_NAMES_PATH).familyNames,
   }).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // F-014 (FR-029, FR-030): the register's organisations, people and cases, from the reference file and this cast.
+  const registerInputs = loadRegisterInputs(cast.persons);
+  const registerItems = createRegisterItems(access.seededHubUsers, registerInputs).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,
@@ -228,9 +254,12 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     fixedSeed: options.fixedSeed,
     calendarAnchorT: config.calendarAnchorT,
     // The added documents, then F-013's items, go last, so no earlier item's answer-key position, writing-run number or
-    // question changes.
-    // F-019's AI switch row goes last of all, for the same reason (data-model section 4).
-    items: [...placed.items, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments, ...frameworkItems, aiSwitch],
+    // question changes. F-014's register items go just before F-013's, and F-017's mail and calendar items after
+    // them, for the same reason. F-019's AI switch row goes last of all (data-model section 4).
+    items: [
+      ...placedItems, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments, ...registerItems,
+      ...frameworkItems, ...createOutlookPackItems(), aiSwitch,
+    ],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -256,13 +285,19 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       listKind: options.suppliedList ? "supplied list" : "test list",
     },
   });
-  const canaryItemIds = new Set(placed.plants.canaries.map((canary) => canary.itemId));
   const documentsContext = {
     injectionTrapIds: new Map(placed.plants.injectionTraps.map((trap) => [trap.itemId, trap.trapId])),
     sensitivityLabelIds: SENSITIVITY_LABEL_IDS,
   };
+  const outlookContext: OutlookSeedContext = {
+    calendarAnchorT: config.calendarAnchorT,
+    persons: cast.persons,
+    castToHubUser: config.outlook.castToHubUser,
+    canaryIds: new Map(placed.plants.canaries.map((canary) => [canary.itemId, canary.canaryId])),
+    trapIds: documentsContext.injectionTrapIds,
+  };
   const seedsWithoutQuestions = targets.map((target) => attachWriteAttempts(
-    deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds, recordsKey.recordsContext, documentsContext),
+    deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds, recordsKey.recordsContext, documentsContext, outlookContext),
     target.sysId,
     placed.plants,
   ));
@@ -277,7 +312,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // The identity seed is the one the routing derived for SYS-001, with its generation id and tenants added.
   const generation = recordGeneration(directoryInputs, directory, derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed);
   const seeds = derivedSeeds.map((seed) => (seed.targetSysId === "SYS-001" ? generation.seed : seed));
-  for (const seed of seeds) if (!reconcileSeedWithPack(pack, seed, recordsKey.recordsContext)) throw new PackCheckError(`seed-reconciliation ${seed.seedName}`);
+  for (const seed of seeds) if (!reconcileSeedWithPack(pack, seed, recordsKey.recordsContext, outlookContext)) throw new PackCheckError(`seed-reconciliation ${seed.seedName}`);
   const answerKeyWithDocuments = addDocumentsAnswerKey(answerKey, seeds, sys010Items);
 
   // F-006 (T033): the access answer key, from the records seed just derived; the records plants are re-pointed to
@@ -295,6 +330,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-006's key holds a visibility row for every row of the records seed, archived ones included: opening a record by
   // id does not depend on its state. The framework key reads the same rows.
   const accessKey = createAccessAnswerKey(accessKeyInputs);
+  // F-017: the mail and calendar plants keep the plants listing's two mock personas (F-048's plants contract); the
+  // seeded engagers who own them and may not see them are named in the seed records and the answer key (FR-033).
   const plants: PlantsFile = { ...placed.plants, accessPlants: repointRecordsPlants(placed.plants.accessPlants, accessKey.accessExpectations.accessPlants) };
   const frameworkInputs: FrameworkAnswerKeyInputs = {
     packId: pack.packId,
@@ -305,6 +342,28 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     aliases: access.aliases,
   };
   const frameworkKey = createFrameworkAnswerKey(frameworkInputs);
+
+  // F-014 (FR-031): the register answer key, over the seeds just derived; writeLocalPack writes it before the items.
+  const registerKey = createRegisterAnswerKey({
+    packVersion: pack.packVersion,
+    recordsSeedSha256: sha256Of(frameworkInputs.recordsSeedText),
+    identitySeedSha256: sha256Of(frameworkInputs.identitySeedText),
+    users: access.seededHubUsers,
+    registerItems,
+    allOrganisationItems: pack.items.filter((item) => item.mockSeedForm?.["@srih.entitySet"] === "accounts"),
+    register: registerInputs,
+    hubAccounts: directory.items.filter((item) => item.directory?.itemKind === "user" && item.directory.accountKind === "hub_user_active").map((item) => {
+      const form = item.realInterfaceForm;
+      return { id: String(form.id), givenName: String(form.givenName), surname: String(form.surname), jobTitle: String(form.jobTitle), mail: String(form.mail), ...(form.department ? { department: String(form.department) } : {}) };
+    }).sort((first, second) => first.id.localeCompare(second.id)),
+  });
+  const registerGenerationLog: RegisterGenerationLog = {
+    packVersion: pack.packVersion,
+    entries: [
+      { step: "register-answer-key", order: 1, sha256: sha256Of(`${canonicalJson(registerKey)}\n`) },
+      { step: "register-items", order: 2, sha256: hashCanonicalJson(registerItems) },
+    ],
+  };
 
   // F-009 (T009): the planned access changes, from the directory just built. The records seed names who owns records,
   // so the answer key can name the records backend for a leaver or mover (FR-020, FR-021). It is the records seed
@@ -331,23 +390,33 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   if (userSetProblems.length > 0) throw new PackCheckError(`user-set-reconcile ${userSetProblems.join("; ")}`);
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
-  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey)];
+  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey)];
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: safetyTexts });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
+  // F-017 (SYN-SAF-02): every address in the mail and calendar seeds is on one of the two simulation domains.
+  const addressProblems = seeds.filter((seed) => isOutlookTarget(seed.targetSysId)).flatMap((seed) => outlookAddressProblems(JSON.stringify(seed)));
+  if (addressProblems.length > 0) throw new PackCheckError(`safety-scan ${addressProblems.join(",")}`);
+  // F-017 (DEC-F017-13): the calendar opt-in mark on each engager, for the seed and the answer key only.
+  const optIn = calendarOptInOf(access.seededHubUsers);
+  const seededHubUsersFile: SeededHubUsersFile = {
+    ...access.file,
+    seededHubUsers: access.file.seededHubUsers.map((user) => (optIn.has(user.hubUserId) ? { ...user, calendarOptIn: optIn.get(user.hubUserId) } : user)),
+  };
   // The simulation items join the answer key after the question set is made, so every played and probe item has an
   // agreed answer (FR-032) without changing the questions F-048 asks.
   return {
     pack, plants, seeds, directory: { answerKey: directory.answerKey, log: directoryChanges.log },
     shellAnswerKey: buildShellAnswerKey(directory, { packId: config.packId, packVersion: config.packVersion }, directoryInputs.options.shellConfigPath),
-    answerKey: [...answerKeyWithDocuments, ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
+    answerKey: [...addOutlookAnswerKey(answerKeyWithDocuments, seeds, seededHubUsersFile), ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
     assistantAnswerKey: buildAssistantAnswerKey({
       packVersion: pack.packVersion, questionSet, users: access.loadedForm,
       assistantSeed: seeds.find((seed) => seed.targetSysId === "SYS-009") as MockSeed,
       recordsSeed: seeds.find((seed) => seed.targetSysId === "SYS-006") as MockSeed,
       documentsSeed: seeds.find((seed) => seed.targetSysId === "SYS-004") as MockSeed,
     }),
-    writingAudit: createWritingAudit(pack.items), report, simulation, additions,
-    access: { seededHubUsersFile: access.file, aliases: access.aliases, answerKey: accessKey },
+    writingAudit: createWritingAudit(pack.items, new Set(registerInventedNameItemIds(access.seededHubUsers, registerInputs))), report, simulation, additions,
+    register: { answerKey: registerKey, generationLog: registerGenerationLog },
+    access: { seededHubUsersFile, aliases: access.aliases, answerKey: accessKey },
     framework: { answerKey: frameworkKey, inputs: frameworkInputs },
     directoryChanges: { answerKey: directoryChanges.answerKey, changeRecords: directoryChanges.changeRecords },
     // F-009 (T048): the engine scenario files, built from the records and the answer key just made.
@@ -461,6 +530,17 @@ function addDocumentsAnswerKey(answerKey: readonly AnswerKeyRecord[], seeds: rea
   return [...entries, ...documentsFaultFixtureEntries()];
 }
 
+/**
+ * F-017 (FR-037, FR-035): an entry for each mail and calendar seed record, by its per-owner record id, after the pack
+ * items' own entries, and the calendar opt-in summary. The question set is made before this, so it does not change.
+ */
+function addOutlookAnswerKey(
+  answerKey: readonly AnswerKeyRecord[], seeds: readonly MockSeed[], usersFile: SeededHubUsersFile,
+): Array<AnswerKeyRecord | OutlookAnswerKeyEntry | OutlookOptInSummary> {
+  const outlookEntries = seeds.filter((seed) => isOutlookTarget(seed.targetSysId)).flatMap(outlookAnswerKeyEntries);
+  return [...answerKey, ...outlookEntries, outlookOptInSummary(usersFile.seededHubUsers)];
+}
+
 // SYN-KEY-06: a flows item has no people or text; the key says which backend holds it and what each test should see.
 function createFlowAnswerKeyEntry(item: PackItem): AnswerKeyRecord {
   return {
@@ -499,14 +579,15 @@ function hubRecordText(item: PackItem): string {
 
 // The hub-record text is written at build time by the coding agent under WVR-002. No AI service
 // is added to the hub, the connector or the mock (NFR-AI-11, NFR-AI-12).
-function createWritingAudit(items: readonly PackItem[]): WritingAuditRecord[] {
+// F-014 (FR-033): an item carrying a name the coding agent wrote into the register plan is recorded under WVR-002.
+function createWritingAudit(items: readonly PackItem[], inventedNameItemIds: ReadonlySet<string> = new Set()): WritingAuditRecord[] {
   const record = (itemId: string, run: string, promptText: string, generatedOutput: string, modelSetting = "build-time coding agent; outside hub; static output"): WritingAuditRecord => ({
     itemId,
     writingRunId: run,
     promptText,
     modelSetting,
     sourceFactIds: ["WF-ACT-001", "WF-EVO-001"],
-    safetyDecisionIds: ["SYN-SAF-01", "SYN-SAF-06", "SYN-SAF-10"],
+    safetyDecisionIds: inventedNameItemIds.has(itemId) ? ["SYN-SAF-01", "SYN-SAF-06", "SYN-SAF-10", "WVR-002"] : ["SYN-SAF-01", "SYN-SAF-06", "SYN-SAF-10"],
     generatedOutput,
     handEdit: "none",
     actorId: null,
@@ -546,6 +627,10 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   const file = (path: string, value: unknown) => writeFileSync(path, `${canonicalJson(value)}\n`, "utf8");
   for (const folder of [places.outputPath, places.seedsPath, places.answerKeyPath, places.inputsPath, dirname(places.directoryLogPath)]) mkdirSync(folder, { recursive: true });
   for (const name of readdirSync(places.seedsPath)) if (name.endsWith(".json")) rmSync(join(places.seedsPath, name));
+  // F-014 (FR-031, SYN-KEY-01): the register answer key is written before the items it describes (the pack and seeds),
+  // and the log says so; the log holds order and hashes only, so two builds stay byte-identical.
+  file(join(places.answerKeyPath, "register-answer-key.json"), built.register.answerKey);
+  file(join(places.outputPath, "register-generation-log.json"), built.register.generationLog);
   file(join(places.outputPath, "pack.json"), built.pack);
   file(join(places.outputPath, "plants.json"), built.plants);
   writeFileSync(join(places.outputPath, "name-screen-report.md"), built.report, "utf8");

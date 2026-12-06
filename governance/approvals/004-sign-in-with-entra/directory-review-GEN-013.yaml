@@ -1,0 +1,9 @@
+generationId: GEN-013
+outcome: approved
+seedSha256: e1a1dba97b4ea9ec6c1ff3f843375a307f876459e0b4875795e8f969d1bdda77
+feature: 004-sign-in-with-entra
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the directory seed (FR-033), under WVR-001"
+date: "2026-12-06"
+checked: "Version-only regeneration for pack 2.7.0 (F-017, CR-F017-05). The coordinator compared seeds/sys-001.json with GEN-012 (sha256 d548438a...): identical apart from packVersion (2.6.0 to 2.7.0) and generationId (GEN-012 to GEN-013). No accounts, names, groups, departments or addresses added, removed or changed. Not cleared for a client showcase (manifest decision 5)."

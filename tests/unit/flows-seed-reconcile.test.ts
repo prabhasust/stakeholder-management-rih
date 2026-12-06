@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isFaultFixture, itemsForTarget, reconcileSeedWithPack } from "../../data/synthetic/derive-seeds";
 import { mockSeedFileNames } from "../../data/synthetic/seed-files";
+import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext } from "../../data/synthetic/mail-calendar-forms";
 import { buildPackFiles } from "../../data/synthetic/generate-pack";
 import type { MockSeed } from "../../data/synthetic/seed-access";
 import type { SyntheticDataPack } from "../../data/synthetic/types";
@@ -57,7 +58,12 @@ describe("seed reconciliation with the pack", () => {
     for (const name of seedFiles.filter((fileName) => fileName !== "sys-007.json")) {
       const seed = readSeed(name);
       const routed = itemsForTarget(seed.targetSysId, pack.items);
-      expect(seed.records, name).toHaveLength(routed.length + FIXTURES_PER_SEED);
+      // F-017: the mail and calendar seeds hold one copy of each routed message or meeting per owner, so their count
+      // is the copies the routed items give (mail-calendar-forms.ts), still with two fixtures.
+      const expected = isOutlookTarget(seed.targetSysId)
+        ? deriveOutlookSeedRecords(seed.targetSysId, routed, loadOutlookSeedContext()).length
+        : routed.length;
+      expect(seed.records, name).toHaveLength(expected + FIXTURES_PER_SEED);
       // The audit and labels seed (SYS-010) marks its own records with a kind and an access mark (F-008); a flow run is never among them.
       expect(seed.records.some((record) => record.kind === "flow-run" || (name !== "sys-010.json" && record.accessPlant !== undefined)), name).toBe(false);
       expect(routed.some((item) => item.kind === "flow-run"), name).toBe(false);

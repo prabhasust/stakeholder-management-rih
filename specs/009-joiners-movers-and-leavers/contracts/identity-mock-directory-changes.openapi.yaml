@@ -78,7 +78,8 @@ paths:
       description: |
         Copies `GET /users/{id}` (Graph v1.0) with `$select=id,accountEnabled`. Returns only `id` and
         `accountEnabled`. A user who does not exist gives 404 `Request_ResourceNotFound`. Fault modes apply as for
-        the member read.
+        the member read. F-014 (CR-F014-02) may instead ask `$select=id,accountEnabled,businessPhones,department`
+        and gets those four fields; no other `$select` is accepted.
       security:
         - graphApplicationToken: []
       parameters:
@@ -90,7 +91,7 @@ paths:
         - name: $select
           in: query
           required: true
-          schema: {type: string, const: "id,accountEnabled"}
+          schema: {type: string, enum: ["id,accountEnabled", "id,accountEnabled,businessPhones,department"]}
         - $ref: "#/components/parameters/clientRequestId"
       responses:
         "200":
@@ -237,6 +238,9 @@ components:
         "@odata.context": {type: string, maxLength: 512}
         id: {type: string, pattern: "^[0-9a-fA-F-]{36}$"}
         accountEnabled: {type: boolean}
+        # F-014 CR-F014-02: only when the `$select` asked for them.
+        businessPhones: {type: array, maxItems: 8, items: {type: string, maxLength: 32}}
+        department: {type: [string, "null"], maxLength: 128}
     MemberAccountPage:
       type: object
       additionalProperties: false

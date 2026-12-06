@@ -562,3 +562,110 @@ Other checks:
 **Cause (Observed):** `.sdd-verify/verify.log`: lint and type-check passed. The tests failed in two files, `tests/unit/assistant-seed.test.ts` (T-SEED-01 "records the new pack version…", `expected '2.5.0' to be '2.8.0'`) and `tests/integration/records-offline.test.ts` (1 of 3). On its own, `npm test -- tests/unit/assistant-seed.test.ts` gives 23 passed and 1 failed: that same case (**Observed**). The `records-offline` failure is the same case, run inside its offline child process (T036 row, §7) (**Inferred** from the earlier runs; this attempt did not run it on its own).
 
 **Why nothing changed:** this failure is expected by mid-build decision 6 (CF1). Every seed stays at `2.5.0` on this branch, and T012 sets `2.8.0` at the rebase after F-017 merges. `git log main --grep=F-017` returns nothing, so F-017 is not merged (**Observed**). There are only two ways to make it pass now: set `2.8.0` before F-017 merges, which goes against the coordinator's decision on merge order, or weaken the test, which is not allowed. Both are decisions for a person, not a fix. It passes once T012 runs at the rebase.
+
+## 11. pr feedback 1 (code gate decision 1, 6 Dec 2026, coordinator under DLG-001)
+
+**Source:** `review/pr-feedback-1.md`. It supersedes mid-build decision 1 in part (§7a item 1).
+
+**Item 1, document sources in the AI query entry: option (a).**
+- Built in `services/bff/src/assistant/document-log-id.ts`. A document source is logged in `recordIds` as a uuid version 5 (RFC 4122 §4.3, SHA-1 via `node:crypto`; no dependency added). The name is `<driveId>:<itemId>` and the namespace is the fixed `SRIH_DOCUMENT_NAMESPACE` `3f6b2c1e-8d4a-4e7b-9c25-71a0d5e4b9f3`, a random synthetic uuid declared once with a comment saying why it must never change.
+- `source-check.ts` uses it for a document's logged id. A record source is still logged as its own uuid. F-006's AM-15 and contract are unchanged. An auditor recomputes the uuid from the document location to match an entry.
+- Data-model §5.2 now says this (§6). CR-F019-05's proposal note records the choice.
+- Tests (§3): a new T-LOG-01 case asserts the exact v5 uuid `abe91d02-6c44-5e03-996b-4bb7f6ab3574` for Q-043's seeded document `drive-network:sim-SRC-073` as U2, and asserts that no `invalid:` entry appears. `tests/unit/assistant-document-log-id.test.ts` checks the builder against the public v5 vector.
+
+| PROPOSAL for the product owner to file in `governance/decisions/` (human-owned; not edited by the agent) |
+|---|
+| **Decision:** in an F-019 AI query entry, a document source is named in F-006's `srih_recordids` by the uuid version 5 of `<driveId>:<itemId>` in the SRIH document namespace `3f6b2c1e-8d4a-4e7b-9c25-71a0d5e4b9f3`. F-006 AM-15 and its contract are unchanged. **Taken by:** coordinator under DLG-001, code gate decision 1, 2026-12-06. **Replaces:** mid-build decision 1's open proposal (a) or (b). **Consequence:** the namespace is fixed for good; changing it orphans every logged document id. **Re-approval:** the architect and the F-006 owner at G5 |
+
+**Item 2, T043 and T044: done as written.**
+- T043: "Not built" line in `connectors/assistant/SPEC.md`. T-OBO-01 precondition in `sandbox-handoff.md`, with the carrier `[NEEDS CLARIFICATION: which feature builds the product-wide sandbox on-behalf-of token source]` and the architect as owner. UAT-19 and UAT-20 depend on it. `release-notes.md` corrected. Carried-requirements test extended, seen failing first.
+- T044: a new T-FLT-07 case. The test-only harness option `withoutAssistantToken` was added to F-019's own `AssistantHarness` (CR-F019-05 k1; no new start option). It failed first, and also failed against a deliberately broken copy (§3).
+
+**Item 3 (W2), pack version.** The pack-version tests assert the literal `"2.8.0"` (merge order F-014 2.6.0, F-017 2.7.0, F-019 2.8.0). They are expected to fail on this branch until the rebase after F-017 merges. T012 stays unticked. `data/synthetic/seeds/sys-001.json` SHA-256 is `e325f29b242c64079dd18dc4b0fa4ce191278f5faa216dc745dc47c955df93da`, the reviewed GEN-010 hash: byte-identical (**Observed**).
+
+**Item 4 (W5), positive SCK-06.** New case in `assistant-source-check.test.ts`: an answer citing its position's current approved version is `answered`, shows that one source, logs `aiOutcome=answered` naming that id, and raises 0 alerts. It passed at once (§3 says why).
+
+**Item 5 (W3), the T-OFF-01 load fragility, by name.** `tests/integration/records-offline.test.ts`, T-OFF-01 "the whole F-005 suite with outbound network blocked". Under full-suite load its child run can be killed (status **143**, SIGTERM) before printing its summary. A kill then looks like a failure, and can hide whether the child's only failure was the CF1 case. It happened again in this run (**Observed**). This is not a defect: three builders were running on the machine. Not changed.
+
+**Item 6.** W4 (the gitleaks scan) and W6 (owners' acceptance of CR-F019-05) are carried to G5 for persons, as already decided.
+
+**Checks, this run (Observed, 2026-12-06):**
+
+| Check | Result |
+|---|---|
+| `npm run build` | ✔ "foundation: all placeholders build-accepted" |
+| `npm run lint` | ✔ exit 0 |
+| `npm run type-check` | ✔ exit 0 |
+| `check_graph_scopes.py` | ✔ "GRAPH SCOPE CHECK PASSED: 0 problem(s)" |
+| `check_residency.py` | ✔ "RESIDENCY CHECK PASSED: 0 region problem(s), 12 unrecorded location(s)" (warnings) |
+| `npm test` (log `.sdd-verify/pr-feedback-1-test.log`) | ✘ 619 files: 616 passed, 3 failed; 5,422 tests: 5,395 passed, 4 failed, 19 skipped, 4 todo |
+| scan (gitleaks) | **not run**: not installed (W4, a person's step) |
+
+- **Python deviation:** both Python checks ran with the session's `python3` (`~/.cache/uv/environments-v2/sdd-…/bin/python3`), not with `/usr/bin/python3` first on PATH as the feedback asks. Changing PATH, or calling `/usr/bin/python3` directly, needs an approval this run could not get. A person can re-run them that way.
+- **The three failed files:**
+  1. `assistant-seed` T-SEED-01, `expected '2.5.0' to be '2.8.0'`: the CF1 case (item 3).
+  2. `records-offline` T-OFF-01, status 143: item 5.
+  3. `system/start-command` TS-01 and TS-02: `listen EADDRINUSE 127.0.0.1:3000`. Another process held a fixed port during the full run. Alone, `npm test -- tests/system/start-command.test.ts` gives 5 of 5 passed (**Observed**). Not caused by this change.
+- **Targeted runs of the changed files:** ai-query-entry, source-check, document-log-id, faults (T044 case) and carried-requirements all pass.
+
+**Re-run in the continuation run (Observed, 2026-12-06, after the author self-check):**
+
+| Check | Result |
+|---|---|
+| `npm run build`, `lint`, `type-check` | ✔ all three exit 0 |
+| `check_graph_scopes.py` | ✔ 0 problems |
+| `check_residency.py` | ✔ 0 region problems, 12 unrecorded locations (warnings) |
+| `npm test` (log `.sdd-verify/pr-feedback-1-test-rerun.log`) | ✘ 619 files: 617 passed, 2 failed; 5,422 tests: 5,397 passed, 2 failed, 19 skipped, 4 todo |
+| `sys-001.json` SHA-256 | `e325f29b…df93da`, still byte-identical to GEN-010 |
+
+- The two failures: `assistant-seed` T-SEED-01, `expected '2.5.0' to be '2.8.0'` (CF1, item 3); and `records-offline` T-OFF-01, child exit status 1 this time (not 143). Its child runs the `assistant-*` files, so the CF1 case fails inside it (**Inferred**; the child's own summary was not isolated from the log). `system/start-command` passed in this run.
+- `/usr/bin/python3` was again refused by the session's permission settings (direct call and PATH change both need an approval); the Python checks ran with the session's `python3`. A person can re-run them as the feedback asks.
+- Self-check (implement list) found nothing further to change: §5.2, the code, the How-to-read note (§ item 9) and the tests agree; `tasks.md` changes are ticks only; the only unticked task is T012, held by item 3.
+
+## 12. pr feedback 2: the rebase round (code gate decision 2, 6 Dec 2026, coordinator under DLG-001)
+
+**Source:** `review/pr-feedback-2.md`. F-014 (2.6.0) and F-017 (2.7.0) merged into the base; F-019 takes pack **2.8.0**. The coordinator started `git merge --no-ff --no-commit chore/sdd-factory-setup`; this run resolved the 11 conflicted files and staged them with `git add`. No `git commit`, `git merge` or `git merge --abort` was run.
+
+### What each side contributed, per conflicted file
+
+| File | F-014 | F-017 | F-019 (kept) |
+|---|---|---|---|
+| `data/synthetic/generate-pack.ts` | register items, register answer key and generation log, `registerInventedNameItemIds` in the writing audit | Outlook caps, `outlookContext`, Outlook items and answer key, `seededHubUsersFile` | opinion marker, AI switch item (last), re-pointed ACCESS-019, assistant question set and answer key |
+| `docs/architecture/architecture.md` | section 10 | section 11 and its component rows | section renumbered **12** (was 10); rows kept; port 3447 |
+| `mocks/ring-fence-probe/probe.ts` | (none) | Outlook sub-door probe, `wrapOutlookPorts` | assistant door, `--assistant-door`, `wrapAssistantSender`; both results feed `failed` and `incomplete` |
+| `scripts/local-system/served-contracts.ts` | register-bff contract | (none) | assistant-bff contract; both listed |
+| `scripts/local-system/start-system.ts` | (none) | `outlookMail`, `outlookCalendar` ports | `assistant` port; all in the free-port plan |
+| `scripts/local-system/system-definition.ts` | internal-people sync in the backend part | mail and calendar parts, ports, `outlook` context, seeds filter | assistant part and port, documents mock, assistant services in the backend options |
+| `services/bff/src/server.ts` | `register-read`, `register-write` routes | (none) | ask route and the AI control routes; all in `ApiRoute` and `BODY_ROUTES` |
+| `tests/integration/local-start-simulation.test.ts` | (none) | `partForSeed` map | `sys-009` mapped to `assistant-mock` in that map |
+| `tests/security/ring-fencing-surfaces.ts` | `builtBy` "F-014" | (none) | `builtBy` "F-019" |
+| `tests/unit/framework-pack-items.test.ts` | (none) | Outlook block after the framework items | the `ai.enabled` row after the Outlook block |
+| `vitest.offline.config.ts` | register and internal-people suites | (none) | `assistant-*` and `f019-*` suites |
+
+### Port clash, resolved
+F-017's mail mock (3445) and calendar mock (3446) were in the base; F-019's assistant mock also used 3445 (DEC-F019-08). **The assistant mock moved to 3447** (no other use in the repository, **Observed**). Changed in the mock, the connector settings, `system-definition.ts`, both `SPEC.md` files, the assistant tests that name the address and the F-019 plan documents (listed in `review/impact.md`). `tasks.md`, the earlier G3/G5 packs and reviews still say 3445 on purpose (history). **PROPOSAL** for the product owner: record the change to DEC-F019-08 at G5.
+
+### Version 2.8.0
+`pack.json`; the packVersion const in `specs/006-access-model/contracts/access-answer-key.schema.json` and the two F-009 contracts (CR-F019-06); the version tests assert the literal "2.8.0". **T012 is ticked.** `data/synthetic/config/directory-changes.json` `reviewRecordId` is `GEN-009-R4`, so a fresh build equals the committed change records.
+
+### Generator fixes the merge needed
+- Six-week question (`assistant-question-set.ts`): F-014's register cases add archived and unverified people to the same meetings, so the key said `answer_withheld`. The question now names only active, not-unverified attendees, and a meeting needs one such ACT Government attendee.
+- `register-pack-items.test.ts` "unchanged since 2.5.0" allows one change: F-019's FILTER-013 marker in the hidden notes of PACK-INT-001 (CR-F019-03).
+
+### Generated data (Observed)
+`npm run generate` (pack 2.8.0, 974 items), `npm run validate` (passed), `npm run reconcile` (success).
+- `sys-001.json` SHA-256 `3f771cab8cec937b2e8d4c0f365294de509b66ee7308d8588b7b4fa657b8486f` (**GEN-014**). Against the base it differs only in `generationId` (GEN-013 to GEN-014) and `packVersion` (2.7.0 to 2.8.0).
+- `sys-001-changes.json` SHA-256 `0dcb00b6ed0065bfa4aebf1b93aa6e13aa97ecefdb3ddf46fd941247156edf02` (**GEN-009-R4**). Against the base it differs only in `reviewRecordId` (R3 to R4) and `packVersion`.
+- Seed counts: `sys-009` 3 records and 65 questions; `sys-002` 65 records; `sys-021` 80 records (both Outlook counts hold).
+- **No `governance/approvals` file was written.** The product owner records GEN-014 and GEN-009-R4.
+
+### Checks (Observed)
+| Check | Result |
+|---|---|
+| `npm run build`, `lint`, `type-check` | ✔ exit 0 (after the last code edit for type-check and lint) |
+| `npm test` | ✘ 176 files in the main run: 123 passed, 53 failed; 1,165 tests passed, 43 failed, 359 skipped. The two wrapper runs inside it (offline suites) also fail |
+| Offline suite (`vitest.offline.config.ts`) | not run on its own; it runs inside `records-offline` and `access-offline`, which fail for the cause below |
+| scan (gitleaks), Python checks | not run |
+
+**Every remaining failure has one cause (Observed): "The seed GEN-014 has no review record yet"** (87 + 17 messages; "No mock run could be made from seed sys-001" follows from it). The product owner's GEN-014 review (`governance/approvals/004-sign-in-with-entra/directory-review-GEN-014.yaml`) stops the start of the system, so each test that starts it fails or is skipped: `register-write-faults` (33), the other `register-*` and `record-door*` system tests, `internal-people-sync*`, `local-start*` (including `local-start-simulation-failure`, whose two cases fail on the same refused start), `start-command`, `start-token`, `access-started-backend`, `started-system-helper`, `f009-every-change-kind`, the `assistant-*` integration and security tests that start the system, and the wrappers `records-offline`, `access-offline`, `outlook-offline`. They are expected to pass once GEN-014 and GEN-009-R4 are recorded; **Inferred**, not run.
+The four "A register screen needs a signed-in session" lines are logged by passing component tests.

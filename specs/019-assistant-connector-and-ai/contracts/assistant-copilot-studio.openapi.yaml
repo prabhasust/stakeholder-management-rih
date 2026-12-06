@@ -20,7 +20,7 @@ info:
     Version 1.1.0 (plan feedback 2): x-data-class added; Activity.type is an open string; Retry-After accepts
     seconds or an HTTP date; the mock run header is declared; 502 and 504 declared; retry rule stated.
 servers:
-  - url: https://127.0.0.1:3445
+  - url: https://127.0.0.1:3447
     description: assistant mock (simulated mode)
   - url: https://{environmentHost}
     description: sandbox (run by a person); host of the simulation tenant's Power Platform environment [Confirm]

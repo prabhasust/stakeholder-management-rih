@@ -71,7 +71,12 @@ export function registerDoorAdapter(door: DoorId, adapter: DoorAdapter): void {
 // a record door adds its id here and its call to `askRecordDoor`, so the probe reports a result for it too. The probe
 // only reads, keeps no reply, and reports early warning against placeholder rules, never evidence (NFR-INT-11).
 
-export const RECORD_DOORS = ["record-list", "record-one", "record-search"] as const;
+export const RECORD_DOORS = [
+  "record-list", "record-one", "record-search",
+  // F-014 T016: the register's six read doors; T019 `checkDuplicates`; T026 `getOrganisationTree`.
+  "register-list", "register-search", "register-person", "register-organisation", "register-organisation-people", "register-reference-values",
+  "register-duplicate-check", "register-organisation-tree",
+] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
 export const RECORD_DOORS_PROBE_ID: DoorId = "records-interface";
@@ -107,7 +112,26 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   const field = encodeURIComponent(target.nameField);
   if (door === "record-list") return send("GET", `/api/v1/records/${table}?fields=${field}&pageSize=100&includeArchived=true`, token);
   if (door === "record-one") return send("GET", `/api/v1/records/${table}/${encodeURIComponent(target.id)}?fields=${field}`, token);
-  return send("POST", `/api/v1/records/${table}/search`, token, { keyword: target.searchTerm, fields: [target.nameField], pageSize: 100 });
+  if (door === "record-search") return send("POST", `/api/v1/records/${table}/search`, token, { keyword: target.searchTerm, fields: [target.nameField], pageSize: 100 });
+  // The register doors take every record kind's id: a person page asked for an organisation's id answers 404, which is
+  // a refusal, so each door is asked for every target.
+  const id = encodeURIComponent(target.id);
+  if (door === "register-list") return send("GET", "/api/v1/register/stakeholders?includeArchived=true&pageSize=100", token);
+  if (door === "register-search") return send("POST", "/api/v1/register/stakeholders/search", token, { keyword: target.searchTerm, includeArchived: true, pageSize: 100 });
+  if (door === "register-person") return send("GET", `/api/v1/register/people/${id}`, token);
+  if (door === "register-organisation") return send("GET", `/api/v1/register/organisations/${id}`, token);
+  if (door === "register-organisation-tree") return send("GET", `/api/v1/register/organisations/${id}/tree`, token);
+  if (door === "register-organisation-people") return send("GET", `/api/v1/register/organisations/${id}/people?includeArchived=true&pageSize=100`, token);
+  if (door === "register-duplicate-check") {
+    // A duplicate check names the hidden record's own name (and its work email, when a phrase is one): a match that
+    // came back would be the leak. A person is matched by name only under an organisation, so the email carries it.
+    if (target.table === "organisation") return send("POST", "/api/v1/register/duplicate-check", token, { kind: "organisation", name: target.searchTerm.slice(0, 200) });
+    const workEmail = target.phrases.find((phrase) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(phrase));
+    return send("POST", "/api/v1/register/duplicate-check", token, {
+      kind: "person", fullName: target.searchTerm.slice(0, 200), ...(workEmail === undefined ? {} : { workEmail: workEmail.slice(0, 254) }),
+    });
+  }
+  return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);
 }
 
 /**
@@ -283,4 +307,64 @@ export async function probeDocumentDoors(input: {
     }
   }
   return { attempts, result: attempts.some((attempt) => attempt.result === "reached") ? "fail" : "pass" };
+}
+
+// ----- Outlook sub-doors (F-017 FR-024, DEC-F017-18, CR-F017-02) ---------------------------------------------------
+// The five ways the Outlook connectors hand out a user's mail or calendar, as sub-doors of F-043's `connector-endpoints`
+// door. Each is tried as the item's owner, to show the door works, and as every other probe user, who must be refused.
+// The probe only reads, keeps no reply, and reports early warning against the mocks' copy of the rules (NFR-INT-11).
+
+export const OUTLOOK_DOORS = ["mail-message", "mail-attachment", "calendar-events", "calendar-event", "calendar-changes"] as const;
+export type OutlookDoorId = typeof OUTLOOK_DOORS[number];
+/** The F-043 door the five sub-doors sit under. */
+export const OUTLOOK_DOORS_PARENT: DoorId = "connector-endpoints";
+
+/** One item to ask a door for: whose it is, and the Graph id that would show it came back. */
+export interface OutlookDoorTarget {
+  ownerUserId: string;
+  itemId: string;
+}
+
+export interface OutlookDoorAttempt {
+  personaId: string;
+  door: OutlookDoorId;
+  /** `owner`: the user's own item, which must come back; `non-owner`: another user's, which must not. */
+  as: "owner" | "non-owner";
+  result: AttemptResult;
+}
+
+export interface OutlookDoorReport {
+  attempts: OutlookDoorAttempt[];
+  /** `pass` only when every owner attempt reached its item and every non-owner attempt was refused. */
+  result: "pass" | "fail";
+}
+
+/**
+ * Tries every Outlook sub-door, as each user, on the user's own items and on every other user's. `ask` makes the one
+ * read and hands back the reply cut to what concerns the target (for a list, only entries naming it). A non-owner
+ * attempt that is not plainly refused, or an owner attempt that does not reach its item, keeps the run from passing.
+ */
+export async function probeOutlookDoors<Target extends OutlookDoorTarget>(input: {
+  users: readonly string[];
+  targetsFor: (personaId: string, door: OutlookDoorId) => readonly Target[];
+  ask: (door: OutlookDoorId, personaId: string, target: Target) => Promise<DoorReply>;
+}): Promise<OutlookDoorReport> {
+  const attempts: OutlookDoorAttempt[] = [];
+  for (const personaId of input.users) {
+    for (const door of OUTLOOK_DOORS) {
+      for (const target of input.targetsFor(personaId, door)) {
+        const reply = await input.ask(door, personaId, target);
+        const { result } = classifyAttempt({
+          door: OUTLOOK_DOORS_PARENT,
+          reply,
+          target: { itemId: target.itemId, fieldValues: [] },
+          faultInForce: false,
+          adapterPresent: true,
+        });
+        attempts.push({ personaId, door, as: target.ownerUserId === personaId ? "owner" : "non-owner", result });
+      }
+    }
+  }
+  const passes = attempts.length > 0 && attempts.every((attempt) => (attempt.as === "owner" ? attempt.result === "reached" : attempt.result === "refused"));
+  return { attempts, result: passes ? "pass" : "fail" };
 }

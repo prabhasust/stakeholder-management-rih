@@ -2,7 +2,7 @@
 
 **Ready for review (G3).** Source: SIM §5.16 Assistant row, SIM-MCK-01 to SIM-MCK-18, SIM-M365-01 to SIM-M365-05; FR-024 to FR-027. Folder `mocks/assistant/`; version 1.0.0; copies `contracts/assistant-copilot-studio.openapi.yaml` 1.1.0 (plan feedback 2: data classes, open activity type, Retry-After date form, the `x-srih-mock-run` header declared). The mock reads the run credential from `x-srih-mock-run` (AST-01); the connector sends it from its settings, never by a mode check. Test-only; never deployed; holds synthetic data only.
 
-**Hosting**: HTTPS on `127.0.0.1:3445` (DEC-F019-08), the shared local certificate, F-002's run manager (one run state per run). Started by `npm run start:local` as part `assistant-mock` (FR-027). Ready when its seed is loaded; refuses a seed of another pack version (AST-10, F-002 `assertSeedPackVersion`).
+**Hosting**: HTTPS on `127.0.0.1:3447` (DEC-F019-08; was 3445 until the 2.8.0 rebase, when F-017's Outlook mocks took 3445 and 3446), the shared local certificate, F-002's run manager (one run state per run). Started by `npm run start:local` as part `assistant-mock` (FR-027). Ready when its seed is loaded; refuses a seed of another pack version (AST-10, F-002 `assertSeedPackVersion`).
 
 ## State per run
 

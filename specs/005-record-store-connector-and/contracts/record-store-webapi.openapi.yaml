@@ -1,8 +1,14 @@
 openapi: 3.1.0
 info:
   title: Record store (Dataverse Web API) - the slice CON-08 uses
-  version: 1.2.0
+  version: 1.3.0
   description: |
+    1.3.0 (F-014 CR-F014-01): change sets (`$batch`, one atomicity group of 2 to 10 writes), the directory sync's
+    upsert of an internal person by its hub user, the `In`, `Above` and `Under` filter functions, the audit entry's
+    `changedata` (given to the audit call context only, RS-19), and the organisation's source, verified, earlier name
+    and name-changed date. [Confirm, OI-F014-01] the hierarchy operators and the `$batch` JSON form against the
+    vendor before the sandbox run.
+
     Contract for the part of the Dataverse Web API that the record store connector (CON-08)
     calls and that the records mock (SYS-006 mock) serves. Both read this one file
     (FR-007, SIM-CON-03, SIM-MCK-01).
@@ -205,6 +211,81 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "429": {$ref: "#/components/responses/Throttled"}
+  /$batch:
+    parameters:
+      - $ref: "#/components/parameters/ClientRequestId"
+    post:
+      operationId: applyChangeSet
+      tags: [records]
+      summary: "F-014: apply 2 to 10 writes as one change set, all or none"
+      description: |
+        One atomicity group in the JSON batch form. Each request is a create (`If-None-Match: *`) or a change
+        (`If-Match`) of one record, judged by the same rules as writeRecord, as the signed-in user. If any request
+        fails, nothing is applied and the reply is that request's status and error. A service identity is refused.
+        [Confirm, OI-F014-01] the JSON batch form against the vendor.
+      x-rate-limit: "As listRecords"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ChangeSetRequest"}
+      responses:
+        "200":
+          description: Every write applied
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChangeSetResponse"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorised"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "412": {$ref: "#/components/responses/PreconditionFailed"}
+        "429": {$ref: "#/components/responses/Throttled"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+  /contacts(srih_hubuser={hubUser}):
+    parameters:
+      - name: hubUser
+        in: path
+        required: true
+        schema: {$ref: "#/components/schemas/Uuid"}
+      - $ref: "#/components/parameters/ClientRequestId"
+    patch:
+      operationId: writeInternalPerson
+      tags: [records]
+      summary: "F-014: the directory sync's upsert of an internal person by its hub user (RS-18)"
+      description: |
+        The directory sync identity only (RS-18). `If-None-Match: *` creates the internal person with the fixed values
+        (personType internal, scope hub-wide, sensitivity general, source directory, verified true, responsible person
+        and hub user both the hub user); 412 means it exists. `If-Match: *` then changes the directory fields only
+        (firstname, lastname, jobtitle, srih_branch, emailaddress1, telephone1). A change that changes nothing adds
+        no history entry. Any other body, any other route and any user token presenting this identity are refused 403.
+      x-rate-limit: "As listRecords"
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          schema: {type: string, const: "*"}
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: {type: string, const: "*"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Person"}
+      responses:
+        "204":
+          description: Saved, or nothing to change
+          headers:
+            ETag:
+              schema: {type: string, maxLength: 64}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorised"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "412": {$ref: "#/components/responses/PreconditionFailed"}
+        "429": {$ref: "#/components/responses/Throttled"}
+        "503": {$ref: "#/components/responses/Unavailable"}
   /audits:
     parameters:
       - $ref: "#/components/parameters/ClientRequestId"
@@ -270,7 +351,8 @@ paths:
         free text whose class is `general` or `sensitive` (interaction summary, decisions and
         outcomes; issue state of play and description; commitment description and closure note;
         risk description and actions; the body of a position's versions, which returns the
-        position). Never an `opinion` column, never free text of class `restricted`, and never
+        position). A person is also matched on position title, branch, work email and work
+        phone (F-014 CR-F014-05 part B, FR-001). Never an `opinion` column, never free text of class `restricted`, and never
         an archived record. Results are ranked by the store and capped at 100 per call; `skip`
         is the cursor for the next 100. `Count` counts only records the user may see.
       x-rate-limit: "As listRecords"
@@ -328,8 +410,12 @@ components:
       name: $filter
       in: query
       required: false
-      description: "OData filter. The mock supports: eq, ne, gt, ge, lt, le, and, or, contains(), and any() on srih_links for role filters (FR-019)"
-      schema: {type: string, maxLength: 2000}
+      description: >
+        OData filter. The mock supports: eq, ne, gt, ge, lt, le, and, or, contains(), and any() on srih_links for role
+        filters (FR-019); and (F-014) Microsoft.Dynamics.CRM.In with 1 to 100 values, and Microsoft.Dynamics.CRM.Above
+        and Under on accounts by accountid. Above and Under return only rows the user may see and no count of the rest.
+        The longer limit is for an In of 100 ids.
+      schema: {type: string, maxLength: 8000}
     OrderBy:
       name: $orderby
       in: query
@@ -550,6 +636,59 @@ components:
         _userid_value: {$ref: "#/components/schemas/Uuid", x-data-class: security}
         _objectid_value: {$ref: "#/components/schemas/Uuid", x-data-class: security}
         objecttypecode: {type: string, maxLength: 64, x-data-class: security}
+        changedata:
+          type: string
+          maxLength: 8000
+          x-data-class: security
+          description: >
+            F-014 (RS-19, DEC-F014-13): JSON `{"changedAttributes":[{"logicalName","oldValue","newValue"}]}`, the earlier and
+            new value of each audited column the change changed. Given to the audit call context only (records-audit in the mock), never to a user.
+    ChangeSetRequest:
+      type: object
+      additionalProperties: false
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          minItems: 2
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, atomicityGroup, method, url, body]
+            properties:
+              id: {type: string, maxLength: 10, x-data-class: general}
+              atomicityGroup: {type: string, maxLength: 40, x-data-class: general}
+              method: {type: string, const: PATCH, x-data-class: general}
+              url: {type: string, maxLength: 300, x-data-class: general}
+              headers:
+                type: object
+                additionalProperties: false
+                properties:
+                  If-Match: {type: string, maxLength: 64, x-data-class: general}
+                  If-None-Match: {type: string, const: "*", x-data-class: general}
+              body: {$ref: "#/components/schemas/Record"}
+    ChangeSetResponse:
+      type: object
+      additionalProperties: false
+      required: [responses]
+      properties:
+        responses:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, status]
+            properties:
+              id: {type: string, maxLength: 10, x-data-class: general}
+              status: {type: integer, minimum: 200, maximum: 299, x-data-class: general}
+              headers:
+                type: object
+                additionalProperties: false
+                properties:
+                  ETag: {type: string, maxLength: 64, x-data-class: general}
+                  OData-EntityId: {type: string, maxLength: 300, x-data-class: general}
     SearchRequest:
       type: object
       additionalProperties: false
@@ -628,6 +767,10 @@ components:
         _srih_steward_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: steward}
         "srih_steward@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: steward}
         srih_nextreviewdate: {type: string, format: date, x-data-class: general, x-canonical: nextReviewDate}
+        srih_source: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: source}
+        srih_verified: {type: boolean, x-data-class: general, x-canonical: verified, description: "F-014: a row without it reads as true"}
+        srih_earliername: {type: ["string", "null"], maxLength: 200, x-data-class: public, x-canonical: earlierName}
+        srih_namechangedon: {type: ["string", "null"], format: date, x-data-class: general, x-canonical: nameChangedOn}
     Person:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]

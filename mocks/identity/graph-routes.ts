@@ -10,7 +10,8 @@ import { DIRECTORY_READ_ROLE } from "./token-claims";
 
 const DEFAULT_PAGE_SIZE = 100;
 const MAX_PAGE_SIZE = 999;
-const USER_FIELDS = ["id", "displayName", "givenName", "surname", "userPrincipalName", "mail", "jobTitle", "accountEnabled"] as const;
+// F-014 CR-F014-02 adds the work phones and the unit (`department`), for the internal-people sync.
+const USER_FIELDS = ["id", "displayName", "givenName", "surname", "userPrincipalName", "mail", "jobTitle", "accountEnabled", "businessPhones", "department"] as const;
 const SELECTABLE: Record<"users" | "groups" | "members", readonly string[]> = {
   users: USER_FIELDS,
   groups: ["id", "displayName"],
@@ -19,8 +20,14 @@ const SELECTABLE: Record<"users" | "groups" | "members", readonly string[]> = {
 };
 /** What a member read returns with no `$select`, as in 1.0.0. */
 const DEFAULT_MEMBER_FIELDS = ["id", "displayName"];
-/** The one `$select` the single-user read accepts (contract `getUserAccount`). */
-const USER_ACCOUNT_SELECT = "id,accountEnabled";
+/**
+ * The `$select` values the single-user read accepts (contract `getUserAccount`): F-009's account state, and F-014's
+ * account state with the work phones and unit (CR-F014-02). Nothing else about the person can be asked for (P-03).
+ */
+const USER_ACCOUNT_SELECTS: Record<string, readonly string[]> = {
+  "id,accountEnabled": ["id", "accountEnabled"],
+  "id,accountEnabled,businessPhones,department": ["id", "accountEnabled", "businessPhones", "department"],
+};
 // Graph's paging parameter. Joined from two parts so the repository's secret scan, which looks for names that
 // end in "token" before a `=`, does not mistake this query-string name for a credential assignment.
 const SKIP_PARAMETER = "$skip" + "token";
@@ -121,9 +128,13 @@ export function listUsers(context: RequestContext): void {
   context.json(200, page(context, "/users", "users", users, query));
 }
 
-/** The seed keeps `tenantKey` and `accountKind` beside the Graph fields; Graph shows only its own. */
-function userForGraph(user: SeedUser): object {
-  return Object.fromEntries(USER_FIELDS.map((name) => [name, user[name]]));
+/**
+ * The seed keeps `tenantKey` and `accountKind` beside the Graph fields; Graph shows only its own. As Graph does, a
+ * user with no work phone has an empty list and a user with no unit has `department: null`.
+ */
+function userForGraph(user: SeedUser): Record<string, unknown> {
+  const graphUser = { ...user, businessPhones: user.businessPhones ?? [], department: user.department ?? null };
+  return Object.fromEntries(USER_FIELDS.map((name) => [name, graphUser[name]]));
 }
 
 export function listGroups(context: RequestContext): void {
@@ -157,20 +168,23 @@ export function listGroupMembers(context: RequestContext, groupId: string): void
 
 /**
  * getUserAccount (identity mock 1.1.0, F-009 FR-015): one user's id and whether the account may sign in, for a user
- * who left every pick-up group. Nothing else about the person is returned (privacy threat P-03).
+ * who left every pick-up group. F-014 (CR-F014-02) may also ask for the work phones and unit. Nothing else about the
+ * person is returned (privacy threat P-03).
  */
 export function getUserAccount(context: RequestContext, userId: string): void {
   if (!authorise(context)) return;
-  if (context.url.searchParams.get("$select") !== USER_ACCOUNT_SELECT) return context.graphError(400, "BadRequest", "Invalid value for $select.");
+  const select = context.url.searchParams.get("$select") ?? "";
+  const fields = USER_ACCOUNT_SELECTS[select];
+  if (!fields) return context.graphError(400, "BadRequest", "Invalid value for $select.");
   if (!OBJECT_ID.test(userId)) return context.graphError(400, "BadRequest", "Invalid user identifier.");
   const user = context.state.findUserById(userId);
   if (!user || user.tenantKey !== "evo-sim") {
     return context.graphError(404, "Request_ResourceNotFound", "Resource does not exist or one of its queried reference-property objects are not present.");
   }
+  const graphUser = userForGraph(user);
   context.record("ok");
   context.json(200, {
-    "@odata.context": `${context.baseUrl}/runs/${context.runId}/graph/v1.0/$metadata#users(id,accountEnabled)/$entity`,
-    id: user.id,
-    accountEnabled: user.accountEnabled,
+    "@odata.context": `${context.baseUrl}/runs/${context.runId}/graph/v1.0/$metadata#users(${select})/$entity`,
+    ...Object.fromEntries(fields.map((name) => [name, graphUser[name]])),
   });
 }

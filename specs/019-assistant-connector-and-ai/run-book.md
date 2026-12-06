@@ -6,9 +6,9 @@
 
 | Step | Command or file | What you see |
 |---|---|---|
-| Start everything | `npm run start:local` | A ready line per part, `assistant-mock` among them, on `https://127.0.0.1:3445`. A seed of another pack version stops the start with exit 1 (connector specification §8; architecture §10, S4) |
-| Check the mock is up | `GET https://127.0.0.1:3445/_srih/health` with header `x-srih-mock-run` (the run's credential) | `{"status":"ok"}`; `503 {"status":"unavailable"}` while the run is `down` |
-| Read what the mock is | `GET https://127.0.0.1:3445/_srih/description` | Version, copied interface, rules AST-01 to AST-11 (`mocks/assistant/SPEC.md`) |
+| Start everything | `npm run start:local` | A ready line per part, `assistant-mock` among them, on `https://127.0.0.1:3447`. A seed of another pack version stops the start with exit 1 (connector specification §8; architecture §10, S4) |
+| Check the mock is up | `GET https://127.0.0.1:3447/_srih/health` with header `x-srih-mock-run` (the run's credential) | `{"status":"ok"}`; `503 {"status":"unavailable"}` while the run is `down` |
+| Read what the mock is | `GET https://127.0.0.1:3447/_srih/description` | Version, copied interface, rules AST-01 to AST-11 (`mocks/assistant/SPEC.md`) |
 | Ask a question | `POST /api/v1/assistant/questions` on the backend, as a seeded user (`specs/019-assistant-connector-and-ai/quickstart.md`) | `200` with an `outcome` (data-model §1) |
 
 ## 2. Read what happened

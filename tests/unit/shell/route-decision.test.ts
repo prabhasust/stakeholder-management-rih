@@ -17,8 +17,9 @@ describe("decideRoute", () => {
     }
   });
 
+  // F-014 CR-F014-03 built Stakeholders, so an item that is still not built (Priority map, same roles) is the example.
   it("shows the not-ready-yet page for an allowed item that has no screen", () => {
-    expect(decide("/stakeholders", ["engager"])).toMatchObject({ kind: "not_ready_yet", item: { itemKey: "stakeholders" } });
+    expect(decide("/priority-map", ["engager"])).toMatchObject({ kind: "not_ready_yet", item: { itemKey: "priority-map" } });
     expect(decide("/admin", ["hub_administrator"]).kind).toBe("not_ready_yet");
   });
 
@@ -44,8 +45,8 @@ describe("decideRoute", () => {
   });
 
   it("ignores a trailing slash, a query and a fragment", () => {
-    expect(decide("/stakeholders/", ["engager"]).kind).toBe("not_ready_yet");
-    expect(decide("/stakeholders?x=1", ["engager"]).kind).toBe("not_ready_yet");
+    expect(decide("/priority-map/", ["engager"]).kind).toBe("not_ready_yet");
+    expect(decide("/priority-map?x=1", ["engager"]).kind).toBe("not_ready_yet");
     expect(decide("/admin#top", ["engager"]).kind).toBe("refused");
   });
 
@@ -55,7 +56,7 @@ describe("decideRoute", () => {
   });
 
   it("allows an item to a role that holds only one of several roles in its row", () => {
-    expect(decide("/stakeholders", ["executive"]).kind).toBe("not_ready_yet");
+    expect(decide("/priority-map", ["executive"]).kind).toBe("not_ready_yet");
   });
 
   it("makes no call: it is a plain function of its arguments", () => {

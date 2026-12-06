@@ -7,7 +7,7 @@
 - **Ask the hub's assistant** (`POST /api/v1/assistant/questions`). The hub asks as the signed-in user, and every cited source is checked as that user before anything is shown. One failing source withholds the whole answer. Each question writes one text-free AI query entry and one `ai.query` event. Nothing is kept: no cache, no history.
 - **AI controls for the hub administrator.** The AI switch (`/api/v1/ai/switch`) and the field modes for capture items' seven AI-enabled fields (`/api/v1/ai/field-modes…`, `off` or `suggest`; `auto` refused). Each change is logged with old and new value hashes.
 - **CON-11, the assistant connector** (`connectors/assistant/`). Simulated and sandbox modes; live refused. Sandbox is selectable, and refused until a person records its four conditions. Even then, the backend cannot yet ask in sandbox: the sandbox source of the user's assistant token (the on-behalf-of exchange) is not built, so the ask route answers 503 there (T043; `sandbox-handoff.md`, T-OBO-01). It has one retry in a new conversation (time-out, 429, 502, 503, 504 only), Retry-After, a breaker (5 failures, 30 s) and a per-user request limit.
-- **The assistant mock** (`mocks/assistant/`, port 3445), started by `npm run start:local`, with the five fault modes.
+- **The assistant mock** (`mocks/assistant/`, port 3447), started by `npm run start:local`, with the five fault modes.
 - **The pack**: 65 assistant seed questions and their answer key (tests only), and a planted opinion marker that must never reach an answer.
 - **The ring-fence probe's assistant door** (`npm run probe -- --assistant-door <plan>`).
 

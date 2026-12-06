@@ -9,6 +9,7 @@ import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/n
 import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
 import type { MockSeedItem } from "../../data/synthetic/seed-access";
 import { builtLocalPack } from "../helpers/built-local-pack";
+import { createOutlookPackItems } from "../../data/synthetic/mail-calendar-forms";
 
 const ARCHIVED = 1;
 const MORE_THAN_ONE_LARGEST_PAGE = 100;
@@ -30,8 +31,10 @@ function activeIssuesSeenPerUser(): number[] {
 }
 
 describe("TS-32 the pack holds every FR-041 item", () => {
-  it("fr_041 is pack version 2.5.0 (DEC-F013-05)", () => {
-    expect(builtLocalPack().pack.packVersion).toBe("2.5.0");
+  // F-014 raised the pack one more minor version, to 2.6.0 (DEC-F014-06), F-017 to 2.7.0 (DEC-F017-14) and F-019 to
+  // 2.8.0 (CR-F019-06); F-013's items are still in it.
+  it("fr_041 is pack version 2.8.0 (DEC-F013-05, raised by DEC-F014-06, DEC-F017-14 and CR-F019-06)", () => {
+    expect(builtLocalPack().pack.packVersion).toBe("2.8.0");
   });
 
   it("fr_041 has a proving list (issues) in which one seeded user sees more than 100 active records", () => {
@@ -78,12 +81,14 @@ describe("TS-32 the pack holds every FR-041 item", () => {
   });
 
   it("syn_seed_01 adds the new items last, routed to the records seed, so no earlier answer-key position changes", () => {
-    // F-019 later adds one item after these, its `ai.enabled` setting row (SYN-SEED-01: added last again), so the
-    // framework items are the block just before it.
-    const items = builtLocalPack().pack.items;
-    const afterFramework = items.slice(-1);
-    expect(afterFramework.map((item) => item.realInterfaceForm.srih_key)).toEqual([AI_ENABLED_SETTING.key]);
-    expect(items.slice(-FRAMEWORK_ITEM_IDS.length - 1, -1).map((item) => item.itemId)).toEqual([...FRAMEWORK_ITEM_IDS]);
+    // F-017 appends its mail and calendar items after these, and F-019 one item after those, its `ai.enabled` setting
+    // row (SYN-SEED-01: added last again); the framework items come right before the Outlook block.
+    const allItems = builtLocalPack().pack.items;
+    expect(allItems.slice(-1).map((item) => item.realInterfaceForm.srih_key)).toEqual([AI_ENABLED_SETTING.key]);
+    const beforeAiSwitch = allItems.slice(0, -1);
+    const items = beforeAiSwitch.slice(0, beforeAiSwitch.length - createOutlookPackItems().length);
+    expect(beforeAiSwitch.slice(items.length).map((item) => item.itemId)).toEqual(createOutlookPackItems().map((item) => item.itemId));
+    expect(items.slice(-FRAMEWORK_ITEM_IDS.length).map((item) => item.itemId)).toEqual([...FRAMEWORK_ITEM_IDS]);
     expect(frameworkItems().map((item) => item.seedTargets)).toEqual(FRAMEWORK_ITEM_IDS.map(() => ["SYS-006"]));
   });
 });

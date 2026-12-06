@@ -66,7 +66,7 @@
 
 ## R-11 Assistant mock hosting
 
-- **Decision**: own loopback HTTPS listener on port **3445** (free, **Observed**: 3000, 3001, 3002, 3007, 3100, 3101, 3443, 3444, 4443, 5173 in use), on F-002's run manager, started by `npm run start:local` as part `assistant-mock` in place of the readiness-only `mock-SYS-009` seeded part (`scripts/local-system/system-definition.ts`). Same pattern as the documents mock (F-007 DEC-F007-12).
+- **Decision**: own loopback HTTPS listener on port **3447** (free, **Observed**: 3000, 3001, 3002, 3007, 3100, 3101, 3443, 3444, 4443, 5173 in use; **changed in the 2.8.0 rebase round** from 3445, which F-017's mail mock holds, 3446 being its calendar mock), on F-002's run manager, started by `npm run start:local` as part `assistant-mock` in place of the readiness-only `mock-SYS-009` seeded part (`scripts/local-system/system-definition.ts`). Same pattern as the documents mock (F-007 DEC-F007-12).
 - **Rationale**: SIM-M365-01 needs the real addresses; F-002's mounted router adds a `/v1/mock-runs/{runId}/…` prefix.
 - **Alternatives**: mount on mock-control (changes addresses).
 

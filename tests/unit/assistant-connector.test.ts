@@ -207,6 +207,6 @@ describe("T-HDR-01 client part: the conversation client sends the extra headers 
   });
 
   it("refuses plain http", () => {
-    expect(() => createConversationClient({ baseUrl: "http://127.0.0.1:3445", agentSchemaName: "srih_hubAssistant", attemptTimeoutMilliseconds: 5000, minTlsVersion: "TLSv1.2", extraHeaders: {} })).toThrow(/https/);
+    expect(() => createConversationClient({ baseUrl: "http://127.0.0.1:3447", agentSchemaName: "srih_hubAssistant", attemptTimeoutMilliseconds: 5000, minTlsVersion: "TLSv1.2", extraHeaders: {} })).toThrow(/https/);
   });
 });

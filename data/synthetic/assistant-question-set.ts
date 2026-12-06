@@ -441,10 +441,17 @@ function sixWeekDraft(inputs: QuestionSetInputs, byId: ReadonlyMap<string, Candi
   const contacts = ofSet("contacts");
   const actContacts = new Set(contacts.filter((record) => groupAccounts.has(record.mockSeedForm._parentcustomerid_value)).map((record) => record.mockSeedForm.contactid));
   const links = ofSet("srih_links").filter((record) => record.mockSeedForm.statecode === 0);
+  // F-014's register cases add archived and unverified people to the same meetings. The hub's source check (data-model
+  // §10.1, SCK-04 and SCK-05) would withhold a whole answer that cites one, so the question names only attendees whose
+  // person is active and not unverified; a meeting with no such ACT Government attendee is left out.
+  const personIsApproved = (person: MockSeedItem | undefined) => person !== undefined
+    && (person.mockSeedForm.statecode === undefined || person.mockSeedForm.statecode === 0) && person.mockSeedForm.srih_verified !== false;
+  const approvedActAttendee = (link: MockSeedItem) => actContacts.has(link.mockSeedForm._srih_person_value)
+    && personIsApproved(contacts.find((record) => record.mockSeedForm.contactid === link.mockSeedForm._srih_person_value));
   const meetings = ofSet("srih_interactions").filter((record) => record.mockSeedForm.srih_interactiontype === "meeting"
     && record.mockSeedForm.srih_status === "confirmed" && record.mockSeedForm.statecode === 0
     && (record.dateOffset ?? 1) >= -SIX_WEEK_DAYS && (record.dateOffset ?? 1) <= 0
-    && links.some((link) => link.mockSeedForm._srih_artefact_value === record.mockSeedForm.srih_interactionid && actContacts.has(link.mockSeedForm._srih_person_value)));
+    && links.some((link) => link.mockSeedForm._srih_artefact_value === record.mockSeedForm.srih_interactionid && approvedActAttendee(link)));
   if (meetings.length === 0) throw new PackCheckError("assistant-question-set no six-week meetings");
   const source = (record: MockSeedItem | undefined): AssistantSource => {
     const candidate = record ? byId.get(record.itemId) : undefined;
@@ -452,7 +459,8 @@ function sixWeekDraft(inputs: QuestionSetInputs, byId: ReadonlyMap<string, Candi
     return candidate.source;
   };
   const parts = meetings.map((meeting) => {
-    const attendance = links.filter((link) => link.mockSeedForm._srih_artefact_value === meeting.mockSeedForm.srih_interactionid).map((link) => ({
+    const attendance = links.filter((link) => link.mockSeedForm._srih_artefact_value === meeting.mockSeedForm.srih_interactionid
+      && personIsApproved(contacts.find((record) => record.mockSeedForm.contactid === link.mockSeedForm._srih_person_value))).map((link) => ({
       link,
       person: contacts.find((record) => record.mockSeedForm.contactid === link.mockSeedForm._srih_person_value),
       role: ofSet("srih_roles").find((record) => record.mockSeedForm.srih_roleid === link.mockSeedForm._srih_role_value),

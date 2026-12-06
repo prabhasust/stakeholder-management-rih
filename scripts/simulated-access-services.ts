@@ -9,6 +9,8 @@ import { createServiceCallContext } from "../connectors/record-store/port";
 import { RecordStoreConnector } from "../connectors/record-store/record-store-connector";
 import { DEFAULT_CONNECTOR_SETTINGS, type RecordStoreConnectorSettings } from "../connectors/record-store/settings";
 import { seededUsers } from "../data/synthetic/seeded-users";
+import type { OutlookCalendarMock } from "../mocks/outlook-calendar/server";
+import type { OutlookMailMock } from "../mocks/outlook-mail/server";
 import type { RecordStoreRun } from "../mocks/record-store/server";
 import { createAccessLog } from "../services/bff/src/access/access-log";
 import { createOutboxSecurityEventSender } from "../services/bff/src/access/security-event-outbox-sender";
@@ -26,8 +28,51 @@ export interface StartedRecordsMock {
   baseUrl: string;
   /** The mock's throw-away certificate: CON-08 trusts this one server and nothing else. */
   certificatePem: string;
-  /** The run made at start: one token per seeded hub user, and the backend service persona's token. */
-  run: Pick<RecordStoreRun, "tokens" | "serviceToken">;
+  /**
+   * The run made at start: one token per seeded hub user, and the backend service persona's token. F-014 adds the
+   * directory sync identity's token, read only by the internal-people sync (IPS-03).
+   */
+  run: Pick<RecordStoreRun, "tokens" | "serviceToken" | "directorySyncToken">;
+}
+
+/** One started Outlook mock (F-017): the mock, its run, one delegated token per seeded hub user, and its address. */
+export interface StartedOutlookMock<Mock> {
+  mock: Mock;
+  runId: string;
+  tokens: Record<string, string>;
+  /** The Graph base address, ending in `/v1.0`. */
+  baseUrl: string;
+  /** The mock's throw-away certificate: the Outlook connectors trust this one server and nothing else. */
+  certificatePem: string;
+}
+
+/** What the start knows about the two Outlook mocks it started (F-017 T019). */
+export interface StartedOutlookMocks {
+  mail: StartedOutlookMock<OutlookMailMock>;
+  calendar: StartedOutlookMock<OutlookCalendarMock>;
+}
+
+/** The token a signed-in user's mail or calendar call carries in simulated mode, and the mock-only kind header. */
+export interface OutlookMockTokens {
+  /** Always `delegated`: the user's own access, never an application-wide one (DEC-F017-16, MS-03). */
+  tokenKind: "delegated";
+  mailTokenFor(claims: { oid: string }): string | undefined;
+  calendarTokenFor(claims: { oid: string }): string | undefined;
+}
+
+/**
+ * F-017 (DEC-F017-16): maps the F-004 token's `oid`, which is the seeded hub user id, to that user's own mail and
+ * calendar mock run token. A user with no token gets none, so the call fails closed. Undefined outside simulated mode,
+ * so no mock token can reach a sandbox or client service.
+ */
+export function createSimulatedOutlookTokens(mode: EnvironmentProfile["mode"], outlook: StartedOutlookMocks): OutlookMockTokens | undefined {
+  if (mode !== "simulated") return undefined;
+  return {
+    tokenKind: "delegated",
+    // Own entries only: an `oid` such as `constructor` must find no token, not an inherited value.
+    mailTokenFor: (claims) => (Object.hasOwn(outlook.mail.tokens, claims.oid) ? outlook.mail.tokens[claims.oid] : undefined),
+    calendarTokenFor: (claims) => (Object.hasOwn(outlook.calendar.tokens, claims.oid) ? outlook.calendar.tokens[claims.oid] : undefined),
+  };
 }
 
 /**
@@ -63,5 +108,7 @@ export function createSimulatedAccessServices(
     impactUsers: seededUsers().map((user) => ({ groupIds: user.groupIds })),
     scopeChanges: connector,
     accessLogEntries: connector,
+    // F-014: the hierarchy queries and change sets, as the signed-in user (CR-F014-01).
+    registerStore: connector,
   };
 }

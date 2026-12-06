@@ -108,7 +108,7 @@ describe("T-MCK-09 the mock stays apart from product code and is never deployed"
   it("is named by no client deployment file: the client templates, the package file list or a Dockerfile", () => {
     const modules = existsSync("infra/modules") ? readdirSync("infra/modules").filter((name) => name.endsWith(".bicep") && !name.includes("mock-")).map((name) => join("infra/modules", name)) : [];
     for (const file of ["infra/main.bicep", "infra/environment.bicep", ...modules]) {
-      expect(readFileSync(file, "utf8"), file).not.toMatch(/mocks\/assistant|assistant-mock|3445/);
+      expect(readFileSync(file, "utf8"), file).not.toMatch(/mocks\/assistant|assistant-mock|3447/);
     }
     const packageJson = JSON.parse(readFileSync("package.json", "utf8")) as { files?: string[] };
     expect((packageJson.files ?? []).some((entry) => entry.includes("mocks"))).toBe(false);

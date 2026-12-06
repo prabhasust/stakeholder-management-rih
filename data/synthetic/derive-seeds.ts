@@ -4,6 +4,7 @@ import { canonicalJson } from "./canonical-json";
 import { DOCUMENTS_TARGET, deriveDocumentsSeedItems, type DocumentsSeedContext } from "./documents-seed";
 import { FLOW_DEFINITIONS, FLOWS_SERVICE_PERSONA } from "./flow-run-items";
 import { RECORDS_TARGET, deriveRecordsSeedItem, type RecordsSeedContext } from "./hub-records";
+import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext, type OutlookSeedContext } from "./mail-calendar-forms";
 import type { MockSeed, MockSeedItem } from "./seed-access";
 import type { PackItem, SyntheticDataPack } from "./types";
 
@@ -71,6 +72,8 @@ export function deriveMockSeed(
   recordsContext?: RecordsSeedContext,
   // F-007: the documents store's places and parents; required for the documents seed.
   documentsContext?: DocumentsSeedContext,
+  // F-017: the cast-to-user map, names and plants for the mail and calendar seeds; absent means the files on disk.
+  outlookContext?: OutlookSeedContext,
 ): MockSeed {
   const targetItems = itemsForTarget(targetSysId, items);
   if (targetSysId === DOCUMENTS_TARGET && !documentsContext) throw new Error("pack-check-failed documents-seed-context");
@@ -85,6 +88,13 @@ export function deriveMockSeed(
   };
   // The records store (SYS-006) holds table rows, so its items are turned into rows (F-005, hub-records.ts).
   // The documents store (SYS-004) holds files in folders, so its items get a place, a parent and a type (F-007).
+  // The mail and calendar stores (SYS-002, SYS-021) hold one Graph-shaped copy per owner (F-017, mail-calendar-forms.ts).
+  if (isOutlookTarget(targetSysId)) {
+    const outlookRecords = deriveOutlookSeedRecords(targetSysId, targetItems, outlookContext ?? loadOutlookSeedContext()) as unknown as MockSeedItem[];
+    // A copy of a planted record would carry its plant, so the duplicate fixture copies an ordinary one.
+    const planted = new Set(outlookRecords.filter((record) => record.plant !== undefined).map((record) => record.itemId));
+    return { ...seed, records: [...outlookRecords, ...createFaultFixtures(targetSysId, outlookRecords, planted)] };
+  }
   const records = targetSysId === DOCUMENTS_TARGET && documentsContext
     ? deriveDocumentsSeedItems(targetItems, items, documentsContext)
     : targetItems.map((item) => targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item, recordsContext) : deriveSeedItem(item));
@@ -216,13 +226,23 @@ export function isFaultFixture(record: { mockSeedForm: Record<string, unknown> }
 }
 
 /** Rejects a seed that is not exactly the items routed to it, or that names another pack or version (DEC-06). */
-export function reconcileSeedWithPack(pack: Pick<SyntheticDataPack, "packId" | "packVersion" | "items">, seed: MockSeed, recordsContext?: RecordsSeedContext): boolean {
+export function reconcileSeedWithPack(
+  pack: Pick<SyntheticDataPack, "packId" | "packVersion" | "items">,
+  seed: MockSeed,
+  recordsContext?: RecordsSeedContext,
+  outlookContext?: OutlookSeedContext,
+): boolean {
   if (seed.packId !== pack.packId || seed.packVersion !== pack.packVersion) return false;
   if (!seed.seedName || !/^[-A-Za-z0-9]+$/.test(seed.seedName)) return false;
   if (!/^SYS-[0-9]+$/.test(seed.targetSysId) || !/^CON-[0-9]+$/.test(seed.targetConId)) return false;
   if (!Array.isArray(seed.records)) return false;
   const routed = itemsForTarget(seed.targetSysId, pack.items);
   const found = seed.records.filter((record) => !isFaultFixture(record));
+  // F-017: a mail or calendar seed must be exactly the per-owner records its routed items give, in order.
+  if (isOutlookTarget(seed.targetSysId)) {
+    const expected = deriveOutlookSeedRecords(seed.targetSysId, routed, outlookContext ?? loadOutlookSeedContext());
+    return found.length === expected.length && expected.every((record, index) => canonicalJson(found[index]) === canonicalJson(record));
+  }
   if (found.length !== routed.length) return false;
   const byId = new Map(found.map((record) => [record.itemId, record]));
   if (byId.size !== found.length) return false;

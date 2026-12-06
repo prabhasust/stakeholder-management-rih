@@ -1,6 +1,9 @@
 // Catalogue and seed reconciliation for FR-008, FR-014 and F-048 FR-007: a seed holds the items routed to it.
 import { readFileSync } from "node:fs";
-import { isFaultFixture } from "./derive-seeds";
+import { isFaultFixture, reconcileSeedWithPack } from "./derive-seeds";
+import { isOutlookTarget } from "./mail-calendar-forms";
+import type { MockSeed } from "./seed-access";
+import type { SyntheticDataPack } from "./types";
 
 interface PackSummary {
   packId: string;
@@ -74,6 +77,9 @@ export function reconcileCatalogueSeeds(cataloguePath: string, seedPaths: readon
 
 /** Fault fixtures are listed, so they stay out of the comparison (FR-006). */
 function hasExactlyTheRoutedItems(seed: SeedFile, pack: PackSummary): boolean {
+  // F-017: a mail or calendar seed holds one copy per owner (`SRC-006-U003`), so it is checked against the copies its
+  // routed items give, by the same derivation the generator used.
+  if (isOutlookTarget(seed.targetSysId ?? "")) return reconcileSeedWithPack(pack as unknown as SyntheticDataPack, seed as unknown as MockSeed);
   const routed = pack.items.filter((item) => item.seedTargets.includes(seed.targetSysId ?? "")).map((item) => item.itemId).sort();
   const found = (seed.records ?? [])
     .filter((record) => !isFaultFixture({ mockSeedForm: record.mockSeedForm ?? {} }))

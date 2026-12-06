@@ -22,6 +22,8 @@ import { pickWebSettings } from "../../apps/web/src/shared/config/web-settings";
 import { LocalVaultStandIn, type SecretStore } from "../../connectors/shared/secret-store";
 import { DEFAULT_ASSISTANT_MOCK_PORT } from "../../mocks/assistant/server";
 import { createDocumentsMock, DEFAULT_DOCUMENTS_MOCK_PORT } from "../../mocks/document-store/server";
+import { createOutlookCalendarMock, DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT } from "../../mocks/outlook-calendar/server";
+import { createOutlookMailMock, DEFAULT_OUTLOOK_MAIL_MOCK_PORT } from "../../mocks/outlook-mail/server";
 import { startProxy } from "../../mocks/direct-call-proxy/proxy-server";
 import { createFlowsMock, type FlowsMock } from "../../mocks/flows/server";
 import { createIdentityMockServer, type IdentityMockServer } from "../../mocks/identity/identity-mock-server";
@@ -44,11 +46,12 @@ import { createLocalHubClock } from "../local-hub-clock";
 import { localSecurityJobs } from "../local-security-jobs";
 import { bridgeSupportGroupToIdentity } from "../pam-identity-bridge";
 import { startSimulatedBackground, type SimulatedBackground } from "../start-background-simulated";
-import { createSimulatedAccessServices, type StartedRecordsMock } from "../simulated-access-services";
+import { createSimulatedAccessServices, type StartedOutlookMocks, type StartedRecordsMock } from "../simulated-access-services";
 import {
   createSimulatedAssistantServices, startSimulatedAssistantMock, type AssistantHarness, type StartedAssistantMock, type StartedDocumentsMock,
 } from "../simulated-assistant-services";
 import { createSimulatedElevationServices } from "../simulated-elevation-services";
+import { startLocalInternalPeopleSync } from "../simulated-internal-people-sync";
 import { createPickupDirectory } from "../simulated-pickup-directory";
 
 const MOCK_CONTROL_CONTRACT = "specs/002-connector-framework-and-mock/contracts/mock-control.openapi.yaml";
@@ -63,8 +66,11 @@ export interface PortPlan {
   identity: number;
   records: number;
   documents: number;
-  /** F-019: the assistant mock (DEC-F019-08: 3445). */
+  /** F-019: the assistant mock (DEC-F019-08: 3447, because F-017's Outlook mocks hold 3445 and 3446). */
   assistant: number;
+  /** F-017: the mail mock (SYS-002) and the calendar mock (SYS-021). */
+  outlookMail: number;
+  outlookCalendar: number;
   proxy: number;
   engine: number;
   backend: number;
@@ -110,6 +116,8 @@ export interface SystemContext {
   assistantMock?: StartedAssistantMock;
   /** F-019 (T022): the documents mock's address and run, for the backend's reads of a document source as the user. */
   documentsMock?: StartedDocumentsMock;
+  /** F-017: the mail and calendar mocks, their runs and per-user tokens, for the token map and the test helper. */
+  outlook?: Partial<StartedOutlookMocks>;
   engineUrl?: string;
   background?: SimulatedBackground;
   addresses: Record<string, string>;
@@ -287,6 +295,39 @@ const assistantMock: SystemPart = {
   },
 };
 
+/** The seeds the two Outlook mocks load themselves (F-017). */
+const OUTLOOK_SEEDS = new Set(["sys-002", "sys-021"]);
+
+/** F-017's mail mock (SYS-002), on the same run manager. Making its run loads and checks the seed. */
+const outlookMail: SystemPart = {
+  name: "outlook-mail",
+  async start(context) {
+    const mock = createOutlookMailMock({ manager: needed(context.manager, "Mock control") });
+    const run = mock.createRun();
+    const listening = await mock.listen(context.ports.outlookMail);
+    context.outlook = { ...context.outlook, mail: { mock, ...run, baseUrl: `${listening.url}/v1.0`, certificatePem: listening.certificatePem } };
+    return {
+      name: "outlook-mail", url: listening.url, stop: listening.close,
+      ready: async () => { if (!mock.seedSummary(run.runId)) throw new Error("The mail mock has no seed loaded."); },
+    };
+  },
+};
+
+/** F-017's calendar mock (SYS-021), on the same run manager. */
+const outlookCalendar: SystemPart = {
+  name: "outlook-calendar",
+  async start(context) {
+    const mock = createOutlookCalendarMock({ manager: needed(context.manager, "Mock control") });
+    const run = mock.createRun();
+    const listening = await mock.listen(context.ports.outlookCalendar);
+    context.outlook = { ...context.outlook, calendar: { mock, ...run, baseUrl: `${listening.url}/v1.0`, certificatePem: listening.certificatePem } };
+    return {
+      name: "outlook-calendar", url: listening.url, stop: listening.close,
+      ready: async () => { if (!mock.seedSummary(run.runId)) throw new Error("The calendar mock has no seed loaded."); },
+    };
+  },
+};
+
 const directCallProxy: SystemPart = {
   name: "direct-call-proxy",
   async start(context) {
@@ -380,7 +421,7 @@ const backend: SystemPart = {
     const access = createSimulatedAccessServices(context.profile.mode, needed(context.recordsMock, "The records mock"), (diagnostic) => {
       process.stdout.write(`${JSON.stringify({ source: "record-store-connector", ...diagnostic })}\n`);
     });
-    const startedBackend = await startBackend({
+    const backendOptions = {
       profilePath: context.profilePath, port: context.ports.backend, certificatePath: context.tls.certificatePath, keyPath: context.tls.keyPath,
       access,
       // F-019 (T022): CON-11 to the assistant mock and the documents gateway, as the signed-in user.
@@ -398,15 +439,22 @@ const backend: SystemPart = {
       // F-009 (T055): the elevation store `elevation-reconcile` fills is the one the active-elevation check reads.
       elevationStore,
       ...context.backendExtras,
-    });
+    };
+    const startedBackend = await startBackend(backendOptions);
     const server: SecureServer = startedBackend.server;
     const { directoryPickup, pickupHealth } = startedBackend;
+    // F-014 (IPS-01): the internal-people sync runs after each pick-up from now on, not for the read at start, and on
+    // demand through its job trigger. It reads the store from the access services as started (a test may swap them).
+    const internalPeopleSync = startLocalInternalPeopleSync({
+      profile: context.profile, secrets: needed(context.secrets, "The identity mock"), certificate: context.tls.cert,
+      records: needed(context.recordsMock, "The records mock"), access: () => backendOptions.access, directoryPickup, clock,
+    });
     const jobs = registerHubJobs(sharedJobTriggers, {
       clock, directoryPickup, pickupHealth,
-      extra: localSecurityJobs(environment, { outbox: securityEvents, elevationStore, clock }),
+      extra: { ...localSecurityJobs(environment, { outbox: securityEvents, elevationStore, clock }), "internal-people-sync": () => internalPeopleSync.runNow() },
     });
     const identityRun = () => needed(context.identity, "The identity mock").stateFor("default");
-    Object.assign(context, { jobVerifier, hub: { clock, securityEvents, elevationStore, identityRun, directoryPickup, pickupHealth, jobs } });
+    Object.assign(context, { jobVerifier, hub: { clock, securityEvents, elevationStore, identityRun, directoryPickup, pickupHealth, internalPeopleSync, jobs } });
     const url = `https://127.0.0.1:${portOf(server)}`;
     return {
       name: "backend", url, stop: () => closeServer(server),
@@ -487,10 +535,13 @@ export function systemDefinition(): SystemStep[] {
     recordStore,
     documentStore,
     assistantMock,
+    outlookMail,
+    outlookCalendar,
     {
       together: [
         directCallProxy, scenarioEngine, ringFenceProbe,
-        ...seedNames().map(seededMock),
+        // F-017 (ADR-F017-02): the mail and calendar seeds have their own mocks above, so no generic part is made for them.
+        ...seedNames().filter((seed) => !OUTLOOK_SEEDS.has(seed)).map(seededMock),
         ...SEEDLESS_BACKENDS.map(seedlessMock),
       ],
     },
@@ -528,6 +579,8 @@ export function settingsPorts(settings: SimulationSettings, profile: Environment
     records: Number(env.RECORDS_MOCK_PORT ?? 3443),
     documents: Number(env.DOCUMENTS_MOCK_PORT ?? DEFAULT_DOCUMENTS_MOCK_PORT),
     assistant: Number(env.ASSISTANT_MOCK_PORT ?? DEFAULT_ASSISTANT_MOCK_PORT),
+    outlookMail: Number(env.OUTLOOK_MAIL_MOCK_PORT ?? DEFAULT_OUTLOOK_MAIL_MOCK_PORT),
+    outlookCalendar: Number(env.OUTLOOK_CALENDAR_MOCK_PORT ?? DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT),
     proxy: settings.proxyPort,
     engine: settings.scenarioEnginePort,
     backend: 4443,

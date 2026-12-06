@@ -10,6 +10,8 @@ import type { WebSettings } from "../../../shared/config/web-settings";
 import { provingPage } from "../../framework-proving/ProvingPage";
 import { provingRouteOf } from "../../framework-proving/proving-routes";
 import { registerProvingExtras } from "../../framework-proving/proving-registrations";
+import { registerRegisterPages } from "../../register/register-registrations";
+import { featurePageOf, subPathOwners } from "../../../shared/shell/feature-pages";
 import { decideRoute, type RouteDecision } from "../../../shared/shell/route-decision";
 import { navigate } from "../../../shared/shell/routing";
 import { readTeamsHost } from "../../../shared/shell/teams-host";
@@ -39,22 +41,36 @@ interface ShellProps {
   status?: ReactNode;
 }
 
-/** The title and the content of the page a decision names. */
-function pageFor(decision: RouteDecision): { title: string; content: ReactNode } {
+const NOT_FOUND_PAGE = { title: "Page not found", content: <NotFoundPage /> };
+
+/**
+ * The title and the content of the page a decision names, at this address. F-014 (CR-F014-03): a built item shows the
+ * page a feature registered for it; with none registered it still shows "not ready yet". A registered page that has no
+ * page at this address (it returns `null`) gives the shell's own not-found page.
+ */
+export function pageFor(decision: RouteDecision, path: string): { title: string; content: ReactNode } {
   switch (decision.kind) {
     case "home":
       return { title: "Home", content: <HomePage /> };
+    case "item_page": {
+      const registration = featurePageOf(decision.item.itemKey);
+      if (!registration) return { title: decision.item.title, content: <NotReadyYetPage /> };
+      return registration.render(path) ?? NOT_FOUND_PAGE;
+    }
     case "not_ready_yet":
-    case "item_page":
       return { title: decision.item.title, content: <NotReadyYetPage /> };
     case "refused":
       return { title: decision.item.title, content: <RefusedPage rolesNeeded={decision.rolesNeeded} /> };
     case "not_found":
-      return { title: "Page not found", content: <NotFoundPage /> };
+      return NOT_FOUND_PAGE;
   }
 }
 
 export function Shell({ settings, session, onSignOut, status }: ShellProps) {
+  // F-014 (CR-F014-03): the register's pages, registered before the first route decision so a record address is
+  // never decided before its owner is known; the effect registers again after a remount and removes them on unmount.
+  useState(registerRegisterPages);
+  useEffect(() => registerRegisterPages(), []);
   const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));
@@ -89,10 +105,10 @@ interface ShellFrameProps extends ShellProps {
 
 function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyNotice }: ShellFrameProps) {
   const path = useCurrentPath();
-  const decision = decideRoute(path, session.view.roles, NAVIGATION_CATALOGUE, settings.shell.navigation);
+  const decision = decideRoute(path, session.view.roles, NAVIGATION_CATALOGUE, settings.shell.navigation, subPathOwners());
   // F-013 DEC-F013-02: the proving pages, in simulated mode only; anywhere else their addresses stay not found.
   const proving = decision.kind === "not_found" ? provingRouteOf(path, settings.environmentMode) : undefined;
-  const page = proving ? provingPage(proving) : pageFor(decision);
+  const page = proving ? provingPage(proving) : pageFor(decision, path);
   const { collapsed, toggle } = useNavigationCollapse();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);

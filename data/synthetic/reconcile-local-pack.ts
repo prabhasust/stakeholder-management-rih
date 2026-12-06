@@ -290,7 +290,9 @@ function itemById(pack: SyntheticDataPack): Map<string, PackItem> {
 }
 
 function seedHoldsItem(seeds: MockSeed[], itemId: string): MockSeed[] {
-  return seeds.filter((seed) => seed.records.some((record) => record.itemId === itemId));
+  // F-017: a mail or calendar seed holds the item as one copy per owner, `<itemId>-Unnn` (mail-calendar-forms.ts).
+  const isCopy = (recordId: string) => recordId === itemId || (recordId.startsWith(`${itemId}-U`) && /^\d{3}$/.test(recordId.slice(itemId.length + 2)));
+  return seeds.filter((seed) => seed.records.some((record) => isCopy(record.itemId)));
 }
 
 function checkPlacement(row: RequiredValue, inputs: Inputs): Outcome {

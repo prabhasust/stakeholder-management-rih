@@ -20,7 +20,7 @@
 
 | # | Mode | Story / source | Steps | Expected result | Result |
 |---|---|---|---|---|---|
-| UAT-01 | S | US4-s1, SC-006 | With the network off, run `npm run start:local` | The `assistant-mock` part is ready at `https://127.0.0.1:3445` in under 5 minutes, and every other part is ready too | not run |
+| UAT-01 | S | US4-s1, SC-006 | With the network off, run `npm run start:local` | The `assistant-mock` part is ready at `https://127.0.0.1:3447` in under 5 minutes, and every other part is ready too | not run |
 | UAT-02 | S | US4-s4, US4-s19, SC-007 | Run `npm run generate`, then open `data/synthetic/seeds/sys-009.json` | The seed is marked `SIMULATED DATA` and holds 65 questions, each with parts and sources. Every source has a scope, a sensitivity and its viewers. Nowhere in the file is there `srih_notes` or `srih_comment` text, or `OPINION-MARKER-CON11-013`. `packVersion` is `2.5.0` on this branch (CF1) | not run |
 | UAT-03 | S | US5-s1 to s6, SC-008 | Open the assistant entries of the answer key | There is an entry for every question, for ACCESS-019 and for both fault fixtures, each with a result per user. ACCESS-019 names U1 (answered) and U3 (no part) | not run |
 | UAT-04 | S | US1-s1, SC-002 | As U2, ask a known permission-pack question | The reply has answer text, the AI-generated marker and at least one source. Every source has a title and a link into the hub. The text equals the key's parts for U2 | not run |

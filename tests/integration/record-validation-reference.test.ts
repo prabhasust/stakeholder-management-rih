@@ -51,14 +51,18 @@ describe("T-DM-12 RS-07 a retired role is refused on a new link and kept on an o
 
 describe("T-DM-13 a fresh run holds the nine FS section 5.4 defaults and no client roles", () => {
   it("holds the stakeholder roles, the group and the seven settings, and only a marked placeholder on the client side", async () => {
-    const roles = ok(await harness.connector.listRecords(context(), "role", { fields: ["name", "side", "description"] })).records;
+    // F-014 pack 2.6.0 adds one retired role and one retired group (FR-030 item 11, `active: false`). They are not
+    // defaults, so the defaults are the active rows; the check of what they are is unchanged.
+    const roles = ok(await harness.connector.listRecords(context(), "role", { fields: ["name", "side", "description", "active"] })).records
+      .filter((role) => role.active !== false);
     const stakeholderRoles = roles.filter((role) => role.side === "stakeholder").map((role) => role.name).sort();
     expect(stakeholderRoles).toEqual(["Customer / developer", "Owner", "Policy setter", "Regulator"]);
     // The one client-side role is the placeholder of assumption A-03, marked as such.
     const clientRoles = roles.filter((role) => role.side === "client");
     for (const role of clientRoles) expect(String(role.description)).toContain("PLACEHOLDER");
 
-    const groups = ok(await harness.connector.listRecords(context(), "stakeholder-group", { fields: ["name", "liveFromRelease"] })).records;
+    const groups = ok(await harness.connector.listRecords(context(), "stakeholder-group", { fields: ["name", "liveFromRelease", "active"] })).records
+      .filter((group) => group.active !== false);
     expect(groups.map((group) => group.name)).toEqual(["ACT Government"]);
 
     const allSettings = ok(await harness.connector.listRecords(context(), "setting", { fields: ["key", "value"] })).records;

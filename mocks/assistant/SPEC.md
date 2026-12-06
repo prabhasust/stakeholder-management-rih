@@ -4,7 +4,7 @@ The approved specification is `specs/019-assistant-connector-and-ai/mock-specifi
 
 - **Test-only.** Never deployed; synthetic data only; product code never imports this folder (T-MCK-09).
 - **Version** 1.0.0. Copies `specs/019-assistant-connector-and-ai/contracts/assistant-copilot-studio.openapi.yaml` (the connector reads the same file).
-- **Hosting.** HTTPS on `127.0.0.1:3445` (DEC-F019-08; `ASSISTANT_MOCK_PORT` changes it), the shared local certificate, TLS 1.2 or higher. Started by `npm run start:local` as the part `assistant-mock`.
+- **Hosting.** HTTPS on `127.0.0.1:3447` (DEC-F019-08; 3445 and 3446 are F-017's Outlook mocks; `ASSISTANT_MOCK_PORT` changes it), the shared local certificate, TLS 1.2 or higher. Started by `npm run start:local` as the part `assistant-mock`.
 - **Who may call.** The run credential in `x-srih-mock-run` and a mock JWT for the audience `https://api.powerplatform.com`, signed by the identity mock's run keys (AST-01); the JWT's `scp` must hold the agent-invoke permission (AST-11).
 
 | File | What it holds |

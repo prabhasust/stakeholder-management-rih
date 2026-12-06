@@ -8,6 +8,7 @@
 import type { IdentityRunState } from "../mocks/identity/identity-run-state";
 import type { JobTriggerRegistry } from "../mocks/scenario-engine/target-map";
 import type { ElevationRecordStore, SecurityEventOutbox } from "../packages/security-domain/src/ports";
+import type { InternalPeopleSync } from "../services/bff/src/directory-access/internal-people-sync";
 import type { StartedBackend } from "../services/bff/src/start-backend";
 import type { LocalHubClock } from "./local-hub-clock";
 
@@ -27,6 +28,8 @@ export interface LocalHub {
   identityRun: () => IdentityRunState;
   directoryPickup: StartedBackend["directoryPickup"];
   pickupHealth: StartedBackend["pickupHealth"];
+  /** F-014 (IPS-01): the internal-people sync, for a test that wants its counts. The job trigger runs the same one. */
+  internalPeopleSync?: InternalPeopleSync;
   jobs: HubJobs;
 }
 

@@ -14,6 +14,7 @@ import {
 import { createAccessSettingValues, readSeededAccessSettings } from "../../data/synthetic/access-settings-seed";
 import { SEEDED_USER_ALIAS_PROFILES, matchesAliasProfile } from "../../data/synthetic/seeded-user-aliases";
 import type { MockSeed } from "../../data/synthetic/seed-access";
+import { calendarOptInOf } from "../../data/synthetic/mail-calendar-forms";
 
 const SEED_PATH = "data/synthetic/seeds/sys-001.json";
 const RECORDS_SEED_PATH = "data/synthetic/seeds/sys-006.json";
@@ -109,7 +110,12 @@ describe("T-GEN-01 seeded-hub-users.json is one entry per hub account of sys-001
 
   it("is what the generator derives from sys-001 and the seeded settings, so nothing is written by hand", () => {
     const seed = identitySeed();
-    expect(usersFile().seededHubUsers).toEqual(deriveSeededHubUsers(directoryRecordsOfSeed(seed), seededSettings()));
+    // F-017 (DEC-F017-13) marks each engager's calendar opt-in in the written file, by its fixed rule; nothing else
+    // is added, so the file is the derived users with that mark.
+    const derived = deriveSeededHubUsers(directoryRecordsOfSeed(seed), seededSettings());
+    const optIn = calendarOptInOf(derived);
+    const marked = derived.map((user) => (optIn.has(user.hubUserId) ? { ...user, calendarOptIn: optIn.get(user.hubUserId) } : user));
+    expect(usersFile().seededHubUsers).toEqual(marked);
   });
 });
 

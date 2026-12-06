@@ -52,6 +52,12 @@ export interface DirectoryPickup {
   /** Stops the read timer only. The health timer keeps running (pickup-health-timer.ts). */
   stop(): void;
   record(): MembershipRecord;
+  /**
+   * F-014 (IPS-01, additive): `listener` is called after every successful run that finishes after it is added, with the
+   * record already replaced. It is not waited for and its failure changes nothing: the pick-up is F-009's, the listener's work is not.
+   * The start adds it after the backend's first read, so the first read at start does not call it (NFR-INT-09).
+   */
+  afterSuccessfulPickup(listener: () => unknown): void;
 }
 
 export interface DirectoryPickupDeps {
@@ -132,6 +138,14 @@ export function createDirectoryPickup(deps: DirectoryPickupDeps): DirectoryPicku
   let current: MembershipRecord = NO_MEMBERSHIP_READ;
   let running: Promise<PickupRunResult> | undefined;
   let timer: NodeJS.Timeout | undefined;
+  const afterSuccess: Array<() => unknown> = [];
+
+  /** Calls each listener without waiting; a listener that throws or rejects is ignored (see `afterSuccessfulPickup`). */
+  function callListeners(): void {
+    for (const listener of afterSuccess) {
+      try { Promise.resolve(listener()).catch(() => undefined); } catch { /* a listener's failure is its own */ }
+    }
+  }
 
   function failed(startedAt: Date, category: SharedErrorCategory, groupsRead: number): PickupRunResult {
     health.onFailure(clock.now(), category);
@@ -167,6 +181,7 @@ export function createDirectoryPickup(deps: DirectoryPickupDeps): DirectoryPicku
     await recordChanges(changes, readSlot ?? startedAt);
     const disabledKept = [...current.entries.values()].filter(isKeptDisabled).length;
     log({ event: "directory_pickup.succeeded", groupsRead, usersSeen: groups.value.size, changes: changes.length, disabledKept });
+    callListeners();
     return { kind: "succeeded", startedAt, readAt: startedAt, finishedAt, changes, groupsRead, usersSeen: groups.value.size, disabledKept };
   }
 
@@ -202,5 +217,6 @@ export function createDirectoryPickup(deps: DirectoryPickupDeps): DirectoryPicku
       timer = undefined;
     },
     record: () => current,
+    afterSuccessfulPickup(listener) { afterSuccess.push(listener); },
   };
 }

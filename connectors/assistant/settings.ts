@@ -74,7 +74,7 @@ export const BREAKER_OPEN_MILLISECONDS = 30_000;
 /** **PROPOSAL** (connector specification §6): a simulation-only limit; sandbox must be given the vendor's. */
 export const SIMULATION_ONLY_REQUEST_LIMIT: TargetLimits["rateLimit"] = { requests: 1000, unit: "second" };
 
-const DEFAULT_SIMULATED_URL = "https://127.0.0.1:3445";
+const DEFAULT_SIMULATED_URL = "https://127.0.0.1:3447";
 // ASSUMPTION (implementation-notes.md): no approved source names the agent; this is the simulated agent's name.
 const DEFAULT_AGENT_SCHEMA_NAME = "srih_hubAssistant";
 const AGENT_SCHEMA_NAME_PATTERN = /^[A-Za-z0-9_]{1,100}$/;

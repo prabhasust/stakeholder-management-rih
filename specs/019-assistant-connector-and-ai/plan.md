@@ -11,7 +11,7 @@
 **Source**: FR-001 to FR-034 (FR-020 withdrawn), NFR-001 to NFR-004; CON-11; FS-ACC-06; FS §6.15. The hub's one path to its assistant (SYS-009), and the AI controls every AI feature shares. F-019 adds:
 
 1. the **assistant connector** `connectors/assistant/` (CON-11) on the F-002 framework: one business operation, `askQuestion`, made as the signed-in user over the Copilot Studio conversation interface (ADR-F019-01), one new conversation per question, no store, no cache; citations and data classes mapped in one place (`mapping.ts`, classes read from the contract's `x-data-class`); it maps the vendor reply shape only (the BFF decides `no_sources_found`); write refusal by event, every other activity dropped (ADR-F019-05); retries only time-outs, 429, 502, 503 and 504; simulated mode, with sandbox blocked until the permission (OI-01), the processing location and cross-region data movement off (OI-02) and an AI spend cap (OI-05, A-11) are recorded; live refused;
-2. the **assistant mock** `mocks/assistant/` (SIM §5.16): scripted answers from its seed, the access copy AST-01 to AST-11, five fault modes, no model, port 3445, started by `npm run start:local`;
+2. the **assistant mock** `mocks/assistant/` (SIM §5.16): scripted answers from its seed, the access copy AST-01 to AST-11, five fault modes, no model, port 3447, started by `npm run start:local`;
 3. the **BFF assistant module** `services/bff/src/assistant/` and routes in `contracts/assistant-bff.openapi.yaml`: ask (`POST /api/v1/assistant/questions`), the source check that withholds the whole answer on any failure (ADR-F019-02, rules SCK-01 to SCK-07), the AI query entry (ADR-F019-04), the AI switch and AI Field Mode routes for the hub administrator;
 4. the **assistant seed, question set and answer key** by extending F-003's generator: 65 questions (50 permission-pack), parts and sources with access fields, `FILTER-013`, ACCESS-019 re-mapped to seeded hub users; pack `2.5.0` → **`2.6.0`** and all 25 seeds re-derived;
 5. the **AI permission test pack** (50 × 4) and the **assistant door** in F-043's probe and F-006's ring-fencing pack;
@@ -211,7 +211,7 @@ connectors/assistant/                 # NEW, CON-11 (production code)
   └── index.ts                        # createAssistantConnector: the only place the mode is read; builds the extra-headers map and the filter location
 mocks/assistant/                      # NEW, test-only, never deployed
   ├── SPEC.md
-  ├── server.ts                       # HTTPS loopback 127.0.0.1:3445; routes from the vendor contract; /_srih/health, /_srih/description
+  ├── server.ts                       # HTTPS loopback 127.0.0.1:3447; routes from the vendor contract; /_srih/health, /_srih/description
   ├── rules.ts                        # AST-01 to AST-11
   ├── answers.ts                      # seed question -> parts for this user -> activity stream
   ├── faults.ts                       # stream-shaped replies for the five fault modes
@@ -230,7 +230,7 @@ packages/canonical-model/schemas/access-log-entry.schema.json   # CR-F019-02
 data/synthetic/assistant-question-set.ts, assistant-answer-key.ts   # NEW generator modules (SB-01 to SB-05)
 data/synthetic/test-plants.ts, generate-pack.ts, reconcile-local-pack.ts, config/pack.json   # FILTER-013, ACCESS-019, 2.6.0, CR-F019-03
 specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json   # CR-F019-01
-scripts/local-system/system-definition.ts   # assistant-mock part (port 3445) replaces mock-SYS-009 readiness part
+scripts/local-system/system-definition.ts   # assistant-mock part (port 3447) replaces mock-SYS-009 readiness part
 mocks/ring-fence-probe/ (adapter registration), mocks/simulation-settings/sim-local.json   # assistant door
 tests/{unit,contract,integration,security}/   # F-019 suites (test-strategy.md)
 ```
@@ -313,7 +313,7 @@ None. The web app calls no Microsoft service in this feature.
 |---|---|---|---|---|
 | CON-11 connector, BFF assistant module | radar backend runtime; LIC-007 | question text (up to restricted), answer text and source ids in transit | Workstation / CI now; UST Azure Australian region when hosted (F-011) | Yes |
 | SYS-009 Copilot Studio agent and Microsoft-hosted models (sandbox) | catalogue `residency: "<confirm in-region processing per feature (NFR-AI-01)>"`; radar "residency: <confirm>" | general, general-personal, sensitive, restricted | **Not recorded** (OI-02, MS-27) | Unknown: CON-11 refuses sandbox and live until recorded Australia |
-| Assistant mock | radar: mock services (simulation only) | synthetic | Loopback, workstation or CI, port 3445 | Yes (no hub data) |
+| Assistant mock | radar: mock services (simulation only) | synthetic | Loopback, workstation or CI, port 3447 | Yes (no hub data) |
 | Source check reads (CON-08, CON-05) | F-005, F-007 | per record | as those features | Yes |
 | AI query entry (access log, security outbox, SYS-011) | F-006, F-008 | security | as those features | Yes (SYS-011 location per F-008) |
 | Pack generator and seeds | F-003 | synthetic | Repository / workstation | Yes |
@@ -406,7 +406,7 @@ Owners are roles; under WVR-001 the product owner holds the tech lead, architect
 | DEC-F019-05 | "Not found as the user" (record or document, deleted or hidden) is an access failure: `denied` and the alert. An archived record the user may still open is `withheld_unapproved_source`, no alert. The spec is changed to match (FR-004, edge case, Story 2 scenario 6, SC-012, A-12) | Security lead (recorded by the coordinator, **Decision PF1**) | G3; confirmed by the security lead before G5 | **Decided** (PF1); confirmation before G5 open. For that confirmation (plan feedback 2 item 19, E09-08): a withheld answer weakly signals that the assistant found *something* when its trimming fails; the security lead weighs this when confirming |
 | DEC-F019-06 | Limits: attempt 20,000 ms (test 8,000), budget 28,000 ms, 1 retry only for a time-out, 429, 502, 503, 504 (never 400, 401, 403, 404, 500; plan feedback 2 item 2), 500 ms back-off doubling with 20% jitter, Retry-After in seconds or as a date, breaker 5 / 30,000 ms counting only `timeout`, `unavailable`, `throttled`; per-user request limit (`createPerUserRateLimiter`; simulated 1,000 per second, sandbox value set by a person from the vendor's limits); question ≤ 2,000 characters; ≤ 50 sources; answer ≤ 20,000 characters | Architect (retry and breaker sets decided by **Decision PF2**) | G3 | Proposed (retry and breaker sets **Decided**, PF2) |
 | DEC-F019-07 | **Assumption (most restrictive, plan feedback 1 "anything else")**: field modes are read and written only for the AI-enabled field list in `ai-enabled-fields.ts`, which holds exactly A-06's seven `capture-item` fields; every other pair, hidden fields included, is `400 bad_request`. A later feature adds a field by changing the list in its own reviewed change. Replaces "any canonical field" (plan review: wider than FR-019) | Product owner | G3 | Proposed (assumption) |
-| DEC-F019-08 | Assistant mock on loopback port 3445, own HTTPS listener (shared certificate script) | Tech lead | G3 | Proposed |
+| DEC-F019-08 | Assistant mock on loopback port 3447 (3445 and 3446 are F-017's Outlook mocks; moved in the 2.8.0 rebase round, for re-approval at G5), own HTTPS listener (shared certificate script) | Tech lead | G3 | Proposed |
 | DEC-F019-09 | Source `link`: records → F-013 record page route; documents → F-024's route shape as a working value until F-024 | Architect | G3; F-024 confirms | Proposed |
 | DEC-F019-10 | **[Confirm]** vendor facts (research R-01, R-02, R-06, R-07; contract header) checked against Microsoft's documentation | Architect (a person confirms) | Before the first sandbox run | **Open** |
 | DEC-F019-11 | Contract lint not run (Spectral not installed), and the four contract files not parsed in the author's sessions (the parse command needed a permission that was not granted). Most restrictive handling: GTE-ARCH-03 is **not** marked passed at G3; the first implement task parses and validates all four files (and the `AnswerSource` rule, T-CTR-02, and `x-data-class` on every property, T-DCF-01 (b)) before any code uses them. The JSON schema validator must accept the `x-data-class` keyword (registered as an annotation keyword, not by turning strict mode off). A person runs Spectral | Tech lead | First implement task (parse); G5 (lint) | **Open** |

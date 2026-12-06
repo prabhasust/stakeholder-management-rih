@@ -9,10 +9,11 @@ import { resolveSeededUserId } from "../../data/synthetic/seeded-users";
 import type { AssistantDoorPlan, RecordDoorPlan } from "../../mocks/ring-fence-probe/probe";
 import { seededUsersPerScope } from "../security/ring-fencing-surfaces";
 import { frameworkKey } from "./framework-key";
+import type { SyncRunResult } from "../../services/bff/src/directory-access/internal-people-sync";
 import type { SimulatedBackground } from "../../scripts/start-background-simulated";
 import { startLocalSystem, type StartOptions } from "../../scripts/local-system/start-system";
 import type { PortPlan } from "../../scripts/local-system/system-definition";
-import type { StartedRecordsMock } from "../../scripts/simulated-access-services";
+import type { StartedOutlookMocks, StartedRecordsMock } from "../../scripts/simulated-access-services";
 import type { SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
 import type { RecordStoreMock, UserAccessChanges } from "../../mocks/record-store/server";
 import { ACCESS_LOG_ENTITY_SET, type ColumnValues } from "../../mocks/record-store/store";
@@ -62,6 +63,8 @@ export interface StartedSystem {
   recordsMock: StartedRecordsMock;
   /** Test controls of the records mock's run: a fault mode, the access log's writability, its rows and its request log. */
   records: RecordsMockControls;
+  /** F-017: the mail and calendar mocks, their runs and one delegated token per seeded hub user. */
+  outlook: StartedOutlookMocks;
   /** The background service and the mock bearers it accepts. */
   background: SimulatedBackground;
   /** F-019: the assistant mock's address, run and test controls. */
@@ -88,6 +91,13 @@ export interface StartedSystem {
   writeAssistantDoorPlan(): Promise<string>;
   /** Returns every mock run to its seed through mock control, with no restart (FR-007, LS-07). */
   resetMocks(): Promise<void>;
+  /**
+   * F-014 (T030): runs the internal-people sync once, as its job trigger does, and returns its counts. The trigger and
+   * this are the same sync; this one waits for the run and shows its result.
+   */
+  runInternalPeopleSync(): Promise<SyncRunResult>;
+  /** F-014 (T030): sets a hub user's job title in the identity mock's default run, as a directory change. `resetMocks()` undoes it. */
+  changeDirectoryJobTitle(hubUserId: string, jobTitle: string): void;
   /** Sets an F-002 fault mode on any run of the one manager (`default` is the identity mock's run). */
   setMockFault(runId: string, mode: FaultMode): void;
   readySeconds: number;
@@ -270,6 +280,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     simulation: { environment: context.environment as SimulationEnvironment, engineUrl: context.engineUrl ?? "", outputFolder: context.outputFolder },
     recordsMock: context.recordsMock as StartedRecordsMock,
     records: recordsControls(manager, recordStore),
+    outlook: context.outlook as StartedOutlookMocks,
     background: context.background as SimulatedBackground,
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
     documents: documentsControls(context.documentsMock as StartedDocumentsMock),
@@ -284,6 +295,17 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     setMockFault: (runId, mode) => { manager.setFault(runId, mode); },
 
     tokenFor,
+
+    async runInternalPeopleSync() {
+      const sync = context.hub?.internalPeopleSync;
+      if (sync === undefined) throw new Error("The system started no internal-people sync.");
+      return sync.runNow();
+    },
+    changeDirectoryJobTitle(hubUserId, jobTitle) {
+      const user = context.hub?.identityRun().findUserById(hubUserId);
+      if (user === undefined) throw new Error(`The identity mock has no user ${hubUserId}.`);
+      user.jobTitle = jobTitle;
+    },
 
     async writeRecordDoorPlan() {
       const users: RecordDoorPlan["users"] = [];

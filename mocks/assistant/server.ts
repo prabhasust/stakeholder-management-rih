@@ -1,7 +1,7 @@
 // The assistant mock: stands in for the Copilot Studio agent conversation interface CON-11 uses (SYS-009; FR-024 to
 // FR-027; mocks/assistant/SPEC.md). Test code, never deployed (SIM-MCK-18). It serves only the routes of the one
 // vendor contract file (VENDOR_CONTRACT_PATH, also read by the connector: SIM-CON-03), over TLS 1.2 or higher on
-// loopback (127.0.0.1:3445 by default, DEC-F019-08), with the shared local certificate.
+// loopback (127.0.0.1:3447 by default, DEC-F019-08; 3445 and 3446 are F-017's Outlook mocks), with the shared local certificate.
 //
 // One call goes: find the route -> run credential (AST-01) -> the user's token (AST-01, AST-11) -> the run's fault
 // (AST-09) -> the body -> the answer for that user (AST-02 to AST-05) -> the field log (AST-07) and status log -> reply.
@@ -26,7 +26,7 @@ import type { AssistantIdentity } from "./tokens";
 export { VENDOR_CONTRACT_PATH };
 
 const SEED_NAME = "sys-009";
-export const DEFAULT_ASSISTANT_MOCK_PORT = 3445;
+export const DEFAULT_ASSISTANT_MOCK_PORT = 3447;
 /** The persona every assistant run is made for; the caller of a question is the token's user, never this persona. */
 const RUN_PERSONA = "MOCK-TEST-PERSONA";
 const DEFAULT_AGENT_SCHEMA_NAME = "srih_hubAssistant";
