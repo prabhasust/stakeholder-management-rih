@@ -2,8 +2,10 @@
 // so it can be opened in a new tab and a screen reader calls it a link; a plain click moves the page with F-010's
 // `navigate`, so the app is not reloaded. The page that opens asks the backend, which decides whether the user may
 // see it (FR-017, FR-020): the link is never the access control.
+// A link to a person or an organisation can also open the hover preview card (F-050 FR-016): give it `previewOf`.
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { navigate } from "../shell/routing";
+import { PreviewLink } from "./PreviewLink";
 
 interface InAppLinkProps {
   /** The hub address to open, for example a record page's path. Never holds view state (FR-015). */
@@ -13,6 +15,8 @@ interface InAppLinkProps {
   style?: CSSProperties;
   /** A class from a stylesheet, for a link that is drawn as a tile or button (F-050: no inline styles). */
   className?: string;
+  /** Set on a name that is a person or an organisation: hovering or focusing it opens the preview card. */
+  previewOf?: { kind: "person" | "organisation"; id: string };
   children: ReactNode;
 }
 
@@ -22,7 +26,11 @@ function isNewTabClick(event: MouseEvent<HTMLAnchorElement>): boolean {
 }
 
 /** A link inside the hub that moves the page without reloading the app. */
-export function InAppLink({ path, accessibleName, style, className, children }: InAppLinkProps) {
+export function InAppLink({ path, accessibleName, style, className, previewOf, children }: InAppLinkProps) {
+  if (previewOf !== undefined) {
+    return <PreviewLink path={path} previewOf={previewOf} accessibleName={accessibleName} style={style} className={className}>{children}</PreviewLink>;
+  }
+
   function open(event: MouseEvent<HTMLAnchorElement>) {
     if (isNewTabClick(event)) return;
     event.preventDefault();
