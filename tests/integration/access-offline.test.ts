@@ -8,6 +8,8 @@ function offlineRun(withFixture: boolean): { status: number | null; output: stri
   const run = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "--config", "vitest.access-offline.config.ts", "--maxWorkers=2"], {
     encoding: "utf8",
     timeout: 420_000,
+    // The suites print more than Node's 1 MB default, and passing that limit kills the run before it can finish.
+    maxBuffer: 64 * 1024 * 1024,
     env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0", ACCESS_OFFLINE_FIXTURE: withFixture ? "1" : "0" },
   });
   return { status: run.status, output: `${run.stdout}\n${run.stderr}` };
