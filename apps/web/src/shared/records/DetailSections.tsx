@@ -3,8 +3,11 @@
 // one on a narrow screen. A masked field shows MaskedValue. A field the screen marks editable, and the user may edit,
 // can show a pencil action that the screen handles (the form, FR-022).
 import { useId, useState, type ReactNode } from "react";
+import { Icon } from "../components/Icon";
 import { FieldValue, type FieldKind } from "./FieldValue";
 import type { RecordView } from "./records-client";
+import { TrendChart, type TrendPoint } from "./TrendChart";
+import "./records.css";
 
 export interface DetailField {
   field: string;
@@ -18,6 +21,8 @@ export interface DetailField {
 export interface DetailSection {
   title: string;
   fields: readonly DetailField[];
+  /** A series over time, drawn beside the fields. Leave it out when there is none: no chart is drawn then (FR-058). */
+  series?: { label: string; points: readonly TrendPoint[] };
 }
 
 interface DetailSectionsProps {
@@ -41,22 +46,35 @@ export function DetailSections({ record, sections, narrow, fieldContent }: Detai
 
 function OneSection({ record, section, narrow, fieldContent }: { record: RecordView; section: DetailSection; narrow: boolean; fieldContent?: DetailSectionsProps["fieldContent"] }) {
   const [expanded, setExpanded] = useState(true);
+  // What the live region says after a change; empty until the first one, so nothing is read when the page opens.
+  const [announcement, setAnnouncement] = useState("");
   const contentId = useId();
+
+  function toggle() {
+    setAnnouncement(`${section.title} ${expanded ? "collapsed" : "expanded"}`);
+    setExpanded(!expanded);
+  }
+
   return (
-    <section data-testid="detail-section">
-      <h3 style={{ margin: "var(--space-1) 0" }}>
-        <button type="button" aria-expanded={expanded} aria-controls={contentId} data-testid="detail-section-toggle" onClick={() => setExpanded(!expanded)}>
-          <span aria-hidden="true">{expanded ? "▾ " : "▸ "}</span>{section.title}
+    <section data-testid="detail-section" className="detail-section">
+      <h3>
+        {/* A native button: Enter and Space press it, so the keys need no code of their own. */}
+        <button type="button" className="section-toggle" aria-expanded={expanded} aria-controls={contentId} data-testid="detail-section-toggle" onClick={toggle}>
+          <Icon name={expanded ? "expand" : "collapse"} />{section.title}
         </button>
       </h3>
-      <dl id={contentId} hidden={!expanded} style={{ display: expanded ? "grid" : "none", gridTemplateColumns: narrow ? "1fr" : "repeat(2, minmax(0, 1fr))", gap: "var(--space-1) var(--space-2)", margin: 0 }}>
-        {section.fields.map((field) => (
-          <div key={field.field} data-testid="detail-field" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-            <dt style={{ fontWeight: "bold" }}>{field.label}</dt>
-            <dd style={{ margin: 0 }}>{fieldContent?.(field) ?? <FieldValue record={record} field={field.field} kind={field.kind} />}</dd>
-          </div>
-        ))}
-      </dl>
+      <p role="status" className="visually-hidden">{announcement}</p>
+      <div className="detail-section-body" hidden={!expanded}>
+        <dl id={contentId} className={narrow ? "detail-fields is-narrow" : "detail-fields"}>
+          {section.fields.map((field) => (
+            <div key={field.field} data-testid="detail-field" className="detail-field">
+              <dt>{field.label}</dt>
+              <dd>{fieldContent?.(field) ?? <FieldValue record={record} field={field.field} kind={field.kind} />}</dd>
+            </div>
+          ))}
+        </dl>
+        {section.series !== undefined && <TrendChart label={section.series.label} points={section.series.points} />}
+      </div>
     </section>
   );
 }

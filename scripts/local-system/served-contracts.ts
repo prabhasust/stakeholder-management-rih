@@ -57,6 +57,7 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   { path: "specs/012-background-service-and-scheduled/contracts/power-automate-flows.openapi.yaml", reason: "Vendor interface: the Power Automate flows that the CON-09 connector calls." },
   { path: "specs/017-outlook-mail-and-calendar/contracts/outlook-mail-graph.openapi.yaml", reason: "Vendor interface: the Microsoft Graph mail slice that the mail connector calls." },
   { path: "specs/017-outlook-mail-and-calendar/contracts/outlook-calendar-graph.openapi.yaml", reason: "Vendor interface: the Microsoft Graph calendar slice that the calendar connector calls." },
+  { path: "specs/050-design-system-and-modern/contracts/trust-facts.openapi.yaml", reason: "Definition file: the TrustFacts schema and the view=card parameter that F-013's and F-014's own contracts reference (CR-F050-02, CR-F050-03). The two register paths it shows are served from register-bff.openapi.yaml." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/direct-call-proxy.openapi.yaml", reason: "Simulation part: the direct-call proxy used in simulated mode only, not a hub door." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/mock-control-extensions.openapi.yaml", reason: "Mock contract: F-043's extensions to the mock control interface." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/scenario-engine.openapi.yaml", reason: "Simulation part: the scenario engine that plays test scenarios, not a hub door." },

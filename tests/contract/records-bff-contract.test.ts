@@ -77,6 +77,8 @@ describe("TS-22 the records contract parses with F-006's references followed", (
     const view = {
       id: "00000000-0000-4000-8000-000000000001", table: "organisation", version: "1", displayName: "Example",
       state: "active", sensitivity: "general", fields: { name: "Example" }, maskedFields: [], allowedActions: ["view"],
+      // CR-F050-02: every record view carries trust.
+      trust: { whoCanSee: "Only people with access to these records can see this.", source: "hub", sourceLink: null, checked: "entered", unverified: false, aiSuggestedFields: [] },
     };
     expect(validate(view)).toBe(true);
     expect(validate({ ...view, scope: "network" })).toBe(false);

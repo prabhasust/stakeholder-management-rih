@@ -76,6 +76,8 @@ export const RECORD_DOORS = [
   // F-014 T016: the register's six read doors; T019 `checkDuplicates`; T026 `getOrganisationTree`.
   "register-list", "register-search", "register-person", "register-organisation", "register-organisation-people", "register-reference-values",
   "register-duplicate-check", "register-organisation-tree",
+  // F-050 T015: the card view of the two record doors (`?view=card`). A test tool's list, not a mock service (D11).
+  "register-person-card", "register-organisation-card",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -120,6 +122,8 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "register-search") return send("POST", "/api/v1/register/stakeholders/search", token, { keyword: target.searchTerm, includeArchived: true, pageSize: 100 });
   if (door === "register-person") return send("GET", `/api/v1/register/people/${id}`, token);
   if (door === "register-organisation") return send("GET", `/api/v1/register/organisations/${id}`, token);
+  if (door === "register-person-card") return send("GET", `/api/v1/register/people/${id}?view=card`, token);
+  if (door === "register-organisation-card") return send("GET", `/api/v1/register/organisations/${id}?view=card`, token);
   if (door === "register-organisation-tree") return send("GET", `/api/v1/register/organisations/${id}/tree`, token);
   if (door === "register-organisation-people") return send("GET", `/api/v1/register/organisations/${id}/people?includeArchived=true&pageSize=100`, token);
   if (door === "register-duplicate-check") {

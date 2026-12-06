@@ -57,8 +57,8 @@
 .ask-pane button:focus-visible,
 .ask-pane textarea:focus-visible,
 .ask-pane a:focus-visible {
-  outline: 2px solid var(--color-focus, var(--color-text));
-  outline-offset: 2px;
+  outline: var(--component-focus-width) solid var(--component-focus-ring);
+  outline-offset: var(--component-focus-offset);
 }
 
 .ask-answer-text {
@@ -90,7 +90,7 @@
     bottom: 0;
     z-index: 5;
     width: calc(var(--space-unit) * 44);
-    box-shadow: -2px 0 4px var(--color-text-muted);
+    box-shadow: var(--component-preview-elevation);
   }
 }
 

@@ -21,7 +21,7 @@ export function OrganisationPeople({ organisationId }: { organisationId: string 
       <ReadStateView state={state} tryAgain={tryAgain}>
         {(page) => page.cards.length === 0 ? <EmptyState text="No people are listed here yet." action={null} /> : (
           <>
-            <StakeholderCards cards={page.cards} view="table" />
+            <StakeholderCards cards={page.cards} view="cards" />
             <ListPager
               words={showingWords(cursors.length + 1, page.pageSize, page.cards.length)}
               hasPrevious={cursors.length > 0}

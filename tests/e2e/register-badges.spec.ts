@@ -79,6 +79,8 @@ test("TS-08 a restricted record shows the lock and the level's name; every recor
     await expectIconAndWord(item.getByTestId("stakeholder-status"), /\w+/, "list status");
   }
   await moveTo(page, pathOf(id, restricted));
-  await expectIconAndWord(page.getByTestId("record-badges").getByTestId("badge-sensitivity"), "Ministerial – restricted", "page");
+  // F-050 pr feedback #1: the page shows its sensitivity once, in the trust strip (FR-017), not again in the chip row.
+  await expectIconAndWord(page.getByTestId("sensitivity-badge"), "Ministerial – restricted", "page");
+  await expect(page.getByTestId("record-badges").getByTestId("badge-sensitivity")).toHaveCount(0);
   await expectIconAndWord(page.getByTestId("record-badges").getByTestId("stakeholder-status"), /\w+/, "page status");
 });

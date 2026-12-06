@@ -1,8 +1,8 @@
 // The AI label of FS §9.5 (F-013 FR-035; NFR-AI-06 via FE-16): a small "AI" tag with an icon that sits beside a value
 // an AI suggested, until a person confirms the value. After that the value is the person's and the tag goes.
 import type { ReactNode } from "react";
-import { chipStyle } from "./chip-style";
 import { Icon } from "./Icon";
+import "./primitives.css";
 
 interface AiLabelProps {
   /** True once a person has confirmed the suggested value. */
@@ -19,8 +19,8 @@ export function AiLabel({ isConfirmed, children, tagTestId }: AiLabelProps) {
     <span>
       {children}
       {!isConfirmed && (
-        <span data-testid={tagTestId} style={{ ...chipStyle("var(--color-ai)"), marginLeft: "var(--space-1)" }}>
-          <Icon name="ai" colour="var(--color-ai)" />
+        <span className="chip chip-ai" data-testid={tagTestId}>
+          <Icon name="ai" />
           <span>AI</span>
         </span>
       )}

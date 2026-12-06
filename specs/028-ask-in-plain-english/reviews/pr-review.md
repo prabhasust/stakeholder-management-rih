@@ -1,18 +1,17 @@
 # Independent review: pr gate
 
-Pass: 2
+Pass: 3
 
 Blocking findings: 0
 
-Scope: pass 1 findings, and what the fixes changed (`implementation-notes.md` "Pr feedback 1", `tasks.md`, `G5-pack.md`). The sandbox refused my attempts to run vitest, so test results below are **Inferred** from the notes and pack unless marked **Observed**. Observed by me this pass: `check_traceability.py --feature 028 --stage implement` ends `TRACEABILITY PASSED` ("Requirements without tests: none"); `data/synthetic/config/pack.json` still reads `packVersion 2.8.0`; `tasks.md` has one unticked task (T042).
+Scope: pass 2 findings, and what the pack 2.10.0 rebase changed (staged, uncommitted merge of `chore/sdd-factory-setup`; `implementation-notes.md` "Pr feedback 2", `review/pr-feedback-2.md`, `tasks.md` T042). I read the staged index. I did not run vitest or the build (the sandbox refused earlier runs), so test and check results are **Inferred** from the notes unless marked **Observed**.
 
-First item (expected, not a finding): G3 is STALE for `plan.md` and `quickstart.md` (approved tasks told the implementer to edit them) and G4 is STALE for `tasks.md` (convergence tasks T037 to T042 were appended). A person re-approves these at this gate.
+First item (expected, not a finding): G3 is STALE for `plan.md`, `quickstart.md` and now `docs/architecture/architecture.md` (F-028 renumbered to section 14), and G4 is STALE for `tasks.md` (T037 to T042 appended, T042 ticked). A person re-approves these at this gate.
 
 ## Earlier findings
-1. Open tasks T032, T036, T037 to T042: **fixed**, except T042 (see assumed defaults). `tasks.md` shows T037 to T041 ticked, with evidence in the notes.
-2. Bundle budget (NFR-PERF-05): **fixed, Inferred**. The notes say the budget was not raised (173,532) and the Ask provider/session was split out of the first load. I could not re-run `bundle-size`.
-3. Start-up and traceability: traceability **fixed (Observed)**. `start-command` is **Inferred** fixed: the last full `npm test` passed 738 of 739 files, and the one failure, `proxy-log`, passes alone.
-4. Pack version and probe evidence: probe **fixed, Inferred**. The notes record `result=pass` with all doors `pass`, 88 record-door and 330 assistant-door attempts, all refused. Pack version is **not fixed but decided**: see below.
+1. Pass 2 had no blocking findings. Its "worth fixing" items: **not changed** by the rebase (test evidence partly Inferred, dependency-cruiser rule only proposed, other features' file edits need code-owner sign-off, `gitleaks` and Spectral not run, tests written after code for T014 to T019).
+2. The `test-results/debug-t016.txt` file still shows as modified in the working tree (unstaged). The four deletions pass 2 listed no longer appear. Restore or confirm `debug-t016.txt` is a run artefact.
+3. T042 (pack version): **fixed in the working tree, not yet committed.** See assumed defaults.
 
 ## Blocking
 None.
@@ -20,24 +19,23 @@ None.
 ## Assumed defaults, for the approver
 | Item | State | Why not blocking |
 |---|---|---|
-| Pack version bump (FR-026, SYN-SEED-04, T042) | `pack.json` stays 2.8.0; T042 unticked. A step at the rebase takes the next free minor (2.10.0 if F-050 has merged first), and a person writes the GEN reviews for the two directory seeds. | The coordinator's G10 ruling in `governance/approvals/028-ask-in-plain-english/G4.yaml` defers it. The seeds are byte-identical to the reviewed generations (hashes recorded). Spec Story scenario 6 is **not met until that rebase step**, so the approver should not treat FR-026's version rule as done. |
-| OI-02 (security lead confirms DEC-F019-05) | Open; `spec.md` still says "Before G4" | Confirmed by approving this gate. |
+| Review records `directory-review-GEN-016.yaml` and `change-records-review-GEN-009-R6.yaml` | Do not exist. `sys-001.json` carries GEN-016 and `directory-changes.json` carries GEN-009-R6. | Decided by the coordinator (pr decision 2): they draft, a person records. Consequence: every test that starts the system fails on "no review record yet" (about 57 files plus start-up hooks, per the notes). The Ask end-to-end, probe and performance runs therefore did not run against this merge. The approver should not merge until the records exist and a run on the merged tree passes. |
+| OI-02 (security lead confirms DEC-F019-05) | Open | Confirmed by approving this gate. |
 
 ## Worth fixing
-- Test evidence in the pack is partly **Inferred**. The full-suite run had failures that passed alone (`proxy-log`; 13 e2e failures in F-013 `framework-form`/`framework-list`, 52 passed on re-run). The cause is guessed as load or shared ports. Run those suites once on a quiet machine before merge. `npm run test:perf:ask` was not re-run after the last change.
-- `.dependency-cruiser.cjs` rule `no-read-of-assistant-configuration` is only proposed (human-owned file). Until a person adds it, only test T-CONF-05 stops code reading `assistant/`.
-- Code-owner sign-off is needed for edits to other features' files: F-010 (`Header.tsx`, `BottomBar.tsx`, `Shell.tsx`, `shell-frame.spec.ts`), F-019, F-006, F-043. The widened `specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json` was added to CR-F028-03 per the notes.
-- Working tree deletes four tracked files under `test-results/` (`contrast-report-e2e-profile.json`, `debug-t016.txt`, `register-duplicate-timing.json`, `register-performance.json`). They are not part of the tasks. Restore them, or confirm they are run artefacts that should not be tracked.
-- `gitleaks` and Spectral are `not run` (not installed). A person runs them.
-- Mutation checks (T041) were recorded, but the pane tests were still written after their code. That breaks the test-first rule for T014 to T019 and is stated openly in the notes.
-- The notes still carry superseded text about "2.9.0" for F-028 in earlier lines. The note at the top says so, which is acceptable, but a reader must follow it.
-- I could not compare `features.yml` and `docs/roadmap.md` with `SDD_BASE_REF` or the base branch (the variables could not be read here). Pass 1 judged them base-branch changes; I did not change that view.
+- **The merge is not committed.** The index holds F-028 plus the whole of F-050 (about 330 staged files). This review can only judge F-028's own part of it. After the coordinator commits, the pr diff against the base should show only F-028 changes plus the conflict resolutions; check that it does.
+- **Evidence is thin after the merge.** Not run: `npm run test:e2e`, the Ask performance run, and the probe on the merged tree. The full `npm test` had 86 failures; the notes attribute 57-plus to the missing review records, and the rest (`hosting-template-*`, `tls-web-dev-server`, `local-start-simulation-failure`, `proxy-log`) to port or load, **Inferred**, not shown. Rerun on a quiet machine once the review records exist.
+- **Question-set filter.** `data/synthetic/assistant-question-set.ts` (six-week draft, about line 573) now drops F-050 design-system meetings with the pattern `PACK-xxx-5nnn`, because they would push the answer past the 50-source cap. That works, but it ties F-028's question to F-050's id range. Say so in the F-050/F-028 notes or give the cases a flag so the next pack does not break the question silently. Not a behaviour change for people.
+- `tests/contract/declined-contract.test.ts` line 105 still writes `packVersion: "2.8.0"`. The schema only checks a version pattern, so it passes, but it is a stale literal next to a rule that says tests hold none.
+- `docs/architecture/architecture.md`: F-028 moved from section 13 to 14. The notes say nothing else cites the old number; I did not search every spec file for "§13".
+- Pass 2's remaining items: `gitleaks` and Spectral not installed; the dependency-cruiser rule for `assistant/` is a proposal in a human-owned file.
 
 ## Checked and found sound
-- The question set is 79 questions, above the spec's minimums for off-topic and opinion cases. Counts are tested (pass 1; unchanged).
-- Suggested-questions route: reads the setting as the signed-in user, refuses two conflicting rows, returns 503 rather than an empty list when the store is unavailable, and accepts `GET` only.
-- Decline path: `declined` is a distinct outcome value, so assistant text never reaches the person and no message matching is used. It adds no `repeated_denials` alert (T-DECL-07, Inferred).
-- Pane: it shows an answer only for outcome `answered` with text and at least one in-hub source link. Answer text is rendered as a plain string child. Exchanges stay in memory only, a late reply after reset is dropped, and a second question during one in flight is refused.
-- Pass 2 changes (a lazy session hook, `bff-send.ts`, the `this` fix for `fetch`) are covered by new unit tests, per the notes. The import cycle that broke two dependency-cruiser tests is fixed.
-- `check_traceability.py` passes (**Observed**). Human-owned governance files (`AGENTS.md`, `CLAUDE.md`, `governance/harness`, `standards`, `baseline`, `.github`, `.claude`, `policy`, `prompts`) show no change from the run's start commit (**Observed**, `git diff --stat 3f9d864 HEAD`, empty).
-- No secret, non-Australian region, unregistered Graph scope or live connector setting seen in the code read.
+- **Observed:** no conflict markers remain in the staged `.ts`, `.tsx`, `.json`, `.yaml` or `.css` files. No unmerged paths.
+- **Observed:** `pack.json` reads 2.10.0; the F-006 key schema and both F-009 contracts carry 2.10.0; `sys-001.json` has GEN-016 and 2.10.0. `tests/helpers/pack-version.ts` works the version out as the next minor of 2.9.0, so tests hold no literal (apart from the line above).
+- **Observed:** `sys-001.json` and `sys-001-changes.json` equal the base's, after masking `packVersion`, `generationId` and `reviewRecordId`, in the base's own text. The directory data is unchanged; only the version and review ids moved, as pr decision 2 required. I did not recompute the two SHA-256 values in the notes.
+- **Observed:** the Ask pane's three literals became tokens (`--component-focus-width`, `--component-focus-ring`, `--component-focus-offset`, `--component-preview-elevation`), and each is defined in the F-050 token package. `ProvingPage` now loads the record page lazily to stay in the bundle budget; the notes record `bundle-size` passing (**Inferred**).
+- **Observed:** human-owned files (`AGENTS.md`, `CLAUDE.md`, `governance/harness`, `standards`, `baseline`, `.github`, `.claude`, `policy`, `prompts`) show no difference between the index and HEAD. No `governance/approvals` file for F-028 was written by the run. The F-050 approval files in the index come from the merge.
+- `tasks.md` changed only by ticking T042 in this round.
+- Pass 1 and 2 findings on the question set (79 questions), suggested-questions route, decline path and pane behaviour are unchanged by the rebase, apart from the filter above.
+- No secret, non-Australian region, unregistered Graph scope or live connector setting seen in the changed Ask files.

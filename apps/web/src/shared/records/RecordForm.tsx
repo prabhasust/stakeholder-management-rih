@@ -9,13 +9,14 @@
 // - a conflict offers **Reload**; the typed values stay, so the user can save them again on the new version;
 // - a problem that names a field is shown beside that field;
 // - several changed fields are several calls, and their results are shown one by one (MultiCallResults).
-import { useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { SecondaryButton } from "../components/SecondaryButton";
 import type { DetailField } from "./DetailSections";
 import { MultiCallResults } from "./MultiCallResults";
 import { problemMessage } from "./problem-messages";
 import type { ProblemKind } from "./records-client";
 import { useSave, type CallResult, type SaveCall } from "./useSave";
+import "./records.css";
 
 /** Sends one field's new value; resolves on success, throws a RecordsProblem on failure. */
 export type SendFieldChange = (field: string, value: string, idempotencyKey: string) => Promise<void>;
@@ -25,10 +26,6 @@ const requiredWords = (label: string) => `Enter ${label.toLowerCase()}. It is re
 /** The words beside a field the store refused (a 400 that names it). */
 const refusedWords = (label: string) => `The hub could not use this ${label.toLowerCase()}. Check it and try again.`;
 
-const fieldStyle: CSSProperties = { display: "flex", flexDirection: "column", gap: "var(--space-0, 4px)", minWidth: 0 };
-// Colours come only from the design tokens (NFR-ARC-10): a field error uses the risk colour, a hint the muted text.
-const errorStyle: CSSProperties = { color: "var(--color-status-risk)", margin: 0 };
-const hintStyle: CSSProperties = { color: "var(--color-text-muted)", margin: 0 };
 
 /** The failure of the last action, when exactly one kind of problem applies to the whole form. */
 function firstFailure(results: ReadonlyArray<{ result: CallResult }>): { kind: ProblemKind; field?: string } | undefined {
@@ -52,12 +49,13 @@ function FieldInput({ field, value, error, onChange, inputRef }: FieldInputProps
   // The error comes first, so it is read first.
   const describedBy = [error ? errorId : undefined, field.hint ? hintId : undefined].filter(Boolean).join(" ");
   return (
-    <div style={fieldStyle} data-testid="form-field">
-      <label htmlFor={`${baseId}-input`} style={{ fontWeight: "bold" }}>
+    <div className="form-field" data-testid="form-field">
+      <label htmlFor={`${baseId}-input`}>
         {field.label}{field.required === true && <span> (Required)</span>}
       </label>
       <input
         id={`${baseId}-input`}
+        className="field-control"
         ref={inputRef}
         type="text"
         value={value}
@@ -65,8 +63,9 @@ function FieldInput({ field, value, error, onChange, inputRef }: FieldInputProps
         aria-describedby={describedBy === "" ? undefined : describedBy}
         onChange={(event) => onChange(event.target.value)}
       />
-      {error && <p id={errorId} style={errorStyle} data-testid="field-error">{error}</p>}
-      {field.hint && <p id={hintId} style={hintStyle}>{field.hint}</p>}
+      {/* A field error says it in words with the risk colour, never by colour alone (NFR-UX-04). */}
+      {error && <p id={errorId} className="form-error" data-testid="field-error">{error}</p>}
+      {field.hint && <p id={hintId} className="form-hint">{field.hint}</p>}
     </div>
   );
 }
@@ -76,10 +75,10 @@ function SaveProblem({ kind, onReload }: { kind: ProblemKind; onReload: () => vo
   const message = problemMessage(kind, "save");
   return (
     <div role="alert" data-testid="save-problem">
-      {message.lines.map((line) => <p key={line} style={{ margin: 0 }}>{line}</p>)}
+      {message.lines.map((line) => <p key={line} className="form-note">{line}</p>)}
       {message.action === "reload" && (
         <>
-          <p style={{ margin: 0 }}>What you typed is still in the form. Reload to see their change, then save again.</p>
+          <p className="form-note">What you typed is still in the form. Reload to see their change, then save again.</p>
           <SecondaryButton label="Reload" onClick={onReload} />
         </>
       )}
@@ -169,9 +168,9 @@ export function RecordForm({ fields, shown, sendChange, onSaved, onCancel, onRel
       aria-label="Edit record"
       noValidate
       onSubmit={(event) => { event.preventDefault(); void onSave(); }}
-      style={{ margin: "var(--space-2) 0", display: "flex", flexDirection: "column", gap: "var(--space-1)" }}
+      className="record-form"
     >
-      <div style={{ display: "grid", gap: "var(--space-1) var(--space-2)", gridTemplateColumns: narrow ? "1fr" : "repeat(2, minmax(0, 1fr))" }}>
+      <div className={narrow ? "form-grid is-narrow" : "form-grid"}>
         {fields.map((field) => (
           <FieldInput
             key={field.field}
@@ -188,7 +187,7 @@ export function RecordForm({ fields, shown, sendChange, onSaved, onCancel, onRel
         <div role="alert"><MultiCallResults results={state.results} onTryAgain={() => void onTryAgain()} saving={state.saving} /></div>
       )}
       {note && <p role="status">{note}</p>}
-      <div style={{ display: "flex", gap: "var(--space-1)" }}>
+      <div className="form-actions">
         {/* A submit button, so Enter in a field saves too; the type is set by the form, not by PrimaryButton. */}
         <SubmitButton saving={state.saving} />
         <SecondaryButton label="Cancel" onClick={onCancel} disabled={state.saving} />
@@ -199,11 +198,11 @@ export function RecordForm({ fields, shown, sendChange, onSaved, onCancel, onRel
 
 /**
  * The form's Save control: reads "Saving" and is disabled while the action runs (FR-023). A plain submit button, not
- * PrimaryButton: Enter in a field must save, and the record page already has its own main action. The colours come
- * from F-010's stylesheet rule for `button`.
+ * PrimaryButton: Enter in a field must save. While a form is open it is the view's one primary button, so it takes the
+ * `button-primary` class, which reads component tokens.
  */
 function SubmitButton({ saving }: { saving: boolean }) {
-  return <button type="submit" disabled={saving}>{saving ? "Saving" : "Save"}</button>;
+  return <button type="submit" className="button-primary" disabled={saving}>{saving ? "Saving" : "Save"}</button>;
 }
 
 export interface InPlaceFieldProps {
@@ -242,10 +241,11 @@ export function InPlaceField({ field, shown, sendChange, onSaved, onReload, chil
 
   if (!editing) {
     return (
-      <span style={{ display: "inline-flex", gap: "var(--space-1)", alignItems: "baseline", flexWrap: "wrap" }}>
+      <span className="in-place-field">
         <span>{children}</span>
         <button
           ref={pencil}
+          className="pencil-button"
           type="button"
           aria-label={`Edit ${field.label}`}
           data-testid="pencil"
@@ -262,11 +262,11 @@ export function InPlaceField({ field, shown, sendChange, onSaved, onReload, chil
       aria-label={`Edit ${field.label}`}
       noValidate
       onSubmit={(event) => { event.preventDefault(); void onSave(); }}
-      style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)" }}
+      className="in-place-form"
     >
       <FieldInput field={field} value={value} error={fieldErrors[field.field]} onChange={setValue} inputRef={(element) => { input.current = element; }} />
       {!state.saving && failure && <SaveProblem kind={failure.kind} onReload={onReload} />}
-      <div style={{ display: "flex", gap: "var(--space-1)" }}>
+      <div className="form-actions">
         <SubmitButton saving={state.saving} />
         <SecondaryButton label="Cancel" onClick={stop} disabled={state.saving} />
       </div>

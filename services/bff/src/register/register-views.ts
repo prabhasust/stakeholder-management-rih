@@ -8,6 +8,7 @@ import { decideAction, type Action, type UserAccess } from "../../../../packages
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { factsOf, hiddenFieldsOf } from "../access/record-facts";
 import type { LinkedLists } from "./linked-records";
+import type { TrustFacts } from "../records/trust-facts";
 import { mayChangePrimaryOwner } from "./owners";
 import type { ReferenceValueRef } from "./reference-values";
 import type { RoleSeen } from "./roles-seen";
@@ -51,6 +52,8 @@ export interface CardFacts {
   organisation: OrganisationRef | null;
   lastContact: string | null;
   primaryOwner: HubUserRef | null;
+  /** What the trust strip shows (F-050 CR-F050-03). */
+  trust: TrustFacts;
   /** Organisation cards only. */
   organisationStatus?: ReferenceValueRef | null;
 }
@@ -116,6 +119,7 @@ export function personCardOf(row: StoredRecord, facts: CardFacts) {
     sensitivity: String(row.sensitivity ?? ""),
     archived: row.state === "archived",
     unverified: row.verified === false,
+    trust: facts.trust,
   };
 }
 
@@ -132,10 +136,54 @@ export function organisationCardOf(row: StoredRecord, facts: CardFacts) {
     sensitivity: String(row.sensitivity ?? ""),
     archived: row.state === "archived",
     unverified: row.verified === false,
+    trust: facts.trust,
   };
 }
 
 export type StakeholderCard = ReturnType<typeof personCardOf> | ReturnType<typeof organisationCardOf>;
+
+/** The one reference-value shape the card view needs for an organisation's type and status. */
+interface CardViewFacts {
+  user: UserAccess;
+  organisation: OrganisationRef | null;
+  primaryOwner: HubUserRef | null;
+  organisationType?: ReferenceValueRef | null;
+  organisationStatus?: ReferenceValueRef | null;
+  trust: TrustFacts;
+}
+
+/**
+ * The preview card's facts for one person or organisation (contract StakeholderCardView, FR-016): the card's fields and no
+ * more, no linked list and no history. A field the user may not see is null and named in `maskedFields` (FS-ACC-05).
+ * The last contact is always null: reading it takes the person's links and interactions, which a hover card does not
+ * pay for (research R-04).
+ */
+export function buildCardView(table: StakeholderKind, row: StoredRecord, facts: CardViewFacts) {
+  const nameField = table === "person" ? "fullName" : "name";
+  const shown = table === "person" ? [nameField, "givenName", "familyName", "positionTitle"] : [nameField];
+  const maskedFields = maskedFieldsOf(facts.user, table, shown);
+  const nameHidden = maskedFields.includes(nameField) || (table === "person" && maskedFields.some((field) => field === "givenName" || field === "familyName"));
+  const titleHidden = maskedFields.includes("positionTitle");
+  const internal = row.personType === "internal";
+  const common = {
+    view: "card" as const,
+    id: row.id,
+    kind: table,
+    displayName: nameHidden ? null : table === "person" ? personNameOf(row) : text(row.name) ?? "",
+    organisation: facts.organisation,
+    lastContact: null,
+    primaryOwner: internal ? null : facts.primaryOwner,
+    sensitivity: String(row.sensitivity ?? ""),
+    archived: row.state === "archived",
+    unverified: row.verified === false,
+    maskedFields: nameHidden ? [...new Set([...maskedFields, "displayName"])] : maskedFields,
+    trust: facts.trust,
+  };
+  if (table === "person") {
+    return { ...common, positionTitle: titleHidden ? null : text(row.positionTitle), personType: internal ? "internal" as const : "external" as const, personStatus: personStatusOf(row) };
+  }
+  return { ...common, organisationType: facts.organisationType ?? null, organisationStatus: facts.organisationStatus ?? null };
+}
 
 /** A person's status; a person stored with none is active (FS 5.2 default). */
 function personStatusOf(row: StoredRecord): "active" | "moved" | "left" {
@@ -191,6 +239,7 @@ export function personRecordViewOf(input: {
   responsiblePerson: HubUserRef | null;
   rolesSeen: RoleSeen[];
   linked: LinkedLists;
+  trust: TrustFacts;
 }) {
   const { user, row } = input;
   const internal = row.personType === "internal";
@@ -211,6 +260,7 @@ export function personRecordViewOf(input: {
     linked: input.linked,
     allowedActions: allowedActionsOf(user, "person", row),
     registerActions: registerActionsOf(user, "person", row),
+    trust: input.trust,
   };
 }
 
@@ -226,6 +276,7 @@ export function organisationRecordViewOf(input: {
   lastContact: string | null;
   linked: LinkedLists;
   rollUpComplete: boolean;
+  trust: TrustFacts;
 }) {
   const { user, row } = input;
   return {
@@ -251,5 +302,6 @@ export function organisationRecordViewOf(input: {
     rollUpComplete: input.rollUpComplete,
     allowedActions: allowedActionsOf(user, "organisation", row),
     registerActions: registerActionsOf(user, "organisation", row),
+    trust: input.trust,
   };
 }

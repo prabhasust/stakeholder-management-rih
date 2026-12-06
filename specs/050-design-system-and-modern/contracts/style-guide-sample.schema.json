@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "style-guide-sample.schema.json",
+  "title": "SRIH style-guide sample (F-050 FR-052)",
+  "description": "Pack-generated synthetic records the style guide page shows (FR-045, FR-052). Marked simulated; byte-identical across two builds of one configuration (SYN-SEED-01). Loaded only by the lazy style-guide chunk, only when the environment mode is simulated or sandbox (research R-12). Holds no answer-key value and no real person. Every person is from the invented cast (SYN-SAF-01).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "simulated", "referenceDate", "people", "organisations", "workRecords", "feed", "conversations", "tiles", "series", "chips", "buildStates"],
+  "properties": {
+    "packVersion": {"type": "string", "pattern": "^2\\.([7-9]|[1-9][0-9])\\.[0-9]+$"},
+    "simulated": {"const": true},
+    "referenceDate": {"type": "string", "format": "date", "description": "The pack's reference date; relative times and the 7-day due-soon window are worked out from it, so the page is the same on every run."},
+    "people": {"type": "array", "minItems": 4, "maxItems": 40, "items": {"$ref": "#/$defs/person"}},
+    "organisations": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"$ref": "#/$defs/organisation"}},
+    "workRecords": {"type": "array", "minItems": 1, "maxItems": 120, "items": {"$ref": "#/$defs/workRecord"}},
+    "feed": {"type": "array", "minItems": 1, "maxItems": 60, "items": {"$ref": "#/$defs/feedEntry"}},
+    "conversations": {"type": "array", "minItems": 1, "maxItems": 30, "items": {"$ref": "#/$defs/conversation"}},
+    "tiles": {"type": "array", "maxItems": 20, "items": {"type": "object", "additionalProperties": false, "required": ["record", "label", "number"], "properties": {"record": {"$ref": "#/$defs/sampleId"}, "label": {"$ref": "#/$defs/text"}, "number": {"type": "integer", "minimum": 0, "maximum": 100000}, "status": {"enum": ["overdue", "due-soon"]}}}},
+    "series": {"type": "array", "maxItems": 10, "items": {"type": "object", "additionalProperties": false, "required": ["record", "label", "points"], "properties": {"record": {"$ref": "#/$defs/sampleId"}, "label": {"$ref": "#/$defs/text"}, "points": {"type": "array", "maxItems": 24, "items": {"type": "object", "additionalProperties": false, "required": ["period", "count"], "properties": {"period": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}$"}, "count": {"type": "integer", "minimum": 0}}}}}}},
+    "chips": {"type": "array", "maxItems": 60, "items": {"type": "object", "additionalProperties": false, "required": ["record", "kind", "name"], "properties": {"record": {"$ref": "#/$defs/sampleId"}, "kind": {"enum": ["topic", "role"]}, "name": {"$ref": "#/$defs/text"}, "count": {"type": "integer", "minimum": 1}, "lastDate": {"type": "string", "format": "date"}}}},
+    "buildStates": {"type": "array", "minItems": 2, "maxItems": 16, "items": {"type": "object", "additionalProperties": false, "required": ["label", "F-021", "F-024", "F-030", "F-035"], "properties": {"label": {"$ref": "#/$defs/text"}, "F-021": {"enum": ["merged", "not-merged"]}, "F-024": {"enum": ["merged", "not-merged"]}, "F-030": {"enum": ["merged", "not-merged"]}, "F-035": {"enum": ["merged", "not-merged"]}}}}
+  },
+  "$defs": {
+    "sampleId": {"type": "string", "pattern": "^SG-[A-Z]{2,4}-[0-9]{3}$"},
+    "text": {"type": "string", "minLength": 1, "maxLength": 400},
+    "trust": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sensitivity", "whoCanSee", "source", "checked", "unverified", "aiSuggestedFields"],
+      "properties": {
+        "sensitivity": {"enum": ["general", "sensitive", "restricted"]},
+        "whoCanSee": {"type": "string", "minLength": 1, "maxLength": 200},
+        "source": {"enum": ["hub", "directory", "email", "calendar", "imported"]},
+        "checked": {"enum": ["ai-suggested", "confirmed", "entered", "not-checked"]},
+        "unverified": {"type": "boolean"},
+        "aiSuggestedFields": {"type": "array", "maxItems": 30, "items": {"type": "string", "maxLength": 60}}
+      }
+    },
+    "person": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "status", "trust", "maskedFields"],
+      "properties": {
+        "id": {"$ref": "#/$defs/sampleId"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 200},
+        "positionTitle": {"type": "string", "maxLength": 200},
+        "organisation": {"$ref": "#/$defs/sampleId"},
+        "status": {"enum": ["active", "moved", "left"]},
+        "owner": {"type": "string", "maxLength": 200},
+        "lastContact": {"type": "string", "format": "date"},
+        "trust": {"$ref": "#/$defs/trust"},
+        "maskedFields": {"type": "array", "maxItems": 20, "items": {"type": "string", "maxLength": 60}}
+      }
+    },
+    "organisation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "trust", "units"],
+      "properties": {
+        "id": {"$ref": "#/$defs/sampleId"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 200},
+        "organisationType": {"type": "string", "maxLength": 200},
+        "status": {"type": "string", "maxLength": 100},
+        "trust": {"$ref": "#/$defs/trust"},
+        "units": {"type": "array", "maxItems": 100, "items": {"type": "object", "additionalProperties": false, "required": ["id", "name", "parent"], "properties": {"id": {"$ref": "#/$defs/sampleId"}, "name": {"type": "string", "maxLength": 200}, "parent": {"$ref": "#/$defs/sampleId"}, "people": {"type": "array", "maxItems": 50, "items": {"$ref": "#/$defs/sampleId"}}}}}
+      }
+    },
+    "workRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "table", "title", "status", "trust"],
+      "properties": {
+        "id": {"$ref": "#/$defs/sampleId"},
+        "table": {"enum": ["commitment", "issue", "risk", "position"]},
+        "title": {"type": "string", "minLength": 1, "maxLength": 400},
+        "status": {"type": "string", "maxLength": 100},
+        "owner": {"type": "string", "maxLength": 200},
+        "dueDate": {"type": "string", "format": "date"},
+        "boardColumn": {"enum": ["Open", "In progress", "Overdue", "Done"]},
+        "likelihood": {"type": "integer", "minimum": 1, "maximum": 5},
+        "consequence": {"type": "integer", "minimum": 1, "maximum": 5},
+        "trust": {"$ref": "#/$defs/trust"}
+      }
+    },
+    "feedEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "author", "type", "occurredAt", "summary", "trust"],
+      "properties": {
+        "id": {"$ref": "#/$defs/sampleId"},
+        "author": {"oneOf": [{"const": "System"}, {"$ref": "#/$defs/sampleId"}]},
+        "type": {"enum": ["meeting", "call", "email", "calendar", "note", "record-created", "owner-changed"]},
+        "occurredAt": {"type": "string", "format": "date-time"},
+        "summary": {"$ref": "#/$defs/text"},
+        "people": {"type": "array", "maxItems": 10, "items": {"type": "object", "additionalProperties": false, "required": ["person", "role"], "properties": {"person": {"$ref": "#/$defs/sampleId"}, "role": {"type": "string", "maxLength": 100}}}},
+        "trust": {"$ref": "#/$defs/trust"},
+        "maskedFields": {"type": "array", "maxItems": 20, "items": {"type": "string", "maxLength": 60}}
+      }
+    },
+    "conversation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "with", "preview", "occurredAt", "unread"],
+      "properties": {
+        "id": {"$ref": "#/$defs/sampleId"},
+        "with": {"$ref": "#/$defs/sampleId"},
+        "preview": {"type": "string", "minLength": 1, "maxLength": 200, "description": "Never holds a hidden field; a hidden preview is the words 'Hidden' (FR-041, FR-061)."},
+        "occurredAt": {"type": "string", "format": "date-time"},
+        "unread": {"type": "boolean"}
+      }
+    }
+  }
+}

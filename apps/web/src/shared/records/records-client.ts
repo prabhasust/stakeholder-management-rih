@@ -8,6 +8,10 @@
 // - A failure becomes a `RecordsProblem` whose kind is read from the problem's type, never from its title.
 import { newRequestId } from "../request-id";
 import type { ProblemKind } from "./problem-messages";
+import type { components } from "./records-types";
+
+/** The trust facts of one record view (contract TrustFacts, F-050 CR-F050-02). */
+export type TrustFacts = components["schemas"]["TrustFacts"];
 
 export type { ProblemKind };
 
@@ -51,6 +55,8 @@ export interface RecordView {
   fields: Record<string, string | number | boolean | null>;
   maskedFields: string[];
   allowedActions: string[];
+  /** What the trust strip shows about this record (F-050 CR-F050-02). */
+  trust: TrustFacts;
 }
 
 export interface RecordPage {

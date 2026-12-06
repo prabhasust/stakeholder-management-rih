@@ -3,9 +3,13 @@
 // organisation), Owners, last contact, the linked lists over its people and visible units' people, and People.
 // No Roles seen. When the roll-up covers only the first 300 people it says so in words. If the page door fails, F-013's
 // read message is shown and nothing of a partial roll-up.
+import type { ReactNode } from "react";
 import { InAppLink } from "../../shared/components/InAppLink";
-import { formatDate } from "../../shared/format/date-time";
+import { ProfileBand } from "../../shared/families/people-directory/ProfileBand";
+import { daysSince, formatDate } from "../../shared/format/date-time";
+import { CountTiles, type CountTile } from "../../shared/records/CountTiles";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
+import { TitleRow, type BandFact } from "../../shared/records/RecordHeader";
 import { LinkedRecordsSection } from "./LinkedRecordsSection";
 import { ArchiveStakeholder } from "./ArchiveStakeholder";
 import { ConfirmRecord } from "./ConfirmRecord";
@@ -17,7 +21,7 @@ import { ReadStateView } from "./ReadStateView";
 import { DetailsSection, RecordBadges, type DetailRow } from "./RecordFacts";
 import type { OrganisationRecordView } from "./register-client";
 import { REGISTER_WORDS } from "./register-messages";
-import { recordPathOf } from "./register-paths";
+import { ORGANISATIONS_PATH, recordPathOf } from "./register-paths";
 import { useRegisterClient } from "./register-session";
 import { useRegisterRead } from "./useRegisterRead";
 
@@ -31,12 +35,37 @@ function detailRows(organisation: OrganisationRecordView): DetailRow[] {
     {
       field: "parentOrganisation",
       label: "Part of",
-      value: details.parent === null ? "" : <InAppLink path={recordPathOf("organisation", details.parent.id)}>{details.parent.name}</InAppLink>,
+      value: details.parent === null ? "" : <InAppLink path={recordPathOf("organisation", details.parent.id)} previewOf={{ kind: "organisation", id: details.parent.id }}>{details.parent.name}</InAppLink>,
     },
     { field: "organisationType", label: "Organisation type", value: referenceWords(details.organisationType) },
     { field: "organisationStatus", label: "Organisation status", value: referenceWords(details.organisationStatus) },
     { field: "lastContact", label: "Last contact", value: organisation.lastContact === null ? "None yet" : formatDate(organisation.lastContact) },
   ];
+}
+
+/** The facts the header band shows (FR-053): the organisation it is part of, its type and group, and the last contact. */
+function bandFacts(organisation: OrganisationRecordView): BandFact[] {
+  const { details } = organisation;
+  const parent: ReactNode = details.parent === null
+    ? ""
+    : <InAppLink path={recordPathOf("organisation", details.parent.id)} previewOf={{ kind: "organisation", id: details.parent.id }}>{details.parent.name}</InAppLink>;
+  return [
+    { label: "Part of", content: parent, masked: organisation.maskedFields.includes("parentOrganisation") },
+    { label: "Organisation type", content: referenceWords(details.organisationType), masked: organisation.maskedFields.includes("organisationType") },
+    { label: "Stakeholder group", content: referenceWords(details.group), masked: organisation.maskedFields.includes("group") },
+    { label: "Last contact", content: organisation.lastContact === null ? "None yet" : formatDate(organisation.lastContact) },
+  ];
+}
+
+/** Commitments, Issues and Risks as counts, and the days since the last contact (research R-15). A tile with no data is absent. */
+function countTilesOf(organisation: OrganisationRecordView): CountTile[] {
+  const { linked, lastContact } = organisation;
+  const tiles: CountTile[] = [];
+  if (linked.more !== true) {
+    tiles.push({ label: "Commitments", number: linked.commitments.length }, { label: "Issues", number: linked.issues.length }, { label: "Risks", number: linked.risks.length });
+  }
+  if (lastContact !== null) tiles.push({ label: "Since last contact", number: daysSince(lastContact, new Date().toISOString()), unit: "days" });
+  return tiles;
 }
 
 /**
@@ -45,10 +74,13 @@ function detailRows(organisation: OrganisationRecordView): DetailRow[] {
  */
 export function OrganisationRecordContent({ organisation, onChanged }: { organisation: OrganisationRecordView; onChanged?: () => void }) {
   const { details } = organisation;
+  const name = organisation.displayName ?? "";
   return (
     <article data-testid="organisation-page">
-      <h2>{organisation.displayName ?? ""}</h2>
+      <TitleRow listName="Organisations" listPath={ORGANISATIONS_PATH} name={name} typeLabel="Organisation" />
+      <ProfileBand kind="organisation" name={name} sensitivity={organisation.sensitivity} trust={organisation.trust} facts={bandFacts(organisation)} />
       <RecordBadges organisationStatus={details.organisationStatus} archived={organisation.archived} unverified={organisation.unverified} sensitivity={organisation.sensitivity} />
+      <CountTiles tiles={countTilesOf(organisation)} />
       {details.earlierName !== null && details.nameChangedOn !== null && (
         <p data-testid="organisation-earlier-name">Previously called {details.earlierName} until {formatDate(details.nameChangedOn)}</p>
       )}

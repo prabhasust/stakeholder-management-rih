@@ -1,0 +1,18 @@
+/* The trust strip (F-050 FR-017): one wrapping line of four parts. Component tokens and spacing tokens only. */
+.trust-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) 0;
+  border-top: 1px solid var(--component-trust-border);
+  color: var(--component-text-muted);
+}
+
+.trust-strip-part {
+  display: inline-flex;
+  align-items: center;
+  /* A long phrase wraps inside its own part and never pushes the others off the line. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

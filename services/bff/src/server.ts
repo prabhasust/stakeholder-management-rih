@@ -46,7 +46,7 @@ import { buildSignedInUser, sendSignedInUser } from "./api/me-route";
 import { sendProblem, type ProblemKind } from "./api/problem";
 import { ClientRateLimit } from "./api/rate-limit";
 import { resolveRequestId } from "./api/request-id";
-import type { EnvironmentProfile } from "./config/environment-profile";
+import { whoCanSeeResolverOf, type EnvironmentProfile } from "./config/environment-profile";
 import {
   matchRelayRoute, MAX_RELAY_BODY_CHARACTERS, relayJobControl, type JobControlServices, type RelayedReply, type RelayRoute,
 } from "./job-control/relay";
@@ -298,6 +298,8 @@ export function createBackendServer(options: BackendOptions): Server {
   const elevationRoutes = options.elevation ? createElevationRoutes({ ...options.elevation, authenticator: elevationAuthenticator }) : undefined;
   // F-013's read doors: the cursor key is made here in simulated mode, so a restart makes old cursors invalid (R-09).
   // A hosted backend is given its shared key (OI-F013-04, F-011); without one every read door answers 503.
+  // F-050: the backend-only words for who can see a record; the profile's setting is never copied to the browser.
+  const whoCanSee = whoCanSeeResolverOf(profile);
   const cursorKey = options.cursorKey ?? (profile.mode === "simulated" ? createCursorKey() : undefined);
   const accessDiagnostics = createAccessDiagnostics();
 
@@ -404,7 +406,7 @@ export function createBackendServer(options: BackendOptions): Server {
     }
     if (apiRoute === "record-list" || apiRoute === "record-one" || apiRoute === "record-search") {
       const call: RecordDoorCall = { claims: outcome.claims, requestId, table: "", query: url.searchParams, body };
-      const services: RecordDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };
+      const services: RecordDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics, whoCanSee };
       let served: RecordDoorOutcome;
       if (apiRoute === "record-search") served = await searchRecordsDoor(services, { ...call, table: RECORD_SEARCH_PATH.exec(url.pathname)?.[1] ?? "" });
       else if (apiRoute === "record-list") served = await listRecordsDoor(services, { ...call, table: RECORD_LIST_PATH.exec(url.pathname)?.[1] ?? "" });
@@ -419,7 +421,7 @@ export function createBackendServer(options: BackendOptions): Server {
     if (apiRoute === "register-read" || apiRoute === "register-write") {
       const route = registerRouteOf(request.method, url.pathname)!;
       const services: RegisterDoorServices = {
-        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: registerReplies,
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: registerReplies, whoCanSee,
         groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId),
       };
       const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };

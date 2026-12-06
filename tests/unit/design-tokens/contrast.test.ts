@@ -24,15 +24,18 @@ describe("contrastRatio (WCAG 2.1 relative luminance)", () => {
 });
 
 describe("the nine token pairs of data-model.md 2.3", () => {
-  it("lists the nine pairs, seven as text and two as interface", () => {
-    expect(TOKEN_PAIRS).toHaveLength(9);
-    expect(TOKEN_PAIRS.filter((pair) => pair.kind === "text")).toHaveLength(7);
-    expect(TOKEN_PAIRS.filter((pair) => pair.kind === "large-text-or-interface")).toHaveLength(2);
+  // F-050 (CR-F050-01 B) keeps F-010's nine pairs first and adds more after them.
+  it("still lists the nine F-010 pairs first, seven as text and two as interface", () => {
+    const first = TOKEN_PAIRS.slice(0, 9);
+    expect(first.filter((pair) => pair.kind === "text")).toHaveLength(7);
+    expect(first.filter((pair) => pair.kind === "large-text-or-interface")).toHaveLength(2);
+    expect(TOKEN_PAIRS.length).toBeGreaterThan(9);
   });
 
   it("passes every pair in every value set with the package values", () => {
     const report = buildContrastReport({ profileId: null });
-    expect(report.rows).toHaveLength(27);
+    // One row per pair per set per density (F-010 had 9 x 3 = 27 rows; CR-F050-01 B adds density and more pairs).
+    expect(report.rows).toHaveLength(TOKEN_PAIRS.length * 3 * 2);
     const failing = report.rows.filter((row) => !row.passes);
     expect(failing, JSON.stringify(failing)).toEqual([]);
     expect(report.allPass).toBe(true);

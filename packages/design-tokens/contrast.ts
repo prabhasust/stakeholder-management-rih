@@ -2,7 +2,11 @@
 // The report is the evidence that a brand change, made as profile settings, still meets AA. It is built from the
 // package values with any profile overrides applied, so a client's colours are checked before they go live.
 import { REQUIRED_RATIO, TOKEN_PAIRS, type PairKind } from "./token-pairs";
-import { DESIGN_TOKENS, TOKEN_SET_NAMES, type TokenName, type TokenOverrides, type TokenSetName } from "./tokens";
+import { DESIGN_TOKENS, TOKEN_SET_NAMES, type SemanticTokenName as TokenName, type TokenOverrides, type TokenSetName } from "./tokens";
+
+/** Both densities are checked: density changes sizes, not colours, so a row is the same in each (FR-006, FR-008). */
+export const DENSITIES = ["comfortable", "compact"] as const;
+export type Density = (typeof DENSITIES)[number];
 
 /** The relative luminance of a `#RRGGBB` colour (WCAG 2.1 definition). */
 function relativeLuminance(hex: string): number {
@@ -22,16 +26,19 @@ export function contrastRatio(foreground: string, background: string): number {
 
 export interface ContrastRow {
   set: TokenSetName;
+  density: Density;
   foreground: TokenName;
   background: TokenName;
   kind: PairKind;
   ratio: number;
   required: number;
   passes: boolean;
+  /** The ids of design-system-ui.md that draw this pair. */
+  usedBy: string[];
 }
 
 export interface ContrastReport {
-  generatedFrom: { tokenSetVersion: string; profileId: string | null };
+  generatedFrom: { tokenSetVersion: string; schemaVersion: "1.1.0"; profileId: string | null };
   rows: ContrastRow[];
   buttonBackgroundToken: "color.brand.primary" | "color.brand.dark";
   allPass: boolean;
@@ -54,13 +61,15 @@ export function buildContrastReport(options: ContrastReportOptions): ContrastRep
     for (const pair of TOKEN_PAIRS) {
       const ratio = contrastRatio(colourOf(set, pair.foreground, options.overrides), colourOf(set, pair.background, options.overrides));
       const required = REQUIRED_RATIO[pair.kind];
-      rows.push({ set, foreground: pair.foreground, background: pair.background, kind: pair.kind, ratio, required, passes: ratio >= required });
+      for (const density of DENSITIES) {
+        rows.push({ set, density, foreground: pair.foreground, background: pair.background, kind: pair.kind, ratio, required, passes: ratio >= required, usedBy: [...pair.usedBy] });
+      }
     }
   }
   // FR-019: buttons use the brand colour unless white text on it fails, and then the darker brand colour.
   const whiteOnPrimary = contrastRatio("#FFFFFF", colourOf("light", "color.brand.primary", options.overrides));
   return {
-    generatedFrom: { tokenSetVersion: DESIGN_TOKENS.tokenSetVersion, profileId: options.profileId },
+    generatedFrom: { tokenSetVersion: DESIGN_TOKENS.tokenSetVersion, schemaVersion: "1.1.0", profileId: options.profileId },
     rows,
     buttonBackgroundToken: whiteOnPrimary >= REQUIRED_RATIO.text ? "color.brand.primary" : "color.brand.dark",
     allPass: rows.every((row) => row.passes),

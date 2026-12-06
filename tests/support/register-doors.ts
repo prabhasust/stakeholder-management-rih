@@ -28,7 +28,7 @@ export const BUILT_READ_DOORS = [
 /** The probe's ids for the read doors built so far (mocks/ring-fence-probe/door-registry.ts `RECORD_DOORS`). */
 export const REGISTER_PROBE_DOORS = [
   "register-list", "register-search", "register-person", "register-organisation", "register-organisation-people", "register-reference-values",
-  "register-duplicate-check", "register-organisation-tree",
+  "register-duplicate-check", "register-organisation-tree", "register-person-card", "register-organisation-card",
 ] as const;
 
 /**

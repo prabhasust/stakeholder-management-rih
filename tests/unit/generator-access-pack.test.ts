@@ -16,8 +16,8 @@ import { PACK_VERSION } from "../helpers/pack-version";
 import { identitySeedIsReviewed, REAL_IDENTITY_SEED, SKIPPED_UNTIL_REVIEWED } from "../helpers/real-identity-seed";
 
 // F-006 wrote this at 2.4.0; F-009 and F-013 both raise the pack to 2.5.0 (F-009 plan.md; F-013 GEN-010), and F-014 to
-// 2.6.0 (DEC-F014-06), F-017 to 2.7.0 (DEC-F017-14), F-019 to 2.8.0 (CR-F019-06), and F-028 to the next minor
-// (DEC-F028-01). Every seed must follow.
+// 2.6.0 (DEC-F014-06), F-017 to 2.7.0 (DEC-F017-14), F-019 to 2.8.0 (CR-F019-06), F-050 to 2.9.0, and F-028 to the
+// next minor, 2.10.0 (DEC-F028-01). Every seed must follow.
 const NEW_PACK_VERSION = PACK_VERSION;
 const SEEDS = "data/synthetic/seeds";
 const ACCESS_KEYS = [

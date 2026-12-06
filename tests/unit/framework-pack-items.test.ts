@@ -33,8 +33,8 @@ function activeIssuesSeenPerUser(): number[] {
 
 describe("TS-32 the pack holds every FR-041 item", () => {
   // F-014 raised the pack one more minor version, to 2.6.0 (DEC-F014-06), F-017 to 2.7.0 (DEC-F017-14), F-019 to
-  // 2.8.0 (CR-F019-06) and F-028 to the next minor version (DEC-F028-01); F-013's items are still in it.
-  it("fr_041 is the current pack version (DEC-F013-05, raised by DEC-F014-06, DEC-F017-14, CR-F019-06 and DEC-F028-01)", () => {
+  // 2.8.0 (CR-F019-06), F-050 to 2.9.0 and F-028 to the next minor version, 2.10.0 (DEC-F028-01); F-013's items are still in it.
+  it("fr_041 is the current pack version (DEC-F013-05, raised by DEC-F014-06, DEC-F017-14, CR-F019-06, F-050 and DEC-F028-01)", () => {
     expect(builtLocalPack().pack.packVersion).toBe(PACK_VERSION);
   });
 

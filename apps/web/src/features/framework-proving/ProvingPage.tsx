@@ -1,11 +1,15 @@
 // The page a proving address shows (F-013 DEC-F013-02): its title for the shell's page heading and its content.
 // The shell asks for this only when `provingRouteOf` found a proving route, which it does in simulated mode only.
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
+import { LoadingState } from "../../shared/components/LoadingState";
 import { ProvingListPage, PROVING_LISTS } from "./ProvingListPage";
-import { ProvingRecordPage } from "./ProvingRecordPage";
 import type { ProvingRoute } from "./proving-routes";
+
+// The record page is loaded when someone opens one, so the first load of the app stays inside F-010's budget
+// (`tests/performance/bundle-size.test.ts`).
+const ProvingRecordPage = lazy(() => import("./ProvingRecordPage").then((module) => ({ default: module.ProvingRecordPage })));
 
 export function provingPage(route: ProvingRoute): { title: string; content: ReactNode } {
   if (route.kind === "list") return { title: PROVING_LISTS[route.table].title, content: <ProvingListPage table={route.table} /> };
-  return { title: "Framework proving: record", content: <ProvingRecordPage table={route.table} id={route.id} /> };
+  return { title: "Framework proving: record", content: <Suspense fallback={<LoadingState />}><ProvingRecordPage table={route.table} id={route.id} /></Suspense> };
 }

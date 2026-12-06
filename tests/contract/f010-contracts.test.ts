@@ -1,6 +1,7 @@
 // F-010 FR-004, FR-006, FR-010, FR-025: the five JSON Schemas and the 1.1.0 signed-in-user contract.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { buildTokenDocument } from "../../packages/design-tokens";
 import {
   compileJsonSchema,
   compileOpenApiSchema,
@@ -90,8 +91,9 @@ describe("F-010 JSON Schema contracts", () => {
     // The key is built from parts so that the foundation secret scan does not read this sample as a secret.
     const buttonKey = ["buttonBackground", "Token"].join("");
     const report = {
-      generatedFrom: { tokenSetVersion: "1.0.0", profileId: null },
-      rows: [{ set: "light", foreground: "color.text", background: "color.surface", kind: "text", ratio: 12.5, required: 4.5, passes: true }],
+      generatedFrom: { tokenSetVersion: "2.0.0", schemaVersion: "1.1.0", profileId: null },
+      // 1.1.0 (CR-F050-01 B): every row also names its density and the UI ids that draw the pair.
+      rows: [{ set: "light", density: "comfortable", usedBy: ["UI-01"], foreground: "color.text", background: "color.surface", kind: "text", ratio: 12.5, required: 4.5, passes: true }],
       [buttonKey]: "color.brand.primary",
       allPass: true,
     };
@@ -101,23 +103,11 @@ describe("F-010 JSON Schema contracts", () => {
 
   it("the design token schema refuses an undeclared token name in a set", () => {
     const validate = compileJsonSchema("design-tokens.schema.json", F010_CONTRACT_FOLDER);
+    // 2.0.0 (CR-F050-01 A): the document is the one the token package writes, so the sample is built from it.
     const colour = { value: "#112233", placeholder: true };
-    const text = (value: string) => ({ value, placeholder: true });
-    const set = {
-      "color.brand.primary": colour, "color.brand.dark": colour, "color.brand.onPrimary": colour,
-      "color.surface": colour, "color.surface.alt": colour, "color.text": colour, "color.text.muted": colour,
-      "color.link": colour, "color.status.good": colour, "color.status.steady": colour, "color.status.cooling": colour,
-      "color.status.risk": colour, "color.alert.overdue": colour, "color.ai": colour,
-      "font.family": text('"Placeholder Sans", "Segoe UI"'), "font.size.body": text("15px"), "radius.card": text("8px"),
-      "space.unit": text("8px"), "button.primary.case": text("uppercase"),
-    };
-    const tokens = {
-      tokenSetVersion: "1.0.0",
-      valueStatusNote: "Placeholder values, not a brand (FS §9.1 caution 1). Replaced by the client's values as settings.",
-      sets: { light: set, dark: set, contrast: set },
-    };
+    const tokens = JSON.parse(JSON.stringify(buildTokenDocument())) as ReturnType<typeof buildTokenDocument>;
     expect(validate(tokens)).toBe(true);
-    expect(validate({ ...tokens, sets: { ...tokens.sets, light: { ...set, "color.invented": colour } } })).toBe(false);
+    expect(validate({ ...tokens, sets: { ...tokens.sets, light: { ...tokens.sets.light, "color.invented": colour } } })).toBe(false);
   });
 });
 

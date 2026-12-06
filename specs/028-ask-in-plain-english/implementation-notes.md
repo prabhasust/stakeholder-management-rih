@@ -213,6 +213,38 @@ No test was found that cannot fail. Note: the workflow's snapshot commit can cap
 - `features.yml` and `docs/roadmap.md` differ from `main` because of merges of the base into this branch (the F-051 entry and R-F-019). They are not edited by F-028.
 - `tasks.md` is changed by ticks only: T037, T038, T039, T040 (probe), T041 and T032 by the evidence above, and T036 once the closing table below is complete. **T042 (pack version) is not ticked.**
 
+## Pr feedback 2 (coordinator, 7 Dec 2026): the rebase to pack 2.10.0, all **Observed** in this session unless marked
+
+The merge of `chore/sdd-factory-setup` (F-050, pack 2.9.0) was started by the coordinator and not committed here. The coordinator commits it.
+
+**Conflicts resolved (18 files, all staged).**
+- `Shell.tsx`: F-050's themed shell kept; F-028's `lazy` import, `AskPaneProvider`, Ask button place and lazy `AskPane` kept (the Ask pane stays on demand).
+- `AiLabel.tsx`: F-050's `chip chip-ai` classes; F-028 adds only `data-testid={tagTestId}`. `chip-style.ts` is gone on the base, so no inline colour is left.
+- `InAppLink.tsx`, `PlainLink.tsx`: F-050's split into `PlainLink` and `PreviewLink`; F-028's `testId` (`ask-source`) is now a prop of `InAppLink` and is drawn by `PlainLink` as `data-testid`. The Ask sources are plain links, so `PreviewLink` ignores it.
+- `ask-pane.css` (not a conflict, but the token-use check in fail mode found 3 literals once F-050's check was in): the focus ring and the narrow-screen shadow now use `--component-focus-width`, `--component-focus-ring`, `--component-focus-offset` and `--component-preview-elevation`.
+- `generate-pack.ts`: union. F-050's design-system items go after the register items; F-028's record trap, AI switch and suggested-questions row stay at the end. F-050's answer key, sample and generation log are written as on the base.
+- `architecture.md`: both sections kept. **F-050 keeps §13; F-028 is now §14** (14.1 to 14.6), with a line in its status. No other file cites F-028's old §13.
+- `package.json`: union of scripts (`test:perf:ask`, `test:perf:themed`). `package-lock.json` is identical to the base (no dependency change).
+- `access-answer-key.schema.json` (F-006): `packVersion` const `2.10.0`. Test files: take F-028's side, which works the version out in `tests/helpers/pack-version.ts` (`BASE_PACK_VERSION` is now `2.9.0`, `PACK_VERSION` is `nextMinorVersion(BASE_PACK_VERSION)` = **2.10.0**), so no test holds a version literal. `ring-fencing-surfaces.ts` `builtBy` has F-006, F-008, F-014, F-019, F-028 and F-050; the Outlook tests are a union.
+
+**Version step (T042).** `pack.json` 2.10.0; `packVersion` const 2.10.0 in the F-006 key schema and the two F-009 contracts (titles updated); `directory-changes.json` `reviewRecordId` `GEN-009-R6`. Two F-050 contract patterns (`design-system-answer-key`, `style-guide-sample`) allowed only `2.7` to `2.9` and now allow `2.7` to `2.99`; `design-system-pack.test.ts` uses the helper instead of `"2.9.0"`. `npm run generate` (2.10.0, 1,037 items), `validate` ("Pack validation passed") and `reconcile` (count 64, success) pass.
+
+**The two directory seeds against the base.** After replacing only `packVersion`, `generationId` and `reviewRecordId` with a placeholder, `sys-001.json` and `sys-001-changes.json` are byte-identical to the base's (SHA-256 of the normalised text `6c3b8201e644…` and `a14e2ee07de9…` on both sides). The real SHA-256 are:
+
+| File | Base (a87394c, 2.9.0) | This branch (2.10.0) |
+|---|---|---|
+| `seeds/sys-001.json` (generationId GEN-015 → **GEN-016**) | `0b312d38daa928f6003abe22f252d4e3e4db0f56064c280c45d7fe501909a3d0` | `c45103fc29405417fda1d0b8828688477f404cf7571b25f82494ae72b2c6f5aa` |
+| `seeds/sys-001-changes.json` (reviewRecordId GEN-009-R5 → **GEN-009-R6**) | `6e0e86d24348a7df35fa3afefb61eefa60ba5a2b1fd9177f530eb230943f8f7c` | `99ab697fef507dffe3c8664c4aa197e275b5fe62ad5070e714e29f9f77ab6340` |
+
+**No `governance/approvals` file was written.** GEN-016 and GEN-009-R6 are the coordinator's to draft and a person's to record.
+
+**Checks.** build ✔; lint ✔ (token-use 0 findings); type-check ✔; residency ✔ (0 region problems, 12 unrecorded locations as on the base); graph scopes ✔ (0 problems); `npm run tokens:contrast` ✔ (ran, no error); `tests/performance/bundle-size.test.ts` passed (the combined first load is under 173,532 bytes gzip; the Ask pane is a lazy chunk). `npm test` (full, second run): 6,234 passed, 86 failed in 148 of 2,394 files (the file count includes the child runs the tests start).
+- **Expected, by name:** every failure that starts the system stops on `The seed GEN-016 has no review record yet … directory-review-GEN-016.yaml` (49 plus 8 plus the start-up hooks; the reason shown for each of the others, e.g. `ask-declined-route`, `start-token`, was checked by running it). Nothing else is attributed to this feature.
+- **Not caused by this change, Inferred:** `tests/infra/hosting-template-*` (3 files, timed out; the notes above record the same files failing before this feature), `tests/integration/tls-web-dev-server.test.ts` (`Port 5173 is already in use`) and two cases of `local-start-simulation-failure.test.ts` (they fail the same way when run alone). Something holds port 5173 on this machine; I could not run `lsof` here to confirm. `proxy-log.test.ts` timed out in the full run and passes alone (5 of 5).
+- **Not run:** `npm run test:e2e` and the Ask performance run (they need the started system, which needs the review record).
+
+**Plan documents and others updated at this rebase:** `docs/architecture/architecture.md` (§13 → §14 for F-028), `specs/006-access-model/contracts/access-answer-key.schema.json`, `specs/009-joiners-movers-and-leavers/contracts/{access-change-answer-key,directory-change-records}.schema.json`, `specs/050-design-system-and-modern/contracts/{design-system-answer-key,style-guide-sample}.schema.json` (pattern only). `tasks.md`: T042 ticked, nothing else.
+
 ## How to read this change (T036)
 
 **Order of the commits.** The workflow's `wip` snapshots are time-ordered, not task-ordered; read the work by task, in this order: (1) contracts and data (T002 to T007: the F-019 contract edits, the seed and answer key, the pack); (2) the `declined` outcome end to end (T008 to T011: mock rule AST-12, connector port and reader, `answer-view.ts`); (3) the suggested-questions route and the generated types (T012, T013); (4) the pane (T014, T016 to T018) and its wiring into the shell (T019, T023); (5) the ring-fence surface (T020, T021); (6) the faults, speed and accessibility work (T027 to T030); (7) the assistant configuration and hand-off (T024 to T026); (8) these notes, the run book and the release notes (T031 to T036).

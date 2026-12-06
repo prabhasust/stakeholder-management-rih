@@ -4,10 +4,14 @@
 //   then says "Archived" in words.
 // - A direct link to an archived record the user may open shows "Archived" in words.
 import { expect, test, type Page } from "@playwright/test";
-import { moveTo, readerOf, seedRows, signInAsSeeded } from "./framework-support";
+import { moveTo, readerOf, resetRecords, seedRows, signInAsSeeded } from "./framework-support";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 
 test.use({ viewport: { width: 1280, height: 900 } });
+
+// Each test starts from the seed, and leaves the seed for the next spec: archiving here must not reach register-confirm.
+test.beforeEach(async ({ request }) => { await resetRecords(request); });
+test.afterEach(async ({ request }) => { await resetRecords(request); });
 
 const CONFIRM_WORDS = "Archive this record? It will be hidden from lists. Its history, links and owners are kept.";
 

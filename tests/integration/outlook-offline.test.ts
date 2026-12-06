@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 /** The names of the two pack-version cases (`outlook-mock-seed.test.ts`, `all-seeds-pack-version.test.ts`). */
 const PACK_VERSION_CASES = [
   "puts both Outlook seeds at the current pack version",
-  "is the pack version after F-019's, the next minor of the base",
+  "is the pack version after F-050's, the next minor of the base",
 ];
 
 const escapeForRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -38,9 +38,9 @@ describe("DEC-F006-10 the repair administrator group property", () => {
     expect(parseEnvironmentProfile(profile).identity.repairAdministratorGroupId).toBeUndefined();
   });
 
-  it("fr_028 the shared 1.1.0 fixture still validates and names no repair group", () => {
+  it("fr_028 the shared fixture (1.4.0 since F-050) still validates and names no repair group", () => {
     const profile = parseEnvironmentProfile(simulatedProfile());
-    expect(profile.schemaVersion).toBe("1.1.0");
+    expect(profile.schemaVersion).toBe("1.4.0");
     expect(profile.identity.repairAdministratorGroupId).toBeUndefined();
   });
 

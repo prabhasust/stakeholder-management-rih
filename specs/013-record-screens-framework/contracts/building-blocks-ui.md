@@ -89,3 +89,11 @@ it opens), `MaskedValue`, `TruncatedText`, `EmptyState` (F-010's, reused), `Erro
 | `shared/records/quick-create-registry.ts` | `{ label; kindClass; run }`; the Header's (+) lists those the user's `GET /api/v1/me/access` actions allow `create` on; hidden when none | FR-021 |
 | `shared/records/palette-hook.ts` | Adds "Go to record" and the current record's allowed actions to F-010's `CommandPalette` | FR-044 |
 | `shared/records/record-page-slots.ts` | Content for `whyCanISeeThis`, `summary.timeline`, `summary.assistant` | FR-016, FR-043 |
+
+## F-050 theme (CR-F050-02 part B; text change only, no behaviour change)
+The FS §9.5 components and building blocks take the common theme (`specs/050-design-system-and-modern/contracts/design-system-ui.md`
+UI-01 to UI-14, UI-20, UI-21, UI-50 to UI-56). `RecordHeader` shows the trust strip (UI-03a) in place of its header
+sensitivity badge, and the title row (UI-20). Initials come from the shared `initials.ts`. `StatusChip` is also exported
+as `StatusPill`. Every F-013 behaviour test keeps what it asserts (FR-042); a test that found an element by its old
+inline style is changed to find it by role and name, and is recorded in F-050's `implementation-notes.md` as a locator
+change.

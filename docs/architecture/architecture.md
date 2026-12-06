@@ -3200,11 +3200,11 @@ Revert the F-017 merge commit; the generic `mock-SYS-002` and `mock-SYS-021` par
 | `specs/017-outlook-mail-and-calendar/plan.md` | G3 draft | see the G3 pack |
 | `docs/architecture/architecture.md` | before this change | `56910bbc11e4` |
 
-## 13. F-028 Ask pane and assistant configuration (proposal, plan stage)
+## 14. F-028 Ask pane and assistant configuration (proposal, plan stage)
 
-**Source:** `specs/028-ask-in-plain-english/` (spec approved at G2, `bd225cda44ea`; plan, data model, contracts, ADR-F028-01 to ADR-F028-04, CR-F028-01 to CR-F028-08). **Status:** Checked against the code as built at implement (T035): containers, trust boundaries and the sequences below match it, with one as-built detail: on a narrow screen the pane's bottom edge follows the top of the sticky bottom bar (`useAboveBottomBar`), because on a short page that bar sits part-way up the screen. The pack version bump is deferred to the rebase before G5. Identifiers (outcomes, message ids, rules AST-12 and SB-06 to SB-08) are those of the F-028 data model; every F-019 identifier in section 12 is unchanged unless named here.
+**Source:** `specs/028-ask-in-plain-english/` (spec approved at G2, `bd225cda44ea`; plan, data model, contracts, ADR-F028-01 to ADR-F028-04, CR-F028-01 to CR-F028-08). **Status:** Checked against the code as built at implement (T035): containers, trust boundaries and the sequences below match it, with one as-built detail: on a narrow screen the pane's bottom edge follows the top of the sticky bottom bar (`useAboveBottomBar`), because on a short page that bar sits part-way up the screen. The pack version is 2.10.0 (taken at the rebase onto F-050's 2.9.0). This section was §13 before that rebase; F-050 holds §13 (see implementation-notes). Identifiers (outcomes, message ids, rules AST-12 and SB-06 to SB-08) are those of the F-028 data model; every F-019 identifier in section 12 is unchanged unless named here.
 
-### 13.1 Context (delta to 12.1)
+### 14.1 Context (delta to 12.1)
 
 ```text
  Hub user (browser, or the hub's Teams tab: same web app with host=teams; no Teams library, no Teams token)
@@ -3226,7 +3226,7 @@ Revert the F-017 merge commit; the generic `mock-SYS-002` and `mock-SYS-021` par
 
 No direct call is added (NFR-INT-06). No new connector, mock, store, region or permission.
 
-### 13.2 Containers and trust boundaries (delta)
+### 14.2 Containers and trust boundaries (delta)
 
 ```text
 +----------------------- Browser / Teams tab ------------------------+
@@ -3256,11 +3256,11 @@ No direct call is added (NFR-INT-06). No new connector, mock, store, region or p
 3. A decline goes from the agent's topic as event `srih.declined` → CON-11 `declined` → BFF `200 {outcome: declined, requestId}` and one AI query entry → the pane's fixed `MSG-DECLINED`.
 4. Sign-out, and closing the pane, abort any question in flight, clear the exchanges and drop a late reply.
 
-### 13.3 Processing locations
+### 14.3 Processing locations
 
 Section 3 gains the rows for `apps/web/src/features/ask`, the suggested-questions route and the `assistant/` configuration folder. SYS-009 and its platform transcripts are **not recorded**; CON-11 still refuses sandbox and live until SYS-009 is recorded Australia (F-019 FR-015).
 
-### 13.4 Text sequences (each with its failure path)
+### 14.4 Text sequences (each with its failure path)
 
 **S1 — open the pane and read the suggested questions**
 
@@ -3404,14 +3404,148 @@ A seed at another pack version -> the mock refuses it at start (F-019 AST-10) ->
 Another feature raised the pack first -> the version is assigned at merge (DEC-F028-01, DEC-F017-14)
 ```
 
-### 13.5 Rollback (F-028)
+### 14.5 Rollback (F-028)
 
 Revert the F-028 merge commit, then `npm run generate` to rebuild pack `2.8.0` and its seeds. The CR edits to F-019's contracts and code, the probe, the shell and the shared client revert with it; the shell's reserved `ask` places return. No data migration, cloud resource, tenant or schema change.
 
-### 13.6 Sources
+### 14.6 Sources
 
 | Path | Version | SHA-256 (first 12) |
 |---|---|---|
 | `specs/028-ask-in-plain-english/plan.md` | G3 draft | see the G3 pack |
 | `specs/028-ask-in-plain-english/spec.md` | G2-approved | `bd225cda44ea` |
 | `docs/architecture/architecture.md` | before this change | `5cc65385e32f` |
+
+## 13. F-050 design system and modern UI theme (built; awaiting G5)
+
+**Source**: `specs/050-design-system-and-modern/plan.md`, ADR-F050-01 to ADR-F050-05, CR-F050-01 to CR-F050-03.
+**Status**: Built in the implement stage; the text below is the plan's, changed in 13.2 and 13.4 only where the build
+differs (listed in `implementation-notes.md`, T039).
+
+### 13.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+        |                                         |
+        | same-origin static chunk (style guide,  +-- reads environment profile: trustStrip.whoCanSee (backend only)
+        | only when mode is simulated or sandbox)
+```
+
+New for F-050: the trust facts on every record reply, the `view=card` reply of two existing register doors, the
+backend-only `trustStrip` profile block, and the style-guide page. No new external system, door, service identity or
+direct call.
+
+### 13.2 Containers (delta)
+
+```text
+packages/design-tokens: base.ts (never CSS variables) -> tokens.ts (semantic) -> component-tokens.ts (references)
+                        contrast report: every used pair x 3 sets x 2 densities, usedBy (CR-F050-01)
+Web app
+  shared/theme/*        apply-tokens.ts (semantic only), base.css, component-tokens.css, motion.css, density.css
+  shared/components/*   primitives incl. Avatar, TrustStrip, PreviewCard, Tabs, Skeleton
+  shared/records/*      record header (title row + band), grouped sections, trend chart, count tiles, chips row, quick-link row
+  shared/families/*     people-directory (people grid, organisation chart); the work-record and social-feed families
+                        and the quick view and pinned order moved to F-051
+  features/shell, register, framework-proving   themed (no behaviour change); the person page, the two create forms,
+                        the organisation page and the proving record page load on demand (first-load budget)
+  features/style-guide  lazy chunk + style-guide-sample.json (route: simulated or sandbox only; sections Tokens,
+                        Primitives, Common patterns, People directory)
+Backend-for-frontend
+  records/trust-facts.ts <- api/record-doors.ts (F-013, CR-F050-02), register/register-views.ts + stakeholder-cards.ts (F-014, CR-F050-03)
+  register/register-views.ts buildCardView (view=card: record + owner assignments + visible-organisation, as the user)
+  config/environment-profile.ts: profile 1.4.0, trustStrip (never copied to web settings)
+Connectors and mocks: unchanged
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides) is unchanged; `trust` crosses B1 as
+words only (no scope code). **B2** backend ↔ CON-08 as the signed-in user is unchanged; the card view makes 3 reads
+across it. The profile's `trustStrip` block stays inside the backend; the `shell` block that crosses to the browser
+does not hold it. No new boundary.
+
+### 13.3 Data flows
+
+1. Every record reply (F-013 and F-014 doors): row already read for the access decision → `trust-facts.ts`
+   (ring fence + sensitivity → phrase from `trustStrip`, else fallback; structured fields → `source`, `checked`) →
+   `trust` in the reply → trust strip.
+2. Preview card: pointer rests 400 ms or focus → `GET …/{id}?view=card` → F-006 decide and read sequence → 3 CON-08
+   reads as the user → `StakeholderCardView` → card; closes → nothing kept.
+3. Style guide: route decision (mode exactly `simulated` or `sandbox`) → lazy chunk with the generated sample → page;
+   any other mode → not-found page, chunk never requested.
+
+### 13.4 Text sequences (each with its failure path)
+
+**S1 — Hover preview card for a person**
+
+```text
+Web app: pointer rests 400 ms on a person link (or keyboard focus)
+Web app -> Backend: GET /api/v1/register/people/{id}?view=card (token, X-Request-Id)
+Backend -> F-006: decide view (role, scope, sensitivity) against current settings
+Backend -> CON-08: read person (as the user); canSee and masking
+Backend -> CON-08: owner assignments where stakeholder = id (as the user)
+Backend -> CON-08: listAbove(person.organisation) (as the user) -> nearest visible organisation
+Backend -> F-006: access-log entry (restricted record only)
+Backend -> trust-facts.ts: phrase for (ring fence, sensitivity); source; checked
+Backend --> Web app: 200 StakeholderCardView (masked fields null and listed; trust)
+Web app: card beside the link; Escape closes it, focus stays on the link
+
+Failure paths:
+Person missing, archived since load, or not visible -> 404 not_found (one body) -> "We can't find that record. It may have been removed, or the address may be wrong."
+view other than record or card -> 400 field=view -> card not shown
+Store down / slow / bad data -> 503 unavailable -> F-013 problem message in the card; page keeps working
+Access-log entry not written (restricted) -> 503 log_unavailable -> nothing of the record shown
+Hierarchy query refused outside simulated mode (OI-F014-01) -> 503 unavailable (F-014 fallback) -> same message
+Backend limit or store throttled -> 429 throttled, Retry-After -> F-013 message; no retry until the next opening
+Touch screen -> no request; the tap follows the link
+```
+
+**S2 — Trust facts on a record reply**
+
+```text
+Web app -> Backend: GET /api/v1/records/{table}/{id}?fields=... (or a register view)
+Backend -> F-006: decide view; read as the user (CON-08); canSee and masking; log if restricted
+Backend -> trust-facts.ts: (scope, sensitivity) -> trustStrip.whoCanSee row -> phrase
+                           personType/sourceType/migration -> source; aiSuggestedFields/unverified/source -> checked
+Backend --> Web app: 200 view with trust {whoCanSee, source, sourceLink: null, checked, unverified, aiSuggestedFields: []}
+Web app: trust strip (sensitivity, who can see, source, checked) in the same place on every surface
+
+Failure paths:
+No trustStrip setting, no row for the pair, or unknown ring fence -> fallback "Only people with access to these records can see this."
+Sensitivity unreadable -> already treated as restricted by F-006/F-008 -> restricted badge and the restricted phrase
+Profile phrase contains "scope" or a ring-fence code -> profile refused at load; the backend does not start (F-004 loader rule)
+Any read failure -> the door's existing problem reply; no partial trust facts
+```
+
+**S3 — Open the style guide**
+
+```text
+Web app: navigate to /design-system
+Web app (route decision): web settings environment mode
+  simulated or sandbox -> load lazy chunk (page + style-guide-sample.json) -> render with SIMULATED DATA tag
+Web app: set, density and build-state controls change only this page (memory)
+
+Failure paths:
+mode live, missing or unrecognised -> shell not-found page "We can't find that page..."; chunk never requested
+                                      (as built: outside simulated mode the sign-in client fails closed against the
+                                      mocks, so a browser in those modes stops at the sign-in page; the decision
+                                      for every mode is tested in style-guide-route.test.ts)
+chunk fails to load (network) -> page error boundary -> F-010 error page; the rest of the app works
+not signed in -> F-010 sign-in flow first (as every page)
+```
+
+### 13.5 Processing locations added by F-050
+
+None new. The style-guide chunk is a static asset of the web app (F-011 hosting); trust facts and the card view run in
+the backend-for-frontend (F-011 hosting).
+
+### 13.6 Rollback (F-050)
+
+Revert the F-050 merge; restore F-010, F-013 and F-014 contract files from `50ae1a1`; remove `trustStrip` and the new
+token overrides from profiles before returning to profile 1.3.0; run `npm run generate` to rebuild pack 2.6.0. No data
+migration.
+
+### 13.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/050-design-system-and-modern/plan.md` | plan stage | see G3 pack |
+| `specs/050-design-system-and-modern/contracts/trust-facts.openapi.yaml` | 1.0.0 | see G3 pack |

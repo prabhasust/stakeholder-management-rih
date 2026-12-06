@@ -376,6 +376,7 @@ export interface components {
         /** @enum {string} */
         PersonStatus: "active" | "moved" | "left";
         StakeholderCard: {
+            trust: components["schemas"]["TrustFacts"];
             /** Format: uuid */
             id: string;
             /** @enum {string} */
@@ -497,6 +498,7 @@ export interface components {
             personStatus: components["schemas"]["PersonStatus"];
         };
         PersonRecordView: {
+            trust: components["schemas"]["TrustFacts"];
             /** Format: uuid */
             id: string;
             version: string;
@@ -531,6 +533,7 @@ export interface components {
             organisationStatus: components["schemas"]["ReferenceValueRef"];
         };
         OrganisationRecordView: {
+            trust: components["schemas"]["TrustFacts"];
             /** @description False when the organisation and its visible units have more than 300 visible people (3 pages of 100); linked and lastContact then cover the first 300 by record id and the screen says so in words (NFR-001 budget; scale carried to F-036). */
             rollUpComplete: boolean;
             /** Format: uuid */
@@ -714,6 +717,58 @@ export interface components {
              */
             active?: false;
         };
+        /**
+         * @description data-model.md §3.2. Worked out from structured fields only; the free-text source field is not used.
+         * @enum {string}
+         */
+        TrustSource: "hub" | "directory" | "email" | "calendar" | "imported";
+        /** @description A source record or document the user may open, read as the user by the owning feature before it is set. Null on every door of F-013 and F-014 in this build (no merged feature has a source record). */
+        SourceLink: {
+            table: string;
+            /** Format: uuid */
+            id: string;
+        } | null;
+        /**
+         * @description data-model.md §3.3. Never names who checked the record (FR-017).
+         * @enum {string}
+         */
+        CheckedState: "ai-suggested" | "confirmed" | "entered" | "not-checked";
+        /** @description The trust strip's facts (FR-017 (b) to (d)); part (a) is the view's own sensitivity. Worked out by the backend from values it already reads for the access decision. No scope code, no person's name. */
+        TrustFacts: {
+            /** @description The phrase the backend-only profile setting trustStrip.whoCanSee gives for the record's (ring fence, sensitivity) pair, else "Only people with access to these records can see this." Never holds the word "scope" or a scope code (the loader refuses such a setting). Shown as text. */
+            whoCanSee: string;
+            source: components["schemas"]["TrustSource"];
+            sourceLink: components["schemas"]["SourceLink"];
+            checked: components["schemas"]["CheckedState"];
+            unverified: boolean;
+            /** @description Fields whose value is AI-suggested and not yet confirmed (FR-018). Empty on every merged door. */
+            aiSuggestedFields: string[];
+        };
+        /** @description F-014's StakeholderCard fields (same meaning) plus four: the const view marker, organisationType (FR-016 asks for an organisation's type; F-014's card has no such field), maskedFields and trust. A field the user may not see is null and named in maskedFields, and the card shows it as "Hidden" with a lock icon (FS-ACC-05); its value is not in the reply. hubUser is not part of this view. For kind person, `organisation` is the person's organisation (or the nearest one above it the user may open); for kind organisation, it is the parent organisation (or the nearest visible one above it), which the card shows as "Part of" (FR-016). Never a hidden organisation (F-014 FR-020). */
+        StakeholderCardView: {
+            /** @constant */
+            view: "card";
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "person" | "organisation";
+            displayName: string | null;
+            positionTitle?: string | null;
+            organisation: components["schemas"]["OrganisationRef"];
+            organisationType?: components["schemas"]["ReferenceValueRef"];
+            /** @enum {string} */
+            personType?: "external" | "internal";
+            personStatus?: components["schemas"]["PersonStatus"];
+            organisationStatus?: components["schemas"]["ReferenceValueRef"];
+            /** Format: date */
+            lastContact: string | null;
+            primaryOwner: components["schemas"]["HubUserRef"] | null;
+            sensitivity: components["schemas"]["Sensitivity"];
+            archived: boolean;
+            unverified: boolean;
+            maskedFields: string[];
+            trust: components["schemas"]["TrustFacts"];
+        };
     };
     responses: {
         /** @description Input outside its limits, an unknown field, a required field left empty, a value outside its reference list or retired (retired_value), a named owner who may not open the stakeholder (owner_cannot_open), ending the primary owner without naming another, a move under itself or a descendant, an organisation or parent id that is unknown or that the user may not open (one body for both: organisation_not_found, data-model §4). `field` names the field, never its value. Type urn:srih:problem:bad_request. */
@@ -815,6 +870,8 @@ export interface components {
         RequestId: string;
         /** @description BE-13, API-08. A repeat with the same key within 24 hours returns the first reply and is not logged twice. */
         IdempotencyKey: string;
+        /** @description record (default) gives the full record view; card gives StakeholderCardView, the hover preview card's facts only (FR-016, FS 9.8 "screens ask only for the fields they show"). Any other value is 400 naming `view`. */
+        View: "record" | "card";
     };
     requestBodies: never;
     headers: {
@@ -943,7 +1000,10 @@ export interface operations {
     };
     getPersonRecord: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description record (default) gives the full record view; card gives StakeholderCardView, the hover preview card's facts only (FR-016, FS 9.8 "screens ask only for the fields they show"). Any other value is 400 naming `view`. */
+                view?: components["parameters"]["View"];
+            };
             header?: {
                 "X-Request-Id"?: components["parameters"]["RequestId"];
             };
@@ -954,7 +1014,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The page. Roles seen and the linked lists count only links on records the user may open that are not drafts. */
+            /** @description The page (with view=card, only the preview card's facts, F-050 CR-F050-03). Roles seen and the linked lists count only links on records the user may open that are not drafts. */
             200: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -962,7 +1022,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PersonRecordView"];
+                    "application/json": components["schemas"]["PersonRecordView"] | components["schemas"]["StakeholderCardView"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -1051,7 +1111,10 @@ export interface operations {
     };
     getOrganisationRecord: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description record (default) gives the full record view; card gives StakeholderCardView, the hover preview card's facts only (FR-016, FS 9.8 "screens ask only for the fields they show"). Any other value is 400 naming `view`. */
+                view?: components["parameters"]["View"];
+            };
             header?: {
                 "X-Request-Id"?: components["parameters"]["RequestId"];
             };
@@ -1062,7 +1125,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The page. No Roles seen (FR-004). */
+            /** @description The page, or with view=card only the preview card's facts (F-050 CR-F050-03). No Roles seen (FR-004). */
             200: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -1070,7 +1133,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrganisationRecordView"];
+                    "application/json": components["schemas"]["OrganisationRecordView"] | components["schemas"]["StakeholderCardView"];
                 };
             };
             400: components["responses"]["BadRequest"];

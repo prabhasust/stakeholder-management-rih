@@ -4,7 +4,9 @@ import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    exclude: [...configDefaults.exclude, "tests/e2e/**", ".sdd/**", "tests/integration/records-offline.test.ts"],
+    exclude: [
+      ...configDefaults.exclude, "tests/e2e/**", ".sdd/**", "tests/integration/records-offline.test.ts",
+    ],
     environment: "node",
     globalSetup: ["tests/helpers/global-setup.ts"],
     setupFiles: ["tests/support/offline-setup.ts"],
@@ -19,9 +21,8 @@ export default defineConfig({
       "tests/unit/pickup-health*.test.ts", "tests/unit/auth-decision-membership.test.ts",
       "tests/unit/support-access.test.ts", "apps/web/src/features/sign-in/access-refused.test.tsx",
       "apps/web/src/shared/api/bff-client.test.ts",
-      // F-014 (T037, TS-41; NFR-INT-09, NFR-INT-10): the register and internal-people suites run with no network
-      // beyond loopback, and no tenant.
-      "tests/**/register-*.test.ts", "tests/**/internal-people-*.test.ts",
+      // F-014's register and internal-people suites (T037, TS-41) run offline in `register-offline.test.ts`, from
+      // `vitest.register-offline.config.ts`. They moved there (F-050 T041) because this run alone took 577 s of its 600 s.
       // F-019's suites run in their own wrapper, `vitest.assistant-offline.config.ts` (T-OFF-01), to keep this run under 600 s.
     ],
   },

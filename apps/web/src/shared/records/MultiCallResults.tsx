@@ -4,6 +4,7 @@
 import { SecondaryButton } from "../components/SecondaryButton";
 import { problemMessage } from "./problem-messages";
 import type { CallResult, SaveCall } from "./useSave";
+import "./records.css";
 
 interface MultiCallResultsProps {
   results: ReadonlyArray<{ call: SaveCall; result: CallResult }>;
@@ -22,7 +23,7 @@ export function MultiCallResults({ results, onTryAgain, saving }: MultiCallResul
   return (
     <div data-testid="multi-call-results" role="group" aria-label="What was saved">
       <p>{failed === 0 ? "Every change was saved." : `${results.length - failed} of ${results.length} changes were saved. ${failed} were not.`}</p>
-      <ul>
+      <ul className="multi-results">
         {results.map(({ call, result }) => (
           <li key={call.id} data-testid="call-result" data-state={result.state}>{call.label}: {words(result)}</li>
         ))}
