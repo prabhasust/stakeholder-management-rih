@@ -26,9 +26,9 @@ Evidence is **Observed** (run in this session) unless marked.
 | `npm run build` | ✔ pass |
 | `npm run lint` | ✔ pass |
 | `npm run type-check` | ✔ pass |
-| `npm test` (full, 584 s) | 732 of 739 files passed. 7 failed, none a defect of this feature, except **two that were**: `web-direct-call-boundary` and `mock-boundary` (dependency-cruiser found an import cycle between `bff-client.ts` and the new `bff-send.ts`). **Fixed** (the send file no longer imports the client) and re-run: both pass. The rest failed under load and pass alone: `tests/infra/hosting-template-*` (5 cases), `internal-people-sync`, and the nested `records-offline`. Re-run alone below |
-| Offline wrappers and infra, re-run alone | ✔ 14 of 14 files pass: `records-offline`, `assistant-offline`, `access-offline`, `ask-offline`, `tests/infra` (518 s) |
-| `npm run test:e2e` (whole suite) | RESULT_E2E |
+| `npm test` (full, 563 s, final code) | 738 of 739 files passed; `proxy-log` failed under load and passes alone. The first full run (before two fixes) had found two real defects of mine, both fixed: an import cycle between `bff-client.ts` and the new `bff-send.ts` (dependency-cruiser tests `web-direct-call-boundary`, `mock-boundary`), and a `fetch` called with the wrong `this` that stopped the pane sending (23 browser tests; a unit test now covers it) |
+| Offline wrappers and infra, alone | ✔ 14 of 14 files pass: `records-offline`, `assistant-offline`, `access-offline`, `ask-offline`, `tests/infra` (518 s) |
+| `npm run test:e2e` (whole suite, final code) | 386 passed, 3 skipped, **13 failed** in F-013's `framework-form` and `framework-list`; re-run alone 52 passed, 1 skipped (cause **Inferred**: load or another worktree's run on the shared ports). All 59 `ask-pane-*` tests pass |
 | `check_residency.py` | ✔ 0 region problems, 12 unrecorded locations (not touched by F-028) |
 | `check_graph_scopes.py` | ✔ 0 problems |
 | `check_traceability.py --feature 028 --stage implement` | ✔ PASSED |

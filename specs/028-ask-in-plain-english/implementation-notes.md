@@ -131,7 +131,9 @@ Note on the wip snapshots: the workflow's 15-minute snapshot commit can capture 
 - **Port 3000 held by another feature's run:** at the start of this run the browser suite could not start (an F-050 Playwright run held 3000). I waited for it to end (checked by `pgrep`), then ran. I did not stop it.
 - **T-HAND and sandbox:** nothing here proves access rules, AI behaviour or report security against real services; the mocks apply a copy of the rules (early warning).
 
-## Closing results (T036, this session, all **Observed**)
+## Closing results (T036, earlier run: SUPERSEDED)
+
+_Superseded by "Pr feedback 1" below. Its open items (`bundle-size` failing by 184 bytes, `start-command` on port 3000, `probe` incomplete, traceability on NFR-030 and NFR-034, T032 and T036 unticked) are all closed there with new Observed results; read the final table "T036, closing (all Observed, final code)"._
 
 | Command | Result |
 |---|---|
@@ -191,7 +193,18 @@ What moved out of the first load: (1) the code behind `send` in the shared clien
 
 No test was found that cannot fail. Note: the workflow's snapshot commit can capture a mutation mid-run; the working tree is the reverted, correct state.
 
-**T036, closing.** See "Closing results" below (refreshed at the end of this round).
+**T036, closing (all Observed, final code).**
+
+| Command | Result |
+|---|---|
+| `npm run build`, `npm run lint`, `npm run type-check` | pass |
+| `npm test` (full, 563 s, after the last code change) | 738 of 739 files passed; `tests/security/proxy-log` failed under load and **passes alone** (re-run). An earlier full run (584 s, before the cycle and `this` fixes) failed the two dependency-cruiser boundary tests (real, fixed), the bicep infra files, `internal-people-sync` and the nested `records-offline` (load; all pass alone) |
+| Offline wrappers and infra, alone (before the final two one-file fixes, which touch no wrapper's inputs beyond the web build) | 14 of 14 files pass: `records-offline`, `assistant-offline`, `access-offline`, `ask-offline`, `tests/infra` |
+| `npm run test:e2e` (whole suite, final code) | 386 passed, 3 skipped, **13 failed** in `framework-form` and `framework-list` (F-013 specs, not touched by F-028; they passed in the earlier whole run). Re-run alone: **52 passed, 1 skipped**. Cause **Inferred**: load or another worktree's run on the shared ports. The 59 `ask-pane-*` tests pass in the whole run and alone |
+| `npm run validate`, `npm run reconcile` | not re-run: no data file or generator changed this round (the seeds' hashes are unchanged) |
+| `check_residency.py`, `check_graph_scopes.py`, `check_traceability.py --stage implement` | pass |
+| `npm run test:perf:ask` | not re-run this round |
+| `gitleaks`, Spectral | `not run` (not installed) |
 
 **Hand-offs and housekeeping from this feedback.**
 - `specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json` is added to CR-F028-03 (`architecture/change-requests.md`).
