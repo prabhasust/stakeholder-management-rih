@@ -34,6 +34,19 @@ async function draftOwnerOfArtefact(request: AccessRequest, artefact: unknown): 
   return owner;
 }
 const NOBODY = "";
+
+/**
+ * Tells the request who owns each draft among interactions it has already read as the user, so reading their links does
+ * not read each interaction again (F-016 NFR-PERF-10: a timeline page of 25 stays within 14 store calls). Only rows this
+ * request was given by F-006's own reads are passed, so the answer is the one a fresh read would give.
+ */
+export function rememberDraftOwners(request: AccessRequest, interactions: ReadonlyArray<{ id: string; status: unknown; responsiblePerson: unknown }>): void {
+  const answers = draftOwnersAsked.get(request) ?? new Map<string, { owner: string | undefined }>();
+  for (const { id, status, responsiblePerson } of interactions) {
+    answers.set(id, { owner: status === "draft" ? String(responsiblePerson ?? NOBODY) : undefined });
+  }
+  draftOwnersAsked.set(request, answers);
+}
 const draftOwnersAsked = new WeakMap<AccessRequest, Map<string, { owner: string | undefined }>>();
 
 /** The facts of one stored row; a link's facts also say whose draft it points at, if it does. */

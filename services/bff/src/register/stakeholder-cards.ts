@@ -39,20 +39,6 @@ export async function visibleReferencesOf(reader: RegisterReader, ids: readonly 
 }
 
 /**
- * The people an organisation's roll-up covers (A-06): its own and those of its visible units, at most 300, first by
- * record id. `complete` is false when there were more units or people than that.
- */
-export async function rollUpOf(reader: RegisterReader, organisationId: string, unitPages: number): Promise<ReadResult<{ people: string[]; complete: boolean; units: StoredRecord[] }>> {
-  const units = await reader.listUnder(organisationId, ["name", "parentOrganisation"], unitPages);
-  if (!units.ok) return units;
-  const organisations = [organisationId, ...units.value.rows.map((row) => row.id)];
-  const people = await reader.listIn("person", "organisation", organisations, { fields: ["organisation"] });
-  if (!people.ok) return people;
-  const capped = rollUpPeople(people.value.map((row) => row.id));
-  return { ok: true, value: { people: capped.ids, complete: capped.complete && units.value.complete, units: units.value.rows } };
-}
-
-/**
  * The roll-up people (A-06) of several organisations at once. Each organisation's units are found with its own
  * hierarchy query (that query takes one id); the people of all the organisations and units are then read in one
  * batched `whereIn` and shared out again. Each organisation gets the same people as `rollUpOf`: its own and its

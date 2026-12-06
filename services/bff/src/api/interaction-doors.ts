@@ -7,6 +7,7 @@
 import type { RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
 import type { VerifiedClaims } from "../auth/token-verifier";
 import { createRegisterReader } from "../register/register-reads";
+import { rollUpOf } from "../register/roll-up";
 import { interactionEntryKind } from "../interactions/interaction-entry-kind";
 import { TimelineReadFailure, registerTimelineEntryKind, type TimelineFilterName, type TimelineFilterValues } from "../timeline/entry-kinds";
 import { mergeTimeline } from "../timeline/timeline-merge";
@@ -28,6 +29,8 @@ const TYPE_CODE = /^[a-z][a-z0-9-]{0,49}$/;
 const MAX_KEYWORD = 100;
 const MIN_PAGE_SIZE = 1;
 const MAX_PAGE_SIZE = 100;
+/** The roll-up covers an organisation's first 100 visible units, as the organisation page does (F-014 NFR-001). */
+const ROLL_UP_UNIT_PAGES = 1;
 
 const BODY_FIELDS = ["recordType", "recordId", "filters", "pageSize", "cursor"];
 /** Each filter and what its value must look like. */
@@ -93,14 +96,24 @@ export async function getTimelineDoor(services: RegisterDoorServices, call: Inte
   const subject = await reader.readOne(query.recordType, query.recordId, query.recordType === "person" ? ["fullName"] : ["name"]);
   if (!subject.ok) return problemOf(subject.failure, "one");
   if (subject.value === undefined) return notFound;
-  // An organisation's roll-up over its people and units is built by its own task.
-  if (query.recordType === "organisation") return { kind: "not_built" };
+  // A person's timeline is about that person. An organisation's is about its roll-up: the people of the organisation
+  // and of its visible units (F-014 A-06), at most 300. A store with no hierarchy queries cannot give them, so the
+  // whole page fails (503) and no partial one is shown (FR-011, F-014 CR-F014-01).
+  let subjectPeople = [query.recordId];
+  let rollUpComplete = true;
+  if (query.recordType === "organisation") {
+    if (services.access.registerStore === undefined) return unavailable;
+    const rollUp = await rollUpOf(reader, query.recordId, ROLL_UP_UNIT_PAGES);
+    if (!rollUp.ok) return rollUp.failure.error.category === "unavailable" ? unavailable : problemOf(rollUp.failure, "one");
+    subjectPeople = rollUp.value.people;
+    rollUpComplete = rollUp.value.complete;
+  }
 
   try {
     const pageSize = query.pageSize ?? await reader.defaultPageSize();
     const outcome = await mergeTimeline({
       call: {
-        reader, subject: { recordType: "person", recordId: query.recordId }, subjectPeople: [query.recordId],
+        reader, subject: { recordType: query.recordType, recordId: query.recordId }, subjectPeople,
         filters: query.filters, now: (services.now ?? (() => new Date()))(),
       },
       pageSize,
@@ -110,7 +123,7 @@ export async function getTimelineDoor(services: RegisterDoorServices, call: Inte
     if (outcome.kind === "bad_cursor") return refused("cursor");
     return {
       kind: "ok",
-      body: { entries: outcome.entries, pageSize, rollUpComplete: true, ...(outcome.nextCursor === undefined ? {} : { nextCursor: outcome.nextCursor }) },
+      body: { entries: outcome.entries, pageSize, rollUpComplete, ...(outcome.nextCursor === undefined ? {} : { nextCursor: outcome.nextCursor }) },
     };
   } catch (error) {
     // A read a kind made through F-006 failed: the whole page fails, never a part of it (FR-006).
