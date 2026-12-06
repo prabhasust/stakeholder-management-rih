@@ -49,7 +49,9 @@ function readerAndRecords(): { user: string; person: string; organisation: strin
 
 async function waitForContent(page: Page, testId: string): Promise<void> {
   const area = page.getByTestId(testId);
-  await expect(area.locator("[data-stakeholder-id]").first().or(area.getByRole("heading").first())).toBeVisible();
+  // Whichever comes first: a card, a heading, the empty state or an error. `first()` because a page shows several.
+  const shown = area.locator("[data-stakeholder-id]").or(area.getByRole("heading")).or(area.getByTestId("empty-state")).or(area.getByRole("alert"));
+  await expect(shown.first()).toBeVisible();
 }
 
 /** Loads one address `RUNS` times, each a full load, timed until the page's content shows. */

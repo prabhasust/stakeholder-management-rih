@@ -94,21 +94,8 @@ export function keyUsers(): string[] {
 }
 
 // ----- dates: the key is written at the pack's day T; the records mock moves every seed date to the run day -----
-
-const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
-
-/**
- * A key date as the started system shows it. The records mock moves every date of the seed by the days between the
- * pack's day T (`calendarAnchorT`) and the day it was started (mocks/record-store/store.ts, SYN-TIM-01), so a key date
- * is moved the same way before it is compared. `null` stays `null`.
- */
-export function onRunDay(keyDate: string | null, runDay: Date = new Date()): string | null {
-  if (keyDate === null) return null;
-  const anchor = Date.parse((JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { calendarAnchorT: string }).calendarAnchorT);
-  const day = Date.UTC(runDay.getUTCFullYear(), runDay.getUTCMonth(), runDay.getUTCDate());
-  const days = Math.round((day - anchor) / MILLISECONDS_PER_DAY);
-  return new Date(Date.parse(keyDate) + days * MILLISECONDS_PER_DAY).toISOString().slice(0, 10);
-}
+// In its own file so the browser specs use the same rule (tests/support/run-day.ts).
+export { onRunDay } from "./run-day";
 
 // ----- the records seed, as each seeded user may see it (F-006's rule, as the key generator uses it) -----
 

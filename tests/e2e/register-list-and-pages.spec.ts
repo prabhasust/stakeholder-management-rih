@@ -8,7 +8,9 @@
 // Expected values come from the register answer key and the records seed (FR-030, FR-031).
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { onRunDay } from "../support/run-day";
 import { moveTo, signInAsSeeded } from "./framework-support";
+import { backToFirstPage, findStakeholder, waitForStakeholders } from "./register-support";
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -16,6 +18,7 @@ interface KeyEntry {
   caseId: string;
   seededUser: string;
   record?: { id: string; found?: boolean; lastContact: string | null };
+  rolesSeen?: { person: string; roles: Array<{ lastDate: string }> };
   owners?: { stakeholder: string; primary: string | null };
   archive?: { id: string; inIncludeArchived: boolean };
 }
@@ -39,11 +42,6 @@ async function openList(page: Page, user: string): Promise<void> {
   await waitForStakeholders(page);
 }
 
-async function waitForStakeholders(page: Page): Promise<void> {
-  const list = page.getByTestId("stakeholder-list");
-  await expect(list.locator("[data-stakeholder-id]").first().or(list.getByTestId("empty-state")).or(list.getByRole("alert"))).toBeVisible();
-}
-
 const row = (page: Page, id: string) => page.getByTestId("stakeholder-list").locator(`[data-stakeholder-id="${id}"]`);
 
 async function expectNoScopeWord(page: Page): Promise<void> {
@@ -51,18 +49,23 @@ async function expectNoScopeWord(page: Page): Promise<void> {
 }
 
 test("UI-01 the list shows cards and a table, each with name, title, organisation, status, last contact and primary owner", async ({ page }) => {
-  const entry = key().find((candidate) => candidate.record?.found === true && candidate.record.lastContact !== null && isPerson(candidate.record.id))!;
+  // A person the key gives Roles seen for: their last contact is the latest of those roles' last dates (FR-003, the
+  // same confirmed links the key counts), so the card's date is checked against the key.
+  const entry = key().find((candidate) => (candidate.rolesSeen?.roles.length ?? 0) > 0)!;
+  const personId = entry.rolesSeen!.person;
+  const lastContact = entry.rolesSeen!.roles.map((role) => role.lastDate).sort().at(-1)!;
   await openList(page, entry.seededUser);
   for (const view of ["Cards", "Table"]) {
     await page.getByTestId("view-toggle").getByRole("button", { name: view, exact: true }).click();
-    const shown = row(page, entry.record!.id);
+    await backToFirstPage(page);
+    const shown = await findStakeholder(page, personId);
     await expect(shown, view).toBeVisible();
-    const person = seedRows("contacts").find((candidate) => candidate.contactid === entry.record!.id)!;
+    const person = seedRows("contacts").find((candidate) => candidate.contactid === personId)!;
     await expect(shown, view).toContainText(String(person.fullname));
     await expect(shown, view).toContainText(String(person.jobtitle));
     await expect(shown.getByTestId("stakeholder-status"), view).toBeVisible();
     await expect(shown.getByTestId("stakeholder-organisation"), view).toBeVisible();
-    await expect(shown.getByTestId("stakeholder-last-contact"), view).toContainText(canberraDate(entry.record!.lastContact!));
+    await expect(shown.getByTestId("stakeholder-last-contact"), view).toContainText(canberraDate(onRunDay(lastContact)!));
     await expect(shown.getByTestId("stakeholder-primary-owner"), view).toBeVisible();
   }
   await expectNoScopeWord(page);
@@ -71,7 +74,7 @@ test("UI-01 the list shows cards and a table, each with name, title, organisatio
 test("UI-01 a stakeholder with no primary owner says so in words", async ({ page }) => {
   const entry = key().find((candidate) => candidate.owners !== undefined && candidate.owners.primary === null)!;
   await openList(page, entry.seededUser);
-  await expect(row(page, entry.owners!.stakeholder).getByTestId("stakeholder-primary-owner")).toHaveText("No primary owner");
+  await expect((await findStakeholder(page, entry.owners!.stakeholder)).getByTestId("stakeholder-primary-owner")).toHaveText("No primary owner");
 });
 
 test("UI-01 the list filters by organisation, owner and status", async ({ page }) => {
@@ -98,13 +101,9 @@ test("UI-01 an archived record shows only when Include archived is chosen, marke
   await openList(page, entry.seededUser);
   await expect(row(page, entry.archive!.id)).toHaveCount(0);
   await page.getByLabel("Include archived").check();
-  await waitForStakeholders(page);
-  // The archived record may be on a later page; search by name keeps the check to one page.
-  const archived = [...seedRows("contacts"), ...seedRows("accounts")].find((candidate) => candidate.contactid === entry.archive!.id || candidate.accountid === entry.archive!.id)!;
-  await page.getByLabel("Search stakeholders").fill(String(archived.fullname ?? archived.name));
-  await page.getByLabel("Search stakeholders").press("Enter");
-  await waitForStakeholders(page);
-  await expect(row(page, entry.archive!.id).getByTestId("badge-archived")).toContainText("Archived");
+  // The archived record may be on a later page, so the list is paged. Search is not used: the store's search never
+  // returns an archived record (F-005 searchRecords), so "Include archived" applies to the list.
+  await expect((await findStakeholder(page, entry.archive!.id)).getByTestId("badge-archived")).toContainText("Archived");
 });
 
 test("UI-02 the person page shows its sections, and no timeline or assessment", async ({ page }) => {
@@ -140,5 +139,5 @@ test("UI-03 a renamed organisation says what it was called and until when", asyn
   const entry = key().find((candidate) => candidate.record?.id === renamed.accountid && candidate.record?.found === true)!;
   await signInAsSeeded(page, entry.seededUser);
   await moveTo(page, `/stakeholders/organisations/${String(renamed.accountid)}`);
-  await expect(page.getByTestId("organisation-earlier-name")).toHaveText(`Previously called ${String(renamed.srih_earliername)} until ${canberraDate(String(renamed.srih_namechangedon))}`);
+  await expect(page.getByTestId("organisation-earlier-name")).toHaveText(`Previously called ${String(renamed.srih_earliername)} until ${canberraDate(onRunDay(String(renamed.srih_namechangedon))!)}`);
 });

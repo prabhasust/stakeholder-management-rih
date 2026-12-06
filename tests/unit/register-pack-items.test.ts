@@ -36,6 +36,14 @@ const plan = () => readJsonIfThere<RegisterPlan>(PATHS.registerPlan);
 const ARCHIVED = 1;
 /** The commit F-014's branch started from, whose records seed is pack 2.5.0 (git log: the factory set-up merge). */
 const PACK_2_5_0_COMMIT = "9677c98";
+/** The records seed of pack 2.5.0, from the commit F-014 branched from, read once. */
+let earlierSeed: ReturnType<typeof recordsSeed> | undefined;
+function pack250(): ReturnType<typeof recordsSeed> {
+  earlierSeed ??= JSON.parse(execFileSync("git", ["show", `${PACK_2_5_0_COMMIT}:${PATHS.recordsSeed}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as ReturnType<typeof recordsSeed>;
+  return earlierSeed;
+}
+/** Item ids, once each: the seed holds some items in more than one form. */
+const itemIdsOf = (records: ReadonlyArray<{ itemId: string }>) => new Set(records.map((record) => record.itemId));
 const isRegisterItem = (itemId: string) => /^PACK-(ORG|PER|INT|LNK|ASG|CAT|ROL|GRP)-3\d{3}$/.test(itemId);
 const users = hubUsers();
 
@@ -173,6 +181,14 @@ describe("TS-37 the register's people and organisations come from the reference 
     const external = recordsOf("contacts").filter((record) => isRegisterItem(record.itemId) && record.mockSeedForm.srih_persontype === "external" && record.mockSeedForm.srih_source !== "case");
     expect(external).toHaveLength(government.length);
     expect(government).toHaveLength(40);
+    // Over the whole seed, not only F-014's items (pr review finding 3): every external person is a government-cast
+    // person, an FR-030 case person, or an earlier feature's person already in pack 2.5.0 (FR-029 keeps those
+    // unchanged). Any other external person row fails here. ASSUMPTION (implementation-notes T013): the earlier rows stay.
+    const cases = itemIdsOf(recordsOf("contacts").filter((record) => isRegisterItem(record.itemId) && record.mockSeedForm.srih_source === "case" && record.mockSeedForm.srih_persontype === "external"));
+    const earlier = itemIdsOf(recordsOf("contacts", pack250()).filter((record) => record.mockSeedForm.srih_persontype !== "internal"));
+    const everyExternal = itemIdsOf(recordsOf("contacts").filter((record) => record.mockSeedForm.srih_persontype !== "internal"));
+    expect(everyExternal).toEqual(new Set([...itemIdsOf(external), ...cases, ...earlier]));
+    expect(everyExternal.size).toBe(government.length + cases.size + earlier.size);
     const pack = JSON.parse(readFileSync(PATHS.pack, "utf8")) as { syntheticPersons: Array<{ personId: string; personKind: string; inventedName: string }> };
     const clientStaffNames = new Set(pack.syntheticPersons.filter((person) => person.personKind === "evoenergy").map((person) => person.inventedName));
     for (const record of recordsOf("contacts")) expect(clientStaffNames.has(String(record.mockSeedForm.fullname)), record.itemId).toBe(false);
@@ -180,10 +196,14 @@ describe("TS-37 the register's people and organisations come from the reference 
 
   it("dec_f014_15 the generator adds no internal person; every seeded one is paired with a hub user account, so the sync updates it", () => {
     const hubAccounts = new Set(identitySeed().records.filter((record) => record.itemKind === "user" && record.accountKind === "hub_user_active").map((record) => String(record.mockSeedForm.id)));
-    for (const record of recordsOf("contacts").filter((candidate) => candidate.mockSeedForm.srih_persontype === "internal")) {
+    const internal = recordsOf("contacts").filter((candidate) => candidate.mockSeedForm.srih_persontype === "internal");
+    for (const record of internal) {
       expect(isRegisterItem(record.itemId), record.itemId).toBe(false);
       expect(hubAccounts.has(String(record.mockSeedForm._srih_hubuser_value)), record.itemId).toBe(true);
     }
+    // The seed's internal-person rows are exactly those pack 2.5.0 already held (FR-029); F-014 adds none, and the
+    // directory sync upserts them by hub user (pr review finding 3).
+    expect(itemIdsOf(internal)).toEqual(itemIdsOf(recordsOf("contacts", pack250()).filter((record) => record.mockSeedForm.srih_persontype === "internal")));
   });
 
   it("fr_029 every item earlier features rely on is still present, with the same values as in pack 2.5.0", () => {
@@ -222,11 +242,24 @@ describe("TS-37 seeds carry access metadata and are reproducible (FR-032)", () =
   });
 
   it("fr_032 the Local counts reconcile within 5%: 10 organisations, 40 people (government population only), 150 interactions", () => {
-    const references = organisationReference().filter((entry) => entry.isStakeholderOrganisation);
-    const government = recordsOf("contacts").filter((record) => isRegisterItem(record.itemId) && record.mockSeedForm.srih_persontype === "external" && record.mockSeedForm.srih_source !== "case");
+    // Counted on the generated seed, not on the generator's inputs (pr review finding 4), so a generator that dropped
+    // organisations, people or interactions fails here.
+    const tree = organisationTree();
+    const actGovernment = recordsOf("accounts").find((record) => isRegisterItem(record.itemId) && record.mockSeedForm.name === "ACT Government");
+    // A stakeholder organisation is a generated record directly under ACT Government that carries a stakeholder
+    // organisation's name; ACT Government's own units (also directly under it) are not counted.
+    const stakeholderNames = new Set(organisationReference().filter((entry) => entry.isStakeholderOrganisation).map((entry) => entry.officialName));
+    const underActGovernment = recordsOf("accounts").filter((record) => isRegisterItem(record.itemId) && record.mockSeedForm.srih_source !== "case"
+      && tree.parentOf(String(record.mockSeedForm.accountid)) === String(actGovernment?.mockSeedForm.accountid)
+      && stakeholderNames.has(String(record.mockSeedForm.srih_earliername ?? record.mockSeedForm.name)));
+    const stakeholderOrganisations = new Set(underActGovernment.map((record) => String(record.mockSeedForm.name)));
+    const government = itemIdsOf(recordsOf("contacts").filter((record) => isRegisterItem(record.itemId) && record.mockSeedForm.srih_persontype === "external" && record.mockSeedForm.srih_source !== "case"));
+    const interactions = itemIdsOf(recordsOf("srih_interactions").filter((record) => record.itemId.startsWith("INT-")));
     const within = (actual: number, target: number) => Math.abs(actual - target) <= target * 0.05;
-    expect(within(references.length, 10)).toBe(true);
-    expect(within(government.length, 40)).toBe(true);
+    expect(actGovernment, "ACT Government").toBeDefined();
+    expect(within(stakeholderOrganisations.size, 10), `organisations ${[...stakeholderOrganisations].join("; ")}`).toBe(true);
+    expect(within(government.size, 40), `people ${government.size}`).toBe(true);
+    expect(within(interactions.size, 150), `interactions ${interactions.size}`).toBe(true);
   });
 });
 

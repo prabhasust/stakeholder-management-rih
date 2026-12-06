@@ -10,6 +10,7 @@ import type { WebSettings } from "../../../shared/config/web-settings";
 import { provingPage } from "../../framework-proving/ProvingPage";
 import { provingRouteOf } from "../../framework-proving/proving-routes";
 import { registerProvingExtras } from "../../framework-proving/proving-registrations";
+import { registerRegisterPages } from "../../register/register-registrations";
 import { featurePageOf, subPathOwners } from "../../../shared/shell/feature-pages";
 import { decideRoute, type RouteDecision } from "../../../shared/shell/route-decision";
 import { navigate } from "../../../shared/shell/routing";
@@ -66,6 +67,10 @@ export function pageFor(decision: RouteDecision, path: string): { title: string;
 }
 
 export function Shell({ settings, session, onSignOut, status }: ShellProps) {
+  // F-014 (CR-F014-03): the register's pages, registered before the first route decision so a record address is
+  // never decided before its owner is known; the effect registers again after a remount and removes them on unmount.
+  useState(registerRegisterPages);
+  useEffect(() => registerRegisterPages(), []);
   const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));

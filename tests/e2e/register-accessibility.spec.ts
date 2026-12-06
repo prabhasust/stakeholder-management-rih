@@ -251,7 +251,7 @@ for (const [band, width] of [["desktop", 1280], ["tablet", 1024], ["phone", 375]
   test.describe(`TS-40 responsive pass at ${band} ${width} px (T017)`, () => {
     test.use({ viewport: { width, height: 900 } });
 
-    test(`the list and both record pages at ${width} px`, async ({ page }) => {
+    test(`the list and both record pages at ${width} px`, async ({ page, browser }) => {
       await signInAsSeeded(page, personEntry().seededUser);
       await openList(page);
       expect(await sidewaysOverflow(page), "list").toBeLessThanOrEqual(0);
@@ -259,10 +259,15 @@ for (const [band, width] of [["desktop", 1280], ["tablet", 1024], ["phone", 375]
       await openPerson(page);
       expect(await sidewaysOverflow(page), "person page").toBeLessThanOrEqual(0);
       await checkScreen(page, "person-page", `person page ${width}`);
-      await signInAsSeeded(page, organisationEntry().seededUser);
-      await openOrganisation(page);
-      expect(await sidewaysOverflow(page), "organisation page").toBeLessThanOrEqual(0);
-      await checkScreen(page, "organisation-page", `organisation page ${width}`);
+      // The organisation's key user may be another seeded user: a new browser context signs them in from the start,
+      // as a separate test would; the app has no "switch user" while signed in.
+      const second = await browser.newContext({ viewport: { width, height: 900 } });
+      const organisationPage = await second.newPage();
+      await signInAsSeeded(organisationPage, organisationEntry().seededUser);
+      await openOrganisation(organisationPage);
+      expect(await sidewaysOverflow(organisationPage), "organisation page").toBeLessThanOrEqual(0);
+      await checkScreen(organisationPage, "organisation-page", `organisation page ${width}`);
+      await second.close();
     });
   });
 }

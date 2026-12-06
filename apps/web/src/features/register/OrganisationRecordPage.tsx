@@ -1,0 +1,62 @@
+// An organisation's record page (F-014 FR-004, FR-018 to FR-021; contract register-screens-ui.md UI-03): the name and
+// marks, Details (with "Previously called … until …" after a rename, and the parent as its nearest visible
+// organisation), Owners, last contact, the linked lists over its people and visible units' people, and People.
+// No Roles seen. When the roll-up covers only the first 300 people it says so in words. If the page door fails, F-013's
+// read message is shown and nothing of a partial roll-up.
+import { InAppLink } from "../../shared/components/InAppLink";
+import { formatDate } from "../../shared/format/date-time";
+import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
+import { LinkedRecordsSection } from "./LinkedRecordsSection";
+import { OrganisationPeople } from "./OrganisationPeople";
+import { OwnersSection } from "./OwnersSection";
+import { ReadStateView } from "./ReadStateView";
+import { DetailsSection, RecordBadges, type DetailRow } from "./RecordFacts";
+import type { OrganisationRecordView } from "./register-client";
+import { REGISTER_WORDS } from "./register-messages";
+import { recordPathOf } from "./register-paths";
+import { useRegisterClient } from "./register-session";
+import { useRegisterRead } from "./useRegisterRead";
+
+const referenceWords = (value: { name: string; retired: boolean } | null) => (value === null ? "" : `${value.name}${value.retired ? " (no longer in use)" : ""}`);
+
+function detailRows(organisation: OrganisationRecordView): DetailRow[] {
+  const { details } = organisation;
+  return [
+    { field: "name", label: "Name", value: details.name },
+    { field: "group", label: "Stakeholder group", value: referenceWords(details.group) },
+    {
+      field: "parentOrganisation",
+      label: "Part of",
+      value: details.parent === null ? "" : <InAppLink path={recordPathOf("organisation", details.parent.id)}>{details.parent.name}</InAppLink>,
+    },
+    { field: "organisationType", label: "Organisation type", value: referenceWords(details.organisationType) },
+    { field: "organisationStatus", label: "Organisation status", value: referenceWords(details.organisationStatus) },
+    { field: "lastContact", label: "Last contact", value: organisation.lastContact === null ? "None yet" : formatDate(organisation.lastContact) },
+  ];
+}
+
+/** The page's content once the organisation is read; the tree, move and archive actions are added by their tasks. */
+export function OrganisationRecordContent({ organisation }: { organisation: OrganisationRecordView }) {
+  const { details } = organisation;
+  return (
+    <article data-testid="organisation-page">
+      <h2>{organisation.displayName ?? ""}</h2>
+      <RecordBadges organisationStatus={details.organisationStatus} archived={organisation.archived} unverified={organisation.unverified} sensitivity={organisation.sensitivity} />
+      {details.earlierName !== null && details.nameChangedOn !== null && (
+        <p data-testid="organisation-earlier-name">Previously called {details.earlierName} until {formatDate(details.nameChangedOn)}</p>
+      )}
+      <DetailsSection rows={detailRows(organisation)} masked={organisation.maskedFields} />
+      <OwnersSection owners={organisation.owners} />
+      {!organisation.rollUpComplete && <p data-testid="roll-up-incomplete">{REGISTER_WORDS.rollUpIncomplete}</p>}
+      <LinkedRecordsSection linked={organisation.linked} />
+      <OrganisationPeople organisationId={organisation.id} />
+    </article>
+  );
+}
+
+export function OrganisationRecordPage({ id }: { id: string }) {
+  const client = useRegisterClient();
+  const { state, tryAgain } = useRegisterRead(`organisation:${id}`, () => client.getOrganisationRecord(id));
+  if (state.status === "failed" && state.kind === "not_found") return <NotFoundRecord />;
+  return <ReadStateView state={state} tryAgain={tryAgain}>{(organisation) => <OrganisationRecordContent organisation={organisation} />}</ReadStateView>;
+}

@@ -6,6 +6,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { moveTo, readerOf, signInAsSeeded } from "./framework-support";
+import { backToFirstPage, findStakeholder } from "./register-support";
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -25,17 +26,19 @@ function seedRow(id: string): Row {
 const nameOf = (row: Row) => String(row.fullname ?? row.name);
 const pathOf = (id: string, row: Row) => (row.contactid === id ? `/stakeholders/people/${id}` : `/stakeholders/organisations/${id}`);
 
-/** The card and the table row of one record, found by searching its name with archived records included. */
+/**
+ * The card and the table row of one record, found by paging the list with archived records included. Search is not
+ * used: the store's search never returns an archived record (F-005 searchRecords).
+ */
 async function cardAndRow(page: Page, id: string): Promise<Locator[]> {
   await moveTo(page, "/stakeholders");
   await page.getByLabel("Include archived").check();
-  await page.getByLabel("Search stakeholders").fill(nameOf(seedRow(id)));
-  await page.getByLabel("Search stakeholders").press("Enter");
   const shown: Locator[] = [];
   for (const view of ["Cards", "Table"]) {
     await page.getByTestId("view-toggle").getByRole("button", { name: view, exact: true }).click();
-    const item = page.getByTestId("stakeholder-list").locator(`[data-stakeholder-id="${id}"]`);
-    await expect(item, view).toBeVisible();
+    await backToFirstPage(page);
+    const item = await findStakeholder(page, id);
+    await expect(item, `${view} ${nameOf(seedRow(id))}`).toBeVisible();
     shown.push(item);
   }
   return shown;
