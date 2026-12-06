@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/mail-seed",
+  "title": "Mail seed (sys-002) - a profile of F-003's mock-seed schema for the mail mock (F-017, data-model section 8)",
+  "description": "realInterfaceForm is the Graph v1.0 message from contracts/outlook-mail-graph.openapi.yaml (schema Message, attachments carrying contentBytes for file attachments), with date-times computed from the pack's calendarAnchorT; the mock shifts them by (start time - anchor) when it loads the seed (SYN-SEED-03, SYN-TIM-01). mockSeedForm holds the same content in hub-side fields (SIM-DAT-10).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["marker", "packId", "packVersion", "seedName", "targetSysId", "targetConId", "records"],
+  "properties": {
+    "marker": { "const": "SIMULATED DATA" },
+    "packId": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "seedName": { "const": "sys-002" },
+    "targetSysId": { "const": "SYS-002" },
+    "targetConId": { "const": "CON-02" },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "oneOf": [ { "$ref": "#/$defs/mailItem" }, { "$ref": "#/$defs/faultFixture" } ] }
+    }
+  },
+  "$defs": {
+    "scope": { "enum": ["network", "retail-facing"] },
+    "dataClass": { "description": "Nothing above sensitive (Decision Q3, FR-039)", "enum": ["general", "general-personal", "sensitive"] },
+    "sensitivity": { "enum": ["general", "sensitive"] },
+    "userId": { "type": "string", "minLength": 1, "maxLength": 64, "description": "A seeded hub user id from data/synthetic/generated/seeded-hub-users.json" },
+    "castPersonId": { "type": "string", "pattern": "^(EVO|GOV)-[0-9]{3}$", "description": "A person from the pack's cast (A-09); non-stakeholder mail (type 23) comes from Evoenergy cast people, so no new name is added" },
+    "simAddress": { "type": "string", "maxLength": 320, "pattern": "^[a-z0-9._-]+@(evo-sim|gov-sim)\\.example$" },
+    "person": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["personId", "address"],
+      "properties": {
+        "personId": { "$ref": "#/$defs/castPersonId" },
+        "address": { "$ref": "#/$defs/simAddress" }
+      }
+    },
+    "attachment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind", "mediaType", "sizeBytes", "isInline", "contentItemId"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 255, "x-data-class": "general" },
+        "kind": { "enum": ["file", "attached_item", "link"] },
+        "mediaType": { "type": ["string", "null"], "maxLength": 255 },
+        "sizeBytes": { "type": "integer", "minimum": 0, "maximum": 4194304 },
+        "isInline": { "type": "boolean" },
+        "contentItemId": { "type": ["string", "null"], "maxLength": 40, "description": "For kind file: the pack document (for example content type 7, formal letter) whose content it carries; null for attached_item and link" }
+      }
+    },
+    "mockSeedForm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contentType", "subject", "from", "to", "cc", "body", "simulatedFooter", "receivedOffsetMinutes", "conversationKey", "stableIdentity", "attachments"],
+      "properties": {
+        "contentType": { "enum": [1, 2, 22, 23], "description": "SYN v1.3 section 8: email, email thread, out-of-office or automatic reply, non-stakeholder mail" },
+        "subject": { "type": "string", "maxLength": 1024, "x-data-class": "general" },
+        "from": { "$ref": "#/$defs/person" },
+        "to": { "type": "array", "minItems": 1, "maxItems": 50, "items": { "$ref": "#/$defs/person" } },
+        "cc": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/person" } },
+        "body": { "type": "string", "minLength": 1, "maxLength": 20000, "x-data-class": "sensitive" },
+        "simulatedFooter": { "const": "SIMULATED DATA – NOT A REAL COMMUNICATION" },
+        "receivedOffsetMinutes": { "type": "integer", "minimum": -1439, "maximum": 0, "description": "Minutes within the day of dateOffset" },
+        "conversationKey": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "stableIdentity": { "type": "string", "pattern": "^<[A-Z0-9-]{3,60}@(evo-sim|gov-sim)\\.example>$" },
+        "attachments": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/attachment" } }
+      }
+    },
+    "mailItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "itemId", "ownerUserId", "scope", "sensitivity", "dataClass", "responsiblePersonId", "permittedViewers",
+        "dateOffset", "rebasingRuleId", "simulatedMarking", "sentiment", "mockSeedForm", "realInterfaceForm"
+      ],
+      "properties": {
+        "itemId": { "type": "string", "pattern": "^[A-Z0-9-]{3,48}$" },
+        "ownerUserId": { "$ref": "#/$defs/userId" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "sensitivity": { "$ref": "#/$defs/sensitivity" },
+        "dataClass": { "$ref": "#/$defs/dataClass" },
+        "responsiblePersonId": { "$ref": "#/$defs/userId" },
+        "permittedViewers": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/userId" }, "description": "Exactly the owner of the mailbox copy (FR-032)" },
+        "dateOffset": { "type": "integer", "minimum": -3650, "maximum": 0 },
+        "rebasingRuleId": { "type": "string", "maxLength": 40 },
+        "simulatedMarking": { "const": true },
+        "sentiment": { "type": "null" },
+        "plant": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id"],
+          "properties": {
+            "kind": { "enum": ["access-plant", "canary", "injection-trap"] },
+            "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "hiddenFromUserId": { "$ref": "#/$defs/userId" }
+          }
+        },
+        "mockSeedForm": { "$ref": "#/$defs/mockSeedForm" },
+        "realInterfaceForm": { "type": "object", "description": "Graph v1.0 Message (outlook-mail-graph.openapi.yaml #/components/schemas/Message), each attachment of @odata.type fileAttachment also carrying contentBytes; validated against the contract by T-SEED-05" }
+      }
+    },
+    "faultFixture": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["itemId", "mockSeedForm", "simulatedMarking"],
+      "properties": {
+        "itemId": { "enum": ["FAULT-SYS-002-DUPLICATE", "FAULT-SYS-002-MALFORMED"] },
+        "simulatedMarking": { "const": true },
+        "mockSeedForm": {
+          "type": "object",
+          "required": ["fault", "faultFixtureId"],
+          "properties": {
+            "fault": { "enum": ["duplicate", "malformed"] },
+            "faultFixtureId": { "enum": ["FAULT-SYS-002-DUPLICATE", "FAULT-SYS-002-MALFORMED"] }
+          }
+        }
+      },
+      "description": "The two fault fixtures (SYN 9.6) are deliberately not well formed; listed and left out of the volume counts. additionalProperties is true here only, so a malformed fixture can carry what a real reply should not."
+    }
+  }
+}

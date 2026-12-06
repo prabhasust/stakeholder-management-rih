@@ -1,0 +1,32 @@
+gate: G3
+feature: 017-outlook-mail-and-calendar
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: architect
+date: "2026-12-06"
+conditions: []
+artifacts:
+  - path: specs/017-outlook-mail-and-calendar/cost-model.md
+    sha256: "130a5f19493e755854eaaf852f8275477b08846ebd58a1a341b1dab2f92b0dc0"
+  - path: specs/017-outlook-mail-and-calendar/data-model.md
+    sha256: "999def9f1a29018a4b20f8abbdcdb27d0c688a4732b9b9d6ca0108e142e24e08"
+  - path: specs/017-outlook-mail-and-calendar/plan.md
+    sha256: "ef189b1e3dd4be47d09bec1d88ffb1a0d9f2ae21546af28b8fcc3059591f08db"
+  - path: specs/017-outlook-mail-and-calendar/quickstart.md
+    sha256: "cc85330c655b93cb81c3351ce41d359bacf9e96354001f1f0f7243f6d26fb822"
+  - path: specs/017-outlook-mail-and-calendar/research.md
+    sha256: "32b42343e4280d47ba4ed0f052a9b3a95ba72c80ca2631463aaee49515a032f3"
+  - path: specs/017-outlook-mail-and-calendar/threat-model.md
+    sha256: "339804c2f221f4b806bf8dca18d524155f9e1228e85eca6a757c2b7213e6846b"
+  - path: specs/017-outlook-mail-and-calendar/contracts/calendar-seed.schema.json
+    sha256: "9266205d3816e2a29883efe44091c80b8bcdec48ddf2c70bc9be5a31de129d93"
+  - path: specs/017-outlook-mail-and-calendar/contracts/mail-seed.schema.json
+    sha256: "52cbcd2014c254e2704238defb75f98bc170b7177603fe673ec73c22beac4167"
+  - path: specs/017-outlook-mail-and-calendar/contracts/outlook-calendar-graph.openapi.yaml
+    sha256: "3bd40b4ea40c14a5ee8137dacf9906ed36c6b275f2178141b4354e85ae66c784"
+  - path: specs/017-outlook-mail-and-calendar/contracts/outlook-mail-graph.openapi.yaml
+    sha256: "d044a18a9da5856cedb564ef2174599f926bdadbbb549b8ca1a6147002cfef64"
+  - path: specs/017-outlook-mail-and-calendar/contracts/outlook-ports.md
+    sha256: "c43f33d27c64c4a5d5bccbd78cd6f84533b1c5302d967c9725d4cdbd9140b5ab"
+notes: "Updated during implementation; re-approved at the code gate."

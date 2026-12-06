@@ -10,7 +10,7 @@ role_delegated: >-
   Product owner gate decisions (approve or reject) for the features the product owner names,
   while the product owner is away. Includes restarting a run after a stop note (G10) and
   resolving base-branch merges (sdd mark-merged).
-features_named: [F-014, F-017, F-019]
+features_named: [F-014, F-017, F-019, F-050]
 not_delegated:
   - Constitution amendments, and any change to security controls, data handling, residency or cost.
     The agent records these as open items with the most restrictive interim option.
@@ -26,4 +26,4 @@ compensating_controls:
   - Every decision is logged in .sdd/coordinator/overnight-decisions.md and .sdd/audit.jsonl.
   - The product owner reviews every delegated decision before any push and before G7.
 approved_on: "2026-12-05"
-expires: "2026-12-07"
+expires: "2026-12-09"
