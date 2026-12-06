@@ -1,0 +1,14 @@
+gate: G5
+feature: 014-stakeholder-register-and-organisation
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-06"
+conditions: []
+artifacts:
+  - path: specs/014-stakeholder-register-and-organisation/tasks.md
+    sha256: "81d481d3db1f9cb7238f0bb7726d5b99e8344826ec92c64842772308df9f8db3"
+  - path: governance/packs/014-stakeholder-register-and-organisation/G5-pack.md
+    sha256: "581d79ec771b1595f5f5d155321bc0e7ed62563b5ddc5ae49079bb3d87782adf"
+notes: "Code gate (G5) approved by the coordinator agent under DLG-001 and the product owner's instruction \"close F-014 and then start F-050\" (6 Dec 2026). The independent review pass 5 has 0 blocking findings.\n\nEvidence (Observed by the coordinator on sdd/F-014 at 5ebc6e4, 6 Dec 2026):\n- npm test (vitest, /usr/bin/python3 first on PATH): 635 files passed, 9 skipped; 5,450 tests passed, 87 skipped, 4 todo, **0 failed**, 519 s. The skipped files are the existing hosting-template Bicep tests (skipIf, Bicep tool absent) and the existing guarded integration tests; F-014 added no vitest skip.\n- Offline suite (TS-41, NFR-003): 142 of 142 files and 1,212 tests pass in 336 s.\n- check_graph_scopes.py: PASSED, 0 problems. check_residency.py: PASSED, 0 region problems, 12 unrecorded locations (OI-03, as before).\n- Lint and type-check: pass (builder, Observed in fix round 2).\n- Seeds: sys-001.json sha256 d548438a6e28... equals the reviewed GEN-012. sys-001-changes.json sha256 ce50287b6a21... equals the product owner's GEN-009-R2 review (commit b5c5619).\n\nRe-approved at this gate:\n- the plan documents changed during implement (plan.md, threat-model.md, test-strategy.md, nfr-verification-plan.md);\n- CR-F014-07 (pack 2.6.0, the F-006 and F-009 pins and the F-009 regenerated files);\n- CR-F014-08 (F-005 search set, mock and real);\n- CR-F014-09 (F-006 shared module signatures);\n- CR-F014-10 (list store-call budget 24; NFR-001 timing passes).\nAll are accepted by the coordinator for their owning features under DLG-001.\n\nCarried, not blocking:\n- gitleaks is not installed, so a person runs the security scan before any push;\n- Spectral is not run;\n- the PROPOSAL of a multi-id listUnder on CON-08 goes to the F-005 owner;\n- the product owner corrects the \"checked\" text in directory-review-GEN-012.yaml (W8 of the mid-build review);\n- merge is local only, with no push (product owner instruction)."
