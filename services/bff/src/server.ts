@@ -50,6 +50,10 @@ import {
 import type { AuthLog, LogReason } from "./logging/auth-log";
 import { StdoutAuthLog } from "./logging/stdout-auth-log";
 import { askAssistant, logRefusalBeforeQuestion, type AssistantServices } from "./assistant/ask-route";
+import {
+  changeAiFieldModeRoute, changeAiSwitchRoute, listAiFieldModesRoute, readAiFieldModeRoute, readAiSwitchRoute,
+  type AiControlCall, type AiControlServices,
+} from "./assistant/ai-controls-routes";
 import type { SecurityEventOutbox } from "../../../packages/security-domain/src/ports";
 
 const MAX_AUTHORIZATION_CHARACTERS = 8192;
@@ -180,12 +184,21 @@ const RECORD_ONE_PATH = /^\/api\/v1\/records\/([^/]+)\/([^/]+)$/;
 const RECORD_SEARCH_PATH = /^\/api\/v1\/records\/([^/]+)\/search$/;
 // F-019's ask route (contracts/assistant-bff.openapi.yaml `askAssistant`).
 const ASSISTANT_ASK_PATH = "/api/v1/assistant/questions";
+// F-019's AI controls (T029). A field is checked against the AI-enabled field list by the route itself (400 naming
+// `column` for any other), so the path takes any two segments here.
+const AI_SWITCH_PATH = "/api/v1/ai/switch";
+const AI_FIELD_MODES_PATH = "/api/v1/ai/field-modes";
+const AI_FIELD_MODE_PATH = /^\/api\/v1\/ai\/field-modes\/([^/]+)\/([^/]+)$/;
 
 type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
-  | "record-list" | "record-one" | "record-search" | "assistant-ask";
+  | "record-list" | "record-one" | "record-search" | "assistant-ask"
+  | "ai-switch-read" | "ai-switch-change" | "ai-field-modes" | "ai-field-mode-read" | "ai-field-mode-change";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
   if (method === "POST" && path === ASSISTANT_ASK_PATH) return "assistant-ask";
+  if (path === AI_SWITCH_PATH) return method === "GET" ? "ai-switch-read" : method === "PUT" ? "ai-switch-change" : undefined;
+  if (method === "GET" && path === AI_FIELD_MODES_PATH) return "ai-field-modes";
+  if (AI_FIELD_MODE_PATH.test(path)) return method === "GET" ? "ai-field-mode-read" : method === "PUT" ? "ai-field-mode-change" : undefined;
   if (method === "POST" && RECORD_SEARCH_PATH.test(path)) return "record-search";
   if (method === "GET" && RECORD_LIST_PATH.test(path)) return "record-list";
   if (method === "GET" && RECORD_ONE_PATH.test(path)) return "record-one";
@@ -201,7 +214,9 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 }
 
 /** The routes that take a JSON body; every other route refuses one. */
-const BODY_ROUTES: readonly ApiRoute[] = ["setting-change", "impact", "scope-change", "log-export", "record-search", "assistant-ask"];
+const BODY_ROUTES: readonly ApiRoute[] = [
+  "setting-change", "impact", "scope-change", "log-export", "record-search", "assistant-ask", "ai-switch-change", "ai-field-mode-change",
+];
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
 const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one"];
 
@@ -225,6 +240,16 @@ function sendNotFound(response: ServerResponse, requestId: string): void {
 function headerOf(request: IncomingMessage, name: string): string | undefined {
   const value = request.headers[name];
   return typeof value === "string" ? value : undefined;
+}
+
+/** F-019's five AI control routes (assistant/ai-controls-routes.ts). */
+function serveAiControl(apiRoute: ApiRoute, services: AiControlServices, call: AiControlCall, path: string, body: unknown): Promise<RouteOutcome> {
+  const [, table = "", column = ""] = AI_FIELD_MODE_PATH.exec(path) ?? [];
+  if (apiRoute === "ai-switch-read") return readAiSwitchRoute(services, call);
+  if (apiRoute === "ai-switch-change") return changeAiSwitchRoute(services, call, body);
+  if (apiRoute === "ai-field-modes") return listAiFieldModesRoute(services, call);
+  if (apiRoute === "ai-field-mode-read") return readAiFieldModeRoute(services, call, table, column);
+  return changeAiFieldModeRoute(services, call, table, column, body);
 }
 
 export function createBackendServer(options: BackendOptions): Server {
@@ -345,6 +370,11 @@ export function createBackendServer(options: BackendOptions): Server {
       );
       if (asked.kind === "answer") return sendJson(response, asked.body, requestId);
       return sendProblem(response, asked.problem, requestId, asked.retryAfterSeconds, asked.field);
+    }
+    if (apiRoute.startsWith("ai-")) {
+      const routed = await serveAiControl(apiRoute, { access, settingsReader }, { claims: outcome.claims, requestId }, url.pathname, body);
+      if (routed.kind === "problem") return sendProblem(response, routed.problem, requestId, undefined, routed.field);
+      return sendJson(response, routed.body, requestId);
     }
     if (apiRoute === "record-list" || apiRoute === "record-one" || apiRoute === "record-search") {
       const call: RecordDoorCall = { claims: outcome.claims, requestId, table: "", query: url.searchParams, body };

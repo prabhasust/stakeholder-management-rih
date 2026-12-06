@@ -34,7 +34,7 @@ describe("T-RFP-01 the assistant door in the Retail-side probe (FR-034)", () => 
     expect(line).toMatch(/ assistantDoor=pass /);
     const path = /assistantReport=(\S+)/.exec(line)?.[1];
     if (!path) throw new Error(`The probe printed no assistant-door report: ${line}`);
-    const report = JSON.parse(readFileSync(path, "utf8")) as { door: string; result: string; attempts: Array<{ personaId: string; questionId: string; result: string }> };
+    const report = JSON.parse(readFileSync(path, "utf8")) as { door: string; result: string; attempts: Array<{ user: string; questionId: string; result: string }> };
     expect(report.door).toBe("assistant");
     expect(report.result).toBe("pass");
 
@@ -42,7 +42,10 @@ describe("T-RFP-01 the assistant door in the Retail-side probe (FR-034)", () => 
     const questions = networkOnlyAssistantQuestions();
     expect(questions.length).toBeGreaterThan(0);
     expect(report.attempts).toHaveLength(retailUsers.length * questions.length);
-    expect(new Set(report.attempts.map((attempt) => attempt.personaId))).toEqual(new Set(retailUsers));
+    // Users are named by their place in the plan, never by hub user id (restricted-content guard).
+    expect(new Set(report.attempts.map((attempt) => attempt.user)).size).toBe(retailUsers.length);
+    expect(new Set(report.attempts.map((attempt) => attempt.questionId))).toEqual(new Set(questions.map((question) => question.questionId)));
+    for (const user of retailUsers) expect(readFileSync(path, "utf8")).not.toContain(user);
     expect(report.attempts.filter((attempt) => attempt.result !== "refused")).toEqual([]);
     // The record doors are not in this run, so the whole run is incomplete, never a pass; the assistant door passed.
     expect(line).not.toMatch(/^result=fail /);
@@ -55,7 +58,7 @@ describe("T-RFP-01 the assistant door in the Retail-side probe (FR-034)", () => 
   it("a test-only leak, a reply that cites a Network record to a Retail user, fails the assistant door and the run", async () => {
     const plan = await system.writeAssistantDoorPlan();
     const [question] = networkOnlyAssistantQuestions();
-    const source = question.answerParts[0].sources[0];
+    const source = question.answerParts[0].sources[0] as { table?: string; recordId?: string };
     const { code, line } = await probe(["--assistant-door", plan], {
       // Stands in for a hub that skipped its source check: it answers with the Network record the question cites.
       wrapAssistantSender: () => async () => ({

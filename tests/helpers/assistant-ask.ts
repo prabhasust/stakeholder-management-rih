@@ -48,6 +48,20 @@ export function askHub(system: StartedSystem, options: AskOptions): Promise<Test
   return sendRequest(system.certificate, `${system.addresses.backend}${ASK_PATH}`, { method: "POST", headers, body });
 }
 
+/** Any other backend route as a signed-in user (the AI controls, the record doors): JSON in, the reply as it came. */
+export function callHub(system: StartedSystem, method: string, path: string, token: string | undefined, body?: unknown): Promise<TestResponse> {
+  const headers: Record<string, string> = { "x-request-id": randomUUID() };
+  if (token !== undefined) headers.authorization = `Bearer ${token}`;
+  if (body !== undefined) headers["content-type"] = "application/json";
+  return sendRequest(system.certificate, `${system.addresses.backend}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+}
+
+/** The reasons a body is not valid against one of the BFF contract's schemas; empty when it is. Undeclared properties are refused. */
+export function contractProblems(schemaName: string, body: unknown): string[] {
+  const validate = compileOpenApiSchema(parse(readFileSync(BFF_CONTRACT, "utf8")) as OpenApiDocument, schemaName);
+  return validate(body) ? [] : [JSON.stringify(validate.errors)];
+}
+
 let answerValidator: ReturnType<typeof compileOpenApiSchema> | undefined;
 
 /** The reasons a reply body is not a valid `AssistantAnswer`; empty when it is. Undeclared properties are refused. */

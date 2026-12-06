@@ -3,31 +3,27 @@
 // The server has already settled the request id, the rate limit, the token and the hub-role check. This route:
 //   1 checks the body: exactly `question`, 1 to 2,000 characters after trimming (400 naming `question`);
 //   2 asks CON-11 once, with the user's own delegated token and the request id, within the 28,000 ms question budget;
-//   3 decides the outcome (answer-view.ts) and reads every cited source as the user, for its title and level;
+//   3 decides the outcome (answer-view.ts) and checks every cited source as the user (source-check.ts), which also
+//     gives each source's title and level; any failure withholds the whole answer;
 //   4 writes the one AI query entry (ai-query-entry.ts), then replies. Nothing is kept: no question, no answer.
-// The source check of SCK-01 to SCK-07 (T026) and the AI switch (T029) join steps 3 and 2 in later tasks. Until then a
-// source the hub cannot read as the user, or a citation that is not a hub record or document, withholds the whole
-// answer (fail closed).
+// Before step 2 the AI switch is read as the user (ai-switch.ts, T029): off, nothing is sent. Step 3's source check
+// is SCK-01 to SCK-07 (source-check.ts, T026).
 import type { AssistantCitation, AssistantPort } from "../../../../connectors/assistant/port";
 import { QUESTION_MAX_CHARACTERS } from "../../../../connectors/assistant/port";
 import type { DocumentPointer, DocumentRef } from "../../../../connectors/document-store/port";
 import type { ConnectorResult } from "../../../../connectors/shared/result";
 import type { SecurityEventOutbox } from "../../../../packages/security-domain/src/ports";
-import { TABLE_FIELDS, type TableName } from "../../../../packages/canonical-model/types";
-import { readOne } from "../access/access-reads";
-import { createAccessRequest, type AccessRequest } from "../access/access-request";
+import { createAccessRequest } from "../access/access-request";
 import type { AccessSettingsReader } from "../access/access-settings-reader";
 import { entryDetailOf } from "../access/refusal-log";
 import type { BackendAccessServices } from "../api/me-access-route";
 import type { ProblemKind } from "../api/problem";
 import type { VerifiedClaims } from "../auth/token-verifier";
 import type { AccessDiagnostics } from "../logging/access-diagnostics";
-import { recordDoorFieldsOf } from "../records/record-door-fields";
 import { writeAiQueryEntry, type LoggedSource } from "./ai-query-entry";
-import {
-  aiOutcomeOf, answerViewOf, failureViewOf, linkOf, plainTitleOf, TITLE_FIELD_OF_OTHER_TABLES,
-  type AiOutcome, type AnswerSource, type AssistantAnswer, type Level,
-} from "./answer-view";
+import { aiSettingMissingLine, readAiSwitch } from "./ai-switch";
+import { aiOutcomeOf, answerViewOf, failureViewOf, type AiOutcome, type AssistantAnswer } from "./answer-view";
+import { checkSources, type SourceCheckResult } from "./source-check";
 
 /** The whole time one question may take, retries included (connector specification §6). */
 export const QUESTION_BUDGET_MILLISECONDS = 28_000;
@@ -56,6 +52,8 @@ export interface AskRouteDependencies {
   diagnostics: AccessDiagnostics;
   /** F-008's outbox, the one `startBackend` holds (closes the outbox gap). */
   securityEvents: SecurityEventOutbox;
+  /** Where the `ai_setting_missing` diagnostic line goes; standard output when not given. */
+  writeDiagnostic?: (line: string) => void;
 }
 
 export interface AskCall {
@@ -90,72 +88,31 @@ async function withinBudget<T>(call: Promise<T>): Promise<T | "budget_exceeded">
   }
 }
 
-/** One source read as the user: what the reply shows and what the entry logs. */
-interface ReadSource { shown: AnswerSource; logged: LoggedSource }
-
-/** Why a source could not be shown: the hub may not show it (`denied`) or it is not a hub source (`unapproved`). */
-type SourceRefusal = "denied" | "unapproved";
-
-const isLevel = (value: unknown): value is Level => value === "general" || value === "sensitive" || value === "restricted";
-
-/** The field a record's title is read from; undefined when the table has none (its plain name is then the title). */
-function titleFieldOf(table: TableName): string | undefined {
-  return recordDoorFieldsOf(table)?.nameField ?? TITLE_FIELD_OF_OTHER_TABLES[table];
-}
-
-/** A hub record read as the user through F-006's one read sequence (readOne), which also logs a restricted read. */
-async function readRecordSource(request: AccessRequest, table: string, id: string): Promise<ReadSource | SourceRefusal> {
-  if (!Object.hasOwn(TABLE_FIELDS, table)) return "unapproved";
-  const name = table as TableName;
-  const titleField = titleFieldOf(name);
-  const read = await readOne(request, name, id, [...(titleField ? [titleField] : []), "scope", "sensitivity"]);
-  if (read.status === "failure") return "denied";
-  const { scope, sensitivity } = read.value as { scope?: unknown; sensitivity?: unknown };
-  if (typeof scope !== "string" || !isLevel(sensitivity)) return "denied";
-  // A hidden title field comes back masked: the plain table name is shown instead, never the hidden value.
-  const value = titleField === undefined ? undefined : read.value[titleField];
-  const title = (typeof value === "string" || typeof value === "number") && String(value).trim() !== "" ? String(value).slice(0, 400) : plainTitleOf(table);
-  return {
-    shown: { kind: "record", table, recordId: id, title, link: linkOf({ kind: "record", table, recordId: id }) },
-    logged: { id, scope, sensitivity },
-  };
-}
-
-/** A document read as the user through F-007's documents gateway, which checks its folder first. */
-async function readDocumentSource(
-  details: ((ref: DocumentRef) => Promise<ConnectorResult<DocumentPointer>>) | undefined, driveId: string, itemId: string,
-): Promise<ReadSource | SourceRefusal> {
-  if (!details) return "denied";
-  const read = await details({ driveId, itemId });
-  if (read.status === "failure" || read.value.title.trim() === "") return "denied";
-  const { scope, sensitivity } = read.value.folder;
-  return {
-    shown: { kind: "document", driveId, itemId, title: read.value.title.slice(0, 400), link: linkOf({ kind: "document", driveId, itemId }) },
-    logged: { id: `document:${driveId}:${itemId}`, scope, sensitivity },
-  };
-}
-
 /**
- * Reads every cited source as the user, each once. Every source is read, with no stop at the first refusal, and
- * `denied` wins over `unapproved` (the rule T026 makes complete as SCK-07).
+ * The source check (source-check.ts) as this user: their own record reads and documents gateway. A user the hub holds
+ * no store token for can read nothing, so every answer to them is withheld as `denied` (fail closed).
  */
-async function readSources(dependencies: AskRouteDependencies, call: AskCall, citations: readonly AssistantCitation[]): Promise<ReadSource[] | SourceRefusal> {
+async function checkSourcesAsUser(dependencies: AskRouteDependencies, call: AskCall, citations: readonly AssistantCitation[]): Promise<SourceCheckResult> {
   const token = dependencies.access.storeTokenFor(call.claims);
-  if (token === undefined) return "denied";
-  const request = createAccessRequest(
+  if (token === undefined) return { kind: "denied" };
+  const records = createAccessRequest(
     { ...dependencies.access, settingsReader: dependencies.settingsReader, diagnostics: dependencies.diagnostics },
     { objectId: call.claims.oid, tokenGroups: call.claims.groups, requestId: call.requestId, signedInUser: { reference: call.claims.oid, token } },
   );
-  const details = dependencies.assistant.documentDetailsFor?.(call.claims, call.requestId);
-  const results: Array<ReadSource | SourceRefusal> = [];
-  for (const citation of citations) {
-    if (citation.kind === "record") results.push(await readRecordSource(request, citation.record.table, citation.record.id));
-    else if (citation.kind === "document") results.push(await readDocumentSource(details, citation.document.driveId, citation.document.itemId));
-    else results.push("unapproved");
-  }
-  if (results.includes("denied")) return "denied";
-  if (results.includes("unapproved")) return "unapproved";
-  return results as ReadSource[];
+  return checkSources({ records, documentDetails: dependencies.assistant.documentDetailsFor?.(call.claims, call.requestId) }, citations);
+}
+
+/**
+ * Whether AI is on for this question, read as the user (ai-switch.ts). A missing or invalid switch is off, and the
+ * payload-free diagnostic `ai_setting_missing` is written (data-model §4); a store that cannot be read is unavailable.
+ */
+async function readAiSwitchAsUser(dependencies: AskRouteDependencies, call: AskCall): Promise<"on" | "off" | "unavailable"> {
+  const token = dependencies.access.storeTokenFor(call.claims);
+  if (token === undefined) return "unavailable";
+  const read = await readAiSwitch(dependencies.access.gateway.forUser({ reference: call.claims.oid, token }, call.requestId));
+  if (read.kind === "unavailable") return "unavailable";
+  if (read.missing) (dependencies.writeDiagnostic ?? ((line) => { process.stdout.write(`${line}\n`); }))(aiSettingMissingLine(call.requestId));
+  return read.enabled ? "on" : "off";
 }
 
 /** Answers one question; every path that passed the server's checks writes exactly one AI query entry. */
@@ -172,6 +129,12 @@ export async function askAssistant(dependencies: AskRouteDependencies, call: Ask
 
   const question = questionOf(call.body);
   if (question === undefined) return finish("bad_request", [], { kind: "problem", problem: "bad_request", field: "question" });
+
+  // The AI switch, read as the user once per question and never again after the assistant replies: a question
+  // already sent is finished even if the switch goes off meanwhile (spec edge case). Off sends nothing (FR-018).
+  const aiSwitch = await readAiSwitchAsUser(dependencies, call);
+  if (aiSwitch === "unavailable") return finish("unavailable", [], { kind: "problem", problem: "unavailable" });
+  if (aiSwitch === "off") return finish("ai_switched_off", [], plain("ai_switched_off"));
 
   const userToken = dependencies.assistant.assistantTokenFor(call.claims);
   if (userToken === undefined) return finish("ai_unavailable", [], plain("ai_unavailable"));
@@ -190,12 +153,14 @@ export async function askAssistant(dependencies: AskRouteDependencies, call: Ask
 
   const view = answerViewOf(asked.value);
   if (view.outcome !== "answered") return finish(aiOutcomeOf(view.outcome), [], plain(view.outcome));
-  const read = await readSources(dependencies, call, view.citations);
-  if (read === "denied") return finish("denied", [], plain("answer_withheld"));
-  if (read === "unapproved") return finish("withheld_unapproved_source", [], plain("answer_withheld"));
-  return finish("answered", read.map((source) => source.logged), {
+  // Nothing of the answer leaves the hub until every source passes the check as this user (FR-004).
+  const checked = await checkSourcesAsUser(dependencies, call, view.citations);
+  // `denied` is logged with `permissionTest=failed`, so SYS-011 raises the alert (ai-query-entry.ts).
+  if (checked.kind === "denied") return finish("denied", [], plain("answer_withheld"));
+  if (checked.kind === "unapproved") return finish("withheld_unapproved_source", [], plain("answer_withheld"));
+  return finish("answered", checked.sources.map((source) => source.logged), {
     kind: "answer",
-    body: { outcome: "answered", requestId: call.requestId, aiGenerated: true, answerText: view.answerText, sources: read.map((source) => source.shown) },
+    body: { outcome: "answered", requestId: call.requestId, aiGenerated: true, answerText: view.answerText, sources: checked.sources.map((source) => source.shown) },
   });
 }
 
