@@ -36,16 +36,25 @@ async function retime(page: Page, delay: number, after: number | null): Promise<
 }
 
 /**
- * Signs `account` in until the sign-in page shows `words`. A page that still holds the account from an earlier visit
- * gets there on its own, so the button is pressed only when the app is waiting for it.
+ * Loads the sign-in page as a first visit would find it, starts a sign-in and waits for `words`. The sign-in library's
+ * own keys go first: an account or a half-done sign-in left by an earlier visit would take another path.
  */
-async function signInUntil(page: Page, words: string, account: string): Promise<void> {
-  const message = page.getByText(words, { exact: true });
-  const ready = page.getByRole("button", { name: signInButtonName, disabled: false });
-  await expect(message.or(ready).first()).toBeVisible();
-  if (!await message.isVisible()) await signInAs(page, account);
-  await expect(message).toBeVisible();
+async function signInUntil(page: Page, words: string, start: () => Promise<void>): Promise<void> {
+  await page.evaluate(() => Object.keys(window.sessionStorage).filter((key) => key.startsWith("msal.")).forEach((key) => window.sessionStorage.removeItem(key)));
+  // The reload also applies the init scripts a situation added.
+  await page.reload();
+  await start();
+  await expect(page.getByText(words, { exact: true })).toBeVisible();
 }
+
+/**
+ * The identity service takes the app's first question of a sign-in and never answers, so the app waits on its sign-in
+ * page. (Holding the page move itself would leave the browser mid-navigation, where nothing can be read.)
+ */
+const holdIdentityService = (page: Page) => page.route("**/.well-known/openid-configuration*", () => undefined);
+
+/** Situations that end on the way to the identity service: there is no sign-in form to fill in. */
+const BUTTON_ONLY: readonly Situation[] = ["cancelled", "slow_notice", "time_limit"];
 
 const answerMe = (page: Page, handler: (route: Route) => unknown) => page.route("**/api/me", handler);
 const problem = (status: number, type: string, headers: Record<string, string> = {}) => (route: Route) => route.fulfill({
@@ -71,11 +80,11 @@ const CAUSE: Record<Situation, (page: Page) => Promise<unknown>> = {
   // No answer at all: the notice shows, and the time limit is switched off so the screen stays on it.
   slow_notice: async (page) => {
     await retime(page, waits().signInLimit, null);
-    await answerMe(page, () => undefined);
+    await holdIdentityService(page);
   },
   time_limit: async (page) => {
     await retime(page, waits().signInLimit, 200);
-    await answerMe(page, () => undefined);
+    await holdIdentityService(page);
   },
   session_timeout: (page) => retime(page, waits().idleLimit, 500),
 };
@@ -83,22 +92,26 @@ const CAUSE: Record<Situation, (page: Page) => Promise<unknown>> = {
 /** The sign-in page showing the message of one situation. */
 export async function openSignInMessage(page: Page, situation: Situation): Promise<void> {
   await CAUSE[situation](page);
-  // The init scripts above apply to a new load only.
-  await page.reload();
-  await signInUntil(page, messageFor(situation, { retryAfterSeconds: THROTTLED_SECONDS }), hubUser);
+  const start = BUTTON_ONLY.includes(situation)
+    ? () => page.getByRole("button", { name: signInButtonName }).click({ noWaitAfter: true })
+    : () => signInAs(page, hubUser);
+  await signInUntil(page, messageFor(situation, { retryAfterSeconds: THROTTLED_SECONDS }), start);
 }
 
 /** The real refusal of an account in no hub group (no reply is made up here). */
 export async function openAccessRefused(page: Page): Promise<void> {
-  await signInUntil(page, messageFor("not_allowed"), noHubGroupUser);
+  await signInUntil(page, messageFor("not_allowed"), () => signInAs(page, noHubGroupUser));
 }
 
 // ---- The shell -----------------------------------------------------------------------------------------------------
 
 /** The hub stops answering after sign-in: a focus more than a minute later replaces the shell (F-010 FR-012). */
 export async function openHubUnavailable(page: Page): Promise<void> {
-  await page.route("**/api/me", (route) => route.abort("connectionrefused"));
+  // The clock must be the test's before the shell notes the time of the last answer, so the page is loaded again.
   await page.clock.install();
+  await page.reload();
+  await expect(page.getByTestId("hub-content")).toBeVisible();
+  await page.route("**/api/me", (route) => route.abort("connectionrefused"));
   await page.clock.fastForward(61_000);
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(page.getByText(SHELL_MESSAGES.hubUnavailable.text)).toBeVisible();
@@ -150,6 +163,8 @@ function actionDialog(path: string, button: string, dialog: string) {
     await moveTo(page, path);
     await page.getByRole("button", { name: button, exact: true }).click();
     await expect(page.getByTestId(dialog)).toBeVisible();
+    // The owner picker opens in the page, low down: back to the top, where the SIMULATED DATA tag is.
+    await page.evaluate(() => window.scrollTo(0, 0));
   };
 }
 

@@ -20,7 +20,9 @@ test.skip(webMode() !== "simulated", "The themed screens are measured in the sim
 /** The style guide is measured as one more screen, opened by the same user as the stakeholder list. */
 const STYLE_GUIDE_SCREEN = (user: string): DesignScreen => ({
   id: "style-guide",
-  feature: "F-010",
+  row: 23,
+  states: ["style guide"],
+  feature: "F-050",
   user,
   open: async (page) => { await expect(page.getByRole("heading", { level: 1, name: "Design system" })).toBeVisible(); },
 });
@@ -91,7 +93,8 @@ test.afterAll(() => {
 });
 
 /** The screens grouped by the user who signs in, in the order of the list, so each user signs in once. */
-const SIGNED_IN = DESIGN_SCREENS.filter((screen) => screen.user !== null);
+// F-050's own 12 screens (the head of the list) until F-051 T033 measures every entry and raises the time limit.
+const SIGNED_IN = DESIGN_SCREENS.slice(0, 12).filter((screen) => screen.user !== null);
 const USERS = [...new Set(SIGNED_IN.map((screen) => screen.user as string))];
 
 test("the sign-in page meets the page-load budget", async ({ page }) => {

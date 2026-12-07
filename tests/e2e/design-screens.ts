@@ -187,11 +187,17 @@ export const DESIGN_SCREENS: readonly DesignScreen[] = [
 ];
 
 /**
- * Shows a screen again in a page that has shown it: a full load signs the cached account in again (support.ts
- * openSignedIn). Replies made up for the last visit are dropped first, or the app would not get back into the hub.
+ * Drops the replies made up for the last visit, or the app would not get back into the hub. The page is left first:
+ * dropping a held request releases it, and the app would act on it while the next visit loads.
  */
-export async function reshowScreen(page: Page, screen: DesignScreen, set: ValueSet): Promise<void> {
+async function endLastVisit(page: Page): Promise<void> {
+  await page.goto("about:blank");
   await page.unrouteAll({ behavior: "ignoreErrors" });
+}
+
+/** Shows a screen again in a page that has shown it: a full load signs the cached account in again (support.ts openSignedIn). */
+export async function reshowScreen(page: Page, screen: DesignScreen, set: ValueSet): Promise<void> {
+  await endLastVisit(page);
   await page.goto(`/?host=teams&theme=${THEME_OF_SET[set]}`);
   if (screen.user !== null) await acceptPrivacyNoticeIfShown(page);
   await screen.open(page);
@@ -203,7 +209,7 @@ export async function reshowScreen(page: Page, screen: DesignScreen, set: ValueS
  * SIMULATED DATA tag, which must be in view on every screen while the mode is not live (FR-019, SIM-PRN-08).
  */
 export async function showScreen(page: Page, screen: DesignScreen, set: ValueSet): Promise<void> {
-  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await endLastVisit(page);
   await page.goto(`/?host=teams&theme=${THEME_OF_SET[set]}`);
   if (screen.user !== null) {
     await signInAsSeeded(page, screen.user);
