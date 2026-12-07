@@ -90,13 +90,12 @@ test.describe("2 to 6. record and list polish at 1280 px", () => {
       });
       expect(lines, "a short value stays on one line").toBeLessThanOrEqual(1);
     }
-    // F-051: chips share a line from 1440 px. At 1280 "Current" beside "Ministerial – restricted" would push the last
-    // column out of view, so a long pair stacks there (design-register-theme: every column fits at 1280).
-    await page.setViewportSize({ width: 1440, height: 900 });
     for (const marks of await table.locator(".register-marks").all()) {
       const rows = await marks.evaluate((element) => new Set([...element.children].map((child) => Math.round(child.getBoundingClientRect().top))).size);
       expect(rows, "status chips share one line").toBeLessThanOrEqual(1);
     }
+    // One line must not be bought by pushing the last column out of view (F-051: every column fits at 1280).
+    expect(await table.evaluate((element) => element.parentElement!.scrollWidth - element.parentElement!.clientWidth)).toBeLessThanOrEqual(0);
   });
 
   test("6. on a record page the page heading is the small label above the title row", async ({ page }) => {

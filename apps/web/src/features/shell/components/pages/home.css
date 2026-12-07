@@ -46,6 +46,14 @@
   }
 }
 
+/* The open Ask pane takes a third column of the shell. Below this width the right column of Home would then be so
+   narrow that its words wrap one by one, so Home has one column while the pane is open. */
+@media (max-width: 1599px) {
+  .shell:has(> .ask-pane) .home-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .home-rows {
   margin: 0;
   padding: 0;

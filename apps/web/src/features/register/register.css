@@ -83,16 +83,16 @@
 .panel-chip { padding: var(--space-xs) var(--space-sm); color: var(--component-toggle-selected-text); background: var(--component-toggle-selected-background); border-radius: var(--component-chip-radius); font-size: var(--component-type-chip-size); }
 .panel-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 
-/* Below a very wide window the headings and a long pair of chips wrap, so every column fits a laptop without scrolling
-   sideways. */
+/* Below a very wide window the headings wrap, so every column fits a laptop without scrolling sideways. */
 @media (max-width: 1439px) {
-  .register-table .register-marks { flex-wrap: wrap; white-space: normal; }
   .register-table thead th { white-space: normal; }
   .register-table thead th:first-child { min-width: calc(var(--space-unit) * 22); }
 }
 
-/* A date or an owner's name stays on one line on a laptop; only below that does it wrap, so a tablet shows every column. */
+/* Chips, a date and an owner's name stay on one line on a laptop; only below that do they wrap, so a tablet shows every
+   column. */
 @media (max-width: 1279px) {
+  .register-table .register-marks { flex-wrap: wrap; white-space: normal; }
   .register-table td[data-testid="stakeholder-last-contact"], .register-table td[data-testid="stakeholder-primary-owner"] { white-space: normal; }
 }
 

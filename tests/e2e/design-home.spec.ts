@@ -77,3 +77,16 @@ test("the two charts show the counts of the answer key, from one count read", as
   await expect(page.getByTestId("kpi-strip")).toContainText(String(expected.stakeholders.total));
   expect(countReads).toEqual(["GET"]);
 });
+
+// pr feedback 3: beside the open Ask pane the right column was so narrow that "Upcoming engagement" read word by word.
+for (const [width, columns] of [[1280, 1], [1440, 1], [1680, 2]] as const) {
+  test(`with the Ask pane open at ${width} pixels, Home has ${columns} column(s)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page, "engager-network");
+    await page.getByTestId("header-ask").click();
+    await expect(page.getByTestId("ask-pane")).toBeVisible();
+    const left = (await card(page, "Needs your attention").boundingBox())!;
+    const right = (await card(page, "Upcoming engagement").boundingBox())!;
+    expect(right.x > left.x + left.width ? 2 : 1).toBe(columns);
+  });
+}
