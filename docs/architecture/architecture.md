@@ -3680,9 +3680,9 @@ Revert the F-051 merge. That restores token contract 2.0.0, F-010 `shell-ui.md`,
 
 ## 15. F-023 risk and escalation register (as built, simulated mode)
 
-**Source**: `specs/023-risk-and-escalation-register/plan.md`, ADR-F023-01 to ADR-F023-05, CR-F023-01 to CR-F023-05,
+**Source**: `specs/023-risk-and-escalation-register/plan.md`, ADR-F023-01 to ADR-F023-05, CR-F023-01 to CR-F023-06,
 contracts `risk-bff.openapi.yaml` (19 operations) and `escalation-event.md`. **Status**: Built for review at G5, in
-simulated mode only. The Home "Open risks" card is not built (OI-F023-12).
+simulated mode only.
 
 ### 15.1 Context (delta)
 
@@ -3703,6 +3703,8 @@ Web app
   features/risks/* (register table + matrix + matrix table twin, escalated list, risk page with highlights header,
                     form, and the escalate, clear, owner, close, archive and link dialogs); band-colours.ts (the one
                     band-colour mapping); screens composed from the shared parts of design/design-system.md
+  features/risks/risk-home-card.ts: Home "Open risks" card, registered in F-051's open-risks row; reads
+                    getRiskMatrix?status=open and getRiskSettings as the user (CR-F023-06: a 5 x 5 count grid)
   features/register/LinkedRecordsSection.tsx: + "Open risks only" (CR-F023-03)
   navigation item "risks": built (CR-F023-04)
 Backend-for-frontend

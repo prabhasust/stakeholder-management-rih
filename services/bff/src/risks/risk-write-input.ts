@@ -1,6 +1,7 @@
 // F-023 T037 (FR-001, FR-003): the request bodies of the risk write doors checked against the contract's limits. The
 // first property at fault is named. `rating`, `status` and any other property a body may not carry are refused.
 import type { RecordFields } from "../../../../connectors/record-store/port";
+import type { EscalationLevel } from "../../../../packages/canonical-model/types";
 
 export type RiskInput<T> = { ok: true; value: T } | { ok: false; field: string };
 
@@ -52,7 +53,7 @@ export function riskChangeOf(body: unknown): RiskInput<RecordFields> {
 }
 
 export const ownerChangeOf = (body: unknown) => checkedBody<{ owner: string }>(body, { owner: isId }, ["owner"]);
-export const escalationOf = (body: unknown) => checkedBody<{ level: "elt" | "board" }>(body, { level: isOneOf("elt", "board") }, ["level"]);
+export const escalationOf = (body: unknown) => checkedBody<{ level: EscalationLevel }>(body, { level: isOneOf("elt", "board") }, ["level"]);
 export const clearingOf = (body: unknown) => checkedBody<{ note: string }>(body, { note: isFilledText(MOST_NOTE) }, ["note"]);
 export const personLinkOf = (body: unknown) => checkedBody<{ person: string; role: string }>(body, { person: isId, role: isId }, ["person", "role"]);
 export const relationOf = (body: unknown) =>

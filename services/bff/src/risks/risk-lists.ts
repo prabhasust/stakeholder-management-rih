@@ -2,7 +2,7 @@
 // order. Every risk is read as the signed-in user, so a hidden risk is never read, listed or counted. At most 1,000 are
 // read; `complete` is false when that cut something off, and the screen says so.
 import type { ListQuery, StoredRecord } from "../../../../connectors/record-store/port";
-import type { TableName } from "../../../../packages/canonical-model/types";
+import type { EscalationLevel, TableName } from "../../../../packages/canonical-model/types";
 import { STORE_PAGE_SIZE, type RowsRead } from "../register/register-reads";
 import type { ReadResult } from "../register/visible-organisation";
 import { bandOf, type RiskMatrix } from "./rating-bands";
@@ -11,7 +11,7 @@ export interface RiskFilters {
   owner?: string;
   status: "open" | "closed" | "all";
   escalated?: boolean;
-  level?: "elt" | "board";
+  level?: EscalationLevel;
   category?: string;
   /** A band id of the matrix, or `none` for cells with no band. */
   band?: string;

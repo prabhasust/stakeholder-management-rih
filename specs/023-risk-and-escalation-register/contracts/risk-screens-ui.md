@@ -24,9 +24,11 @@ blocks (`apps/web/src/shared/records/`) are the parts in this checkout, and toke
 and spacing (F-050's lint). A browser review at **1440 × 900 and 390 × 844** comes before G5.
 
 **As built (DEC-F023-15)**: F-051's design foundation marks a record's type with a round icon tile and the type word,
-not a coloured strip. So a risk row, panel and page carry the icon tile with the word "Risk". **The Home "Open risks"
-card is not built (OI-F023-12)**: the two rows about it in this contract (the pattern table above and UI-02) describe
-what is still to be done.
+not a coloured strip. So a risk row, panel and page carry the icon tile with the word "Risk".
+
+**As built (pr feedback 1, T101; CR-F023-06)**: Home's "Open risks" card is registered in F-051's `open-risks` row.
+It composes F-051's `Card`, and its grid is the 5 × 5 one in place of F-051's 3 × 3 illustration. It shows counts
+only, so it carries no trust facts.
 
 ## UI-02 Screens
 
@@ -41,7 +43,7 @@ what is still to be done.
 | Owner, close and archive dialogs | on the risk page | `changeRiskOwner`, `closeRisk`, `archiveRisk` | owner = `OwnerPicker` |
 | Link and relation dialogs | on the risk page | `addRiskPersonLink`, `endRiskPersonLink`, `addRiskRelation`, `endRiskRelation` | shown when `mayLink`. Person picker: F-014 `searchStakeholders`, people only. Role picker: `getRiskSettings.roles`, active roles of the side matching the card's `personType` (external → stakeholder, internal → client). Issue and interaction pickers: F-013 `POST /api/v1/records/issue/search` and `/api/v1/records/interaction/search`. Ending sends the entry's `version` as `If-Match` |
 | Escalated list | `/risks?escalated=true&status=all` | `listEscalatedRisks` | newest escalation first; level, who, when |
-| Home "Open risks" card | Home, `design-system.md` §10 (after the base merge) | `getRiskMatrix?status=open` | full 5 × 5; counts and bands in words; link "Open the risk register"; a user with no visible open risk sees the empty state and no number (FR-031); no matrix row → M-20 |
+| Home "Open risks" card | Home, `design-system.md` §10 | `getRiskMatrix?status=open`, `getRiskSettings` | full 5 × 5; counts and bands in words; link "Open the risk register"; a user with no visible open risk sees F-051's empty state and no number (FR-031); `complete: false` → M-14; no matrix row → M-20, cells neutral |
 
 The navigation item `risks` (`packages/navigation-catalogue/navigation-catalogue.ts:86`, `built: false`) becomes
 `built: true`, and the pages register through `registerFeaturePage("risks", { ownsSubPaths: true, render })`
@@ -101,6 +103,7 @@ F-014's risks list (`LinkedRecordsSection`, risks part) gains an "Open risks onl
 | M-24 | `not_escalated` | "This risk is not escalated. Reload the page." |
 | M-25 | `matrix_invalid`, `contact_not_hub_user` (no screen here; F-034) | "That setting could not be saved. Check the {field} and try again." |
 | M-26 | `not_on_this_risk`, or the risk is gone (404) | F-013's not-found words, with Reload |
+| M-27 | text over its limit: title 200, description and actions 4,000, clearing note 2,000. Said before anything is sent; what was typed or pasted is kept | "The {field} can be up to {n} characters. Shorten it." |
 
 ## Sources used
 

@@ -2,7 +2,7 @@
 // list below is read as that user, so a hidden person, record or history line is neither returned nor counted.
 import type { StoredRecord } from "../../../../connectors/record-store/port";
 import { decideAction, type Sensitivity, type UserAccess } from "../../../../packages/access-model";
-import type { TableName } from "../../../../packages/canonical-model/types";
+import type { EscalationLevel, TableName } from "../../../../packages/canonical-model/types";
 import { factsOf, hiddenFieldsOf } from "../access/record-facts";
 import type { ReferenceValueRef } from "../register/reference-values";
 import { hubUserNamesOf, UNNAMED_HUB_USER } from "../register/register-facts";
@@ -13,7 +13,6 @@ import { mayChangeEscalation } from "./escalation";
 import { bandOf, type RatingBand, type RiskMatrix } from "./rating-bands";
 import { matrixSettingOf, riskCategoriesOf, rolesOf, type RoleRef } from "./risk-reference";
 
-export type EscalationLevel = "elt" | "board";
 export interface EscalationState { level: EscalationLevel; by: HubUserRef; on: string }
 export interface LinkedPerson { linkId: string; version: string; person: { id: string; displayName: string }; role: RoleRef }
 export type RelatedTable = "issue" | "interaction";

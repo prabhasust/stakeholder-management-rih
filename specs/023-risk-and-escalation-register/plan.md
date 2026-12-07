@@ -284,7 +284,7 @@ Surface list and D14: `ring-fencing-residency.md`.
 
 - Every F-023 screen composes the shared parts of `design/design-system.md`: §8 components and §13 rules everywhere,
   the §9 list pattern for the register, and the §12.1 record-page pattern for a risk's page.
-- **Not built (OI-F023-12)**: F-023 registers Home's "Open risks" card (§10), fed by `getRiskMatrix?status=open`.
+- F-023 registers Home's "Open risks" card (§10), fed by `getRiskMatrix?status=open` (T101; CR-F023-06).
 - No screen restyles a shared part, and no local styling is invented.
 - A browser review at 1440 × 900 and 390 × 844 comes before G5 (TS-28).
 - `design/design-system.md` is not in this checkout. The coordinator merges the base, with F-051, into this branch
@@ -363,7 +363,7 @@ and the event check depend on F-032 (OI-F023-05); a false history row is not pre
 | DEC-F023-13 | Speed (**WVR-PERF-01**): SC-007 and Story 2 scenario 7 keep their budget. This feature runs quick checks only (a few loads of the register and matrix at the budget, store-call budgets, the planted-delay test); the 95% measure over many loads is done in the end-to-end performance pass | product owner | **Decided** by the owner (standing rule, recorded 7 Dec 2026). The waiver file is not in this checkout |
 | DEC-F023-14 | CR-F023-05 (F-014's `category` list leaves out risk categories) | product owner | **Open**, G3 |
 | DEC-F023-15 | FR-030, Story 6 scenario 5, UI-01 and TS-28 are met by the design system's type marker (icon tile plus the word Risk), per the owner's acceptance of F-051, 7 Dec 2026. | product owner | Decided (tasks feedback 1) |
-| OI-F023-12 | Home "Open risks" card: decide how a configurable matrix shows on F-051's 3 × 3 Home grid (owner, after F-051 merges). F-023 registers no Home card, so FR-031, Story 2 scenario 6, SC-011 and TS-39 are **not met** by this feature. There is no CR-F023-06. | owner | Open, after F-051 merges |
+| OI-F023-12 | Home "Open risks" card: the full 5 × 5 matrix replaces F-051's 3 × 3 illustration (CR-F023-06). FR-031, Story 2 scenario 6, SC-011 and TS-39 are built (T101). | owner | Closed by pr feedback 1 (coordinator under DLG-001) |
 | OI-F023-01 | Dataverse calculated column `srih_rating` recalculated inside a `$batch` change set; if not, the backend writes the rating by a further CR | architect | Open, before G5 (sandbox, a person) |
 | OI-F023-02 | Security role giving create and read only on `srih_riskescalation` and `srih_escalationevent` | architect; security lead | Open, before the first sandbox run |
 | OI-F023-03 | D14 confirmation that the surfaces and the event hand-off meet FS-ACC-03 and FS-ACC-04 | compliance owner; security lead | **Open**: interim default as F-051's (plan feedback 1), flagged for the compliance owner; not recorded as confirmed. Decided before G7 at the latest (**Proposal**) |
@@ -430,7 +430,7 @@ and the event check depend on F-032 (OI-F023-05); a false history row is not pre
 | FR-028 | seeds, pack version, determinism, reconciliation | TS-33 |
 | FR-029 | screening, safety, writing audit | TS-33 |
 | FR-030 | "Screens and the design foundation"; tokens; screenshots and browser review | TS-28, TS-27 |
-| FR-031 | **Not built (OI-F023-12)**: `getRiskMatrix?status=open`; Home card registered (`design-system.md` §10) | TS-21; TS-39 not built |
+| FR-031 | `getRiskMatrix?status=open`; Home card registered (`design-system.md` §10; CR-F023-06) | TS-21, TS-39 |
 | NFR-001 | performance config | TS-29 |
 | NFR-002 | every screen | TS-26, TS-27, TS-30 |
 | NFR-003 | offline config; pack only | TS-33, TS-35 |

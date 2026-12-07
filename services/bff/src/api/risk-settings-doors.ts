@@ -3,6 +3,7 @@
 // reading of a contact list. If-Match is the row's version, or `new` when there is no row yet.
 import type { RecordFields, StoredRecord } from "../../../../connectors/record-store/port";
 import { decideAction } from "../../../../packages/access-model";
+import type { EscalationLevel } from "../../../../packages/canonical-model/types";
 import { withChangeLogged } from "../access/access-logging-steps";
 import { roleStep } from "../access/access-request";
 import { factsOf, storeTableOf } from "../access/record-facts";
@@ -19,7 +20,7 @@ import {
 
 const NO_ROW_YET = "new";
 export const contactsKeyOf = (level: string) => `risks.escalationContacts.${level}`;
-const isLevel = (level: string | undefined): level is "elt" | "board" => level === "elt" || level === "board";
+const isLevel = (level: string | undefined): level is EscalationLevel => level === "elt" || level === "board";
 
 /** The contact ids a stored setting value holds. A value that cannot be read, or is not there, names no one. */
 export function contactIdsOf(stored: unknown): string[] {

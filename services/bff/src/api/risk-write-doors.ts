@@ -37,13 +37,27 @@ export async function updateRisk(reader: RegisterReader, operation: string, id: 
   return written.status === "success" ? undefined : problemOfWrite(reader, written);
 }
 
-async function writeNewRisk(services: RiskDoorServices, call: RiskDoorCall, reader: RegisterReader, risk: NewRisk): Promise<RiskDoorOutcome> {
+// "Could not confirm" is not kept as a key's reply (`once`), so the id of the risk a key made is kept under this name
+// of its own: a retry reads that risk back and never makes a second one.
+const MADE_BY_KEY = "createRisk made";
+
+/** The risk this user's key has already made, if it made one. */
+function riskMadeBy(services: RiskDoorServices, call: RiskDoorCall, key: string): string | undefined {
+  const kept = services.replies!.kept.replayOf(call.claims.oid, MADE_BY_KEY, key);
+  return kept?.kind === "ok" ? (kept.body as { id: string }).id : undefined;
+}
+
+async function writeNewRisk(services: RiskDoorServices, call: RiskDoorCall, reader: RegisterReader, risk: NewRisk, key: string): Promise<RiskDoorOutcome> {
   const { owner, ...fields } = risk;
   let id = "";
   const written = await withChangeLogged(reader.request, {
     operation: call.route.operation, action: "create", storeTable: storeTableOf("risk"), id: undefined,
     call: () => reader.request.store.createRecord("risk", { ...fields, responsiblePerson: owner, status: "open", escalated: false }),
-    newIdOf: (result) => { id = result.id; return result.id; },
+    newIdOf: (result) => {
+      id = result.id;
+      services.replies!.kept.keep(call.claims.oid, MADE_BY_KEY, key, { kind: "ok", body: { id } });
+      return id;
+    },
   });
   return written.status === "success" ? pageAfter(services, call, id, 201) : problemOfWrite(reader, written);
 }
@@ -64,10 +78,13 @@ export async function createRiskDoor(services: RiskDoorServices, call: RiskDoorC
   const proposed = { scope, sensitivity, responsiblePerson: owner };
   const decision = decideAction(user, "create", factsOf("risk", proposed));
   if (!decision.allowed) return refusedAndLogged(reader, call.route.operation, "create", "risk", decision);
-  return once(services, call, idempotency.key, async () =>
-    ownerProblem(services, reader, user, owner, proposed)
-    ?? await categoryProblem(reader, category)
-    ?? writeNewRisk(services, call, reader, input.value));
+  return once(services, call, idempotency.key, async () => {
+    const made = riskMadeBy(services, call, idempotency.key);
+    if (made !== undefined) return pageAfter(services, call, made, 201);
+    return ownerProblem(services, reader, user, owner, proposed)
+      ?? await categoryProblem(reader, category)
+      ?? writeNewRisk(services, call, reader, input.value, idempotency.key);
+  });
 }
 
 /** PATCH /api/v1/risks/{id} */

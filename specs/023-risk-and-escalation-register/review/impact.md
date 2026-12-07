@@ -58,3 +58,18 @@ earlier artifacts no longer agree with the tasks:
 | `contracts/risk-answer-key.schema.json` | Five parts become required in every entry | T014 |
 | `contracts/risk-screens-ui.md` UI-01, Home card row | Type marker; card not built | T087 |
 | `test-strategy.md` TS-28, TS-31, TS-39 | Type marker; fault rule; not built | T087 |
+
+# Impact of pr feedback 1
+
+These earlier or approved artifacts no longer agree with the code, or must be redone:
+
+| Artifact | What differs | Who changes it |
+|---|---|---|
+| `spec.md` SC-011 | Says "0 counts" for a user with no open risk; the card shows no count, as Story 2 sc. 6 says | a person |
+| `tasks.md` OI-F023-12 rows, T005, T086, T087, T090; `analysis.md`, `analysis-report.md` | Still say the Home card is not built | history; no change |
+| `plan.md`, `quickstart.md`, `contracts/risk-screens-ui.md` (G3) | Updated for the card and M-27; G3 shows stale | a person re-approves |
+| `plan.md` change request list | CR-F023-06 is new | a person approves at G5 |
+| F-051 `data-model.md` §2.2, `contracts/families-ui.md` | The risk grid is 5 × 5 with no trust facts | changed; F-051's owner confirms |
+| G5 and G6 packs | Predate this feedback (FR-031, test counts, hashes; no secret scan after `87653c5`) | closing round |
+| `traceability.md` | Does not list T101 | closing round (T091) |
+| `evidence/screens/` | No Home card picture; this round's screen changes are not shown | T098 |

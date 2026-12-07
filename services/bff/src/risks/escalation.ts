@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import type { ChangeSetWrite, StoredRecord } from "../../../../connectors/record-store/port";
 import { decideAction, type RecordFacts, type UserAccess } from "../../../../packages/access-model";
+import type { EscalationLevel } from "../../../../packages/canonical-model/types";
 import { escalationEventId } from "./escalation-ids";
 import type { Recipients } from "./escalation-recipients";
 
@@ -16,7 +17,7 @@ export function mayChangeEscalation(user: UserAccess, facts: RecordFacts): boole
   return facts.responsiblePerson === user.hubUserId || decideAction(user, "approve", facts).allowed;
 }
 
-export type EscalationLevel = "elt" | "board";
+export type { EscalationLevel };
 
 /** Who acted and when. */
 export interface Act {

@@ -2,16 +2,11 @@
 // that says its count and band in words, so colour is never the only signal. The arrow keys move between cells.
 // The grid is given each cell's tone: band-colours.ts stays the one place that decides how a band looks.
 import { useRef, type KeyboardEvent } from "react";
-import type { BandTone } from "./band-colours";
+import type { HomeRiskCell } from "../../shared/records/home-card-registry";
 import "./risks.css";
 
-export interface GridCell {
-  likelihood: number;
-  consequence: number;
-  count: number;
-  bandWord: string;
-  tone: BandTone;
-}
+/** A cell of the register's matrix is the same shape as one on Home's card, so it is declared once. */
+export type GridCell = HomeRiskCell;
 
 const SCALE = [1, 2, 3, 4, 5];
 const TOP_DOWN = [...SCALE].reverse();

@@ -33,8 +33,8 @@ npm run start:local
 Sign in as a seeded S&E lead (an engager may escalate only a risk they own) and open `/risks`: the register lists the
 risks that user may open, escalated first; switch to the matrix; open "Determination feedback may not be heard" (pack
 case `RSK-READY`), escalate it to ELT, and read the message about who will be told; clear it with a note. Then
-`npm run test:e2e -- risk-` and `npm run test:perf:risks` (TS-25 to TS-29). TS-39 (the Home card) is not built
-(OI-F023-12).
+`npm run test:e2e -- risk-` and `npm run test:perf:risks` (TS-25 to TS-29, TS-39). On Home, the "Open risks" card
+shows the same open risks as a 5 × 5 grid with a link to the register.
 
 ## 4. Sandbox (a person, not the agent)
 

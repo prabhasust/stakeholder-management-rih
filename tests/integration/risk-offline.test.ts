@@ -10,7 +10,7 @@ import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const RUNS: ReadonlyArray<[string, readonly string[]]> = [
-  ["the first half of the system suites", ["tests/system/access-probe-risks", "tests/system/risk-a", "tests/system/risk-c", "tests/system/risk-d", "tests/system/risk-e"]],
+  ["the first half of the system suites", ["tests/system/access-probe-risks", "tests/system/risk-a", "tests/system/risk-c", "tests/system/risk-d", "tests/system/risk-e", "tests/system/risk-h"]],
   ["the quick fault cases", ["tests/system/risk-faults", "-t", "^(?!.*slow:)"]],
   ["the slow read faults", ["tests/system/risk-faults", "-t", "slow:.*unavailable after waiting"]],
   ["the slow write faults", ["tests/system/risk-faults", "-t", "slow:.*outcome_unknown"]],

@@ -30,11 +30,11 @@ F-051 is in this checkout. Differences from what a task names are listed under "
   and the system tests `internal-people-sync`, `register-archive`, `register-create-owner`, `register-tree`; the last
   five passed when run again on their own.
 
-### T005 Home card (not built)
+### T005 Home card (superseded by T101)
 
-FR-031, Story 2 scenario 6, SC-011 and TS-39 are **not built**; they are carried as OI-F023-12. F-023 registers nothing
-for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no count. `home-card-registry.ts`,
-`HomeRowCards.tsx` and `design/design-system.md` are not changed.
+T005 recorded that no Home card was built (OI-F023-12). pr feedback 1 closed that item and the card is built (T101,
+CR-F023-06). Rows in `tasks.md` and `analysis.md` that still say "not met" are history; this agent only ticks boxes
+and adds T101 there.
 
 ## Decisions taken by default
 
@@ -128,6 +128,10 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
   TS-31, TS-39) and `docs/architecture/architecture.md` §15.
 - Pack version (T018): the version constant in F-006's `access-answer-key.schema.json` and in F-009's
   `access-change-answer-key.schema.json` and `directory-change-records.schema.json`.
+- pr feedback 1: `plan.md` (FR-031 and OI-F023-12 rows), `quickstart.md`, `test-strategy.md` (TS-39),
+  `contracts/risk-screens-ui.md` (Home card, M-27), `uat.md` (UAT-18, UAT-19), the new
+  `architecture/CR-F023-06-home-open-risks-grid.md`, F-051's `data-model.md` §2.2 and `contracts/families-ui.md`,
+  `docs/architecture/architecture.md` §15 and the release notes.
 
 ## How to read this change
 
@@ -150,7 +154,10 @@ Read in this order. Each step is small enough to read on its own.
    out of F-014's list (`register/reference-values.ts`), the navigation item, F-013's "More actions" focus, F-014's
    `OwnerPicker`'s `onName`, `RecordActions` and `useMayCreate` taken out for reuse, and the request code moved to
    `shared/records/backend-door.ts`.
-9. **Test data**: `data/synthetic/config/risk-plan.json` says every case in plain rows; `risk-layout.ts` turns it into
+9. **Home card**: `features/risks/risk-home-card.ts` turns the matrix reply into 25 cells;
+   `risk-registrations.tsx` registers it; `shared/records/home-card-registry.ts` says what may be drawn and
+   `shell/components/pages/HomeRowCards.tsx` draws it.
+10. **Test data**: `data/synthetic/config/risk-plan.json` says every case in plain rows; `risk-layout.ts` turns it into
    records and `risk-answer-key.ts` into what each user should see.
 
 To try it: `quickstart.md` §3.
@@ -163,7 +170,8 @@ Two things that surprise a reader:
 
 ## Test-first gap (T092; Constitution P10) — for the code gate to decide
 
-For these tests **no failing run was seen before the code they test**. P10 asks for one. None is recorded after the fact.
+For these tests **no failing run was seen before the code they test**. P10 asks for one. pr feedback 1 asked for a
+proof run, recorded after this table; it shows each test can fail, not that it was written first.
 
 | Task | Test | What happened |
 |---|---|---|
@@ -172,6 +180,17 @@ For these tests **no failing run was seen before the code they test**. P10 asks 
 | T068 | `tests/system/risk-lifecycle.test.ts` | First run against doors already built (T036 to T038) |
 | T072 | `tests/e2e/risk-page.spec.ts` | No failing run recorded before the page was built |
 | T077 | `tests/e2e/risk-links.spec.ts` | The dialogs it tests were built with T073, before the spec ran |
+
+**Proof run (Observed, 8 Dec 10:03 to 10:11, temporary pack 2.11.0).** Each code change was undone by editing the
+file, the test run, and the code put back. No `git stash` was used.
+
+| Task | What was undone | Undone | Put back |
+|---|---|---|---|
+| T030 | `getRiskDoor` and `getRiskSettingsDoor` answer "unavailable"; then, for its one remaining case, `RISK_CATEGORY_PARENT` | 5 of 6 failed; the category-list case failed with the second change | passed |
+| T067 | `changeRiskOwnerDoor` | every case failed | passed |
+| T068 | `closeRiskDoor`, `archiveRiskDoor` | all failed except `brn_10 no door deletes a risk`, which tests an absence. T067 and T068 together: 21 failed, 1 passed | passed |
+| T072 | the People, Issues, Interactions and Escalation history cards taken off the page | 3 of 4 failed; the "lists cut off" case reads a notice that was left in | passed |
+| T077 | the add, link and remove buttons | 6 of 6 failed | passed |
 
 The tests of T093, T094 and T097 also check behaviour that was already built. Each was seen to fail against a planted
 fault (see "Progress"), which shows the test can fail; it is not a test-first record.
@@ -182,9 +201,10 @@ fault (see "Progress"), which shows the test can fail; it is not a test-first re
 - **E09 writing audit** (OI-F023-06): the agent-written pack text is in `data/synthetic/config/risk-plan.json`; a
   reviewer who did not write it checks that it is logged and screened.
 - **DEC-F023-15**: a risk is marked by the icon tile and the word "Risk", not a type strip.
-- **OI-F023-12**: FR-031, Story 2 scenario 6, SC-011 and TS-39 are not met (no Home card).
-- **Spec wording for a person to correct** (`spec.md` is not edited): FR-030 says "type strip"; FR-031 asks for the
-  card; the "duplicate" edge case should read that a duplicated read answers once and a duplicated write is made once.
+- **OI-F023-12**: closed; the Home card is built (T101). Confirm CR-F023-06.
+- **Spec wording for a person to correct** (`spec.md` is not edited): FR-030 says "type strip"; the "duplicate" edge
+  case should read that a duplicated read answers once and a duplicated write is made once; SC-011 says a user with no
+  open risk sees "0 counts", while Story 2 scenario 6 and pr feedback 1 say no count (built as the latter).
 - **Design-system owner**: confirm the word "rating" in the risk screens (T004 below), and a proposal to add a "Risk
   matrix" pattern (`RiskMatrixGrid.tsx` with its table twin) to `design-system.md`.
 - **Other open items**: OI-F023-01 to -11 in `plan.md`; the sandbox ones are in `sandbox-handoff.md`.
@@ -212,18 +232,19 @@ Each threat's tests in `threat-model.md` are in the suites listed under "Checks"
 - Residency: no new component, service or region; `check_residency.py` passes (12 locations unrecorded, none added
   here). Graph scopes: `check_graph_scopes.py` passes; F-023 calls no Graph API. Infrastructure: no change. Direct calls
   from the browser: none (`tests/security`).
-- **Secret scan: not run.** `gitleaks` needs a permission this run does not have, so T089 stays unticked. Tried again
-  in the convergence round (8 Dec): refused. **The coordinator runs**
-  `gitleaks detect --source . --config .gitleaks.toml --no-banner`. The rest of T089 holds: `tests/security`
-  85 files, 527 tests passed (temporary pack 2.11.0); residency and Graph-scope checks pass at 2.13.0.
+- **Secret scan, Observed by the coordinator** (pr feedback 1), 8 Dec 09:44 to 09:45 local, gitleaks 8.30.1 with
+  `.gitleaks.toml`: `gitleaks git . --log-opts="chore/sdd-factory-setup..HEAD" --redact` over 34 commits to `87653c5`:
+  no leaks. The then uncommitted G6 pack, `tasks.md`, `uat.md` and `reviews/pr-review.md`: no leaks. Changes made after
+  that time are not covered by it. This agent did not run it. T089 is ticked on this and on the rest of the task, as
+  above.
 
 ## Tasks left open
 
 | Task | What is done | Why it is not ticked |
 |---|---|---|
 | T018 | Generator wired, pack set to 2.13.0, `generate`, `validate` and `reconcile` pass, T013 and T014 passed on 2.10.0 | Its test is `npm test`. At 2.13.0 the local system needs two review records only a person may write: `directory-review-GEN-018.yaml` and `change-records-review-GEN-009-R8.yaml` |
-| T089 | Threat, flow, residency, Graph-scope and direct-call checks; `tests/security` passed on 2.10.0 | `gitleaks` was not run (this run has no permission for it) |
-| T091 | Build, lint, type check, door inventory, probe, traceability, T005's diff check | Needs the secret scan, and `npm test` is not clean (see "Checks") |
+| T091 | Build, lint, type check, door inventory, probe, traceability, T005's diff check | `npm test` is not clean (see "Checks"); closing round |
+| T098 | The card is on the screenshot list; the picture run syncs people first | Pictures are taken in the closing round |
 
 ## Checks
 
@@ -383,8 +404,8 @@ The browser run empties `test-results/`. `contrast-report.json` was rebuilt with
 - **Why no fix**: `directory-review-GEN-018.yaml` is a person's data review. The coordinator instruction below also
   holds T018 until F-016 merges. Verification will keep failing until F-016 is merged in, pack 2.13.0 is regenerated
   and a person has reviewed its seeds (`directory-review-GEN-018.yaml`, `change-records-review-GEN-009-R8.yaml`).
-- **To remove before the PR**: `tests/unit/zz-debug-t016.test.ts` is a temporary debug probe that a snapshot commit
-  picked up. It checks nothing and writes `test-results/debug-t016.txt`. It is not part of this failure, so it was left.
+- **Not F-023's**: `tests/unit/zz-debug-t016.test.ts` is a debug probe already on the base (F-014, commit `566ad11`).
+  It checks nothing and writes `test-results/debug-t016.txt`, which is never committed. For F-014's owner to remove.
 
 ## Coordinator instruction for the next implement round (8 Dec 2026, 08:20, under DLG-001)
 
@@ -392,3 +413,37 @@ The browser run empties `test-results/`. `contrast-report.json` was rebuilt with
 - **Do not do T018 or T091 in this round.** Pack 2.12.0 belongs to F-016, which merges first. T018 takes **2.13.0**, and the coordinator drafts GEN records for it. T018 and T091 run in a short round after F-016 merges, once the base is merged in again. Leave both unticked; the code gate will list them as open, and that is expected.
 - **Tests follow WVR-E2E-01.** The base merge `fd9768d` brought it into `prompts/`. Each round runs `npx vitest run --changed chore/sdd-factory-setup`, F-023's own browser specs and the smoke set. The full `npm test` runs once, in the round that writes the G5 pack. DEC-TEST-LOAD-01 applies. Do not re-run a full suite to get a cleaner result.
 - The base now carries F-051 final at pack 2.11.0. Merge conflicts were limited to the generation log, which takes the base's version.
+
+## pr feedback 1, 8 Dec
+
+| Point | Done |
+|---|---|
+| Clearing note (T099, T100) | The note is kept as pasted; the dialog says the limit before anything is sent (M-27) |
+| Home card (T101) | Built; CR-F023-06 |
+| Retired role said "wrong side" | "Wrong side" only when the role's side differs from the person's |
+| Escalated list | Shows the sensitivity badge |
+| Retry after "could not confirm" | The id a key made is kept, so the retry reads that risk and makes no second one |
+| Ending a relation to a hidden record | The one 404 |
+| Owner filter button | "Apply" |
+| `EscalationLevel`; spacing in the records mock | Declared once in the canonical model; fixed |
+| Test-first gap | Proof run, above |
+| "Commit first" | **Not done**: this run was refused permission to commit |
+
+**Reviewer notes**
+
+- A person link to a hidden person already answered 404, because the store hides the link with its person. Only the
+  relation door changed; a test now holds the person case too.
+- The role picker offers only roles of the person's side, so the "doesn't fit this person" words (M-15) are not
+  reachable from this dialog now. The door still refuses a wrong-side role.
+- The retry fix cannot help when the store write itself gives no answer: then the new id is not known.
+- The Home card has no trust facts (CR-F023-06).
+- `tests/e2e/global-setup.ts` runs the internal-people sync only for the picture run (`RISK_SHOTS=take`).
+
+**"Hub user" and the two-person owner picker (not F-023's code).** F-014's `scripts/simulated-internal-people-sync.ts`
+(wired in `scripts/local-system/system-definition.ts` and `scripts/start-local.ts`) runs the internal-people sync only
+after a later directory pick-up or on demand, not at start. The seed holds two paired internal people, and
+`services/bff/src/register/register-facts.ts` names anyone else "Hub user". **Observed**: of 57 risks the S&E lead
+reads, 25 owners were "Hub user" before one sync and 0 after it. Nothing of F-014's is changed.
+
+**Follow-up for F-014.** `once` and `isFinal` in `services/bff/src/api/register-write-doors.ts` do not keep
+"could not confirm", so a retried create there can make a second record. Not changed here.

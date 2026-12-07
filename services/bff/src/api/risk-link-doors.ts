@@ -1,6 +1,7 @@
 // F-023 T076 (FR-015, FR-016; contracts/risk-bff.openapi.yaml): adding and ending a risk's person links and its
 // relations. Each is decided by F-006 `edit` on the risk alone, then written inside the logged change step. Ending
 // archives the entry; nothing is deleted.
+import type { StoredRecord } from "../../../../connectors/record-store/port";
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { withChangeLogged } from "../access/access-logging-steps";
 import { storeTableOf } from "../access/record-facts";
@@ -42,6 +43,17 @@ async function add(
 }
 
 /**
+ * A relation is stored under the risk's own access, so the issue or interaction at its other end is checked here.
+ * Undefined when the user may open it. A person link needs no such step: the store already hides it with its person.
+ */
+async function hiddenRecordProblem(reader: RegisterReader, relation: StoredRecord): Promise<RiskDoorOutcome | undefined> {
+  const table = relation.relatedTable === "srih_interaction" ? "interaction" : "issue";
+  const record = await reader.readOne(table, String(relation.relatedRecord), []);
+  if (!record.ok) return problemOfWrite(reader, record.failure);
+  return record.value === undefined ? refusedFor("not_on_this_risk") : undefined;
+}
+
+/**
  * Ends one entry. It must be this risk's, still active and visible to the user; anything else is the one 404, so
  * nothing is learned about another record. The version sent is the entry's own.
  */
@@ -52,10 +64,14 @@ async function end(
   const version = versionOf(call);
   if (version === undefined) return refused("If-Match");
   return onRisk(services, call, async (reader, riskId) => {
-    const found = await reader.listAll(table, { where: { [riskField]: riskId }, fields: [riskField] });
+    const fields = table === "link" ? [riskField] : [riskField, "relatedTable", "relatedRecord"];
+    const found = await reader.listAll(table, { where: { [riskField]: riskId }, fields });
     if (!found.ok) return problemOfWrite(reader, found.failure);
     const entry = found.value.rows.find((row) => row.id === entryId);
     if (entry === undefined) return refusedFor("not_on_this_risk");
+    // Checked before the version, so a wrong version says nothing about a record the user cannot open.
+    const hidden = table === "risk-relation" ? await hiddenRecordProblem(reader, entry) : undefined;
+    if (hidden) return hidden;
     if (String(entry.version) !== version) return problem("conflict");
     const written = await withChangeLogged(reader.request, {
       operation: call.route.operation, action: "edit", storeTable: storeTableOf("risk"), id: riskId,

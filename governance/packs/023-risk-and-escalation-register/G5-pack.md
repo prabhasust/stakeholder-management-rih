@@ -3,8 +3,9 @@
 **Needs input.** 91 of 94 tasks are ticked. **T018, T089 and T091 are open**, so this is not yet the final pack:
 
 - T018 and T091 run in a short round after F-016 merges (coordinator instruction, 8 Dec). T018 takes pack 2.13.0.
-- T089 needs only the secret scan, which this agent was refused.
-- FR-031 (the Home card) is not met.
+- T089's secret scan is done: **Observed by the coordinator** (section 5).
+- **This pack predates pr feedback 1** apart from the secret scan. The Home card (FR-031) is now built and other points
+  are fixed; see `specs/023-risk-and-escalation-register/implementation-notes.md`. The closing round refreshes the pack.
 - There is a test-first gap for you to decide (section 3).
 - Three screen differences are now fixed, but **the pictures in section 7 still show them** (retaking was refused).
 
@@ -88,7 +89,7 @@ temporary 2.11.0, whose identity seeds have exactly the hashes a person approved
 | Build; lint; type check; `validate`; `reconcile` | 2.13.0 | pass |
 | Residency; Graph scopes | 2.13.0 | pass (12 processing locations unrecorded, none added) |
 | Gate G4 | - | G3 stale only for documents the tasks told the builder to update |
-| `gitleaks detect` | - | **not run**: refused |
+| Secret scan, **Observed by the coordinator**, 8 Dec 09:44 to 09:45 local, gitleaks 8.30.1 with `.gitleaks.toml` | - | `chore/sdd-factory-setup..HEAD`, 34 commits to `87653c5`: no leaks. The then uncommitted G6 pack, `tasks.md`, `uat.md` and `reviews/pr-review.md`: no leaks. Changes made after that time are not covered |
 | Full `npm test` | - | **not run this round**; it runs with the final pack |
 | Speed check | 2.10.0 (earlier round) | 2 passed; the 95% measure is deferred (WVR-PERF-01) |
 
@@ -103,7 +104,7 @@ see `sandbox-handoff.md`.
 | Item | Owner |
 |---|---|
 | After F-016 merges: T018 (pack 2.13.0, with GEN-018 and GEN-009-R8 reviews), then T091 with the full `npm test` | coordinator, product owner |
-| Run `gitleaks detect --source . --config .gitleaks.toml --no-banner` to close T089 | coordinator |
+| Scan the commits made after `87653c5` for secrets before the merge | coordinator |
 | Decide the test-first gap (section 3) | code owners |
 | Retake the pictures and look at the fixed screens (section 7) | coordinator, product owner |
 | Confirm the new "too long" messages (T095) | product owner |
