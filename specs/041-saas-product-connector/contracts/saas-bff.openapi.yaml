@@ -1,0 +1,174 @@
+openapi: 3.1.0
+info:
+  title: Backend-for-frontend routes for the SaaS product connector
+  version: 1.0.0
+  description: >-
+    Three routes under /api/v1/saas, served by the BFF and passing through its steps 1 to 6 (request id, rate limit,
+    input limits, token checks, F-006 request validation, route). Callers: a hub administrator only (F-006 role;
+    BI-21's integration console, F-047, is the later screen). No screen is added by F-041. Every refusal is logged and
+    sent as access.denied like every other BFF refusal. No route returns record content: the change read returns
+    product ids and change times only (DEC-F041-07). Proposal for G3.
+servers:
+  - url: https://127.0.0.1:{bffPort}
+    variables:
+      bffPort: { default: "4443" }
+security:
+  - bearer: []
+paths:
+  /api/v1/saas/send-requests:
+    post:
+      operationId: requestSaasSend
+      summary: A named user asks for one record to be sent to SYS-017.
+      description: >-
+        The request is recorded with the caller's identity and the request identifier (FR-012). With SYS-017's approved
+        list empty (catalogue data_classes: []), every request is refused 422 not_sent before any source read or call
+        (FR-010, Q1 option C). The source item is read through the SourceRecordReader, whose product implementation in
+        this build finds nothing (DEC-F041-05).
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SendRequestInput" }
+      responses:
+        "202":
+          description: Held for delivery (state pending); not yet sent.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SendRequestReceipt" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422":
+          description: >-
+            not_sent, a new BFF problem kind (CR-F041-03): "The record was not sent." / "Nothing left the hub." The
+            send request is recorded in state refused; the reason (no_class_approved, location_not_approved,
+            no_field_passes) is in the log only.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /api/v1/saas/changes:
+    get:
+      operationId: readSaasChanges
+      summary: Product ids and change times of records changed at or after a time. No record content.
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - name: changedSince
+          in: query
+          required: true
+          schema: { type: string, format: date-time, maxLength: 40 }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChangeList" }
+          description: Every changed record once, all pages followed, at most 1,000 entries (more → 400 bad_request, narrow changedSince).
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "502": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        "504": { $ref: "#/components/responses/Problem" }
+  /api/v1/saas/health:
+    get:
+      operationId: readSaasHealth
+      summary: The connector's health and the function affected when it is not available (FR-014).
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SaasHealth" }
+          description: Always 200 when the caller is allowed; the state is in the body.
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Throttled" }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: The F-004 user token; checked on every request.
+  parameters:
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      schema: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9._-]+$" }
+  responses:
+    Problem:
+      description: >-
+        RFC 9457. 400 bad_request (input limits); 401 not_signed_in (no or bad token); 403 not_allowed (not a hub
+        administrator); 404 not_found (source item missing or not visible, one body for both); 502 bad_data (the
+        product's reply failed its contract); 503 unavailable or log_unavailable; 504 timeout. The bad_data and timeout
+        titles today name the assistant (F-019); CR-F041-03 makes them neutral ("The answer could not be read.",
+        "The service took too long to answer.").
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Throttled:
+      description: The BFF's per-client rate limit (profile backend.rateLimit).
+      headers:
+        Retry-After:
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 60 }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    SendRequestInput:
+      type: object
+      additionalProperties: false
+      required: [sourceItemRef]
+      properties:
+        sourceItemRef: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9._-]+$", x-data-class: general }
+    SendRequestReceipt:
+      type: object
+      additionalProperties: false
+      required: [sendRequestId, state]
+      properties:
+        sendRequestId: { type: string, format: uuid, x-data-class: general }
+        state: { type: string, enum: [pending], x-data-class: general }
+    ChangeList:
+      type: object
+      additionalProperties: false
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          maxItems: 1000
+          items:
+            type: object
+            additionalProperties: false
+            required: [productId, changedAt]
+            properties:
+              productId: { type: string, maxLength: 64, x-data-class: general }
+              changedAt: { type: string, format: date-time, x-data-class: general }
+    SaasHealth:
+      type: object
+      additionalProperties: false
+      required: [state, affectedFunctions, mode]
+      properties:
+        state: { type: string, enum: [available, unavailable], x-data-class: general }
+        mode: { type: string, enum: [simulated, sandbox, live, disabled], x-data-class: general }
+        affectedFunctions:
+          type: array
+          maxItems: 2
+          items: { type: string, enum: [send to the SaaS product, read from the SaaS product] }
+          x-data-class: general
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, requestId]
+      properties:
+        type: { type: string, enum: [bad_request, not_signed_in, not_allowed, not_found, not_sent, bad_data, throttled, unavailable, log_unavailable, timeout], x-data-class: general }
+        title: { type: string, maxLength: 200, x-data-class: general }
+        status: { type: integer, enum: [400, 401, 403, 404, 422, 429, 502, 503, 504], x-data-class: general }
+        detail: { type: string, maxLength: 300, x-data-class: general }
+        requestId: { type: string, maxLength: 64, x-data-class: general }
