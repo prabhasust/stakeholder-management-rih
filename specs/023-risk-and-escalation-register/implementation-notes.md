@@ -290,3 +290,10 @@ records exist.
 | T088 | after 07:00 | `test:perf:risks` and the full `test:e2e`, results under "Checks" |
 | T090 | after 07:00 | notes written; reviewed at G5 |
 | T018 (open) | after 07:00 | pack 2.13.0 generated, validated and reconciled; seeded risks: 59 (18 earlier, 41 new), 3 escalated |
+
+## Coordinator instruction for the next implement round (8 Dec 2026, 08:20, under DLG-001)
+
+- **Do T092 to T097 and T089 in this round.**
+- **Do not do T018 or T091 in this round.** Pack 2.12.0 belongs to F-016, which merges first. T018 takes **2.13.0**, and the coordinator drafts GEN records for it. T018 and T091 run in a short round after F-016 merges, once the base is merged in again. Leave both unticked; the code gate will list them as open, and that is expected.
+- **Tests follow WVR-E2E-01.** The base merge `fd9768d` brought it into `prompts/`. Each round runs `npx vitest run --changed chore/sdd-factory-setup`, F-023's own browser specs and the smoke set. The full `npm test` runs once, in the round that writes the G5 pack. DEC-TEST-LOAD-01 applies. Do not re-run a full suite to get a cleaner result.
+- The base now carries F-051 final at pack 2.11.0. Merge conflicts were limited to the generation log, which takes the base's version.
