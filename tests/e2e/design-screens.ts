@@ -177,7 +177,7 @@ const REGISTER_ENTRIES: readonly DesignScreen[] = [
 ];
 
 const GUIDE_AND_PROVING_ENTRIES: readonly DesignScreen[] = [
-  { id: "style-guide", row: 23, states: ["style guide"], feature: "F-050", user: REGISTER_USER, open: async (page) => { await moveTo(page, "/design-system"); await expect(page.getByRole("heading", { name: "Design system", exact: true })).toBeVisible(); } },
+  { id: "style-guide", row: 23, states: ["style guide"], feature: "F-050", user: REGISTER_USER, open: async (page) => { await moveTo(page, "/design-system"); await expect(page.getByRole("heading", { name: "Design system", exact: true })).toBeVisible(); await expect(page.getByTestId("style-guide-preview")).toBeVisible(); } },
   { id: "framework-record", row: 24, states: ["record"], feature: "F-013", user: ISSUE.user, open: async (page) => { await moveTo(page, `/framework/records/issue/${ISSUE.id}`); await expect(page.getByTestId("record-header")).toBeVisible(); } },
 ];
 

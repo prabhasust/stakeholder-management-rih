@@ -38,6 +38,7 @@ for (const id of ["framework-list", "framework-record", "framework-organisation-
   test(`${id}: a themed page with at least one card`, async ({ page }) => {
     await showScreen(page, screenCalled(id), "light");
     await expect(page.locator(".theme-page")).toBeVisible();
-    await expect(page.locator(".theme-page .theme-card, .theme-page .header-band").first()).toBeVisible();
+    // The list's controls are a shared Card; a record page's header is the record block's own card.
+    await expect(page.locator(".theme-page .theme-card, .theme-page [data-testid='record-header']").first()).toBeVisible();
   });
 }

@@ -436,3 +436,10 @@ aside.detail-panel .detail-panel-close-words {
 .modal-card [autofocus]:focus {
   outline: none;
 }
+
+/* A dialog's heading is the same size as a card's title, never the browser's default. */
+.modal-card :is(h2, h3) {
+  margin: 0;
+  font-size: var(--component-type-heading-size);
+  line-height: var(--line-height-title);
+}

@@ -68,13 +68,13 @@ menu applied it. `apps/web/src/main.tsx` now applies it at start.
   does not have, and running the tools directly needs an approval. The code of T016 has not been linted or type-checked.
 - gitleaks: **not run** (needs an approval).
 
-## Stopped: phase 1b waits for the owner's acceptance
+## Phase-1 review outcome
 
-Amendment A in `tasks.md` says phase 1b must not start until `review/owner-acceptance.md` records the product owner's
-acceptance of the first screen. The file does not exist. See
-`governance/stops/2026-12-07-051-owner-acceptance-of-first-screen.md`.
+The build stopped after phase 1a, as Amendment A says
+(`governance/stops/2026-12-07-051-owner-acceptance-of-first-screen.md`). The product owner then accepted the first
+screen (`review/owner-acceptance.md`), and phases 1b and 2 were built.
 
-## Checks at the stop (Observed, simulated mode)
+## Checks at the phase-1 stop (history; the final checks are at the end)
 
 - `npm run build`, `npm run lint`, `npm run type-check`: pass.
 - `npm test -- apps/web/src tests/unit scripts packages`: 3,680 passed. Bundle budget: 2 passed (see below).
@@ -130,8 +130,8 @@ acceptance of the first screen. The file does not exist. See
   are in the panel. On a phone the table still scrolls sideways inside its card, as before; the card view does not.
 - ASSUMPTION: **Cards keep the person's initials circle** (not the design's person icon tile), and the owner is a name
   without a second circle, so a card has one avatar as F-050's tests expect.
-- ASSUMPTION: **Person and organisation pages**: the key facts and trust strip stay in the header band, where F-050 puts
-  them; the right column holds the linked counts and owners. Owners are now visible on every tab.
+- ASSUMPTION: **Person and organisation pages**: the right column holds the linked counts, a "Key facts" card with the
+  trust strip, and the owners. Owners are now visible on every tab.
 - ASSUMPTION: **The checkbox stays 32px**: `density.css` sets that minimum target size.
 - The token-use check was already in fail mode; `scripts/check-token-use.test.ts` already proves a planted literal is found,
   so no second `tests/unit/token-use.test.ts` was written.
@@ -141,10 +141,52 @@ acceptance of the first screen. The file does not exist. See
   the Home and sign-in shots of the older task text (those screens are phase 1b). Run with
   `npm run test:e2e:shots-families`.
 
-## Not done
+- ASSUMPTION: **Home follows design-system §10 and FR-064** where the older task text differs: bar rows instead of
+  donuts (with no hidden table), icon tiles instead of round badges, the card "Needs your attention", fixed empty cards
+  for "Upcoming engagement" and "Weekly digest", no period control, and the figures labelled "Stakeholders" and
+  "Organisations". The breadcrumb and browser tab still say "Home". A Home card that gives no `sensitivity` is shown as
+  the most restrictive level.
+- ASSUMPTION: **The count door answers `count_limit_reached`** above 50 organisation types, and shows no partial count.
+- ASSUMPTION: **The Home board is loaded on demand**, to keep the first load inside F-010's budget.
+- ASSUMPTION: **The five register steps are native modal dialogs now**: Escape cancels, focus stays inside, and the
+  button that opened one stays on the page and takes the focus back. `useModalDialog` moved to `shared/components`.
+- ASSUMPTION: **Forms put Cancel before Save** (design-system §12.4), and have the new section titles "About the
+  person", "About the organisation" and "Who can see it and who looks after it".
+- ASSUMPTION: **List tables wrap their values below 1440px** (was 1280px): at 1280 the last column was cut off.
+- ASSUMPTION: **A long page name is cut with an ellipsis in the breadcrumb**, so the top bar stays one line; the page
+  title under it says the name in full.
+- ASSUMPTION: **"Hub unavailable" has no page title.** It is one message and one button; adding a heading would add words
+  to a screen whose words FR-043 keeps. T029's title check says so for that one entry, and still asks for its card.
+- ASSUMPTION: **T029 (c) reads as version 2 does**: a card title is plain bold text with no badge (`tasks.md`
+  Amendment B), where the task's older words ask for an icon badge.
+- ASSUMPTION: **The after pictures have their own spec** (`families-after-screenshots.spec.ts`) rather than extending
+  `families-screenshots.spec.ts`, so the phase-1 pictures cannot be overwritten by it.
+- ASSUMPTION: **The style-guide sample test is `.test.tsx`**, not `.ts` as T026 names it: it draws a component, and the
+  type check reads JSX only from `.tsx`.
+- ASSUMPTION: **Speed is not measured on the 11 sign-in message states or "hub unavailable"**: each load would need a new
+  sign-in (the identity mock limits them) or a second takeover of the page clock. The results file names them.
 
-- Phase 1b (T010 to T015) and phase 2 (T020 to T038) are not started, as Amendment A says.
-- T016, left open by the first run, was built in the second run (below).
+## Design review against design reference §2 (T034)
+
+Reviewed on the pictures in `evidence/after/` and by `tests/unit/design-banned-patterns.test.ts`: no stage bar,
+probability or campaign metric, photo of a person, decorative many-coloured tile, score or rating of a person, or other
+product's name or logo. Second person, no "scope" or "persona" in the words F-051 adds. **0 findings open.**
+
+## Seen and not changed (for the coordinator)
+
+- Dates use the browser's Australian short month, which gives "Sept", "June" and "July" where FS §9.6's example form is
+  "27 Nov 2026". The formatter is F-013's and was not changed.
+- The proving record page of an organisation shows type and status as internal identifiers. It did so before F-051; the
+  page exists in simulated mode only.
+- `spec.md` uses the numbers SC-019 and SC-020 twice.
+- `tasks.md` T038 lists FR-063 as moved out. `review/moved-out.md` does not list it, and `spec.md` (Amendment A) has an
+  FR-063 of its own, "the browser review comes before propagation", which this build followed. The list in T038 needs
+  correcting.
+- T038's moved-out check: every other id it names is in `review/moved-out.md`, except FS-NOT-01, NFR-AI-06 and
+  NFR-DAT-10. `spec.md`'s trace table records all three as out of scope. No task here builds any of the ids.
+- `tests/unit/zz-debug-t016.test.ts` is a leftover debug probe that is already on `main`. It asserts nothing and writes
+  `test-results/debug-t016.txt`. This run did not delete it; a code owner can.
+- `test-results/` holds tracked files that every browser run empties. Consider taking the folder out of git.
 
 ## Tests written after the code
 
@@ -152,6 +194,10 @@ The rule is test first. These three browser specs were written after the code th
 fail: `tests/e2e/design-shell-theme.spec.ts` (T008), `tests/e2e/design-register-list.spec.ts` (T039, browser part) and
 `tests/e2e/design-register-theme.spec.ts` (T017, person page). The component tests of T039
 (`StakeholderListPage.test.tsx`) were written first.
+
+In phase 2 these also passed the first time they ran, because the look they check was already built: the organisation
+page and form checks in `design-register-theme.spec.ts` (T022, T024), the contrast and dark-set checks (T031), the
+banned-pattern and word scans (T034, each proved with a planted example), and the forced-colours check (T032).
 
 ## Existing tests changed (for the code owners)
 
@@ -168,12 +214,21 @@ No `expect` line about roles, allowed keys, 403 or 404 changed (TS-22, checked b
   demand (`register-registrations.tsx`) to keep the first load inside F-010's budget. The allowed calls are unchanged.
 - `tests/e2e/shell-frame.spec.ts`, `shell-responsive.spec.ts`, `design-theme.spec.ts`: the version 2 frame and values.
 - `Header.test.tsx`, `shell-theme.test.tsx`, `Card.test.tsx`, `theme-tokens.test.ts`: the version 2 frame, account
-  button name and token values.
+  button name and token values. `UserMenu.test.tsx`: the focused item's ARIA role may be any `menuitem…`.
+- Phases 1b and 2: `shell-messages.test.ts` (the old Home sentences are gone); `shell-frame`, `shell-refused`,
+  `shell-accessibility`, `shell-teams` (Home's title is the greeting); `shell-requests`, `shell-faults` (Home makes the
+  count call and draws its charts late); `outcome-unknown-problem` (the new problem kind); `record-door-conventions`,
+  `register-bff-contract`, `register-door-inventory` (19 doors become 20); `owner-picker.test.tsx` and
+  `register-accessibility.spec.ts` (the picker is a modal dialog); `themed-pages.perf.ts` and
+  `design-accessibility.spec.ts` (every screen of the list).
 
 ## Plan documents updated
 
-- `specs/010-web-app-shell/contracts/shell-ui.md` (CR-F051-02). The Home and sign-in parts are left for phase 1b.
+- `specs/010-web-app-shell/contracts/shell-ui.md` (CR-F051-02), including the Home and sign-in parts.
+- The F-014 register contract and the F-006 contract (the count door and its problem kind).
+- `specs/013-*/contracts/building-blocks-ui.md` (the Home card registry).
 - The two design-token schemas (010 and 050) and the environment-profile schema (010): names of the new tokens.
+- `docs/architecture/architecture.md` §14, as built.
 
 ## How to read this change
 
@@ -187,6 +242,12 @@ No `expect` line about roles, allowed keys, 403 or 404 changed (TS-22, checked b
 6. What it looks like: `evidence/phase1/` (images, `side-by-side.md`, `defects.md`).
 7. The screen list: `tests/e2e/design-screens.ts` (what is checked), then `design-screen-states.ts` (how each harder
    state is reached) and `tests/unit/design-screen-list.test.ts` (what makes the list complete).
+8. Sign-in and Home: `features/sign-in/components/SignInPage.tsx`; `features/shell/components/pages/HomePage.tsx`, then
+   `HomeBoard.tsx`. The one new server read is `services/bff/src/register/organisation-type-counts.ts`: read it for the
+   access rule and the cap.
+9. Forms and dialogs: `shared/theme-components/form-fields.tsx` and `ModalCard.tsx`, then `features/register/PersonForm.tsx`.
+10. Style guide: `features/style-guide/sections/UseTheTheme.tsx` shows how a new screen is composed.
+11. The checks that stop an unthemed screen: `tests/e2e/design-theme-checks.spec.ts`.
 
 ## Verification fix (7 Dec 2026, `prompts/fix-failures.md`; Observed, simulated mode)
 

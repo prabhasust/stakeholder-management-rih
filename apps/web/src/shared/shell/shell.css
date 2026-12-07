@@ -727,3 +727,10 @@ dialog {
     border: var(--component-focus-width) solid var(--color-text);
   }
 }
+
+/* The notice stands alone before the hub, so its heading is that screen's title, in the title colour. */
+.privacy-notice h2 {
+  margin-top: 0;
+  color: var(--component-title-text);
+  font-size: var(--component-type-heading-size);
+}
