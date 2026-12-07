@@ -79,7 +79,7 @@ The product owner asked for a design foundation first, applied first to the stak
 
   — `tests/e2e/design-register-list.spec.ts`, `apps/web/src/features/register/*.test.tsx` — FR-043, FR-056, design-system §9 — test: TS-12 (part)
 - [X] T040 [US0] (FR-059, FR-060, FR-061, FR-062) Build the toolbar, row selection, `DetailPanel` and the list states by composing the shared components of `design/design-system.md` §8.
-  - The panel reads only the fields it shows, through the existing person and organisation read doors.
+  - The panel reads the full record through the existing person and organisation read doors, so each selection writes one access-log entry, and shows only the items FR-061 lists.
   - No new door, and no change to what the list does today.
 
   — `apps/web/src/features/register/**`, `apps/web/src/shared/theme-components/DetailPanel.tsx`, `apps/web/src/shared/records/**` — FR-043, FR-056, design-system §9 — test: TS-12 (part)

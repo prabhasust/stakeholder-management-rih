@@ -6,10 +6,24 @@
 // 4. Navigation items are full-width rows, with no underline, and the current one is marked by the bar and bold.
 // 5. The register table sits on the card surface, with row dividers; short values and chips stay on one line at 1280.
 // 6. A record page's "Person" page heading is the small label above the title row (F-010 FR-003 and FR-020 keep it as the h1).
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { DESIGN_SCREENS, reshowScreen, showScreen } from "./design-screens";
+import { moveTo, readerOf, resetRecords, signInAsSeeded } from "./framework-support";
+import { backToFirstPage, findStakeholder } from "./register-support";
 
 const screenById = (id: string) => DESIGN_SCREENS.find((screen) => screen.id === id)!;
+
+// Two seeded organisations with the widest marks (records seed): "Current" with "Ministerial – restricted", and
+// "Current", "Sensitive" and "Unverified" together.
+const LONG_PAIR_ROW = "5eed0001-0000-4000-8000-000000003007";
+const THREE_MARK_ROW = "5eed0001-0000-4000-8000-000000003025";
+
+/** How many lines the chips of one row's marks take. */
+const markLines = (marks: Locator) =>
+  marks.evaluate((element) => new Set([...element.children].map((child) => Math.round(child.getBoundingClientRect().top))).size);
+
+/** How far the table is wider than its card: more than 0 means a column is out of view. */
+const hiddenWidth = (table: Locator) => table.evaluate((element) => element.parentElement!.scrollWidth - element.parentElement!.clientWidth);
 
 test.describe("1. no sideways scroll on any themed screen", () => {
   for (const screen of DESIGN_SCREENS) {
@@ -91,11 +105,37 @@ test.describe("2 to 6. record and list polish at 1280 px", () => {
       expect(lines, "a short value stays on one line").toBeLessThanOrEqual(1);
     }
     for (const marks of await table.locator(".register-marks").all()) {
-      const rows = await marks.evaluate((element) => new Set([...element.children].map((child) => Math.round(child.getBoundingClientRect().top))).size);
-      expect(rows, "status chips share one line").toBeLessThanOrEqual(1);
+      expect(await markLines(marks), "status chips share one line").toBeLessThanOrEqual(1);
     }
     // One line must not be bought by pushing the last column out of view (F-051: every column fits at 1280).
-    expect(await table.evaluate((element) => element.parentElement!.scrollWidth - element.parentElement!.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await hiddenWidth(table)).toBeLessThanOrEqual(0);
+  });
+
+  // The first page of the user above holds only short marks, so the rule is measured again on the widest rows (F-051).
+  test("5. the widest marks: a long pair shares one line; three marks wrap only below 1440 px", async ({ page, request }) => {
+    await resetRecords(request);
+    const reader = readerOf(LONG_PAIR_ROW, (user) => readerOf(THREE_MARK_ROW, (other) => other.hubUserId === user.hubUserId) !== undefined);
+    expect(reader, "one seeded user may open both rows").toBeDefined();
+    await signInAsSeeded(page, reader!);
+    await moveTo(page, "/stakeholders");
+    await page.getByTestId("view-toggle").getByRole("button", { name: "Table", exact: true }).click();
+    const table = page.getByTestId("list-table");
+
+    const pair = (await findStakeholder(page, LONG_PAIR_ROW)).locator(".register-marks");
+    await expect(pair).toContainText("Current");
+    await expect(pair).toContainText("Ministerial – restricted");
+    expect(await markLines(pair), "the long pair shares one line").toBe(1);
+    expect(await hiddenWidth(table)).toBeLessThanOrEqual(0);
+
+    await backToFirstPage(page);
+    const three = (await findStakeholder(page, THREE_MARK_ROW)).locator(".register-marks");
+    for (const word of ["Current", "Sensitive", "Unverified"]) await expect(three).toContainText(word);
+    // The recorded default: no room for a third chip on a laptop, so it wraps rather than hide a column.
+    expect(await markLines(three), "three marks wrap at 1280").toBeGreaterThan(1);
+    expect(await hiddenWidth(table)).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    expect(await markLines(three), "three marks share one line at 1440").toBe(1);
+    expect(await hiddenWidth(table)).toBeLessThanOrEqual(0);
   });
 
   test("6. on a record page the page heading is the small label above the title row", async ({ page }) => {
