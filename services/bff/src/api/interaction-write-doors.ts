@@ -1,10 +1,10 @@
-// F-016 T022 (FR-013 to FR-019; contracts/interaction-bff.openapi.yaml): the write side of an interaction, three doors
-// (a fourth, confirm, is below):
-//   POST   /api/v1/interactions        createInteraction
-//   PATCH  /api/v1/interactions/{id}   updateInteraction
-//   DELETE /api/v1/interactions/{id}   refuseHardDelete
-//
-// T025 adds POST /api/v1/interactions/{id}/confirm (confirmInteraction), which takes no body.
+// F-016 (FR-013 to FR-021, FR-035; contracts/interaction-bff.openapi.yaml): the write side of an interaction.
+//   POST   /api/v1/interactions                createInteraction
+//   PATCH  /api/v1/interactions/{id}           updateInteraction
+//   POST   /api/v1/interactions/{id}/confirm   confirmInteraction (no body)
+//   POST   /api/v1/interactions/{id}/removal   removeInteraction (archive or soft delete)
+//   POST   /api/v1/interactions/{id}/restore   restoreInteraction
+//   DELETE /api/v1/interactions/{id}           refuseHardDelete
 //
 // A changing door does these steps, in this order, as every F-014 write door does:
 //   1 checks its headers (Idempotency-Key; If-Match on a change) and its body against the contract's limits, and refuses

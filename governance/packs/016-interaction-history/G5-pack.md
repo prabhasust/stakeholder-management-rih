@@ -90,20 +90,20 @@ and the two contracts, which the approved tasks and the G4 notes told the implem
 
 ## 7. Agent self-check
 
-Observed in the continuation run of 7 Dec (after 22:00), simulated mode. Mock results are early warning, never proof.
+Observed on 8 Dec after PR feedback 1, simulated mode. Mock results are early warning, never proof.
 
 | Check | Result |
 |---|---|
-| build, lint, type check | passed |
-| `npm test` | 745 of 748 files passed. The 3 others: see below |
-| browser tests | not run in this run. Last run, after T056: 370 passed, 3 skipped. No screen code changed since |
+| build, lint, type check, `validate`, `reconcile` | passed |
+| `npm test` | one full run: 753 of 756 files, 6871 tests passed, 3 failed, 19 skipped, 4 todo. The 3 files passed when run again together after the fixes (120 of 120); the full suite was not run a second time |
+| browser tests (`tests/e2e/interaction`, `tests/e2e/timeline`) | 27 of 27. The other features' browser tests were not run in this round |
 | performance | not run (gap 6) |
 | residency, Graph scopes, traceability | passed |
 | secret scan | foundation scan passed in `npm test`; `gitleaks` not run |
 
-The 3 files of the full run: `start-command` could not listen on port 3000 (Observed: address in use);
-`tls-web-dev-server` did not pass (Inferred: the same held ports, as in earlier runs); `records-offline` passed alone
-(3 of 3) in 581 s of its 600 s limit, so it times out inside a full run.
+The 3 failures: a new contract file was not on the list of served or excluded contracts (now listed); one source test
+still expected the old answer-key outcome (corrected); one fault-mode test took 5.2 s of its 5 s limit in the full run
+and passed alone (unchanged).
 
 No human-owned file was edited. No injection suspect.
 
@@ -113,9 +113,10 @@ job restores that folder). Any other change under `test-results/` is run output 
 
 ## 8. Recommendation (the agent's, not a decision)
 
-Approve with conditions: record a decision on gaps 1 to 3, run `gitleaks`, and run the browser tests and the two
-port-bound tests on a free machine before merge.
+Approve with conditions: decide gaps 1 and 2, run `gitleaks`, and run the whole suite once more, with all browser
+tests, after the rebase on F-051.
 
 ## Sources used
 
-As `specs/016-interaction-history/plan.md` "Sources used"; `spec.md` 5e899892bce6, `plan.md` 5e1481453895.
+As `specs/016-interaction-history/plan.md` "Sources used"; `spec.md` 5e899892bce6, `plan.md` 5e1481453895;
+`specs/016-interaction-history/review/pr-feedback-1.md`.

@@ -48,7 +48,8 @@ describe("TS-22 listSourceDocuments lists only documents in folders the user may
       expect(reply.status, label).toBe(200);
       expect(interactionContractErrors("SourceDocumentPage", reply.body), label).toEqual([]);
       const links = (reply.body.documents as Array<{ sourceLink: string }>).map((document) => document.sourceLink);
-      if (entry.outcome === "source_not_yours") expect(links, label).not.toContain(linkOf(entry.interaction));
+      // Not opened is "not yours", or "gone" when the user who cannot read it is the owner.
+      if (entry.outcome === "source_not_yours" || entry.outcome === "source_gone") expect(links, label).not.toContain(linkOf(entry.interaction));
       // A page that is not complete may leave an openable document off; the form then asks for its link.
       else if (entry.outcome === "opened" && reply.body.complete === true) expect(links, label).toContain(linkOf(entry.interaction));
     }
@@ -84,7 +85,10 @@ describe("TS-22 listSourceDocuments lists only documents in folders the user may
 
 describe("TS-22 saving with a source", () => {
   it("fr_024 a document the user may not open is 400 naming source, and nothing is saved", async () => {
-    const hidden = documentCases().find((entry) => entry.outcome === "source_not_yours")!;
+    // Another user opens the same document, so it exists and is only hidden from this one.
+    const openedBySomeone = new Set(documentCases().filter((entry) => entry.outcome === "opened").map((entry) => entry.interaction));
+    const hidden = documentCases().find((entry) => entry.outcome !== "opened" && entry.outcome !== "not_found" && openedBySomeone.has(entry.interaction))!;
+    expect(hidden, "a user who may not open a seeded document").toBeDefined();
     const before = storedInteractionCount();
     const reply = await interactionWrites.create(system, await system.tokenFor(hidden.seededUser),
       newInteractionBody(hidden.seededUser, { source: { sourceType: "document", reference: linkOf(hidden.interaction) } }));

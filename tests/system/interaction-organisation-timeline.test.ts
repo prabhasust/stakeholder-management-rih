@@ -208,7 +208,10 @@ describe("TS-06 outside simulated mode: 503 with the standard body and no partia
   afterAll(async () => { await system?.stop(); }, 60_000);
 
   it("fr_011 an organisation's timeline answers 503 unavailable with no entries, and a person's timeline is not affected", async () => {
-    const timeline = found()[0];
+    // An organisation timeline of a user who also has a person timeline in the key, so both halves are always checked.
+    const people = keyTimelines().filter((candidate) => candidate.recordType === "person" && candidate.expect === "ok");
+    const timeline = found().find((candidate) => people.some((person) => person.seededUser === candidate.seededUser))!;
+    const person = people.find((candidate) => candidate.seededUser === timeline.seededUser)!;
     const token = await system.tokenFor(timeline.seededUser);
     const reply = await interactionDoors.getTimeline(system, token, { recordType: "organisation", recordId: timeline.recordId });
     expect(reply.status, reply.text).toBe(503);
@@ -216,10 +219,7 @@ describe("TS-06 outside simulated mode: 503 with the standard body and no partia
     for (const partial of ["entries", "nextCursor", "rollUpComplete", "pageSize"]) expect(Object.hasOwn(reply.body, partial), partial).toBe(false);
     expect(hierarchyCalls.filter((call) => call.outcome !== "unavailable"), "a hierarchy query reached the store").toEqual([]);
 
-    const person = keyTimelines().find((candidate) => candidate.recordType === "person" && candidate.expect === "ok" && candidate.seededUser === timeline.seededUser);
-    if (person) {
-      const personReply = await interactionDoors.getTimeline(system, token, { recordType: "person", recordId: person.recordId });
-      expect(personReply.status, personReply.text).toBe(200);
-    }
+    const personReply = await interactionDoors.getTimeline(system, token, { recordType: "person", recordId: person.recordId });
+    expect(personReply.status, personReply.text).toBe(200);
   }, 60_000);
 });

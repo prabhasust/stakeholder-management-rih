@@ -45,6 +45,7 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   { path: "specs/004-sign-in-with-entra/contracts/identity-mock.openapi.yaml", reason: "Mock contract: the identity mock stands in for Microsoft Entra ID." },
   { path: "specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml", reason: "Vendor interface: the Dataverse Web API slice that the record store connector calls." },
   { path: "specs/006-access-model/contracts/record-store-access.openapi.yaml", reason: "Vendor interface: F-006's overlay on the Dataverse Web API slice, called by the connector." },
+  { path: "specs/016-interaction-history/contracts/record-store-hidden-links.openapi.yaml", reason: "Vendor interface: F-016's overlay on the Dataverse Web API slice, called by the connector (CR-F016-09)." },
   { path: "specs/007-document-store-connector/contracts/document-store-graph.openapi.yaml", reason: "Vendor interface: the Microsoft Graph slice that the document store connector calls." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/audit-labels-mock.openapi.yaml", reason: "Mock contract: stands in for the audit and labels service." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/privileged-access-mock.openapi.yaml", reason: "Mock contract: stands in for the privileged access tool." },

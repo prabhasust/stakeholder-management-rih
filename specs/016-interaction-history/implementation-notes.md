@@ -819,8 +819,20 @@ G4 (`tasks.md`) are stale for the expected reasons; a person re-approves them at
 | Filter choices, the seeded organisation with the longest timeline (46 entries) | 12 |
 | Create (budget 6; one read of the derived id was added) | 6 |
 
-The filter choices no longer read topics once for each interaction. Long speed runs and the figure for 300 visible
-people go to the one end-to-end pass (WVR-PERF-01, owner decision 7 Dec 2026, record pending). T069 stays unticked.
+The filter choices no longer read topics once for each interaction.
+
+The same organisation filled through the register's door to 300 people (temporary test, deleted afterwards):
+
+| Call (page size 25) | As seeded | 300 people | Before this round, 300 people |
+|---|---|---|---|
+| Timeline, first page (budget 14) | 9 | 41 | 41 |
+| Timeline, first page, keyword filter | 9 | 41 | 41 |
+| Timeline, second page | 9 | 26 | 26 |
+| Filter-choices door (no budget stated) | 12 | 29 | 75 |
+
+The timeline page is still over its budget at 300 people. As the PR feedback says, the target is not chased in this round;
+it goes to the one end-to-end pass (WVR-PERF-01, owner decision 7 Dec 2026, record pending). **T069 is blocked**: it
+needs either a person's approved change to the figure or batch size, or the work this round was told not to do.
 
 ### Fail-first
 
@@ -882,3 +894,16 @@ product owner decides. Not checked: whether the record search door (F-006) has t
 
 - `gitleaks` not run: there is no npm script for it. `test:perf:interactions` not run (deferred, above).
 - No rebase and no pack 2.12.0 (after F-051 merges).
+
+### Closing checks (**Observed**)
+
+- `build`, `lint`, `type-check`, `validate`, `reconcile`, traceability, residency and Graph scopes passed.
+- `npm test`: 753 of 756 files, 6871 passed, 3 failed. Fixed: the new contract added to
+  `scripts/local-system/served-contracts.ts`; `interaction-source-choice` brought in line with the answer key. The third,
+  a fault-mode case in `record-store-interactions`, passed its 5 s limit by 0.2 s under load. The 3 files then passed
+  together (120 of 120). The full suite was not run again.
+- Browser tests, interaction and timeline: 27 of 27. The run deletes tracked files under `test-results/`; three were
+  written back with `git show`; `debug-t016.txt` stays deleted.
+- Tests changed in this last step: the opinion sweep checks each reply's status; the two restore pack checks differ; the
+  key-order case now ties the expected order to the key at any time of day (no server call); the two "document you may
+  not open" cases pick the user from the corrected key.
