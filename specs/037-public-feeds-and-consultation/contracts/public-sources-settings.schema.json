@@ -32,8 +32,13 @@
             "required": ["sourceId", "baseAddress", "processingLocation"],
             "properties": {
               "sourceId": { "type": "string", "pattern": "^[A-Za-z0-9-]{3,64}$" },
-              "baseAddress": { "type": "string", "maxLength": 300, "pattern": "^(https://|http://127\\.0\\.0\\.1:)" },
-              "processingLocation": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Must start with 'Australia' for the connector to be enabled (FR-018)." }
+              "baseAddress": {
+                "type": "string", "maxLength": 300,
+                "pattern": "^(https://[^@\\s]+|http://127\\.0\\.0\\.1:[0-9]{1,5}(/[^@\\s]*)?)$",
+                "description": "First check only. settings.ts also parses the URL: the scheme is https, or http with the host exactly 127.0.0.1 in simulated mode; user information is refused."
+              },
+              "processingLocation": { "type": "string", "minLength": 1, "maxLength": 100, "description": "The connector is enabled only when this is exactly 'Australia' (FR-018)." },
+              "locationDescription": { "type": "string", "maxLength": 200, "description": "Free text about where; never used to decide anything." }
             }
           }
         }

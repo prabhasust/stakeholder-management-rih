@@ -44,7 +44,7 @@
 | T-ACC-01 | security (start path) | FR-023, US4-7 | The reading service persona gets items; a hub user, `MOCK-RETAIL-PROBE-SERVICE`, a token with a real issuer shape and no token are each refused (401/403) with no item |
 | T-MCK-01 | integration | FR-022, US4-9 | Request log holds every request with id and fields; reset returns to seed; status view shows received requests and feed mode |
 | T-MCK-02 | unit | FR-022, US4-10 | Each mock's description states version 1.0.0, "copies SIM v1.5 section 5.4" (or 5.5), and that it is reviewed when a real source is approved |
-| T-MCK-03 | security | E-02 | The service persona gets 403 on `PUT /directory/feed-mode` and `PUT /gov/submissions/{id}/status`; `MOCK-TEST-PERSONA` gets 204 |
+| T-MCK-03 | security | E-02 | The service persona gets 403 on `PUT /directory/feed-mode` and `PUT /gov/submissions/{receiptId}/status`; `MOCK-TEST-PERSONA` gets 204 |
 | T-FLT-01 | integration | FR-012, FR-017, US6-1 | Throttled: waits ≥ `Retry-After`; success after the mode is cleared returns each item once; retries out → `throttled`, position unchanged, next read returns the items once; `Retry-After` 60 → `throttled` without waiting |
 | T-FLT-02 | integration | FR-015, US6-2 | Duplicate: the item is returned once and listed in `report.duplicates` |
 | T-FLT-03 | integration | FR-016, US6-3 | Bad data: good items returned; `report.rejected` has the position; a whole-bad or > 1 MiB reply → `bad_data` |

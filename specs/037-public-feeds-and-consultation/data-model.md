@@ -127,7 +127,7 @@ Shape: F-008's `ConnectorAnswerKeyEntry` (`itemId`, `seededBackends`, `expectedC
 |---|---|---|
 | `directory-change` | `["SYS-013"]`, plus `"SYS-006"` where the person is in the records seed | `T-DIR-01` "returned for organisation O from a position before {offset}; not returned from a position after it"; `T-DIR-02` "change kind role_change" |
 | `policy-item` | `["SYS-013"]` | `T-POL-01` "returned from a position before −42; not after" |
-| `consultation` | `["SYS-013"]` | `T-CNS-01` "closesAt +21; returned by an open read at T: yes"; `T-POL-03` "returned in the policy-items read from opensAt, same itemId" |
+| `consultation` | `["SYS-013"]` | `T-CNS-01` "closesAt +21; returned by an open read at T: yes"; `T-CNS-02` "returned in the policy-items read from opensAt, same itemId" |
 | `submission` | `["SYS-023"]` | `T-RCP-01` "receipt RCPT-…, status under_review, consultation SRC-CNS-0001" |
 | fault fixture / feed-mode item | as above | `T-FLT-03` "rejected as bad_data at position n; other items returned"; `T-DIR-05` "returned unchanged in mode person_not_in_hub only" |
 

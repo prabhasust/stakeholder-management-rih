@@ -8,36 +8,47 @@ info:
     SIM section 13 row "Real public sources"). It is reviewed when a real source is approved (SIM-MCK-17).
     Mock version 1.0.0; copies SIM v1.5 section 5.4.
 
-    Paths are relative to a mock run: http://127.0.0.1:3000/v1/mock-runs/{runId} in simulated mode (ADR-F037-01).
-    Every reply carries "SIMULATED DATA" in the x-simulated-data header. Nothing in this file writes to the hub.
+    The mock has its own loopback listener (ADR-F037-01). Paths are the SIM paths, with no prefix. The token says
+    which mock run is read. Every reply carries "SIMULATED DATA" in the x-simulated-data header. Nothing in this
+    file writes to the hub.
 
-    Fault modes (F-002, set on the run through mock-control, never through this file):
+    Access (FR-023, SIM-MCK-16): the mock accepts only a MOCK-TOKEN- credential issued on a mock run of seed sys-013.
+    A missing, unknown or expired token, or a token of a run of another seed, gets 401. A token of such a run for a
+    persona that may not use the operation gets 403 and no item. Only MOCK-FEEDS-SERVICE-PERSONA may read the feeds.
+
+    Fault modes (set on the run through mock-control; this mock implements them itself):
       down       -> 503 Problem on every read below
-      slow       -> the reply is sent after 10,000 ms
+      slow       -> the normal reply, sent after 10,000 ms
       throttled  -> 429 Problem with Retry-After: 2 (seconds)
-      bad_data   -> 200 with the fixture FAULT-SYS-013-MALFORMED placed among the good items (it fails the item schema)
-      duplicate  -> 200 with one item sent twice in the same reply (fixture FAULT-SYS-013-DUPLICATE names which)
-    The test controls (/directory/feed-mode) are never faulted.
-
-    Access (FR-023, SIM-MCK-16): only a mock token of this run whose persona is MOCK-FEEDS-SERVICE-PERSONA may read.
-    A missing, unknown, expired or foreign token gets 401; a token of this run for any other persona gets 403 and no item.
+      bad_data   -> 200 whose body parses as JSON; one element of `items` is the payload of the fixture
+                    FAULT-SYS-013-MALFORMED as a JSON string, at index 1 (last when there is at most one item).
+                    This reply fails the item schema on purpose.
+      duplicate  -> 200 with one item sent twice: the item the fixture FAULT-SYS-013-DUPLICATE names
+                    (`duplicateOf` for the people read, `duplicateOfPolicy` for the other two reads), when the reply
+                    holds it; a reply without that item is unchanged.
+    The test controls (/directory/feed-mode, /status) are never faulted.
     Rate limit: the mock sets no limit of its own; 429 is sent only in throttled mode.
 servers:
-  - url: http://127.0.0.1:3000/v1/mock-runs/{runId}
-    variables:
-      runId:
-        default: default
-        description: The mock run, made by the start command for MOCK-FEEDS-SERVICE-PERSONA on seed sys-013.
+  - url: http://127.0.0.1:3448
+    description: Simulated mode. The only server of this version.
+tags:
+  - name: feeds
+    description: The three reads of SIM 5.4.
+  - name: test-control
+    description: Mock-only controls. CON-15 never calls them.
 security:
   - mockToken: []
 paths:
   /directory/people:
     get:
       operationId: listDirectoryChanges
+      tags: [feeds]
+      security: [{ mockToken: [] }]
       summary: The people of one organisation changed since a point in time (SIM 5.4 staff directory).
       description: |
-        Inclusive: returns changes with changedAt >= changedSince, sorted by changedAt then itemId, at most `limit`.
-        An organisation the source does not know gives an empty list, not an error.
+        Inclusive: returns changes with changedAt >= changedSince and changedAt <= the run's simulated now, sorted by
+        changedAt then itemId, at most `limit`. An organisation the source does not know gives an empty list.
+        An undeclared query parameter gives 400.
       parameters:
         - $ref: '#/components/parameters/RequestId'
         - name: org
@@ -66,13 +77,18 @@ paths:
   /policy/items:
     get:
       operationId: listPolicyItems
+      tags: [feeds]
+      security: [{ mockToken: [] }]
       summary: Policy items and consultations published since a point in time (SIM 5.4 policy items).
-      description: Inclusive (publishedAt >= since), sorted by publishedAt then itemId, at most `limit`.
+      description: |
+        Inclusive (publishedAt >= since, and <= the simulated now), sorted by publishedAt then itemId, at most `limit`.
+        An undeclared query parameter gives 400.
       parameters:
         - $ref: '#/components/parameters/RequestId'
         - name: since
           in: query
           required: true
+          description: Not after the simulated now; a later value gives 400.
           schema: { type: string, format: date-time }
         - $ref: '#/components/parameters/Limit'
       responses:
@@ -91,7 +107,10 @@ paths:
   /policy/consultations:
     get:
       operationId: listOpenConsultations
+      tags: [feeds]
+      security: [{ mockToken: [] }]
       summary: Consultations whose closing date is after the simulated now (SIM 5.4 consultations).
+      description: Opened at or before the simulated now and closing after it. An undeclared query parameter gives 400.
       parameters:
         - $ref: '#/components/parameters/RequestId'
         - name: status
@@ -114,8 +133,10 @@ paths:
   /directory/feed-mode:
     put:
       operationId: setFeedMode
+      tags: [test-control]
+      security: [{ mockToken: [] }]
       summary: Test control. Switches the SIM 5.4 fault modes "person not in the hub" and "contradiction" (DEC-F037-05).
-      description: Only a MOCK-TEST-PERSONA token of this run may call it; the reading service identity gets 403. Never faulted.
+      description: Only a MOCK-TEST-PERSONA token of the run may call it; the reading service identity gets 403. Never faulted.
       parameters:
         - $ref: '#/components/parameters/RequestId'
       requestBody:
@@ -129,7 +150,30 @@ paths:
               properties:
                 mode: { $ref: '#/components/schemas/FeedMode' }
       responses:
-        '204': { description: The mode is set for this run until it is changed or the run is reset. }
+        '204': { description: The mode is set for the run until it is changed or the run is reset. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorised' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+  /status:
+    get:
+      operationId: getFeedsMockStatus
+      tags: [test-control]
+      security: [{ mockToken: [] }]
+      summary: Status view of the run the token belongs to, with its whole request log (SIM-MCK-10, -12, -15).
+      description: |
+        Only a MOCK-TEST-PERSONA token of the run may call it. Never faulted. The log has no entry limit and is
+        cleared when the run is reset. It holds names only, never a value of a parameter, header or body field.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The status view.
+          headers:
+            x-simulated-data: { $ref: '#/components/headers/SimulatedData' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MockStatus' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorised' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -138,14 +182,17 @@ components:
     mockToken:
       type: http
       scheme: bearer
-      description: A MOCK-TOKEN-… credential issued by mock-control for this run (F-002). No real token is accepted.
+      description: A MOCK-TOKEN- credential issued on a mock run (F-002). No real token is accepted.
   parameters:
     RequestId:
       name: x-request-id
       in: header
-      required: false
-      description: Carried into the mock's request log (SIM-MCK-12, FR-018).
-      schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' }
+      required: true
+      description: A UUID v4. Missing or of another form gives 400. Carried into the request log (SIM-MCK-12, FR-018).
+      schema:
+        type: string
+        format: uuid
+        pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$'
     Limit:
       name: limit
       in: query
@@ -159,17 +206,22 @@ components:
       schema: { type: integer, minimum: 1, maximum: 3600 }
   responses:
     BadRequest:
-      description: A missing, malformed or out-of-range parameter (for example changedSince in the future).
+      description: A missing, malformed, undeclared or out-of-range parameter, header or body field.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Unauthorised:
-      description: No token, or a token this run did not issue.
+      description: No token, an unknown or expired token, or a token of a run of another seed.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Forbidden:
-      description: A token of this run for a persona not allowed this operation. No item is returned.
+      description: A token of a run of this mock for a persona not allowed this operation. No item is returned.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooLarge:
+      description: The request body is over 4 KiB.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -191,10 +243,10 @@ components:
       additionalProperties: false
       required: [type, title, status]
       properties:
-        type: { type: string, maxLength: 64, pattern: '^[a-z_]+$' }
-        title: { type: string, maxLength: 200 }
-        status: { type: integer, minimum: 400, maximum: 599 }
-        requestIdentifier: { type: string, maxLength: 64 }
+        type: { type: string, maxLength: 64, pattern: '^[a-z_]+$', x-data-class: general }
+        title: { type: string, maxLength: 200, x-data-class: general }
+        status: { type: integer, minimum: 400, maximum: 599, x-data-class: general }
+        requestIdentifier: { type: string, maxLength: 64, x-data-class: general }
     FeedMode:
       type: string
       enum: [normal, person_not_in_hub, contradicts_confirmed_record]
@@ -206,15 +258,15 @@ components:
       additionalProperties: false
       required: [itemId, personName, workEmail, organisationName, branch, positionTitle, acting, changeKind, changedAt]
       properties:
-        itemId: { type: string, pattern: '^(SRC-DIR-[0-9]{4}|FAULT-SYS-013-[A-Z]+)$' }
-        personName: { type: string, minLength: 1, maxLength: 120 }
-        workEmail: { type: string, format: email, maxLength: 254 }
-        organisationName: { type: string, minLength: 1, maxLength: 200 }
-        branch: { type: string, maxLength: 200 }
-        positionTitle: { type: string, maxLength: 200, description: Empty for a departure. }
-        acting: { type: boolean }
+        itemId: { type: string, pattern: '^SRC-DIR-[0-9]{4}$', x-data-class: public }
+        personName: { type: string, minLength: 1, maxLength: 120, x-data-class: general-personal }
+        workEmail: { type: string, format: email, maxLength: 254, x-data-class: general-personal }
+        organisationName: { type: string, minLength: 1, maxLength: 200, x-data-class: public }
+        branch: { type: string, maxLength: 200, x-data-class: public }
+        positionTitle: { type: string, maxLength: 200, description: Empty for a departure., x-data-class: general-personal }
+        acting: { type: boolean, x-data-class: general-personal }
         changeKind: { $ref: '#/components/schemas/DirectoryChangeKind' }
-        changedAt: { type: string, format: date-time }
+        changedAt: { type: string, format: date-time, x-data-class: public }
     DirectoryChangePage:
       type: object
       additionalProperties: false
@@ -223,20 +275,20 @@ components:
         items:
           type: array
           maxItems: 201
-          description: At most `limit`; one more only in duplicate fault mode. Each item is checked on its own by the connector.
+          description: At most `limit`; one more only in a fault mode. The connector checks the page shape first, then each item on its own.
           items: { $ref: '#/components/schemas/DirectoryChange' }
-        hasMore: { type: boolean }
+        hasMore: { type: boolean, x-data-class: general }
     PolicyItem:
       type: object
       additionalProperties: false
       required: [itemId, itemKind, title, organisationName, publishedAt, link]
       properties:
-        itemId: { type: string, pattern: '^(SRC-POL-[0-9]{4}|SRC-CNS-[0-9]{4}|FAULT-SYS-013-[A-Z]+)$' }
-        itemKind: { type: string, enum: [policy_item, consultation] }
-        title: { type: string, minLength: 1, maxLength: 300 }
-        organisationName: { type: string, minLength: 1, maxLength: 200 }
-        publishedAt: { type: string, format: date-time }
-        link: { type: string, format: uri, pattern: '^https://', maxLength: 500 }
+        itemId: { type: string, pattern: '^(SRC-POL|SRC-CNS)-[0-9]{4}$', x-data-class: public }
+        itemKind: { type: string, enum: [policy_item, consultation], x-data-class: public }
+        title: { type: string, minLength: 1, maxLength: 300, x-data-class: public }
+        organisationName: { type: string, minLength: 1, maxLength: 200, x-data-class: public }
+        publishedAt: { type: string, format: date-time, x-data-class: public }
+        link: { type: string, format: uri, pattern: '^https://', maxLength: 500, x-data-class: public }
     PolicyItemPage:
       type: object
       additionalProperties: false
@@ -246,26 +298,26 @@ components:
           type: array
           maxItems: 201
           items: { $ref: '#/components/schemas/PolicyItem' }
-        hasMore: { type: boolean }
+        hasMore: { type: boolean, x-data-class: general }
     ConsultationPaperReference:
       type: object
       additionalProperties: false
       required: [link, title, fileType, publishedAt]
       properties:
-        link: { type: string, format: uri, pattern: '^https://', maxLength: 500 }
-        title: { type: string, minLength: 1, maxLength: 300 }
-        fileType: { type: string, const: application/pdf }
-        publishedAt: { type: string, format: date-time }
+        link: { type: string, format: uri, pattern: '^https://', maxLength: 500, x-data-class: public }
+        title: { type: string, minLength: 1, maxLength: 300, x-data-class: public }
+        fileType: { type: string, const: application/pdf, x-data-class: public }
+        publishedAt: { type: string, format: date-time, x-data-class: public }
     Consultation:
       type: object
       additionalProperties: false
       required: [itemId, title, organisationName, opensAt, closesAt, questions, paper]
       properties:
-        itemId: { type: string, pattern: '^(SRC-CNS-[0-9]{4}|FAULT-SYS-013-[A-Z]+)$' }
-        title: { type: string, minLength: 1, maxLength: 300 }
-        organisationName: { type: string, minLength: 1, maxLength: 200 }
-        opensAt: { type: string, format: date-time }
-        closesAt: { type: string, format: date-time }
+        itemId: { type: string, pattern: '^SRC-CNS-[0-9]{4}$', x-data-class: public }
+        title: { type: string, minLength: 1, maxLength: 300, x-data-class: public }
+        organisationName: { type: string, minLength: 1, maxLength: 200, x-data-class: public }
+        opensAt: { type: string, format: date-time, x-data-class: public }
+        closesAt: { type: string, format: date-time, x-data-class: public }
         questions:
           type: array
           minItems: 1
@@ -281,3 +333,43 @@ components:
           type: array
           maxItems: 201
           items: { $ref: '#/components/schemas/Consultation' }
+    RequestLogEntry:
+      type: object
+      additionalProperties: false
+      required: [sequence, requestIdentifier, method, path, parameterNames, headerNames, bodyFieldNames, persona, status, origin]
+      properties:
+        sequence: { type: integer, minimum: 1, x-data-class: general }
+        requestIdentifier: { type: string, maxLength: 64, x-data-class: general }
+        method: { type: string, maxLength: 16, x-data-class: general }
+        path: { type: string, maxLength: 300, description: The path without its query; an engine event is `intake:` and its type., x-data-class: general }
+        parameterNames: { type: array, items: { type: string, maxLength: 200 }, description: Every query parameter name received, declared or not. }
+        headerNames: { type: array, items: { type: string, maxLength: 200 }, description: Every header name received, declared or not. }
+        bodyFieldNames: { type: array, items: { type: string, maxLength: 200 }, description: Every top-level body field name received, declared or not. }
+        persona: { type: string, maxLength: 64, description: The persona of the token; `none` when no accepted token., x-data-class: general }
+        status: { type: integer, minimum: 100, maximum: 599, x-data-class: general }
+        origin: { type: string, enum: [service_identity, seeded_user, scenario_engine, test_persona, other_persona, unauthenticated], x-data-class: general }
+    MockStatus:
+      type: object
+      additionalProperties: false
+      required: [marker, mockVersion, copiesInterface, seedName, packVersion, faultMode, feedMode, counts, requests, unattributedRequests]
+      properties:
+        marker: { type: string, const: SIMULATED DATA, x-data-class: general }
+        mockVersion: { type: string, const: 1.0.0, x-data-class: general }
+        copiesInterface: { type: string, maxLength: 200, x-data-class: general }
+        seedName: { type: string, const: sys-013, x-data-class: general }
+        packVersion: { type: string, maxLength: 32, x-data-class: general }
+        faultMode: { type: string, enum: [none, down, slow, throttled, bad_data, duplicate], x-data-class: general }
+        feedMode: { $ref: '#/components/schemas/FeedMode' }
+        counts:
+          type: object
+          additionalProperties: false
+          required: [directoryChanges, policyItems, consultations]
+          properties:
+            directoryChanges: { type: integer, minimum: 0, x-data-class: general }
+            policyItems: { type: integer, minimum: 0, x-data-class: general }
+            consultations: { type: integer, minimum: 0, x-data-class: general }
+        requests: { type: array, items: { $ref: '#/components/schemas/RequestLogEntry' } }
+        unattributedRequests:
+          type: array
+          description: Requests no run could be found for (refused with 401), since the mock started.
+          items: { $ref: '#/components/schemas/RequestLogEntry' }
