@@ -18,6 +18,8 @@ export interface RiskDialogProps {
   door: RiskWriteDoor;
   situation?: SaveSituation;
   write: () => RiskWrite;
+  /** False while a choice the change needs is still to be made. */
+  ready?: boolean;
   /** The change was made: the reply of the door. */
   onDone: (reply: unknown) => void;
   onClose: () => void;
@@ -26,7 +28,7 @@ export interface RiskDialogProps {
   children?: ReactNode;
 }
 
-export function RiskDialog({ testId, title, confirm, door, situation, write, onDone, onClose, onReload, children }: RiskDialogProps) {
+export function RiskDialog({ testId, title, confirm, door, situation, write, ready = true, onDone, onClose, onReload, children }: RiskDialogProps) {
   const headingId = useId();
   const { saving, failure, send } = useRiskWrite();
   const problem = failure === undefined ? undefined : riskSaveMessage(failure, door, situation);
@@ -50,7 +52,7 @@ export function RiskDialog({ testId, title, confirm, door, situation, write, onD
         {problem?.action === "reload"
           // Called with nothing: passed as the handler itself, the click event would arrive as the page's message.
           ? <button type="button" className="button-primary" onClick={() => onReload()}>Reload</button>
-          : <button type="button" className="button-primary" onClick={() => { void submit(); }} disabled={saving}>{saving ? "Saving" : confirm}</button>}
+          : <button type="button" className="button-primary" onClick={() => { void submit(); }} disabled={saving || !ready}>{saving ? "Saving" : confirm}</button>}
         <SecondaryButton label="Cancel" onClick={onClose} disabled={saving} />
       </div>
     </ModalCard>

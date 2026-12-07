@@ -2,6 +2,7 @@
 // page through the read door without the files importing each other.
 import { clearRiskEscalationDoor, escalateRiskDoor, listEscalatedRisksDoor } from "./risk-escalation-doors";
 import { getRiskDoor, getRiskMatrixDoor, getRiskSettingsDoor, listRisksDoor } from "./risk-doors";
+import { addRiskPersonLinkDoor, addRiskRelationDoor, endRiskPersonLinkDoor, endRiskRelationDoor } from "./risk-link-doors";
 import type { RiskDoor, RiskDoorCall, RiskDoorOutcome, RiskDoorServices, RiskOperation } from "./risk-door-call";
 import { changeEscalationContactsDoor, changeRiskMatrixDoor, getEscalationContactsDoor } from "./risk-settings-doors";
 import { archiveRiskDoor, changeRiskOwnerDoor, closeRiskDoor, createRiskDoor, updateRiskDoor } from "./risk-write-doors";
@@ -22,6 +23,10 @@ const BUILT_RISK_DOORS: Partial<Record<RiskOperation, RiskDoor>> = {
   escalateRisk: escalateRiskDoor,
   clearRiskEscalation: clearRiskEscalationDoor,
   listEscalatedRisks: listEscalatedRisksDoor,
+  addRiskPersonLink: addRiskPersonLinkDoor,
+  endRiskPersonLink: endRiskPersonLinkDoor,
+  addRiskRelation: addRiskRelationDoor,
+  endRiskRelation: endRiskRelationDoor,
 };
 
 export async function serveRiskDoor(services: RiskDoorServices, call: RiskDoorCall): Promise<RiskDoorOutcome> {

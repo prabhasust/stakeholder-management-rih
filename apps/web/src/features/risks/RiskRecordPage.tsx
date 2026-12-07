@@ -16,6 +16,9 @@ import { scaleWords } from "./risk-scale";
 import { useRiskClient } from "./risk-session";
 import { ClearEscalationDialog } from "./ClearEscalationDialog";
 import { EscalateDialog } from "./EscalateDialog";
+import { EscalationHistory } from "./EscalationHistory";
+import { RiskPeople } from "./RiskPeople";
+import { RiskRelated } from "./RiskRelated";
 import { RiskActionDialog, type RiskAction } from "./RiskActionDialogs";
 import { RiskHighlights } from "./RiskHighlights";
 import "../register/register.css";
@@ -99,8 +102,13 @@ function RiskContent({ risk, outcome, onSaved, onReload }: RiskContentProps) {
           <Card title="Actions" testId="risk-actions-card">
             <LongText risk={risk} field="actions" />
           </Card>
+          <RiskPeople risk={risk} onSaved={onSaved} onReload={onReload} />
         </div>
-        <div className="register-column-side" />
+        <div className="register-column-side">
+          <RiskRelated table="issue" risk={risk} onSaved={onSaved} onReload={onReload} />
+          <RiskRelated table="interaction" risk={risk} onSaved={onSaved} onReload={onReload} />
+          <EscalationHistory risk={risk} />
+        </div>
       </div>
     </article>
   );

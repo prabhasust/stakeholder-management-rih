@@ -93,6 +93,17 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
 - (T061) "A replay after restart" is tested as a repeat with the old version and no kept reply, which is what a
   restarted backend receives.
 
+- ASSUMPTION: (T071) an escalated risk still offers "Close risk" to someone who may change it, so choosing it says
+  "Clear the escalation with a note first" (Story 4 scenario 5). Archive is not offered: the page's actions do not say
+  whether the user could archive once it is cleared. Both refusals are tested at the door.
+- (T071) F-013's "More actions" menu now moves focus to its button before running an item, so a dialog opened from the
+  menu can give focus back.
+- ASSUMPTION: (T066) the register carries a "See escalated risks" link; the screens contract names the address only.
+
+- (T076) the four link and relation doors are in `api/risk-link-doors.ts`, not `risk-write-doors.ts`, to keep each file
+  readable. The escalated list is in `risk-escalation-doors.ts` the same way.
+- ASSUMPTION: (T075) a link made from a risk's page has link type `mentioned`, as the pack's risk links do.
+
 ## Plan documents updated
 
 - `contracts/risk-answer-key.schema.json` (T014): `register`, `matrix`, `page`, `outcomes` and `events` are required.
@@ -128,3 +139,5 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
 | T051 to T054 | 08:30 | `npm run test:e2e -- risk-register`: 10 passed. `npm run test:perf:risks`: 2 passed. `type-check` and `lint` pass |
 | T055 | 08:35 | the T046 to T054 tests above, together. Open risks seen in the Local pack: S&E lead 56, general-clearance engager 25, retail engager 6; 41 risks planned by F-023, 3 of them escalated |
 | T059 to T064 | 02:45 (8 Dec) | `npm test -- tests/unit/risk-escalation tests/system/risk-escalation`: written first (no module, doors unbuilt), then 3 files passed. `type-check` and `lint` pass |
+| T065 to T071 | 03:35 (8 Dec) | `npm run test:e2e -- risk-actions risk-escalation risk-form risk-register`: 38 passed (the new specs failed before the dialogs; one found that Reload crashed the page, fixed). `npm test -- tests/system/risk-owner-change tests/system/risk-lifecycle`: 22 passed, against doors built at T036 to T038 |
+| T023 to T025, T027 to T029, T074 to T076 | 04:10 (8 Dec) | `npm test -- tests/system/risk tests/system/access-probe-risks tests/security/risk tests/unit/risk`: 26 files, 305 tests passed. The link tests failed first (doors unbuilt) |
