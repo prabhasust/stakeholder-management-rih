@@ -70,13 +70,13 @@ export async function refusedAndLogged(reader: RegisterReader, operation: string
 }
 
 /** The Idempotency-Key header: a uuid, or the door answers 400 naming it. */
-export function keyOf(call: RegisterDoorCall): { key: string } | { refusal: RegisterDoorOutcome } {
+export function keyOf(call: Pick<RegisterDoorCall, "headers">): { key: string } | { refusal: RegisterDoorOutcome } {
   const key = call.headers?.idempotencyKey;
   return key !== undefined && UUID.test(key) ? { key } : { refusal: refused("Idempotency-Key") };
 }
 
 /** The If-Match header of a change: the version sent, at most 100 characters. */
-export function versionOf(call: RegisterDoorCall): string | undefined {
+export function versionOf(call: Pick<RegisterDoorCall, "headers">): string | undefined {
   const version = call.headers?.ifMatch;
   return version !== undefined && version.length >= 1 && version.length <= MAX_VERSION ? version : undefined;
 }
@@ -91,7 +91,12 @@ function isFinal(outcome: RegisterDoorOutcome): boolean {
  * Serves one change once per caller, operation, record and key: a repeat gets the kept reply; a repeat sent while the
  * first is still being served waits for the first and gets its reply (FR-010, FR-027 "in flight").
  */
-export async function once(services: RegisterDoorServices, call: RegisterDoorCall, key: string, change: () => Promise<RegisterDoorOutcome>): Promise<RegisterDoorOutcome> {
+export async function once(
+  services: RegisterDoorServices,
+  // Only who asks and what they change: the risk doors share this (F-023).
+  call: { claims: RegisterDoorCall["claims"]; route: { operation: string; id?: string } },
+  key: string, change: () => Promise<RegisterDoorOutcome>,
+): Promise<RegisterDoorOutcome> {
   const replies = services.replies!;
   const caller = call.claims.oid;
   const route = `${call.route.operation} ${call.route.id ?? ""}`;
@@ -121,7 +126,7 @@ export async function pageAfterChange(services: RegisterDoorServices, call: Regi
 }
 
 /** The reader of a changing door: undefined when the store token or the kept replies are missing (fail closed). */
-export async function readyReader(services: RegisterDoorServices, call: RegisterDoorCall): Promise<RegisterReader | undefined> {
+export async function readyReader(services: RegisterDoorServices, call: Pick<RegisterDoorCall, "claims" | "requestId">): Promise<RegisterReader | undefined> {
   if (services.replies === undefined) return undefined;
   return createRegisterReader(services, call.claims, call.requestId, services.access.registerStore);
 }

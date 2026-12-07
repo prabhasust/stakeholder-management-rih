@@ -30,13 +30,15 @@ function seedValues(list: ReferenceList): Expected[] {
   const parentId = (name: string) => categories.find((row) => row.row.srih_name === name && row.row._srih_parent_value === undefined)?.id;
   const typeParent = parentId(plan().referenceValues.organisationTypeParent);
   const statusParent = parentId(plan().referenceValues.organisationStatusParent);
+  // F-023 CR-F023-05: the risk categories are the risk register's, so `category` leaves them out too.
+  const ownLists = [typeParent, statusParent, parentId("Risk category")];
   switch (list) {
     case "stakeholder-group": return unique(seedTable("srih_stakeholdergroups")).map(asExpected);
     case "role": return unique(seedTable("srih_roles")).map(asExpected);
     case "organisation-type": return categories.filter((row) => row.row._srih_parent_value === typeParent).map(asExpected);
     case "organisation-status": return categories.filter((row) => row.row._srih_parent_value === statusParent).map(asExpected);
     case "category": return categories
-      .filter((row) => ![typeParent, statusParent].includes(row.id) && ![typeParent, statusParent].includes(row.row._srih_parent_value as string | undefined))
+      .filter((row) => !ownLists.includes(row.id) && !ownLists.includes(row.row._srih_parent_value as string | undefined))
       .map(asExpected);
   }
 }

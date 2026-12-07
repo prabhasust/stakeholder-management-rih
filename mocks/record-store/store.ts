@@ -216,6 +216,11 @@ export class RecordStore {
     return this.tables.get(entitySet)?.size ?? 0;
   }
 
+  /** Test hook only: the hub has no delete door, so a test that needs a row to be absent removes it here. */
+  public removeForTest(entitySet: string, id: string): void {
+    this.tables.get(entitySet)?.delete(id);
+  }
+
   public find(entitySet: string, id: string): StoredRow | undefined {
     return this.tables.get(entitySet)?.get(id);
   }

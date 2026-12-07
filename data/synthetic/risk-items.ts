@@ -1,9 +1,10 @@
 // F-023 T017 (FR-026, FR-028): the risk register's rows for the records seed (SYS-006): the categories, the three
 // risk settings, the 41 new risks and the history, event, link and relation rows that hang from them. Every value is
 // invented; the same plan and seeded users always give the same items.
+import { readFileSync } from "node:fs";
 import { makeHubRecordItem, referenceRowPlacement, type Placement, type RecordPerson } from "./hub-records";
 import { layoutRisks, type LaidRisk, type RiskLayout } from "./risk-layout";
-import { seededUsers, type SeededHubUserEntry } from "./seeded-users";
+import type { SeededHubUserEntry } from "./seeded-users";
 import type { PackItem, Sensitivity } from "./types";
 
 const ARCHIVED = 1;
@@ -79,7 +80,11 @@ export function riskItemsOf(layout: RiskLayout, people: readonly RecordPerson[])
   ];
 }
 
+/** The seeded users of the generated pack, for a caller (a test) that has not just derived them. */
+const generatedUsers = (): SeededHubUserEntry[] =>
+  (JSON.parse(readFileSync("data/synthetic/generated/seeded-hub-users.json", "utf8")) as { seededHubUsers: SeededHubUserEntry[] }).seededHubUsers;
+
 /** Every risk item, in a fixed order. The generator passes the seeded users it has just derived. */
-export function createRiskItems(users: readonly SeededHubUserEntry[] = seededUsers() as readonly SeededHubUserEntry[]): PackItem[] {
+export function createRiskItems(users: readonly SeededHubUserEntry[] = generatedUsers()): PackItem[] {
   return riskItemsOf(layoutRisks(users), users);
 }

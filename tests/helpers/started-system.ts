@@ -124,6 +124,8 @@ export interface RecordsMockControls {
   readRow(entitySet: string, id: string): ColumnValues | undefined;
   /** F-019: every row of one entity set as stored, bypassing access rules (to show an ask changed no record). */
   readRows(entitySet: string): ColumnValues[];
+  /** F-023: removes one stored row, to show a store without it; `reset()` puts it back. */
+  removeRow(entitySet: string, id: string): void;
   /** Changes a seeded user's access in the records mock for the rest of the run; `reset()` undoes it. */
   changeUserAccess(hubUserId: string, changes: UserAccessChanges): void;
   /**
@@ -187,6 +189,7 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
     requestLog: () => manager.status(runId)?.requestLog ?? [],
     readRow: (entitySet, id) => mock.readRow(runId, entitySet, id),
     readRows: (entitySet) => mock.readRows(runId, entitySet),
+    removeRow: (entitySet, id) => { mock.removeRow(runId, entitySet, id); },
     changeUserAccess: (hubUserId, changes) => { mock.changeUserAccess(runId, hubUserId, changes); },
     reset: () => {
       if (!mock.resetRun(runId)) throw new Error(`The records run ${runId} could not be reset.`);

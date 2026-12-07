@@ -11,6 +11,7 @@ import type { MockSeedItem } from "../../data/synthetic/seed-access";
 import { builtLocalPack } from "../helpers/built-local-pack";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { createOutlookPackItems } from "../../data/synthetic/mail-calendar-forms";
+import { createRiskItems } from "../../data/synthetic/risk-items";
 
 const ARCHIVED = 1;
 const MORE_THAN_ONE_LARGEST_PAGE = 100;
@@ -85,7 +86,11 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // F-017 appends its mail and calendar items after these, and F-019 one item after those, its `ai.enabled` setting
     // row (SYN-SEED-01: added last again); F-028 then adds a record with a trap in its summary and the
     // `assistant.suggestedQuestions` setting row, again last. The framework items come right before the Outlook block.
-    const allItems = builtLocalPack().pack.items;
+    // F-023 appends its risk register rows after all of these (SYN-SEED-01).
+    const riskItemIds = createRiskItems().map((item) => item.itemId);
+    const packItems = builtLocalPack().pack.items;
+    const allItems = packItems.slice(0, -riskItemIds.length);
+    expect(packItems.slice(allItems.length).map((item) => item.itemId)).toEqual(riskItemIds);
     const [aiSwitch, recordTrap, suggestedQuestions] = allItems.slice(-3);
     expect(aiSwitch.realInterfaceForm.srih_key).toBe(AI_ENABLED_SETTING.key);
     expect(recordTrap.hubRecord?.table).toBe("interaction");

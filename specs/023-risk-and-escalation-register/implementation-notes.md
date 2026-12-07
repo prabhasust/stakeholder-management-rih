@@ -49,7 +49,22 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
   in `access-confirm-grant` and in the F-006 access answer-key builder, whose "own draft" row is now asked of position
   versions only (a risk has no author). RS-21 answers a plain 403, as RS-14 does, so the connector reports `forbidden`.
 
+- ASSUMPTION (T013 to T017): three points the spec leaves open, all in `data/synthetic/config/risk-plan.json`:
+  a records seed holds no change history, so `RSK-OWNER-CHANGED` is seeded with its new owner and the key records the
+  owner change a test makes; the seed holds no "archived by", so `RSK-SOFTDEL` (S&E lead) and `RSK-ARCHIVED` (data
+  steward) differ in the plan and in who the key asks; a page's escalation history is expected newest first.
+- ASSUMPTION (T016): a few key entries are named `RSK-ADMIN-n` (the hub administrator saving matrix configuration n),
+  so the `RSK-1-n` entries hold only users who can read the register.
+
+- ASSUMPTION (T031): one module the plan does not list, `risks/risk-reference.ts` (categories, roles and the matrix
+  setting), so the page, the lists and the settings door read them in one way. The risk write routes accept a body of
+  up to 20,000 characters, because a description and actions may each be 4,000.
+
 ## Plan documents updated
+
+- `contracts/risk-answer-key.schema.json` (T014): `register`, `matrix`, `page`, `outcomes` and `events` are required.
+- F-005's `records-seed.schema.json` (T018): the three new entity sets.
+- F-048's `local-pack.schema.json` (T018): the three new item kinds (additive).
 
 - `specs/006-access-model/data-model.md` §3 and F-005's `record-store-webapi.openapi.yaml` (CR-F023-02, CR-F023-01).
 
@@ -66,3 +81,8 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
 | T002 | 00:53 | `npm test` (baseline above) |
 | T006, T007, T011 (tests first) | 00:29 | `npm test -- <the three files>`: 34 of 46 failed, before any source change |
 | T004, T006 to T012 | 01:40 | store, access and records-mock suites (124 files) green; `type-check` and `lint` pass |
+| T013, T015, T017 | 02:40 | `npm test -- tests/integration/risk-pack.test.ts`: failed before the generator code, then passed |
+| T014, T016 | 02:40 | `npm test -- tests/integration/risk-answer-key.test.ts tests/security/risk-answer-key-isolation.test.ts`: 6 failed before the key existed, then passed. The "one needed part emptied" case reports `RSK-READY <user> events` |
+| T019, T020 | 02:55 | `npm test -- tests/unit/risk-rating-bands.test.ts`: module missing, then 13 passed |
+| T021, T022 | 02:58 | `npm test -- tests/unit/risk-problems.test.ts`: module missing, then 16 passed |
+| T030, T031, T032 | 03:35 | `npm test -- tests/system/risk-read.test.ts`: 6 passed. `register-reference-values-read` expected risk categories in F-014's list; its expectation now leaves them out (CR-F023-05) |

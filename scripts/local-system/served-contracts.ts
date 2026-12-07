@@ -34,6 +34,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/013-record-screens-framework/contracts/records-bff.openapi.yaml", servedBy: "backend", feature: "F-013" },
   // F-014 T016: the register doors (six read doors built; the rest answer 501 until their tasks, T040 for all 19).
   { path: "specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml", servedBy: "backend", feature: "F-014" },
+  // F-023 T032: the risk register's doors.
+  { path: "specs/023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml", servedBy: "backend", feature: "F-023" },
   // F-019 T022: the ask route; the AI control routes join it at T029.
   { path: "specs/019-assistant-connector-and-ai/contracts/assistant-bff.openapi.yaml", servedBy: "backend", feature: "F-019" },
   // F-028 T013 (CR-F028-07): the Ask pane's one new route, the suggested questions.
