@@ -15,7 +15,7 @@ import {
   activeRole, creators, externalPersonOf, interactionScopeOf, interactionWrites, internalPersonOf, keyDraftCases, newInteractionBody,
   seededInteractionOfKey, storedInteraction, storedVersionOf, versionSeenBy,
 } from "../support/interaction-writes";
-import { sweepProfilePath } from "../support/register-doors";
+import { hubUser, sweepProfilePath } from "../support/register-doors";
 import { storeWrites } from "../support/register-writes";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 
@@ -50,9 +50,8 @@ async function confirmAs(user: string, id: string, options: { key?: string } = {
  * rule (not the product's access model, so a wrong product rule cannot agree with itself).
  */
 function mayOpenConfirmed(userId: string, ownerId: string): boolean {
-  const user = seededUsers().find((candidate) => candidate.hubUserId === userId)!;
   const { scope, sensitivity } = interactionScopeOf(ownerId);
-  return userSeesRecord(user, "srih_interactions", scope, sensitivity);
+  return userSeesRecord(hubUser(userId), "srih_interactions", scope, sensitivity);
 }
 
 describe("TS-16 confirming a valid draft", () => {

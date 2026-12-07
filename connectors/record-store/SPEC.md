@@ -67,4 +67,5 @@ Contract overlay: `specs/016-interaction-history/contracts/record-store-hidden-l
 
 - `hasHiddenLinks(context, id)` (`InteractionStorePort`): `GET srih_interactions({id})/Microsoft.Dynamics.CRM.srih_HasHiddenLinks()`, as the signed-in user. Gives `{hidden}`: no name and no count. Retries as every read. The real store's form is OI-F016-21.
 - `listRecords` option `expandTopics`, interactions only: `$expand=srih_interaction_topic($select=...)`; each row then holds `topics`, so no call is made for each interaction.
+- `listRecords` option `textSkips`: fields the keyword search leaves out because the hub's own setting hides them from the caller. F-006's read step sets it. The store cannot know this setting.
 - `createRecord(context, table, fields, callerId?)`: the caller may choose the new row's id, so that a repeated send cannot create a second record.

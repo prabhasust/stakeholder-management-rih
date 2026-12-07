@@ -56,7 +56,7 @@ interface KeyCaseEntry {
   caseId: string;
   seededUser: string;
   writes?: Array<{ operation: string; outcome: Outcome }>;
-  removals?: Array<{ outcome: Outcome }>;
+  removals?: Array<{ action: string; outcome: Outcome }>;
   timelinesAfterMove?: Array<{ recordId: string; entries: Array<{ id: string }> }>;
 }
 const planCaseOf = (kind: string) => interactionPlan()!.cases.find((planCase) => planCase.kind === kind)!;
@@ -221,8 +221,17 @@ const CASE_CHECKS: Record<string, () => boolean> = {
   "retired-and-unknown-values": () => seededTypes().some((type) => !type.active) && rowsOf("srih_topics").some((row) => row.srih_active === false),
   "soft-delete-by-lead": () => interactionRows().some((row) => row.srih_status === "confirmed" && !archived(row) && users.some((user) => user.roles.includes("se_lead") && maySee(user, row))),
   "archive-by-steward": () => interactionRows().some((row) => row.srih_status === "confirmed" && !archived(row) && users.some((user) => user.roles.includes("data_steward") && maySee(user, row))),
-  "restore-by-same-role": () => interactionRows().some((row) => archived(row) && row.srih_removal === "soft-deleted") && interactionRows().some((row) => archived(row) && row.srih_removal === "archived"),
-  "restore-by-other-role": () => interactionRows().some((row) => archived(row) && row.srih_removal === "soft-deleted") && interactionRows().some((row) => archived(row) && row.srih_removal === "archived"),
+  // The same role: each of the two removing roles has a restore that succeeds, of a record removed in the pack.
+  "restore-by-same-role": () => interactionRows().some((row) => archived(row) && row.srih_removal === "soft-deleted")
+    && interactionRows().some((row) => archived(row) && row.srih_removal === "archived")
+    && ["se_lead", "data_steward"].every((role) => keyEntriesOf("restore-by-same-role").some((entry) =>
+      rolesOf(entry).includes(role) && entry.removals!.some((step) => step.action === "restore" && step.outcome.expect === "ok"))),
+  // Another role: users who hold neither removing role, and no restore of theirs succeeds.
+  "restore-by-other-role": () => {
+    const entries = keyEntriesOf("restore-by-other-role");
+    return entries.length > 0 && entries.every((entry) => !rolesOf(entry).includes("se_lead") && !rolesOf(entry).includes("data_steward")
+      && entry.removals!.filter((step) => step.action === "restore").every((step) => step.outcome.expect !== "ok"));
+  },
   "own-draft-removal": () => interactionRows().some((row) => isDraft(row) && userOf(ownerOf(row))?.roles.includes("se_lead")) && interactionRows().some((row) => isDraft(row) && userOf(ownerOf(row))?.roles.includes("data_steward")),
   "other-users-draft-removal": () => interactionRows().some((row) => isDraft(row) && !userOf(ownerOf(row))?.roles.includes("se_lead") && !userOf(ownerOf(row))?.roles.includes("data_steward")),
   "outside-scope-removal": () => interactionRows().some((row) => scopeOf(row) === "retail-facing" && row.srih_status === "confirmed" && !archived(row)) && interactionRows().some((row) => scopeOf(row) === "network" && row.srih_status === "confirmed" && !archived(row)),

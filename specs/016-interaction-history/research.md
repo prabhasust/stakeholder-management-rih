@@ -177,8 +177,9 @@ confirmed by a person in sandbox under OI-F016-02.
   approved, an event source answers "The original can't be opened right now" (most restrictive).
 - **Not yours versus gone**: mail and calendar answer `not_found` for both. The door therefore answers
   `source_not_yours` to every user who is not the interaction's owner (whether or not the item exists, so nothing is
-  revealed), and `source_gone` to the owner. For a document, `not_found` gives one combined answer ("You can't open
-  the original. It may have been removed, or you may not have access. Ask {owner}.") (**Assumption**).
+  revealed), and `source_gone` to the owner. A document is the same (PR gate, 8 Dec 2026): the document store gives one
+  reply for removed and hidden, so the owner is told "The original is no longer available." and anyone else "You can't
+  open the original. It may have been removed, or you may not have access. Ask {owner}." (**Assumption**).
 
 ## R-13 The person and organisation pages (FR-005)
 

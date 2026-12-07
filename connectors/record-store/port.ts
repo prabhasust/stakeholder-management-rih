@@ -182,6 +182,8 @@ export interface ListQuery {
   occurredBetween?: { from: string; to: string };
   /** F-016 (interaction only): 1 to 100 characters, found without regard to case in the subject and summary, never in the notes. A field hidden from the caller is never matched. */
   textContains?: string;
+  /** F-016 (interaction only): fields `textContains` must not search, because the hub hides them from the caller. */
+  textSkips?: string[];
   /** F-016 (interaction only): the interactions of one topic. */
   relatedTo?: { topics: string };
   /** F-016 CR-F016-09 (interaction only): each record also carries `topics`, its topic rows, read in the same call. */

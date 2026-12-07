@@ -2,6 +2,7 @@
 // interaction answer key, and answers the questions the pack tests ask of them. Test-only: nothing here is loaded by
 // the hub or a mock. The register helpers (F-014) are reused for the seed, the tree and "who may see a row".
 import { existsSync, readFileSync } from "node:fs";
+import { seedViewOf } from "../../data/synthetic/interaction-answer-key";
 import { PATHS as REGISTER_PATHS, readJsonIfThere, recordsSeed, rowsOf, type Row } from "./register-pack";
 
 export { maySee, organisationTree, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, hubUsers, readJsonIfThere, type Row, type SeedRecord } from "./register-pack";
@@ -19,7 +20,13 @@ export const PATHS = {
   documentsSeed: "data/synthetic/seeds/sys-004.json",
 } as const;
 
-/** The records seed of pack 2.7.0, from the last commit before F-016 changed any seed (read once by the tests). */
+/** The answer key's own reading of the records seed, for a test that asks about any seeded user (never product code). */
+export function keySeedView(nowMilliseconds: number) {
+  // Every row of the records seed has a scope and a level; the shared test type leaves them optional.
+  return seedViewOf(recordsSeed()!.records as unknown as Parameters<typeof seedViewOf>[0], nowMilliseconds);
+}
+
+/** The records seed of pack 2.7.0,from the last commit before F-016 changed any seed (read once by the tests). */
 export const PACK_2_7_0_COMMIT = "b71fa2e";
 
 /** The day T of the pack (calendarAnchorT), as the first millisecond of that day in UTC. */

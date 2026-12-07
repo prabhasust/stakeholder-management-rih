@@ -69,9 +69,14 @@ async function secondCheck<Row extends RecordFields>(request: AccessRequest, use
   return kept;
 }
 
-/** Interactions are listed with `draftOwner` = the caller, whatever the caller asked; no other table takes the option. */
-function withDraftOwner(table: TableName, user: UserAccess, query: ListQuery): ListQuery {
-  return table === "interaction" ? { ...query, draftOwner: user.hubUserId } : query;
+/**
+ * What F-006 adds to a list of interactions, whatever the caller asked: `draftOwner` = the caller, and a keyword search
+ * that leaves out every field hidden from the caller (FR-011, FR-012). No other table takes these options.
+ */
+function asTheUserMaySearch(table: TableName, user: UserAccess, query: ListQuery): ListQuery {
+  if (table !== "interaction") return query;
+  const hidden = query.textContains === undefined ? [] : hiddenFieldsOf(user, table);
+  return { ...query, draftOwner: user.hubUserId, ...(hidden.length === 0 ? {} : { textSkips: hidden }) };
 }
 
 /** A filter on a hidden field would tell its value by what it finds, so it is refused, naming the field (FR-010). */
@@ -119,7 +124,7 @@ export async function listRecords(
 ): Promise<ConnectorResult<{ records: StoredRecord[]; nextCursor?: string }>> {
   const checked = await beforeManyRows(request, "list", "view", table, query);
   if ("status" in checked) return checked;
-  const listed = await request.store.listRecords(table, { ...withDraftOwner(table, checked, query), fields: withFactFields(table, query.fields) });
+  const listed = await request.store.listRecords(table, { ...asTheUserMaySearch(table, checked, query), fields: withFactFields(table, query.fields) });
   if (listed.status === "failure") return listed;
   const records = await secondCheck(request, checked, table, listed.value.records);
   return (await logReturnedRows(request, { operation: "list", action: "read", user: checked, table, rows: records }))
@@ -201,7 +206,7 @@ export async function exportRows(
 ): Promise<ConnectorResult<{ rows: StoredRecord[]; count: number }>> {
   const checked = await beforeManyRows(request, "export", "export", table, query);
   if ("status" in checked) return checked;
-  const listed = await request.store.listRecords(table, { ...withDraftOwner(table, checked, query), fields: withFactFields(table, query.fields) });
+  const listed = await request.store.listRecords(table, { ...asTheUserMaySearch(table, checked, query), fields: withFactFields(table, query.fields) });
   if (listed.status === "failure") return listed;
   const visible = await secondCheck(request, checked, table, listed.value.records);
   // Export is decided row by row: an engager exports only their own records (FS 2.2).

@@ -380,7 +380,9 @@ export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): 
     else if (planSource.state === "gone") outcome = entry.owner.hubUserId === user.hubUserId ? "source_gone" : "source_not_yours";
     else if (planSource.sourceType === "calendar-event") outcome = "source_unavailable";
     else if (planSource.sourceType === "email") outcome = record?.ownerUserId === user.hubUserId ? "opened" : "source_not_yours";
-    else outcome = record && userSeesRecord(user, "srih_documents", record.scope, record.sensitivity) ? "opened" : "source_not_yours";
+    else if (record && userSeesRecord(user, "srih_documents", record.scope, record.sensitivity)) outcome = "opened";
+    // The document store gives one reply for a removed and a hidden file (DS-09), so the owner is told "gone" for both.
+    else outcome = entry.owner.hubUserId === user.hubUserId ? "source_gone" : "source_not_yours";
     return { interaction: entry.rowId, outcome, sourceType: planSource.sourceType, system: SYSTEM_OF_SOURCE[planSource.sourceType], record };
   };
   const connectorTestOf = (outcome: string, sourceType: SourceType): { test: string; expect: string } => {

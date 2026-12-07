@@ -11,6 +11,7 @@ import { callBackend, type DoorReply } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { interactionContractErrors } from "../support/interaction-doors";
 import { interactionWrites, newInteractionBody, storedInteraction } from "../support/interaction-writes";
+import { hubUser } from "../support/register-doors";
 
 const KEY_PATH = "data/synthetic/answer-key/interaction-answer-key.json";
 
@@ -73,7 +74,7 @@ describe("TS-22 listSourceDocuments lists only documents in folders the user may
 
   it("fr_024 a user whose roles let them view no document is refused 403", async () => {
     // Every seeded user holds some role, so the case is a role with no view of business records (the access answer key).
-    const noView = seededUsers().find((user) => !userMayAct(user, "view", "srih_documents", true));
+    const noView = seededUsers().find((user) => !userMayAct(hubUser(user.hubUserId), "view", "srih_documents", true));
     expect(noView, "the pack holds a user who may view no document").toBeDefined();
     const reply = await listFor(noView!.hubUserId);
     expect(reply.status, reply.text).toBe(403);

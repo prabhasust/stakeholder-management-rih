@@ -15,7 +15,7 @@ import { seededUsers } from "../../data/synthetic/seeded-users";
 import { callBackend, type DoorReply } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { interactionContractErrors, timelinePages } from "../support/interaction-doors";
-import { interactionWrites, newInteractionBody, openedSourceCase, storedInteraction } from "../support/interaction-writes";
+import { creators, interactionWrites, newInteractionBody, openedSourceCase, storedInteraction } from "../support/interaction-writes";
 
 const KEY_PATH = "data/synthetic/answer-key/interaction-answer-key.json";
 
@@ -171,7 +171,12 @@ describe("TS-21 crafted references (G3 item 1)", () => {
   });
 
   it("fr_024 a document outside the user's folders is refused 400 naming source, and nothing is saved", async () => {
-    const hidden = sourceCases().find((entry) => entry.outcome === "source_not_yours" && sourceTypeOf(entry.interaction) === "document")!;
+    // The user may log interactions, so the refusal is about the source and not about their role.
+    // Another user opens the same document, so it exists and is only hidden from this one.
+    const openedBySomeone = new Set(sourceCases().filter((entry) => entry.outcome === "opened").map((entry) => entry.interaction));
+    const hidden = sourceCases().find((entry) => entry.outcome !== "opened" && sourceTypeOf(entry.interaction) === "document"
+      && openedBySomeone.has(entry.interaction) && creators().includes(entry.seededUser))!;
+    expect(hidden, "a user who may create and may not open a seeded document").toBeDefined();
     const reference = String(storedInteraction(system, hidden.interaction)?.sourceLink);
     const before = storedInteractionCount();
     const reply = await interactionWrites.create(system, await system.tokenFor(hidden.seededUser),

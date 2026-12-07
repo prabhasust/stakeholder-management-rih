@@ -50,13 +50,18 @@ function occurredBetweenTerm(range: { from: string; to: string }): string {
 
 /**
  * Text in the subject or the summary (F-016 FR-012). `notes` is never searched: it is opinion, kept out of every filter
- * (FR-016). A column hidden from the caller reads as nothing in the store, so it never matches.
+ * (FR-016). A column hidden from the caller reads as nothing in the store, so it never matches. The hub can also hide a
+ * field by its own setting, which the store does not know, so those are named in `skipped` and not searched.
  */
-function textContainsTerm(text: unknown): string {
+function textContainsTerm(text: unknown, skipped: readonly string[] = []): string {
   if (typeof text !== "string" || text.length < 1 || text.length > MAX_TEXT_LENGTH) {
     throw new FieldError("textContains", `textContains takes 1 to ${MAX_TEXT_LENGTH} characters`);
   }
-  const searched = ["subject", "summary"].map((field) => `contains(${columnOf("interaction", field, "textContains")},${quoted(text)})`);
+  const searched = ["subject", "summary"]
+    .filter((field) => !skipped.includes(field))
+    .map((field) => `contains(${columnOf("interaction", field, "textContains")},${quoted(text)})`);
+  // With every searched field hidden there is nothing the caller's words may match.
+  if (searched.length === 0) return `${idColumnOfTable("interaction")} eq 00000000-0000-0000-0000-000000000000`;
   return `(${searched.join(" or ")})`;
 }
 
@@ -134,7 +139,7 @@ export function interactionTerms(table: TableName, query: ListQuery): string[] {
   return [
     ...(query.linkedPersonIn !== undefined ? [linkedPersonTerm(query.linkedPersonIn)] : []),
     ...(query.occurredBetween !== undefined ? [occurredBetweenTerm(query.occurredBetween)] : []),
-    ...(query.textContains !== undefined ? [textContainsTerm(query.textContains)] : []),
+    ...(query.textContains !== undefined ? [textContainsTerm(query.textContains, query.textSkips)] : []),
     ...(query.relatedTo !== undefined ? [relatedToTerm(query.relatedTo)] : []),
     ...(query.draftOwner !== undefined ? [draftOwnerTerm(query.draftOwner)] : []),
     ...(query.removal !== undefined ? [removalTerm(query.removal)] : []),

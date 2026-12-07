@@ -3,15 +3,14 @@
 // The key file holds only the users each case names, so the expected timelines come from the key generator's own rule
 // over the records seed (`seedViewOf`), never from product code. The first test holds that rule to the key file.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { seedViewOf } from "../../data/synthetic/interaction-answer-key";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import {
   expectedOrder, interactionDoors, keyNow, keyTimelines, problemWithoutRequestId, timelinePages,
   type CaseTimeline, type KeyEntry, type TimelineEntryReply,
 } from "../support/interaction-doors";
-import { recordsSeed } from "../support/interaction-pack";
-import { sweepProfilePath } from "../support/register-doors";
+import { keySeedView } from "../support/interaction-pack";
+import { hubUser, sweepProfilePath } from "../support/register-doors";
 
 let system: StartedSystem;
 let runDay: Date;
@@ -21,14 +20,13 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
-const view = seedViewOf(recordsSeed()!.records, Date.parse(keyNow()));
+const view = keySeedView(Date.parse(keyNow()));
 
 /** Each record the key has a timeline for, once. */
 const keyRecords = (): CaseTimeline[] => [...new Map(keyTimelines().map((timeline) => [timeline.recordId, timeline])).values()];
 
 function expectedFor(userId: string, record: CaseTimeline) {
-  const user = seededUsers().find((candidate) => candidate.hubUserId === userId)!;
-  return view.timelineOfRecord(user, record.recordType, view.byId.get(record.recordId)!);
+  return view.timelineOfRecord(hubUser(userId), record.recordType, view.byId.get(record.recordId)!);
 }
 
 const NO_SUCH_RECORD = "00000000-0000-4000-8000-00000000dead";
