@@ -1,0 +1,12 @@
+gate: G2
+feature: 042-data-warehouse-database-and
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-05"
+conditions: []
+artifacts:
+  - path: specs/042-data-warehouse-database-and/spec.md
+    sha256: "497fee7cf753e140a07990824b379861515d57e39fd3011c16e97221d351cb17"
+notes: "Approved with conditions. Independent review pass 3: 0 blocking. A-04 to A-09 are confirmed. Plan stage, first step: (1) restate US1-3 and SC-003 for A-07: with the executive cleared to Sensitive, Ministerial - restricted plants are removed by the requester's access before the connector's own filter; add a case run as a user who can see them, so the connector filter is still tested; (2) correct the Clarifications line on hub-wide clearance: seeded-hub-users.json holds only network and retail-facing clearances, so name the executive's clearance in both. Catalogue data-class and residency open items stay with the architect and compliance owner, due before G3; the connectors send nothing and fail closed until then."
