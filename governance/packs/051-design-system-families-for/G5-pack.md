@@ -141,3 +141,4 @@ change to the template test helper.
 - **Secret scan.** Not waived (WVR-E2E-01). Run before the merge into the base; result recorded at the merge.
 - **`tests/infra/compile-template.ts`** (an F-003 file): accepted with this approval. Templates compile as the suite loads; no limit or assertion changed.
 - **WVR-F051-01 and WVR-PERF-01** are one waiver, drafted as WVR-PERF-01 for the product owner to place. T033 stays deferred under it.
+- **Secret scan result (8 Dec 2026, 07:48):** gitleaks 8.30.1 with the repo's `.gitleaks.toml`, over the 53 commits from the base to the G5 head: no leaks found (Observed by the coordinator).
