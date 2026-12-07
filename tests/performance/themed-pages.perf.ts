@@ -143,7 +143,7 @@ test("a reply delayed past 3 seconds fails the budget (planted)", async ({ page 
   const screen = SIGNED_IN.find((candidate) => candidate.id === "register-stakeholder-list")!;
   await signInAsSeeded(page, screen.user!);
   await acceptPrivacyNoticeIfShown(page);
-  await page.route("**/api/register/**", async (route) => {
+  await page.route("**/api/v1/register/**", async (route) => {
     await new Promise((done) => setTimeout(done, BUDGET.p95LoadMs + 200));
     await route.continue();
   });
