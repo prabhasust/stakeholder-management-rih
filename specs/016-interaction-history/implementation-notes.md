@@ -629,3 +629,43 @@ All Observed unless marked, simulated mode, 7 Dec.
 3. `services/bff/src/api/interaction-write-doors.ts` (`changedLinkWrites`) with `interaction-references.ts` (`confirmRuleProblem`): the confirm rule after a change.
 4. `services/bff/src/interactions/interaction-entry-kind.ts` (`readChunk`, `readGroup`) with `timeline/timeline-merge.ts`: `readUpTo`, the place a page stopped.
 5. `InteractionForm.tsx` (`valuesOf`, `onSave`) and `interaction-view.ts` (`peopleWithoutRole`).
+
+### T048 to T052: progress
+
+- T048, 16:41, 11 files around types, topics and writes: 102 of 102 passed. Lint and type check passed. Failed first: 2 new cases (400 on a retired topic or role the interaction already held).
+- T049, 16:43, the form and date files (30): 415 of 415 passed. Lint and type check passed. Failed first: 4 form cases with the browser in Perth and New York (Sydney passed, as expected) and 3 conversion cases.
+- T050, 17:10, 12 files (canary sweep, probes, store-call budgets, pack tests): 103 of 103 passed. `npm run generate` (pack 2.8.0; `sys-001` unchanged), `validate` and `reconcile` passed. Lint and type check passed. Failed first: the probe (3 of 3), the canary phrase, and an organisation timeline that answered 503 (a product defect, fixed). The restore-list canary case passed at once.
+- T051, 17:20, 12 files: 86 of 86 passed, then every-surface, drafts and removal 36 of 36. Lint and type check passed. The new assertions passed at once: the behaviour was already correct.
+- T052, 17:51, `interaction-source*` (3 files, 65 of 65); `record-store-interactions` and `interaction-faults` (175 of 175, none skipped). Lint and type check passed. No product defect found. Two first-run failures were mistakes in the new tests: 4 write doors in `slow` mode answer `outcome_unknown`, which the expectation left out; 4 duplicate-row contract cases asked for pages of 100, the mock's largest, so the repeated row pushed one out (they now ask for 50). The source cases added last passed at once.
+
+### T048 to T052: decisions taken by default
+
+- ASSUMPTION (T048): a role is newly chosen when that person does not already hold it. A retired type sent again unchanged was left as it was (the task names role and topic; the form sends the type only when it changes).
+- ASSUMPTION (T049): in the hour the clock repeats, the first is meant; a time in the skipped hour is read as one hour later.
+- T050: the people asked about in one store query went from 100 to 20 (`PEOPLE_PER_QUERY`), because the store's next-page address passed the contract's limit of 2000 characters. See "left open".
+
+### T048 to T052: tests changed and why
+
+- `interaction-canary-sweep` was rewritten to sweep every read door and both timelines; its earlier 404 and log-down cases are kept.
+- `interaction-drafts`, `interaction-removal` and `interaction-upcoming` counted any failed read as "nothing shown". Now only 403 and 404 do.
+- No assertion was removed or loosened.
+
+### T048 to T052: plan documents updated
+
+- None.
+
+### T048 to T052: how to read this change
+
+1. `services/bff/src/api/interaction-references.ts` (`topicsProblem`, `peopleProblem`): what a held value may keep.
+2. `apps/web/src/shared/format/date-time.ts` (`canberraBoxValueOf`, `instantOfCanberraBoxValue`).
+3. `services/bff/src/interactions/filter-choices.ts` (`PEOPLE_PER_QUERY`).
+4. `mocks/ring-fence-probe/door-registry.ts` (`INTERACTION_ID_DOORS`).
+5. `tests/support/interaction-surfaces.ts`, then `tests/security/interaction-every-surface.test.ts`.
+
+### T048 to T052: left open
+
+- For a person (T050): 20 people per query departs from CR-F016-03 part D (100, at most 3 queries). Inferred: an organisation of about 300 people would pass the NFR-PERF-10 figure of 14 store calls, and a long keyword with filters can still pass 2000 characters. The other fix is a longer next-page limit in F-005's contract, another feature's interface; not changed.
+- Surfaces that could not be shown to change for anyone, so their silence proves little: filter choices, "View source" and the source documents list carry no interaction text or id (T050); linked lists hold no interactions and no record door serves links (T051). The record page was checked at the API, not in a browser.
+- T052: a fault on the whole store meets a write door's first read, so a fault on the write alone is covered only by the connector contract tests. A first read that times out is reported as `outcome_unknown` though nothing was attempted.
+- TS-34's calendar read (`readEventOpenedByUser`) is not built: DEC-F016-09 and CR-F016-06 are not approved.
+- `npm run test:perf:interactions` was not run: port 3000 is held by another process.
