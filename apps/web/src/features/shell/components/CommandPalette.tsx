@@ -8,7 +8,7 @@ import { NAVIGATION_CATALOGUE, type NavigationItemKey } from "../../../../../../
 import { usePaletteEntries } from "../../../shared/records/palette-hook";
 import { navigate } from "../../../shared/shell/routing";
 import { useCommandPaletteShortcut } from "../hooks/useCommandPaletteShortcut";
-import { useModalDialog } from "../hooks/useModalDialog";
+import { useModalDialog } from "../../../shared/components/useModalDialog";
 
 const LIST_ID = "command-palette-list";
 const NAME = "Go to a page";

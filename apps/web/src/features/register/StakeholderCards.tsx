@@ -1,6 +1,8 @@
 // Stakeholder cards as cards or as a table (F-014 FR-001, FR-005, FR-014, FR-024; UI-01). Each card and each row shows
 // the name (the link that opens the record), title, organisation, status, last contact ("27 Nov 2026", Canberra time)
-// and primary owner, or "No primary owner" in words. The list page and the organisation's people section both use it.
+// and primary owner, or "No primary owner" in words. The list page and the organisation's people section both use it;
+// the list page also passes a selection, which opens its detail panel (design-system.md 9).
+import { Avatar } from "../../shared/components/Avatar";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { PERSON_STATUS_TONES } from "../../shared/components/status-tones";
 import { formatDate } from "../../shared/format/date-time";
@@ -9,6 +11,7 @@ import type { StakeholderCard } from "./register-client";
 import { REGISTER_WORDS } from "./register-messages";
 import { CardMarks } from "./RegisterBadges";
 import { recordPathOf } from "./register-paths";
+import { useRowSelection, type RowProps, type RowSelection } from "./useRowSelection";
 import "../../shared/records/records.css";
 import "./register.css";
 
@@ -46,34 +49,50 @@ function gridPersonOf(card: StakeholderCard): GridPerson {
   };
 }
 
-function TableRow({ card }: { card: StakeholderCard }) {
+function TableRow({ card, showTitle, rowProps }: { card: StakeholderCard; showTitle: boolean; rowProps: RowProps }) {
   const words = cardWords(card);
   return (
-    <tr data-stakeholder-id={card.id}>
-      <th scope="row"><NameLink card={card} /></th>
-      <td>{card.positionTitle ?? ""}</td>
-      <td data-testid="stakeholder-organisation">{words.organisation}</td>
+    <tr {...rowProps} data-stakeholder-id={card.id} aria-selected={rowProps["data-selected"]}>
+      <th scope="row">
+        <span className="register-name">
+          <Avatar name={card.displayName} besideName />
+          <NameLink card={card} />
+        </span>
+      </th>
+      {showTitle && <td data-column="title">{card.positionTitle ?? ""}</td>}
+      <td data-column="organisation" data-testid="stakeholder-organisation">{words.organisation}</td>
       <td><CardMarks card={card} /></td>
-      <td data-testid="stakeholder-last-contact">{words.lastContact}</td>
-      <td data-testid="stakeholder-primary-owner">{words.primaryOwner}</td>
+      <td data-column="last-contact" data-testid="stakeholder-last-contact">{words.lastContact}</td>
+      <td data-column="primary-owner" data-testid="stakeholder-primary-owner">{words.primaryOwner}</td>
     </tr>
   );
 }
 
-export function StakeholderCards({ cards, view }: { cards: readonly StakeholderCard[]; view: "table" | "cards" }) {
-  if (view === "cards") return <PeopleGrid people={cards.map(gridPersonOf)} />;
+interface StakeholderCardsProps {
+  cards: readonly StakeholderCard[];
+  view: "table" | "cards";
+  selection?: RowSelection;
+}
+
+export function StakeholderCards({ cards, view, selection }: StakeholderCardsProps) {
+  const rowPropsOf = useRowSelection(cards.map((card) => card.id), selection);
+  if (view === "cards") return <PeopleGrid people={cards.map(gridPersonOf)} rowPropsOf={rowPropsOf} />;
+  // An organisation has no title, so a list of organisations only has no title column (it would always be empty).
+  const showTitle = cards.some((card) => card.kind === "person");
+  const columns = [
+    ["name", "Name"], ["title", "Title"], ["organisation", "Organisation"], ["status", "Status"],
+    ["last-contact", "Last contact"], ["primary-owner", "Primary owner"],
+  ].filter(([column]) => showTitle || column !== "title");
   return (
-    // The card surface, row dividers and header row come from records.css; `register-table` only keeps short values on one line.
+    // The card surface, row dividers and header row come from records.css; `register-table` adds the selected row.
     <div className="list-table-wrap">
       <table data-testid="list-table" className="list-table register-table">
         <thead>
           <tr>
-            {["Name", "Title", "Organisation", "Status", "Last contact", "Primary owner"].map((heading) => (
-              <th key={heading} scope="col">{heading}</th>
-            ))}
+            {columns.map(([column, heading]) => <th key={column} scope="col" data-column={column}>{heading}</th>)}
           </tr>
         </thead>
-        <tbody>{cards.map((card) => <TableRow key={card.id} card={card} />)}</tbody>
+        <tbody>{cards.map((card) => <TableRow key={card.id} card={card} showTitle={showTitle} rowProps={rowPropsOf(card.id)} />)}</tbody>
       </table>
     </div>
   );

@@ -1,8 +1,9 @@
-# Constitution Amendment Notes: F-028 Replanning (Ask in plain English and Copilot assistant)
+# Constitution Amendment Notes: F-051 Replanning (Design system families for work items and the feed)
 
-**Ready for review.** **Decision: no change. The constitution stays at 1.4.0.**
-`.specify/memory/constitution.md` and `constitution.draft.md` are unchanged and byte-identical
-(both SHA-256 `973481983343…`, **Observed**).
+**Ready for review.** **Decision: one MINOR amendment, 1.4.0 → 1.5.0.** A new principle, P21
+("A screen is built when it is seen"), is added. No principle is modified or loosened.
+`.specify/memory/constitution.md` is not edited (SHA-256 `973481983343…`, 1.4.0). The proposed
+text is in `constitution.draft.md` (SHA-256 `78ee5719561f…`, **Observed**).
 
 ## Test applied
 
@@ -10,69 +11,129 @@
 prevent, (b) a decision every later feature must follow, or (c) a principle that proved wrong or
 unworkable. The default is no change, and a MUST is never loosened.
 
+P21 meets (a) and (b).
+
 ## Evidence reviewed
 
-- `tasks.md`: **one Convergence phase**, Phase 12 (T037 to T042; Observed by reading the file).
-  T037: first-load bundle 184 bytes over F-010's budget. T038: `start-command` `fr_001`/`fr_002`
-  failing on a held port. T039: NFR-030 and NFR-034 without a task tag (traceability script).
-  T040: `npm run probe` record and assistant doors `not-tested`. T041: mutation checks for the
-  pane tests written after their code. T042: the pack-version step deferred to the rebase.
-- `implementation-notes.md` (first failing runs, deviations, regression-guard and mutation tables,
-  and its record of PR feedback 1 and 2), and `analysis.md` "Constitution alignment" and findings
-  (no MUST violated; M1 foresaw the P10 risk). The `review/` and `reviews/` files are hashed below
-  but were read only through the implementation notes' account of them (**Inferred**).
+- `tasks.md`: **one Convergence phase**, Phase 3 (T041 to T045; Observed by reading the file).
+  - T041: a kind shown by icon alone on Home rows (partial).
+  - T042: the KPI strip not drawn as the design's one card (partial).
+  - T043: the "Recent interactions" card missing from Home (missing).
+  - T044: Home and header tests used typed-in expected values in place of the answer key (partial).
+  - T045: the "Roles across linked records" information control missing (partial).
+- `review/coordinator-review-phase1.md`: the person page was "Blocked" and still showed the old
+  layout, with seven differences from `design/design-system.md` §12.1, while its tests passed.
+- `review/pr-feedback-1.md` (and `-2`, the same text plus a resume note):
+  - item 5: the framework record page was not in cards and had no serif title;
+  - item 6: the dark and contrast pictures were taken in the wrong frame;
+  - items 1 to 4: filter, column and trust fixes.
+- `review/pr-feedback-3.md`:
+  - item 3: a page name was cut off at 1280 px;
+  - the approver did **not accept** moving F-050's "status chips share one line" check from
+    1280 px to 1440 px.
+- `review/pr-feedback-4.md`: the full runs at pack 2.11.0, and the 1280 px long-pair check.
+- `review/owner-acceptance.md`: the product owner accepted the first screen in the browser.
+- `implementation-notes.md`, the sections:
+  - "Tests written after the code" (three browser specs);
+  - "Test changes for the code owners" (the 1440 px move, marked **Confirm**);
+  - "Cases that do not fit at 1280 px".
+- `analysis.md`: "Constitution alignment issues: none".
+- The F-050 replanning notes (`3b34a47`), lesson "Visual defects … found from the
+  after-screenshots". They called it the first instance and left it as review practice.
 
-## Why the convergence tasks were needed, and lessons looked at
+## The amendment: P21, a screen is built when it is seen
+
+**Why it is earned.**
+
+(a) **Recurring.** In F-050 and now F-051 the tests passed, but the screen differed from the design. The
+differences were found only by looking at pictures:
+- F-050: PR feedback 1;
+- F-051: the phase-1 coordinator review, four of the five convergence tasks (T041, T042, T043,
+  T045), PR feedback 1 item 5 and PR feedback 3 item 3.
+
+Each cost a review round. No principle names design conformance:
+- P13 covers WCAG only;
+- P10's "served when started" covers routes, doors, jobs and mocks, not how a screen looks.
+
+(b) **A rule for every later feature.** `design/design-system.md` version 2 says it is "the
+design reference for every feature that changes a screen". Without a constitution rule, a later
+plan's Constitution Check does not have to list the screens, viewports, themes and states it
+will show. In F-051 that list existed only because Amendment A of `tasks.md` added it by hand.
+
+**What it adds.**
+- A screen that a feature adds or changes follows the accepted design reference and reuses its
+  parts. This restates P3 for screens.
+- It counts as built only when all three hold:
+  - pictures of the started system exist, in the states the plan lists;
+  - each picture was compared with the reference;
+  - each difference was fixed or recorded.
+- A passing test with a differing picture is a gap.
+- A screen check is not moved to another size, theme or state to make it pass. This puts in
+  writing, for screens, the approver's F-051 decision against the 1440 px move. It applies the
+  existing P10 "do not weaken a test" rule; it does not loosen anything.
+
+**Control.** Review-only: the plan review and E06/G5. The gate catalogue has no design-conformance
+control. A person could add one later, for example a G5 rule that fails without a side-by-side
+file per changed screen.
+
+## Lessons looked at and not added
 
 | Lesson | Where | Why not a constitution change |
 |---|---|---|
-| Tests written after their code: the pane (T014 to T019) was built before its component and browser tests, and T020, T022, T027, T029 are regression guards | Notes "Deviations", "Regression guards and mutations"; T041; analysis M1 | P10 1.1.1 already says a test written after its code is a reported P10 gap. It was reported, analysis M1 predicted it, and T041 showed by mutation that each test can fail; one real gap (`aria-expanded`) was found and closed test-first. This recurs across features (F-004 to F-019), and the W1, F-014 and F-019 replannings concluded the missing piece is a **control**, not wording. **PROPOSAL (repeated):** a person adds an E06 reject rule or a commit-order check, and the tasks template stops calling tests "optional" |
-| First-load bundle over F-010's 173,532-byte budget; F-050 was over the same budget at the same time | T037; notes "Pr feedback 1" | The budget was **not** raised; the pane moved to lazy chunks (36 bytes margin). The rule held. A shared performance budget is NFR and plan material (NFR-PERF-05, F-010's notes), not a principle. **PROPOSAL** for the tech lead and F-010's code owner: give each later feature that adds to the shell a stated share of the budget at plan time, since 36 bytes is left |
-| Unit tests passed while the browser failed ("Illegal invocation" on `fetch` with another `this`; 23 browser tests) and an import cycle the lint did not catch | Notes "Pr feedback 1" | Caught by the started-system browser run and the dependency-cruiser boundary tests, which is what P10 1.4.0 "served when started" asks for. A unit test now plants the fault. One instance; the rule worked |
-| `start-command` and e2e runs blocked by ports held by another worktree's run (F-050) | T038; notes "Verify failure", T036 | Environment of parallel runs, not a rule gap (same as F-050's notes). Passed 5 of 5 on a quiet machine |
-| Probe doors `not-tested` until run against a started system | T040 | Covered by P10 1.4.0 (record doors run by the access probe). Closed with `result=pass` |
-| Trace ids NFR-030, NFR-034 in `traceability.md` without a task | T039; analysis M5 | Traceability script caught it, as designed. One instance |
-| Pack-version collision: built on 2.8.0, planned 2.9.0, took 2.10.0 at rebase; new seed reviews GEN-016 and GEN-009-R6 needed before any started-system test could pass | T042; notes "Pr feedback 2" | **Fifth feature running** (F-014, F-017, F-019, F-050, F-028). Merge order decides the version (rule D4, DEC-F017-14); a process cost, not a product principle. **PROPOSAL (repeated):** one coordinator step assigns the pack version at merge, and a version-only seed change reuses its earlier review |
-| Edits outside F-028's folder (F-010 shell and `shell-frame.spec.ts`, F-019 contracts, port, reader and mock, F-006 and F-043 ring-fence lists, F-006/F-009/F-050 contract consts) | Notes "Plan documents updated", CR-F028-01 to 07 | Covered by P3 1.4.0 and Article 8 rule 2; each was under a CR and listed for its code owner at G5. **Sixth feature running.** **PROPOSAL (repeated from F-013 onward):** a CI or E06 check fails a change to a file outside the feature's paths unless a CR or G5 row names it |
+| Tests written after their code: three browser specs, and phase-2 checks that passed the first time | Notes "Tests written after the code" | P10 1.1.1 already makes this a reported gap, and it was reported. This recurs in every feature since F-004. Earlier replannings found that the missing piece is a **control**, not wording. **PROPOSAL (repeated):** an E06 reject rule or a commit-order check, and the tasks template stops calling tests "optional" |
+| Tests used typed-in expected values in place of the answer key | T044; F-050 lesson F-1/F-2 | Second instance. F-051's own task rules already required the answer key, and the gap still happened, so more wording would not prevent it. **PROPOSAL (repeated from F-050)** for the synthetic-data owner and tech lead: a lint or review rule that flags record literals in tests that start the system |
+| An icon was the only signal of a kind | T041 | P13 (WCAG 2.1 AA, 1.4.1) already requires another signal. P21 now adds picture review, which is how this gap was found |
+| Duplicate SC-019 and SC-020 ids in `spec.md` | Notes "Seen and not changed"; PR feedback 1 | Caught by review and fixed (SC-021, SC-022). One instance. The traceability script could check for duplicate ids (**PROPOSAL** for its owner) |
+| Pack-version collision (2.11.0, GEN-017, GEN-009-R7) | PR feedback 1 §2, 3 and 4 | **Sixth feature running.** It is a process cost, not a product principle. **PROPOSAL (repeated):** one coordinator step assigns the pack version at merge |
+| Edits outside the feature's folder (F-010, F-013, F-014, F-006, F-050 contracts and tests) | Notes "Plan documents updated"; CR-F051-01 to -04 | Covered by P3 1.4.0 and Article 8 rule 2. Each edit has a CR and a G5 row. **PROPOSAL (repeated):** a CI or E06 check on changed files outside the feature's paths |
+| 45 tasks over the cap of 40 | PR feedback 1 §4 | The cap is a process setting, not a principle. The coordinator logged the exception |
+| A Home grid card with no trust facts was shown | PR feedback 1 item 5.4 | P7 (fail closed) already required it to be dropped, and the review caught it. The rule held |
+| Speed runs deferred (WVR-PERF-01) | Notes "Speed (T033)" | An owner decision under P12 and a waiver. It is not a gap in the rule |
 
-## Decisions every later feature must follow
+## Decisions every later feature must follow (besides P21)
 
-F-028 adds the `declined` assistant outcome (one value end to end, body `outcome` and `requestId`
-only, counted as nothing given by the probe), the Ask pane that keeps nothing (NFR-ARC-01), the
-suggested-questions route, the assistant configuration file (`assistant/`, read by no code) and the
-`ask-pane` ring-fence surface. P3 1.4.0 already makes later plans reuse these and name them in their
-Constitution Check; P7 (fail closed), P8 and the existing AI and ring-fence rules already cover the
-behaviour. They are feature contracts, not constitution text. The proposed
-`no-read-of-assistant-configuration` dependency rule is a control for a person to add to the
-human-owned `.dependency-cruiser.cjs`.
+F-051 adds these shared parts:
+- the version 2 tokens;
+- the components of `design/design-system.md` §8 (`KpiStrip`, `ListRow`, `IconTile`,
+  `StatusBar`, `DetailPanel`, form parts and others);
+- the Home card and header-control registries (ADR-F051-01);
+- the capped count read (ADR-F051-03, DEC-F051-14).
+
+P3 1.4.0 already makes later plans reuse these and name them. P21 now makes them follow the
+design reference. The parts themselves are feature contracts, not constitution text.
 
 ## Outcome
 
-- No version bump, no amendment log row, and no change to `constitution.draft.md`. `G1-pack.md`
-  is left as it is, as in the no-change F-007, F-009, F-010, F-013, F-014, F-017, F-019 and F-050
-  replannings.
-- For the product owner (analysis M3, G3 condition 2): confirm F-036 as the carrier of the
-  seven-year rule for AI query entries (DEC-F028-07). FR-012's link-opens part is carried to F-024
-  (DEC-F028-06). OI-02 (security lead, DEC-F019-05) is still open.
-- Still open from earlier rounds: Part C rule 6 says the roadmap "is not present in this
-  checkout", but it is there (a patch-level fix, for a person). The tasks template still says tests
-  are "optional".
+- **Version:** 1.5.0, last amended 2026-12-08.
+- **Changes in the draft:** P21 added, one amendment-log row, five source rows, and the sync
+  impact report.
+- **Needs input:** `design/design-system.md` still says "version 2, a draft for the product owner's
+  acceptance". The owner accepted the first screen built from it (`review/owner-acceptance.md`, 7
+  Dec 2026), and F-051 is merged. P21 names "the design reference the product owner has
+  accepted". The owner should confirm that version 2 is that reference, and update its status
+  line, which is not this stage's file.
+- **Still open from earlier rounds:**
+  - Part C rule 6 says the roadmap "is not present in this checkout", but it is there. This is a
+    patch-level fix for a person.
+  - The tasks template still says tests are "optional".
 
 ## Sources used
 
 | Path | Version | SHA-256 (first 12) |
 |---|---|---|
 | `.specify/memory/constitution.md` | 1.4.0 (current) | `973481983343` |
-| `governance/packs/constitution/constitution.draft.md` | 1.4.0 (unchanged) | `973481983343` |
+| `governance/packs/constitution/constitution.draft.md` | 1.5.0 (proposed) | `78ee5719561f` |
 | `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
-| `specs/028-ask-in-plain-english/spec.md` | As merged (`187b121`) | `bd225cda44ea` |
-| `specs/028-ask-in-plain-english/plan.md` | As merged | `4837be19cbd0` |
-| `specs/028-ask-in-plain-english/tasks.md` | As merged | `df9e98f5f9e8` |
-| `specs/028-ask-in-plain-english/analysis.md` | As merged | `15995aa6560b` |
-| `specs/028-ask-in-plain-english/implementation-notes.md` | As merged | `63547ad38559` |
-| `specs/028-ask-in-plain-english/review/pr-feedback-1.md` | As merged | `092f28469f64` |
-| `specs/028-ask-in-plain-english/review/pr-feedback-2.md` | As merged | `c84b25dacf1b` |
-| `specs/028-ask-in-plain-english/review/tasks-feedback-1.md` | As merged | `fbec72f207a7` |
-| `specs/028-ask-in-plain-english/review/tasks-feedback-2.md` | As merged | `1d65c7a88f3a` |
-| `specs/028-ask-in-plain-english/reviews/pr-review.md` | As merged | `20c41dd0b161` |
+| `design/design-system.md` | Version 2 | `36081df7bf72` |
+| `specs/051-design-system-families-for/spec.md` | As merged (`792650c`) | `bc2126e91d5f` |
+| `specs/051-design-system-families-for/plan.md` | As merged | `e9fecf067cea` |
+| `specs/051-design-system-families-for/tasks.md` | As merged | `436ae6b7ab1d` |
+| `specs/051-design-system-families-for/analysis.md` | As merged | `d6c78e19d6de` |
+| `specs/051-design-system-families-for/implementation-notes.md` | As merged | `220177d1f26f` |
+| `specs/051-design-system-families-for/review/coordinator-review-phase1.md` | As merged | `313c57142af5` |
+| `specs/051-design-system-families-for/review/pr-feedback-1.md` | As merged | `befaf7971f01` |
+| `specs/051-design-system-families-for/review/pr-feedback-2.md` | As merged | `a27ce8224c22` |
+| `specs/051-design-system-families-for/review/pr-feedback-3.md` | As merged | `96799ed80798` |
+| `specs/051-design-system-families-for/review/pr-feedback-4.md` | As merged | `ff33551b0f57` |
+| `specs/051-design-system-families-for/review/owner-acceptance.md` | As merged | `3fc832cbb785` |
 | `governance/packs/constitution/amendment-notes.md` (F-050 replanning, `3b34a47`) | As committed | see git `3b34a47` |

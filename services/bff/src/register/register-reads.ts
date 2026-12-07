@@ -48,6 +48,8 @@ export interface RegisterReader {
   user(): Promise<UserAccess>;
   /** The page size the user's lists default to: `records.listPageSize`, or 25 (F-013 DEC-F013-08). */
   defaultPageSize(): Promise<number>;
+  /** The text of one setting row, from the same settings read; undefined when there is no such row. */
+  settingText(key: string): Promise<string | undefined>;
   /** One read of the rows matching a query, following the store's pages up to the read limit. */
   listAll(table: TableName, query: ListQuery, maxPages?: number): Promise<ReadResult<RowsRead>>;
   /** The rows whose `field` is one of `values`, 100 values a call. */
@@ -152,11 +154,15 @@ export function createRegisterReader(services: RegisterReadServices, claims: Ver
     request,
     settingsStoreFailure: () => storeFailure,
     user,
-    async defaultPageSize() {
+    async settingText(key) {
       await user();
       const listed = settingsReply === undefined ? undefined : await settingsReply;
-      const text = listed?.status === "success" ? listed.value.records.find((row) => row.key === PAGE_SIZE_SETTING)?.value : undefined;
-      const size = typeof text === "string" && /^\d{1,3}$/.test(text) ? Number(text) : NaN;
+      const text = listed?.status === "success" ? listed.value.records.find((row) => row.key === key)?.value : undefined;
+      return typeof text === "string" ? text : undefined;
+    },
+    async defaultPageSize() {
+      const text = await reader.settingText(PAGE_SIZE_SETTING);
+      const size = text !== undefined && /^\d{1,3}$/.test(text) ? Number(text) : NaN;
       return size >= 1 && size <= STORE_PAGE_SIZE ? size : DEFAULT_PAGE_SIZE;
     },
     async listAll(table, query, maxPages = MAX_PAGES_PER_READ) {

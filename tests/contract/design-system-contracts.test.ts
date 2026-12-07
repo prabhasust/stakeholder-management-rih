@@ -126,8 +126,8 @@ describe("design token schema 2.0.0 (CR-F050-01 A)", () => {
     expect(validate(buildTokenDocument()), JSON.stringify(validate.errors?.slice(0, 3))).toBe(true);
   });
 
-  it("is the F-050 schema, copied into F-010's folder as 2.0.0", () => {
-    expect(readJson(TOKEN_SCHEMA_F010).title).toMatch(/2\.0\.0/);
+  it("is the F-050 schema, copied into F-010's folder (2.1.0 since F-051 CR-F051-01)", () => {
+    expect(readJson(TOKEN_SCHEMA_F010).title).toMatch(/2\.1\.0/);
     expect(readJson(TOKEN_SCHEMA_F010).required).toEqual(readJson(TOKEN_SCHEMA_F050).required);
   });
 });

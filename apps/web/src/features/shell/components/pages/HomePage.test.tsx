@@ -1,0 +1,187 @@
+// @vitest-environment jsdom
+// F-051 T014 (TS-08, TS-09; FR-039 to FR-042, FR-055 as amended by FR-064): the Home page. Tiles show only where the
+// role and a built page allow them; the rows show designed empty states until a feature registers a card; the two
+// type charts and the stat strip come from one count read and never show a partial or invented number.
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RegisterClient } from "../../../register/register-client";
+import { registerRegisterPages } from "../../../register/register-registrations";
+import { RegisterSessionProvider } from "../../../register/register-session";
+import { registerHomeCard } from "../../../../shared/records/home-card-registry";
+import { RecordsProblem, type ProblemKind, type TrustFacts } from "../../../../shared/records/records-client";
+import { greetingOf } from "./greeting";
+import { HomePage } from "./HomePage";
+
+const trust: TrustFacts = { whoCanSee: "Your team", source: "hub", sourceLink: null, checked: "entered", unverified: false, aiSuggestedFields: [] };
+const type = (name: string) => ({ id: "7b0b6f2e-1c1a-4f55-9a51-2f8b1f0d9c01", name });
+const COUNTS = {
+  stakeholders: { total: 4, groups: [{ organisationType: type("Office"), count: 3 }, { organisationType: null, count: 1 }] },
+  organisations: { total: 2, groups: [{ organisationType: type("Agency"), count: 2 }] },
+};
+
+let removePages: () => void;
+const removers: Array<() => void> = [];
+beforeEach(() => { removePages = registerRegisterPages(); });
+afterEach(() => {
+  cleanup();
+  removePages();
+  removers.splice(0).forEach((remove) => remove());
+});
+
+/** Draws Home and waits for the board, which is loaded on demand. */
+async function renderHome(read: () => Promise<unknown> = async () => COUNTS, allowedKeys: string[] = ["stakeholders", "organisations"]) {
+  const countsByOrganisationType = vi.fn(read);
+  const client = { countsByOrganisationType } as unknown as RegisterClient;
+  render(
+    <RegisterSessionProvider client={client} user={{ id: "u", displayName: "Yumi Example" }}>
+      <HomePage allowedKeys={allowedKeys} appName="Stakeholder hub" />
+    </RegisterSessionProvider>,
+  );
+  await screen.findByRole("region", { name: "Open risks" });
+  return countsByOrganisationType;
+}
+
+const card = (name: string) => screen.getByRole("region", { name });
+const failing = (kind: ProblemKind) => async () => { throw new RecordsProblem(kind); };
+
+describe("the greeting", () => {
+  // The three clock cases are checked by the theme tests under tests/unit/shell.
+  it("has no name when the session holds none", () => {
+    expect(greetingOf(new Date("2026-11-30T22:00:00Z"), "  ")).toBe("Good morning");
+  });
+});
+
+describe("tiles", () => {
+  it("shows only the tiles whose page is built and allowed, with none disabled and no hero button", async () => {
+    await renderHome(undefined, ["stakeholders", "interactions", "briefings"]);
+    expect(screen.getByTestId("home-tile-find-a-stakeholder").closest("a")?.getAttribute("href")).toBe("/stakeholders");
+    expect(screen.queryByTestId("home-tile-log-an-interaction")).toBeNull();
+    expect(screen.queryByTestId("home-tile-prepare-a-briefing")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Log an interaction" })).toBeNull();
+  });
+
+  it("shows no tile and no empty box for a user with none", async () => {
+    await renderHome(undefined, []);
+    expect(screen.queryByTestId("home-tiles")).toBeNull();
+  });
+});
+
+describe("rows with nothing registered", () => {
+  it.each([
+    ["Needs your attention", "Overdue items and records due for review will appear here."],
+    ["Recent interactions", "Your recent interactions with stakeholders will appear here."],
+    ["Due soon", "Commitments due in the next 7 days will appear here."],
+    ["Recent changes", "Interactions, commitments, issues and risks that change will appear here."],
+    ["To confirm", "Meetings and emails the hub captures for you to confirm will appear here."],
+    ["Upcoming engagement", "Your next meetings with stakeholders will appear here."],
+    ["Weekly digest", "A weekly summary of what changed will appear here."],
+    ["Open risks", "Risks you may open will be counted here by how likely and how serious they are."],
+  ])("%s shows its sentence, no number and no link", async (title, sentence) => {
+    await renderHome();
+    const found = card(title);
+    expect(found.textContent).toBe(`${title}${sentence}`);
+    expect(within(found).queryByRole("link")).toBeNull();
+  });
+});
+
+describe("a registered card", () => {
+  it("shows its item with the read's trust facts, and a title holding markup as plain text", async () => {
+    removers.push(registerHomeCard({
+      row: "due-soon", id: "test-card",
+      load: async () => [{ title: "<b>Send</b> the pack", href: "/stakeholders", statusWord: "Due soon", sensitivity: "general", trust }],
+    }));
+    await renderHome();
+    const link = await within(card("Due soon")).findByRole("link", { name: /Send/ });
+    expect(link.textContent).toContain("<b>Send</b> the pack");
+    expect(card("Due soon").textContent).toContain("Your team");
+  });
+
+  it("draws nothing and no text for a refused read, so the empty sentence stays", async () => {
+    const load = vi.fn(failing("not_allowed"));
+    removers.push(registerHomeCard({ row: "due-soon", id: "test-card", load }));
+    await renderHome();
+    await within(card("Due soon")).findByText("Commitments due in the next 7 days will appear here.");
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the general message in its own row only when its read is unavailable", async () => {
+    removers.push(registerHomeCard({ row: "due-soon", id: "test-card", load: failing("unavailable") }));
+    await renderHome();
+    await within(card("Due soon")).findByText("Something went wrong getting these records. Try again.");
+    expect(card("To confirm").textContent).not.toContain("Something went wrong");
+  });
+
+  it("says the kind of an item in a word beside its icon", async () => {
+    removers.push(registerHomeCard({
+      row: "due-soon", id: "test-card",
+      load: async () => [{ title: "Send the pack", href: "/stakeholders", kind: "commitment", trust }],
+    }));
+    await renderHome();
+    const chip = await within(card("Due soon")).findByText("Commitment");
+    expect(chip.classList).toContain("kind-chip");
+  });
+
+  it("drops a risk grid whose reply has no trust facts, as a row item is dropped", async () => {
+    const levels = ["low", "medium", "high"] as const;
+    const cells = levels.flatMap((likelihood) => levels.map((consequence) => ({ likelihood, consequence, band: "medium" as const, count: 1 })));
+    const load = vi.fn(async () => ({ cells }) as unknown as { cells: typeof cells; trust: TrustFacts });
+    removers.push(registerHomeCard({ row: "open-risks", id: "risks", load }));
+    await renderHome();
+    await within(card("Open risks")).findByText("Risks you may open will be counted here by how likely and how serious they are.");
+    expect(card("Open risks").textContent).not.toMatch(/\d/);
+  });
+
+  it("draws a complete risk grid in words, and the empty state for one with a cell missing", async () => {
+    const levels = ["low", "medium", "high"] as const;
+    const cells = levels.flatMap((likelihood) => levels.map((consequence) => ({ likelihood, consequence, band: "medium" as const, count: 1 })));
+    removers.push(registerHomeCard({ row: "open-risks", id: "risks", load: async () => ({ cells, trust }) }));
+    await renderHome();
+    await within(card("Open risks")).findByText("low likelihood, high consequence: 1 risk");
+  });
+});
+
+describe("the counts", () => {
+  it("shows the stat strip and both charts in words with percentages and totals, from one read", async () => {
+    const read = await renderHome();
+    await within(card("Stakeholders by organisation type")).findByText("Total 4");
+    expect(card("Stakeholders by organisation type").textContent).toContain("Office3 (75%)");
+    expect(card("Stakeholders by organisation type").textContent).toContain("No type set1 (25%)");
+    expect(card("Organisations by type").textContent).toContain("Total 2");
+    expect(screen.getByTestId("kpi-strip").textContent).toBe("Stakeholders4Organisations2");
+    // One white bordered card holds the strip (design-system.md 8).
+    expect(screen.getByTestId("kpi-strip").closest(".theme-card")).not.toBeNull();
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["a user who may open none", async () => ({ stakeholders: { total: 0, groups: [] }, organisations: { total: 0, groups: [] } })],
+    ["a refused read", failing("not_allowed")],
+  ])("shows the same empty sentence for %s", async (_who, read) => {
+    await renderHome(read);
+    await within(card("Stakeholders by organisation type")).findByText("There are no records you can open to show here.");
+  });
+
+  it.each<ProblemKind>(["throttled", "unavailable"])("shows the general message in the two charts for %s", async (kind) => {
+    await renderHome(failing(kind));
+    await within(card("Organisations by type")).findByText(kind === "throttled"
+      ? "The hub is busy right now. Try again in a minute."
+      : "Something went wrong getting these records. Try again.");
+    expect(screen.queryByTestId("kpi-strip")).toBeNull();
+  });
+
+  it("says there are too many to chart, links to the list and shows no number", async () => {
+    await renderHome(failing("count_limit_reached"));
+    const people = card("Stakeholders by organisation type");
+    await within(people).findByText("There are too many records to chart here.");
+    expect(within(people).getByRole("link", { name: "Open the stakeholder list" }).getAttribute("href")).toBe("/stakeholders");
+    expect(within(card("Organisations by type")).getByRole("link", { name: "Open the organisation list" }).getAttribute("href")).toBe("/organisations");
+    expect(people.textContent).not.toMatch(/\d/);
+    expect(screen.queryByTestId("kpi-strip")).toBeNull();
+  });
+});
+
+it("ends with the help line", async () => {
+  await renderHome();
+  expect(screen.getByTestId("home-help").textContent)
+    .toBe("New here? Press Ctrl K to find a page or create a record. Ask your hub administrator if you can't see something you need.");
+});

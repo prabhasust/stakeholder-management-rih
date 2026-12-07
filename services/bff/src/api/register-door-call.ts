@@ -14,7 +14,7 @@ export type RegisterOperation =
   | "listStakeholders" | "searchStakeholders" | "createPerson" | "getPersonRecord" | "updatePerson"
   | "createOrganisation" | "getOrganisationRecord" | "updateOrganisation" | "getOrganisationTree" | "listOrganisationPeople"
   | "archiveStakeholder" | "confirmStakeholder" | "changePrimaryOwner" | "addSecondaryOwner" | "endSecondaryOwner"
-  | "checkDuplicates" | "listReferenceValues" | "addReferenceValue" | "changeReferenceValue";
+  | "checkDuplicates" | "listReferenceValues" | "addReferenceValue" | "changeReferenceValue" | "countsByOrganisationType";
 
 export interface RegisterRoute {
   operation: RegisterOperation;

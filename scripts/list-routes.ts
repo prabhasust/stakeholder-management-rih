@@ -1,0 +1,65 @@
+// F-051 T016 (TS-14; FR-056): every address the web app answers, with its row of the "Screens" table in plan.md.
+// Run `npx tsx scripts/list-routes.ts`; it fails when a route has no row, so a new page cannot arrive unthemed and
+// unchecked. The web app has no router table of its own: the addresses come from the navigation catalogue, the
+// register's path constants, the proving and style-guide routes, and the feature folders the shell imports.
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PROVING_LIST_TABLES, PROVING_RECORD_TABLES } from "../apps/web/src/features/framework-proving/proving-routes";
+import { NEW_ORGANISATION_PATH, NEW_PERSON_PATH, recordPathOf } from "../apps/web/src/features/register/register-paths";
+import { STYLE_GUIDE_PATH } from "../apps/web/src/features/style-guide/style-guide-route";
+import { NAVIGATION_CATALOGUE } from "../packages/navigation-catalogue";
+
+export interface AppRoute { path: string; row: number | undefined }
+
+/** The row of each built navigation item. A built item missing here has no row, which fails the check. */
+const ROW_OF_BUILT_ITEM: Record<string, number> = { home: 3, stakeholders: 12, organisations: 13 };
+const ROW_NOT_READY_YET = 6;
+
+/** The feature folders whose pages the rows below cover. A page from a new folder needs a row first. */
+// `ask` is F-028's pane, row 25: it has no address of its own and opens over any page.
+const FEATURES_WITH_ROWS = ["ask", "framework-proving", "register", "shell", "style-guide"];
+
+const SOURCE = "apps/web/src";
+
+export function appRoutes(): AppRoute[] {
+  return [
+    ...NAVIGATION_CATALOGUE.map((item) => ({ path: item.path, row: item.built ? ROW_OF_BUILT_ITEM[item.itemKey] : ROW_NOT_READY_YET })),
+    { path: recordPathOf("person", "{id}"), row: 14 },
+    { path: recordPathOf("organisation", "{id}"), row: 15 },
+    { path: NEW_PERSON_PATH, row: 16 },
+    { path: NEW_ORGANISATION_PATH, row: 17 },
+    { path: STYLE_GUIDE_PATH, row: 23 },
+    ...PROVING_LIST_TABLES.map((table) => ({ path: `/framework/records/${table}`, row: 24 })),
+    ...PROVING_RECORD_TABLES.map((table) => ({ path: `/framework/records/${table}/{id}`, row: 24 })),
+  ];
+}
+
+/** The navigation items a feature registers a page for, wherever in the web app it does so. */
+function registeredItemKeys(): string[] {
+  const files = readdirSync(SOURCE, { recursive: true, encoding: "utf8" }).filter((file) => /\.tsx?$/.test(file) && !file.includes(".test."));
+  return files.flatMap((file) => [...readFileSync(join(SOURCE, file), "utf8").matchAll(/registerFeaturePage\("([a-z-]+)"/g)].map((match) => match[1]));
+}
+
+/** The feature folders the shell takes pages from. */
+function featuresTheShellImports(): string[] {
+  const shell = readFileSync(join(SOURCE, "features/shell/components/Shell.tsx"), "utf8");
+  return [...shell.matchAll(/from "\.\.\/\.\.\/([a-z-]+)\//g)].map((match) => match[1]);
+}
+
+/** Each route, registered page or page folder that no row of the Screens table covers. Empty when all are covered. */
+export function routesWithoutRow(): string[] {
+  return [
+    ...appRoutes().filter((route) => route.row === undefined).map((route) => `route ${route.path}`),
+    ...registeredItemKeys().filter((key) => ROW_OF_BUILT_ITEM[key] === undefined).map((key) => `registered page ${key}`),
+    ...[...new Set(featuresTheShellImports())].filter((folder) => !FEATURES_WITH_ROWS.includes(folder)).map((folder) => `pages of features/${folder}`),
+  ];
+}
+
+if (process.argv[1]?.endsWith("list-routes.ts")) {
+  for (const route of appRoutes()) console.log(`${String(route.row ?? "none").padStart(4)}  ${route.path}`);
+  const gaps = routesWithoutRow();
+  if (gaps.length > 0) {
+    console.error(`No row in the Screens table of plan.md for: ${gaps.join(", ")}`);
+    process.exitCode = 1;
+  }
+}

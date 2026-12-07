@@ -68,6 +68,11 @@ export function useRegisterClient(): RegisterClient {
   return useRegisterSession().client;
 }
 
+/** The register client, or undefined outside a signed-in session: Home then shows no counts. */
+export function useOptionalRegisterClient(): RegisterClient | undefined {
+  return useContext(RegisterSessionContext)?.client;
+}
+
 /** The signed-in user. */
 export function useRegisterUser(): RegisterUser {
   return useRegisterSession().user;

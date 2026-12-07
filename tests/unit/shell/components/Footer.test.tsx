@@ -52,6 +52,35 @@ describe("Footer", () => {
     expect(screen.getByTestId("footer-help").textContent).toContain("<img src=x onerror=alert(1)>");
   });
 
+  // F-051 T018 (design-system.md 2, cause C10; coordinator review item 6): one quiet line, then the Acknowledgement of
+  // Country, and "Placeholder" shown once as a note rather than after every value. Each value is still marked for a
+  // screen reader, so F-010 FR-022's "placeholders marked as such" holds for every reader.
+  it("shows Help, the support contact, Privacy notice and the version on one line, with the acknowledgement below it", () => {
+    const settings = webSettingsFixture("simulated");
+    render(<Footer shell={settings.shell} buildVersion="local" onOpenPrivacyNotice={() => {}} />);
+    const line = screen.getByTestId("footer-line");
+    for (const part of ["footer-help", "footer-support", "footer-privacy", "footer-version"]) expect(line.querySelector(`[data-testid="${part}"]`)).not.toBeNull();
+    expect(line.querySelector('[data-testid="footer-acknowledgement"]')).toBeNull();
+  });
+
+  it("shows the word Placeholder once, as a note, and keeps each value's mark for a screen reader only", () => {
+    const settings = webSettingsFixture("simulated");
+    render(<Footer shell={settings.shell} buildVersion="local" onOpenPrivacyNotice={() => {}} />);
+    expect(screen.getAllByTestId("footer-placeholder-note")).toHaveLength(1);
+    expect(screen.getByTestId("footer-placeholder-note").textContent).toBe("Placeholder text; the client sets these.");
+    const marks = screen.getAllByTestId("placeholder-label");
+    expect(marks.length).toBeGreaterThan(0);
+    for (const mark of marks) expect(mark.closest(".visually-hidden")).not.toBeNull();
+  });
+
+  it("shows no placeholder note when the client has set every value", () => {
+    const settings = webSettingsFixture("simulated");
+    const set = { value: "Set by the client", status: "client_value" as const };
+    const shell = { ...settings.shell, help: set, supportContact: set, acknowledgementOfCountry: set };
+    render(<Footer shell={shell} buildVersion="local" onOpenPrivacyNotice={() => {}} />);
+    expect(screen.queryByTestId("footer-placeholder-note")).toBeNull();
+  });
+
   it("opens the privacy notice from the Privacy notice button", () => {
     const open = vi.fn();
     footerWith({ value: "x", status: "placeholder" }, open);

@@ -20,6 +20,7 @@ import { LoadingState } from "../components/LoadingState";
 import { MASKED_FIELD_WORD, MaskedValue } from "../components/MaskedValue";
 import { SecondaryButton } from "../components/SecondaryButton";
 import { navigate } from "../shell/routing";
+import { Card } from "../theme-components/Card";
 import { FieldValue, type FieldKind } from "./FieldValue";
 import { ListFilterBar, type ListFilter } from "./ListFilterBar";
 import { ListPager, showingWords } from "./ListPager";
@@ -207,30 +208,32 @@ export function RecordList(props: RecordListProps) {
           {slots.export !== undefined && <div data-testid="slot-export">{slots.export}</div>}
         </div>
       )}
-      <ListSearch
-        label={searchLabel}
-        keyword={view.keyword}
-        onSearch={(keyword) => changeView(fromPageOne({ ...view, keyword }))}
-        onClear={() => changeView(fromPageOne({ ...view, keyword: undefined }))}
-      />
-      {/* The search door takes no filter or sort, so they are offered on the full list only. */}
-      {!searching && filters.length > 0 && (
-        <ListFilterBar filters={filters} active={view.filter} onChange={setFilter} onClear={() => changeView(fromPageOne({ ...view, filter: {} }))} />
-      )}
-      {searching && <p data-testid="search-words" className="list-words">Showing records that match “{view.keyword}”.</p>}
-      <div className="list-tools">
-        {showArchivedOption && !searching && (
-          <label>
-            <input
-              type="checkbox"
-              checked={view.includeArchived}
-              onChange={(event) => changeView(fromPageOne({ ...view, includeArchived: event.target.checked }))}
-            />
-            {" "}Show archived
-          </label>
+      <Card testId="list-controls">
+        <ListSearch
+          label={searchLabel}
+          keyword={view.keyword}
+          onSearch={(keyword) => changeView(fromPageOne({ ...view, keyword }))}
+          onClear={() => changeView(fromPageOne({ ...view, keyword: undefined }))}
+        />
+        {/* The search door takes no filter or sort, so they are offered on the full list only. */}
+        {!searching && filters.length > 0 && (
+          <ListFilterBar filters={filters} active={view.filter} onChange={setFilter} onClear={() => changeView(fromPageOne({ ...view, filter: {} }))} />
         )}
-        {views === "both" && <ViewToggle view={view.view} onChange={(choice) => changeView({ ...view, view: choice })} />}
-      </div>
+        {searching && <p data-testid="search-words" className="list-words">Showing records that match “{view.keyword}”.</p>}
+        <div className="list-tools">
+          {showArchivedOption && !searching && (
+            <label>
+              <input
+                type="checkbox"
+                checked={view.includeArchived}
+                onChange={(event) => changeView(fromPageOne({ ...view, includeArchived: event.target.checked }))}
+              />
+              {" "}Show archived
+            </label>
+          )}
+          {views === "both" && <ViewToggle view={view.view} onChange={(choice) => changeView({ ...view, view: choice })} />}
+        </div>
+      </Card>
       <p aria-live="polite" className="visually-hidden" data-testid="list-announcement">{announcement}</p>
       <ListBody
         loaded={loaded}

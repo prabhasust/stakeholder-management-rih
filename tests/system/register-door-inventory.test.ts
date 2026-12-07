@@ -1,9 +1,9 @@
 // F-014 T015 (TS-02; FR-028, NFR-SEC-D06): the register's door inventory on the started system.
-// - Each of the 19 operations of the register contract answers a status it declares; none is unwired.
+// - Each of the 20 operations of the register contract answers a status it declares; none is unwired.
 //   Unwired means 501, 503 with no fault set, or a bare 404 (no problem body) on a declared path, as F-013's inventory.
 // - No other register route answers: an undeclared method or path under /api/v1/register gives a bare 404.
 // - In particular there is no history door: GET /api/v1/register/{kind}/{id}/history is route-missing.
-// This file passes for all 19 operations at T040; until then it names each door still to build.
+// This file passes for all of them; until a door is built it is named here.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seededUsers } from "../../data/synthetic/seeded-users";
@@ -16,7 +16,8 @@ let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
-const REGISTER_OPERATION_COUNT = 19;
+/** F-014's 19, and the count by organisation type that F-051 added (ADR-F051-03). */
+const REGISTER_OPERATION_COUNT = 20;
 
 /** A value for one path or query parameter, from its name and schema (as F-013's inventory fills them). */
 function sampleValue(name: string, schema: Json): string {
@@ -70,7 +71,7 @@ async function inventory() {
 }
 
 describe("TS-02 the register's door inventory (FR-028)", () => {
-  it("fr_028 the register contract has 19 operations, and each answers a declared status: 0 unwired", async () => {
+  it("fr_028 the register contract has 20 operations, and each answers a declared status: 0 unwired", async () => {
     const { count, findings } = await inventory();
     expect(count).toBe(REGISTER_OPERATION_COUNT);
     expect(findings).toEqual([]);

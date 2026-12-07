@@ -11,7 +11,28 @@ export const TEAMS_THEME_KEY = "srih.teamsTheme";
 /** Kept in `sessionStorage` for the session only (F-050 FR-007): the one value is `compact`; comfortable is held as nothing. */
 export const DENSITY_KEY = "srih.density";
 
-const SESSION_MARK_KEYS = [NAVIGATION_COLLAPSED_KEY, TEAMS_HOST_KEY, TEAMS_THEME_KEY, DENSITY_KEY];
+/** Kept in `sessionStorage` for the session only (F-051 FR-016): the keys of the navigation groups the person closed. */
+export const NAVIGATION_GROUPS_KEY = "srih.navGroups";
+
+const SESSION_MARK_KEYS = [NAVIGATION_COLLAPSED_KEY, TEAMS_HOST_KEY, TEAMS_THEME_KEY, DENSITY_KEY, NAVIGATION_GROUPS_KEY];
+
+/** The closed groups. Only keys in `groupKeys` (the catalogue's) are read, so a changed mark can name nothing else. */
+export function readClosedGroups(groupKeys: readonly string[]): string[] {
+  try {
+    const stored: unknown = JSON.parse(window.sessionStorage.getItem(NAVIGATION_GROUPS_KEY) ?? "[]");
+    return Array.isArray(stored) ? groupKeys.filter((key) => stored.includes(key)) : [];
+  } catch {
+    return []; // blocked or unreadable: every group starts open
+  }
+}
+
+export function writeClosedGroups(closed: readonly string[]): void {
+  try {
+    window.sessionStorage.setItem(NAVIGATION_GROUPS_KEY, JSON.stringify(closed));
+  } catch {
+    // Storage is blocked: the choice lasts until the next page load.
+  }
+}
 
 export type Density = "comfortable" | "compact";
 

@@ -1,7 +1,6 @@
 // The primary button of FS §9.5 (F-013 FR-035, Story 7 scenario 1; F-050 FR-009): the one main action of a view, in the
 // brand colour. A view has at most one; in development a second one on screen is reported, so the mistake is found while
-// building rather than in review. Its letter case is the token `button.primary.case` (capitals by default, sentence case for
-// a brand that sets "none"): the text itself carries the case, so it reads the same before the styles load and to every tool.
+// building rather than in review. The label is shown as written, in sentence case (F-051 FR-032).
 import { useEffect } from "react";
 import "./primitives.css";
 
@@ -25,14 +24,8 @@ function useOnePrimaryButtonPerView(): void {
   }, []);
 }
 
-/** The token's value for the case of the label: "uppercase" unless the page's token says "none". */
-function primaryCase(): "uppercase" | "none" {
-  const value = getComputedStyle(document.documentElement).getPropertyValue("--component-button-primary-case").trim();
-  return value === "none" ? "none" : "uppercase";
-}
-
 interface PrimaryButtonProps {
-  /** The action in sentence case, for example "Save changes". It is shown in capitals unless the token says otherwise. */
+  /** The action in sentence case, for example "Save changes". */
   label: string;
   onClick: () => void;
   /** True while the action cannot be taken, for example while a save is in flight (FR-023). */
@@ -44,7 +37,7 @@ export function PrimaryButton({ label, onClick, disabled = false }: PrimaryButto
   useOnePrimaryButtonPerView();
   return (
     <button type="button" className="button-primary" data-button="primary" onClick={onClick} disabled={disabled}>
-      {primaryCase() === "uppercase" ? label.toLocaleUpperCase("en-AU") : label}
+      {label}
     </button>
   );
 }

@@ -1,0 +1,230 @@
+<!doctype html>
+<!--
+  F-051 design target, version 2 (product owner theme reference 2, 7 Dec 2026). Static picture only: not product code.
+  Every screen of the hub must have this theme after F-051 (see design/design-system.md at the repository root).
+  Names are the synthetic pack's invented cast. Two panels: 1 Home, 2 Stakeholders list with the detail panel.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>F-051 design target (version 2)</title>
+<style>
+  :root {
+    --green: #0E3B2E; --green-hover: #164C3C; --mint: #DCEFE3; --side-text: #E7F0EB; --side-muted: #A9C3B7;
+    --amber: #F2A93B; --on-amber: #1E2A25; --canvas: #F6F4EE; --card: #FFFFFF; --border: #E6E2D8;
+    --text: #1E2A25; --muted: #5E6862; --thead: #EEF0EC; --tile: #E6F0EA; --tile-icon: #1F5A45;
+    --chip: #E4EEE7; --chip-text: #23463A; --pill: #FCE7B3; --pill-text: #5A3B00;
+    --good: #3E9A57; --warn: #F0A12E; --none: #B7BDB8;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --serif: ui-serif, "New York", Georgia, Cambria, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #bbb; font-family: var(--sans); color: var(--text); font-size: 15px; }
+  h2.panel { font-size: 13px; margin: 20px 16px 8px; color: #222; }
+  .app { display: grid; grid-template-columns: 264px 1fr; min-height: 900px; margin: 0 16px 28px; background: var(--canvas); }
+  .side { background: var(--green); color: var(--side-text); display: flex; flex-direction: column; padding: 20px 14px; }
+  .brand { display: flex; gap: 12px; align-items: center; padding: 4px 8px 22px; }
+  .mark { width: 36px; height: 36px; border-radius: 10px; border: 2px solid var(--amber); display: grid; place-items: center; color: var(--amber); font-weight: 700; }
+  .brand b { display: block; font-size: 20px; color: #fff; } .brand small { color: var(--side-muted); font-size: 13px; }
+  .nav { display: flex; gap: 14px; align-items: center; padding: 11px 14px; border-radius: 12px; font-size: 16px; margin-bottom: 2px; }
+  .nav.on { background: var(--mint); color: var(--green); font-weight: 600; }
+  .nav svg, .tile svg, .top svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .grow { flex: 1; } .rule { border-top: 1px solid #2C5A4B; margin: 10px 8px; }
+  .user { display: flex; gap: 12px; align-items: center; padding: 14px 8px 0; border-top: 1px solid #2C5A4B; margin-top: 10px; }
+  .av { width: 38px; height: 38px; border-radius: 50%; background: var(--chip); color: var(--green); display: grid; place-items: center; font-weight: 600; font-size: 14px; flex: none; }
+  .user b { display: block; color: #fff; font-size: 15px; } .user small { color: var(--side-muted); }
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 14px 32px; border-bottom: 1px solid var(--border); }
+  .crumb { color: var(--muted); } .crumb b { color: var(--text); }
+  .search { display: flex; gap: 10px; align-items: center; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 9px 14px; width: 420px; color: var(--muted); }
+  .kbd { margin-left: auto; font-size: 12px; border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; }
+  .demo { background: var(--chip); color: var(--chip-text); border-radius: 999px; padding: 6px 14px; font-size: 14px; }
+  .main { padding: 28px 32px; display: grid; gap: 22px; }
+  .ph { display: flex; justify-content: space-between; align-items: flex-end; }
+  .title { font-family: var(--serif); font-size: 40px; line-height: 48px; font-weight: 600; color: var(--green); margin: 0; }
+  .sub { color: var(--muted); font-size: 17px; margin-top: 4px; }
+  .btn { background: var(--amber); color: var(--on-amber); border-radius: 10px; padding: 11px 18px; font-weight: 600; display: inline-flex; gap: 8px; align-items: center; }
+  .btn2 { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; display: inline-flex; gap: 10px; align-items: center; }
+  .pills { display: flex; gap: 10px; align-items: center; } .pills .lbl { font-weight: 600; margin-right: 6px; }
+  .pill { border: 1px solid var(--border); background: #fff; border-radius: 999px; padding: 6px 18px; }
+  .pill.on { background: var(--mint); border-color: var(--mint); color: var(--green); font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px 24px; }
+  .ct { font-size: 20px; font-weight: 600; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; }
+  .ct a { font-size: 15px; font-weight: 500; color: var(--green); }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); padding: 16px 0; }
+  .kpi { padding: 0 24px; border-left: 1px solid var(--border); } .kpi:first-child { border: 0; }
+  .kpi b { font-family: var(--serif); font-size: 32px; color: var(--green); display: block; } .kpi span { color: var(--muted); }
+  .cols { display: grid; grid-template-columns: 1.5fr 1fr; gap: 22px; align-items: start; }
+  .row { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid var(--border); }
+  .row:first-of-type { border-top: 0; }
+  .tile { width: 44px; height: 44px; border-radius: 12px; background: var(--tile); color: var(--tile-icon); display: grid; place-items: center; flex: none; }
+  .rt { flex: 1; } .rt b { display: block; font-size: 16px; } .rt small { color: var(--muted); font-size: 14px; }
+  .chip { background: var(--chip); color: var(--chip-text); border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .st { background: var(--pill); color: var(--pill-text); border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .who { display: flex; gap: 8px; align-items: center; min-width: 150px; border-left: 1px solid var(--border); padding-left: 14px; }
+  .who .av { width: 32px; height: 32px; font-size: 12px; }
+  .chev { color: var(--muted); font-size: 20px; }
+  table { width: 100%; border-collapse: collapse; } th { background: var(--thead); text-align: left; font-weight: 500; padding: 10px 12px; font-size: 14px; }
+  td { padding: 11px 12px; border-bottom: 1px solid var(--border); }
+  .bar { display: grid; grid-template-columns: 140px 1fr 32px; gap: 12px; align-items: center; padding: 8px 0; }
+  .track { height: 8px; background: #EDEDE8; border-radius: 99px; } .fill { height: 8px; border-radius: 99px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+  .empty { border: 1px dashed var(--border); border-radius: 12px; padding: 18px; color: var(--muted); display: flex; gap: 14px; align-items: center; }
+  .split { display: grid; grid-template-columns: 1.55fr 1fr; gap: 22px; align-items: start; }
+  .tool { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .field { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; color: var(--muted); }
+  .sel td { background: var(--mint); } .sel td:first-child { box-shadow: inset 3px 0 0 var(--green); }
+  .namecell { display: flex; gap: 10px; align-items: center; font-weight: 600; } .namecell .av { width: 30px; height: 30px; font-size: 12px; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; margin: 14px 0; }
+  .facts small { color: var(--muted); display: block; font-size: 13px; }
+  .trust { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-left: auto; }
+  .toggle span { padding: 8px 12px; background: #fff; } .toggle .on { background: var(--mint); color: var(--green); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></symbol>
+  <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 15c3 0 5 2 5 5"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
+  <symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="doc" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h6M9 16h6M9 8h3"/></symbol>
+  <symbol id="chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="bars" viewBox="0 0 24 24"><path d="M5 20V12M10 20V6M15 20V10M20 20V4"/></symbol>
+  <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></symbol>
+</svg>
+
+<h2 class="panel">1. Home (phase 1b)</h2>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><span class="mark">S</span><div><b>Stakeholder hub</b><small>Relationship intelligence</small></div></div>
+    <div class="nav on"><svg><use href="#home"/></svg>Overview</div>
+    <div class="nav"><svg><use href="#people"/></svg>Stakeholders</div>
+    <div class="nav"><svg><use href="#cal"/></svg>Interactions</div>
+    <div class="nav"><svg><use href="#check"/></svg>Commitments</div>
+    <div class="nav"><svg><use href="#flag"/></svg>Issues and positions</div>
+    <div class="nav"><svg><use href="#shield"/></svg>Risks</div>
+    <div class="nav"><svg><use href="#doc"/></svg>Briefings</div>
+    <div class="grow"></div><div class="rule"></div>
+    <div class="nav"><svg><use href="#bars"/></svg>Reports</div>
+    <div class="nav"><svg><use href="#gear"/></svg>Settings</div>
+    <div class="user"><span class="av">AR</span><div><b>Anna Ratnam</b><small>Engagement lead</small></div></div>
+  </aside>
+  <main>
+    <div class="top">
+      <div class="crumb">Workspace / <b>Overview</b></div>
+      <div style="display:flex;gap:14px;align-items:center">
+        <div class="search"><svg><use href="#search"/></svg>Search people, records and topics<span class="kbd">Ctrl K</span></div>
+        <span class="demo">Simulated data</span><span class="av">AR</span>
+      </div>
+    </div>
+    <div class="main">
+      <div class="ph">
+        <div><h1 class="title">Good morning, Anna</h1><div class="sub">Stakeholder hub · Your overview</div></div>
+        <div style="display:flex;gap:12px"><span class="btn2">Last 6 weeks ▾</span><span class="btn"><svg style="width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75"><use href="#doc"/></svg>Create briefing</span></div>
+      </div>
+      <div class="card kpis">
+        <div class="kpi"><b>64</b><span>Active stakeholders</span></div>
+        <div class="kpi"><b>18</b><span>Recent interactions</span></div>
+        <div class="kpi"><b>7</b><span>Open commitments</span></div>
+        <div class="kpi"><b>3</b><span>Due this week</span></div>
+      </div>
+      <div class="cols">
+        <div style="display:grid;gap:22px">
+          <div class="card">
+            <div class="ct">Needs your attention</div>
+            <div class="row"><span class="tile"><svg><use href="#doc"/></svg></span><div class="rt"><b>Network planning brief</b><small>Commitment due tomorrow</small></div><span class="chip">Owner</span><span class="who"><span class="av">AP</span>Alice Puri</span><span class="st">Due soon</span><span class="chev">›</span></div>
+            <div class="row"><span class="tile"><svg><use href="#chat"/></svg></span><div class="rt"><b>Consultation response</b><small>Position review requested</small></div><span class="chip">Policy setter</span><span class="who"><span class="av">AK</span>Angus Kandasamy</span><span class="st">Review</span><span class="chev">›</span></div>
+            <div class="row"><span class="tile"><svg><use href="#people"/></svg></span><div class="rt"><b>Gas Transition Section</b><small>No recorded contact in 45 days</small></div><span class="chip">Regulator</span><span class="who"><span class="av">AA</span>Adele Ahmed</span><span class="st">Follow up</span><span class="chev">›</span></div>
+          </div>
+          <div class="card">
+            <div class="ct">Recent interactions <a>View all interactions ›</a></div>
+            <table><tr><th>Date</th><th>Interaction</th><th>Participants</th><th>Role seen</th></tr>
+              <tr><td>06 Dec</td><td>Network planning discussion</td><td>Alice Puri, Anna Ratnam</td><td><span class="chip">Policy setter</span></td></tr>
+              <tr><td>04 Dec</td><td>Quarterly governance review</td><td>Aaron Santoso, Anh Lawson</td><td><span class="chip">Owner</span></td></tr>
+              <tr><td>02 Dec</td><td>Service coordination call</td><td>Agus Boonmee, Anna Ratnam</td><td><span class="chip">Regulator</span></td></tr>
+            </table>
+          </div>
+        </div>
+        <div style="display:grid;gap:22px">
+          <div class="card">
+            <div class="ct">Upcoming engagement</div>
+            <div class="empty"><span class="tile"><svg><use href="#cal"/></svg></span>Your next meetings with stakeholders will appear here.</div>
+          </div>
+          <div class="card">
+            <div class="ct">Stakeholders by organisation type</div>
+            <div class="bar"><span><span class="dot" style="background:var(--good)"></span>Government</span><div class="track"><div class="fill" style="width:62%;background:var(--good)"></div></div><b>32</b></div>
+            <div class="bar"><span><span class="dot" style="background:var(--warn)"></span>Industry</span><div class="track"><div class="fill" style="width:35%;background:var(--warn)"></div></div><b>19</b></div>
+            <div class="bar"><span><span class="dot" style="background:var(--none)"></span>Community</span><div class="track"><div class="fill" style="width:22%;background:var(--none)"></div></div><b>13</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<h2 class="panel">2. Stakeholders list with the detail panel (phase 1a, the first screen for the owner's review)</h2>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><span class="mark">S</span><div><b>Stakeholder hub</b><small>Relationship intelligence</small></div></div>
+    <div class="nav"><svg><use href="#home"/></svg>Overview</div>
+    <div class="nav on"><svg><use href="#people"/></svg>Stakeholders</div>
+    <div class="nav"><svg><use href="#cal"/></svg>Interactions</div>
+    <div class="nav"><svg><use href="#check"/></svg>Commitments</div>
+    <div class="nav"><svg><use href="#flag"/></svg>Issues and positions</div>
+    <div class="grow"></div>
+    <div class="user"><span class="av">AR</span><div><b>Anna Ratnam</b><small>Engagement lead</small></div></div>
+  </aside>
+  <main>
+    <div class="top">
+      <div class="crumb">Workspace / <b>Stakeholders</b></div>
+      <div style="display:flex;gap:14px;align-items:center">
+        <div class="search"><svg><use href="#search"/></svg>Search people, records and topics<span class="kbd">Ctrl K</span></div>
+        <span class="demo">Simulated data</span><span class="av">AR</span>
+      </div>
+    </div>
+    <div class="main">
+      <div class="ph">
+        <div><h1 class="title">Stakeholders</h1><div class="sub">People and organisations you can open</div></div>
+        <span class="btn">+ New person</span>
+      </div>
+      <div class="pills"><span class="lbl">Show</span><span class="pill on">All</span><span class="pill">People</span><span class="pill">Organisations</span></div>
+      <div class="split">
+        <div class="card">
+          <div class="tool">
+            <span class="field" style="min-width:220px">⌕ Search by name</span>
+            <span class="field">Organisation ▾</span><span class="field">Owner ▾</span><span class="field">Status ▾</span>
+            <span class="toggle"><span class="on">☰</span><span>▦</span></span>
+          </div>
+          <div class="tool" style="margin-top:-4px"><span class="chip">Status: Active ✕</span><a style="color:var(--green)">Clear filters</a><span style="margin-left:auto;color:var(--muted)">48 stakeholders</span></div>
+          <table>
+            <tr><th>Name</th><th>Position</th><th>Organisation</th><th>Status</th><th>Last contact</th><th>Owner</th></tr>
+            <tr class="sel"><td><span class="namecell"><span class="av">AP</span>Alice Puri</span></td><td>Director</td><td>City Renewal Authority</td><td><span class="chip">Active</span></td><td>02 Dec 2026</td><td>Anna Ratnam</td></tr>
+            <tr><td><span class="namecell"><span class="av">AK</span>Angus Kandasamy</span></td><td>Senior adviser</td><td>Energy Portfolio Office</td><td><span class="chip">Active</span></td><td>28 Nov 2026</td><td>Aaron Santoso</td></tr>
+            <tr><td><span class="namecell"><span class="av">AA</span>Adele Ahmed</span></td><td>Manager</td><td>Gas Transition Section</td><td><span class="st">Unverified</span></td><td>None yet</td><td>No primary owner</td></tr>
+            <tr><td><span class="namecell"><span class="av">AB</span>Agus Boonmee</span></td><td>Policy officer</td><td>Building Services Section</td><td><span class="chip">Active</span></td><td>19 Nov 2026</td><td>Anna Ratnam</td></tr>
+            <tr><td><span class="namecell"><span class="av">AS</span>Alison Shackleton</span></td><td>Executive director</td><td>Depot Infrastructure Section</td><td><span class="chip">Active</span></td><td>12 Nov 2026</td><td>Anh Lawson</td></tr>
+          </table>
+        </div>
+        <div class="card">
+          <div style="display:flex;gap:14px;align-items:center"><span class="av" style="width:52px;height:52px;font-size:17px">AP</span><div><b style="font-size:18px">Alice Puri</b><div style="color:var(--muted)">Director · City Renewal Authority</div></div><span style="margin-left:auto;color:var(--muted)">✕</span></div>
+          <div class="trust"><span class="st">🔒 Ministerial – restricted</span><span class="chip">Active</span><span class="chip">Entered in the hub</span></div>
+          <div class="facts">
+            <div><small>Owner</small>Anna Ratnam</div><div><small>Last contact</small>02 Dec 2026</div>
+            <div><small>Roles seen</small>Policy setter, Owner</div><div><small>Organisation</small>City Renewal Authority</div>
+          </div>
+          <div class="kpis" style="grid-template-columns:repeat(3,1fr);border-top:1px solid var(--border);padding:14px 0 6px">
+            <div class="kpi" style="padding:0 8px"><b style="font-size:26px">2</b><span>Commitments</span></div>
+            <div class="kpi" style="padding:0 12px"><b style="font-size:26px">1</b><span>Issues</span></div>
+            <div class="kpi" style="padding:0 12px"><b style="font-size:26px">0</b><span>Risks</span></div>
+          </div>
+          <div style="display:flex;gap:10px;margin-top:16px"><span class="btn2">Open full record</span><span class="btn2">Edit</span></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

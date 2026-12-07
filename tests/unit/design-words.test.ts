@@ -68,3 +68,25 @@ describe("TS-22 the scan of the folder's visible words", () => {
     expect(found).toEqual(expect.arrayContaining(['says "chances of closing"', 'says "stage bar"', 'says "rating"', 'says "scope"', "is not second person", 'shows a date other than "27 Nov 2026"']));
   });
 });
+
+// F-051 T034 (TS-19; FR-026): the words F-051 adds are in the web app exactly as written, and follow the same rules.
+const F051_WORDS: Array<[string, string]> = [
+  ["apps/web/src/features/sign-in/components/SignInPage.tsx", "One trusted place to manage your stakeholder relationships."],
+  ["apps/web/src/features/shell/components/pages/greeting.ts", "Good morning"],
+  ["apps/web/src/features/shell/components/pages/greeting.ts", "Good afternoon"],
+  ["apps/web/src/features/shell/components/pages/greeting.ts", "Good evening"],
+  ["apps/web/src/features/shell/components/pages/HomeBoard.tsx", "Your next meetings with stakeholders will appear here."],
+  ["apps/web/src/features/shell/components/pages/HomeBoard.tsx", "A weekly summary of what changed will appear here."],
+  ["apps/web/src/features/shell/components/pages/HomeRowCards.tsx", "Overdue items and records due for review will appear here."],
+  ["apps/web/src/features/shell/components/pages/HomeRowCards.tsx", "Commitments due in the next 7 days will appear here."],
+  ["apps/web/src/features/shell/components/pages/HomeRowCards.tsx", "Interactions, commitments, issues and risks that change will appear here."],
+  ["apps/web/src/features/shell/components/pages/HomeRowCards.tsx", "Meetings and emails the hub captures for you to confirm will appear here."],
+  ["apps/web/src/features/style-guide/sections/UseTheTheme.tsx", "Use the theme"],
+];
+
+describe("F-051 words", () => {
+  it.each(F051_WORDS)("%s holds %j, second person, with no scope or persona", (path, words) => {
+    expect(readFileSync(path, "utf8")).toContain(words);
+    expect(brokenRules(words)).toEqual([]);
+  });
+});

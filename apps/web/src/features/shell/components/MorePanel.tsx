@@ -3,7 +3,7 @@
 // focus goes back to More.
 import type { RefObject } from "react";
 import type { NavigationItemKey } from "../../../../../../packages/navigation-catalogue";
-import { useModalDialog } from "../hooks/useModalDialog";
+import { useModalDialog } from "../../../shared/components/useModalDialog";
 import { NavigationGroups } from "./Navigation";
 
 interface MorePanelProps {

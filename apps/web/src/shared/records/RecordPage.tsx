@@ -19,6 +19,7 @@ import { RecordsProblem, type ProblemKind, type RecordView } from "./records-cli
 import { useRecordsSession } from "./records-context";
 import { StatusBar } from "./StatusBar";
 import "./records.css";
+import "../theme-components/theme-components.css";
 
 /** Narrower than this many CSS pixels, the summary columns and the detail fields stack (FR-016). */
 const NARROW_BELOW = 768;
@@ -164,8 +165,9 @@ function ShownRecord({ record, reload, typeLabel, headerFacts, statusField, tabs
     </div>
   );
   const columns: ReactNode[] = [keyDetails];
-  if (slots.timeline) columns.push(<div key="timeline" data-testid="summary-column-timeline">{slots.timeline(record)}</div>);
-  if (slots.assistant) columns.push(<div key="assistant" data-testid="summary-column-assistant">{slots.assistant(record)}</div>);
+  // The key details draw their own cards (one for each section); the other two columns are one card each (F-051 FR-049).
+  if (slots.timeline) columns.push(<div key="timeline" className="theme-card" data-testid="summary-column-timeline">{slots.timeline(record)}</div>);
+  if (slots.assistant) columns.push(<div key="assistant" className="theme-card" data-testid="summary-column-assistant">{slots.assistant(record)}</div>);
   // The column count is the only value the stylesheet cannot know, so it goes in as a custom property, not a style rule.
   const summary = (
     <div className={narrow ? "summary-grid is-narrow" : "summary-grid"} style={{ "--size-summary-columns": columns.length } as CSSProperties}>

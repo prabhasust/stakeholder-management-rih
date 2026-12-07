@@ -67,7 +67,8 @@ test.describe("the brand comes from the profile", () => {
     await signInAsEngager(page);
     await expect(page.locator("body")).toHaveCSS("font-size", expected("font.size.body"));
     const unit = Number.parseInt(expected("space.unit"), 10);
-    await expect(page.getByTestId("page-area")).toHaveCSS("padding-top", `${unit * 2}px`);
+    // F-051 theme version 2: the page has the wider gutter of four space units (design-system.md 4).
+    await expect(page.getByTestId("page-area")).toHaveCSS("padding-top", `${unit * 4}px`);
   });
 
   test("the contrast report can be written for this profile's overrides", () => {

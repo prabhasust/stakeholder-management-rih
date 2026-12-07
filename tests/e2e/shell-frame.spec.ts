@@ -4,7 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { NAVIGATION_CATALOGUE } from "../../packages/navigation-catalogue";
 import { noHubGroupUser, singleRoleUser } from "../helpers/shell-users";
-import { openSignedIn, signInAs, signInToShell } from "./support";
+import { HOME_GREETING, openSignedIn, signInAs, signInToShell } from "./support";
 
 const engager = singleRoleUser("engager");
 const allowedItems = NAVIGATION_CATALOGUE.filter((item) => engager.navigationItems.includes(item.itemKey));
@@ -23,7 +23,7 @@ test("Home and every allowed item's page have the banner, the Main navigation, m
   await signInToShell(page, engager);
   for (const item of allowedItems) {
     await openSignedIn(page, item.path);
-    await expect(page.getByTestId("page-title"), item.itemKey).toHaveText(item.title);
+    await expect(page.getByTestId("page-title"), item.itemKey).toHaveText(item.itemKey === "home" ? HOME_GREETING : item.title);
     await expectFrameLandmarks(page);
   }
 });
@@ -37,7 +37,7 @@ test("choosing an item changes the address and the title, marks it current, and 
   await expect(page.getByTestId("nav-item-home")).not.toHaveAttribute("aria-current", "page");
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId("page-title")).toHaveText("Home");
+  await expect(page.getByTestId("page-title")).toHaveText(HOME_GREETING);
   await expect(page.getByTestId("nav-item-home")).toHaveAttribute("aria-current", "page");
 });
 
@@ -49,10 +49,12 @@ test("opening an allowed item's address directly shows the same page as choosing
   await expect(page.getByTestId("page-message")).toHaveText(/This part of the hub is not ready yet\. Go to Home\./);
 });
 
-test("Home shows the title Home and the empty state", async ({ page }) => {
+// F-051 FR-039, FR-042: the title is the greeting and the placeholder is gone; the tab still says Home.
+test("Home greets the user and shows no placeholder", async ({ page }) => {
   await signInToShell(page, engager);
-  await expect(page.getByTestId("page-title")).toHaveText("Home");
-  await expect(page.getByTestId("empty-state")).toBeVisible();
+  await expect(page.getByTestId("page-title")).toHaveText(HOME_GREETING);
+  await expect(page).toHaveTitle(/^Home – /);
+  await expect(page.getByTestId("empty-state")).toHaveCount(0);
 });
 
 // F-014 built Stakeholders (CR-F014-03); Priority map is still not built.
@@ -63,7 +65,7 @@ test("Priority map shows the not-ready-yet text with a link to Home that goes Ho
   const home = page.getByRole("main").getByRole("link", { name: "Go to Home" });
   await expect(home).toBeVisible();
   await home.click();
-  await expect(page.getByTestId("page-title")).toHaveText("Home");
+  await expect(page.getByTestId("page-title")).toHaveText(HOME_GREETING);
 });
 
 for (const path of ["/no-such-page", "/stakeholders/ABC"]) {
@@ -75,12 +77,13 @@ for (const path of ["/no-such-page", "/stakeholders/ABC"]) {
   });
 }
 
-// F-028 (T019) updated this test: the header's `ask` place now holds the Ask button (header-ask). Search, the capture count
-// and notifications are still not built, so their places stay reserved and empty. F-010's code owner accepts this at G5.
-test("no search, capture count or notification control exists yet, and the Ask button holds the ask place", async ({ page }) => {
+// F-028 (T019) put the Ask button in the header's `ask` place, and F-051 (CR-F051-02) adds one search button, which
+// opens the existing palette. The capture count and notifications are not built. F-010's code owner accepts this at G5.
+test("the Ask button and the palette button are there; no capture count or notification control exists yet", async ({ page }) => {
   await signInToShell(page, engager);
   const header = page.getByRole("banner");
-  for (const name of [/search/i, /capture/i, /notification/i]) {
+  await expect(header.getByRole("button", { name: /search/i })).toHaveCount(1);
+  for (const name of [/capture/i, /notification/i]) {
     await expect(header.getByRole("button", { name })).toHaveCount(0);
     await expect(header.getByRole("link", { name })).toHaveCount(0);
     await expect(header.getByRole("searchbox")).toHaveCount(0);

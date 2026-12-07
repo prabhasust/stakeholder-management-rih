@@ -7,7 +7,7 @@ The shell's public surface for people, screen readers, later features and tests.
 
 | Address | Shows | Rule |
 |---|---|---|
-| `/` | Home (`ShellPageKind` `home`) | Every hub role |
+| `/` | Home (`ShellPageKind` `home`). Its `<h1>` is a greeting by the time in Canberra; the breadcrumb and tab title say "Home" (F-051 CR-F051-02) | Every hub role |
 | `/<itemKey>` for the other 14 catalogue items | `not_ready_yet` if allowed and `built: false`; `refused` if not allowed | data-model.md 1.2, 2.2 |
 | `/<itemKey>/<anything>` | `refused` if the item is not allowed; otherwise `not_found` | Same text whatever follows the item path (FR-030, FR-013) |
 | Any other path | `not_found` inside the shell | FR-013 |
@@ -23,16 +23,19 @@ path (Vite dev server now; F-011 hosted).
 |---|---|---|---|
 | Skip link (first in tab order) | `<a href="#main-content">` | "Skip to main content" | `skip-link` |
 | Header (browser only) | `<header>` | (banner) | `shell-header` |
-| Logo | `<img>` | `shell.logo.altText` | `shell-logo` |
-| App name | text | `shell.appName` | `shell-app-name` |
+| Sidebar (F-051 CR-F051-02) | a full-height brand column holding the product mark and app name (browser only), the left navigation and the user block | — | — |
+| Product mark, at the top of the sidebar | token-built mark, `role="img"`; `shell.logo.path` stays in the profile and is not drawn | `shell.logo.altText` | `shell-logo` |
+| App name, beside the mark | text, with the line "Relationship intelligence" | `shell.appName` | `shell-app-name` |
+| Breadcrumb (Header) | "Workspace / {page title}" | — | `header-breadcrumb` |
+| Search box (Header) | `<button>` that opens the command palette; under 768 px an icon button | "Search people, records and topics" | `header-search` |
 | Status strip | `<div role="status">`, inside the Header; on its own at the top of F-004's sign-in pages and in Teams mode | "Environment" | `status-strip` |
 | SIMULATED DATA marker | text inside the status strip, with an icon whose text name is "Simulated" | "SIMULATED DATA" | `simulated-data-marker` |
 | Connector status place | empty element, reserved width; nothing is shown in F-010 (FR-031) | none (hidden from screen readers) | `connector-status-place` |
-| Reserved header control places | empty, `aria-hidden`, for search, Ask, capture inbox count, notifications (FR-009) | none | `header-place-<name>` |
-| User menu button | `<button aria-haspopup="menu" aria-expanded>` | "User menu, {displayName}" | `user-menu-button` |
+| Header control places | Ask and capture inbox count are drawn only when a feature has registered a control (`header-controls.ts`, F-051), else empty and `aria-hidden`; notifications stays an empty reserved place (FR-009) | the control's own | `header-place-<name>` |
+| User menu button | `<button aria-haspopup="menu" aria-expanded>` showing the initials avatar, no photo; the sidebar has a second one with the name and first role | "User menu, {displayName}"; sidebar: "Your account, {displayName}, {first role}" | `user-menu-button`, `sidebar-user-button` |
 | User menu | `role="menu"` | display name, each role as its FS §2.2 label (from the role identifier) as text, **Sign out** (`role="menuitem"`) | `user-menu`, `user-menu-role`, `sign-out` |
-| Left navigation | `<nav aria-label="Main">` with one `<h2>` per group and a list of links | group and item titles | `shell-navigation`, `nav-group-<groupKey>`, `nav-item-<itemKey>` |
-| Current item | the link has `aria-current="page"`, bold text and a bar icon | item title | as above |
+| Left navigation | `<nav aria-label="Main">` with one `<h2>` per group, each holding a disclosure button (`aria-expanded`), and a list of links, each with an outline icon. Closed groups are kept for the session in `srih.navGroups` (catalogue group keys only; cleared at sign-out) | group and item titles | `shell-navigation`, `nav-group-<groupKey>`, `nav-item-<itemKey>` |
+| Current item | the link has `aria-current="page"`, bold text, a mint pill and a left bar | item title | as above |
 | Collapse control (≥ 1200 px) | `<button aria-expanded>` | "Collapse menu" / "Expand menu" | `nav-collapse` |
 | Page area | `<main id="main-content" tabindex="-1">` | — | `page-area` |
 | Page title | `<h1>` (the one main heading), focused on page change | item title | `page-title` |
@@ -48,6 +51,10 @@ path (Vite dev server now; F-011 hosted).
 | Hub unavailable | replaces the whole shell; `<main>` with the message and **Try again** | — | `hub-unavailable` |
 
 Browser tab title: "{page title} – {appName}". Every element uses native HTML first (FE-27).
+
+Home and sign-in (F-051 CR-F051-02): Home holds the stat strip, shortcut tiles (`home-tiles`, `home-tile-<key>`), cards
+as named regions and the help line (`home-help`); it no longer has an `empty-state`. Sign-in is one centred card
+(`sign-in-card`) with the product mark, name, one sentence of purpose, any message and the one button.
 
 ## 3. Keyboard
 

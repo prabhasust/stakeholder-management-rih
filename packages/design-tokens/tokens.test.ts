@@ -22,9 +22,9 @@ describe("semantic tokens (TS-02)", () => {
     expect(missing).toEqual([]);
   });
 
-  it("keeps the 19 FS 9.2 names, their CSS variable names and button.primary.case = uppercase", () => {
+  it("keeps the 19 FS 9.2 names, their CSS variable names and button.primary.case = none (F-051 FR-032)", () => {
     expect([...TOKEN_NAMES]).toEqual(FS_9_2_NAMES);
-    for (const set of TOKEN_SET_NAMES) expect(DESIGN_TOKENS.sets[set]["button.primary.case"].value).toBe("uppercase");
+    for (const set of TOKEN_SET_NAMES) expect(DESIGN_TOKENS.sets[set]["button.primary.case"].value).toBe("none");
     expect(FS_9_2_NAMES.map((name) => `--${name.replaceAll(".", "-")}`)).toContain("--color-brand-onPrimary");
   });
 
@@ -61,12 +61,12 @@ describe("component tokens (TS-03)", () => {
 describe("the generated token document (TS-04, T001)", () => {
   const document = () => buildTokenDocument();
 
-  it("validates against design-tokens schema 2.0.0", () => {
+  it("validates against design-tokens schema 2.1.0", () => {
     const ajv = new Ajv2020({ strict: true, strictTypes: false, strictRequired: false, allErrors: true });
     addFormats(ajv);
     const validate = ajv.compile(JSON.parse(readFileSync(SCHEMA_PATH, "utf8")));
     expect(validate(document()), JSON.stringify(validate.errors?.slice(0, 3))).toBe(true);
-    expect(document().tokenSetVersion).toBe("2.0.0");
+    expect(document().tokenSetVersion).toBe("2.1.0");
   });
 
   it("sets only placeholder: true values (FS 9.1 caution 1)", () => {

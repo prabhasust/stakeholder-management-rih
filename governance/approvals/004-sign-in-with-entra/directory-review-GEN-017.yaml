@@ -1,0 +1,9 @@
+generationId: GEN-017
+outcome: approved
+seedSha256: ab9720790a71822e9ed3cdde472e50de19638ad119d0cab57e3dd9c5f8a7c94c
+feature: 004-sign-in-with-entra
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the directory seed (FR-033), under WVR-001"
+date: "2026-12-08"
+checked: "Version-only regeneration for pack 2.11.0 (F-051 rebase after F-028). The coordinator compared seeds/sys-001.json on sdd/F-051 (e0d4c27) with the base branch (GEN-016, pack 2.10.0) field by field: identical apart from packVersion (2.10.0 to 2.11.0) and generationId (GEN-016 to GEN-017); 274 records, none added, removed or changed. Not cleared for a client showcase (manifest decision 5)."
