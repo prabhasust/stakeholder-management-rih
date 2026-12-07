@@ -84,6 +84,19 @@ describe("TS-16 confirming a valid draft", () => {
       expect(statusOf(id), key).toBe("draft");
     }
   }, 60_000);
+
+  // T053 (CR-F016-07): the refusal says which rule is not met, as a fixed sentence in the problem's `detail`.
+  it.each([
+    ["DRAFT-NO-ROLE", "Each person needs a role before you can confirm. Add the missing roles."],
+    ["DRAFT-NO-INTERNAL", "Add at least one person from your organisation before you confirm."],
+    ["DRAFT-NO-EXTERNAL", "Add at least one stakeholder before you confirm, or choose a type for internal meetings."],
+  ])("fr_021 the refusal of %s names the rule that is not met", async (key, sentence) => {
+    const { id } = seededInteractionOfKey(key);
+    const user = String(storedInteraction(system, id)!.responsiblePerson);
+    const reply = await confirmAs(user, id);
+    expect([reply.status, reply.body.type, reply.body.field, reply.body.detail], reply.text)
+      .toEqual([400, "urn:srih:problem:bad_request", "people", sentence]);
+  }, 60_000);
 });
 
 describe("TS-17 who may confirm, and what a confirmed interaction allows", () => {

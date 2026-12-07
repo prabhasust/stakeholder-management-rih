@@ -109,6 +109,19 @@ describe("the interaction page (UI-01)", () => {
     expect(screen.getByText("Draft")).toBeTruthy();
   });
 
+  it.each([
+    "Each person needs a role before you can confirm. Add the missing roles.",
+    "Add at least one person from your organisation before you confirm.",
+    "Add at least one stakeholder before you confirm, or choose a type for internal meetings.",
+  ])("fr_021 a refused confirm says which rule is not met: %s (T053)", async (sentence) => {
+    const confirmInteraction = vi.fn(async () => { throw new RecordsProblem("bad_request", "people", undefined, sentence); });
+    const client = { getInteraction: vi.fn(async () => VIEW), newWriteAction: () => ({ idempotencyKey: "k-3" }), confirmInteraction, getTimeline: vi.fn() } as unknown as InteractionClient;
+    render(<InteractionSessionProvider client={client}><InteractionRecordPage id={VIEW.id} /></InteractionSessionProvider>);
+    await screen.findByRole("heading", { name: "Planning update" });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(sentence);
+  });
+
   it("fr_021 shows no Confirm when the door does not offer it", async () => {
     renderPage(async () => ({ ...VIEW, interactionActions: { ...VIEW.interactionActions, mayConfirm: false } }));
     await screen.findByRole("heading", { name: "Planning update" });

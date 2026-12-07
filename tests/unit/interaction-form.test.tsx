@@ -132,8 +132,16 @@ describe("the interaction form (UI-02)", () => {
     expect(await within(grid).findByText("Choose a person and a role from the list.")).toBeTruthy();
   });
 
+  it("fr_021 a save that would break the confirm rule says which rule, beside the people (T053)", async () => {
+    const sentence = "Add at least one person from your organisation before you confirm.";
+    renderForm(clients({ send: vi.fn(async () => { throw new RecordsProblem("bad_request", "people", undefined, sentence); }) }));
+    await fillValidForm();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await within(screen.getByTestId("people-grid")).findByText(sentence)).toBeTruthy();
+  });
+
   it.each([
-    ["not_allowed", "You can't log or change interactions with your role. Ask your team lead if you need to."],
+    ["not_allowed","You can't log or change interactions with your role. Ask your team lead if you need to."],
     ["outcome_unknown", "The hub could not confirm the change. Open the interaction again to check."],
     ["unavailable", "The hub could not save this change. Nothing was changed. Try again."],
   ] as const)("fr_028 a %s refusal is said in words, with no code", async (kind, words) => {
