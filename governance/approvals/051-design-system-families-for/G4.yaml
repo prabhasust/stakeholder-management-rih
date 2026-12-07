@@ -1,12 +1,12 @@
 gate: G4
 feature: 051-design-system-families-for
 decision: approved
-approver: "Prabha Periasamy"
-approver_github: "prabhasust"
-role: tech-lead
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
 date: "2026-12-07"
 conditions: []
 artifacts:
   - path: specs/051-design-system-families-for/tasks.md
     sha256: "fdbd08b3391f28f02e4b24a9ce29efae93dfca820f66e4b0ab12cc87fef47574"
-notes: "Amendment B: theme version 2; 40 tasks; owner browser review after phase 1a."
+notes: "Convergence gate decision for F-051, approved, coordinator agent under DLG-001, 7 Dec 2026, 13:28.\n\nAt 13:27 the product owner accepted the first screen in specs/051-design-system-families-for/review/owner-acceptance.md. Phase 1a is complete: T018 was reopened by the coordinator review and is now done (526b8dc). Converge correctly ran no review on a half-built feature and appended no tasks.\n\nGo ahead with round 2: phase 1b (T010 to T015, sign-in and Home), then phase 2 (T020 to T038), in tasks.md order. Hold to these:\n- Home follows design-system section 10 and the owner's concept 01. Show a card only when its feature is merged, as an empty state otherwise. Never invent a number.\n- Every phase 2 screen composes the shared parts accepted on the first screen: the page header, cards, pills, the toolbar, the record header and the detail panel. No screen restyles a shared part inside a feature.\n- The grouped menu (FS section 9.3) stays. The owner confirmed this at 09:45.\n- Run the browser review for each screen family at 1440x900 and 390x844 and fix what you see, as in phase 1a. Keep `defects.md` up to date.\n- The ports are shared with other runs. If they are busy, wait and retry, and never stop another process.\n\nTidy before the pr gate: spec.md uses SC-019 and SC-020 twice, and FR-063 is listed as moved out in T038. List both in implementation-notes.md under \"for the coordinator\". Do not edit spec.md: the coordinator corrects it and a person rebinds G2."

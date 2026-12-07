@@ -111,7 +111,7 @@ describe("selection and the detail panel", () => {
   });
 
   it("offers Edit only when the record allows it", async () => {
-    await showTable(client({ getPersonRecord: async (id) => record(id, "Alice Puri", { allowedActions: ["read", "edit"] }) }));
+    await showTable(client({ getPersonRecord: async (id) => record(id, "Alice Puri", { allowedActions: ["view", "edit"] }) }));
     fireEvent.click(await row("Alice Puri"));
     expect(await screen.findByRole("button", { name: "Edit" })).toBeTruthy();
   });

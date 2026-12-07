@@ -180,3 +180,21 @@ No `expect` line about roles, allowed keys, 403 or 404 changed (TS-22, checked b
 6. What it looks like: `evidence/phase1/` (images, `side-by-side.md`, `defects.md`).
 7. The screen list: `tests/e2e/design-screens.ts` (what is checked), then `design-screen-states.ts` (how each harder
    state is reached) and `tests/unit/design-screen-list.test.ts` (what makes the list complete).
+
+## Verification fix (7 Dec 2026, `prompts/fix-failures.md`; Observed, simulated mode)
+
+Fixed:
+
+- `StakeholderListPage.tsx`: lint read the panel's width rule as a raw length; it is now a named breakpoint, as in
+  `RecordPage.tsx`. Type check: an absent `business` action list now means "may not create".
+- `StakeholderListPage.test.tsx` and `families-answer-key.ts`: two type errors (`read` is not a record action; role
+  names needed their type).
+- `tests/integration/f009-on-demand.test.ts` (F-009's test): it needed "now" to be before Monday 09:00, 7 Dec 2026, so
+  it began failing that morning, and took `records-offline` with it. Its date is now fixed; assertions are unchanged.
+
+Left failing: the 2 count-door tests in `tests/contract/families-contracts.test.ts`. The door is T013 (phase 1b), which
+waits for the owner's acceptance of the first screen (`review/owner-acceptance.md`).
+
+Results: lint and type check passed. The full `npm test` (780 files: 777 passed, 3 failed) started before the type and
+date fixes. Afterwards the affected files were re-run: 59 tests passed, and only the 2 count-door tests failed. Another
+session was editing the record page at the same time, so these results do not cover its later changes.

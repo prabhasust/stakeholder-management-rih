@@ -75,6 +75,8 @@ export function App({ deps }: { deps: AppDeps }) {
     <>
       <StatusStrip webMode={deps.settings.environmentMode} backendMode={undefined} />
       <SignInPage
+        appName={deps.settings.shell?.appName.value}
+        logoAltText={deps.settings.shell?.logo.altText.value}
         onSignIn={signIn}
         busy={state.status === "signing_in"}
         slow={state.status === "signing_in" && state.slow === true}

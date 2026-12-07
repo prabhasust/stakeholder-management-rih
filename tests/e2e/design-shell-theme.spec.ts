@@ -66,6 +66,19 @@ test.describe("at 1280 pixels", () => {
   });
 });
 
+test("sign-in is a centred card on the canvas with no sidebar or header (FR-037)", async ({ page }) => {
+  await page.goto("/");
+  const card = page.getByTestId("sign-in-card");
+  await expect(card.getByTestId("shell-logo")).toBeVisible();
+  await expect(card.getByText("One trusted place to manage your stakeholder relationships.")).toBeVisible();
+  await expect(card.getByRole("button", { name: "Sign in with your organisation account" })).toBeVisible();
+  await expect(sidebar(page)).toHaveCount(0);
+  await expect(page.getByTestId("header-search")).toHaveCount(0);
+  const box = (await card.boundingBox())!;
+  const width = page.viewportSize()!.width;
+  expect(Math.abs(box.x - (width - box.x - box.width))).toBeLessThan(2);
+});
+
 test.describe("narrower screens", () => {
   test("at 1000 pixels the sidebar is a rail of icons", async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 800 });

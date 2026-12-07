@@ -119,7 +119,7 @@ function useMayCreate(): boolean {
     let current = true;
     // If the question cannot be answered the button stays hidden; the create door decides again in any case.
     client.getMyAccess().then(
-      (access) => { if (current) setMayCreate(access.actions.business.includes("create")); },
+      (access) => { if (current) setMayCreate(access.actions.business?.includes("create") === true); },
       () => {},
     );
     return () => { current = false; };
