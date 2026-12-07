@@ -43,3 +43,12 @@ The approved change is `specs/014-stakeholder-register-and-organisation/architec
 - **Directory sync** (`writeInternalPerson`, third service use): a `DirectorySyncCallContext` only (`not_allowed` otherwise); upsert by hub user, create with the fixed values, then directory fields only after 412. The store's RS-18 refuses anything else.
 - **Organisation fields**: `source`, `verified`, `earlierName`, `nameChangedOn`; an organisation stored without `verified` reads as `true` when it is asked for (`withStoredDefaults`).
 - Tests: `tests/contract/record-store-{change-sets,history-values,directory-sync,organisation-fields,hierarchy,where-in,f014-faults,f014-request-id}.test.ts`, `tests/security/audit-call-context.test.ts`.
+
+## F-023 changes (CR-F023-01, as built)
+
+The approved change is `specs/023-risk-and-escalation-register/architecture/CR-F023-01-record-store-risk-escalation-tables.md`. The port has no new operation.
+
+- **Risk fields**: `escalatedTo` is the level (`elt` or `board`), no longer a user lookup; `escalatedBy` is new. A clear writes `null` to all three escalation fields, and the lookup is emptied with a null bind. `rating` is read only: the store works it out.
+- **Three tables**: `risk-escalation`, `escalation-event`, `risk-relation` (entity sets `srih_riskescalations`, `srih_escalationevents`, `srih_riskrelations`), each a child of a risk, with the lookups `risk`, `actedBy` and `flaggedBy`.
+- **Append only**: the store refuses a change or archive of a history or event row (`forbidden`, RS-21).
+- Tests: `tests/contract/record-store-f023.contract.test.ts`, `tests/contract/record-store-f023-history.test.ts`.

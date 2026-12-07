@@ -17,6 +17,19 @@
 
 F-051 is in this checkout. Differences from what a task names are listed under "Decisions taken by default".
 
+### T002 baseline (`npm ci`, `npm test`, pack 2.10.0, before any source change)
+
+821 files: 805 passed, 16 failed (49 tests). **Observed** causes:
+
+- Written first for F-023 and failing as intended: the two `record-store-f023*` files and `risk-access-grant`;
+  `records-offline` runs that suite again.
+- Expected until a later task: `served-contracts` (the F-023 contract is not listed yet, T032).
+- Caused by T004's generated file: `design-banned-patterns` (see "Decisions taken by default").
+- `tls-web-dev-server`: "Port 5173 is already in use" by a process outside this checkout.
+- Slow under load only: four `tests/infra/hosting-template-*` files (as F-051 records), `records-mock-access-decision`,
+  and the system tests `internal-people-sync`, `register-archive`, `register-create-owner`, `register-tree`; the last
+  five passed when run again on their own.
+
 ### T005 Home card (not built)
 
 FR-031, Story 2 scenario 6, SC-011 and TS-39 are **not built**; they are carried as OI-F023-12. F-023 registers nothing
@@ -26,6 +39,10 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
 ## Decisions taken by default
 
 - ASSUMPTION (T002): final pack version 2.13.0 (above).
+- ASSUMPTION (T004): F-051's `design-banned-patterns` test bans the word "rating" anywhere in the web app, meaning a
+  rating of a person. F-023 must show a risk's rating (FR-003), so that one word is allowed in
+  `apps/web/src/features/risks/` only. "Score", "grade" and "star rating" stay banned there, and a new case checks both.
+  **For the design-system owner to confirm at G5.**
 
 ## Plan documents updated
 
@@ -39,3 +56,5 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
 | T001 | 00:05 | `npm test -- tests/contract/risk-bff-contract.test.ts tests/contract/record-door-conventions.test.ts`: first failed on open objects in the answer-key schema, then passed |
 | T003 | 00:33 | read the changed rows of `plan.md` |
 | T005 | 00:34 | `git status --short`: none of the three files is changed |
+| T002 | 00:53 | `npm test` (baseline above) |
+| T006, T007, T011 (tests first) | 00:29 | `npm test -- <the three files>`: 34 of 46 failed, before any source change |

@@ -388,7 +388,7 @@ components:
       required: true
       schema:
         type: string
-        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors]
+        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations]
     RecordId:
       name: id
       in: path
@@ -572,6 +572,9 @@ components:
         - $ref: "#/components/schemas/ElevationStep"
         - $ref: "#/components/schemas/SecurityEventOutbox"
         - $ref: "#/components/schemas/ReadCursor"
+        - $ref: "#/components/schemas/RiskEscalation"
+        - $ref: "#/components/schemas/EscalationEvent"
+        - $ref: "#/components/schemas/RiskRelation"
       x-schema-by-entity-set:
         srih_stakeholdergroups: StakeholderGroup
         accounts: Organisation
@@ -602,6 +605,9 @@ components:
         srih_elevationsteps: ElevationStep
         srih_securityeventoutboxes: SecurityEventOutbox
         srih_readcursors: ReadCursor
+        srih_riskescalations: RiskEscalation
+        srih_escalationevents: EscalationEvent
+        srih_riskrelations: RiskRelation
     RecordPage:
       type: object
       additionalProperties: false
@@ -922,7 +928,7 @@ components:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]
       unevaluatedProperties: false
-      description: rating is calculated by a later feature (F-023).
+      description: rating is likelihood times consequence, worked out by the store (F-023 RS-20).
       x-required-on-create: [srih_title, srih_scope, srih_sensitivity, "srih_responsibleperson@odata.bind"]
       x-scope-rule: no-parent
       properties:
@@ -937,9 +943,61 @@ components:
         srih_rating: {type: [integer, "null"], minimum: 1, maximum: 25, readOnly: true, x-data-class: general, x-canonical: rating}
         srih_status: {type: string, maxLength: 50, x-data-class: general, x-canonical: status}
         srih_escalated: {type: boolean, x-data-class: general, x-canonical: escalated}
-        _srih_escalatedto_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: escalatedTo}
-        "srih_escalatedto@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: escalatedTo}
-        srih_escalatedon: {type: string, format: date-time, x-data-class: general, x-canonical: escalatedOn}
+        # F-023 CR-F023-01 part A: the level the risk is escalated to (was a user lookup), and who set the flag. A clear
+        # empties all three, so each may be null.
+        srih_escalatedto: {type: [string, "null"], enum: [elt, board, null], x-data-class: general, x-canonical: escalatedTo}
+        _srih_escalatedby_value: {type: [string, "null"], format: uuid, readOnly: true, x-data-class: general-personal, x-canonical: escalatedBy}
+        "srih_escalatedby@odata.bind": {type: [string, "null"], maxLength: 300, pattern: "^/[a-z_]+\\([0-9a-f-]{36}\\)$", writeOnly: true, x-data-class: general-personal, x-canonical: escalatedBy}
+        srih_escalatedon: {type: [string, "null"], format: date-time, x-data-class: general, x-canonical: escalatedOn}
+    RiskEscalation:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      description: F-023 CR-F023-01 part C. One line of a risk's escalation history. Create and read only (RS-21).
+      x-required-on-create: ["srih_risk@odata.bind", srih_entrytype, srih_level, "srih_actedby@odata.bind", srih_actedon]
+      x-scope-rule: "child-of:srih_risk"
+      properties:
+        srih_riskescalationid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_risk_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: risk}
+        "srih_risk@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: risk}
+        srih_entrytype: {type: string, enum: [set, clear], x-data-class: general, x-canonical: entryType}
+        srih_level: {type: string, enum: [elt, board], x-data-class: general, x-canonical: level}
+        _srih_actedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: actedBy}
+        "srih_actedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: actedBy}
+        srih_actedon: {type: string, format: date-time, x-data-class: general, x-canonical: actedOn}
+        srih_note: {type: string, minLength: 1, maxLength: 2000, x-data-class: sensitive, x-canonical: note}
+    EscalationEvent:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      description: F-023 CR-F023-01 part C. The hand-off to F-032, written with the escalation. Create and read only (RS-21).
+      x-required-on-create: ["srih_risk@odata.bind", srih_risktitle, srih_riskrating, srih_level, "srih_flaggedby@odata.bind", srih_flaggedon, srih_recipients, srih_notnotifiedcount]
+      x-scope-rule: "child-of:srih_risk"
+      properties:
+        srih_escalationeventid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_risk_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: risk}
+        "srih_risk@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: risk}
+        srih_risktitle: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: riskTitle}
+        srih_riskrating: {type: integer, minimum: 1, maximum: 25, x-data-class: general, x-canonical: riskRating}
+        srih_level: {type: string, enum: [elt, board], x-data-class: general, x-canonical: level}
+        _srih_flaggedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: flaggedBy}
+        "srih_flaggedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: flaggedBy}
+        srih_flaggedon: {type: string, format: date-time, x-data-class: general, x-canonical: flaggedOn}
+        srih_recipients: {$ref: "#/components/schemas/Text4000", x-data-class: general-personal, x-canonical: recipients}
+        srih_notnotifiedcount: {type: integer, minimum: 0, maximum: 50, x-data-class: general, x-canonical: notNotifiedCount}
+    RiskRelation:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      description: F-023 CR-F023-01 part D. A risk's relation to an issue or an interaction. Ended by archive (RS-12).
+      x-required-on-create: ["srih_risk@odata.bind", srih_relatedtable, srih_relatedrecord]
+      x-scope-rule: "child-of:srih_risk"
+      properties:
+        srih_riskrelationid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_risk_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: risk}
+        "srih_risk@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: risk}
+        srih_relatedtable: {type: string, enum: [srih_issue, srih_interaction], x-data-class: general, x-canonical: relatedTable}
+        srih_relatedrecord: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: relatedRecord}
     Document:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]

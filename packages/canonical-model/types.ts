@@ -150,12 +150,46 @@ export interface Risk extends RecordBase, Responsible {
   actions?: string;
   likelihood?: number;
   consequence?: number;
-  /** Calculated by F-023; this build holds the read-only column. */
+  /** Likelihood times consequence, worked out by the store; never written (F-023 FR-003). */
   rating?: number | null;
   status?: string;
   escalated?: boolean;
-  escalatedTo?: string;
-  escalatedOn?: string;
+  /** The level the risk is escalated to; a clear empties this and the two below. */
+  escalatedTo?: EscalationLevel | null;
+  escalatedBy?: string | null;
+  escalatedOn?: string | null;
+}
+
+export type EscalationLevel = "elt" | "board";
+
+/** One line of a risk's escalation history (F-023 FR-011). The store lets it be created and read only. */
+export interface RiskEscalation extends RecordBase {
+  risk?: string;
+  entryType?: "set" | "clear";
+  level?: EscalationLevel;
+  actedBy?: string;
+  actedOn?: string;
+  /** Why the escalation was cleared; a "set" line has none. */
+  note?: string;
+}
+
+/** What F-032 reads to tell people about an escalation (F-023 FR-013). `recipients` is a JSON list of hub user ids. */
+export interface EscalationEvent extends RecordBase {
+  risk?: string;
+  riskTitle?: string;
+  riskRating?: number;
+  level?: EscalationLevel;
+  flaggedBy?: string;
+  flaggedOn?: string;
+  recipients?: string;
+  notNotifiedCount?: number;
+}
+
+/** A risk's relation to an issue or an interaction (F-023 FR-016). */
+export interface RiskRelation extends RecordBase {
+  risk?: string;
+  relatedTable?: "srih_issue" | "srih_interaction";
+  relatedRecord?: string;
 }
 
 export interface Document extends RecordBase, Responsible {
@@ -381,6 +415,9 @@ export interface TableTypes {
   "position-version": PositionVersion;
   commitment: Commitment;
   risk: Risk;
+  "risk-escalation": RiskEscalation;
+  "escalation-event": EscalationEvent;
+  "risk-relation": RiskRelation;
   document: Document;
   "relationship-assignment": RelationshipAssignment;
   assessment: Assessment;
@@ -410,14 +447,16 @@ export const TABLE_NAMES = [
   "position-version", "commitment", "risk", "document", "relationship-assignment", "assessment",
   "capture-item", "briefing-pack", "briefing-source", "ai-suggestion", "knowledge-session",
   "migration-batch", "migration-row", "topic", "category", "setting", "ai-field-mode",
+  // F-023 CR-F023-01: three business tables that hang from a risk.
+  "risk-escalation", "escalation-event", "risk-relation",
 ] as const satisfies readonly TableName[];
 
-/** The four tables F-008 adds (CR-F008-03). They are not FS section 5.2 tables, so `TABLE_NAMES` stays at 25. */
+/** The four tables F-008 adds (CR-F008-03). They are not business records, so they are not in `TABLE_NAMES`. */
 export const SECURITY_TABLE_NAMES = [
   "elevation-request", "elevation-step", "security-event-outbox", "read-cursor",
 ] as const satisfies readonly TableName[];
 
-/** Every table the record store port knows: the 25 and the four security tables. */
+/** Every table the record store port knows: the 28 and the four security tables. */
 export const ALL_TABLE_NAMES: readonly TableName[] = [...TABLE_NAMES, ...SECURITY_TABLE_NAMES];
 
 /**
@@ -450,7 +489,10 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   position: fieldsOf<Position>()([...BASE_FIELDS, "responsiblePerson", "title", "positionType", "issue", "currentApprovedVersion", "status", "approver", "nextReviewDate"]),
   "position-version": fieldsOf<PositionVersion>()([...BASE_FIELDS, "position", "versionNumber", "body", "status", "locked", "submittedBy", "submittedOn", "approvedBy", "approvedOn"]),
   commitment: fieldsOf<Commitment>()([...BASE_FIELDS, "responsiblePerson", "title", "madeBy", "description", "closureNote", "dueDate", "status", "sourceInteraction"]),
-  risk: fieldsOf<Risk>()([...BASE_FIELDS, "responsiblePerson", "title", "category", "description", "actions", "likelihood", "consequence", "rating", "status", "escalated", "escalatedTo", "escalatedOn"]),
+  risk: fieldsOf<Risk>()([...BASE_FIELDS, "responsiblePerson", "title", "category", "description", "actions", "likelihood", "consequence", "rating", "status", "escalated", "escalatedTo", "escalatedBy", "escalatedOn"]),
+  "risk-escalation": fieldsOf<RiskEscalation>()([...BASE_FIELDS, "risk", "entryType", "level", "actedBy", "actedOn", "note"]),
+  "escalation-event": fieldsOf<EscalationEvent>()([...BASE_FIELDS, "risk", "riskTitle", "riskRating", "level", "flaggedBy", "flaggedOn", "recipients", "notNotifiedCount"]),
+  "risk-relation": fieldsOf<RiskRelation>()([...BASE_FIELDS, "risk", "relatedTable", "relatedRecord"]),
   document: fieldsOf<Document>()([...BASE_FIELDS, "responsiblePerson", "title", "url", "driveId", "driveItemId", "documentType", "sensitivityLabel", "documentDate"]),
   "relationship-assignment": fieldsOf<RelationshipAssignment>()([...BASE_FIELDS, "stakeholder", "internalUser", "assignmentType", "start", "end"]),
   assessment: fieldsOf<Assessment>()([...BASE_FIELDS, "stakeholder", "statusRating", "sentiment", "power", "proximity", "interest", "urgency", "priorityScore", "comment", "assessedBy", "assessedOn"]),

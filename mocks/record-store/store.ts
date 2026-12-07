@@ -75,6 +75,8 @@ export interface AuditRecord {
 const AUDITED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   accounts: ["name", "_parentaccountid_value", "_srih_responsibleperson_value", "srih_verified", "statecode"],
   contacts: ["_srih_responsibleperson_value", "srih_verified", "statecode", "srih_persontype"],
+  // F-023 FR-021: who owned a risk, whether it was escalated and to which level.
+  srih_risks: ["_srih_responsibleperson_value", "statecode", "srih_status", "srih_escalated", "srih_escalatedto"],
 };
 
 interface SeedRow {
@@ -123,7 +125,8 @@ function columnsFromBody(body: ColumnValues): ColumnValues {
     }
     const target = typeof value === "string" ? RECORD_URI.exec(value)?.[1] : undefined;
     const lookup = name.slice(0, -BIND_SUFFIX.length).replace(/_account$/, "");
-    if (target) columns[`_${lookup}_value`] = target;
+    // A null bind empties the lookup (F-023: clearing an escalation empties who set it).
+    if (target || value === null) columns[`_${lookup}_value`] = target ?? null;
   }
   return columns;
 }

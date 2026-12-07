@@ -41,13 +41,14 @@ const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 // A lookup points at a row in another table. Most lookups always point at the same table.
 const USER_LOOKUPS = [
   "responsiblePerson", "steward", "hubUser", "approver", "submittedBy", "approvedBy", "assessedBy",
-  "escalatedTo", "facilitator", "generatedBy", "internalUser", "user", "participant",
+  "escalatedBy", "actedBy", "flaggedBy", "facilitator", "generatedBy", "internalUser", "user", "participant",
 ];
 const LOOKUP_TARGETS: Record<string, string> = {
   group: "srih_stakeholdergroups", parentGroup: "srih_stakeholdergroups", parentOrganisation: "accounts",
   organisation: "accounts", person: "contacts", role: "srih_roles", category: "srih_categories",
   issue: "srih_issues", currentApprovedVersion: "srih_positionversions", position: "srih_positions",
   sourceInteraction: "srih_interactions", briefingPack: "srih_briefingpacks", migrationBatch: "srih_migrationbatches",
+  risk: "srih_risks",
 };
 // A polymorphic lookup says which table it points at, as `<table>:<id>`.
 const POLYMORPHIC_LOOKUPS = ["artefact", "stakeholder"];
@@ -128,7 +129,7 @@ function fieldMappingOf(table: TableName, field: string): FieldMapping {
   return mapping;
 }
 
-/** Whether the name is one of the 29 tables the port knows: the 25 of FS section 5.2 and F-008's four. */
+/** Whether the name is one of the 32 tables the port knows: the 25 of FS section 5.2, F-023's three and F-008's four. */
 export function isTableName(name: unknown): name is TableName {
   return typeof name === "string" && (ALL_TABLE_NAMES as readonly string[]).includes(name);
 }

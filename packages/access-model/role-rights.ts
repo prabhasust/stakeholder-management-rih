@@ -15,8 +15,9 @@ import type { Action, KindClass, RoleId } from "./vocabulary";
  *   Only F-009's support step sets the mark; access worked out from the token's groups never has it.
  * - `unverified-stakeholder`: an Organisation or Person whose `verified` is `false` (F-014 CR-F014-06, FR-025). A
  *   record whose flag is not known counts as verified, so the grant fails closed.
+ * - `risk-escalation`: a Risk (F-023 CR-F023-02, FR-010). The right to escalate or clear a risk one does not own.
  */
-export type GrantCondition = "any" | "own" | "owned-stakeholder" | "in-review" | "position-version" | "while-elevated" | "unverified-stakeholder";
+export type GrantCondition = "any" | "own" | "owned-stakeholder" | "in-review" | "position-version" | "while-elevated" | "unverified-stakeholder" | "risk-escalation";
 
 export interface Grant {
   kindClass: KindClass;
@@ -49,7 +50,7 @@ export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readon
     view: [businessInScope, configuration],
     create: [businessInScope],
     edit: [businessInScope],
-    approve: [],
+    approve: [on("business", "risk-escalation")],
     export: [businessInScope],
     delete: [businessInScope],
   },
