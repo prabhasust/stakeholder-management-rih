@@ -47,7 +47,9 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Acknowledgement" }
         "400":
-          description: Signature valid but the body does not match this contract (missing field, wrong type, unknown event type, undeclared property). Nothing stored; reported (Story 2 s7).
+          description: >-
+            bad_request. Signature valid but the body does not match this contract (missing field, wrong type, unknown
+            event type, undeclared property, an eventId with other characters). Nothing stored; reported (Story 2 s7).
           headers:
             X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
@@ -56,25 +58,33 @@ paths:
         "401":
           description: >-
             not_signed_in. No signature, a malformed or wrong one, or a sending time outside the window. One reply for
-            every reason; the reason goes to the log and the security event only. Nothing stored or changed.
+            every reason; the reason goes to the log only. Nothing stored or changed.
           headers:
             X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
         "413":
-          description: Body larger than 4,096 bytes; refused before the signature is checked; nothing stored.
+          description: >-
+            payload_too_large. Body larger than 4,096 bytes; refused before the signature is checked; nothing stored.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
         "415":
-          description: Not application/json.
+          description: unsupported_media_type. Not application/json; nothing stored.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
         "429":
-          description: More than SAAS_WEBHOOK_RATE_LIMIT (60 per minute per client address). Nothing stored.
+          description: >-
+            throttled. More than SAAS_WEBHOOK_RATE_LIMIT (60 per minute per client address); checked first. Nothing
+            stored. Like every refusal above it is logged and counted into a security event (data-model section 5.2).
           headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
             Retry-After:
               required: true
               schema: { type: integer, minimum: 1, maximum: 60 }
@@ -82,7 +92,9 @@ paths:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
         "503":
-          description: The inbox could not store the delivery; nothing acknowledged, so the product sends it again.
+          description: unavailable. The inbox could not store the delivery; nothing acknowledged, so the product sends it again.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
@@ -106,7 +118,7 @@ components:
       additionalProperties: false
       required: [eventId, recordId, changedAt, eventType]
       properties:
-        eventId: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9._-]+$", x-data-class: general }
+        eventId: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9:-]{1,64}$", x-data-class: general }
         recordId: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9._-]+$", x-data-class: general }
         changedAt: { type: string, format: date-time, maxLength: 40, x-data-class: general }
         eventType: { type: string, enum: [record.changed], x-data-class: general }
@@ -122,7 +134,16 @@ components:
       additionalProperties: false
       required: [type, title, status, requestId]
       properties:
-        type: { type: string, enum: [not_signed_in, bad_request, throttled, unavailable], x-data-class: general }
+        type:
+          type: string
+          enum:
+            - "urn:srih:problem:bad_request"
+            - "urn:srih:problem:not_signed_in"
+            - "urn:srih:problem:payload_too_large"
+            - "urn:srih:problem:unsupported_media_type"
+            - "urn:srih:problem:throttled"
+            - "urn:srih:problem:unavailable"
+          x-data-class: general
         title: { type: string, maxLength: 200, x-data-class: general }
         status: { type: integer, enum: [400, 401, 413, 415, 429, 503], x-data-class: general }
         detail: { type: string, maxLength: 300, x-data-class: general }

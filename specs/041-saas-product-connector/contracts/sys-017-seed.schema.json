@@ -60,8 +60,9 @@
     "recordReal": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "subject", "occursOnOffsetDays", "contactRef", "modifiedAtOffsetMinutes"],
+      "required": ["id", "subject", "occursOnOffsetDays", "contactRef", "modifiedAtOffsetMinutes", "simulatedMarking"],
       "properties": {
+        "simulatedMarking": { "const": "SIMULATED DATA" },
         "id": { "type": "string", "pattern": "^SAAS-REC-[0-9]{3}$" },
         "subject": { "type": "string", "minLength": 1, "maxLength": 200 },
         "occursOnOffsetDays": { "type": "integer" },
@@ -104,8 +105,9 @@
         "realInterfaceForm": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["eventId", "recordId", "changedAtOffsetMinutes", "eventType"],
+          "required": ["eventId", "recordId", "changedAtOffsetMinutes", "eventType", "simulatedMarking"],
           "properties": {
+            "simulatedMarking": { "const": "SIMULATED DATA" },
             "eventId": { "type": "string" },
             "recordId": { "type": "string" },
             "changedAtOffsetMinutes": { "type": "integer" },
@@ -126,15 +128,17 @@
       }
     },
     "faultFixture": {
+      "allOf": [ { "$ref": "#/$defs/accessFields" } ],
       "type": "object",
-      "required": ["itemId", "mockSeedForm"],
+      "required": ["itemId", "mockSeedForm", "realInterfaceForm"],
       "properties": {
         "itemId": { "enum": ["FAULT-SYS-017-DUPLICATE", "FAULT-SYS-017-MALFORMED"] },
         "mockSeedForm": {
           "type": "object",
-          "required": ["fault", "faultFixtureId"],
-          "properties": { "fault": { "enum": ["duplicate", "malformed"] }, "faultFixtureId": { "type": "string" } }
-        }
+          "required": ["fault", "faultFixtureId", "simulatedMarking"],
+          "properties": { "fault": { "enum": ["duplicate", "malformed"] }, "faultFixtureId": { "type": "string" }, "simulatedMarking": { "const": "SIMULATED DATA" } }
+        },
+        "realInterfaceForm": { "type": "object" }
       }
     }
   }

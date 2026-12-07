@@ -6,6 +6,8 @@ Updated 2026-12-04 from spec feedback 1 (`review/spec-feedback-1.md`): the coord
 
 Checked 2026-12-05 against spec feedback 2 (`review/spec-feedback-2.md`). Its text is the same as spec feedback 1, so it brings no new decision: Q1 stays decided (option C), Q2 to Q7 stay decided defaults, and Q8 stays an applied default **(assumed - pending review)** for the security lead. No status below changed.
 
+Updated 2026-12-08 from plan feedback 1 (`review/plan-feedback-1.md`): Q8 is accepted. The notes above are as they stood on their own dates.
+
 ## Status
 
 | # | Topic | Status | Owner |
@@ -17,7 +19,7 @@ Checked 2026-12-05 against spec feedback 2 (`review/spec-feedback-2.md`). Its te
 | Q5 | Size of the SaaS seed | **Decided default** (spec feedback 1): option A | Product owner |
 | Q6 | Who holds sends while the product is down | **Decided default** (spec feedback 1): option A, with the filter and location check run again at delivery | Tech lead |
 | Q7 | Limits, time limit and breaker values | **Decided default** (spec feedback 1): option A | Tech lead |
-| Q8 | How the SaaS mock applies the seed's access rules (SIM-MCK-16) | Default applied: option A **(assumed - pending review)** | Security lead |
+| Q8 | How the SaaS mock applies the seed's access rules (SIM-MCK-16) | **Decided** (plan feedback 1, 2026-12-08): option A, accepted by the product owner, who holds the security lead role under WVR-001 | Security lead |
 
 ## Q1 — Which data classes may CON-23 send to SYS-017?
 
@@ -130,4 +132,4 @@ Checked 2026-12-05 against spec feedback 2 (`review/spec-feedback-2.md`). Its te
 
 **Recommended**: A. It is the more restrictive option and closest to the baseline.
 
-**Default applied (assumed - pending review)**: A, in `spec.md` Story 4 scenario 3, FR-019 and the SIM-MCK-16 coverage row (now Covered). The security lead confirms or changes it.
+**Decided (plan feedback 1, 2026-12-08)**: A, as applied in `spec.md` Story 4 scenario 3, FR-019 and the SIM-MCK-16 coverage row (Covered). `spec.md` still reads "(assumed - pending review)" there; it is not edited at the plan gate, and this entry is the record of the acceptance.

@@ -144,6 +144,21 @@ components:
       properties:
         subject: { type: string, minLength: 1, maxLength: 200, x-data-class: general }
         occursOn: { type: string, format: date, x-data-class: general }
+        customFields:
+          description: >-
+            Further fields that passed the filter (data-model section 3). public is the lowest class one may have; the
+            hub raises it from its field-to-class map, and a field the map does not name is never sent.
+          type: array
+          minItems: 1
+          maxItems: 20
+          x-data-class: public
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, value]
+            properties:
+              name: { type: string, pattern: "^[a-z][A-Za-z0-9]{0,39}$", x-data-class: public }
+              value: { type: string, minLength: 1, maxLength: 200, x-data-class: public }
     RecordCreated:
       type: object
       additionalProperties: false

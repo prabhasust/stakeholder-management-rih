@@ -23,9 +23,17 @@ paths:
         The request is recorded with the caller's identity and the request identifier (FR-012). With SYS-017's approved
         list empty (catalogue data_classes: []), every request is refused 422 not_sent before any source read or call
         (FR-010, Q1 option C). The source item is read through the SourceRecordReader, whose product implementation in
-        this build finds nothing (DEC-F041-05).
+        this build finds nothing (DEC-F041-05). Idempotency (API-08): a repeat by the same caller with the same
+        Idempotency-Key and body within 24 hours gets the first reply (202 receipt, 404 or 422), makes no second send
+        request and no second call; the caller is still authorised first. The same key with another body is 409.
+        A 429 or 503 reply is not kept. A repeat arriving while the first is being served waits for it.
       parameters:
         - $ref: "#/components/parameters/RequestId"
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Chosen by the caller. Missing or not a UUID is 400 naming Idempotency-Key.
+          schema: { type: string, format: uuid }
       requestBody:
         required: true
         content:
@@ -41,6 +49,7 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
         "422":
           description: >-
             not_sent, a new BFF problem kind (CR-F041-03): "The record was not sent." / "Nothing left the hub." The
@@ -61,12 +70,24 @@ paths:
           in: query
           required: true
           schema: { type: string, format: date-time, maxLength: 40 }
+        - name: pageSize
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: cursor
+          in: query
+          required: false
+          description: The nextCursor of the previous page, with the same changedSince. Opaque; not readable is 400.
+          schema: { type: string, minLength: 1, maxLength: 200, pattern: "^[A-Za-z0-9_-]+$" }
       responses:
         "200":
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ChangeList" }
-          description: Every changed record once, all pages followed, at most 1,000 entries (more → 400 bad_request, narrow changedSince).
+          description: >-
+            One page, ordered by changedAt then productId. Each request reads the product through all its pages and
+            returns the entries after the cursor. More than 20 product pages (over 1,000 records) is 502 bad_data;
+            narrow changedSince. The product throttling is 429 with Retry-After; refusing the hub's key is 503.
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
@@ -89,6 +110,7 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     bearer:
@@ -105,15 +127,18 @@ components:
     Problem:
       description: >-
         RFC 9457. 400 bad_request (input limits); 401 not_signed_in (no or bad token); 403 not_allowed (not a hub
-        administrator); 404 not_found (source item missing or not visible, one body for both); 502 bad_data (the
-        product's reply failed its contract); 503 unavailable or log_unavailable; 504 timeout. The bad_data and timeout
+        administrator); 404 not_found (source item missing or not visible, one body for both); 409 conflict (an
+        Idempotency-Key reused with another body); 502 bad_data (the product's reply failed its contract); 503
+        unavailable, log_unavailable or identity_unavailable; 504 timeout. Every type is urn:srih:problem:<kind>. The bad_data and timeout
         titles today name the assistant (F-019); CR-F041-03 makes them neutral ("The answer could not be read.",
         "The service took too long to answer.").
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     Throttled:
-      description: The BFF's per-client rate limit (profile backend.rateLimit).
+      description: >-
+        The BFF's per-client rate limit (profile backend.rateLimit). On /changes also the product throttling the hub;
+        the hub then gives the product's Retry-After, or 60 seconds when it is longer.
       headers:
         Retry-After:
           required: true
@@ -138,11 +163,16 @@ components:
     ChangeList:
       type: object
       additionalProperties: false
-      required: [changes]
+      required: [changes, nextCursor]
       properties:
+        nextCursor:
+          oneOf:
+            - { type: string, minLength: 1, maxLength: 200, pattern: "^[A-Za-z0-9_-]+$" }
+            - { type: "null" }
+          x-data-class: general
         changes:
           type: array
-          maxItems: 1000
+          maxItems: 100
           items:
             type: object
             additionalProperties: false
@@ -155,7 +185,7 @@ components:
       additionalProperties: false
       required: [state, affectedFunctions, mode]
       properties:
-        state: { type: string, enum: [available, unavailable], x-data-class: general }
+        state: { type: string, enum: [available, unavailable, unknown], x-data-class: general }
         mode: { type: string, enum: [simulated, sandbox, live, disabled], x-data-class: general }
         affectedFunctions:
           type: array
@@ -167,8 +197,24 @@ components:
       additionalProperties: false
       required: [type, title, status, requestId]
       properties:
-        type: { type: string, enum: [bad_request, not_signed_in, not_allowed, not_found, not_sent, bad_data, throttled, unavailable, log_unavailable, timeout], x-data-class: general }
+        type:
+          type: string
+          enum:
+            - "urn:srih:problem:bad_request"
+            - "urn:srih:problem:not_signed_in"
+            - "urn:srih:problem:not_allowed"
+            - "urn:srih:problem:not_found"
+            - "urn:srih:problem:conflict"
+            - "urn:srih:problem:not_sent"
+            - "urn:srih:problem:bad_data"
+            - "urn:srih:problem:throttled"
+            - "urn:srih:problem:unavailable"
+            - "urn:srih:problem:log_unavailable"
+            - "urn:srih:problem:identity_unavailable"
+            - "urn:srih:problem:timeout"
+          x-data-class: general
         title: { type: string, maxLength: 200, x-data-class: general }
-        status: { type: integer, enum: [400, 401, 403, 404, 422, 429, 502, 503, 504], x-data-class: general }
+        status: { type: integer, enum: [400, 401, 403, 404, 409, 422, 429, 502, 503, 504], x-data-class: general }
         detail: { type: string, maxLength: 300, x-data-class: general }
+        field: { type: string, maxLength: 64, x-data-class: general }
         requestId: { type: string, maxLength: 64, x-data-class: general }

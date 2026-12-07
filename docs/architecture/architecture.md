@@ -3549,3 +3549,169 @@ migration.
 |---|---|---|
 | `specs/050-design-system-and-modern/plan.md` | plan stage | see G3 pack |
 | `specs/050-design-system-and-modern/contracts/trust-facts.openapi.yaml` | 1.0.0 | see G3 pack |
+
+## 15. F-041 SaaS product connector (Proposal, plan stage)
+
+**Source:** F-041 spec (G2 approved 2026-12-05, `f7b43612dfbd`; G2 conditions applied, `4a54f5d4722f`) and plan (`specs/041-saas-product-connector/plan.md`), ADR-F041-01 to ADR-F041-04, CR-F041-01 to CR-F041-04. **Status:** Proposal for G3 (revised after plan feedback 1). Labels as in the plan.
+
+### 15.1 Context (delta)
+
+```text
+ Hub administrator (browser) --HTTPS--> Backend-for-frontend (services/bff :4443)
+                                          /api/v1/saas/send-requests | /changes | /health   (hub administrator only)
+                                          /webhooks/saas  <-- signed deliveries -- SaaS product (SYS-017) / SaaS mock
+                                                |                                       ^
+                                   packages/saas-domain (send requests, inbox, outcomes; in memory in simulated mode)
+                                                |                                       |
+                          Background service (F-012): jobs saas-send, saas-webhook-readback
+                                                |  acting as the service (X-Api-Key)    |
+                                                v                                       |
+                                   CON-23 connectors/saas-product  --HTTPS-->  simulated: SaaS mock 127.0.0.1:3448
+                                                                               sandbox: none exists (SIM Q11)
+                                                                               live: refused
+ Refused deliveries --> F-008 security event path --> CON-13 --> SYS-011
+ Held-aside or not-sent item --> F-012 support alert (item ref, no content) --> CON-13 --> SYS-011
+ F-043 probe (--webhook-door plan) --unsigned delivery--> /webhooks/saas (webhook-entry-point door)
+                                   --counts before and after--> /api/test/saas/webhook-state (test harness only)
+```
+
+No direct call from the web app (NFR-INT-06, FR-018). With SYS-017's approved list empty, nothing is sent (Q1 option C).
+
+### 15.2 Containers of the started system (delta)
+
+`scripts/local-system/system-definition.ts`: `... outlook-calendar -> saas-product-mock -> {together: [...], mock-SYS-* without SYS-009 and SYS-017} -> backend -> background ...`. The started system creates one in-memory `saas-domain` store of each kind and passes it to both the backend and the background service. The webhook door's address goes in `mocks/simulation-settings/sim-local.json`.
+
+### 15.3 Trust boundaries and data flows
+
+| Boundary | What crosses | Control |
+|---|---|---|
+| B1 SaaS product → BFF webhook | `eventId`, `recordId`, `changedAt`, `eventType`, `SRIH-Signature` | 60/min; content type; 4,096 bytes; HMAC over `t.body`; 300 s; contract; one `401`; every refusal logged and counted in a security event |
+| B2 Browser → BFF SaaS routes | `sourceItemRef`, `Idempotency-Key`, `changedSince`, `cursor`, `pageSize` | F-004 token; hub administrator; F-006 validation; no content returned |
+| B3 Background job → CON-23 → product | filtered `subject`, `occursOn`, `customFields`; `Idempotency-Key`; `X-Request-Id`; `X-Api-Key` | Empty list refuses all; source read again; hard deny; never-sent set; location; TLS ≥ 1.2 |
+| B4 Product → CON-23 (replies) | records (`id`, `subject`, `occursOn`, `contactRef`, `modifiedAt`) | Contract; text as data; ≤ 20 pages |
+| B5 Tests / engine → mock control | `deliver` requests | Loopback; mock-only secret |
+
+Flows: (S1) send refused; (S2) send held and delivered after recovery; (S3) change read; (S4) webhook accepted and read back; (S5) webhook refused; (S6) repeat and out-of-order. One request id travels BFF → domain → job → connector → mock log (IA-15).
+
+### 15.4 Text sequences (each with its failure path)
+
+**S1 — send refused (this build)**
+
+```text
+Hub administrator -> BFF: POST /api/v1/saas/send-requests {sourceItemRef}, Idempotency-Key
+BFF -> BFF: steps 1-5 (request id, rate limit, input, token, hub administrator)
+BFF -> saas-domain: requestSend(requestedBy=oid, requestIdentifier, sourceItemRef)
+saas-domain -> OutboundGate.checkTarget (CON-23): location, then approved list = [] -> refused no_class_approved
+saas-domain -> store: SendRequest{state: refused, refusalDetail: no_class_approved, requestedBy, requestIdentifier}
+BFF --> Hub administrator: 422 not_sent (reason in the log only)
+
+Failure paths:
+No or bad token -> 401 not_signed_in; not a hub administrator -> 403 not_allowed, access.denied
+Same Idempotency-Key again -> the first reply; with another body -> 409 conflict
+Send-request store failing -> 503; nothing recorded, nothing sent
+Location not Australia -> refused location_not_approved (checked before the list)
+```
+
+**S2 — send held and delivered after recovery (test-only approved list)**
+
+```text
+Test (named seeded user) -> saas-domain: requestSend(...) with the seed-backed SourceRecordReader
+saas-domain -> outbound filter: effective classes; keep title, date; drop linkedStakeholderRef (logged name+class)
+saas-domain -> store: SendRequest{state: pending, filteredFields}
+F-012 runner -> saas-send.collectItems: listPending -> item saas-send:<sendRequestId>
+saas-send.handleItem -> location + list (current settings) -> SourceRecordReader.read as requestedBy
+  -> filter again -> CON-23.sendRecord(Idempotency-Key=sendRequestId, X-Request-Id=SendRequest.requestIdentifier)
+CON-23 -> Mock: POST /saas/records -> 201 {id}
+saas-send -> store: state delivered, productId
+
+Failure paths:
+Mock down -> unavailable, attempts < 2 -> ItemOutcome waiting -> pending; next run after recovery delivers once
+Breaker open -> job not called, no attempt counted
+429 Retry-After -> wait while it fits 9,000 ms, else throttled -> as unavailable
+Still failing at the retry limit -> holdAside + support alert with item ref -> held_aside
+Time-out after the mock stored it -> retry with the same Idempotency-Key -> 200, one record
+Source missing, hidden or changed, or filter/location no longer passes -> not_sent (final), alert with item ref
+401/403/400/404/409 or a reply off the contract -> holdAside at once + alert with item ref -> held_aside
+Support sends back -> pending (one more try); support discards -> discarded
+```
+
+**S3 — change read**
+
+```text
+Hub administrator -> BFF: GET /api/v1/saas/changes?changedSince=T1 (X-Request-Id R)
+BFF -> CON-23: readChangedRecords(T1), context R, acting as the service
+CON-23 -> Mock: GET /saas/records?changedSince=T1&pageSize=50 (X-Request-Id R) -> page 1 {nextCursor}
+CON-23 -> Mock: ... until nextCursor null (<= 20 pages)
+CON-23 -> CON-23: validate; map; drop duplicate productIds
+BFF --> Hub administrator: 200 {changes: [{productId, changedAt}], nextCursor}  (pageSize 1-100)
+
+Failure paths:
+Reply fails the contract -> bad_data -> 502; slow -> timeout -> 504; down -> unavailable -> 503
+Product throttling -> 429; key refused -> 503
+More than 20 product pages -> bad_data too_many_pages -> 502; unreadable cursor -> 400
+```
+
+**S4 — webhook accepted and read back**
+
+```text
+Mock (control deliver signed) -> BFF: POST /webhooks/saas, SRIH-Signature t,v1
+BFF -> BFF: rate limit, content type, size, parse, |now - t| <= 300 s, HMAC (constant time), contract
+BFF -> saas-domain inbox: putOnce(eventId) -> stored
+BFF --> Mock: 202 {status: accepted}
+F-012 runner -> saas-webhook-readback: item saas-webhook-readback:<eventId>
+job -> outcome store: latestFor(recordId), processed outcomes only -> none or older
+job -> CON-23: readChangedRecords(changedSince = changedAt) -> record found
+job -> outcome store: record {eventId, recordId, changedAt, result: processed}
+
+Failure paths:
+Record absent from the read-back -> result not found
+Read-back reply fails the contract -> result rejected
+Read-back unavailable / timeout / throttled -> no outcome; item waits up to the retry limit,
+  then held aside with a support alert (item ref); a discarded read-back records no outcome
+Other connector errors -> held aside at once, alert with item ref
+Inbox store failing -> 503, logged and sent as an event; the product sends again
+```
+
+**S5 — webhook refused**
+
+```text
+Sender -> BFF: POST /webhooks/saas (flood, wrong type, too large, bad signature or bad body)
+BFF -> BFF: checks in order: rate limit (429) -> content type (415) -> size (413) -> signature (401) -> body (400)
+BFF -> log: request.refused with request id and reason (no body)
+BFF -> F-008 security event path: access.denied (door=webhook-entry-point, request id, rows=n, no body) -> CON-13 -> SYS-011
+BFF --> Sender: problem urn:srih:problem:throttled | unsupported_media_type | payload_too_large |
+                not_signed_in (one body for every signature reason) | bad_request
+
+Failure paths:
+Security event path down -> F-008 outbox holds the event (unchanged F-008 behaviour); the reply is unchanged
+Many 429s from one address -> first sent at once, the rest counted into one event at the window's end or at stop
+```
+
+**S6 — repeat and out of order**
+
+```text
+Mock -> BFF: same signed eventId again -> signature checked again -> putOnce -> already_stored -> 202, nothing else
+Mock -> BFF: newer event E2 (changedAt t2) then older E1 (t1 < t2), both signed -> both 202
+Job: E2 -> processed (read back once); E1 -> latestFor(record) = t2 >= t1 -> superseded, no read-back
+
+Failure paths:
+Repeat signed with a replaced secret -> 401 and logged like a first call
+Equal changedAt to a processed change, different eventId -> the later one superseded (DEC-F041-08)
+E2 ended not found or rejected -> it supersedes nothing; E1 is read back
+```
+
+### 15.5 Processing locations added by F-041
+
+CON-23, the BFF routes, `saas-domain` and the jobs run where the BFF and background service run (workstation/CI; UST Azure Australian region when hosted). SYS-017's location is not recorded (OI-02): sandbox and live are refused. The SaaS mock runs on loopback.
+
+### 15.6 Rollback (F-041)
+
+Revert the F-041 merge; the generic `mock-SYS-017` part returns; pack 2.10.0 and its seeds return in the same revert; the additive F-012 members and `job-events.schema.json` 1.1.0 go with it; in-memory stores vanish on stop. No data migration.
+
+### 15.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/041-saas-product-connector/plan.md` | plan stage | see G3 pack |
+| `specs/041-saas-product-connector/contracts/saas-webhook.openapi.yaml` | 1.0.0 | see G3 pack |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `1b2e5801a998` |
