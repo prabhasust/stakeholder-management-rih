@@ -1,14 +1,19 @@
 // F-023's risk suites pass with outbound network blocked except loopback (T081, TS-35; NFR-003, NFR-INT-10,
 // NFR-INT-11). It starts further Vitest runs with `vitest.risk-offline.config.ts` and checks that each passed.
 //
-// Why three runs: all the suites in one run pass the 600 s limit a run has. As F-014 did, they are split, none skipped
-// and the limit not raised. Each entry is a list of file name filters.
+// Why several runs: all the suites in one run pass the 600 s limit a run has. As F-014 did, they are split, none skipped
+// and the limit not raised. The fault suite alone takes over 600 s, because its slow cases wait on a 10 second store, so
+// it is split by test name into the quick cases, the slow reads and the slow writes. Each entry is a run's arguments:
+// file name filters, and for the fault suite a test name pattern.
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const RUNS: ReadonlyArray<[string, readonly string[]]> = [
-  ["the first half of the system suites", ["tests/system/access-probe-risks", "tests/system/risk-c", "tests/system/risk-d", "tests/system/risk-e", "tests/system/risk-f"]],
+  ["the first half of the system suites", ["tests/system/access-probe-risks", "tests/system/risk-c", "tests/system/risk-d", "tests/system/risk-e"]],
+  ["the quick fault cases", ["tests/system/risk-faults", "-t", "^(?!.*slow:)"]],
+  ["the slow read faults", ["tests/system/risk-faults", "-t", "slow:.*unavailable after waiting"]],
+  ["the slow write faults", ["tests/system/risk-faults", "-t", "slow:.*outcome_unknown"]],
   ["the second half of the system suites", ["tests/system/risk-l", "tests/system/risk-o", "tests/system/risk-r", "tests/system/risk-s"]],
   ["the unit, contract, integration and security suites", ["tests/unit/risk-", "tests/contract/risk-", "tests/integration/risk-", "tests/security/risk-"]],
 ];
