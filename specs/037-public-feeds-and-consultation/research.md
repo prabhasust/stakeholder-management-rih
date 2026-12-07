@@ -10,15 +10,15 @@ The spec has no `[NEEDS CLARIFICATION]` marker (**Observed**: `grep -c "NEEDS CL
 
 ## R-01 Where the two mocks run
 
-**Decision (Proposal, DEC-F037-01, ADR-F037-01)**: both mocks mount on F-002's one mock-control server through its `BackendRouter`, the way F-008's three mocks do (`mocks/scenario-engine/local-environment.ts` lines 73 to 75, **Observed**). The feeds mock registers the prefixes `/directory` and `/policy`; the portal mock registers `/gov`. A path inside a run is then exactly the SIM interface path: `GET /v1/mock-runs/{runId}/directory/people?org=&changedSince=`.
+**Decision (Proposal, DEC-F037-01, ADR-F037-01; plan feedback 1, B1 and B4)**: each mock has its own plain-HTTP listener on 127.0.0.1 (feeds 3448, portal 3449; no use of either port found, **Observed**), finds the run from the token with `findRunByCredential` as the records mock does, keeps its own per-run request log and status view, and implements the contract's fault behaviour itself. Run state, reset, fault setting and engine intake stay on F-002's run manager and mock-control.
 
-**Rationale**: SIM 5.4 and 5.5 are plain REST interfaces, not Microsoft Graph copies, so they need no own port, certificate or Graph error body (F-017 needed those; these do not). The run manager, token check, request log, reset, fault modes, status page and engine intake are already on that server (F-002, F-043). `BackendRouter.register` takes one lower-case path segment per prefix (**Observed**, `mocks/shared/backend-router.ts`), and each SIM path starts with its own segment, so no prefix of ours is added to the SIM paths.
+**Rationale (Observed)**: mock-control's backend router accepts only a run's own credential (`isCredentialAccepted`), so no seeded user or test persona could reach a mounted mock. F-002's request log keeps no persona, path or status and only 100 entries; its status view has no counts or feed mode. The shared fault helper sends `Retry-After: 30`, a 502 for bad data and a doubled body, none of which this contract says.
 
-**Alternatives considered**: (a) own loopback ports like F-007 and F-017 (3444 to 3447): more parts, a certificate and a port setting for no requirement; (b) F-002's generic operation route: cannot copy the SIM paths (SIM-MCK-01, SIM-CON-03 ask the connector and the mock to share one contract).
+**Alternatives considered**: (a) mount on the router and change it: touches F-008's mocks; (b) F-002's generic operation route: cannot copy the SIM paths (SIM-MCK-01, SIM-CON-03).
 
 ## R-02 The service identity of each connector in simulated mode
 
-**Decision (Proposal, DEC-F037-02, ADR-F037-02)**: two fixed personas are added to F-002's fixed persona list (`mocks/shared/persona.ts`): `MOCK-FEEDS-SERVICE-PERSONA` (CON-15) and `MOCK-PORTAL-SERVICE-PERSONA` (CON-16). The start command creates the feeds run for `MOCK-FEEDS-SERVICE-PERSONA` on seed `sys-013`, and the portal run for `MOCK-PORTAL-SERVICE-PERSONA` on seed `sys-023`. A seeded hub user who lodges by hand gets a credential on the portal run from `MockRunManager.issueCredential` (**Observed**: it exists and accepts seeded users only). This is an additive change to F-002's file: CR-F037-01.
+**Decision (Proposal, DEC-F037-02, ADR-F037-02)**: two fixed personas are added to F-002's fixed persona list (`mocks/shared/persona.ts`): `MOCK-FEEDS-SERVICE-PERSONA` (CON-15) and `MOCK-PORTAL-SERVICE-PERSONA` (CON-16). The start command creates the feeds run for `MOCK-FEEDS-SERVICE-PERSONA` on seed `sys-013`, and the portal run for `MOCK-PORTAL-SERVICE-PERSONA` on seed `sys-023`. The connector's credential is issued on that run with `issueFixedPersonaCredential`. A seeded hub user who lodges by hand gets a credential on the portal run from `MockRunManager.issueCredential` (**Observed**: it exists and accepts seeded users only). This is an additive change to F-002's file: CR-F037-01.
 
 **Rationale**: SIM 3.2 row "CON-15, CON-16 Public sources" says these connectors act as the service (FR-009). F-005 and F-006 already added service personas to the same list (`MOCK-RECORDS-SERVICE-PERSONA`, **Observed**), so this is the established way. One persona per connector keeps least privilege: the feeds identity cannot read the portal and the reverse (FR-023).
 
@@ -26,7 +26,7 @@ The spec has no `[NEEDS CLARIFICATION]` marker (**Observed**: `grep -c "NEEDS CL
 
 ## R-03 How the read position loses nothing and returns nothing twice
 
-**Decision (Proposal, DEC-F037-03, ADR-F037-03)**: the read position is a value the connector returns and the caller hands back: `ReadPosition { feed, since, seenAtSince[] }`. The mock reads are inclusive (`changedAt >= changedSince`; `publishedAt >= since`), sorted by time then item identifier, and return at most `limit` items (default and maximum 200) with `hasMore`. The connector removes the items listed in `seenAtSince` (items already returned whose time equals `since`), then sets the next position to the time of the last item returned and the identifiers returned at that time. A failed read returns no position, so the caller keeps the old one (FR-013).
+**Decision (Proposal, DEC-F037-03, ADR-F037-03)**: the read position is a value the connector returns and the caller hands back: `ReadPosition { feed, since, seenAtSince[] }`. The mock reads are inclusive (`changedAt >= changedSince`; `publishedAt >= since`), sorted by time then item identifier, and return at most `limit` items (default and maximum 200) with `hasMore`. The connector removes the items listed in `seenAtSince` (items already returned whose time equals `since`), then sets the next position to the time of the last item returned and the identifiers returned at that time (keeping the old ones when the time has not moved). A failed read returns no position, so the caller keeps the old one (FR-013). A page that cannot advance (every element rejected, or `hasMore` with nothing new, as 200 or more items at one instant give) is `bad_data` `no_progress`.
 
 **Rationale**: an exclusive "since" loses an item that arrives later with the same time as the last one read. An inclusive "since" with the identifiers at that boundary loses none and repeats none (SIM-CON-05, NFR-INT-03), with no state in the connector (FR-013, CF-04). Paging with `hasMore` keeps a reply bounded if a real feed is large.
 
@@ -70,8 +70,8 @@ The spec has no `[NEEDS CLARIFICATION]` marker (**Observed**: `grep -c "NEEDS CL
 
 **Decision (Proposal, DEC-F037-07)**:
 
-- `POST /gov/submissions` accepts a lodging from a seeded hub user's credential on the portal run, or from the engine intake (`user.action`, action `lodge-submission`, acting as the step's `user`). It refuses any fixed persona's credential, the CON-16 service identity included, with 403 `hub_identity_lodging_refused`, and logs the refusal in the request log (FR-006, IT-127).
-- A lodging gets a new `receiptId` (`RCPT-` plus 8 upper-case letters or digits, from the run's seeded random source so a run is repeatable), `lodgedAt` = the simulated now, and status `received`.
+- `POST /gov/submissions` accepts a lodging from a seeded hub user's credential on the portal run. The engine intake (`user.action`, action `lodge-submission`) accepts a simulation-cast person only through the mapping of the portal mock specification. Any other persona, the CON-16 service identity included, is refused with 403 `hub_identity_lodging_refused` and logged (FR-006, IT-127).
+- A lodging gets a new `receiptId` (`RCPT-` plus 8 upper-case hex characters of a SHA-256 of the run id and the lodging number), `lodgedAt` = the simulated now, and status `received`. The same `Idempotency-Key` keeps one receipt.
 - `GET /gov/submissions/{receiptId}` returns the `SubmissionReceipt`: `receiptId`, `lodgedAt`, `status`, `consultationItemId`, `consultationTitle`. It does not return the submission's text (data minimisation; SIM 5.5 says it "returns a receipt and status").
 - Lodging at a closed consultation is recorded as `received` (spec edge case).
 - Statuses: `received`, `under_review`, `closed` (P-07). The seed holds submissions in at least two of them.
@@ -84,8 +84,9 @@ The spec has no `[NEEDS CLARIFICATION]` marker (**Observed**: `grep -c "NEEDS CL
 |---|---|---|
 | Time limit per try | 5,000 ms | Below the 10-second slow mode (SIM-MCK-05), so slow mode gives `timeout` (US6-4) |
 | Retries | 2 (3 tries) | CF-10; the same count as CON-12 to CON-14 |
-| First wait, growth | 500 ms, doubling, jitter ±20 % | CF-10; `connectors/shared/retry.ts` |
-| Longest `Retry-After` honoured | 30,000 ms; a longer one ends the read with `throttled` and the wait | A read is never held longer than its budget (FR-017) |
+| Waits | 1,000 ms, then 2,000 ms, jitter ±20 % (`backOffMilliseconds: 500`) | CF-10; `calculateRetryDelay` returns base × 2^attempt (**Observed**, `connectors/shared/retry.ts`) |
+| Whole-call budget | 45,000 ms (`timeoutMilliseconds`) | Covers 3 tries and both waits (at most 18,600 ms) and one honoured 30,000 ms `Retry-After` |
+| Longest `Retry-After` honoured | 30,000 ms; a longer one ends the read with `throttled` and the wait. The helper has no such option (**Observed**), so the connector's `isEligible` answers no for that call; `throttledWhenRetryAfterExceedsBudget` covers a wait that no longer fits | A read is never held longer than its budget (FR-017) |
 | Circuit breaker | opens after 3 failed reads in a row, for 30,000 ms | SIM-CON-05; `connectors/shared/circuit-breaker.ts` |
 | Request limiter | 10 requests per second per connector, test-only value | A-05; SYS-013 and SYS-023 have no limit in the Catalogue; headroom moves to F-036 |
 | Page size | 200 items | R-03 |
@@ -96,8 +97,8 @@ The spec has no `[NEEDS CLARIFICATION]` marker (**Observed**: `grep -c "NEEDS CL
 **Decision (Proposal, DEC-F037-09)**: one settings file per environment, `infra/profiles/proposed/public-sources.simulation.json`, read by one reader `connectors/public-sources/settings.ts`, beside F-008's simulation settings in the same folder (**Observed**). It holds, per connector: `mode` (`simulated` or `live`), and `approvedSources[]` with `sourceId`, `baseAddress` and `processingLocation`. Every read names a `sourceId`; a source not on the list is refused with `not_allowed` before any call (FR-008). The simulation file lists `SYS-013-feeds-mock` for CON-15 and `SYS-023-portal-mock` for CON-16 only.
 
 - `sandbox` is refused by the connector with the reason "no sandbox exists for this backend (SIM-SBX-03)"; `live` is refused by F-002's `selectConnectorMode` in the developer and simulation environments (**Observed**, `connectors/shared/mode.ts`) (FR-014).
-- A source whose `processingLocation` does not start with `Australia` cannot be enabled (FR-018). The simulation values are `Australia (loopback on the developer workstation or CI runner)`.
-- A `baseAddress` must be `https://`, except `http://127.0.0.1` in simulated mode, because F-002's mock-control server listens on plain HTTP on loopback (**Observed**, `mocks/simulation-settings/sim-local.json` `mockControlUrl`).
+- A source is enabled only when `processingLocation` is exactly `Australia` (FR-018); `filterDataClassFields` needs that exact value too (**Observed**). Any description goes in `locationDescription`.
+- A `baseAddress` must be `https://`, except `http://127.0.0.1` in simulated mode, because the two mocks listen on plain HTTP on loopback. `settings.ts` parses the URL, checks the host and refuses user information; a text pattern alone would accept `http://127.0.0.1:80@other.example/`.
 - The address is a setting, so changing it needs no change to the package (FR-014, IT-41).
 
 ## R-10 Pack version and re-derivation
@@ -110,9 +111,11 @@ The spec has no `[NEEDS CLARIFICATION]` marker (**Observed**: `grep -c "NEEDS CL
 
 ## R-11 Scenario-engine intake and samples
 
-**Observed**: F-043 already routes `directory.change` and `policy.publish` to `SYS-013`, and `user.action` `lodge-submission` to `SYS-023`, in the local profile (`mocks/scenario-engine/event-catalogue.ts`). The three F-043 samples exist (`tests/scenarios/samples/directory-change.yaml`, `policy-publish.yaml`, `user-action.yaml`) and name `PACK-ITEM-020` to `PACK-ITEM-024`, which are not in the pack (`jq` finds no such `itemId`).
+**Observed**: F-043 already routes `directory.change` and `policy.publish` to `SYS-013`, and `user.action` `lodge-submission` to `SYS-023`, in the local profile (`mocks/scenario-engine/event-catalogue.ts`). The three F-043 samples exist (`tests/scenarios/samples/directory-change.yaml`, `policy-publish.yaml`, `user-action.yaml`) and name `PACK-ITEM-020` to `PACK-ITEM-024`. Those items are in `data/synthetic/generated/simulation/simulation-cast.json`, which the engine loads beside `pack.json` (**Observed**, `scenario-validator.ts` `loadScenarioContext`). They hold placeholder content with none of the fields a feed or portal item needs. A scenario's people must be simulation-cast people (**Observed**); `official.004@gov-sim.example` and `sim.engager01@evo-sim.example` are not pack directory people or seeded hub users.
 
-**Decision (Proposal, DEC-F037-12)**: each mock registers its intake on `manager.intakeRegistry` (F-043 Clarification Q2). The three samples are changed to name F-037 pack items, and `user-action.yaml` loses its "target not present" comment. That is an additive change to F-043's files: CR-F037-03. The `policy.publish` sample opens a consultation with `closes_at` during the run (US4-16, showcase step 14).
+**Decision (Proposal, DEC-F037-12; plan feedback 1, B3)**: each mock registers its intake on the environment's registry (F-043 Clarification Q2) and accepts cast people only through an explicit mapping in its specification. A directory step whose `person` and item person differ is refused. The three samples are changed to name F-037 pack items, `user-action.yaml` loses its "target not present" comment, and `tests/integration/government-side.test.ts` is updated with them (CR-F037-03). The `policy.publish` sample opens a consultation with `closes_at` during the run (US4-16, showcase step 14).
+
+**Reaching the connector (DEC-F037-19, ADR-F037-05; B2)**: the engine makes its own runs and state is per run (**Observed**, `run-controller.ts`), so the engine issues the connector's service identity a credential on its run.
 
 ## R-12 Ring-fence probe
 

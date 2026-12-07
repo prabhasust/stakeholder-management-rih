@@ -1,6 +1,6 @@
 # Spec changes after G2: F-037
 
-**None.** The plan stage did not change `spec.md`. **Observed** on 2026-12-08: SHA-256 `a241ec10b8927d2121f1ee6fa0746a5fa78a9915048e698b2d26edcc24956bca`, the hash in `governance/approvals/037-public-feeds-and-consultation/G2.yaml`.
+**None.** The plan stage, including the changes for plan feedback 1, did not change `spec.md`. **Observed** on 2026-12-08: SHA-256 `a241ec10b8927d2121f1ee6fa0746a5fa78a9915048e698b2d26edcc24956bca`, the hash in `governance/approvals/037-public-feeds-and-consultation/G2.yaml`.
 
 Points the plan settles without changing the spec (each is a Proposal in `plan.md`, confirmed by approving G3):
 

@@ -18,7 +18,7 @@ Expected: `data/synthetic/seeds/sys-013.json` and `sys-023.json` hold the items 
 npm run start:local
 ```
 
-Expected: the parts `public-feeds-mock` and `consultation-portal-mock` report ready within 5 minutes (SIM-MCK-14). Each run id is written with the other run details in `.sim-output/`.
+Expected: the parts `public-feeds-mock` (http://127.0.0.1:3448) and `consultation-portal-mock` (http://127.0.0.1:3449) report ready within 5 minutes (SIM-MCK-14). A call with no token gets 401.
 
 ## 3. Read through the connectors
 
@@ -34,7 +34,7 @@ Expected: T-DIR-01 to T-DIR-06, T-POL-01, T-CNS-01, T-CNS-02, T-RCP-01, T-RCP-02
 npx vitest run tests/integration/public-sources-faults tests/security/public-sources
 ```
 
-Expected: the five fault modes per mock (T-FLT-01 to T-FLT-06); service persona allowed, everyone else refused (T-ACC-01); the CON-16 identity's lodging refused and logged (T-LDG-01); unlisted source, `live` and `sandbox` refused (T-SRC-01, T-MODE-01, T-MODE-02); no non-`public` field in the mock log (T-DCF-01).
+Expected: the five fault modes per mock (T-FLT-01 to T-FLT-07); service persona allowed, everyone else refused (T-ACC-01); the CON-16 identity's lodging refused and logged (T-LDG-01); unlisted source, `live` and `sandbox` refused (T-SRC-01, T-MODE-01, T-MODE-02); no non-`public` field in the mock log (T-DCF-01).
 
 ## 5. Scenario samples and the probe
 

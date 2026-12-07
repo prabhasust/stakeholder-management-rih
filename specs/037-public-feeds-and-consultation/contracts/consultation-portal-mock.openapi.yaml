@@ -99,7 +99,7 @@ paths:
       operationId: setSubmissionStatus
       tags: [test-control]
       security: [{ mockToken: [] }]
-      summary: Test control. Moves a submission's status (received -> under_review -> closed). Never faulted.
+      summary: Test control. Moves a submission's status (received -> under_review -> closed). Never faulted; no rate limit, so no 429.
       description: Only a MOCK-TEST-PERSONA token of the run may call it. The hub never changes a status.
       parameters:
         - $ref: '#/components/parameters/RequestId'
@@ -133,7 +133,7 @@ paths:
       security: [{ mockToken: [] }]
       summary: Status view of the run the token belongs to, with its whole request log (SIM-MCK-10, -12, -15).
       description: |
-        Only a MOCK-TEST-PERSONA token of the run may call it. Never faulted. The log has no entry limit and is
+        Only a MOCK-TEST-PERSONA token of the run may call it. Never faulted; no rate limit, so no 429. The log has no entry limit and is
         cleared when the run is reset. It holds names only. A receipt identifier in a path is written as
         {receiptId}, never as its value (DEC-F037-16).
       parameters:
@@ -238,6 +238,7 @@ components:
     SubmissionStatus:
       type: string
       enum: [received, under_review, closed]
+      x-data-class: general
     Lodging:
       type: object
       additionalProperties: false
@@ -255,7 +256,7 @@ components:
       additionalProperties: false
       required: [receiptId, lodgedAt, status, consultationItemId, consultationTitle]
       properties:
-        receiptId: { type: string, pattern: '^RCPT-[A-Z0-9]{8}$', x-data-class: general }
+        receiptId: { type: string, pattern: '^RCPT-[A-Z0-9]{8}$', description: "public for sending only (OI-04); never logged.", x-data-class: public }
         lodgedAt: { type: string, format: date-time, x-data-class: general }
         status: { $ref: '#/components/schemas/SubmissionStatus' }
         consultationItemId: { type: string, pattern: '^SRC-CNS-[0-9]{4}$', x-data-class: public }

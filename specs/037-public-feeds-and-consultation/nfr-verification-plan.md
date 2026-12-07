@@ -6,7 +6,7 @@
 | NFR-002 (NFR-INT-11) | mock results are early warning | each connector spec §10; mock description | Review (E12); T-MCK-02 | G3, G5 |
 | NFR-003 (NFR-ARC-02) | mocks local or Australian | loopback only; location setting | T-LOC-01; `check_residency.py` | G3, G5 |
 | NFR-004 (SYN-PRN-07) | rebuild identical | generate twice, compare hashes | T-SEED-06 | G5 |
-| NFR-INT-03 | lose nothing, double nothing | fault and position tests | T-FLT-01 to T-FLT-06, T-POS-01, T-POS-02 | G5 |
+| NFR-INT-03 | lose nothing, double nothing | fault and position tests | T-FLT-01 to T-FLT-07, T-POS-01 to T-POS-03 | G5 |
 | NFR-INT-04 | read-only, approved list | no write op; list refusal | T-OPS-01, T-DIR-03, T-SRC-01 | G5 |
 | NFR-INT-08 | `public` only sent; location recorded | filter test | T-DCF-01, T-LOC-01 | G5 |
 | NFR-INT-13 | hub never lodges | refusal and full-run log | T-LDG-01, T-LDG-03 | G5 |

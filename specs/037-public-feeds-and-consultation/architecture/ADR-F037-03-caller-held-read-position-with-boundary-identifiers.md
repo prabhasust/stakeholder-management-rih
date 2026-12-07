@@ -10,8 +10,8 @@ FR-001, FR-002 and FR-013 ask each feed read to return the point from which the 
 
 - `ReadPosition { feed, organisationName?, since, seenAtSince[] }` (`data-model.md` §1.6) is returned with every successful read and handed back by the caller.
 - The mock reads are inclusive (`>=`), sorted by time then `itemId`, and paged (`limit` ≤ 200, `hasMore`).
-- The connector leaves out items whose `itemId` is in `seenAtSince`. The next position is the time of the last item returned plus the `itemId`s returned at exactly that time.
-- If one time would hold more than 200 identifiers, the read fails with `bad_data` `boundary_overflow` and the position is unchanged. The failure is visible, never a silent loss. A real feed is not expected to publish 200 items at one instant; the connector specification §9 records this limit.
+- The connector leaves out items whose `itemId` is in `seenAtSince`. The next position is the time of the last item returned plus the `itemId`s returned at exactly that time; when that time equals the old `since`, the old identifiers are kept as well. A read with no new item leaves the position as it was.
+- **No progress**: the read fails with `bad_data` `no_progress`, position unchanged, when every element of a non-empty page is rejected, or when `hasMore` is true and the position would not change. The second case is what 200 or more items at one instant produce, because the inclusive read returns the same 200 again. The failure is visible, never a silent loss or an endless loop. The connector specification §10 records this limit.
 - A failure returns no position (FR-013).
 
 ## Consequences

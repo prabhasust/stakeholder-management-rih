@@ -31,7 +31,7 @@ No other operation. The mock's `PUT /directory/feed-mode` is a test control that
 
 ## 4. Authentication and permissions
 
-- Acts as the service (SIM 3.2, SIM-CON-06, NFR-SEC-A06, NFR-SEC-A11). Simulated: the mock token of the feeds run for `MOCK-FEEDS-SERVICE-PERSONA` (ADR-F037-02). The token is supplied by a `ServiceCredentialSource`, never logged, never a parameter.
+- Acts as the service (SIM 3.2, SIM-CON-06, NFR-SEC-A06, NFR-SEC-A11). Simulated: a mock token for `MOCK-FEEDS-SERVICE-PERSONA` issued on the run to be read, the start command's run or an engine run (ADR-F037-02, ADR-F037-05). The token is supplied by a `ServiceCredentialSource`, never logged, never a parameter.
 - Permission: read the three feeds; nothing else. **Why**: public data is read on a schedule with no user present.
 - Live (not built): the client's managed identity with read access to approved public sources only. No Microsoft Graph scope is used. No secret is in code or settings (P6).
 
@@ -39,30 +39,31 @@ No other operation. The mock's `PUT /directory/feed-mode` is a test control that
 
 - **Sent** (FR-010, Decision Q3): `org`, `changedSince`, `since`, `status=open`, `limit`, all `public`. Any other field is dropped before sending by F-002's `filterDataClassFields`, and the drop is logged with the field name only. A person's name or a hub record is never sent.
 - **Read**, classed per DC v2.4.0: organisation names, branches, policy items, consultations and papers `public`; `personName`, `workEmail`, `positionTitle`, `acting` `general-personal` (`data-model.md` §1).
-- **Kept**: nothing. Items go to the caller in memory. Diagnostics are payload-free (F-002 `createPayloadFreeDiagnostic`): operation, source id, request id, category, counts. No item field (T-PRIV-01).
+- **Kept**: nothing. Items go to the caller in memory. Diagnostics are payload-free (F-002 `createPayloadFreeDiagnostic`): operation, source id, request id, category, duration and retry count per call (CF-11), counts. No item field (T-PRIV-01, T-SHR-01).
 
 ## 6. Limits and behaviour (**Proposal**, research R-08; confirmed by approving G3)
 
 | Limit | Value |
 |---|---|
 | Time limit per try | 5,000 ms |
-| Retries | 2, first wait 500 ms, doubling, jitter ±20 % |
-| `Retry-After` honoured | up to 30,000 ms; longer → `throttled` with the wait |
+| Retries | 2; waits 1,000 ms then 2,000 ms (back-off base 500 ms), jitter ±20 % |
+| Whole-call budget | 45,000 ms, limiter waits included |
+| `Retry-After` honoured | up to 30,000 ms, and only if it fits the budget left; otherwise `throttled` with the wait. The 30,000 ms cap is applied by the connector's `isEligible` function (ports contract) |
 | Circuit breaker | opens after 3 failed reads in a row, for 30,000 ms |
 | Limiter | 10 requests per second (test-only value; A-05; headroom F-036) |
 | Page | 200 items; `hasMore` asks the caller to read again |
 | Reply ceiling | 1 MiB |
-| Boundary | ≤ 200 identifiers at one time (ADR-F037-03) |
+| No progress | `bad_data` `no_progress` when every element of a page is rejected, or `hasMore` is true and nothing new arrived (ADR-F037-03) |
 
 ## 7. Errors
 
-Shared categories only (FR-011, SIM-CON-04): `unauthorised` (401), `forbidden` (403), `not_found` (404), `conflict` (not used by these reads), `throttled` (429 after retries, or limiter), `unavailable` (5xx, refused connection, breaker open), `timeout` (no reply in 5,000 ms after retries), `bad_data` (input, whole reply, ceiling, boundary), `duplicate` (not raised as a failure: duplicates inside a reply are reported in `report.duplicates`), `not_allowed` (source not approved, connector disabled). Per-item faults are reported, not failures (FR-015, FR-016). Order of refusals: `contracts/public-sources-ports.md`.
+Shared categories only (FR-011, SIM-CON-04): `unauthorised` (401), `forbidden` (403), `not_found` (404), `conflict` (not used by these reads), `throttled` (429 after retries, or limiter), `unavailable` (5xx, refused connection, breaker open), `timeout` (no reply in 5,000 ms after retries), `bad_data` (input, page shape, ceiling, no progress), `duplicate` (not raised as a failure: duplicates inside a reply are reported in `report.duplicates`), `not_allowed` (source not approved, connector disabled). Per-item faults are reported, not failures (FR-015, FR-016). Order of refusals: `contracts/public-sources-ports.md`.
 
 ## 8. Modes
 
 | Mode | Target | Allowed where |
 |---|---|---|
-| `simulated` | feeds mock on `http://127.0.0.1:3000/v1/mock-runs/{runId}` | developer, simulation (this feature) |
+| `simulated` | feeds mock on `http://127.0.0.1:3448` | developer, simulation (this feature) |
 | `sandbox` | none exists (SIM-SBX-03; Catalogue `sandbox: none`) | refused everywhere with `connector_disabled` |
 | `live` | an approved public source (`https://`) | client environment only, after certification (NFR-INT-12); refused in developer and simulation by `selectConnectorMode` |
 
@@ -70,13 +71,13 @@ Mode and addresses are settings (`infra/profiles/proposed/public-sources.simulat
 
 ## 9. Tests
 
-Contract (T-CTR-00, T-CTR-01), mapping (T-MAP-01), reads (T-DIR-01 to T-DIR-06, T-POL-01, T-POL-02, T-CNS-01, T-CNS-02), position (T-POS-01 to T-POS-03), the five fault types (T-FLT-01 to T-FLT-05), data-class filter (T-DCF-01), request identifier (T-RID-01), approved list (T-SRC-01), modes (T-MODE-01, T-MODE-02), address (T-ADDR-01), location (T-LOC-01), shared interface (T-SHR-01), privacy of diagnostics (T-PRIV-01), instructions as data (T-INJ-01). Detail: `test-strategy.md`.
+Contract (T-CTR-00, T-CTR-01), mapping (T-MAP-01), reads (T-DIR-01 to T-DIR-06, T-POL-01, T-POL-02, T-CNS-01, T-CNS-02), position (T-POS-01 to T-POS-03), the five fault types (T-FLT-01 to T-FLT-05, T-FLT-07), data-class filter (T-DCF-01), request identifier (T-RID-01), approved list (T-SRC-01), modes (T-MODE-01, T-MODE-02), address (T-ADDR-01), location (T-LOC-01), shared interface (T-SHR-01), privacy of diagnostics (T-PRIV-01), instructions as data (T-INJ-01). Detail: `test-strategy.md`.
 
 ## 10. What the simulation cannot prove (NFR-002, SIM §13 row "Real public sources")
 
 - No real public source is approved yet (SIM Q7; OI-03). Its format, paging, time semantics (inclusive or not), limits, error bodies, authentication and processing location are unknown. The contract copies SIM 5.4 only.
 - Whether a real directory publishes change records or only current entries (R-04).
-- The 200-at-one-instant boundary limit (ADR-F037-03) on a real feed.
+- Whether a real feed ever puts 200 or more items at one instant, which stops the read with `no_progress` (ADR-F037-03).
 - Mock access rules are early warning, not evidence (NFR-INT-11, CF-21).
 
 ## 11. Operations and support

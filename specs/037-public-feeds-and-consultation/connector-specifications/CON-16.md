@@ -32,13 +32,13 @@ As CON-15 §4, with `MOCK-PORTAL-SERVICE-PERSONA`. The portal mock refuses a lod
 
 ## 5. Data
 
-- **Sent**: `receiptId` in the path only, `public` for sending only (Decision Q3; OI-04 open with the catalogue owner and compliance owner). **Most restrictive handling until OI-04 is answered** (G2 approval note; DEC-F037-16): the receipt identifier is never written to a diagnostic, a log line or an error message; only the portal that issued it receives it.
+- **Sent**: `receiptId` in the path only, `public` for sending only (Decision Q3; OI-04 open with the catalogue owner and compliance owner). **Most restrictive handling** (G2 approval note, as written: "answered before the plan relies on them; until then the most restrictive reading applies"; DEC-F037-16): the receipt identifier is never written to a diagnostic, a log line or an error message, including the portal mock's request log, which redacts it from the path; only the portal that issued it receives it.
 - **Read**: `receiptId`, `consultationItemId`, `consultationTitle` `public`; `lodgedAt`, `status` `general`. The submission's text is not read (the portal returns a receipt and status, SIM 5.5).
 - **Kept**: nothing.
 
 ## 6. Limits and behaviour
 
-As CON-15 §6 (one `limits.ts`), without paging or boundary rules.
+As CON-15 §6 (one `limits.ts`), without paging or no-progress rules. Each call's diagnostic carries duration and retry count (CF-11).
 
 ## 7. Errors
 

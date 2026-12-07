@@ -26,3 +26,27 @@ Spec feedback 1 (`review/spec-feedback-1.md`) changed `spec.md` and `clarificati
 
 - A-07: the B4 consultation is one pack item with one item identifier in both the policy-items and consultations reads. It is counted once and has one answer-key record naming both reads. F-045 can then remove duplicates by identifier.
 - B4 dates re-confirmed (T−8 months to T+21 days). The `policy.publish` sample scenario (FR-021, US4-16) opens a consultation with a closing date during the run, for showcase step 14.
+
+## Plan feedback 1 (2026-12-08)
+
+`review/plan-feedback-1.md` changed the plan set and `docs/architecture/architecture.md` §15. `spec.md` is unchanged. **Observed**: there is no `tasks.md`, code or test yet, so nothing built needs rework. Two headings above ("Spec feedback") say there was no plan at the time; that was true then.
+
+### What the tasks stage must now carry
+
+- Each mock is its own listener (ports 3448, 3449) with its own token check, request log, status view and fault behaviour. Nothing in `mock-control-server.ts`, `request-log.ts` or the shared fault helper changes.
+- A task for CR-F037-06 (engine credential grant) with T-ENG-01 to T-ENG-03.
+- The cast mappings in both intakes, and the update of `tests/integration/government-side.test.ts` with the samples (CR-F037-03).
+- Two ports in the port plan, and the two mock contracts in `served-contracts.ts` `EXCLUDED_CONTRACTS` (CR-F037-04).
+- The `no_progress` failure, the retry budget, the parsed-address rule and `locationDescription`.
+
+### Other features and human-owned files
+
+- F-043: CR-F037-02, -03 and -06 change its probe, samples, one integration test and run controller. Run isolation (its FR-015) is unchanged.
+- F-013: CR-F037-04 changes the start definition and the served-contract list.
+- F-045: its plan decides how its job reads an engine run (DEC-F037-20, `review/replanning-items.md` item 7).
+- F-002: only the two fixed personas (CR-F037-01).
+- No human-owned file was edited.
+
+### Approvals
+
+G3 has not been given, so none becomes stale. G2 stays valid (`spec.md` hash unchanged). The G3 pack is rewritten with new hashes.

@@ -3552,7 +3552,7 @@ migration.
 
 ## 15. F-037 public feeds and consultation portal connectors (Proposal, plan stage)
 
-**Source:** F-037 spec (G2 approved 2026-12-05, `a241ec10b892`) and plan (`specs/037-public-feeds-and-consultation/plan.md`), ADR-F037-01 to ADR-F037-03, CR-F037-01 to CR-F037-04. **Status:** Proposal for G3. Labels **Source**, **Proposal**, **Observed** as in the plan. (Sections 11 to 14 are F-017, F-019, F-050 and F-028.)
+**Source:** F-037 spec (G2 approved 2026-12-05, `a241ec10b892`) and plan (`specs/037-public-feeds-and-consultation/plan.md`), ADR-F037-01 to ADR-F037-05, CR-F037-01 to CR-F037-06. **Status:** Proposal for G3. Labels **Source**, **Proposal**, **Observed** as in the plan. (Sections 11 to 14 are F-017, F-019, F-050 and F-028.)
 
 ### 15.1 Context (delta)
 
@@ -3566,12 +3566,14 @@ migration.
                        settings: public-sources.simulation.json (mode, approved list, address, location)
                                              |  Bearer service mock token, x-request-id; only public query values
                                              v
- simulated: mock-control http://127.0.0.1:3000/v1/mock-runs/{runId}
-              /directory, /policy  -> feeds mock (SYS-013, run of MOCK-FEEDS-SERVICE-PERSONA, seed sys-013)
-              /gov                 -> portal mock (SYS-023, run of MOCK-PORTAL-SERVICE-PERSONA, seed sys-023)
+ simulated: feeds mock  http://127.0.0.1:3448  /directory, /policy  (SYS-013, seed sys-013, own listener)
+            portal mock http://127.0.0.1:3449  /gov                 (SYS-023, seed sys-023, own listener)
+            the token says which run is read; runs are held by F-002's run manager
  sandbox: none exists (SIM-SBX-03)      live: refused (an approved public source, https, client only)
                                              ^
-     scenario engine intake (F-043): directory.change, policy.publish -> SYS-013; user.action lodge-submission -> SYS-023
+     scenario engine intake (F-043, through mock-control engine events):
+       directory.change, policy.publish -> SYS-013; user.action lodge-submission -> SYS-023
+       the engine gives the connector's identity a credential on the engine's own run (ADR-F037-05)
      seeded hub user (by hand): POST /gov/submissions with their own mock credential
 ```
 
@@ -3579,16 +3581,16 @@ No BFF route and no web-app call are added (NFR-INT-06). Nothing writes to the h
 
 ### 15.2 Containers of the started system (delta to §9.2)
 
-`scripts/local-system/system-definition.ts`: the readiness-only parts `mock-SYS-013` and `mock-SYS-023` are replaced by `public-feeds-mock` and `consultation-portal-mock` (ADR-F037-01). Each creates its run for its service persona (ADR-F037-02) and fails the start if the seed does not load. Both mocks mount on the mock-control router in `startLocalEnvironment`, beside F-008's `/m365`, `/siem` and `/pam`. They register their engine intake on `manager.intakeRegistry`. No new port.
+`scripts/local-system/system-definition.ts`: the readiness-only parts `mock-SYS-013` and `mock-SYS-023` are replaced by `public-feeds-mock` and `consultation-portal-mock` (ADR-F037-01). `startSimulationEnvironment` makes both mocks and registers their engine intake on `manager.intakeRegistry`. Each start part opens its mock's own loopback listener (ports 3448 and 3449), creates a run for its service persona (ADR-F037-02) and fails the start if the seed does not load. The shared mock-control router, request log and fault reply helper are not changed.
 
 ### 15.3 Trust boundaries and data flows
 
 | Boundary | What crosses | Control |
 |---|---|---|
 | B1 caller → connector (in process) | source id, read position, receipt id | No token parameter; the credential comes from the factory; extra fields dropped (FR-010) |
-| B2 connector → feeds or portal mock (loopback HTTP; HTTPS to a real source in live) | `org`, `changedSince`, `since`, `status`, `limit`, `receiptId` (all `public`) | Approved list before any call; contract validation; 1 MiB ceiling; payload-free diagnostics; receipt id never logged |
-| B3 seeded user or engine → portal mock | lodging (`consultationItemId`, text) | Seeded-user credential or engine intake only; any fixed persona refused and logged (FR-006) |
-| B4 mocks → callers | directory changes (`general-personal` fields), policy items, consultations, receipts | Only the reading service persona; every other caller 401/403 (FR-023); probe sub-doors (CR-F037-02) |
+| B2 connector → feeds or portal mock (loopback HTTP; HTTPS to a real source in live) | `org`, `changedSince`, `since`, `status`, `limit`, `receiptId` (all `public`) | Approved list and parsed address before any call; contract validation; 1 MiB ceiling; payload-free diagnostics with duration and retry count; receipt id never logged |
+| B3 seeded user or engine → portal mock | lodging (`consultationItemId`, text) | A seeded user's credential, or the engine intake for the one mapped cast person; every other persona refused and logged (FR-006) |
+| B4 mocks → callers | directory changes (`general-personal` fields), policy items, consultations, receipts | Only credentials issued on a run of that seed (else 401); only the reading service persona (else 403, FR-023); probe sub-doors (CR-F037-02) |
 
 Flows: (1) directory read; (2) policy-items read; (3) open-consultations read; (4) receipt read; (5) lodging by a seeded user or the engine, and the refusal of the hub identity; (6) engine intake of directory changes and publications; (7) start. One request id travels connector → mock log (FR-018).
 
@@ -3610,9 +3612,10 @@ Source not on the list -> not_allowed source_not_approved; no request
 Mode live or sandbox, or location not Australia -> not_allowed connector_disabled; no request
 Future since, other feed's or organisation's position -> bad_data; no request
 401 / 403 -> unauthorised / forbidden; no position
-429 Retry-After <= 30 s -> wait, retry (2); else throttled; position unchanged
+429 Retry-After <= 30 s -> wait, retry (2) within the 45,000 ms budget; else throttled; position unchanged
 No reply in 5,000 ms -> retry, then timeout; 503 -> retry, then unavailable; 3 failed reads -> breaker open 30,000 ms
-Whole reply invalid or > 1 MiB -> bad_data; > 200 items at one time -> bad_data boundary_overflow
+Whole reply invalid or > 1 MiB -> bad_data
+Every element rejected, or hasMore with an unchanged position -> bad_data no_progress; position unchanged
 ```
 
 **S2 — read policy items** — as S1 with `GET /policy/items?since&limit`; consultations appear as `itemKind: consultation` with their own `itemId` (A-07). Failure paths as S1.
@@ -3645,34 +3648,48 @@ Throttled / slow / down -> throttled / timeout / unavailable ; receipt id never 
 **S5 — lodging, and the hub identity refused**
 
 ```text
-Seeded hub user -> Portal mock: POST /gov/submissions {consultationItemId, text} (own mock credential)
-Portal mock -> Portal mock: PP-02 seeded user? ; PP-08 marking ; PP-05 consultation known ; PP-06 same request id?
+Seeded hub user -> Portal mock: POST /gov/submissions {consultationItemId, text}
+  (own mock credential, x-request-id, Idempotency-Key)
+Portal mock -> Portal mock: log names ; PP-02 seeded user? ; PP-09 shape ; PP-08 marking ; PP-05 consultation known ; PP-06 same key?
 Portal mock --> User: 201 SubmissionReceipt (status received) ; log origin seeded_user
-Engine -> Portal mock intake: user.action lodge-submission (user, item) -> same rules ; log origin scenario_engine
+Engine -> Portal mock intake: user.action lodge-submission (user, item)
+Portal mock intake: cast person in the mapping table, and the run's persona is that row's -> lodge as the mapped
+  hub user under PP-03 to PP-08 ; log origin scenario_engine
 
 Failure paths:
-CON-16 identity (or any fixed persona) -> POST -> 403 hub_identity_lodging_refused ; log origin refused
-Unknown consultation -> 404 ; missing marking -> 400 ; engine step for a non-seeded user -> 422 event_refused
+CON-16 identity (or any other persona that is not a seeded user) -> POST -> 403 hub_identity_lodging_refused ;
+  log origin service_identity, test_persona or other_persona
+No, unknown or expired token -> 401 ; unknown consultation -> 404 ; missing marking -> 400
+Engine step for a user not in the mapping table -> 422 event_refused, nothing lodged
 ```
 
 **S6 — engine intake into the feeds mock**
 
 ```text
+Engine -> run manager: create the engine's own run for SYS-013
+Engine -> run manager: issueFixedPersonaCredential(MOCK-FEEDS-SERVICE-PERSONA) on that run (same for SYS-023)
 Engine -> Feeds mock intake: directory.change (role-change | move | departure, person, item) at simulated time S
+Feeds mock intake: the step's person is in the mapping table; the item, if named, is that person's
 Feeds mock -> run state: add the change at S (all or nothing)
 Engine -> Feeds mock intake: policy.publish (item, closes_at) at S -> add item at S with closesAt
-CON-15 read after S -> returns it ; read before S -> does not
+Test or caller -> ScenarioRun.connectorAccess() -> {systemId, runId, credential} (in process only)
+CON-15 read with that credential after S -> returns it ; read before S -> does not
 
-Failure paths: wrong item kind or unknown person -> 422 event_refused, nothing added ; mock down -> engine records "target error" (F-043 FR-011)
+Failure paths:
+Wrong item kind, unknown person, or step person differs from the item's person -> 422 event_refused, nothing added
+Mock down -> engine records "target error" (F-043 FR-011)
+Credential of another run -> reads that run only, never this one ; expired -> 401 ; the grant is never logged
 ```
 
 **S7 — start**
 
 ```text
-npm run start:local -> mock-control (mounts /directory, /policy, /gov) -> public-feeds-mock: create run (MOCK-FEEDS-SERVICE-PERSONA, sys-013)
-  -> consultation-portal-mock: create run (MOCK-PORTAL-SERVICE-PERSONA, sys-023) -> ready
+npm run start:local -> startSimulationEnvironment (makes both mocks, registers their intakes)
+  -> public-feeds-mock: listen 127.0.0.1:3448 ; create run (MOCK-FEEDS-SERVICE-PERSONA, sys-013)
+  -> consultation-portal-mock: listen 127.0.0.1:3449 ; create run (MOCK-PORTAL-SERVICE-PERSONA, sys-023) -> ready
 
-Failure paths: seed of another pack version -> run refused, start fails ; seed schema fails -> start fails
+Failure paths: seed of another pack version -> run refused, start fails ; seed schema fails -> start fails ;
+  port in use -> that part fails and the start stops
 ```
 
 ### 15.5 Processing locations added by F-037
@@ -3680,12 +3697,12 @@ Failure paths: seed of another pack version -> run refused, start fails ; seed s
 | Component | Location | In Australia? |
 |---|---|---|
 | CON-15, CON-16 | the caller's process (workstation, CI; Azure Australia when hosted, F-011) | Yes |
-| Feeds and portal mocks | loopback, mock-control | Yes (synthetic only) |
+| Feeds and portal mocks | loopback, own listeners | Yes (synthetic only) |
 | Real public sources | unknown (OI-03); refused unless recorded Australia (FR-018; RF-F037-01) | Not recorded |
 
 ### 15.6 Rollback (F-037)
 
-Revert the F-037 merge. This removes both connectors, both mocks, the settings file, the two fixed personas, the four probe sub-doors and the generator extension. It restores the previous pack version, its seeds and the F-043 samples. The identity seed's previous review records still match the restored seed. No tenant, store or cloud resource is changed. A partial rollback (keep the pack, remove the connectors) is not supported: seeds and code move together.
+Revert the F-037 merge. This removes both connectors, both mocks, the settings file, the two fixed personas, the four probe sub-doors, the engine's credential grant, the two start parts and ports, and the generator extension. It restores the previous pack version, its seeds and the F-043 samples. The identity seed's previous review records still match the restored seed. No tenant, store or cloud resource is changed. A partial rollback (keep the pack, remove the connectors) is not supported: seeds and code move together.
 
 ### 15.7 Sources
 

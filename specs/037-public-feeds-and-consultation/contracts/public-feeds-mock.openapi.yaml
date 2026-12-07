@@ -136,7 +136,7 @@ paths:
       tags: [test-control]
       security: [{ mockToken: [] }]
       summary: Test control. Switches the SIM 5.4 fault modes "person not in the hub" and "contradiction" (DEC-F037-05).
-      description: Only a MOCK-TEST-PERSONA token of the run may call it; the reading service identity gets 403. Never faulted.
+      description: Only a MOCK-TEST-PERSONA token of the run may call it; the reading service identity gets 403. Never faulted; no rate limit, so no 429.
       parameters:
         - $ref: '#/components/parameters/RequestId'
       requestBody:
@@ -162,7 +162,7 @@ paths:
       security: [{ mockToken: [] }]
       summary: Status view of the run the token belongs to, with its whole request log (SIM-MCK-10, -12, -15).
       description: |
-        Only a MOCK-TEST-PERSONA token of the run may call it. Never faulted. The log has no entry limit and is
+        Only a MOCK-TEST-PERSONA token of the run may call it. Never faulted; no rate limit, so no 429. The log has no entry limit and is
         cleared when the run is reset. It holds names only, never a value of a parameter, header or body field.
       parameters:
         - $ref: '#/components/parameters/RequestId'
@@ -250,9 +250,11 @@ components:
     FeedMode:
       type: string
       enum: [normal, person_not_in_hub, contradicts_confirmed_record]
+      x-data-class: general
     DirectoryChangeKind:
       type: string
       enum: [role_change, move, departure, acting_start, acting_end, new_arrival]
+      x-data-class: public
     DirectoryChange:
       type: object
       additionalProperties: false

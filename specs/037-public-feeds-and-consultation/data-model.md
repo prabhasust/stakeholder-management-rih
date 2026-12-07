@@ -10,7 +10,7 @@ The hub stores nothing in this feature (P20). Everything below is either (a) a v
 
 | Field | Type | Rule | Class (DC v2.4.0) | Source |
 |---|---|---|---|---|
-| `itemId` | string `^SRC-DIR-[0-9]{4}$` or `^FAULT-SYS-013-[A-Z]+$` | Stable across reads | `public` | FR-001, FR-015 |
+| `itemId` | string `^SRC-DIR-[0-9]{4}$` | Stable across reads | `public` | FR-001, FR-015 |
 | `personName` | string 1..120 | As the source gives it | `general-personal` | FR-010, Q3 |
 | `workEmail` | string, email in `gov-sim.example` (simulation) | As the source gives it | `general-personal` | FR-010 |
 | `organisationName` | string 1..200 | | `public` | FR-001 |
@@ -64,9 +64,9 @@ The hub stores nothing in this feature (P20). Everything below is either (a) a v
 | `feed` | `directory` \| `policy_items` | The read it belongs to; a position from the other feed is `bad_data` |
 | `organisationName` | string, only when `feed` is `directory` | A position from another organisation is `bad_data` |
 | `since` | date-time | Not in the future (edge case) |
-| `seenAtSince` | string[0..200] | `itemId`s already returned whose time equals `since` |
+| `seenAtSince` | string[0..200] | `itemId`s already returned whose time equals `since`, from every earlier read at that time |
 
-A caller starts with `startPosition(feed, since, organisationName?)`. The connector never stores a position; it returns `nextPosition` only on success.
+A caller starts with `startPosition(feed, since, organisationName?)`. The connector never stores a position; it returns `nextPosition` only on success. A page that cannot advance is `bad_data` `no_progress` (ports contract).
 
 ### 1.7 `FeedPage<T>` and `ReadReport`
 
@@ -76,16 +76,32 @@ A caller starts with `startPosition(feed, since, organisationName?)`. The connec
 
 Every item carries F-003's fields (**Observed** on pack items): `itemId`, `kind`, `dataClass`, `scope`, `sensitivity`, `permittedViewers`, `rebasingRuleId`, `dateOffsetDays`, `seedTargets`, `realInterfaceForm`, `mockSeedForm`, `simulatedMarking: true`, `sentiment: null`, `interaction: null`.
 
-| Kind (new) | `itemId` | `seedTargets` | SYN content type | `realInterfaceForm` | `mockSeedForm` |
+| Kind (new, ADR-F037-04) | `itemId` | `seedTargets` | SYN content type | `realInterfaceForm` (closed) | `mockSeedForm` (closed) |
 |---|---|---|---|---|---|
-| `directory-change` | `SRC-DIR-nnnn` | `["SYS-013"]` | 21 | `DirectoryChange` as the source would send it (§1.1 wire names) | the same, plus `personId` (cast id), `feedMode` (`normal`, `person_not_in_hub` or `contradicts_confirmed_record`) |
-| `policy-item` | `SRC-POL-nnnn` | `["SYS-013"]` | none (SIM 5.4; spec feedback 1 item 7) | `PolicyItem` | the same |
-| `consultation` | `SRC-CNS-nnnn` | `["SYS-013"]` | 12 | `Consultation` plus the paper footer text | the same, plus `paperFooter` |
-| `submission` | `SRC-SUB-nnnn` | `["SYS-023"]` | 13 (final form) | `{ consultationItemId, text, lodgedBy }` as lodged | `{ receiptId, lodgedAtOffsetDays, status, consultationItemId, consultationTitle, text, lodgedByPersonaId }` |
+| `directory-change` | `SRC-DIR-nnnn` | `["SYS-013"]` | 21 | §1.1 fields except `changedAt`, plus `simulatedMarking` | the same, plus `personId`, `feedMode`, `servedFrom` |
+| `policy-item` | `SRC-POL-nnnn` | `["SYS-013"]` | none (SIM 5.4; spec feedback 1 item 7) | `itemId`, `title`, `organisationName`, `link`, `simulatedMarking` | the same |
+| `consultation` | `SRC-CNS-nnnn` | `["SYS-013"]` | 12 | `itemId`, `title`, `organisationName`, `closesOffsetDays`, `questions`, `paper {link, title, fileType}`, `paperFooter`, `simulatedMarking` | the same, plus `servedFrom` |
+| `submission` | `SRC-SUB-nnnn` | `["SYS-023"]` | 13 (final form) | the lodging body: `consultationItemId`, `text` | `consultationItemId`, `consultationTitle`, `text`, `lodgedByPersonaId`, `servedFrom`, and for a seeded one `receiptId`, `status` |
 
-`realInterfaceForm` and `mockSeedForm` carry the same content and expected result (SYN-PRN-09, FR-025, T-SEED-05). The mock serves only `mockSeedForm`. The `realInterfaceForm` of a submission is the lodging body; its `mockSeedForm` adds what the portal would hold after lodging.
+The exact schemas are `contracts/public-sources-seed.schema.json`; an extra field in either form is refused (T-SEED-01). Forms hold no absolute date: `changedAt`, `publishedAt`, `opensAt` and `lodgedAt` come from the item's `dateOffsetDays` at re-basing, and `closesAt` from `closesOffsetDays`. `realInterfaceForm` and `mockSeedForm` carry the same content and expected result (SYN-PRN-09, FR-025, T-SEED-05). The mock serves only `mockSeedForm`.
 
-The 2 fault fixtures of each seed stay as F-003 made them (`FAULT-SYS-013-DUPLICATE`, `FAULT-SYS-013-MALFORMED`, `FAULT-SYS-023-DUPLICATE`, `FAULT-SYS-023-MALFORMED`), re-derived with the new access values (§3, A-06).
+**`servedFrom`**: `seed` is served from the start; `engine` is held back until a scenario step plays it.
+
+**Fixed identifiers** that tests, fixtures and samples name:
+
+| Identifier | Item |
+|---|---|
+| `SRC-DIR-0001` | the first seeded directory change; the item the feeds duplicate fixture repeats on the people read |
+| `SRC-DIR-8001`, `SRC-DIR-8002` | engine items: role change and move of `official.004@gov-sim.example` |
+| `SRC-DIR-9001` upward | made by the mock for a departure step with no item (never in the pack) |
+| `SRC-POL-0001`, `SRC-POL-0002` | policy items at −60 and −20 days |
+| `SRC-CNS-0001` | B4 consultation (open); also the item the duplicate fixture repeats on the policy reads |
+| `SRC-CNS-0002` | closed consultation |
+| `SRC-CNS-0003` | engine item: the consultation the `policy-publish` sample opens |
+| `SRC-SUB-0001`, `SRC-SUB-0002` | seeded submissions (`under_review`, `received`) |
+| `SRC-SUB-0003` | engine item: the `user-action` sample's lodging, against `SRC-CNS-0001` |
+
+**Fault fixtures** (2 per seed, never served as items). `FAULT-SYS-013-DUPLICATE` and `FAULT-SYS-023-DUPLICATE` are F-003's copy of the first routed record with `duplicateOf` naming it (**Observed**, `derive-seeds.ts` `createFaultFixtures`), so they name `SRC-DIR-0001` and `SRC-SUB-0001`; the feeds one also gets `duplicateOfPolicy: SRC-CNS-0001`. `FAULT-SYS-013-MALFORMED` and `FAULT-SYS-023-MALFORMED` keep their `payload` string of unfinished JSON. All four take the access values of §3 (A-06).
 
 ## 3. Access fields on every seed item (FR-025, Decision Q2, A-06)
 
@@ -99,7 +115,7 @@ Exactly one scope per item (FS-ACC-03). The mocks return an item only to a calle
 
 ## 4. Seed minimums (FR-024; T-SEED-07 fails if any is short)
 
-Offsets are days from T. Counts exclude the 2 fault fixtures per seed.
+Offsets are days from T. Counts are of `servedFrom: seed` items and exclude the 2 fault fixtures per seed. The five `engine` items (§2) are extra. The directory also holds the `new_arrival` of the one mapped simulation-cast official, `PERSON-004` (feeds mock specification), at −380 days.
 
 | Seed | What | Minimum | Offsets |
 |---|---|---|---|
@@ -145,7 +161,7 @@ Never loaded by the hub or a mock (SYN-KEY-04; T-KEY-03).
 
 ### 6.3 Feed mode (feeds mock run state)
 
-`normal` (start and after reset) | `person_not_in_hub` | `contradicts_confirmed_record`. Set by `PUT /directory/feed-mode` with a `MOCK-TEST-PERSONA` credential.
+`normal` (start and after reset) | `person_not_in_hub` | `contradicts_confirmed_record`. Set by `PUT /directory/feed-mode` with a `MOCK-TEST-PERSONA` credential issued on the run.
 
 ### 6.4 Connector mode
 
@@ -157,9 +173,15 @@ Never loaded by the hub or a mock (SYN-KEY-04; T-KEY-03).
 |---|---|
 | `settingsVersion` | `1.0.0` |
 | `connectors.CON-15.mode`, `connectors.CON-16.mode` | `simulated` (live is refused here) |
-| `connectors.<id>.approvedSources[]` | `{ sourceId, baseAddress, processingLocation }` |
+| `connectors.<id>.approvedSources[]` | `{ sourceId, baseAddress, processingLocation, locationDescription? }` |
 
-Simulation values: CON-15 → `SYS-013-feeds-mock`, CON-16 → `SYS-023-portal-mock`, each `baseAddress` `http://127.0.0.1:3000/v1/mock-runs/{runId}` (the run id is filled by the start command), `processingLocation` `Australia (loopback on the developer workstation or CI runner)`.
+**Address rule** (`settings.ts`, DEC-F037-09): the address is parsed as a URL; the scheme is `https`, or `http` with the host exactly `127.0.0.1` in simulated mode; a user name or password in it is refused. So `http://127.0.0.1:80@other.example/` is refused. **Location rule**: a source is enabled only when `processingLocation` is exactly `Australia`.
+
+Simulation values: CON-15 → `SYS-013-feeds-mock` at `http://127.0.0.1:3448`, CON-16 → `SYS-023-portal-mock` at `http://127.0.0.1:3449`, each `processingLocation` `Australia`, `locationDescription` `loopback on the developer workstation or CI runner`.
+
+### 7.1 Mock request log entry (both mocks; contracts `RequestLogEntry`)
+
+`sequence`, `requestIdentifier`, `method`, `path` (receipt identifier written `{receiptId}`), `parameterNames[]`, `headerNames[]`, `bodyFieldNames[]`, `persona`, `status`, `origin` (`service_identity` | `seeded_user` | `scenario_engine` | `test_persona` | `other_persona` | `unauthenticated`). Names only. Per run, no entry limit, cleared on reset.
 
 ## 8. What is sent (outbound fields; FR-010, Decision Q3)
 
@@ -169,7 +191,7 @@ Simulation values: CON-15 → `SYS-013-feeds-mock`, CON-16 → `SYS-023-portal-m
 | `readPolicyItems` | `since`, `limit` | `public` |
 | `readOpenConsultations` | `status=open` | `public` |
 | `readSubmissionReceipt` | `receiptId` in the path | `public` for sending only (OI-04) |
-| every call | headers `Authorization` (service credential), `x-request-id` | not data |
+| every call | headers `Authorization` (service credential), `x-request-id` (UUID v4), `accept`, and Node's `host` and `connection` | not data |
 
 Any other field a caller adds is dropped before sending by F-002's `filterDataClassFields`, and the drop is logged in a payload-free diagnostic (field name only).
 

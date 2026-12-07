@@ -1,87 +1,63 @@
 # Independent review: plan gate
 
-Blocking findings: 4
+Blocking findings: 1
 
-Pass: 1. Prompts followed: E02 and E03. Date: 2026-12-08.
+Pass: 2. Prompts followed: E02 and E03. Date: 2026-12-08.
 
 **Spec changes since G2:** none. `check_gate.py --gate G2` passed (**Observed**).
 
-**Verdict:** not ready. The connector design is mostly sound. The mock, scenario-engine and test design assumes behaviour that the F-002 and F-043 code does not have, and no change request covers the gap. The findings below come from reading that code; nothing was run.
+**Verdict:** not ready. The four earlier blocking findings are fixed as plan feedback 1 asked. One blocking defect remains in the scenario engine path. Pass 1 missed it. It comes from reading the merged F-043 contracts; no scenario was run.
+
+## Earlier findings
+
+| Finding | State |
+|---|---|
+| B1 token check on a mounted mock | Fixed: own listener per mock with `findRunByCredential`; shared router unchanged |
+| B2 connector cannot read engine runs | Fixed: grant on the engine's own run (ADR-F037-05, CR-F037-06) |
+| B3 samples refused by the intake rules | Fixed as asked: mappings, mismatch refusal, R-11, `government-side.test.ts`. The samples are still refused, for another reason (B5) |
+| B4 request log and status view | Fixed: own per-run log and status view, no cap, undeclared names recorded |
+| Faults, fixtures, request id, retry values, paging, loopback, location, closed seed forms, receipt id, telemetry, ADR for CR-F037-05, small errors | Fixed |
+| G2 note misquoted | Not fully fixed (first item under "Worth fixing") |
+| Owner's "do before returning": parse, lint, gate ids, scripts | Done except the Spectral lint (second item under "Worth fixing") |
 
 ## Blocking
 
-- **B1. Only a run's own token reaches a mounted mock.** Places: `plan.md` "Access design", ADR-F037-02, rules PF-01, PF-08, PP-02 and PP-07, sequence S5. `handleBackendRoute` (`mocks/shared/mock-control-server.ts:201`) calls `isCredentialAccepted`, which accepts only `run.credential` (`mocks/shared/run-manager.ts:157-167`). Tokens from `issueCredential` or `issueFixedPersonaCredential` get 401 before any handler runs. As planned, the following cannot work:
-  - a seeded hub user lodging by hand (FR-020, US3-5, T-LDG-02);
-  - a `MOCK-TEST-PERSONA` token setting the feed mode or submission status (US1-4, US1-5, T-DIR-05, T-DIR-06, T-MCK-03);
-  - the contracts' "403 for another persona of this run".
+- **B5. The scenario engine accepts only `PACK-ITEM-` identifiers, so the changed samples cannot play.** Places: `plan.md` CR-F037-03 and DEC-F037-12; `data-model.md` §2 "Fixed identifiers"; both mock specifications, "Scenario engine intake"; `test-strategy.md` "Existing tests this feature changes". The plan has the samples name `SRC-DIR-8001`, `SRC-DIR-8002`, `SRC-CNS-0003` and `SRC-SUB-0003`. The merged F-043 contracts allow only `^PACK-ITEM-[0-9]{3,6}$`, all under `specs/043-scenario-engine-and-simulation/contracts/`:
+  - `scenario.schema.json:56` (a step's `item`). `assertStepShape` in `scenario-validator.ts` refuses each of the three samples with `schema-violation` before anything plays.
+  - `mock-control-extensions.openapi.yaml:395` (engine event item). `parseEngineEvent` would reject the event with 400.
+  - `mock-control-extensions.openapi.yaml:449` (engine receipt `itemIds`).
+  - `scenario-engine.openapi.yaml:529` (run log `itemIds`).
 
-  Fix: either add a change request, with an ADR, so the router also accepts credentials issued on the run and tells the handler the persona; or give these mocks their own listener, as the records mock does with `findRunByCredential`. Say which, and what it changes for the F-008 mocks on the same router.
+  As planned, FR-021, US4-16, SC-008, T-ENG-01 to T-ENG-04 and the showcase step 14 moment cannot be met. `tests/integration/samples.test.ts` (every sample passes, every scenario file validates) and `scenario-engine-repeat.test.ts` would also be affected. No change request covers these contracts, and changing them is a public interface change that needs an ADR and G3 approval.
 
-- **B2. The connector cannot read what the scenario engine plays.** Places: `plan.md` DEC-F037-12, ADR-F037-01, mock specifications "Scenario engine intake", sequence S6. The engine creates its own mock runs, one per system and acting user, under `MOCK-TEST-PERSONA` or the step user's persona (`mocks/scenario-engine/run-controller.ts:376-383`). State is per run. The connector reads the start command's service-persona run, so it never sees engine events. Pointed at the engine's run, its service token gets 401. This breaks FR-021, US1-6, US2-4, US3-6, T-ENG-01 to T-ENG-03 and the showcase step 14 moment.
-  Fix: design how engine-played items reach a run the connector can read. Options are state shared by system across runs, or a way for the connector's identity to hold a credential on the engine's run. Add the change request it needs, and keep F-043 FR-015 run isolation in view.
-
-- **B3. The three sample scenarios would be refused by the planned intake rules.**
-  - **Lodging.** The portal intake requires "a seeded hub user" (portal mock specification, S5). A scenario `user` must be a simulation-cast person (`scenario-validator.ts:91-93`). `sim.engager01` is such a person, with a `MOCK-PERSON-…` persona that `findSeededUser` does not know. `findFixedPersona` does know it, so PP-02 would also treat it as a fixed persona and refuse it.
-  - **Directory.** The sample's `official.004@gov-sim.example` is a simulation-cast person and is not in the pack. "Unknown person is refused" would reject it, including the departure step, which has no item. The plan also does not say which person wins when the step's `person` and the item's person differ.
-  - **Wrong observation.** `research.md` R-11 says `PACK-ITEM-020` to `024` do not exist. They are in `data/synthetic/generated/simulation/simulation-cast.json`, which the engine loads alongside the pack. Only `pack.json` was searched.
-  - **Existing tests break.** `tests/integration/government-side.test.ts` asserts `PACK-ITEM-023` and `PACK-ITEM-024` (lines 61 and 67), and "target-not-present" for the local lodge step (lines 70-74). CR-F037-03 does not list this file.
-
-  Fix: define which people the intakes accept (simulation cast, or a mapping to seeded users and directory entries) without weakening the refusal of the hub identity. Correct R-11. Add the affected F-043 tests to CR-F037-03.
-
-- **B4. F-002's request log and status view cannot give the evidence the plan relies on.** Places: both mock specifications "Status view and request log", ADR-F037-01 "apply without new code", threats I-01 and R-01.
-  - The log holds only request id, field names, data classes, outcome, run id and origin (`mocks/shared/request-log.ts:19-26`). It has no persona, path, values or reply status.
-  - Origin is only `scenario-engine`, `control` or `hub`. The planned `seeded_user`, `scenario_engine` and `refused` do not exist.
-  - It keeps the latest 100 entries across all runs. So "every request" (FR-022, US4-9) and "every write in a full run" (T-LDG-03, SC-003, IT-127) can pass because entries were dropped.
-  - The status view has no seed, counts or feed mode (`mocks/shared/status.ts`).
-  - T-DCF-01 passes vacuously if a mock logs only the field names it expects (SIM-MCK-10 says every field received).
-
-  Fix: either specify a per-run log and status view owned by each new mock (as the privileged access mock does with `received-fields`), or add a change request to F-002. State that every received parameter, header and body field name is recorded, including undeclared ones.
+  Fix: add a change request and ADR that widen those four patterns to also accept `SRC-(DIR|POL|CNS|SUB)-[0-9]{4}`. List the files in the plan's project structure, add a test that a step naming an `SRC-` item validates, plays and is logged, and record the change in `review/impact.md`. The other route is to give the four new kinds `PACK-ITEM-` identifiers in a range the simulation cast does not use; that leaves F-043 unchanged but rewrites the F-037 contracts.
 
 ## Worth fixing
 
-- **Fault modes need mock code.** The router applies no faults. The shared helper sends `Retry-After: 30`, a 502 for bad data and a doubled body, none of which match the contracts. Say the new mocks implement the contract behaviour themselves.
-- **Fault fixtures.** `FAULT-SYS-013-DUPLICATE` has `duplicateOf: null`, so it does not "name which" item repeats, as the feeds contract says. The malformed payload is an unfinished JSON string. Say how it is placed in a reply that still parses.
-- **Request id.** The contracts allow `^[A-Za-z0-9-]{8,64}$`, but `resolveRequestIdentifier` replaces anything that is not a UUID v4. Require UUID v4.
-- **Retry values (research R-08).**
-  - `calculateRetryDelay(500, 1)` gives 1,000 ms, not the stated first wait of 500 ms.
-  - The whole-call budget that `retryConnectorCall` requires, and that the ports contract and threat D-01 refer to, has no value.
-  - Say how the 30,000 ms `Retry-After` cap is applied, since the shared helper has no such option.
-- **Paging can stall (ADR-F037-03).** With 200 or more items at one instant, the next inclusive read returns only items already seen, with `hasMore: true`, and never advances. The "more than 200" rule does not detect this from a 200-item page. A page where every item is rejected stalls the same way. Define a no-progress failure.
-- **Loopback address rule.** `^(https://|http://127\.0\.0\.1:)` also matches `http://127.0.0.1:80@other.example/`, which would send the service token in plain HTTP off the machine. Require `settings.ts` to parse the URL, check the host and refuse user info, and add that case to T-SRC-01.
-- **Location rule.** "Starts with Australia" accepts "Australia and Singapore". `filterDataClassFields` also needs the exact value `Australia`. Use an exact value, with any description in a separate field.
-- **Threat D-P1 control does not exist.** The seed schema leaves `realInterfaceForm` and `mockSeedForm` as open objects, so T-SEED-01 cannot refuse an extra personal field. Give each kind a closed schema.
-- **Receipt id in logs.** The portal mock specification logs the path "as the feeds mock", and the path contains the receipt id. DEC-F037-16 says it is never written to a log line. Say the mock log redacts it, or that the rule covers hub-side logs only.
-- **G2 note is misquoted.** `G2.yaml` says OI-02 and OI-04 are answered "before the plan relies on them; until then the most restrictive reading applies". It does not say "before G4" (DEC-F037-16, `replanning-items.md`, RF-F037-02). State the real condition, so the approver knows the date is a new proposal.
-- **Connector telemetry.** CF-11 asks for duration and retry count per call. The diagnostic fields listed in CON-15 §5 omit both.
-- **ADR rule.** CR-F037-05 is a schema change with no ADR, which `AGENTS.md` requires.
-- **Small errors.**
-  - ADR-F037-01 and architecture §15.2 name `startLocalEnvironment`; the function is `startSimulationEnvironment`.
-  - Architecture §15 cites CR-F037-01 to 04 and omits 05.
-  - D14 says the status view is guarded by the control credential; it accepts the run's own credential.
+- **G2 note.** `plan.md` DEC-F037-16, `ring-fencing-residency.md` RF-F037-02 and G3 pack §5 item 5 say the note "sets no gate". `G2.yaml` begins the sentence "Conditions carried to G3 (plan): OI-02 … and OI-04 … answered before the plan relies on them; until then the most restrictive reading applies." So OI-02 and OI-04 are conditions on this gate. Fix: quote the whole sentence, and ask the approver at G3 either to answer both or to accept the restrictive reading and set a new date.
+- **Lint not run.** `plan.md` P5 and G3 pack §7. The owner asked for it before returning. Run the command in the pack before approving.
 
-## Proposals the approver confirms by approving
+## For the approver
 
-The spec has no assumed default left. These are the plan's own proposals that set behaviour or values.
+The spec has no assumed default left. DEC-F037-04 to 08, 16 and 17 were accepted in plan feedback 1. These are new or changed since then:
 
 | Item | Default |
 |---|---|
-| DEC-F037-04 | Directory feed of change records; every government person has a `new_arrival` |
-| DEC-F037-05 | Two feed modes set by test control; a person may be added to the Local cast |
-| DEC-F037-06 | B4 at −243 and +21 days; policy items at −60 and −20 |
-| DEC-F037-07 | Lodging rules, `RCPT-` format, statuses received, under review, closed |
-| DEC-F037-08 | Limits: 5 s per try, 2 retries, breaker after 3 for 30 s, page 200, 1 MiB |
-| DEC-F037-16 | Receipt id is sent to its own portal and never logged (OI-04 open) |
-| DEC-F037-17 | Responsible person is the first Network data steward |
+| DEC-F037-07 | A receipt is now keyed on `Idempotency-Key`, not the request id |
+| DEC-F037-08 | Waits of 1,000 and 2,000 ms; 45,000 ms whole-call budget |
+| DEC-F037-12 | One mapped official (`official.004`) and one mapped lodger (`sim.engager01`) |
+| DEC-F037-19 | The engine grants the connector's identity a credential on its own run, handed over in process only |
+| DEC-F037-20 | How F-045's job reads an engine run is left to F-045's plan; until then only tests show the showcase read |
 
 ## Checked and found sound
 
-- No new package, BFF route, screen, Graph scope, store or charge is planned. Run cost is stated as zero with its reason, and rollback is stated.
-- CON-16 has no write operation, and neither port takes a token from the caller. Live is refused, and `sandbox` is refused because none exists.
-- The caller-held read position with boundary identifiers suits a time-only source in the normal case.
-- Change kinds, submission statuses and feed modes are spelled the same in the data model and the contracts.
-- The Constitution Check covers P1 to P20, and marks conditions and the unrun contract parse as not passed.
-- Architecture §15 has context, boundaries and sequences with failure paths. Its S5 and S6 depend on B1 to B3.
-- The G3 pack hashes spot-checked (plan, research, data model, test strategy, threat model, contracts, mock specifications, architecture) match the files.
-- The records seed holds verified government people dated within 7 days of T, so the contradiction case can be built.
+- The own-listener design works with F-002 as merged: issued credentials are found by `findRunByCredential`, state factories and engine intakes sit on the shared run manager, and F-008's mocks are untouched.
+- The engine grant works with the merged run controller: runs are per system and acting user, and `issueFixedPersonaCredential` can add the service persona to one run.
+- The intake mappings agree with how the engine passes the acting persona to a handler.
+- The retry waits match `calculateRetryDelay`, and the diagnostic has fields for duration and retry count.
+- Access fails closed: one viewer per item, 401 or 403 before any item is read, test controls refused to the service identity, and both the hub identity and test personas refused at lodging.
+- No new package, BFF route, screen, Graph scope, store, region or charge. Rollback is stated.
+- The G3 pack hashes spot-checked (plan, contracts, test strategy, mock specifications, ADRs, architecture) match the files.
+- The run changed no human-owned file in the working changes.
 
-**Not checked:** the OpenAPI files were not parsed or linted; gate-control ids were not compared with the gate catalogue; the residency and Graph-scope scripts were not re-run.
+**Not checked:** the OpenAPI files were not parsed or linted by this review; the residency and Graph-scope scripts were not re-run; no test was run.
