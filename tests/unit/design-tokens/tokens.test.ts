@@ -37,8 +37,8 @@ describe("design tokens", () => {
       expect(size, set).toBeGreaterThanOrEqual(14);
       expect(size, set).toBeLessThanOrEqual(16);
       expect(tokens["space.unit"].value, set).toBe("8px");
-      expect(tokens["button.primary.case"].value, set).toBe("uppercase");
-      expect(tokens["font.family"].value.endsWith('"Segoe UI"'), set).toBe(true);
+      expect(tokens["button.primary.case"].value, set).toBe("none");
+      expect(tokens["font.family"].value.includes('"Segoe UI"'), set).toBe(true);
     }
   });
 

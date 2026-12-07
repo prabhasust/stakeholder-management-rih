@@ -2,56 +2,68 @@
  * The look of the F-013 building blocks (F-050 FR-042, FR-043; UI-C1, UI-C2). No behaviour is here, only the look: every
  * colour, size, space and radius is a semantic or component token, so a second brand and the three value sets reach the
  * lists, forms and record pages with no code change. Class names are plain, one per part.
- * The canvas is `color.surface.alt` (set in shell.css); cards sit on `color.surface`.
+ * The canvas is grey (theme/base.css); cards sit on `color.surface` with a soft shadow and no border, and a hairline is
+ * used only for dividers inside a card (F-051; design-system.md 7).
  */
 
 /* ----- list: heading, tools and states ----- */
 .record-list-heading { margin: 0 0 var(--space-2); font-size: var(--font-size-title-2); line-height: var(--line-height-title); }
-.list-tools { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; margin: var(--space-2) 0; }
+.list-tools { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; margin: var(--space-2) 0 0; }
+[data-testid="record-list"] > [data-testid="list-controls"] { margin-bottom: var(--space-2); }
 .list-search { display: flex; gap: var(--space-1); align-items: flex-end; flex-wrap: wrap; margin-bottom: var(--space-2); }
-.list-search label, .list-filter label { display: block; color: var(--component-text-muted); font-size: var(--font-size-small); }
-.list-filter-row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: flex-end; }
+.list-filter { display: flex; flex-direction: column; gap: var(--space-1); }
+.list-filter-row { display: flex; gap: var(--space-sm); flex-wrap: wrap; align-items: flex-end; }
 /* A select is as wide as its longest option; on a narrow screen it stops at the row, so the page needs no sideways scroll. */
 .list-filter, .list-filter-row > div, .list-filter select { max-width: 100%; }
 .list-filter, .list-filter-row > div { min-width: 0; }
 /* Each filter takes a share of the row and its select fills that share, so a long option name is cut inside the select
    and never widens the page (pr feedback #1 point 1; NFR-UX-01). The row wraps when the shares no longer fit. */
-.list-filter-row > div { flex: 1 1 calc(var(--space-unit) * 24); max-width: calc(var(--space-unit) * 40); }
+.list-filter-row > div { flex: 1 1 calc(var(--space-unit) * 20); max-width: calc(var(--space-unit) * 32); }
 .list-filter select { width: 100%; text-overflow: ellipsis; }
-.list-search input, .list-filter select, .field-control {
-  min-height: var(--density-control);
-  padding: 0 var(--space-1);
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--component-card-border);
-  border-radius: var(--component-card-radius);
-}
+.field-control { min-height: var(--density-control); }
 .list-search-limit, .list-words { margin: 0; color: var(--component-text-muted); }
-.view-toggle { display: flex; gap: var(--space-1); align-items: center; flex-wrap: wrap; }
-.view-toggle button, .list-search button[type="submit"] {
+.list-search button[type="submit"] {
   min-height: var(--density-control);
-  padding: 0 var(--space-2);
   color: var(--component-button-secondary-foreground);
   background: var(--color-surface);
   border: 1px solid var(--component-button-secondary-border);
-  border-radius: var(--component-card-radius);
 }
-.view-toggle button[aria-pressed="true"] { border-color: var(--component-tabs-indicator); font-weight: var(--font-weight-strong); }
-.list-pager { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; margin-top: var(--space-2); }
+/* Two joined icon buttons; the chosen one is filled (F-051 FR-052). */
+.view-toggle { display: inline-flex; align-items: center; }
+.view-toggle button {
+  min-width: var(--density-control);
+  min-height: var(--density-control);
+  padding: 0 var(--space-1);
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border: 1px solid var(--component-input-border);
+  border-radius: 0;
+}
+.view-toggle button:first-of-type { border-radius: var(--radius-small) 0 0 var(--radius-small); }
+.view-toggle button:last-of-type { border-left: 0; border-radius: 0 var(--radius-small) var(--radius-small) 0; }
+.view-toggle button .icon { margin: 0; }
+.view-toggle button[aria-pressed="true"] {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+  border-color: var(--component-toggle-selected-background);
+}
+.list-pager { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; margin-top: var(--space-sm); color: var(--component-text-muted); }
 .list-pager p { margin: 0; }
 
-/* ----- list: table and cards, on the card surface ----- */
-.list-table-wrap { overflow-x: auto; background: var(--color-surface); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
+/* ----- list: table and cards ----- */
+.list-table-wrap { overflow-x: auto; background: var(--color-surface); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
 .list-table { width: 100%; border-collapse: collapse; }
-.list-table th, .list-table td { min-height: var(--density-row); padding: var(--space-1) var(--space-2); text-align: left; border-bottom: 1px solid var(--component-card-border); }
-.list-table thead th { color: var(--component-text-muted); font-weight: var(--font-weight-strong); }
-.list-table tbody th { font-weight: var(--font-weight-regular); }
+.list-table th, .list-table td { height: var(--density-row); padding: var(--space-1) var(--space-sm); text-align: left; border-bottom: 1px solid var(--component-divider-border); }
+.list-table thead th { height: auto; color: var(--component-text-muted); background: var(--component-table-header); font-size: var(--font-size-small); font-weight: var(--font-weight-medium); }
+.list-table tbody tr:last-child > * { border-bottom: 0; }
+.list-table tbody th { font-weight: var(--font-weight-medium); }
+.list-table tbody th a { text-decoration: none; }
+.list-table tbody th a:hover { text-decoration: underline; }
 .list-table .sort-button { color: inherit; background: transparent; border: 0; font: inherit; padding: 0; }
 .list-cards { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .list-card {
   padding: var(--space-2);
   background: var(--component-card-background);
-  border: 1px solid var(--component-card-border);
   border-radius: var(--component-card-radius);
   box-shadow: var(--component-card-elevation);
 }
@@ -61,9 +73,9 @@
 .list-card-fact dd { margin: 0; }
 
 /* ----- record header (the title row and band of F-050 UI-20 and UI-21 build on these parts) ----- */
-.record-header { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: flex-start; padding: var(--space-2); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
+.record-header { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: flex-start; padding: var(--space-2); background: var(--component-card-background); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
 .record-header-body { min-width: 0; flex: 1 1 calc(var(--space-unit) * 32); }
-.record-header-name { margin: 0; overflow-wrap: anywhere; font-size: var(--font-size-title-1); line-height: var(--line-height-title); }
+.record-header-name { margin: 0; overflow-wrap: anywhere; color: var(--component-title-text); font-family: var(--component-type-display-family); font-size: var(--font-size-title-1); line-height: var(--line-height-title); }
 .record-header-line { display: flex; gap: var(--space-1); flex-wrap: wrap; align-items: center; margin: 0; }
 .record-header-facts { display: flex; gap: var(--space-2); flex-wrap: wrap; margin: 0; }
 .record-header-fact { display: flex; gap: var(--space-1); }
@@ -79,25 +91,31 @@
 .summary-grid { display: grid; gap: var(--space-2); grid-template-columns: repeat(var(--size-summary-columns, 1), minmax(0, 1fr)); }
 .summary-grid.is-narrow { grid-template-columns: 1fr; }
 .summary-column { min-width: 0; }
-.detail-section { margin-bottom: var(--space-2); padding: var(--space-2); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
-.detail-section h3 { margin: 0 0 var(--space-1); font-size: var(--font-size-title-3); }
+.detail-section { margin-bottom: var(--space-2); padding: var(--space-2); background: var(--component-card-background); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
+.detail-section h3 { margin: 0 0 var(--space-1); color: var(--component-title-text); font-size: var(--font-size-title-3); font-weight: var(--font-weight-medium); }
 .detail-fields { display: grid; gap: var(--space-1) var(--space-3); grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
 .detail-fields.is-narrow { grid-template-columns: 1fr; }
 .detail-field dt { color: var(--component-text-muted); font-size: var(--font-size-small); }
 .detail-field dd { margin: 0; overflow-wrap: anywhere; }
-.record-tabs { display: flex; gap: var(--space-1); flex-wrap: wrap; margin: var(--space-2) 0 var(--space-1); border-bottom: 1px solid var(--component-tabs-border); }
+.record-tabs { display: flex; gap: var(--space-1); flex-wrap: wrap; margin: var(--space-2) 0; }
+/* Pill tabs: the chosen one is mint with a green underline, and bold (design-system.md 12.1). */
 .record-tab {
   min-height: var(--density-control);
-  padding: 0 var(--space-2);
-  color: var(--color-text);
-  background: transparent;
-  border: 0;
-  border-bottom: calc(var(--space-unit) * 0.375) solid transparent;
+  padding: 0 var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-chip-radius);
 }
-.record-tab[aria-selected="true"] { border-bottom-color: var(--component-tabs-indicator); font-weight: var(--font-weight-strong); }
+.record-tab[aria-selected="true"] {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+  border-color: var(--component-toggle-selected-background);
+  box-shadow: inset 0 calc(var(--size-accent-line) * -1) 0 var(--component-toggle-selected-text);
+  font-weight: var(--font-weight-strong);
+}
 
 /* ----- forms ----- */
-.record-form { display: flex; flex-direction: column; gap: var(--space-2); max-width: calc(var(--space-unit) * 80); padding: var(--space-3); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
+.record-form { display: flex; flex-direction: column; gap: var(--space-2); max-width: calc(var(--space-unit) * 80); padding: var(--space-3); background: var(--component-card-background); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
 .form-field { display: flex; flex-direction: column; gap: calc(var(--space-unit) * 0.5); min-width: 0; }
 .form-field label { font-weight: var(--font-weight-strong); }
 .form-grid { display: grid; gap: var(--space-1) var(--space-2); grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -120,24 +138,27 @@
 /* A record page has two titles: the page heading ("Person") and the title row's name. F-010 FR-003 and FR-020 keep the
    heading as the page's one h1, first in the page area and the target of focus on a page change, so it stays and is drawn
    as the small label above the title row. The title row's name is then the title a person reads (pr feedback #1 point 6). */
-.shell-page-area:has(.title-row) > h1 { margin: 0 0 var(--space-1); color: var(--component-text-muted); font-size: var(--font-size-small); font-weight: var(--font-weight-regular); line-height: var(--line-height-body); }
+/* Not on the style guide: it shows a title row as a sample, and its own page title stays the large one. */
+.shell-page-area:has(.title-row):not(:has(.style-guide-preview)) > h1 { margin: 0 0 var(--space-1); color: var(--component-text-muted); font-family: var(--font-family); font-size: var(--font-size-small); font-weight: var(--font-weight-regular); line-height: var(--line-height-body); }
 .title-row { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-2); }
 .title-row-main { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
-.title-row-name { margin: 0; overflow-wrap: anywhere; font-size: var(--font-size-title-1); line-height: var(--line-height-title); }
+.title-row-name { margin: 0; overflow-wrap: anywhere; color: var(--component-title-text); font-family: var(--component-type-display-family); font-size: var(--font-size-title-1); line-height: var(--line-height-title); }
 .more-actions { position: relative; }
 .more-actions .panel-list { position: absolute; z-index: 2; min-width: calc(var(--space-unit) * 24); padding: var(--space-1); background: var(--color-surface); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); box-shadow: var(--component-preview-elevation); }
-.header-band { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
+.header-band { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2); background: var(--component-card-background); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
 .header-band-who { display: flex; gap: var(--space-2); align-items: center; }
-.header-band-who .avatar { width: calc(var(--space-unit) * 8); height: calc(var(--space-unit) * 8); font-size: var(--font-size-title-3); }
+.header-band-who .avatar { width: var(--size-avatar-large); height: var(--size-avatar-large); font-size: var(--font-size-title-2); color: var(--component-avatar-brand-text); background: var(--component-avatar-brand-background); }
 .header-band-name { margin: 0; font-size: var(--font-size-title-2); font-weight: var(--font-weight-strong); }
 .header-band-line { display: flex; gap: var(--space-1); flex-wrap: wrap; align-items: center; margin: 0; color: var(--component-text-muted); }
+/* A link on a line of its own is a target of its own, so it gets a control's height. */
+.header-band-line > a { display: inline-flex; align-items: center; min-height: var(--density-control); }
 .chips-row, .quick-link-row { display: flex; gap: var(--space-1); flex-wrap: wrap; align-items: center; margin: var(--space-1) 0; }
 .chip-add { color: var(--component-link-text); background: var(--color-surface); }
 
 /* ----- count tiles, grouped section extras, trend chart ----- */
 .count-tiles { display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fit, minmax(calc(var(--space-unit) * 20), 1fr)); margin: var(--space-2) 0; }
-.count-tile { display: flex; flex-direction: column; gap: calc(var(--space-unit) * 0.5); padding: var(--space-2); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
-.count-tile-number { font-size: var(--font-size-title-1); font-variant-numeric: var(--font-numeric); line-height: var(--line-height-title); }
+.count-tile { display: flex; flex-direction: column; gap: calc(var(--space-unit) * 0.5); padding: var(--space-2); background: var(--component-card-background); border: 1px solid transparent; border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
+.count-tile-number { color: var(--component-title-text); font-weight: var(--font-weight-strong); font-size: var(--font-size-number); font-variant-numeric: var(--font-numeric); line-height: var(--line-height-title); }
 .count-tile-label { color: var(--component-text-muted); }
 .count-tile[data-status="overdue"] { border-color: var(--component-chip-border-overdue); }
 .count-tile[data-status="due-soon"] { border-color: var(--component-chip-border-status-cooling); }

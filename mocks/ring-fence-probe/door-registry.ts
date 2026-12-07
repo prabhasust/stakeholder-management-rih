@@ -78,6 +78,8 @@ export const RECORD_DOORS = [
   "register-duplicate-check", "register-organisation-tree",
   // F-050 T015: the card view of the two record doors (`?view=card`). A test tool's list, not a mock service (D11).
   "register-person-card", "register-organisation-card",
+  // F-051 T012: the count read. It names no record, so a reply carrying a hidden one would be the leak.
+  "register-counts",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -135,6 +137,7 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
       kind: "person", fullName: target.searchTerm.slice(0, 200), ...(workEmail === undefined ? {} : { workEmail: workEmail.slice(0, 254) }),
     });
   }
+  if (door === "register-counts") return send("GET", "/api/v1/register/summary/by-organisation-type", token);
   return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);
 }
 
