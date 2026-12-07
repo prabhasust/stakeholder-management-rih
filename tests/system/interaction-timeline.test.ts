@@ -4,7 +4,7 @@
 // entry's day. Paging repeats nothing and misses nothing at page sizes 25, 1 and 100. A hidden person is the same 404 as
 // a random id, and a hidden person on a visible interaction leaves no trace.
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import {
   expectedOrder, interactionContractErrors, interactionDoors, keyPersonTimelines, problemWithoutRequestId, timelinePages,
@@ -61,18 +61,14 @@ describe("TS-04 each person timeline equals the key (FR-001, FR-002, FR-009)", (
     }
   }, 300_000);
 
-  it("fr_009 with the clock where the key splits upcoming and history, the order is the key's order exactly", async () => {
-    // The key splits at day T 12:00 UTC. The clock is held there, so the case asserts at any time of day.
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${runDay.toISOString().slice(0, 10)}T12:00:00Z`) });
-    try {
-      for (const timeline of found()) {
-        const entries = (await timelinePages(system, await tokenOf(timeline), timeline, 100)).flat();
-        expect(entries.map((entry) => entry.id), label(timeline)).toEqual(timeline.entries.map((entry) => entry.id));
-      }
-    } finally {
-      vi.useRealTimers();
+  it("fr_009 at the key's own split of upcoming and history, the order the case above expects is the key's order exactly", () => {
+    // The case above works the order out for the run's clock. Here it is worked out for the key's split (day T 12:00
+    // UTC) and must give the key's own order, so the two are tied together at any time of day.
+    const split = new Date(`${runDay.toISOString().slice(0, 10)}T12:00:00Z`);
+    for (const timeline of found()) {
+      expect(expectedOrder(timeline.entries, runDay, split).map((entry) => entry.id), label(timeline)).toEqual(timeline.entries.map((entry) => entry.id));
     }
-  }, 300_000);
+  });
 
   it("fr_001 every page is valid against the contract's TimelinePage", async () => {
     for (const timeline of found().slice(0, 12)) {

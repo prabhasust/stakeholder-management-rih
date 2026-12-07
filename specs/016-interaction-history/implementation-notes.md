@@ -836,16 +836,39 @@ people go to the one end-to-end pass (WVR-PERF-01, owner decision 7 Dec 2026, re
 
 - Role words follow the screens contract; type-list and removed-list stand-ins gained the new required fields.
 
-### Code and tests of other features
+### Two faults the new tests found, fixed
 
-- F-005 (CON-08 and the records mock): CR-F016-09; the mock keeps old and new values for every column history needs.
+- A summary hidden by the administrator's `access.hiddenFields` setting could still be found by keyword. F-006's read
+  step now tells the store not to search a hidden field (`textSkips`).
+- **Reviewer note** (accepted finding "a deleted document is reported as deleted"): the document store gives one reply
+  for a removed file and a hidden one (DS-09). The owner is told "The original is no longer available.", which is true
+  of both; anyone else still gets the combined sentence. The answer key and research R-12 say so.
+
+### Tasks
+
+T045 is ticked as the PR gate decided it (refused, not judged over hidden links). T069 stays unticked. T072: the task
+says the F-009 date test compares with the real clock; it now uses a fixed test clock.
+
+### Open question
+
+The mock's history says who changed an interaction's topics and when, not which topic. Does FR-017 need that? The
+product owner decides. Not checked: whether the record search door (F-006) has the hidden-summary gap too.
+
+### Other features' tests changed
+
+- F-009 `tests/integration/f009-on-demand.test.ts`: a fixed test clock.
+
+### Code of other features
+
+- F-005 (CON-08 and the records mock): CR-F016-09 and `textSkips`; the mock keeps old and new values for every column history needs.
 - F-006: access-log entries gathered per request; a record query matches the record id only.
 - F-014: shared form parts gained an opt-in error announcement and a retry of choices.
 
 ### Plan documents updated (re-approve at the code gate)
 
 `contracts/interaction-bff.openapi.yaml`, `contracts/record-store-hidden-links.openapi.yaml` (new),
-`contracts/timeline-building-block.md`, ADR and CR F016-08, ADR and CR F016-09 (new), `checklists/open-items.md`.
+`contracts/timeline-building-block.md`, ADR and CR F016-08, ADR and CR F016-09 (new), `checklists/open-items.md`,
+`research.md` (R-12).
 
 ### How to read this change
 

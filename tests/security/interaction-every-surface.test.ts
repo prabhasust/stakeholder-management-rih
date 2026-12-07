@@ -112,13 +112,16 @@ describe("TS-15 opinion text reaches no user without the column profile (FR-016,
       if (holdsColumnProfile(user)) continue;
       const others = [
         await recordDoor(system, token, "interaction", draft.id, OPINION_FIELDS),
-        await searchDoor(system, token, "interaction", { keyword: subject, fields: OPINION_FIELDS }),
         await interactionDoors.getTimeline(system, token, { recordType: "person", recordId: world.person.id, filters: { q: "OPINION-NOTES-5150" } }),
       ];
       // A search for the words themselves finds nothing, so it cannot be used to test what the notes say.
       const byWords = await searchDoor(system, token, "interaction", { keyword: "OPINION-NOTES-5150", fields: ["subject"] });
       // An answer or a refusal; a failed or throttled read would hold no opinion text and so prove nothing.
       for (const reply of [...others, byWords]) expect([200, 403, 404], `${user} ${reply.text}`).toContain(reply.status);
+      // A search that asks for the opinion fields by name is refused outright.
+      const askingForThem = await searchDoor(system, token, "interaction", { keyword: subject, fields: OPINION_FIELDS });
+      expect([400, 403], `${user} ${askingForThem.text}`).toContain(askingForThem.status);
+      expect(askingForThem.text, user).not.toContain("OPINION-");
       // `directReads` makes the same check on its own three reads.
       expect(JSON.stringify([await directReads(system, token, draft.id), ...others.map((reply) => reply.text)]), user).not.toContain("OPINION-");
       expect(byWords.body.records ?? [], `${user} search by the opinion words`).toEqual([]);
