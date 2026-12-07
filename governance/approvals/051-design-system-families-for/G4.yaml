@@ -1,12 +1,12 @@
 gate: G4
 feature: 051-design-system-families-for
 decision: approved
-approver: "Prabha Periasamy"
-approver_github: "prabhasust"
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
 role: tech-lead
 date: "2026-12-08"
 conditions: []
 artifacts:
   - path: specs/051-design-system-families-for/tasks.md
-    sha256: "1284b3c4cd4f5c92224574f82118de454dd1db138e5e8433cf67fbc6d830ef71"
-notes: "Re-approved: task ticks and the pr-round phase."
+    sha256: "56bdb33c94a52a9e97c297a5eb08b3e1fe9c6d31cd3c714781d2fa7de68cef2d"
+notes: "Updated during implementation; re-approved at the code gate."

@@ -1,7 +1,7 @@
 # F-051 implementation notes
 
 Branch `sdd/F-051`. Nothing is committed or pushed by the builder (implement guardrails). Evidence is **Observed** (run in this
-session) unless marked **Inferred** or **not run**. The latest results are in "PR feedback 3 round", at the end.
+session) unless marked **Inferred** or **not run**. The latest results are in "PR feedback 4 round", at the end.
 
 ## Progress
 
@@ -515,3 +515,69 @@ from `9d80b86`.
 
 The mock assistant's answer in `ask-pane-answer-1440x900.png` repeats one sentence and one source three times. It is
 F-028's reply, not a matter of the theme.
+
+## PR feedback 4 round (8 Dec 2026). This replaces the check results of rounds 2 and 3
+
+Simulated mode, synthetic data, pack **2.11.0**. **Observed** unless marked.
+
+### What changed
+
+- **No app code changed.**
+- `data/synthetic/directory/generation-log.json`: `npm run generate` recorded GEN-017 and GEN-009-R7 as approved.
+  Until then the system still refused the identity seed. The seeds are unchanged.
+- `tasks.md` T040: the panel note now says what FR-061 says.
+- `tests/e2e/design-polish.spec.ts`: a check at 1280 px on the two widest rows.
+  - "Current" with "Ministerial – restricted" shares one line and every column stays in view.
+  - "Current", "Sensitive" and "Unverified" wrap at 1280 px and share one line at 1440 px.
+  - It passed on first run, because the style was already built. Proved with planted faults: letting pairs wrap failed
+    the pair check; forcing three marks onto one line hid 12 px of the table. So the "wraps below 1440 px" default stays.
+- `tests/infra/compile-template.ts` (F-003): both templates are compiled as a suite loads. The first compile used to
+  run inside a test and overran its 5 s on a busy machine. New `compile-template.test.ts`, seen to fail first. No time
+  limit or assertion changed.
+- `test-results/contrast-report.json`: now the report `npm run tokens:contrast` writes (no brand profile).
+
+### Full runs
+
+| Command | Result |
+|---|---|
+| `npm run test:e2e` | **1,144 passed, 299 skipped, 0 failed** (31.8 min) |
+| `npm test -- --maxWorkers=3` | **818 of 818 files; 7,110 tests passed, 19 skipped, 4 todo** (18.5 min) |
+
+**`npm test` with the default number of workers did not pass on this computer** (8 processors, 6 users logged in, load
+average up to 18). Each failure was a 5 s time-out, in a different place each time:
+
+| Run | Failed files | Where |
+|---|---|---|
+| 1 | 1 of 817 | `access-offline` (two started-backend tests inside it) |
+| 2 | 2 of 817 | `hosting-template-isolation`, `-tags` (cause fixed, above) |
+| 3 | 2 of 818 | `proxy-log`, `internal-people-sync` |
+| 4 | 3 of 818 | `internal-people-sync`, `register-pack-internal-people`, `register-offline` |
+
+A trial cap of half the processors in `vitest.config.ts` gave 1 failed file (`register-offline`) and was removed; the
+file is as it was. Run alone with one worker, the files of runs 3 and 4 and of the trial passed; the single tests that
+had timed out took 0.9 to 2.8 s, except the tree test (`sys_org_04`), which took 8.2 s and passed. None of these test
+files is changed by this branch. **Inferred:** the suite starts more processes than the computer can serve in 5 s.
+
+### Other checks
+
+| Check | Result |
+|---|---|
+| `test:e2e:second-brand`; `test:e2e:mode-live` | 72 passed; 1 passed, 4 skipped |
+| `test:perf:themed` (quick part) | 2 passed, 8 skipped. Long runs deferred (WVR-F051-01, WVR-PERF-01) |
+| Build, lint (token-use 0), type check, `tokens:contrast` | pass |
+| Residency; Graph scopes; baseline hashes; traceability (default stage) | pass (12 processing locations unrecorded) |
+| Traceability with `--stage implement` | **fails** for the same 7 out-of-scope ids (accepted in feedback 4) |
+| `npm run probe` | `incomplete`: document and Outlook doors pass; record and assistant doors need a plan. The 10 tests that cover them are in the full run above |
+| Secret scan | **gitleaks not run**: `package.json` has no script for it |
+| `check_gate.py` G4 | **stale** for `tasks.md` (the T040 wording) |
+
+After-pictures in `evidence/after/` were not retaken: no style or screen changed.
+
+### Left in the working tree
+
+`test-results/themed-performance.json` is untracked output of the speed check. Leave it out.
+
+### Added to "How to read this change"
+
+For this round read the new test "5. the widest marks" in `design-polish.spec.ts`, then the last four lines added to
+`tests/infra/compile-template.ts`.
