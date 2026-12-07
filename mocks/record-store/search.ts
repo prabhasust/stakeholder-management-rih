@@ -95,7 +95,10 @@ function hitFor(row: StoredRow, user: SeededHubUser, selectColumns: string[] | u
   if (selectColumns) {
     const attributes: Record<string, unknown> = {};
     for (const column of selectColumns) {
-      attributes[column] = isColumnHiddenFrom(user, row.entitySet, column, row.columns) ? null : row.columns[column] ?? null;
+      // A hidden column is null (RS-10). A column with no value is left out, as in a record read: the row schemas do
+      // not allow null, so an interaction logged by hand (no source) would make the whole search unavailable.
+      if (isColumnHiddenFrom(user, row.entitySet, column, row.columns)) attributes[column] = null;
+      else if (column in row.columns) attributes[column] = row.columns[column];
     }
     return { Id: row.id, EntityName: entityName, Attributes: attributes };
   }
