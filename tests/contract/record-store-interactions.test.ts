@@ -523,7 +523,9 @@ describe.each(NEW_OPERATIONS)("FR-028 five fault modes: $name", (operation) => {
     const ids = (ok(await operation.call(faulty)) as { records: StoredRecord[] }).records.map((record) => record.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
-});
+  // The limit only stops a hung run: each case starts its own store, which passes 5 s while the whole suite is running.
+  // The timeouts the cases check are the connector's own, set in `startWith`.
+}, 30_000);
 
 /** Makes one write under a fault and checks both the result the caller gets and what the store then holds. */
 async function expectWrite(
