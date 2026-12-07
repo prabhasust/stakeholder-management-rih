@@ -61,4 +61,5 @@ Feedback: `review/pr-feedback-2.md`. Code, tests and the F-016 documents were ch
 | `checklists/open-items.md` | Edited | OI-F016-21 reworded; OI-F016-22 added |
 | `connectors/record-store/SPEC.md`, `docs/release-notes/F-016.md` | Edited | The simulated-only gate |
 | F-014 `tests/system/register-list-search.test.ts` | Test changed | Stops the scheduled pick-up, as `register-role-filter` does |
+| F-005 `tests/integration/records-offline.test.ts` | Test changed | Per-test limit of 30 s inside the offline run |
 | `governance/packs/016-interaction-history/G5-pack.md` | Updated | New results and open items |

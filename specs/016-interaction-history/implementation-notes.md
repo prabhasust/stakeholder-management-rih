@@ -954,6 +954,17 @@ the same assertion, and the card is a synthetic internal person the sync had jus
 only when a run crossed one. Internal people are hub-wide and general, so no access rule was broken. The test now calls
 `stopScheduledPickup()`, as `register-role-filter` does.
 
+### Time limits raised, and closing checks (**Observed**)
+
+- Four full runs had one or two failures, on Vitest's 5 s default under load. `records-offline` now gives its child run
+  `--testTimeout=30000`, and the fault-mode cases of `record-store-interactions` have 30 s. These only stop a hung run; no
+  assertion changed. A person should agree. A hosting template case timed out once and was not changed.
+- Fifth `npm test`: 756 of 756 files, 6885 passed, 19 skipped, 4 todo. Browser tests: 367 passed, 3 skipped.
+- `build`, `lint`, `type-check`, `validate`, `reconcile`, traceability, residency and Graph scopes passed. gitleaks not
+  run. Performance not run.
+- The browser run changed three tracked files under `test-results/`; they were written back with `git show`.
+  `debug-t016.txt` stays deleted, and a person commits that deletion.
+
 ### Fail-first
 
 - Seen failing: the sandbox gate (connector and door), the two focus cases, the pasted link, the three Reload wordings
