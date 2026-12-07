@@ -1,6 +1,6 @@
 // The interaction form, to log a new interaction or change one (F-016 UI-02; FR-013 to FR-017, FR-019, FR-025, FR-028):
-// - New: opened from the header's quick create or from a person's timeline ("Log an interaction"), where the person is
-//   added to it (`usePreLinkedPerson`). Save makes a Draft owned by the signed-in user (the door decides, never this form).
+// - New: opened from the header's quick create or from a record page's "Log interaction"; from a person's page the person
+//   is added to it (`usePreLinkedPerson`). Save makes a Draft owned by the signed-in user (the door decides, never this form).
 // - Edit (`editId`): what is held is shown; only what changed is sent, on the version the page read (If-Match). After a
 //   conflict, "Reload" reads it again and keeps what the user typed (`reapply-typed-values.ts`).
 // - A new interaction offers only the teams the user may create in and the chosen team's levels, and no box for a text
@@ -24,6 +24,7 @@ import { useSave } from "../../shared/records/useSave";
 import { goBackOr, navigate } from "../../shared/shell/routing";
 import { ActionBar } from "../../shared/theme-components/ActionBar";
 import { FormField, SelectField, TextInput, type Choice } from "../../shared/theme-components/form-fields";
+import { FormSection } from "../../shared/theme-components/FormSection";
 import "../../shared/theme-components/theme-components.css";
 import { FieldGrid, FormProblem, SaveButton } from "../register/register-form-parts";
 import "./interactions.css";
@@ -246,18 +247,20 @@ export function InteractionForm({ editId }: { editId?: string }) {
             {changedMeanwhile.map((line) => <p key={line}>{line}</p>)}
           </div>
         )}
-        <FieldGrid narrow={narrow}>
-          <SelectField label="Type" required value={values.type} onChange={set("type")} choices={typeChoices} placeholder="Choose a type" {...fault("type")} />
-          <TextInput label="Date and time" required type="datetime-local" value={values.occurredAt} onChange={set("occurredAt")} {...fault("occurredAt")} />
-          <TextInput label="Subject" required value={values.subject} onChange={set("subject")} {...fault("subject")} />
-          {!editing && <SelectField label="Team" required value={values.team} onChange={setTeam} choices={teamChoicesOf(creationChoices)} placeholder="Choose a team" {...fault("team")} />}
-          {!editing && (
-            <SelectField
-              label="Sensitivity" value={values.sensitivity} onChange={set("sensitivity")} choices={levelChoicesOf(creationChoices, values.team)}
-              placeholder={values.team === "" ? FORM_WORDS.teamFirst : "Choose a sensitivity"} {...fault("sensitivity")}
-            />
-          )}
-        </FieldGrid>
+        <FormSection title="About the interaction">
+          <FieldGrid narrow={narrow}>
+            <SelectField label="Type" required value={values.type} onChange={set("type")} choices={typeChoices} placeholder="Choose a type" {...fault("type")} />
+            <TextInput label="Date and time" required type="datetime-local" value={values.occurredAt} onChange={set("occurredAt")} {...fault("occurredAt")} />
+            <TextInput label="Subject" required value={values.subject} onChange={set("subject")} {...fault("subject")} />
+            {!editing && <SelectField label="Team" required value={values.team} onChange={setTeam} choices={teamChoicesOf(creationChoices)} placeholder="Choose a team" {...fault("team")} />}
+            {!editing && (
+              <SelectField
+                label="Sensitivity" value={values.sensitivity} onChange={set("sensitivity")} choices={levelChoicesOf(creationChoices, values.team)}
+                placeholder={values.team === "" ? FORM_WORDS.teamFirst : "Choose a sensitivity"} {...fault("sensitivity")}
+              />
+            )}
+          </FieldGrid>
+        </FormSection>
         <LoadStatus
           isLoading={types.isLoading} isFailed={types.failed} loadingWords={editing ? FORM_WORDS.typesLoading : FORM_WORDS.newChoicesLoading}
           failedWords={editing ? FORM_WORDS.typesFailed : FORM_WORDS.newChoicesFailed} retryLabel="Try again" onTryAgain={types.tryAgain}
@@ -275,14 +278,18 @@ export function InteractionForm({ editId }: { editId?: string }) {
           roles={roles.state.status === "ready" ? roles.state.choices : undefined}
           error={rolesChecked && needingRole.length > 0 ? FORM_WORDS.roleNeeded(needingRole) : errorBeside("people")}
         />
-        <FieldGrid narrow={narrow}>
-          {offeredTexts.map((name) => (
-            <TextAreaField
-              key={name} label={TEXT_LABELS[name]} value={values.texts[name]} onChange={setText(name)} hidden={masked.includes(name)}
-              hint={OPINION_FIELDS.includes(name) ? FORM_WORDS.reminder : undefined}
-            />
-          ))}
-        </FieldGrid>
+        {offeredTexts.length > 0 && (
+          <FormSection title="What happened">
+            <FieldGrid narrow={narrow}>
+              {offeredTexts.map((name) => (
+                <TextAreaField
+                  key={name} label={TEXT_LABELS[name]} value={values.texts[name]} onChange={setText(name)} hidden={masked.includes(name)}
+                  hint={OPINION_FIELDS.includes(name) ? FORM_WORDS.reminder : undefined}
+                />
+              ))}
+            </FieldGrid>
+          </FormSection>
+        )}
         <LoadStatus
           isLoading={topics.state.status === "loading"} isFailed={topics.state.status === "failed"} loadingWords={FORM_WORDS.topicsLoading}
           failedWords={FORM_WORDS.topicsFailed} retryLabel="Try the topics again" onTryAgain={topics.tryAgain}

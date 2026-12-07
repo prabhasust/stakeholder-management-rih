@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 // F-016 T033 (web part; TS-26; FR-027, FS-DM-06, BRU-09): the topic choice on the interaction form.
-// - The form offers the active topics of the `topic` list, and only those, as check boxes under "Topics".
-// - A save sends the ticked topics as `topics` on a new interaction.
-// - An interaction that holds a retired topic shows it ticked and marked "(retired)", keeps it when nothing about topics
-//   changes (no `topics` in the change), and drops it only when the user unticks it (the whole new list is sent).
+// - The form offers the active topics of the `topic` list, and only those, under "Topics"; a chosen one is a removable
+//   chip (design-system.md 12.4).
+// - A save sends the chosen topics as `topics` on a new interaction.
+// - An interaction that holds a retired topic shows it chosen and marked "(retired)", keeps it when nothing about topics
+//   changes (no `topics` in the change), and drops it only when the user removes it (the whole new list is sent).
+// - The form's titled sections and the icon on the people error (design-system.md 12.4).
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InteractionForm } from "../../apps/web/src/features/interactions/InteractionForm";
@@ -75,19 +77,50 @@ const VIEW: InteractionView = {
 };
 
 describe("the topic choice on the interaction form (TS-26)", () => {
-  it("fr_027 offers the active topics as check boxes under Topics, and no retired one", async () => {
+  it("fr_027 offers the active topics under Topics, and no retired one", async () => {
     renderForm(clients());
-    const group = await screen.findByRole("group", { name: "Topics" });
-    expect(group).toBeTruthy();
-    expect(await screen.findByLabelText("Grid planning")).toBeTruthy();
-    expect(screen.getByLabelText("Safety reviews")).toBeTruthy();
-    expect(screen.queryByLabelText(/Old programme/)).toBeNull();
+    const add = await screen.findByRole("button", { name: "Add Grid planning" });
+    expect(screen.getByRole("group", { name: "Topics" }).contains(add)).toBe(true);
+    expect(screen.getByRole("button", { name: "Add Safety reviews" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Old programme/ })).toBeNull();
   });
 
-  it("fr_027 sends the ticked topics on a new interaction", async () => {
+  it("fr_027 a chosen topic is a removable chip, and focus follows what was chosen", async () => {
+    renderForm(clients());
+    fireEvent.click(await screen.findByRole("button", { name: "Add Safety reviews" }));
+    const remove = screen.getByRole("button", { name: "Remove Safety reviews" });
+    expect(document.activeElement).toBe(remove);
+    expect(screen.queryByRole("button", { name: "Add Safety reviews" })).toBeNull();
+    fireEvent.click(remove);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add Safety reviews" }));
+    expect(screen.queryByRole("button", { name: "Remove Safety reviews" })).toBeNull();
+  });
+
+  it("design_12_4 the form's fields sit in titled sections", async () => {
+    renderForm(clients());
+    await screen.findByRole("group", { name: "Topics" });
+    for (const name of ["About the interaction", "People", "What happened", "Topics", "Source"]) {
+      expect(screen.getByRole("group", { name })).toBeTruthy();
+    }
+  });
+
+  it("design_12_4 the people error carries an icon", async () => {
+    renderForm(clients());
+    fireEvent.change(await screen.findByLabelText(/^Find a person/), { target: { value: "Alex" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add Alex Example" }));
+    fireEvent.change(screen.getByLabelText(/^Subject/), { target: { value: "Planning update" } });
+    fireEvent.change(screen.getByLabelText(/^Date and time/), { target: { value: "2026-12-06T10:30" } });
+    fireEvent.change(screen.getByLabelText(/^Type/), { target: { value: "meeting" } });
+    fireEvent.change(screen.getByLabelText(/^Team/), { target: { value: "network" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("alert")).querySelector('[data-icon="error"]')).not.toBeNull();
+  });
+
+  it("fr_027 sends the chosen topics on a new interaction", async () => {
     const setup = clients();
     renderForm(setup);
-    fireEvent.click(await screen.findByLabelText("Safety reviews"));
+    fireEvent.click(await screen.findByRole("button", { name: "Add Safety reviews" }));
     fireEvent.change(screen.getByLabelText(/^Subject/), { target: { value: "Planning update" } });
     fireEvent.change(screen.getByLabelText(/^Date and time/), { target: { value: "2026-12-06T10:30" } });
     fireEvent.change(screen.getByLabelText(/^Type/), { target: { value: "meeting" } });
@@ -102,11 +135,10 @@ describe("the topic choice on the interaction form (TS-26)", () => {
     expect(write.body.topics).toEqual([OTHER_ACTIVE_TOPIC]);
   });
 
-  it("fr_027 a held retired topic is shown ticked and marked retired, and kept when topics are not touched", async () => {
+  it("fr_027 a held retired topic is shown chosen and marked retired, and kept when topics are not touched", async () => {
     const setup = clients(VIEW);
     renderForm(setup, { editId: VIEW.id });
-    const held = (await screen.findByLabelText("Old programme (retired)")) as HTMLInputElement;
-    expect(held.checked).toBe(true);
+    expect(await screen.findByRole("button", { name: "Remove Old programme (retired)" })).toBeTruthy();
     fireEvent.change(screen.getByDisplayValue("Earlier subject"), { target: { value: "Later subject" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(setup.send).toHaveBeenCalledTimes(1));
@@ -114,11 +146,11 @@ describe("the topic choice on the interaction form (TS-26)", () => {
     expect(write.body).toEqual({ subject: "Later subject" });
   });
 
-  it("fr_027 unticking a held retired topic sends the whole new list", async () => {
+  it("fr_027 removing a held retired topic sends the whole new list", async () => {
     const setup = clients(VIEW);
     renderForm(setup, { editId: VIEW.id });
-    fireEvent.click(await screen.findByLabelText("Old programme (retired)"));
-    fireEvent.click(screen.getByLabelText("Grid planning"));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove Old programme (retired)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add Grid planning" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(setup.send).toHaveBeenCalledTimes(1));
     const [, write] = setup.send.mock.calls[0] as unknown as [unknown, { body: Record<string, unknown> }];

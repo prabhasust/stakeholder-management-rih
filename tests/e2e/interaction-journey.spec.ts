@@ -4,6 +4,7 @@
 import { expect, test } from "@playwright/test";
 import { creators, externalPersonOf } from "../support/interaction-writes";
 import { moveTo, signInAsSeeded, webMode } from "./framework-support";
+import { openInteractionsTab } from "./timeline-support";
 
 test.skip(webMode() !== "simulated", "The simulated records mock and its pack are needed.");
 
@@ -37,7 +38,9 @@ test("TS-36 an engager logs a call, confirms it, and sees it confirmed on the pe
   await expect(page.getByText("Confirmed")).toBeVisible();
 
   await moveTo(page, `/stakeholders/people/${person.id}`);
-  const entry = page.getByTestId("timeline").getByText("Call about the gas transition timetable");
+  await openInteractionsTab(page);
+  // The entry itself: the subject is also repeated in the "Selected interaction" panel beside the history.
+  const entry = page.getByTestId("timeline-entry").filter({ hasText: "Call about the gas transition timetable" });
   await expect(entry).toBeVisible();
-  await expect(page.getByTestId("timeline").getByText("Confirmed").first()).toBeVisible();
+  await expect(entry.getByText("Confirmed")).toBeVisible();
 });

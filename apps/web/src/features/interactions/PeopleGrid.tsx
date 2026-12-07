@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { RecordsProblem } from "../../shared/records/records-client";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
+import { Icon } from "../../shared/components/Icon";
 import type { StakeholderCard } from "../register/register-client";
 import { SelectField, TextInput, type Choice } from "../../shared/theme-components/form-fields";
 import { useRegisterClient } from "../register/register-session";
@@ -109,7 +110,12 @@ export function PeopleGrid({ rows, onChange, roles, error }: {
           ))}
         </ul>
       )}
-      {error && <p role="alert" data-testid="field-error" className="form-error">{error}</p>}
+      {error && (
+        <p role="alert" data-testid="field-error" className="form-error">
+          <Icon name="error" />
+          {error}
+        </p>
+      )}
     </fieldset>
   );
 }

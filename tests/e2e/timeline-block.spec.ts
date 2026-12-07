@@ -82,7 +82,7 @@ const sidewaysOverflow = (page: Page) => page.evaluate(() => document.documentEl
 test.describe("TS-19 and TS-33 the block with a second entry kind", () => {
   test("shows 'Upcoming and overdue' before 'History', with the overdue icon and word on each overdue entry", async ({ page }) => {
     await openBlock(page, [...commitmentEntries(), HISTORY_ENTRY, SYSTEM_ENTRY]);
-    const headings = await page.getByRole("heading", { level: 3 }).allTextContents();
+    const headings = await page.locator(".timeline-history").getByRole("heading", { level: 3 }).allTextContents();
     expect(headings).toEqual(["Upcoming and overdue", "History"]);
     const overdue = page.locator("[data-testid='timeline-entry'][data-group='overdue']");
     // The pack's own count (at least 3): overdue goes by due date, and later features add past-due commitments.
@@ -106,11 +106,8 @@ test.describe("TS-19 and TS-33 the block with a second entry kind", () => {
     await expect(entry.getByText("Owner", { exact: true })).toBeVisible();
     await expect(entry.getByText("Attendee", { exact: true })).toBeVisible();
     await expect(entry.getByRole("link", { name: HISTORY_ENTRY.subject })).toHaveAttribute("href", "/commitments/e2");
-    const expand = entry.getByRole("button", { name: /summary/i });
-    await expect(expand).toHaveAttribute("aria-expanded", "false");
-    await expand.click();
-    await expect(expand).toHaveAttribute("aria-expanded", "true");
-    await expect(entry.getByText("Agreed the next steps with the branch.").first()).toBeVisible();
+    await expect(entry.getByTestId("entry-summary")).toHaveText("Agreed the next steps with the branch.");
+    await expect(entry.getByTestId("entry-summary")).toBeVisible();
   });
 
   test("shows a system entry with the word 'System' and its own icon, not by colour alone", async ({ page }) => {
@@ -123,7 +120,7 @@ test.describe("TS-19 and TS-33 the block with a second entry kind", () => {
     expect(await iconOf(system)).not.toBe(await iconOf(person));
   });
 
-  test("shows one sentence and one action when there is nothing to show", async ({ page }) => {
+  test("shows one sentence, and no logging of its own, when there is nothing to show", async ({ page }) => {
     await openBlock(page, []);
     await expect(page.getByText("No interactions yet.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "History" })).toHaveCount(0);
@@ -132,9 +129,9 @@ test.describe("TS-19 and TS-33 the block with a second entry kind", () => {
 });
 
 test.describe("NFR-002, NFR-UX-05, NFR-UX-06 keyboard, axe and widths", () => {
-  test("a keyboard walk reaches every entry link and expand button with a visible focus", async ({ page }) => {
+  test("a keyboard walk reaches every entry link and Details button with a visible focus", async ({ page }) => {
     await openBlock(page, [HISTORY_ENTRY, SYSTEM_ENTRY]);
-    const targets = ["link:Meeting about the connection timing", "button:Show summary", "link:Synthetic record updated by the hub"];
+    const targets = ["link:Meeting about the connection timing", "button:Details of Meeting about the connection timing", "link:Synthetic record updated by the hub"];
     await page.getByRole("heading", { name: "History" }).focus();
     const reached: string[] = [];
     for (let press = 0; press < 40 && reached.length < targets.length; press += 1) {
@@ -152,9 +149,9 @@ test.describe("NFR-002, NFR-UX-05, NFR-UX-06 keyboard, axe and widths", () => {
     expect(reached).toEqual(targets);
   });
 
-  test("has no serious or critical axe finding with entries shown, summary open, and at each width", async ({ page }) => {
+  test("has no serious or critical axe finding with entries shown, one selected, and at each width", async ({ page }) => {
     await openBlock(page, [...commitmentEntries(), HISTORY_ENTRY, SYSTEM_ENTRY]);
-    await page.getByRole("button", { name: /summary/i }).first().click();
+    await page.getByRole("button", { name: `Details of ${HISTORY_ENTRY.subject}` }).click();
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
       await expect(page.getByRole("heading", { name: "History" })).toBeVisible();

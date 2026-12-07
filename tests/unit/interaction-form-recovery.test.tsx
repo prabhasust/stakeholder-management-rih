@@ -138,7 +138,7 @@ describe("Reload after a save conflict (finding 3, FR-017)", () => {
     const setup = clients();
     setup.interaction.getInteraction.mockResolvedValue(held);
     await openEdit(setup);
-    await screen.findByLabelText("Gas transition");
+    await screen.findByRole("button", { name: /Gas transition/ });
     setup.interaction.getInteraction.mockResolvedValue({ ...held, ...theirs, version: "W/\"8\"" });
     setup.interaction.sendWrite.mockRejectedValueOnce(new RecordsProblem("conflict"));
     change();
@@ -163,7 +163,7 @@ describe("Reload after a save conflict (finding 3, FR-017)", () => {
 
   it("fr_017 when both changed the topics, theirs are named", async () => {
     const topics = [{ id: "5eed0006-0000-4000-8000-000000000002", name: "Water pricing", retired: false }];
-    const said = await noticeAfterReload(VIEW, { topics }, () => fireEvent.click(box(/^Gas transition/)));
+    const said = await noticeAfterReload(VIEW, { topics }, () => fireEvent.click(screen.getByRole("button", { name: /Gas transition/ })));
     expect(said).toContain("You both changed Topics. Theirs is “Water pricing”. Saving puts yours in its place.");
   });
 
@@ -349,7 +349,7 @@ describe("roles and topics while they load or fail (finding 7, FR-028)", () => {
     expect(await screen.findByText("The topics could not be listed right now.")).toBeTruthy();
     setup.register.listReferenceValues.mockImplementation(referenceValues);
     press("Try the topics again");
-    expect(await screen.findByLabelText("Gas transition")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Add Gas transition" })).toBeTruthy();
   });
 });
 

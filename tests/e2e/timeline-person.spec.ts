@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { keyPersonTimelines } from "../support/interaction-doors";
 import { moveTo, signInAsSeeded, webMode } from "./framework-support";
+import { openInteractionsTab } from "./timeline-support";
 
 test.skip(webMode() !== "simulated", "The simulated records mock and its pack are needed.");
 
@@ -19,10 +20,11 @@ async function openPerson(page: Page, timeline: { seededUser: string; recordId: 
   await signInAsSeeded(page, timeline.seededUser);
   await moveTo(page, `/stakeholders/people/${timeline.recordId}`);
   await expect(page.getByTestId("person-page")).toBeVisible();
+  await openInteractionsTab(page);
 }
 
 test.describe("TS-05 the person page's interaction history", () => {
-  test("shows the history in the main column under the header facts, with the groups the key lists", async ({ page }) => {
+  test("shows the history under the header facts, with the groups the key lists", async ({ page }) => {
     const timeline = withEntries();
     await page.setViewportSize({ width: 1280, height: 900 });
     await openPerson(page, timeline);
@@ -30,32 +32,34 @@ test.describe("TS-05 the person page's interaction history", () => {
     await expect(column.getByRole("heading", { name: "Interaction history" })).toBeVisible();
     await expect(column.getByTestId("timeline-entry").first()).toBeVisible();
     await expect(column.getByRole("heading", { name: /^(Upcoming and overdue|History)$/ }).first()).toBeVisible();
-    // F-051's two columns (design-system.md 12.1): the history on the left, the side cards to its right.
+    // design-system.md 12.1: two columns, the history on the left and the selected interaction to its right.
     const header = (await page.getByTestId("header-band").boundingBox())!;
-    const history = (await column.boundingBox())!;
-    const side = (await page.locator(".register-column-side").boundingBox())!;
+    const history = (await page.locator(".timeline-history").boundingBox())!;
+    const beside = (await page.getByTestId("selected-item").boundingBox())!;
     expect(history.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
-    expect(side.x).toBeGreaterThan(history.x);
+    expect(beside.x).toBeGreaterThan(history.x);
   });
 
-  test("under 768 CSS pixels the history sits below the header facts and above the side cards", async ({ page }) => {
+  test("under 768 CSS pixels the history sits below the header facts and above the selected interaction", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 900 });
     await openPerson(page, withEntries());
+    await expect(page.getByTestId("selected-item")).toBeVisible();
     const header = (await page.getByTestId("header-band").boundingBox())!;
-    const history = (await page.getByTestId("summary-column-timeline").boundingBox())!;
-    const side = (await page.locator(".register-column-side").boundingBox())!;
+    const history = (await page.locator(".timeline-history").boundingBox())!;
+    const beside = (await page.getByTestId("selected-item").boundingBox())!;
     expect(history.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
-    expect(side.y).toBeGreaterThanOrEqual(history.y + history.height - 1);
+    expect(beside.y).toBeGreaterThanOrEqual(history.y + history.height - 1);
     // Nothing makes the page scroll sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 
-  test("a person with no interactions shows 'No interactions yet.' and, for a user who may create, 'Log one'", async ({ page }) => {
+  test("a person with no interactions shows 'No interactions yet.' and, for a user who may create, 'Log interaction'", async ({ page }) => {
     const timeline = empty();
     await openPerson(page, timeline);
     const column = page.getByTestId("summary-column-timeline");
     await expect(column.getByText("No interactions yet.")).toBeVisible();
-    if (mayCreate(timeline.seededUser)) await expect(column.getByRole("button", { name: "Log one" })).toBeVisible();
+    if (mayCreate(timeline.seededUser)) await expect(page.getByRole("button", { name: "Log interaction" })).toBeVisible();
+    await expect(column.getByRole("button", { name: /^log/i })).toHaveCount(0);
     await expect(page.getByText(/scope/i)).toHaveCount(0);
   });
 });

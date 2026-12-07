@@ -216,7 +216,7 @@ describe("the roles offered for each person (FR-015, Story 3 sc. 3, T044)", () =
     renderForm(setup);
     fireEvent.change(screen.getByLabelText(/^Find a person/), { target: { value: "Alex" } });
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Add / }));
+    fireEvent.click(await screen.findByRole("button", { name: `Add ${(found as { displayName: string }).displayName}` }));
   }
 
   it("fr_015 an external person is offered stakeholder-side roles only", async () => {

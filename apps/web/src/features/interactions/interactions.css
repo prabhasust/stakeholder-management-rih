@@ -24,7 +24,29 @@
   float: left;
   width: 100%;
   padding: 0;
+  font-size: var(--component-type-heading-size);
   font-weight: var(--font-weight-strong);
+}
+
+/* Topic chips and the buttons that add one, in a row with no list marks. */
+.interaction-chips {
+  margin: 0 0 var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * The log and edit forms are long, so their action bar stays at the foot of the window (design-system.md 12.3, 12.4).
+ * A control that takes focus is scrolled clear of it.
+ */
+.interaction-form .action-bar {
+  position: sticky;
+  bottom: 0;
+  padding-bottom: var(--space-1);
+  background: var(--component-card-background);
+}
+.interaction-form :focus-visible {
+  scroll-margin-bottom: calc(var(--size-touch) * 2);
 }
 
 .interaction-row {
