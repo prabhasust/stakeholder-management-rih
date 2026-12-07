@@ -500,6 +500,26 @@ All Observed, simulated mode, Local pack 2.8.0, with another feature's build run
 9. **Other features' tests changed** to match the approved screens and pack: `framework-record-page.spec.ts`, `outlook-mock-seed.test.ts` (pack 2.8.0), `access-offline.test.ts` (buffer), and those listed under "Decisions taken by default". `interaction-routes.spec.ts` now follows UI-05.
 10. The Interactions page asks both restore lists to decide its links, so a visit by a user without the right writes refusals to the access log.
 
+## Fix attempt after failed verification, 7 Dec
+
+Replaces item 3 of "Needs a person" above.
+
+### Fixed (test code only, no assertion changed)
+
+- `f009-on-demand`: its fixed week had passed. The scenario now plays in the week after the real clock. Passed in the full run (Observed).
+- `register-role-filter` (an F-014 test): it saw 42 internal people where the seed holds 1. Cause (Inferred): the scheduled directory pick-up reads each quarter hour and starts the internal-people sync, and the 10:15 read fell inside the test. The test now stops the scheduled pick-up (`stopScheduledPickup` in `tests/helpers/started-system.ts`). Passed in the full run (Observed); that run was not timed to prove it crossed a quarter hour.
+
+### Still failing
+
+`npm test` from 10:39 (Observed): 6,543 passed, 9 tests failed, 1 further file failed to start, 23 skipped.
+
+| Tests | Error | Why unchanged |
+|---|---|---|
+| `interaction-store-calls` (2) | 8 store calls, budget 7 | needs a person: item 1 of "Needs a person" |
+| `start-command` (2), `tls-web-dev-server` (file) | ports 3000 and 5173 already in use | Inferred: another process on this machine holds them |
+| `hosting-template-*` (4) | timed out at 5 s | Inferred: machine load; they passed alone in the closing run |
+| `records-offline` (1) | its child run passed the 600 s limit | not confirmed since the `f009-on-demand` fix. It took 582 s in the closing run, so a longer limit or a faster suite is likely needed |
+
 ## How to read this change
 
 One paragraph per part of the pull request, in reading order.
