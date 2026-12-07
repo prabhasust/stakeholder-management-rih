@@ -32,7 +32,10 @@
     "data-steward": { "role": "data_steward", "scope": "network", "clearance": "restricted", "pick": 0 },
     "executive-cleared": { "role": "executive", "scope": "network", "clearance": "restricted", "pick": 0 },
     "approver-cleared": { "role": "approver", "scope": "network", "clearance": "restricted", "pick": 0 },
-    "hub-admin": { "role": "hub_administrator", "pick": 0 }
+    "hub-admin": { "role": "hub_administrator", "pick": 0 },
+    "relationship-owner-only": { "role": "relationship_owner", "pick": 1 },
+    "compliance-reviewer": { "role": "compliance_reviewer", "pick": 0 },
+    "support-admin": { "role": "support_admin", "pick": 0 }
   },
   "interactions": [
     {
@@ -351,7 +354,7 @@
     { "caseId": "INT-3-1", "frItem": 3, "kind": "organisation-two-levels-down", "testUsers": ["network-cleared", "network-limited"], "timelines": [{ "organisation": "Energy Policy Branch" }, { "organisation": "Gas Transition Section" }] },
     { "caseId": "INT-3-2", "frItem": 3, "kind": "two-people-one-organisation", "testUsers": ["network-cleared"], "timelines": [{ "organisation": "Gas Transition Section" }, { "person": "GOV-003" }] },
     { "caseId": "INT-3-3", "frItem": 3, "kind": "hidden-organisation-visible-unit", "testUsers": ["network-limited", "network-cleared"], "timelines": [{ "organisation": "Economic Policy Branch" }] },
-    { "caseId": "INT-3-4", "frItem": 3, "kind": "moved-branch", "testUsers": ["network-cleared"], "timelines": [{ "person": "GOV-010" }] },
+    { "caseId": "INT-3-4", "frItem": 3, "kind": "moved-branch", "testUsers": ["network-cleared"], "timelines": [{ "person": "GOV-010" }], "move": { "branch": "Energy Policy Branch", "from": "City and Environment Directorate", "to": "Infrastructure Canberra" } },
     { "caseId": "INT-4-1", "frItem": 4, "kind": "before-and-after-rename", "testUsers": ["retail-cleared"], "timelines": [{ "organisation": "Net Zero Precincts Section" }, { "person": "GOV-027" }] },
     { "caseId": "INT-5-1", "frItem": 5, "kind": "two-roles-one-interaction", "testUsers": ["network-cleared"], "timelines": [{ "person": "GOV-005" }] },
     { "caseId": "INT-5-2", "frItem": 5, "kind": "retired-role-link", "testUsers": ["network-cleared"], "timelines": [{ "person": "GOV-009" }] },
@@ -392,6 +395,6 @@
     { "caseId": "INT-14-5", "frItem": 14, "kind": "own-draft-removal", "testUsers": ["se-lead", "data-steward"], "removals": [{ "interaction": "DRAFT-LEAD", "action": "soft-delete" }, { "interaction": "DRAFT-LEAD", "action": "archive" }, { "interaction": "DRAFT-STEWARD", "action": "archive" }, { "interaction": "DRAFT-STEWARD", "action": "soft-delete" }] },
     { "caseId": "INT-14-6", "frItem": 14, "kind": "other-users-draft-removal", "testUsers": ["se-lead", "data-steward"], "removals": [{ "interaction": "DRAFT-A", "action": "soft-delete" }, { "interaction": "DRAFT-A", "action": "archive" }] },
     { "caseId": "INT-14-7", "frItem": 14, "kind": "outside-scope-removal", "testUsers": ["data-steward"], "removals": [{ "interaction": "RETAIL-TARGET", "action": "archive" }, { "interaction": "RETAIL-TARGET", "action": "soft-delete" }] },
-    { "caseId": "INT-14-8", "frItem": 14, "kind": "other-roles-refused", "testUsers": ["network-cleared", "executive-cleared", "approver-cleared"], "removals": [{ "interaction": "SOFT-TARGET", "action": "soft-delete" }, { "interaction": "SOFT-TARGET", "action": "archive" }] }
+    { "caseId": "INT-14-8", "frItem": 14, "kind": "other-roles-refused", "testUsers": ["network-cleared", "executive-cleared", "approver-cleared", "relationship-owner-only", "hub-admin", "compliance-reviewer", "support-admin"],"removals": [{ "interaction": "SOFT-TARGET", "action": "soft-delete" }, { "interaction": "SOFT-TARGET", "action": "archive" }] }
   ]
 }

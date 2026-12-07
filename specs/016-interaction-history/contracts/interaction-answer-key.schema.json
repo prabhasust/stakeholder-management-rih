@@ -95,6 +95,7 @@
             }
           }
         },
+        "timelinesAfterMove": { "type": "array", "description": "The old and then the new parent's timeline once the plan's branch has moved.", "items": { "$ref": "#/$defs/timeline" } },
         "draftsSeen": { "type": "array", "items": { "$ref": "#/$defs/id" } },
         "confirmations": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["interaction", "outcome"], "properties": { "interaction": { "$ref": "#/$defs/id" }, "outcome": { "$ref": "#/$defs/outcome" } } } },
         "writes": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["input", "outcome"], "properties": { "operation": { "type": "string", "enum": ["createInteraction", "updateInteraction", "retry", "conflict", "refuseHardDelete", "settingChange", "addReferenceValue", "changeReferenceValue"] }, "input": { "type": "object" }, "outcome": { "$ref": "#/$defs/outcome" } } } },

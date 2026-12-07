@@ -85,9 +85,11 @@ export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): 
   };
 
   // Organisations: the units a user sees under one, a hidden level skipped (F-014's reading of FR-020).
-  const childrenOf = (id: string) => organisations.filter((entry) => entry.row._parentaccountid_value === id);
-  const visibleDescendantIds = (user: SeededHubUserEntry, id: string): string[] =>
-    childrenOf(id).filter((child) => sees(user, child)).flatMap((child) => [child.id, ...visibleDescendantIds(user, child.id)]);
+  // `parentOf` says where each organisation sits: as the seed has it, or as it is after a planned move.
+  type ParentOf = (organisation: Held) => unknown;
+  const seededParentOf: ParentOf = (organisation) => organisation.row._parentaccountid_value;
+  const visibleDescendantIds = (user: SeededHubUserEntry, id: string, parentOf: ParentOf): string[] =>
+    organisations.filter((child) => parentOf(child) === id && sees(user, child)).flatMap((child) => [child.id, ...visibleDescendantIds(user, child.id, parentOf)]);
   const organisationNamed = (name: string) => organisations.find((entry) => entry.row.name === name || entry.row.srih_earliername === name);
   const personOfCast = (castId: string) => {
     const cast = inputs.register.cast.find((person) => person.personId === castId);
@@ -141,12 +143,12 @@ export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): 
     return [...upcoming, ...history];
   };
 
-  const timelineOf = (user: SeededHubUserEntry, target: { person?: string; organisation?: string }) => {
+  const timelineOf = (user: SeededHubUserEntry, target: { person?: string; organisation?: string }, parentOf: ParentOf = seededParentOf) => {
     const focus = target.person ? personOfCast(target.person) : organisationNamed(String(target.organisation));
     if (!focus) throw new Error(`interaction-key-timeline-target-missing ${JSON.stringify(target)}`);
     const recordType = target.person ? "person" : "organisation";
     if (!sees(user, focus)) return { recordType, recordId: focus.id, entries: [], expect: "not_found" as const, all: [] as TimelineEntry[] };
-    const unitIds = target.person ? [] : [focus.id, ...visibleDescendantIds(user, focus.id)];
+    const unitIds = target.person ? [] : [focus.id, ...visibleDescendantIds(user, focus.id, parentOf)];
     const personIds = new Set(target.person ? [focus.id] : of("contacts").filter((person) => unitIds.includes(String(person.row._parentcustomerid_value)) && sees(user, person)).map((person) => person.id));
     const entries = inOrder(interactions.filter((interaction) => !isRemoved(interaction) && sees(user, interaction)
       && (linksOf.get(interaction.id) ?? []).some((link) => personIds.has(String(link.row._srih_person_value)) && sees(user, link)))
@@ -179,6 +181,18 @@ export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): 
       { type: types[0], ...(roles[0] ? { role: roles[0] } : {}) },
     ];
     return sets.map((filters) => ({ timeline: timeline.recordId, filters, entryIds: entries.filter((entry) => matches(entry, filters)).map((entry) => entry.id), choices }));
+  };
+
+  /** The old and the new parent's timelines once the branch has moved (Story 2 sc. 4: under its current parent only). */
+  const timelinesAfterMove = (user: SeededHubUserEntry, move: NonNullable<PlanCase["move"]>) => {
+    const branch = organisationNamed(move.branch);
+    const newParent = organisationNamed(move.to);
+    if (!branch || !newParent) throw new Error(`interaction-key-move-target-missing ${move.branch} ${move.to}`);
+    const parentAfterMove: ParentOf = (organisation) => (organisation.id === branch.id ? newParent.id : seededParentOf(organisation));
+    return [move.from, move.to].map((organisation) => {
+      const { all: _all, ...timeline } = timelineOf(user, { organisation }, parentAfterMove);
+      return timeline;
+    });
   };
 
   // --- drafts, confirmations, masked fields ---------------------------------------------------
@@ -320,6 +334,7 @@ export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): 
       caseId: planCase.caseId, seededUser: user.hubUserId,
       ...(timelines.length > 0 ? { timelines: timelines.map(({ all: _all, ...timeline }) => timeline) } : {}),
       ...(planCase.filters ? { filters: timelines.flatMap(filtersOf) } : {}),
+      ...(planCase.move ? { timelinesAfterMove: timelinesAfterMove(user, planCase.move) } : {}),
       ...(planCase.drafts ? {
         draftsSeen: planCase.drafts.filter((key) => sees(user, heldOf(key))).map((key) => plannedOf(key).rowId),
         confirmations: planCase.drafts.map((key) => ({ interaction: plannedOf(key).rowId, outcome: confirmationOf(user, heldOf(key)!) })),

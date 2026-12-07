@@ -687,6 +687,8 @@ All Observed unless marked, simulated mode, 7 Dec.
 - T056, `npm test --` on `tests/unit/interaction*`, `timeline*`, `record*`, `framework*`, `shell*`: 929 of 929 passed. Full `npm run test:e2e`: 370 passed, 3 skipped. Lint and type check passed. Failed first: 6 new cases (no-match words, failed filter choices, 3 Reload cases, Cancel goes back); the case for a first-opened form already passed. Screens looked at in simulated mode at 1440x900 and 390x844 (`.local/f016-screens/`, not committed).
 - T057, not built and not ticked: it needs a reply field no contract has, and CR-F016-07's approval does not cover it. `ADR-F016-08` and `CR-F016-08` are written as Proposed.
 
+- Closing checks: `npm test` 6761 passed, 2 failed, 19 skipped, 4 todo; the 2 (`records-offline`, `earlier-features-on-pack-2-8`, both run other suites inside one test) passed when run alone (7 of 7). `build`, `lint`, `type-check`, `validate`, `reconcile`, residency and Graph scopes passed. `gitleaks`: not run, not installed.
+
 ### T053 to T057: store calls for an organisation with 300 visible people
 
 **Observed** (simulated mode, temporary test, deleted afterwards): the seeded organisation timeline with the most entries (46), then the same organisation filled through the register's door to 300 direct people (`rollUpComplete: false`, so 300 were used). Reads only; the access log's own writes are not counted, as in `interaction-organisation-timeline`.

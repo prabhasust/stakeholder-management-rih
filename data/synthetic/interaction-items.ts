@@ -59,6 +59,8 @@ export interface PlanCase {
   sources?: string[];
   writes?: string[];
   removals?: Array<{ interaction: string; action: string }>;
+  /** A branch (organisation name) moved from under one organisation to another (FR-031 item 3). */
+  move?: { branch: string; from: string; to: string };
 }
 export interface InteractionPlan {
   now: { dayOffset: number; time: string };

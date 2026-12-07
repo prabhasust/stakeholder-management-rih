@@ -13,8 +13,8 @@ import { factsOf } from "../../services/bff/src/access/record-facts";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { interactionPlan } from "../support/interaction-pack";
 import {
-  activeRole, creators, externalPersonOf, interactionScopeOf, interactionWrites, internalPersonOf, newInteractionBody, seededInteractionOfKey,
-  storedInteraction, versionSeenBy,
+  activeRole, creators, externalPersonOf, interactionScopeOf, interactionWrites, internalPersonOf, keyDraftCases, newInteractionBody,
+  seededInteractionOfKey, storedInteraction, storedVersionOf, versionSeenBy,
 } from "../support/interaction-writes";
 import { sweepProfilePath } from "../support/register-doors";
 import { accessOfSeeded, storeWrites } from "../support/register-writes";
@@ -23,6 +23,14 @@ import { seededUsers } from "../../data/synthetic/seeded-users";
 let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
+
+/** The sentence the confirm door answers with, by the reason the answer key records. */
+const RULE_SENTENCE: Record<string, string> = {
+  role_required: "Each person needs a role before you can confirm. Add the missing roles.",
+  internal_person_required: "Add at least one person from your organisation before you confirm.",
+  external_person_required: "Add at least one stakeholder before you confirm, or choose a type for internal meetings.",
+};
+const CONFIRM_STATUS: Record<string, number> = { ok: 200, bad_request: 400, not_found: 404 };
 
 const owner = () => creators()[0];
 const statusOf = (id: string) => storedInteraction(system, id)?.status;
@@ -87,15 +95,49 @@ describe("TS-16 confirming a valid draft", () => {
 
   // T053 (CR-F016-07): the refusal says which rule is not met, as a fixed sentence in the problem's `detail`.
   it.each([
-    ["DRAFT-NO-ROLE", "Each person needs a role before you can confirm. Add the missing roles."],
-    ["DRAFT-NO-INTERNAL", "Add at least one person from your organisation before you confirm."],
-    ["DRAFT-NO-EXTERNAL", "Add at least one stakeholder before you confirm, or choose a type for internal meetings."],
+    ["DRAFT-NO-ROLE", RULE_SENTENCE.role_required],
+    ["DRAFT-NO-INTERNAL", RULE_SENTENCE.internal_person_required],
+    ["DRAFT-NO-EXTERNAL", RULE_SENTENCE.external_person_required],
   ])("fr_021 the refusal of %s names the rule that is not met", async (key, sentence) => {
     const { id } = seededInteractionOfKey(key);
     const user = String(storedInteraction(system, id)!.responsiblePerson);
     const reply = await confirmAs(user, id);
     expect([reply.status, reply.body.type, reply.body.field, reply.body.detail], reply.text)
       .toEqual([400, "urn:srih:problem:bad_request", "people", sentence]);
+  }, 60_000);
+});
+
+// T058 (FR-032): the key says which drafts each tester sees and what confirming each one gives.
+describe("TS-16 the answer key's drafts and confirmations", () => {
+  const draftCases = keyDraftCases().map((entry) => [`${entry.caseId} as ${entry.seededUser}`, entry] as const);
+
+  it("fr_032 the key holds draft cases for owners and for users who are not the owner", () => {
+    expect(keyDraftCases().some((entry) => entry.draftsSeen.length > 0)).toBe(true);
+    expect(keyDraftCases().some((entry) => entry.draftsSeen.length === 0)).toBe(true);
+  });
+
+  it.each(draftCases)("fr_007 %s sees exactly the drafts the key names", async (_name, entry) => {
+    system.records.reset();
+    const token = await system.tokenFor(entry.seededUser);
+    for (const { interaction } of entry.confirmations) {
+      const seen = await interactionWrites.get(system, token, interaction);
+      const expected = entry.draftsSeen.includes(interaction) ? [200, "draft"] : [404, undefined];
+      expect([seen.status, seen.status === 200 ? seen.body.status : undefined], `${interaction} ${seen.text}`).toEqual(expected);
+    }
+  }, 60_000);
+
+  it.each(draftCases)("fr_021 %s gets the key's outcome from confirming each draft", async (_name, entry) => {
+    system.records.reset();
+    const token = await system.tokenFor(entry.seededUser);
+    for (const { interaction, outcome } of entry.confirmations) {
+      const reply = await interactionWrites.confirm(system, token, interaction, { version: storedVersionOf(system, interaction) });
+      const label = `${interaction} ${reply.text}`;
+      expect(reply.status, label).toBe(CONFIRM_STATUS[outcome.expect]);
+      if (outcome.expect === "bad_request") {
+        expect([reply.body.field, reply.body.detail], label).toEqual([outcome.field, RULE_SENTENCE[outcome.reason!]]);
+      }
+      expect(statusOf(interaction), label).toBe(outcome.expect === "ok" ? "confirmed" : "draft");
+    }
   }, 60_000);
 });
 

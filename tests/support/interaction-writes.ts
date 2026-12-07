@@ -65,6 +65,18 @@ export function keyRemovalCases(): Array<{ caseId: string; seededUser: string; s
   return key.entries.filter((entry) => entry.removals !== undefined).map((entry) => ({ caseId: entry.caseId, seededUser: entry.seededUser, steps: entry.removals! }));
 }
 
+/** The draft cases of the answer key: the drafts a seeded user sees, and what confirming each of the case's drafts gives. */
+export interface KeyDraftCase {
+  caseId: string;
+  seededUser: string;
+  draftsSeen: string[];
+  confirmations: Array<{ interaction: string; outcome: { expect: string; field?: string; reason?: string } }>;
+}
+export function keyDraftCases(): KeyDraftCase[] {
+  const key = JSON.parse(readFileSync(PATHS.interactionKey, "utf8")) as { entries: Array<Partial<KeyDraftCase>> };
+  return key.entries.filter((entry): entry is KeyDraftCase => entry.draftsSeen !== undefined);
+}
+
 /** A source the key says opens: the interaction, and the seeded user it opens for. */
 export function openedSourceCase(sourceType: "email" | "document"): { seededUser: string; interaction: string } {
   const key = JSON.parse(readFileSync(PATHS.interactionKey, "utf8")) as {

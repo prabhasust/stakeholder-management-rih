@@ -11,6 +11,7 @@ import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { expectedSeedVersion } from "../helpers/pack-config";
 import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/name-screening";
 import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
+import { ROLE_IDS } from "../../packages/access-model/vocabulary";
 import {
   dayT, hubUsers, idOfInteraction, interactionPlan, interactionRows, linkRows, maySee, organisationTree, PACK_2_7_0_COMMIT, PACK_VERSION,
   PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, seededTypes, sensitivityOf, sourceIds, textOf, type Row,
@@ -48,6 +49,48 @@ const isDraft = (row: Row) => row.srih_status === "draft";
 const ownerOf = (row: Row) => String(row._srih_responsibleperson_value);
 const userOf = (hubUserId: string) => users.find((user) => user.hubUserId === hubUserId);
 const archived = (row: Row) => row.statecode === 1;
+
+// Items 13 and 14 are things a user does, so the pack holds them as inputs with expected outcomes in the answer key.
+interface Outcome { expect: string; interactionsCreated?: number }
+interface KeyCaseEntry {
+  caseId: string;
+  seededUser: string;
+  writes?: Array<{ operation: string; outcome: Outcome }>;
+  removals?: Array<{ outcome: Outcome }>;
+  timelinesAfterMove?: Array<{ recordId: string; entries: Array<{ id: string }> }>;
+}
+const planCaseOf = (kind: string) => interactionPlan()!.cases.find((planCase) => planCase.kind === kind)!;
+const keyEntriesOf = (kind: string): KeyCaseEntry[] => {
+  const { caseId } = planCaseOf(kind);
+  return readJsonIfThere<{ entries: KeyCaseEntry[] }>(PATHS.interactionKey)!.entries.filter((entry) => entry.caseId === caseId);
+};
+const writesOf = (kind: string) => keyEntriesOf(kind).flatMap((entry) => entry.writes ?? []);
+const rolesOf = (entry: KeyCaseEntry) => userOf(entry.seededUser)!.roles;
+
+/** The ids of an organisation and of every unit below it, in the seed as it stands. */
+const unitsUnder = (id: string): string[] => [id, ...rowsOf("accounts").filter((row) => row._parentaccountid_value === id).flatMap((row) => unitsUnder(String(row.accountid)))];
+
+/** The confirmed interactions that name a person of the organisation or of a unit below it. */
+function confirmedInteractionsUnder(organisationId: string): string[] {
+  const units = new Set(unitsUnder(organisationId));
+  const people = new Set(rowsOf("contacts").filter((row) => units.has(String(row._parentcustomerid_value))).map((row) => String(row.contactid)));
+  const confirmed = new Set(interactionRows().filter((row) => row.srih_status === "confirmed" && !archived(row)).map(idOfInteraction));
+  return linkRows().filter((link) => people.has(String(link._srih_person_value)) && confirmed.has(String(link._srih_artefact_value))).map((link) => String(link._srih_artefact_value));
+}
+
+/** A branch with interactions moves from one organisation to another, and the key gives both timelines afterwards. */
+function holdsMovedBranch(): boolean {
+  const move = (planCaseOf("moved-branch") as unknown as { move?: { branch: string; from: string; to: string } }).move;
+  if (!move) return false;
+  const idOf = (name: string) => String(rowsOf("accounts").find((row) => row.name === name)?.accountid);
+  const branch = rowsOf("accounts").find((row) => row.name === move.branch);
+  const isUnderFromNow = branch?._parentaccountid_value === idOf(move.from) && !unitsUnder(String(branch?.accountid)).includes(idOf(move.to));
+  const branchInteractions = confirmedInteractionsUnder(String(branch?.accountid));
+  return isUnderFromNow && branchInteractions.length > 0 && keyEntriesOf("moved-branch").every((entry) => {
+    const [from, to] = entry.timelinesAfterMove ?? [];
+    return from?.recordId === idOf(move.from) && to?.recordId === idOf(move.to) && branchInteractions.some((id) => to.entries.some((item) => item.id === id));
+  });
+}
 
 /** Each FR-031 case kind's check on the generated seed. A failing check names the case. */
 const CASE_CHECKS: Record<string, () => boolean> = {
@@ -87,10 +130,7 @@ const CASE_CHECKS: Record<string, () => boolean> = {
       return unit !== undefined && maySee(user, unit) && maySee(user, link) && tree.ancestorsOf(unitId).some((ancestor) => !maySee(user, tree.byId.get(ancestor)!));
     }));
   },
-  "moved-branch": () => {
-    const moved = new Set(rowsOf("contacts").filter((person) => person.srih_personstatus === "moved").map((person) => String(person.contactid)));
-    return linkRows().some((link) => moved.has(String(link._srih_person_value)) && interactionRows().some((row) => idOfInteraction(row) === link._srih_artefact_value && row.srih_status === "confirmed"));
-  },
+  "moved-branch": holdsMovedBranch,
   "before-and-after-rename": () => {
     const renamed = rowsOf("accounts").find((row) => typeof row.srih_namechangedon === "string");
     if (!renamed) return false;
@@ -169,11 +209,10 @@ const CASE_CHECKS: Record<string, () => boolean> = {
     for (const row of interactionRows().filter((candidate) => !archived(candidate))) seen.set(occurredAt(row), (seen.get(occurredAt(row)) ?? 0) + 1);
     return [...seen.values()].some((count) => count >= 2);
   },
-  // Item 13 and 14: the form inputs and removal actions are in the key (TS-30); the seed holds the records they act on.
-  "create-by-role": () => rowsOf("srih_roles").length > 0,
-  "create-refused": () => users.some((user) => user.roles.includes("approver")) && users.some((user) => user.roles.includes("executive")),
-  "retry": () => true,
-  "conflicting-save": () => interactionRows().some((row) => row.srih_status === "confirmed" && !archived(row)),
+  "create-by-role": () => ["created", "bad_request", "not_allowed"].every((expected) => writesOf("create-by-role").some((write) => write.outcome.expect === expected)),
+  "create-refused": () => writesOf("create-refused").length >= 3 && writesOf("create-refused").every((write) => write.outcome.expect === "not_allowed"),
+  "retry": () => writesOf("retry").some((write) => write.operation === "retry" && write.outcome.expect === "created" && write.outcome.interactionsCreated === 1),
+  "conflicting-save": () => writesOf("conflicting-save").some((write) => write.operation === "conflict" && write.outcome.expect === "conflict"),
   "owned-stakeholder-update": () => {
     const assignments = rowsOf("srih_relationshipassignments").filter((row) => row.srih_assignmenttype === "primary-owner" && !row.srih_end);
     return assignments.some((assignment) => linkRows().some((link) => link._srih_person_value === assignment._srih_stakeholder_value
@@ -187,7 +226,13 @@ const CASE_CHECKS: Record<string, () => boolean> = {
   "own-draft-removal": () => interactionRows().some((row) => isDraft(row) && userOf(ownerOf(row))?.roles.includes("se_lead")) && interactionRows().some((row) => isDraft(row) && userOf(ownerOf(row))?.roles.includes("data_steward")),
   "other-users-draft-removal": () => interactionRows().some((row) => isDraft(row) && !userOf(ownerOf(row))?.roles.includes("se_lead") && !userOf(ownerOf(row))?.roles.includes("data_steward")),
   "outside-scope-removal": () => interactionRows().some((row) => scopeOf(row) === "retail-facing" && row.srih_status === "confirmed" && !archived(row)) && interactionRows().some((row) => scopeOf(row) === "network" && row.srih_status === "confirmed" && !archived(row)),
-  "other-roles-refused": () => users.some((user) => user.roles.includes("executive")) && users.some((user) => user.roles.includes("approver")),
+  // FR-031 item 14, "a request from each other role": every role but the two that remove, each refused.
+  "other-roles-refused": () => {
+    const entries = keyEntriesOf("other-roles-refused");
+    const others = ROLE_IDS.filter((role) => role !== "se_lead" && role !== "data_steward");
+    return others.every((role) => entries.some((entry) => rolesOf(entry).includes(role)))
+      && entries.flatMap((entry) => entry.removals ?? []).every((step) => step.outcome.expect === "not_allowed" || step.outcome.expect === "not_found");
+  },
 };
 
 /** The records seed of pack 2.7.0, read once from the commit before F-016 changed any seed. */
