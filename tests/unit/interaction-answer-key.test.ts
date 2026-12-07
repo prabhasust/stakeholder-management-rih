@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import { interactionPlan, PACK_VERSION, PATHS, readJsonIfThere } from "../support/interaction-pack";
 
 interface Backend { system: string; items: string[]; connectorTests?: Array<{ test: string; expect: string }> }
+interface FilterCombination { timeline: string; filters: Record<string, string>; entryIds: string[] }
 interface KeyEntry {
   caseId: string;
   seededUser: string;
@@ -80,7 +81,19 @@ describe("TS-30 the interaction answer key (FR-032)", () => {
     expect(Object.entries(covered).filter(([, yes]) => !yes).map(([what]) => what)).toEqual([]);
   });
 
-  it("syn_key_06 every entry names SYS-006, an entry for item 11 names SYS-002, SYS-021 or SYS-004, each with its expected connector results", () => {
+  it("sc_004 the filter combinations cover every filter, alone and with others, and a `to` that excludes an entry", () => {
+    const combinations = entries().flatMap((entry) => ((entry.filters ?? []) as FilterCombination[]).map((combination) => ({
+      ...combination, whole: entry.timelines?.find((timeline) => timeline.recordId === combination.timeline)?.entries.length ?? 0,
+    })));
+    const names = ["from", "to", "type", "role", "topic", "person", "owner", "q"];
+    const narrows = (combination: (typeof combinations)[number]) => combination.entryIds.length > 0 && combination.entryIds.length < combination.whole;
+    const aloneThatNarrows = (name: string) => combinations.some((combination) => Object.keys(combination.filters).join() === name && narrows(combination));
+    for (const name of ["person", "owner", "q", "to"]) expect(aloneThatNarrows(name), `${name} alone leaves some entries out`).toBe(true);
+    const together = combinations.filter((combination) => Object.keys(combination.filters).length >= 3 && combination.entryIds.length > 0);
+    for (const name of names) expect(together.some((combination) => name in combination.filters), `${name} with others`).toBe(true);
+  });
+
+  it("syn_key_06 every entry names SYS-006,an entry for item 11 names SYS-002, SYS-021 or SYS-004, each with its expected connector results", () => {
     expect(entries().length).toBeGreaterThan(0);
     for (const entry of entries()) {
       expect(entry.backends.map((backend) => backend.system), entry.caseId).toContain("SYS-006");

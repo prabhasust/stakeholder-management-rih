@@ -5,6 +5,7 @@
 // from the signed-in user and from F-006, never from the body.
 // What is kept is in the store's field names: the request's `type` is the store's `interactionType`.
 import { parseSourceReference, SOURCE_TYPES, type ParsedSource, type SourceType } from "./source-reference";
+import { TIMELINE_EARLIEST, TIMELINE_LATEST } from "./timeline-window";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TYPE_CODE = /^[a-z][a-z0-9-]{0,49}$/;
@@ -43,11 +44,18 @@ export interface InteractionInput {
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isUuid = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
 
-/** The date and time as a UTC instant, or undefined when it is not a date-time. */
+/**
+ * The date and time as a UTC instant, or undefined when it is not one a timeline can show (NFR-DAT-06): a real calendar
+ * day (JavaScript would roll 30 February into March) inside the window a timeline reads.
+ */
 function instantOf(value: unknown): string | undefined {
   if (typeof value !== "string" || !DATE_TIME.test(value)) return undefined;
+  const day = value.slice(0, 10);
+  const dayStart = Date.parse(`${day}T00:00:00Z`);
+  if (Number.isNaN(dayStart) || !new Date(dayStart).toISOString().startsWith(day)) return undefined;
   const parsed = Date.parse(value);
-  return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
+  if (Number.isNaN(parsed) || parsed < Date.parse(TIMELINE_EARLIEST) || parsed > Date.parse(TIMELINE_LATEST)) return undefined;
+  return new Date(parsed).toISOString();
 }
 
 /** The text fields of `fields`, each a string up to 4,000 characters or null; or the name of the one at fault. */

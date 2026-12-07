@@ -6,10 +6,11 @@
 //
 // A failure never leaves a partial list looking complete: when the first page fails nothing is listed, and when a
 // later page fails the entries already shown stay and an error with "Try again" says more could not be loaded.
+// "Show more" stays where it is while the next page loads, so a keyboard user keeps their place (WCAG 2.4.3).
 // The words are UI-07 (M-01 to M-04); the word "scope" is never shown (FR-028).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorState } from "../components/ErrorState";
-import { SecondaryButton } from "../components/SecondaryButton";
+import { SecondaryButton, SECONDARY_BUTTON_STYLE } from "../components/SecondaryButton";
 import { problemMessage, type ProblemKind } from "../records/problem-messages";
 import { allowedQuickCreates } from "../records/quick-create-registry";
 import type { MyAccessActions } from "../records/records-client";
@@ -18,7 +19,7 @@ import { EmptyState } from "../shell/EmptyState";
 import { TimelineEntryRow } from "./TimelineEntry";
 import { filterSummaryOf, TimelineFilters } from "./TimelineFilters";
 import type { FilterChoices, TimelineClient, TimelineEntryView, TimelineFilterValues, TimelineSubject } from "./timeline-client";
-import { useTimelineQuickActions } from "./timeline-place";
+import { LOG_ONE_ACTION_KEY, useTimelineQuickActions, type TimelineQuickAction } from "./timeline-place";
 import { useSessionTimelineClient } from "./timeline-session";
 
 const LOADING_MESSAGE = "Loading the history…"; // M-01
@@ -122,12 +123,13 @@ function useTimelinePages(client: TimelineClient, subject: TimelineSubject, filt
 
 /**
  * The actions features have filled for this timeline and the user may use, each by its own name, or nothing when there
- * are none (FR-025). On an empty timeline the first is "Log one", beside the sentence; the others keep their names.
+ * are none (FR-025). On an empty timeline the log-an-interaction action reads "Log one", beside the sentence; the others
+ * keep their names.
  */
 function TimelineActions({ subject, getMyAccess, empty }: { subject: TimelineSubject; getMyAccess?: () => Promise<MyAccessActions>; empty: boolean }) {
   const registered = useTimelineQuickActions();
   const { recordType, recordId } = subject;
-  const [allowed, setAllowed] = useState<ReturnType<typeof allowedQuickCreates>>([]);
+  const [allowed, setAllowed] = useState<{ key: string; label: string; run: () => void }[]>([]);
 
   useEffect(() => {
     if (registered.length === 0 || getMyAccess === undefined) {
@@ -138,8 +140,8 @@ function TimelineActions({ subject, getMyAccess, empty }: { subject: TimelineSub
     getMyAccess().then(
       (access) => {
         // Each action is given this timeline's subject when it runs, so "Log one" starts with this person on it.
-        const forThisSubject = registered.map((action) => ({ ...action, run: () => action.run({ recordType, recordId }) }));
-        if (current) setAllowed(allowedQuickCreates(forThisSubject, access.actions));
+        const forThisSubject = (action: TimelineQuickAction) => ({ key: action.key, label: action.label, run: () => action.run({ recordType, recordId }) });
+        if (current) setAllowed(allowedQuickCreates(registered, access.actions).map(forThisSubject));
       },
       // The list only guides the user; with no answer nothing is offered.
       () => { if (current) setAllowed([]); },
@@ -148,12 +150,28 @@ function TimelineActions({ subject, getMyAccess, empty }: { subject: TimelineSub
   }, [registered, getMyAccess, recordType, recordId]);
 
   if (allowed.length === 0) return null;
-  const named = empty ? allowed.slice(1) : allowed;
+  const logOne = empty ? allowed.find((action) => action.key === LOG_ONE_ACTION_KEY) : undefined;
+  const named = allowed.filter((action) => action !== logOne);
   return (
     <div data-testid="timeline-places" style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-1)" }}>
-      {empty && <SecondaryButton label="Log one" onClick={allowed[0].run} />}
+      {logOne && <SecondaryButton label="Log one" onClick={logOne.run} />}
       {named.map((action) => <SecondaryButton key={action.label} label={action.label} onClick={action.run} />)}
     </div>
+  );
+}
+
+/**
+ * Asks for the next page. While one is loading it is marked disabled and does nothing, but is not removed or natively
+ * disabled: either would drop the keyboard focus to the top of the page.
+ */
+function ShowMoreButton({ isLoading, onClick }: { isLoading: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button" aria-disabled={isLoading ? true : undefined} onClick={() => { if (!isLoading) onClick(); }}
+      style={isLoading ? { ...SECONDARY_BUTTON_STYLE, opacity: 0.6, cursor: "default" } : SECONDARY_BUTTON_STYLE}
+    >
+      Show more
+    </button>
   );
 }
 
@@ -221,7 +239,7 @@ interface TimelineProps {
   filters?: TimelineFilterValues;
   /** The actions the user's roles allow, to decide whether "Log one" is offered. */
   getMyAccess?: () => Promise<MyAccessActions>;
-  /** The active filters in words, and the way to clear them (the filter strip is wired in T027). */
+  /** Words for the active filters in place of the block's own, and what else to do when they are cleared. */
   filterSummary?: string;
   onClearFilters?: () => void;
 }
@@ -310,8 +328,8 @@ export function Timeline({ subject, client, filters, getMyAccess, filterSummary,
           onTryAgain={failureShown(morePage.failed).canTryAgain ? () => void loadNextPage(state.nextCursor!) : undefined}
         />
       )}
-      {morePage === "idle" && state.nextCursor !== undefined && (
-        <SecondaryButton label="Show more" onClick={() => void loadNextPage(state.nextCursor!)} />
+      {state.nextCursor !== undefined && (
+        <ShowMoreButton isLoading={morePage === "loading"} onClick={() => void loadNextPage(state.nextCursor!)} />
       )}
     </div>
   );

@@ -3,6 +3,7 @@
 // - The confirm step says what removing does and who can restore it, with the kind's button and "Cancel". Cancel changes
 //   nothing and gives focus back to the button that opened the step.
 // - One click on the kind's button is one user action: one Idempotency-Key, which a retry of the same click reuses.
+//   Soft delete and Archive each have their own key, so one is never sent as a retry of the other.
 // - A refusal says who can do it (M-18) or the save words; the page stays. After a conflict (M-09) "Reload" reads the
 //   interaction again. Success goes to the Interactions page, because the interaction has no page of its own any more.
 import { useRef, useState } from "react";
@@ -10,7 +11,7 @@ import { SecondaryButton, SECONDARY_BUTTON_STYLE } from "../../shared/components
 import { RecordsProblem, type WriteAction } from "../../shared/records/records-client";
 import { navigate } from "../../shared/shell/routing";
 import { UNDER_THE_BUTTONS } from "./action-bar-layout";
-import type { InteractionView, Removal } from "./interaction-client";
+import { mayHaveBeenApplied, type InteractionView, type Removal } from "./interaction-client";
 import { interactionSaveMessage, REMOVAL_WORDS } from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
 
@@ -27,32 +28,38 @@ export function RemoveInteraction({ view, reload }: { view: InteractionView; rel
   const [busy, setBusy] = useState(false);
   const [lines, setLines] = useState<readonly string[]>([]);
   const [conflicted, setConflicted] = useState(false);
-  const action = useRef<WriteAction | undefined>(undefined);
+  const actions = useRef<Partial<Record<Removal, WriteAction>>>({});
   const openers = useRef<Partial<Record<Removal, HTMLButtonElement | null>>>({});
   const kinds = allowedKinds(view.interactionActions);
   if (kinds.length === 0) return null;
 
-  function cancel() {
-    const kind = choosing;
-    setChoosing(undefined);
+  /** Opens the confirm step of one kind (or closes it), without what the other kind's try said. */
+  function choose(kind: Removal | undefined) {
+    setChoosing(kind);
     setLines([]);
     setConflicted(false);
-    action.current = undefined;
-    if (kind !== undefined) openers.current[kind]?.focus();
+  }
+
+  function cancel() {
+    const kind = choosing;
+    choose(undefined);
+    if (kind === undefined) return;
+    delete actions.current[kind];
+    openers.current[kind]?.focus();
   }
 
   async function remove(kind: Removal) {
-    action.current ??= client.newWriteAction();
+    const action = (actions.current[kind] ??= client.newWriteAction());
     setBusy(true);
     try {
-      await client.removeInteraction(action.current, view.id, view.version, kind);
+      await client.removeInteraction(action, view.id, view.version, kind);
       navigate(INTERACTIONS_PATH);
     } catch (failure) {
       if (!(failure instanceof RecordsProblem)) throw failure;
       setLines(failure.kind === "not_allowed" ? [REMOVAL_WORDS.notAllowed(REMOVAL_WORDS.roleWordOf[kind])] : interactionSaveMessage(failure).lines);
       setConflicted(failure.kind === "conflict");
       // A refusal is final for this click; a retry after an unknown outcome is the same click and keeps its key.
-      if (failure.kind !== "unavailable" && failure.kind !== "outcome_unknown" && failure.kind !== "no_answer") action.current = undefined;
+      if (!mayHaveBeenApplied(failure.kind)) delete actions.current[kind];
     } finally {
       setBusy(false);
     }
@@ -62,7 +69,7 @@ export function RemoveInteraction({ view, reload }: { view: InteractionView; rel
     // `contents` puts the buttons straight into the action bar; the confirm step takes a whole line under them.
     <div data-testid="remove-actions" style={{ display: "contents" }}>
       {kinds.map((kind) => (
-        <button key={kind} type="button" style={SECONDARY_BUTTON_STYLE} ref={(element) => { openers.current[kind] = element; }} onClick={() => setChoosing(kind)}>
+        <button key={kind} type="button" style={SECONDARY_BUTTON_STYLE} ref={(element) => { openers.current[kind] = element; }} onClick={() => choose(kind)}>
           {REMOVAL_WORDS.buttonOf[kind]}
         </button>
       ))}

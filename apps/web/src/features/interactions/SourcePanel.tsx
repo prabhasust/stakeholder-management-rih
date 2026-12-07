@@ -83,10 +83,13 @@ export function SourcePanel({ interactionId, sourceType }: { interactionId: stri
           ref={panel} role="region" aria-label="Source" aria-busy={state.status === "loading"} tabIndex={-1} data-testid="source-panel"
           onKeyDown={onKeyDown} style={{ border: "1px solid currentColor", padding: "var(--space-1)", margin: "var(--space-1) 0" }}
         >
-          {state.status === "loading" && <p role="status" style={{ margin: 0 }}>{SOURCE_WORDS.loading}</p>}
-          {state.status === "shown" && (state.view.outcome === "opened"
-            ? <OpenedHeader view={state.view} />
-            : <p style={{ margin: 0 }}>{wordsOf(state.view, sourceType)}</p>)}
+          {/* One live region for the whole wait, so what replaces "loading" is announced (WCAG 4.1.3). */}
+          <div role="status">
+            {state.status === "loading" && <p style={{ margin: 0 }}>{SOURCE_WORDS.loading}</p>}
+            {state.status === "shown" && (state.view.outcome === "opened"
+              ? <OpenedHeader view={state.view} />
+              : <p style={{ margin: 0 }}>{wordsOf(state.view, sourceType)}</p>)}
+          </div>
           <SecondaryButton label="Close" onClick={close} />
         </div>
       )}

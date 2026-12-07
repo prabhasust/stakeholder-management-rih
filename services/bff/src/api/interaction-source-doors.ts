@@ -10,10 +10,10 @@ import { refusal } from "../../../../packages/access-model";
 import type { DocumentPointer, FolderRef } from "../../../../connectors/document-store/port";
 import { isRemoved } from "../interactions/interaction-view";
 import { viewSource } from "../interactions/source-view";
-import { createRegisterReader } from "../register/register-reads";
+import { createRegisterReader, type RegisterReader } from "../register/register-reads";
 import { hubUserNamesOf } from "../register/register-facts";
 import { TimelineReadFailure } from "../timeline/entry-kinds";
-import type { InteractionDoorCall } from "./interaction-doors";
+import { asOneRead, type InteractionDoorCall } from "./interaction-doors";
 import { problemOfStoreFailure } from "./register-problems";
 import type { RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
 import { problem, refused, refusedAndLogged, unavailable } from "./register-write-doors";
@@ -34,6 +34,12 @@ export async function getInteractionSourceDoor(services: RegisterDoorServices, c
   if (!UUID.test(call.id)) return refused("id");
   const reader = createRegisterReader(services, call.claims, call.requestId, services.access.registerStore);
   if (!reader) return unavailable;
+  return asOneRead(reader, "getInteractionSource", () => sourceOfInteraction(services, call, reader));
+}
+
+async function sourceOfInteraction(
+  services: RegisterDoorServices, call: InteractionDoorCall & { id: string }, reader: RegisterReader,
+): Promise<RegisterDoorOutcome> {
   const problemOf = (failure: Parameters<typeof problemOfStoreFailure>[0]): RegisterDoorOutcome =>
     ({ kind: "problem", problem: problemOfStoreFailure(reader.settingsStoreFailure() ?? failure, "one") });
 

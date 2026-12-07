@@ -23,9 +23,9 @@ import { RecordsProblem, type RecordView, type WriteAction } from "../../shared/
 import { ReadStateView } from "../register/ReadStateView";
 import { useRegisterRead } from "../register/useRegisterRead";
 import { UNDER_THE_BUTTONS } from "./action-bar-layout";
-import type { InteractionView } from "./interaction-client";
+import { mayHaveBeenApplied, type InteractionView } from "./interaction-client";
 import { INTERACTION_ICON } from "./interaction-icon";
-import { confirmRuleWordsOf, FORM_WORDS, interactionSaveMessage } from "./interaction-messages";
+import { FORM_WORDS, interactionSaveMessage, knownRefusalOf } from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
 import { RemoveInteraction } from "./RemoveInteraction";
 import { SourcePanel } from "./SourcePanel";
@@ -107,9 +107,10 @@ function ConfirmDraft({ view, reload }: { view: InteractionView; reload: () => v
     } catch (failure) {
       if (!(failure instanceof RecordsProblem)) throw failure;
       // The door names `people` and says which rule is not met; with no rule named the words say all three (FR-021).
-      const peopleWords = confirmRuleWordsOf(failure.detail) ?? FORM_WORDS.confirmRefused;
+      const peopleWords = knownRefusalOf(failure.detail) ?? FORM_WORDS.confirmRefused;
       const lines = failure.field === "people" ? [peopleWords] : interactionSaveMessage(failure).lines;
-      action.current = undefined;
+      // A refusal is final for this click; after an unknown outcome the next click is the same action and keeps its key.
+      if (!mayHaveBeenApplied(failure.kind)) action.current = undefined;
       setState({ status: "refused", lines, conflicted: failure.kind === "conflict" });
     }
   }

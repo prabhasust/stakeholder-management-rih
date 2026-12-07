@@ -17,6 +17,7 @@ import { startOfCanberraDay, startOfNextCanberraDay } from "./canberra-day";
 import { entryPeopleOf } from "./entry-people";
 import { interactionChoicesOf, PEOPLE_PER_QUERY } from "./filter-choices";
 import { interactionTypesOf, typeRefOf, type InteractionTypeRef } from "./interaction-types";
+import { TIMELINE_EARLIEST as EARLIEST, TIMELINE_LATEST as LATEST } from "./timeline-window";
 
 const INTERACTION_FIELDS = ["subject", "interactionType", "occurredAt", "status", "summary", "sourceType", "responsiblePerson"];
 const STORE_PAGE_SIZE = 100;
@@ -25,9 +26,6 @@ const MAX_STORE_PAGES = 5;
 /** Pages read for one group when a filter on the links is applied after the read (T026: at most 3). */
 const MAX_POST_FILTERED_PAGES = 3;
 const MILLISECOND = 1;
-/** The ends of the date range a group is read over, as UTC date-times. */
-const EARLIEST = "1970-01-01T00:00:00.000Z";
-const LATEST = "2999-12-31T23:59:59.999Z";
 /** The source types a timeline shows an icon for; an interaction with no source holds another text (the pack's "synthetic"). */
 const SOURCE_TYPES: readonly string[] = ["email", "calendar-event", "document"];
 

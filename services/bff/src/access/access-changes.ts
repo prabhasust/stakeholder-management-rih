@@ -27,6 +27,7 @@ async function decideChange(
   if (early) return refuse(request, operation, action, storeTable, early, id);
   const facts = await factsFor(request, table, id);
   const decision = facts ? await decideWithLinkedOwners(request, user, action, table, id, { ...facts, ...askedFacts }) : refusal("not_found");
+  if ("status" in decision) return decision;
   return decision.allowed ? undefined : refuse(request, operation, action, storeTable, decision, id);
 }
 
@@ -50,20 +51,27 @@ export function stakeholderOwnersAmong(people: Iterable<RecordFields>, organisat
   return [...owners];
 }
 
-/** The same owners, reading the links, people and organisations as the user. */
-async function linkedStakeholderOwnersOf(request: AccessRequest, interactionId: string): Promise<string[]> {
+/**
+ * The same owners, reading the links, people and organisations as the user. A person or organisation the user may not
+ * read adds no one. Any other failed read is given back: an outage must not look like "owns nobody".
+ */
+async function linkedStakeholderOwnersOf(request: AccessRequest, interactionId: string): Promise<string[] | ConnectorFailureResult> {
   const links = await request.store.listRecords("link", { where: { artefact: interactionId }, fields: ["person"], pageSize: MOST_LINKED_PEOPLE });
-  if (links.status === "failure") return [];
+  if (links.status === "failure") return links;
   const people: RecordFields[] = [];
   const organisations = new Map<string, RecordFields>();
   const personIds = new Set(links.value.records.map((link) => link.person).filter((person): person is string => typeof person === "string"));
   for (const personId of personIds) {
     const person = await request.store.readRecord("person", personId, ["responsiblePerson", "organisation", "personType"]);
-    if (person.status === "failure") continue;
+    if (person.status === "failure") {
+      if (person.error.category === "not_found") continue;
+      return person;
+    }
     people.push(person.value);
     if (person.value.personType === "internal" || typeof person.value.organisation !== "string") continue;
     const organisation = await request.store.readRecord("organisation", person.value.organisation, ["responsiblePerson"]);
     if (organisation.status === "success") organisations.set(person.value.organisation, organisation.value);
+    else if (organisation.error.category !== "not_found") return organisation;
   }
   return stakeholderOwnersAmong(people, organisations);
 }
@@ -75,12 +83,13 @@ async function linkedStakeholderOwnersOf(request: AccessRequest, interactionId: 
  */
 async function decideWithLinkedOwners(
   request: AccessRequest, user: UserAccess, action: Action, table: TableName, id: string, facts: RecordFacts,
-  linkedOwners: () => Promise<string[]> = () => linkedStakeholderOwnersOf(request, id),
-): Promise<Decision> {
+  linkedOwners: () => Promise<string[] | ConnectorFailureResult> = () => linkedStakeholderOwnersOf(request, id),
+): Promise<Decision | ConnectorFailureResult> {
   const decision = decideAction(user, action, facts);
   const mayDependOnLinks = !decision.allowed && decision.reason === "action_not_allowed" && action === "edit" && table === "interaction";
   if (!mayDependOnLinks) return decision;
-  return decideAction(user, action, withLinkedStakeholderOwners(facts, await linkedOwners()));
+  const owners = await linkedOwners();
+  return Array.isArray(owners) ? decideAction(user, action, withLinkedStakeholderOwners(facts, owners)) : owners;
 }
 
 /**
@@ -89,7 +98,9 @@ async function decideWithLinkedOwners(
  * right depends on who owns the linked stakeholders (CR-F016-02 C). A caller that has already read those rows as the
  * user passes `linkedOwners`; without it they are read here.
  */
-export async function decideInteractionEdit(request: AccessRequest, id: string, stored: RecordFields, linkedOwners?: () => Promise<string[]>): Promise<Decision> {
+export async function decideInteractionEdit(
+  request: AccessRequest, id: string, stored: RecordFields, linkedOwners?: () => Promise<string[]>,
+): Promise<Decision | ConnectorFailureResult> {
   return decideWithLinkedOwners(request, await userAccess(request), "edit", "interaction", id, factsOf("interaction", stored), linkedOwners);
 }
 

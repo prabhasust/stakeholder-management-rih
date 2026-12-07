@@ -1,12 +1,12 @@
-// F-016's doors (contracts/interaction-bff.openapi.yaml). This file holds the read side: `getTimeline` and
-// `getInteraction`. The write side is interaction-write-doors.ts. The other operations are built by their own tasks and
-// answer 501 until then (the server decides).
+// F-016's doors (contracts/interaction-bff.openapi.yaml). This file holds the main reads: `getTimeline`,
+// `getTimelineFilterChoices` and `getInteraction`. The write side is interaction-write-doors.ts.
 //
 // Order of work, the same as every F-013 and F-014 read door: the body's limits first (400 naming the field), then
 // F-006's reads as the signed-in user (logged, fail closed), then the page. A person the user may not open is the same
 // 404 as one that does not exist, so the reply never says which it was (FR-010).
 import type { RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
 import type { VerifiedClaims } from "../auth/token-verifier";
+import { loggedAsOneRead } from "../access/access-logging-steps";
 import { createRegisterReader, type RegisterReader } from "../register/register-reads";
 import { rollUpOf } from "../register/roll-up";
 import { interactionEntryKind } from "../interactions/interaction-entry-kind";
@@ -106,6 +106,15 @@ function checkedQueryOf(body: unknown): CheckedQuery | { field: string } {
 }
 
 /**
+ * Runs one read door and writes its one access-log entry (FR-011). When the entry cannot be written, nothing the door
+ * read is sent.
+ */
+export async function asOneRead(reader: RegisterReader, operation: string, door: () => Promise<RegisterDoorOutcome>): Promise<RegisterDoorOutcome> {
+  const result = await loggedAsOneRead(reader.request, operation, door, (outcome) => outcome.kind === "ok");
+  return "kind" in result ? result : { kind: "problem", problem: { kind: "log_unavailable" } };
+}
+
+/**
  * GET /api/v1/interactions/{id}: one interaction as the signed-in user may see it (FR-016, FR-018). A missing, hidden,
  * removed or another user's draft interaction is the same 404, so the reply never says which it was (FS-ACC-04).
  */
@@ -113,9 +122,13 @@ export async function getInteractionDoor(services: RegisterDoorServices, call: I
   if (!UUID.test(call.id)) return refused("id");
   const reader = createRegisterReader(services, call.claims, call.requestId, services.access.registerStore);
   if (!reader) return unavailable;
+  return asOneRead(reader, "getInteraction", () => interactionPage(reader, call.id.toLowerCase()));
+}
+
+async function interactionPage(reader: RegisterReader, id: string): Promise<RegisterDoorOutcome> {
   const problemOf = (failure: Parameters<typeof problemOfStoreFailure>[0]): RegisterDoorOutcome =>
     ({ kind: "problem", problem: problemOfStoreFailure(reader.settingsStoreFailure() ?? failure, "one") });
-  const read = await reader.readOne("interaction", call.id.toLowerCase(), INTERACTION_VIEW_FIELDS);
+  const read = await reader.readOne("interaction", id, INTERACTION_VIEW_FIELDS);
   if (!read.ok) return problemOf(read.failure);
   if (read.value === undefined || isRemoved(read.value)) return notFound;
   try {
@@ -144,10 +157,8 @@ interface OpenedSubject {
  * (503) and no partial answer is shown (FR-011, F-014 CR-F014-01).
  */
 async function openSubject(
-  services: RegisterDoorServices, call: InteractionDoorCall, query: Pick<CheckedQuery, "recordType" | "recordId">,
+  services: RegisterDoorServices, reader: RegisterReader, query: Pick<CheckedQuery, "recordType" | "recordId">,
 ): Promise<OpenedSubject | RegisterDoorOutcome> {
-  const reader = createRegisterReader(services, call.claims, call.requestId, services.access.registerStore);
-  if (!reader) return unavailable;
   const problemOf: ProblemOf = (failure, shape) => ({ kind: "problem", problem: problemOfStoreFailure(reader.settingsStoreFailure() ?? failure, shape) });
 
   const subject = await reader.readOne(query.recordType, query.recordId, query.recordType === "person" ? ["fullName"] : ["name"]);
@@ -175,9 +186,17 @@ const CHOICE_LIST_LIMITS = { types: 40, roles: 200, topics: 200, people: 500, ow
 export async function getTimelineFilterChoicesDoor(services: RegisterDoorServices, call: InteractionDoorCall): Promise<RegisterDoorOutcome> {
   const query = checkedSubjectOf(call.body);
   if ("field" in query) return refused(query.field);
-  const opened = await openSubject(services, call, query);
+  const reader = createRegisterReader(services, call.claims, call.requestId, services.access.registerStore);
+  if (!reader) return unavailable;
+  return asOneRead(reader, "getTimelineFilterChoices", () => filterChoices(services, reader, query));
+}
+
+async function filterChoices(
+  services: RegisterDoorServices, reader: RegisterReader, query: Pick<CheckedQuery, "recordType" | "recordId">,
+): Promise<RegisterDoorOutcome> {
+  const opened = await openSubject(services, reader, query);
   if ("kind" in opened) return opened;
-  const { reader, subjectPeople, problemOf } = opened;
+  const { subjectPeople, problemOf } = opened;
   try {
     const kinds = kindsFor(query.recordType, {}).filter((kind) => kind.choices !== undefined);
     const kindCall = { reader, subject: query, subjectPeople, filters: {}, now: (services.now ?? (() => new Date()))() };
@@ -208,9 +227,15 @@ export async function getTimelineDoor(services: RegisterDoorServices, call: Inte
   if ("field" in query) return refused(query.field);
   // Without a cursor key no cursor can be made or read, so the door fails closed, as F-013's list doors do.
   if (services.cursorKey === undefined) return unavailable;
-  const opened = await openSubject(services, call, query);
+  const reader = createRegisterReader(services, call.claims, call.requestId, services.access.registerStore);
+  if (!reader) return unavailable;
+  return asOneRead(reader, "getTimeline", () => timelinePage(services, reader, query));
+}
+
+async function timelinePage(services: RegisterDoorServices, reader: RegisterReader, query: CheckedQuery): Promise<RegisterDoorOutcome> {
+  const opened = await openSubject(services, reader, query);
   if ("kind" in opened) return opened;
-  const { reader, subjectPeople, rollUpComplete, problemOf } = opened;
+  const { subjectPeople, rollUpComplete, problemOf } = opened;
 
   try {
     // A person filter must name a person the user may open: a hidden one and an unknown one are the same refusal, so the
@@ -228,7 +253,8 @@ export async function getTimelineDoor(services: RegisterDoorServices, call: Inte
       },
       pageSize,
       cursor: query.cursor,
-      cursorKey: services.cursorKey,
+      // The door has already refused a call with no cursor key.
+      cursorKey: services.cursorKey!,
     });
     if (outcome.kind === "bad_cursor") return refused("cursor");
     return {

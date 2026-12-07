@@ -122,6 +122,39 @@ describe("the interaction page (UI-01)", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(sentence);
   });
 
+  /** Presses Confirm twice, each reply a failure of `kind`, and gives the Idempotency-Key of each press. */
+  async function keysOfTwoConfirms(problem: RecordsProblem) {
+    const confirmInteraction = vi.fn(async (_action: { idempotencyKey: string }) => { throw problem; });
+    const client = { getInteraction: vi.fn(async () => VIEW), newWriteAction: () => ({ idempotencyKey: crypto.randomUUID() }), confirmInteraction, getTimeline: vi.fn() } as unknown as InteractionClient;
+    render(<InteractionSessionProvider client={client}><InteractionRecordPage id={VIEW.id} /></InteractionSessionProvider>);
+    await screen.findByRole("heading", { name: "Planning update" });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(confirmInteraction).toHaveBeenCalledTimes(2));
+    return confirmInteraction.mock.calls.map(([action]) => action.idempotencyKey);
+  }
+
+  it.each(["no_answer", "outcome_unknown", "unavailable"] as const)("fr_017 after %s, Confirm is tried again with the same key", async (kind) => {
+    const [first, second] = await keysOfTwoConfirms(new RecordsProblem(kind));
+    expect(second).toBe(first);
+  });
+
+  it("fr_017 after a refusal, pressing Confirm again is a new action with a new key", async () => {
+    const [first, second] = await keysOfTwoConfirms(new RecordsProblem("bad_request", "people"));
+    expect(second).not.toBe(first);
+  });
+
+  it("fr_021 a confirm refused for people the user cannot see says so", async () => {
+    const sentence = "This interaction includes people you cannot see. Ask the record owner to make this change.";
+    const confirmInteraction = vi.fn(async () => { throw new RecordsProblem("bad_request", "people", undefined, sentence); });
+    const client = { getInteraction: vi.fn(async () => VIEW), newWriteAction: () => ({ idempotencyKey: "k-5" }), confirmInteraction, getTimeline: vi.fn() } as unknown as InteractionClient;
+    render(<InteractionSessionProvider client={client}><InteractionRecordPage id={VIEW.id} /></InteractionSessionProvider>);
+    await screen.findByRole("heading", { name: "Planning update" });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(sentence);
+  });
+
   it("fr_021 shows no Confirm when the door does not offer it", async () => {
     renderPage(async () => ({ ...VIEW, interactionActions: { ...VIEW.interactionActions, mayConfirm: false } }));
     await screen.findByRole("heading", { name: "Planning update" });

@@ -5,9 +5,9 @@
 // - `getInteraction` reads one interaction's page; `sendWrite` creates or changes one with an Idempotency-Key (and
 //   If-Match on a change), as F-013's and F-014's clients do. A new user action gets a new key; its retries reuse it.
 // - A failure is thrown as the records client's `RecordsProblem`, whose kind comes from the problem's type.
-// `getInteractionSource` and `listSourceDocuments` are the two source reads. The removal calls come with their task.
+// - `getInteractionSource` and `listSourceDocuments` are the two source reads.
 import { newRequestId } from "../../shared/request-id";
-import { problemFromReply, RecordsProblem, type WriteAction } from "../../shared/records/records-client";
+import { problemFromReply, RecordsProblem, type ProblemKind, type WriteAction } from "../../shared/records/records-client";
 import { createTimelineClient, type TimelineClient, type TimelineClientOptions } from "../../shared/timeline/timeline-client";
 import type { components } from "./interaction-types";
 
@@ -55,6 +55,12 @@ export interface InteractionClient extends TimelineClient {
 }
 
 export type InteractionClientOptions = TimelineClientOptions;
+
+/** The longest subject the doors take (contract InteractionCreate `subject`). */
+export const MAX_SUBJECT_LENGTH = 200;
+
+/** True when the hub may already have made the change: the next try must send the same Idempotency-Key (FR-017). */
+export const mayHaveBeenApplied = (kind: ProblemKind) => kind === "unavailable" || kind === "outcome_unknown" || kind === "no_answer";
 
 const BASE = "/api/v1/interactions";
 

@@ -494,6 +494,8 @@ export interface components {
         RemovedInteractionPage: {
             items: components["schemas"]["RemovedInteraction"][];
             pageSize: number;
+            /** @description False when there are more removed interactions than one list reads (5,000); the screen then says so. */
+            complete: boolean;
             nextCursor?: components["schemas"]["Cursor"];
         };
         SourceView: {

@@ -41,7 +41,7 @@ async function scanned(call: TimelineKindCall, scanLimit: number): Promise<{ row
     let cursor: string | undefined;
     do {
       const listed = await listRecords(call.reader.request, "interaction", {
-        fields: CHOICE_FIELDS, linkedPersonIn: call.subjectPeople.slice(start, start + PEOPLE_PER_QUERY), pageSize: STORE_PAGE_SIZE, cursor,
+        fields: CHOICE_FIELDS, linkedPersonIn: call.subjectPeople.slice(start, start + PEOPLE_PER_QUERY), expandTopics: true, pageSize: STORE_PAGE_SIZE, cursor,
       });
       if (listed.status === "failure") throw new TimelineReadFailure(listed);
       for (const row of listed.value.records) found.set(row.id, row);
@@ -52,13 +52,16 @@ async function scanned(call: TimelineKindCall, scanLimit: number): Promise<{ row
   return { rows: [...found.values()].slice(0, scanLimit), complete };
 }
 
-/** The topics of each interaction, one read each: a retired topic is offered too, as the entries it is on still hold it. */
-async function topicsOf(call: TimelineKindCall, rows: readonly StoredRecord[]): Promise<KindChoices["topics"]> {
+/**
+ * The topics on these interactions. They came with the scan itself (`expandTopics`), so they cost no further read. A
+ * retired topic is offered too, as the entries it is on still hold it.
+ */
+function topicsOf(rows: readonly StoredRecord[]): KindChoices["topics"] {
   const topics = new Map<string, KindChoices["topics"][number]>();
   for (const row of rows) {
-    const related = await call.reader.request.store.listRelated("interaction", row.id, "topics", { fields: ["name", "active"] });
-    if (related.status === "failure") throw new TimelineReadFailure(related);
-    for (const topic of related.value.records) topics.set(topic.id, { id: topic.id, name: textOf(topic.name) ?? "", retired: topic.active === false });
+    for (const topic of ((row as { topics?: unknown }).topics ?? []) as StoredRecord[]) {
+      topics.set(topic.id, { id: topic.id, name: textOf(topic.name) ?? "", retired: topic.active === false });
+    }
   }
   return [...topics.values()].sort(byName);
 }
@@ -85,7 +88,7 @@ export async function interactionChoicesOf(call: TimelineKindCall, scanLimit: nu
   return {
     types: typeCodes.map((code) => typeRefOf(types, code)).sort(byName).slice(0, MOST.types),
     roles: [...shownRoles.values()].sort(byName).slice(0, MOST.roles),
-    topics: (await topicsOf(call, rows)).slice(0, MOST.topics),
+    topics: topicsOf(rows).slice(0, MOST.topics),
     people: [...shownPeople.values()].sort((first, second) => (first.displayName < second.displayName ? -1 : first.displayName > second.displayName ? 1 : first.id < second.id ? -1 : 1)).slice(0, MOST.people),
     owners: ownerIds.map(ownerName).sort((first, second) => (first.displayName < second.displayName ? -1 : first.displayName > second.displayName ? 1 : first.id < second.id ? -1 : 1)).slice(0, MOST.owners),
     complete,

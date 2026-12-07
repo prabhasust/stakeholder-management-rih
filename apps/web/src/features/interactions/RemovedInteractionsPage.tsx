@@ -1,6 +1,7 @@
 // The restore list (F-016 UI-05; FR-035, G2 condition 1): the removed interactions of one kind, for the holder of that kind's
 // right, each with "Restore". The backend limits the list to the scope and level the user holds; a user who does not hold the
-// right is refused, and is told who can do it (M-18). An empty list says there is nothing to restore (M-19).
+// right is refused, and is told who can do it (M-18). An empty list says there is nothing to restore (M-19). When the
+// door says its list is not complete, the page says so and never "nothing to restore".
 // A restore is one user action: one Idempotency-Key for each row, which a retry of the same click reuses.
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ErrorState } from "../../shared/components/ErrorState";
@@ -16,7 +17,7 @@ import { useInteractionClient } from "./interaction-session";
 
 type ListState =
   | { status: "loading" }
-  | { status: "ready"; items: RemovedInteraction[]; nextCursor?: string }
+  | { status: "ready"; items: RemovedInteraction[]; nextCursor?: string; isComplete: boolean }
   | { status: "failed"; kind: ProblemKind };
 
 /** One removed interaction: its subject on a line, then its facts with "Restore" at the end of the line. */
@@ -38,7 +39,7 @@ export function RemovedInteractionsPage({ removal }: { removal: Removal }) {
     let current = true;
     setState({ status: "loading" });
     client.listRemovedInteractions(removal, undefined).then(
-      (page) => { if (current) setState({ status: "ready", items: page.items, nextCursor: page.nextCursor }); },
+      (page) => { if (current) setState({ status: "ready", items: page.items, nextCursor: page.nextCursor, isComplete: page.complete !== false }); },
       (failure: unknown) => { if (current) setState({ status: "failed", kind: failure instanceof RecordsProblem ? failure.kind : "unavailable" }); },
     );
     return () => { current = false; };
@@ -47,7 +48,9 @@ export function RemovedInteractionsPage({ removal }: { removal: Removal }) {
   async function showMore(cursor: string) {
     try {
       const page = await client.listRemovedInteractions(removal, cursor);
-      setState((shown) => (shown.status === "ready" ? { status: "ready", items: [...shown.items, ...page.items], nextCursor: page.nextCursor } : shown));
+      setState((shown) => (shown.status === "ready"
+        ? { status: "ready", items: [...shown.items, ...page.items], nextCursor: page.nextCursor, isComplete: shown.isComplete && page.complete !== false }
+        : shown));
     } catch (failure) {
       setState({ status: "failed", kind: failure instanceof RecordsProblem ? failure.kind : "unavailable" });
     }
@@ -81,8 +84,9 @@ export function RemovedInteractionsPage({ removal }: { removal: Removal }) {
     <div>
       {title}
       {restoreLines.length > 0 && <div role="alert">{restoreLines.map((line) => <p key={line} style={{ margin: 0 }}>{line}</p>)}</div>}
+      {!state.isComplete && <p>{REMOVAL_WORDS.notAllShown}</p>}
       {state.items.length === 0 ? (
-        <p data-testid="empty-state">{REMOVAL_WORDS.nothingToRestore}</p>
+        state.isComplete && <p data-testid="empty-state">{REMOVAL_WORDS.nothingToRestore}</p>
       ) : (
         <ul data-testid="removed-interactions" style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {state.items.map((item) => (

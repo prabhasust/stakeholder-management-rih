@@ -50,7 +50,7 @@ export interface KeyFilterCase {
   timeline: string;
   filters: Record<string, string>;
   entryIds: string[];
-  choices: { types: string[]; roles: string[]; topics: string[] };
+  choices: { types: string[]; roles: string[]; topics: string[]; people: string[]; owners: string[] };
 }
 
 /** Every filter combination of the key, with the case and seeded user it was worked out for. */

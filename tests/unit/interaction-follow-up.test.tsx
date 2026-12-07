@@ -148,6 +148,18 @@ describe("the timeline's places (FR-025)", () => {
     expect(screen.queryByRole("button", { name: "Log an interaction" })).toBeNull();
   });
 
+  it("fr_025 'Log one' logs an interaction even when another feature filled its place first", async () => {
+    const newCommitment = vi.fn();
+    const logInteraction = vi.fn();
+    removers.push(registerTimelineQuickAction({ key: "new-commitment", label: "New commitment", kindClass: "business", run: newCommitment }));
+    removers.push(registerTimelineQuickAction({ key: "log-an-interaction", label: "Log an interaction", kindClass: "business", run: logInteraction }));
+    await showTimeline([]);
+    fireEvent.click(await screen.findByRole("button", { name: "Log one" }));
+    expect(logInteraction).toHaveBeenCalledWith(SUBJECT);
+    expect(newCommitment).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "New commitment" })).toBeTruthy();
+  });
+
   it("fs_acc_01 a user who may not create that kind of record is shown none of the places", async () => {
     removers.push(registerTimelineQuickAction({ key: "log-an-interaction", label: "Log an interaction", kindClass: "business", run: () => undefined }));
     removers.push(registerTimelineQuickAction({ key: "new-commitment", label: "New commitment", kindClass: "business", run: () => undefined }));

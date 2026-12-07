@@ -48,7 +48,9 @@ export const isRemoved = (row: StoredRecord): boolean => row.state === "archived
 async function interactionActionsOf(reader: RegisterReader, user: UserAccess, row: StoredRecord, read: EntryPeopleRead) {
   const facts = factsOf("interaction", row);
   const linkedOwners = async () => stakeholderOwnersAmong(read.people.values(), read.organisations);
-  const mayEdit = (await decideInteractionEdit(reader.request, row.id, row, linkedOwners)).allowed;
+  // The owners come from rows already read, so no read can fail here.
+  const edit = await decideInteractionEdit(reader.request, row.id, row, linkedOwners);
+  const mayEdit = "allowed" in edit && edit.allowed;
   const mayCreateThere = ({ table }: FollowUpRegistration) =>
     decideAction(user, "create", factsOf(table, { scope: facts.scope, sensitivity: facts.sensitivity, responsiblePerson: user.hubUserId })).allowed;
   return {

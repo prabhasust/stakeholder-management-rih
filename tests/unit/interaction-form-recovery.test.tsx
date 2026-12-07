@@ -1,0 +1,317 @@
+// @vitest-environment jsdom
+// F-016 PR review pass 1, findings 3, 7 and 8 (FR-017, FR-021, FR-025, FR-028, NFR-002, WCAG 2.4.3 and 4.1.3): what the
+// interaction form does when something goes wrong, with the clients stubbed.
+// - Reload after a save conflict keeps what was typed, says what changed meanwhile and clears the conflict message.
+// - Roles and topics say they are loading, or that they failed, with a way to try again.
+// - The person the form was opened for is never left out without the user being told.
+// - Each refusal is worded for what it refuses, announced, and the field at fault gets focus.
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { InteractionForm } from "../../apps/web/src/features/interactions/InteractionForm";
+import type { InteractionClient, InteractionView } from "../../apps/web/src/features/interactions/interaction-client";
+import { InteractionSessionProvider } from "../../apps/web/src/features/interactions/interaction-session";
+import type { RegisterClient } from "../../apps/web/src/features/register/register-client";
+import { RegisterSessionProvider } from "../../apps/web/src/features/register/register-session";
+import { RecordsProblem } from "../../apps/web/src/shared/records/records-client";
+
+afterEach(cleanup);
+beforeEach(() => {
+  window.history.replaceState({}, "", "/interactions/new");
+  window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
+});
+
+const PERSON_ID = "5eed0002-0000-4000-8000-000000000001";
+const OTHER_ID = "5eed0002-0000-4000-8000-000000000002";
+const ROLE_ID = "5eed0004-0000-4000-8000-000000000001";
+const TOPIC_ID = "5eed0006-0000-4000-8000-000000000001";
+const card = { id: PERSON_ID, displayName: "Alex Example", personType: "external" };
+const personRecord = { ...card, details: { personType: "external" } };
+
+const VIEW: InteractionView = {
+  id: "5eed0003-0000-4000-8000-000000000042", version: "W/\"7\"", type: { code: "meeting", name: "Meeting", retired: false },
+  // Seconds are held although the box shows minutes only.
+  occurredAt: "2026-12-01T01:00:42.500Z", subject: "Earlier subject", status: "draft", owner: { id: "me", displayName: "Signed In" },
+  sensitivity: "general", removal: null,
+  fields: { summary: "Earlier summary", notes: null, decisions: null, outcomes: null, stakeholderViews: null }, maskedFields: ["notes", "stakeholderViews"],
+  topics: [], people: [{ id: PERSON_ID, displayName: "Alex Example", organisationName: null, personType: "external", roles: [{ id: ROLE_ID, name: "Policy setter", retired: false }], links: [{ linkId: "5eed0005-0000-4000-8000-000000000001", roleId: ROLE_ID }] }],
+  source: null, allowedActions: ["view", "edit"],
+  interactionActions: { mayEdit: true, mayConfirm: true, maySoftDelete: false, mayArchive: false, mayRestore: false, followUpPlaces: [] },
+};
+
+const referenceValues = async (list: string) => ({
+  values: list === "role"
+    ? [{ id: ROLE_ID, list, name: "Policy setter", active: true, version: "1", side: "stakeholder" }]
+    : [{ id: TOPIC_ID, list, name: "Gas transition", active: true, version: "1" }],
+  pageSize: 100,
+});
+
+function clients() {
+  const register = {
+    searchStakeholders: vi.fn(async () => ({ cards: [{ ...card, id: OTHER_ID, displayName: "Bo Other" }], count: 1, pageSize: 25 })),
+    getPersonRecord: vi.fn(async () => personRecord),
+    listReferenceValues: vi.fn(referenceValues),
+  };
+  const interaction = {
+    getInteraction: vi.fn(async () => VIEW),
+    newWriteAction: () => ({ idempotencyKey: crypto.randomUUID() }),
+    sendWrite: vi.fn(async () => ({ id: VIEW.id, version: "W/\"9\"" })),
+    listInteractionTypes: vi.fn(async () => ({ types: [{ code: "meeting", name: "Meeting" }, { code: "call", name: "Call" }] })),
+  };
+  return { register, interaction };
+}
+
+type Setup = ReturnType<typeof clients>;
+
+function renderForm(setup: Setup, editId?: string) {
+  return render(
+    <RegisterSessionProvider client={setup.register as unknown as RegisterClient} user={{ id: "me", displayName: "Signed In" }}>
+      <InteractionSessionProvider client={setup.interaction as unknown as InteractionClient}>
+        <InteractionForm editId={editId} />
+      </InteractionSessionProvider>
+    </RegisterSessionProvider>,
+  );
+}
+
+const box = (label: RegExp) => screen.getByLabelText(label) as HTMLInputElement;
+const type = (label: RegExp, value: string) => fireEvent.change(box(label), { target: { value } });
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const sentBody = (setup: Setup, call = 0) => (setup.interaction.sendWrite.mock.calls[call] as unknown as [unknown, { ifMatch?: string; body: Record<string, unknown> }])[1];
+const refuseWith = (setup: Setup, problem: RecordsProblem) => setup.interaction.sendWrite.mockRejectedValue(problem);
+
+async function openEdit(setup: Setup) {
+  renderForm(setup, VIEW.id);
+  await screen.findByDisplayValue("Earlier subject");
+}
+
+async function fillNewForm() {
+  await screen.findByRole("option", { name: "Meeting" });
+  type(/^Subject/, "Planning update");
+  type(/^Date and time/, "2026-12-06T10:30");
+  type(/^Type/, "meeting");
+  type(/^Team/, "network");
+}
+
+describe("Reload after a save conflict (finding 3, FR-017)", () => {
+  /** Someone else changed the summary and the subject while this user was typing. */
+  const THEIRS: InteractionView = { ...VIEW, version: "W/\"8\"", subject: "Their subject", fields: { ...VIEW.fields, summary: "Their summary" } };
+
+  async function conflictThenReload(setup: Setup) {
+    await openEdit(setup);
+    setup.interaction.getInteraction.mockResolvedValue(THEIRS);
+    setup.interaction.sendWrite.mockRejectedValueOnce(new RecordsProblem("conflict"));
+    type(/^Subject/, "My subject");
+    type(/^Decisions/, "My decision");
+    press("Save");
+    fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
+    await screen.findByDisplayValue("Their summary");
+  }
+
+  it("fr_017 keeps what was typed, shows their other changes and clears the conflict message", async () => {
+    await conflictThenReload(clients());
+    expect(box(/^Subject/).value).toBe("My subject");
+    expect(box(/^Decisions/).value).toBe("My decision");
+    expect(box(/^Summary/).value).toBe("Their summary");
+    expect(screen.queryByTestId("save-problem")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
+  });
+
+  it("fr_028 says what changed meanwhile, and what saving would replace, and puts focus on it", async () => {
+    await conflictThenReload(clients());
+    const notice = screen.getByTestId("changed-meanwhile");
+    expect(notice.textContent).toContain("Changed while you were typing: Subject, Summary.");
+    expect(notice.textContent).toContain("You both changed Subject. Theirs is “Their subject”. Saving puts yours in its place.");
+    expect(notice.getAttribute("role")).toBe("status");
+    expect(document.activeElement).toBe(notice);
+  });
+
+  it("fr_017 saving again sends only the user's own changes, on the new version", async () => {
+    const setup = clients();
+    await conflictThenReload(setup);
+    press("Save");
+    await waitFor(() => expect(setup.interaction.sendWrite).toHaveBeenCalledTimes(2));
+    expect(sentBody(setup, 1).ifMatch).toBe(THEIRS.version);
+    expect(sentBody(setup, 1).body).toEqual({ subject: "My subject", fields: { decisions: "My decision" } });
+  });
+
+  it("fr_017 a reload that fails keeps what was typed and can be tried again", async () => {
+    const setup = clients();
+    await openEdit(setup);
+    setup.interaction.getInteraction.mockRejectedValueOnce(new RecordsProblem("unavailable"));
+    refuseWith(setup, new RecordsProblem("conflict"));
+    type(/^Subject/, "My subject");
+    press("Save");
+    fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
+    expect(await screen.findByText("The hub could not open this interaction right now. Try again.")).toBeTruthy();
+    expect(box(/^Subject/).value).toBe("My subject");
+    expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
+  });
+});
+
+describe("the date and time is sent only when changed (FR-019)", () => {
+  it("fr_019 an unrelated edit of an interaction held with seconds sends no occurredAt", async () => {
+    const setup = clients();
+    await openEdit(setup);
+    type(/^Summary/, "Later summary");
+    press("Save");
+    await waitFor(() => expect(setup.interaction.sendWrite).toHaveBeenCalledTimes(1));
+    expect(sentBody(setup).body).toEqual({ fields: { summary: "Later summary" } });
+  });
+});
+
+describe("roles and topics while they load or fail (finding 7, FR-028)", () => {
+  it("fr_028 a held role is not called retired while the roles are loading", async () => {
+    const setup = clients();
+    setup.register.listReferenceValues.mockImplementation(() => new Promise(() => {}));
+    await openEdit(setup);
+    expect(screen.getByText("Loading the roles…")).toBeTruthy();
+    expect(screen.getByText("Loading the topics…")).toBeTruthy();
+    expect(within(box(/^Role for Alex Example/)).getByRole("option", { name: "Policy setter" })).toBeTruthy();
+    expect(screen.queryByText(/retired/)).toBeNull();
+  });
+
+  it("fr_028 roles that cannot be listed are said so, never called retired, and can be tried again", async () => {
+    const setup = clients();
+    setup.register.listReferenceValues.mockImplementation(async (list: string) => {
+      if (list === "role") throw new RecordsProblem("unavailable");
+      return referenceValues(list);
+    });
+    await openEdit(setup);
+    expect(await screen.findByText("The roles could not be listed right now.")).toBeTruthy();
+    expect(screen.queryByText(/retired/)).toBeNull();
+    setup.register.listReferenceValues.mockImplementation(referenceValues);
+    press("Try the roles again");
+    await waitFor(() => expect(screen.queryByText("The roles could not be listed right now.")).toBeNull());
+    expect(within(box(/^Role for Alex Example/)).getByRole("option", { name: "Policy setter" })).toBeTruthy();
+  });
+
+  it("fr_028 topics that cannot be listed are said so and can be tried again", async () => {
+    const setup = clients();
+    setup.register.listReferenceValues.mockImplementation(async (list: string) => {
+      if (list === "topic") throw new RecordsProblem("unavailable");
+      return referenceValues(list);
+    });
+    renderForm(setup);
+    expect(await screen.findByText("The topics could not be listed right now.")).toBeTruthy();
+    setup.register.listReferenceValues.mockImplementation(referenceValues);
+    press("Try the topics again");
+    expect(await screen.findByLabelText("Gas transition")).toBeTruthy();
+  });
+});
+
+describe("the person the form was opened for (finding 7, FR-025)", () => {
+  beforeEach(() => window.history.replaceState({}, "", `/interactions/new?person=${PERSON_ID}`));
+
+  it("fr_025 is still added when the user added someone else first", async () => {
+    const setup = clients();
+    let release: (record: typeof personRecord) => void = () => {};
+    setup.register.getPersonRecord.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
+    renderForm(setup);
+    type(/^Find a person/, "Bo");
+    press("Search");
+    fireEvent.click(await screen.findByRole("button", { name: "Add Bo Other" }));
+    release(personRecord);
+    expect(await screen.findByLabelText(/^Role for Alex Example/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Role for Bo Other/)).toBeTruthy();
+  });
+
+  it("fr_025 is waited for: nothing is saved while they are still being read, and the form says so", async () => {
+    const setup = clients();
+    setup.register.getPersonRecord.mockImplementation(() => new Promise(() => {}));
+    renderForm(setup);
+    await fillNewForm();
+    press("Save");
+    expect(screen.getByText("Adding the person you came from. You can save once they are added.")).toBeTruthy();
+    expect(setup.interaction.sendWrite).not.toHaveBeenCalled();
+  });
+
+  it("fr_025 who cannot be read is said so, and can be tried again", async () => {
+    const setup = clients();
+    setup.register.getPersonRecord.mockRejectedValueOnce(new RecordsProblem("unavailable"));
+    renderForm(setup);
+    expect(await screen.findByText("The person you came from could not be added. Try again, or search for them below.")).toBeTruthy();
+    press("Try adding them again");
+    expect(await screen.findByLabelText(/^Role for Alex Example/)).toBeTruthy();
+    expect(screen.queryByText(/could not be added/)).toBeNull();
+  });
+});
+
+describe("each refusal in its own words (findings 7 and 8; M-14, M-16)", () => {
+  async function saveChangedSubject(setup: Setup, subject = "Later subject") {
+    await openEdit(setup);
+    type(/^Subject/, subject);
+    press("Save");
+  }
+
+  it("fr_028 a subject that is too long is told so, and is not sent", async () => {
+    const setup = clients();
+    await saveChangedSubject(setup, "x".repeat(201));
+    expect(await screen.findByText("Subject is too long. Use 200 characters or fewer.")).toBeTruthy();
+    expect(screen.queryByText("Subject is needed.")).toBeNull();
+    expect(document.activeElement).toBe(box(/^Subject/));
+    expect(setup.interaction.sendWrite).not.toHaveBeenCalled();
+  });
+
+  it("nfr_002 a subject the hub refuses is announced beside it and gets focus", async () => {
+    const setup = clients();
+    refuseWith(setup, new RecordsProblem("bad_request", "subject"));
+    await saveChangedSubject(setup);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("Check the subject. Use 200 characters or fewer.");
+    await waitFor(() => expect(document.activeElement).toBe(box(/^Subject/)));
+  });
+
+  it("fr_028 a date the hub refuses is not told it is missing", async () => {
+    const setup = clients();
+    refuseWith(setup, new RecordsProblem("bad_request", "occurredAt"));
+    await saveChangedSubject(setup);
+    expect(await screen.findByText("Check the date and time. The hub can't use that one.")).toBeTruthy();
+  });
+
+  it("nfr_002 a source the hub refuses is announced beside it and gets focus", async () => {
+    const setup = clients();
+    refuseWith(setup, new RecordsProblem("bad_request", "source"));
+    await openEdit(setup);
+    type(/^Source type/, "email");
+    type(/^Email link or id/, "abc123");
+    press("Save");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("You can't open that source right now");
+    await waitFor(() => expect(document.activeElement).toBe(box(/^Email link or id/)));
+  });
+
+  it("fr_028 a refusal of something with no box of its own does not point at a marked field", async () => {
+    const setup = clients();
+    refuseWith(setup, new RecordsProblem("bad_request", "topics"));
+    await saveChangedSubject(setup);
+    expect((await screen.findByTestId("save-problem")).textContent).toBe("Something in this change could not be used. Check what you typed and try again.");
+  });
+
+  it.each([
+    "This interaction includes people you cannot see. Ask the record owner to make this change.",
+    "That is too many changes to the people at once. Save some of them first, then make the rest.",
+  ])("fr_021 shows the hub's reason beside the people: %s", async (sentence) => {
+    const setup = clients();
+    refuseWith(setup, new RecordsProblem("bad_request", "people", undefined, sentence));
+    await saveChangedSubject(setup);
+    expect(await within(screen.getByTestId("people-grid")).findByText(sentence)).toBeTruthy();
+  });
+
+  it("fr_028 any other detail from the hub is never put on screen", async () => {
+    const setup = clients();
+    refuseWith(setup, new RecordsProblem("bad_request", "people", undefined, "link 5eed0005 failed"));
+    await saveChangedSubject(setup);
+    expect(await screen.findByText("Choose a person and a role from the list.")).toBeTruthy();
+    expect(screen.queryByText(/5eed0005/)).toBeNull();
+  });
+
+  it("fr_028 an edit that cannot be opened is not about the history, and offers to try again", async () => {
+    const setup = clients();
+    setup.interaction.getInteraction.mockRejectedValueOnce(new RecordsProblem("unavailable"));
+    renderForm(setup, VIEW.id);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("The hub could not open this interaction right now. Try again.");
+    expect(alert.textContent).not.toMatch(/history/i);
+    press("Try again");
+    expect(await screen.findByDisplayValue("Earlier subject")).toBeTruthy();
+  });
+});

@@ -6,7 +6,7 @@ import type { ConnectorFailureResult } from "../../../../connectors/shared/resul
 import type { SharedErrorCategory } from "../../../../connectors/shared/types";
 import type { ScopeChangePort } from "../../../../connectors/record-store/port";
 import {
-  accessOf, grantHeld, refusal, ROLE_RIGHTS, type AccessSettings, type Action, type Decision, type KindClass, type UserAccess,
+  accessOf, grantHeld, refusal, ROLE_RIGHTS, type AccessSettings, type Action, type Decision, type KindClass, type ReturnedRow, type UserAccess,
 } from "../../../../packages/access-model";
 import { applySupportAccess, type SupportAccessDependency } from "../directory-access/support-access";
 import type { AccessDiagnostics } from "../logging/access-diagnostics";
@@ -49,7 +49,12 @@ export interface AccessRequest {
   settings: AccessSettings | undefined;
   /** The user's access from the latest read, for the adminRole an entry names; undefined until read. */
   user: UserAccess | undefined;
+  /** Set while a request gathers the rows of all its reads into one access-log entry (F-016 FR-011). */
+  gathered?: GatheredRow[];
 }
+
+/** One returned record and the store table it is from. */
+export type GatheredRow = ReturnedRow & { storeTable: string };
 
 /** Starts a request: the store is opened as the signed-in user once, and nothing has been read yet. */
 export function createAccessRequest(dependencies: AccessControlledRecordsDependencies, caller: AccessCaller): AccessRequest {

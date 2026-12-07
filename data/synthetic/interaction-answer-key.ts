@@ -160,27 +160,90 @@ export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): 
     return { recordType, recordId: focus.id, entries: stripped, ...(pageBreaksAt25.length > 0 ? { pageBreaksAt25 } : {}), ...(recordType === "organisation" ? { rollUpComplete: true } : {}), expect: "ok" as const, all: entries };
   };
 
+  const typeOf = (id: string) => String(byId.get(id)?.row.srih_interactiontype);
+  const ownerOf = (id: string) => String(byId.get(id)?.row._srih_responsibleperson_value);
+  const distinct = (values: string[]) => [...new Set(values)].sort();
+  /** The words of five letters or more in one text: what the key tries in the keyword box. */
+  const wordsOf = (value: unknown) => String(value ?? "").split(/[^A-Za-z]+/).filter((word) => word.length >= 5);
+  /** FR-012: the keyword box matches the subject or the summary, ignoring letter case. */
+  const holdsWord = (id: string, word: string) => [byId.get(id)?.row.srih_subject, byId.get(id)?.row.srih_summary]
+    .some((value) => String(value ?? "").toLowerCase().includes(word.toLowerCase()));
+
+  interface KeyFilters { type?: string; role?: string; topic?: string; person?: string; owner?: string; q?: string; from?: string; to?: string }
+
+  /** FR-012: an entry is shown only when it meets every chosen filter. */
+  const matches = (entry: TimelineEntry, filters: KeyFilters) => {
+    const day = canberraDay(entry.occurredAt);
+    return (filters.type === undefined || typeOf(entry.id) === filters.type)
+      && (filters.role === undefined || entry.people.some((person) => person.roles.includes(filters.role!)))
+      && (filters.topic === undefined || topicsOf(byId.get(entry.id)!).includes(filters.topic))
+      && (filters.person === undefined || entry.people.some((person) => person.person === filters.person))
+      && (filters.owner === undefined || ownerOf(entry.id) === filters.owner)
+      && (filters.q === undefined || holdsWord(entry.id, filters.q))
+      && (filters.from === undefined || day >= filters.from) && (filters.to === undefined || day <= filters.to);
+  };
+
+  /**
+   * The person, owner and keyword combinations (SC-004), alone and together. Each single filter is chosen so that it
+   * leaves some entries out where the timeline allows it, so a hub that ignored the filter would not match the key.
+   */
+  const peopleOwnerAndKeywordSets = (entries: TimelineEntry[], subjectId: string): KeyFilters[] => {
+    const narrows = (filters: KeyFilters) => {
+      const count = entries.filter((entry) => matches(entry, filters)).length;
+      return count > 0 && count < entries.length;
+    };
+    const firstNarrowing = (values: string[], filtersOfValue: (value: string) => KeyFilters) => values.find((value) => narrows(filtersOfValue(value))) ?? values[0];
+
+    const people = distinct(entries.flatMap((entry) => entry.people.map((one) => one.person))).filter((id) => id !== subjectId);
+    const person = firstNarrowing(people, (value) => ({ person: value }));
+    const owner = firstNarrowing(distinct(entries.map((entry) => ownerOf(entry.id))), (value) => ({ owner: value }));
+    // A word of a summary, sent in capitals: it proves the summary is searched and letter case is ignored.
+    const words = distinct(entries.flatMap((entry) => wordsOf(byId.get(entry.id)?.row.srih_summary).map((word) => word.toUpperCase())));
+    const q = firstNarrowing(words, (value) => ({ q: value }));
+    // The latest day that is not the newest: a `to` that must leave the newest entries out.
+    const to = distinct(entries.map((entry) => canberraDay(entry.occurredAt))).at(-2);
+
+    // One entry that has a topic and another person: every filter at once is taken from it, so it is found.
+    const pivot = entries.find((entry) => topicsOf(byId.get(entry.id)!).length > 0 && entry.people.some((one) => one.person !== subjectId)) ?? entries[0];
+    const other = pivot.people.find((one) => one.person !== subjectId) ?? pivot.people[0];
+    const day = canberraDay(pivot.occurredAt);
+    const topic = topicsOf(byId.get(pivot.id)!)[0];
+    const role = pivot.people.flatMap((one) => one.roles)[0];
+    const word = wordsOf(byId.get(pivot.id)?.row.srih_summary)[0] ?? wordsOf(byId.get(pivot.id)?.row.srih_subject)[0];
+    const everything: KeyFilters = {
+      from: day, to: day, type: typeOf(pivot.id), ...(role ? { role } : {}), ...(topic ? { topic } : {}),
+      ...(other ? { person: other.person } : {}), owner: ownerOf(pivot.id), ...(word ? { q: word.toLowerCase() } : {}),
+    };
+
+    return [
+      ...(to ? [{ to }] : []),
+      ...(person ? [{ person }, { person, owner }] : []),
+      { owner },
+      ...(q ? [{ q }] : []),
+      ...(q && to ? [{ owner, q, to }] : []),
+      everything,
+    ];
+  };
+
   /** The filter combinations of one timeline, with the entries each gives, in the timeline's order. */
-  const filtersOf = (timeline: ReturnType<typeof timelineOf>) => {
+  const filtersOf =(timeline: ReturnType<typeof timelineOf>) => {
     const entries = timeline.all;
     if (entries.length === 0) return [];
-    const typeOf = (id: string) => String(byId.get(id)?.row.srih_interactiontype);
-    const distinct = (values: string[]) => [...new Set(values)].sort();
     const types = distinct(entries.map((entry) => typeOf(entry.id)));
     const roles = distinct(entries.flatMap((entry) => entry.people.flatMap((person) => person.roles)));
     const topics = distinct(entries.flatMap((entry) => topicsOf(byId.get(entry.id)!)));
     const days = entries.map((entry) => canberraDay(entry.occurredAt)).sort();
     const from = days[Math.floor(days.length / 2)];
     const to = days[days.length - 1];
-    const choices = { types, roles, topics };
-    const matches = (entry: TimelineEntry, filters: { type?: string; role?: string; topic?: string; from?: string; to?: string }) =>
-      (filters.type === undefined || typeOf(entry.id) === filters.type)
-      && (filters.role === undefined || entry.people.some((person) => person.roles.includes(filters.role!)))
-      && (filters.topic === undefined || topicsOf(byId.get(entry.id)!).includes(filters.topic))
-      && (filters.from === undefined || canberraDay(entry.occurredAt) >= filters.from) && (filters.to === undefined || canberraDay(entry.occurredAt) <= filters.to);
-    const sets: Array<{ type?: string; role?: string; topic?: string; from?: string; to?: string }> = [
+    const choices = {
+      types, roles, topics,
+      people: distinct(entries.flatMap((entry) => entry.people.map((person) => person.person))),
+      owners: distinct(entries.map((entry) => ownerOf(entry.id))),
+    };
+    const sets: KeyFilters[] = [
       { type: types[0] }, ...(roles[0] ? [{ role: roles[0] }] : []), ...(topics[0] ? [{ topic: topics[0] }] : []), { from, to },
       { type: types[0], ...(roles[0] ? { role: roles[0] } : {}) },
+      ...peopleOwnerAndKeywordSets(entries, timeline.recordId),
     ];
     return sets.map((filters) => ({ timeline: timeline.recordId, filters, entryIds: entries.filter((entry) => matches(entry, filters)).map((entry) => entry.id), choices }));
   };

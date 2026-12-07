@@ -394,6 +394,28 @@ describe("paging, loading and errors (FR-004, FR-006, TB-W4)", () => {
     expect(screen.queryByRole("link", { name: "Of the first person" })).toBeNull();
   });
 
+  it("nfr_002 'Show more' stays, marked disabled and keeping focus, while the next page loads (WCAG 2.4.3)", async () => {
+    let release: (page: TimelinePageView) => void = () => {};
+    const getTimeline = vi
+      .fn<TimelineClient["getTimeline"]>()
+      .mockResolvedValueOnce(pageOf([entryOf({ id: "c-1", subject: "First page" })], "cursor-2"))
+      .mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
+    render(<Timeline client={{ getTimeline }} subject={SUBJECT} />);
+    const more = await screen.findByRole("button", { name: "Show more" });
+    more.focus();
+    fireEvent.click(more);
+    expect(screen.getByRole("button", { name: "Show more" })).toBe(more);
+    expect(more.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(more);
+    // A second press while loading asks nothing more.
+    fireEvent.click(more);
+    expect(getTimeline).toHaveBeenCalledTimes(2);
+    release(pageOf([entryOf({ id: "c-2", subject: "Second page" })], "cursor-3"));
+    await screen.findByRole("link", { name: "Second page" });
+    expect(more.getAttribute("aria-disabled")).toBeNull();
+    expect(document.activeElement).toBe(more);
+  });
+
   it("fr_008 says when an organisation's history covers only the first 300 people", async () => {
     const { client } = clientOf({ first: pageOf([entryOf({ id: "c-1", subject: "One" })], undefined, false) });
     await showTimeline(client);

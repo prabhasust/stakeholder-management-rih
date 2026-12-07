@@ -5,6 +5,7 @@
 // (apps/web/src/shared/timeline/Timeline.tsx). tests/unit/interaction-messages.test.tsx fails if the two drift apart.
 import { problemMessage, type ProblemMessage } from "../../shared/records/problem-messages";
 import { RecordsProblem, type ProblemKind } from "../../shared/records/records-client";
+import { MAX_SUBJECT_LENGTH } from "./interaction-client";
 import { REMOVAL_LIST_TITLES } from "./removal-titles";
 
 /** M-01 to M-04: what a timeline says while loading, when busy, when empty and when its roll-up is partial. */
@@ -31,6 +32,20 @@ export const FORM_WORDS = {
   /** A confirm refused for the people with no rule named, for example by a value on the list. */
   confirmRefused: "This can't be confirmed yet. Check that every person has a role, with at least one person from the client and one from the stakeholder side.",
   typesFailed: "The types could not be listed right now.",
+  rolesLoading: "Loading the roles…",
+  rolesFailed: "The roles could not be listed right now.",
+  topicsLoading: "Loading the topics…",
+  topicsFailed: "The topics could not be listed right now.",
+  preLinkLoading: "Adding the person you came from. You can save once they are added.",
+  preLinkFailed: "The person you came from could not be added. Try again, or search for them below.",
+  /** The edit form could not read the interaction. */
+  openFailed: "The hub could not open this interaction right now. Try again.",
+  subjectTooLong: (limit: number) => `Subject is too long. Use ${limit} characters or fewer.`,
+  /** The door names the field and not the reason, so these say what to check and never that it is missing. */
+  subjectRefused: `Check the subject. Use ${MAX_SUBJECT_LENGTH} characters or fewer.`,
+  dateRefused: "Check the date and time. The hub can't use that one.",
+  /** A 400 about something with no box to mark. */
+  requestRefused: "Something in this change could not be used. Check what you typed and try again.",
   /** A save refused by the form itself: no person is left out without the user saying so. */
   roleNeeded: (names: readonly string[]) => `Every person needs a role. Choose a role or remove: ${names.join(", ")}.`,
   noRoleYet: "No role yet",
@@ -48,10 +63,31 @@ export const CONFIRM_RULE_WORDS: readonly string[] = [
   "Add at least one stakeholder before you confirm, or choose a type for internal meetings.",
 ];
 
-/** The rule a refusal names, or undefined: any other `detail` is never put on screen. */
-export function confirmRuleWordsOf(detail: string | undefined): string | undefined {
-  return CONFIRM_RULE_WORDS.find((words) => words === detail);
+/**
+ * The other two reasons the doors give for refusing a change about the people. Neither names or counts anyone.
+ */
+export const PEOPLE_REFUSAL_WORDS: readonly string[] = [
+  "This interaction includes people you cannot see. Ask the record owner to make this change.",
+  "That is too many changes to the people at once. Save some of them first, then make the rest.",
+];
+
+/** The reason a refusal gives, if it is one the screen knows, or undefined: any other `detail` is never put on screen. */
+export function knownRefusalOf(detail: string | undefined): string | undefined {
+  return [...CONFIRM_RULE_WORDS, ...PEOPLE_REFUSAL_WORDS].find((words) => words === detail);
 }
+
+/** What the edit form says after "Reload": what someone else changed while the user was typing (FR-017). */
+export const RELOAD_WORDS = {
+  changed: (labels: readonly string[]) => `Changed while you were typing: ${labels.join(", ")}.`,
+  nothingHere: "Nothing on this form was changed by them.",
+  /** `theirs` is their value; left out for the people, topics and source, which are not quoted. */
+  bothChanged: (label: string, theirs: string | undefined) => {
+    if (theirs === undefined) return `You both changed ${label}. Saving puts yours in place of theirs.`;
+    const value = theirs === "" ? "empty" : `“${theirs}”`;
+    return `You both changed ${label}. Theirs is ${value}. Saving puts yours in its place.`;
+  },
+  kept: "What you typed is still here. Check it, then save.",
+} as const;
 
 /** UI-07 M-10 to M-13: what "View source" says when the original is not shown. Proposal wording, about Year 8. */
 export const SOURCE_WORDS = {
@@ -68,7 +104,7 @@ export const SOURCE_WORDS = {
  * the screens use it to say who can do it, and never to decide what is shown (the door's hints decide that).
  */
 export const REMOVAL_WORDS = {
-  roleWordOf: { "soft-deleted": "SRIH S&E Lead", archived: "SRIH Data Steward" },
+  roleWordOf: { "soft-deleted": "S&E lead", archived: "data steward" },
   buttonOf: { "soft-deleted": "Soft delete", archived: "Archive" },
   listTitleOf: REMOVAL_LIST_TITLES,
   confirm: (roleWord: string) => `This takes the interaction out of every list and timeline. It is kept, and a ${roleWord} can restore it.`, // UI-04
@@ -76,6 +112,7 @@ export const REMOVAL_WORDS = {
   restore: "Restore",
   notAllowed: (roleWord: string) => `Only a ${roleWord} can do this.`, // M-18
   nothingToRestore: "Nothing to restore.", // M-19
+  notAllShown: "Not all removed interactions are shown.",
   loading: "Loading…",
 } as const;
 
@@ -105,8 +142,6 @@ const FIELD_NAMES: Record<string, string> = {
   scope: "team", sensitivity: "sensitivity", fields: "text", source: "source",
 };
 
-const sentenceCase = (words: string) => `${words[0].toUpperCase()}${words.slice(1)}`;
-
 /** "{Field} is needed." (M-14): beside a field that is empty. */
 export const neededWords = (label: string) => `${label} is needed.`;
 
@@ -116,7 +151,8 @@ export const neededWords = (label: string) => `${label} is needed.`;
  */
 export function fieldProblemWords(field: string): string {
   if (field === "source") return FORM_WORDS.sourceNotOpenable;
-  if (field === "subject" || field === "occurredAt") return neededWords(sentenceCase(FIELD_NAMES[field]));
+  if (field === "subject") return FORM_WORDS.subjectRefused;
+  if (field === "occurredAt") return FORM_WORDS.dateRefused;
   return `Choose a ${FIELD_NAMES[field] ?? "value"} from the list.`;
 }
 
@@ -132,6 +168,7 @@ export interface InteractionProblem {
  */
 export function interactionSaveMessage(problem: InteractionProblem): ProblemMessage {
   switch (problem.kind) {
+    case "bad_request": return { lines: [FORM_WORDS.requestRefused] };
     case "not_allowed": return { lines: [FORM_WORDS.notAllowed] };
     case "conflict": return { lines: [FORM_WORDS.conflict], action: "reload" };
     case "outcome_unknown": return { lines: [FORM_WORDS.couldNotConfirm] };

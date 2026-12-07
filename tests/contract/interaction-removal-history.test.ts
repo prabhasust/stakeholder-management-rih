@@ -1,49 +1,58 @@
-// F-016 T034 (TS-37 removal part; FR-014, FR-035 "audited", NFR-DAT-01, BRU-10, ADR-F016-05): a removal and a restore are each
-// in F-006's access log with who did them, what they did (the log word for the delete right is "archive") and when, and the row itself says which kind removed it
-// and when, and says nothing once restored. The kind is the record of the acting role: no separate role field is stored.
+// F-016 T034 (TS-37 removal part; FR-014, FR-035 "audited", SC-013, NFR-DAT-01, BRU-10, ADR-F016-05): after a soft
+// delete or an archive and its restore made through the hub's doors, the change history itself (CON-08
+// `readChangeHistory` as the audit call context) holds who did each step, when, and the state and removal kind before
+// and after. The removed interaction stays in the history. No door gives that history out.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { creators, interactionWrites, newInteractionBody, storedVersionOf } from "../support/interaction-writes";
 import { sweepProfilePath } from "../support/register-doors";
-import { creators, interactionWrites, newInteractionBody, storedInteraction, storedVersionOf } from "../support/interaction-writes";
+import { auditedHistoryOf } from "../support/register-owners";
 
 let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
-const logEntriesOf = (id: string) => system.records.accessLogRows().filter((row) => String(row.srih_recordids ?? "").includes(id));
-const lead = () => seededUsers().find((user) => user.roles.includes("se_lead") && user.scopes.includes("network"))!.hubUserId;
+const networkUserWith = (role: string) => seededUsers().find((user) => user.roles.includes(role) && user.scopes.includes("network"))!.hubUserId;
+const networkCreator = () => creators().find((candidate) => seededUsers().find((user) => user.hubUserId === candidate)!.scopes.includes("network"))!;
 
-describe("TS-37 who and when for a removal and a restore", () => {
-  it("fr_035 a removal and a restore are each logged with the acting user, the right asked for and a time, and the kind is on the row", async () => {
-    const owner = creators().find((candidate) => seededUsers().find((user) => user.hubUserId === candidate)!.scopes.includes("network"))!;
+describe("TS-37 who, when and what for a removal and a restore", () => {
+  it.each([
+    { kind: "soft-deleted", role: "se_lead" },
+    { kind: "archived", role: "data_steward" },
+  ])("fr_035 a $kind interaction keeps its history, with the removal and the restore by their actor", async ({ kind, role }) => {
+    const owner = networkCreator();
     const ownerToken = await system.tokenFor(owner);
     const created = await interactionWrites.create(system, ownerToken, newInteractionBody(owner));
     const id = String(created.body.id);
     expect((await interactionWrites.confirm(system, ownerToken, id, { version: String(created.body.version) })).status).toBe(200);
 
-    const actor = lead();
+    const actor = networkUserWith(role);
     const token = await system.tokenFor(actor);
-    const removed = await interactionWrites.remove(system, token, id, { removal: "soft-deleted" }, { version: storedVersionOf(system, id) });
+    const removed = await interactionWrites.remove(system, token, id, { removal: kind }, { version: storedVersionOf(system, id) });
     expect(removed.status, removed.text).toBe(200);
-    const afterRemoval = storedInteraction(system, id)!;
-    expect([afterRemoval.state, afterRemoval.removal]).toEqual(["archived", "soft-deleted"]);
-    expect(Number.isNaN(Date.parse(String(afterRemoval.modifiedOn)))).toBe(false);
 
-    // F-006's log words the `delete` right as "archive" (access-logging-steps.ts LOG_ACTION).
-    const removals = logEntriesOf(id).filter((row) => row.srih_action === "archive");
-    expect(removals.length).toBeGreaterThan(0);
-    expect(removals[0].srih_actinguser).toBe(actor);
-    expect(removals[0].srih_outcome).toBe("allowed");
-    expect(Number.isNaN(Date.parse(String(removals[0].createdon ?? removals[0].srih_occurredat ?? "now")))).toBe(false);
+    const whileRemoved = await auditedHistoryOf(system, "interaction", id);
+    expect(whileRemoved.map((entry) => entry.action)).toEqual(["create", "change", "archive"]);
+    const removal = whileRemoved[2];
+    expect(removal.by).toBe(actor);
+    expect(Number.isNaN(Date.parse(removal.at))).toBe(false);
+    expect(removal.changes).toEqual(expect.arrayContaining([
+      { field: "state", earlier: "active", new: "archived" },
+      { field: "removal", earlier: null, new: kind },
+    ]));
 
     const restored = await interactionWrites.restore(system, token, id, { version: storedVersionOf(system, id) });
     expect(restored.status, restored.text).toBe(200);
-    const afterRestore = storedInteraction(system, id)!;
-    expect([afterRestore.state, afterRestore.removal ?? null]).toEqual(["active", null]);
-    const deletes = logEntriesOf(id).filter((row) => row.srih_action === "archive" && row.srih_actinguser === actor);
-    // One entry for the removal and one for the restore, each before its change.
-    expect(deletes.length).toBeGreaterThanOrEqual(2);
+    const history = await auditedHistoryOf(system, "interaction", id);
+    expect(history.length).toBe(4);
+    const restore = history[3];
+    expect(restore.by).toBe(actor);
+    expect(Date.parse(restore.at)).toBeGreaterThanOrEqual(Date.parse(removal.at));
+    expect(restore.changes).toEqual(expect.arrayContaining([
+      { field: "state", earlier: "archived", new: "active" },
+      { field: "removal", earlier: kind, new: null },
+    ]));
   }, 120_000);
 
   it("fr_014 no F-016 door returns change history", async () => {
@@ -51,6 +60,7 @@ describe("TS-37 who and when for a removal and a restore", () => {
     const token = await system.tokenFor(owner);
     const created = await interactionWrites.create(system, token, newInteractionBody(owner));
     const page = await interactionWrites.get(system, token, String(created.body.id));
+    expect(page.status, page.text).toBe(200);
     expect(Object.keys(page.body)).not.toContain("history");
     expect(JSON.stringify(page.body)).not.toMatch(/changeHistory|modifiedBy|auditTrail/i);
   }, 60_000);

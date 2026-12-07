@@ -167,6 +167,17 @@ describe("source choice on the form (UI-02, FR-024)", () => {
     expect(JSON.parse(screen.getByTestId("choice").textContent ?? "")).toEqual({ kind: "document", reference: "" });
   });
 
+  it("nfr_002 the outcome replaces 'Opening the source…' inside the same live region (WCAG 4.1.3)", async () => {
+    let release: (view: SourceView) => void = () => {};
+    renderPanel(() => new Promise((resolve) => { release = resolve; }));
+    fireEvent.click(screen.getByRole("button", { name: "View source" }));
+    const region = screen.getByRole("status");
+    expect(region.textContent).toBe("Opening the source…");
+    release({ outcome: "source_gone", sourceType: "email" });
+    await waitFor(() => expect(region.textContent).toBe("The original is no longer available."));
+    expect(screen.getByRole("status")).toBe(region);
+  });
+
   it("fr_024 shows the refusal beside the field, and a kept source is said in words", () => {
     render(
       <InteractionSessionProvider client={{} as InteractionClient}>

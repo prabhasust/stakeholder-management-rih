@@ -4,9 +4,6 @@
 // Role hiding stays the shell's: a page is asked to render only once the user's roles allow the item, and the create
 // door decides again on the server.
 // Returns the call that takes all of it away again.
-//
-// T009 registered the item with a plain holding page; T018 added the timeline; T023 puts the record page and the form
-// here. The list and the removed list keep the holding page until their tasks.
 import { lazy, Suspense, type ReactNode } from "react";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { registerQuickCreate } from "../../shared/records/quick-create-registry";
@@ -16,7 +13,7 @@ import { registerFeaturePage, type FeaturePageView } from "../../shared/shell/fe
 import { navigate } from "../../shared/shell/routing";
 import { registerEntryKindDisplay } from "../../shared/timeline/entry-kind-display";
 import type { TimelineSubject } from "../../shared/timeline/timeline-client";
-import { registerTimelineQuickAction } from "../../shared/timeline/timeline-place";
+import { LOG_ONE_ACTION_KEY, registerTimelineQuickAction } from "../../shared/timeline/timeline-place";
 import { INTERACTION_ICON } from "./interaction-icon";
 import { REMOVAL_LIST_TITLES } from "./removal-titles";
 
@@ -89,7 +86,7 @@ export function registerInteractionPages(): () => void {
   const removePage = registerFeaturePage("interactions", { ownsSubPaths: true, render: interactionPage });
   const removeCreate = registerQuickCreate({ label: "Log an interaction", kindClass: "business", run: () => navigate(NEW_INTERACTION_PATH) });
   const removeLogOne = registerTimelineQuickAction({
-    key: "log-an-interaction", label: "Log an interaction", kindClass: "business", run: (subject) => navigate(newInteractionPathFor(subject)),
+    key: LOG_ONE_ACTION_KEY, label: "Log an interaction", kindClass: "business", run: (subject) => navigate(newInteractionPathFor(subject)),
   });
   // An interaction's own type word and its source say what it is, so the kind word is the fallback only.
   const removeDisplay = registerEntryKindDisplay("interaction", { icon: INTERACTION_ICON, kindWord: "Interaction" });

@@ -172,13 +172,26 @@ export function listRecords(context: OperationContext, entitySet: string): Reply
     const prefer = parsePrefer(headerText(context.headers.prefer));
     const deltaToken = context.query.get("$deltatoken");
     const entries = deltaToken === null
-      ? orderedRows(context, entitySet, matchingRows(context, entitySet, false)).map((row) => shapeRow(row, selected, context))
+      ? orderedRows(context, entitySet, matchingRows(context, entitySet, false)).map((row) => expanded(context, row, shapeRow(row, selected, context)))
       : changeEntries(context, entitySet, selected, parseCounterToken(deltaToken));
     return pageReply(context, entitySet, entries, prefer);
   } catch (error) {
     if (error instanceof QueryError || error instanceof HiddenSortError) return badRequestReply(error.message);
     throw error;
   }
+}
+
+/**
+ * F-016 CR-F016-09: `$expand` of an interaction's topics on a list, the one expansion the mock serves. Each row gets the
+ * topics the caller may see, with the columns asked for.
+ */
+function expanded(context: OperationContext, row: StoredRow, shaped: ColumnValues): ColumnValues {
+  const expand = context.query.get("$expand");
+  if (expand === null) return shaped;
+  const asked = /^srih_interaction_topic\(\$select=([a-z_,]+)\)$/.exec(expand);
+  if (!asked || row.entitySet !== "srih_interactions") throw new QueryError("This $expand is not supported.");
+  const columns = asked[1].split(",");
+  return { ...shaped, srih_interaction_topic: relatedRows(context, "srih_interaction_topic", row.id).map((topic) => shapeRow(topic, columns, context)) };
 }
 
 /** readRecord: one row by id. A hidden record and a missing one get the same 404 (RS-09). */

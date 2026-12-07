@@ -21,6 +21,7 @@ import { describeRecordStoreMock, type RecordStoreMockDescription } from "./desc
 import { replyForFault } from "./faults";
 import { readAuditedChangeHistory, searchOperation, readChangeHistory } from "./lookups";
 import { listAccessLogEntries } from "./access-log-list";
+import { hasHiddenLinks } from "./hidden-links";
 import {
   associateRecords, countRecordsByScope, createAccessLogEntry, deleteRecord, disassociateRecords, listRecords, listRelated, readRecord,
   writeRecord, type AccessLogCaller,
@@ -59,6 +60,8 @@ const RELATED_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)\\((${ID})\\)/([a-z_]+)$
 const LOG_LIST_ROUTE = new RegExp(`^${API_BASE}/${ACCESS_LOG_ENTITY_SET}$`);
 const LOG_ENTRY_ROUTE = new RegExp(`^${API_BASE}/${ACCESS_LOG_ENTITY_SET}\\((${ID})\\)$`);
 const COUNT_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)/\\$count$`);
+// F-016 CR-F016-09: the bound function that says whether a link of an interaction is hidden from the caller.
+const HIDDEN_LINKS_ROUTE = new RegExp(`^${API_BASE}/srih_interactions\\((${ID})\\)/Microsoft\\.Dynamics\\.CRM\\.srih_HasHiddenLinks\\(\\)$`);
 // F-006's bound action (RS-14). A user route: the backend service identity is refused it like every other.
 const SCOPE_CHANGE_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)\\((${ID})\\)/Microsoft\\.Dynamics\\.CRM\\.srih_ChangeScopeAndSensitivity$`);
 // F-014: a change set (a user route), and the directory sync's upsert by hub user (its only route, RS-18).
@@ -197,6 +200,10 @@ function findOperation(method: string, pathname: string): Operation | undefined 
   if (method === "GET" && related && isKnownEntitySet(related[1])) {
     const [, entitySet, id, navigation] = related;
     return { name: "listRelated", run: (context) => listRelated(context, entitySet, id.toLowerCase(), navigation) };
+  }
+  const hiddenLinks = HIDDEN_LINKS_ROUTE.exec(pathname);
+  if (method === "GET" && hiddenLinks) {
+    return { name: "hasHiddenLinks", run: (context) => hasHiddenLinks(context, hiddenLinks[1].toLowerCase()) };
   }
   const scopeChange = SCOPE_CHANGE_ROUTE.exec(pathname);
   if (method === "POST" && scopeChange && isKnownEntitySet(scopeChange[1])) {

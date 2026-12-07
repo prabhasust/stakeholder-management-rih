@@ -102,6 +102,17 @@ describe("the timeline's filter controls", () => {
     expect(screen.queryByText("The filters could not be loaded right now.")).toBeNull();
   });
 
+  it("fr_012 says that not every choice is listed when the door says its lists are not complete", async () => {
+    render(<Timeline client={clientOf({ ...CHOICES, complete: false }).client} subject={SUBJECT} />);
+    expect(await screen.findByText("These filter lists do not show every choice.")).toBeTruthy();
+  });
+
+  it("fr_012 says nothing of the kind when the lists are complete", async () => {
+    render(<Timeline client={clientOf(CHOICES).client} subject={SUBJECT} />);
+    await screen.findByLabelText("Type");
+    expect(screen.queryByText("These filter lists do not show every choice.")).toBeNull();
+  });
+
   it("fr_012 shows no controls when the client gives no choices, and the timeline still shows", async () => {
     const { client } = clientOf(undefined);
     render(<Timeline client={client} subject={SUBJECT} />);

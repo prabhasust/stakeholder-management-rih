@@ -8,7 +8,7 @@
 //
 // The mail connector answers `not_found` both for "no such message" and for "not in your mailbox", so a user who is not
 // the interaction's owner is always told "not yours", whether or not the message exists (DEC-F016-10: it must not be
-// possible to find out that someone else's mail exists). Only the owner is told "gone".
+// possible to find out that someone else's mail exists). Only the owner is told "gone", for mail and for documents.
 import type { VerifiedClaims } from "../auth/token-verifier";
 import type { SharedErrorCategory } from "../../../../connectors/shared/types";
 import type { SourceGateways } from "./source-gateways";
@@ -114,9 +114,10 @@ export async function viewSource(gateways: SourceGateways, claims: VerifiedClaim
   const read = await readSource(gateways, claims, requestId, parsed);
   if (read.kind === "opened") return read.view;
   if (read.kind === "unavailable") return { outcome: "source_unavailable", sourceType };
-  // The item was refused. For mail only the owner may be told it is gone (DEC-F016-10); a document's refusal is one
-  // combined answer for everyone, because the store does not say whether it was removed or hidden (R-12).
-  if (sourceType === "email" && saved.userIsOwner) return { outcome: "source_gone", sourceType };
+  // The item was refused. The owner could open it when they chose it, so to them it is gone. Anyone else gets "not
+  // yours": for mail so that nothing tells whether it exists (DEC-F016-10), and for a document because the store does
+  // not say whether it was removed or hidden (R-12; the screen says it may be either).
+  if (saved.userIsOwner) return { outcome: "source_gone", sourceType };
   return { outcome: "source_not_yours", sourceType, ownerName: (await saved.ownerName()).slice(0, MOST_NAME) };
 }
 

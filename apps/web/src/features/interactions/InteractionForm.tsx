@@ -1,44 +1,46 @@
-// The interaction form, to log a new interaction or change one (F-016 UI-02; FR-013 to FR-016, FR-019, FR-025, FR-028):
+// The interaction form, to log a new interaction or change one (F-016 UI-02; FR-013 to FR-017, FR-019, FR-025, FR-028):
 // - New: opened from the header's quick create or from a person's timeline ("Log an interaction"), where the person is
-//   already on it (`?person=<id>`). Save makes a Draft owned by the signed-in user (the door decides, never this form).
-// - Edit (`editId`): what is held is shown; only what changed is sent, on the version the page read (If-Match).
-// - Type, Date and time, Subject and Team are required; each says so in words and focus goes to the first one empty.
+//   added to it (`usePreLinkedPerson`). Save makes a Draft owned by the signed-in user (the door decides, never this form).
+// - Edit (`editId`): what is held is shown; only what changed is sent, on the version the page read (If-Match). After a
+//   conflict, "Reload" reads it again and keeps what the user typed (`reapply-typed-values.ts`).
+// - Type, Date and time, Subject and Team are required; each says so in words and focus goes to the first one at fault.
+//   A refusal from the hub that names a field is announced beside it and focus goes there too.
 // - Date and time is Canberra time, shown and read, whatever the browser's own time zone (FR-028).
 // - Summary, Notes, Decisions, Outcomes and Stakeholder views are five boxes. A box the user may not read is shown as
 //   "Hidden" and cannot be changed (the text never reached the screen). Next to Notes and Stakeholder views is the
 //   professional-and-factual reminder (BRU-14).
 // - One save is one user action with one Idempotency-Key, reused by its retries (F-013 FR-024).
-// - Source (T029): No source, an Email pasted as a link or id, or a Document chosen from the documents the user may open.
-// - Topics (T033): the active topics of the `topic` list as check boxes; a retired one the interaction holds stays ticked.
-// - Type (T043): the active types the door lists and, when editing, the type the interaction holds (marked retired when
-//   it is).
+// - What each box holds and what is sent for it is in `interaction-form-values.ts`.
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { ErrorState } from "../../shared/components/ErrorState";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
-import { canberraBoxValueOf, instantOfCanberraBoxValue } from "../../shared/format/date-time";
+import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
+import { problemMessage, type ProblemKind } from "../../shared/records/problem-messages";
 import { useNarrowScreen } from "../../shared/records/RecordPage";
 import { useSave } from "../../shared/records/useSave";
 import { goBackOr, navigate } from "../../shared/shell/routing";
 import {
   FieldFrame, FieldGrid, FormProblem, SaveButton, SelectField, SENSITIVITY_CHOICES, TEAM_CHOICES, TextField, type Choice,
 } from "../register/register-form-parts";
-import { useRegisterClient } from "../register/register-session";
 import { useReferenceChoices } from "../register/useRegisterChoices";
-import type { InteractionChange, InteractionCreate, InteractionView } from "./interaction-client";
-import { FORM_WORDS, SOURCE_FORM_WORDS, confirmRuleWordsOf, fieldProblemWords,interactionSaveMessage, neededWords, timelineProblemMessage } from "./interaction-messages";
+import type { ReferenceList } from "../register/register-client";
+import {
+  changeOf, createOf, EMPTY_VALUES, heldTopicsOf, TEXT_FIELDS, TEXT_LABELS, type TextFieldName, type Values,
+} from "./interaction-form-values";
+import { MAX_SUBJECT_LENGTH } from "./interaction-client";
+import { FORM_WORDS, SOURCE_FORM_WORDS, fieldProblemWords, interactionSaveMessage, knownRefusalOf, neededWords } from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
+import { LoadStatus } from "./LoadStatus";
 import { PeopleGrid, type PersonRow } from "./PeopleGrid";
-import { SourceChooser, type SourceChoice } from "./SourceChooser";
-import { TopicChooser, type HeldTopic } from "./TopicChooser";
+import { SourceChooser } from "./SourceChooser";
+import { TopicChooser } from "./TopicChooser";
+import { useEditedInteraction } from "./useEditedInteraction";
+import { usePreLinkedPerson } from "./usePreLinkedPerson";
 import { useTypeChoices } from "./useTypeChoices";
 
 const INTERACTIONS_PATH = "/interactions";
 
-const TEXT_FIELDS = ["summary", "notes", "decisions", "outcomes", "stakeholderViews"] as const;
-type TextFieldName = typeof TEXT_FIELDS[number];
-const TEXT_LABELS: Record<TextFieldName, string> = {
-  summary: "Summary", notes: "Notes", decisions: "Decisions", outcomes: "Outcomes", stakeholderViews: "Stakeholder views",
-};
 /** The two boxes that hold opinion, and so carry the reminder. */
 const OPINION_FIELDS: readonly TextFieldName[] = ["notes", "stakeholderViews"];
 
@@ -46,101 +48,33 @@ type RequiredName = "type" | "occurredAt" | "subject" | "team";
 const REQUIRED_LABELS: Record<RequiredName, string> = { type: "Type", occurredAt: "Date and time", subject: "Subject", team: "Team" };
 /** The order the fields are shown in, so focus goes to the first one at fault. */
 const REQUIRED_ORDER: readonly RequiredName[] = ["type", "occurredAt", "subject", "team"];
+type FormFieldName = RequiredName | "people" | "sensitivity" | "source";
 /** The names the door gives a field in a refusal, as the form names them. */
-const FORM_FIELD_OF: Record<string, RequiredName | "people" | "sensitivity" | "source"> = {
+const FORM_FIELD_OF: Record<string, FormFieldName> = {
   type: "type", occurredAt: "occurredAt", subject: "subject", scope: "team", people: "people", sensitivity: "sensitivity", source: "source",
 };
 
-interface Values {
-  type: string;
-  occurredAt: string;
-  subject: string;
-  team: string;
-  sensitivity: string;
-  texts: Record<TextFieldName, string>;
-  rows: PersonRow[];
-  /** The source chosen. An interaction that already has one starts with its kind and no reference (it is never sent back). */
-  source: SourceChoice;
-  /** The ids of the topics ticked. */
-  topics: string[];
+/** What the form itself finds wrong before anything is sent, in the order of the fields. */
+function formProblemsOf(values: Values, editing: boolean): [RequiredName, string][] {
+  return REQUIRED_ORDER.flatMap((name): [RequiredName, string][] => {
+    if (editing && name === "team") return [];
+    if (values[name].trim() === "") return [[name, neededWords(REQUIRED_LABELS[name])]];
+    if (name === "subject" && values.subject.trim().length > MAX_SUBJECT_LENGTH) return [[name, FORM_WORDS.subjectTooLong(MAX_SUBJECT_LENGTH)]];
+    return [];
+  });
 }
 
-const EMPTY: Values = {
-  type: "", occurredAt: "", subject: "", team: "", sensitivity: "general",
-  texts: { summary: "", notes: "", decisions: "", outcomes: "", stakeholderViews: "" }, rows: [], source: { kind: "none", reference: "" }, topics: [],
-};
-
-/** The values of an interaction the page read. A hidden box starts empty and stays out of every change. */
-function valuesOf(view: InteractionView): Values {
-  const texts = { ...EMPTY.texts };
-  for (const name of TEXT_FIELDS) texts[name] = view.fields[name] ?? "";
-  const withRole: PersonRow[] = view.people.flatMap((person) => person.links.map((link) => ({
-    key: link.linkId, personId: person.id, displayName: person.displayName, personType: person.personType ?? "external", roleId: link.roleId,
-    heldRoleName: person.roles.find((role) => role?.id === link.roleId)?.name,
-  })));
-  // A draft's person with no role yet is a row too, so the role can be added and a save cannot lose them.
-  const withoutRole: PersonRow[] = (view.peopleWithoutRole ?? []).map((person) => ({
-    key: `no-role-${person.id}`, personId: person.id, displayName: person.displayName, personType: person.personType, roleId: "",
-  }));
-  const rows = [...withRole, ...withoutRole];
-  const source: SourceChoice = { kind: view.source?.sourceType ?? "none", reference: "" };
-  const topics = heldTopicsOf(view).map((topic) => topic.id);
-  return { type: view.type.code, occurredAt: canberraBoxValueOf(view.occurredAt), subject: view.subject, team: "", sensitivity: view.sensitivity, texts, rows, source, topics };
+/** The values with the person added at the top, unless the user has already added them. */
+function withPerson(values: Values, row: PersonRow): Values {
+  if (values.rows.some((held) => held.personId === row.personId)) return values;
+  return { ...values, rows: [row, ...values.rows] };
 }
 
-/** The topics an interaction holds. A reference the door could not resolve is null and is not listed. */
-function heldTopicsOf(view: InteractionView): HeldTopic[] {
-  return view.topics.flatMap((topic) => (topic === null ? [] : [topic]));
-}
-
-const sameIds = (first: readonly string[], second: readonly string[]) => JSON.stringify([...first].sort()) === JSON.stringify([...second].sort());
-
-/**
- * The source as the doors take it: a new one only when a reference was given, `null` to take one away, and nothing when it
- * is as it was. A source the interaction already has is never sent back.
- */
-function sourceChangeOf(before: SourceChoice, after: SourceChoice): Pick<InteractionChange, "source"> {
-  if (after.kind === "none") return before.kind === "none" ? {} : { source: null };
-  return newSourceOf(after);
-}
-
-/** The source to send for a choice that names one item, or nothing. */
-function newSourceOf(choice: SourceChoice): Pick<InteractionCreate, "source"> {
-  if (choice.reference.trim() === "" || choice.kind === "none" || choice.kind === "calendar-event") return {};
-  return { source: { sourceType: choice.kind, reference: choice.reference.trim() } };
-}
-
-const pairsOf = (rows: readonly PersonRow[]) => rows.map((row) => `${row.personId} ${row.roleId}`).sort();
-/** The people as the doors take them. The form does not save while a row has no role. */
-const peopleOf = (rows: readonly PersonRow[]) => rows.map((row) => ({ person: row.personId, role: row.roleId }));
-
-/** What changed since the page was read, as the change door takes it: only the properties that differ. */
-function changeOf(before: Values, after: Values, masked: readonly string[]): InteractionChange {
-  const fields: Record<string, string> = {};
-  for (const name of TEXT_FIELDS) if (!masked.includes(name) && after.texts[name] !== before.texts[name]) fields[name] = after.texts[name];
-  const peopleChanged = JSON.stringify(pairsOf(before.rows)) !== JSON.stringify(pairsOf(after.rows));
-  return {
-    ...(after.type !== before.type ? { type: after.type } : {}),
-    ...(after.occurredAt !== before.occurredAt ? { occurredAt: instantOfCanberraBoxValue(after.occurredAt) } : {}),
-    ...(after.subject !== before.subject ? { subject: after.subject.trim() } : {}),
-    ...(Object.keys(fields).length > 0 ? { fields } : {}),
-    ...(peopleChanged ? { people: peopleOf(after.rows) } : {}),
-    // The whole new list, as the door takes it; nothing when the topics are as they were.
-    ...(sameIds(before.topics, after.topics) ? {} : { topics: after.topics }),
-    ...sourceChangeOf(before.source, after.source),
-  };
-}
-
-function createOf(values: Values): InteractionCreate {
-  const fields = Object.fromEntries(TEXT_FIELDS.filter((name) => values.texts[name].trim() !== "").map((name) => [name, values.texts[name]]));
-  return {
-    type: values.type, occurredAt: instantOfCanberraBoxValue(values.occurredAt), subject: values.subject.trim(),
-    people: peopleOf(values.rows),
-    scope: values.team as InteractionCreate["scope"], sensitivity: values.sensitivity as InteractionCreate["sensitivity"],
-    ...(Object.keys(fields).length > 0 ? { fields } : {}),
-    ...(values.topics.length > 0 ? { topics: values.topics } : {}),
-    ...newSourceOf(values.source),
-  };
+/** The active values of a reference list, with a way to read them again. */
+function useRetryableChoices(list: ReferenceList) {
+  const [attempt, setAttempt] = useState(0);
+  const state = useReferenceChoices(list, attempt);
+  return { state, tryAgain: () => setAttempt((count) => count + 1) };
 }
 
 /** A text box: its own label, error and hint, and "Hidden" when the user may not read it. */
@@ -158,91 +92,86 @@ function TextAreaField({ label, value, onChange, hint, hidden }: { label: string
   );
 }
 
-/** The person named in `?person=<id>`, read as the user, as the first row of a new interaction. */
-function usePreLinkedPerson(enabled: boolean): PersonRow | undefined {
-  const register = useRegisterClient();
-  const [row, setRow] = useState<PersonRow | undefined>(undefined);
-  useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("person");
-    if (!enabled || id === null) return;
-    let current = true;
-    register.getPersonRecord(id).then((record) => {
-      if (current) setRow({ key: crypto.randomUUID(), personId: record.id, displayName: record.displayName ?? "", personType: record.details.personType, roleId: "" });
-    }).catch(() => undefined); // a person who cannot be read is simply not added: the user searches for them
-    return () => { current = false; };
-  }, [enabled, register]);
-  return row;
+/** The edit form could not read the interaction at all. */
+function CouldNotOpen({ kind, tryAgain }: { kind: ProblemKind; tryAgain: () => void }) {
+  if (kind === "not_found") return <NotFoundRecord />;
+  if (kind === "not_allowed") return <ErrorState message={problemMessage(kind, "read").lines.join(" ")} />;
+  return <ErrorState message={FORM_WORDS.openFailed} onTryAgain={tryAgain} />;
 }
 
 export function InteractionForm({ editId }: { editId?: string }) {
   const client = useInteractionClient();
   const narrow = useNarrowScreen();
   const types = useTypeChoices();
-  const roles = useReferenceChoices("role");
-  const topicChoices = useReferenceChoices("topic");
-  const { state, save } = useSave();
+  const roles = useRetryableChoices("role");
+  const topics = useRetryableChoices("topic");
+  const { state, save, clear } = useSave();
   const editing = editId !== undefined;
-  const [loaded, setLoaded] = useState<{ view: InteractionView; before: Values } | undefined>(undefined);
-  const [loadFailure, setLoadFailure] = useState<unknown>(undefined);
-  const [reloads, setReloads] = useState(0);
-  const [values, setValues] = useState<Values>(EMPTY);
-  const [needed, setNeeded] = useState<Partial<Record<RequiredName, string>>>({});
+  const [values, setValues] = useState<Values>(EMPTY_VALUES);
+  const edited = useEditedInteraction(editId, setValues);
+  const preLinked = usePreLinkedPerson(!editing, (row) => setValues((current) => withPerson(current, row)));
+  const [formProblems, setFormProblems] = useState<Partial<Record<RequiredName, string>>>({});
   const [sourceNeeded, setSourceNeeded] = useState(false);
   const [rolesChecked, setRolesChecked] = useState(false);
-  const controls = useRef<Partial<Record<RequiredName, HTMLInputElement | HTMLSelectElement | null>>>({});
-  const preLinked = usePreLinkedPerson(!editing);
+  const [changedMeanwhile, setChangedMeanwhile] = useState<readonly string[]>([]);
+  const controls = useRef<Partial<Record<FormFieldName, HTMLInputElement | HTMLSelectElement | null>>>({});
+  const notice = useRef<HTMLDivElement>(null);
+  // The values as they are now, for a reply that arrives after the user has typed more.
+  const latestTyped = useRef(values);
+  latestTyped.current = values;
 
+  const failed = state.results.find((entry) => entry.result.state === "failed")?.result;
+  const failure = failed?.state === "failed" ? { kind: failed.kind, field: failed.field, detail: failed.detail } : undefined;
+  const failedField = failure?.kind === "bad_request" && failure.field !== undefined ? FORM_FIELD_OF[failure.field] : undefined;
+
+  // A refusal that names a field moves focus to it (WCAG 2.4.3).
   useEffect(() => {
-    if (!editing) return;
-    let current = true;
-    setLoaded(undefined);
-    client.getInteraction(editId).then((view) => {
-      if (!current) return;
-      const before = valuesOf(view);
-      setLoaded({ view, before });
-      setValues(before);
-    }).catch((failure: unknown) => { if (current) setLoadFailure(failure); });
-    return () => { current = false; };
-  }, [client, editId, editing, reloads]);
+    if (failedField !== undefined) controls.current[failedField]?.focus();
+  }, [state.results]);
 
-  // The person the timeline was opened on joins the form once they are read, unless the user has added people already.
+  // "Reload" goes away once it has worked, so focus moves to what it found.
   useEffect(() => {
-    if (preLinked !== undefined) setValues((current) => (current.rows.length === 0 ? { ...current, rows: [preLinked] } : current));
-  }, [preLinked]);
+    if (changedMeanwhile.length > 0) notice.current?.focus();
+  }, [changedMeanwhile]);
 
-  if (editing && loadFailure !== undefined) return <p role="alert">{timelineProblemMessage(loadFailure)}</p>;
-  if (editing && loaded === undefined) return <LoadingState />;
+  if (editing && edited.held === undefined) {
+    return edited.failure === undefined ? <LoadingState /> : <CouldNotOpen kind={edited.failure} tryAgain={edited.openAgain} />;
+  }
+  const held = edited.held;
 
-  const masked: readonly string[] = loaded?.view.maskedFields ?? [];
-  const typeChoices: readonly Choice[] = loaded !== undefined && !types.choices.some((choice) => choice.value === loaded.view.type.code)
-    ? [...types.choices, { value: loaded.view.type.code, label: `${loaded.view.type.name}${loaded.view.type.retired ? " (retired)" : ""}` }]
+  const masked: readonly string[] = held?.view.maskedFields ?? [];
+  const typeChoices: readonly Choice[] = held !== undefined && !types.choices.some((choice) => choice.value === held.view.type.code)
+    ? [...types.choices, { value: held.view.type.code, label: `${held.view.type.name}${held.view.type.retired ? " (retired)" : ""}` }]
     : types.choices;
 
   /** Who is on a row with no role, each once. */
   const needingRole = [...new Set(values.rows.filter((row) => row.roleId === "").map((row) => row.displayName))];
 
   async function onSave() {
+    // The person the form was opened for is still on the way: saving now would leave them out.
+    if (preLinked.status === "loading") return;
     setRolesChecked(true);
-    const required = REQUIRED_ORDER.filter((name) => (editing ? name !== "team" : true) && values[name].trim() === "");
-    setNeeded(Object.fromEntries(required.map((name) => [name, neededWords(REQUIRED_LABELS[name])])));
-    if (required.length > 0) {
-      controls.current[required[0]]?.focus();
+    setChangedMeanwhile([]);
+    const problems = formProblemsOf(values, editing);
+    setFormProblems(Object.fromEntries(problems));
+    if (problems.length > 0) {
+      controls.current[problems[0][0]]?.focus();
       return;
     }
     // A kind chosen with nothing pasted or picked names no item; an existing source left as it is needs nothing.
     const { kind, reference } = values.source;
-    const keepsSource = editing && loaded !== undefined && kind === loaded.before.source.kind;
+    const keepsSource = held !== undefined && kind === held.before.source.kind;
     const namesNothing = (kind === "email" || kind === "document") && reference.trim() === "" && !keepsSource;
     setSourceNeeded(namesNothing);
     if (namesNothing || needingRole.length > 0) return;
     let savedId: string | undefined;
-    if (editing && loaded !== undefined) {
-      const change = changeOf(loaded.before, values, masked);
+    if (editId !== undefined && held !== undefined) {
+      const change = changeOf(held.before, values, masked);
       // Nothing changed: there is nothing to save, so the page opens as it is.
       if (Object.keys(change).length === 0) return navigate(`${INTERACTIONS_PATH}/${editId}`);
       await save([{
         id: "change", label: "Interaction", value: JSON.stringify(change),
-        send: async (key) => { savedId = (await client.sendWrite({ idempotencyKey: key }, { method: "PATCH", id: editId, ifMatch: loaded.view.version, body: change })).id; },
+        send: async (key) => { savedId = (await client.sendWrite({ idempotencyKey: key }, { method: "PATCH", id: editId, ifMatch: held.view.version, body: change })).id; },
       }]);
     } else {
       const body = createOf(values);
@@ -254,20 +183,29 @@ export function InteractionForm({ editId }: { editId?: string }) {
     if (savedId !== undefined) navigate(`${INTERACTIONS_PATH}/${savedId}`);
   }
 
-  const failed = state.results.find((entry) => entry.result.state === "failed")?.result;
-  const failure = failed?.state === "failed" ? { kind: failed.kind, field: failed.field, detail: failed.detail } : undefined;
-  const failedField = failure?.kind === "bad_request" && failure.field !== undefined ? FORM_FIELD_OF[failure.field] : undefined;
+  async function reload() {
+    const reapplied = await edited.readAgain(() => latestTyped.current);
+    if (reapplied === undefined) return;
+    setValues(reapplied.values);
+    setChangedMeanwhile(reapplied.lines);
+    // The conflict message was about the version that has just been replaced.
+    clear();
+  }
+
   const failureWords = failure === undefined ? undefined : interactionSaveMessage(failure);
-  const errorBeside = (field: RequiredName | "people" | "sensitivity" | "source") => {
-    if (needed[field as RequiredName] !== undefined) return needed[field as RequiredName];
+  /** True when the hub, not the form, is what refused this field: it is then announced. */
+  const isRefused = (field: FormFieldName) => failedField === field && formProblems[field as RequiredName] === undefined;
+  const errorBeside = (field: FormFieldName) => {
+    if (formProblems[field as RequiredName] !== undefined) return formProblems[field as RequiredName];
     if (failedField !== field || failure?.field === undefined) return undefined;
-    // A change that would break the confirm rule of a confirmed interaction names the rule (FR-019, FR-021).
-    return confirmRuleWordsOf(failure.detail) ?? fieldProblemWords(failure.field);
+    // A reason the screen knows is shown as the hub gave it (FR-019, FR-021).
+    return knownRefusalOf(failure.detail) ?? fieldProblemWords(failure.field);
   };
 
   const set = (name: "type" | "occurredAt" | "subject" | "team" | "sensitivity") => (value: string) => setValues((current) => ({ ...current, [name]: value }));
-  const control = (name: RequiredName) => (element: HTMLInputElement | HTMLSelectElement | null) => { controls.current[name] = element; };
+  const control = (name: FormFieldName) => (element: HTMLInputElement | HTMLSelectElement | null) => { controls.current[name] = element; };
   const setText = (name: TextFieldName) => (value: string) => setValues((current) => ({ ...current, texts: { ...current.texts, [name]: value } }));
+  const fault = (field: FormFieldName) => ({ error: errorBeside(field), announceError: isRefused(field), controlRef: control(field) });
 
   return (
     <div data-testid="interaction-form">
@@ -276,22 +214,30 @@ export function InteractionForm({ editId }: { editId?: string }) {
         onSubmit={(event) => { event.preventDefault(); void onSave(); }}
         style={{ margin: "var(--space-2) 0", display: "flex", flexDirection: "column", gap: "var(--space-1)" }}
       >
-        <FieldGrid narrow={narrow}>
-          <SelectField label="Type" required value={values.type} onChange={set("type")} choices={typeChoices} placeholder="Choose a type" error={errorBeside("type")} controlRef={control("type")} />
-          <TextField label="Date and time" required type="datetime-local" value={values.occurredAt} onChange={set("occurredAt")} error={errorBeside("occurredAt")} controlRef={control("occurredAt")} />
-          <TextField label="Subject" required value={values.subject} onChange={set("subject")} error={errorBeside("subject")} controlRef={control("subject")} />
-          {!editing && <SelectField label="Team" required value={values.team} onChange={set("team")} choices={TEAM_CHOICES} placeholder="Choose a team" error={errorBeside("team")} controlRef={control("team")} />}
-          {!editing && <SelectField label="Sensitivity" value={values.sensitivity} onChange={set("sensitivity")} choices={SENSITIVITY_CHOICES} error={errorBeside("sensitivity")} />}
-        </FieldGrid>
-        {types.failed && (
-          <div role="alert">
-            <p>{FORM_WORDS.typesFailed}</p>
-            <SecondaryButton label="Try again" onClick={types.tryAgain} />
+        {editing && (
+          <div ref={notice} role="status" tabIndex={-1} data-testid="changed-meanwhile">
+            {changedMeanwhile.map((line) => <p key={line} style={{ margin: 0 }}>{line}</p>)}
           </div>
         )}
+        <FieldGrid narrow={narrow}>
+          <SelectField label="Type" required value={values.type} onChange={set("type")} choices={typeChoices} placeholder="Choose a type" {...fault("type")} />
+          <TextField label="Date and time" required type="datetime-local" value={values.occurredAt} onChange={set("occurredAt")} {...fault("occurredAt")} />
+          <TextField label="Subject" required value={values.subject} onChange={set("subject")} {...fault("subject")} />
+          {!editing && <SelectField label="Team" required value={values.team} onChange={set("team")} choices={TEAM_CHOICES} placeholder="Choose a team" {...fault("team")} />}
+          {!editing && <SelectField label="Sensitivity" value={values.sensitivity} onChange={set("sensitivity")} choices={SENSITIVITY_CHOICES} {...fault("sensitivity")} />}
+        </FieldGrid>
+        <LoadStatus isLoading={false} isFailed={types.failed} failedWords={FORM_WORDS.typesFailed} retryLabel="Try again" onTryAgain={types.tryAgain} />
+        <LoadStatus
+          isLoading={preLinked.status === "loading"} isFailed={preLinked.status === "failed"} loadingWords={FORM_WORDS.preLinkLoading}
+          failedWords={FORM_WORDS.preLinkFailed} retryLabel="Try adding them again" onTryAgain={preLinked.tryAgain}
+        />
+        <LoadStatus
+          isLoading={roles.state.status === "loading"} isFailed={roles.state.status === "failed"} loadingWords={FORM_WORDS.rolesLoading}
+          failedWords={FORM_WORDS.rolesFailed} retryLabel="Try the roles again" onTryAgain={roles.tryAgain}
+        />
         <PeopleGrid
           rows={values.rows} onChange={(rows) => setValues((current) => ({ ...current, rows }))}
-          roles={roles.status === "ready" ? roles.choices : []}
+          roles={roles.state.status === "ready" ? roles.state.choices : undefined}
           error={rolesChecked && needingRole.length > 0 ? FORM_WORDS.roleNeeded(needingRole) : errorBeside("people")}
         />
         <FieldGrid narrow={narrow}>
@@ -302,19 +248,24 @@ export function InteractionForm({ editId }: { editId?: string }) {
             />
           ))}
         </FieldGrid>
+        <LoadStatus
+          isLoading={topics.state.status === "loading"} isFailed={topics.state.status === "failed"} loadingWords={FORM_WORDS.topicsLoading}
+          failedWords={FORM_WORDS.topicsFailed} retryLabel="Try the topics again" onTryAgain={topics.tryAgain}
+        />
         <TopicChooser
-          active={topicChoices.status === "ready" ? topicChoices.choices : []} held={loaded === undefined ? [] : heldTopicsOf(loaded.view)}
-          selected={values.topics} onChange={(topics) => setValues((current) => ({ ...current, topics }))}
+          active={topics.state.status === "ready" ? topics.state.choices : []} held={held === undefined ? [] : heldTopicsOf(held.view)}
+          selected={values.topics} onChange={(selected) => setValues((current) => ({ ...current, topics: selected }))}
         />
         <SourceChooser
-          value={values.source} keptKind={loaded?.before.source.kind}
+          value={values.source} keptKind={held?.before.source.kind}
           onChange={(source) => { setSourceNeeded(false); setValues((current) => ({ ...current, source })); }}
-          error={sourceNeeded ? SOURCE_FORM_WORDS.needed : errorBeside("source")}
+          {...fault("source")} error={sourceNeeded ? SOURCE_FORM_WORDS.needed : errorBeside("source")}
         />
         {!state.saving && failure && failedField === undefined && failureWords && (
           <div>
             <FormProblem message={failureWords} />
-            {failureWords.action === "reload" && <SecondaryButton label="Reload" onClick={() => setReloads((count) => count + 1)} />}
+            {edited.failure !== undefined && <p role="alert" style={{ margin: 0 }}>{FORM_WORDS.openFailed}</p>}
+            {failureWords.action === "reload" && <SecondaryButton label="Reload" onClick={() => void reload()} disabled={edited.isReading} />}
           </div>
         )}
         <div style={{ display: "flex", gap: "var(--space-1)" }}>

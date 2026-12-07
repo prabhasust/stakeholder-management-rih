@@ -294,12 +294,13 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     return createSuccessResult({ operation: "capabilities", value: [...OPERATIONS] });
   }
 
-  public async createRecord(context: CallContext, table: TableName, fields: RecordFields): Promise<ConnectorResult<{ id: string; version: string }>> {
+  public async createRecord(context: CallContext, table: TableName, fields: RecordFields, callerId?: string): Promise<ConnectorResult<{ id: string; version: string }>> {
     return this.run("createRecord", context, async () => {
       requireTable(table);
       const body = toWriteBody(table, this.approvedFields(table, fields));
-      // The id is made once, here, so a retry of this call can never make a second record (R-06).
-      const id = randomUUID();
+      // The id is made once, here or by the caller, so a retry can never make a second record (R-06, F-016 FR-017).
+      if (callerId !== undefined && !isRecordId(callerId)) refuse("id");
+      const id = callerId ?? randomUUID();
       const reply = await this.write(context, table, id, {
         method: "PATCH", path: `${DATA_API_PATH}/${entitySetOf(table)}(${id})`, headers: { "If-None-Match": "*" }, body,
       }, body);
@@ -330,13 +331,20 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
         ...interactionTerms(table, query),
         ...keysetTerms(table, query),
       ];
+      if (query.expandTopics && table !== "interaction") refuse("expandTopics");
       const page = await this.readPage(context, table, {
         $select: selectOf(table, query.fields ?? []),
+        ...(query.expandTopics ? { $expand: topicsExpand() } : {}),
         ...(terms.length > 0 ? { $filter: terms.join(" and ") } : {}),
         ...(query.orderBy ? { $orderby: orderByTextOf(table, query.orderBy) } : {}),
         ...(query.cursor ? { $skiptoken: query.cursor } : {}),
       }, `odata.maxpagesize=${query.pageSize ?? MAX_PAGE_SIZE}`);
-      const records = uniqueById(page.entries.map((entry) => withStoredDefaults(table, query.fields ?? [], fromRow(table, entry)) as StoredRecord));
+      const records = uniqueById(page.entries.map((entry) => {
+        const record = withStoredDefaults(table, query.fields ?? [], fromRow(table, entry)) as StoredRecord;
+        if (!query.expandTopics) return record;
+        const topics = (entry[TOPICS_NAVIGATION] ?? []) as Json[];
+        return { ...record, topics: topics.map((topic) => fromRow("topic", topic)) } as unknown as StoredRecord;
+      }));
       return { records, ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}) };
     });
   }
@@ -391,6 +399,20 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
       refuseAccessLogChange(table);
       requireTable(table);
       return { version: await this.writeExisting(context, table, id, version, restoreBody(table)) };
+    });
+  }
+
+  /** F-016 CR-F016-09: the bound function that says whether a link of the interaction is hidden from the caller. */
+  public async hasHiddenLinks(context: CallContext, id: string): Promise<ConnectorResult<{ hidden: boolean }>> {
+    return this.run("hasHiddenLinks", context, async () => {
+      if (!isRecordId(id)) refuse("id");
+      const reply = await this.call(context, {
+        method: "GET", path: `${DATA_API_PATH}/${entitySetOf("interaction")}(${id})/Microsoft.Dynamics.CRM.srih_HasHiddenLinks()`,
+      }, "interaction");
+      const body = (reply.body ?? {}) as Json;
+      // The contract declares this one property; any other shape is refused.
+      if (typeof body.HasHiddenLinks !== "boolean" || Object.keys(body).length !== 1) return refuse();
+      return { hidden: body.HasHiddenLinks };
     });
   }
 
@@ -790,7 +812,12 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     this.checkAgainstContract("RecordPage", { ...body, value: [] });
     for (const entry of entries as Json[]) {
       if (idOfDeletedEntry(entry)) this.checkAgainstContract("DeletedEntity", entry);
-      else this.checkAgainstContract(schemaNameFor(table), withoutSecuredNulls(table, entry));
+      else {
+        // F-016: expanded topics are checked as topics, the rest as the table's own row.
+        const { [TOPICS_NAVIGATION]: topics, ...row } = entry;
+        this.checkAgainstContract(schemaNameFor(table), withoutSecuredNulls(table, row));
+        for (const topic of (topics ?? []) as Json[]) this.checkAgainstContract(schemaNameFor("topic"), topic);
+      }
     }
     return {
       entries: entries as Json[],
@@ -799,6 +826,10 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     };
   }
 }
+
+/** An interaction's topics, as the store names the relationship, and the columns read when they are expanded. */
+const TOPICS_NAVIGATION = "srih_interaction_topic";
+const topicsExpand = () => `${TOPICS_NAVIGATION}($select=${selectOf("topic", ["name", "active"])})`;
 
 const COUNTABLE_SCOPES: readonly unknown[] = ["network", "retail-facing", "hub-wide", "network-and-retail-facing"];
 const COUNTABLE_SENSITIVITIES: readonly unknown[] = ["general", "sensitive", "restricted"];

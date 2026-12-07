@@ -3,6 +3,7 @@
 // above the entries, and "Clear all filters". The choices a control offers come only from the backend's filter-choices
 // door, which works them out over entries the user may open, so no control names a person, role or topic the user
 // cannot see (FS-ACC-03). The chosen filters live in the block's memory only: never in the address or in storage (T-12).
+// When the door says its lists are not complete, the controls say so, so a missing name is not read as "none".
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { SecondaryButton } from "../components/SecondaryButton";
 import { formatDate } from "../format/date-time";
@@ -114,6 +115,7 @@ export function TimelineFilters({ choices, values = {}, onChange, summary, onCle
           </Labelled>
         </fieldset>
       )}
+      {choices?.complete === false && <p>These filter lists do not show every choice.</p>}
       {summary !== undefined && (
         <div data-testid="timeline-filters">
           <p>{summary}</p>

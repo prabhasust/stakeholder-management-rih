@@ -71,18 +71,27 @@ function boundQueryOf(call: TimelineKindCall, pageSize: number) {
   return { recordType: call.subject.recordType, recordId: call.subject.recordId, filters: call.filters, pageSize };
 }
 
-/** A sort key read back from a cursor, or undefined when what the cursor holds is not a sort key. */
-function sortKeyFrom(text: string): SortKey | undefined {
+/**
+ * What a cursor holds: where to carry on, and the "now" of the first page. Every page splits upcoming from history at
+ * that one time, so an entry whose time passes between two pages is not shown twice (FR-004).
+ */
+interface Place {
+  key: SortKey;
+  asAt: number;
+}
+
+/** A place read back from a cursor, or undefined when what the cursor holds is not one. */
+function placeFrom(text: string): Place | undefined {
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
     return undefined;
   }
-  const { groupRank, dateKey, subjectKey, id } = (value ?? {}) as Partial<SortKey>;
+  const { groupRank, dateKey, subjectKey, id, asAt } = (value ?? {}) as Partial<SortKey & { asAt: number }>;
   const wellFormed =
-    typeof groupRank === "number" && typeof dateKey === "number" && typeof subjectKey === "string" && typeof id === "string";
-  return wellFormed ? { groupRank, dateKey, subjectKey, id } : undefined;
+    typeof groupRank === "number" && typeof dateKey === "number" && typeof subjectKey === "string" && typeof id === "string" && typeof asAt === "number";
+  return wellFormed ? { key: { groupRank, dateKey, subjectKey, id }, asAt } : undefined;
 }
 
 /**
@@ -91,7 +100,8 @@ function sortKeyFrom(text: string): SortKey | undefined {
  * @throws whatever a kind throws: one failing kind fails the page, so a partial page is never shown as complete (FR-006)
  */
 export async function mergeTimeline(request: MergeRequest): Promise<MergeOutcome> {
-  const { call, cursor, cursorKey } = request;
+  const { cursor, cursorKey } = request;
+  let { call } = request;
   const pageSize = request.pageSize ?? DEFAULT_PAGE_SIZE;
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
     throw new RangeError(`The page size must be a whole number from 1 to ${MAX_PAGE_SIZE}.`);
@@ -101,8 +111,10 @@ export async function mergeTimeline(request: MergeRequest): Promise<MergeOutcome
   let after: SortKey | null = null;
   if (cursor !== undefined) {
     const storeCursor = readCursor(cursorKey, cursor, boundQuery);
-    after = storeCursor === undefined ? null : (sortKeyFrom(storeCursor) ?? null);
-    if (after === null) return { kind: "bad_cursor" };
+    const place = storeCursor === undefined ? undefined : placeFrom(storeCursor);
+    if (place === undefined) return { kind: "bad_cursor" };
+    after = place.key;
+    call = { ...call, now: new Date(place.asAt) };
   }
 
   // Each kind may be asked for a whole page: the first `pageSize` entries overall cannot come from further down
@@ -132,5 +144,5 @@ export async function mergeTimeline(request: MergeRequest): Promise<MergeOutcome
   // Carry on after the last entry shown; or, when everything read has been shown, from the place reached.
   const continueFrom = merged.length > pageSize ? lastKey : (readUpTo ?? lastKey);
   if (continueFrom === undefined) return { kind: "page", entries };
-  return { kind: "page", entries, nextCursor: issueCursor(cursorKey, JSON.stringify(continueFrom), boundQuery) };
+  return { kind: "page", entries, nextCursor: issueCursor(cursorKey, JSON.stringify({ ...continueFrom, asAt: call.now.getTime() }), boundQuery) };
 }

@@ -30,7 +30,8 @@ const MIN_SEARCH = 2;
 export function PeopleGrid({ rows, onChange, roles, error }: {
   rows: readonly PersonRow[];
   onChange: (rows: PersonRow[]) => void;
-  roles: readonly ReferenceChoice[];
+  /** The active roles; undefined while they are loading or could not be listed. */
+  roles: readonly ReferenceChoice[] | undefined;
   error?: string;
 }) {
   const client = useRegisterClient();
@@ -64,9 +65,11 @@ export function PeopleGrid({ rows, onChange, roles, error }: {
   /** The roles of the person's side. A role the row holds that the list no longer offers is still shown, marked retired. */
   const choicesFor = (row: PersonRow): readonly Choice[] => {
     const side = row.personType === "internal" ? "client" : "stakeholder";
-    const offered = roles.filter((role) => role.side === side);
+    const offered = (roles ?? []).filter((role) => role.side === side);
     if (row.roleId === "" || offered.some((role) => role.value === row.roleId)) return offered;
-    return [...offered, { value: row.roleId, label: `${row.heldRoleName ?? "Role"} (retired)` }];
+    // With no list yet there is no way to tell that a role is retired, so it is only named.
+    const name = row.heldRoleName ?? "Role";
+    return [...offered, { value: row.roleId, label: roles === undefined ? name : `${name} (retired)` }];
   };
 
   return (

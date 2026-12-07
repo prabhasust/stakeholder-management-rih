@@ -53,7 +53,7 @@ describe("the remove buttons and their confirm step (UI-04)", () => {
     const open = await screen.findByRole("button", { name: "Soft delete" });
     fireEvent.click(open);
     const step = screen.getByTestId("remove-confirm");
-    expect(step.textContent).toContain("This takes the interaction out of every list and timeline. It is kept, and a SRIH S&E Lead can restore it.");
+    expect(step.textContent).toContain("This takes the interaction out of every list and timeline. It is kept, and a S&E lead can restore it.");
     fireEvent.click(within(step).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByTestId("remove-confirm")).toBeNull();
     expect(document.activeElement).toBe(open);
@@ -63,7 +63,7 @@ describe("the remove buttons and their confirm step (UI-04)", () => {
     const view = viewWith({ mayArchive: true });
     withClient(clientOf({ getInteraction: vi.fn(async () => view) }), <InteractionRecordPage id={view.id} />);
     fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
-    expect(screen.getByTestId("remove-confirm").textContent).toContain("a SRIH Data Steward can restore it.");
+    expect(screen.getByTestId("remove-confirm").textContent).toContain("a data steward can restore it.");
   });
 
   it("fr_035 confirming sends one removal of that kind on the version read, then goes to the Interactions page", async () => {
@@ -84,7 +84,7 @@ describe("the remove buttons and their confirm step (UI-04)", () => {
     withClient(clientOf({ getInteraction: vi.fn(async () => view), removeInteraction }), <InteractionRecordPage id={view.id} />);
     fireEvent.click(await screen.findByRole("button", { name: "Soft delete" }));
     fireEvent.click(within(screen.getByTestId("remove-confirm")).getByRole("button", { name: "Soft delete" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("Only a SRIH S&E Lead can do this.");
+    expect((await screen.findByRole("alert")).textContent).toContain("Only a S&E lead can do this.");
     expect(window.location.pathname).toBe("/interactions/x");
   });
 });
@@ -93,7 +93,7 @@ const ITEM = { id: "5eed0003-0000-4000-8000-000000000099", subject: "Removed mee
 
 describe("the restore list (UI-05)", () => {
   it("fr_035 is titled for its kind and lists each removed interaction with a Restore button", async () => {
-    const listRemovedInteractions = vi.fn(async () => ({ items: [ITEM], pageSize: 100 }));
+    const listRemovedInteractions = vi.fn(async () => ({ items: [ITEM], pageSize: 100, complete: true }));
     withClient(clientOf({ listRemovedInteractions }), <RemovedInteractionsPage removal="soft-deleted" />);
     expect(await screen.findByRole("heading", { name: "Soft-deleted interactions" })).toBeTruthy();
     const row = await screen.findByText("Removed meeting");
@@ -104,7 +104,7 @@ describe("the restore list (UI-05)", () => {
 
   it("fr_035 restoring sends one restore and takes the row away; when none is left it says there is nothing to restore", async () => {
     const restoreInteraction = vi.fn(async () => ({ id: ITEM.id, version: "W/\"9\"" }));
-    withClient(clientOf({ listRemovedInteractions: vi.fn(async () => ({ items: [ITEM], pageSize: 100 })), restoreInteraction }), <RemovedInteractionsPage removal="archived" />);
+    withClient(clientOf({ listRemovedInteractions: vi.fn(async () => ({ items: [ITEM], pageSize: 100, complete: true })), restoreInteraction }), <RemovedInteractionsPage removal="archived" />);
     expect(await screen.findByRole("heading", { name: "Archived interactions" })).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
     await waitFor(() => expect(restoreInteraction).toHaveBeenCalledTimes(1));
@@ -115,27 +115,60 @@ describe("the restore list (UI-05)", () => {
 
   // T054: the shell gives the page its one `main` and its one `h1`, which already shows the list's title.
   it("nfr_002 adds no second main and does not show the title a second time", async () => {
-    const { container } = withClient(clientOf({ listRemovedInteractions: vi.fn(async () => ({ items: [ITEM], pageSize: 100 })) }), <RemovedInteractionsPage removal="soft-deleted" />);
+    const { container } = withClient(clientOf({ listRemovedInteractions: vi.fn(async () => ({ items: [ITEM], pageSize: 100, complete: true })) }), <RemovedInteractionsPage removal="soft-deleted" />);
     await screen.findByText("Removed meeting");
     expect(container.querySelectorAll("main, h1")).toHaveLength(0);
     expect(screen.getByRole("heading", { name: "Soft-deleted interactions" }).style.position).toBe("absolute");
   });
 
   it("fr_035 an empty list says there is nothing to restore (M-19)", async () => {
-    withClient(clientOf({ listRemovedInteractions: vi.fn(async () => ({ items: [], pageSize: 100 })) }), <RemovedInteractionsPage removal="soft-deleted" />);
+    withClient(clientOf({ listRemovedInteractions: vi.fn(async () => ({ items: [], pageSize: 100, complete: true })) }), <RemovedInteractionsPage removal="soft-deleted" />);
     expect(await screen.findByText("Nothing to restore.")).toBeTruthy();
   });
 
   it("fr_035 a user who may not restore that kind is told so (M-18)", async () => {
     withClient(clientOf({ listRemovedInteractions: vi.fn(async () => { throw new RecordsProblem("not_allowed"); }) }), <RemovedInteractionsPage removal="archived" />);
-    expect((await screen.findByRole("alert")).textContent).toContain("Only a SRIH Data Steward can do this.");
+    expect((await screen.findByRole("alert")).textContent).toContain("Only a data steward can do this.");
+  });
+});
+
+describe("retry keys and an incomplete restore list (PR review pass 1)", () => {
+  const keyOf = (call: unknown[]) => (call[0] as { idempotencyKey: string }).idempotencyKey;
+
+  it("fr_017 Soft delete and Archive never share one retry key", async () => {
+    const view = viewWith({ maySoftDelete: true, mayArchive: true });
+    const removeInteraction = vi.fn(async () => { throw new RecordsProblem("outcome_unknown"); });
+    withClient(clientOf({ getInteraction: vi.fn(async () => view), removeInteraction }), <InteractionRecordPage id={view.id} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Soft delete" }));
+    fireEvent.click(within(screen.getByTestId("remove-confirm")).getByRole("button", { name: "Soft delete" }));
+    await screen.findByRole("alert");
+    // The user turns to the other action without choosing Cancel.
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(within(screen.getByTestId("remove-confirm")).getByRole("button", { name: "Archive" }));
+    await waitFor(() => expect(removeInteraction).toHaveBeenCalledTimes(2));
+    const calls = removeInteraction.mock.calls as unknown as unknown[][];
+    expect(keyOf(calls[1])).not.toBe(keyOf(calls[0]));
+  });
+
+  it("fr_035 says when not all removed interactions are shown", async () => {
+    const listRemovedInteractions = vi.fn(async () => ({ items: [ITEM], pageSize: 100, complete: false }));
+    withClient(clientOf({ listRemovedInteractions }), <RemovedInteractionsPage removal="soft-deleted" />);
+    expect(await screen.findByText("Not all removed interactions are shown.")).toBeTruthy();
+  });
+
+  it("fr_035 does not say there is nothing to restore when the list is not complete", async () => {
+    const listRemovedInteractions = vi.fn(async () => ({ items: [], pageSize: 100, complete: false }));
+    withClient(clientOf({ listRemovedInteractions }), <RemovedInteractionsPage removal="soft-deleted" />);
+    expect(await screen.findByText("Not all removed interactions are shown.")).toBeTruthy();
+    expect(screen.queryByText("Nothing to restore.")).toBeNull();
   });
 });
 
 // The page decides its links from the access the web app already holds (GET /api/v1/me/access). It asks for no restore
 // list to find out, so a user without the right leaves no refusal in the access log.
 function showHome(roles: string[]) {
-  const listRemovedInteractions = vi.fn(async () => ({ items: [], pageSize: 1 }));
+  const listRemovedInteractions = vi.fn(async () => ({ items: [], pageSize: 1, complete: true }));
   const records = { client: { getMyAccess: async () => ({ roles, actions: {} }) } as unknown as RecordsClient, userId: "me" };
   withClient(clientOf({ listRemovedInteractions }), <RecordsSessionProvider session={records}><InteractionsHomePage /></RecordsSessionProvider>);
   return { listRemovedInteractions };

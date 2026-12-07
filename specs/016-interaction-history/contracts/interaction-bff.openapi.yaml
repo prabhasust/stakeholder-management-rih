@@ -807,10 +807,14 @@ components:
     RemovedInteractionPage:
       type: object
       additionalProperties: false
-      required: [items, pageSize]
+      required: [items, pageSize, complete]
       properties:
         items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/RemovedInteraction'}}
         pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        complete:
+          type: boolean
+          x-data-class: general
+          description: False when there are more removed interactions than one list reads (5,000); the screen then says so.
         nextCursor: {$ref: '#/components/schemas/Cursor'}
     SourceView:
       type: object

@@ -79,8 +79,14 @@ export interface AuditRecord {
 const AUDITED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   accounts: ["name", "_parentaccountid_value", "_srih_responsibleperson_value", "srih_verified", "statecode"],
   contacts: ["_srih_responsibleperson_value", "srih_verified", "statecode", "srih_persontype"],
-  // F-016 (CR-F016-01, TS-37): an interaction's subject, state and removal. Its text fields are not kept.
-  srih_interactions: ["srih_subject", "statecode", "srih_removal"],
+  // F-016 (FR-017, FR-019, FR-035, TS-37): every column of an interaction and of a link that the hub can change, the
+  // text fields included, so the history says what each change was. Only the audit identity is given values (RS-19).
+  srih_interactions: [
+    "srih_subject", "srih_interactiontype", "srih_occurredat", "srih_status", "_srih_responsibleperson_value",
+    "srih_summary", "srih_notes", "srih_decisions", "srih_outcomes", "srih_stakeholderviews",
+    "srih_sourcetype", "srih_sourcelink", "statecode", "srih_removal",
+  ],
+  srih_links: ["_srih_person_value", "_srih_role_value", "srih_linktype", "srih_linkdate", "statecode"],
 };
 
 interface SeedRow {

@@ -20,6 +20,8 @@ export interface FieldProps {
   label: string;
   required?: boolean;
   error?: string;
+  /** True when the error arrives on its own, such as a refusal from the hub: a screen reader then says it at once. */
+  announceError?: boolean;
   hint?: string;
   value: string;
   onChange: (value: string) => void;
@@ -28,7 +30,7 @@ export interface FieldProps {
 }
 
 /** The label, error and hint around one control, with their ids, so a screen reader reads the error first. */
-export function FieldFrame({ label, required, error, hint, control }: Pick<FieldProps, "label" | "required" | "error" | "hint"> & {
+export function FieldFrame({ label, required, error, announceError, hint, control }: Pick<FieldProps, "label" | "required" | "error" | "announceError" | "hint"> & {
   control: (ids: { id: string; describedBy?: string }) => ReactNode;
 }) {
   const baseId = useId();
@@ -41,7 +43,7 @@ export function FieldFrame({ label, required, error, hint, control }: Pick<Field
         {label}{required === true && <span> (Required)</span>}
       </label>
       {control({ id: `${baseId}-control`, describedBy: describedBy === "" ? undefined : describedBy })}
-      {error && <p id={errorId} style={errorStyle} data-testid="field-error">{error}</p>}
+      {error && <p id={errorId} role={announceError ? "alert" : undefined} style={errorStyle} data-testid="field-error">{error}</p>}
       {hint && <p id={hintId} style={hintStyle}>{hint}</p>}
     </div>
   );

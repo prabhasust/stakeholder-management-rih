@@ -7,7 +7,7 @@
 // this field, when it cannot be opened (`error`). A calendar event cannot be chosen until DEC-F016-09 is approved, so it is
 // offered only when the interaction already has one, and then it is kept as it is.
 import { useEffect, useState } from "react";
-import { SelectField, TextField, type Choice } from "../register/register-form-parts";
+import { SelectField, TextField, type Choice, type FieldProps } from "../register/register-form-parts";
 import type { SourceDocumentPage } from "./interaction-client";
 import { SOURCE_FORM_WORDS } from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
@@ -44,16 +44,17 @@ function useSourceDocuments(wanted: boolean): DocumentList {
   return list;
 }
 
-interface SourceChooserProps {
+/** `error` is the refusal of the chosen source, in words; the other two let it be announced and its field focused. */
+interface SourceChooserProps extends Pick<FieldProps, "error" | "announceError" | "controlRef"> {
   value: SourceChoice;
   onChange: (choice: SourceChoice) => void;
-  /** The door's refusal of the chosen source, in words. */
-  error?: string;
   /** The kind of source the interaction already has, when it is being changed. */
   keptKind?: SourceKind;
 }
 
-export function SourceChooser({ value, onChange, error, keptKind }: SourceChooserProps) {
+export function SourceChooser({ value, onChange, error, announceError, controlRef, keptKind }: SourceChooserProps) {
+  // Given to the one field that names the source, which is where a refusal is shown.
+  const fault = { error, announceError, controlRef };
   const documents = useSourceDocuments(value.kind === "document");
   const kinds = keptKind === "calendar-event" ? [...KIND_CHOICES, { value: "calendar-event", label: SOURCE_FORM_WORDS.calendarKept }] : KIND_CHOICES;
   const keptAsIs = keptKind !== undefined && keptKind !== "none" && value.kind === keptKind && value.reference === "";
@@ -68,11 +69,11 @@ export function SourceChooser({ value, onChange, error, keptKind }: SourceChoose
         label={SOURCE_FORM_WORDS.kindLabel} value={value.kind} choices={kinds}
         onChange={(kind) => onChange({ kind: kind as SourceKind, reference: "" })}
         hint={keptAsIs ? SOURCE_FORM_WORDS.kept : undefined}
-        error={value.kind === "none" || value.kind === "calendar-event" ? error : undefined}
+        {...(value.kind === "none" || value.kind === "calendar-event" ? fault : {})}
       />
       {value.kind === "email" && (
         <TextField
-          label={SOURCE_FORM_WORDS.emailLabel} hint={SOURCE_FORM_WORDS.emailHint} value={value.reference} error={error}
+          label={SOURCE_FORM_WORDS.emailLabel} hint={SOURCE_FORM_WORDS.emailHint} value={value.reference} {...fault}
           onChange={(reference) => onChange({ kind: "email", reference })}
         />
       )}
@@ -83,7 +84,7 @@ export function SourceChooser({ value, onChange, error, keptKind }: SourceChoose
             <SelectField
               label={SOURCE_FORM_WORDS.documentLabel} value={documentChoices.some((choice) => choice.value === value.reference) ? value.reference : ""}
               choices={documentChoices} placeholder={SOURCE_FORM_WORDS.documentPlaceholder}
-              hint={documents.page.complete ? undefined : SOURCE_FORM_WORDS.documentsMore} error={error}
+              hint={documents.page.complete ? undefined : SOURCE_FORM_WORDS.documentsMore} {...fault}
               onChange={(reference) => onChange({ kind: "document", reference })}
             />
           )}
@@ -91,7 +92,7 @@ export function SourceChooser({ value, onChange, error, keptKind }: SourceChoose
           {(documents.status === "failed" || (documents.status === "ready" && !documents.page.complete)) && (
             <TextField
               label={SOURCE_FORM_WORDS.documentLinkLabel} value={documentChoices.some((choice) => choice.value === value.reference) ? "" : value.reference}
-              error={documents.status === "failed" ? error : undefined} onChange={(reference) => onChange({ kind: "document", reference })}
+              {...(documents.status === "failed" ? fault : {})} onChange={(reference) => onChange({ kind: "document", reference })}
             />
           )}
         </>

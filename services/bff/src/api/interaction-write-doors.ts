@@ -18,10 +18,11 @@
 // Who is asking, who owns the interaction and its state come from the verified token and from F-006, never the body.
 import { randomUUID } from "node:crypto";
 import type { ChangeSetWrite, RecordFields, StoredRecord } from "../../../../connectors/record-store/port";
-import { decideAction, refusal } from "../../../../packages/access-model";
+import { decideAction, refusal, type UserAccess } from "../../../../packages/access-model";
 import { decideInteractionEdit } from "../access/access-changes";
 import { withChangeLogged } from "../access/access-logging-steps";
-import { factsOf, storeTableOf } from "../access/record-facts";
+import { factsOf, hiddenFieldsOf, storeTableOf } from "../access/record-facts";
+import { idFromKey, noteSent, wasSent, type Send } from "./interaction-retries";
 import { createFailureResult } from "../../../../connectors/shared/result";
 import { isRemoval, removalFacts, REMOVAL_FIELDS, type Removal } from "../interactions/removal";
 import { interactionChangeOf, interactionCreateOf, proposedAccessOf, type InteractionInput, type PersonOnInteraction } from "../interactions/interaction-write-input";
@@ -38,6 +39,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The most writes one change set holds (record store contract). */
 const MOST_WRITES = 60;
 const LINK_FIELDS = ["person", "role", "linkDate"];
+/** The sentences of two refusals of `people`; the screens show them and no other detail (interaction-messages.ts). */
+const HIDDEN_PEOPLE = "This interaction includes people you cannot see. Ask the record owner to make this change.";
+const TOO_MANY_CHANGES = "That is too many changes to the people at once. Save some of them first, then make the rest.";
 /** The stored source type of an interaction that has no source (the pack writes the same value). */
 const NO_SOURCE_TYPE = "synthetic";
 
@@ -51,6 +55,25 @@ export interface InteractionWriteCall extends InteractionDoorCall {
 const routeOf = (call: InteractionWriteCall) => ({ operation: call.operation, id: call.id });
 const checkedId = (call: InteractionWriteCall): RegisterDoorOutcome | undefined => (call.id !== undefined && UUID.test(call.id) ? undefined : refused("id"));
 const dateOf = (instant: string): string => instant.slice(0, 10);
+const sendOf = (call: InteractionWriteCall, key: string): Send => ({ claims: call.claims, operation: call.operation, id: call.id?.toLowerCase(), key });
+const refusedPeopleWith = (detail: string): RegisterDoorOutcome => ({ kind: "problem", problem: { kind: "bad_request", field: "people", detail } });
+
+/** Whether the body names a text field hidden from the user, with a value or with `null` (F-006 FR-003). */
+function writesHiddenText(user: UserAccess, texts: InteractionInput["texts"]): boolean {
+  const hidden = hiddenFieldsOf(user, "interaction");
+  return Object.keys(texts).some((field) => hidden.includes(field));
+}
+
+/**
+ * The refusal of a confirm or a date change when the interaction has a link the user may not read: the hub could not
+ * count that person or move their link (FR-019, FR-021). It names and counts nobody.
+ */
+async function hiddenLinkProblem(reader: RegisterReader, id: string): Promise<RegisterDoorOutcome | undefined> {
+  const asked = await reader.request.store.hasHiddenLinks?.(id);
+  if (asked === undefined) return unavailable;
+  if (asked.status === "failure") return problemOfWrite(reader, asked);
+  return asked.value.hidden ? refusedPeopleWith(HIDDEN_PEOPLE) : undefined;
+}
 
 /** The version an interaction is at now, read as the user; the reply to a change. Unknown if it cannot be read back. */
 async function versionNow(reader: RegisterReader, id: string): Promise<{ version: string } | RegisterDoorOutcome> {
@@ -65,13 +88,13 @@ async function versionNow(reader: RegisterReader, id: string): Promise<{ version
 async function applyLogged(
   reader: RegisterReader, operation: string, writes: ChangeSetWrite[],
 ): Promise<{ id: string } | RegisterDoorOutcome> {
-  if (writes.length > MOST_WRITES) return refused("people");
+  if (writes.length > MOST_WRITES) return refusedPeopleWith(TOO_MANY_CHANGES);
   const storeTable = storeTableOf("interaction");
   const [first] = writes;
   if (writes.length === 1 && first.action === "create") {
     const created = await withChangeLogged(reader.request, {
       operation, action: "create", storeTable, id: undefined,
-      call: () => reader.request.store.createRecord(first.table, first.fields), newIdOf: (made) => made.id,
+      call: () => reader.request.store.createRecord(first.table, first.fields, first.id), newIdOf: (made) => made.id,
     });
     return created.status === "success" ? { id: created.value.id } : problemOfWrite(reader, created);
   }
@@ -114,9 +137,17 @@ export async function createInteractionDoor(services: RegisterDoorServices, call
   const decision = decideAction(user, "create", factsOf("interaction", { ...proposed, responsiblePerson: user.hubUserId, status: "draft" }));
   if (!decision.allowed) return refusedAndLogged(reader, "createInteraction", "create", "interaction", decision);
   if (!input.ok) return refused(input.field);
+  if (writesHiddenText(user, input.value.texts)) return refusedAndLogged(reader, "createInteraction", "create", "interaction", refusal("action_not_allowed"));
   const { scope, sensitivity } = proposed;
+  const send = sendOf(call, key.key);
 
   return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
+    // An earlier send of this key may have made the interaction and lost its reply: it is then the answer.
+    const id = idFromKey(send, "interaction");
+    const made = await reader.request.store.readRecord("interaction", id, ["status"]);
+    if (made.status === "success") return { kind: "ok", body: { id, version: String(made.value.version) }, status: 201 };
+    if (made.error.category !== "not_found") return problemOfWrite(reader, made);
+
     const { interactionType, occurredAt, subject, texts, people = [], topics = [], source } = input.value;
     const refusedType = await typeProblem(reader, interactionType!) ?? await topicsProblem(reader, topics, new Set());
     if (refusedType) return refusedType;
@@ -125,7 +156,6 @@ export async function createInteractionDoor(services: RegisterDoorServices, call
     const refusedReference = peopleProblem(rows, people, []) ?? await sourceProblem(services, call, source);
     if (refusedReference) return refusedReference;
 
-    const id = randomUUID();
     const writes: ChangeSetWrite[] = [
       {
         action: "create", table: "interaction", id,
@@ -134,7 +164,7 @@ export async function createInteractionDoor(services: RegisterDoorServices, call
       // Each link takes the interaction's date. Its scope and level are not sent: the store sets them from the person and
       // the interaction (RS-03), so a link is never seen by someone the interaction is hidden from.
       ...people.map((entry): ChangeSetWrite => ({
-        action: "create", table: "link", id: randomUUID(),
+        action: "create", table: "link", id: idFromKey(send, `link ${entry.person} ${entry.role}`),
         fields: { person: entry.person, artefact: `interaction:${id}`, linkType: "attendee", role: entry.role, roleSource: "user", linkDate: dateOf(occurredAt!) },
       })),
       ...topics.map((topic): ChangeSetWrite => ({ action: "associate", table: "interaction", id, relationship: "topics", targetId: topic })),
@@ -232,14 +262,21 @@ async function sourceProblem(services: RegisterDoorServices, call: InteractionWr
  *
  * A link whose person the editor may not open is never dropped: the editor was not shown that person, so a list without
  * them is no request to remove them (FR-010). It stays, counts for the rule and moves with the interaction's date.
- * A link the editor may not read at all is not in `current`: it is left untouched, and cannot be counted or moved.
+ * A link the editor may not read at all is not in `current`: a new date is then refused (it could not be moved), and any
+ * other change leaves it untouched.
  */
 async function changedLinkWrites(
   reader: RegisterReader, id: string, stored: StoredRecord, input: InteractionInput,
 ): Promise<ChangeSetWrite[] | RegisterDoorOutcome> {
   const { people, occurredAt, interactionType } = input;
   const checksRule = stored.status === "confirmed" && (people !== undefined || interactionType !== undefined);
-  if (people === undefined && occurredAt === undefined && !checksRule) return [];
+  // Only another day moves the links, so the same date sent again is no date change.
+  const newDate = occurredAt === undefined || dateOf(occurredAt) === dateOf(String(stored.occurredAt)) ? undefined : dateOf(occurredAt);
+  if (newDate !== undefined) {
+    const hidden = await hiddenLinkProblem(reader, id);
+    if (hidden) return hidden;
+  }
+  if (people === undefined && newDate === undefined && !checksRule) return [];
 
   const current = await currentLinksOf(reader, id);
   if (current === undefined) return problem("unavailable");
@@ -255,8 +292,8 @@ async function changedLinkWrites(
     const broken = await confirmRuleProblem(reader, rows.roles, after, interactionType ?? String(stored.interactionType));
     if (broken) return broken;
   }
-  if (people === undefined && occurredAt === undefined) return [];
-  return linkWrites(id, stored, current, after, occurredAt === undefined ? undefined : dateOf(occurredAt));
+  if (people === undefined && newDate === undefined) return [];
+  return linkWrites(id, stored, current, after, newDate);
 }
 
 /** PATCH /interactions/{id}: only what is sent changes; `people` and `topics` are the whole new lists. */
@@ -282,7 +319,12 @@ export async function updateInteractionDoor(services: RegisterDoorServices, call
   if (read.value === undefined || isRemoved(read.value)) return problem("not_found");
   const stored = read.value;
   const decision = await decideInteractionEdit(reader.request, id, stored);
+  if ("status" in decision) return problemOfWrite(reader, decision);
   if (!decision.allowed) return refusedAndLogged(reader, "updateInteraction", "edit", "interaction", decision, id);
+  if (writesHiddenText(await reader.user(), input.value.texts)) {
+    return refusedAndLogged(reader, "updateInteraction", "edit", "interaction", refusal("action_not_allowed"), id);
+  }
+  const send = sendOf(call, key.key);
 
   return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
     const { interactionType, topics } = input.value;
@@ -301,8 +343,12 @@ export async function updateInteractionDoor(services: RegisterDoorServices, call
     // The interaction's own row goes first, on the version the form read: a stale version stops the whole change set.
     writes.unshift({ action: "update", table: "interaction", id, version, changes: rowChangesOf(input.value) });
 
+    const sentBefore = wasSent(services, send);
+    noteSent(services, send);
     const applied = await applyLogged(reader, "updateInteraction", writes);
-    if ("kind" in applied) return applied;
+    // After an earlier send of this change, a moved version may be our own work: the hub says it cannot tell, and never
+    // that someone else changed it.
+    if ("kind" in applied) return sentBefore && applied.kind === "problem" && applied.problem.kind === "conflict" ? problem("outcome_unknown") : applied;
     const now = await versionNow(reader, id);
     return "version" in now ? { kind: "ok", body: { id, version: now.version } } : now;
   });
@@ -343,13 +389,19 @@ export async function confirmInteractionDoor(services: RegisterDoorServices, cal
   const stored = read.value;
   if (stored.responsiblePerson !== user.hubUserId) return refusedAndLogged(reader, "confirmInteraction", "edit", "interaction", refusal("action_not_allowed"), id);
   const decision = await decideInteractionEdit(reader.request, id, stored);
+  if ("status" in decision) return problemOfWrite(reader, decision);
   if (!decision.allowed) return refusedAndLogged(reader, "confirmInteraction", "edit", "interaction", decision, id);
+  const send = sendOf(call, key.key);
 
   return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
-    if (stored.status !== "draft") return refused("status");
-    const broken = await storedLinksProblem(reader, id, String(stored.interactionType));
+    if (stored.status !== "draft") {
+      // Confirmed by an earlier send of this key whose reply was lost.
+      return wasSent(services, send) ? { kind: "ok", body: { id, version: String(stored.version) } } : refused("status");
+    }
+    const broken = await hiddenLinkProblem(reader, id) ?? await storedLinksProblem(reader, id, String(stored.interactionType));
     if (broken) return broken;
 
+    noteSent(services, send);
     const applied = await applyLogged(reader, "confirmInteraction", [{ action: "update", table: "interaction", id, version, changes: { status: "confirmed" } }]);
     if ("kind" in applied) return applied;
     const now = await versionNow(reader, id);
@@ -404,8 +456,14 @@ export async function removeInteractionDoor(services: RegisterDoorServices, call
   const decision = decideAction(await reader.user(), "delete", removalFacts(stored, input.removal));
   if (!decision.allowed) return refusedAndLogged(reader, "removeInteraction", "delete", "interaction", decision, id);
 
+  const send = sendOf(call, key.key);
+
   return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
-    if (isRemoved(stored)) return refused("removal");
+    if (isRemoved(stored)) {
+      // Removed by an earlier send of this key, in the same way, whose reply was lost.
+      return wasSent(services, send) && stored.removal === input.removal ? { kind: "ok", body: { id, version: String(stored.version) } } : refused("removal");
+    }
+    noteSent(services, send);
     const written = await withChangeLogged(reader.request, {
       operation: "removeInteraction", action: "delete", storeTable: storeTableOf("interaction"), id,
       call: () => reader.request.store.updateRecord("interaction", id, version, { state: "archived", removal: input.removal }),
@@ -433,12 +491,22 @@ export async function restoreInteractionDoor(services: RegisterDoorServices, cal
   const opened = await interactionToChange(reader, id);
   if ("refusal" in opened) return opened.refusal;
   const { stored } = opened;
-  if (!isRemoved(stored)) return refused("removal");
+  const send = sendOf(call, key.key);
+  // A repeat of a restore that worked finds nothing removed. It is answered before the "is it removed" refusal, and only
+  // for a user who still holds a removal right here.
+  if (!isRemoved(stored)) {
+    if (!wasSent(services, send)) return refused("removal");
+    const user = await reader.user();
+    const stillMay = (["archived", "soft-deleted"] as const).some((kind) => decideAction(user, "delete", removalFacts(stored, kind)).allowed);
+    if (!stillMay) return refusedAndLogged(reader, "restoreInteraction", "delete", "interaction", refusal("action_not_allowed"), id);
+    return { kind: "ok", body: { id, version: String(stored.version) } };
+  }
   // The stored `removal` is in the facts, so F-006 asks for the right of the kind that removed it.
   const decision = decideAction(await reader.user(), "delete", factsOf("interaction", stored));
   if (!decision.allowed) return refusedAndLogged(reader, "restoreInteraction", "delete", "interaction", decision, id);
 
   return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
+    noteSent(services, send);
     const written = await withChangeLogged(reader.request, {
       operation: "restoreInteraction", action: "delete", storeTable: storeTableOf("interaction"), id,
       call: () => reader.request.store.restoreRecord?.("interaction", id, versionOf(call) ?? String(stored.version))

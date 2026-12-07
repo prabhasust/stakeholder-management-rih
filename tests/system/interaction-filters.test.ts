@@ -1,20 +1,22 @@
-// T026 (TS-09; FR-012, SC-004, FS-INT-04, FS-DM-05, FS-ACC-03, FS-ACC-04): the filters of a person's timeline and the
-// choices they offer, through the started system as each seeded user of the interaction answer key.
-// - Each planned combination (type, role, topic, dates, and role with type) gives the entries the key lists, in the
-//   timeline's own order, and the choices are the key's.
-// - A role filter keeps only interactions where the user can see a link with that role; a hidden link does not count.
-// - The keyword is case-insensitive over the subject and the summary, never over a summary the user may not read.
+// T026 (TS-09; FR-012, SC-004, FS-INT-04, FS-DM-05, FS-ACC-03, FS-ACC-04): the filters of a timeline and the choices
+// they offer, through the started system as each seeded user of the interaction answer key. Every expected entry comes
+// from the key or the records seed, never from the hub's own replies.
+// - Each planned combination (type, role, topic, dates, person, owner, keyword, several together) gives the entries the
+//   key lists, in the timeline's own order, and the choices are the key's.
+// - One filter at a time: role, person, owner and keyword on the key's timelines.
 // - Choices come only from entries the user may open: no person, role, topic or owner that is not on one of them.
 // - A person filter naming a hidden or unknown person is 400 naming filters.person, with one body for both.
 // - A retired type is still filterable. Paging a filtered timeline by 1 gives the same entries as one page of 100.
+// What a hidden link or an unreadable summary may not tell is in tests/security/interaction-filter-leaks.test.ts.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { seededUsers } from "../../data/synthetic/seeded-users";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import {
   interactionContractErrors, interactionDoors, keyFilterCases, keyPersonTimelines, keyTimelines, onRunDayDate, problemWithoutRequestId, timelinePages,
-  type KeyFilterCase, type TimelineEntryReply,
+  type CaseTimeline, type KeyFilterCase, type TimelineEntryReply,
 } from "../support/interaction-doors";
 import { personHiddenFrom } from "../support/interaction-writes";
-import { sweepProfilePath } from "../support/register-doors";
+import { seedRow, sweepProfilePath } from "../support/register-doors";
 
 let system: StartedSystem;
 let runDay: Date;
@@ -44,11 +46,27 @@ const idsOf = (pages: TimelineEntryReply[][]) => pages.flat().map((entry) => ent
 const everyEntry = async (user: string, timeline: { recordType: "person" | "organisation"; recordId: string }, filters?: Record<string, string>) =>
   timelinePages(system, await system.tokenFor(user), timeline, 100, filters);
 
+/** Each (user, record) of the key's timelines once, with its entries: the key's own view of what the user may see. */
+const keyViews = (): CaseTimeline[] => [...new Map(keyTimelines()
+  .filter((timeline) => timeline.expect === "ok")
+  .map((timeline) => [`${timeline.seededUser} ${timeline.recordId}`, timeline])).values()];
+
+const seedColumn = (id: string, column: string) => String(seedRow(id)?.row[column] ?? "");
+
+/** Sends the filters and expects exactly these entries, in the order the unfiltered timeline gives them. */
+async function expectFiltered(timeline: CaseTimeline, filters: Record<string, string>, expectedIds: readonly string[]): Promise<void> {
+  const what = `${timeline.caseId} ${timeline.seededUser} ${JSON.stringify(filters)}`;
+  const expected = new Set(expectedIds);
+  const inOwnOrder = idsOf(await everyEntry(timeline.seededUser, timeline)).filter((id) => expected.has(id));
+  expect(inOwnOrder.length, `${what}: the unfiltered timeline holds every expected entry`).toBe(expected.size);
+  expect(idsOf(await everyEntry(timeline.seededUser, timeline, filters)), what).toEqual(inOwnOrder);
+}
+
 describe("TS-09 the key holds filter combinations", () => {
-  it("fr_012 has combinations for several users and kinds of filter", () => {
+  it("fr_012 has combinations for several users and every kind of filter", () => {
     const names = new Set(keyFilterCases().flatMap((combination) => Object.keys(combination.filters)));
-    expect([...names].sort()).toEqual(expect.arrayContaining(["from", "role", "to", "type"]));
-    expect(keyFilterCases().length).toBeGreaterThan(10);
+    expect([...names].sort()).toEqual(["from", "owner", "person", "q", "role", "to", "topic", "type"]);
+    expect(new Set(keyFilterCases().map((combination) => combination.seededUser)).size).toBeGreaterThan(1);
   });
 });
 
@@ -63,7 +81,7 @@ describe("TS-09 each planned combination gives the key's entries (FR-012, SC-004
     }
   }, 600_000);
 
-  it("fr_012 the choices of the timeline equal the key's: types, roles and topics from its entries", async () => {
+  it("fr_012 the choices of the timeline equal the key's: types, roles, topics, people and owners from its entries", async () => {
     const seen = new Set<string>();
     for (const combination of keyFilterCases()) {
       const once = `${combination.seededUser} ${combination.timeline}`;
@@ -72,40 +90,75 @@ describe("TS-09 each planned combination gives the key's entries (FR-012, SC-004
       const reply = await interactionDoors.getFilterChoices(system, await system.tokenFor(combination.seededUser), subjectOf(combination));
       expect(reply.status, once + reply.text).toBe(200);
       expect(interactionContractErrors("TimelineFilterChoices", reply.body), once).toEqual([]);
-      expect(reply.body.types.map((type: { code: string }) => type.code).sort(), once).toEqual([...combination.choices.types].sort());
-      expect(reply.body.roles.map((role: { id: string }) => role.id).sort(), once).toEqual([...combination.choices.roles].sort());
-      expect(reply.body.topics.map((topic: { id: string }) => topic.id).sort(), once).toEqual([...combination.choices.topics].sort());
+      const offered = (list: Array<{ id?: string; code?: string }>) => list.map((choice) => choice.id ?? choice.code).sort();
+      for (const name of ["types", "roles", "topics", "people", "owners"] as const) {
+        expect(offered(reply.body[name]), `${once} ${name}`).toEqual([...combination.choices[name]].sort());
+      }
       expect(reply.body.complete, once).toBe(true);
     }
   }, 300_000);
 });
 
-describe("TS-09 what a filter may and may not reveal (FS-ACC-03, FS-ACC-04)", () => {
-  it("fr_012 a role filter keeps only interactions with a link of that role the user can see", async () => {
-    for (const timeline of keyPersonTimelines().filter((candidate) => candidate.expect === "ok")) {
-      const entries = (await everyEntry(timeline.seededUser, timeline)).flat();
-      const roles = new Set(entries.flatMap((entry) => entry.people.flatMap((person) => person.roles.map((role) => role.id))));
-      for (const role of roles) {
-        const expected = entries.filter((entry) => entry.people.some((person) => person.roles.some((held) => held.id === role))).map((entry) => entry.id);
-        expect(idsOf(await everyEntry(timeline.seededUser, timeline, { role })), `${timeline.caseId} ${timeline.seededUser} ${role}`).toEqual(expected);
+describe("TS-09 one filter at a time, with the expected entries from the key and the records seed", () => {
+  it("fr_012 the role filter keeps the interactions where the key shows the user a link of that role", async () => {
+    let sent = 0;
+    for (const timeline of keyViews().filter((candidate) => candidate.recordType === "person")) {
+      for (const role of new Set(timeline.entries.flatMap((entry) => entry.people.flatMap((person) => person.roles)))) {
+        await expectFiltered(timeline, { role }, timeline.entries.filter((entry) => entry.people.some((person) => person.roles.includes(role))).map((entry) => entry.id));
+        sent += 1;
       }
     }
+    expect(sent).toBeGreaterThan(10);
   }, 600_000);
 
-  it("fr_012 the keyword is case-insensitive over subject and summary, and never over a summary the user may not read", async () => {
-    for (const timeline of keyPersonTimelines().filter((candidate) => candidate.expect === "ok" && candidate.entries.length > 0)) {
-      const entries = (await everyEntry(timeline.seededUser, timeline)).flat();
-      for (const entry of entries.slice(0, 3)) {
-        const words = [entry.subject, entry.summary ?? ""].flatMap((text) => text.split(/\s+/)).filter((word) => word.length >= 5);
-        for (const word of words.slice(0, 2)) {
+  it("fr_012 the person filter keeps the interactions the key shows that person on", async () => {
+    let narrowed = 0;
+    for (const timeline of keyViews().filter((candidate) => candidate.entries.length > 0)) {
+      for (const person of [...new Set(timeline.entries.flatMap((entry) => entry.people.map((one) => one.person)))].slice(0, 4)) {
+        const expected = timeline.entries.filter((entry) => entry.people.some((one) => one.person === person)).map((entry) => entry.id);
+        await expectFiltered(timeline, { person }, expected);
+        if (expected.length < timeline.entries.length) narrowed += 1;
+      }
+    }
+    expect(narrowed, "some person filter leaves entries out").toBeGreaterThan(0);
+  }, 600_000);
+
+  it("fr_012 the owner filter keeps the interactions that owner holds, and an owner of none finds nothing", async () => {
+    const ownerOf = (id: string) => seedColumn(id, "_srih_responsibleperson_value");
+    let narrowed = 0;
+    for (const timeline of keyViews().filter((candidate) => candidate.entries.length > 0)) {
+      const owners = [...new Set(timeline.entries.map((entry) => ownerOf(entry.id)))];
+      for (const owner of owners) {
+        const expected = timeline.entries.filter((entry) => ownerOf(entry.id) === owner).map((entry) => entry.id);
+        await expectFiltered(timeline, { owner }, expected);
+        if (expected.length < timeline.entries.length) narrowed += 1;
+      }
+      const ownsNone = seededUsers().find((user) => !owners.includes(user.hubUserId))!.hubUserId;
+      await expectFiltered(timeline, { owner: ownsNone }, []);
+    }
+    expect(narrowed, "some owner filter leaves entries out").toBeGreaterThan(0);
+  }, 600_000);
+
+  it("fr_012 the keyword is case-insensitive over the subject and the summary the seed holds", async () => {
+    const wordsOf = (text: string) => text.split(/[^A-Za-z]+/).filter((word) => word.length >= 5);
+    const textOfEntry = (id: string) => `${seedColumn(id, "srih_subject")} ${seedColumn(id, "srih_summary")}`.toLowerCase();
+    let triedInSummaryOnly = 0;
+    for (const timeline of keyViews().filter((candidate) => candidate.entries.length > 0)) {
+      for (const entry of timeline.entries.slice(0, 3)) {
+        const subject = seedColumn(entry.id, "srih_subject");
+        const onlyInSummary = wordsOf(seedColumn(entry.id, "srih_summary")).find((word) => !subject.toLowerCase().includes(word.toLowerCase()));
+        if (onlyInSummary !== undefined) triedInSummaryOnly += 1;
+        for (const word of [wordsOf(subject)[0], onlyInSummary].filter((candidate): candidate is string => candidate !== undefined)) {
           const q = word.toUpperCase();
-          const expected = entries.filter((candidate) => `${candidate.subject} ${candidate.summary ?? ""}`.toLowerCase().includes(q.toLowerCase())).map((candidate) => candidate.id);
-          expect(idsOf(await everyEntry(timeline.seededUser, timeline, { q })), `${timeline.caseId} ${timeline.seededUser} ${q}`).toEqual(expected);
+          await expectFiltered(timeline, { q }, timeline.entries.filter((candidate) => textOfEntry(candidate.id).includes(q.toLowerCase())).map((candidate) => candidate.id));
         }
       }
     }
+    expect(triedInSummaryOnly, "words found only in a summary were tried").toBeGreaterThan(0);
   }, 600_000);
+});
 
+describe("TS-09 what a filter may and may not reveal (FS-ACC-03, FS-ACC-04)", () => {
   it("fs_acc_03 choices hold only people, roles and types that are on entries the user may open", async () => {
     for (const timeline of keyPersonTimelines().filter((candidate) => candidate.expect === "ok")) {
       const entries = (await everyEntry(timeline.seededUser, timeline)).flat();
@@ -135,14 +188,6 @@ describe("TS-09 what a filter may and may not reveal (FS-ACC-03, FS-ACC-04)", ()
     expect([unknownReply.status, unknownReply.body.field]).toEqual([400, "filters.person"]);
     expect(problemWithoutRequestId(hiddenReply)).toEqual(problemWithoutRequestId(unknownReply));
   }, 120_000);
-
-  it("fr_012 a person filter on a person the user may open keeps the interactions that person is on", async () => {
-    const timeline = keyPersonTimelines().find((candidate) => candidate.expect === "ok" && candidate.entries.length > 0)!;
-    const entries = (await everyEntry(timeline.seededUser, timeline)).flat();
-    const person = entries[0].people[0].id;
-    const expected = entries.filter((entry) => entry.people.some((onEntry) => onEntry.id === person)).map((entry) => entry.id);
-    expect(idsOf(await everyEntry(timeline.seededUser, timeline, { person }))).toEqual(expected);
-  }, 120_000);
 });
 
 describe("TS-09 a date that is on no calendar (T061; FR-012, FR-028)", () => {
@@ -163,16 +208,19 @@ describe("TS-09 a date that is on no calendar (T061; FR-012, FR-028)", () => {
 });
 
 describe("TS-09 retired values and paging with a filter", () => {
-  it("fr_012 a retired type is still a filter that works, and gives only entries of that type", async () => {
-    const timeline = keyPersonTimelines().find((candidate) => candidate.expect === "ok")!;
-    const reply = await interactionDoors.getTimeline(system, await system.tokenFor(timeline.seededUser), { recordType: timeline.recordType, recordId: timeline.recordId, filters: { type: "fax" } });
-    expect(reply.status, reply.text).toBe(200);
-    for (const entry of reply.body.entries as TimelineEntryReply[]) expect(entry.type?.code).toBe("fax");
+  it("fr_012 a retired type is still a filter that works, and finds the interactions of that type", async () => {
+    const isFax = (id: string) => seedColumn(id, "srih_interactiontype") === "fax";
+    const timeline = keyViews().find((candidate) => candidate.entries.some((entry) => isFax(entry.id)));
+    expect(timeline, "the key holds a timeline with an interaction of the retired type").toBeDefined();
+    await expectFiltered(timeline!, { type: "fax" }, timeline!.entries.filter((entry) => isFax(entry.id)).map((entry) => entry.id));
   }, 60_000);
 
   it("fr_012 paging a filtered timeline one at a time repeats nothing and misses nothing", async () => {
-    // Every kind of filter is tried: one that the store applies (type, dates, topic) and one applied after the read (role).
-    for (const combination of keyFilterCases().filter((candidate) => candidate.entryIds.length > 1).slice(0, 12)) {
+    // Every kind of filter is tried: one that the store applies (type, dates, topic) and one applied after the read (role, person).
+    const several = keyFilterCases().filter((candidate) => candidate.entryIds.length > 1);
+    const oneOfEachKind = [...new Map(several.map((candidate) => [Object.keys(candidate.filters).join(), candidate])).values()];
+    expect(oneOfEachKind.some((candidate) => "person" in candidate.filters)).toBe(true);
+    for (const combination of oneOfEachKind) {
       const token = await system.tokenFor(combination.seededUser);
       const filters = filtersOnRunDay(combination.filters);
       const whole = idsOf(await timelinePages(system, token, subjectOf(combination), 100, filters));

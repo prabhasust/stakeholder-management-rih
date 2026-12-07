@@ -3,8 +3,8 @@
 // The one place a removed interaction is listed, for a user who holds the right of that kind (F-006 delete with the
 // condition archive or soft-delete). Anyone else is refused 403 and is shown nothing, not even that the list exists.
 // The rows are read as the user, so F-006 limits them to the scope and level the user holds and to the drafts they own.
-// Newest removal first, then id. The page is cut from the rows read, with a cursor bound to this query, as the
-// register's reference-value list does.
+// Newest removal first, then id. The page is cut from the rows read, with a cursor bound to this query that names the
+// last row shown.
 import { refusal, decideAction } from "../../../../packages/access-model";
 import { interactionTypesOf } from "../interactions/interaction-types";
 import { holdsRemovalRight, isRemoval, removedInteractionOf, REMOVAL_FIELDS } from "../interactions/removal";
@@ -14,7 +14,7 @@ import { refusedAndLogged } from "./register-write-doors";
 import { issueCursor, readCursor } from "./record-cursor";
 import type { RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
 import { problemOfStoreFailure } from "./register-problems";
-import type { InteractionDoorCall } from "./interaction-doors";
+import { asOneRead, type InteractionDoorCall } from "./interaction-doors";
 
 const CURSOR = /^[A-Za-z0-9_-]{1,2048}$/;
 const DEFAULT_PAGE_SIZE = 25;
@@ -61,26 +61,44 @@ export async function listRemovedInteractionsDoor(
     return refusedAndLogged(reader, "listRemovedInteractions", "delete", "interaction", refusal("action_not_allowed"));
   }
 
-  let offset = 0;
+  // The cursor is the last row shown, not a count, so a restore between two pages skips nothing.
+  const cursorKey = services.cursorKey;
   const bound = { door: "interaction-removed", removal, pageSize };
+  let after: Place | undefined;
   if (query.cursor !== undefined) {
-    const text = readCursor(services.cursorKey, query.cursor, bound);
-    if (text === undefined || !/^\d{1,5}$/.test(text)) return refused("cursor");
-    offset = Number(text);
+    const text = readCursor(cursorKey, query.cursor, bound);
+    const [removedOn, id] = (text ?? "").split(" ");
+    if (!removedOn || !id) return refused("cursor");
+    after = { removedOn, id };
   }
 
-  try {
-    const read = await reader.listAll("interaction", { includeArchived: true, removal, fields: REMOVAL_FIELDS }, MOST_REMOVED_READ / 100);
-    if (!read.ok) return problemOf(read.failure);
-    const types = await interactionTypesOf(reader);
-    const newestFirst = read.value.rows
-      .map((row) => removedInteractionOf(row, types))
-      .sort((first, second) => (first.removedOn < second.removedOn ? 1 : first.removedOn > second.removedOn ? -1 : first.id < second.id ? -1 : 1));
-    const nextOffset = offset + pageSize;
-    const nextCursor = nextOffset < newestFirst.length ? issueCursor(services.cursorKey, String(nextOffset), bound) : undefined;
-    return { kind: "ok", body: { items: newestFirst.slice(offset, nextOffset), pageSize, ...(nextCursor === undefined ? {} : { nextCursor }) } };
-  } catch (error) {
-    if (error instanceof TimelineReadFailure) return problemOf(error.failure);
-    throw error;
-  }
+  return asOneRead(reader, "listRemovedInteractions", async () => {
+    try {
+      const read = await reader.listAll("interaction", { includeArchived: true, removal, fields: REMOVAL_FIELDS }, MOST_REMOVED_READ / 100);
+      if (!read.ok) return problemOf(read.failure);
+      const types = await interactionTypesOf(reader);
+      const newestFirst = read.value.rows.map((row) => removedInteractionOf(row, types)).sort(byNewestRemoval);
+      const rest = after === undefined ? newestFirst : newestFirst.filter((item) => byNewestRemoval(item, after!) > 0);
+      const items = rest.slice(0, pageSize);
+      const last = items.at(-1);
+      const nextCursor = rest.length > pageSize && last !== undefined ? issueCursor(cursorKey, `${last.removedOn} ${last.id}`, bound) : undefined;
+      // `complete` is false when there are more removed rows than one list reads.
+      return { kind: "ok", body: { items, pageSize, complete: read.value.complete, ...(nextCursor === undefined ? {} : { nextCursor }) } };
+    } catch (error) {
+      if (error instanceof TimelineReadFailure) return problemOf(error.failure);
+      throw error;
+    }
+  });
+}
+
+/** Where a row sits in the list. */
+interface Place {
+  removedOn: string;
+  id: string;
+}
+
+/** Newest removal first, then id. */
+function byNewestRemoval(first: Place, second: Place): number {
+  if (first.removedOn !== second.removedOn) return first.removedOn < second.removedOn ? 1 : -1;
+  return first.id === second.id ? 0 : first.id < second.id ? -1 : 1;
 }

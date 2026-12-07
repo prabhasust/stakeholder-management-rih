@@ -12,8 +12,8 @@ import {
   loggedReadOf, type Action, type Decision, type Receipt, type ReturnedRow, type UserAccess,
 } from "../../../../packages/access-model";
 import type { AccessLogEntryRow, TableName } from "../../../../packages/canonical-model/types";
-import { IDS_PER_ENTRY, type AccessLogEntryInput } from "./access-log";
-import { adminRoleOf, failure, sendEventsOf, type AccessRequest } from "./access-request";
+import { IDS_PER_ENTRY, SEVERAL_TABLES, type AccessLogEntryInput } from "./access-log";
+import { adminRoleOf, failure, sendEventsOf, type AccessRequest, type GatheredRow } from "./access-request";
 import { factsOf, openedOpinionFieldsOf, storeTableOf } from "./record-facts";
 import { BFF_DOOR, entryDetailOf, logRefusal } from "./refusal-log";
 import type { EventRecord } from "./security-events";
@@ -59,8 +59,65 @@ export interface ReturnedRows {
  */
 export async function logReturnedRows(request: AccessRequest, returnedRows: ReturnedRows): Promise<ConnectorFailureResult | undefined> {
   const { operation, action, user, table, rows, refusedRest } = returnedRows;
-  const { caller, dependencies } = request;
   const returned: ReturnedRow[] = rows.map((row) => ({ id: row.id, facts: factsOf(table, row), openedOpinionFields: openedOpinionFieldsOf(user, table, row) }));
+  // A request that writes one entry for all its reads (F-016 FR-011) only keeps the rows here.
+  if (action === "read" && request.gathered !== undefined) {
+    request.gathered.push(...returned.map((row) => ({ ...row, storeTable: storeTableOf(table) })));
+    return undefined;
+  }
+  const named = returned.map((row) => ({ ...row, storeTable: storeTableOf(table) }));
+  // An export of no rows still names the table it was of.
+  return writeEntry(request, { operation, action, user, refusedRest, returned: named, tableWhenNoRows: storeTableOf(table) });
+}
+
+/**
+ * Runs the reads of one request and then writes their one entry (F-016 FR-011). `read` gives the reply; the reply is
+ * only given when the entry for the rows it holds is written, or held as AM-14 allows.
+ */
+export async function loggedAsOneRead<Reply>(
+  request: AccessRequest, operation: string, read: () => Promise<Reply>, isSent: (reply: Reply) => boolean,
+): Promise<Reply | ConnectorFailureResult> {
+  const gathered: GatheredRow[] = [];
+  request.gathered = gathered;
+  try {
+    const reply = await read();
+    // A reply that returns no record (a refusal, a failure) has nothing to log.
+    if (!isSent(reply) || gathered.length === 0 || request.user === undefined) return reply;
+    return (await writeEntry(request, { operation, action: "read", user: request.user, returned: onceEachRecord(gathered) })) ?? reply;
+  } finally {
+    request.gathered = undefined;
+  }
+}
+
+/** Each record once, with every opinion field any of its reads opened. */
+function onceEachRecord(rows: readonly GatheredRow[]): GatheredRow[] {
+  const byRecord = new Map<string, GatheredRow>();
+  for (const row of rows) {
+    const key = `${row.storeTable} ${row.id}`;
+    const seen = byRecord.get(key);
+    byRecord.set(key, seen === undefined ? row : { ...seen, openedOpinionFields: [...new Set([...seen.openedOpinionFields, ...row.openedOpinionFields])] });
+  }
+  return [...byRecord.values()];
+}
+
+interface EntryToWrite {
+  operation: string;
+  action: "read" | "export";
+  user: UserAccess;
+  returned: readonly GatheredRow[];
+  refusedRest?: Receipt;
+  tableWhenNoRows?: string;
+}
+
+/** The table an entry names: the one its records are from, or the mark that they are from more than one. */
+function tableOfEntry(rows: readonly GatheredRow[]): string {
+  const [first, ...rest] = new Set(rows.map((row) => row.storeTable));
+  return rest.length === 0 ? first : SEVERAL_TABLES;
+}
+
+async function writeEntry(request: AccessRequest, toWrite: EntryToWrite): Promise<ConnectorFailureResult | undefined> {
+  const { operation, action, user, returned, refusedRest, tableWhenNoRows } = toWrite;
+  const { caller, dependencies } = request;
   // Settings were complete, or the user would hold no role and never reach here.
   const logged = request.settings === undefined ? undefined : loggedReadOf(user, returned, request.settings);
   if (action === "read" && !logged?.logged) return undefined;
@@ -69,7 +126,7 @@ export async function logReturnedRows(request: AccessRequest, returnedRows: Retu
 
   const entry: AccessLogEntryInput = {
     caller: { objectId: caller.objectId }, requestId: caller.requestId, action, outcome: "allowed",
-    receipt: logged?.logged ? logged.receipt : "action", recordTable: storeTableOf(table),
+    receipt: logged?.logged ? logged.receipt : "action", recordTable: tableWhenNoRows ?? tableOfEntry(loggedRows),
     recordIds: loggedRows.map((row) => row.id), recordCount: loggedRows.length, fieldNames: logged?.fieldNames ?? [],
     // A partial export also names why the rest was not returned (pr feedback 1 item 9; data-model section 8).
     detail: entryDetailOf(caller.requestId, adminRoleOf(user)) + (refusedRest === undefined ? "" : `;refusal=${refusedRest}`),

@@ -7,12 +7,14 @@
 // - Not vacuous: a user who may open it gets it from the person timeline, the organisation timeline, the interaction
 //   page and (once it is soft deleted) the restore list. The other three doors carry no interaction text or id, so for
 //   them there is nothing an allowed user could be shown to find.
-// - With the access log down, a restricted read answers 503 `log_unavailable` and returns no entry.
+// - With the access log down, each read door that returns a logged record (both timelines, the filter choices, the
+//   interaction page, the source and the removed list) answers 503 `log_unavailable` and returns nothing of it.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { callBackend } from "../helpers/record-doors";
+import { seededUsers } from "../../data/synthetic/seeded-users";
+import { callBackend, type DoorReply } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
-import { interactionDoors, keyPersonTimelines, problemWithoutRequestId, timelinePages } from "../support/interaction-doors";
-import { interactionWrites, storedVersionOf } from "../support/interaction-writes";
+import { interactionDoors, keyPersonTimelines, problemWithoutRequestId } from "../support/interaction-doors";
+import { interactionWrites, newInteractionBody, storedVersionOf } from "../support/interaction-writes";
 import { seedTable, sweepProfilePath, userMayOpen, type SeedRow } from "../support/register-doors";
 
 let system: StartedSystem;
@@ -87,14 +89,57 @@ async function everythingSeenBy(hubUserId: string): Promise<Record<string, strin
   return Object.fromEntries(Object.entries(seen).map(([door, texts]) => [door, texts.join("\n")]));
 }
 
-/** Soft deletes the canary as the first user whose right covers it, so the restore list has it to show. */
-async function softDeleteCanary(): Promise<void> {
+/** Soft deletes the canary as the first user whose right covers it, so the restore list has it to show. Returns that user. */
+async function softDeleteCanary(): Promise<string> {
   const { id } = canaryRow();
   for (const user of users().filter((candidate) => userMayOpen(candidate, canaryRow()))) {
     const reply = await interactionWrites.remove(system, await system.tokenFor(user), id, { removal: "soft-deleted" }, { version: storedVersionOf(system, id) });
-    if (reply.status === 200) return;
+    if (reply.status === 200) return user;
   }
   throw new Error("No user of the key may soft delete the canary.");
+}
+
+/** A seeded user who reads the canary on a person timeline, from the answer key. */
+function canaryReader(): string {
+  const reader = keyPersonTimelines().find((timeline) => timeline.expect === "ok" && timeline.entries.some((entry) => entry.id === canaryRow().id));
+  if (!reader) throw new Error("The key holds no user who reads the canary on a person timeline.");
+  return reader.seededUser;
+}
+
+/**
+ * Asks one read door with the access log working and then with it down. With the log working the reply holds `shown`
+ * (so the door really returns the logged record); with it down the reply is 503 `log_unavailable` and holds none of
+ * the traces; and the door works again once the log is back.
+ */
+async function expectRefusedWithoutLog(ask: () => Promise<DoorReply>, shown: string, traces: readonly string[]): Promise<void> {
+  const before = await ask();
+  expect(before.status, before.text).toBe(200);
+  expect(before.text).toContain(shown);
+  try {
+    system.records.setAccessLogWritable(false);
+    const refused = await ask();
+    expect(refused.status, refused.text).toBe(503);
+    expect(refused.body.type).toBe("urn:srih:problem:log_unavailable");
+    for (const trace of [shown, ...traces]) expect(refused.text).not.toContain(trace);
+  } finally {
+    system.records.setAccessLogWritable(true);
+  }
+  const back = await ask();
+  expect(back.status, back.text).toBe(200);
+  expect(back.text).toContain(shown);
+}
+
+/** A restricted interaction that names a document, made by a user of the key who may; with who made it. */
+async function restrictedInteractionWithSource(): Promise<{ id: string; owner: string }> {
+  const owner = seededUsers().find((user) => user.roles.includes("engager") && user.scopes.includes("network") && user.clearance.network === "restricted")!.hubUserId;
+  const token = await system.tokenFor(owner);
+  const documents = await callBackend(system, token, "GET", "/api/v1/interactions/source-documents", {});
+  expect(documents.status, documents.text).toBe(200);
+  const created = await interactionWrites.create(system, token, newInteractionBody(owner, {
+    sensitivity: "restricted", source: { sourceType: "document", reference: documents.body.documents[0].sourceLink },
+  }));
+  expect(created.status, created.text).toBe(201);
+  return { id: String(created.body.id), owner };
 }
 
 describe("TS-08 the interaction ring fence (FR-010, NFR-RF-01)", () => {
@@ -150,23 +195,49 @@ describe("TS-08 the interaction ring fence (FR-010, NFR-RF-01)", () => {
   }, 120_000);
 });
 
-describe("TS-08 with the access log down (FR-011)", () => {
-  it("fr_011 a restricted read answers 503 log_unavailable with no entry, and works again when the log is back", async () => {
-    const reader = keyPersonTimelines().find((timeline) => timeline.expect === "ok" && timeline.entries.some((entry) => entry.id === canaryRow().id));
-    expect(reader, "the key holds a user who reads the canary on a person timeline").toBeDefined();
-    const token = await system.tokenFor(reader!.seededUser);
+describe("TS-08 with the access log down, every read door refuses (FR-011)", () => {
+  const canaryTraces = () => [CANARY_SUBJECT, CANARY_PHRASE, canaryRow().id];
+
+  it("fr_011 the person timeline", async () => {
+    const token = await system.tokenFor(canaryReader());
+    await expectRefusedWithoutLog(
+      () => interactionDoors.getTimeline(system, token, { recordType: "person", recordId: canaryPerson(), pageSize: 100 }), canaryRow().id, canaryTraces());
+  }, 120_000);
+
+  it("fr_011 the organisation timeline", async () => {
+    const token = await system.tokenFor(canaryReader());
+    const organisation = String(people().find((row) => row.id === canaryPerson())!.row._parentcustomerid_value);
+    await expectRefusedWithoutLog(
+      () => interactionDoors.getTimeline(system, token, { recordType: "organisation", recordId: organisation, pageSize: 100 }), canaryRow().id, canaryTraces());
+  }, 120_000);
+
+  it("fr_011 the filter choices", async () => {
+    const token = await system.tokenFor(canaryReader());
+    // The choices carry no interaction text or id: the canary's person is among the people they offer.
+    await expectRefusedWithoutLog(() => interactionDoors.getFilterChoices(system, token, { recordType: "person", recordId: canaryPerson() }), canaryPerson(), canaryTraces());
+  }, 120_000);
+
+  it("fr_011 the interaction page", async () => {
+    const token = await system.tokenFor(canaryReader());
+    await expectRefusedWithoutLog(() => interactionWrites.get(system, token, canaryRow().id), CANARY_SUBJECT, canaryTraces());
+  }, 120_000);
+
+  it("fr_011 the source of a restricted interaction", async () => {
     try {
-      system.records.setAccessLogWritable(false);
-      const reply = await interactionDoors.getTimeline(system, token, { recordType: "person", recordId: canaryPerson() });
-      expect(reply.status).toBe(503);
-      expect(reply.body.type).toBe("urn:srih:problem:log_unavailable");
-      expect(reply.body.entries).toBeUndefined();
-      expect(reply.text).not.toContain(CANARY_SUBJECT);
-      expect(reply.text).not.toContain(CANARY_PHRASE);
+      const { id, owner } = await restrictedInteractionWithSource();
+      const token = await system.tokenFor(owner);
+      await expectRefusedWithoutLog(() => callBackend(system, token, "GET", `/api/v1/interactions/${id}/source`, {}), "opened", []);
     } finally {
-      system.records.setAccessLogWritable(true);
+      system.records.reset();
     }
-    const back = await timelinePages(system, token, { recordType: "person", recordId: canaryPerson() }, 100);
-    expect(back.flat().some((entry) => entry.id === canaryRow().id)).toBe(true);
+  }, 120_000);
+
+  it("fr_011 the removed list", async () => {
+    try {
+      const token = await system.tokenFor(await softDeleteCanary());
+      await expectRefusedWithoutLog(() => interactionWrites.listRemoved(system, token, "removal=soft-deleted&pageSize=100"), CANARY_SUBJECT, canaryTraces());
+    } finally {
+      system.records.reset();
+    }
   }, 120_000);
 });

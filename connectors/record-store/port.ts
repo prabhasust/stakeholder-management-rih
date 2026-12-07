@@ -184,6 +184,8 @@ export interface ListQuery {
   textContains?: string;
   /** F-016 (interaction only): the interactions of one topic. */
   relatedTo?: { topics: string };
+  /** F-016 CR-F016-09 (interaction only): each record also carries `topics`, its topic rows, read in the same call. */
+  expandTopics?: boolean;
   /** F-016: the keyset to continue from, matching `orderBy`: that row's values for each sort field, and its id. */
   after?: { values: Array<string | number>; id: string };
   /** F-016 (interaction only): every confirmed interaction, and the drafts this hub user owns, and no other draft. */
@@ -230,6 +232,11 @@ export interface InteractionStorePort {
   disassociate(context: CallContext, table: TableName, id: string, relationship: Relationship, targetId: string): Promise<ConnectorResult<Record<string, never>>>;
   /** Makes a removed interaction active again and clears its `removal`. The store refuses any other restore (RS-12). */
   restoreRecord(context: CallContext, table: TableName, id: string, version: string): Promise<ConnectorResult<{ version: string }>>;
+  /**
+   * F-016 CR-F016-09: whether the interaction has a link in use that the caller may not read. It says yes or no and
+   * nothing else: no name and no count.
+   */
+  hasHiddenLinks(context: CallContext, id: string): Promise<ConnectorResult<{ hidden: boolean }>>;
 }
 
 export interface RelatedQuery {
@@ -306,7 +313,8 @@ export interface AccessLogListPort {
 export interface RecordStorePort {
   health(context: CallContext): Promise<ConnectorResult<{ status: "ok" | "unavailable"; mode: string }>>;
   capabilities(): ConnectorResult<string[]>;
-  createRecord(context: CallContext, table: TableName, fields: RecordFields): Promise<ConnectorResult<{ id: string; version: string }>>;
+  /** `callerId` (F-016 FR-017): the new record's id, when the caller must be able to send the same create twice. */
+  createRecord(context: CallContext, table: TableName, fields: RecordFields, callerId?: string): Promise<ConnectorResult<{ id: string; version: string }>>;
   readRecord(context: CallContext, table: TableName, id: string, fields: string[]): Promise<ConnectorResult<StoredRecord>>;
   listRecords(context: CallContext, table: TableName, query: ListQuery): Promise<ConnectorResult<{ records: StoredRecord[]; nextCursor?: string }>>;
   updateRecord(context: CallContext, table: TableName, id: string, version: string, changes: RecordFields): Promise<ConnectorResult<{ version: string }>>;
