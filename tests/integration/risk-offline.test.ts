@@ -1,11 +1,29 @@
 // F-023's risk suites pass with outbound network blocked except loopback (T081, TS-35; NFR-003, NFR-INT-10,
-// NFR-INT-11). It starts a second Vitest run with `vitest.risk-offline.config.ts` and checks that the run passed.
+// NFR-INT-11). It starts further Vitest runs with `vitest.risk-offline.config.ts` and checks that each passed.
+//
+// Why three runs: all the suites in one run pass the 600 s limit a run has. As F-014 did, they are split, none skipped
+// and the limit not raised. Each entry is a list of file name filters.
 import { spawnSync } from "node:child_process";
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+const RUNS: ReadonlyArray<[string, readonly string[]]> = [
+  ["the first half of the system suites", ["tests/system/access-probe-risks", "tests/system/risk-c", "tests/system/risk-d", "tests/system/risk-e", "tests/system/risk-f"]],
+  ["the second half of the system suites", ["tests/system/risk-l", "tests/system/risk-o", "tests/system/risk-r", "tests/system/risk-s"]],
+  ["the unit, contract, integration and security suites", ["tests/unit/risk-", "tests/contract/risk-", "tests/integration/risk-", "tests/security/risk-"]],
+];
+
 describe("TS-35 the risk suites with outbound network blocked", () => {
-  it("pass", () => {
-    const run = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "--config", "vitest.risk-offline.config.ts", "--maxWorkers=2"], {
+  it("every risk suite is in one of the runs", () => {
+    const suites = ["system", "unit", "contract", "integration", "security"].flatMap((folder) =>
+      readdirSync(`tests/${folder}`)
+        .filter((name) => /^(risk-|access-probe-risks).*\.test\.ts$/.test(name) && name !== "risk-offline.test.ts")
+        .map((name) => `tests/${folder}/${name}`));
+    expect(suites.filter((suite) => !RUNS.some(([, filters]) => filters.some((filter) => suite.startsWith(filter))))).toEqual([]);
+  });
+
+  it.each(RUNS)("%s pass", (_what, filters) => {
+    const run = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "--config", "vitest.risk-offline.config.ts", "--maxWorkers=2", ...filters], {
       // Why maxBuffer: the child prints one connector log line per call, which passes spawnSync's 1 MiB default.
       encoding: "utf8", timeout: 600_000, maxBuffer: 256 * 1024 * 1024, env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" },
     });
