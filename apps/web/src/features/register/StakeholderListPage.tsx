@@ -35,6 +35,10 @@ import { StakeholderPanel } from "./StakeholderPanel";
 import { useRegisterRead } from "./useRegisterRead";
 import "./register.css";
 
+// Below this width the detail panel has no room beside the list. register.css uses the same breakpoint.
+const PANEL_BESIDE_FROM = 1280;
+const PANEL_OVERLAY_QUERY = `(max-width: ${PANEL_BESIDE_FROM - 1}px)`;
+
 const STATUS_OPTIONS = [
   { value: "active", label: "Active" },
   { value: "moved", label: "Moved" },
@@ -134,7 +138,7 @@ interface ResultsProps {
 function Results({ page, view, changeView, noun }: ResultsProps) {
   const [selected, setSelected] = useState<{ id: string; byKeyboard: boolean }>();
   const list = useRef<HTMLDivElement>(null);
-  const overlay = useMediaQuery("(max-width: 1279px)");
+  const overlay = useMediaQuery(PANEL_OVERLAY_QUERY);
   // A record that is no longer on the page (another filter, another page) has no panel.
   const card = page.cards.find((candidate) => candidate.id === selected?.id);
 
