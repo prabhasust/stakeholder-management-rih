@@ -1,3 +1,15 @@
+# Impact of pr feedback 4 on other artifacts
+
+Feedback: `review/pr-feedback-4.md` (8 Dec 2026).
+
+| Artifact | Effect | Action |
+|---|---|---|
+| `tasks.md` T040 note | Now says what FR-061 says | Done; **G4 stale** for `tasks.md`, re-approved at this gate |
+| `data/synthetic/directory/generation-log.json` | Records GEN-017 and GEN-009-R7 as approved. Without it the system did not start | Done by `npm run generate`; seeds unchanged |
+| F-050 `design-polish.spec.ts` | One more check at 1280 px, on the widest rows | Done |
+| F-003 `tests/infra/compile-template.ts` | Templates are compiled as a suite loads, not inside its first test | Done; new `compile-template.test.ts`; code owners confirm |
+| `governance/packs/051-design-system-families-for/G5-pack.md`, `implementation-notes.md` | Results, hashes, open items | Updated |
+
 # Impact of pr feedback 3 on other artifacts
 
 Feedback: `review/pr-feedback-3.md` (8 Dec 2026).
