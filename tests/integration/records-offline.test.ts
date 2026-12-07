@@ -36,7 +36,10 @@ describe("T-OFF-01 the whole F-005 suite with outbound network blocked", () => {
     // Why 1200 s: this limit only stops a hung run; it is not a speed target. On the F-016
     // branch the offline run takes about 585 s alone (observed), so the old 600 s limit
     // timed out whenever it shared the computer with the rest of the full test run.
-    const run = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "--config", "vitest.offline.config.ts", "--maxWorkers=2"], {
+    // Why --testTimeout: this run checks that nothing needs the network, not how fast it is, and it shares the computer
+    // with the rest of the suite. Under that load one test or another passed Vitest's 5 s default. Each file run on its
+    // own keeps the default.
+    const run = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "--config", "vitest.offline.config.ts", "--maxWorkers=2", "--testTimeout=30000"], {
       // Why maxBuffer: the child prints one connector log line per call, so with the F-014 suites
       // its output passes spawnSync's 1 MiB default and the child is killed (ENOBUFS, status 1).
       encoding: "utf8", timeout: 1_200_000, maxBuffer: 256 * 1024 * 1024, env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" },
