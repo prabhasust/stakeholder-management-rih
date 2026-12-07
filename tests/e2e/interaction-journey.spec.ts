@@ -24,7 +24,8 @@ test("TS-36 an engager logs a call, confirms it, and sees it confirmed on the pe
   // A confirmed call needs one of our own people too. The name is searched so that the button added from is a person's
   // "Add", not "Add another role".
   await page.getByLabel("Find a person").fill("Synth Internal");
-  await page.getByRole("button", { name: "Search" }).click();
+  // Exact, and not the shell header's search, which F-051 added and whose name also holds the word.
+  await page.getByTestId("interaction-form").getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("button", { name: /^Add Synth Internal/ }).first().click();
   // "Distributor" is the pack's one client-side role; the grid offers every role and the door refuses the wrong side.
   await page.getByLabel(/^Role for /).nth(1).selectOption({ label: "Distributor" });

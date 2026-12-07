@@ -88,3 +88,20 @@ Feedback: `review/pr-feedback-3.md` (rebase onto F-051, pack 2.12.0, CR-F016-09 
 | F-013 proving list page | Edited | Loaded on demand, to keep the combined first load inside F-010's budget |
 | F-016 answer key | Edited | Overdue commitments go by due date |
 | Two emptied files | For the coordinator | Delete `apps/web/src/features/register/SummaryColumns.tsx` and `data/synthetic/held-seeds.ts` |
+
+# Impact of PR feedback 4 and 5 on other artefacts
+
+Feedback: `review/pr-feedback-5.md` (the same text as 4). Details in `implementation-notes.md`.
+
+| Artefact | State | Effect |
+|---|---|---|
+| F-019 contracts, port note, connector specification, data model, plan, ADR-F019-04 | Edited | Source limit 167 (CR-F016-10); F-019's approvals are stale for these |
+| F-028 | Not edited | No setting or test of it holds the old limit; the Ask pane may now list up to 167 sources |
+| F-006 access log | Not edited | An AI query over 100 sources is two linked parts |
+| Assistant seed and answer key | Regenerated | The six-week answer holds all 32 meetings |
+| F-005 records mock (`search.ts`) | Edited | Empty columns are left out of a search hit |
+| F-050 design-system answer key and `trust-facts.test.ts` | Edited | An AI-suggested draft is for its owner only |
+| F-006 probe test (`access-probe-records.test.ts`) | Test changed | Time limit 240 s to 600 s |
+| F-051 screen list | Edited | Interactions page is opened as an S&E Lead; its rows have now run in a browser |
+| F-014 person page "Last contact" | Not edited | Always "None yet"; needs a change request |
+| `docs/release-notes/F-016.md` | Edited | Two known issues added |

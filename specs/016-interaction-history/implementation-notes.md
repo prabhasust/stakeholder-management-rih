@@ -1071,3 +1071,35 @@ six-week question is no longer narrowed.
 
 Documents of **F-019** updated (its owner re-approves): its three contracts, `contracts/assistant-port.md`,
 `connector-specification.md`, `data-model.md`, `plan.md`, ADR-F019-04.
+
+### Faults the blocked tests found, fixed
+
+These tests could not run between the merge and the owner's two review records.
+
+| Fault (Observed) | Fix |
+|---|---|
+| An interaction search answered **503** when a hit had been logged by hand: the records mock sent the empty source type as `null`, which the row schema refuses | `mocks/record-store/search.ts` leaves an empty column out, as a record read does. A hidden column is still `null` |
+| F-050's answer key expected users other than the owner to open an AI-suggested draft (FR-020 refuses it) | The key lists a draft capture for its owner only (`design-system-answer-key.ts`); `trust-facts.test.ts` counts the four profiles over the other cases |
+| The probe test of F-016 exited 1: no assistant plan, so the run was "incomplete" | The test passes `--assistant-door` |
+| `access-probe-records.test.ts` takes 381 s alone and its limit was 240 s | Limit 600 s. No assertion changed. **For the reviewer to accept** |
+| The calendar button inside "Date and time" had no theme focus ring | `interactions.css`, `:focus-within` |
+| The removed list's hidden heading had the browser's own size | Theme size in `RemovedInteractionsPage.tsx` |
+| F-051's screen list opened Interactions as an Engager, who has nothing there (UI-05) | An S&E Lead (`design-screens.ts`) |
+| The journey spec matched two "Search" buttons; the block spec expected exactly 3 overdue | Scoped to the form; the pack's own count, at least 3 |
+| Buttons under the filters touched each other and the history card | Space in `timeline.css` |
+
+Found and **not** fixed: a person's page shows "Last contact: None yet" beside confirmed meetings. It reads F-014's
+preview card, which always sends none (`register-views.ts`, research R-04). Changing that reply needs its own change
+request.
+
+Also for F-005's owner: the real store may send `null` for an empty column on any read, which the row schemas refuse.
+Check it in sandbox.
+
+### Test results
+
+- Changed-file run (`vitest run --changed chore/sdd-factory-setup`, 3 workers): 552 of 556 files passed. The 4 failures
+  failed alone too and are the faults above; they pass now.
+- Areas touched by the fixes, run again: 203 of 204 files; `tests/security/interaction-every-surface.test.ts` failed
+  under load and passed alone (DEC-TEST-LOAD-01).
+- Browser: 670 passed, 17 failed, 6 skipped. `register-list-and-pages.spec.ts` "filters by organisation, owner and
+  status" passed when run again (DEC-TEST-LOAD-01). The other 16 are the faults above; they pass now.

@@ -68,6 +68,12 @@
   cursor: default;
 }
 
+/* Space between the filter words, the actions and the history card, so no button touches the next thing. */
+[data-testid="timeline-filters"],
+[data-testid="timeline-places"] {
+  margin-bottom: var(--space-2);
+}
+
 .timeline-filters {
   display: flex;
   flex-wrap: wrap;

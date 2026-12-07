@@ -216,7 +216,8 @@ const interactionScreen = (id: string, state: string, user: string, path: string
 
 // F-016's four addresses.
 const INTERACTION_ENTRIES: readonly DesignScreen[] = [
-  interactionScreen("interactions-home", "list", userWithRole("engager"), "/interactions", (page) => page.getByTestId("interactions-page")),
+  // An S&E Lead: the page holds only the restore links a user's rights allow (UI-05), and an Engager has none.
+  interactionScreen("interactions-home", "list", userWithRole("se_lead"), "/interactions", (page) => page.getByTestId("interactions-page")),
   interactionScreen("interaction-new-form", "form", userWithRole("engager"), "/interactions/new", (page) => page.getByTestId("interaction-form")),
   interactionScreen("interaction-page", "record", INTERACTION.user, `/interactions/${INTERACTION.id}`, (page) => page.getByTestId("record-page")),
   interactionScreen("interaction-removed-list", "removed", userWithRole("data_steward"), "/interactions/removed?removal=archived",

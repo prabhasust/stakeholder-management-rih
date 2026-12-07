@@ -61,6 +61,15 @@
 .interaction-removed-title { flex-basis: 100%; }
 .interaction-removed-when { flex-grow: 1; }
 
+/*
+ * The date and time box. The browser moves focus into its own parts (day, month, the calendar button), where the
+ * shared :focus-visible ring never matches, so the ring is drawn whenever the box holds focus.
+ */
+.interaction-form input[type="datetime-local"]:focus-within {
+  outline: var(--component-focus-width) solid var(--component-focus-ring);
+  outline-offset: var(--component-focus-offset);
+}
+
 /* A link that is a secondary action (Edit opens a page, so it stays a link). */
 a.button-secondary {
   display: inline-flex;

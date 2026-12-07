@@ -85,8 +85,11 @@ test.describe("TS-19 and TS-33 the block with a second entry kind", () => {
     const headings = await page.getByRole("heading", { level: 3 }).allTextContents();
     expect(headings).toEqual(["Upcoming and overdue", "History"]);
     const overdue = page.locator("[data-testid='timeline-entry'][data-group='overdue']");
-    expect(await overdue.count()).toBe(3);
-    for (let index = 0; index < 3; index += 1) {
+    // The pack's own count (at least 3): overdue goes by due date, and later features add past-due commitments.
+    const expected = commitmentEntries().filter((entry) => entry.group === "overdue").length;
+    expect(expected).toBeGreaterThanOrEqual(3);
+    await expect(overdue).toHaveCount(expected);
+    for (let index = 0; index < expected; index += 1) {
       await expect(overdue.nth(index).getByText("Overdue", { exact: true }).first()).toBeVisible();
       await expect(overdue.nth(index).locator("[data-icon='overdue']").first()).toBeVisible();
     }

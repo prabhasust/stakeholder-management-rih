@@ -70,7 +70,8 @@ export function RemovedInteractionsPage({ removal }: { removal: Removal }) {
   }
 
   // The shell's page title (`h1`) already shows these words, so this heading is for screen readers moving by heading.
-  const title = <h2 style={VISUALLY_HIDDEN}>{REMOVAL_WORDS.listTitleOf[removal]}</h2>;
+  // The size is the theme's, so the browser's own heading size is on the page nowhere, hidden or not.
+  const title = <h2 style={{ ...VISUALLY_HIDDEN, fontSize: "var(--component-type-heading-size)" }}>{REMOVAL_WORDS.listTitleOf[removal]}</h2>;
   if (state.status === "loading") return <div>{title}<LoadingState /></div>;
   if (state.status === "failed") {
     if (state.kind === "not_allowed") return <div>{title}<div role="alert"><p>{REMOVAL_WORDS.notAllowed(REMOVAL_WORDS.roleWordOf[removal])}</p></div></div>;
