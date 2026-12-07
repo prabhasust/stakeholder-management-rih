@@ -33,7 +33,12 @@ export function HomeStats({ state }: { state: CountsState }) {
   if (state.status !== "ready") return null;
   const { stakeholders, organisations } = state.counts;
   if (stakeholders.total + organisations.total === 0) return null;
-  return <KpiStrip figures={[{ label: "Stakeholders", number: stakeholders.total }, { label: "Organisations", number: organisations.total }]} />;
+  // The card is drawn here, not in KpiStrip: the stakeholder panel shows a strip inside its own card.
+  return (
+    <div className="theme-card">
+      <KpiStrip figures={[{ label: "Stakeholders", number: stakeholders.total }, { label: "Organisations", number: organisations.total }]} />
+    </div>
+  );
 }
 
 const CHARTS = {

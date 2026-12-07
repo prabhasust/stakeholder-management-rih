@@ -25,7 +25,7 @@
    (.list-table-wrap), never the page (pr feedback #1 point 5). Name, title and organisation may still wrap. */
 .register-table .register-marks { flex-wrap: nowrap; white-space: nowrap; }
 .register-table td, .register-table th { padding: var(--space-1); }
-.register-table td:nth-child(3) { min-width: calc(var(--space-unit) * 16); }
+.register-table td[data-column="organisation"] { min-width: calc(var(--space-unit) * 16); }
 .register-table td[data-testid="stakeholder-last-contact"],
 .register-table td[data-testid="stakeholder-primary-owner"] { white-space: nowrap; }
 .register-table thead th { white-space: nowrap; }
@@ -55,8 +55,9 @@
 /* About 60 to 40 when the panel is open beside the list; below 1280px the panel is a dialog over the list instead. */
 .register-results-split { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
 .register-results-list { min-width: 0; }
-/* Beside the panel there is room for who, where and status only; the panel shows the position, last contact and owner. */
-.register-results-split .register-table :is(th, td):is(:nth-child(2), :nth-child(5), :nth-child(6)) { display: none; }
+/* Beside the panel there is room for who, where and status only; the panel shows the title, last contact and owner.
+   Columns are named, not counted, because a list of organisations has no title column. */
+.register-results-split .register-table :is([data-column="title"], [data-column="last-contact"], [data-column="primary-owner"]) { display: none; }
 .register-results-split .register-table .register-marks { flex-wrap: wrap; }
 .register-table thead th:first-child { min-width: calc(var(--space-unit) * 28); }
 
@@ -82,11 +83,17 @@
 .panel-chip { padding: var(--space-xs) var(--space-sm); color: var(--component-toggle-selected-text); background: var(--component-toggle-selected-background); border-radius: var(--component-chip-radius); font-size: var(--component-type-chip-size); }
 .panel-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 
-/* Below a very wide window the values wrap, so every column fits a laptop or tablet without scrolling sideways. */
+/* Below a very wide window the headings and a long pair of chips wrap, so every column fits a laptop without scrolling
+   sideways. */
 @media (max-width: 1439px) {
   .register-table .register-marks { flex-wrap: wrap; white-space: normal; }
-  .register-table thead th, .register-table td[data-testid="stakeholder-last-contact"], .register-table td[data-testid="stakeholder-primary-owner"] { white-space: normal; }
+  .register-table thead th { white-space: normal; }
   .register-table thead th:first-child { min-width: calc(var(--space-unit) * 22); }
+}
+
+/* A date or an owner's name stays on one line on a laptop; only below that does it wrap, so a tablet shows every column. */
+@media (max-width: 1279px) {
+  .register-table td[data-testid="stakeholder-last-contact"], .register-table td[data-testid="stakeholder-primary-owner"] { white-space: normal; }
 }
 
 @media (max-width: 767px) {
@@ -153,6 +160,8 @@
 }
 .register-roles-line { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-sm); align-items: center; }
 .register-roles-line p { margin: 0; }
+/* The explanation takes its own line under the roles. */
+.register-roles-line .register-roles-about { order: 1; flex-basis: 100%; color: var(--color-text-muted); }
 
 .register-columns { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; margin-top: var(--space-2); }
 .register-column-main, .register-column-side { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }

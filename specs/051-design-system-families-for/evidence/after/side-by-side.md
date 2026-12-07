@@ -35,6 +35,7 @@ and person page are also compared point by point in `../phase1/side-by-side.md`.
 | `register-archive-dialog`, `-confirm-`, `-move-`, `-duplicate-warning`, `-owner-picker` | yes | yes | modal card | - | - | yes | yes |
 | `style-guide` | yes | yes | yes | yes | yes, in "Use the theme" | yes | yes |
 | `framework-list`, `framework-record`, `framework-organisation-page` | yes | yes | yes | yes | - | yes | yes |
+| `ask-pane`, `ask-pane-answer` | yes | yes | cards in the pane | - | - | amber send only | yes |
 
 ## Differences, and why
 
@@ -44,8 +45,28 @@ and person page are also compared point by point in `../phase1/side-by-side.md`.
 | Donut charts (`contracts/families-ui.md` §7) | Labelled bar rows with a total | Version 2 of the design replaced the donut |
 | A risk grid on Home | Not shown | F-023 is not merged |
 | Interaction timeline on a record page | Not shown | F-016 is not merged (design-system.md 12.1, "Before F-016 is merged") |
+| A row's status chips on one line | Below 1440 px a long pair stacks | "Current" beside "Ministerial – restricted" would push the last column out of view at 1280 px. Dates and owner names stay on one line from 1280 px |
 
 ## Not on the base
 
-F-016's interaction screens and F-028's Ask pane (rows 25 and 26 of the plan's "Screens" table) are not on this branch's
-base, so they have no picture.
+F-016's interaction screens (row 26 of the plan's "Screens" table) are not on this branch's base, so they have no
+picture.
+
+## The Ask pane (row 25, F-028)
+
+Pictures: `ask-pane-light.png` and `ask-pane-answer-light.png` (1280 by 800), and `ask-pane-*-1440x900.png` and
+`ask-pane-*-390x844.png`. The pane is a column on the right from 1200 px and covers the page below that, as F-028 built
+it. It has a serif title, white cards for the suggestions, the question and each exchange, mint chips for sources, and
+one amber button: the one that sends the question. The button that opens it is quiet and outlined, beside "+ Create".
+
+## How the dark and contrast pictures are made
+
+They show the **standard browser frame**. The app draws the dark and contrast sets only inside a Teams tab, so the
+picture spec applies that set's token values to the browser page with the app's own `applyTokens`. A person cannot reach
+this state in a browser today. No Teams-frame picture is kept; the accessibility and brand checks still run in the Teams
+frame.
+
+## Data these pictures were taken on
+
+Pack **2.10.0** (approved: GEN-016, GEN-009-R6). At 2.11.0 the system does not start until GEN-017 and GEN-009-R7 are
+recorded. The two versions differ only in version and review-id fields.

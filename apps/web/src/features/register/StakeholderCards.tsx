@@ -49,7 +49,7 @@ function gridPersonOf(card: StakeholderCard): GridPerson {
   };
 }
 
-function TableRow({ card, rowProps }: { card: StakeholderCard; rowProps: RowProps }) {
+function TableRow({ card, showTitle, rowProps }: { card: StakeholderCard; showTitle: boolean; rowProps: RowProps }) {
   const words = cardWords(card);
   return (
     <tr {...rowProps} data-stakeholder-id={card.id} aria-selected={rowProps["data-selected"]}>
@@ -59,11 +59,11 @@ function TableRow({ card, rowProps }: { card: StakeholderCard; rowProps: RowProp
           <NameLink card={card} />
         </span>
       </th>
-      <td>{card.positionTitle ?? ""}</td>
-      <td data-testid="stakeholder-organisation">{words.organisation}</td>
+      {showTitle && <td data-column="title">{card.positionTitle ?? ""}</td>}
+      <td data-column="organisation" data-testid="stakeholder-organisation">{words.organisation}</td>
       <td><CardMarks card={card} /></td>
-      <td data-testid="stakeholder-last-contact">{words.lastContact}</td>
-      <td data-testid="stakeholder-primary-owner">{words.primaryOwner}</td>
+      <td data-column="last-contact" data-testid="stakeholder-last-contact">{words.lastContact}</td>
+      <td data-column="primary-owner" data-testid="stakeholder-primary-owner">{words.primaryOwner}</td>
     </tr>
   );
 }
@@ -77,18 +77,22 @@ interface StakeholderCardsProps {
 export function StakeholderCards({ cards, view, selection }: StakeholderCardsProps) {
   const rowPropsOf = useRowSelection(cards.map((card) => card.id), selection);
   if (view === "cards") return <PeopleGrid people={cards.map(gridPersonOf)} rowPropsOf={rowPropsOf} />;
+  // An organisation has no title, so a list of organisations only has no title column (it would always be empty).
+  const showTitle = cards.some((card) => card.kind === "person");
+  const columns = [
+    ["name", "Name"], ["title", "Title"], ["organisation", "Organisation"], ["status", "Status"],
+    ["last-contact", "Last contact"], ["primary-owner", "Primary owner"],
+  ].filter(([column]) => showTitle || column !== "title");
   return (
     // The card surface, row dividers and header row come from records.css; `register-table` adds the selected row.
     <div className="list-table-wrap">
       <table data-testid="list-table" className="list-table register-table">
         <thead>
           <tr>
-            {["Name", "Position", "Organisation", "Status", "Last contact", "Primary owner"].map((heading) => (
-              <th key={heading} scope="col">{heading}</th>
-            ))}
+            {columns.map(([column, heading]) => <th key={column} scope="col" data-column={column}>{heading}</th>)}
           </tr>
         </thead>
-        <tbody>{cards.map((card) => <TableRow key={card.id} card={card} rowProps={rowPropsOf(card.id)} />)}</tbody>
+        <tbody>{cards.map((card) => <TableRow key={card.id} card={card} showTitle={showTitle} rowProps={rowPropsOf(card.id)} />)}</tbody>
       </table>
     </div>
   );

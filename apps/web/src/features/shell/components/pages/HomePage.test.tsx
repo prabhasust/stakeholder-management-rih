@@ -45,14 +45,7 @@ const card = (name: string) => screen.getByRole("region", { name });
 const failing = (kind: ProblemKind) => async () => { throw new RecordsProblem(kind); };
 
 describe("the greeting", () => {
-  it.each([
-    ["2026-11-30T22:00:00Z", "Good morning, Yumi"],
-    ["2026-12-01T03:00:00Z", "Good afternoon, Yumi"],
-    ["2026-12-01T08:00:00Z", "Good evening, Yumi"],
-  ])("at %s Canberra time reads %s", (instant, words) => {
-    expect(greetingOf(new Date(instant), "Yumi Example")).toBe(words);
-  });
-
+  // The three clock cases are checked by the theme tests under tests/unit/shell.
   it("has no name when the session holds none", () => {
     expect(greetingOf(new Date("2026-11-30T22:00:00Z"), "  ")).toBe("Good morning");
   });
@@ -76,6 +69,7 @@ describe("tiles", () => {
 describe("rows with nothing registered", () => {
   it.each([
     ["Needs your attention", "Overdue items and records due for review will appear here."],
+    ["Recent interactions", "Your recent interactions with stakeholders will appear here."],
     ["Due soon", "Commitments due in the next 7 days will appear here."],
     ["Recent changes", "Interactions, commitments, issues and risks that change will appear here."],
     ["To confirm", "Meetings and emails the hub captures for you to confirm will appear here."],
@@ -117,6 +111,26 @@ describe("a registered card", () => {
     expect(card("To confirm").textContent).not.toContain("Something went wrong");
   });
 
+  it("says the kind of an item in a word beside its icon", async () => {
+    removers.push(registerHomeCard({
+      row: "due-soon", id: "test-card",
+      load: async () => [{ title: "Send the pack", href: "/stakeholders", kind: "commitment", trust }],
+    }));
+    await renderHome();
+    const chip = await within(card("Due soon")).findByText("Commitment");
+    expect(chip.classList).toContain("kind-chip");
+  });
+
+  it("drops a risk grid whose reply has no trust facts, as a row item is dropped", async () => {
+    const levels = ["low", "medium", "high"] as const;
+    const cells = levels.flatMap((likelihood) => levels.map((consequence) => ({ likelihood, consequence, band: "medium" as const, count: 1 })));
+    const load = vi.fn(async () => ({ cells }) as unknown as { cells: typeof cells; trust: TrustFacts });
+    removers.push(registerHomeCard({ row: "open-risks", id: "risks", load }));
+    await renderHome();
+    await within(card("Open risks")).findByText("Risks you may open will be counted here by how likely and how serious they are.");
+    expect(card("Open risks").textContent).not.toMatch(/\d/);
+  });
+
   it("draws a complete risk grid in words, and the empty state for one with a cell missing", async () => {
     const levels = ["low", "medium", "high"] as const;
     const cells = levels.flatMap((likelihood) => levels.map((consequence) => ({ likelihood, consequence, band: "medium" as const, count: 1 })));
@@ -134,6 +148,8 @@ describe("the counts", () => {
     expect(card("Stakeholders by organisation type").textContent).toContain("No type set1 (25%)");
     expect(card("Organisations by type").textContent).toContain("Total 2");
     expect(screen.getByTestId("kpi-strip").textContent).toBe("Stakeholders4Organisations2");
+    // One white bordered card holds the strip (design-system.md 8).
+    expect(screen.getByTestId("kpi-strip").closest(".theme-card")).not.toBeNull();
     expect(read).toHaveBeenCalledTimes(1);
   });
 

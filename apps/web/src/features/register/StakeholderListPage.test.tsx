@@ -97,6 +97,47 @@ describe("the header and toolbar", () => {
   });
 });
 
+// F-051 FR-060: the list door refuses a role filter with organisations, and a person status means nothing for one.
+describe("the Organisations pill and the person filters", () => {
+  const roles = () => client({ listReferenceValues: vi.fn(async () => ({ values: [{ id: "r1", name: "Policy setter", active: true }] })) as never });
+
+  it("drops the role and status filters, so the door is never sent what it refuses", async () => {
+    const register = await showTable(roles());
+    await screen.findByRole("option", { name: "Policy setter" });
+    fireEvent.change(screen.getByRole("combobox", { name: /role seen/i }), { target: { value: "r1" } });
+    fireEvent.change(screen.getByRole("combobox", { name: /status/i }), { target: { value: "moved" } });
+    fireEvent.click(screen.getByRole("button", { name: "Organisations" }));
+    await screen.findByTestId("result-count");
+    expect(vi.mocked(register.listStakeholders).mock.lastCall?.[0]).toEqual({ kind: "organisation" });
+  });
+
+  it("does not offer them for organisations, and offers them again for everyone", async () => {
+    await showTable(roles());
+    fireEvent.click(screen.getByRole("button", { name: "Organisations" }));
+    expect(screen.queryByRole("combobox", { name: /role seen/i })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: /status/i })).toBeNull();
+    expect(screen.getByRole("combobox", { name: /owner/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getByRole("combobox", { name: /role seen/i })).toBeTruthy();
+  });
+});
+
+describe("the table's columns", () => {
+  const headings = () => screen.getAllByRole("columnheader").map((heading) => heading.textContent);
+
+  it("keeps F-014's header words", async () => {
+    await showTable();
+    expect(headings()).toEqual(["Name", "Title", "Organisation", "Status", "Last contact", "Primary owner"]);
+  });
+
+  it("leaves out the title column when only organisations are listed, as they have none", async () => {
+    const organisation = { ...card("o1", "Alice Puri"), kind: "organisation", positionTitle: undefined } as StakeholderCard;
+    await showTable(client({ listStakeholders: vi.fn(async () => ({ cards: [organisation], pageSize: 25 })) }));
+    expect(headings()).toEqual(["Name", "Organisation", "Status", "Last contact", "Primary owner"]);
+    expect(within(await row("Alice Puri")).getAllByRole("cell")).toHaveLength(4);
+  });
+});
+
 describe("selection and the detail panel", () => {
   it("selects a row on click and shows who it is, the key facts and the linked counts", async () => {
     await showTable();

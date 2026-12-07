@@ -75,7 +75,7 @@
 /* ----- record header (the title row and band of F-050 UI-20 and UI-21 build on these parts) ----- */
 .record-header { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: flex-start; padding: var(--space-2); background: var(--component-card-background); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
 .record-header-body { min-width: 0; flex: 1 1 calc(var(--space-unit) * 32); }
-.record-header-name { margin: 0; overflow-wrap: anywhere; font-size: var(--font-size-title-1); line-height: var(--line-height-title); }
+.record-header-name { margin: 0; overflow-wrap: anywhere; color: var(--component-title-text); font-family: var(--component-type-display-family); font-size: var(--font-size-title-1); line-height: var(--line-height-title); }
 .record-header-line { display: flex; gap: var(--space-1); flex-wrap: wrap; align-items: center; margin: 0; }
 .record-header-facts { display: flex; gap: var(--space-2); flex-wrap: wrap; margin: 0; }
 .record-header-fact { display: flex; gap: var(--space-1); }

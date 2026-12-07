@@ -31,6 +31,7 @@ const NAMED_STATES: Record<number, readonly string[]> = {
   14: ["summary", "details", "roles seen", "linked records", "owners"],
   15: ["people", "tree", "owners"],
   24: ["list", "record", "page"],
+  25: ["empty", "answer"],
 };
 
 function missing(screens: readonly DesignScreen[], notOnTheBase: readonly number[]): string[] {

@@ -53,6 +53,9 @@ const KIND_OPTIONS = [
 
 type Kind = "person" | "organisation";
 
+/** The filters that only mean something for a person. */
+const PERSON_ONLY_FILTERS: readonly string[] = ["roleSeen", "status"];
+
 /** The filters before their choices arrive: they hold their place, so the rows do not jump down under the pointer. */
 const WAITING_FILTERS: ListFilter[] = [
   { field: "organisation", label: "organisation", options: [] },
@@ -192,6 +195,8 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
     const filter = { ...view.filter };
     if (value === undefined) delete filter[field];
     else filter[field] = value;
+    // The list door refuses a role filter with organisations, so switching to them clears the person-only filters.
+    if (filter.kind === "organisation") for (const personOnly of PERSON_ONLY_FILTERS) delete filter[personOnly];
     changeView(fromPageOne({ ...view, filter }));
   }
 
@@ -204,10 +209,12 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
   const choices = useRegisterRead("choices", () => filterChoices(client));
   const viewKey = JSON.stringify([view.keyword, view.filter, view.includeArchived, view.page, view.cursorStack, kind]);
   const { state, tryAgain } = useRegisterRead(viewKey, () => pageOf(client, view, chosenKind));
-  // The organisation list has no organisation or owner of a person to filter by; it keeps the status filter off too,
-  // because an organisation's status is a reference value, not a person status.
+  // The organisation list has no organisation or owner of a person to filter by, so it offers no filter at all. The
+  // Organisations pill keeps those two and drops the person-only ones (an organisation's status is a reference value,
+  // not a person status).
   const knownChoices = choices.state.status === "ready" ? choices.state.value : choices.state.status === "loading" ? WAITING_FILTERS : [];
-  const filters = kind === "organisation" ? [] : knownChoices;
+  const offered = chosenKind === "organisation" ? knownChoices.filter((filter) => !PERSON_ONLY_FILTERS.includes(filter.field)) : knownChoices;
+  const filters = kind === "organisation" ? [] : offered;
   const noun = kind === "organisation" ? "organisation" : "stakeholder";
   const isNarrowed = view.keyword !== undefined || Object.keys(view.filter).length > 0 || view.includeArchived;
 

@@ -16,7 +16,8 @@ const ROW_OF_BUILT_ITEM: Record<string, number> = { home: 3, stakeholders: 12, o
 const ROW_NOT_READY_YET = 6;
 
 /** The feature folders whose pages the rows below cover. A page from a new folder needs a row first. */
-const FEATURES_WITH_ROWS = ["framework-proving", "register", "shell", "style-guide"];
+// `ask` is F-028's pane, row 25: it has no address of its own and opens over any page.
+const FEATURES_WITH_ROWS = ["ask", "framework-proving", "register", "shell", "style-guide"];
 
 const SOURCE = "apps/web/src";
 

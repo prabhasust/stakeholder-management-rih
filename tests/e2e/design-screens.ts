@@ -31,7 +31,7 @@ export interface DesignScreen {
   /** The states of that row this entry shows (a record page shows several sections at once). */
   states: readonly string[];
   /** Which merged feature owns the screen, for the evidence list. */
-  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-050";
+  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-028" | "F-050";
   /** A seeded user id (register answer key) who signs in, or null for a screen that shows before sign-in. */
   user: string | null;
   /** Gets the page to the screen, after sign-in. Returns when the screen is showing. */
@@ -181,15 +181,33 @@ const GUIDE_AND_PROVING_ENTRIES: readonly DesignScreen[] = [
   { id: "framework-record", row: 24, states: ["record"], feature: "F-013", user: ISSUE.user, open: async (page) => { await moveTo(page, `/framework/records/issue/${ISSUE.id}`); await expect(page.getByTestId("record-header")).toBeVisible(); } },
 ];
 
+/** Opens F-028's Ask pane from whichever Ask button this frame and width show. */
+async function openAsk(page: Page): Promise<void> {
+  await page.locator("button[data-testid$='-ask']:visible").first().click();
+  await expect(page.getByTestId("ask-pane")).toBeVisible();
+}
+
+async function openAskAnswer(page: Page): Promise<void> {
+  await openAsk(page);
+  await page.getByTestId("ask-question").fill('What does the hub hold on "Joint working group preparation"?');
+  await page.getByTestId("ask-submit").click();
+  await expect(page.getByTestId("ask-source").first()).toBeVisible();
+}
+
+// The pane covers the user menu below 1200 px.
+const ASK_ENTRIES: readonly DesignScreen[] = [
+  { id: "ask-pane", row: 25, states: ["empty"], feature: "F-028", user: userWithRole("engager"), open: openAsk, userMenuCovered: true },
+  { id: "ask-pane-answer", row: 25, states: ["answer"], feature: "F-028", user: userWithRole("engager"), open: openAskAnswer, userMenuCovered: true },
+];
+
 /** Rows of the table whose screens are not on this base (A-11); T028 checks again after the rebase. */
 export const NOT_ON_THE_BASE: ReadonlyArray<{ row: number; what: string; sourceFolder?: string }> = [
-  { row: 25, what: "F-028's Ask pane", sourceFolder: "apps/web/src/features/ask" },
   { row: 26, what: "F-016's interaction screens", sourceFolder: "apps/web/src/features/interactions" },
   { row: 27, what: "any other screen: scripts/list-routes.ts finds none" },
 ];
 
 export const DESIGN_SCREENS: readonly DesignScreen[] = [
-  ...F050_ENTRIES, ...SIGN_IN_ENTRIES, ...NOT_READY_ENTRIES, ...SHELL_ENTRIES, ...REGISTER_ENTRIES, ...GUIDE_AND_PROVING_ENTRIES,
+  ...F050_ENTRIES, ...SIGN_IN_ENTRIES, ...NOT_READY_ENTRIES, ...SHELL_ENTRIES, ...REGISTER_ENTRIES, ...GUIDE_AND_PROVING_ENTRIES, ...ASK_ENTRIES,
 ];
 
 /**

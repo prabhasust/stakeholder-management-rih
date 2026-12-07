@@ -4,7 +4,9 @@
 // that does not exist show F-013's same not-found page, so the page never says which.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { clearEditRequest, isEditRequestedFor } from "./edit-request";
+import { Icon } from "../../shared/components/Icon";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
+import "../../shared/theme-components/theme-components.css";
 import { formatDate } from "../../shared/format/date-time";
 import { ChipsRow } from "../../shared/records/ChipsRow";
 import { CountTiles, type CountTile } from "../../shared/records/CountTiles";
@@ -28,6 +30,26 @@ import { useRegisterClient } from "./register-session";
 import { RolesSeenSection } from "./RolesSeenSection";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { useRegisterRead } from "./useRegisterRead";
+
+/**
+ * "Roles across linked records" and the control that explains it (F-051 FR-065). A role is held on the link to a
+ * record, not on the person (decision D2), and only records this user may open are counted.
+ */
+function RolesLineTitle() {
+  const [explained, setExplained] = useState(false);
+  return (
+    <>
+      <p className="register-strong">Roles across linked records</p>
+      <button
+        type="button" className="button-icon" aria-label="About roles across linked records"
+        title="About roles across linked records" aria-expanded={explained} onClick={() => setExplained(!explained)}
+      >
+        <Icon name="question" />
+      </button>
+      {explained && <p className="register-roles-about">These roles come from the linked records you can open.</p>}
+    </>
+  );
+}
 
 function detailRows(person: PersonRecordView): DetailRow[] {
   const { details } = person;
@@ -144,7 +166,7 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
         marks={<RecordBadges personStatus={person.details.personStatus} archived={person.archived} unverified={person.unverified} sensitivity={person.sensitivity} />}
       >
         <div className="register-roles-line">
-          {person.rolesSeen.length > 0 && <p className="register-strong">Roles across linked records</p>}
+          {person.rolesSeen.length > 0 && <RolesLineTitle />}
           <ChipsRow
             topics={[]}
             roles={person.rolesSeen.map((role) => ({ name: role.roleName, count: role.count, lastDate: role.lastDate }))}

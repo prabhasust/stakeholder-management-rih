@@ -75,8 +75,11 @@ export async function loadHomeRow(cards: ReadonlyArray<{ load: () => Promise<Hom
 
 const LEVELS: readonly RiskLevel[] = ["low", "medium", "high"];
 
-/** A grid is drawn only when each of the nine pairs of likelihood and consequence is there once. */
+/**
+ * A grid is drawn only when its reply has trust facts, as a row item must, and each of the nine pairs of likelihood and
+ * consequence is there once.
+ */
 export function isCompleteRiskGrid(grid: HomeRiskGrid): boolean {
-  return grid.cells.length === 9 && LEVELS.every((likelihood) =>
+  return grid.trust !== undefined && grid.cells.length === 9 && LEVELS.every((likelihood) =>
     LEVELS.every((consequence) => grid.cells.some((cell) => cell.likelihood === likelihood && cell.consequence === consequence)));
 }

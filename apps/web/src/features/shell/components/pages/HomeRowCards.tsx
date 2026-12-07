@@ -13,7 +13,7 @@ import {
 } from "../../../../shared/records/home-card-registry";
 import { problemMessage } from "../../../../shared/records/problem-messages";
 import type { ProblemKind } from "../../../../shared/records/records-client";
-import { Card } from "../../../../shared/theme-components/Card";
+import { Card, KINDS } from "../../../../shared/theme-components/Card";
 import { EmptyNote } from "../../../../shared/theme-components/EmptyNote";
 import { ListRow } from "../../../../shared/theme-components/ListRow";
 
@@ -48,8 +48,10 @@ function RowItem({ item, icon }: { item: HomeCardItem; icon: IconName }) {
   return (
     <li className="home-row">
       <div className="home-row-main">
-        <ListRow icon={item.kind === undefined ? icon : `${item.kind}s`} secondary={when}
+        <ListRow icon={item.kind === undefined ? icon : KINDS[item.kind].icon} secondary={when}
           title={<InAppLink path={item.href}><TruncatedText text={item.title} maxCharacters={TITLE_LENGTH} /></InAppLink>}>
+          {/* F-051 FR-051: the kind is also said in a word, so the icon is never the only signal. */}
+          {item.kind !== undefined && <span className="kind-chip">{KINDS[item.kind].word}</span>}
           {item.statusWord !== undefined && <span className="home-status">{item.statusWord}</span>}
         </ListRow>
       </div>

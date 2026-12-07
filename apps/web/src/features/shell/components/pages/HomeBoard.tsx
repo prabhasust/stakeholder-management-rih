@@ -18,6 +18,10 @@ export default function HomeBoard({ children }: { children: ReactNode }) {
       <div className="home-columns">
         <div className="home-column">
           <HomeRowCard row="needs-attention" />
+          {/* Empty until F-016 supplies the table (design-system.md 10). */}
+          <Card title="Recent interactions">
+            <EmptyNote icon="interactions" text="Your recent interactions with stakeholders will appear here." />
+          </Card>
           <HomeRowCard row="due-soon" />
           <HomeRowCard row="recent-changes" />
           <HomeRowCard row="to-confirm" />

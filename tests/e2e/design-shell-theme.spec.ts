@@ -48,12 +48,19 @@ test.describe("at 1280 pixels", () => {
     await expect(page.getByTestId("nav-item-stakeholders")).toBeVisible();
   });
 
-  test("the search box opens the command palette, and Ask shows only when a feature registers it", async ({ page }) => {
+  test("the search box opens the command palette, and Ask is a secondary button in the header", async ({ page }) => {
     await signIn(page);
     await expect(page.getByTestId("header-search")).toContainText("Ctrl K");
-    await expect(page.getByRole("button", { name: /^ask$/i })).toHaveCount(0);
+    await expect(page.getByTestId("header-ask")).toHaveClass(/button-secondary/);
     await page.getByTestId("header-search").click();
     await expect(page.getByTestId("command-palette")).toBeVisible();
+  });
+
+  test("the open Ask pane ends inside the window, so its last line can be read", async ({ page }) => {
+    await signIn(page);
+    await page.getByTestId("header-ask").click();
+    const box = (await page.getByTestId("ask-pane").boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
   });
 
   test("the SIMULATED DATA pill is in view and the page title is the serif brand colour", async ({ page }) => {

@@ -8,7 +8,8 @@ import "./theme-components.css";
 
 export type RecordKind = "interaction" | "commitment" | "issue" | "risk";
 
-const KINDS: Record<RecordKind, { word: string; icon: IconName }> = {
+/** The word and icon of each kind, also used by a list row that names its kind. */
+export const KINDS: Record<RecordKind, { word: string; icon: IconName }> = {
   interaction: { word: "Interaction", icon: "interactions" },
   commitment: { word: "Commitment", icon: "commitments" },
   issue: { word: "Issue", icon: "issues" },

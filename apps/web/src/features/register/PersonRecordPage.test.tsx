@@ -3,7 +3,7 @@
 // "Before F-016 is merged"). The person page's frame: one header card, the roles line inside it, then the two columns
 // with a "Key facts" card above the Owners card. The backend is a stand-in client; F-014's and F-050's browser specs
 // check what the page says to each seeded user.
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RecordsSessionProvider } from "../../shared/records/records-context";
 import type { RecordsClient } from "../../shared/records/records-client";
@@ -85,6 +85,24 @@ describe("the roles line (review item 2)", () => {
     const after = header().nextElementSibling;
     expect(after?.classList.contains("register-columns")).toBe(true);
     expect(page.querySelectorAll(":scope > button")).toHaveLength(0);
+  });
+
+  // F-051 T045 (FR-065, SC-022; design-system.md 12.1): the information control explains where the roles come from.
+  it("explains on request that the roles come from linked records the user may open", () => {
+    show(person());
+    const control = within(header()).getByRole("button", { name: "About roles across linked records" });
+    expect(control.getAttribute("aria-expanded")).toBe("false");
+    expect(header().textContent).not.toContain("These roles come from");
+    fireEvent.click(control);
+    expect(control.getAttribute("aria-expanded")).toBe("true");
+    expect(header().textContent).toContain("These roles come from the linked records you can open.");
+    fireEvent.click(control);
+    expect(header().textContent).not.toContain("These roles come from");
+  });
+
+  it("has no such control when no role is seen", () => {
+    show(person({ rolesSeen: [] }));
+    expect(screen.queryByRole("button", { name: "About roles across linked records" })).toBeNull();
   });
 });
 

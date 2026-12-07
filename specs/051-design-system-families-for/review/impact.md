@@ -1,3 +1,18 @@
+# Impact of pr feedback 2 on other artifacts
+
+Feedback: `review/pr-feedback-2.md` (7 Dec 2026).
+
+| Artifact | Effect | Action |
+|---|---|---|
+| `spec.md` FR-064 | "Reports" and "Settings" show at the sidebar foot only when such a page exists | The coordinator words it |
+| `spec.md` FR-061 | The detail panel uses the full record read, one access-log entry per selection | The coordinator notes it |
+| `governance/approvals/051-design-system-families-for/G2.yaml`, `G4.yaml` | Stale: `spec.md` (renumbering, `1ea213a`) and `tasks.md` (ticks and trace ids) | Not edited (human-owned); re-approval needed |
+| `governance/approvals/004-*` and `009-*` | GEN-017 and GEN-009-R7 review records do not exist, so the system does not start at 2.11.0 | Product owner |
+| F-006 and F-009 contracts | `packVersion` 2.11.0 | Done |
+| F-028 | Its pane is themed and one F-051 expectation about the Ask button changed | Done |
+| F-050 `design-polish.spec.ts` | Chip line check moved to 1440 px | Done; code owners confirm |
+| Other features waiting for the next pack version | The next free minor is 2.12.0 once this merges | Coordinator |
+
 # Impact of tasks feedback 1 on other artifacts
 
 Feedback: `review/tasks-feedback-1.md` (7 Dec 2026). `spec.md` is unchanged.
