@@ -189,7 +189,7 @@ T056 to T058 (Home card) are removed by tasks feedback 1; the numbers are not re
 
 ## Phase 11: Polish and closing
 
-- [ ] T081 [P] [NFR-003, NFR-INT-10, NFR-INT-11] Offline run of the risk suites (TS-35), as `register-offline.test.ts`; first shown to fail on a planted outside call — `tests/integration/risk-offline.test.ts` — Test: this file
+- [X] T081 [P] [NFR-003, NFR-INT-10, NFR-INT-11] Offline run of the risk suites (TS-35), as `register-offline.test.ts`; first shown to fail on a planted outside call — `tests/integration/risk-offline.test.ts` — Test: this file
 - [X] T082 [FR-030] Screenshot script (TS-28): every F-023 screen and dialog in light, register and risk page also dark and contrast, at 1440 × 900 and 390 × 844 — `tests/e2e/risk-screenshots.spec.ts`, `specs/023-risk-and-escalation-register/evidence/screens/` — Test: the spec writes every file
 - [X] T083 [FR-030] Browser review: open each screenshot and the running app, compare with the target and `design-system.md`, fix what does not match, recapture, and list each defect and fix — `specs/023-risk-and-escalation-register/evidence/defects.md`, `web/` — Test: T041, T051, T072 stay green
 - [X] T084 [P] [FR-021, FR-025, NFR-INT-11] Sandbox hand-off for a person: run `record-store-f023.contract.test.ts` (CON-08) and `record-store-f023-history.test.ts` (TS-23) in sandbox; check OI-F023-01, -02, -10, -11 — `specs/023-risk-and-escalation-register/sandbox-handoff.md` — Test: lists command and expected result for each

@@ -161,6 +161,31 @@ Two things that surprise a reader:
   matrix" pattern (`RiskMatrixGrid.tsx` with its table twin) to `design-system.md`.
 - **Other open items**: OI-F023-01 to -11 in `plan.md`; the sandbox ones are in `sandbox-handoff.md`.
 
+## NFR verification (T088; D05)
+
+All in simulated mode with the synthetic pack. The run counts are under "Checks".
+
+| NFR | Method run | Result (Observed) |
+|---|---|---|
+| NFR-001 speed | `npm run test:perf:risks` (3 loads each) | Within budget: table ≤ 808 ms, matrix ≤ 10 ms, risk page ≤ 799 ms, search ≤ 628 ms; the planted delay is caught. **The 95% measure over many loads is deferred, not passed** (WVR-PERF-01, owner decision 7 Dec 2026, record pending) |
+| NFR-001 store calls | `tests/system/risk-store-calls` | Within the plan's ceilings; the role-filtered list is counted as under "Decisions taken by default" |
+| NFR-002 accessibility | `risk-accessibility`, `risk-register`, `risk-page` browser specs; screen review | 0 axe findings on every screen and dialog at three widths; matrix contrast in light, dark and contrast; keyboard walk and table twin pass. Independent audit: F-036 |
+| NFR-003 offline and synthetic | `tests/integration/risk-offline` (first seen to refuse a planted outside call) | Passes. Sandbox evidence is a person's (`sandbox-handoff.md`) |
+| NFR-UX-09 messages | `tests/unit/risk-problems`, the `risk-messages` tests in `apps/web/src/features/risks/` and the browser specs | Each refusal has one plain message. A reading-level check is a person's |
+
+## Security and threat-model check (T089)
+
+Each threat's tests in `threat-model.md` are in the suites listed under "Checks". Residuals, none of them new:
+
+- **T-07, T-22**: delivery-time re-check and a non-matching event are tested by F-032 (OI-F023-05). A false history row
+  written outside the doors stays a residual risk.
+- **T-12, T-23, T-24**: the real store's roles and column security are checked in sandbox (OI-F023-02, -10, -11).
+- Flows F1 to F5: covered by TS-13, TS-38, TS-22, TS-24, TS-25, TS-06 and TS-33.
+- Residency: no new component, service or region; `check_residency.py` passes (12 locations unrecorded, none added
+  here). Graph scopes: `check_graph_scopes.py` passes; F-023 calls no Graph API. Infrastructure: no change. Direct calls
+  from the browser: none (`tests/security`).
+- **Secret scan: not run.** `gitleaks` needs a permission this run does not have, so T089 stays unticked.
+
 ## Progress
 
 | Task | Time (AEDT, 8 Dec) | Test command and result |
