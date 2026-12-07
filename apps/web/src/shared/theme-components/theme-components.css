@@ -167,10 +167,15 @@
 
 .status-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  /* The last column has one width in every row, so the bars of a list start and end in line. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 11ch;
   align-items: center;
   gap: var(--space-sm);
   padding: var(--space-1) 0;
+}
+
+.status-row > strong {
+  text-align: right;
 }
 
 .status-track {
@@ -373,4 +378,25 @@ aside.detail-panel .detail-panel-close-words {
   .filter-select select {
     min-height: var(--size-touch);
   }
+}
+
+/* A card with nothing yet (F-051 FR-055): a dashed box, an icon tile and one sentence. */
+.empty-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  color: var(--color-text-muted);
+  border: 1px dashed var(--component-card-border);
+  border-radius: var(--component-tile-radius);
+}
+
+.empty-note p {
+  margin: 0;
+}
+
+.status-detail,
+.count-total {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
 }

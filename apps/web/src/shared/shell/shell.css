@@ -613,6 +613,19 @@ dialog {
   border: 1px solid var(--component-card-border);
   border-radius: var(--component-card-radius);
   box-shadow: var(--component-dialog-elevation);
+  padding: var(--density-pad);
+}
+
+/* A screen with no shell around it is one card in the middle, like the sign-in screen (F-051 FR-056). */
+.lone-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--size-panel);
+  margin: var(--space-3) auto;
+}
+
+.page-message > p {
+  margin-top: 0;
 }
 
 .more-panel ul {
@@ -642,8 +655,13 @@ dialog {
 
 .command-palette input {
   width: 100%;
+  min-height: var(--size-touch);
   box-sizing: border-box;
-  padding: var(--space-1);
+  padding: var(--space-1) var(--space-sm);
+  color: var(--color-text);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-input-border);
+  border-radius: var(--component-input-radius);
   font: inherit;
 }
 
@@ -654,13 +672,16 @@ dialog {
 }
 
 .command-palette [role="option"] {
-  padding: var(--space-1);
+  padding: var(--space-1) var(--space-sm);
+  border-radius: var(--component-input-radius);
   cursor: pointer;
 }
 
 /* The active option is marked by an outline and bold text, not by colour alone (FR-021). */
 .command-palette [aria-selected="true"] {
   outline: var(--component-focus-width) solid var(--component-focus-ring);
+  background: var(--component-toggle-selected-background);
+  color: var(--component-toggle-selected-text);
   font-weight: bold;
 }
 

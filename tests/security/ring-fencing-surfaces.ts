@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-019" | "F-050";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-019" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -76,6 +76,8 @@ export const REGISTER_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Only likely duplicates the user may open are returned; a hidden-only match gives the no-match reply; a hidden organisation is treated as an unknown id" },
   { id: "register-organisation-tree", builtBy: "F-014", checkedBy: "tests/system/register-tree.test.ts",
     roleRule: "An organisation the user may not open is the same 404 as a missing id; the ancestors and units shown are ones the user may open, a hidden level is skipped, and no level number or count of hidden nodes is given" },
+  { id: "register-counts", builtBy: "F-051", checkedBy: "tests/unit/register/count-by-organisation-type.test.ts",
+    roleRule: "Counts by organisation type cover only people and organisations the user may open, name no record, and fail closed without the access log; a user with no register role is refused 403" },
 ];
 
 /**

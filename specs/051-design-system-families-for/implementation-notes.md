@@ -19,6 +19,9 @@ session) unless marked **Inferred** or **not run**.
 | T039, T040 | end of run | `StakeholderListPage.test.tsx` 16 passed (written first); `design-register-list.spec.ts` passes |
 | T019 | end of run | `npm run test:e2e:shots-families`: 10 passed, 30 images; defects and side-by-side written |
 | T016 | 12:00 | `npm test -- tests/unit/design-screen-list.test.ts`: first run 4 failed, 2 passed; now 6 passed. `npm run test:e2e`: 961 passed, 224 skipped, 0 failed. `npm run test:e2e:second-brand`: 62 passed |
+| T010, T011 | 13:00 | `npm test -- SignInPage`: first run 13 failed; now 14 passed. `npm run test:e2e -- design-shell-theme sign-in.spec`: 10 passed |
+| T012, T013 | 13:15 | `npm test -- tests/unit/register/count-by-organisation-type`: first run 18 failed, 1 passed (no door); now 19 passed. Contract, probe and ring-fence suites pass |
+| T014, T015 | 13:55 | Home tests first run: 3 files failed (no modules). `npm test -- apps/web/src tests/unit tests/contract tests/performance/bundle-size.test.ts`: pass after two count updates and the bundle fix. `npm run test:e2e -- design-home shell-*`: pass. Lint and type check pass |
 
 ## T016 and the second run (7 Dec 2026)
 

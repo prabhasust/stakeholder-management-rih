@@ -89,7 +89,7 @@ it opens), `MaskedValue`, `TruncatedText`, `EmptyState` (F-010's, reused), `Erro
 | `shared/records/quick-create-registry.ts` | `{ label; kindClass; run }`; the Header's (+) lists those the user's `GET /api/v1/me/access` actions allow `create` on; hidden when none | FR-021 |
 | `shared/records/palette-hook.ts` | Adds "Go to record" and the current record's allowed actions to F-010's `CommandPalette` | FR-044 |
 | `shared/records/record-page-slots.ts` | Content for `whyCanISeeThis`, `summary.timeline`, `summary.assistant` | FR-016, FR-043 |
-| `registerHomeCard({ row, id, load })` (F-051 CR-F051-03; built in F-051 phase 1b) | A Home card for the rows `due-soon`, `recent-changes`, `to-confirm`, `needs-attention`, `open-risks`; `load` calls the registering feature's own door as the user and a refused read draws nothing (`specs/051-design-system-families-for/contracts/families-ui.md` §5.1) | F-051 FR-041 |
+| `registerHomeCard({ row, id, load })` in `shared/records/home-card-registry.ts` (F-051 CR-F051-03) | A Home card for the rows `due-soon`, `recent-changes`, `to-confirm`, `needs-attention`, `open-risks`; `load` calls the registering feature's own door as the user and a refused read draws nothing (`specs/051-design-system-families-for/contracts/families-ui.md` §5.1) | F-051 FR-041 |
 
 ## Themed building blocks (F-051 CR-F051-03; additive)
 `Page`, `Card` and `SectionTitle` (`shared/theme-components/`): every screen is a `Page` of `Card`s, every titled card

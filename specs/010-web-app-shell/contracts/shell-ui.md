@@ -7,7 +7,7 @@ The shell's public surface for people, screen readers, later features and tests.
 
 | Address | Shows | Rule |
 |---|---|---|
-| `/` | Home (`ShellPageKind` `home`) | Every hub role |
+| `/` | Home (`ShellPageKind` `home`). Its `<h1>` is a greeting by the time in Canberra; the breadcrumb and tab title say "Home" (F-051 CR-F051-02) | Every hub role |
 | `/<itemKey>` for the other 14 catalogue items | `not_ready_yet` if allowed and `built: false`; `refused` if not allowed | data-model.md 1.2, 2.2 |
 | `/<itemKey>/<anything>` | `refused` if the item is not allowed; otherwise `not_found` | Same text whatever follows the item path (FR-030, FR-013) |
 | Any other path | `not_found` inside the shell | FR-013 |
@@ -51,6 +51,10 @@ path (Vite dev server now; F-011 hosted).
 | Hub unavailable | replaces the whole shell; `<main>` with the message and **Try again** | — | `hub-unavailable` |
 
 Browser tab title: "{page title} – {appName}". Every element uses native HTML first (FE-27).
+
+Home and sign-in (F-051 CR-F051-02): Home holds the stat strip, shortcut tiles (`home-tiles`, `home-tile-<key>`), cards
+as named regions and the help line (`home-help`); it no longer has an `empty-state`. Sign-in is one centred card
+(`sign-in-card`) with the product mark, name, one sentence of purpose, any message and the one button.
 
 ## 3. Keyboard
 

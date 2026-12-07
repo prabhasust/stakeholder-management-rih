@@ -3,7 +3,7 @@
 import type { CSSProperties } from "react";
 import "./theme-components.css";
 
-export function StatusBar({ label, count, total }: { label: string; count: number; total: number }) {
+export function StatusBar({ label, count, total, detail }: { label: string; count: number; total: number; detail?: string }) {
   const share = total > 0 ? Math.min(count / total, 1) : 0;
   return (
     <div className="status-row" data-testid="status-row">
@@ -11,7 +11,7 @@ export function StatusBar({ label, count, total }: { label: string; count: numbe
       <span className="status-track" aria-hidden="true">
         <span className="status-fill" style={{ "--size-share": share } as CSSProperties} />
       </span>
-      <strong>{count}</strong>
+      <strong>{count}{detail !== undefined && <span className="status-detail"> {detail}</span>}</strong>
     </div>
   );
 }

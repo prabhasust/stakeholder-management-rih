@@ -1,0 +1,127 @@
+// Home's rows that later features fill (F-051 FR-041, FR-055; contracts/families-ui.md 5). Each card loads its
+// registrations once per visit. With nothing to draw it shows a sentence on what will appear, never a count.
+import { useEffect, useRef, useState } from "react";
+import type { IconName } from "../../../../shared/components/icon-name";
+import { InAppLink } from "../../../../shared/components/InAppLink";
+import { Skeleton } from "../../../../shared/components/Skeleton";
+import { TruncatedText } from "../../../../shared/components/TruncatedText";
+import { TrustStrip } from "../../../../shared/components/TrustStrip";
+import { formatDate, formatRelative } from "../../../../shared/format/date-time";
+import {
+  homeCardsOf, isCompleteRiskGrid, loadHomeRow, problemToShow,
+  type HomeCardItem, type HomeItemRow, type HomeRiskCell, type HomeRiskGrid, type HomeRowResult,
+} from "../../../../shared/records/home-card-registry";
+import { problemMessage } from "../../../../shared/records/problem-messages";
+import type { ProblemKind } from "../../../../shared/records/records-client";
+import { Card } from "../../../../shared/theme-components/Card";
+import { EmptyNote } from "../../../../shared/theme-components/EmptyNote";
+import { ListRow } from "../../../../shared/theme-components/ListRow";
+
+const ITEM_ROWS: Record<HomeItemRow, { title: string; icon: IconName; empty: string }> = {
+  "needs-attention": { title: "Needs your attention", icon: "issues", empty: "Overdue items and records due for review will appear here." },
+  "due-soon": { title: "Due soon", icon: "commitments", empty: "Commitments due in the next 7 days will appear here." },
+  "recent-changes": { title: "Recent changes", icon: "refresh", empty: "Interactions, commitments, issues and risks that change will appear here." },
+  "to-confirm": { title: "To confirm", icon: "question", empty: "Meetings and emails the hub captures for you to confirm will appear here." },
+};
+
+const TITLE_LENGTH = 200;
+
+/** Runs `load` once, even when React runs effects twice, and holds its answer. */
+function useLoadedOnce<Value>(load: () => Promise<Value>): Value | undefined {
+  const [value, setValue] = useState<Value>();
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    void load().then(setValue);
+  });
+  return value;
+}
+
+function ProblemLines({ kind }: { kind: ProblemKind }) {
+  return <>{problemMessage(kind, "read").lines.map((line) => <p key={line}>{line}</p>)}</>;
+}
+
+function RowItem({ item, icon }: { item: HomeCardItem; icon: IconName }) {
+  const when = item.dueDate !== undefined ? `Due ${formatDate(item.dueDate)}`
+    : item.occurredAt !== undefined ? formatRelative(item.occurredAt, new Date().toISOString()) : undefined;
+  return (
+    <li className="home-row">
+      <div className="home-row-main">
+        <ListRow icon={item.kind === undefined ? icon : `${item.kind}s`} secondary={when}
+          title={<InAppLink path={item.href}><TruncatedText text={item.title} maxCharacters={TITLE_LENGTH} /></InAppLink>}>
+          {item.statusWord !== undefined && <span className="home-status">{item.statusWord}</span>}
+        </ListRow>
+      </div>
+      <TrustStrip sensitivity={item.sensitivity ?? ""} trust={item.trust} />
+    </li>
+  );
+}
+
+export function HomeRowCard({ row }: { row: HomeItemRow }) {
+  const { title, icon, empty } = ITEM_ROWS[row];
+  const [cards] = useState(() => homeCardsOf(row));
+  const result = useLoadedOnce<HomeRowResult>(() => loadHomeRow(cards));
+  return (
+    <Card title={title}>
+      {result === undefined && cards.length > 0 ? <Skeleton shape="list" rows={2} /> : (
+        <>
+          {result?.items.length ? (
+            <ul className="home-rows">{result.items.map((item) => <RowItem key={`${item.href} ${item.title}`} item={item} icon={icon} />)}</ul>
+          ) : null}
+          {result?.problem !== undefined && <ProblemLines kind={result.problem} />}
+          {!result?.items.length && result?.problem === undefined && <EmptyNote icon={icon} text={empty} />}
+        </>
+      )}
+    </Card>
+  );
+}
+
+const LEVELS = ["low", "medium", "high"] as const;
+
+function cellWords(cell: HomeRiskCell): string {
+  const risks = cell.count === 0 ? "No risks" : cell.count === 1 ? "1 risk" : `${cell.count} risks`;
+  return `${cell.likelihood} likelihood, ${cell.consequence} consequence: ${risks}`;
+}
+
+/** Likelihood runs across and consequence up, so the high-and-high cell is at the top right. */
+function RiskGrid({ grid }: { grid: HomeRiskGrid }) {
+  const cells = [...LEVELS].reverse().flatMap((consequence) => LEVELS.map((likelihood) =>
+    grid.cells.find((cell) => cell.likelihood === likelihood && cell.consequence === consequence)!));
+  return (
+    <>
+      <ul className="risk-grid">
+        {cells.map((cell) => (
+          <li key={`${cell.likelihood}-${cell.consequence}`} className={`risk-cell risk-band-${cell.band}`}>
+            <span aria-hidden="true">{cell.count}</span>
+            <span className="visually-hidden">{cellWords(cell)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="home-caption">Likelihood across, consequence up</p>
+    </>
+  );
+}
+
+type RiskResult = { grid?: HomeRiskGrid; problem?: ProblemKind };
+
+export function HomeRiskCard() {
+  const [cards] = useState(() => homeCardsOf("open-risks"));
+  // One owner of the risk matrix (F-023): the first registration is the grid.
+  const result = useLoadedOnce<RiskResult>(async () => {
+    try {
+      return { grid: await cards[0]?.load() };
+    } catch (error) {
+      return { problem: problemToShow(error) };
+    }
+  });
+  const grid = result?.grid !== undefined && isCompleteRiskGrid(result.grid) ? result.grid : undefined;
+  return (
+    <Card title="Open risks">
+      {result === undefined && cards.length > 0 ? <Skeleton shape="card" rows={3} />
+        : grid !== undefined ? <RiskGrid grid={grid} />
+          : result?.problem !== undefined ? <ProblemLines kind={result.problem} />
+            : <EmptyNote icon="risks" text="Risks you may open will be counted here by how likely and how serious they are." />}
+    </Card>
+  );
+}

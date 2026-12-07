@@ -30,6 +30,8 @@ test("every shell page, by navigation and by a full load, calls only the web ori
     await expect(page.getByTestId("page-title"), path).toBeVisible();
     // The list is loaded on demand and reads after the title shows; leave it only once it has, so its calls are seen.
     if (path === "/stakeholders") await waitForStakeholders(page);
+    // The same for Home's charts, which load on demand and then ask for the counts.
+    if (path === "/") await expect(page.getByRole("region", { name: "Organisations by type" })).toContainText("Total");
   }
   // Moving by the navigation, the user menu and the command palette.
   await page.getByTestId("nav-item-interactions").click();
@@ -41,8 +43,10 @@ test("every shell page, by navigation and by a full load, calls only the web ori
 
   expect([...origins].filter((origin) => origin !== webOrigin && origin !== identityOrigin)).toEqual([]);
   // Shell pages call GET /api/me only. The Stakeholders page (F-014) also reads the user's access and the register's
-  // list and its role list, all GET; nothing else may be called, and no call changes anything.
+  // list and its role list, and Home (F-051 FR-064) reads the counts by organisation type. All GET; nothing else may
+  // be called, and no call changes anything.
   expect([...backendCalls].sort()).toEqual([
     "GET /api/me", "GET /api/v1/me/access", "GET /api/v1/register/reference-values/role", "GET /api/v1/register/stakeholders",
+    "GET /api/v1/register/summary/by-organisation-type",
   ]);
 });

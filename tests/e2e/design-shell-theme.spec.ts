@@ -97,3 +97,17 @@ test.describe("narrower screens", () => {
     await expect(page.getByTestId("command-palette")).toBeVisible();
   });
 });
+
+// F-051 T020 (TS-11; FR-056): every menu address that is not built, or not allowed, and an unknown one, is a themed card.
+const UNBUILT_PATHS = [
+  "/capture-inbox", "/my-commitments", "/priority-map", "/interactions", "/issues", "/positions", "/risks",
+  "/accountability", "/dashboards", "/briefings", "/data-quality", "/admin", "/no-such-page",
+];
+
+test("each unbuilt, refused and unknown address shows its message in a themed card", async ({ page }) => {
+  await signIn(page);
+  for (const path of UNBUILT_PATHS) {
+    await moveTo(page, path);
+    await expect(page.locator(".theme-card").getByTestId("page-message"), path).toBeVisible();
+  }
+});

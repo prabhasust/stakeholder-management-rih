@@ -18,6 +18,7 @@ export type ProblemKind =
   | "log_unavailable"
   | "identity_unavailable"
   | "outcome_unknown"
+  | "count_limit_reached"
   | "no_answer";
 
 /** Read: a list, record page or search. Save: a form. */
@@ -50,6 +51,8 @@ const readMessages: Record<ProblemKind, ProblemMessage> = {
   throttled: { lines: ["The hub is busy right now. Try again in a minute."] },
   unavailable: { lines: ["Something went wrong getting these records. Try again."], action: "try_again" },
   log_unavailable: { lines: ["The hub could not record this request, so nothing is shown. Try again later."] },
+  // F-051: only Home's charts can meet this; the card adds a link to the list.
+  count_limit_reached: { lines: ["There are too many records to chart here."] },
   identity_unavailable: { lines: [signInServiceDown] },
   no_answer: { lines: ["The hub is not available right now. Try again in a few minutes."] },
 };
@@ -69,6 +72,8 @@ const saveMessages: Record<ProblemKind, ProblemMessage> = {
     lines: ["The hub could not confirm the change.", "Open the record again to see whether it changed before you try again."],
   },
   log_unavailable: { lines: ["The hub could not record this change. Nothing was changed. Try again later."] },
+  // A save never counts records; if it somehow did, nothing was changed.
+  count_limit_reached: { lines: ["The hub could not save this change. Nothing was changed. Try again."] },
   identity_unavailable: { lines: [signInServiceDown] },
   no_answer: {
     lines: ["The hub is not available right now. Nothing you saved has been lost. Try again in a few minutes."],

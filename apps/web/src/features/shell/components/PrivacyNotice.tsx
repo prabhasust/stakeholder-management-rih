@@ -3,6 +3,8 @@
 // "Placeholder" while the client has not set it. `PrivacyNoticePanel` stands in place of the hub until it is accepted.
 import type { ContentValue } from "../../../shared/config/web-settings";
 import { SHELL_MESSAGES } from "../../../shared/shell/shell-messages";
+import { Card } from "../../../shared/theme-components/Card";
+import "../../../shared/components/primitives.css";
 import { useModalDialog } from "../hooks/useModalDialog";
 import { PlaceholderLabel } from "./PlaceholderLabel";
 
@@ -28,7 +30,7 @@ export function PrivacyNotice({ open, content, onAccept, onDismiss }: PrivacyNot
       <h2 id="privacy-notice-heading">Privacy notice</h2>
       {content.status === "placeholder" && <PlaceholderLabel />}
       {paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
-      <button type="button" data-testid="privacy-notice-accept" onClick={onAccept}>
+      <button type="button" className="button-primary" data-testid="privacy-notice-accept" onClick={onAccept}>
         {SHELL_MESSAGES.privacyNotice.actions[0]}
       </button>
     </dialog>
@@ -38,9 +40,11 @@ export function PrivacyNotice({ open, content, onAccept, onDismiss }: PrivacyNot
 /** Shown in place of the hub while the notice has not been accepted: one sentence and one action that reopens it. */
 export function PrivacyNoticePanel({ onReopen }: { onReopen: () => void }) {
   return (
-    <main id="main-content" tabIndex={-1} className="shell-page-area privacy-notice-panel" data-testid="privacy-notice-panel">
-      <p>{SHELL_MESSAGES.privacyNoticePanel.text}</p>
-      <button type="button" onClick={onReopen}>{SHELL_MESSAGES.privacyNoticePanel.actions[0]}</button>
+    <main id="main-content" tabIndex={-1} className="shell-page-area privacy-notice-panel lone-card" data-testid="privacy-notice-panel">
+      <Card>
+        <p>{SHELL_MESSAGES.privacyNoticePanel.text}</p>
+        <button type="button" onClick={onReopen}>{SHELL_MESSAGES.privacyNoticePanel.actions[0]}</button>
+      </Card>
     </main>
   );
 }

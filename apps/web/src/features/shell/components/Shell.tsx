@@ -32,6 +32,7 @@ import { PageErrorBoundary } from "./PageErrorBoundary";
 import { PrivacyNotice, PrivacyNoticePanel } from "./PrivacyNotice";
 import { SidebarBrand } from "./SidebarBrand";
 import { UserMenu } from "./UserMenu";
+import { greetingOf } from "./pages/greeting";
 import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { NotReadyYetPage } from "./pages/NotReadyYetPage";
@@ -57,15 +58,24 @@ const STYLE_GUIDE_PAGE = {
   ),
 };
 
+interface HomeFacts { displayName: string; allowedKeys: readonly string[]; appName: string }
+
+/** `name` is what the breadcrumb and the browser tab say, when the title on the page says something else. */
+interface ShellPage { title: string; name?: string; content: ReactNode }
+
 /**
  * The title and the content of the page a decision names, at this address. F-014 (CR-F014-03): a built item shows the
  * page a feature registered for it; with none registered it still shows "not ready yet". A registered page that has no
  * page at this address (it returns `null`) gives the shell's own not-found page.
  */
-export function pageFor(decision: RouteDecision, path: string): { title: string; content: ReactNode } {
+export function pageFor(decision: RouteDecision, path: string, home: HomeFacts = { displayName: "", allowedKeys: [], appName: "" }): ShellPage {
   switch (decision.kind) {
+    // F-051 FR-039: Home's title is the greeting; the breadcrumb and the browser tab still say Home.
     case "home":
-      return { title: "Home", content: <HomePage /> };
+      return {
+        title: greetingOf(new Date(), home.displayName), name: "Home",
+        content: <HomePage allowedKeys={home.allowedKeys} appName={home.appName} />,
+      };
     case "item_page": {
       const registration = featurePageOf(decision.item.itemKey);
       if (!registration) return { title: decision.item.title, content: <NotReadyYetPage /> };
@@ -124,7 +134,9 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   const proving = decision.kind === "not_found" ? provingRouteOf(path, settings.environmentMode) : undefined;
   // F-050 FR-045: the style guide, in simulated and sandbox mode only; elsewhere its address stays not found.
   const styleGuide = decision.kind === "not_found" ? styleGuideRouteOf(path, settings.environmentMode) : undefined;
-  const page = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : pageFor(decision, path);
+  const home = { displayName: session.view.displayName, allowedKeys: session.allowedItemKeys, appName: settings.shell.appName.value };
+  const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : pageFor(decision, path, home);
+  const pageName = page.name ?? page.title;
   const { collapsed, toggle } = useNavigationCollapse();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
@@ -137,15 +149,15 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
 
   // The browser tab names the page and the app (FR-020).
   useEffect(() => {
-    document.title = `${page.title} – ${settings.shell.appName.value}`;
-  }, [page.title, settings.shell.appName.value]);
+    document.title = `${pageName} – ${settings.shell.appName.value}`;
+  }, [pageName, settings.shell.appName.value]);
 
   return (
     // `hub-content` is F-004's name for "the hub is showing": the route-guard tests look for it before and after sign-in.
     <div className={host === "teams" ? "shell shell-in-teams" : "shell"} data-testid="hub-content">
       <a className="skip-link" href="#main-content" data-testid="skip-link">Skip to main content</a>
       {/* The stylesheet places the sidebar on the left; it follows the header here so the Tab order stays F-010's. */}
-      <Header shell={settings.shell} view={session.view} onSignOut={onSignOut} status={status} host={host} pageTitle={page.title} />
+      <Header shell={settings.shell} view={session.view} onSignOut={onSignOut} status={status} host={host} pageTitle={pageName} />
       <div className={collapsed ? "shell-sidebar sidebar-collapsed" : "shell-sidebar"}>
         {/* Teams shows its own brand, so the tab has none (F-010 FR-028). */}
         {host !== "teams" && <SidebarBrand shell={settings.shell} />}

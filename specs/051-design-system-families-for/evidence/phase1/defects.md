@@ -57,3 +57,11 @@ Notes for the reviewer:
   are how a full-page picture is taken; in the browser they stay in place.
 - On a phone the footer's first line wraps, and a "·" can end or start a wrapped line ("Help ·"). The header line no
   longer does this; the footer is left for a later pass because its Privacy notice is a button and needs its own fix.
+
+## Home and sign-in (phase 1b, 1440 and 390)
+
+- Fixed: the bar rows of a type chart started and ended at different places, because the number column was as wide as
+  its own number. The shared `StatusBar` now gives that column one width.
+- Fixed: a user with one shortcut tile saw it stretched across the page. The tile keeps a tile width.
+- Left: the large numbers use the display font's old-style figures, so "35" and "28" sit at slightly different heights. It
+  is the approved font, as on the first screen.
