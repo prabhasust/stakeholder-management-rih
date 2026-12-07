@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://srih.invalid/schemas/f040/messaging-seed.schema.json",
+  "title": "Messaging seed (data/synthetic/seeds/sys-020.json), the SYS-020 profile of F-003's mock-seed schema",
+  "description": "F-040 FR-023 to FR-027, FR-009; data-model section 6. Built by script only (SYN-SEED-01). Every property carries x-data-class (API-09). The answer key is never in this file (SYN-KEY-04).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["marker", "packId", "packVersion", "seedName", "targetConId", "targetSysId", "records"],
+  "x-data-class": "general",
+  "properties": {
+    "marker": { "const": "SIMULATED DATA", "x-data-class": "general" },
+    "packId": { "const": "srih-local-pack", "x-data-class": "general" },
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "description": "The pack version the seed was built from; the mock refuses any other (SYN-SEED-04).", "x-data-class": "general" },
+    "seedName": { "const": "sys-020", "x-data-class": "general" },
+    "targetConId": { "const": "CON-22", "x-data-class": "general" },
+    "targetSysId": { "const": "SYS-020", "x-data-class": "general" },
+    "records": {
+      "type": "array",
+      "minItems": 97,
+      "maxItems": 107,
+      "description": "95 to 105 messages plus exactly 2 fault fixtures (FR-025). The exact counts are checked by test T-SEED-01, not only by this schema.",
+      "items": { "oneOf": [ { "$ref": "#/$defs/messageItem" }, { "$ref": "#/$defs/duplicateFixture" }, { "$ref": "#/$defs/malformedFixture" } ] },
+      "x-data-class": "general"
+    }
+  },
+  "$defs": {
+    "accessFields": {
+      "type": "object",
+      "description": "Taken from the pack record the item is about (SYN-SEED-02). Seed metadata for the mock and tests; never sent in a message.",
+      "required": ["scope", "sensitivity", "responsiblePersonId", "permittedViewers"],
+      "properties": {
+        "scope": { "const": "network", "description": "Seed-only rule FR-009 (Network) until OI-05 is answered.", "x-data-class": "general" },
+        "sensitivity": { "enum": ["general", "sensitive"], "description": "Seed-only rule FR-009.", "x-data-class": "general" },
+        "responsiblePersonId": { "type": "string", "minLength": 1, "maxLength": 80, "x-data-class": "general-personal" },
+        "permittedViewers": { "type": "array", "minItems": 1, "maxItems": 60, "items": { "type": "string", "minLength": 1, "maxLength": 80, "x-data-class": "general-personal" }, "x-data-class": "general-personal" }
+      }
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["eventKind", "recordId", "eventTimeOffsetMinutes", "scope", "sensitivity"],
+      "description": "HubEventMessageBody with the event time held as minutes from T (SYN-SEED-03), re-based when the mock starts.",
+      "x-data-class": "general",
+      "properties": {
+        "eventKind": { "enum": ["commitment_due_soon", "commitment_overdue", "position_submitted_for_approval", "position_approved", "position_returned", "risk_escalated"], "x-data-class": "general" },
+        "recordId": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,64}$", "x-data-class": "general" },
+        "eventTimeOffsetMinutes": { "type": "integer", "minimum": -525600, "maximum": 525600, "x-data-class": "general" },
+        "scope": { "const": "network", "x-data-class": "general" },
+        "sensitivity": { "enum": ["general", "sensitive"], "x-data-class": "general" }
+      }
+    },
+    "messageItem": {
+      "allOf": [ { "$ref": "#/$defs/accessFields" } ],
+      "type": "object",
+      "unevaluatedProperties": false,
+      "required": ["itemId", "kind", "dateOffset", "rebasingRuleId", "simulatedMarking", "sentiment", "realInterfaceForm", "mockSeedForm"],
+      "x-data-class": "general",
+      "properties": {
+        "itemId": { "type": "string", "pattern": "^MSG-[A-Z0-9-]{1,60}$", "description": "Equals the messageId; the pack item of kind hub-event-message (SYN-SEED-05).", "x-data-class": "general" },
+        "kind": { "const": "hub-event-message", "x-data-class": "general" },
+        "dateOffset": { "type": "integer", "description": "Days from T (F-003 convention).", "x-data-class": "general" },
+        "rebasingRuleId": { "const": "rebasing-t", "x-data-class": "general" },
+        "simulatedMarking": { "const": true, "x-data-class": "general" },
+        "sentiment": { "const": null, "x-data-class": "general" },
+        "scope": true, "sensitivity": true, "responsiblePersonId": true, "permittedViewers": true,
+        "realInterfaceForm": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["operationId", "entityRole", "brokerProperties", "body"],
+          "description": "The sendMessage call a person would make to load the same item into the sandbox (FR-027, SYN-CHK-16).",
+          "x-data-class": "general",
+          "properties": {
+            "operationId": { "const": "sendMessage", "x-data-class": "general" },
+            "entityRole": { "enum": ["queue", "topic"], "x-data-class": "general" },
+            "brokerProperties": { "type": "object", "additionalProperties": false, "required": ["MessageId", "ContentType"], "x-data-class": "general", "properties": { "MessageId": { "type": "string", "pattern": "^MSG-[A-Z0-9-]{1,60}$", "x-data-class": "general" }, "ContentType": { "const": "application/json", "x-data-class": "general" } } },
+            "body": { "$ref": "#/$defs/body" }
+          }
+        },
+        "mockSeedForm": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["entityRole", "messageId", "body", "deliveryCount"],
+          "description": "The same content as held in the mock at start; deliveryCount 0 (never delivered).",
+          "x-data-class": "general",
+          "properties": {
+            "entityRole": { "enum": ["queue", "topic"], "x-data-class": "general" },
+            "messageId": { "type": "string", "pattern": "^MSG-[A-Z0-9-]{1,60}$", "x-data-class": "general" },
+            "body": { "$ref": "#/$defs/body" },
+            "deliveryCount": { "const": 0, "x-data-class": "general" }
+          }
+        }
+      }
+    },
+    "fixtureCommon": {
+      "type": "object",
+      "required": ["itemId", "dateOffset", "rebasingRuleId", "simulatedMarking", "sentiment", "realInterfaceForm", "mockSeedForm"],
+      "properties": {
+        "dateOffset": { "type": "integer", "x-data-class": "general" },
+        "rebasingRuleId": { "const": "rebasing-t", "x-data-class": "general" },
+        "simulatedMarking": { "const": true, "x-data-class": "general" },
+        "sentiment": { "const": null, "x-data-class": "general" }
+      }
+    },
+    "duplicateFixture": {
+      "allOf": [ { "$ref": "#/$defs/accessFields" }, { "$ref": "#/$defs/fixtureCommon" } ],
+      "type": "object",
+      "unevaluatedProperties": false,
+      "x-data-class": "general",
+      "properties": {
+        "itemId": { "const": "FAULT-SYS-020-DUPLICATE", "x-data-class": "general" },
+        "realInterfaceForm": { "type": "object", "additionalProperties": false, "required": ["operationId", "entityRole", "repeatOf"], "x-data-class": "general", "properties": { "operationId": { "const": "sendMessage", "x-data-class": "general" }, "entityRole": { "const": "queue", "x-data-class": "general" }, "repeatOf": { "type": "string", "pattern": "^MSG-[A-Z0-9-]{1,60}$", "description": "The seeded message sent a second time with the same MessageId.", "x-data-class": "general" } } },
+        "mockSeedForm": { "type": "object", "additionalProperties": false, "required": ["fault", "faultFixtureId", "duplicateOf"], "x-data-class": "general", "properties": { "fault": { "const": "duplicate", "x-data-class": "general" }, "faultFixtureId": { "const": "FAULT-SYS-020-DUPLICATE", "x-data-class": "general" }, "duplicateOf": { "type": "string", "pattern": "^MSG-[A-Z0-9-]{1,60}$", "x-data-class": "general" } } },
+        "scope": true, "sensitivity": true, "responsiblePersonId": true, "permittedViewers": true, "dateOffset": true, "rebasingRuleId": true, "simulatedMarking": true, "sentiment": true
+      }
+    },
+    "malformedFixture": {
+      "allOf": [ { "$ref": "#/$defs/accessFields" }, { "$ref": "#/$defs/fixtureCommon" } ],
+      "type": "object",
+      "unevaluatedProperties": false,
+      "x-data-class": "general",
+      "properties": {
+        "itemId": { "const": "FAULT-SYS-020-MALFORMED", "x-data-class": "general" },
+        "realInterfaceForm": { "type": "object", "additionalProperties": false, "required": ["operationId", "entityRole", "messageId", "rawBody"], "x-data-class": "general", "properties": { "operationId": { "const": "sendMessage", "x-data-class": "general" }, "entityRole": { "const": "queue", "x-data-class": "general" }, "messageId": { "const": "MSG-FAULT-MALFORMED", "x-data-class": "general" }, "rawBody": { "type": "string", "maxLength": 200, "x-data-class": "general" } } },
+        "mockSeedForm": { "type": "object", "additionalProperties": false, "required": ["fault", "faultFixtureId", "messageId", "payload"], "x-data-class": "general", "properties": { "fault": { "const": "malformed", "x-data-class": "general" }, "faultFixtureId": { "const": "FAULT-SYS-020-MALFORMED", "x-data-class": "general" }, "messageId": { "const": "MSG-FAULT-MALFORMED", "x-data-class": "general" }, "payload": { "type": "string", "maxLength": 200, "description": "Not valid JSON for HubEventMessageBody (today '{\"unfinished\": [1, 2').", "x-data-class": "general" } } },
+        "scope": true, "sensitivity": true, "responsiblePersonId": true, "permittedViewers": true, "dateOffset": true, "rebasingRuleId": true, "simulatedMarking": true, "sentiment": true
+      }
+    }
+  }
+}

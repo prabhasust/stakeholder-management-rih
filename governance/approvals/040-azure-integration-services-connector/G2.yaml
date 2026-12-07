@@ -1,0 +1,12 @@
+gate: G2
+feature: 040-azure-integration-services-connector
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-05"
+conditions: []
+artifacts:
+  - path: specs/040-azure-integration-services-connector/spec.md
+    sha256: "a152ad18238547b40558255acaa04f6e4f7e2e9d9e5e435b6e11097dc7d2d201"
+notes: "Approved by the coordinator agent under the product owner's overnight delegation (4-5 December 2026). Independent review pass 3: 0 blocking, 0 worth fixing. A-03, P-01, P-02 and A-06 are confirmed as written. Conditions carried to G3 (plan): OI-04 and OI-05 go to the compliance owner and must be answered before any seed is built on the interim Network rule; until then the connector sends nothing and fails closed. OI-06 (time-out, retry cap, breaker period) goes to the tech lead; the plan labels any value it uses as a Proposal. Feedback 2 re-issued feedback 1 after a usage-limit crash and changed no decision."

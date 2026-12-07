@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://srih.invalid/schemas/f040/messaging-answer-key.schema.json",
+  "title": "Answer-key entry for a SYS-020 seed item (SYN-KEY-06)",
+  "description": "F-040 FR-028; data-model section 7. The F-003/F-008 ConnectorAnswerKeyEntry shape ({itemId, seededBackends, expectedConnectorResults}) narrowed to SYS-020, with the entity role added. Read by tests and reviewers only; never loaded into the hub or the mock (SYN-KEY-04).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["itemId", "seededBackends", "entityRole", "expectedConnectorResults"],
+  "x-data-class": "general",
+  "properties": {
+    "itemId": { "type": "string", "pattern": "^(MSG-[A-Z0-9-]{1,60}|FAULT-SYS-020-(DUPLICATE|MALFORMED))$", "x-data-class": "general" },
+    "seededBackends": { "type": "array", "items": { "const": "SYS-020", "x-data-class": "general" }, "minItems": 1, "maxItems": 1, "x-data-class": "general" },
+    "entityRole": { "enum": ["queue", "topic"], "x-data-class": "general" },
+    "expectedConnectorResults": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "x-data-class": "general",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["test", "expected"],
+        "x-data-class": "general",
+        "properties": {
+          "test": { "enum": ["T-PUB-01", "T-PUB-02", "T-REC-01", "T-REC-02", "T-DUP-01", "T-MAL-01", "T-HELD-01", "T-SEED-03"], "description": "Test ids of test-strategy.md.", "x-data-class": "general" },
+          "expected": { "enum": ["received_once", "given_once_second_reported_duplicate", "rejected_bad_data_held_aside_malformed_connector_continues", "not_received_again_after_done", "held_aside_too_many_deliveries"], "x-data-class": "general" }
+        }
+      }
+    }
+  }
+}
