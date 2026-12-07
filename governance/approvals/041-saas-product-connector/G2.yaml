@@ -1,12 +1,12 @@
 gate: G2
 feature: 041-saas-product-connector
 decision: approved
-approver: "Prabhakaran"
+approver: "Prabha Periasamy"
 approver_github: "prabhasust"
 role: product-owner
-date: "2026-12-05"
+date: "2026-12-08"
 conditions: []
 artifacts:
   - path: specs/041-saas-product-connector/spec.md
-    sha256: "f7b43612dfbd47c5b3b806584a0064ff412611b3e93d957030046dff399f55f1"
-notes: "Approved with conditions. Independent review pass 3: 0 blocking. A-04, A-05 and A-06 are confirmed as written (the approver confirms A-06; the send parts of IT-79 and IT-80 use the test-only approved list). Carry to the plan stage as its first step: (1) FR-019 and Story 4 scenario 3 state that the mock records every field of every call it receives, including calls it refuses; Story 1 scenarios 4 and 5 and SC-002 read \"appears in the mock's received-fields record\" (SIM-MCK-10); (2) change \"the reviewer decides\" in A-06, its table row, G2-pack \u00a75 and impact.md to \"the approver confirms\"; (3) update the Sources table and pack \u00a74 to the latest review pass and hash. Catalogue data-class and residency open items stay with the architect and compliance owner, due before G3; the connector sends nothing and fails closed until then."
+    sha256: "4a54f5d4722f88ed3f48b12121951666d3e90c216e50e1fcb798a329c131d148"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

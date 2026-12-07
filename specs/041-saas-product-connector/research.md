@@ -69,7 +69,12 @@ No `NEEDS CLARIFICATION` remains: the spec's questions Q1 to Q7 are decided (SF-
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/041-saas-product-connector/spec.md` | G2 + three G2 conditions | `4a54f5d4722f` |
-| `specs/041-saas-product-connector/clarifications-pending.md` | 2026-12-05 | `6d9bd6931543` |
+| `specs/041-saas-product-connector/clarifications-pending.md` | 2026-12-08 | `90e4f62e0d7b` |
+| `specs/041-saas-product-connector/review/plan-feedback-1.md` | 2026-12-08 | `550cc60b8746` |
+| `specs/012-background-service-and-scheduled/spec.md` | F-012 | `c5c7fc6d6cfa` |
+| `services/background/src/domain/job-runner.ts` | F-012 | `42ba24ce08b3` |
+| `connectors/shared/retry.ts` | F-002 | `32e3f5ef86fb` |
+| `mocks/ring-fence-probe/probe.ts` | F-043 | `3215a06e8bb0` |
 | `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
 | `governance/standards/integration-architecture-standard.md` | 2.7.0 | `7b5197993ef7` |
 | `governance/standards/saas-integration-standard.md` | 2.4.0 | `15442c41b388` |

@@ -269,3 +269,8 @@ The answer key is never loaded by the hub or the mock (SYN-KEY-04). The existing
 | `data/synthetic/seeds/sys-017.json` | Pack 2.10.0 | `5ec1783ee74e` |
 | `connectors/shared/data-class-filter.ts` | F-002 | `bd8f307b6951` |
 | `services/background/src/domain/job.ts` | F-012 | `2a28744f97a6` |
+| `services/background/src/domain/job-runner.ts` | F-012 | `42ba24ce08b3` |
+| `services/background/src/domain/held-aside.ts` | F-012 | `bbfa2dd355ab` |
+| `specs/012-background-service-and-scheduled/spec.md` | F-012 | `c5c7fc6d6cfa` |
+| `connectors/shared/retry.ts` | F-002 | `32e3f5ef86fb` |
+| `services/bff/src/access/security-events.ts` | F-006 | `d65b1b7f375a` |

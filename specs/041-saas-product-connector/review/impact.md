@@ -35,3 +35,14 @@ None. **Observed**: the feature folder holds only `spec.md`, `clarifications-pen
 ## Gate pack
 
 `governance/packs/041-saas-product-connector/G2-pack.md` refreshed to match the files as left.
+
+# Impact of plan feedback 1 (2026-12-08)
+
+| Artifact | Effect |
+|---|---|
+| `tasks.md` | Does not exist yet; nothing to invalidate |
+| `reviews/plan-review.md` (pass 1) | Describes the plan before these changes; a new pass is needed, with E09 |
+| `governance/packs/041-saas-product-connector/G3-pack.md` | Refreshed: status, hashes, decisions, reviews |
+| `spec.md` | Not changed. It still lists OI-03 as open and reads "Default Q8"; SC-011's wording is wider than the design for a run with no backend (`checklists/open-items.md` OPEN-07) |
+| F-012 (merged): `job-events.schema.json`, `job.ts`, `job-runner.ts`, `held-aside.ts`, FR-005's alert rule | Additive changes planned as CR-F041-04; not made at this stage |
+| F-043 and F-013 (merged): probe options, started-system options and plan file | Additive changes planned as CR-F041-02; not made at this stage |

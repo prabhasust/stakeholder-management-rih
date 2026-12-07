@@ -1,0 +1,32 @@
+gate: G3
+feature: 041-saas-product-connector
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/041-saas-product-connector/cost-model.md
+    sha256: "43ba8cc580940f5a28f4b932a4cd8428c788d7883e0e97f8258cae2b2ab11507"
+  - path: specs/041-saas-product-connector/data-model.md
+    sha256: "e4a497e189c5370b7b604b5b186b693a72fc21bfc1a4bcab44af561cd4c0ef5d"
+  - path: specs/041-saas-product-connector/plan.md
+    sha256: "59acaee4a2426a8a3da030fb8aebfeaa9acad34f3296226e8a4934749d8f9ac8"
+  - path: specs/041-saas-product-connector/quickstart.md
+    sha256: "03414eb67de4494f97a6a394f984665aa37668b898c09c15b19995d37b87041c"
+  - path: specs/041-saas-product-connector/research.md
+    sha256: "3390bef86d688bd4106cb217271e88e6f6f59dba9ccdcc0725ee2e6dc0298de1"
+  - path: specs/041-saas-product-connector/threat-model.md
+    sha256: "8cd4ee06636f704f4c7cd174434acdba09d122053aa4613ecd05daffcd5db8d2"
+  - path: specs/041-saas-product-connector/contracts/saas-bff.openapi.yaml
+    sha256: "eb8c9280f7baa205c66cab92df6cdf421b6e2527ce9adf6554ee62be7b216609"
+  - path: specs/041-saas-product-connector/contracts/saas-ports.md
+    sha256: "7731cd8e3b47358de37989acb1cd32c6cdcfe5f76fdec08164f0b5ab32548c09"
+  - path: specs/041-saas-product-connector/contracts/saas-product.openapi.yaml
+    sha256: "4d6c36835c93f9f37ddfa94b3b3a10f495a5950f45cef4257e86e8970b98beb7"
+  - path: specs/041-saas-product-connector/contracts/saas-webhook.openapi.yaml
+    sha256: "b7a14b0fda450de5cfd20b1e305d17ba4665a6d59442d037fe79b8eec7154508"
+  - path: specs/041-saas-product-connector/contracts/sys-017-seed.schema.json
+    sha256: "fd2330b971ffb3f82c533b93d12e720e2bf1886dd16589cd8b489cd5bb27d49c"
+notes: "G3 approved: B10 met by DEC-F041-OI01, -OI02, -REG and -DC02 (2026-12-08); pass 2 worth-fixing items carried to tasks."
