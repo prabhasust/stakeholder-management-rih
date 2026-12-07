@@ -1,0 +1,34 @@
+# PROPOSAL (F-051 T037): theme checks for continuous integration. A code owner installs it under .github/workflows/;
+# the builder may not. Simulated mode and synthetic data only: no tenant, no secret, no deploy.
+name: f051-theme-checks
+
+on:
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - "packages/design-tokens/**"
+      - "services/bff/**"
+      - "tests/**"
+
+permissions:
+  contents: read
+
+jobs:
+  theme:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run lint
+      - run: npm run type-check
+      - run: npm run tokens:contrast
+      - run: npm run test:e2e
+      - run: npm run test:e2e:second-brand
+      - run: npm run test:e2e:mode-live
+      - run: npm run test:perf:themed

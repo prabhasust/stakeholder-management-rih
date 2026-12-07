@@ -47,8 +47,11 @@ test.describe("the profile band and header facts (FR-023, FR-053, FS-ACC-05)", (
       const band = page.getByTestId("header-band");
       await expect(band.getByTestId("avatar")).toHaveText(entry.initials!);
       const header = of("header").find((candidate) => candidate.caseId === entry.caseId && candidate.seededUser === entry.seededUser)!;
+      // F-051 T018 locator change (design-system.md 12.1): the last contact moved from the header card to the "Key facts"
+      // card of the right column, so the facts are looked for on the whole page. Each still shows once, Hidden when masked.
+      const personPage = page.getByTestId("person-page");
       for (const fact of header.headerFacts!) {
-        const shown = band.getByTestId("record-fact").filter({ hasText: `${fact.label}:` });
+        const shown = personPage.getByTestId("record-fact").filter({ hasText: `${fact.label}:` });
         await expect(shown, fact.label).toHaveCount(1);
         if (fact.hidden) await expect(shown).toContainText("Hidden");
         else await expect(shown).not.toContainText("Hidden");
@@ -143,6 +146,8 @@ test.describe("the preview card (FR-016, FR-027, FR-048; T-06)", () => {
     page.on("request", (request) => { if (request.url().includes("view=card")) cardRequests.push(request.url()); });
     const link = page.getByTestId("stakeholder-list").getByRole("link").first();
 
+    // Signing in leaves the pointer where the first name now loads. A hover has to arrive from somewhere else.
+    await page.mouse.move(0, 0);
     await link.hover();
     const card = page.getByRole("dialog");
     await expect(card).toBeVisible();
@@ -171,6 +176,7 @@ test.describe("the preview card (FR-016, FR-027, FR-048; T-06)", () => {
       status: 404, contentType: "application/problem+json",
       body: JSON.stringify({ type: "urn:srih:problem:not_found", title: "Not found", status: 404 }),
     }));
+    await page.mouse.move(0, 0);
     await page.getByTestId("stakeholder-list").getByRole("link").first().hover();
     await expect(page.getByRole("dialog")).toHaveText(NOT_FOUND_WORDS);
   });

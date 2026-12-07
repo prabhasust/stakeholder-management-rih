@@ -1,0 +1,12 @@
+gate: G2
+feature: 051-design-system-families-for
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/051-design-system-families-for/spec.md
+    sha256: "bc2126e91d5fdbf6be2be9f39a63cfd4f5ea3fec4278bd0a4bc2bbe9cc1f7313"
+notes: "Re-approved: SC renumbering; FR-061 now reads the full record with one access-log entry per selection; FR-064 worded."
