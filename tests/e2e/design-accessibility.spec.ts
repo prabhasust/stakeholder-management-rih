@@ -60,6 +60,12 @@ for (const screen of DESIGN_SCREENS) {
         const sidebarRing = await token("--component-sidebar-text");
         expect(ring, "the token --color-focus-ring is set").toMatch(/^#[0-9a-f]{6}$/i);
         const walked = await walkWithKeyboard(page, 12);
+        if (screen.nothingToFocus) {
+          // The claim is checked, not trusted: no enabled control is on the screen, so the walk finds none.
+          await expect(page.locator("a[href], button:enabled, input:enabled, select:enabled, textarea:enabled")).toHaveCount(0);
+          expect(walked).toEqual([]);
+          return;
+        }
         expect(walked.length, "the keyboard reaches at least one control").toBeGreaterThan(0);
         for (const focused of walked) {
           expect(focused.outlineColor, focused.label).toBe(asRgb(focused.inSidebar ? sidebarRing : ring));

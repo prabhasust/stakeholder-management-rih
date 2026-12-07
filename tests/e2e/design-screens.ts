@@ -38,6 +38,8 @@ export interface DesignScreen {
   open: (page: Page) => Promise<void>;
   /** True when something covers or replaces the header's user menu, so a spec cannot choose from it here. */
   userMenuCovered?: boolean;
+  /** True when every control of the screen is switched off while it waits, so the keyboard has nowhere to go. */
+  nothingToFocus?: boolean;
 }
 
 interface RegisterKeyEntry { caseId: string; seededUser: string; tree?: { focus: string } }
@@ -91,6 +93,8 @@ const personTab = (tab: string, shown: string) => async (page: Page): Promise<vo
   await openPersonPage(page);
   await page.getByRole("tab", { name: tab, exact: true }).click();
   await expect(page.getByTestId(shown)).toBeVisible();
+  // Pressing a tab scrolls a narrow window down to it: back to the top, where the SIMULATED DATA tag is.
+  await page.evaluate(() => window.scrollTo(0, 0));
 };
 
 const shellPage = (path: string, ready: string) => async (page: Page): Promise<void> => {
@@ -133,6 +137,8 @@ const SIGN_IN_ENTRIES: readonly DesignScreen[] = [
   ...SIGN_IN_MESSAGES.map((situations): DesignScreen => ({
     id: `sign-in-${situations[0].replaceAll("_", "-")}`, row: 1, states: situations, feature: "F-004", user: null,
     open: (page) => openSignInMessage(page, situations[0]),
+    // While the slow notice shows, sign-in is still going on and its one button is switched off.
+    nothingToFocus: situations[0] === "slow_notice",
   })),
   { id: "sign-in-access-refused", row: 2, states: ["access refused"], feature: "F-004", user: null, open: openAccessRefused },
 ];

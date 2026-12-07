@@ -71,6 +71,8 @@ test.describe("TS-09 density", () => {
 
       // The focus ring stays visible: the first Tab lands on an element with a visible outline.
       await page.keyboard.press("Tab");
+      // A modal with one control hands the first Tab to the browser's own bar; the next one comes back to it.
+      if (await page.evaluate(() => document.activeElement === document.body)) await page.keyboard.press("Tab");
       const outline = await page.evaluate(() => {
         const style = getComputedStyle(document.activeElement as Element);
         return { width: style.outlineWidth, style: style.outlineStyle };

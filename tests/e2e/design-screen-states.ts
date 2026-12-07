@@ -212,6 +212,8 @@ export function duplicateWarningDialog(): DialogCase {
       await chooseTeam(form, entry.seededUser);
       await form.getByRole("button", { name: "Save", exact: true }).click();
       await expect(page.getByTestId("duplicate-warning")).toBeVisible();
+      // The warning sits under the form: back to the top, where the SIMULATED DATA tag is.
+      await page.evaluate(() => window.scrollTo(0, 0));
     },
   };
 }
