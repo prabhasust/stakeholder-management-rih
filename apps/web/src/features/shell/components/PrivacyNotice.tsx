@@ -5,7 +5,7 @@ import type { ContentValue } from "../../../shared/config/web-settings";
 import { SHELL_MESSAGES } from "../../../shared/shell/shell-messages";
 import { Card } from "../../../shared/theme-components/Card";
 import "../../../shared/components/primitives.css";
-import { useModalDialog } from "../hooks/useModalDialog";
+import { useModalDialog } from "../../../shared/components/useModalDialog";
 import { PlaceholderLabel } from "./PlaceholderLabel";
 
 interface PrivacyNoticeProps {

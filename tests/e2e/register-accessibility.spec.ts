@@ -71,7 +71,7 @@ async function expectKeyboardReachesEveryAction(page: Page, regionTestId: string
   // WAI-ARIA tabs pattern says (shared/records/RecordPage.tsx RecordTabs), so it is not counted as an action Tab must reach.
   // The organisation chart opens as a tree on a narrow screen; its one item in the Tab order (the others take the arrow keys) is an action too.
   // F-051: the stakeholder list's rows or cards share one Tab stop (the arrow keys move between them); it is an action too.
-  const actions = region.locator("a[href], button:not([disabled]):not([role='tab'][tabindex='-1']), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [role='treeitem'][tabindex='0'], [data-stakeholder-id][tabindex='0']");
+  const actions = region.locator("a[href], button:not([disabled]):not([role='tab'][tabindex='-1']), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [role='treeitem'][tabindex='0'], [data-stakeholder-id][tabindex='0'], [role='option'][tabindex='0']");
   const total = await actions.count();
   expect(total, `${label}: actions`).toBeGreaterThan(0);
   const reached = new Set<string>();
