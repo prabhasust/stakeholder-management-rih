@@ -13,6 +13,7 @@ import { SERVED_CONTRACTS } from "../../scripts/local-system/served-contracts";
 import { callBackend } from "../helpers/record-doors";
 import { loadContractFile, operationsOf } from "../helpers/openapi-refs";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { hiddenInteractionTargets } from "../support/hidden-interaction-targets";
 import { INTERACTION_CONTRACT, interactionDoors, keyPersonTimelines } from "../support/interaction-doors";
 import { seedTable, sweepProfilePath, userMayOpen, type SeedRow } from "../support/register-doors";
 
@@ -60,11 +61,15 @@ describe("TS-03 the access probe runs getTimeline (NFR-RF-01)", () => {
     return { table: "person", id: row.id, phrases: [row.id, name], searchTerm: name.slice(0, 40), nameField: "fullName" };
   };
 
-  /** For each seeded user of the interaction key who may not open some person: two such people. */
+  /**
+   * For each seeded user of the interaction key: two people they may not open, and the hidden interactions the probe's
+   * two doors by interaction id are asked for (T050). Without those, the probe rightly reports the two doors untested.
+   */
   async function writePlan(certificatePath: string): Promise<string> {
     const users: RecordDoorPlan["users"] = [];
     for (const user of new Set(keyPersonTimelines().map((timeline) => timeline.seededUser))) {
-      const targets = unique(seedTable("contacts")).filter((row) => !userMayOpen(user, row)).slice(0, 2).map(personTarget);
+      const people = unique(seedTable("contacts")).filter((row) => !userMayOpen(user, row)).slice(0, 2).map(personTarget);
+      const targets = [...people, ...hiddenInteractionTargets(user)];
       if (targets.length > 0) users.push({ user, token: await system.tokenFor(user), targets });
     }
     const plan: RecordDoorPlan = { backendUrl: system.addresses.backend, certificatePath, users };

@@ -648,6 +648,7 @@ All Observed unless marked, simulated mode, 7 Dec.
 
 - `interaction-canary-sweep` was rewritten to sweep every read door and both timelines; its earlier 404 and log-down cases are kept.
 - `interaction-drafts`, `interaction-removal` and `interaction-upcoming` counted any failed read as "nothing shown". Now only 403 and 404 do.
+- `interaction-doors-reached`: its probe plan named only people, so after T050 the probe rightly reported the two doors by interaction id as untested and the run failed (found at the closing run; T050's own run did not include this file). The plan now names hidden interactions too, as the other two probe plans do.
 - No assertion was removed or loosened.
 
 ### T048 to T052: plan documents updated

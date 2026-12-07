@@ -85,7 +85,7 @@ function valuesOf(view: InteractionView): Values {
   const rows = [...withRole, ...withoutRole];
   const source: SourceChoice = { kind: view.source?.sourceType ?? "none", reference: "" };
   const topics = heldTopicsOf(view).map((topic) => topic.id);
-  return { type: view.type.code, occurredAt: canberraBoxValueOf(view.occurredAt),subject: view.subject, team: "", sensitivity: view.sensitivity, texts, rows, source, topics };
+  return { type: view.type.code, occurredAt: canberraBoxValueOf(view.occurredAt), subject: view.subject, team: "", sensitivity: view.sensitivity, texts, rows, source, topics };
 }
 
 /** The topics an interaction holds. A reference the door could not resolve is null and is not listed. */
