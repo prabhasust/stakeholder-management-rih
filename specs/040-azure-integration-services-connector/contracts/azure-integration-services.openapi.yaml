@@ -36,17 +36,25 @@ paths:
         - $ref: "#/components/parameters/BrokerPropertiesIn"
         - $ref: "#/components/parameters/ClientRequestId"
         - $ref: "#/components/parameters/HeldReason"
+        - $ref: "#/components/parameters/OriginalMessageId"
         - $ref: "#/components/parameters/ApiVersion"
       requestBody:
         required: true
         description: >-
-          The hub message body, at most 1,024 bytes (CON22_MAX_MESSAGE_BYTES). The service accepts any bytes up to
-          256 KB [Confirm]; the connector sends only HubEventMessageBody. When forwarding a malformed message to the
-          held-aside queue (ADR-F040-02) the received bytes are sent unchanged with srih-held-reason: malformed.
+          Publishing sends application/json, the hub message body, at most 1,024 bytes (CON22_MAX_MESSAGE_BYTES).
+          Forwarding a malformed message to the held-aside queue (ADR-F040-02, only while a data class is approved)
+          sends the received bytes unchanged as application/octet-stream with srih-held-reason: malformed. The
+          service accepts any bytes up to 256 KB [Confirm].
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/HubEventMessageBody"
+          application/octet-stream:
+            schema:
+              type: string
+              maxLength: 262144
+              description: "Held-aside forward only."
+              x-data-class: general
       responses:
         "201":
           description: "Accepted and held by the service. With duplicate detection a repeated MessageId is also 201 and kept once (MSG-02)."
@@ -64,7 +72,11 @@ paths:
           $ref: "#/components/responses/Throttled"
         "500":
           $ref: "#/components/responses/ServiceBusError"
+        "502":
+          $ref: "#/components/responses/ServiceBusError"
         "503":
+          $ref: "#/components/responses/ServiceBusError"
+        "504":
           $ref: "#/components/responses/ServiceBusError"
   /{entity}/messages/head:
     post:
@@ -92,7 +104,11 @@ paths:
           $ref: "#/components/responses/Throttled"
         "500":
           $ref: "#/components/responses/ServiceBusError"
+        "502":
+          $ref: "#/components/responses/ServiceBusError"
         "503":
+          $ref: "#/components/responses/ServiceBusError"
+        "504":
           $ref: "#/components/responses/ServiceBusError"
   /{topic}/subscriptions/{subscription}/messages/head:
     post:
@@ -109,6 +125,8 @@ paths:
           $ref: "#/components/responses/LockedMessage"
         "204":
           description: "No message available."
+        "400":
+          $ref: "#/components/responses/ServiceBusError"
         "401":
           $ref: "#/components/responses/ServiceBusError"
         "403":
@@ -119,7 +137,11 @@ paths:
           $ref: "#/components/responses/Throttled"
         "500":
           $ref: "#/components/responses/ServiceBusError"
+        "502":
+          $ref: "#/components/responses/ServiceBusError"
         "503":
+          $ref: "#/components/responses/ServiceBusError"
+        "504":
           $ref: "#/components/responses/ServiceBusError"
   /{entity}/messages/{messageId}/{lockToken}:
     delete:
@@ -134,6 +156,8 @@ paths:
       responses:
         "200":
           description: "Removed."
+        "400":
+          $ref: "#/components/responses/ServiceBusError"
         "401":
           $ref: "#/components/responses/ServiceBusError"
         "403":
@@ -146,11 +170,15 @@ paths:
           $ref: "#/components/responses/Throttled"
         "500":
           $ref: "#/components/responses/ServiceBusError"
+        "502":
+          $ref: "#/components/responses/ServiceBusError"
         "503":
+          $ref: "#/components/responses/ServiceBusError"
+        "504":
           $ref: "#/components/responses/ServiceBusError"
     put:
       operationId: unlockMessage
-      summary: "Give a received message back (Unlock Message). Its delivery count rises; past MaxDeliveryCount the service holds it aside (MSG-04)."
+      summary: "Give a received message back (Unlock Message). At the maximum delivery count the service holds it aside (MSG-04)."
       parameters:
         - $ref: "#/components/parameters/Entity"
         - $ref: "#/components/parameters/AnyMessageIdPath"
@@ -160,6 +188,8 @@ paths:
       responses:
         "200":
           description: "Given back."
+        "400":
+          $ref: "#/components/responses/ServiceBusError"
         "401":
           $ref: "#/components/responses/ServiceBusError"
         "403":
@@ -172,7 +202,11 @@ paths:
           $ref: "#/components/responses/Throttled"
         "500":
           $ref: "#/components/responses/ServiceBusError"
+        "502":
+          $ref: "#/components/responses/ServiceBusError"
         "503":
+          $ref: "#/components/responses/ServiceBusError"
+        "504":
           $ref: "#/components/responses/ServiceBusError"
   /{topic}/subscriptions/{subscription}/messages/{messageId}/{lockToken}:
     delete:
@@ -188,6 +222,8 @@ paths:
       responses:
         "200":
           description: "Removed."
+        "400":
+          $ref: "#/components/responses/ServiceBusError"
         "401":
           $ref: "#/components/responses/ServiceBusError"
         "403":
@@ -200,7 +236,11 @@ paths:
           $ref: "#/components/responses/Throttled"
         "500":
           $ref: "#/components/responses/ServiceBusError"
+        "502":
+          $ref: "#/components/responses/ServiceBusError"
         "503":
+          $ref: "#/components/responses/ServiceBusError"
+        "504":
           $ref: "#/components/responses/ServiceBusError"
     put:
       operationId: unlockSubscriptionMessage
@@ -215,6 +255,8 @@ paths:
       responses:
         "200":
           description: "Given back."
+        "400":
+          $ref: "#/components/responses/ServiceBusError"
         "401":
           $ref: "#/components/responses/ServiceBusError"
         "403":
@@ -227,12 +269,16 @@ paths:
           $ref: "#/components/responses/Throttled"
         "500":
           $ref: "#/components/responses/ServiceBusError"
+        "502":
+          $ref: "#/components/responses/ServiceBusError"
         "503":
+          $ref: "#/components/responses/ServiceBusError"
+        "504":
           $ref: "#/components/responses/ServiceBusError"
   /{entity}/$DeadLetterQueue/messages/head:
     post:
       operationId: peekLockFromQueueDeadLetter
-      summary: "Read one held-aside message of a queue (list held aside); always followed by unlockDeadLetterMessage."
+      summary: "Read one held-aside message from the dead-letter sub-queue of a queue (the held-aside queue included); unlocked after all reads."
       parameters:
         - $ref: "#/components/parameters/Entity"
         - $ref: "#/components/parameters/ReceiveTimeout"
@@ -243,6 +289,8 @@ paths:
           $ref: "#/components/responses/LockedMessage"
         "204":
           description: "No held-aside message."
+        "400":
+          $ref: "#/components/responses/ServiceBusError"
         "401":
           $ref: "#/components/responses/ServiceBusError"
         "403":
@@ -253,7 +301,11 @@ paths:
           $ref: "#/components/responses/Throttled"
         "500":
           $ref: "#/components/responses/ServiceBusError"
+        "502":
+          $ref: "#/components/responses/ServiceBusError"
         "503":
+          $ref: "#/components/responses/ServiceBusError"
+        "504":
           $ref: "#/components/responses/ServiceBusError"
   /{entity}/$DeadLetterQueue/messages/{messageId}/{lockToken}:
     put:
@@ -268,6 +320,8 @@ paths:
       responses:
         "200":
           description: "Given back."
+        "400":
+          $ref: "#/components/responses/ServiceBusError"
         "401":
           $ref: "#/components/responses/ServiceBusError"
         "403":
@@ -278,12 +332,18 @@ paths:
           $ref: "#/components/responses/LockLost"
         "429":
           $ref: "#/components/responses/Throttled"
+        "500":
+          $ref: "#/components/responses/ServiceBusError"
+        "502":
+          $ref: "#/components/responses/ServiceBusError"
         "503":
+          $ref: "#/components/responses/ServiceBusError"
+        "504":
           $ref: "#/components/responses/ServiceBusError"
   /{topic}/subscriptions/{subscription}/$DeadLetterQueue/messages/head:
     post:
       operationId: peekLockFromSubscriptionDeadLetter
-      summary: "Read one held-aside message of the subscription (list held aside); always followed by unlockSubscriptionDeadLetterMessage."
+      summary: "Read one held-aside message of the subscription; unlocked after all reads."
       parameters:
         - $ref: "#/components/parameters/Topic"
         - $ref: "#/components/parameters/Subscription"
@@ -295,6 +355,8 @@ paths:
           $ref: "#/components/responses/LockedMessage"
         "204":
           description: "No held-aside message."
+        "400":
+          $ref: "#/components/responses/ServiceBusError"
         "401":
           $ref: "#/components/responses/ServiceBusError"
         "403":
@@ -305,7 +367,11 @@ paths:
           $ref: "#/components/responses/Throttled"
         "500":
           $ref: "#/components/responses/ServiceBusError"
+        "502":
+          $ref: "#/components/responses/ServiceBusError"
         "503":
+          $ref: "#/components/responses/ServiceBusError"
+        "504":
           $ref: "#/components/responses/ServiceBusError"
   /{topic}/subscriptions/{subscription}/$DeadLetterQueue/messages/{messageId}/{lockToken}:
     put:
@@ -321,6 +387,8 @@ paths:
       responses:
         "200":
           description: "Given back."
+        "400":
+          $ref: "#/components/responses/ServiceBusError"
         "401":
           $ref: "#/components/responses/ServiceBusError"
         "403":
@@ -331,7 +399,13 @@ paths:
           $ref: "#/components/responses/LockLost"
         "429":
           $ref: "#/components/responses/Throttled"
+        "500":
+          $ref: "#/components/responses/ServiceBusError"
+        "502":
+          $ref: "#/components/responses/ServiceBusError"
         "503":
+          $ref: "#/components/responses/ServiceBusError"
+        "504":
           $ref: "#/components/responses/ServiceBusError"
   /workflows/{workflowName}/triggers/manual/paths/invoke:
     post:
@@ -357,7 +431,7 @@ paths:
         - name: x-ms-client-tracking-id
           in: header
           required: true
-          description: "The hub messageId, so a repeated call is recognised (DEC-F040-03) [Confirm]."
+          description: "The hub messageId, so a repeated call can be recognised (DEC-F040-03) [Confirm]."
           schema:
             $ref: "#/components/schemas/MessageId"
         - $ref: "#/components/parameters/ClientRequestId"
@@ -370,7 +444,7 @@ paths:
               $ref: "#/components/schemas/HubEventMessageWithId"
       responses:
         "202":
-          description: "Accepted; a run was started (or, for a repeated tracking id, the first run is reported)."
+          description: "Accepted; a run was started (or, for a repeated tracking id, the mock reports the first run)."
           headers:
             x-ms-workflow-run-id:
               required: true
@@ -381,7 +455,7 @@ paths:
                 x-data-class: general
             x-srih-duplicate:
               required: false
-              description: "Mock only, on a repeated tracking id: true. The real trigger's handling is a cannot-prove item (connector specification section 10)."
+              description: "Mock only, on a repeated tracking id: true. Its absence does not prove a first run (connector specification section 10)."
               schema:
                 type: string
                 enum: ["true"]
@@ -411,10 +485,10 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: >-
-        The hub's service identity only (FR-002, Q4). Sandbox: an Entra ID token for the audience
-        https://servicebus.azure.net (messaging) or the Logic Apps audience (workflow) [Confirm]. Simulated: a mock
-        service token (idtyp app) from the identity mock. The mock answers 401 to no token, a real token, an expired
-        token or any user's token (MSG-01). Never logged.
+        CON-22's own service identity only (FR-002, Q4, ADR-F040-04). An application token for the audience
+        https://servicebus.azure.net (messaging routes) or https://logic.azure.com (workflow route) [Confirm].
+        Simulated: from the identity mock. The mock answers 401 to no token, a real token, an expired token, any
+        user's token, the directory connector's token and a wrong audience (MSG-01). Never logged.
   parameters:
     Entity:
       name: entity
@@ -446,7 +520,7 @@ components:
       name: messageId
       in: path
       required: true
-      description: "The MessageId the service gave with the lock; on a malformed message it may not be a hub identifier."
+      description: "The MessageId given with the lock, or the SequenceNumber when the message has none [Confirm]; on a malformed message it may not be a hub identifier. Percent-encoded."
       schema:
         type: string
         minLength: 1
@@ -503,6 +577,13 @@ components:
         type: string
         enum: [malformed]
         x-data-class: general
+    OriginalMessageId:
+      name: srih-original-message-id
+      in: header
+      required: false
+      description: "A custom message property, sent only on a held-aside forward when the original had a printable identifier (data-model section 4.2) [Confirm header form]."
+      schema:
+        $ref: "#/components/schemas/OriginalMessageId"
   responses:
     LockedMessage:
       description: "One message, locked for this receiver. The body is returned as received; the connector validates it against HubEventMessageBody and treats anything else as malformed."
@@ -515,11 +596,15 @@ components:
                 $ref: "#/components/schemas/BrokerPropertiesReceived"
         srih-held-reason:
           required: false
-          description: "Present on a message read from the held-aside queue."
+          description: "Present on a forwarded malformed message."
           schema:
             type: string
             enum: [malformed]
             x-data-class: general
+        srih-original-message-id:
+          required: false
+          schema:
+            $ref: "#/components/schemas/OriginalMessageId"
       content:
         application/json:
           schema:
@@ -527,8 +612,14 @@ components:
             maxLength: 262144
             description: "Raw bytes as sent; validated by the connector, never by the service."
             x-data-class: general
+        application/octet-stream:
+          schema:
+            type: string
+            maxLength: 262144
+            description: "A forwarded malformed message."
+            x-data-class: general
     LockLost:
-      description: "Lock lost or expired [Confirm status]. The connector reports conflict and does not retry; the message may be delivered again."
+      description: "Lock lost or expired [Confirm status]. See messaging-port.md, Retry rule."
       content:
         application/xml:
           schema:
@@ -573,6 +664,15 @@ components:
       pattern: "^MSG-[A-Z0-9-]{1,60}$"
       description: "Hub message identifier (data-model section 2)."
       x-data-class: general
+    HeldMessageId:
+      type: string
+      pattern: "^HELD-[QS]-[0-9]{1,19}$"
+      description: "Identifier of a forwarded malformed message (data-model section 4.2)."
+      x-data-class: general
+    OriginalMessageId:
+      type: string
+      pattern: "^[\\x20-\\x7E]{1,128}$"
+      x-data-class: general
     LockToken:
       type: string
       format: uuid
@@ -613,10 +713,12 @@ components:
         scope:
           type: string
           enum: [network, retail-facing, hub-wide, network-and-retail-facing]
+          description: "The connector sends hub-wide only (FR-009)."
           x-data-class: general
         sensitivity:
           type: string
           enum: [general, sensitive, restricted]
+          description: "The connector never sends restricted (FR-009)."
           x-data-class: general
       x-data-class: general
     HubEventMessageWithId:
@@ -652,25 +754,33 @@ components:
       required: [MessageId]
       properties:
         MessageId:
-          $ref: "#/components/schemas/MessageId"
+          oneOf:
+            - $ref: "#/components/schemas/MessageId"
+            - $ref: "#/components/schemas/HeldMessageId"
+          x-data-class: general
         ContentType:
           type: string
-          enum: [application/json]
+          enum: [application/json, application/octet-stream]
           x-data-class: general
       x-data-class: general
     BrokerPropertiesReceived:
       type: object
       description: "The service adds further properties [Confirm]; the connector reads only those listed and ignores others."
       additionalProperties: true
-      required: [MessageId, LockToken, DeliveryCount, SequenceNumber, EnqueuedTimeUtc]
+      required: [LockToken, DeliveryCount, SequenceNumber, EnqueuedTimeUtc, LockedUntilUtc]
       properties:
         MessageId:
           type: string
           maxLength: 128
-          description: "May be absent or not a hub identifier on a malformed message; the connector then names it by SequenceNumber."
+          description: "May be absent or not a hub identifier on a malformed message."
           x-data-class: general
         LockToken:
           $ref: "#/components/schemas/LockToken"
+        LockedUntilUtc:
+          type: string
+          maxLength: 40
+          description: "When the lock ends [Confirm]."
+          x-data-class: general
         DeliveryCount:
           type: integer
           minimum: 1
@@ -678,6 +788,7 @@ components:
         SequenceNumber:
           type: integer
           minimum: 0
+          description: "Unique for each stored message of an entity."
           x-data-class: general
         EnqueuedTimeUtc:
           type: string

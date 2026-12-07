@@ -18,38 +18,38 @@
 
 ## R-03 Holding a message aside (FR-004) — the vendor gap
 
-- **Finding [Confirm]**: the Service Bus runtime REST interface has no operation that moves a message to the dead-letter sub-queue with a reason; that operation exists only over AMQP. The service itself dead-letters a message whose delivery count passes the entity's maximum, with `DeadLetterReason: MaxDeliveryCountExceeded`.
-- **Decision (Proposal, ADR-F040-02)**:
-  - **"too many deliveries"**: left to the service. The caller gives a message back (Unlock); when its delivery count passes `MaxDeliveryCount`, the service moves it to the entity's `$DeadLetterQueue`. The mock does the same. The connector maps `MaxDeliveryCountExceeded` to `too_many_deliveries`.
-  - **"malformed"**: the connector itself, inside `receive`, (1) sends the received bytes unchanged to the one **held-aside queue** named in settings (`CON22_HELD_ASIDE_QUEUE`), with `BrokerProperties.MessageId` = the original identifier (or a new identifier when the original has none) and the custom property `srih-held-reason: malformed`, then (2) deletes the original. If step 1 fails, it gives the original back (Unlock), so the message is never lost (NFR-INT-03); it is reported to the caller as `bad_data` either way, and the connector goes on with the next message (NFR-AVL-11). The forwarded bytes never leave SYS-020 and are never parsed further.
-  - **List held aside**: reads, with Peek-Lock then Unlock, up to `maxItems` messages from the queue's and the subscription's `$DeadLetterQueue` and from the held-aside queue, and returns `{messageId, reason, heldFrom}` only (no body).
-- **Rationale**: uses only operations the real REST interface has, so the mock copies the service and adds no mock-only behaviour (CF-13, SIM-MCK-09). The held-aside queue is one more entity of the same service; no new system.
-- **Consequences**: Peek-Lock then Unlock raises a held-aside item's delivery count; the held-aside queue is created with a high `MaxDeliveryCount` and the dead-letter sub-queues do not dead-letter again **[Confirm]**. A held-aside item is never deleted or resent by the connector (P-02 of the spec).
-- **Alternatives considered**: (a) an explicit dead-letter call in the contract: the real REST interface lacks it, so the mock would have a behaviour the service does not (CF-13); rejected. (b) Give a malformed message back until the service dead-letters it: the reason would be `MaxDeliveryCountExceeded`, not "malformed" (Story 2 scenario 1), and it would be reported ten times; rejected. (c) Complete (delete) a malformed message: loses it (FR-004); rejected.
+- **Finding [Confirm]**: the Service Bus runtime REST interface has no operation that moves a message to the dead-letter sub-queue with a reason; that operation exists only over AMQP. The service itself dead-letters a message whose delivery count reaches the entity's maximum, with `DeadLetterReason: MaxDeliveryCountExceeded`.
+- **Decision (Proposal, ADR-F040-02; Decision on the no-class case, plan feedback 1 B3)**: "too many deliveries" is left to the service. A malformed message is reported at once; it is moved to the held-aside queue (send, then delete) only while a data class is approved, otherwise given back so that the service dead-letters it. Listing locks every item, then unlocks them all, across the three dead-letter sub-queues and the held-aside queue, and returns identifier, reason and source only.
+- **Rationale**: only operations the real REST interface has, so the mock copies the service (CF-13, SIM-MCK-09); no send to a system with no approved class (FR-007).
+- **Alternatives considered**: in ADR-F040-02.
 
 ## R-04 Exactly once to the caller (FR-003)
 
 - **Decision (Proposal, DEC-F040-03)**:
   - **Publish twice with the same identifier**: the service's duplicate detection on `MessageId` keeps one copy. It must be switched on when a person creates each entity (`RequiresDuplicateDetection`, window 10 minutes by default **[Confirm]**); the mock always applies it and records the second send in its request log as `duplicate`. The publish result is `published` both times, which is true (the message is held once).
-  - **Delivered twice** (mock duplicate mode, or the real service redelivering after a lost lock): `receive` takes from the caller the identifiers it has already received (`alreadyReceived`, up to 1,000); a copy whose identifier is in that list, or appears twice in one receive, is deleted (settled as done) and returned under `duplicates`, never under `messages`. The connector keeps no list itself (CF-04): the caller holds it.
+  - **Second copy or redelivery**: a duplicate is a second **stored** message with the same identifier and its own `SequenceNumber`; a redelivery is the same stored message again (same `SequenceNumber`). `receive` takes `alreadyReceived` (identifiers the caller has **finished** processing, up to 1,000) and `inHand` (identifier and sequence number of copies it still holds). A copy of a finished identifier, or a second copy of one in hand or already in this reply, is deleted and returned under `duplicates`; a redelivery is returned again. The connector keeps no list itself (CF-04).
   - **Settled as done**: Delete removes the message; the service never returns it again.
-  - **Workflow called twice with the same identifier**: the workflow call carries `messageId` in the `x-ms-client-tracking-id` header **[Confirm]**; the mock starts no second run for an identifier it has already accepted and answers `202` with the first run reference and `x-srih-duplicate: true`; the connector reports `duplicate`. In sandbox, whether the real trigger honours this is a "cannot prove" item (connector specification §10); the workflow itself must be idempotent (IA-08), recorded in ADR-F040-03's workflow list.
+  - **Workflow called twice with the same identifier**: the workflow call carries `messageId` in the `x-ms-client-tracking-id` header **[Confirm]**; the mock starts no second run for an identifier it has already accepted and answers `202` with the first run reference and `x-srih-duplicate: true`; the connector reports `duplicate`. In sandbox, whether the real trigger honours this is a "cannot prove" item (connector specification §10); the workflow itself must be idempotent (IA-08), recorded in ADR-F040-03's workflow list, and `duplicate: false` does not prove a first run.
 - **Alternatives considered**: a de-duplication store in the connector: breaks CF-04 (no state between calls); rejected.
 
 ## R-05 Time limit, retry, breaker and request limit (FR-005, NFR-002; OI-06)
 
-- **Decision (Proposal, labelled as Q7 requires; DEC-F040-04; values for SYS-020 are OI-06, tech lead)**:
+- **Decision (test-only values accepted by plan feedback 1, labelled Proposal as Q7 requires; DEC-F040-04; values for SYS-020 are OI-06, tech lead)**:
 
 | Item | Test-only value (Proposal) | Why this value |
 |---|---|---|
 | Time limit per attempt | 3,000 ms | Below the mock's 10-second slow mode, so the slow-mode test ends each attempt |
 | Attempt cap | 3 attempts (1 call and 2 retries) | Small enough that the down-mode test ends within 10 seconds |
-| Back-off | 200 ms, doubling, random jitter of ±20% | IA-09 "back off with random jitter" |
+| Back-off | waits of 400 then 800 ms (F-002 `calculateRetryDelay` is base 200 × 2^attempt), random jitter of ±20% | IA-09 "back off with random jitter" |
 | Retry-After | honoured, in seconds or as an HTTP date (F-002 `parseRetryAfter`); if the wait is longer than the time left in the call budget (12,000 ms), `throttled` at once | IA-09; CR-F013-04 pattern |
 | Retried | time-out of an attempt, 429, 502, 503, 504 | IA-09; spec FR-005 |
-| Not retried | 400, 401, 403, 404, 409, 410, 413, 500, a malformed reply, connection refused or reset | IA-09 ("never retry a 4xx other than 429"); 500 and a refused connection not retried as F-019 decided (plan feedback 2 item 2, DEC-F019-15) |
+| Not retried | 400, 401, 403, 404, 410, 413, 500, any other status, a malformed reply, connection refused or reset | IA-09 ("never retry a 4xx other than 429"); 500 and a refused connection not retried as F-019 decided (plan feedback 2 item 2, DEC-F019-15) |
 | Circuit breaker | opens after 5 failed calls in a row, for 30,000 ms (the breaker-period test sets 1,000 ms); counts only `timeout`, `unavailable`, `throttled`; a success sets the count to zero | IA-10; F-019 plan feedback 2 item 5 |
-| Request limit | 20 calls per second for the whole connector (test-only, CF-07); calls over it wait in the caller's call, never queued in the connector between calls | NFR-PERF-10 headroom measure moves to F-036 (Q7) |
+| Request limit | 20 calls per fixed one-second window for the whole connector (test-only, CF-07); calls over it wait in the caller's call, never queued in the connector between calls | NFR-PERF-10 headroom measure moves to F-036 (Q7) |
+
+- **Budget scope**: the 12,000 ms budget covers one vendor call with its retries; `receive` and `listHeldAside` take no new lock after it, and a failure part way returns what was already received (`messaging-port.md`).
+- **A retried Delete or Unlock** answered 410: success if an earlier attempt got no reply and the lock had not expired; `outcome_unknown` if it had; `conflict` otherwise.
+- **Limiter (Observed)**: F-002's `createTargetRateLimiter` throws when no data class is approved. **Decision (plan feedback 1 B2)**: add `createRequestRateLimiter` to `connectors/shared/types.ts` (rate only), with a test; no placeholder class.
 
 - **Rationale**: the spec forbids inventing numbers for SYS-020 (Q7); these values exist only so the tests can run. Every one is a setting (`data-model.md` §8); sandbox refuses to start while `CON22_LIMITS_APPROVED` is not `true`, which a person sets only after OI-06 is answered (DEC-F040-04).
 - **Alternatives considered**: F-019's values (20,000 ms attempt): the slow-mode test would then need a different attempt limit from the default; simpler to have one test-only default below 10 s.
@@ -60,16 +60,17 @@
 
 ## R-07 Identity and permission (FR-002; OI-02)
 
-- **Decision (Proposal, DEC-F040-05)**: the hub's service identity (a managed identity in hosted environments, CF-05) with **Azure Service Bus Data Sender** and **Azure Service Bus Data Receiver** on the three hub entities and the held-aside queue only, and the **Logic App** run role on the listed workflows only **[Confirm role names]**. These are Azure roles, not Microsoft Graph scopes, so the Graph permission register and `check_graph_scopes.py` are unaffected. Recorded in the connector specification §4 with the reason; approved by the security lead before sandbox (OI-02). In simulated mode the identity mock issues a service token (`acts_as: service`); the messaging mock accepts nothing else (Q4).
+- **Observed**: the identity mock's `client_credentials` grant knows only CON-01 and issues a Graph token with `Directory.Read.All` (`mocks/identity/oidc-routes.ts`, `token-claims.ts`). **Decision (plan feedback 1 B1, ADR-F040-04)**: CON-22 gets its own client with the messaging and workflow audiences and no directory role; nothing borrows CON-01's.
+- **Decision (accepted, DEC-F040-05; approved before sandbox, OI-02)**: CON-22's service identity (a managed identity in hosted environments, CF-05) with **Azure Service Bus Data Sender** and **Azure Service Bus Data Receiver** on the three hub entities and the held-aside queue only, and the **Logic App** run role on the listed workflows only **[Confirm role names]**. These are Azure roles, not Microsoft Graph scopes, so the Graph permission register and `check_graph_scopes.py` are unaffected. Recorded in the connector specification §4 with the reason; approved by the security lead before sandbox (OI-02). In simulated mode the identity mock issues CON-22's app token (`acts_as: service`); the messaging mock accepts nothing else (Q4). In sandbox the caller supplies the token source (DEC-F040-14).
 
 ## R-08 Location and mode (FR-010, FR-011)
 
-- **Decision (Proposal, as F-005 and F-019)**: simulated mode passes `Australia` to the data-class filter because the mock runs on loopback on the same machine. Sandbox needs `CON22_PROCESSING_LOCATION` set by a person to one of the four Australian Azure regions (`australiaeast`, `australiasoutheast`, `australiacentral`, `australiacentral2`; architecture §3); the catalogue placeholder `<Australian region>`, an empty value or any other value is refused (Q8). Live is refused by F-002's `selectConnectorMode` in every simulation environment.
+- **Decision (Proposal, as F-005 and F-019)**: simulated mode passes `Australia` to the data-class filter because the mock runs on loopback on the same machine. Sandbox needs `CON22_PROCESSING_LOCATION` set by a person to one of the four Australian Azure regions (`australiaeast`, `australiasoutheast`, `australiacentral`, `australiacentral2`; architecture §3); the catalogue placeholder `<Australian region>`, an empty value or any other value is refused (Q8). Live is refused by F-002's `selectConnectorMode` in every simulation environment. Because simulated mode skips those checks, its address and token URL must be loopback, as CON-09 requires (**Observed** `LOOPBACK_HOSTS` in `connectors/power-automate/index.ts`; plan feedback 1 B10).
 
-## R-09 Approved data classes while OI-04 is open (FR-007)
+## R-09 Approved data classes until the catalogue records one (FR-007)
 
 - **Observed**: no connector reads the catalogue at run time; each holds its target's approved classes as a constant in `settings.ts` or `limits.ts` (for example `connectors/document-store/settings.ts:26`, `connectors/security-monitoring/limits.ts:32`), and only tests parse the catalogue.
-- **Decision (Source FR-007; mechanism Proposal, DEC-F040-06)**: `connectors/azure-integration/settings.ts` holds `SYS020_APPROVED_DATA_CLASSES = []`, the same as the catalogue (`data_classes: []`, line 363), and test T-DCF-02 fails if the constant and the catalogue entry ever differ, so answering OI-04 means a catalogue change by a person and a matching code change in the same reviewed change. With no class approved the connector refuses every publish and workflow call with `forbidden` and the reason `no_approved_data_class: SYS-020` before any network call. Tests that need an approved class pass `testOnlyApprovedClasses` to the factory; the factory accepts it only in simulated mode, it is never read from the environment, and `index.ts`'s environment entry never passes it (T-DCF-03).
+- **Decision (Source FR-007; mechanism Proposal, DEC-F040-06)**: `connectors/azure-integration/settings.ts` holds `SYS020_APPROVED_DATA_CLASSES = []`, the same as the catalogue (`data_classes: []`, line 363), and test T-DCF-02 fails if the constant and the catalogue entry ever differ, so acting on the OI-04 answer (`general` only, compliance owner, 8 December 2026) means a catalogue change by a person and a matching code change in the same reviewed change. With no class approved the connector refuses every publish and workflow call with `forbidden` and the reason `no_approved_data_class: SYS-020` before any network call. Tests that need an approved class pass `testOnlyApprovedClasses` to the factory; the factory accepts it only in simulated mode, it is never read from the environment, and `index.ts`'s environment entry never passes it (T-DCF-03).
 - **Alternative considered**: reading the catalogue file at run time: no other connector does, and a hosted service would then ship a governance file; rejected.
 
 ## R-10 Seed and pack version (FR-023 to FR-027)
@@ -99,4 +100,6 @@
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `1b2e5801a998` |
 | `governance/standards/integration-architecture-standard.md` | 2.7.0 | `7b5197993ef7` |
 | `governance/standards/connector-framework-standard.md` | 2.7.0 | `9ec22835bc2e` |
-| `data/synthetic/config/pack.json` (observed only) | Pack 2.10.0 | see `plan.md` |
+| `data/synthetic/config/pack.json` (observed only) | Pack 2.10.0 | `508a8c222e9e` |
+| `data/synthetic/generated/pack.json` (kind counts, observed only) | Pack 2.10.0 | `7ec89482f97f` |
+| `governance/standards/technology-radar.yaml` | 2.7.0 | `9f509be5d13a` |

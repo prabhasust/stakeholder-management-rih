@@ -10,7 +10,7 @@ A workflow in Azure integration services can send data onward to other systems. 
 
 1. `CON22_ENABLED_WORKFLOWS` holds the only names `startWorkflow` will call. Any other name → `forbidden` (`workflow_not_enabled: <name>`) before any call.
 2. A name may be put in the sandbox or any hosted setting only if it is a row of the table below, approved by the security lead. A test reads this table and fails if the settings of any non-simulated environment profile name a workflow missing from it (T-WFL-02).
-3. The workflow must be idempotent on the tracking id (IA-08).
+3. The workflow must be idempotent on the tracking id (IA-08). The connector's `duplicate: false` does not prove a first run (the real service may not report a repeat), so no caller may rely on it for that.
 
 | Workflow name | Environment | Sends onward | To whom | Approved by | Date |
 |---|---|---|---|---|---|

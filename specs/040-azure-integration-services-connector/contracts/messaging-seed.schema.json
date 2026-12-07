@@ -16,9 +16,9 @@
     "targetSysId": { "const": "SYS-020", "x-data-class": "general" },
     "records": {
       "type": "array",
-      "minItems": 97,
-      "maxItems": 107,
-      "description": "95 to 105 messages plus exactly 2 fault fixtures (FR-025). The exact counts are checked by test T-SEED-01, not only by this schema.",
+      "minItems": 20,
+      "maxItems": 20,
+      "description": "Exactly 18 messages plus exactly 2 fault fixtures (FR-025). The per-kind counts are checked by test T-SEED-01.",
       "items": { "oneOf": [ { "$ref": "#/$defs/messageItem" }, { "$ref": "#/$defs/duplicateFixture" }, { "$ref": "#/$defs/malformedFixture" } ] },
       "x-data-class": "general"
     }
@@ -29,8 +29,8 @@
       "description": "Taken from the pack record the item is about (SYN-SEED-02). Seed metadata for the mock and tests; never sent in a message.",
       "required": ["scope", "sensitivity", "responsiblePersonId", "permittedViewers"],
       "properties": {
-        "scope": { "const": "network", "description": "Seed-only rule FR-009 (Network) until OI-05 is answered.", "x-data-class": "general" },
-        "sensitivity": { "enum": ["general", "sensitive"], "description": "Seed-only rule FR-009.", "x-data-class": "general" },
+        "scope": { "const": "hub-wide", "description": "FR-009, OI-05 (c): outside every ring-fenced scope.", "x-data-class": "general" },
+        "sensitivity": { "enum": ["general", "sensitive"], "description": "FR-009.", "x-data-class": "general" },
         "responsiblePersonId": { "type": "string", "minLength": 1, "maxLength": 80, "x-data-class": "general-personal" },
         "permittedViewers": { "type": "array", "minItems": 1, "maxItems": 60, "items": { "type": "string", "minLength": 1, "maxLength": 80, "x-data-class": "general-personal" }, "x-data-class": "general-personal" }
       }
@@ -44,8 +44,8 @@
       "properties": {
         "eventKind": { "enum": ["commitment_due_soon", "commitment_overdue", "position_submitted_for_approval", "position_approved", "position_returned", "risk_escalated"], "x-data-class": "general" },
         "recordId": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,64}$", "x-data-class": "general" },
-        "eventTimeOffsetMinutes": { "type": "integer", "minimum": -525600, "maximum": 525600, "x-data-class": "general" },
-        "scope": { "const": "network", "x-data-class": "general" },
+        "eventTimeOffsetMinutes": { "type": "integer", "minimum": -1051200, "maximum": 0, "description": "MSB-05: from T-730 days to T; never in the future.", "x-data-class": "general" },
+        "scope": { "const": "hub-wide", "x-data-class": "general" },
         "sensitivity": { "enum": ["general", "sensitive"], "x-data-class": "general" }
       }
     },
@@ -58,7 +58,7 @@
       "properties": {
         "itemId": { "type": "string", "pattern": "^MSG-[A-Z0-9-]{1,60}$", "description": "Equals the messageId; the pack item of kind hub-event-message (SYN-SEED-05).", "x-data-class": "general" },
         "kind": { "const": "hub-event-message", "x-data-class": "general" },
-        "dateOffset": { "type": "integer", "description": "Days from T (F-003 convention).", "x-data-class": "general" },
+        "dateOffset": { "type": "integer", "minimum": -1051200, "maximum": 0, "description": "Minutes from T, equal to body.eventTimeOffsetMinutes; re-based with rebaseSeedDates (MSB-09).", "x-data-class": "general" },
         "rebasingRuleId": { "const": "rebasing-t", "x-data-class": "general" },
         "simulatedMarking": { "const": true, "x-data-class": "general" },
         "sentiment": { "const": null, "x-data-class": "general" },

@@ -99,6 +99,9 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `services/bff` suggested-questions route | As `services/bff` | F-028 proposal; reads one `general` setting row as the user |
 | `assistant/` (assistant configuration) | Repository only; read by tests | F-028 proposal; never read at run time; a person loads it into SYS-009 in the sandbox |
 | SYS-009 conversation transcripts (90 days) | **Not recorded** (the client's environment, to confirm; F-028 DEC-F028-09) | Sandbox and live only, by a person; nothing kept in simulated mode |
+| `connectors/azure-integration` (CON-22) | In the calling hub process: workstation or CI now; UST Azure Australian region when hosted (F-011) | F-040 proposal; acts as the service; keeps no message between calls; sends nothing while SYS-020 has no approved data class |
+| `mocks/azure-integration` (messaging mock) | Loopback HTTPS on workstation or CI runner, port 3448 | F-040 proposal; test-only; synthetic data; never deployed; replaces the generic `mock-SYS-020` part |
+| SYS-020 Azure integration services (Service Bus namespace, held-aside queue, workflows) | **Not recorded** (catalogue placeholder `<Australian region>`; F-040 OI-03) | Sandbox only, by a person, after the region, permission (OI-02) and limits (OI-06) are recorded; never live in this build |
 
 **Proposal:** No component is deployed and no Azure region is used by F-001 to F-003. From F-011, the same components can be deployed by a person to Azure in the region the environment profile names, one of `australiaeast`, `australiasoutheast`, `australiacentral` or `australiacentral2` (section 7.3).
 
@@ -3549,3 +3552,149 @@ migration.
 |---|---|---|
 | `specs/050-design-system-and-modern/plan.md` | plan stage | see G3 pack |
 | `specs/050-design-system-and-modern/contracts/trust-facts.openapi.yaml` | 1.0.0 | see G3 pack |
+
+## 15. F-040 Azure integration services connector (proposal, plan stage)
+
+**Source:** `specs/040-azure-integration-services-connector/` (spec approved at G2; plan, data model, contracts, ADR-F040-01 to ADR-F040-03). **Status:** Proposal for G3. Identifiers (operations, reasons, states, rules MSG and MSB, settings `CON22_*`) are those of the F-040 data model.
+
+### 15.1 Context (delta)
+
+```text
+ Hub service or test (no web-app route; no hub function uses CON-22 yet, FS O20)
+        | MessagingPort: publishToQueue, publishToTopic, receive, settle, listHeldAside, startWorkflow, health, capabilities
+        v
+ CON-22 connector (connectors/azure-integration)  -- as the hub's service identity --
+        |  data-class filter (SYS-020 data_classes: [] -> refuse every publish and workflow call)
+        v
+ simulated: messaging mock (loopback 3448)     sandbox (person; region, permission, limits recorded): SYS-020     live: refused
+                                                     |
+                                                     +-- listed workflow (ADR-F040-03) -- onward only as its approved row says
+```
+
+### 15.2 Containers and trust boundaries
+
+```text
++-------------------+  in-process  +-------------------------------+  HTTPS >= TLS 1.2, service token  +------------------------------+
+| Hub caller / test | -----------> | CON-22 connector              | --------------------------------> | Messaging mock :3448         |
+|                   | <----------- | port, mapping, filter, retry, | <-------------------------------- | queue, topic, subscription,  |
++-------------------+   results    | breaker, limiter (no state)   |   201/204/200/202 or error         | held-aside queue, DLQs,      |
+                                   +---------------+---------------+                                    | workflows; seed sys-020      |
+                                                   | token request                                      +--------------+---------------+
+                                                   v                                                                   ^
+                                   identity mock (client_credentials, idtyp app) / managed identity (sandbox)          |
+ Pack generator (data/synthetic, messaging-events.ts) --seed sys-020 (2.11.0)-----------------------------------------+
+ answer key (tests only)        contract azure-integration-services.openapi.yaml read by connector AND mock
+```
+
+**Trust boundaries**
+
+1. Hub caller → connector: in-process; no token or user crosses it; the connector takes the service identity itself.
+2. Connector → SYS-020 or mock: network, HTTPS TLS ≥ 1.2, the service identity's token (never logged). The data-class filter runs before any send; with `data_classes: []` nothing crosses. Only the four entity names and listed workflows are addressed.
+3. SYS-020 → workflow → onward systems (sandbox only): crossed only by workflows approved in ADR-F040-03; none today.
+4. Mock-control loopback (F-002), unchanged. Answer key: tests only.
+
+**Data flows**
+
+1. Publish: caller → connector (validate, filter, limiter) → `sendMessage` → 201 → `published`.
+2. Receive: connector → Peek-Lock (repeated up to `maxMessages`) → valid body → `messages`; repeated id → Delete + `duplicates`; invalid body → forward to held-aside queue + Delete (or Unlock if the forward fails) → `malformed`.
+3. Settle: Delete (`done`) or Unlock (`give_back`); past `MaxDeliveryCount` the service moves the message to its dead-letter sub-queue.
+4. List held aside: Peek-Lock + Unlock on the two dead-letter sub-queues and the held-aside queue; reasons mapped; nothing deleted or resent.
+5. Workflow: listed name only → trigger with tracking id → 202 run reference.
+
+### 15.3 Processing locations
+
+See section 3 (rows for `connectors/azure-integration`, `mocks/azure-integration`, SYS-020). SYS-020's region is a placeholder; sandbox is refused until a person records one of the four Australian regions (F-040 FR-011).
+
+### 15.4 Text sequences (each with its failure path)
+
+**S1 — publish, with the catalogue as it stands (fail closed)**
+
+```text
+Caller -> CON-22: publishToQueue(message M, request id R)
+CON-22 -> CON-22: validate M (kinds, patterns, <= 1,024 bytes)        [fail: bad_data, 0 calls]
+CON-22 -> CON-22: filter with SYS020_APPROVED_DATA_CLASSES = []        => nothing approved
+CON-22 -> Caller: forbidden (no_approved_data_class: SYS-020); mock request log unchanged
+```
+
+**S2 — publish with a test-only approved class (tests only), timeout and retry**
+
+```text
+Caller -> CON-22: publishToQueue(M, R)   [factory built with testOnlyApprovedClasses ["general"], simulated mode only]
+CON-22 -> limiter: acquire                                              [over limit: wait within budget; else throttled]
+CON-22 -> identity mock: client_credentials                            => service token
+CON-22 -> Mock: POST /srih-hub-events/messages (BrokerProperties.MessageId M.id, x-ms-client-request-id R) => 201
+CON-22 -> Caller: published
+Failure (slow 10 s): attempt ends at 3,000 ms -> retry after 200 ms ±20% -> ... 3 attempts -> timeout (outcome_unknown)
+  Caller -> CON-22: publishToQueue(M, R2) again -> Mock: 201, duplicate detection keeps one copy (MSG-02)
+Failure (429 Retry-After 30 > budget): throttled at once, 1 call
+Failure (400 / 403): bad_data / forbidden at once, 1 call (IA-09)
+Failure (503 x3): unavailable; after 5 such operations breaker open 30 s -> unavailable (circuit_open), 0 calls
+```
+
+**S3 — receive with a duplicate and a malformed message**
+
+```text
+Caller -> CON-22: receive(from queue, max 10, alreadyReceived [..])
+CON-22 -> Mock: POST /srih-hub-events/messages/head?timeout=1        => 201 MSG-0001, lock L1
+CON-22 -> Mock: POST .../messages/head                               => 201 MSG-0001 again, lock L2 (duplicate)
+CON-22 -> Mock: DELETE .../messages/MSG-0001/L2                      => 200   (duplicates += MSG-0001)
+CON-22 -> Mock: POST .../messages/head                               => 201 MSG-FAULT-MALFORMED, body not valid
+CON-22 -> Mock: POST /srih-held-aside/messages (srih-held-reason: malformed, same bytes) => 201
+CON-22 -> Mock: DELETE .../messages/MSG-FAULT-MALFORMED/L3           => 200   (malformed += {heldAside: true})
+CON-22 -> Mock: POST .../messages/head                               => 204   (stop)
+CON-22 -> Caller: {messages [MSG-0001], duplicates [MSG-0001], malformed [MSG-FAULT-MALFORMED]}
+Failure (forward to held-aside queue fails): CON-22 -> Mock: PUT .../messages/MSG-FAULT-MALFORMED/L3 (give back) => malformed {heldAside: false}; never deleted
+Failure (bad_data mode): reply not valid -> reported bad_data, the receive goes on
+Failure (410 on DELETE): conflict (lock_lost); the message may come again; caller's alreadyReceived catches it
+```
+
+**S4 — settle, too many deliveries, list held aside**
+
+```text
+Caller -> CON-22: settle(queue, MSG-0003, L, give_back)  -> Mock: PUT .../MSG-0003/L => 200 (DeliveryCount n)
+... repeated: when DeliveryCount passes MaxDeliveryCount (10) the mock moves MSG-0003 to srih-hub-events/$DeadLetterQueue (MaxDeliveryCountExceeded)
+Caller -> CON-22: listHeldAside(50)
+CON-22 -> Mock: POST /srih-hub-events/$DeadLetterQueue/messages/head => 201 MSG-0003 ; PUT .../$DeadLetterQueue/messages/MSG-0003/L => 200
+CON-22 -> Mock: POST /srih-hub-events-topic/subscriptions/srih-hub-events-sub/$DeadLetterQueue/messages/head => 204
+CON-22 -> Mock: POST /srih-held-aside/messages/head => 201 MSG-FAULT-MALFORMED ; PUT .../MSG-FAULT-MALFORMED/L => 200
+CON-22 -> Caller: [{MSG-0003, too_many_deliveries, queue}, {MSG-FAULT-MALFORMED, malformed, held_aside_queue}]
+Failure (unknown DeadLetterReason): item not listed, counted unlisted_held_aside; never deleted
+Failure (down): unavailable after capped retries; nothing deleted
+```
+
+**S5 — start a workflow**
+
+```text
+Caller -> CON-22: startWorkflow("srih-sim-event-relay", M, R)
+CON-22 -> CON-22: name in CON22_ENABLED_WORKFLOWS?                    [no: forbidden workflow_not_enabled, 0 calls]
+CON-22 -> CON-22: filter (as S1/S2)                                    [no approved class: forbidden, 0 calls]
+CON-22 -> Mock: POST /workflows/srih-sim-event-relay/triggers/manual/paths/invoke (x-ms-client-tracking-id M.id) => 202, x-ms-workflow-run-id W
+CON-22 -> Caller: {runReference W, duplicate false}
+Failure (repeat M.id): 202, first W, x-srih-duplicate true -> {W, duplicate true}; no second run
+Failure (listed name unknown to the target): 404 -> not_found
+```
+
+**S6 — mode selection and start**
+
+```text
+start:local -> system definition: part messaging-mock (replaces mock-SYS-020)
+messaging-mock -> seed loader: sys-020.json; packVersion == pack.json?   [no: refuse to start; start:local exits unsuccessfully]
+messaging-mock -> MSG-10: every item Network, General or Sensitive?      [no: refuse to start]
+createMessagingConnector(settings): CON22_MODE
+  simulated -> address https://127.0.0.1:3448, location "Australia"
+  sandbox   -> require location in {australiaeast, australiasoutheast, australiacentral, australiacentral2}, PERMISSION_APPROVED, LIMITS_APPROVED
+               [any missing: refused, naming each]
+  live      -> refused (selectConnectorMode)
+  testOnlyApprovedClasses with mode != simulated -> refused
+```
+
+### 15.5 Rollback (F-040)
+
+Revert the F-040 merge: removes the connector, the mock and its start part (the generic `mock-SYS-020` part returns), the generator module and answer-key entries, and restores pack `2.10.0` and its 25 seeds (`npm run generate` to confirm). No hub table, cloud resource or data migration exists.
+
+### 15.6 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/040-azure-integration-services-connector/plan.md` | plan stage | see G3 pack |
+| `specs/040-azure-integration-services-connector/contracts/azure-integration-services.openapi.yaml` | 1.0.0 | see G3 pack |

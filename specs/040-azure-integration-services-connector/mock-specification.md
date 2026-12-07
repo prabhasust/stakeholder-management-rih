@@ -8,11 +8,17 @@ Loopback HTTPS `127.0.0.1:3448` (DEC-F040-08), as the started-system part `messa
 
 ## State per run
 
-`data-model.md` §9: the four entities and two dead-letter sub-queues with message states (§4.1), duplicate-detection records, accepted workflow tracking ids, known workflow names, `MaxDeliveryCount` (default 10 **[Confirm]**). Loaded from `data/synthetic/seeds/sys-020.json` (queue and topic messages by `entityRole`; topic messages also on the subscription; the duplicate fixture sent a second time with `MSG-0001`'s id; the malformed fixture on the queue as raw bytes). Reset returns to this state.
+`data-model.md` §9: the four entities and three dead-letter sub-queues with message states (§4.1), duplicate-detection records, accepted workflow tracking ids, known workflow names, the maximum delivery count per entity (queue and subscription 10, held-aside queue 2,000 **[Confirm]**) and the mock's own request log. Loaded from `data/synthetic/seeds/sys-020.json`: messages by `entityRole` (topic messages on the subscription), their ids entered in the duplicate-detection record; the malformed fixture second on the queue as raw bytes; the duplicate fixture placed last on the queue as a second stored copy of `MSG-0001`, **bypassing duplicate detection** (a sandbox with detection on would keep one copy and expects `received_once`). Reset returns to this state.
+
+The seed is built before the mock in the task order, so the mock accepts only a seed that fits `messaging-seed.schema.json`; it never accepts today's two-fixture file (T-MCK-08).
+
+## Test controls
+
+Functions on the mock object, for tests only (no HTTP route, no setting): `emptyRun`, `forceReply` (a chosen status for a chosen operation, after `skip` calls, without acting), `requestLog`, and a lower held-aside maximum at creation (`data-model.md` §9).
 
 ## Business rules it applies
 
-MSG-01 to MSG-12 (`data-model.md` §9). In short: service identity only; duplicate detection by `MessageId`; Peek-Lock, Delete, Unlock with delivery counts; dead-letter at `MaxDeliveryCount` with `MaxDeliveryCountExceeded`; 410 for a lost lock; 413 and 404; topic to subscription; workflow names, run references and duplicate tracking ids; request log with field names and classes, no values; seed version and seed-only rule checked at load; no drop in slow mode; status view with the marker.
+MSG-01 to MSG-12 (`data-model.md` §9). In short: CON-22's token for the route's audience only (the directory connector's token refused); duplicate detection by `MessageId`; Peek-Lock, Delete, Unlock with delivery counts; dead-letter at the maximum with `MaxDeliveryCountExceeded`; 410 for a lost lock; 413 and 404; topic to subscription; workflow names, run references and duplicate tracking ids; its own request log with identity, operation, entity, message id and time, no values; seed version and record rule checked at load; no drop in slow mode; status view with the marker. It needs the identity mock's trust (issuer and public keys of the run), as the other mocks do.
 
 ## Routes
 
@@ -23,16 +29,16 @@ From the contract (`contracts/azure-integration-services.openapi.yaml`, read at 
 | Mode | Behaviour |
 |---|---|
 | `down` | 503 on every vendor route |
-| `slow` | every reply 10 s late, then the operation completes (a send is stored) |
+| `slow` | the operation happens at once (a send is stored); the reply is 10 s late |
 | `throttled` | 429 with `Retry-After: 30` on every vendor route |
-| `bad_data` | Peek-Lock: 201 with a `BrokerProperties` header that is not valid JSON; workflow: 202 without `x-ms-workflow-run-id` |
-| `duplicate` | the next Peek-Lock returns the message last returned again, same `MessageId`, new lock token |
+| `bad_data` | Peek-Lock: 201 with a `BrokerProperties` header that is not valid JSON (nothing locked); workflow: 202 without `x-ms-workflow-run-id` |
+| `duplicate` | each message delivered while the mode is on gets one second stored copy at the end of its entity: same `MessageId` and body, its own `SequenceNumber` |
 
 Each stays on until switched off (CF-14).
 
 ## Description (SIM-MCK-17, SIM-M365-05), served at `/_srih/description`
 
-Mock version 1.0.0; copied interfaces and versions (contract `x-srih-copies`); contract version; rules MSG-01 to MSG-12 with `appliedByMock: true`; `MaxDeliveryCount` default 10 and lock duration 60 s; duplicate detection by `MessageId`; service identity only; `simulated: true`. **What it leaves out**: AMQP; sessions and ordering guarantees; scheduled and deferred messages; batching; auto-forwarding; message time-to-live expiry; subscription filters and rules; transactions; namespace management; Logic Apps run history and run status; real throttling thresholds; geo-replication. Change notifications (SIM-M365-03): not applicable, the connector creates none.
+Mock version 1.0.0; copied interfaces and versions (contract `x-srih-copies`); contract version; rules MSG-01 to MSG-12 with `appliedByMock: true`; the maximum delivery counts and lock duration 60 s; duplicate detection by `MessageId`; CON-22's service identity only; `simulated: true`. **What it leaves out**: AMQP; sessions and ordering guarantees; scheduled and deferred messages; batching; auto-forwarding; message time-to-live expiry; subscription filters and rules; transactions; namespace management; Logic Apps run history and run status; real throttling thresholds; geo-replication. Change notifications (SIM-M365-03): not applicable, the connector creates none.
 
 ## Sources used
 

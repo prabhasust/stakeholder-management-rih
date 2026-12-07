@@ -4,6 +4,8 @@ Raised at specify, 2026-12-04, with no person available. Spec feedback 1 (coordi
 
 Summary: decided = 6 (Q2, Q4 to Q8), parked = 2 (Q1 as OI-04, Q3 as OI-05), open items added = 3 (OI-04, OI-05, OI-06).
 
+**8 December 2026 (plan gate, `review/plan-feedback-1.md`)**: Q1 / OI-04 answered `general` only (a person records it in the catalogue before anything is sent); Q3 / OI-05 answered option (c), records outside every ring-fenced scope only; the Q6 count is replaced by exactly 18 messages (FR-025). No question is parked now. The sections below are the earlier record.
+
 ## Parked (compliance owner)
 
 ### Q1 — Which data classes is SYS-020 approved to receive? → OI-04 (due G3)
@@ -60,7 +62,7 @@ A placeholder counts as not recorded; no enabling until a person records the reg
 
 | Q | Status | Owner | Due |
 |---|---|---|---|
-| Q1 | Parked as OI-04; fail closed meanwhile | Compliance owner | G3 |
-| Q3 | Parked as OI-05; seed-only rule meanwhile | Compliance owner | G3 |
-| Q2, Q4, Q5, Q6, Q7, Q8 | Decided (spec feedback 1) | Product owner | Done |
-| OI-06 | Open: time-out, retry cap, breaker period for SYS-020 | Tech lead | G3 |
+| Q1 | Answered: `general` only (OI-04); fail closed until the catalogue records it | Compliance owner | Done, 8 Dec 2026 |
+| Q3 | Answered: option (c) (OI-05) | Compliance owner | Done, 8 Dec 2026 |
+| Q2, Q4, Q5, Q6, Q7, Q8 | Decided (spec feedback 1); Q6 count replaced by FR-025 | Product owner | Done |
+| OI-06 | Test-only values accepted (8 Dec 2026); values for SYS-020 still open | Tech lead | Before sandbox |
