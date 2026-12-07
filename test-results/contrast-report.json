@@ -2,7 +2,7 @@
   "generatedFrom": {
     "tokenSetVersion": "2.1.0",
     "schemaVersion": "1.1.0",
-    "profileId": "fixture-simulated"
+    "profileId": null
   },
   "rows": [
     {
@@ -11,7 +11,7 @@
       "foreground": "color.text",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 14.69,
+      "ratio": 14.86,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -26,7 +26,7 @@
       "foreground": "color.text",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 14.69,
+      "ratio": 14.86,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -41,7 +41,7 @@
       "foreground": "color.text",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 13.78,
+      "ratio": 13.13,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -55,7 +55,7 @@
       "foreground": "color.text",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 13.78,
+      "ratio": 13.13,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -69,7 +69,7 @@
       "foreground": "color.text.muted",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 5.49,
+      "ratio": 5.78,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -83,7 +83,7 @@
       "foreground": "color.text.muted",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 5.49,
+      "ratio": 5.78,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -97,7 +97,7 @@
       "foreground": "color.text.muted",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 5.15,
+      "ratio": 5.1,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -111,7 +111,7 @@
       "foreground": "color.text.muted",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 5.15,
+      "ratio": 5.1,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -125,7 +125,7 @@
       "foreground": "color.link",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 9.46,
+      "ratio": 12.47,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -139,7 +139,7 @@
       "foreground": "color.link",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 9.46,
+      "ratio": 12.47,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -153,7 +153,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "text",
-      "ratio": 9.46,
+      "ratio": 12.47,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -167,7 +167,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "text",
-      "ratio": 9.46,
+      "ratio": 12.47,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -181,7 +181,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.dark",
       "kind": "text",
-      "ratio": 12.62,
+      "ratio": 9.84,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -195,7 +195,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.dark",
       "kind": "text",
-      "ratio": 12.62,
+      "ratio": 9.84,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -209,7 +209,7 @@
       "foreground": "color.text",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 14.69,
+      "ratio": 14.86,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -222,7 +222,7 @@
       "foreground": "color.text",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 14.69,
+      "ratio": 14.86,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -235,7 +235,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "large-text-or-interface",
-      "ratio": 9.46,
+      "ratio": 12.47,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -248,7 +248,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "large-text-or-interface",
-      "ratio": 9.46,
+      "ratio": 12.47,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -261,7 +261,7 @@
       "foreground": "color.link",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 8.88,
+      "ratio": 11.02,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -275,7 +275,7 @@
       "foreground": "color.link",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 8.88,
+      "ratio": 11.02,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -289,7 +289,7 @@
       "foreground": "color.text",
       "background": "color.avatar.background",
       "kind": "text",
-      "ratio": 12.4,
+      "ratio": 12.39,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -302,7 +302,7 @@
       "foreground": "color.text",
       "background": "color.avatar.background",
       "kind": "text",
-      "ratio": 12.4,
+      "ratio": 12.39,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -315,7 +315,7 @@
       "foreground": "color.text.muted",
       "background": "color.avatar.background",
       "kind": "text",
-      "ratio": 4.63,
+      "ratio": 4.82,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -328,7 +328,7 @@
       "foreground": "color.text.muted",
       "background": "color.avatar.background",
       "kind": "text",
-      "ratio": 4.63,
+      "ratio": 4.82,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -341,7 +341,7 @@
       "foreground": "color.border",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 4.91,
+      "ratio": 3.6,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -356,7 +356,7 @@
       "foreground": "color.border",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 4.91,
+      "ratio": 3.6,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -371,7 +371,7 @@
       "foreground": "color.border",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 4.61,
+      "ratio": 3.18,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -386,7 +386,7 @@
       "foreground": "color.border",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 4.61,
+      "ratio": 3.18,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -401,7 +401,7 @@
       "foreground": "color.focus.ring",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 9.46,
+      "ratio": 12.47,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -415,7 +415,7 @@
       "foreground": "color.focus.ring",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 9.46,
+      "ratio": 12.47,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -429,7 +429,7 @@
       "foreground": "color.focus.ring",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 8.88,
+      "ratio": 11.02,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -443,7 +443,7 @@
       "foreground": "color.focus.ring",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 8.88,
+      "ratio": 11.02,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -457,7 +457,7 @@
       "foreground": "color.status.good",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 4.94,
+      "ratio": 3.52,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -471,7 +471,7 @@
       "foreground": "color.status.good",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 4.94,
+      "ratio": 3.52,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -485,7 +485,7 @@
       "foreground": "color.status.good",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 4.64,
+      "ratio": 3.11,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -499,7 +499,7 @@
       "foreground": "color.status.good",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 4.64,
+      "ratio": 3.11,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -541,7 +541,7 @@
       "foreground": "color.status.steady",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 5.06,
+      "ratio": 4.77,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -555,7 +555,7 @@
       "foreground": "color.status.steady",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 5.06,
+      "ratio": 4.77,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -597,7 +597,7 @@
       "foreground": "color.status.cooling",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 4.14,
+      "ratio": 3.9,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -611,7 +611,7 @@
       "foreground": "color.status.cooling",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 4.14,
+      "ratio": 3.9,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -653,7 +653,7 @@
       "foreground": "color.status.risk",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 4.72,
+      "ratio": 4.44,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -667,7 +667,7 @@
       "foreground": "color.status.risk",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 4.72,
+      "ratio": 4.44,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -709,7 +709,7 @@
       "foreground": "color.alert.overdue",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 8.48,
+      "ratio": 7.98,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -723,7 +723,7 @@
       "foreground": "color.alert.overdue",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 8.48,
+      "ratio": 7.98,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -765,7 +765,7 @@
       "foreground": "color.ai",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 6.75,
+      "ratio": 6.35,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -779,7 +779,7 @@
       "foreground": "color.ai",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 6.75,
+      "ratio": 6.35,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -793,7 +793,7 @@
       "foreground": "color.chart.category.1",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 9.46,
+      "ratio": 5.28,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -807,7 +807,7 @@
       "foreground": "color.chart.category.1",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 9.46,
+      "ratio": 5.28,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -821,7 +821,7 @@
       "foreground": "color.chart.category.2",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 6.33,
+      "ratio": 5.36,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -835,7 +835,7 @@
       "foreground": "color.chart.category.2",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 6.33,
+      "ratio": 5.36,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1017,7 +1017,7 @@
       "foreground": "color.chart.sequence.1",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 4.55,
+      "ratio": 3.52,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1031,7 +1031,7 @@
       "foreground": "color.chart.sequence.1",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 4.55,
+      "ratio": 3.52,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1129,7 +1129,7 @@
       "foreground": "color.chart.sequence.5",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 15.59,
+      "ratio": 10.39,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1143,7 +1143,7 @@
       "foreground": "color.chart.sequence.5",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 15.59,
+      "ratio": 10.39,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1157,7 +1157,7 @@
       "foreground": "color.text",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 13.2,
+      "ratio": 13.51,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1170,7 +1170,7 @@
       "foreground": "color.text",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 13.2,
+      "ratio": 13.51,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1183,7 +1183,7 @@
       "foreground": "color.text.muted",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 4.93,
+      "ratio": 5.25,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1196,7 +1196,7 @@
       "foreground": "color.text.muted",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 4.93,
+      "ratio": 5.25,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1209,7 +1209,7 @@
       "foreground": "color.link",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 8.5,
+      "ratio": 11.34,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1222,7 +1222,7 @@
       "foreground": "color.link",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 8.5,
+      "ratio": 11.34,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1235,7 +1235,7 @@
       "foreground": "color.focus.ring",
       "background": "color.canvas",
       "kind": "large-text-or-interface",
-      "ratio": 8.5,
+      "ratio": 11.34,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1248,7 +1248,7 @@
       "foreground": "color.focus.ring",
       "background": "color.canvas",
       "kind": "large-text-or-interface",
-      "ratio": 8.5,
+      "ratio": 11.34,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1261,7 +1261,7 @@
       "foreground": "color.border",
       "background": "color.canvas",
       "kind": "large-text-or-interface",
-      "ratio": 4.41,
+      "ratio": 3.27,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1274,7 +1274,7 @@
       "foreground": "color.border",
       "background": "color.canvas",
       "kind": "large-text-or-interface",
-      "ratio": 4.41,
+      "ratio": 3.27,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1287,7 +1287,7 @@
       "foreground": "color.brand.primary",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 9.46,
+      "ratio": 12.47,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1300,7 +1300,7 @@
       "foreground": "color.brand.primary",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 9.46,
+      "ratio": 12.47,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1313,7 +1313,7 @@
       "foreground": "color.brand.primary",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 8.5,
+      "ratio": 11.34,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1326,7 +1326,7 @@
       "foreground": "color.brand.primary",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 8.5,
+      "ratio": 11.34,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1336,10 +1336,10 @@
     {
       "set": "light",
       "density": "comfortable",
-      "foreground": "color.brand.light",
-      "background": "color.brand.primary",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.background",
       "kind": "text",
-      "ratio": 7.84,
+      "ratio": 10.72,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1349,10 +1349,10 @@
     {
       "set": "light",
       "density": "compact",
-      "foreground": "color.brand.light",
-      "background": "color.brand.primary",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.background",
       "kind": "text",
-      "ratio": 7.84,
+      "ratio": 10.72,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1362,10 +1362,88 @@
     {
       "set": "light",
       "density": "comfortable",
-      "foreground": "color.brand.line",
-      "background": "color.brand.dark",
+      "foreground": "color.sidebar.muted",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 6.63,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.sidebar.muted",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 6.63,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.hover",
+      "kind": "text",
+      "ratio": 8.46,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.hover",
+      "kind": "text",
+      "ratio": 8.46,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.sidebar.current.text",
+      "background": "color.sidebar.current.background",
+      "kind": "text",
+      "ratio": 10.39,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.sidebar.current.text",
+      "background": "color.sidebar.current.background",
+      "kind": "text",
+      "ratio": 10.39,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.sidebar.current.background",
+      "background": "color.sidebar.background",
       "kind": "large-text-or-interface",
-      "ratio": 7.2,
+      "ratio": 10.39,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1375,10 +1453,140 @@
     {
       "set": "light",
       "density": "compact",
-      "foreground": "color.brand.line",
-      "background": "color.brand.dark",
+      "foreground": "color.sidebar.current.background",
+      "background": "color.sidebar.background",
       "kind": "large-text-or-interface",
-      "ratio": 7.2,
+      "ratio": 10.39,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accent",
+      "kind": "text",
+      "ratio": 7.44,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-08"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accent",
+      "kind": "text",
+      "ratio": 7.44,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-08"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accentHover",
+      "kind": "text",
+      "ratio": 6.31,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-08"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accentHover",
+      "kind": "text",
+      "ratio": 6.31,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-08"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.text",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 12.95,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.text",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 12.95,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.text.muted",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 5.04,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.text.muted",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 5.04,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.tile.icon",
+      "background": "color.tile.background",
+      "kind": "large-text-or-interface",
+      "ratio": 6.91,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.tile.icon",
+      "background": "color.tile.background",
+      "kind": "large-text-or-interface",
+      "ratio": 6.91,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1391,7 +1599,7 @@
       "foreground": "color.text",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 12.17,
+      "ratio": 12.38,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1405,7 +1613,7 @@
       "foreground": "color.text",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 12.17,
+      "ratio": 12.38,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1419,7 +1627,7 @@
       "foreground": "color.text.muted",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 4.54,
+      "ratio": 4.81,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1432,7 +1640,7 @@
       "foreground": "color.text.muted",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 4.54,
+      "ratio": 4.81,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1445,7 +1653,7 @@
       "foreground": "color.brand.dark",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 10.45,
+      "ratio": 8.2,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1458,7 +1666,7 @@
       "foreground": "color.brand.dark",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 10.45,
+      "ratio": 8.2,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1471,7 +1679,7 @@
       "foreground": "color.brand.primary",
       "background": "color.brand.light",
       "kind": "large-text-or-interface",
-      "ratio": 7.84,
+      "ratio": 10.39,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1484,7 +1692,7 @@
       "foreground": "color.brand.primary",
       "background": "color.brand.light",
       "kind": "large-text-or-interface",
-      "ratio": 7.84,
+      "ratio": 10.39,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1497,7 +1705,7 @@
       "foreground": "color.focus.ring",
       "background": "color.brand.light",
       "kind": "large-text-or-interface",
-      "ratio": 7.84,
+      "ratio": 10.39,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1510,7 +1718,7 @@
       "foreground": "color.focus.ring",
       "background": "color.brand.light",
       "kind": "large-text-or-interface",
-      "ratio": 7.84,
+      "ratio": 10.39,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1523,7 +1731,7 @@
       "foreground": "color.tint.good.text",
       "background": "color.tint.good.background",
       "kind": "text",
-      "ratio": 8.2,
+      "ratio": 8.8,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1536,7 +1744,7 @@
       "foreground": "color.tint.good.text",
       "background": "color.tint.good.background",
       "kind": "text",
-      "ratio": 8.2,
+      "ratio": 8.8,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1549,7 +1757,7 @@
       "foreground": "color.tint.warn.text",
       "background": "color.tint.warn.background",
       "kind": "text",
-      "ratio": 8.72,
+      "ratio": 8.35,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1562,7 +1770,7 @@
       "foreground": "color.tint.warn.text",
       "background": "color.tint.warn.background",
       "kind": "text",
-      "ratio": 8.72,
+      "ratio": 8.35,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1627,7 +1835,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.status.good",
       "kind": "large-text-or-interface",
-      "ratio": 4.94,
+      "ratio": 3.52,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1640,7 +1848,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.status.good",
       "kind": "large-text-or-interface",
-      "ratio": 4.94,
+      "ratio": 3.52,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1705,7 +1913,7 @@
       "foreground": "color.text",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 14.9,
+      "ratio": 14.75,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1720,7 +1928,7 @@
       "foreground": "color.text",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 14.9,
+      "ratio": 14.75,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1735,7 +1943,7 @@
       "foreground": "color.text",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 12.66,
+      "ratio": 12.76,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1749,7 +1957,7 @@
       "foreground": "color.text",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 12.66,
+      "ratio": 12.76,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1763,7 +1971,7 @@
       "foreground": "color.text.muted",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 9.09,
+      "ratio": 9,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1777,7 +1985,7 @@
       "foreground": "color.text.muted",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 9.09,
+      "ratio": 9,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1791,7 +1999,7 @@
       "foreground": "color.text.muted",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 7.72,
+      "ratio": 7.79,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1805,7 +2013,7 @@
       "foreground": "color.text.muted",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 7.72,
+      "ratio": 7.79,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1819,7 +2027,7 @@
       "foreground": "color.link",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 8.14,
+      "ratio": 9.25,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1833,7 +2041,7 @@
       "foreground": "color.link",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 8.14,
+      "ratio": 9.25,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1847,7 +2055,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "text",
-      "ratio": 9.4,
+      "ratio": 10.52,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1861,7 +2069,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "text",
-      "ratio": 9.4,
+      "ratio": 10.52,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1875,7 +2083,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.dark",
       "kind": "text",
-      "ratio": 11.93,
+      "ratio": 13.15,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1889,7 +2097,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.dark",
       "kind": "text",
-      "ratio": 11.93,
+      "ratio": 13.15,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1903,7 +2111,7 @@
       "foreground": "color.text",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 14.9,
+      "ratio": 14.75,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1916,7 +2124,7 @@
       "foreground": "color.text",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 14.9,
+      "ratio": 14.75,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1929,7 +2137,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "large-text-or-interface",
-      "ratio": 9.4,
+      "ratio": 10.52,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1942,7 +2150,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "large-text-or-interface",
-      "ratio": 9.4,
+      "ratio": 10.52,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -1955,7 +2163,7 @@
       "foreground": "color.link",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 6.92,
+      "ratio": 8,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1969,7 +2177,7 @@
       "foreground": "color.link",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 6.92,
+      "ratio": 8,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1983,7 +2191,7 @@
       "foreground": "color.text",
       "background": "color.avatar.background",
       "kind": "text",
-      "ratio": 9.73,
+      "ratio": 9.64,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1996,7 +2204,7 @@
       "foreground": "color.text",
       "background": "color.avatar.background",
       "kind": "text",
-      "ratio": 9.73,
+      "ratio": 9.64,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -2009,7 +2217,7 @@
       "foreground": "color.text.muted",
       "background": "color.avatar.background",
       "kind": "text",
-      "ratio": 5.94,
+      "ratio": 5.88,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -2022,7 +2230,7 @@
       "foreground": "color.text.muted",
       "background": "color.avatar.background",
       "kind": "text",
-      "ratio": 5.94,
+      "ratio": 5.88,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -2035,7 +2243,7 @@
       "foreground": "color.border",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 5.97,
+      "ratio": 4.72,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2050,7 +2258,7 @@
       "foreground": "color.border",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 5.97,
+      "ratio": 4.72,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2065,7 +2273,7 @@
       "foreground": "color.border",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 5.08,
+      "ratio": 4.08,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2080,7 +2288,7 @@
       "foreground": "color.border",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 5.08,
+      "ratio": 4.08,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2095,7 +2303,7 @@
       "foreground": "color.focus.ring",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.14,
+      "ratio": 9.25,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2109,7 +2317,7 @@
       "foreground": "color.focus.ring",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.14,
+      "ratio": 9.25,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2123,7 +2331,7 @@
       "foreground": "color.focus.ring",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 6.92,
+      "ratio": 8,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2137,7 +2345,7 @@
       "foreground": "color.focus.ring",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 6.92,
+      "ratio": 8,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2151,7 +2359,7 @@
       "foreground": "color.status.good",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.56,
+      "ratio": 8.55,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2165,7 +2373,7 @@
       "foreground": "color.status.good",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.56,
+      "ratio": 8.55,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2179,7 +2387,7 @@
       "foreground": "color.status.good",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 7.28,
+      "ratio": 7.4,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2193,7 +2401,7 @@
       "foreground": "color.status.good",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 7.28,
+      "ratio": 7.4,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2207,7 +2415,7 @@
       "foreground": "color.status.steady",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 7.67,
+      "ratio": 7.66,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2221,7 +2429,7 @@
       "foreground": "color.status.steady",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 7.67,
+      "ratio": 7.66,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2235,7 +2443,7 @@
       "foreground": "color.status.steady",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 6.52,
+      "ratio": 6.63,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2249,7 +2457,7 @@
       "foreground": "color.status.steady",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 6.52,
+      "ratio": 6.63,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2263,7 +2471,7 @@
       "foreground": "color.status.cooling",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.97,
+      "ratio": 8.96,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2277,7 +2485,7 @@
       "foreground": "color.status.cooling",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.97,
+      "ratio": 8.96,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2291,7 +2499,7 @@
       "foreground": "color.status.cooling",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 7.62,
+      "ratio": 7.75,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2305,7 +2513,7 @@
       "foreground": "color.status.cooling",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 7.62,
+      "ratio": 7.75,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2319,7 +2527,7 @@
       "foreground": "color.status.risk",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 7.26,
+      "ratio": 7.25,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2333,7 +2541,7 @@
       "foreground": "color.status.risk",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 7.26,
+      "ratio": 7.25,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2347,7 +2555,7 @@
       "foreground": "color.status.risk",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 6.17,
+      "ratio": 6.27,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2361,7 +2569,7 @@
       "foreground": "color.status.risk",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 6.17,
+      "ratio": 6.27,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2375,7 +2583,7 @@
       "foreground": "color.alert.overdue",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.39,
+      "ratio": 8.38,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2389,7 +2597,7 @@
       "foreground": "color.alert.overdue",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.39,
+      "ratio": 8.38,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2403,7 +2611,7 @@
       "foreground": "color.alert.overdue",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 7.13,
+      "ratio": 7.25,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2417,7 +2625,7 @@
       "foreground": "color.alert.overdue",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 7.13,
+      "ratio": 7.25,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2431,7 +2639,7 @@
       "foreground": "color.ai",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 7.87,
+      "ratio": 7.86,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2445,7 +2653,7 @@
       "foreground": "color.ai",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 7.87,
+      "ratio": 7.86,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2459,7 +2667,7 @@
       "foreground": "color.ai",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 6.69,
+      "ratio": 6.8,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2473,7 +2681,7 @@
       "foreground": "color.ai",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 6.69,
+      "ratio": 6.8,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2487,7 +2695,7 @@
       "foreground": "color.chart.category.1",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.14,
+      "ratio": 8.07,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2501,7 +2709,7 @@
       "foreground": "color.chart.category.1",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.14,
+      "ratio": 8.07,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2515,7 +2723,7 @@
       "foreground": "color.chart.category.2",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.76,
+      "ratio": 8.33,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2529,7 +2737,7 @@
       "foreground": "color.chart.category.2",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.76,
+      "ratio": 8.33,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2543,7 +2751,7 @@
       "foreground": "color.chart.category.3",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 9.27,
+      "ratio": 9.26,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2557,7 +2765,7 @@
       "foreground": "color.chart.category.3",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 9.27,
+      "ratio": 9.26,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2571,7 +2779,7 @@
       "foreground": "color.chart.category.4",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.07,
+      "ratio": 8.06,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2585,7 +2793,7 @@
       "foreground": "color.chart.category.4",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.07,
+      "ratio": 8.06,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2599,7 +2807,7 @@
       "foreground": "color.chart.category.5",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 10.36,
+      "ratio": 10.34,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2613,7 +2821,7 @@
       "foreground": "color.chart.category.5",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 10.36,
+      "ratio": 10.34,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2627,7 +2835,7 @@
       "foreground": "color.chart.category.6",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.05,
+      "ratio": 8.04,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2641,7 +2849,7 @@
       "foreground": "color.chart.category.6",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.05,
+      "ratio": 8.04,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2655,7 +2863,7 @@
       "foreground": "color.chart.category.7",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.22,
+      "ratio": 8.21,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2669,7 +2877,7 @@
       "foreground": "color.chart.category.7",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.22,
+      "ratio": 8.21,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2683,7 +2891,7 @@
       "foreground": "color.chart.category.8",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.64,
+      "ratio": 8.63,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2697,7 +2905,7 @@
       "foreground": "color.chart.category.8",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.64,
+      "ratio": 8.63,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2711,7 +2919,7 @@
       "foreground": "color.chart.sequence.1",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 4.86,
+      "ratio": 4.89,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2725,7 +2933,7 @@
       "foreground": "color.chart.sequence.1",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 4.86,
+      "ratio": 4.89,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2739,7 +2947,7 @@
       "foreground": "color.chart.sequence.2",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 6.51,
+      "ratio": 6.5,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2753,7 +2961,7 @@
       "foreground": "color.chart.sequence.2",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 6.51,
+      "ratio": 6.5,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2767,7 +2975,7 @@
       "foreground": "color.chart.sequence.3",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.38,
+      "ratio": 8.37,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2781,7 +2989,7 @@
       "foreground": "color.chart.sequence.3",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 8.38,
+      "ratio": 8.37,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2795,7 +3003,7 @@
       "foreground": "color.chart.sequence.4",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 10.55,
+      "ratio": 10.54,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2809,7 +3017,7 @@
       "foreground": "color.chart.sequence.4",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 10.55,
+      "ratio": 10.54,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2823,7 +3031,7 @@
       "foreground": "color.chart.sequence.5",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 12.59,
+      "ratio": 12.87,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2837,7 +3045,7 @@
       "foreground": "color.chart.sequence.5",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 12.59,
+      "ratio": 12.87,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2851,7 +3059,7 @@
       "foreground": "color.text",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 16.47,
+      "ratio": 16.3,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -2864,7 +3072,7 @@
       "foreground": "color.text",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 16.47,
+      "ratio": 16.3,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -2877,7 +3085,7 @@
       "foreground": "color.text.muted",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 10.04,
+      "ratio": 9.95,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -2890,7 +3098,7 @@
       "foreground": "color.text.muted",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 10.04,
+      "ratio": 9.95,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -2903,7 +3111,7 @@
       "foreground": "color.link",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 9,
+      "ratio": 10.22,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -2916,7 +3124,7 @@
       "foreground": "color.link",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 9,
+      "ratio": 10.22,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -2929,7 +3137,7 @@
       "foreground": "color.focus.ring",
       "background": "color.canvas",
       "kind": "large-text-or-interface",
-      "ratio": 9,
+      "ratio": 10.22,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2942,7 +3150,7 @@
       "foreground": "color.focus.ring",
       "background": "color.canvas",
       "kind": "large-text-or-interface",
-      "ratio": 9,
+      "ratio": 10.22,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2955,7 +3163,7 @@
       "foreground": "color.border",
       "background": "color.canvas",
       "kind": "large-text-or-interface",
-      "ratio": 6.6,
+      "ratio": 5.21,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2968,7 +3176,7 @@
       "foreground": "color.border",
       "background": "color.canvas",
       "kind": "large-text-or-interface",
-      "ratio": 6.6,
+      "ratio": 5.21,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2981,7 +3189,7 @@
       "foreground": "color.brand.primary",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 8.14,
+      "ratio": 9.25,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -2994,7 +3202,7 @@
       "foreground": "color.brand.primary",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 8.14,
+      "ratio": 9.25,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3007,7 +3215,7 @@
       "foreground": "color.brand.primary",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 9,
+      "ratio": 10.22,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3020,7 +3228,7 @@
       "foreground": "color.brand.primary",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 9,
+      "ratio": 10.22,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3030,10 +3238,10 @@
     {
       "set": "dark",
       "density": "comfortable",
-      "foreground": "color.brand.light",
-      "background": "color.brand.primary",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.background",
       "kind": "text",
-      "ratio": 7.08,
+      "ratio": 13.22,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3043,10 +3251,10 @@
     {
       "set": "dark",
       "density": "compact",
-      "foreground": "color.brand.light",
-      "background": "color.brand.primary",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.background",
       "kind": "text",
-      "ratio": 7.08,
+      "ratio": 13.22,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3056,10 +3264,88 @@
     {
       "set": "dark",
       "density": "comfortable",
-      "foreground": "color.brand.line",
-      "background": "color.brand.dark",
+      "foreground": "color.sidebar.muted",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 8.18,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.sidebar.muted",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 8.18,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.hover",
+      "kind": "text",
+      "ratio": 10.64,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.hover",
+      "kind": "text",
+      "ratio": 10.64,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.sidebar.current.text",
+      "background": "color.sidebar.current.background",
+      "kind": "text",
+      "ratio": 10.39,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.sidebar.current.text",
+      "background": "color.sidebar.current.background",
+      "kind": "text",
+      "ratio": 10.39,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.sidebar.current.background",
+      "background": "color.sidebar.background",
       "kind": "large-text-or-interface",
-      "ratio": 10.77,
+      "ratio": 12.8,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3069,10 +3355,140 @@
     {
       "set": "dark",
       "density": "compact",
-      "foreground": "color.brand.line",
-      "background": "color.brand.dark",
+      "foreground": "color.sidebar.current.background",
+      "background": "color.sidebar.background",
       "kind": "large-text-or-interface",
-      "ratio": 10.77,
+      "ratio": 12.8,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accent",
+      "kind": "text",
+      "ratio": 9.78,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-08"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accent",
+      "kind": "text",
+      "ratio": 9.78,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-08"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accentHover",
+      "kind": "text",
+      "ratio": 11.11,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-08"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accentHover",
+      "kind": "text",
+      "ratio": 11.11,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-08"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.text",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 12.76,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.text",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 12.76,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.text.muted",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 7.79,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.text.muted",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 7.79,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.tile.icon",
+      "background": "color.tile.background",
+      "kind": "large-text-or-interface",
+      "ratio": 7.92,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.tile.icon",
+      "background": "color.tile.background",
+      "kind": "large-text-or-interface",
+      "ratio": 7.92,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3085,7 +3501,7 @@
       "foreground": "color.text",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 12.95,
+      "ratio": 11.06,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3099,7 +3515,7 @@
       "foreground": "color.text",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 12.95,
+      "ratio": 11.06,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3113,7 +3529,7 @@
       "foreground": "color.text.muted",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 7.9,
+      "ratio": 6.75,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3126,7 +3542,7 @@
       "foreground": "color.text.muted",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 7.9,
+      "ratio": 6.75,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3139,7 +3555,7 @@
       "foreground": "color.brand.dark",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 8.99,
+      "ratio": 8.67,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3152,7 +3568,7 @@
       "foreground": "color.brand.dark",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 8.99,
+      "ratio": 8.67,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3165,7 +3581,7 @@
       "foreground": "color.brand.primary",
       "background": "color.brand.light",
       "kind": "large-text-or-interface",
-      "ratio": 7.08,
+      "ratio": 6.93,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3178,7 +3594,7 @@
       "foreground": "color.brand.primary",
       "background": "color.brand.light",
       "kind": "large-text-or-interface",
-      "ratio": 7.08,
+      "ratio": 6.93,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3191,7 +3607,7 @@
       "foreground": "color.focus.ring",
       "background": "color.brand.light",
       "kind": "large-text-or-interface",
-      "ratio": 7.08,
+      "ratio": 6.93,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3204,7 +3620,7 @@
       "foreground": "color.focus.ring",
       "background": "color.brand.light",
       "kind": "large-text-or-interface",
-      "ratio": 7.08,
+      "ratio": 6.93,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3217,7 +3633,7 @@
       "foreground": "color.tint.good.text",
       "background": "color.tint.good.background",
       "kind": "text",
-      "ratio": 10.02,
+      "ratio": 9.55,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3230,7 +3646,7 @@
       "foreground": "color.tint.good.text",
       "background": "color.tint.good.background",
       "kind": "text",
-      "ratio": 10.02,
+      "ratio": 9.55,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3321,7 +3737,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.status.good",
       "kind": "large-text-or-interface",
-      "ratio": 9.88,
+      "ratio": 9.73,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3334,7 +3750,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.status.good",
       "kind": "large-text-or-interface",
-      "ratio": 9.88,
+      "ratio": 9.73,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3347,7 +3763,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.status.cooling",
       "kind": "large-text-or-interface",
-      "ratio": 10.35,
+      "ratio": 10.2,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3360,7 +3776,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.status.cooling",
       "kind": "large-text-or-interface",
-      "ratio": 10.35,
+      "ratio": 10.2,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3373,7 +3789,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.status.risk",
       "kind": "large-text-or-interface",
-      "ratio": 8.37,
+      "ratio": 8.25,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3386,7 +3802,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.status.risk",
       "kind": "large-text-or-interface",
-      "ratio": 8.37,
+      "ratio": 8.25,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3541,7 +3957,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "text",
-      "ratio": 15.36,
+      "ratio": 19.74,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3555,7 +3971,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "text",
-      "ratio": 15.36,
+      "ratio": 19.74,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3569,7 +3985,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.dark",
       "kind": "text",
-      "ratio": 13.14,
+      "ratio": 14.66,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3583,7 +3999,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.dark",
       "kind": "text",
-      "ratio": 13.14,
+      "ratio": 14.66,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3623,7 +4039,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "large-text-or-interface",
-      "ratio": 15.36,
+      "ratio": 19.74,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3636,7 +4052,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "large-text-or-interface",
-      "ratio": 15.36,
+      "ratio": 19.74,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3677,7 +4093,7 @@
       "foreground": "color.text",
       "background": "color.avatar.background",
       "kind": "text",
-      "ratio": 14.35,
+      "ratio": 15.13,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3690,7 +4106,7 @@
       "foreground": "color.text",
       "background": "color.avatar.background",
       "kind": "text",
-      "ratio": 14.35,
+      "ratio": 15.13,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3703,7 +4119,7 @@
       "foreground": "color.text.muted",
       "background": "color.avatar.background",
       "kind": "text",
-      "ratio": 11.5,
+      "ratio": 12.12,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3716,7 +4132,7 @@
       "foreground": "color.text.muted",
       "background": "color.avatar.background",
       "kind": "text",
-      "ratio": 11.5,
+      "ratio": 12.12,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -4181,7 +4597,7 @@
       "foreground": "color.chart.category.1",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 15.36,
+      "ratio": 12.43,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -4195,7 +4611,7 @@
       "foreground": "color.chart.category.1",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 15.36,
+      "ratio": 12.43,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -4209,7 +4625,7 @@
       "foreground": "color.chart.category.2",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 17.66,
+      "ratio": 12.01,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -4223,7 +4639,7 @@
       "foreground": "color.chart.category.2",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 17.66,
+      "ratio": 12.01,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -4405,7 +4821,7 @@
       "foreground": "color.chart.sequence.1",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 9.15,
+      "ratio": 10.1,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -4419,7 +4835,7 @@
       "foreground": "color.chart.sequence.1",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 9.15,
+      "ratio": 10.1,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -4517,7 +4933,7 @@
       "foreground": "color.chart.sequence.5",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 18.7,
+      "ratio": 19.03,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -4531,7 +4947,7 @@
       "foreground": "color.chart.sequence.5",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 18.7,
+      "ratio": 19.03,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -4675,7 +5091,7 @@
       "foreground": "color.brand.primary",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 15.36,
+      "ratio": 19.74,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -4688,7 +5104,7 @@
       "foreground": "color.brand.primary",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 15.36,
+      "ratio": 19.74,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -4701,7 +5117,7 @@
       "foreground": "color.brand.primary",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 15.36,
+      "ratio": 19.74,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -4714,7 +5130,7 @@
       "foreground": "color.brand.primary",
       "background": "color.canvas",
       "kind": "text",
-      "ratio": 15.36,
+      "ratio": 19.74,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -4724,10 +5140,10 @@
     {
       "set": "contrast",
       "density": "comfortable",
-      "foreground": "color.brand.light",
-      "background": "color.brand.primary",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.background",
       "kind": "text",
-      "ratio": 13.01,
+      "ratio": 21,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -4737,10 +5153,10 @@
     {
       "set": "contrast",
       "density": "compact",
-      "foreground": "color.brand.light",
-      "background": "color.brand.primary",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.background",
       "kind": "text",
-      "ratio": 13.01,
+      "ratio": 21,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -4750,10 +5166,88 @@
     {
       "set": "contrast",
       "density": "comfortable",
-      "foreground": "color.brand.line",
-      "background": "color.brand.dark",
+      "foreground": "color.sidebar.muted",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 16.82,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.sidebar.muted",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 16.82,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.hover",
+      "kind": "text",
+      "ratio": 15.13,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.hover",
+      "kind": "text",
+      "ratio": 15.13,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.sidebar.current.text",
+      "background": "color.sidebar.current.background",
+      "kind": "text",
+      "ratio": 19.74,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.sidebar.current.text",
+      "background": "color.sidebar.current.background",
+      "kind": "text",
+      "ratio": 19.74,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.sidebar.current.background",
+      "background": "color.sidebar.background",
       "kind": "large-text-or-interface",
-      "ratio": 13.14,
+      "ratio": 19.74,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -4763,10 +5257,140 @@
     {
       "set": "contrast",
       "density": "compact",
-      "foreground": "color.brand.line",
-      "background": "color.brand.dark",
+      "foreground": "color.sidebar.current.background",
+      "background": "color.sidebar.background",
       "kind": "large-text-or-interface",
-      "ratio": 13.14,
+      "ratio": 19.74,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accent",
+      "kind": "text",
+      "ratio": 13.65,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-08"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accent",
+      "kind": "text",
+      "ratio": 13.65,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-08"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accentHover",
+      "kind": "text",
+      "ratio": 15.54,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-08"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accentHover",
+      "kind": "text",
+      "ratio": 15.54,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-08"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.text",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 19.79,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.text",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 19.79,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.text.muted",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 15.86,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.text.muted",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 15.86,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.tile.icon",
+      "background": "color.tile.background",
+      "kind": "large-text-or-interface",
+      "ratio": 19.74,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.tile.icon",
+      "background": "color.tile.background",
+      "kind": "large-text-or-interface",
+      "ratio": 19.74,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -4779,7 +5403,7 @@
       "foreground": "color.text",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 17.78,
+      "ratio": 16.74,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -4793,7 +5417,7 @@
       "foreground": "color.text",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 17.78,
+      "ratio": 16.74,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -4807,7 +5431,7 @@
       "foreground": "color.text.muted",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 14.24,
+      "ratio": 13.41,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -4820,7 +5444,7 @@
       "foreground": "color.text.muted",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 14.24,
+      "ratio": 13.41,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -4833,7 +5457,7 @@
       "foreground": "color.brand.dark",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 11.13,
+      "ratio": 11.69,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -4846,7 +5470,7 @@
       "foreground": "color.brand.dark",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 11.13,
+      "ratio": 11.69,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -4859,7 +5483,7 @@
       "foreground": "color.brand.primary",
       "background": "color.brand.light",
       "kind": "large-text-or-interface",
-      "ratio": 13.01,
+      "ratio": 15.74,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -4872,7 +5496,7 @@
       "foreground": "color.brand.primary",
       "background": "color.brand.light",
       "kind": "large-text-or-interface",
-      "ratio": 13.01,
+      "ratio": 15.74,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -4885,7 +5509,7 @@
       "foreground": "color.focus.ring",
       "background": "color.brand.light",
       "kind": "large-text-or-interface",
-      "ratio": 16.72,
+      "ratio": 15.74,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -4898,7 +5522,7 @@
       "foreground": "color.focus.ring",
       "background": "color.brand.light",
       "kind": "large-text-or-interface",
-      "ratio": 16.72,
+      "ratio": 15.74,
       "required": 3,
       "passes": true,
       "usedBy": [
