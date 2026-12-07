@@ -271,6 +271,43 @@ describe("no person is dropped for want of a role (FR-013, FR-017, FR-021, Story
   });
 });
 
+/** Zones far from Canberra on both sides, and Canberra itself: the form must behave the same in each. */
+const BROWSER_ZONES = ["Australia/Perth", "America/New_York", "Australia/Sydney"];
+
+describe.each(BROWSER_ZONES)("Date and time is Canberra time with the browser in %s (FR-028, T049)", (zone) => {
+  const machineZone = process.env.TZ;
+  beforeEach(() => { process.env.TZ = zone; });
+  afterEach(() => {
+    if (machineZone === undefined) delete process.env.TZ;
+    else process.env.TZ = machineZone;
+  });
+
+  it("fr_028 a new interaction is sent as the instant the typed time names in Canberra", async () => {
+    const setup = clients();
+    renderForm(setup);
+    await fillValidForm();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(setup.send).toHaveBeenCalledTimes(1));
+    const [, write] = setup.send.mock.calls[0] as unknown as [unknown, { body: Record<string, unknown> }];
+    // 10:30 am on 6 Dec in Canberra (daylight time, UTC+11).
+    expect(write.body.occurredAt).toBe("2026-12-05T23:30:00.000Z");
+  });
+
+  it("fr_028 an interaction is shown at its Canberra time, and a new time is read as Canberra time", async () => {
+    const setup = clients({ view: VIEW, send: vi.fn(async () => ({ id: VIEW.id, version: "W/\"8\"" })) });
+    renderForm(setup, { editId: VIEW.id });
+    await screen.findByDisplayValue("Earlier subject");
+    const box = screen.getByLabelText(/^Date and time/) as HTMLInputElement;
+    expect(box.value).toBe("2026-12-01T12:00");
+    // A winter time (standard time, UTC+10).
+    fireEvent.change(box, { target: { value: "2026-06-15T09:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(setup.send).toHaveBeenCalledTimes(1));
+    const [, write] = setup.send.mock.calls[0] as unknown as [unknown, { body: Record<string, unknown> }];
+    expect(write.body).toEqual({ occurredAt: "2026-06-14T23:00:00.000Z" });
+  });
+});
+
 describe("editing an interaction (UI-02, FR-019)", () => {
   it("fr_019 shows what is held, sends only what changed on the version read, and keeps the hidden boxes out of the change", async () => {
     const setup = clients({ view: VIEW, send: vi.fn(async () => ({ id: VIEW.id, version: "W/\"8\"" })) });

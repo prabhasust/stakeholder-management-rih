@@ -12,7 +12,7 @@ import { seededUsers } from "../../data/synthetic/seeded-users";
 import { callBackend } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { interactionDoors } from "../support/interaction-doors";
-import { creators, DEFAULT_TYPE_CODES, externalPersonOf, interactionWrites, newInteractionBody } from "../support/interaction-writes";
+import { activeRole, creators, DEFAULT_TYPE_CODES, externalPersonOf, interactionWrites, newInteractionBody, storedLinksOf } from "../support/interaction-writes";
 import { allReferenceValues, sweepProfilePath } from "../support/register-doors";
 import { oneUserPerRoleSet, registerWrites } from "../support/register-writes";
 
@@ -172,5 +172,67 @@ describe("TS-26 the topic list (FR-027, FS-DM-06, BRU-09)", () => {
     const role = (await registerWrites.addReferenceValue(system, token, "role", { name: `Not a topic ${tag()}` })).body;
     const wrong = await registerWrites.changeReferenceValue(system, token, "topic", role.id, { name: "x" }, { version: role.version });
     expect(wrong.status).toBe(404);
+  });
+});
+
+// ----- T048: a retired role or topic already held is no new choice (FR-015, FR-027, Story 9 scenario 2) -----
+
+/** Adds a value to a reference list, as the administrator does. A role added here is stakeholder side. */
+async function addedValue(list: "role" | "topic"): Promise<{ id: string; version: string }> {
+  const added = await registerWrites.addReferenceValue(system, await adminToken(), list, { name: `Held ${list} ${tag()}` });
+  expect(added.status, added.text).toBe(201);
+  return { id: String(added.body.id), version: String(added.body.version) };
+}
+
+async function retire(list: "role" | "topic", value: { id: string; version: string }) {
+  const retired = await registerWrites.changeReferenceValue(system, await adminToken(), list, value.id, { active: false }, { version: value.version });
+  expect(retired.status, retired.text).toBe(200);
+}
+
+describe("T048 an interaction that holds a retired role or topic can still be changed (FR-015, FR-027)", () => {
+  it("fr_027 a new list of topics keeps the retired one held, and takes no retired one that is newly chosen", async () => {
+    const held = await addedValue("topic");
+    const other = await addedValue("topic");
+    const user = aCreator();
+    const token = await system.tokenFor(user);
+    const created = await interactionWrites.create(system, token, newInteractionBody(user, { topics: [held.id] }));
+    expect(created.status, created.text).toBe(201);
+    const id = String(created.body.id);
+    const version = String(created.body.version);
+    await retire("topic", held);
+    await retire("topic", other);
+
+    const refusedNew = await interactionWrites.update(system, token, id, { topics: [held.id, other.id] }, { version });
+    expect([refusedNew.status, refusedNew.body.field], refusedNew.text).toEqual([400, "topics"]);
+
+    const added = await addedValue("topic");
+    const changed = await interactionWrites.update(system, token, id, { topics: [held.id, added.id] }, { version });
+    expect(changed.status, changed.text).toBe(200);
+    const page = await interactionWrites.get(system, token, id);
+    expect((page.body.topics as Array<{ id: string }>).map((topic) => topic.id).sort()).toEqual([held.id, added.id].sort());
+  });
+
+  it("fr_015 a new list of people keeps the retired role held, and gives it to nobody new", async () => {
+    const role = await addedValue("role");
+    const user = aCreator();
+    const token = await system.tokenFor(user);
+    const first = externalPersonOf(user);
+    const second = externalPersonOf(user, [first.id]);
+    const [, internal] = newInteractionBody(user).people as Array<{ person: string; role: string }>;
+    const held = { person: first.id, role: role.id };
+    const created = await interactionWrites.create(system, token, newInteractionBody(user, { people: [held, internal] }));
+    expect(created.status, created.text).toBe(201);
+    const id = String(created.body.id);
+    const version = String(created.body.version);
+    await retire("role", role);
+
+    const toAnother = await interactionWrites.update(system, token, id, { people: [held, internal, { person: second.id, role: role.id }] }, { version });
+    expect([toAnother.status, toAnother.body.field], toAnother.text).toEqual([400, "people"]);
+
+    const people = [held, internal, { person: second.id, role: activeRole("stakeholder").id }];
+    const changed = await interactionWrites.update(system, token, id, { people }, { version });
+    expect(changed.status, changed.text).toBe(200);
+    const holders = storedLinksOf(system, id).filter((link) => link.state !== "archived" && link.role === role.id).map((link) => link.person);
+    expect(holders).toEqual([first.id]);
   });
 });

@@ -2,9 +2,10 @@
 // of what an interaction write names, made as the signed-in user so a record the user may not open is checked as if it
 // did not exist. Each gives `undefined` when all is well, or the 400 to answer, naming the field and never a value.
 // - type: an active code of the setting `interaction.types` (not_on_list, retired_value);
-// - topics: active topic ids (not_on_list, retired_value);
-// - people: each person one the user may open, each role on the person's side and active (person_not_found,
-//   role_side_mismatch, retired_value). A hidden person is the same 400 as an unknown one (FS-ACC-04);
+// - topics: topic ids, each active or already held by the interaction (not_on_list, retired_value);
+// - people: each person one the user may open, each role on the person's side, and active unless that person already
+//   holds it on the interaction (person_not_found, role_side_mismatch, retired_value). A hidden person is the same 400
+//   as an unknown one (FS-ACC-04);
 // - the confirm rule over an interaction's links, for a confirm and for a change of a confirmed interaction
 //   (confirm_rule_*).
 import type { StoredRecord } from "../../../../connectors/record-store/port";
@@ -77,29 +78,38 @@ export async function confirmRuleProblem(
   }
 }
 
-/** The topics: each one that exists, and not a retired one. */
-export async function topicsProblem(reader: RegisterReader, topicIds: readonly string[]): Promise<RegisterDoorOutcome | undefined> {
+/**
+ * The topics: each one that exists, and no retired one that is newly chosen. A topic the interaction already holds
+ * (`held`) stays on it though retired, so the interaction can still be changed (FR-027).
+ */
+export async function topicsProblem(reader: RegisterReader, topicIds: readonly string[], held: ReadonlySet<string>): Promise<RegisterDoorOutcome | undefined> {
   if (topicIds.length === 0) return undefined;
   const read = await reader.listIn("topic", "id", topicIds, { fields: ["name", "active"] });
   if (!read.ok) return problemOfWrite(reader, read.failure);
   const found = new Map(read.value.map((row) => [row.id.toLowerCase(), row]));
   if (topicIds.some((id) => !found.has(id))) return refused("topics");
-  return topicIds.some((id) => found.get(id)!.active === false) ? retired("topics") : undefined;
+  return topicIds.some((id) => found.get(id)!.active === false && !held.has(id)) ? retired("topics") : undefined;
 }
 
+/** One person on one role, as one text, so a new list can be compared with the links held. */
+const pairKeyOf = (person: string, role: string | null): string => `${person} ${role}`.toLowerCase();
+
 /**
- * The people of a new list: each one the user may open and each role on the person's side and active. A person already
- * on the interaction (`held`) may stay though archived; an archived one cannot be added.
+ * The people of a new list: each one the user may open, each role on the person's side, and no retired role that is newly
+ * chosen. What the interaction already holds (`held`) may stay: a person though archived, and a role though retired on
+ * the same person (FR-015). An archived person cannot be added, and a retired role cannot be given to anyone else.
  */
-export function peopleProblem(rows: LinkedRows, people: readonly PersonOnInteraction[], held: ReadonlySet<string>): RegisterDoorOutcome | undefined {
+export function peopleProblem(rows: LinkedRows, people: readonly PersonOnInteraction[], held: readonly LinkedPair[]): RegisterDoorOutcome | undefined {
+  const heldPeople = new Set(held.map((pair) => pair.person.toLowerCase()));
+  const heldPairs = new Set(held.map((pair) => pairKeyOf(pair.person, pair.role)));
   for (const { person, role } of people) {
     const personRow = rows.people.get(person);
     const roleRow = rows.roles.get(role);
     if (personRow === undefined || roleRow === undefined) return refused("people");
-    if (personRow.state === "archived" && !held.has(person)) return refused("people");
+    if (personRow.state === "archived" && !heldPeople.has(person.toLowerCase())) return refused("people");
     // An internal person is one of our staff, so holds a client-side role; any other holds a stakeholder-side role.
     if (roleRow.side !== (personRow.personType === "internal" ? "client" : "stakeholder")) return refused("people");
-    if (roleRow.active === false) return retired("people");
+    if (roleRow.active === false && !heldPairs.has(pairKeyOf(person, role))) return retired("people");
   }
   return undefined;
 }

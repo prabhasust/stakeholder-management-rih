@@ -3,6 +3,7 @@
 //   already on it (`?person=<id>`). Save makes a Draft owned by the signed-in user (the door decides, never this form).
 // - Edit (`editId`): what is held is shown; only what changed is sent, on the version the page read (If-Match).
 // - Type, Date and time, Subject and Team are required; each says so in words and focus goes to the first one empty.
+// - Date and time is Canberra time, shown and read, whatever the browser's own time zone (FR-028).
 // - Summary, Notes, Decisions, Outcomes and Stakeholder views are five boxes. A box the user may not read is shown as
 //   "Hidden" and cannot be changed (the text never reached the screen). Next to Notes and Stakeholder views is the
 //   professional-and-factual reminder (BRU-14).
@@ -14,6 +15,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
+import { canberraBoxValueOf, instantOfCanberraBoxValue } from "../../shared/format/date-time";
 import { useNarrowScreen } from "../../shared/records/RecordPage";
 import { useSave } from "../../shared/records/useSave";
 import { navigate } from "../../shared/shell/routing";
@@ -68,13 +70,6 @@ const EMPTY: Values = {
   texts: { summary: "", notes: "", decisions: "", outcomes: "", stakeholderViews: "" }, rows: [], source: { kind: "none", reference: "" }, topics: [],
 };
 
-const pad = (number: number) => String(number).padStart(2, "0");
-/** An instant as the value of a date-time box, in the user's own time. */
-function localInputOf(iso: string): string {
-  const date = new Date(iso);
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
 /** The values of an interaction the page read. A hidden box starts empty and stays out of every change. */
 function valuesOf(view: InteractionView): Values {
   const texts = { ...EMPTY.texts };
@@ -90,7 +85,7 @@ function valuesOf(view: InteractionView): Values {
   const rows = [...withRole, ...withoutRole];
   const source: SourceChoice = { kind: view.source?.sourceType ?? "none", reference: "" };
   const topics = heldTopicsOf(view).map((topic) => topic.id);
-  return { type: view.type.code, occurredAt: localInputOf(view.occurredAt), subject: view.subject, team: "", sensitivity: view.sensitivity, texts, rows, source, topics };
+  return { type: view.type.code, occurredAt: canberraBoxValueOf(view.occurredAt),subject: view.subject, team: "", sensitivity: view.sensitivity, texts, rows, source, topics };
 }
 
 /** The topics an interaction holds. A reference the door could not resolve is null and is not listed. */
@@ -126,7 +121,7 @@ function changeOf(before: Values, after: Values, masked: readonly string[]): Int
   const peopleChanged = JSON.stringify(pairsOf(before.rows)) !== JSON.stringify(pairsOf(after.rows));
   return {
     ...(after.type !== before.type ? { type: after.type } : {}),
-    ...(after.occurredAt !== before.occurredAt ? { occurredAt: new Date(after.occurredAt).toISOString() } : {}),
+    ...(after.occurredAt !== before.occurredAt ? { occurredAt: instantOfCanberraBoxValue(after.occurredAt) } : {}),
     ...(after.subject !== before.subject ? { subject: after.subject.trim() } : {}),
     ...(Object.keys(fields).length > 0 ? { fields } : {}),
     ...(peopleChanged ? { people: peopleOf(after.rows) } : {}),
@@ -139,7 +134,7 @@ function changeOf(before: Values, after: Values, masked: readonly string[]): Int
 function createOf(values: Values): InteractionCreate {
   const fields = Object.fromEntries(TEXT_FIELDS.filter((name) => values.texts[name].trim() !== "").map((name) => [name, values.texts[name]]));
   return {
-    type: values.type, occurredAt: new Date(values.occurredAt).toISOString(), subject: values.subject.trim(),
+    type: values.type, occurredAt: instantOfCanberraBoxValue(values.occurredAt), subject: values.subject.trim(),
     people: peopleOf(values.rows),
     scope: values.team as InteractionCreate["scope"], sensitivity: values.sensitivity as InteractionCreate["sensitivity"],
     ...(Object.keys(fields).length > 0 ? { fields } : {}),

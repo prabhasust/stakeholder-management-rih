@@ -118,11 +118,11 @@ export async function createInteractionDoor(services: RegisterDoorServices, call
 
   return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
     const { interactionType, occurredAt, subject, texts, people = [], topics = [], source } = input.value;
-    const refusedType = await typeProblem(reader, interactionType!) ?? await topicsProblem(reader, topics);
+    const refusedType = await typeProblem(reader, interactionType!) ?? await topicsProblem(reader, topics, new Set());
     if (refusedType) return refusedType;
     const rows = await linkedRowsOf(reader, people);
     if ("kind" in rows) return rows;
-    const refusedReference = peopleProblem(rows, people, new Set()) ?? await sourceProblem(services, call, source);
+    const refusedReference = peopleProblem(rows, people, []) ?? await sourceProblem(services, call, source);
     if (refusedReference) return refusedReference;
 
     const id = randomUUID();
@@ -176,11 +176,15 @@ function linkWrites(
   return [...dropped, ...kept, ...added];
 }
 
-/** The writes that bring the topics from what they are to the new list. */
-async function topicWrites(reader: RegisterReader, id: string, wanted: readonly string[]): Promise<ChangeSetWrite[] | RegisterDoorOutcome> {
+/** The ids of the topics the interaction holds now. */
+async function heldTopicIdsOf(reader: RegisterReader, id: string): Promise<ReadonlySet<string> | RegisterDoorOutcome> {
   const related = await reader.request.store.listRelated("interaction", id, "topics", { fields: ["name"] });
   if (related.status === "failure") return problemOfWrite(reader, related);
-  const current = new Set(related.value.records.map((topic) => topic.id.toLowerCase()));
+  return new Set(related.value.records.map((topic) => topic.id.toLowerCase()));
+}
+
+/** The writes that bring the topics from what they are to the new list. */
+function topicWrites(id: string, current: ReadonlySet<string>, wanted: readonly string[]): ChangeSetWrite[] {
   return [
     ...[...current].filter((topic) => !wanted.includes(topic)).map((targetId): ChangeSetWrite => ({ action: "disassociate", table: "interaction", id, relationship: "topics", targetId })),
     ...wanted.filter((topic) => !current.has(topic)).map((targetId): ChangeSetWrite => ({ action: "associate", table: "interaction", id, relationship: "topics", targetId })),
@@ -242,7 +246,7 @@ async function changedLinkWrites(
   const held = current.map(pairOfLink);
   const rows = await linkedRowsOf(reader, [...held, ...(people ?? [])]);
   if ("kind" in rows) return rows;
-  const refusedPeople = people === undefined ? undefined : peopleProblem(rows, people, new Set(held.map((pair) => pair.person)));
+  const refusedPeople = people === undefined ? undefined : peopleProblem(rows, people, held);
   if (refusedPeople) return refusedPeople;
 
   const unseen = held.filter((pair) => !rows.people.has(pair.person.toLowerCase()));
@@ -282,19 +286,18 @@ export async function updateInteractionDoor(services: RegisterDoorServices, call
 
   return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
     const { interactionType, topics } = input.value;
+    // What the interaction holds is read first: a retired topic it already has is no new choice.
+    const heldTopics = topics === undefined ? new Set<string>() : await heldTopicIdsOf(reader, id);
+    if ("kind" in heldTopics) return heldTopics;
     const refusedReference = (interactionType === undefined ? undefined : await typeProblem(reader, interactionType))
-      ?? (topics === undefined ? undefined : await topicsProblem(reader, topics))
+      ?? (topics === undefined ? undefined : await topicsProblem(reader, topics, heldTopics))
       ?? await sourceProblem(services, call, input.value.source);
     if (refusedReference) return refusedReference;
 
     // A new date moves every link of the interaction with it (data-model: a link's date is the interaction's).
     const writes = await changedLinkWrites(reader, id, stored, input.value);
     if ("kind" in writes) return writes;
-    if (topics !== undefined) {
-      const topicChanges = await topicWrites(reader, id, topics);
-      if ("kind" in topicChanges) return topicChanges;
-      writes.push(...topicChanges);
-    }
+    if (topics !== undefined) writes.push(...topicWrites(id, heldTopics, topics));
     // The interaction's own row goes first, on the version the form read: a stale version stops the whole change set.
     writes.unshift({ action: "update", table: "interaction", id, version, changes: rowChangesOf(input.value) });
 

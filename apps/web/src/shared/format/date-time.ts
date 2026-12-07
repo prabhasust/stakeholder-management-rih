@@ -57,3 +57,50 @@ export function formatTime(isoInstant: string): string {
   const dayPeriod = partOf(parts, "dayPeriod").toLowerCase();
   return `${partOf(parts, "hour")}:${partOf(parts, "minute")} ${dayPeriod}`;
 }
+
+/** The numbers a date-time box holds, read in Canberra on a 24-hour clock. */
+const BOX_FORMAT = new Intl.DateTimeFormat("en-AU", {
+  timeZone: CANBERRA_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+const ONE_DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
+
+/**
+ * The value of a date-time box ("2026-12-01T12:00") that shows an instant in Canberra time.
+ * @param isoInstant an ISO 8601 date and time
+ * @throws RangeError when `isoInstant` is not a date
+ */
+export function canberraBoxValueOf(isoInstant: string): string {
+  const parts = BOX_FORMAT.formatToParts(toInstant(isoInstant));
+  return `${partOf(parts, "year")}-${partOf(parts, "month")}-${partOf(parts, "day")}T${partOf(parts, "hour")}:${partOf(parts, "minute")}`;
+}
+
+/** The box value of an instant given in milliseconds. */
+const boxValueAt = (instant: number): string => canberraBoxValueOf(new Date(instant).toISOString());
+
+/** How far Canberra's clocks are ahead of UTC at an instant, in milliseconds. */
+const canberraAheadAt = (instant: number): number => Date.parse(`${boxValueAt(instant)}Z`) - instant;
+
+/**
+ * The instant a date-time box names when its value is read as Canberra time, whatever the browser's own zone.
+ * Twice a year the clocks change: a time that happens twice is taken as the first of the two, and a time the clocks jump
+ * over is taken as one hour later.
+ * @param boxValue "2026-12-01T12:00", as a date-time box gives it
+ * @returns an ISO 8601 instant in UTC
+ * @throws RangeError when `boxValue` is not a date and time
+ */
+export function instantOfCanberraBoxValue(boxValue: string): string {
+  // The same numbers read as if they were UTC; Canberra's lead is then taken off.
+  const asUtc = toInstant(`${boxValue}Z`).getTime();
+  // The lead a day before and a day after. The two differ only near a clock change.
+  const first = asUtc - canberraAheadAt(asUtc - ONE_DAY_MILLISECONDS);
+  const second = asUtc - canberraAheadAt(asUtc + ONE_DAY_MILLISECONDS);
+  const onlySecondShowsIt = boxValueAt(first) !== boxValue && boxValueAt(second) === boxValue;
+  return new Date(onlySecondShowsIt ? second : first).toISOString();
+}

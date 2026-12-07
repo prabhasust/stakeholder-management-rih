@@ -588,6 +588,9 @@ All Observed unless marked, simulated mode, 7 Dec.
 - T047, 16:14, `npm test -- tests/unit/interaction tests/system/interaction-form-reads` with the record, drafts, follow-up, contract and security files: 25 files, 204 of 204 passed. Lint and type check passed. Failed first: 4 form cases, 1 page case and the `peopleWithoutRole` read case.
 - G4 Q1 (not a task), 16:15: `getInteraction` store calls raised from 7 to 8 (coordinator decision, 7 Dec 2026, under DLG-001). `interaction-store-calls` and `interaction-timeline`: 19 of 19 passed. The person-timeline figure of 8 is unchanged.
 
+- Closing checks, 16:37: `npm run build`, `lint`, `type-check`, traceability, residency and Graph scopes passed. `npm test`: 739 of 744 files passed. The 5 others: `start-command` (2 tests) and `tls-web-dev-server` fail because ports 3000 and 5173 are held by another process on this machine; the two `hosting-template-*` files and `records-offline` timed out in the full run and passed when run alone. `npm run test:e2e -- tests/e2e/interaction`: 15 of 15. `gitleaks`: not run, not installed.
+- The browser test run deletes four tracked files under `test-results/`. Restoring them needs `git checkout`, which this agent may not run.
+
 ### T045: what is left (needs a person)
 
 - Met and tested: the rule is checked again on a change of type alone; archived people count and can stay; a person the editor may not open, on a link the editor may read, counts, is kept through a new list, moves with the date and is named in no reply.
