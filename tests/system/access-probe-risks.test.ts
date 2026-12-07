@@ -9,7 +9,7 @@ import { RECORD_DOORS, type RecordDoorTarget } from "../../mocks/ring-fence-prob
 import { runProbeCli, type RecordDoorPlan } from "../../mocks/ring-fence-probe/probe";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { sweepProfilePath } from "../support/register-doors";
-import { riskKey, riskLayout } from "../support/risk-doors";
+import { riskLayout } from "../support/risk-doors";
 
 let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 120_000);
@@ -17,16 +17,22 @@ afterAll(async () => { await system?.stop(); }, 60_000);
 
 const RISK_PROBE_DOORS = ["risk-list", "risk-matrix", "risk-escalated", "risk-settings", "risk-contacts", "risk-page"] as const;
 
-/** Per user, up to three risks the answer key says they may not open. */
+const LEVELS = ["general", "sensitive", "restricted"];
+
+/**
+ * Per user, up to three risks above the clearance the risk plan gives them: another scope, or a higher sensitivity.
+ * Users the plan gives no clearance at all are left out, as their rights come from elsewhere.
+ */
 function hiddenTargets(): Map<string, RecordDoorTarget[]> {
+  const { plan, risks, userIds } = riskLayout();
+  const profiles = (plan as unknown as { testUserProfiles: Record<string, { clearance: Record<string, string> }> }).testUserProfiles;
   const hidden = new Map<string, RecordDoorTarget[]>();
-  for (const entry of riskKey().entries) {
-    const page = entry.page as unknown as { riskId?: string; found?: boolean };
-    if (page?.riskId === undefined || page.found !== false) continue;
-    const risk = riskLayout().risks.find((candidate) => candidate.id === page.riskId)!;
-    const targets = hidden.get(entry.seededUser) ?? [];
-    if (targets.length < 3 && !targets.some((target) => target.id === risk.id)) targets.push({ table: "risk", id: risk.id, phrases: [risk.id, risk.title], searchTerm: risk.title.slice(0, 40), nameField: "title" });
-    hidden.set(entry.seededUser, targets);
+  for (const [profile, { clearance }] of Object.entries(profiles)) {
+    if (Object.keys(clearance).length === 0) continue;
+    const above = risks.filter((risk) => LEVELS.indexOf(risk.sensitivity) > LEVELS.indexOf(clearance[risk.scope] ?? ""));
+    const targets = above.slice(0, 3).map((risk) => (
+      { table: "risk" as const, id: risk.id, phrases: [risk.id, risk.title], searchTerm: risk.title.slice(0, 40), nameField: "title" }));
+    if (targets.length > 0) hidden.set(userIds[profile], targets);
   }
   return hidden;
 }

@@ -31,13 +31,16 @@ export function contactIdsOf(stored: unknown): string[] {
   }
 }
 
-/** The setting row, once the signed-in user is allowed to change it; a refusal is logged by F-006. */
+/**
+ * The setting row, once the signed-in user is allowed to change it; a refusal is logged by F-006.
+ * `reading` says nothing will be written, so a store that does not answer is "unavailable", not "could not confirm".
+ */
 async function ownSettingRow(
-  reader: RegisterReader, operation: string, key: string,
+  reader: RegisterReader, operation: string, key: string, reading = false,
 ): Promise<{ row: StoredRecord | undefined } | { refusal: RiskDoorOutcome }> {
   const user = await reader.user();
   const storeFailure = reader.settingsStoreFailure();
-  if (storeFailure !== undefined) return { refusal: problemOfWrite(reader, storeFailure) };
+  if (storeFailure !== undefined) return { refusal: reading ? problemOfRead(reader, storeFailure, "one") : problemOfWrite(reader, storeFailure) };
   const read = await reader.listAll("setting", { where: { key }, fields: ["key", "value"] });
   if (!read.ok) return { refusal: problemOfRead(reader, read.failure, "one") };
   const row = read.value.rows[0];
@@ -114,7 +117,7 @@ export async function getEscalationContactsDoor(services: RiskDoorServices, call
   for (const parameter of call.query.keys()) return refused(parameter.slice(0, 60));
   const reader = await readyReader(services, call);
   if (!reader) return unavailable;
-  const setting = await ownSettingRow(reader, call.route.operation, contactsKeyOf(level));
+  const setting = await ownSettingRow(reader, call.route.operation, contactsKeyOf(level), true);
   return "refusal" in setting ? setting.refusal : contactsView(reader, level, setting.row);
 }
 
