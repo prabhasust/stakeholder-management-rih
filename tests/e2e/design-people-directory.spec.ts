@@ -47,8 +47,11 @@ test.describe("the profile band and header facts (FR-023, FR-053, FS-ACC-05)", (
       const band = page.getByTestId("header-band");
       await expect(band.getByTestId("avatar")).toHaveText(entry.initials!);
       const header = of("header").find((candidate) => candidate.caseId === entry.caseId && candidate.seededUser === entry.seededUser)!;
+      // F-051 T018 locator change (design-system.md 12.1): the last contact moved from the header card to the "Key facts"
+      // card of the right column, so the facts are looked for on the whole page. Each still shows once, Hidden when masked.
+      const personPage = page.getByTestId("person-page");
       for (const fact of header.headerFacts!) {
-        const shown = band.getByTestId("record-fact").filter({ hasText: `${fact.label}:` });
+        const shown = personPage.getByTestId("record-fact").filter({ hasText: `${fact.label}:` });
         await expect(shown, fact.label).toHaveCount(1);
         if (fact.hidden) await expect(shown).toContainText("Hidden");
         else await expect(shown).not.toContainText("Hidden");

@@ -5,11 +5,10 @@
 // read message is shown and nothing of a partial roll-up.
 import type { ReactNode } from "react";
 import { InAppLink } from "../../shared/components/InAppLink";
-import { ProfileBand } from "../../shared/families/people-directory/ProfileBand";
 import { daysSince, formatDate } from "../../shared/format/date-time";
 import { CountTiles, type CountTile } from "../../shared/records/CountTiles";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
-import { TitleRow, type BandFact } from "../../shared/records/RecordHeader";
+import { TitleRow } from "../../shared/records/RecordHeader";
 import { LinkedRecordsSection } from "./LinkedRecordsSection";
 import { ArchiveStakeholder } from "./ArchiveStakeholder";
 import { ConfirmRecord } from "./ConfirmRecord";
@@ -18,7 +17,8 @@ import { OrganisationPeople } from "./OrganisationPeople";
 import { OrganisationTree } from "./OrganisationTree";
 import { ownerActionsOf, OwnersSection } from "./OwnersSection";
 import { ReadStateView } from "./ReadStateView";
-import { DetailsSection, RecordBadges, type DetailRow } from "./RecordFacts";
+import { DetailsSection, KeyFactsCard, RecordBadges, type DetailRow } from "./RecordFacts";
+import { RecordPageHeader, type HeaderFact } from "./RecordPageHeader";
 import type { OrganisationRecordView } from "./register-client";
 import { REGISTER_WORDS } from "./register-messages";
 import { ORGANISATIONS_PATH, recordPathOf } from "./register-paths";
@@ -43,16 +43,23 @@ function detailRows(organisation: OrganisationRecordView): DetailRow[] {
   ];
 }
 
-/** The facts the header band shows (FR-053): the organisation it is part of, its type and group, and the last contact. */
-function bandFacts(organisation: OrganisationRecordView): BandFact[] {
+/** What kind of organisation it is, for the header's muted line (FR-053): its type and its stakeholder group. */
+function identityFacts(organisation: OrganisationRecordView): HeaderFact[] {
+  const { details } = organisation;
+  return [
+    { label: "Organisation type", content: referenceWords(details.organisationType), masked: organisation.maskedFields.includes("organisationType") },
+    { label: "Stakeholder group", content: referenceWords(details.group), masked: organisation.maskedFields.includes("group") },
+  ];
+}
+
+/** The facts of the "Key facts" card, which the header does not show: the organisation it is part of and the last contact. */
+function keyFacts(organisation: OrganisationRecordView): HeaderFact[] {
   const { details } = organisation;
   const parent: ReactNode = details.parent === null
     ? ""
     : <InAppLink path={recordPathOf("organisation", details.parent.id)} previewOf={{ kind: "organisation", id: details.parent.id }}>{details.parent.name}</InAppLink>;
   return [
     { label: "Part of", content: parent, masked: organisation.maskedFields.includes("parentOrganisation") },
-    { label: "Organisation type", content: referenceWords(details.organisationType), masked: organisation.maskedFields.includes("organisationType") },
-    { label: "Stakeholder group", content: referenceWords(details.group), masked: organisation.maskedFields.includes("group") },
     { label: "Last contact", content: organisation.lastContact === null ? "None yet" : formatDate(organisation.lastContact) },
   ];
 }
@@ -70,7 +77,8 @@ function countTilesOf(organisation: OrganisationRecordView): CountTile[] {
 
 /**
  * The page's content once the organisation is read, with the owner actions (T022); the tree, move and archive actions
- * are added by their tasks. `onChanged` reads the page again after a change.
+ * are added by their tasks. `onChanged` reads the page again after a change. The header card is the person page's
+ * (design-system.md 12.1); the Move, Archive and Confirm actions stay after Details (phase 1 defect 12).
  */
 export function OrganisationRecordContent({ organisation, onChanged }: { organisation: OrganisationRecordView; onChanged?: () => void }) {
   const { details } = organisation;
@@ -78,11 +86,15 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
   return (
     <article data-testid="organisation-page" className="register-record">
       <TitleRow listName="Organisations" listPath={ORGANISATIONS_PATH} name={name} typeLabel="Organisation" />
-      <ProfileBand kind="organisation" name={name} sensitivity={organisation.sensitivity} trust={organisation.trust} facts={bandFacts(organisation)} />
-      <RecordBadges organisationStatus={details.organisationStatus} archived={organisation.archived} unverified={organisation.unverified} sensitivity={organisation.sensitivity} />
-      {details.earlierName !== null && details.nameChangedOn !== null && (
-        <p data-testid="organisation-earlier-name">Previously called {details.earlierName} until {formatDate(details.nameChangedOn)}</p>
-      )}
+      <RecordPageHeader
+        kind="organisation" name={name} identity={identityFacts(organisation)}
+        owner={organisation.owners.primary?.user.displayName ?? REGISTER_WORDS.noPrimaryOwner}
+        marks={<RecordBadges organisationStatus={details.organisationStatus} archived={organisation.archived} unverified={organisation.unverified} sensitivity={organisation.sensitivity} />}
+      >
+        {details.earlierName !== null && details.nameChangedOn !== null && (
+          <p data-testid="organisation-earlier-name">Previously called {details.earlierName} until {formatDate(details.nameChangedOn)}</p>
+        )}
+      </RecordPageHeader>
       <div className="register-columns">
         <div className="register-column-main">
           <DetailsSection rows={detailRows(organisation)} masked={organisation.maskedFields} />
@@ -103,6 +115,7 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
         </div>
         <div className="register-column-side">
           <CountTiles tiles={countTilesOf(organisation)} />
+          <KeyFactsCard facts={keyFacts(organisation)} sensitivity={organisation.sensitivity} trust={organisation.trust} />
           <OwnersSection owners={organisation.owners} actions={ownerActionsOf("organisation", organisation, onChanged)} />
         </div>
       </div>

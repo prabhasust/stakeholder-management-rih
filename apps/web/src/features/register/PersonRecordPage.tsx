@@ -6,7 +6,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { clearEditRequest, isEditRequestedFor } from "./edit-request";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { formatDate } from "../../shared/format/date-time";
-import { ProfileBand } from "../../shared/families/people-directory/ProfileBand";
 import { ChipsRow } from "../../shared/records/ChipsRow";
 import { CountTiles, type CountTile } from "../../shared/records/CountTiles";
 import type { DetailField } from "../../shared/records/DetailSections";
@@ -14,13 +13,14 @@ import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { QuickLinkRow } from "../../shared/records/QuickLinkRow";
 import { RecordForm, type SendFieldChange } from "../../shared/records/RecordForm";
 import { RecordTabs, useNarrowScreen } from "../../shared/records/RecordPage";
-import { TitleRow, type BandFact } from "../../shared/records/RecordHeader";
+import { TitleRow } from "../../shared/records/RecordHeader";
 import { ArchiveStakeholder } from "./ArchiveStakeholder";
 import { ConfirmRecord } from "./ConfirmRecord";
 import { LinkedRecordsSection } from "./LinkedRecordsSection";
 import { ownerActionsOf, OwnersSection } from "./OwnersSection";
 import { ReadStateView } from "./ReadStateView";
-import { DetailsSection, RecordBadges, type DetailRow } from "./RecordFacts";
+import { DetailsSection, KeyFactsCard, RecordBadges, type DetailRow } from "./RecordFacts";
+import { RecordPageHeader, type HeaderFact } from "./RecordPageHeader";
 import type { PersonRecordView } from "./register-client";
 import { REGISTER_WORDS } from "./register-messages";
 import { recordPathOf, STAKEHOLDERS_PATH } from "./register-paths";
@@ -75,21 +75,22 @@ function PersonEdit({ person, onClose, onSaved, onReload }: { person: PersonReco
   return <RecordForm fields={EDIT_FIELDS} shown={shown} sendChange={sendChange} onSaved={onSaved} onCancel={onClose} onReload={onReload} narrow={narrow} />;
 }
 
-/** The facts the header band shows (FR-053): the position title, the organisation, the owner and the last contact. */
-function bandFacts(person: PersonRecordView, lastContact: ReactNode): BandFact[] {
-  const internal = person.details.personType === "internal";
-  const owner = internal || person.owners === undefined
-    ? person.responsiblePerson?.displayName ?? ""
-    : person.owners.primary?.user.displayName ?? REGISTER_WORDS.noPrimaryOwner;
+/** Who and where, for the header's muted line (FR-053): the position title and the organisation. */
+function identityFacts(person: PersonRecordView): HeaderFact[] {
   const organisation: ReactNode = person.organisation === null
     ? ""
     : <InAppLink path={recordPathOf("organisation", person.organisation.id)} previewOf={{ kind: "organisation", id: person.organisation.id }}>{person.organisation.name}</InAppLink>;
   return [
     { label: "Position title", content: person.details.positionTitle ?? "", masked: person.maskedFields.includes("positionTitle") },
     { label: "Organisation", content: organisation, masked: person.maskedFields.includes("organisation") },
-    { label: "Owner", content: owner },
-    { label: "Last contact", content: lastContact },
   ];
+}
+
+/** The relationship owner: the primary owner, or for one of our own staff the responsible person (FR-014). */
+function ownerNameOf(person: PersonRecordView): string {
+  const internal = person.details.personType === "internal";
+  if (internal || person.owners === undefined) return person.responsiblePerson?.displayName ?? "";
+  return person.owners.primary?.user.displayName ?? REGISTER_WORDS.noPrimaryOwner;
 }
 
 /** Commitments, Issues and Risks as counts of the linked records the user may open (research R-15); none when a list was cut. */
@@ -103,9 +104,13 @@ function countTilesOf(linked: PersonRecordView["linked"]): CountTile[] {
 }
 
 /**
- * The page's content once the person is read (F-050 FR-023, FR-024, FR-053 to FR-059): the title row, the header band with the
- * trust strip, the chips and the quick links, the count tiles, then the tabs Summary, Details and Roles seen. "Roles seen" is
- * the content of its tab and is drawn nowhere else. Edit and the owner actions (T022); archive is added by its task.
+ * The page's content once the person is read (F-050 FR-023, FR-024, FR-053 to FR-059; design-system.md 12.1, "Before
+ * F-016 is merged"):
+ * - the back link (the title row);
+ * - the header card, with the page's actions at its top right and the roles line across its bottom;
+ * - the Edit form while it is open;
+ * - two columns: the tabs Summary, Details and Roles seen on the left; the count tiles, "Key facts" and Owners on the right.
+ * "Roles seen" is the content of its tab and is drawn nowhere else.
  */
 export function PersonRecordContent({ person, onChanged }: { person: PersonRecordView; onChanged?: () => void }) {
   const internal = person.details.personType === "internal";
@@ -119,32 +124,40 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
   // The directory keeps internal people (FR-023), and an archived record is not changed: no Edit for either.
   const mayEdit = onChanged !== undefined && !internal && !person.archived && person.allowedActions.includes("edit");
   const name = person.displayName ?? "";
-  return (
-    <article data-testid="person-page" className="register-record">
-      <TitleRow listName="Stakeholders" listPath={STAKEHOLDERS_PATH} name={name} typeLabel="Person" />
-      <ProfileBand kind="person" name={name} sensitivity={person.sensitivity} trust={person.trust} facts={bandFacts(person, lastContact)} />
-      <RecordBadges personStatus={person.details.personStatus} archived={person.archived} unverified={person.unverified} sensitivity={person.sensitivity} />
-      <div className="register-roles-line">
-        {person.rolesSeen.length > 0 && <p className="register-strong">Roles across linked records</p>}
-        <ChipsRow
-          topics={[]}
-          roles={person.rolesSeen.map((role) => ({ name: role.roleName, count: role.count, lastDate: role.lastDate }))}
-          allowedActions={person.allowedActions}
-        />
-      </div>
-      <QuickLinkRow recordId={person.id} />
+  // Every action is a secondary button. The amber primary ("Log interaction") arrives with F-016.
+  const actions = (
+    <>
       {mayEdit && !editing && <SecondaryButton label="Edit" onClick={() => setEditing(true)} />}
-      {mayEdit && editing && (
-        <PersonEdit
-          person={person} onClose={() => setEditing(false)} onReload={onChanged}
-          onSaved={() => { setEditing(false); onChanged(); }}
-        />
-      )}
       {onChanged !== undefined && !person.archived && person.registerActions.mayArchive && (
         <ArchiveStakeholder kind="person" id={person.id} version={person.version} internalPerson={internal} onChanged={onChanged} />
       )}
       {onChanged !== undefined && !person.archived && person.unverified && person.registerActions.mayConfirm && (
         <ConfirmRecord kind="person" id={person.id} version={person.version} onChanged={onChanged} />
+      )}
+    </>
+  );
+  return (
+    <article data-testid="person-page" className="register-record">
+      <TitleRow listName="Stakeholders" listPath={STAKEHOLDERS_PATH} name={name} typeLabel="Person" />
+      <RecordPageHeader
+        kind="person" name={name} identity={identityFacts(person)} owner={ownerNameOf(person)} actions={actions}
+        marks={<RecordBadges personStatus={person.details.personStatus} archived={person.archived} unverified={person.unverified} sensitivity={person.sensitivity} />}
+      >
+        <div className="register-roles-line">
+          {person.rolesSeen.length > 0 && <p className="register-strong">Roles across linked records</p>}
+          <ChipsRow
+            topics={[]}
+            roles={person.rolesSeen.map((role) => ({ name: role.roleName, count: role.count, lastDate: role.lastDate }))}
+            allowedActions={person.allowedActions}
+          />
+        </div>
+        <QuickLinkRow recordId={person.id} />
+      </RecordPageHeader>
+      {mayEdit && editing && (
+        <PersonEdit
+          person={person} onClose={() => setEditing(false)} onReload={onChanged}
+          onSaved={() => { setEditing(false); onChanged(); }}
+        />
       )}
       <div className="register-columns">
         <div className="register-column-main">
@@ -156,6 +169,7 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
         </div>
         <div className="register-column-side">
           <CountTiles tiles={countTilesOf(person.linked)} />
+          <KeyFactsCard facts={[{ label: "Last contact", content: lastContact }]} sensitivity={person.sensitivity} trust={person.trust} />
           {internal || person.owners === undefined ? (
             <section data-testid="responsible-person">
               <h3>Responsible person</h3>

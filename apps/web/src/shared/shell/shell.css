@@ -322,6 +322,15 @@
   margin: 0;
 }
 
+/* Help, support, Privacy notice and the version on the first line; the acknowledgement and the note share the second. */
+.shell-footer-line {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+}
+
 .shell-footer button {
   padding: 0;
   color: var(--component-link-text);

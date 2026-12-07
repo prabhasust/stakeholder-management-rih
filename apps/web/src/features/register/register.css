@@ -107,22 +107,72 @@
   /* Two filters to a line, so the list starts on the first screen of a phone. */
   .register-toolbar .list-filter-row > div { flex: 1 1 40%; }
   [data-testid="stakeholder-list"] .filter-pill { padding: 0 var(--space-2); }
-  .register-record .header-band-who .avatar { width: var(--size-tile); height: var(--size-tile); font-size: var(--component-type-heading-size); }
-  .register-record .header-band-name { font-size: var(--component-type-number-size); }
 }
 
-/* ----- record pages: header, roles line and two columns (design-system.md 12.1) ----- */
-.register-record .header-band { border: 1px solid var(--component-card-border); box-shadow: none; }
-.register-record .header-band-who .avatar { width: var(--size-avatar-large); height: var(--size-avatar-large); font-size: var(--component-type-number-size); }
-.register-record .header-band-name { color: var(--component-title-text); font-family: var(--component-type-display-family); font-size: var(--font-size-title-1); line-height: var(--line-height-title); overflow-wrap: anywhere; }
-/* The header band already shows the name large, so the copy in the title row is kept for screen readers and shows on focus. */
+/* ----- record pages: the header card, the roles line and two columns (design-system.md 12.1) ----- */
+/* The breadcrumb already says "Workspace / Person", so the page heading is kept for screen readers only. */
+.shell-page-area:has(.register-record) > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The header card already shows the name large, so the copy in the title row is kept for screen readers and shows on focus. */
 .register-record .title-row-name:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* One card: the circle on the left, who it is beside it, the actions at the top right, the roles line across the bottom. */
+.record-page-header {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2) var(--space-3); align-items: start;
+  padding: var(--density-pad);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+.record-page-header > .avatar { width: var(--size-avatar-large); height: var(--size-avatar-large); font-size: var(--component-type-number-size); }
+/* An organisation's type icon, large enough to fill the circle as initials do. */
+.record-page-header > .avatar .icon { width: calc(var(--size-icon-large) * 2); height: calc(var(--size-icon-large) * 2); margin: 0; }
+.record-page-who { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
+.record-page-title { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-2); align-items: center; }
+.record-page-title .register-badges { margin: 0; }
+.record-page-name {
+  margin: 0;
+  color: var(--component-title-text); font-family: var(--component-type-display-family); font-size: var(--font-size-title-1);
+  font-weight: var(--font-weight-strong); line-height: var(--line-height-title); overflow-wrap: anywhere;
+}
+.record-page-line, .record-page-owner { margin: 0; color: var(--component-text-muted); }
+/* The dot between two facts, drawn only between facts on the same line (as the cards do, defect 4):
+   - every fact starts with a dot one step wide, and is pulled left by that step, so on a line the dot fills the gap
+     after the fact before it;
+   - a fact that starts a line (the first one, or one that wrapped on a phone) has its dot outside the line's box,
+     where `overflow: hidden` hides it;
+   - a little padding all round, taken back by the margin, keeps a link's focus ring inside what is shown.
+   The empty text after the slash keeps a screen reader from reading the dot. */
+.record-page-line {
+  display: flex; flex-wrap: wrap; gap: 0 var(--space-2);
+  overflow: hidden;
+  margin: calc(var(--space-xs) * -1);
+  padding: var(--space-xs);
+}
+.record-page-line > div { display: flex; align-items: baseline; margin-left: calc(var(--space-2) * -1); }
+.record-page-line > div::before { content: "·" / ""; flex: none; width: var(--space-2); text-align: center; }
+.record-page-line dd { margin: 0; }
+.record-page-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); justify-content: flex-end; }
+.record-page-actions:empty { display: none; }
+/* An open Archive or Confirm step stays a readable width beside the name. */
+.record-page-actions .register-panel { max-width: calc(var(--space-unit) * 48); }
+.record-page-roles { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-sm); }
+.record-page-roles p { margin: 0; }
+
+/* A phone: a smaller circle and name, and the actions on their own line under them. After the rules above, so it wins. */
+@media (max-width: 767px) {
+  .record-page-header { grid-template-columns: auto minmax(0, 1fr); }
+  .record-page-header > .avatar { width: var(--size-tile); height: var(--size-tile); font-size: var(--component-type-heading-size); }
+  .record-page-name { font-size: var(--component-type-number-size); }
+  .record-page-actions { grid-column: 1 / -1; justify-content: flex-start; }
+}
 .register-roles-line { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-sm); align-items: center; }
 .register-roles-line p { margin: 0; }
 
 .register-columns { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; margin-top: var(--space-2); }
 .register-column-main, .register-column-side { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .register-column-main > * { min-width: 0; }
+/* An organisation's Move, Archive and Confirm buttons keep their own width rather than stretching across the column. */
+.register-column-main > button { align-self: flex-start; }
 /* Every section of a record page is a card. */
 .register-columns section:not(.trust-strip) {
   padding: var(--density-pad);
@@ -136,8 +186,12 @@
 .register-record [data-testid="record-type"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .register-columns h3 { margin: 0 0 var(--space-sm); font-size: var(--component-type-heading-size); }
 .register-column-main .record-tabs { margin-top: 0; }
-.register-column-side .count-tiles { margin: 0; grid-template-columns: repeat(auto-fit, minmax(calc(var(--space-unit) * 12), 1fr)); }
-.register-column-side .count-tile { box-shadow: none; border-color: var(--component-card-border); }
+/* Each tile is as wide as its label, so "Commitments" fits; the tiles share any room left, and wrap when there is none. */
+.register-column-side .count-tiles { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin: 0; }
+.register-column-side .count-tile { flex: 1 1 auto; box-shadow: none; border-color: var(--component-card-border); }
+/* The column's own gap spaces its cards; the margin for sections that follow each other is not needed here. */
+.register-column-side > section + section { margin-top: 0; }
+.register-key-facts { margin: 0 0 var(--space-sm); }
 
 @media (max-width: 1023px) {
   .register-columns { grid-template-columns: minmax(0, 1fr); }

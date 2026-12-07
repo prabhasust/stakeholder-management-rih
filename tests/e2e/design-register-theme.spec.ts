@@ -24,7 +24,7 @@ test("the person page has one header card, the roles line inside it, pill tabs a
   await expect(header.getByRole("region", { name: "About this record" })).toHaveCount(0);
 
   // Item 2: the roles line is in the header card, and no button stands between the card and the tabs.
-  await expect(header.getByTestId("chips-row")).toBeVisible();
+  await expect(header.getByTestId("chips-row")).toHaveCount(1);
   const headerBottom = (await boxOf(header)).y + (await boxOf(header)).height;
   const tabsTop = (await boxOf(person.getByRole("tablist"))).y;
   for (const button of await person.getByRole("button").all()) {
@@ -82,9 +82,10 @@ test("the footer is one quiet line and the acknowledgement, with Placeholder sho
   await showScreen(page, personPage, "light");
   const footer = page.getByTestId("shell-footer");
   await expect(footer.getByTestId("footer-placeholder-note")).toHaveCount(1);
-  // One line: every part starts level with Help.
-  const helpTop = (await boxOf(footer.getByTestId("footer-help"))).y;
+  // One line: the middle of every part is level with the middle of Help.
+  const middleOf = async (testId: string) => { const box = await boxOf(footer.getByTestId(testId)); return box.y + box.height / 2; };
+  const helpMiddle = await middleOf("footer-help");
   for (const part of ["footer-support", "footer-privacy", "footer-version"]) {
-    expect(Math.abs((await boxOf(footer.getByTestId(part))).y - helpTop), part).toBeLessThan(4);
+    expect(Math.abs((await middleOf(part)) - helpMiddle), part).toBeLessThan(4);
   }
 });

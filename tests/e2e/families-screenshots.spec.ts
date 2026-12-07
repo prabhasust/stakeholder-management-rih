@@ -13,8 +13,11 @@ const USER = DESIGN_SCREENS.find((screen) => screen.id === "register-stakeholder
 const WIDE = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const SANITY = { width: 1024, height: 768 };
-/** 10 states in light at two sizes, the list and the panel in dark and contrast at two sizes, and 2 at 1024. */
-const IMAGE_COUNT = 30;
+/**
+ * 10 states in light at two sizes, the list and the panel in dark and contrast at two sizes, 2 at 1024, and (T018,
+ * coordinator review) the organisation page and the person page scrolled to its foot, at 1440.
+ */
+const IMAGE_COUNT = 32;
 
 test.skip(stage !== "phase1", "Set FAMILIES_SHOTS=phase1 to take the review pictures.");
 test.describe.configure({ mode: "serial" });
@@ -137,6 +140,23 @@ for (const [size, viewport] of [["1440", WIDE], ["390", PHONE]] as const) {
     });
   }
 }
+
+test("light at 1440: the organisation page, and the person page scrolled to its foot", async ({ page }) => {
+  await page.setViewportSize(WIDE);
+  await signIn(page, "light");
+  await moveTo(page, "/stakeholders");
+  await rows(page).filter({ has: page.locator('a[href^="/stakeholders/organisations/"]') }).first().getByRole("link").click();
+  await expect(page.getByTestId("organisation-page").getByTestId("key-facts")).toBeVisible();
+  await shot(page, "organisation-page-light-1440", true);
+
+  // One screen, not the whole page: it shows that the sidebar still fills the left edge at the foot of a long page.
+  await moveTo(page, "/stakeholders");
+  await rows(page).filter({ has: page.locator('a[href^="/stakeholders/people/"]') }).first().getByRole("link").click();
+  await expect(page.getByTestId("person-page").getByTestId("key-facts")).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(page.getByTestId("shell-footer")).toBeInViewport();
+  await shot(page, "person-page-scrolled-1440");
+});
 
 test("sanity at 1024: the list, and the panel over it", async ({ page }) => {
   await page.setViewportSize(SANITY);
