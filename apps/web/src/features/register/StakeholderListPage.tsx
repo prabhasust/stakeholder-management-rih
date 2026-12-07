@@ -11,7 +11,7 @@
 // 3. The filter choices come from the register itself: organisations the user may open, internal people with a hub
 //    user (the owners), and the three person statuses.
 // 4. The selected row is screen state only. The panel is beside the list where there is room, and over it below 1280px.
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { PrimaryButton } from "../../shared/components/PrimaryButton";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
@@ -22,6 +22,7 @@ import { ListPager, showingWords } from "../../shared/records/ListPager";
 import { ListSearch } from "../../shared/records/ListSearch";
 import { readListViewState, saveListViewState, type ListViewState } from "../../shared/records/list-view-state";
 import { useRecordsSession } from "../../shared/records/records-context";
+import { useMayCreate } from "../../shared/records/useMayCreate";
 import { ViewToggle } from "../../shared/records/ViewToggle";
 import { FilterPills } from "../../shared/theme-components/FilterPills";
 import { Page } from "../../shared/theme-components/Page";
@@ -113,22 +114,6 @@ export function countWords(page: number, pageSize: number, shown: number, more: 
 }
 
 const fromPageOne = (view: ListViewState): ListViewState => ({ ...view, page: 1, cursorStack: [] });
-
-/** Whether the user may create business records: the same question the header's quick create asks. */
-function useMayCreate(): boolean {
-  const { client } = useRecordsSession();
-  const [mayCreate, setMayCreate] = useState(false);
-  useEffect(() => {
-    let current = true;
-    // If the question cannot be answered the button stays hidden; the create door decides again in any case.
-    client.getMyAccess().then(
-      (access) => { if (current) setMayCreate(access.actions.business?.includes("create") === true); },
-      () => {},
-    );
-    return () => { current = false; };
-  }, [client]);
-  return mayCreate;
-}
 
 interface ResultsProps {
   page: CardPage;

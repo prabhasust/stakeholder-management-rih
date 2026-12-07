@@ -185,7 +185,7 @@ T056 to T058 (Home card) are removed by tasks feedback 1; the numbers are not re
 - [X] T077 [P] [US5] [FR-015, FR-016, FR-018, FR-022, FS-REG-09] Failing browser tests (TS-24): add and end a person, issue and interaction from the risk page with M-13, M-15, M-23, M-26; the risk shows on the person's and organisation's pages with title, status, date; "Open risks only" works; no rating, band or the word "rating" there; **the role picker offers active roles only** — `tests/e2e/risk-links.spec.ts`, `tests/e2e/risk-person-pages.spec.ts` — Test: these files
 - [X] T078 [US5] [FR-015, FR-016] Link and relation dialogs with F-014's stakeholder search and F-013's record searches — `web/RiskActionDialogs.tsx`, `web/RiskPeople.tsx`, `web/RiskRelated.tsx` — Test: T077 links spec
 - [X] T079 [US5] [FR-018] CR-F023-03 "Open risks only" toggle — `apps/web/src/features/register/LinkedRecordsSection.tsx` — Test: T077 person spec
-- [ ] T080 [US5] [FR-030, NFR-002] With every screen and dialog present, run the accessibility spec and the design-foundation test and fix findings — `web/` — Test: T072 and T041 green
+- [X] T080 [US5] [FR-030, NFR-002] With every screen and dialog present, run the accessibility spec and the design-foundation test and fix findings — `web/` — Test: T072 and T041 green
 
 ## Phase 11: Polish and closing
 

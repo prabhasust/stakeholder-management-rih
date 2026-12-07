@@ -4,6 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { applyTokens } from "../../apps/web/src/shared/theme/apply-tokens";
+import { RISK_DIALOGS, RISK_SCREENS } from "./risk-screen-list";
 import { openAs, packRisk } from "./risk-support";
 
 const WIDTHS = [[1280, 900], [1024, 900], [375, 800]] as const;
@@ -19,65 +20,29 @@ async function expectNoSidewaysScroll(page: Page, label: string): Promise<void> 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), label).toBeLessThanOrEqual(0);
 }
 
-const SCREENS: ReadonlyArray<[string, () => string, string]> = [
-  ["register table", () => "/risks", "risk-table"],
-  ["register matrix", () => "/risks?view=matrix", "risk-matrix-view"],
-  ["escalated risks", () => "/risks?escalated=true&status=all", "escalated-risks"],
-  ["risk page", () => `/risks/${packRisk("RSK-TWICE").id}`, "risk-history-card"],
-  ["new risk", () => "/risks/new", "risk-form"],
-  ["edit risk", () => `/risks/${packRisk("RSK-READY").id}/edit`, "risk-form"],
-];
-
 for (const [width, height] of WIDTHS) {
   test.describe(`at ${width} px`, () => {
     test.use({ viewport: { width, height } });
 
-    for (const [name, path, testId] of SCREENS) {
-      test(`nfr_ux_01 ${name} has no accessibility violations`, async ({ page }) => {
-        await openAs(page, "lead", path());
-        await expect(page.getByTestId(testId).first()).toBeVisible();
-        await expectNoViolations(page, name);
-        await expectNoSidewaysScroll(page, name);
+    for (const screen of RISK_SCREENS) {
+      test(`nfr_ux_01 ${screen.id} has no accessibility violations`, async ({ page }) => {
+        await openAs(page, "lead", screen.path());
+        await expect(page.getByTestId(screen.testId).first()).toBeVisible();
+        await expectNoViolations(page, screen.id);
+        await expectNoSidewaysScroll(page, screen.id);
       });
     }
-  });
-}
 
-async function fromMenu(page: Page, item: string): Promise<void> {
-  await page.getByRole("button", { name: "More actions", exact: true }).click();
-  await page.getByRole("menuitem", { name: item }).click();
-}
-
-const click = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).first().click();
-
-// [dialog, the risk it is opened on, how it is opened, its test id]
-const DIALOGS: ReadonlyArray<[string, string, (page: Page) => Promise<void>, string]> = [
-  ["escalate", "RSK-READY", (page) => click(page, "Escalate"), "risk-escalate-dialog"],
-  ["clear escalation", "RSK-ESC-ELT", (page) => click(page, "Clear escalation"), "risk-clear-dialog"],
-  ["change owner", "RSK-READY", (page) => fromMenu(page, "Change owner"), "owner-picker"],
-  ["close", "RSK-READY", (page) => fromMenu(page, "Close risk"), "risk-close-dialog"],
-  ["archive", "RSK-READY", (page) => fromMenu(page, "Archive"), "risk-archive-dialog"],
-  ["add person", "RSK-READY", (page) => click(page, "Add person"), "risk-add-person-dialog"],
-  ["link issue", "RSK-READY", (page) => click(page, "Link issue"), "risk-link-issue-dialog"],
-  ["link interaction", "RSK-READY", (page) => click(page, "Link interaction"), "risk-link-interaction-dialog"],
-  ["remove person", "RSK-READY", (page) => page.getByTestId("risk-people-card").getByRole("button", { name: /^Remove / }).first().click(), "risk-remove-person-dialog"],
-  ["unlink record", "RSK-READY", (page) => page.getByRole("button", { name: /^Unlink / }).first().click(), "risk-unlink-dialog"],
-];
-
-for (const [width, height] of WIDTHS) {
-  test.describe(`dialogs at ${width} px`, () => {
-    test.use({ viewport: { width, height } });
-
-    for (const [name, caseId, open, testId] of DIALOGS) {
-      test(`nfr_ux_01 the ${name} dialog has no accessibility violations and gives focus back`, async ({ page }) => {
-        await openAs(page, "lead", `/risks/${packRisk(caseId).id}`);
+    for (const dialog of RISK_DIALOGS) {
+      test(`nfr_ux_01 the ${dialog.id} has no accessibility violations and gives focus back`, async ({ page }) => {
+        await openAs(page, "lead", `/risks/${packRisk(dialog.caseId).id}`);
         await expect(page.getByTestId("risk-page")).toBeVisible();
-        await open(page);
-        const dialog = page.getByTestId(testId);
-        await expect(dialog).toBeVisible();
-        await expectNoViolations(page, name);
+        await dialog.open(page);
+        const shown = page.getByTestId(dialog.testId);
+        await expect(shown).toBeVisible();
+        await expectNoViolations(page, dialog.id);
         await page.keyboard.press("Escape");
-        await expect(dialog).toHaveCount(0);
+        await expect(shown).toHaveCount(0);
         await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe("BUTTON");
       });
     }
@@ -98,15 +63,15 @@ test.describe("the value sets", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
   // The matrix, the table and an escalated risk's page: one sign-in each.
-  const COLOURED = SCREENS.filter(([name]) => ["register matrix", "register table", "risk page"].includes(name));
+  const COLOURED = RISK_SCREENS.filter((screen) => ["register-matrix", "register-table", "risk-page"].includes(screen.id));
 
   for (const set of ["light", "dark", "contrast"] as const) {
-    for (const [name, path, testId] of COLOURED) {
-      test(`nfr_ux_03 the ${name} keeps its contrast in ${set}`, async ({ page }) => {
-        await openAs(page, "lead", path());
-        await expect(page.getByTestId(testId).first()).toBeVisible();
+    for (const screen of COLOURED) {
+      test(`nfr_ux_03 the ${screen.id} keeps its contrast in ${set}`, async ({ page }) => {
+        await openAs(page, "lead", screen.path());
+        await expect(page.getByTestId(screen.testId).first()).toBeVisible();
         await wearValueSet(page, set);
-        await expectNoViolations(page, `${name} in ${set}`);
+        await expectNoViolations(page, `${screen.id} in ${set}`);
       });
     }
   }

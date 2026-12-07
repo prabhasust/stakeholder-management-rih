@@ -2,18 +2,20 @@
 // first, or as the 5 x 5 matrix, under the same filters. There is no column sorting: the order is the register's.
 import { useSyncExternalStore } from "react";
 import { InAppLink } from "../../shared/components/InAppLink";
+import { PrimaryButton } from "../../shared/components/PrimaryButton";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { ListPager, showingWords } from "../../shared/records/ListPager";
+import { useMayCreate } from "../../shared/records/useMayCreate";
 import { EmptyState } from "../../shared/shell/EmptyState";
 import { Callout } from "../../shared/theme-components/Callout";
 import { FilterPills } from "../../shared/theme-components/FilterPills";
 import { Page } from "../../shared/theme-components/Page";
 import { ReadStateView } from "../register/ReadStateView";
 import { useRegisterRead } from "../register/useRegisterRead";
-import { subscribeToPath } from "../../shared/shell/routing";
+import { navigate, subscribeToPath } from "../../shared/shell/routing";
 import { EscalatedRisks } from "./EscalatedRisks";
 import { RISK_WORDS } from "./risk-messages";
-import { ESCALATED_PATH } from "./risk-paths";
+import { ESCALATED_PATH, NEW_RISK_PATH } from "./risk-paths";
 import { filtersOf, modeOf, useRegisterView, type RegisterViewState } from "./risk-register-view";
 import { useRiskClient } from "./risk-session";
 import { RiskFilterBar } from "./RiskFilterBar";
@@ -71,10 +73,12 @@ function Register() {
   const settingsRead = useRegisterRead("risk-settings", () => client.getRiskSettings());
   const settings = settingsRead.state.status === "ready" ? settingsRead.state.value : undefined;
   const mode = modeOf(state.view);
+  const mayCreate = useMayCreate();
   return (
     <section data-testid="risk-register" aria-label="Risk register">
       <Page
         description="Risks you can open. Escalated risks come first."
+        actions={mayCreate ? <PrimaryButton label="New risk" onClick={() => navigate(NEW_RISK_PATH)} /> : undefined}
         filters={<FilterPills label="View" value={mode} options={MODES} onChange={(value) => state.setFilters({ view: value === "table" ? undefined : value })} />}
       >
         <InAppLink path={ESCALATED_PATH}>See escalated risks</InAppLink>

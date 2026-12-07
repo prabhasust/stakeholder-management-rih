@@ -21,6 +21,18 @@ async function openRegister(page: Page, address = "/risks"): Promise<number> {
   return body.total;
 }
 
+test("fr_030 someone who may create records starts a new risk from the register", async ({ page }) => {
+  await openRegister(page);
+  await register(page).getByRole("button", { name: "New risk" }).click();
+  await expect(page.getByTestId("risk-form")).toBeVisible();
+});
+
+test("fr_030 an executive, who may not create records, is not offered a new risk", async ({ page }) => {
+  await openAs(page, "execFull", "/risks");
+  await expect(rows(page).first()).toBeVisible();
+  await expect(register(page).getByRole("button", { name: "New risk" })).toHaveCount(0);
+});
+
 test("fr_020 the table has its columns, its count, and marks every row as a risk", async ({ page }) => {
   const total = await openRegister(page);
   await expect(register(page).getByRole("heading", { name: `Risks (${total})` })).toBeVisible();

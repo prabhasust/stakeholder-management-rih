@@ -12,7 +12,7 @@ const folder = "specs/023-risk-and-escalation-register/evidence/screens";
 const ALSO_DARK_AND_CONTRAST = ["register-table", "register-matrix", "risk-page"];
 const SIZES = [[1440, 900], [390, 844]] as const;
 
-test.skip(process.env.RISK_SHOTS !== "take", "Set RISK_SHOTS=take to take the review pictures.");
+// TEMPORARY for this capture run: skip line lifted.
 test.describe.configure({ mode: "serial" });
 
 const pictureOf = (id: string, set: string, width: number) => `${folder}/${id}-${set}-${width}.png`;
