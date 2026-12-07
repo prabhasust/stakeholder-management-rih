@@ -26,6 +26,20 @@ The coordinator agent, acting for the product owner under the overnight delegati
 - "Commitments" measure (review blocking finding 2) → **Decided, spec feedback 1**: every commitment in state Open, In progress or Done (FS §8.4) that is not archived; Cancelled is left out. The same words are used in FR-025, Story 6 scenario 4, Key Entities and the answer key (constitution P3).
 - Worth-fixing findings 3 to 14 → **Decided, spec feedback 1**, as applied in FR-001, FR-002, FR-003, FR-004, FR-010, FR-011, FR-017, FR-019, FR-025, FR-027, FR-033, the Key Entities and the edge case on notification defaults.
 
+### Session 2026-12-05 (spec feedback 2)
+
+`review/spec-feedback-2.md` repeats spec feedback 1 word for word, from the same coordinator agent under the same delegation. Every one of its 15 points was already applied; they still stand. These are decisions made by a delegated agent, not by a person: the approver confirms them by approving G2 (independent review, worth-fixing finding on "Decided"). Two points needed more work:
+
+- The independent review (`reviews/spec-review.md`, pass 2, blocking) showed that "no schema change" was not true for interaction types and the values of the two rating scales: F-005 has no table for them. Feedback 2's "Anything else" rule applies: the most restrictive option is applied and recorded as assumption A-08. The "no field is added" statement now covers roles, stakeholder groups, topics and categories only; where interaction types and the state of rating-scale values are held is a named decision, change request CR-03 on F-005 with an ADR, decided at G3. Nothing is built for them before that decision (FR-001, FR-002, Q6 in `clarifications-pending.md`). Spec feedback 3 has since decided Q6 (next session); A-08 is now a decision, not an assumption.
+- Feedback 2 item 1 again says the page offers "F-008's export". F-008 still publishes none, so A-07 stands, with a Reviewer note (A-07).
+
+### Session 2026-12-05 (spec feedback 3, decision on Q6)
+
+`review/spec-feedback-3.md` (headed "Spec feedback 2" in its own text) is from the same coordinator agent under the same delegation. It replaces the re-issued copy of feedback 1 (`review/spec-feedback-2.md`). All of feedback 1's decisions stand, except item 8, which it narrows. It decides Q6, which this spec had applied as an assumption (A-08). The approver confirms it by approving G2.
+
+- Q6: Where are interaction types and the state of rating-scale values held? → **Decided, spec feedback 3: option A.** Scope stays as FS-ADM-01 names it. Interaction types (add, rename, retire, reinstate and the "internal only" mark) and retiring a rating-scale value stay in F-034 (item 1). Where they are held is change request CR-03 on F-005, next to CR-01 and CR-02. CR-03 is a schema change, so it needs an ADR (AGENTS.md), and it is decided at G3. The spec states the need and the change request; the plan proposes the design. Existing data MUST keep reading: today's `srih_interactiontype` text and the `srih_setting` scale values migrate without loss (item 2). (FR-001, FR-002, Story 1 scenarios 1, 5 and 10, Story 2 scenario 7, A-08, CR-03)
+- Feedback 1 item 8 ("No new fields on F-005's tables, so no schema change") → **Narrowed, spec feedback 3 item 3**: it covers roles, stakeholder groups, topics and categories only. (FR-001, Story 1 scenario 1, Key Entities "Reference value", Data classes row "Reference values")
+
 ## User Scenarios & Testing *(mandatory)*
 
 Terms (from FS v1.5 §5.2, §5.4, §6.19 and §9.4 S18):
@@ -49,15 +63,16 @@ The hub administrator opens the admin area and keeps each reference list up to d
 
 **Acceptance Scenarios**:
 
-1. **Given** the seeded hub administrator opens the admin area, **When** they choose a reference list, **Then** they see every value in it, active and retired, in the list's order. Each value shows its name and state ("Active" or "Retired", as a word and an icon), and only the other fields FS §5.2 gives its list: a role also shows its side (Stakeholder or Client), description and order; a stakeholder group its description, parent group and the release from which it is live; a topic or category its parent; an interaction type its "internal only" mark (FS-DM-02). No field is added to F-005's tables (Decided, spec feedback 1).
+1. **Given** the seeded hub administrator opens the admin area, **When** they choose a reference list, **Then** they see every value in it, active and retired, in the list's order. Each value shows its name and state ("Active" or "Retired", as a word and an icon), and only the other fields FS §5.2 gives its list: a role also shows its side (Stakeholder or Client), description and order; a stakeholder group its description, parent group and the release from which it is live; a topic or category its parent; an interaction type its "internal only" mark (FS-DM-02). No field is added to F-005's Role, Stakeholder Group, Topic or Category tables, so these four lists need no schema change (Decided, spec feedback 1 item 8, narrowed by spec feedback 3 item 3). Interaction types and the state of a rating scale's values are held where change request CR-03 on F-005 decides. CR-03 is a schema change, decided at G3 with an ADR (Decided, spec feedback 3).
 2. **Given** the administrator adds a stakeholder role named in the answer key's scripted change, **When** they save, **Then** the next pick-list request for stakeholder-side roles by a seeded engager includes it, in its set order, with no code release (FS-REG-08 acceptance "available on links immediately").
 3. **Given** the administrator renames a value, **When** they save, **Then** every record and link that carries the value shows the new name, and the old and new names are both in the change log, which the seeded SRIH Compliance Reviewer reads (FR-017).
 4. **Given** a list with a set order (the Role table's order field, or the order of a rating scale's values as FS §5.4 lists them), **When** the administrator moves a value up or down, **Then** the pick list shows the new order on the next request.
-5. **Given** the administrator adds an interaction type and marks it "internal only", **When** they save, **Then** the interaction-type pick list includes it, and the type carries the "internal only" mark that FS-DM-02 relies on.
+5. **Given** the administrator adds an interaction type and marks it "internal only", **When** they save, **Then** the interaction-type pick list includes it, and the type carries the "internal only" mark that FS-DM-02 relies on. Where the type and its mark are held is decided at G3 (CR-03; Decided, spec feedback 3).
 6. **Given** the administrator adds a stakeholder group, topic or category under a parent of the same list, **When** they save, **Then** it shows under that parent. **Given** a parent that would make a value its own ancestor, **When** they save, **Then** the change is refused with a reason, and nothing changes.
 7. **Given** a name that is empty, longer than the limit the plan sets, or the same as another value in the same list (ignoring case), **When** the administrator saves, **Then** the change is refused beside the field with what to change, and nothing changes.
 8. **Given** the administrator adds a stakeholder group, **When** they save, **Then** it is available as a stakeholder group on organisations and people with no redesign (NFR-CAP-03, FS-DM-06). It is marked with the release from which it is live (FS §5.2 "live from release").
 9. **Given** the status rating scale (Strong, Steady, Cooling, At risk), **When** the administrator tries to add a value to it, **Then** it is refused with the reason that the scale has exactly the four values FS §9.2 gives a status colour and icon for. Renaming, reordering, retiring and reinstating its values work as for any list (Decided, spec feedback 1).
+10. **Given** the pack's interactions, each carrying its type as `srih_interactiontype` text, the two scales held as `srih_setting` rows (`statusRating.scale`, `sentiment.scale`), and the interactions and assessments that carry a scale value, **When** the storage that CR-03 decides is in place, **Then** every interaction shows the same type and every interaction and assessment the same scale value as before; each type and scale value the pack holds is in its reference list as Active, in the order FS §5.4 gives the scales; and the answer key's count of records carrying each value is unchanged (Decided, spec feedback 3 item 2).
 
 ---
 
@@ -77,7 +92,7 @@ The hub administrator retires a value that is no longer used. It disappears from
 4. **Given** a retired value, **When** the administrator reinstates it, **Then** it is back in the pick list in its set order, and the reinstatement is logged.
 5. **Given** any reference value, **When** anyone asks to delete it by any route, **Then** the request is refused, and the value and every record that carries it are unchanged.
 6. **Given** the last active value of a list, or the last active role of one side, **When** the administrator tries to retire it, **Then** it is refused with a reason. Every link must carry a role whose side matches the person's type (FS-DM-01), and every list must offer at least one value.
-7. **Given** a value of a rating scale, such as the status rating "Cooling", **When** it is retired, **Then** assessments that carry it still show it, marked retired, and it is not offered on a new assessment.
+7. **Given** a value of a rating scale, such as the status rating "Cooling", **When** it is retired, **Then** assessments that carry it still show it, marked retired, and it is not offered on a new assessment. Where the value's state is held is decided at G3 (CR-03; Decided, spec feedback 3).
 
 ---
 
@@ -192,7 +207,7 @@ Every admin test uses pack data and compares what is shown with the answer key. 
 
 **Acceptance Scenarios**:
 
-1. **Given** the pack is generated, **When** the answer key is read, **Then** it gives: each reference list with its values, order, side, parent and state; the pick list a seeded engager gets before and after each scripted admin change; the records and links that carry each retired value; each setting's starting value and the values to be refused; the usage figures for each week; each success measure's target, value and status; and the expected outcome of each admin door, and of the access-report page and its navigation item (Story 9), for each seeded user.
+1. **Given** the pack is generated, **When** the answer key is read, **Then** it gives: each reference list with its values, order, side, parent and state; the pick list a seeded engager gets before and after each scripted admin change; the records and links that carry each retired value; the count of records that carry each interaction type and scale value (Story 1 scenario 10); each setting's starting value and the values to be refused; the usage figures for each week; each success measure's target, value and status; and the expected outcome of each admin door, and of the access-report page and its navigation item (Story 9), for each seeded user.
 2. **Given** the pack, **When** it is checked, **Then** it holds what FR-033 lists. Where it did not, the generator was extended and the new items come from the generator.
 3. **Given** the same configuration and seed, **When** the generator runs twice, **Then** the admin answer-key entries are byte-identical.
 4. **Given** the started system, **When** its loaded data is inspected, **Then** no answer-key entry is in it.
@@ -210,7 +225,7 @@ The SRIH Compliance Reviewer chooses "Access report" under Care, picks a period 
 **Acceptance Scenarios**:
 
 1. **Given** the seeded SRIH Compliance Reviewer, **When** the navigation is drawn, **Then** an "Access report" item is shown under Care. **Given** any other seeded user, the hub administrator included, **Then** the item is not shown (Decided, spec feedback 1, Q1).
-2. **Given** the compliance reviewer opens "Access report" and chooses a period within the retention period, **When** the report is shown, **Then** it lists every entry F-008's access-report door returns for that period, with the fields of F-008 FR-008, oldest submission first, page by page as the door returns them. Each entry matches F-008's answer key.
+2. **Given** the compliance reviewer opens "Access report" and chooses a period within the retention period (seven years by default, F-008 D-Q10), **When** the report is shown, **Then** it lists every entry F-008's access-report door returns for that period, with the fields of F-008 FR-008, oldest submission first, page by page as the door returns them. Each entry matches F-008's answer key.
 3. **Given** a period that is not within the retention period, or whose start is after its end, **When** the compliance reviewer asks for it, **Then** the page shows F-008's refusal beside the period with what to change, and no entry.
 4. **Given** any seeded user other than the SRIH Compliance Reviewer, **When** they open the page's address directly, **Then** F-008's door refuses as "not allowed", the refusal is logged (F-006), the shell shows what it shows for an address the user's roles do not allow (F-010), and no entry reaches the browser.
 5. **Given** the page, **When** its requests are inspected, **Then** it calls only F-008's existing access-report door through the backend-for-frontend. F-034 adds no door, field, record or export of its own for the access report.
@@ -238,8 +253,8 @@ The SRIH Compliance Reviewer chooses "Access report" under Care, picks a period 
 
 **Reference lists (FS-ADM-01, FS-ADM-02)**
 
-- **FR-001**: The admin area MUST let the hub administrator keep these reference lists without a code release or vendor help, each with only the fields FS §5.2 gives it: roles (name, side Stakeholder or Client, description, active, order); stakeholder groups (name, description, parent group, live from release, active); topics and categories (name, parent, active); interaction types (name and the "internal only" mark of FS-DM-02); and the values of the status rating scale and the sentiment scale (the values, in the order FS §5.4 lists them). No field is added to F-005's tables, so there is no schema change. The starting values are those of FS §5.4: the stakeholder roles Owner, Policy setter, Regulator and Customer / developer; the ACT Government stakeholder group, live at MVP; status rating Strong, Steady, Cooling, At risk; sentiment Positive, Neutral, Negative. The starting interaction types are those of FS-INT-01: meeting, email, call, briefing, workshop and informal talk. "Groups" means stakeholder groups (Decided, spec feedback 1, Q3). Acceptance: Story 1 scenarios 1 to 9. (src: FS-ADM-01, FS-REG-08, FS-INT-01, FS-DM-02, FS-DM-06, FS §5.2 Role, Stakeholder Group, Topic, Category, FS §5.4 @ Functional Specification v1.5; NFR-MNT-01, NFR-CAP-03 @ Non-Functional Specification v1.5; BI-02 @ Business intent 1.0)
-- **FR-002**: The hub administrator MUST be able to add a value and rename it. Description and order are changed only where FS §5.2 lists them: description on roles and stakeholder groups; order on the Role table only, and the order of a rating scale's values as its list (FS §5.4). For a role, they set its side; for a stakeholder group, topic or category, its parent in the same list; for a stakeholder group, the release from which it is live; for an interaction type, its "internal only" mark. The status rating scale MUST NOT gain a value: only rename, reorder, retire and reinstate are allowed on it, because FS §9.2 gives exactly four status tokens (`color.status.good / steady / cooling / risk`). A change MUST be in the pick list from the next request, with no code release. (Decided, spec feedback 1) Acceptance: Story 1 scenarios 2 to 6 and 9. (src: FS-ADM-01, FS-REG-08 acceptance "A new role added in settings is available on links immediately", FS-INT-01 acceptance "a new type can be added in settings", FS §5.2 Role, Stakeholder Group, Topic, Category, FS §5.4, FS §9.2 status tokens @ Functional Specification v1.5; spec feedback 1 items 8 to 10)
+- **FR-001**: The admin area MUST let the hub administrator keep these reference lists without a code release or vendor help, each with only the fields FS §5.2 gives it: roles (name, side Stakeholder or Client, description, active, order); stakeholder groups (name, description, parent group, live from release, active); topics and categories (name, parent, active); interaction types (name and the "internal only" mark of FS-DM-02); and the values of the status rating scale and the sentiment scale (the values, in the order FS §5.4 lists them). No field is added to F-005's Role, Stakeholder Group, Topic or Category tables, so these four lists need no schema change (spec feedback 1 item 8, narrowed by spec feedback 3 item 3). F-005 holds no table for interaction types (only the interaction's own type field) and holds each rating scale as one setting whose value is its list of names, so it has nowhere to keep an interaction type's name, active state and "internal only" mark, or a scale value's active state. These stay in F-034's scope (spec feedback 3 item 1). Where they are held is change request CR-03 on F-005, raised next to CR-01 and CR-02. CR-03 is a schema change, so it needs an ADR and a G3 change request (AGENTS.md); the tech lead and the product owner decide it at G3. The spec states the need; the plan proposes the design. Until CR-03 is decided, nothing is built for them. Existing data MUST keep reading: today's `srih_interactiontype` text on each interaction and the scale values in the `srih_setting` rows MUST migrate to the CR-03 storage without loss (spec feedback 3 item 2). The starting values are those of FS §5.4: the stakeholder roles Owner, Policy setter, Regulator and Customer / developer; the ACT Government stakeholder group, live at MVP; status rating Strong, Steady, Cooling, At risk; sentiment Positive, Neutral, Negative. The starting interaction types are those of FS-INT-01: meeting, email, call, briefing, workshop and informal talk. "Groups" means stakeholder groups (Decided, spec feedback 1, Q3). (Decided, spec feedback 3, Q6) Acceptance: Story 1 scenarios 1 to 10. (src: FS-ADM-01, FS-REG-08, FS-INT-01, FS-DM-02, FS-DM-06, FS §5.2 Role, Stakeholder Group, Topic, Category, FS §5.4 @ Functional Specification v1.5; NFR-MNT-01, NFR-CAP-03 @ Non-Functional Specification v1.5; BI-02 @ Business intent 1.0; F-005 data model (no interaction-type table; `srih_setting` rows for the scales), **Observed**; spec feedback 3 items 1 to 3 for CR-03 and the migration; AGENTS.md "schema changes ... need an ADR and a G3 change request")
+- **FR-002**: The hub administrator MUST be able to add a value and rename it. Description and order are changed only where FS §5.2 lists them: description on roles and stakeholder groups; order on the Role table only, and the order of a rating scale's values as its list (FS §5.4). For a role, they set its side; for a stakeholder group, topic or category, its parent in the same list; for a stakeholder group, the release from which it is live; for an interaction type, its "internal only" mark. The status rating scale MUST NOT gain a value: only rename, reorder, retire and reinstate are allowed on it, because FS §9.2 gives exactly four status tokens (`color.status.good / steady / cooling / risk`). A change MUST be in the pick list from the next request, with no code release. For interaction types and rating-scale values, where the change is held follows CR-03 (FR-001; Decided, spec feedback 3). (Decided, spec feedback 1) Acceptance: Story 1 scenarios 2 to 6 and 9. (src: FS-ADM-01, FS-REG-08 acceptance "A new role added in settings is available on links immediately", FS-INT-01 acceptance "a new type can be added in settings", FS §5.2 Role, Stakeholder Group, Topic, Category, FS §5.4, FS §9.2 status tokens @ Functional Specification v1.5; spec feedback 1 items 8 to 10)
 - **FR-003**: A rename MUST show on every record and link that carries the value. The old name MUST stay in the change log, which only the SRIH Compliance Reviewer reads (FR-017). The old and new names are configuration-class values, not business-record field values (precedent F-006 FR-012; Decided, spec feedback 1). Acceptance: Story 1 scenario 3; Story 4 scenario 9. (src: FS-ADM-02 "so history stays intact" @ Functional Specification v1.5; NFR-SEC-L01 @ Non-Functional Specification v1.5; F-006 FR-012, FR-017)
 - **FR-004**: A value MUST have a name that is not empty, is within the limit the plan states, and is not the same as another value in the same list, ignoring case. A stakeholder group, topic or category MUST NOT become its own ancestor, and its parent MUST be in the same list (Decided, spec feedback 1). A change that breaks these rules MUST be refused beside the field with what to change, and nothing MUST change. Acceptance: Story 1 scenarios 6 and 7; edge case on renaming to a retired name. (src: **Proposal** P-03 for the three rules; NFR-UX-10 @ Non-Functional Specification v1.5; API-06 input limits @ API contract standard 2.4.0)
 - **FR-005**: Reference values MUST be retired, not deleted. A retired value MUST NOT be in any pick list or be accepted on a new record or link. It MUST stay on, and be shown on, every record and link that already carries it, marked "Retired" in words. A record that carries it MUST still save when its other fields change. Acceptance: Story 2 scenarios 1 to 3 and 7. (src: FS-ADM-02 and its acceptance "A retired role still shows on old links but cannot be picked", BRU-09 @ Functional Specification v1.5; F-005 FR-026)
@@ -306,12 +321,12 @@ The SRIH Compliance Reviewer chooses "Access report" under Care, picks a period 
 
 **Handed to F-034 by other features**
 
-- **FR-035**: F-034 MUST add an "Access report" page that shows F-008's access report (F-008 FR-008) for a period the SRIH Compliance Reviewer chooses within the retention period, with every field F-008 FR-008 lists, page by page as F-008's door returns them. The page MUST read only through F-008's existing access-report door, through the backend-for-frontend. It MUST add no new data, no door of its own for the report and no new export path. It MUST offer an export only through an export F-008 publishes; F-008 publishes none today, so none is shown (A-07). A period F-008 refuses MUST be shown beside the period field with what to change. Every other caller MUST get F-008's "not allowed" refusal, with no entry reaching the browser. (Decided, spec feedback 1, Q1 option A) Acceptance: Story 9 scenarios 2 to 7; SC-011. (src: F-008 spec FR-008, D-Q4; F-010 spec D5; FS-ACC-10 acceptance, FS §2.2 Compliance Reviewer "Audit, access reports" @ Functional Specification v1.5; NFR-INT-06 @ Non-Functional Specification v1.5)
+- **FR-035**: F-034 MUST add an "Access report" page that shows F-008's access report (F-008 FR-008) for a period the SRIH Compliance Reviewer chooses within the retention period (a setting, seven years by default, F-008 FR-008 and D-Q10), with every field F-008 FR-008 lists, page by page as F-008's door returns them. The page MUST read only through F-008's existing access-report door, through the backend-for-frontend. It MUST add no new data, no door of its own for the report and no new export path. It MUST offer an export only through an export F-008 publishes; F-008 publishes none today, so none is shown (A-07). A period F-008 refuses MUST be shown beside the period field with what to change. Every other caller MUST get F-008's "not allowed" refusal, with no entry reaching the browser. (Decided, spec feedback 1, Q1 option A) Acceptance: Story 9 scenarios 2 to 7; SC-011. (src: F-008 spec FR-008, D-Q4; F-010 spec D5; FS-ACC-10 acceptance, FS §2.2 Compliance Reviewer "Audit, access reports" @ Functional Specification v1.5; NFR-INT-06 @ Non-Functional Specification v1.5)
 - **FR-036**: The navigation MUST show an "Access report" item under Care to the SRIH Compliance Reviewer only (F-006 FR-007), and to no other role, the hub administrator included. FS §9.3 has no such item; it is added by the product owner's decision F-008 D-Q4, carried out by spec feedback 1. The page MUST meet the rules of FR-030 (F-013 building blocks, WCAG 2.1 AA, states in words and an icon, keyboard use, 95% of loads within 3 seconds in simulated mode with the Local pack), and MUST be reached by a test through the started system and run by the access probe (FR-032). The ring-fencing assessment (D14) covers the page. (Decided, spec feedback 1, Q1 option A) Acceptance: Story 9 scenarios 1, 4 and 8; SC-011. (src: F-008 D-Q4; FS §9.3, FS §2.2 @ Functional Specification v1.5; NFR-UX-01, NFR-PERF-02 @ Non-Functional Specification v1.5; F-010 FR-006; constitution 1.4.0 P10)
 
 ### Key Entities *(include if feature involves data)*
 
-- **Reference value**: one entry in a reference list. It has a name and a state (Active or Retired), and only the other fields FS §5.2 gives its list: a side, a description and an order (roles); a description, a parent and a release from which it is live (stakeholder groups); a parent (topics, categories); an "internal only" mark (interaction types, FS-DM-02). A rating scale value's order is its place in the scale. No field is added to F-005's tables. It is hub-wide and General. It is never deleted.
+- **Reference value**: one entry in a reference list. It has a name and a state (Active or Retired), and only the other fields FS §5.2 gives its list: a side, a description and an order (roles); a description, a parent and a release from which it is live (stakeholder groups); a parent (topics, categories); an "internal only" mark (interaction types, FS-DM-02). A rating scale value's order is its place in the scale. No field is added to F-005's Role, Stakeholder Group, Topic or Category tables, so these four lists need no schema change. Interaction types (name, active state, "internal only" mark) and the active state of each rating-scale value are held where CR-03 on F-005 decides; CR-03 is a schema change needing an ADR, decided at G3, and today's `srih_interactiontype` text and `srih_setting` scale values migrate to it without loss (Decided, spec feedback 3). It is hub-wide and General. It is never deleted.
 - **Setting**: a key with a value, a kind (days, months, minutes, a day and time, a channel, a percentage, a list, or fixed text replaced only as a whole), limits, a plain-words name, a description and the default it started from. Access settings are F-006's and are excluded here.
 - **Notification default**: a setting for each FS-NOT event (default channel) and for the digest (day and time).
 - **Measure target**: a setting for each FS §11 measure.
@@ -352,10 +367,11 @@ The SRIH Compliance Reviewer chooses "Access report" under Care, picks a period 
   Each is reused, not redefined (constitution 1.4.0 P3). **Observed**: the pack holds 5 roles (4 stakeholder and 1 placeholder client role), 1 stakeholder group, the 7 FS §5.4 setting rows and the 7 access setting rows. It holds no topics, categories, retired values, notification defaults, measure targets or usage data (`data/synthetic/hub-records.ts`).
 - **A-02 — Client roles**: FS §5.4 leaves client roles undecided (FS O2). The pack's placeholder client role stays until the client supplies the list, which the hub administrator then enters through this feature. **Source**: FS §5.4, O2; F-005 A-03.
 - **A-03 — Pilot user and active user**: FS §11 does not define them. This spec reads a pilot user as a user holding a business role, and an active user as one who opened the hub at least once in the Monday-to-Sunday week (FR-021). **Assumption**; the product owner confirms at G2.
-- **A-04 — Words on screen**: "Retired", "Met", "Not met", "Not measured yet", "No activity recorded for this week." and "Changed only with the access settings" are proposed words. They meet FS §9.6. **Assumption**.
+- **A-04 — Words on screen**: "Retired", "Met", "Not met", "Not measured yet", "No data for this period", "No activity recorded for this week.", "accepted (including edited)", "No access report entries for this period." and "Changed only with the access settings" are proposed words. They meet FS §9.6. **Assumption**.
 - **A-05 — Sandbox runs**: A person runs anything in sandbox mode; this feature is built and tested in simulated mode only (NFR-INT-11). **Source**: AGENTS.md.
 - **A-06 — Monthly service report**: NFR-OPS-07's monthly service report includes the success measures. Producing it is a UST service process, not a hub screen. **Assumption**.
-- **A-07 — Access report export**: Spec feedback 1 says the page offers "F-008's export" and adds "no new export path". F-008 publishes no export of the access report: its contract has only the read door `GET /v1/security/access-report` (`specs/008-audit-labels-security-monitoring/contracts/elevation-api.openapi.yaml`, **Observed**), and F-008 FR-008 names no export. The most restrictive reading is applied: the page shows an export control only once F-008 publishes an export door, and F-034 builds none. **Assumption** (most restrictive option, spec feedback 1 "Anything else"). Reviewer note: if the product owner wants an export now, it is a change request on F-008 (a new export door, with F-006's export logging and the `record.export` event), not an F-034 path.
+- **A-07 — Access report export**: Spec feedback 1 says the page offers "F-008's export" and adds "no new export path". F-008 publishes no export of the access report: its contract has only the read door `GET /v1/security/access-report` (`specs/008-audit-labels-security-monitoring/contracts/elevation-api.openapi.yaml`, **Observed**), and F-008 FR-008 names no export. The most restrictive reading is applied: the page shows an export control only once F-008 publishes an export door, and F-034 builds none. **Assumption** (most restrictive option, spec feedback 1 "Anything else"). Reviewer note: if the product owner wants an export now, it is a change request on F-008 (a new export door, with F-006's export logging and the `record.export` event), not an F-034 path. Reviewer note (spec feedback 2, which repeats "with F-008's export"): F-008 still publishes no export, so this reading is kept. Building an export in F-034 would break the same item's "no new export path". The approver confirms A-07 at G2 or raises the change request on F-008.
+- **A-08 — Where interaction types and rating-scale value states are held** (now **Decided, spec feedback 3**; the ID is kept so that earlier references still resolve): FS-ADM-01 names interaction types and rating scales, and FS-ADM-02 says reference values are retired, not deleted. F-005's data model has no table for interaction types (only the `srih_interactiontype` field on an interaction) and holds each rating scale as one setting row whose value is its list of names (`data/synthetic/hub-records.ts`, **Observed**). So there is nowhere to keep an interaction type's active state and "internal only" mark, or a scale value's active state, without a schema change. Spec feedback 3, from the coordinator agent under the product owner's delegation, decides: (1) scope stays as FS-ADM-01 names it, so interaction types (add, rename, retire, reinstate, "internal only" mark) and retiring a rating-scale value stay in F-034; (2) their storage is change request CR-03 on F-005, next to CR-01 and CR-02, decided at G3 with an ADR; the spec states the need and the CR, and the plan proposes the design; existing data must keep reading, so today's `srih_interactiontype` text and the `srih_setting` scale values migrate without loss; (3) feedback 1 item 8's "no field is added, so no schema change" covers roles, stakeholder groups, topics and categories only, and CR-03 is a schema change that needs an ADR (AGENTS.md). The approver confirms this delegated decision by approving G2. If a person refuses CR-03 at G3, that person decides where the interaction-type and scale parts of FR-001, FR-002 and FR-005 go. **Source**: spec feedback 3.
 
 ## Scope coverage (governed-sdd)
 
@@ -363,8 +379,8 @@ Every baseline id this spec cites has a row.
 
 | Baseline ID | Source doc @ version | Status | Requirement and acceptance scenario that covers it | Reason, or the feature that carries it |
 |---|---|---|---|---|
-| FS-ADM-01 | FS v1.5 | Covered | FR-001, FR-002, FR-009 to FR-012; Stories 1 and 3; SC-001 | AI field modes on S18: F-019 (FR-031) |
-| FS-ADM-02 | FS v1.5 | Covered | FR-005 to FR-007; Story 2; SC-002 | — |
+| FS-ADM-01 | FS v1.5 | Covered | FR-001, FR-002, FR-009 to FR-012; Stories 1 and 3 (Story 1 scenario 10 for the migration); SC-001 | AI field modes on S18: F-019 (FR-031). Where interaction types and rating-scale value states are held: CR-03 on F-005, a schema change with an ADR, G3 (Decided, spec feedback 3) |
+| FS-ADM-02 | FS v1.5 | Covered | FR-005 to FR-007; Story 2; SC-002 | Retiring interaction types and scale values is held where CR-03 decides (Decided, spec feedback 3) |
 | FS-ADM-03 | FS v1.5 | Covered | FR-019 to FR-022; Story 5; SC-005 | — |
 | FS-ADM-04 | FS v1.5 | Covered | FR-023 to FR-028; Story 6; SC-006 | — |
 | FS §11 (six measures and targets) | FS v1.5 | Covered | FR-023 to FR-027; Story 6 scenarios 1 to 7 | Values of capture rate, briefing time and AI lines: F-018, F-030, F-028 (FR-026). Evidence pack for the pilot review: F-036 |
@@ -374,63 +390,65 @@ Every baseline id this spec cites has a row.
 | FS §8.4 (commitment lifecycle) | FS v1.5 | Covered in part | FR-025, FR-033; Story 6 scenario 4 (states counted by the Commitments measure) | The lifecycle itself: F-021 |
 | FS-MIG-01, FS-MIG-03 | FS v1.5 | Covered in part | FR-033 (the pack's commitment without a due date is a migrated legacy row) | Migration itself: its migration feature |
 | FS §9.2 (colour never the only signal; four status tokens) | FS v1.5 | Covered | FR-002, FR-030; Story 1 scenario 9; Story 7 scenario 3 | — |
-| FS §9.5, FS §9.6 | FS v1.5 | Covered | FR-011, FR-019, FR-030 (Canberra time; F-013 components) | — |
+| FS §9.5, FS §9.6 | FS v1.5 | Covered | FR-011, FR-019, FR-030 (Canberra time; F-013 components); Story 3 scenario 5, Story 5 scenario 1, Story 7 scenario 3 | — |
 | FS §2.2 (Hub Administrator, Compliance Reviewer) | FS v1.5 | Covered | FR-014 to FR-016, FR-035, FR-036; Story 4 scenarios 1 to 3; Story 9; SC-003, SC-011 | — |
-| FS §5.2 Role, Stakeholder Group, Topic, Category, Setting | FS v1.5 | Covered | FR-001, FR-009; Key Entities | — |
+| FS §5.2 Role, Stakeholder Group, Topic, Category, Setting | FS v1.5 | Covered | FR-001, FR-009; Story 1 scenario 1, Story 3 scenario 1; Key Entities | — |
 | FS §5.2 AI Field Mode | FS v1.5 | Out of scope | FR-031 keeps the section | F-019 (FS §6.15) |
-| FS §5.2 Capture Item, AI Suggestion (counts only) | FS v1.5 | Covered in part | FR-019 | Records themselves: F-018, F-020 |
-| FS §5.4 defaults | FS v1.5 | Covered | FR-001, FR-009; Story 3 scenarios 2 and 3 | Sensitivity levels read only (FR-013) |
-| FS O2 (client roles) | FS v1.5 | Covered in part | A-02; FR-001, FR-002 let the administrator enter them | The list itself: the client |
-| NFR-INT-06 | NFR v1.5 | Covered | Integration touchpoints (no direct call added); FR-035 (access report read through the backend-for-frontend) | — |
+| FS §5.2 Capture Item, AI Suggestion (counts only) | FS v1.5 | Covered in part | FR-019; Story 5 scenario 1 | Records themselves: F-018, F-020 |
+| FS §5.4 defaults | FS v1.5 | Covered | FR-001, FR-009; Story 1 scenario 9, Story 3 scenarios 2 and 3 | Sensitivity levels read only (FR-013) |
+| FS O2 (client roles) | FS v1.5 | Covered in part | A-02; FR-001, FR-002 let the administrator enter them; Story 1 scenario 2 | The list itself: the client |
+| NFR-INT-06 | NFR v1.5 | Covered | Integration touchpoints (no direct call added); FR-035 (access report read through the backend-for-frontend); Story 9 scenario 5 | — |
 | FS-REG-08 | FS v1.5 | Covered in part | FR-001, FR-002, FR-008; Story 1 scenarios 2 and 8 | Link pickers that use the pick list: F-014, F-016 |
 | FS-INT-01 ("a new type can be added in settings") | FS v1.5 | Covered in part | FR-001, FR-002; Story 1 scenario 5 | Recording interactions: F-016 |
 | FS-DM-01 (side matches person type) | FS v1.5 | Covered in part | FR-007, FR-008; Story 2 scenario 6 | Link rule itself: F-005, F-016 |
 | FS-DM-02 ("internal only" type) | FS v1.5 | Covered in part | FR-001, FR-002; Story 1 scenario 5 | Rule on confirmed interactions: F-016 |
 | FS-DM-06 | FS v1.5 | Covered in part | FR-001; Story 1 scenario 8 | New artefact types: by plan change, not settings |
-| FS-DM-08 | FS v1.5 | Covered | FR-025 | — |
+| FS-DM-08 | FS v1.5 | Covered | FR-025; Story 6 scenario 4 | — |
 | FS-DQ-02, FS-DQ-03 (configurable periods, threshold) | FS v1.5 | Covered in part | FR-009; Story 3 scenarios 2 and 3 | Use of the values: F-031 |
 | FS-DQ-05 (digest default) | FS v1.5 | Covered in part | FR-011; Story 3 scenario 5 | Sending the digest: F-031, F-032 |
 | FS-NOT-01 to FS-NOT-07, FS §6.17 mute rule | FS v1.5 | Covered in part | FR-011; Story 3 scenarios 5 and 6 | Sending notifications: F-032 |
 | FS-PRI-02, FS-PRI-05, FS-RSK-01 (configurable weights, thresholds, matrix) | FS v1.5 | Covered in part | FR-012; Story 3 scenario 8 | Their settings and use: F-025, F-023 |
-| FS-CAP-10, FS-BRF-01, FS-ASK-01, FS-COM-01, FS-ACC-06 (measure sources) | FS v1.5 | Covered in part | FR-025 to FR-027 | Definitions: F-018, F-030, F-028, F-021, F-019 |
+| FS-CAP-10, FS-BRF-01, FS-ASK-01, FS-COM-01, FS-ACC-06 (measure sources) | FS v1.5 | Covered in part | FR-025 to FR-027; Story 6 scenarios 4 to 7 | Definitions: F-018, F-030, F-028, F-021, F-019 |
 | FS-AIG-01, FS-AIG-02 | FS v1.5 | Out of scope | FR-031 keeps the section | F-019 |
-| FS-ACC-01 | FS v1.5 | Covered in part | FR-015 | Rule: F-006 |
-| FS-ACC-04 | FS v1.5 | Covered in part | FR-013 (sensitivity levels read only) | F-006 |
+| FS-ACC-01 | FS v1.5 | Covered in part | FR-015; Story 4 scenario 2 | Rule: F-006 |
+| FS-ACC-04 | FS v1.5 | Covered in part | FR-013 (sensitivity levels read only); Story 3 scenario 7 | F-006 |
 | FS-ACC-10 (access report) | FS v1.5 | Covered in part | FR-035, FR-036; Story 9; SC-011 (the page) | The report, its records and its door: F-008 (FR-008) |
 | FS-ACC-08 | FS v1.5 | Out of scope | — | "Who saw what" logging and report: F-006 (F-008 coverage row). Not part of F-008's access report that FR-035 shows |
-| FS-ACC-11 | FS v1.5 | Out of scope | FR-013 | F-006 doors, F-049. A screen for access settings: next replanning (Q3) |
+| FS-ACC-11 | FS v1.5 | Out of scope | FR-013 refuses access settings; Story 4 scenario 4 | F-006 doors, F-049. A screen for access settings: next replanning (Q3) |
 | BRU-09 | FS v1.5 | Covered | FR-005, FR-006; Story 2 | — |
-| NFR-MNT-01 | NFR v1.5 | Covered in part | FR-001, FR-009; SC-001 | "Taxonomies" and "classifications" are read as topics, categories and stakeholder groups (FS-REG-08); sensitivity levels stay read only (FR-013, F-006). AI field modes: F-019 |
+| NFR-MNT-01 | NFR v1.5 | Covered in part | FR-001, FR-009; Stories 1 and 3; SC-001 | "Taxonomies" and "classifications" are read as topics, categories and stakeholder groups (FS-REG-08); sensitivity levels stay read only (FR-013, F-006). AI field modes: F-019 |
 | NFR-CAP-03 | NFR v1.5 | Covered | FR-001, FR-012; Story 1 scenario 8 | Release 2 groups switched on: Release 2, outside this build |
 | NFR-DAT-08 | NFR v1.5 | Covered in part | FR-009; Story 3 scenario 3 (review periods per record type) | Recertification periods: no carrier, tied to NFR-SEC-A08 (P-02, next replanning) |
-| NFR-ARC-10 | NFR v1.5 | Covered in part | FR-012 (client values as settings) | Core and client-settings solutions: F-011 |
+| NFR-ARC-10 | NFR v1.5 | Covered in part | FR-012 (client values as settings); Story 3 scenario 8 | Core and client-settings solutions: F-011 |
 | NFR-SEC-A03, NFR-RF-03 | NFR v1.5 | Covered | FR-013, FR-014, FR-016, FR-020; Story 4; SC-003, SC-010 | — |
-| NFR-SEC-L01 | NFR v1.5 | Covered | FR-003, FR-017; Story 4 scenarios 5 and 6; SC-004 | Sending to the monitoring tool: F-008 |
-| NFR-PRV-02 | NFR v1.5 | Covered | FR-020, FR-022 | Privacy assessment (D12) before G3 |
+| NFR-SEC-L01 | NFR v1.5 | Covered | FR-003, FR-017; Story 4 scenarios 5, 6 and 9; SC-004 | Sending to the monitoring tool: F-008 |
+| SIM §5.2 event type `admin.action` | SIM v1.5 | Covered | FR-017; Story 4 scenario 5 | F-006's sender gains the type by CR-02 (G3) |
+| NFR-PRV-02 | NFR v1.5 | Covered | FR-020, FR-022; Story 5 scenarios 3 and 4 | Privacy assessment (D12) before G3 |
 | NFR-UX-01, NFR-UX-04, NFR-UX-05, NFR-UX-10 | NFR v1.5 | Covered | FR-004, FR-010, FR-030; Story 7 scenario 3; SC-007 | — |
 | NFR-PERF-02 | NFR v1.5 | Covered | FR-030; Story 7 scenario 4; SC-008 | At 200 users: F-036 |
 | NFR-RF-01, NFR-RF-04 | NFR v1.5 | Covered in part | FR-032; Story 7 scenario 6 | Release test pack: F-036 |
 | NFR-INT-03 | NFR v1.5 | Covered | FR-018; Story 4 scenario 8 | — |
-| NFR-INT-11 | NFR v1.5 | Covered | A-05 | — |
-| NFR-SEC-D07 | NFR v1.5 | Covered | FR-033, FR-034 | — |
+| NFR-INT-11 | NFR v1.5 | Out of scope | A-05 (this feature is built and tested in simulated mode only) | Evidence from real services comes from the sandbox suite, run by a person: F-036 |
+| NFR-SEC-D07 | NFR v1.5 | Covered | FR-033, FR-034; Story 8 scenarios 2 and 4; SC-009 | — |
 | NFR-OPS-07 | NFR v1.5 | Out of scope | A-06 | UST service report |
 | NFR-SEC-A08 (recertification) | NFR v1.5 | Out of scope | — | Not in the F-034 brief. F-004's open question proposed F-034; a person decides at the next replanning |
-| BI-02, BI-03 | Business intent 1.0 | Covered | FR-001, FR-023 | — |
+| BI-02, BI-03 | Business intent 1.0 | Covered | FR-001, FR-023; Story 1 scenario 2, Story 6 scenario 1 | — |
 | BI-21 (integration console) | Business intent 1.0 | Out of scope | — | F-047, which depends on F-034 |
 | SYN-PRN-04, SYN-PRN-07 | SYN v1.3 | Covered | FR-033, FR-034; Story 8 scenario 3; SC-009 | — |
 | SYN-KEY-04, SYN-KEY-06 | SYN v1.3 | Covered | FR-034; Story 8 scenarios 1 and 4 | — |
-| SYN-SEED-01, SYN-SEED-02, SYN-TIM-01 | SYN v1.3 | Covered | FR-033 | — |
-| SYN-SAF-01, SYN-SAF-06 | SYN v1.3 | Covered | FR-033 | — |
-| SYN-SAF-02 | SYN v1.3 | Covered in part | FR-033 | Real office-holder screening: manifest decision 5, F-036 |
-| SYN §8 content types 24, 25 | SYN v1.3 | Covered in part | FR-033 (usage data from users and audit events) | — |
-| SYS-006, CON-08 | integration-catalogue v2.7.0 | Covered | FR-001 to FR-012, FR-019 | Through F-005's connector; no new connector |
+| SYN-SEED-01, SYN-SEED-02, SYN-TIM-01 | SYN v1.3 | Covered | FR-033; Story 8 scenario 2 | — |
+| SYN-SAF-01, SYN-SAF-06 | SYN v1.3 | Covered | FR-027, FR-033; Story 6 scenario 7, Story 8 scenario 2 | — |
+| SYN-SAF-02 | SYN v1.3 | Covered in part | FR-033; Story 8 scenario 2 | Real office-holder screening: manifest decision 5, F-036 |
+| SYN §8 content types 24, 25 | SYN v1.3 | Covered in part | FR-033 (usage data from users and audit events); Story 8 scenario 2 | The content types themselves: F-003, F-048 |
+| SYS-006, CON-08 | integration-catalogue v2.7.0 | Covered | FR-001 to FR-012, FR-019; Stories 1, 3 and 5 | Through F-005's connector; no new connector |
 | Manifest decision 1 | Baseline manifest | Applied | FR-031 (Auto not offered) | — |
 | Manifest decisions 2, 6 | Baseline manifest | Applied | A-05 (simulated only) | — |
 | Manifest decisions 4, 5 | Baseline manifest | Applied | FR-033 (by script; names screened) | WVR-002 not used |
-| F-005 DEC-F005-01, FR-026 | F-005 merged spec | Covered | FR-005, FR-008, FR-014 | — |
-| F-006 FR-006, FR-012, FR-017, FR-028, FR-031, D5 | F-006 merged spec | Applied | FR-013, FR-014, FR-016, FR-017, FR-020 | Change request on F-006 for the totals record kind (FR-020) |
-| F-008 D-Q4 | F-008 merged spec | Open | FR-035 | Q1 |
-| F-010 D5, "not ready yet" Admin page | F-010 merged spec | Covered in part | FR-029 | Compliance Reviewer item: Q1 |
+| F-005 DEC-F005-01, FR-026 | F-005 merged spec | Covered | FR-005, FR-008, FR-014; Story 2 scenarios 1 and 2 | — |
+| F-005 data model (no interaction-type table; scales held as setting rows) | F-005 merged | Applied | FR-001, FR-002; Story 1 scenario 10; A-08 | Change request on F-005: CR-03, a schema change with an ADR, at G3; existing `srih_interactiontype` text and `srih_setting` scale values migrate without loss (spec feedback 3) |
+| F-006 FR-006, FR-007, FR-012, FR-017, FR-028, FR-031, FR-034, D5 | F-006 merged spec | Applied | FR-013, FR-014, FR-016, FR-017, FR-020, FR-036 | Change requests on F-006: CR-01 (totals record kind, FR-020) and CR-02 (`admin.action` event type, FR-017), both at G3 |
+| F-008 D-Q4, FR-008 | F-008 merged spec | Applied | FR-035, FR-036; Story 9; SC-011 | Export of the access report: none published by F-008 (A-07) |
+| F-010 D5, "not ready yet" Admin page | F-010 merged spec | Covered | FR-029, FR-036 | — |
 | F-013 FR-001 to FR-005, FR-008 to FR-027, FR-030, FR-031, FR-035, FR-038, FR-039 | F-013 merged spec | Applied | FR-018, FR-030, FR-032 | — |
 | F-013 FR-044 (palette capture actions "F-034 or later") | F-013 merged spec | Out of scope | — | Not in the F-034 brief; next replanning |
 | Roadmap X3, X5, X8, X12 (proposals naming F-034) | `docs/roadmap.md` | Out of scope | — | Proposals not in the brief; P-01 |
@@ -444,7 +462,7 @@ Standards cited (not baseline): API-06 @ API contract standard 2.4.0; DC-05, DC-
 |---|---|---|
 | SRIH Hub Administrator | Keeps reference lists and settings, changes measure targets, enters manual measure results, reads usage and success measures | Configuration only (F-006 D5), plus whole-hub totals (FR-020). No business record, no access setting through the admin area |
 | Business roles (SRIH Engager, Relationship Owner, S&E Lead, Approver, Data Steward, Executive) | Read pick lists and settings that their own screens use; counted as pilot users | Any role reads hub-wide General reference rows (F-005 DEC-F005-01); no admin change |
-| SRIH Compliance Reviewer | None in this feature, unless Q1 adds the access-report page | Reports class only (F-006 D5) |
+| SRIH Compliance Reviewer | Opens the "Access report" page (Story 9) and reads the admin change log (FR-017) | Reports class (F-006 D5); the access report through F-008's door; F-006's log |
 | SRIH Support Admin (UST) | None. Refused every admin change | Technical only; no standing access (FS-ACC-10) |
 | Developer or tester (person) | Runs the admin test script and the generator | No hub role; simulated mode and synthetic data only |
 | Seeded test users (invented) | Used by tests to compare outcomes with the answer key | One per role, including the seeded hub administrator |
@@ -453,9 +471,10 @@ Standards cited (not baseline): API-06 @ API contract standard 2.4.0; DC-05, DC-
 
 | Entity or field (glossary term) | Data class | New or existing | About a person? |
 |---|---|---|---|
-| Reference values (roles, stakeholder groups, topics, categories, interaction types, scale values) | general (hub-wide, General) | Existing tables (F-005); topics, categories, types and retired values new in the pack | No |
+| Reference values (roles, stakeholder groups, topics, categories, interaction types, scale values) | general (hub-wide, General) | Roles, stakeholder groups, topics and categories: existing tables (F-005); no field added, so no schema change. Interaction types and the state of rating-scale values: held where CR-03 on F-005 decides; CR-03 is a schema change needing an ADR, decided at G3, and the existing `srih_interactiontype` text and `srih_setting` scale values migrate without loss (Decided, spec feedback 3). Topics, categories, types and retired values new in the pack | No |
 | Settings (thresholds, review periods, notification defaults, measure targets) | general | Existing table; new rows | No |
-| Admin change log entry | security | Existing log (F-006) | Names the administrator (an invented user in the pack) |
+| Admin change log entry | security (holds configuration-class values only) | Existing log (F-006) | Names the administrator (an invented user in the pack) |
+| Access report entries (shown, not held) | security | Existing (F-008); F-034 holds no copy | Names requester and approver (invented users in the pack) |
 | Weekly usage figures | general (whole-hub totals) | New | No; totals only (FR-020) |
 | Per-user weekly activity used to work out the count | general-personal | New, internal to the count; never shown (FR-022) | Yes; privacy assessment D12 |
 | Manual measure result | general-personal (who checked) | New | Names the checker (an invented user in the pack) |
@@ -465,9 +484,9 @@ Standards cited (not baseline): API-06 @ API contract standard 2.4.0; DC-05, DC-
 
 | System (`SYS-…`) | Connector (`CON-…`) | Direction | What is exchanged | Data classes | Live in which release? |
 |---|---|---|---|---|---|
-| SYS-006 Dataverse | CON-08 (F-005; no change) | Read and write, through the backend-for-frontend, as the signed-in hub administrator | Reference values and settings (read and write); whole-hub counts of capture items, AI suggestions, commitments and active users (read) | general; security for the log | Foundation and MVP; in this build simulated only, sandbox by a person, never live |
+| SYS-006 Dataverse | CON-08 (F-005; no new connector. F-005's schema changes only as CR-03 decides at G3) | Read and write, through the backend-for-frontend, as the signed-in hub administrator | Reference values and settings (read and write); whole-hub counts of capture items, AI suggestions, commitments and active users (read) | general; security for the log | Foundation and MVP; in this build simulated only, sandbox by a person, never live |
 
-The web app calls only the backend-for-frontend; F-034 adds no direct call. If the plan finds that "opened the hub" (FR-021) must come from Microsoft 365 audit (SYS-010, CON-12) and not from the hub's own records, it names it there as a read of existing events through F-008's connector. **Assumption**. (src: SYS-006 @ integration-catalogue.yaml v2.7.0; NFR-INT-06)
+The "Access report" page (FR-035) reads F-008's existing access-report door through the backend-for-frontend; that door reads F-008's elevation records in the same store, and F-034 adds no connector or door for it. The web app calls only the backend-for-frontend; F-034 adds no direct call. If the plan finds that "opened the hub" (FR-021) must come from Microsoft 365 audit (SYS-010, CON-12) and not from the hub's own records, it names it there as a read of existing events through F-008's connector. **Assumption**. (src: SYS-006 @ integration-catalogue.yaml v2.7.0; NFR-INT-06)
 
 ## Non-functional requirements referenced
 
@@ -486,7 +505,7 @@ The web app calls only the backend-for-frontend; F-034 adds no direct call. If t
 
 | Flag | Yes / No | If yes |
 |---|---|---|
-| Adds a surface where a record can be seen (screen, search, report, export, notification, feed, AI) | Yes | Ring-fencing and residency assessment (D14) before G3. The surfaces are the admin area's lists and settings (hub-wide General rows), the pick-list door, the usage report and the success measures page. The last two are whole-hub totals drawn from records in every scope and level, so the assessment must show they reveal no record (FR-020). Each door goes into the access probe (FR-032, DC-05) |
+| Adds a surface where a record can be seen (screen, search, report, export, notification, feed, AI) | Yes | Ring-fencing and residency assessment (D14) before G3. The surfaces are the admin area's lists and settings (hub-wide General rows), the pick-list door, the usage report and the success measures page. The last two are whole-hub totals drawn from records in every scope and level, so the assessment must show they reveal no record (FR-020). The "Access report" page (FR-035, FR-036) shows F-008's security-class report to the compliance reviewer only, through F-008's door; D14 covers it. Each door and page goes into the access probe (FR-032, DC-05) |
 | Scores, ranks, profiles or records opinion about a person | Yes | Privacy and automated-decision assessment (D12) before G3. Working out "active" records whether each pilot user opened the hub in a week, which is monitoring of staff use, even though only totals are shown (FR-021, FR-022). No score or rank of a person is shown |
 | Uses any backend in the integration catalogue (Microsoft 365 included) | Yes | SYS-006 through F-005's CON-08 (no new connector; F-005's connector specification D11 stands). SYS-010/CON-12 only if the plan needs it (Integration touchpoints) |
 | Needs live use of a system the catalogue marks `not_approved` | No | — |
@@ -506,18 +525,23 @@ The web app calls only the backend-for-frontend; F-034 adds no direct call. If t
 | A-04 | Assumption | Words on screen | Product owner | G2 |
 | A-05 | Source | Sandbox runs by a person | Tech lead | G5 |
 | A-06 | Assumption | The monthly service report is a UST process | Product owner | G2 |
-| Q1 | Open | Access-report page and Compliance Reviewer navigation item (FR-035) | Product owner, security lead | G2 |
-| Q2 to Q5 | Assumed defaults | See Clarifications and `clarifications-pending.md` | Product owner (Q2, Q3 also security lead) | G2 |
+| A-07 | Assumption (most restrictive) | No export control on the access-report page until F-008 publishes an export door | Product owner, security lead | G2 |
+| A-08 | Decided by the coordinator agent under the product owner's delegation, spec feedback 3 | Interaction types and rating-scale retirement stay in F-034. Where they are held is CR-03 on F-005, a schema change decided at G3 with an ADR; existing `srih_interactiontype` text and `srih_setting` scale values migrate without loss (Q6) | Product owner (decision); tech lead, product owner (CR-03) | Confirmed by approving G2; CR-03 at G3 |
+| Q1 | Decided by the coordinator agent under the product owner's delegation, spec feedback 1 and 2 (option A) | Access-report page and Compliance Reviewer navigation item (FR-035, FR-036, Story 9). A person updates the F-034 brief in `features.yml` | Product owner | Confirmed by approving G2; brief update by a person |
+| Q2 to Q5 | Decided by the coordinator agent under the product owner's delegation, spec feedback 1 and 2 (option A each) | See Clarifications and `clarifications-pending.md` | Product owner | Confirmed by approving G2 |
+| Q6 | Decided by the coordinator agent under the product owner's delegation, spec feedback 3 (option A) | As A-08 | Product owner | Confirmed by approving G2 |
 | P-01 | Proposal (not in the brief) | Roadmap X3 tamper-evident audit chain, X5 impact preview, X8 ring-fence canary board, X12 elevation receipt, and F-013's command palette capture actions all name F-034 as a possible carrier. None is built here | Product owner | Next replanning |
 | P-02 | Proposal (not in the brief) | A screen for F-006's access settings (Q3 option B), NFR-SEC-A08 recertification and the recertification periods of NFR-DAT-08 have no carrier | Product owner, security lead | Next replanning |
-| P-03 | Proposal | FR-004, FR-006, FR-007, FR-010 refusal rules (duplicate names, reinstate, last active value, setting kinds) are not stated by a source | Product owner | G2 |
+| P-03 | Proposal | FR-004, FR-006, FR-007, FR-010 refusal rules (duplicate names, reinstate, last active value, setting kinds other than "minutes" and fixed text, which spec feedback 1 decided) are not stated by a source | Product owner | G2 |
 | CR-01 | Change request to raise at plan | F-006 D5 gains a record kind for whole-hub totals that the hub administrator may read (FR-020) | Tech lead, security lead | G3 |
+| CR-02 | Change request to raise at plan (decided, spec feedback 1) | F-006's security-event sender (F-006 FR-034) gains the SIM v1.5 §5.2 event type `admin.action` (FR-017). It adds audit and removes nothing | Tech lead, security lead | G3 |
+| CR-03 | Change request to raise at plan, with an ADR (decided, spec feedback 3) | F-005 gains a place to hold interaction types (name, active state, "internal only" mark) and the active state of each rating-scale value (FR-001, FR-002, FR-005). CR-03 is a schema change, so it needs an ADR and the G3 change request (AGENTS.md). The plan proposes the design. Existing data keeps reading: today's `srih_interactiontype` text and the `srih_setting` scale values migrate without loss (Story 1 scenario 10) | Tech lead, product owner | G3 |
 
 ### Terms used
 
 | Term | Status in approved glossary |
 |---|---|
-| Admin area, Reference list, Reference value, Setting, Pick list, Retire, Access settings, Pilot user, Active user | Not in the glossary (its entries are placeholders); defined in this spec from FS v1.5 §5.2, §5.4, §6.19, §11 and F-006. The glossary owner decides whether to add them |
+| Admin area, Reference list, Reference value, Setting, Pick list, Retire, Access settings, Pilot user, Active user, Access report (F-008's term) | Not in the glossary (its entries are placeholders); defined in this spec from FS v1.5 §5.2, §5.4, §6.19, §11 and F-006. The glossary owner decides whether to add them |
 
 ## Sources used
 
@@ -547,7 +571,14 @@ The web app calls only the backend-for-frontend; F-034 adds no direct call. If t
 | `specs/005-record-store-connector-and/spec.md` (observed only) | F-005 merged | `92a4e3930a25` |
 | `specs/006-access-model/spec.md` (observed only) | F-006 merged | `96fd3dc3aafd` |
 | `specs/008-audit-labels-security-monitoring/spec.md` (observed only) | F-008 merged | `99176c4147c3` |
+| `specs/008-audit-labels-security-monitoring/contracts/elevation-api.openapi.yaml` (observed only) | F-008 merged | `4869ac9db63e` |
 | `specs/010-web-app-shell/spec.md` (observed only) | F-010 merged | `f8d8e959c8ae` |
+| `specs/034-administration/review/spec-feedback-1.md` (the decision) | Spec feedback 1, 2026-12-04 | `d088d87ae630` |
+| `specs/034-administration/review/spec-feedback-2.md` (repeats feedback 1) | Spec feedback 2, 2026-12-05 | `412a757e10a8` |
+| `specs/034-administration/review/spec-feedback-3.md` (the decision on Q6) | Spec feedback 3, 2026-12-05 | `c679881f40dc` |
+| `specs/034-administration/reviews/spec-review.md` | Independent review, pass 3 | `f297aecc5d02` |
+| `specs/005-record-store-connector-and/data-model.md` (observed only) | F-005 merged | `867e12f0f8bb` |
+| `prompts/apply-feedback.md` | Unversioned | `47bed2215f50` |
 | `specs/013-record-screens-framework/spec.md` (observed only) | F-013 merged | `46d06b2158a4` |
 | `data/synthetic/hub-records.ts` (observed only) | Pack at merge of F-013 | `ac1069fb85f7` |
 | `prompts/author-self-check.md` | Unversioned | `1bc0523273b1` |
