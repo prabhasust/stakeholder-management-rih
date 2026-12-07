@@ -161,6 +161,21 @@ Two things that surprise a reader:
   made from the risk id and version, so a repeated save cannot make a second event.
 - A hidden record and a missing record get the same reply everywhere, including ids sent inside a request body.
 
+## Test-first gap (T092; Constitution P10) — for the code gate to decide
+
+For these tests **no failing run was seen before the code they test**. P10 asks for one. None is recorded after the fact.
+
+| Task | Test | What happened |
+|---|---|---|
+| T030 | `tests/system/risk-read.test.ts` | Only a passing run is recorded (6 passed, with T031 and T032) |
+| T067 | `tests/system/risk-owner-change.test.ts` | First run against doors already built (T036 to T038) |
+| T068 | `tests/system/risk-lifecycle.test.ts` | First run against doors already built (T036 to T038) |
+| T072 | `tests/e2e/risk-page.spec.ts` | No failing run recorded before the page was built |
+| T077 | `tests/e2e/risk-links.spec.ts` | The dialogs it tests were built with T073, before the spec ran |
+
+The tests of T093, T094 and T097 also check behaviour that was already built. Each was seen to fail against a planted
+fault (see "Progress"), which shows the test can fail; it is not a test-first record.
+
 ## For the G5 pack
 
 - **Screens**: `evidence/screens/`, with the review in `evidence/defects.md`.
