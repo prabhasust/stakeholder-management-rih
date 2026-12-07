@@ -543,6 +543,21 @@
   }
 }
 
+/* On a laptop and wider the search box gives up its width before the page name does. The share limit still cuts a name
+   too long for the bar, so the bar stays one line. */
+@media (min-width: 1200px) {
+  .shell-header .breadcrumb {
+    flex: 0 1 auto;
+    max-width: 36%;
+  }
+
+  .header-search {
+    flex: 1 1 0;
+    min-width: calc(var(--space-unit) * 16);
+    max-width: var(--size-search-header);
+  }
+}
+
 /* Phone width: the bottom bar takes the place of the sidebar. */
 @media (max-width: 767px) {
   .shell {

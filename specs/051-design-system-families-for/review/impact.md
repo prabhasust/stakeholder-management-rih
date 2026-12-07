@@ -1,3 +1,27 @@
+# Impact of pr feedback 4 on other artifacts
+
+Feedback: `review/pr-feedback-4.md` (8 Dec 2026).
+
+| Artifact | Effect | Action |
+|---|---|---|
+| `tasks.md` T040 note | Now says what FR-061 says | Done; **G4 stale** for `tasks.md`, re-approved at this gate |
+| `data/synthetic/directory/generation-log.json` | Records GEN-017 and GEN-009-R7 as approved. Without it the system did not start | Done by `npm run generate`; seeds unchanged |
+| F-050 `design-polish.spec.ts` | One more check at 1280 px, on the widest rows | Done |
+| F-003 `tests/infra/compile-template.ts` | Templates are compiled as a suite loads, not inside its first test | Done; new `compile-template.test.ts`; code owners confirm |
+| `governance/packs/051-design-system-families-for/G5-pack.md`, `implementation-notes.md` | Results, hashes, open items | Updated |
+
+# Impact of pr feedback 3 on other artifacts
+
+Feedback: `review/pr-feedback-3.md` (8 Dec 2026).
+
+| Artifact | Effect | Action |
+|---|---|---|
+| `spec.md` FR-061, FR-064 | Worded as built | Done; **G2 stale**, re-approved at this gate |
+| `tasks.md` T040 note ("reads only the fields it shows") | No longer matches FR-061 | Not edited (ticks only); the coordinator decides whether to reword it |
+| F-050 `design-polish.spec.ts` | Chip line check is back at 1280 px. This replaces the "moved to 1440" row below | Done |
+| `governance/packs/051-design-system-families-for/G5-pack.md` | Hashes, results and open items | Updated |
+| Reviewer note: `theme-components.css` | The feedback points at the breadcrumb rule there. The width that cut the name is set in `shell.css`, so the fix is in `shell.css` | None |
+
 # Impact of pr feedback 2 on other artifacts
 
 Feedback: `review/pr-feedback-2.md` (7 Dec 2026).

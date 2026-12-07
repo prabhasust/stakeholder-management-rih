@@ -1,7 +1,7 @@
 # F-051 implementation notes
 
 Branch `sdd/F-051`. Nothing is committed or pushed by the builder (implement guardrails). Evidence is **Observed** (run in this
-session) unless marked **Inferred** or **not run**.
+session) unless marked **Inferred** or **not run**. The latest results are in "PR feedback 4 round", at the end.
 
 ## Progress
 
@@ -283,8 +283,8 @@ session was editing the record page at the same time, so these results do not co
 
 The product owner deferred the every-screen speed run to the end-to-end performance pass after all features
 (7 Dec 2026; amended T033; `governance/approvals/051-design-system-families-for/G4.yaml`). The reason: one sign-in held
-for about an hour outlived the login. Waiver WVR-F051-01 is recorded there as drafted and expires at F-036 pilot
-readiness; **the waiver file itself is not in this checkout.** The per-user tests and the completeness check are marked
+for about an hour outlived the login. WVR-F051-01 and WVR-PERF-01: owner decision 7 Dec 2026, record pending (the owner
+places both). WVR-F051-01 expires at F-036 pilot readiness. The per-user tests and the completeness check are marked
 `test.skip`. Run now: the pre-sign-in screen (with its font-request check), the planted slow reply and the bundle
 budget; all pass.
 
@@ -457,3 +457,127 @@ Re-run `npm test` and `npm run test:e2e` once the two records are written.
 
 The Ask pane: `features/ask/ask-pane.css` (layout by width, then the look), then the class names added in
 `features/ask/components/`. Nothing about what it does or says changed.
+
+## PR feedback 3 round (8 Dec 2026)
+
+Simulated mode, synthetic data. **Observed** unless marked.
+
+**Full suite and browser suite at 2.11.0 run after the owner's records; evidence so far is at 2.10.0.**
+
+### What changed (three style sheets)
+
+| Feedback | Change | Check, seen to fail first |
+|---|---|---|
+| Page name cut at 1280 px | `shared/shell/shell.css`: from 1200 px the search box gives up width before the breadcrumb. The breadcrumb may take 36% of the bar | `design-shell-theme.spec.ts`: rendered width of 4 page names |
+| Chip pair on one line at 1280 px | `features/register/register.css`: chips wrap only below 1280 px; closer cells below 1440 px; the chip's doubled margin removed in the table | `design-polish.spec.ts`, back at 1280 px, and it now also asks that no column is out of view |
+| Home with the Ask pane | `features/shell/components/pages/home.css`: one column while the pane is open below 1600 px | `design-home.spec.ts` at 1280, 1440 and 1680 px |
+
+`spec.md` FR-061 and FR-064 are worded as built. The pictures in `evidence/after/` are retaken.
+
+### Cases that do not fit at 1280 px
+
+- **Three marks on one row** (for example "Current", "Sensitive" and "Unverified") wrap below 1440 px. Cause: the six
+  columns of the stakeholder list leave no room for a third chip. A pair does not wrap. **Inferred** from the column
+  widths measured at 1280 px (952 px of table); the browser check passes on the rows the seeded user sees.
+- **The search box words end in "…"** beside a long page name (the framework proving pages; slightly on
+  "Organisations"). This is the order the feedback asked for.
+
+### Checks of this round
+
+| Check | Data | Result |
+|---|---|---|
+| `npm run test:e2e`, full, after the last code change | 2.10.0 | 1,143 passed, 299 skipped, 0 failed |
+| `test:e2e:second-brand`; `test:e2e:mode-live` | 2.10.0 | 72 passed; 1 passed, 4 skipped |
+| `test:e2e:shots-families-after` | 2.10.0 | 66 passed |
+| `npm test`, full | 2.10.0 | **not run** this round (last run: round 2, before these style changes) |
+| `npm test`, full, twice | 2.11.0 | **failing**: 89 files, then 90. The 89 are those listed for round 2 (no review record). The extra one, `record-store-fault-throttled`, passed run again |
+| Record doors and assistant door tests (below) | 2.10.0 | round 2 result: 10 passed. Not run again; no server code changed |
+| `npm run probe` | 2.10.0 | round 2 result: `incomplete` for the record and assistant doors |
+| Build, lint, type check, `tokens:contrast`, bundle size, theme and design unit tests | 2.11.0 | pass |
+| Residency; Graph scopes; traceability (default stage) | 2.11.0 | pass (12 processing locations unrecorded) |
+| Traceability with `--stage implement` | 2.11.0 | **fails**: lists BRU-014, FS-COM-03, FS-COM-05, FS-NOT-01, FS-POS-07, FS-RSK-01 and FS-SOC-01 as without tests. `spec.md`'s coverage table puts them out of scope |
+| Secret scan | - | **gitleaks not run**: `package.json` has no script for it |
+| Speed, long runs | - | deferred (WVR-F051-01, WVR-PERF-01: owner decision 7 Dec 2026, record pending). T033 stays deferred |
+| Gate check G4 | - | G2 and G4 **stale** (`spec.md`, `tasks.md`) |
+
+The 10 tests that cover what `npm run probe` leaves untested: `tests/system/access-probe-register.test.ts` (1),
+`tests/system/access-probe-records.test.ts` (4) and `tests/security/assistant-ring-fence-probe.test.ts` (5).
+
+### How the 2.10.0 runs were made
+
+The system does not start at 2.11.0 without the two review records. For the browser runs this session set the two pack
+settings, the three F-006 and F-009 schemas and the generation log back to 2.10.0, regenerated, and afterwards restored
+them. The restored data, schemas and scenario file are identical to commit `8466606`. **The coordinator's snapshot
+`9d80b86` (00:45) holds the temporary 2.10.0 files**; the 01:15 snapshot `e9d7829` holds 2.11.0 again. Do not take data
+from `9d80b86`.
+
+### Seen and not changed
+
+The mock assistant's answer in `ask-pane-answer-1440x900.png` repeats one sentence and one source three times. It is
+F-028's reply, not a matter of the theme.
+
+## PR feedback 4 round (8 Dec 2026). This replaces the check results of rounds 2 and 3
+
+Simulated mode, synthetic data, pack **2.11.0**. **Observed** unless marked.
+
+### What changed
+
+- **No app code changed.**
+- `data/synthetic/directory/generation-log.json`: `npm run generate` recorded GEN-017 and GEN-009-R7 as approved.
+  Until then the system still refused the identity seed. The seeds are unchanged.
+- `tasks.md` T040: the panel note now says what FR-061 says.
+- `tests/e2e/design-polish.spec.ts`: a check at 1280 px on the two widest rows.
+  - "Current" with "Ministerial – restricted" shares one line and every column stays in view.
+  - "Current", "Sensitive" and "Unverified" wrap at 1280 px and share one line at 1440 px.
+  - It passed on first run, because the style was already built. Proved with planted faults: letting pairs wrap failed
+    the pair check; forcing three marks onto one line hid 12 px of the table. So the "wraps below 1440 px" default stays.
+- `tests/infra/compile-template.ts` (F-003): both templates are compiled as a suite loads. The first compile used to
+  run inside a test and overran its 5 s on a busy machine. New `compile-template.test.ts`, seen to fail first. No time
+  limit or assertion changed.
+- `test-results/contrast-report.json`: now the report `npm run tokens:contrast` writes (no brand profile).
+
+### Full runs
+
+| Command | Result |
+|---|---|
+| `npm run test:e2e` | **1,144 passed, 299 skipped, 0 failed** (31.8 min) |
+| `npm test -- --maxWorkers=3` | **818 of 818 files; 7,110 tests passed, 19 skipped, 4 todo** (18.5 min) |
+
+**`npm test` with the default number of workers did not pass on this computer** (8 processors, 6 users logged in, load
+average up to 18). Each failure was a 5 s time-out, in a different place each time:
+
+| Run | Failed files | Where |
+|---|---|---|
+| 1 | 1 of 817 | `access-offline` (two started-backend tests inside it) |
+| 2 | 2 of 817 | `hosting-template-isolation`, `-tags` (cause fixed, above) |
+| 3 | 2 of 818 | `proxy-log`, `internal-people-sync` |
+| 4 | 3 of 818 | `internal-people-sync`, `register-pack-internal-people`, `register-offline` |
+
+A trial cap of half the processors in `vitest.config.ts` gave 1 failed file (`register-offline`) and was removed; the
+file is as it was. Run alone with one worker, the files of runs 3 and 4 and of the trial passed; the single tests that
+had timed out took 0.9 to 2.8 s, except the tree test (`sys_org_04`), which took 8.2 s and passed. None of these test
+files is changed by this branch. **Inferred:** the suite starts more processes than the computer can serve in 5 s.
+
+### Other checks
+
+| Check | Result |
+|---|---|
+| `test:e2e:second-brand`; `test:e2e:mode-live` | 72 passed; 1 passed, 4 skipped |
+| `test:perf:themed` (quick part) | 2 passed, 8 skipped. Long runs deferred (WVR-F051-01, WVR-PERF-01) |
+| Build, lint (token-use 0), type check, `tokens:contrast` | pass |
+| Residency; Graph scopes; baseline hashes; traceability (default stage) | pass (12 processing locations unrecorded) |
+| Traceability with `--stage implement` | **fails** for the same 7 out-of-scope ids (accepted in feedback 4) |
+| `npm run probe` | `incomplete`: document and Outlook doors pass; record and assistant doors need a plan. The 10 tests that cover them are in the full run above |
+| Secret scan | **gitleaks not run**: `package.json` has no script for it |
+| `check_gate.py` G4 | **stale** for `tasks.md` (the T040 wording) |
+
+After-pictures in `evidence/after/` were not retaken: no style or screen changed.
+
+### Left in the working tree
+
+`test-results/themed-performance.json` is untracked output of the speed check. Leave it out.
+
+### Added to "How to read this change"
+
+For this round read the new test "5. the widest marks" in `design-polish.spec.ts`, then the last four lines added to
+`tests/infra/compile-template.ts`.

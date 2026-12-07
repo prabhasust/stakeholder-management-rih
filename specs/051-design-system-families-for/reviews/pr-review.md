@@ -1,77 +1,64 @@
 # Independent review: pr gate
 
-Blocking findings: 3
+Blocking findings: 0
 
-Pass: 2. Verdict: **Not ready.** The code fixes are good. What is left is the commit, two data records with a test run, and one fault on screen.
+Pass: 4. Verdict: **Ready for human decision.** The data records are in, both full suites have run on pack 2.11.0, and no app code changed this round.
 
 **Gate state first.**
-- G2 is **STALE** for `spec.md`. The cause is the renumbering of SC-021 and SC-022 and one coverage row in `1ea213a`; I read that diff and no requirement text changed.
-- G4 is **STALE** for `tasks.md` (Phase 3, trace ids, ticks).
-- G3 passes. The baseline check passes.
-- You re-approve G2 and G4 at this gate.
+- G4 is **STALE** for `tasks.md`: the T040 note now matches FR-061. Re-approve it at this gate.
+- G2 and G3 pass. The baseline check passes. No plan document is stale.
 
-Reviewed: the working tree of `sdd/F-051` (HEAD `1ea213a`, merge of `0978795` open) against `chore/sdd-factory-setup`.
+Reviewed: `sdd/F-051` at `8ab2949`, plus the uncommitted `G5-pack.md`, `implementation-notes.md` and `test-results/contrast-report.json`. The base `chore/sdd-factory-setup` is now two commits ahead (`c7d0dcc`, `386e6ff`). They change only decisions and prompts. I judged the test evidence against the new rules in them (WVR-E2E-01, DEC-TEST-LOAD-01).
 
 ## Earlier findings
 
-| Pass 1 | State | What I saw |
+| Pass 3 | State | What I saw |
 |---|---|---|
-| 1. Branch behind base; Ask pane not themed | **Partly fixed** | The pane is themed, with class and CSS changes only, and no conflict markers show. The merge is not committed (item 1 below). |
-| 2. Kind pills could send a refused request | Fixed | `roleSeen` and `status` are dropped and not offered for organisations; a test covers it. |
-| 3. Home row item showed its kind by icon only | Fixed | Kind word chip, with a test. |
-| 4. KPI strip not in a card | Fixed | Seen in `shell-home-light.png` and `-dark.png`. |
-| 5. No "Recent interactions" card | Fixed | Seen in the same pictures, with its empty state. |
-| 6. Answer-key cases unused | Fixed | `home-answer-key.test.tsx` and `design-home.spec.ts` read the key, for all six profiles. |
+| Blocking. Not tested at pack 2.11.0 | Fixed | GEN-017 and GEN-009-R7 are on the branch, and their hashes match `generation-log.json`. The pack reports browser suite 1,144 passed, 299 skipped, 0 failed, and `npm test --maxWorkers=3` 818 of 818 files. I did not re-run either full suite. |
+| Pack and notes not committed | **Not fixed** | See below. |
+| Chip check missed the widest rows | Fixed | New test at `design-polish.spec.ts:118` measures the long pair and the three-mark row at 1280 and 1440 px, and checks that no column is hidden. |
+| `tasks.md` T040 contradicted FR-061 | Fixed | Reworded. |
+| Squash on merge | Noted | Pack section 1. Do it at merge. |
+| Secret scan | **Not fixed** | See below. |
+| `npm run probe` incomplete | Disclosed | The pack names the 10 tests that cover the two doors. |
+| Waiver records | **Not fixed** | See below. |
 
 ## Blocking
 
-1. **Nothing from this round is committed, and the merge is still open.**
-   - Where: the worktree (`MERGE_HEAD` = `0978795`); `implementation-notes.md` "Merge and commits".
-   - What is wrong: HEAD holds none of the fixes above. Approving or merging the branch now would take the old code.
-   - Fix: commit the staged merge, then this round's work, including the untracked tests and pictures. Leave the untracked `test-results/` files out.
-
-2. **At pack 2.11.0 the system does not start, so the final tree is not tested.**
-   - Where: `data/synthetic/config/pack.json`; `directory-changes.json`. No record for GEN-017 or GEN-009-R7 is in this worktree.
-   - What is wrong: `npm test` at 2.11.0 had 93 failing files (89 for the missing records, 4 timeouts, as the builder reports). The browser suite has not run at 2.11.0. All system, access and browser evidence is from 2.10.0.
-   - Fix: the product owner writes the two records. Then run `npm test` and `npm run test:e2e` once each on the committed tree.
-
-3. **The top bar now cuts off the page name at 1280 px.**
-   - Where: `evidence/after/register-stakeholder-list-light.png` and `-dark.png` read "Workspace / Stakeh…"; `register-organisation-list-light.png` reads "Organi…"; `framework-record-light.png` reads "Frame…". Cause: `.breadcrumb` in `shared/theme-components/theme-components.css:197` is the part that shrinks.
-   - What is wrong: "Stakeholders" is the first screen the owner accepts, at a common laptop width. FR-064 and SC-022 require the breadcrumb of the target. The notes allow an ellipsis for a long page name only. I infer the new Ask button took the space. `side-by-side.md` marks the top bar "yes". The only breadcrumb test I found reads the text, which stays whole when cut.
-   - Fix: let the search box shrink before the breadcrumb. Add a browser check at 1280 px that "Stakeholders" and "Organisations" are not cut. Retake the pictures.
+None.
 
 ## Worth fixing
 
-**New in this round**
-- `G5-pack.md` section 1 gives `tasks.md` as `6b0ce70e1a24`. The file now hashes to `1284b3c4cd4f`. Refresh it before anyone approves against it.
-- `ask-pane-light.png` (1280 px, pane open): Home's right column is so narrow that "Upcoming engagement" wraps to one or two words a line. Consider one column on Home while the pane is open.
-
-**Still open from pass 1**
-- FR-064 (Reports and Settings) and FR-061 (full record read in the panel) are not yet worded in `spec.md`. Do this before re-approving G2, or it goes stale again.
-- `gitleaks detect` was not run.
-- `npm run probe` is `incomplete` for the record and assistant doors. The builder reports that 10 system tests cover them, at 2.10.0.
-- I found no file for WVR-F051-01 or WVR-PERF-01 in this worktree, although `G4.yaml` and the G5 pack name them. T033 stays deferred on the strength of that waiver.
+- `G5-pack.md`, `implementation-notes.md`, `test-results/contrast-report.json`: changed but not committed. Fix: commit them before approving, so the approval names files on the branch. Leave `test-results/themed-performance.json` out.
+- `G5-pack.md` opening, sections 4 and 5: the pack was written before DEC-TEST-LOAD-01 and WVR-E2E-01 reached it. It names neither, although the waiver says every gate pack must. It also still asks you to decide about the three-worker run. Fix: name both. The question needs no new decision, because a full run passed and the default-worker failures it lists are all time-outs.
+- Secret scan: **not run**, and `gitleaks` is not installed on this computer. WVR-E2E-01 says the security scan is not waived. A search of the branch diff for a few secret words (client secret, private key, account key, password and the like) found nothing, but that is not a scan. Fix: before merging, confirm that the Gitleaks step in `.github/workflows/harness-quality.yml` passes on the pull request, or have a person run it.
+- WVR-F051-01 and WVR-PERF-01: neither has a record file, here or on the base. WVR-PERF-01 is only mentioned inside other records. T033 stays deferred on the strength of them. Fix: the product owner places both.
+- `tests/infra/compile-template.ts:55`: this is an F-003 file and no F-051 task covers it. The change is small, sound and disclosed (templates compile as the suite loads; no limit or assertion changed). Fix: a code owner accepts it with this approval.
 
 ## Assumed defaults and decisions for the approver
 
+All but the last row were accepted in pr feedback 4.
+
 | Item | Where |
 |---|---|
-| **An F-050 browser check was loosened:** "status chips share one line" is now checked at 1440 px, not 1280, so a long pair stacks at 1280 | `design-polish.spec.ts` |
-| Dark and contrast pictures apply the Teams token values to the browser page; no user can reach that state today | `side-by-side.md` |
-| No "Reports" or "Settings" at the sidebar foot until such a page exists | pr feedback 5.7 |
-| 45 tasks, over the cap of 40 | pr feedback 4 |
+| Three marks on one row wrap below 1440 px (now measured) | notes; `design-polish.spec.ts` |
+| Search box words end in "…" beside a long page name | notes |
+| Traceability at `--stage implement` fails for 7 ids the spec puts out of scope | pack section 3 |
+| 45 tasks, over the cap of 40 | pack section 3 |
 | Greeting hours and first name (Q6); hero button only with its tile (Q7) | spec Clarifications |
-| The count line reads "More than 25 stakeholders", not a total; no column sorting | notes, "Decisions taken by default" |
-| Search box says "Search people, records and topics", but the palette finds only pages and records on screen | same |
-| No period control on Home; bar rows replace donuts | same |
-| Second-brand check skips the style-guide preview | same |
-| D14, REG-004 and glossary items (OI-F051-04, -05, -07) | open items |
+| Dark and contrast pictures use Teams token values | `side-by-side.md` |
+| Count line "More than 25"; no column sorting; no period control; bar rows | notes |
+| Second-brand check skips the style-guide preview | notes |
+| D14, REG-004 and glossary items stay open (OI-F051-04, -05, -07) | open items |
 
 ## Checked and found sound
 
-- **Tests I ran, at 2.11.0:** 13 files (register, Home, answer key, Ask pane, screen list), 136 passed. Lint passes with token-use 0 findings. Type check passes. `check_traceability.py` passes. I did not run build, the full suite or the browser suite.
-- **Identity seeds:** against the base, `sys-001.json` and `sys-001-changes.json` differ only in `packVersion` (2.10.0 to 2.11.0) and GEN-016 to GEN-017 or GEN-009-R6 to R7.
-- **Ask pane:** the component changes against the base add class names and style imports only. No text, request or access change. The button is secondary and the send button is the one amber action.
-- **Pictures:** 65 in `evidence/after/`, which matches the builder's count. I looked at a sample, including the Ask pane at 1440 and 390 px, Home, both lists, the person page, the framework record, and dark and contrast.
-- **Review fixes:** the "Title" column word is back and is hidden for organisation-only lists. A risk grid with no trust facts is dropped. The role information control works and is absent when there are no roles. The framework record has a serif title and its two columns are cards.
-- **Protected files:** the G5 pack says the staged approval and F-028 pack files come from the base merge. Against `chore/sdd-factory-setup`, the only `governance/` differences are this feature's approvals, packs and stop notes.
+- **I ran:** lint (token-use 0 findings), type check, and `npm test` on `tests/infra`, `tests/unit/shell` and `apps/web/src/features` (55 files, 459 tests passed). I did not run the build, the full suites, the browser tests or traceability.
+- **Round 4 changes:** the generation log, the T040 wording, one new browser test, the template test helper and its test, and review notes. No app code, style sheet or test configuration differs from pass 3, so the planted faults and the trial worker cap are gone.
+- **New tests:** the chip test would fail if the pair wrapped or a column were pushed out of view. The template test would fail without the compile at load.
+- **Hashes:** every hash in pack section 1 and "Sources used" matches the files.
+- **Data counted:** 14 directory change records, as GEN-009-R7 says. The log gives 271 records for GEN-017, unchanged since GEN-013. The review record says 274; I infer that it also counts planted test records. Both seed hashes match their approval records and the log.
+- **Contrast report:** 420 pairs pass, none fail.
+- **Pictures looked at:** stakeholder list and Home (light). No screen changed this round.
+- **Approvals:** the two data records and the G2 and G4 re-approvals came in the product owner's commits (`a3be3a2`, `404044b`).
+- **"How to read this change":** present in the pack and notes, and it matches the diff.

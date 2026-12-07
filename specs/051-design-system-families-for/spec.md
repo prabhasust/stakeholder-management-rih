@@ -65,8 +65,9 @@ Where they differ from the order or the stop in FR-045, they win.
   - "Open full record", and "Edit" where the backend allows it.
 
   Where the panel sits: beside the list at 1280 px and wider, overlaying the list from 768 to 1279 px, and as a full-screen
-  sheet under 768 px. Escape closes it and returns focus to the row. The panel reads only the fields it shows, through the
-  existing read doors. There is no bulk selection.
+  sheet under 768 px. Escape closes it and returns focus to the row. The panel reads the record through the existing full
+  record read, so each selection writes one entry in the access log, and it shows only the items above. There is no bulk
+  selection. *(Read worded as built: pr feedback 3, 8 Dec 2026.)*
 - **FR-062:** The list and the panel have designed states:
   - loading (skeletons);
   - empty ("No stakeholders yet");
@@ -91,8 +92,8 @@ Where they differ from the order or the stop in FR-045, they win.
 version 2 changes, version 2 wins. The structure, the screen list, access rules, behaviour and proof requirements stay.
 
 - **FR-064:** These elements of FR-046 to FR-058 are replaced:
-  - **Sidebar:** deep green (#0E3B2E). The current item sits on a mint pill. "Reports" and "Settings" are at the foot, with
-    the user block (avatar, name, role) at the bottom.
+  - **Sidebar:** deep green (#0E3B2E). The current item sits on a mint pill. The user block (avatar, name, role) is at the
+    bottom. "Reports" and "Settings" are not shown at the foot until such a page exists. *(pr feedback 3, 8 Dec 2026.)*
   - **Header:** replaced by a top bar on the canvas with a breadcrumb, a wide search field, the "Simulated data" pill and
     the avatar. There is no accent line.
   - **Canvas and cards:** a warm off-white canvas (#F6F4EE). Cards are white with a 1 px warm border, a 16 px radius and no

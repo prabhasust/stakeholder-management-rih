@@ -2,7 +2,7 @@
 // Colours are compared with the tokens in force, so the same checks run under the second brand
 // (`npm run test:e2e:second-brand`). Header controls and group storage are covered in tests/unit/shell.
 import { expect, test, type Page } from "@playwright/test";
-import { DESIGN_SCREENS } from "./design-screens";
+import { DESIGN_SCREENS, showInBrowser } from "./design-screens";
 import { moveTo, signInAsSeeded } from "./framework-support";
 import { acceptPrivacyNoticeIfShown } from "./support";
 
@@ -130,3 +130,17 @@ test("a long page name never pushes the header onto a second line", async ({ pag
   const menu = (await page.locator(".shell-header .user-menu > button").boundingBox())!;
   expect(Math.abs(breadcrumb.y + breadcrumb.height / 2 - (menu.y + menu.height / 2))).toBeLessThan(8);
 });
+
+// pr feedback 3, finding 3: "Stakeholders" was cut to "Stakeh..." on a laptop. The rendered width is what is checked,
+// because the whole word is still in the page's text when the ellipsis hides it.
+for (const id of ["register-stakeholder-list", "register-organisation-list", "framework-record", "framework-organisation-page"]) {
+  test(`${id}: the breadcrumb shows the page name in full at 1280 pixels`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    // The browser form: the Teams form has no breadcrumb.
+    await showInBrowser(page, DESIGN_SCREENS.find((screen) => screen.id === id)!);
+    const breadcrumb = page.locator(".shell-header .breadcrumb");
+    await expect(breadcrumb.locator("strong")).not.toBeEmpty();
+    const hidden = await breadcrumb.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(hidden, await breadcrumb.innerText()).toBeLessThanOrEqual(0);
+  });
+}
