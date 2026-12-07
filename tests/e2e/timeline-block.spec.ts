@@ -119,7 +119,7 @@ test.describe("TS-19 and TS-33 the block with a second entry kind", () => {
     const person = page.locator("[data-testid='timeline-entry']", { hasText: HISTORY_ENTRY.subject });
     await expect(system.getByText("System", { exact: true })).toBeVisible();
     await expect(person.getByText("System", { exact: true })).toHaveCount(0);
-    const iconOf = (entry: typeof system) => entry.locator("[data-testid='entry-type'] [aria-hidden='true']").first().textContent();
+    const iconOf = (entry: typeof system) => entry.locator(".timeline-node [data-icon]").getAttribute("data-icon");
     expect(await iconOf(system)).not.toBe(await iconOf(person));
   });
 

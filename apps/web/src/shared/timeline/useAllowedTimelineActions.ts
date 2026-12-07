@@ -26,7 +26,7 @@ export function useAllowedTimelineActions(subject: TimelineSubject, getMyAccess?
     let current = true;
     getMyAccess().then(
       (access) => {
-        // Each action is given this timeline's subject when it runs, so "Log one" starts with this person on it.
+        // Each action is given this timeline's subject when it runs, so a person's new interaction starts with them on it.
         const forThisSubject = (action: TimelineQuickAction) => ({ key: action.key, label: action.label, run: () => action.run({ recordType, recordId }) });
         if (current) setAllowed(allowedQuickCreates(registered, access.actions).map(forThisSubject));
       },

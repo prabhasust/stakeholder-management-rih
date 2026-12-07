@@ -21,7 +21,6 @@ describe("UI-07 timeline messages (M-01 to M-04)", () => {
     expect(TIMELINE_MESSAGES.loading).toBe("Loading the history…"); // M-01
     expect(TIMELINE_MESSAGES.busy).toBe("The hub is busy right now and can't show this history. Try again in a minute."); // M-02
     expect(TIMELINE_MESSAGES.empty).toBe("No interactions yet."); // M-03
-    expect(TIMELINE_MESSAGES.emptyAction).toBe("Log one"); // M-03
     expect(TIMELINE_MESSAGES.rollUpIncomplete).toBe("This history covers the first 300 people in this organisation and its units."); // M-04
   });
 

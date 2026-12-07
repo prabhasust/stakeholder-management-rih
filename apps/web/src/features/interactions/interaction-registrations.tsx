@@ -12,9 +12,9 @@ import { useRecordsSession } from "../../shared/records/records-context";
 import { registerFeaturePage, type FeaturePageView } from "../../shared/shell/feature-pages";
 import { navigate } from "../../shared/shell/routing";
 import { registerEntryKindDisplay } from "../../shared/timeline/entry-kind-display";
-import type { TimelineSubject } from "../../shared/timeline/timeline-client";
-import { LOG_ONE_ACTION_KEY, registerTimelineQuickAction } from "../../shared/timeline/timeline-place";
-import { INTERACTION_ICON } from "./interaction-icon";
+import type { TimelineEntryView, TimelineSubject } from "../../shared/timeline/timeline-client";
+import { LOG_INTERACTION_ACTION_KEY, registerTimelineQuickAction } from "../../shared/timeline/timeline-place";
+import { INTERACTION_ICON, interactionTypeIcon } from "./interaction-icon";
 import { REMOVAL_LIST_TITLES } from "./removal-titles";
 
 // The four pages load when first opened, not with the shell, so the first-load JavaScript stays inside F-010's budget
@@ -25,6 +25,14 @@ const InteractionsHomePage = lazy(() => import("./InteractionsHomePage").then((m
 const RemovedInteractionsPage = lazy(() => import("./RemovedInteractionsPage").then((module) => ({ default: module.RemovedInteractionsPage })));
 
 const Timeline = lazy(() => import("../../shared/timeline/Timeline").then((module) => ({ default: module.Timeline })));
+const SourcePanel = lazy(() => import("./SourcePanel").then((module) => ({ default: module.SourcePanel })));
+
+/** "Open source" in a timeline entry's footer, for an interaction made from an email, event or document (FR-023). */
+function openSourceOf(entry: TimelineEntryView): ReactNode {
+  if (entry.source === null) return null;
+  const sourceType = entry.source.sourceType as "email" | "calendar-event" | "document";
+  return <Suspense fallback={null}><SourcePanel interactionId={entry.id} sourceType={sourceType} buttonLabel="Open source" /></Suspense>;
+}
 
 /** A lazily loaded page, with the shared loading words while it arrives. */
 const loading = (page: ReactNode) => <Suspense fallback={<LoadingState />}>{page}</Suspense>;
@@ -64,10 +72,10 @@ function newInteractionPathFor(subject: TimelineSubject): string {
   return subject.recordType === "person" ? `${NEW_INTERACTION_PATH}?person=${encodeURIComponent(subject.recordId)}` : NEW_INTERACTION_PATH;
 }
 
-/** A record page's timeline: the shared block, given the record and what the user's access allows ("Log one"). */
+/** A record page's timeline: the shared block, given the record, its card title and what the user's access allows. */
 function RecordTimeline({ subject }: { subject: TimelineSubject }) {
   const { client } = useRecordsSession();
-  return loading(<Timeline subject={subject} getMyAccess={client.getMyAccess} />);
+  return loading(<Timeline subject={subject} getMyAccess={client.getMyAccess} heading="Interaction history" />);
 }
 
 /** Fills the timeline column of one register record page; the key makes another record start a fresh timeline. */
@@ -86,10 +94,10 @@ export function registerInteractionPages(): () => void {
   const removePage = registerFeaturePage("interactions", { ownsSubPaths: true, render: interactionPage });
   const removeCreate = registerQuickCreate({ label: "Log an interaction", kindClass: "business", run: () => navigate(NEW_INTERACTION_PATH) });
   const removeLogOne = registerTimelineQuickAction({
-    key: LOG_ONE_ACTION_KEY, label: "Log an interaction", kindClass: "business", run: (subject) => navigate(newInteractionPathFor(subject)),
+    key: LOG_INTERACTION_ACTION_KEY, label: "Log an interaction", kindClass: "business", run: (subject) => navigate(newInteractionPathFor(subject)),
   });
   // An interaction's own type word and its source say what it is, so the kind word is the fallback only.
-  const removeDisplay = registerEntryKindDisplay("interaction", { icon: INTERACTION_ICON, kindWord: "Interaction" });
+  const removeDisplay = registerEntryKindDisplay("interaction", { icon: INTERACTION_ICON, iconOfType: interactionTypeIcon, kindWord: "Interaction", footer: openSourceOf });
   const removePersonColumn = registerTimelineColumn("person");
   const removeOrganisationColumn = registerTimelineColumn("organisation");
   const removeAll = () => {

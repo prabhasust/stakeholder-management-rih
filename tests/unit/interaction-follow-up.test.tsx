@@ -3,14 +3,17 @@
 // - On an interaction's page, "Add commitment", "Add issue" and "Add risk" are shown only when a feature has filled the
 //   place AND the door lists it for this user (F-006's create right, never a role named here).
 // - Choosing a filled place hands that feature the interaction and each of its people with their roles.
-// - On a timeline, "Log an interaction" opens the form with the person on it, and "New commitment" and "Save an email"
-//   are shown only when a feature has filled them and the user may create that kind of record.
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+// - The record header's "Log interaction" opens the form with the person on it. On a timeline, "New commitment" and
+//   "Save an email" are shown only when a feature has filled them and the user may create that kind of record.
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { InteractionClient, InteractionView } from "../../apps/web/src/features/interactions/interaction-client";
 import { InteractionSessionProvider } from "../../apps/web/src/features/interactions/interaction-session";
 import { InteractionRecordPage } from "../../apps/web/src/features/interactions/InteractionRecordPage";
 import { registerInteractionPages } from "../../apps/web/src/features/interactions/interaction-registrations";
+import { LogInteractionButton } from "../../apps/web/src/features/register/LogInteractionButton";
+import type { RecordsClient } from "../../apps/web/src/shared/records/records-client";
+import { RecordsSessionProvider } from "../../apps/web/src/shared/records/records-context";
 import { Timeline } from "../../apps/web/src/shared/timeline/Timeline";
 import { registerFollowUpPlace, registerTimelineQuickAction } from "../../apps/web/src/shared/timeline/timeline-place";
 import type { TimelineClient } from "../../apps/web/src/shared/timeline/timeline-client";
@@ -113,17 +116,17 @@ async function showTimeline(entries: unknown[], getMyAccess = mayCreate) {
 }
 
 describe("the timeline's places (FR-025)", () => {
-  it("fr_025 'Log an interaction' opens the form with this person on it", async () => {
+  it("fr_025 the header's 'Log interaction' opens the form with this person on it", async () => {
     removers.push(registerInteractionPages());
-    await showTimeline([ENTRY]);
-    fireEvent.click(await screen.findByRole("button", { name: "Log an interaction" }));
+    const records = { getMyAccess: mayCreate } as unknown as RecordsClient;
+    render(<RecordsSessionProvider session={{ client: records, userId: "me" }}><LogInteractionButton subject={SUBJECT} /></RecordsSessionProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Log interaction" }));
     expect(`${window.location.pathname}${window.location.search}`).toBe(`/interactions/new?person=${SUBJECT.recordId}`);
   });
 
-  it("fr_025 'New commitment' and 'Save an email' are shown when filled, beside 'Log an interaction', and not before", async () => {
+  it("fr_025 'New commitment' and 'Save an email' are shown when filled, and not before", async () => {
     removers.push(registerTimelineQuickAction({ key: "log-an-interaction", label: "Log an interaction", kindClass: "business", run: () => undefined }));
     await showTimeline([ENTRY]);
-    await screen.findByRole("button", { name: "Log an interaction" });
     expect(screen.queryByRole("button", { name: "New commitment" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Save an email" })).toBeNull();
     cleanup();
@@ -135,29 +138,16 @@ describe("the timeline's places (FR-025)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "New commitment" }));
     expect(newCommitment).toHaveBeenCalledWith(SUBJECT);
     expect(screen.getByRole("button", { name: "Save an email" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Log an interaction" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^log/i })).toBeNull();
   });
 
-  it("fr_025 an empty timeline keeps its one sentence and 'Log one', and adds the other filled places by name", async () => {
+  it("fr_025 an empty timeline keeps its one sentence and the other filled places, with no logging of its own", async () => {
     removers.push(registerTimelineQuickAction({ key: "log-an-interaction", label: "Log an interaction", kindClass: "business", run: () => undefined }));
     removers.push(registerTimelineQuickAction({ key: "new-commitment", label: "New commitment", kindClass: "business", run: () => undefined }));
     await showTimeline([]);
     expect(screen.getByText("No interactions yet.")).toBeTruthy();
-    await screen.findByRole("button", { name: "Log one" });
-    expect(screen.getByRole("button", { name: "New commitment" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Log an interaction" })).toBeNull();
-  });
-
-  it("fr_025 'Log one' logs an interaction even when another feature filled its place first", async () => {
-    const newCommitment = vi.fn();
-    const logInteraction = vi.fn();
-    removers.push(registerTimelineQuickAction({ key: "new-commitment", label: "New commitment", kindClass: "business", run: newCommitment }));
-    removers.push(registerTimelineQuickAction({ key: "log-an-interaction", label: "Log an interaction", kindClass: "business", run: logInteraction }));
-    await showTimeline([]);
-    fireEvent.click(await screen.findByRole("button", { name: "Log one" }));
-    expect(logInteraction).toHaveBeenCalledWith(SUBJECT);
-    expect(newCommitment).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "New commitment" })).toBeTruthy();
+    await screen.findByRole("button", { name: "New commitment" });
+    expect(screen.queryByRole("button", { name: /^log/i })).toBeNull();
   });
 
   it("fs_acc_01 a user who may not create that kind of record is shown none of the places", async () => {
@@ -165,6 +155,6 @@ describe("the timeline's places (FR-025)", () => {
     removers.push(registerTimelineQuickAction({ key: "new-commitment", label: "New commitment", kindClass: "business", run: () => undefined }));
     await showTimeline([ENTRY], mayOnlyView);
     expect(screen.getByRole("heading", { name: "History" })).toBeTruthy();
-    expect(within(screen.getByTestId("timeline")).queryAllByRole("button")).toHaveLength(0);
+    expect(screen.queryByTestId("timeline-places")).toBeNull();
   });
 });

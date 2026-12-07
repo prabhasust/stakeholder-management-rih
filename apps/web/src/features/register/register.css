@@ -194,9 +194,16 @@
 /* The column's own gap spaces its cards; the margin for sections that follow each other is not needed here. */
 .register-column-side > section + section { margin-top: 0; }
 .register-key-facts { margin: 0 0 var(--space-sm); }
-/* The history card has the serif title of design-system.md 12.1; the groups inside it are not cards of their own. */
-.register-columns .register-history-title { color: var(--component-title-text); font-family: var(--component-type-display-family); font-size: var(--font-size-title-2); }
-.register-history section + section { margin-top: var(--space-2); }
+/* A tab's cards are spaced as the column's are; its buttons keep their own width. */
+.register-column-main [role="tabpanel"]:not([hidden]) { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.register-column-main [role="tabpanel"] > button { align-self: flex-start; }
+.register-column-main [role="tabpanel"] > section + section { margin-top: 0; }
+/*
+ * On Interactions the two columns are the history and the chosen interaction (design-system.md 12.1), so the page's own
+ * side column gives way to the second of them.
+ */
+.register-columns:has([data-tab="interactions"]:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+.register-columns:has([data-tab="interactions"]:not([hidden])) > .register-column-side { display: none; }
 
 @media (max-width: 1023px) {
   .register-columns { grid-template-columns: minmax(0, 1fr); }

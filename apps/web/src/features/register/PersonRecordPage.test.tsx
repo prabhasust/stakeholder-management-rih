@@ -9,7 +9,7 @@ import { RecordsSessionProvider } from "../../shared/records/records-context";
 import type { RecordsClient } from "../../shared/records/records-client";
 import { registerTimelineQuickAction } from "../../shared/timeline/timeline-place";
 import { PersonRecordContent } from "./PersonRecordPage";
-import type { PersonRecordView, RegisterClient, StakeholderCardView } from "./register-client";
+import type { PersonRecordView, RegisterClient } from "./register-client";
 import { RegisterSessionProvider } from "./register-session";
 
 afterEach(cleanup);
@@ -29,9 +29,7 @@ const person = (extra: Partial<PersonRecordView> = {}): PersonRecordView => ({
 } as unknown as PersonRecordView);
 
 function show(view: PersonRecordView, allowed = ["read"]) {
-  const register = {
-    getPersonCard: vi.fn(async () => ({ lastContact: null }) as unknown as StakeholderCardView),
-  } as unknown as RegisterClient;
+  const register = {} as unknown as RegisterClient;
   // One function for the page's life, as the real client's is: a new one on each render would ask again for ever.
   const getMyAccess = async () => ({ actions: { business: allowed } });
   const records = { getMyAccess } as unknown as RecordsClient;

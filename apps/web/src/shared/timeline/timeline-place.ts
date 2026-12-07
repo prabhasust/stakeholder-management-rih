@@ -50,8 +50,8 @@ export interface TimelineQuickAction {
   run: (subject: TimelineSubject) => void;
 }
 
-/** The key of the action an empty timeline offers as "Log one" (UI-07 M-03). */
-export const LOG_ONE_ACTION_KEY = "log-an-interaction";
+/** The key of the logging action, which the record header offers as "Log interaction" and the block leaves out. */
+export const LOG_INTERACTION_ACTION_KEY = "log-an-interaction";
 
 const quickActions = createPlaceList<TimelineQuickAction>();
 

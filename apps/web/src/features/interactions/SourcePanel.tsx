@@ -47,7 +47,8 @@ function OpenedHeader({ view }: { view: SourceView }) {
   );
 }
 
-export function SourcePanel({ interactionId, sourceType }: { interactionId: string; sourceType: SourceType }) {
+/** @param buttonLabel "View source" on the interaction's page (UI-06); "Open source" on a timeline entry (design 12.1) */
+export function SourcePanel({ interactionId, sourceType, buttonLabel = "View source" }: { interactionId: string; sourceType: SourceType; buttonLabel?: string }) {
   const client = useInteractionClient();
   const [state, setState] = useState<PanelState>({ status: "closed" });
   const button = useRef<HTMLButtonElement>(null);
@@ -78,7 +79,7 @@ export function SourcePanel({ interactionId, sourceType }: { interactionId: stri
 
   return (
     <div>
-      <button ref={button} type="button" className={SECONDARY_BUTTON_CLASS} aria-expanded={state.status !== "closed"} onClick={() => void open()}>View source</button>
+      <button ref={button} type="button" className={SECONDARY_BUTTON_CLASS} aria-expanded={state.status !== "closed"} onClick={() => void open()}>{buttonLabel}</button>
       {state.status !== "closed" && (
         <div
           ref={panel} role="region" aria-label="Source" aria-busy={state.status === "loading"} tabIndex={-1} data-testid="source-panel"

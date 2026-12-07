@@ -13,7 +13,6 @@ export const TIMELINE_MESSAGES = {
   loading: "Loading the history…", // M-01
   busy: "The hub is busy right now and can't show this history. Try again in a minute.", // M-02
   empty: "No interactions yet.", // M-03
-  emptyAction: "Log one", // M-03
   rollUpIncomplete: "This history covers the first 300 people in this organisation and its units.", // M-04
 } as const;
 

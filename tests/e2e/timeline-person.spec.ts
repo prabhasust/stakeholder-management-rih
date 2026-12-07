@@ -1,7 +1,7 @@
-// T016 (TS-05; FR-001, FR-005, FR-006, NFR-UX-09, NFR-UX-10): a person's page shows the interaction history in the main
-// column of F-051's page, under the header's key facts; under 768 CSS pixels it stays above the side cards; a person with no
-// interactions shows "No interactions yet." and "Log one" (for a user who may create). The entries are the interaction
-// answer key's, as the user sees them. Browsers: the run's browser (Chrome where installed, playwright.config.ts).
+// T016 (TS-05; FR-001, FR-005, FR-006, NFR-UX-09, NFR-UX-10): a person's page shows the interaction history on its
+// "Interactions" tab, under the header, left of the chosen interaction; under 768 CSS pixels it stays above it; a person
+// with no interactions shows "No interactions yet.", with logging in the header (for a user who may create). The entries
+// are the interaction answer key's, as the user sees them. Browsers: the run's browser (Chrome where installed).
 import { expect, test, type Page } from "@playwright/test";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { keyPersonTimelines } from "../support/interaction-doors";

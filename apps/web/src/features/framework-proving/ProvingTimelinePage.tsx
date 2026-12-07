@@ -15,8 +15,8 @@ const PROVING_PERSON = { recordType: "person", recordId: "00000000-0000-4000-800
 export function ProvingTimelinePage() {
   const { client } = useRecordsSession();
   useEffect(() => {
-    const removeCommitment = registerEntryKindDisplay("commitment", { icon: "☑", kindWord: "Commitment" });
-    const removeSyncNote = registerEntryKindDisplay("sync-note", { icon: "✎", kindWord: "Sync note", systemEntryLook: { icon: "⌁" } });
+    const removeCommitment = registerEntryKindDisplay("commitment", { icon: "commitments", kindWord: "Commitment" });
+    const removeSyncNote = registerEntryKindDisplay("sync-note", { icon: "positions", kindWord: "Sync note", systemEntryLook: { icon: "refresh" } });
     return () => {
       removeCommitment();
       removeSyncNote();

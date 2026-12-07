@@ -5,6 +5,7 @@
 import { expect, test } from "@playwright/test";
 import { keyFilterCases, keyPersonTimelines, seededInteraction } from "../support/interaction-doors";
 import { moveTo, signInAsSeeded, webMode } from "./framework-support";
+import { openInteractionsTab } from "./timeline-support";
 
 test.skip(webMode() !== "simulated", "The simulated records mock and its pack are needed.");
 
@@ -16,6 +17,7 @@ test("TS-33 choosing a type states it in words, narrows the entries, and Clear a
   const combination = planned();
   await signInAsSeeded(page, combination.seededUser);
   await moveTo(page, `/stakeholders/people/${combination.timeline}`);
+  await openInteractionsTab(page);
   const timeline = page.getByTestId("summary-column-timeline");
   // Counted only once the entries have arrived, so "before" is the whole first page and not an empty loading page.
   await expect(timeline.getByTestId("timeline-entry").first()).toBeVisible();
@@ -40,6 +42,7 @@ test("TS-33 the keyword box finds a word of a subject without regard to case, an
   const combination = planned();
   await signInAsSeeded(page, combination.seededUser);
   await moveTo(page, `/stakeholders/people/${combination.timeline}`);
+  await openInteractionsTab(page);
   const timeline = page.getByTestId("summary-column-timeline");
   // A word of a seeded subject: the keyword is matched on subject and summary, never on a type word or a name.
   const word = seededInteraction(combination.entryIds[0]).subject.split(/\s+/).find((candidate) => /^[A-Za-z]{5,}$/.test(candidate))!;

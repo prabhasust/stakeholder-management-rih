@@ -11,6 +11,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { startSystem } from "../helpers/started-system";
 import { moveTo, signInAsSeeded, webMode } from "../e2e/framework-support";
+import { openInteractionsTab } from "../e2e/timeline-support";
 import { interactionDoors, keyTimelines, seededInteraction, type CaseTimeline } from "../support/interaction-doors";
 
 /** Runs per measured part; the plan (nfr-verification-plan.md) names 40. */
@@ -59,7 +60,8 @@ async function measureLoads(page: Page, path: string): Promise<{ loadsMs: number
     await expect(page.getByTestId("summary-column-timeline")).toHaveCount(0);
     const started = Date.now();
     await moveTo(page, path);
-    await expect(page.getByTestId("summary-column-timeline").getByTestId("timeline-entry").first()).toBeVisible();
+    // The history is drawn when the page opens, on a tab not yet chosen, so "attached" is when it has arrived.
+    await expect(page.getByTestId("summary-column-timeline").getByTestId("timeline-entry").first()).toBeAttached();
     loadsMs.push(Date.now() - started);
   }
   return { loadsMs, p95Ms: p95(loadsMs) };
@@ -85,6 +87,7 @@ test("keyword filters show their result within the budget", async ({ page }) => 
   const timeline = timelineOf("person");
   await signInForPart(page, timeline.seededUser);
   await moveTo(page, `/stakeholders/people/${timeline.recordId}`);
+  await openInteractionsTab(page);
   const column = page.getByTestId("summary-column-timeline");
   await expect(column.getByTestId("timeline-entry").first()).toBeVisible();
   // Each keyword is a word of an entry's subject (the keyword is matched on subject and summary, never on a name), so

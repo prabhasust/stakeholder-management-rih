@@ -11,6 +11,7 @@
 //   soft-deleted, never hard-deleted (FR-025); "Soft delete" and "Archive" are shown as the door's hints say (UI-04).
 // - A missing interaction and one the user may not open are the same page (FS-ACC-04).
 import { useRef, useState, type ReactNode } from "react";
+import { Icon } from "../../shared/components/Icon";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { MaskedValue } from "../../shared/components/MaskedValue";
 import { RoleChip } from "../../shared/components/RoleChip";
@@ -28,7 +29,7 @@ import { ReadStateView } from "../register/ReadStateView";
 import { useRegisterRead } from "../register/useRegisterRead";
 import { UNDER_THE_BUTTONS } from "./action-bar-layout";
 import { mayHaveBeenApplied, type InteractionView } from "./interaction-client";
-import { INTERACTION_ICON } from "./interaction-icon";
+import { interactionTypeIcon } from "./interaction-icon";
 import { FORM_WORDS, interactionSaveMessage, knownRefusalOf } from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
 import { RemoveInteraction } from "./RemoveInteraction";
@@ -194,7 +195,7 @@ function InteractionFacts({ view, reload }: { view: InteractionView; reload: () 
   return (
     <article data-testid="record-page" data-record-id={view.id} className="interaction-page">
       <RecordHeader
-        record={headerRecordOf(view)} icon={INTERACTION_ICON} typeLabel={withRetired(view.type)} statusField="status" facts={HEADER_FACTS}
+        record={headerRecordOf(view)} icon={<Icon name={interactionTypeIcon(view.type.code)} />} typeLabel={withRetired(view.type)} statusField="status" facts={HEADER_FACTS}
         marks={view.sensitivity !== "general" && <span data-testid="sensitivity-badge"><SensitivityBadge level={view.sensitivity as SensitivityLevel} /></span>}
       />
       <InteractionActions view={view} reload={reload} />

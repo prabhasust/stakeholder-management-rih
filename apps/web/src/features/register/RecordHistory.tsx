@@ -1,7 +1,9 @@
-// The "Interaction history" card of a person's or organisation's page (F-016 CR-F016-03 part A; design-system.md 12.1):
-// what the interaction feature puts in the record page's timeline slot, in the main column of F-051's two-column frame.
-// With the slot empty nothing is shown.
+// The "Interactions" tab of a person's or organisation's page (F-016 CR-F016-03 part A; design-system.md 12.1): what the
+// interaction feature puts in the record page's timeline slot. With the slot empty there is no tab.
+// The tab is kept drawn while another is chosen, so the page reads the history once, when it opens, and can state a fact
+// from it (a person's "Last contact").
 import { recordPageSlotsOf } from "../../shared/records/record-page-slots";
+import type { RecordTab } from "../../shared/records/RecordPage";
 import type { RecordView } from "../../shared/records/records-client";
 import "./register.css";
 
@@ -25,13 +27,10 @@ function recordViewOf(table: "person" | "organisation", page: PageRecord): Recor
   };
 }
 
-export function RecordHistory({ table, record }: { table: "person" | "organisation"; record: PageRecord }) {
+/** The tab, as a list so a page can spread it among its own: empty when no feature fills the slot. */
+export function interactionTabsOf(table: "person" | "organisation", record: PageRecord): RecordTab[] {
   const { timeline } = recordPageSlotsOf(table);
-  if (timeline === undefined) return null;
-  return (
-    <section className="register-history" data-testid="summary-column-timeline" aria-label="Interaction history">
-      <h3 className="register-history-title">Interaction history</h3>
-      {timeline(recordViewOf(table, record))}
-    </section>
-  );
+  if (timeline === undefined) return [];
+  const content = <div className="register-history" data-testid="summary-column-timeline">{timeline(recordViewOf(table, record))}</div>;
+  return [{ id: "interactions", label: "Interactions", content, keepMounted: true }];
 }

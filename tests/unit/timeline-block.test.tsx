@@ -23,7 +23,7 @@ const CANNOT_CREATE = async () => ({ actions: { business: ["view"] } });
 
 const removers: Array<() => void> = [];
 beforeEach(() => {
-  removers.push(registerEntryKindDisplay("commitment", { icon: "☑", kindWord: "Commitment" }));
+  removers.push(registerEntryKindDisplay("commitment", { icon: "commitments", kindWord: "Commitment" }));
 });
 afterEach(() => {
   cleanup();
@@ -98,7 +98,8 @@ describe("the two groups (FR-001, Story 8 scenario 1, TB-W1)", () => {
       ]),
     });
     await showTimeline(client);
-    expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Upcoming and overdue", "History"]);
+    const history = screen.getByTestId("timeline").querySelector<HTMLElement>(".timeline-history")!;
+    expect(within(history).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Upcoming and overdue", "History"]);
     const subjects = screen.getAllByTestId("timeline-entry").map((entry) => within(entry).getAllByRole("link")[0].textContent);
     expect(subjects).toEqual(["Overdue one", "Upcoming one", "History one", "History two"]);
   });
@@ -110,18 +111,18 @@ describe("the two groups (FR-001, Story 8 scenario 1, TB-W1)", () => {
     expect(screen.getByRole("heading", { name: "History" })).toBeTruthy();
   });
 
-  it("fr_001 shows one sentence and one action when both groups are empty, and runs the action", async () => {
+  it("fr_001 shows one sentence, and runs an action a later feature filled, when both groups are empty", async () => {
     const run = vi.fn();
-    removers.push(registerTimelineQuickAction({ key: "log-an-interaction", label: "Log an interaction", kindClass: "business", run }));
+    removers.push(registerTimelineQuickAction({ key: "new-item", label: "New item", kindClass: "business", run }));
     const { client } = clientOf({ first: pageOf([]) });
     await showTimeline(client);
     expect(screen.getByText("No interactions yet.")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Upcoming and overdue" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "History" })).toBeNull();
     // The action waits for the user's access, so it appears a moment after the sentence.
-    await screen.findByRole("button", { name: "Log one" });
+    await screen.findByRole("button", { name: "New item" });
     expect(screen.getAllByRole("button")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Log one" }));
+    fireEvent.click(screen.getByRole("button", { name: "New item" }));
     expect(run).toHaveBeenCalledTimes(1);
   });
 
@@ -157,7 +158,7 @@ describe("each entry (FR-002, Story 8 scenarios 2 to 4, NFR-UX-04)", () => {
     await showTimeline(client);
     const entry = entryNamed("Send the consultation response draft for comment");
     expect(within(entry).getByText("Commitment")).toBeTruthy(); // the type in words
-    expect(entry.querySelector("[data-testid='entry-type'] [aria-hidden='true']")?.textContent).toBe("☑"); // the type icon
+    expect(entry.querySelector(".timeline-node [data-icon]")?.getAttribute("data-icon")).toBe("commitments"); // the type icon
     expect(within(entry).getByText("27 Nov 2026")).toBeTruthy();
     const pill = within(entry).getByText("Open").parentElement!;
     expect(pill.querySelector("[data-icon='steady']")).not.toBeNull();
@@ -233,7 +234,7 @@ describe("each entry (FR-002, Story 8 scenarios 2 to 4, NFR-UX-04)", () => {
     expect(entryNamed("No source").querySelector("[data-icon='source']")).toBeNull();
   });
 
-  it("fr_002 shows the summary only when the user may see it, hidden until its button is used", async () => {
+  it("fr_002 shows the summary only when the user may see it", async () => {
     const { client } = clientOf({
       first: pageOf([
         entryOf({ id: "c-1", subject: "Has a summary", summary: "Agreed the next steps with the branch." }),
@@ -241,15 +242,9 @@ describe("each entry (FR-002, Story 8 scenarios 2 to 4, NFR-UX-04)", () => {
       ]),
     });
     await showTimeline(client);
-    const visible = entryNamed("Has a summary");
-    const button = within(visible).getByRole("button", { name: /summary/i });
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-    expect(within(visible).queryByText("Agreed the next steps with the branch.", { exact: false })).toBeNull();
-    fireEvent.click(button);
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-    expect(within(visible).getAllByText("Agreed the next steps with the branch.", { exact: false }).length).toBeGreaterThan(0);
-    // An entry whose summary is masked or out of clearance has no button and no trace of one.
-    expect(within(entryNamed("Summary not for this user")).queryByRole("button")).toBeNull();
+    expect(within(entryNamed("Has a summary")).getByText("Agreed the next steps with the branch.")).toBeTruthy();
+    // An entry whose summary is masked or out of clearance holds no trace of one.
+    expect(within(entryNamed("Summary not for this user")).queryByTestId("entry-summary")).toBeNull();
   });
 
   it("fr_002 reaches every link and button by keyboard focus", async () => {
@@ -258,7 +253,8 @@ describe("each entry (FR-002, Story 8 scenarios 2 to 4, NFR-UX-04)", () => {
     });
     await showTimeline(client);
     const reachable = [...screen.getAllByRole("link"), ...screen.getAllByRole("button")];
-    expect(reachable).toHaveLength(3);
+    // Two entry links, the panel's link, two "Details" buttons and the panel's "Back to the history".
+    expect(reachable).toHaveLength(6);
     for (const element of reachable) {
       expect(element.getAttribute("tabindex")).not.toBe("-1");
       element.focus();
@@ -285,14 +281,14 @@ describe("overdue and system entries (Story 8 scenario 4, TB-W2, NFR-UX-04)", ()
   });
 
   it("fr_003 a kind's own word for overdue replaces 'Overdue'", async () => {
-    removers.push(registerEntryKindDisplay("commitment", { icon: "☑", kindWord: "Commitment", overdueWord: "Past due" }));
+    removers.push(registerEntryKindDisplay("commitment", { icon: "commitments", kindWord: "Commitment", overdueWord: "Past due" }));
     const { client } = clientOf({ first: pageOf([entryOf({ id: "c-1", subject: "Late one", group: "overdue" })]) });
     await showTimeline(client);
     expect(within(entryNamed("Late one")).getByText("Past due")).toBeTruthy();
   });
 
   it("fr_003 a system entry looks different by icon and the word 'System', not by colour alone", async () => {
-    removers.push(registerEntryKindDisplay("sync-note", { icon: "⚙", kindWord: "Sync note", systemEntryLook: { icon: "⌁" } }));
+    removers.push(registerEntryKindDisplay("sync-note", { icon: "positions", kindWord: "Sync note", systemEntryLook: { icon: "refresh" } }));
     const { client } = clientOf({
       first: pageOf([
         entryOf({ id: "s-1", kind: "sync-note", subject: "Done by the hub", systemEntry: true }),
@@ -304,16 +300,16 @@ describe("overdue and system entries (Story 8 scenario 4, TB-W2, NFR-UX-04)", ()
     const person = entryNamed("Done by a person");
     expect(within(system).getByText("System")).toBeTruthy();
     expect(within(person).queryByText("System")).toBeNull();
-    const iconOf = (entry: HTMLElement) => entry.querySelector("[data-testid='entry-type'] [aria-hidden='true']")?.textContent;
-    expect(iconOf(system)).toBe("⌁");
-    expect(iconOf(person)).toBe("☑");
+    const iconOf = (entry: HTMLElement) => entry.querySelector(".timeline-node [data-icon]")?.getAttribute("data-icon");
+    expect(iconOf(system)).toBe("refresh");
+    expect(iconOf(person)).toBe("commitments");
   });
 
   it("fr_003 a kind with no registered display uses the generic one, still with an icon and a word", async () => {
     const { client } = clientOf({ first: pageOf([entryOf({ id: "x-1", kind: "unregistered-kind", subject: "Generic" })]) });
     await showTimeline(client);
     const entry = entryNamed("Generic");
-    expect(entry.querySelector("[data-testid='entry-type'] [aria-hidden='true']")?.textContent).toBeTruthy();
+    expect(entry.querySelector(".timeline-node [data-icon]")).not.toBeNull();
     expect(entry.querySelector("[data-testid='entry-type-word']")?.textContent).toBeTruthy();
   });
 });

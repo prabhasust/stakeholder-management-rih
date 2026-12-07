@@ -158,7 +158,7 @@ interface RecordHeaderProps {
   statusField?: string;
   facts: readonly HeaderFact[];
   /** A symbol for the kind of record, in place of the name's initials (F-016 UI-01). Not read out: the type word says it. */
-  icon?: string;
+  icon?: ReactNode;
   /** Marks after the status, for a screen with no trust strip to carry them (F-016: the sensitivity badge). */
   marks?: ReactNode;
 }
