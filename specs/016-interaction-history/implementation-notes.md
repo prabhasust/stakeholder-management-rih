@@ -684,3 +684,48 @@ All Observed unless marked, simulated mode, 7 Dec.
 - T053, `npm test --` on `tests/unit/interaction*`, `confirm-rules`, `records*`, `outcome-unknown-problem`, `interaction-confirm`, `-create`, `-links`: 35 files, 473 of 473 passed. Lint and type check passed. Failed first: 3 page cases and 1 form case (the combined sentence was shown), and the 3 door cases (observed with the one new line taken out again: 12 passed, 3 failed).
 - T054, `npm test --` on `tests/unit/interaction*`, `timeline*`, `record*`, `framework*`: 43 files, 679 of 679 passed. `npm run test:e2e -- tests/e2e/interaction`: 15 of 15. Lint and type check passed. Failed first: 3 new page cases, 1 restore-list case, then the "View source" case (found on the screenshots: it was drawn as a second primary button).
 - T055, `npm test --` on the new `interaction-organisation-archived`, the organisation timeline, filters, store calls, `tests/security/interaction*` and `register-organisation-page`: 93 of 93 passed. Lint and type check passed. Failed first: the new case (the interaction left the organisation's timeline when its person was archived).
+- T056, `npm test --` on `tests/unit/interaction*`, `timeline*`, `record*`, `framework*`, `shell*`: 929 of 929 passed. Full `npm run test:e2e`: 370 passed, 3 skipped. Lint and type check passed. Failed first: 6 new cases (no-match words, failed filter choices, 3 Reload cases, Cancel goes back); the case for a first-opened form already passed. Screens looked at in simulated mode at 1440x900 and 390x844 (`.local/f016-screens/`, not committed).
+- T057, not built and not ticked: it needs a reply field no contract has, and CR-F016-07's approval does not cover it. `ADR-F016-08` and `CR-F016-08` are written as Proposed.
+
+### T053 to T057: store calls for an organisation with 300 visible people
+
+**Observed** (simulated mode, temporary test, deleted afterwards): the seeded organisation timeline with the most entries (46), then the same organisation filled through the register's door to 300 direct people (`rollUpComplete: false`, so 300 were used). Reads only; the access log's own writes are not counted, as in `interaction-organisation-timeline`.
+
+| Call (page size 25) | As seeded | 300 people | Budget (NFR-PERF-10) |
+|---|---|---|---|
+| Timeline, first page | 9 | 41 | 14 |
+| Timeline, first page, keyword filter | 9 | 41 | 14 |
+| Timeline, second page | 9 | 26 | 14 |
+| Filter-choices door | 58 | 75 | none stated; the budget is for a timeline page |
+
+- **Inferred**: 300 people are 15 queries of 20 for each group read, so the first page is 15 + 15 + 11 other reads. Even one read for both groups would be 15 + 11, and the earlier size of 100 would have given about 6 + 11: no batch size by person meets 14 at 300 people.
+- The filter-choices figure is mostly one topic read for each interaction (46 here), which is not caused by the batch size.
+- No change that keeps both the results and the budget in every case was found. **Proposal, not built**: when an organisation has more than 20 people, read interactions by date with no person list and keep those whose links name one of its people, using the existing three-page limit and "continue from" cursor. Calls then stop growing with the number of people, but an organisation with few interactions would get short pages with "more", and interactions of other organisations would be read (and logged as read) to be thrown away. A person should weigh that against raising the budget or lengthening F-005's address limit.
+
+### T053 to T057: decisions taken by default
+
+- ASSUMPTION (T053): the web shows `detail` only when it is one of the three known sentences. The form also names the rule when a change to a confirmed interaction is refused, so M-07's "before you confirm" appears there too.
+- ASSUMPTION (T054): the page is built from F-013's `RecordHeader`, not `RecordPage` itself, which reads the generic record door (no people, roles or topics, and a second read). UI-01 says "F-013 RecordPage": a person should say whether the header is enough. No F-013 status bar (it would repeat the status) and no command-palette entries. `RecordHeader` got an optional `icon`. The removed list's own heading is visually hidden because the shell's `h1` says the same.
+- ASSUMPTION (T055): archived people count towards the 300 limit and appear in the filter choices. Archived units were not looked at.
+- ASSUMPTION (T056): the new wording is a proposal; a filtered empty history keeps "Log an interaction". "Cancel" goes Back only from a page the hub itself navigated to (a small change in F-010's `routing.ts`), otherwise to Interactions.
+
+### T053 to T057: tests changed and why
+
+Cases were added only (confirm refusal words, record page layout, conflict Reload, restore list, filter states, Cancel, archived people). No assertion was removed or loosened.
+
+### T053 to T057: plan documents updated
+
+New `architecture/ADR-F016-08` and `CR-F016-08` (Proposed). `docs/runbook-f016.md` states the 300-people limit.
+
+### T053 to T057: how to read this change
+
+1. T053: `confirm-rules.ts` holds the three sentences; `interaction-references.ts` puts one in `Problem.detail`; `interaction-messages.ts` shows it.
+2. T054: `InteractionRecordPage.tsx`, from `InteractionFacts` upwards: header, action bar, then content.
+3. T055: `roll-up.ts` (`withArchivedPeople`) and its one caller in `interaction-doors.ts`.
+4. T056: `Timeline.tsx` (`NoEntries`, `useFilterChoices`), the two Reload buttons, `goBackOr` in `routing.ts`.
+
+### T053 to T057: left open
+
+- T057 waits for a decision on CR-F016-08.
+- Seen on the screens, outside these tasks: the form's person "Search" button is drawn primary beside Save; a new interaction's owner shows as "Hub user" for the signed-in user.
+- `docs/runbook-f016.md` still says 12 interaction operations (section 7) and six change requests (section 8); there are 13 and seven.

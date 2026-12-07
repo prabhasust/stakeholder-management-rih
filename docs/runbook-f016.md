@@ -15,6 +15,10 @@ The timeline and interaction doors and the interaction screens start with everyt
 Interactions are at `/interactions` in the web app. A person's page and an organisation's page show the timeline in
 their timeline column. Every door is under `/api/v1/interactions` or `/api/v1/timeline`.
 
+Known limit: for an organisation with 300 visible people the first page of its history took 41 store calls in simulated
+mode, above the budget of 14 (NFR-PERF-10), because the history is read 20 people at a time to stay inside the record
+store's 2,000-character next-page address.
+
 ## 2. Read the answer key run
 
 The synthetic pack at 2.8.0 holds 37 case interactions and an answer key,
