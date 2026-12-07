@@ -670,3 +670,10 @@ All Observed unless marked, simulated mode, 7 Dec.
 - T052: a fault on the whole store meets a write door's first read, so a fault on the write alone is covered only by the connector contract tests. A first read that times out is reported as `outcome_unknown` though nothing was attempted.
 - TS-34's calendar read (`readEventOpenedByUser`) is not built: DEC-F016-09 and CR-F016-06 are not approved.
 - `npm run test:perf:interactions` was not run: port 3000 is held by another process.
+- `records-offline` has a 600 s limit and took 578 s run alone, so it times out inside the full run. About 15 s of it are the record-store cases it picks up from this round. Its limit was not changed; it needs a person's decision.
+- `test-results/interaction-store-calls.json` is an untracked file the test run writes. It was left in place.
+
+### T048 to T052: closing checks, 18:20
+
+- `npm test`: 744 of 747 files passed (6736 tests passed, 3 failed, 23 skipped, 4 todo). The 3 failures: `start-command` (2) and `tls-web-dev-server` need ports another process holds; `records-offline` timed out and passed alone (3 of 3).
+- `npm run build`, `lint`, `type-check`, `validate`, `reconcile`, residency and Graph scopes passed. `gitleaks`: not run, not installed. Browser tests: not run in this round.
