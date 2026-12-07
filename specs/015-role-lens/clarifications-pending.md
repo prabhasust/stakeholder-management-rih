@@ -1,65 +1,95 @@
-# Clarifications pending — F-015 Role lens
+# Clarifications — F-015 Role lens
 
-Raised at specify on 2026-12-07, with no person available. Each default was chosen to be the most restrictive, the cheapest to reverse and the closest to the approved baseline (`prompts/clarify-headless.md` step 3). Each is applied in `spec.md` and marked (assumed - pending review). The person at the spec gate confirms or changes each one. None is a person's decision yet.
+Raised at specify on 2026-12-07, with no person available. Q1 to Q5 were decided at spec gate review 1 (`review/spec-feedback-1.md`), Q6 and Q7 at review 2 (`review/spec-feedback-2.md`), and three follow-up points at review 3 (`review/spec-feedback-3.md`), by the coordinator agent under DLG-001 on 7 Dec 2026. The product owner has not decided them in person. Nothing is waiting for an answer.
 
 ## Q1 — Which views get the role lens in this feature?
 
-**Why it matters**: FS-ROL-01 says "every view of interactions, issues, commitments, risks, documents and positions". Most of those list screens are built by later features: F-016 (interactions, timeline), F-021 (commitments), F-022 (issues, positions library), F-023 (risks), F-024 (documents) and F-026 (accountability). Today the only views of those records on this branch are the linked lists on the person and organisation pages (F-014). Home also exists. The owner's concept screens put role pills on the record page and on Home.
+**Why it matters**: FS-ROL-01 says "every view of interactions, issues, commitments, risks, documents and positions". Most of those list screens are built by later features: F-021 (commitments), F-022 (issues, positions library), F-023 (risks), F-024 (documents) and F-026 (accountability). On this branch the views of those records are the linked lists on the person and organisation pages (F-014) and the F-013 proving lists for issues and commitments (simulated mode). F-016 adds the timeline before this feature is planned.
 
 | Option | Answer | Implications |
 |---|---|---|
-| A | This feature defines the lens once and shows it on the record pages, on Home, and on every list of the six types on the base branch when the plan is approved. Later features show the same lens, and an automated check fails any list of the six types without it | Usable at once. Later lists cannot forget the lens. Each later feature adds no new rule |
-| B | This feature waits for every list feature and adds the lens to each | Blocks F-015 behind six features |
+| A | This feature defines the lens once and shows it on the record pages and on every list of the six types on the base branch when the plan is approved. Later features show the same lens, and an automated check fails any list of the six types without it | Usable at once. Later lists cannot forget the lens |
+| B | This feature waits for every list feature and adds the lens to each | Blocks F-015 behind five features |
 | C | This feature builds only the lens part, and each later feature decides whether to use it | Risk that some lists ship without it, breaking FS-ROL-01 and FS 9.3 |
 
-**Recommended default: A**. It is closest to FS 9.3 ("A persistent role filter sits at the top of every list page") and costs nothing to reverse. **Applied** in FR-004, FR-005, Story 3, SC-005, Scope coverage (FS-ROL-01). **If another option is picked**: with B, the plan waits; with C, FR-005's automated check is removed.
+**Decided: A, without Home** (see Q5). Where a list has its own role filter, both apply, and the list's "clear all" leaves the lens set. **Applied** in FR-004, FR-005, FR-022, Story 1 sc. 10, Story 3, SC-005.
 
 ## Q2 — Who owns "a role is needed before the parent can be confirmed" and the role-per-person choice?
 
-**Why it matters**: FS-ROL-02's acceptance is "an interaction cannot move from Draft to Confirmed with a role missing". The confirm action belongs to interaction history (F-016, FS-INT-06) and capture (F-018). The people grid with a role per person is on the interaction form (FS 9.4 S6, F-016).
+**Decided: F-016 owns the confirm rule (F-016 FR-021), the side and retired-role rule (F-016 FR-015) and the role-per-person form. F-015 adds only what is missing.** What is missing:
 
-| Option | Answer | Implications |
-|---|---|---|
-| A | This feature owns the rule and the role choice. The hub refuses a confirm on every route, whichever feature adds the button. The forms stay with their features | One rule, enforced in one place, that F-016 and F-018 inherit |
-| B | F-016 owns the rule, and this feature covers filtering only | FS-ROL-02 leaves this feature; F-016's scope grows |
-| C | Each feature that confirms anything enforces the rule itself | The rule is repeated, and the copies can drift |
+1. two confirm cases: a shown pending suggestion, and a stored link with no role to a person the owner can no longer open. The refusal uses F-016's one missing-role sentence and names and counts nobody hidden (FR-012);
+2. the "AI suggested" marker on the role and its confirm (FR-014, FR-015);
+3. the lens itself.
 
-**Recommended default: A**. It is the most restrictive (refused on every route) and matches the brief (FS 6.2 includes FS-ROL-02). **Applied** in FR-011 to FR-013, Story 4. **If another option is picked**: with B, FR-012 and FR-013 move to F-016 and Story 4 is removed.
+F-016 is therefore a hard dependency: it merges before F-015 is planned (OI-F015-01 records the missing line in `features.yml`). **Applied** in FR-011 to FR-013, Story 4, SC-003, Dependencies.
 
 ## Q3 — How is FS-ROL-03 (AI suggests a role) split with AI capture (F-020)?
 
-**Why it matters**: FS-ROL-03 says AI suggests a role for each person on a captured interaction, and the user confirms or changes it. AI capture (FS-AIC-01, F-020) makes the proposal, including roles. F-020 depends on F-018 and F-019, which are not merged. Decision 1 says a person reviews every AI output before it is used.
+**Why it matters**: FS-ROL-03 says AI suggests a role for each person on a captured interaction, and the user confirms or changes it. AI capture (FS-AIC-01, F-020) makes the proposal. Decision 1 says a person reviews every AI output before it is used.
 
 | Option | Answer | Implications |
 |---|---|---|
-| A | This feature also calls the assistant to suggest roles | Pulls AI capture into F-015. Needs AI approvals now, and duplicates F-020 |
-| B | No AI runs here. This feature shows a suggested role marked "AI suggested" until the user confirms or changes it, and records the outcome. F-020 makes the suggestions. Tests feed the answer key's role per person | No AI in this feature. The display and confirm rule are ready for F-020 |
-| C | FS-ROL-03 moves wholly to F-020 | Simplest here, but this feature's confirm rule (Q2) would not cover suggested roles |
+| A | This feature also calls the assistant to suggest roles | Pulls AI capture into F-015 and duplicates F-020 |
+| B | No AI runs here. A suggestion is held as a pending AI Suggestion log entry until a person confirms or changes it. This feature shows it, and records the outcome. F-020 creates the entries | No AI in this feature |
+| C | FS-ROL-03 moves wholly to F-020 | Simplest here, but the marker and confirm would have no owner until F-020 |
 
-**Recommended default: B**. It adds no AI behaviour, is cheapest to reverse, and keeps "nothing is saved until a person confirms" (BRU-02) in one place. **Applied** in FR-014, FR-015, Story 5, SC-004. **If another option is picked**: with A, an AI service and its approvals (NFR-AI-11, NFR-AI-12) enter this feature; with C, FR-014, FR-015 and Story 5 move to F-020.
+**Decided: B** (revised at review 2: no link exists until the person acts, see Q7). When the AI mode is Off, no suggested role is shown and the user picks by hand (widened at review 3, below). Tests use entries seeded with the answer key's role per person. **Applied** in FR-014, FR-015, Story 5, SC-004.
 
 ## Q4 — How do the stakeholder role and the client role work together, and how long does a choice stay?
 
-**Why it matters**: FS-ROL-01 asks for filtering "by stakeholder role and by client role". FS 9.3 calls the role filter "persistent". The owner's concept shows single-select pills ("All contexts", then one per role).
+**Why it matters**: FS-ROL-01 asks for filtering "by stakeholder role and by client role". FS 9.3 calls the role filter "persistent". The owner's concept shows "All contexts", then one pill per role.
 
 | Option | Answer | Implications |
 |---|---|---|
-| A | At most one stakeholder role and one client role. Both must match when both are chosen. "All contexts" clears both. The choice stays across pages until it is cleared or the user signs out, and is never stored on a record | Matches the single-select pills. "Persistent" means it follows the user from page to page, always stated in words |
-| B | Several roles per side, with any of them matching | More flexible, but differs from the concept's single-select pills |
-| C | The choice resets on every page | Simpler, but does not meet "persistent" |
+| A | Two labelled groups, "Internal role" and "External role", each with "Any" and one choice. Both must match when both hold a role. "All contexts" clears both. The choice stays across pages until it is cleared or the user signs out, and is never stored on a record | One role per side can be combined; either side can be cleared alone |
+| B | Several roles per side, with any of them matching | More flexible, further from the concept |
+| C | The choice resets on every page | Does not meet "persistent" |
 
-**Recommended default: A**. It is closest to the concept screens and FS 9.3. Stating the choice in words on every page (FR-006) stops a user thinking that records are missing. **Applied** in FR-002, FR-006, FR-007, Story 1 sc. 3 and 7. **If another option is picked**: FR-002 and FR-007 change; no other requirement does.
+**Decided: A.** **Applied** in FR-002, FR-006, FR-007, Story 1 sc. 3 and 7, Story 3 sc. 1.
 
-## Q5 — What do the role pills on Home filter?
+## Q5 — Does Home get role pills in this feature?
 
-**Why it matters**: the owner's concept puts role filter pills on Home (design system §10). Home has cards built from records of the six types ("To confirm", "Due soon", "Needs attention", "Recent interactions", "Open risks"). It also has cards built from people and organisations ("Active stakeholders", "Stakeholders by organisation type"), and no source says how a role applies to those.
+**Why it matters**: the owner's concept and the F-051 design system (§10) put role filter pills on Home. On this branch Home is one sentence and a button. On `sdd/F-051` the cards built from the six record types are empty states that wait for later features; only the people and organisation figures hold data. Pills added now would filter nothing, and no test of the filtering could fail.
 
 | Option | Answer | Implications |
 |---|---|---|
-| A | The pills filter every card built from the six types. Other cards stay as they are and say "Not filtered by role" while a role is chosen | Honest, simple, no new rule for people counts |
-| B | Cards about people are filtered by "Roles seen" (F-014 FR-016) | Every card changes, but this adds a second rule beside FS-DM-05 |
-| C | No role pills on Home | Differs from the owner's concept |
+| A | No pills in this feature. The first feature that fills a six-type Home card adds them and makes its cards obey them (OI-F015-02) | Home waits |
+| B | Add the pills now and require every later six-type card to obey them | Pills that do nothing until a card is filled |
 
-**Recommended default: A**. It is the least intrusive and adds no rule the baseline does not have. **Applied** in FR-004 (b), Story 3 sc. 5. **If another option is picked**: with B, a requirement for people cards is added; with C, FR-004 (b) and Story 3 sc. 5 are removed.
+**Decided: A.** **Applied** in FR-004, Story 3, SC-007, Scope coverage (FS 9.4 S1).
 
-assumed=5 open=0
+**Reviewer note**: the feedback says this matches F-023, which registers no Home card (OI-F023-12). **Observed** on `sdd/F-023` at `ec1956a`: spec FR-031 and task T058 (its test is T056) still register an "Open risks" Home card, and no OI-F023-12 is committed there. If F-023 keeps the card, OI-F015-02 falls to F-023, whose spec does not carry it. Please check before F-023 merges.
+
+## Q6 — Can a draft be saved while a person has no role?
+
+**Why it matters**: F-016 as built saves nothing while a person row has no role. The earlier draft of this spec required such a save.
+
+| Option | Answer | Implications |
+|---|---|---|
+| a | F-015 changes F-016's save rule so a draft can hold people with no role | Changes an approved integrity rule (FS-DM-01, F-005 RS-04) |
+| b | Keep F-016's rule: every person needs a role, picked or confirmed, before any save | A suggestion must be acted on before the draft can be saved |
+
+**Decided: b.** **Applied** in FR-011, FR-014, Story 4 sc. 4, Story 5 sc. 4, P-05.
+
+## Q7 — Where is a suggested person held before a person acts?
+
+**Why it matters**: the record store refuses a link with no role (F-005 RS-04).
+
+| Option | Answer | Implications |
+|---|---|---|
+| A | This feature lets a draft's link be created with no role | Changes RS-04 |
+| B | Leave it to F-020 or F-005; seed only until then | The state this feature tests could not be created |
+| C | Hold the suggested person without a link, in the AI Suggestion log entry | No rule changes; F-020 follows it (OI-F015-06) |
+
+**Decided: C.** **Applied** in FR-011, FR-012, FR-014, Key Entities, Story 5.
+
+## Review 3: follow-up points on suggested roles
+
+| Point | Decision | Applied in |
+|---|---|---|
+| A suggested role that is no longer allowed | Record "edited" when the user picks a role for the row and saves, "rejected" when they remove it. A suggestion is not shown, and blocks nothing, while the draft holds a link for that person | Terms, FR-014, Edge Cases, Story 5 sc. 9 and 10, FR-018 item 7, P-06 |
+| Which AI settings hide a suggestion | "people" field mode Off, "roles" field mode Off, or all AI switched off | FR-015, Story 5 sc. 6, SC-004, P-09 |
+| Who is bound by the access rule on the log entry | Every surface that reads it, before and after the outcome (constitution P7). Real-store enforcement is OI-F015-07, for G3 and the D14 assessment | FR-010, FR-014, Story 5 sc. 11, SC-004 |
+
+assumed=0 open=0

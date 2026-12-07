@@ -32,6 +32,9 @@
 ## Notes
 
 - Validation pass 1 found three requirements with no acceptance scenario: FR-005 (the automated lens check), FR-016 (the "hub is busy" message) and FR-017 (mock contract and fault tests). It also found three cited ids with no coverage row: FS 2.2, SIM 3.2 and constitution P10. All six are fixed: Story 3 sc. 7, Story 1 sc. 9, Story 6 sc. 4, and three new coverage rows. Pass 2 found nothing more.
-- 0 `[NEEDS CLARIFICATION]` markers. Five questions (Q1 to Q5) carry an applied default marked (assumed - pending review); see `clarifications-pending.md` (`assumed=5 open=0`). The person at G2 confirms or changes each one.
-- "Records mock", "start command" and "access probe" name test surfaces that the constitution (P10) and SIM require. They do not choose a technology.
-- Scope boundary: no AI runs in this feature (Q3). The lists of the six record types that later features add carry the lens through FR-005 (Q1).
+- 0 `[NEEDS CLARIFICATION]` markers. Q1 to Q7 were decided at spec gate reviews 1 and 2, and three follow-up points at review 3, by the coordinator under DLG-001; see `clarifications-pending.md` (`assumed=0 open=0`). Proposals P-03 and P-06 to P-11 are still to be confirmed.
+- "Records mock", "start command" and "access probe" name test surfaces that the constitution (P10) and SIM require. They do not choose a technology. `/framework/records/{table}`, `peopleWithoutRole` and `confirmInteraction` are names of existing surfaces that the review asked the spec to point at.
+- Scope boundary: no AI runs in this feature (Q3). F-016 owns the confirm rule and role form (Q2). Home pills are not in this feature (Q5, OI-F015-02).
+- Validation after review 1 added acceptance scenarios for the non-functional requirements (Story 3 sc. 9; Story 6 sc. 5) and recorded two plan risks as open items (OI-F015-04, OI-F015-05).
+- Validation after review 2 added Story 5 sc. 7 and 8 (hidden suggestion; role source kept and never claimed without an entry) and the pack cases for a retired suggested role and a hidden suggested person.
+- Validation after review 3 added Story 5 sc. 9 to 11 (suggested role no longer allowed; person already linked; access to the log entry), the matching pack cases, P-11 (two rows given the same role make one link) and OI-F015-07.

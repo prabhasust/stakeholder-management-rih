@@ -1,0 +1,38 @@
+# Impact of spec gate review changes — F-015
+
+## Review 3
+
+No plan or task list exists yet, so none is invalidated.
+
+| Affected | What changed or follows | Who acts |
+|---|---|---|
+| `spec.md`, `clarifications-pending.md`, `checklists/requirements.md`, G2 pack | Updated in this round | Done |
+| G2 approval | Still waits until F-016 is merged into the base branch | Coordinator |
+| F-015 plan | Decides OI-F015-07 (access to the suggestion log entry), with the D14 assessment. Reads both field modes, "people" and "roles" | Architect and security lead |
+| F-020 | Its entries follow the "shown" rule: a suggestion for a person the draft already links is not shown | Coordinator, at F-020 specify |
+| F-027 and any later report, export or AI source that reads the log | Bound by FR-014's access rule | Coordinator, at each specify |
+
+## Review 2
+
+No plan or task list exists yet, so none is invalidated.
+
+| Affected | What changed or follows | Who acts |
+|---|---|---|
+| `spec.md`, `clarifications-pending.md`, `checklists/requirements.md`, G2 pack | Updated in this round | Done |
+| G2 approval | Waits until F-016 is merged into the base branch | Coordinator |
+| F-015 plan | Extends F-016's save (role source, suggestion outcome) and confirm check (FR-012, FR-014). Check the merged link schema, log entry and contracts; raise a change request for what they cannot carry. Guard the log entry so it never gives a person the user may not open | Architect |
+| F-020 | Holds suggested people in the AI Suggestion log entry (OI-F015-06) | Coordinator, at F-020 specify |
+| F-016 | If its form, save rule or sentences change before merge, re-read FR-011, FR-012 and FR-014 | Coordinator |
+
+## Review 1
+
+No plan, checklist of a later stage or task list exists yet for F-015, so none is invalidated.
+
+| Affected | What changed or follows | Who acts |
+|---|---|---|
+| `checklists/requirements.md`, `governance/packs/015-role-lens/G2-pack.md` | Updated in this round | Done |
+| `features.yml` | F-015 now needs F-016 as well as F-014 (OI-F015-01) | Product owner |
+| F-015 plan | Starts only after F-016 merges. Re-read F-016's FR-012, FR-015, FR-019, FR-021 and CR-F016-07 as merged. Decide OI-F015-04 and OI-F015-05 | Coordinator, then architect |
+| F-016 implementation notes | The open item "a draft link with no role that the owner can no longer read would not stop a confirm" is closed by F-015 FR-012, once built | Coordinator |
+| F-051 `design/design-system.md` §10 | Says role filter pills on Home arrive with F-015; they do not (OI-F015-02) | Human-edited or F-051's owner |
+| F-023 | Its committed spec (FR-031) registers an "Open risks" Home card. If it keeps it, OI-F015-02 applies to it. Its risk register also needs the lens beside its own role filter (F-015 FR-005, FR-022) | Coordinator |

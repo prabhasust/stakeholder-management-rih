@@ -1,108 +1,66 @@
 # Independent review: spec gate
 
-Pass: 1
+Pass: 3
 
-Blocking findings: 8
+Blocking findings: 1
 
-Verdict: not ready. The main cause is that the spec was written without reading F-016's spec. F-016 was approved at G2 on 6 Dec 2026 (by the coordinator agent under DLG-001) and is being built on `sdd/F-016`. It already holds the confirm action, the role-per-person form and a role filter. F-016 facts below were read from that branch and may still change.
+Verdict: not ready. Both blocking findings of pass 2 are fixed. The rewrite for them left one case, a suggested role that is no longer allowed, that contradicts FR-014 and FS-AIC-03. The fix is a few lines.
 
 ## Blocking
 
-- **B1. `spec.md` FR-011, Story 4 sc. 4 and SC-003 against FR-012, Story 4 sc. 1 and FR-018 item 6: they contradict each other.**
-  - FR-011 refuses any save that holds a link with no role, on every route. FR-012 says a draft MAY list people with no role.
-  - A person is on an interaction only through a link, and the spec adds no field (Key Entities). So the draft in Story 4 sc. 1 cannot be saved.
-  - F-016 stores exactly this: a link with no role, on drafts only (`peopleWithoutRole`, CR-F016-07).
-  - FR-018 item 6 also asks for a draft with a wrong-side role, which FR-011 forbids saving.
-  - Fix: say that a draft's link may have no role and a confirmed record's link may not. Reword FR-011, sc. 4 and SC-003 to match. Say how a wrong-side draft can exist (seed only), or drop that case.
-
-- **B2. Story 4 sc. 2 and SC-003 ("100% of confirms with every role set succeed"): they break FS-DM-02.**
-  - A confirmed interaction also needs at least one internal person link, and at least one external person link unless its type is "internal only".
-  - The spec never cites FS-DM-02. F-016 FR-021 does enforce it.
-  - A build or test made from this spec would let through, or expect, confirms that the baseline forbids.
-  - Fix: add the FS-DM-02 condition to FR-012, sc. 2 and SC-003, or state that F-016 FR-021 owns it and these succeed only when it is also met. Add a coverage row.
-
-- **B3. Q1, Q2, FR-004, FR-005, FR-012, FR-013 and Dependencies: they duplicate or collide with work already approved elsewhere.**
-  - F-016 FR-021 owns the confirm refusal. Its coverage row leaves F-015 only "other artefacts" for FS-ROL-02.
-  - F-016 FR-015 owns the side rule and the retired-role rule. Its form holds the role choice.
-  - F-016 FR-012 puts its own role filter on the timeline, with "one action clears them all". The timeline sits on the person and organisation pages, where FR-004 adds the lens pills.
-  - F-023 (in progress) FR-017 puts its own role filter on the risk register.
-  - Nothing says which filter wins, whether they combine, whether "clear all" clears the lens, or who replaces the local filters. FR-005's check could fail those features, or pass two role controls on one page.
-  - Q2's options are therefore put to the approver on a wrong picture.
-  - Fix: read the F-016 and F-023 specs and list them in Dependencies and Sources. Rewrite Q2 as "reuse F-016's rule and form; F-015 adds only what is missing", naming what that is. Add a requirement for how the lens and a list's own role filter behave together.
-
-- **B4. Stories 4 and 5, FR-012 to FR-015, SC-003 and SC-004: this branch has nothing to test them through.**
-  - **Observed:** the record doors are read-only. There is no interaction confirm route, link write, role change or form that holds a role choice.
-  - SC-003 ("on every confirm route on the base branch") would pass with zero routes.
-  - FR-017's "reached through the start command" cannot apply to a role choice that no screen holds.
-  - Dependencies lets F-016 merge before or after, and `features.yml` makes F-015 depend only on F-014.
-  - Fix: a person decides one of two. Either F-016 merges before F-015's plan (a hard dependency), or F-015 builds named routes and a host screen, and the spec says which.
-
-- **B5. FR-012, FR-014, Story 5 sc. 4, FR-018 item 6 and the last edge case: they need a stored unconfirmed suggestion that is never defined.**
-  - FR-014 says nothing is saved from a suggestion until the user confirms.
-  - The other items need a draft that holds an unconfirmed suggested role, survives an AI mode change and blocks confirm.
-  - The spec does not say where that lives (a link with no role plus an AI Suggestion row, or only on screen), how a suggestion reaches this feature from F-020 or a test, or who creates the log row that FS-AIC-03 requires.
-  - Fix: state it as behaviour. For example: the suggestion is held as a pending AI Suggestion log entry, the link has no role until a person confirms, and say which feature creates the entry.
-
-- **B6. Edge Cases (last bullet) against FR-015, Story 5 sc. 6 and SC-004: the AI off switch is contradicted.**
-  - The edge case keeps showing the suggestion, marked "AI suggested", after the mode is set to Off.
-  - FR-015 says no suggested role MUST be shown when Off, and SC-004 says 0.
-  - This weakens FS-AIG-01 and FS-AIG-06.
-  - Fix: hide the suggestion when Off and have the user pick by hand. If keeping it is wanted, a person must decide that, and FR-015 and SC-004 must say so.
-
-- **B7. FR-012 ("name each such person") against FR-010 ("Nothing MUST show, name or count a record or link the user may not open").**
-  - An owner may have lost access to a person on their own draft. The refusal would then name them, or the confirm would go through with a role missing.
-  - F-016's implementation notes record the second as open: "A draft link with no role that the owner can no longer read would not stop a confirm" (Inferred there, not tested).
-  - Fix: require that such a confirm is refused with a message that names nobody hidden, and add the case to FR-018 and FR-019.
-
-- **B8. Q5, FR-004 (b), Story 3 sc. 5 and FR-018 item 8: Home has no cards to filter.**
-  - Q5 says Home "has cards built from records of the six types" and names five.
-  - **Observed:** Home on this branch is one sentence and a button.
-  - On `sdd/F-051` the six-type cards are all empty states, waiting for later features to register them. There is no "Recent interactions" card there (it is "recent-changes"). Only the people and organisation counts hold data.
-  - Built as written, choosing a pill on Home changes nothing except adding "Not filtered by role" labels. No test of the filtering can fail, and no rule makes a later Home card obey the lens (FR-005 covers lists only).
-  - Fix: put the real state to the approver. Either require that every registered six-type Home card receives the role choice (and extend FR-005's check to Home cards), or move the Home pills to the first feature that fills a card.
+- **B1. `spec.md` Edge Cases ("A suggested role is on the wrong side or has since been retired") and P-06, against Terms ("pending suggestion", "shown"), FR-012 (a), FR-014 (Outcome), Story 5 sc. 5 and SC-004.**
+  - The edge case now gives the suggested person a row. The user picks a role, and "the entry keeps no outcome".
+  - FR-014 and Story 5 sc. 5 say a save in which the user picks another role records "edited". SC-004 says 100% of suggestions a user acts on and saves have an outcome. FS-AIC-03 says each proposal and its outcome is logged.
+  - An entry with no outcome stays pending. By the Terms paragraph it is still shown while the draft is open to that user and AI is on. So it can come back as a row and block the confirm (FR-012 (a)) after the user has already chosen the role. The words "has no link of its own" do not settle this.
+  - P-06 calls this suggestion "never shown", but its person is shown.
+  - Fix:
+    - Record "edited" when the user picks a role for that row and saves, and "rejected" when they remove it.
+    - Remove "a role no longer allowed" from P-06.
+    - Put into the definition of "shown" the condition the AI-Off edge case already uses: a suggestion is not shown, and blocks nothing, once the draft holds a link for that person.
+    - Add an acceptance scenario for the case, so the answer key (FR-018 item 7, FR-019) has one result.
 
 ## Worth fixing
 
-- **Story 3 sc. 4 and Story 4 sc. 6 (Roles seen):**
-  - Sc. 4 says Roles seen lists every role held on links the user may open. F-014 FR-016 excludes drafts.
-  - The code (`services/bff/src/register/roles-seen.ts`) counts only links on confirmed interactions. A role change on a commitment, issue, risk or document would not show there, despite "reflect it straight away".
-  - A pill could then show records for a role that Roles seen does not list.
-  - Fix: quote F-014 FR-016, and either limit sc. 6 or put the code gap in scope.
-- **FR-001 and SC-001 (list caps):** linked lists are cut at 100 per type, and the organisation roll-up at 300 people. Say the lens is applied before the cut and what is said when the roll-up is incomplete. Otherwise "0 such records missing" can be false.
-- **Q4, FR-002 and FR-004 (a) (pill layout):**
-  - Q4 says one role per side "matches the single-select pills", but two independent choices are not single-select.
-  - Say whether the pills are two labelled groups and how one side is cleared without "All contexts".
-- **A-01 and Q1 ("no list screen of these types"):** simulated mode has F-013 proving lists for issues and commitments (`/framework/records/{table}`). Say whether FR-004 (d), FR-005 and SC-005 include them.
-- **FR-017 (SIM-CON-08):** it also requires a data class filter test (SIM-MCK-10) and a request identifier test (SIM-MCK-12). Both are missing, yet the coverage row says "Covered".
-- **FR-018 item 1 and P-03 (role split):**
-  - SYN-CHK-08 already sets "within 5%" for distributions, so the 5 percentage points is a looser reading, not an open gap. For Owner, 5% of 15% is far tighter than 5 points. Say which is meant and why.
-  - F-016 FR-030 adds links to every confirmed interaction. Meeting the split "across all links" while changing no earlier item may then be impossible.
-  - A-01's count of 33 links will be stale once F-016 merges.
-- **NFR-001 and P-04:** the spec cites the owner's 7 Dec speed-test rule without a record. A search of `governance/decisions`, `docs/roadmap.md` and `features.yml` found none. Cite the waiver record (WVR-PERF-01) where it is held, or ask the person to record it.
-- **Person page meaning (for the approver):** under FS-DM-05, "Customer / developer" on a person's page also lists records where someone else held that role and this person held another. The spec follows the baseline. The F-051 roles line beside the pills counts this person's own roles, so the two numbers can differ. A short on-screen sentence (FR-006 already has "someone was") and a pack case would help.
+Both come from the change that moved the suggested person into the log entry.
+
+- **FR-015 and P-09:** only the mode of the field "roles" and the switch for all AI hide a suggestion. F-019 also holds a mode for "people" (`ai-enabled-fields.ts`). With "people" Off and "roles" on Suggest, an AI-suggested person would still be shown. Fix: hide the suggestion when either mode is Off (FS-AIG-01).
+- **FR-014 "Access" and FR-010:** the log entry takes its access from the interaction alone, while a link takes the stricter of the interaction and the person (RS-03). The spec guards "screen or route" only. Reports and exports of the log (FS-AIG-04, "reportable") and AI sources could name a person the reader may not open, also after the outcome is recorded. Fix: say the rule binds every surface that reads the entry (constitution P7), and add an open item for G3 and the D14 assessment on how the real record store enforces it.
+
+## Earlier findings (pass 2)
+
+| Finding | State |
+|---|---|
+| B1 saves that F-016 refuses | Fixed (FR-011, FR-014, Story 4 sc. 4, Story 5 sc. 4, P-05) |
+| B2 link with no role | Fixed (held in the log entry; RS-04 unchanged; OI-F015-06) |
+| "AI confirmed" needs a change to F-016's save | Fixed (FR-013, FR-014) |
+| One sentence for a visible and a hidden missing role | Fixed (FR-010, FR-012, Story 4 sc. 3) |
+| Roles seen wording | Fixed (Story 3 sc. 4) |
+| SYN-CHK-08 row | Fixed ("Covered in part") |
+| Ask sources list | Fixed (Terms, FR-005, P-07) |
 
 ## Assumed defaults for the approver
 
-| Item | Default | Reviewer's note |
+No item is marked `(assumed - pending review)`. Q1 to Q7 were decided by the coordinator agent under DLG-001, not by the product owner in person. These proposals are still to be confirmed.
+
+| Item | Proposal | Reviewer's note |
 |---|---|---|
-| Q1 | Lens on record pages, Home and existing lists; later lists carry it | Sound in principle; see B3 and B8 |
-| Q2 | F-015 owns role-before-confirm and the role choice | Do not accept as written; F-016 already holds both (B3, B4) |
-| Q3 | No AI here; show and record suggestions; F-020 makes them | Sound; needs B5 |
-| Q4 | One role per side, both must match; kept until cleared or sign-out | Acceptable; see the pill layout item |
-| Q5 | Home pills filter six-type cards; others say "Not filtered by role" | Premise is wrong (B8) |
-| A-02 to A-05 | F-051 patterns; changed suggestion is "User"; placeholder client roles; Local pack only | No objection |
-| P-01, P-02 | Retired roles offered; header and Roles seen not filtered | No objection |
-| P-03, P-04 | Split tolerance and 4 multi-role people; speed measured later | See the items above |
+| P-03 | At least 4 multi-role people in the Local pack | No objection |
+| P-06 | An unseen suggestion keeps no outcome | No objection for AI Off; wrong for a role no longer allowed (B1) |
+| P-07 | Form pick lists and the Ask sources list need no lens | No objection |
+| P-08 | The person-page sentence | No objection |
+| P-09 | AI Off hides the suggested person too | No objection; add the "people" mode |
+| P-10 | A suggestion for a person the owner may not open blocks nothing | No objection |
+
+Also for the approver, from the pack's "Please check" list:
+- FR-012 case (b) can arise only from loaded data, and it needs the unapproved means of OI-F015-04. It is the one item that could stop the plan.
+- G2 is held until F-016 merges.
 
 ## Checked and found sound
 
-- G0, G1 and the baseline hash check pass (Observed). The four SHA-256 values in the G2 pack match the files.
-- The run added only `specs/015-role-lens/` and `governance/packs/015-role-lens/`; `git status` shows no change to a human-owned file.
-- FS-ROL-01 to 04 are all carried with their acceptance wording, and FS-DM-01, 03, 04 and 05 match the baseline.
-- Matching over only the links the user may open (FR-001, FR-010) is the stricter reading, and F-016's data model and F-023 FR-017 agree with it.
-- The SYN 9.3 role percentages, the SYN 5.2 figures, the fault modes (10-second delay, HTTP 429) and the Local pack counts are restated correctly.
-- A-01's seed figures hold (Observed): 33 links, all role source "user"; 6 roles, one of them a placeholder client role.
-- Integration touchpoints name SYS-006 and CON-08. Actors, data classes and governance flags are filled in, and the AI flag is Yes with E09. No flag decides a legal obligation.
-- Nothing adds customer CRM, an external portal or any outbound send. Auto mode is not built (decision 1).
-- There are no `[NEEDS CLARIFICATION]` markers. Q1 to Q5 each carry options and a default.
-- Not checked: the SHA-256 values in the spec's "Sources used" table, and every row of the scope coverage table one by one.
+- The G1 gate check and the baseline hash check pass (Observed).
+- The four SHA-256 values in the G2 pack and the hash of `spec-feedback-2.md` match the files (Observed).
+- `sdd/F-016` is still at `b028927`. Read there (code not run): the form stops a save while a row has no role; the create and change requests need a person and a role; every new link is written as "user"; an unchanged pair is kept; the two missing-role sentences are as the spec quotes them.
+- `link.schema.json` already allows role source "ai-confirmed". RS-04 in the records mock refuses a link with no role, as A-01 says.
+- `ai-suggestion.schema.json` has the outcomes "accepted", "edited" and "rejected", with user and time.
+- The uncommitted changes are only in `specs/015-role-lens/` and `governance/packs/015-role-lens/`.
+- Not checked: the SHA-256 values in the spec's "Sources used" table, `sdd/F-023` and `sdd/F-051` again, and coverage rows whose text did not change.
