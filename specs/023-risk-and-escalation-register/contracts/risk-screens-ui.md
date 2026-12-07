@@ -21,8 +21,12 @@ this branch **before F-023's tasks are approved**. `design/design-system.md` is 
 parts are named here by section and the tasks stage names the components. Where that document differs from the layout
 words below (UI-02, UI-04), the design document wins. The F-050 primitives (`apps/web/src/shared/components/`) and F-013
 blocks (`apps/web/src/shared/records/`) are the parts in this checkout, and tokens are the only source of colour, size
-and spacing (F-050's lint). A risk card or list item carries the risk type strip with an icon and the word "Risk". A
-browser review at **1440 × 900 and 390 × 844** comes before G5.
+and spacing (F-050's lint). A browser review at **1440 × 900 and 390 × 844** comes before G5.
+
+**As built (DEC-F023-15)**: F-051's design foundation marks a record's type with a round icon tile and the type word,
+not a coloured strip. So a risk row, panel and page carry the icon tile with the word "Risk". **The Home "Open risks"
+card is not built (OI-F023-12)**: the two rows about it in this contract (the pattern table above and UI-02) describe
+what is still to be done.
 
 ## UI-02 Screens
 

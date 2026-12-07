@@ -24,7 +24,8 @@ never half applied. TS-31, TS-32.
 ## Simulated and sandbox parity (FR-025)
 
 The CON-08 contract tests of TS-32 are written once and run in simulated mode by the agent; a person runs the same file
-in sandbox mode (`quickstart.md` §4). The expected results are the same in both.
+in sandbox mode (`sandbox-handoff.md`). The expected results are the same in both. **As built**: the records mock also
+has one test-only control, `removeRow`, used to show a store with no matrix row; no door or connector call reaches it.
 
 ## Certification
 

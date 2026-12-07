@@ -30,14 +30,16 @@ npx vitest run tests/security/foundation-scan.test.ts && gitleaks detect --sourc
 npm run start:local
 ```
 
-Sign in as a seeded engager and open `/risks`: the register lists the risks that user may open, escalated first;
-switch to the matrix; open `RSK-READY`, escalate it to ELT, and read the "people will be told" message; clear it with a
-note. Then `npm run test:e2e -- risks` and `npm run test:perf:risks` (TS-25 to TS-29, TS-39).
+Sign in as a seeded S&E lead (an engager may escalate only a risk they own) and open `/risks`: the register lists the
+risks that user may open, escalated first; switch to the matrix; open "Determination feedback may not be heard" (pack
+case `RSK-READY`), escalate it to ELT, and read the message about who will be told; clear it with a note. Then
+`npm run test:e2e -- risk-` and `npm run test:perf:risks` (TS-25 to TS-29). TS-39 (the Home card) is not built
+(OI-F023-12).
 
 ## 4. Sandbox (a person, not the agent)
 
-Run `tests/contract/record-store-f023.contract.test.ts` with the sandbox profile against the UST tenant (TS-32), and
-confirm:
+Follow `sandbox-handoff.md`: run `tests/contract/record-store-f023.contract.test.ts` and
+`record-store-f023-history.test.ts` with the sandbox settings against the UST tenant (TS-32, TS-23), and confirm:
 
 - OI-F023-01: the rating is recalculated inside a change set.
 - OI-F023-02: the role on the history and event tables is create and read only.

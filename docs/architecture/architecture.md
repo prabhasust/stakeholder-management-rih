@@ -3678,11 +3678,11 @@ Revert the F-051 merge. That restores token contract 2.0.0, F-010 `shell-ui.md`,
 | `specs/051-design-system-families-for/contracts/families-ui.md` | plan stage (revised) | see G3 pack |
 | `specs/051-design-system-families-for/design/target.html` | design target | `e8b004dd6bbc` |
 
-## 15. F-023 risk and escalation register (proposal, plan stage)
+## 15. F-023 risk and escalation register (as built, simulated mode)
 
 **Source**: `specs/023-risk-and-escalation-register/plan.md`, ADR-F023-01 to ADR-F023-05, CR-F023-01 to CR-F023-05,
-contracts `risk-bff.openapi.yaml` (19 operations) and `escalation-event.md`. **Status**: Proposal for G3; nothing here
-is built yet.
+contracts `risk-bff.openapi.yaml` (19 operations) and `escalation-event.md`. **Status**: Built for review at G5, in
+simulated mode only. The Home "Open risks" card is not built (OI-F023-12).
 
 ### 15.1 Context (delta)
 
@@ -3701,14 +3701,16 @@ F-023; F-032 delivers escalation notices from the event rows.
 ```text
 Web app
   features/risks/* (register table + matrix + matrix table twin, escalated list, risk page with highlights header,
-                    form, escalate and clear dialogs, Home "Open risks" card); band-colours.ts (the one band-colour
-                    mapping); screens composed from the shared parts of design/design-system.md
+                    form, and the escalate, clear, owner, close, archive and link dialogs); band-colours.ts (the one
+                    band-colour mapping); screens composed from the shared parts of design/design-system.md
   features/register/LinkedRecordsSection.tsx: + "Open risks only" (CR-F023-03)
   navigation item "risks": built (CR-F023-04)
 Backend-for-frontend
-  api/risk-doors.ts, risk-write-doors.ts, risk-escalation-doors.ts, risk-settings-doors.ts, risk-problems.ts
-    --> risks/* (rating-bands, risk-lists, risk-page, risk-owner, escalation, escalation-recipients,
-                 escalation-ids, risk-relations) --> F-006 access-reads / access-changes --> CON-08
+  api/risk-doors.ts, risk-write-doors.ts, risk-escalation-doors.ts, risk-link-doors.ts, risk-settings-doors.ts,
+    risk-door-registry.ts, risk-door-call.ts, risk-write-call.ts, risk-list-query.ts, risk-problems.ts
+    --> risks/* (rating-bands, risk-lists, risk-page, risk-owner, escalation, escalation-recipients, escalation-ids,
+                 risk-relations, risk-reference, risk-write-input) --> F-006 access-reads / access-changes --> CON-08
+  The sequences below are as built; the tests that walk them are tests/system/risk-*.
   register/reference-values.ts: category list leaves out risk categories (CR-F023-05)
 Connectors
   CON-08: risk escalatedTo becomes a level (elt | board), + escalatedBy; tables srih_riskescalation,

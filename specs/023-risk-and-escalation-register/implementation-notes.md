@@ -103,6 +103,8 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
 - (T076) the four link and relation doors are in `api/risk-link-doors.ts`, not `risk-write-doors.ts`, to keep each file
   readable. The escalated list is in `risk-escalation-doors.ts` the same way.
 - ASSUMPTION: (T075) a link made from a risk's page has link type `mentioned`, as the pack's risk links do.
+- (T078) the link and relation dialogs are in `RiskPeople.tsx`, `RiskRelated.tsx` and `RecordSearch.tsx`, beside the
+  lists they change, not in `RiskActionDialogs.tsx`.
 
 ## Plan documents updated
 
@@ -114,6 +116,50 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
 
 - `plan.md`: the four G3 text fixes, the DEC-F023-15 and OI-F023-12 rows, FR-031 marked not built (T003).
 - `contracts/risk-answer-key.schema.json`: T001 found objects that allowed undeclared properties; they are now closed.
+
+## How to read this change
+
+Read in this order. Each step is small enough to read on its own.
+
+1. **The words**: `contracts/risk-bff.openapi.yaml` (the 19 doors) and `contracts/risk-screens-ui.md` (screens and
+   messages M-01 to M-26).
+2. **The store** (CR-F023-01): `packages/canonical-model/` (three tables, `rating`, `escalatedBy`),
+   `connectors/record-store/`, and the mock's rules RS-20 (rating) and RS-21 (history is never changed).
+3. **Who may escalate** (CR-F023-02): the one new grant in `packages/access-model/`, then
+   `services/bff/src/risks/escalation.ts`, which adds "or the risk's own owner".
+4. **A read, end to end**: `api/risk-door-registry.ts` → `api/risk-doors.ts` → `risks/risk-lists.ts` or
+   `risks/risk-page.ts`. Everything is read as the signed-in user, and counts come only from rows that came back.
+5. **A write, end to end**: `api/risk-write-call.ts` holds the steps every write shares (decide, repeat, version, log,
+   store). Then `risk-write-doors.ts`, `risk-escalation-doors.ts`, `risk-link-doors.ts`.
+6. **Settings**: `risks/rating-bands.ts` and `api/risk-settings-doors.ts`.
+7. **Screens**: `apps/web/src/features/risks/`. Start at `RiskRegisterPage.tsx` and `RiskRecordPage.tsx`. All words a
+   user reads are in `risk-messages.ts`; all band colours in `band-colours.ts`; every confirm dialog is `RiskDialog.tsx`.
+8. **Small changes to other features**: "Open risks only" (`register/LinkedRecordsSection.tsx`), risk categories left
+   out of F-014's list (`register/reference-values.ts`), the navigation item, F-013's "More actions" focus, F-014's
+   `OwnerPicker` handing back a name, and the request code moved to `shared/records/backend-door.ts`.
+9. **Test data**: `data/synthetic/config/risk-plan.json` says every case in plain rows; `risk-layout.ts` turns it into
+   records and `risk-answer-key.ts` into what each user should see.
+
+To try it: `quickstart.md` §3.
+
+Two things that surprise a reader:
+
+- An escalation writes the risk, its history row and its event row in one change set, or none of them. The event id is
+  made from the risk id and version, so a repeated save cannot make a second event.
+- A hidden record and a missing record get the same reply everywhere, including ids sent inside a request body.
+
+## For the G5 pack
+
+- **Screens**: `evidence/screens/`, with the review in `evidence/defects.md`.
+- **E09 writing audit** (OI-F023-06): the agent-written pack text is in `data/synthetic/config/risk-plan.json`; a
+  reviewer who did not write it checks that it is logged and screened.
+- **DEC-F023-15**: a risk is marked by the icon tile and the word "Risk", not a type strip.
+- **OI-F023-12**: FR-031, Story 2 scenario 6, SC-011 and TS-39 are not met (no Home card).
+- **Spec wording for a person to correct** (`spec.md` is not edited): FR-030 says "type strip"; FR-031 asks for the
+  card; the "duplicate" edge case should read that a duplicated read answers once and a duplicated write is made once.
+- **Design-system owner**: confirm the word "rating" in the risk screens (T004 below), and a proposal to add a "Risk
+  matrix" pattern (`RiskMatrixGrid.tsx` with its table twin) to `design-system.md`.
+- **Other open items**: OI-F023-01 to -11 in `plan.md`; the sandbox ones are in `sandbox-handoff.md`.
 
 ## Progress
 
@@ -142,3 +188,5 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
 | T065 to T071 | 03:35 (8 Dec) | `npm run test:e2e -- risk-actions risk-escalation risk-form risk-register`: 38 passed (the new specs failed before the dialogs; one found that Reload crashed the page, fixed). `npm test -- tests/system/risk-owner-change tests/system/risk-lifecycle`: 22 passed, against doors built at T036 to T038 |
 | T023 to T025, T027 to T029, T074 to T076 | 04:10 (8 Dec) | `npm test -- tests/system/risk tests/system/access-probe-risks tests/security/risk tests/unit/risk`: 26 files, 305 tests passed. The link tests failed first (doors unbuilt) |
 | T072, T073 | 04:45 (8 Dec) | `npm run test:e2e -- risk-accessibility risk-page risk-register`: 72 passed. Axe first found the matrix cells' visible words running together (fixed) |
+| T077 to T079 | 05:05 (8 Dec) | `npm run test:e2e -- risk-person risk-links`: the person specs failed with no "Open risks only" box, then 8 passed. The dialogs were built with T073 |
+| T084 to T086 | 05:20 (8 Dec) | documents: each hand-off row has a command or check and an expected result; rollback steps compared with `plan.md`; each listed ID has a carrier |
