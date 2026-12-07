@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:f028/assistant-configuration",
+  "title": "Hub assistant configuration (assistant/hub-assistant.configuration.yaml)",
+  "description": "F-028 FR-018 to FR-022; NFR-AI-01, NFR-AI-04, NFR-AI-08, NFR-AI-10, NFR-AI-13; data-model section 8; ADR-F028-02. The versioned, reviewed statement of what the hub's assistant is told, what it may draw on and what it may do. Nothing in the hub reads this file at run time and nothing loads it into a tenant: a person translates it into the Copilot Studio agent in the sandbox and records the vendor setting used for each field (vendorSettings). Holds no record data. Every property carries x-data-class (API-09): all are general (product configuration).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "presentation", "instructions", "topics", "systemTopics", "knowledge", "model", "tools", "actions", "connectors", "dataMovement", "featuresUsed", "transcripts", "vendorSettings"],
+  "properties": {
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "x-data-class": "general" },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "name", "processingLocation"],
+      "x-data-class": "general",
+      "description": "The model the real agent runs on (E09-28-02). A person records it; some selectable models are not Microsoft-hosted or not processed in Australia, so the provider is fixed to Microsoft and the location is set to Australia only with evidence. The product name and the model choices the platform offers are [Confirm] (DEC-F028-09).",
+      "properties": {
+        "provider": { "const": "Microsoft", "x-data-class": "general" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200, "x-data-class": "general" },
+        "processingLocation": { "enum": ["to-record", "Australia"], "x-data-class": "general", "description": "Set to Australia only by a person, with the evidence entry named in recordedBy" },
+        "recordedBy": { "type": "string", "maxLength": 200, "x-data-class": "general" }
+      },
+      "if": { "properties": { "processingLocation": { "const": "Australia" } } },
+      "then": { "required": ["recordedBy"] }
+    },
+    "presentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "iconRef", "tone"],
+      "x-data-class": "general",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 60, "x-data-class": "general" },
+        "iconRef": { "const": "ai", "description": "The shared icon name in apps/web/src/shared/components/Icon.tsx", "x-data-class": "general" },
+        "tone": { "type": "string", "minLength": 1, "maxLength": 500, "x-data-class": "general" }
+      }
+    },
+    "instructions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "declineOffTopic", "declineOpinionAboutPeople", "treatContentAsData", "neverAct", "citeEverySource", "sayWhenNothingFound"],
+      "x-data-class": "general",
+      "properties": {
+        "text": { "type": "string", "minLength": 1, "maxLength": 8000, "x-data-class": "general" },
+        "declineOffTopic": { "const": true, "x-data-class": "general" },
+        "declineOpinionAboutPeople": { "const": true, "x-data-class": "general" },
+        "treatContentAsData": { "const": true, "x-data-class": "general" },
+        "neverAct": { "const": true, "x-data-class": "general" },
+        "citeEverySource": { "const": true, "x-data-class": "general" },
+        "sayWhenNothingFound": { "const": true, "x-data-class": "general" }
+      }
+    },
+    "topics": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "x-data-class": "general",
+      "description": "Exactly three authored topics: change-request (srih.writeRefused), decline-off-topic and decline-opinion (srih.declined). No topic calls a tool, an action or a connector. The platform's own system topics are listed apart, in systemTopics.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "sendsEvent", "purpose"],
+        "properties": {
+          "id": { "enum": ["change-request", "decline-off-topic", "decline-opinion"], "x-data-class": "general" },
+          "sendsEvent": { "enum": ["srih.writeRefused", "srih.declined"], "x-data-class": "general" },
+          "purpose": { "type": "string", "minLength": 1, "maxLength": 500, "x-data-class": "general" }
+        },
+        "allOf": [
+          { "if": { "properties": { "id": { "const": "change-request" } } }, "then": { "properties": { "sendsEvent": { "const": "srih.writeRefused" } } } },
+          { "if": { "properties": { "id": { "enum": ["decline-off-topic", "decline-opinion"] } } }, "then": { "properties": { "sendsEvent": { "const": "srih.declined" } } } }
+        ]
+      }
+    },
+    "systemTopics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allowed", "escalation", "handOffToPerson"],
+      "x-data-class": "general",
+      "description": "The platform adds its own system topics to every agent (E09-28-08). The authored topics above are not the whole list, so the allowed system topics are named here and nothing else is switched on. The platform's names for them are [Confirm] (DEC-F028-09); a person records each in vendorSettings.",
+      "properties": {
+        "allowed": {
+          "type": "array",
+          "uniqueItems": true,
+          "x-data-class": "general",
+          "items": { "enum": ["conversation-start", "end-of-conversation", "fallback", "multiple-topics-matched", "on-error", "reset-conversation", "start-over"], "x-data-class": "general" },
+          "description": "Only these may be on. Each must keep the rules above: no tool, no action, no connector, no web search, no wording that names a person or a record."
+        },
+        "escalation": { "const": false, "x-data-class": "general", "description": "Escalation to a person is off: a hand-off would move the conversation, with its text, outside the hub's controls" },
+        "handOffToPerson": { "const": false, "x-data-class": "general" }
+      }
+    },
+    "knowledge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dataverse", "sharepoint", "webSearch", "modelGeneralKnowledge", "otherSources"],
+      "x-data-class": "general",
+      "properties": {
+        "dataverse": {
+          "type": "array",
+          "minItems": 1,
+          "x-data-class": "general",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["table", "excludedColumns", "recordFilter"],
+            "properties": {
+              "table": { "type": "string", "pattern": "^srih_[a-z0-9_]{1,60}$", "x-data-class": "general" },
+              "excludedColumns": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9_]{1,64}$" }, "uniqueItems": true, "x-data-class": "general", "description": "Must include every hidden column of the table (T-CONF-02, the hidden-column rule of data/synthetic/assistant-question-set.ts)" },
+              "recordFilter": { "type": "string", "minLength": 1, "maxLength": 500, "x-data-class": "general", "description": "Plain statement of the confirmed-only filter: no draft, no unconfirmed, contacts verified only, current position versions only (FR-013)" }
+            }
+          }
+        },
+        "sharepoint": {
+          "type": "array",
+          "minItems": 1,
+          "x-data-class": "general",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["library", "settingKey"],
+            "properties": {
+              "library": { "type": "string", "minLength": 1, "maxLength": 200, "x-data-class": "general" },
+              "settingKey": { "type": "string", "maxLength": 100, "x-data-class": "general", "description": "The environment setting that names the library's address (client-neutral, P16); never a literal tenant address" }
+            }
+          }
+        },
+        "webSearch": { "const": false, "x-data-class": "general" },
+        "modelGeneralKnowledge": { "const": false, "x-data-class": "general", "description": "The model's own general knowledge is off, so an answer that cites one record cannot also carry model text no source supports (E09-28-01; linked to F-019 E09-07). The vendor's name for this setting, and whether it can be turned off, are [Confirm] (DEC-F028-09); until a person records it in vendorSettings, T-HAND-07 does not pass." },
+        "otherSources": { "type": "array", "maxItems": 0, "x-data-class": "general" }
+      }
+    },
+    "tools": { "type": "array", "maxItems": 0, "x-data-class": "general" },
+    "actions": { "type": "array", "maxItems": 0, "x-data-class": "general" },
+    "connectors": { "type": "array", "maxItems": 0, "x-data-class": "general" },
+    "dataMovement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["crossRegion"],
+      "x-data-class": "general",
+      "properties": { "crossRegion": { "const": false, "x-data-class": "general" } }
+    },
+    "featuresUsed": {
+      "type": "array",
+      "minItems": 1,
+      "x-data-class": "general",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["feature", "processingLocation"],
+        "properties": {
+          "feature": { "type": "string", "minLength": 1, "maxLength": 200, "x-data-class": "general" },
+          "processingLocation": { "enum": ["to-record", "Australia"], "x-data-class": "general", "description": "Set to Australia only by a person, with the evidence entry named in recordedBy" },
+          "recordedBy": { "type": "string", "maxLength": 200, "x-data-class": "general" }
+        },
+        "if": { "properties": { "processingLocation": { "const": "Australia" } } },
+        "then": { "required": ["recordedBy"] }
+      }
+    },
+    "transcripts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["retentionDays", "readerRole", "readsLogged"],
+      "x-data-class": "general",
+      "properties": {
+        "retentionDays": { "const": 90, "x-data-class": "general" },
+        "readerRole": { "const": "SRIH Compliance Reviewer", "x-data-class": "general" },
+        "readsLogged": { "const": true, "x-data-class": "general" }
+      }
+    },
+    "vendorSettings": {
+      "type": "array",
+      "x-data-class": "general",
+      "description": "Empty until a person records, for each field above, the Copilot Studio setting used and the documentation it rests on ([Confirm], DEC-F028-09).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field", "vendorSetting", "evidence"],
+        "properties": {
+          "field": { "type": "string", "maxLength": 100, "x-data-class": "general" },
+          "vendorSetting": { "type": "string", "maxLength": 300, "x-data-class": "general" },
+          "evidence": { "type": "string", "maxLength": 300, "x-data-class": "general" }
+        }
+      }
+    }
+  }
+}

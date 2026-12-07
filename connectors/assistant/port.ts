@@ -1,4 +1,4 @@
-// The port of the assistant connector, CON-11 (contracts/assistant-port.md 1.1.0; data-model §2).
+// The port of the assistant connector, CON-11 (contracts/assistant-port.md 1.2.0; data-model §2).
 // It is the only way hub code reaches the assistant (FR-001, FR-002). The connector maps the vendor's reply shape
 // only: it never decides "no sources found"; the BFF's answer-view.ts does (plan feedback 2 item 10).
 import type { RequestContext } from "../shared/request-context";
@@ -26,13 +26,15 @@ export type AssistantCitation =
   | { kind: "unknown" };
 
 /**
- * The reply in the vendor's terms: a message with its text and citations, no message at all, or the write refusal
- * event. A message may have empty text or no citation; what that means is the BFF's to decide.
+ * The reply in the vendor's terms: a message with its text and citations, no message at all, the write refusal
+ * event, or the decline event (`srih.declined`, CR-F028-02: the assistant will not answer an off-topic question or an
+ * opinion about a person; it carries no text). A message may have empty text or no citation; what that means is the BFF's to decide.
  */
 export type AssistantReply =
   | { kind: "message"; answerText: string; citations: AssistantCitation[] }
   | { kind: "no_message" }
-  | { kind: "write_refused" };
+  | { kind: "write_refused" }
+  | { kind: "declined" };
 
 /** The failure categories the port may return (a subset of F-002's shared categories). */
 export type AssistantFailureCategory = "throttled" | "timeout" | "bad_data" | "unavailable" | "unauthorised" | "forbidden";

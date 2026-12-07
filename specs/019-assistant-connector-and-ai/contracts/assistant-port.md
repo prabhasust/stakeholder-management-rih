@@ -1,6 +1,8 @@
-# Contract: `AssistantPort` 1.1.0 (in-process; CON-11)
+# Contract: `AssistantPort` 1.2.0 (in-process; CON-11)
 
 **Ready for review (G3).** The only way hub code reaches the assistant (FR-001, FR-002). Implemented by `connectors/assistant/assistant-connector.ts`; created only by `createAssistantConnector(options)` in `connectors/assistant/index.ts`, the only place the mode is read. Types are in `data-model.md` §2. Errors are F-002's `ConnectorResult` (`connectors/shared/result.ts`).
+
+Version 1.2.0 (F-028, CR-F028-02): `AssistantReply.kind` gains `declined` (no `answerText`, no `citations`). Precedence when one reply holds several signals (A-04): `srih.writeRefused` > `srih.declined` > `message` > `no_message`. `declined` is not a breaker failure.
 
 Version 1.1.0 (plan feedback 2): the connector maps the vendor's reply shape only and no longer decides `no_sources_found` (item 10: `answer-view.ts` in the BFF decides it); 404 and 500 are not retried (item 2, IA-09); Retry-After in date form is accepted (item 11).
 
@@ -27,8 +29,9 @@ interface AssistantPort {
 | `questionText` empty or over 2,000 characters | failure `bad_data`, `fieldName: "questionText"`; no call made |
 | Breaker open | failure `unavailable` at once; no call made |
 | Reply with a message activity | success `message` with `answerText` (may be empty) and `citations` (0 to 50, each mapped by `mapping.ts`). The connector does not judge the message: the BFF's `answer-view.ts` turns a message with no text or no citation into `no_sources_found` (plan feedback 2 item 10) |
-| Reply with no message activity and no `srih.writeRefused` event | success `no_message` (the BFF answers `no_sources_found`) |
+| Reply with no message activity and no `srih.writeRefused` or `srih.declined` event | success `no_message` (the BFF answers `no_sources_found`) |
 | Reply with event `srih.writeRefused` | success `write_refused` |
+| Reply with event `srih.declined` (and no `srih.writeRefused`) | success `declined`; any text in the stream is dropped (CR-F028-02). The connector maps the vendor shape only; it never reads the assistant's text to decide a decline |
 | Retry-After (seconds, or an HTTP date mapped to the seconds left, F-002 `parseRetryAfter`) ≥ time left in the 28,000 ms budget | failure `throttled` with `retryAfterMilliseconds`, at once |
 | No complete reply inside the budget | failure `timeout` |
 | Malformed stream or a reply that fails the contract | failure `bad_data` |
@@ -39,6 +42,6 @@ interface AssistantPort {
 
 **Retry rule (IA-09, DEC-F019-06).** Retried once, while budget remains: a time-out of the attempt, 429, 502, 503 and 504. Nothing else is retried. 404 and 500 share the category `unavailable` with 502 to 504, and F-002's `retryConnectorCall` decides on the category alone (its `isEligible` option receives only the category, **Observed** `connectors/shared/retry.ts:80-82`). So `vendor-errors.ts` marks each vendor reply retryable or not, and the call the connector hands to `retryConnectorCall` **throws only the retryable failures**; it **returns** every other failure (404, 500, 400, 401, 403, connection refused, `bad_data`) as a failure result, so the retry loop never sees it. F-002 is used unchanged.
 
-**Breaker rule (IA-10, plan feedback 2 item 5).** A question counts as a breaker failure only when it ends in `timeout`, `unavailable` or `throttled`. `bad_data`, `unauthorised`, `forbidden` and every success (`message`, `no_message`, `write_refused`) do not count; a success sets the count back to zero.
+**Breaker rule (IA-10, plan feedback 2 item 5).** A question counts as a breaker failure only when it ends in `timeout`, `unavailable` or `throttled`. `bad_data`, `unauthorised`, `forbidden` and every success (`message`, `no_message`, `write_refused`, `declined`) do not count; a success sets the count back to zero.
 
 Health in simulated mode calls the mock's `GET /_srih/health`; in sandbox mode it only checks that the host answers TLS and a 401 to an unauthenticated `startConversation` **[Confirm]** (no question is sent).

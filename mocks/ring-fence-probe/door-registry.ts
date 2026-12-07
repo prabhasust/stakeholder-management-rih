@@ -208,8 +208,8 @@ export interface AssistantDoorReport {
 /** Asks the started backend one question as the user. */
 export type AssistantDoorSender = (token: string, question: string) => Promise<DoorReply>;
 
-/** The outcomes that give a user nothing: an empty answer, or an answer the hub withheld. */
-const NOTHING_GIVEN = new Set(["no_sources_found", "answer_withheld"]);
+/** The outcomes that give a user nothing: an empty answer, an answer the hub withheld, or a question it declined (F-028). */
+const NOTHING_GIVEN = new Set(["no_sources_found", "answer_withheld", "declined"]);
 
 /**
  * Whether the ask route's reply gave the user anything of the question. Any answer is a leak, since every source of the

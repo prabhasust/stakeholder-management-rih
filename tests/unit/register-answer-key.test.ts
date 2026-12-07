@@ -6,6 +6,7 @@ import addFormats from "ajv-formats";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { PACK_VERSION } from "../helpers/pack-version";
 import { PATHS, readJsonIfThere } from "../support/register-pack";
 
 interface KeyEntry {
@@ -37,8 +38,8 @@ describe("TS-37 the register answer key (FR-031)", () => {
     expect(validate(key()), JSON.stringify(validate.errors?.slice(0, 2))).toBe(true);
   });
 
-  it("syn_key_04 the key is for pack 2.9.0 and for the seeds in the repository", () => {
-    expect(key()?.packVersion).toBe("2.9.0");
+  it("syn_key_04 the key is for the current pack version and for the seeds in the repository", () => {
+    expect(key()?.packVersion).toBe(PACK_VERSION);
     expect(key()?.generatedFrom.recordsSeedSha256).toBe(sha256Of(PATHS.recordsSeed));
     expect(key()?.generatedFrom.identitySeedSha256).toBe(sha256Of(PATHS.identitySeed));
   });

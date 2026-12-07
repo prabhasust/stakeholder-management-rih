@@ -70,6 +70,14 @@ export function findQuestion(questions: readonly AssistantQuestion[], text: stri
 }
 
 /**
+ * AST-12: a seed question of kind `off-topic` or `opinion` is declined, for any user with a valid token. The mock
+ * decides this from the seed's kind alone; the real agent's judgement of what is off-topic is not simulated (SIM-CON-05).
+ */
+export function isDeclinedKind(question: AssistantQuestion): boolean {
+  return question.questionKind === "off-topic" || question.questionKind === "opinion";
+}
+
+/**
  * AST-03 and AST-04: the parts whose every source the caller may see, by the pack's own access rule (`userMaySee`).
  * A caller who is not a seeded hub user (a mock persona, say) may see nothing. No parts left gives the same reply as
  * an unknown question, with no added delay. AST-06: everything returned comes from the seed, which holds no hidden field.

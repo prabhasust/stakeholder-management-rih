@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-019" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-019" | "F-028" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -52,6 +52,9 @@ export const RING_FENCING_SURFACES: readonly RingFencingSurface[] = [
   // F-019 (FR-004, FR-034): the AI context surface, added by the feature that builds it (LATER_SURFACES_RULE).
   { id: "assistant", builtBy: "F-019", checkedBy: "tests/integration/assistant-source-check.test.ts",
     roleRule: "Any hub role may ask; every cited source is read again as the user through the same read paths, and any source the user may not open withholds the whole answer, logged and alerted" },
+  // F-028 (FR-012 to FR-014; CR-F028-05): the pane shows what the route returned and decides nothing itself.
+  { id: "ask-pane", builtBy: "F-028", checkedBy: "tests/e2e/ask-pane-ring-fence.spec.ts",
+    roleRule: "The pane shows only what the ask route returned for the signed-in user; the route decides who sees what, so the pane has no filter of its own, and every source link opens a record page that applies the user's access again" },
 ];
 
 /**

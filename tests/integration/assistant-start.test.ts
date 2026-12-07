@@ -85,7 +85,7 @@ describe("T-START-01 (mock part) the assistant mock starts with the others", () 
 
   it("the assistant mock's run holds the seed of the current pack version", () => {
     const summary = system.assistant.mock.seedSummary(system.assistant.runId);
-    expect(summary?.questionCount).toBe(65);
+    expect(summary?.questionCount).toBe(79); // 65 of F-019 and 14 of F-028 (CR-F028-03)
     expect(summary?.packVersion).toMatch(/^\d+\.\d+\.\d+$/);
   });
 });

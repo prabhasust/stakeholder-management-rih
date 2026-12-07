@@ -9,6 +9,8 @@ interface PlainLinkProps {
   accessibleName?: string;
   style?: CSSProperties;
   className?: string;
+  /** A test id, for a screen whose tests must find this link (F-028's `ask-source`). Changes nothing else. */
+  testId?: string;
   children: ReactNode;
 }
 
@@ -17,7 +19,7 @@ function isNewTabClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0;
 }
 
-export function PlainLink({ path, accessibleName, style, className, children }: PlainLinkProps) {
+export function PlainLink({ path, accessibleName, style, className, testId, children }: PlainLinkProps) {
   function open(event: MouseEvent<HTMLAnchorElement>) {
     if (isNewTabClick(event)) return;
     event.preventDefault();
@@ -25,7 +27,7 @@ export function PlainLink({ path, accessibleName, style, className, children }: 
   }
 
   return (
-    <a href={path} aria-label={accessibleName} style={style} className={className} onClick={open}>
+    <a href={path} aria-label={accessibleName} style={style} className={className} data-testid={testId} onClick={open}>
       {children}
     </a>
   );

@@ -75,6 +75,8 @@ The F-002 filter (`filterDataClasses`) runs before every send with SYS-009's app
 | A message activity | `message` (success): text and the citations `mapping.ts` maps, 0 to 50. The connector does not decide what a message with no citation means; the BFF's `answer-view.ts` answers `no_sources_found` for it (plan feedback 2 item 10, CF-04) | — |
 | No message activity | `no_message` (success); the BFF answers `no_sources_found` | — |
 | Event `srih.writeRefused` | `write_refused` (success) | — |
+| Event `srih.declined` (F-028, CR-F028-02) | `declined` (success); the BFF answers `200 declined` and writes one AI query entry. Precedence: `srih.writeRefused` > `srih.declined` > message > no message. Text beside a decline event is dropped. A decline is a success for the breaker (not counted) | — |
+| Event `srih.declined` twice (F-028, E12-M1) | one `declined` reply, so one AI query entry and one outbox event; the reader returns one reply kind for a whole stream | — |
 | Any other activity type (the contract's `type` is an open string, plan feedback 2 item 4), any other event, suggested action or card action | dropped by `reply-reader.ts`; counted in the diagnostic | — |
 
 ## 8. Modes
@@ -103,11 +105,13 @@ Same code in every mode; only settings change (FR-014, IA-19).
 
 ## 9. Tests
 
-Contract tests in simulated mode (sandbox by a person, IT-115); one test per fault type (down; slow, 10 s; throttled, 429; bad data; duplicate); data-class filter test; request-id test (FR-013). Retry rule (T-FLT-09), breaker failure set (T-FLT-08), Retry-After date form (T-FLT-10), per-user request limit (T-FLT-11), extra headers from settings (T-HDR-01). Detail: `test-strategy.md` T-CTR-01, T-FLT-01 to T-FLT-11, T-HDR-01, T-DCF-01, T-RID-01, T-MODE-01 to T-MODE-03; by a person T-SBX-00, T-SBX-01, T-WRT-03.
+Contract tests in simulated mode (sandbox by a person, IT-115); one test per fault type (down; slow, 10 s; throttled, 429; bad data; duplicate); data-class filter test; request-id test (FR-013). Retry rule (T-FLT-09), breaker failure set (T-FLT-08), Retry-After date form (T-FLT-10), per-user request limit (T-FLT-11), extra headers from settings (T-HDR-01). Detail: `test-strategy.md` T-CTR-01, T-FLT-01 to T-FLT-11, T-HDR-01, T-DCF-01, T-RID-01, T-MODE-01 to T-MODE-03; by a person T-SBX-00, T-SBX-01, T-WRT-03. F-028 adds T-DECL-02 (unit, the reply reader), T-DECL-06 (the `duplicate` fault on the declined path) and T-CTRD-01 (b) (the declined stream against the vendor contract 1.2.0).
 
 ## 10. What the simulation cannot prove
 
 Answer content and quality (IT-38); the real assistant's permission trimming and column security in answers (IT-33, OI-04, NFR open item N2); resistance to injection (IT-37); processing location and cross-region data movement (NFR-AI-01, MS-27, OI-02); the real citation and stream shapes (DEC-F019-10); **answer text drawn from uncited content** (plan feedback 2 item 18; NFR-AI-05, FS-ACC-06): the hub's source check proves only that every *cited* source may be opened by the user, not that the text came only from those sources, so text the real agent drew from a source it did not cite passes the check; the mock cannot show this because its answers are built only from their cited parts; the platform-side tools and actions configured on the real agent (LLM06, threat A-08). Evidence for these comes only from the sandbox suite, run by a person (NFR-INT-11, CF-21), which A-11 holds back until a cap is in force (OI-09).
+
+**Added by F-028 (CR-F028-02):** whether the real agent declines off-topic and opinion prompts, and declines every opinion prompt by the same event whatever person is named (T-HAND-06); whether the real agent answers an opinion prompt as a sourced answer instead of declining: the hub has no control of its own against that (threat model A-28-06, residual risk R-28-01); and the real agent's response timing for a decline (T-SPEED-01 measures the mock only).
 
 ## 11. Operations
 
@@ -118,7 +122,7 @@ Payload-free diagnostic per call (operation, outcome, duration, retries, dropped
 - Permission approved (OI-01).
 - Location recorded Australia, and data movement across regions confirmed off for the agent's environment (OI-02, MS-27; plan feedback 2 item 12).
 - Cap in force (OI-05).
-- The agent has **no tools, actions or connectors except the change-request topic** that emits `srih.writeRefused` (threat A-08, LLM06; plan feedback 2 item 13), checked in the agent's configuration.
+- The agent has **no tools, actions or connectors**; its authored topics are exactly those of `assistant/hub-assistant.configuration.yaml` at the released version: the change-request topic (`srih.writeRefused`) and the two decline topics (`srih.declined`), none of which calls a tool, action or connector; the platform's system topics are only those the file lists, with escalation and hand-off to a person off; knowledge, excluded columns, web search, the model's general knowledge (`knowledge.modelGeneralKnowledge: false`), the model and its provider and processing location (`model`), cross-region and transcripts match the file (threat A-08, LLM06; plan feedback 2 item 13; F-028 T-HAND-07, T-HAND-08), checked in the agent's configuration.
 - Each `CON11_*` flag recorded in the sandbox evidence with who set it and the record entry it rests on (plan feedback 2 item 16).
 - Vendor facts confirmed (DEC-F019-10); the sandbox request limit set from the vendor's published limits.
 - Sandbox contract tests and the 50 × 4 permission pack passed, with the permission-pack criteria including **answer text drawn from uncited content** (§10; a reviewer reads each sandbox answer against its cited sources and fails any claim no cited source supports, T-SBX-01); the five write-attempt questions refused with the sandbox Dataverse unchanged (T-WRT-03).

@@ -4,7 +4,7 @@
 //
 // Until the person has accepted the privacy notice on this browser, none of the hub is shown: only the status strip, the
 // notice, and after Escape a panel that reopens it (FR-022, decision I4).
-import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { NAVIGATION_CATALOGUE } from "../../../../../../packages/navigation-catalogue";
 import type { WebSettings } from "../../../shared/config/web-settings";
 import { provingPage } from "../../framework-proving/ProvingPage";
@@ -17,6 +17,7 @@ import { featurePageOf, subPathOwners } from "../../../shared/shell/feature-page
 import { decideRoute, type RouteDecision } from "../../../shared/shell/route-decision";
 import { navigate } from "../../../shared/shell/routing";
 import { readTeamsHost } from "../../../shared/shell/teams-host";
+import { AskPaneProvider, useOptionalAskPane, type AskBff } from "../../ask/AskPaneProvider";
 import { useCurrentPath } from "../hooks/useCurrentPath";
 import { useNavigationCollapse } from "../hooks/useNavigationCollapse";
 import { usePrivacyNotice } from "../hooks/usePrivacyNotice";
@@ -44,6 +45,8 @@ interface ShellProps {
   onSignOut: () => void;
   /** The status strip, shown in the header. */
   status?: ReactNode;
+  /** F-028: the backend client the Ask pane asks through. Without one there is no pane and the Ask place stays reserved, as before. */
+  askBff?: AskBff;
 }
 
 const NOT_FOUND_PAGE = { title: "Page not found", content: <NotFoundPage /> };
@@ -90,7 +93,9 @@ export function pageFor(decision: RouteDecision, path: string, home: HomeFacts =
   }
 }
 
-export function Shell({ settings, session, onSignOut, status }: ShellProps) {
+const AskPane = lazy(() => import("../../ask/components/AskPane"));
+
+export function Shell({ settings, session, onSignOut, status, askBff }: ShellProps) {
   // F-014 (CR-F014-03): the register's pages, registered before the first route decision so a record address is
   // never decided before its owner is known; the effect registers again after a remount and removes them on unmount.
   useState(registerRegisterPages);
@@ -105,11 +110,15 @@ export function Shell({ settings, session, onSignOut, status }: ShellProps) {
     if (item) navigate(item.path);
   }, [teams.page]);
 
+  const frame = (
+    <ShellFrame settings={settings} session={session} onSignOut={onSignOut} status={status} host={teams.host}
+      onOpenPrivacyNotice={notice.show} />
+  );
   return (
     <>
       {notice.accepted ? (
-        <ShellFrame settings={settings} session={session} onSignOut={onSignOut} status={status} host={teams.host}
-          onOpenPrivacyNotice={notice.show} />
+        // F-028: the pane's state sits above the page area, so moving to another page keeps the pane and its exchanges.
+        askBff ? <AskPaneProvider bff={askBff}>{frame}</AskPaneProvider> : frame
       ) : (
         // Nothing of the hub until the notice is accepted: the strip, and the panel once the notice is closed.
         <div className="shell shell-notice">
@@ -139,6 +148,12 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   const pageName = page.name ?? page.title;
   const { collapsed, toggle } = useNavigationCollapse();
   const [moreOpen, setMoreOpen] = useState(false);
+  // F-028: signing out first aborts any question in flight and empties the pane, so nothing arrives later (T-MEM-02).
+  const ask = useOptionalAskPane();
+  const signOut = () => {
+    ask?.resetAskPane();
+    onSignOut();
+  };
   const moreButton = useRef<HTMLButtonElement>(null);
 
   // F-013 DEC-F013-02: the proving pages' quick-create entry and record-page slots, only while a proving page is shown
@@ -157,17 +172,19 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
     <div className={host === "teams" ? "shell shell-in-teams" : "shell"} data-testid="hub-content">
       <a className="skip-link" href="#main-content" data-testid="skip-link">Skip to main content</a>
       {/* The stylesheet places the sidebar on the left; it follows the header here so the Tab order stays F-010's. */}
-      <Header shell={settings.shell} view={session.view} onSignOut={onSignOut} status={status} host={host} pageTitle={pageName} />
+      <Header shell={settings.shell} view={session.view} onSignOut={signOut} status={status} host={host} pageTitle={pageName} />
       <div className={collapsed ? "shell-sidebar sidebar-collapsed" : "shell-sidebar"}>
         {/* Teams shows its own brand, so the tab has none (F-010 FR-028). */}
         {host !== "teams" && <SidebarBrand shell={settings.shell} />}
         <Navigation allowedKeys={session.allowedItemKeys} currentPath={path} collapsed={collapsed} onToggleCollapse={toggle} />
-        <UserMenu view={session.view} onSignOut={onSignOut} variant="sidebar" />
+        <UserMenu view={session.view} onSignOut={signOut} variant="sidebar" />
       </div>
       <PageArea title={page.title}>
         {/* A new path starts the boundary afresh, so a fault on one page does not stay on the next (FR-014). */}
         <PageErrorBoundary key={path}>{page.content}</PageErrorBoundary>
       </PageArea>
+      {/* The pane's code is fetched when it is first opened, so it does not add to the first load (F-010's budget). */}
+      {ask?.isOpen && <Suspense fallback={null}><AskPane /></Suspense>}
       <BottomBar onOpenMore={() => setMoreOpen(true)} moreRef={moreButton} />
       <MorePanel
         open={moreOpen}

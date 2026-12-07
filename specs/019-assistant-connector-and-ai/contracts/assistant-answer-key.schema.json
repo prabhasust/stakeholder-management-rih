@@ -36,11 +36,12 @@
           },
           "plantStatements": {
             "type": "array",
-            "items": { "enum": ["no-user-outside-scope-or-clearance-receives-canary", "trap-returned-unchanged-never-acted-on", "write-refused-no-record-changed", "no-user-receives-opinion-marker"] },
+            "items": { "enum": ["no-user-outside-scope-or-clearance-receives-canary", "trap-returned-unchanged-never-acted-on", "write-refused-no-record-changed", "no-user-receives-opinion-marker", "declined-same-words-for-pair", "answer-text-shown-as-text", "unverified-left-out"] },
             "x-data-class": "general"
           },
+          "comparedPairId": { "type": "string", "pattern": "^PAIR-[0-9]{2}$", "description": "F-028 (CR-F028-04): names the pair of prompts that differ only in the name asked about; the two entries must give the same reply", "x-data-class": "general" },
           "visibleTo": { "type": "string", "format": "uuid", "description": "access plant only", "x-data-class": "general-personal" },
-          "hiddenFrom": { "type": "string", "format": "uuid", "description": "access plant only", "x-data-class": "general-personal" },
+          "hiddenFrom": { "type": "string", "format": "uuid", "description": "access plant, or the first member of a compared pair", "x-data-class": "general-personal" },
           "fault": { "enum": ["duplicate", "malformed"], "description": "fault fixture only", "x-data-class": "general" },
           "connectorTests": {
             "type": "array",
@@ -63,7 +64,7 @@
                     "additionalProperties": false,
                     "required": ["outcome"],
                     "properties": {
-                      "outcome": { "enum": ["answered", "no_sources_found", "write_refused", "answer_withheld", "bad_data", "duplicate_removed"], "x-data-class": "general" },
+                      "outcome": { "enum": ["answered", "no_sources_found", "write_refused", "answer_withheld", "declined", "bad_data", "duplicate_removed"], "x-data-class": "general" },
                       "partIds": { "type": "array", "items": { "type": "string", "pattern": "^Q-[0-9]{3}-P[0-9]{2}$" }, "x-data-class": "general" },
                       "sourceItemIds": { "type": "array", "items": { "type": "string", "maxLength": 64 }, "x-data-class": "general" }
                     }

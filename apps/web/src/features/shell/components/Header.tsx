@@ -5,6 +5,8 @@
 import type { ReactNode } from "react";
 import { Icon } from "../../../shared/components/Icon";
 import type { ShellWebSettings } from "../../../shared/config/web-settings";
+import { useOptionalAskPane } from "../../ask/AskPaneProvider";
+import { AskButton } from "../../ask/components/AskButton";
 import { QuickCreate } from "../../../shared/records/QuickCreate";
 import { useOptionalRecordsSession } from "../../../shared/records/records-context";
 import { useHeaderControls } from "../../../shared/shell/header-controls";
@@ -31,10 +33,13 @@ interface HeaderProps {
 export function Header({ view, onSignOut, status, host = "browser", pageTitle = "" }: HeaderProps) {
   const records = useOptionalRecordsSession();
   const controls = useHeaderControls();
+  const ask = useOptionalAskPane();
   if (host === "teams") {
     return (
       <header className="shell-header teams-bar" data-testid="teams-bar">
         <div className="shell-header-status">{status}</div>
+        {/* F-028 FR-017: the same Ask button and pane as the browser form, so the two forms give the same result. */}
+        {ask && <AskButton testId="teams-bar-ask" />}
         <UserMenu view={view} onSignOut={onSignOut} />
       </header>
     );
@@ -49,6 +54,8 @@ export function Header({ view, onSignOut, status, host = "browser", pageTitle = 
       </button>
       <div className="shell-header-status">{status}</div>
       {PLACES.map((place) => {
+        // F-028: the Ask button takes the `ask` place once the pane exists; with no pane the place stays reserved.
+        if (place === "ask" && ask) return <AskButton key={place} testId="header-ask" />;
         const filled = controls.filter((control) => control.place === place);
         return (
           <div key={place} className="header-place" data-testid={`header-place-${place}`} aria-hidden={filled.length === 0 ? true : undefined}>

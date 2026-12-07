@@ -140,6 +140,8 @@ export interface AssistantMockControls {
   runId: string;
   /** The run credential the mock requires in `x-srih-mock-run` (AST-01). Never printed. */
   runCredential: string;
+  /** F-028: the credential mock control takes to set this run's fault from another process (the browser specs). */
+  controlCredential: string;
   mock: AssistantMock;
   /** A token for the assistant's audience as the seeded user: expired or without the invoke permission on request. */
   tokenFor(hubUserId: string, options?: AssistantTokenOptions): string;
@@ -199,6 +201,7 @@ function assistantControls(manager: MockRunManager, started: StartedAssistantMoc
     certificatePem: started.certificatePem,
     runId,
     runCredential: started.runCredential,
+    controlCredential: manager.getRun(runId)?.credential.credential ?? "",
     mock,
     tokenFor: (hubUserId, options) => started.identity.issueToken(hubUserId, options),
     setFault: (mode) => { manager.setFault(runId, mode); },

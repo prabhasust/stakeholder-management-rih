@@ -7,6 +7,7 @@
 // T042: the run uses the generated, reviewed identity seed (no --identity-seed option), so the specs sign in as the
 // seeded accounts the shell answer key describes.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { ASSISTANT_TEST_USERS } from "../../data/synthetic/assistant-answer-key";
 import { DEFAULT_LOCAL_PROFILE } from "../../scripts/local-system/start-system";
 import { startSystem } from "../helpers/started-system";
 import { assertReviewedIdentitySeed } from "./e2e-seed";
@@ -31,11 +32,20 @@ function writeE2eBackendProfile(): string {
 export default async function globalSetup(): Promise<() => Promise<void>> {
   assertReviewedIdentitySeed();
   // F-013 T031: the test-only proving write door, so the form specs can save through the real backend (GAP-F013-01).
-  const system = await startSystem({ ports: "settings", profilePath: writeE2eBackendProfile(), provingWriteDoor: true });
+  // F-028: a shorter attempt limit for CON-11, so the `slow` fault shows MSG-TIMED-OUT in seconds (T-FLT-01 uses the same).
+  const system = await startSystem({
+    ports: "settings", profilePath: writeE2eBackendProfile(), provingWriteDoor: true,
+    assistantHarness: { connectorVariables: { CON11_ATTEMPT_TIMEOUT_MS: "8000" } },
+  });
   process.env.SRIH_E2E_CONTROL_URL = system.addresses["mock-control"];
   process.env.SRIH_E2E_CONTROL_CREDENTIAL = system.controlCredential;
   // F-013: the records mock's run, so the framework specs can set its fault modes (TS-10, TS-25).
   process.env.SRIH_E2E_RECORDS_RUN_ID = system.records.runId;
   process.env.SRIH_E2E_RECORDS_CREDENTIAL = system.records.controlCredential;
+  // F-028: the assistant mock's run and the hub administrator's token, so the pane specs can set a fault or switch AI off.
+  process.env.SRIH_E2E_ASSISTANT_RUN_ID = system.assistant.runId;
+  process.env.SRIH_E2E_ASSISTANT_CREDENTIAL = system.assistant.controlCredential;
+  process.env.SRIH_E2E_ADMIN_TOKEN = await system.tokenFor(ASSISTANT_TEST_USERS.hubAdministrator);
+  process.env.SRIH_E2E_BFF_URL = system.addresses.backend ?? "";
   return () => system.stop();
 }
