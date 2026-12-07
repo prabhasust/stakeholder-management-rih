@@ -766,3 +766,10 @@ New `architecture/ADR-F016-08` and `CR-F016-08` (Proposed). `docs/runbook-f016.m
 
 - **T045** (partly met): a link the editor cannot read at all is not counted and its date is not moved. Closing it needs a service identity or a record-store rule; both change security. It fails closed for the confirm rule.
 - **T057** (not built): needs `CR-F016-08` approved (one added reply field). The save door already refuses a team or level the user does not hold.
+
+### Closing checks
+
+- T060, `zz-debug-t016.test.ts` and `test-results/debug-t016.txt` deleted; the other tracked run output holds its committed content (written back with `git show`); the untracked `interaction-store-calls.json` removed. `debug-t016.txt` reached the base with F-014's merge, so its deletion is part of this change.
+- `npm run build`, `lint`, `type-check`, traceability, residency and Graph scopes passed.
+- `npm test`: 744 of 748 files passed. `start-command` and `tls-web-dev-server` fail because ports 3000 and 5173 are held by another process. `internal-people-sync` passed alone. `records-offline` passed alone (3 of 3, 585 s of its 600 s limit, so it times out inside a full run).
+- Not run: browser tests (ports held; no screen code changed in this round), `test:perf:interactions`, `gitleaks`.

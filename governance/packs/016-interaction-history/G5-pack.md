@@ -21,7 +21,7 @@ Documents changed after their approval, to re-approve (SHA-256, first 12):
 | `contracts/interaction-bff.openapi.yaml` | 7c804274ad34 |
 | `contracts/interaction-answer-key.schema.json` | c8a2174bfa99 |
 | `checklists/open-items.md` | a642463ebee2 |
-| `tasks.md` (ticks only since G4) | a2eec9994fcf |
+| `tasks.md` (ticks only since G4) | 387be0410b15 |
 
 Other features' contracts changed (code owners): F-005 `record-store-webapi.openapi.yaml` (now 1.4.0) and
 `records-seed.schema.json`; F-006 `access-answer-key.schema.json`; F-009 `access-change-answer-key.schema.json`;
@@ -33,7 +33,7 @@ F-014 `register-bff.openapi.yaml`; F-048 `local-pack.schema.json`. Other feature
 - A timeline on person and organisation pages, with filters, that later features can add entry kinds to.
 - Log, edit and confirm an interaction; view its source; soft delete, archive and restore; types and topics as settings.
 - 13 backend doors, access rules for drafts and removal, and synthetic pack 2.8.0.
-- 59 of 61 tasks are ticked.
+- 59 of 61 tasks are ticked (T045 and T057 are open).
 - How to read the code: the "How to read this change" sections of `specs/016-interaction-history/implementation-notes.md`.
 
 ## 3. Trace coverage
@@ -91,12 +91,14 @@ Observed in the last round, simulated mode. Mock results are early warning, neve
 | secret scan | foundation scan passed in `npm test`; `gitleaks` not run |
 
 The 4 files of the full run: `start-command` and `tls-web-dev-server` need ports 3000 and 5173, which another process
-holds (Observed: address in use); `internal-people-sync` passed when run alone; `records-offline`: RECORDS_OFFLINE_RESULT
+holds (Observed: address in use); `internal-people-sync` passed when run alone; `records-offline` passed alone (3 of 3) in
+585 s of its 600 s limit, so it times out inside a full run.
 
 No human-owned file was edited. No injection suspect.
 
-**Before committing:** check `test-results/`. The test runs rewrite files there, and a deleted `debug-t016.txt` came
-back once during this round (Inferred: the snapshot job restores that folder). It should not be in the merge.
+**Before committing:** make sure `test-results/debug-t016.txt` stays deleted. It reached the base with F-014's merge,
+and it came back once after being deleted in this round (Inferred: the snapshot job restores that folder). Any other
+change under `test-results/` is run output and should not be merged.
 
 ## 8. Recommendation (the agent's, not a decision)
 
