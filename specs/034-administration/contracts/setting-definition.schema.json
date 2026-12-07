@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/f034/setting-definition",
+  "title": "Setting definition (F-034 packages/settings-catalogue, ADR-F034-03)",
+  "description": "One definition per non-access setting key. A later feature adds one (FR-012) and the admin area shows it with no change of its own. The seven access keys of F-006 (ACCESS_SETTING_KEYS) are never defined here; the catalogue test refuses them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["key", "name", "description", "kind", "unit", "limits", "fsDefault", "change", "ownedBy"],
+  "properties": {
+    "key": { "type": "string", "maxLength": 100, "pattern": "^[a-z][a-zA-Z0-9.]*$", "x-data-class": "general" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 200, "x-data-class": "general" },
+    "description": { "type": "string", "minLength": 1, "maxLength": 1000, "x-data-class": "general" },
+    "kind": {
+      "type": "string",
+      "enum": ["days", "months", "minutes", "day-and-time", "channel", "percentage", "list", "fixed-text", "whole-number", "on-off"],
+      "x-data-class": "general"
+    },
+    "unit": { "type": "string", "maxLength": 50, "x-data-class": "general" },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min": { "type": "integer", "minimum": 0, "maximum": 1000, "x-data-class": "general" },
+        "max": { "type": "integer", "minimum": 0, "maximum": 1000, "x-data-class": "general" },
+        "allowed": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 50 }, "x-data-class": "general" },
+        "refused": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 50 }, "x-data-class": "general" },
+        "minItems": { "type": "integer", "minimum": 0, "maximum": 5, "x-data-class": "general" },
+        "maxItems": { "type": "integer", "minimum": 1, "maximum": 5, "x-data-class": "general" },
+        "itemKind": { "type": "string", "enum": ["days", "text"], "x-data-class": "general" },
+        "itemMin": { "type": "integer", "minimum": 0, "maximum": 1000, "x-data-class": "general" },
+        "itemMax": { "type": "integer", "minimum": 0, "maximum": 1000, "x-data-class": "general" },
+        "maxLength": { "type": "integer", "minimum": 1, "maximum": 4000, "x-data-class": "general" }
+      }
+    },
+    "fsDefault": { "description": "The default it started from, in the form of its kind.", "x-data-class": "general" },
+    "change": { "type": "string", "enum": ["here", "read-only", "door"], "x-data-class": "general" },
+    "readOnlyReason": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+    "changedThrough": { "type": "string", "maxLength": 100, "x-data-class": "general" },
+    "userMayMute": { "type": "boolean", "x-data-class": "general" },
+    "ownedBy": { "type": "string", "pattern": "^F-[0-9]{3}$", "x-data-class": "general" }
+  },
+  "allOf": [
+    { "if": { "properties": { "change": { "const": "read-only" } } }, "then": { "required": ["readOnlyReason"] } },
+    { "if": { "properties": { "change": { "const": "door" } } }, "then": { "required": ["changedThrough"] } },
+    { "if": { "properties": { "kind": { "enum": ["days", "months", "minutes", "percentage", "whole-number"] } } }, "then": { "properties": { "limits": { "required": ["min", "max"] } } } },
+    { "if": { "properties": { "kind": { "const": "channel" } } }, "then": { "properties": { "limits": { "required": ["allowed"] } } } },
+    { "if": { "properties": { "kind": { "const": "list" } } }, "then": { "properties": { "limits": { "required": ["minItems", "maxItems", "itemKind"] } } } },
+    { "if": { "properties": { "kind": { "const": "fixed-text" } } }, "then": { "properties": { "limits": { "required": ["maxLength"] } } } }
+  ]
+}
