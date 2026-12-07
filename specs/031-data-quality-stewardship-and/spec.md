@@ -1,0 +1,561 @@
+# Feature Specification: Data Quality, Stewardship and Weekly Digest
+
+**Feature Branch**: `sdd/F-031`
+
+**Created**: 2026-12-08
+
+**Status**: Draft
+
+**Input**: User description: "Feature F-031 - Data quality, stewardship and weekly digest. Create the feature with --number 31 --short-name data-quality-stewardship-and. Describe WHAT is wanted and why, never how it is built. Brief: FS section 6.16. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand. Out of scope: nothing stated Before you finish, run the specify list in prompts/author-self-check.md (in the repository root, not under governance/) and fix what it finds."
+
+**Labels used in this document**: **Source** (a baseline rule, with its ID), **Decision** (a decision recorded in writing, with owner and date), **Assumption** (something no approved source decides), **Proposal** (the author's suggestion for a person to accept or change). **Observed** marks a fact the author checked in this repository on 2026-12-08. **(assumed - pending review)** marks a default applied under `prompts/clarify-headless.md` step 3 because no person was available; it is not a person's decision, and the reviewer confirms or changes it at G2.
+
+**Short names used below**: FS v1.5 = Functional Specification v1.5; NFR v1.5 = Non-Functional Specification v1.5; SIM v1.5 = Integration Simulation Specification v1.5; SYN v1.3 = Synthetic Data Specification v1.3; BI 1.0 = Business intent 1.0. "F-014 FR-012" means requirement FR-012 of the approved and merged F-014 spec (`specs/014-stakeholder-register-and-organisation/spec.md`); likewise F-006, F-009, F-012 and F-017. "Roadmap" means `docs/roadmap.md` after replanning R-F-028 (**Observed**). "T" is the simulation's "today" (SYN-TIM-01).
+
+## What this feature is, in one paragraph
+
+The register (F-014) holds people and organisations, and the record store holds issues and positions, but nobody is yet accountable for keeping any of them current. F-031 makes someone accountable and makes the gaps visible. Every person, organisation, issue and position gets a **named steward**. People, organisations and positions get a **next review date** from configurable review periods. The hub **flags stale records**: no confirmed contact within 60 days, or a person marked Moved or Left, including the client's own staff when the directory shows they moved or left. A steward **recertifies** a record in one action. All of this comes together on the **Data quality** page (screen S17), with the four data quality measures. When a hub user leaves, the records they looked after are listed so that someone takes them over. Each hub user also gets a **weekly digest**: what changed on their stakeholders, what is overdue and what is next. The S&E lead's digest also lists new interactions across their scope, by role. The digest replaces the S&E lead's weekly manual chase. The synthetic pack is extended so that every one of these behaviours has a known expected result.
+
+## Clarifications
+
+### Session 2026-12-08 (specify, no person available)
+
+Six questions had no answer in an approved source. Each one is in `clarifications-pending.md` with its options and a recommended default. All six carry a default, applied below and marked **(assumed - pending review)**. Q2 is also a difference between two approved sources (FS-DQ-01 and F-006 FR-006). Its default is interim, and a G02 report draft is in `review/G02-FS-DQ-01-vs-F006-FR-006.md`. This spec does not decide it beyond the interim.
+
+- Q1: How does the digest reach the user "by email or Teams" in this feature, and what may the message hold? → F-031 writes each user's digest on schedule and keeps it as that user's **latest digest**, which they can open in the hub. It hands the digest over for delivery on the channel the user chose. The sending itself, by mail (CON-02) and Teams (CON-04), is built by the notifications feature F-032. That follows F-017 **Decision** Q4 (product owner by delegation, 2026-12-04), which moved notification mail to F-032 because it needs a send permission and an ADR. The text prepared for mail or Teams goes only to the user's own work account. It names no record above "sensitive": a restricted item appears only as a line such as "1 restricted item changed: open the hub to see it". **(assumed - pending review)**
+- Q2: FS-DQ-01 says records without a steward "are listed for the hub administrator", but F-006 FR-006 (approved) says the hub administrator "MUST receive no business record by any route by default". What does the hub administrator see? → **Interim**: the hub administrator sees, for each record type, the **number** of records without a steward, with no name, field or link. The named list goes to users holding SRIH Data Steward or SRIH S&E Lead, for the records each one may open. A user who holds both the hub administrator role and SRIH Data Steward sees the list through the steward role. **(assumed - pending review)** The conflict is not decided here. The product owner, with the security lead, decides it in a G02 report before G5.
+- Q3: Who may be a named steward, who assigns one, and who recertifies? → A named steward is a hub user who holds SRIH Data Steward and may open the record (its scope and sensitivity). The steward is assigned or changed by a user holding SRIH Data Steward or SRIH S&E Lead whose update right covers the record by scope. This matches F-014 FR-012 for primary owners. A record is recertified by a user holding SRIH Data Steward who may update it, the named steward included. This matches F-014's rule for confirming an unverified record (F-014 Q4, decided). **(assumed - pending review)**
+- Q4: The planted-defect figures in SYN §9.4 and §9.5 describe the Pilot pack. What does the Local pack hold? → The Local pack holds the SYN figures where they apply to the hub's own records: 9 reviews overdue for the seeded data steward, 12 records with no steward, 5 positions past their review date, and 3 stakeholders with no confirmed contact in 60 days. It also holds at least 3 external people marked Moved and 3 marked Left. **Observed**: pack 2.10.0 has 1 of each, GOV-010 and GOV-016 in `register-plan.json`. It also holds at least 1 internal leaver and 1 internal mover. The 55 leavers and 40 duplicates of the ARIA extract belong to migration (F-033). **(assumed - pending review)**
+- Q5: Digest details the FS does not set → "Their stakeholders" means the people and organisations where the user is primary owner, secondary owner or named steward. The digest covers the 7 days before it is written. "What is next" covers the 7 days after. "Local time" means Canberra time with daylight saving (SYN-TIM-02; NFR-AVL-02). The default channel is Teams and the default day is Monday. Each user may pick email or Teams and a weekday (FS S20, "digest day"). A digest with nothing in it is still written and says "Nothing new this week". Roles that receive no business record get no digest: hub administrator, compliance reviewer, support administrator. **(assumed - pending review)**
+- Q6: Review dates and the completeness measure → People, organisations and positions carry a next review date, which are the record types FS §5.2 gives that field. Issues carry a steward but no review date at MVP. When a review period setting changes, the new period applies the next time a date is set. Existing dates are not recalculated. The completeness measure counts a record as complete when every field on a per-type list is filled. The list is held as a setting, and its seeded default is given in FR-014. **(assumed - pending review)**
+
+## User Scenarios & Testing
+
+### User Story 1 - Every record has a named steward, and gaps are found (Priority: P1)
+
+A data steward is named for each set of records and keeps them right. For that to work, every person, organisation, issue and position needs a steward the hub can name. When a record has none, or its steward can no longer see it or has left, the people who can fix it need to see that.
+
+**Source**: FS-DQ-01, FS §2.1 (Data steward: "Named per record set"; "Review, merge, fix, recertify"), FS §2.2 (SRIH Data Steward), FS §5.2 (steward on Organisation and Person; Relationship Assignment type "Steward") @ FS v1.5; BR-27, BR-31 (FS §12) @ FS v1.5.
+
+**Why this priority**: Review dates, recertification and the digest's "overdue" section all depend on a named steward. **Source**: FS-DQ-02 ("listed for the steward"), FS-NOT-05 @ FS v1.5.
+
+**Independent Test**: In simulated mode, sign in as the seeded data steward, the S&E lead, an engager and the hub administrator. Open the Data quality page and the record pages, assign and change stewards, and compare what is shown and refused with the answer key.
+
+**Acceptance Scenarios**:
+
+1. **Given** a person, organisation, issue or position with a named steward, **When** a user who may open it views it, **Then** the record shows the steward's name. **Source**: FS-DQ-01, FS §5.2 @ FS v1.5.
+2. **Given** a user holding SRIH Data Steward or SRIH S&E Lead whose update right covers the record by scope, **When** they assign or change its steward to a hub user who holds SRIH Data Steward and may open the record, **Then** the change is saved, and the record's history shows who changed it, when, and the earlier and new steward. **Source**: FS-DQ-01, FS §2.2 @ FS v1.5; NFR-DAT-01 @ NFR v1.5. Q3 **(assumed - pending review)**.
+3. **Given** a user who does not hold SRIH Data Steward or SRIH S&E Lead, or whose update right does not cover the record, **When** they try to assign or change its steward, **Then** the hub refuses in plain words and nothing changes. **Source**: FS §2.2 @ FS v1.5; F-006 FR-004. Q3 **(assumed - pending review)**.
+4. **Given** a proposed steward who does not hold SRIH Data Steward, or who may not open the record, **When** a permitted user tries to name them, **Then** the hub refuses, says the person cannot be steward of this record, and reveals nothing about the record to that person. **Source**: FS-ACC-03, FS-ACC-04 @ FS v1.5. Q3 **(assumed - pending review)**.
+5. **Given** the pack's 12 records with no steward, **When** the seeded data steward or S&E lead opens the "No steward" list on the Data quality page, **Then** it lists exactly the answer key's records for that user: those they may open, with record type and name. Archived records are left out. **Source**: FS-DQ-01, FS §9.4 S17 @ FS v1.5; SYN §9.5 ("Records with no steward: 12") @ SYN v1.3. Q4 **(assumed - pending review)**.
+6. **Given** the same records, **When** the hub administrator opens the Data quality page, **Then** they see the number of records without a steward for each record type, and no record name, field or link. **Source**: FS-DQ-01 @ FS v1.5; F-006 FR-006. Q2 **(interim, assumed - pending review)**.
+7. **Given** a record whose named steward has left, or no longer holds SRIH Data Steward, or may no longer open the record, **When** the "No steward" list is read, **Then** the record is in it, with the reason in words ("steward has left", "steward no longer has the role", "steward can no longer see this record"). **Assumption** A-03.
+
+### User Story 2 - Review dates, overdue reviews and one-action recertify (Priority: P1)
+
+Records go out of date quietly. Each record that needs regular checking carries a next review date, worked out from a review period the client sets. A steward sees which reviews are due, checks each record, and recertifies it in one action. That resets the date and records who checked it and when.
+
+**Source**: FS-DQ-02, FS-DQ-04, FS-POS-07, FS §5.4 ("Review period: person and organisation, 6 months"; "Review period: position, 3 months"), FS §9.4 S17 ("reviews due ... RECERTIFY") @ FS v1.5; NFR-DAT-08, NFR-DAT-01 @ NFR v1.5.
+
+**Why this priority**: This is the heart of "basic data quality at MVP". **Source**: FS §6.16 ("named stewards, review dates and stale-record flags") @ FS v1.5.
+
+**Independent Test**: In simulated mode with the pack re-based to T, sign in as the seeded data steward, open "Reviews due", recertify a record, and compare the list, the new date and the history entry with the answer key. Change a review period as the hub administrator and create a record.
+
+**Acceptance Scenarios**:
+
+1. **Given** a person or organisation created on day D with no review date, **When** it is saved, **Then** its next review date is D plus the person and organisation review period (default 6 months). For a position the default is 3 months. **Source**: FS-DQ-02, FS §5.4 @ FS v1.5; NFR-DAT-08 @ NFR v1.5.
+2. **Given** the pack at T, **When** the seeded data steward opens "Reviews due", **Then** it lists exactly the answer key's 9 records whose review date is on or before T and whose named steward is that user, plus the positions past their review date that they steward, each with its review date. **Source**: FS-DQ-02 ("Overdue reviews are listed for the steward"), FS-POS-07 @ FS v1.5; SYN §9.4 ("Reviews overdue: 9 records for the steward"), §9.5 ("Positions past review date: 5") @ SYN v1.3. Q4 **(assumed - pending review)**.
+3. **Given** an overdue record, **When** a user holding SRIH Data Steward who may update it selects **Recertify**, **Then** in that one action the next review date becomes today plus the period for its type, the record leaves "Reviews due", and its history records who recertified it and when. **Source**: FS-DQ-04 ("Recertify logs who and when") @ FS v1.5; NFR-DAT-01 @ NFR v1.5. Q3 **(assumed - pending review)**.
+4. **Given** any other user, **When** they try to recertify, **Then** the hub refuses in plain words and nothing changes. **Source**: FS §2.1 ("Data steward ... recertify") @ FS v1.5. Q3 **(assumed - pending review)**.
+5. **Given** a position past its review date, **When** its owner or steward opens the position or the Data quality page, **Then** the position shows a "review overdue" flag in words. **Source**: FS-POS-07 ("overdue reviews are flagged to the owner and steward"; "Flag appears on the data quality view") @ FS v1.5.
+6. **Given** the hub administrator changes the person and organisation review period through the settings, **When** a record's review date is next set (by creation or by recertify), **Then** the new period is used. Existing dates are unchanged, and no release is needed. **Source**: NFR-DAT-08, NFR-MNT-01 @ NFR v1.5; FS-ADM-01 @ FS v1.5. Q6 **(assumed - pending review)**.
+7. **Given** an issue, **When** it is viewed, **Then** it shows its steward and no review date. **Source**: FS §5.2 (Issue key fields) @ FS v1.5. Q6 **(assumed - pending review)**.
+
+### User Story 3 - Stale records are flagged, including people who moved or left (Priority: P1)
+
+A relationship nobody has touched in two months, or a contact who has moved on, is a risk the hub should point out. Stale records carry a flag that says why, both on the record and in the steward's view. When the directory shows that one of the client's own staff has moved or left, their internal person record says so too.
+
+**Source**: FS-DQ-03, FS §5.2 (Person status Active, Moved, Left), FS §5.4 ("Stale relationship threshold: No confirmed interaction in 60 days"), FS-DM-09 @ FS v1.5; SYN §7.3 ("Leave ... Marked Left; stale flags; handover") @ SYN v1.3; F-009 Q3 (decided A) and P-01; F-014 FR-023; roadmap F-031 entry ("Moved/Left of internal people").
+
+**Why this priority**: Stale flags are one of the three MVP data quality functions. **Source**: FS §6.16 @ FS v1.5.
+
+**Independent Test**: In simulated mode at T, open each stale case in the pack as several seeded users. Compare each flag and its reason on the record page and in the "Stale" list with the answer key. Then play the pack's internal leaver and mover directory changes and open their internal person records.
+
+**Acceptance Scenarios**:
+
+1. **Given** a person or organisation with no confirmed interaction in the last 60 days that the viewer may open, **When** the viewer opens it or the "Stale" list, **Then** it shows a stale flag with the reason "no confirmed contact in 60 days" in words. **Source**: FS-DQ-03, FS §5.4 @ FS v1.5.
+2. **Given** a person whose status is Moved or Left, **When** they are viewed, **Then** they show a stale flag with the reason "moved" or "left" in words, whatever their contact history. **Source**: FS-DQ-03 @ FS v1.5.
+3. **Given** the pack's boundary cases (last confirmed contact exactly 60 days before T, and 61 days before T), **When** they are viewed at T, **Then** the 60-day case is not stale and the 61-day case is stale. **Assumption** A-04 ("within the threshold" includes the 60th day).
+4. **Given** a person whose only interaction in the last 60 days is a draft, **When** they are viewed, **Then** they are stale, because only confirmed interactions count. **Source**: FS-DQ-03 ("no confirmed interaction") @ FS v1.5.
+5. **Given** a person whose only recent confirmed interaction is one the viewer may not open, **When** that viewer looks at the person, **Then** the flag is worked out from what the viewer may open, so the viewer learns nothing about the hidden interaction. A viewer who may open it sees no flag. **Source**: FS-ACC-03, FS-ACC-04 ("cannot find a restricted record by any route") @ FS v1.5. **Assumption** A-05.
+6. **Given** an organisation, **When** its stale state is worked out, **Then** it uses the same "last contact" rule that F-014 shows on the organisation's card, over confirmed interactions the viewer may open. **Assumption** A-06.
+7. **Given** a directory change in the pack that ends a hub user's account (a leaver), or moves a hub user to another unit (a mover), **When** the change is picked up, **Then** that user's internal person record shows status Left or Moved, and a stale flag with that reason. The person's links, history and records stay (F-009 FR-009). **Source**: FS-DQ-03, FS-DM-09 @ FS v1.5; F-009 Q3, P-01; F-014 FR-023; NFR-DAT-09 @ NFR v1.5.
+8. **Given** the stale threshold changed through the settings, **When** records are next viewed, **Then** the new threshold is used, with no release. **Source**: FS-ADM-01 @ FS v1.5; NFR-MNT-01 @ NFR v1.5.
+
+### User Story 4 - The Data quality page brings the steward's work together (Priority: P1)
+
+A steward needs one place to start: what is due for review, what is stale, what is unverified, what has no steward, and what a leaver left behind. Each item comes with the action that fixes it. The page also shows the four data quality measures, so the steward and the S&E lead can see whether things are getting better.
+
+**Source**: FS §9.4 S17 ("Steward work list: reviews due, stale, unverified, no steward; RECERTIFY"), FS-DQ-01 to FS-DQ-04, FS-REG-10 @ FS v1.5; NFR-DAT-07 ("completeness, currency, steward coverage, unverified count"; measure "Data quality dashboard"), NFR-DAT-09 @ NFR v1.5; F-010 navigation ("Care > Data quality" for SRIH Data Steward and SRIH S&E Lead, **Observed** in `specs/010-web-app-shell/spec.md`).
+
+**Why this priority**: Without the page, the flags and dates have nowhere to be acted on. **Source**: FS §9.4 S17 @ FS v1.5.
+
+**Independent Test**: In simulated mode, sign in as each seeded user type. Open the Data quality page and each of its lists and measures, and compare them with the answer key. Act from each list.
+
+**Acceptance Scenarios**:
+
+1. **Given** a user holding SRIH Data Steward or SRIH S&E Lead, **When** they open **Data quality** from the navigation, **Then** the page shows five lists: Reviews due, Stale, Unverified, No steward and Leaver handover. Each shows a count, and each item shows its record type, name, steward, review date and the reason in words. Only records the user may open are listed, and archived records are left out. **Source**: FS §9.4 S17, FS-ACC-03 @ FS v1.5; F-010 navigation.
+2. **Given** the page opened by a data steward, **When** it first loads, **Then** it shows the records they are named steward of. A filter switches to "all I may open in my scope". The S&E lead sees "all I may open in my scope" first. **Source**: FS-DQ-02 ("listed for the steward") @ FS v1.5. **Assumption** A-07.
+3. **Given** an item on any list, **When** the user selects it, **Then** its record page opens. Where the user may act, the list offers the action that clears the item: **Recertify** (Reviews due), **Assign steward** (No steward), **Confirm** (Unverified, the F-014 action), and **Assign steward** or **Change owner** (Leaver handover, using F-014's owner change). **Source**: FS §9.4 S17, FS-DQ-04, FS-REG-10 @ FS v1.5; F-014 FR-012, FR-025.
+4. **Given** the four measures, **When** the page is shown, **Then** it shows completeness, currency, steward coverage and unverified count over the records the user may open, each as a count and a percentage in words and figures, never colour alone. **Source**: NFR-DAT-07 @ NFR v1.5; NFR-UX-04 @ NFR v1.5. Q6 **(assumed - pending review)**.
+5. **Given** a user holding neither SRIH Data Steward nor SRIH S&E Lead (engager, relationship owner, approver, executive, compliance reviewer, support administrator), **When** they try to open the Data quality page by any route, **Then** they are refused with a plain message and nothing is shown. The hub administrator sees only Story 1 scenario 6. **Source**: FS §2.2 @ FS v1.5; F-006 FR-004, FR-006; F-010 navigation. Q2 **(interim, assumed - pending review)**.
+6. **Given** the page at each of the three widths of FS §9.7, **When** it is shown, **Then** it composes the shared design-system components (list or card family, status pill, sensitivity badge, trust strip) like the other record lists. On a phone each list collapses to cards. **Source**: FS §9.1, §9.7 @ FS v1.5; NFR-UX-06, NFR-UX-07 @ NFR v1.5; F-050 shared primitives.
+7. **Given** any list, flag, measure or digest from this feature, **When** it is produced, **Then** no AI label appears, nothing is sent to the assistant, and no record has changed except by a person's action, the directory pick-up or the review-date rule. **Source**: BRU-02, FS-AIG-05 @ FS v1.5; BI-18 @ BI 1.0; manifest decision 1.
+8. **Given** the ring-fencing test pack (F-006) and the Retail-side probe (F-043), **When** they run at the end of this feature, **Then** they cover the Data quality page, the record flags, the profile page's digest choices, the in-hub digest and the digest text. Every probe attempt on a Network record through these surfaces by a Retail-side probe user gets nothing. **Source**: NFR-RF-01, NFR-RF-04 @ NFR v1.5; IT-35 @ SIM v1.5.
+
+### User Story 5 - When a hub user leaves, nothing they looked after is lost (Priority: P2)
+
+Knowledge must not leave with a person. When a hub user leaves, the records they were steward or owner of stay, and they are listed for a data steward or the S&E lead to hand over.
+
+**Source**: NFR-DAT-09 ("when a user leaves, their records stay and are reassigned"; measure "Leaver test") @ NFR v1.5; F-009 FR-009, Q3 (decided A), P-01; F-014 Edge case ("flagging and reassignment are F-031"); SYN §7.3 ("handover") @ SYN v1.3.
+
+**Why this priority**: The records already stay (F-009). This story adds the reassignment half, which affects few records in the pilot. **Source**: F-009 FR-009.
+
+**Independent Test**: In simulated mode, play the pack's internal leaver change. Open "Leaver handover" as the seeded data steward and as the S&E lead, reassign each record, and compare with the answer key.
+
+**Acceptance Scenarios**:
+
+1. **Given** the pack's internal leaver, who was steward, primary owner or secondary owner of records in the pack, **When** their leaving is picked up, **Then** each such record that the viewer may open appears on "Leaver handover" with the leaver's name and the part they held (steward, primary owner, secondary owner). **Source**: NFR-DAT-09 @ NFR v1.5. **Proposal** P-01 (from F-009 P-01 and roadmap X11) for the list itself.
+2. **Given** an item on "Leaver handover", **When** a permitted user names a new steward (Story 1) or a new owner (F-014 FR-012), **Then** the item leaves the list, and the history shows who made the change and when. **Source**: NFR-DAT-09, NFR-DAT-01 @ NFR v1.5; F-014 FR-012.
+3. **Given** the leaver's draft records, **When** the list is built, **Then** none appears, because drafts are private to their owner. **Source**: BRU-03 @ FS v1.5.
+4. **Given** the leaver's records, **When** the handover list is read, **Then** no record has been changed, hidden or deleted by the leaving itself. **Source**: F-009 FR-009; NFR-DAT-09 @ NFR v1.5.
+
+### User Story 6 - Each user gets a weekly digest of their stakeholders (Priority: P1)
+
+Engagers and owners are busy. Once a week, at the start of the week, each person should get one short summary of what changed on the stakeholders they look after, what is overdue and what is coming up, so nothing slips. It must hold only what they are allowed to see.
+
+**Source**: FS-DQ-05 ("Sent Monday 7:00 am local time by default; users choose channel"), FS-NOT-05 ("Review overdue | Steward | Weekly digest"), FS §9.4 S20 ("notification channels, digest day"), D18 @ FS v1.5; IT-20 ("Each user gets their own stakeholders only"), SIM §8 step 1 ("Monday morning ... weekly digest") @ SIM v1.5; SYN §12.1 step 1 ("Changes in the last 7 days across the lead's stakeholders") @ SYN v1.3.
+
+**Why this priority**: The digest is an MVP function and the first step of the showcase. **Source**: FS §1 MVP scope ("weekly digest") @ FS v1.5; SIM §8 step 1 @ SIM v1.5.
+
+**Independent Test**: In simulated mode, run the digest at T as a scenario `tick`. For each seeded user, open their latest digest in the hub and compare every section and item with the answer key. Then change a user's channel and day and run again.
+
+**Acceptance Scenarios**:
+
+1. **Given** the default settings, **When** the time reaches Monday 7:00 am Canberra time, **Then** a digest is written for each hub user with a business role within 5 minutes. A user who chose another day gets theirs at 7:00 am on that day. **Source**: FS-DQ-05 @ FS v1.5; NFR-PERF-08 ("within 5 minutes of the event") @ NFR v1.5; SYN-TIM-02 @ SYN v1.3. Q5 **(assumed - pending review)**.
+2. **Given** a user's digest, **When** it is opened, **Then** it has three sections. **What changed**: changes in the last 7 days to the people and organisations where the user is primary owner, secondary owner or steward, and new confirmed interactions linked to them. **What is overdue**: commitments the user owns that are overdue, reviews overdue on records they steward, and positions past review date that they own or steward. **What is next**: commitments due, and reviews falling due, in the next 7 days. Every item links to its record. **Source**: FS-DQ-05, FS-NOT-05, FS-POS-07 @ FS v1.5. Q5 **(assumed - pending review)**.
+3. **Given** each seeded user, **When** their digest is compared with the answer key, **Then** it holds exactly the items the answer key lists for that user, and nothing from a record they may not open, in any form, not even a count. **Source**: IT-20 @ SIM v1.5; FS-ACC-03, FS-ACC-04 @ FS v1.5; NFR-RF-01 @ NFR v1.5.
+4. **Given** a record with hidden fields (notes, sentiment, stakeholder views, relationship comment), **When** it appears in any digest, **Then** no hidden-field value appears, and the item carries its sensitivity badge in words. **Source**: FS-ACC-05, FS-SOC-05 @ FS v1.5; NFR-PRV-04 @ NFR v1.5.
+5. **Given** a user with nothing in any section, **When** the digest is written, **Then** it says "Nothing new this week". **Source**: FS-DQ-05 ("shall go to each user") @ FS v1.5. Q5 **(assumed - pending review)**.
+6. **Given** the hub administrator, compliance reviewer or support administrator, **When** the digest runs, **Then** they get no digest. **Source**: F-006 FR-006 ("no business record by any route"); FS-ACC-10 @ FS v1.5. Q5 **(assumed - pending review)**.
+7. **Given** the digest is run again for the same week (a re-run or a retry), **When** it finishes, **Then** each user still has exactly one digest for that week. **Source**: NFR-INT-03 ("never lose an item") @ NFR v1.5. **Assumption** A-08.
+8. **Given** the digest cannot be written for one user (for example, their records cannot be read), **When** the run continues, **Then** the other users' digests are still written, the failure is reported to support with no record content, and that user's digest is retried. **Source**: NFR-INT-03 ("retry on failure, never lose an item, and report failures") @ NFR v1.5.
+9. **Given** the scheduled time passed while the hub's scheduled work was not running, **When** it runs again, **Then** the missed digests for that week are written then, once each. **Source**: NFR-INT-03 @ NFR v1.5. **Assumption** A-08.
+
+### User Story 7 - The S&E lead's digest also lists new interactions by role (Priority: P1)
+
+The Strategy and Engagement lead today chases engagers every week to find out who met whom. Their digest should answer that: every new interaction across the stakeholders in their scope, grouped by the role each stakeholder played.
+
+**Source**: FS-DQ-06 ("also list new interactions across all stakeholders in scope, by role"; "Replaces the weekly manual chase"), D2, FS-DM-01, FS-DM-05 @ FS v1.5.
+
+**Why this priority**: It is the S&E lead's own pain point and MVP. **Source**: FS-DQ-06 (Trace "Alison pain point") @ FS v1.5.
+
+**Independent Test**: Run the digest at T and open the seeded S&E lead's digest. Compare the "New interactions by role" section with the answer key, including an interaction with two roles and one in another scope.
+
+**Acceptance Scenarios**:
+
+1. **Given** the seeded S&E lead, **When** their digest is written, **Then** it has a fourth section, **New interactions by role**. It lists every interaction confirmed in the last 7 days that is linked to a stakeholder in the lead's scope and that they may open, grouped under the role held on each link. **Source**: FS-DQ-06, D2 @ FS v1.5.
+2. **Given** an interaction where people hold different roles, or one person holds two roles (FS-DM-03), **When** it is listed, **Then** it appears under each of those roles. **Source**: FS-DM-03, FS-DM-05 @ FS v1.5.
+3. **Given** an interaction in a scope the lead may not open, or above their clearance, **When** the section is built, **Then** it does not appear in any form. **Source**: FS-ACC-03, FS-ACC-04 @ FS v1.5.
+4. **Given** a user who does not hold SRIH S&E Lead, **When** their digest is written, **Then** it has no such section. **Source**: FS-DQ-06 @ FS v1.5.
+5. **Given** a role that has been retired, **When** it is held on a link in the window, **Then** the interaction is listed under that role's name as it was on the link. **Source**: FS-ADM-02, BRU-09 @ FS v1.5.
+
+### User Story 8 - Users choose how they get the digest, and nothing leaves the organisation (Priority: P2)
+
+People work in different places. Some live in Teams, some in email. Each user chooses the channel and day for their digest. Whatever they choose, the digest goes only to their own work account, and nothing in it is ever sent outside the organisation.
+
+**Source**: FS-DQ-05 ("users choose channel"), FS §9.4 S20 ("notification channels, digest day"), FS-AIG-05, BRU-12 @ FS v1.5; BI-19 @ BI 1.0; SIM §3.2 (CON-02, CON-04 "Reminders and the digest are sent on a schedule, to hub users only") @ SIM v1.5; IT-127 @ SIM v1.5; F-017 Decision Q4 and OI-05.
+
+**Why this priority**: The defaults already work for everyone. Choice is a refinement, and sending is F-032's. **Source**: F-017 Decision Q4.
+
+**Independent Test**: In simulated mode, sign in as a seeded user. Open the profile page, change the channel and day, and run the digest. Check the hand-over record for the chosen channel and the text prepared for it.
+
+**Acceptance Scenarios**:
+
+1. **Given** a signed-in user on their profile page (S20), **When** they choose email or Teams and a weekday for their digest and save, **Then** the next digest is written on that day and handed over for that channel. The choice is theirs alone, and no other user can change it. **Source**: FS-DQ-05, FS §9.4 S20 @ FS v1.5. Q5 **(assumed - pending review)**.
+2. **Given** a user who has never chosen, **When** the digest runs, **Then** it uses the defaults: Teams, Monday. The hub administrator can change the defaults as notification defaults through the settings, with no release. **Source**: FS-DQ-05, FS-ADM-01 @ FS v1.5; NFR-MNT-01 @ NFR v1.5. Q5 **(assumed - pending review)**.
+3. **Given** any digest, **When** it is handed over for delivery, **Then** the only recipient is the user's own work account in the organisation's directory. No address outside the organisation is ever a recipient, and nothing is sent by AI or to anyone else. **Source**: FS-AIG-05, BRU-12 @ FS v1.5; BI-19 @ BI 1.0; IT-127 @ SIM v1.5.
+4. **Given** a digest holding a restricted item, **When** the text for mail or Teams is prepared, **Then** that item appears only as "1 restricted item changed: open the hub to see it", with no title or content. The full item is in the hub digest for a user who may open it. **Source**: FS-ACC-03 @ FS v1.5; NFR-RF-01 @ NFR v1.5. Q1 **(assumed - pending review)**.
+5. **Given** this feature, **When** its scope is read, **Then** the sending of mail (CON-02) and Teams messages (CON-04) is not in it. It is F-032's, with its send permission and ADR (F-017 OI-05). Until then the hand-over record and the in-hub latest digest are what a test observes. **Source**: F-017 Decision Q4; `features.yml` F-032 entry. Q1 **(assumed - pending review)**.
+6. **Given** a user opens **Your weekly digest** from their profile page, **When** it is shown, **Then** they see their latest digest with its date, and the access rule applies at that moment: an item they can no longer open is no longer shown. **Source**: FS-ACC-09 @ FS v1.5. Q1 **(assumed - pending review)**.
+
+### User Story 9 - Every behaviour has test data from the synthetic pack (Priority: P2)
+
+A test author and a reviewer need a fixed, known expected result for every behaviour in this feature, taken from the synthetic data pack and its answer key. Where the pack has no data for a requirement, the pack generator is extended. Test data is never written by hand.
+
+**Source**: Brief; SYN-KEY-01, SYN-KEY-04, SYN-KEY-06, SYN-SEED-01 to SYN-SEED-05, SYN-TIM-01, SYN-CHK-08, SYN-CHK-19, §9.4, §9.5, §7.3, §12.1 step 1, §12.2 ("FS-DQ (data quality): Planted defects; leavers; overdue reviews") @ SYN v1.3; SIM-DAT-05, SIM-DAT-08 @ SIM v1.5; manifest decisions 4 and 5.
+
+**Why this priority**: Every story above depends on it, and the pack lacks the data today. **Observed** (pack 2.10.0): no record in the records seed names a steward; every person, organisation and position in the generator gets a fixed review date of 2027-06-01 or 2027-03-01, so none is overdue at T; only one external person is Moved (GOV-010) and one is Left (GOV-016); there is no digest preference and no internal Moved or Left person.
+
+**Independent Test**: Rebuild the pack, count each new kind of item against the minimums, and look up each new item's answer-key entry.
+
+**Acceptance Scenarios**:
+
+1. **Given** the extended pack, **When** it is counted with the fault fixtures excluded, **Then** it holds every minimum in FR-022, and a test fails if any is short. **Source**: SYN-CHK-08, SYN-CHK-19 @ SYN v1.3; prompts/author-self-check.md. Q4 **(assumed - pending review)**.
+2. **Given** any new item, **When** its answer-key entry is read, **Then** it names the backends it is seeded into. For each test that uses it, it gives the expected result for each seeded user type: the lists and measures on the Data quality page, the flags on the record, and each digest section. **Source**: SYN-KEY-06 @ SYN v1.3.
+3. **Given** the pack re-based to a new T, **When** the tests run, **Then** overdue, due-soon, stale and digest-window results are the same, because every date is an offset from T. **Source**: SYN-TIM-01, SYN-SEED-03 @ SYN v1.3.
+4. **Given** the generator extended by this feature, **When** the seeds are inspected, **Then** the new pack version is a minor increase of the pack version on the base branch when the plan starts (**Observed**: 2.10.0 on 2026-12-08). Every seed in `data/synthetic/seeds/` has been re-derived by script in the same change and records the new version, and every existing mock's start-up test passes. **Source**: SYN-SEED-01, SYN-SEED-04 @ SYN v1.3; SIM-MCK-14 @ SIM v1.5.
+5. **Given** a new name or text, **When** it is checked, **Then** it names only invented people and organisations, passes the pack's name screening, and was written at build time under waiver WVR-002, with no AI running in the hub or a mock. **Source**: SYN-GEN-04 @ SYN v1.3; manifest decisions 4 and 5; AGENTS.md "Never".
+
+### User Story 10 - The new screens work for everyone (Priority: P3)
+
+Every user, including people who use a keyboard only or a screen reader, must be able to use the Data quality page, the record flags, the profile digest choices and the in-hub digest, on desktop, tablet and phone.
+
+**Source**: NFR-UX-01, NFR-UX-03 to NFR-UX-06, NFR-UX-09, NFR-UX-10 @ NFR v1.5; FS §9.7 @ FS v1.5; `REG-008` (candidate).
+
+**Why this priority**: The rules apply to every screen and are proved by the shared checks. This story makes sure the new screens are included. **Source**: NFR-UX-01 @ NFR v1.5.
+
+**Independent Test**: Walk through Stories 4 and 8 with the keyboard only and with an automated accessibility check, at each of the three widths.
+
+**Acceptance Scenarios**:
+
+1. **Given** a keyboard only, **When** the user moves through the Data quality lists, recertifies, assigns a steward, and changes digest choices, **Then** every step works with a visible focus indicator. **Source**: NFR-UX-05 @ NFR v1.5.
+2. **Given** a flag (stale, review overdue, no steward, unverified), **When** it is shown, **Then** it has words as well as any colour or icon, and a screen reader reads the reason. **Source**: NFR-UX-01, NFR-UX-04 @ NFR v1.5.
+3. **Given** the automated accessibility check on the new screens, **When** it runs in the simulated browser suite, **Then** it reports no WCAG 2.1 AA violation. The independent audit of all MVP screens is F-036's. **Source**: NFR-UX-01 @ NFR v1.5.
+4. **Given** the new fixed text (labels, reasons, messages, digest headings), **When** it is reviewed, **Then** it is plain English at about a Year 8 reading level, and every error says what happened and what to do next. **Source**: NFR-UX-09, NFR-UX-10 @ NFR v1.5.
+
+### Edge Cases
+
+- **A record is archived**: it leaves every data quality list and every later digest. Its steward and review date are kept. **Source**: FS-REG-01, BRU-10 @ FS v1.5; F-014 FR-022.
+- **A person is stale for two reasons** (for example Left and no contact): one flag, with both reasons in words. **Assumption** A-04.
+- **A record is recertified while it is stale**: the review date resets, and the stale flag stays until its cause goes (new contact, or status back to Active). Recertifying is not contact. **Source**: FS-DQ-03, FS-DQ-04 @ FS v1.5.
+- **An unverified record is due for review**: it appears on both lists. Recertifying does not confirm it; confirming stays F-014's separate action. **Source**: FS-REG-10 @ FS v1.5; F-014 FR-025. **Assumption** A-09.
+- **A steward is named on a record they can no longer open after a scope change**: the record appears under "No steward" with the reason in words (Story 1 scenario 7). The former steward sees nothing of it. **Source**: FS-ACC-09 @ FS v1.5.
+- **A user owns no stakeholders and steward nothing**: their digest still has "What is overdue" and "What is next" for commitments they own. If those are empty too, it says "Nothing new this week" (Q5).
+- **A change in the window was made to a record the user could open then but not now**: the digest is worked out with the user's access when it is written, so it is left out. **Source**: FS-ACC-09 @ FS v1.5.
+- **Daylight saving changes on the weekend before the digest**: the digest is still written at 7:00 am Canberra time on the chosen day. **Source**: SYN-TIM-02 @ SYN v1.3.
+- **The settings for periods, threshold or digest defaults cannot be read**: the hub uses no guessed value. Data quality lists and the digest say they are unavailable and what to do next, and support is told. **Source**: F-006 Q6 (fail closed); NFR-UX-10 @ NFR v1.5. **Assumption** A-10.
+- **A user leaves before their digest day**: no digest is written for them. **Source**: F-009 (account ended).
+- **Two permitted users recertify the same record at the same moment**: one recertification is recorded, and the other user is told the record was just recertified. **Assumption** A-11.
+
+## Requirements
+
+### Functional Requirements
+
+**Stewards (FS-DQ-01)**
+
+- **FR-001**: **Source** — Each person, organisation, issue and position MUST be able to carry exactly one named steward, a hub user, shown by name on the record to anyone who may open it. (src: FS-DQ-01, FS §5.2 @ FS v1.5) — Story 1 scenario 1.
+- **FR-002**: **Source**, with Q3 for who — A steward MUST hold SRIH Data Steward and be able to open the record. Only a user holding SRIH Data Steward or SRIH S&E Lead whose update right covers the record by scope MUST be able to assign or change it. Every other attempt, and every naming of an ineligible user, MUST be refused in plain words, revealing nothing about the record to the proposed user. Each change MUST be recorded with who, when, and the earlier and new steward. (src: FS-DQ-01, FS §2.1, §2.2, FS-ACC-03, FS-ACC-04 @ FS v1.5; NFR-DAT-01 @ NFR v1.5; F-014 FR-012 (same rule for owners); Q3 **(assumed - pending review)**) — Story 1 scenarios 2 to 4.
+- **FR-003**: **Source**, with Q2 for the hub administrator — Records with no steward MUST be listed on the Data quality page for users holding SRIH Data Steward or SRIH S&E Lead, limited to records each may open. A record whose steward has left, has lost SRIH Data Steward, or may no longer open it MUST count as having no steward, with the reason in words. The hub administrator MUST see only a count per record type, with no record name, field or link (interim). (src: FS-DQ-01, FS §9.4 S17 @ FS v1.5; F-006 FR-006; Q2 **(interim, assumed - pending review)**; **Assumption** A-03) — Story 1 scenarios 5 to 7.
+
+**Review dates and recertify (FS-DQ-02, FS-DQ-04, FS-POS-07)**
+
+- **FR-004**: **Source**, with Q6 for issues and period changes — Every person, organisation and position MUST carry a next review date. When the record is created with none, and whenever it is recertified, the date MUST be set to that day plus the review period for its type. The periods MUST be settings per record type, seeded with the FS defaults: person and organisation 6 months, position 3 months. A changed period MUST apply the next time a date is set, with no release, and existing dates MUST NOT be recalculated. Issues carry no review date at MVP. (src: FS-DQ-02, FS §5.2, FS §5.4, FS-ADM-01 @ FS v1.5; NFR-DAT-08, NFR-MNT-01 @ NFR v1.5; Q6 **(assumed - pending review)**) — Story 2 scenarios 1, 6, 7.
+- **FR-005**: **Source** — A record whose next review date is on or before today MUST be listed as "review due" for its steward on the Data quality page. A position past its review date MUST show a "review overdue" flag in words to its owner and steward, on the position and on the Data quality page. (src: FS-DQ-02, FS-POS-07 @ FS v1.5) — Story 2 scenarios 2, 5.
+- **FR-006**: **Source**, with Q3 for who — A user holding SRIH Data Steward who may update the record MUST be able to recertify it in one action, from the Data quality page and from the record page. Recertifying MUST reset the next review date (FR-004) and record who and when. Every other user MUST be refused in plain words. An archived record MUST NOT be recertified. (src: FS-DQ-04, FS §9.4 S17 @ FS v1.5; NFR-DAT-01 @ NFR v1.5; Q3 **(assumed - pending review)**) — Story 2 scenarios 3, 4.
+
+**Stale records (FS-DQ-03)**
+
+- **FR-007**: **Source** — A person or organisation MUST be flagged stale when it has no confirmed interaction within the stale threshold, or, for a person, when their status is Moved or Left. The threshold MUST be a setting, seeded at 60 days, with the 60th day counted as within it. Draft interactions MUST NOT count. Every flag MUST give its reason or reasons in words. (src: FS-DQ-03, FS §5.4, FS-ADM-01 @ FS v1.5; NFR-MNT-01 @ NFR v1.5; **Assumption** A-04) — Story 3 scenarios 1 to 4, 8.
+- **FR-008**: **Source** — The stale flag MUST be worked out from the interactions the viewer may open, so that it reveals nothing about an interaction outside their scope or clearance. For an organisation, it MUST use the same last-contact rule as F-014's organisation card. Flags MUST show on the record page and on the Data quality page's "Stale" list. (src: FS-DQ-03 ("Flags shown on the record and the steward view"), FS-ACC-03, FS-ACC-04 @ FS v1.5; **Assumptions** A-05, A-06) — Story 3 scenarios 1, 5, 6.
+- **FR-009**: **Source** — When the directory shows that a hub user's account has ended, their internal person MUST be marked Left. When it shows they moved to another unit, their internal person MUST be marked Moved. Either way their links, history and records MUST stay unchanged (F-009 FR-009), and the stale flag of FR-007 applies. (src: FS-DQ-03, FS §5.2, FS-DM-09 @ FS v1.5; NFR-DAT-09 @ NFR v1.5; F-009 Q3, P-01; F-014 FR-023; roadmap F-031 entry) — Story 3 scenario 7.
+
+**Data quality page (FS §9.4 S17, NFR-DAT-07)**
+
+- **FR-010**: **Source** — Users holding SRIH Data Steward or SRIH S&E Lead MUST have a Data quality page, reached from the navigation, with five lists: Reviews due, Stale, Unverified, No steward and Leaver handover. Each list MUST show a count, and each item its record type, name, steward, review date and reason in words. Only records the user may open MUST be listed, and archived records MUST be left out. A data steward MUST first see the records they are named steward of, with a filter for everything they may open in their scope. The S&E lead MUST first see everything they may open in their scope. Every other role MUST be refused by every route, except the hub administrator's counts in FR-003. (src: FS §9.4 S17, FS-DQ-01 to FS-DQ-04, FS-REG-10, FS-ACC-03 @ FS v1.5; F-006 FR-004, FR-006; F-010 navigation; **Assumption** A-07) — Story 4 scenarios 1, 2, 5.
+- **FR-011**: **Source** — From each list item the user MUST be able to open the record and, where permitted, act on the item: Recertify (FR-006), Assign steward (FR-002), Confirm (F-014 FR-025), or Change owner (F-014 FR-012). After the action, the list MUST show the item's new state. (src: FS §9.4 S17, FS-DQ-04, FS-REG-10 @ FS v1.5; F-014 FR-012, FR-025) — Story 4 scenario 3.
+- **FR-012**: **Source**, with Q6 for completeness — The Data quality page MUST show four measures over the records the user may open, each as a count and a percentage: completeness (records with every field on their type's completeness list filled), currency (people, organisations and positions whose review date is after today), steward coverage (records with a valid steward, FR-003), and unverified count. The completeness field lists and the review and stale settings MUST be configurable as settings, with no release. (src: NFR-DAT-07, NFR-MNT-01 @ NFR v1.5; FS-ADM-01 @ FS v1.5; Q6 **(assumed - pending review)**) — Story 4 scenario 4.
+- **FR-013**: **Source** — The page MUST compose the hub's shared design-system components and follow the three widths of FS §9.7. Statuses and flags MUST use words, never colour alone. (src: FS §9.1, §9.7 @ FS v1.5; NFR-UX-04, NFR-UX-06, NFR-UX-07 @ NFR v1.5) — Story 4 scenario 6; Story 10.
+- **FR-014**: **Assumption**, Q6 — The seeded completeness lists MUST be: person, organisation, position title, work email, steward and next review date; organisation, organisation type, steward and next review date; issue, owner and steward; position, owner, steward and next review date. These are FS §5.2 key fields. (src: FS §5.2 @ FS v1.5; NFR-DAT-07 @ NFR v1.5; Q6 **(assumed - pending review)**) — Story 4 scenario 4.
+
+**Leaver handover (NFR-DAT-09)**
+
+- **FR-015**: **Source**, with **Proposal** P-01 for the list — When a hub user leaves, every record they were steward, primary owner or secondary owner of MUST stay unchanged and MUST be listed on "Leaver handover" for users holding SRIH Data Steward or SRIH S&E Lead who may open it. The list MUST show the leaver's name and the part they held. Drafts MUST NOT be listed. An item MUST leave the list once a new steward or owner is named. (src: NFR-DAT-09 @ NFR v1.5; BRU-03 @ FS v1.5; F-009 FR-009, P-01; F-014 FR-012) — Story 5.
+
+**Weekly digest (FS-DQ-05, FS-DQ-06, FS-NOT-05)**
+
+- **FR-016**: **Source**, with Q5 for the details — Each hub user with a business role MUST get one digest a week. It MUST be written at 7:00 am Canberra time (with daylight saving) on their digest day, by default Monday, and within 5 minutes of that time. The hub administrator, compliance reviewer and support administrator MUST get none. (src: FS-DQ-05 @ FS v1.5; NFR-PERF-08 @ NFR v1.5; SYN-TIM-02 @ SYN v1.3; F-006 FR-006; Q5 **(assumed - pending review)**) — Story 6 scenarios 1, 6.
+- **FR-017**: **Source**, with Q5 for the windows — The digest MUST have three sections. **What changed**: changes in the 7 days before it is written to the people and organisations where the user is primary owner, secondary owner or steward, and new confirmed interactions linked to them. **What is overdue**: overdue commitments the user owns, overdue reviews on records they steward, and positions past review date that they own or steward. **What is next**: commitments due, and reviews falling due, in the 7 days after. Each item MUST link to its record. An empty digest MUST say "Nothing new this week". (src: FS-DQ-05, FS-NOT-05, FS-POS-07 @ FS v1.5; SYN §12.1 step 1 @ SYN v1.3; Q5 **(assumed - pending review)**) — Story 6 scenarios 2, 5.
+- **FR-018**: **Source** — A user holding SRIH S&E Lead MUST also get **New interactions by role**: every interaction confirmed in the 7 days before the digest, linked to a stakeholder in their scope, that they may open, listed under each role held on its links. Retired roles are shown by the name held on the link. No other user gets this section. (src: FS-DQ-06, D2, FS-DM-03, FS-DM-05, FS-ADM-02 @ FS v1.5) — Story 7.
+- **FR-019**: **Source** — Each digest MUST be worked out with its recipient's access at the time it is written. It MUST hold nothing from a record they may not open, in any form, including counts. It MUST hold no hidden-field value and no other user's draft. Each item MUST carry its sensitivity badge in words. (src: FS-ACC-03, FS-ACC-04, FS-ACC-05, FS-SOC-05, BRU-03 @ FS v1.5; NFR-RF-01, NFR-PRV-04 @ NFR v1.5; IT-20 @ SIM v1.5) — Story 6 scenarios 3, 4; Story 7 scenario 3.
+- **FR-020**: **Source** — Each user MUST have exactly one digest per week, even when the run is repeated or retried. A failure for one user MUST NOT stop the others. It MUST be reported to support with no record content and retried. Digests missed while scheduled work was not running MUST be written when it resumes, once each. In simulated mode the run MUST be startable on demand by the scenario engine's `tick`. (src: NFR-INT-03 @ NFR v1.5; SIM §7.2 (`tick`: "digest, reminders, stale check") @ SIM v1.5; D18 @ FS v1.5; F-012; **Assumption** A-08) — Story 6 scenarios 7 to 9.
+- **FR-021**: **Source**, with Q1 and Q5 — On their profile page (S20), a user MUST be able to choose email or Teams and a weekday for their own digest. No other user may change it. The defaults, Teams and Monday, MUST be notification-default settings the hub administrator can change with no release. A user MUST be able to open **Your weekly digest**, their latest digest, from the profile page, with access applied when it is opened. (src: FS-DQ-05, FS §9.4 S20, FS-ADM-01, FS-ACC-09 @ FS v1.5; NFR-MNT-01 @ NFR v1.5; Q1, Q5 **(assumed - pending review)**) — Story 8 scenarios 1, 2, 6.
+- **FR-022**: **Source**, with Q1 for the hand-over — Each digest MUST be handed over for delivery on the user's chosen channel, addressed only to the user's own work account in the organisation's directory. No outside address may ever be a recipient, and nothing may be sent by AI. The text prepared for mail or Teams MUST show a restricted item only as a line saying a restricted item changed and to open the hub. Sending by mail (CON-02) and Teams (CON-04) is F-032's. (src: FS-DQ-05, FS-AIG-05, BRU-12 @ FS v1.5; BI-19 @ BI 1.0; SIM §3.2 @ SIM v1.5; IT-127 @ SIM v1.5; F-017 Decision Q4, OI-05; Q1 **(assumed - pending review)**) — Story 8 scenarios 3 to 5.
+
+**No AI, and access surfaces**
+
+- **FR-023**: **Source** — Nothing in this feature MUST be written, suggested or decided by AI. Flags, lists, measures and digests come only from records and settings. No record MUST change except by a person's action, by the directory pick-up (FR-009), or by the review-date rule (FR-004). (src: BRU-02, FS-AIG-05 @ FS v1.5; BI-18 @ BI 1.0; manifest decision 1) — Story 4 scenario 7.
+- **FR-024**: **Source** — The Data quality page, the record flags, the profile page's digest choices, the in-hub digest and the digest text MUST be added as surfaces to F-006's ring-fencing test pack and F-043's Retail-side probe, and both MUST run in the simulated suite. (src: NFR-RF-01, NFR-RF-04 @ NFR v1.5; IT-35 @ SIM v1.5; FS §4 ("The same rules apply to screens, documents, reports and AI") @ FS v1.5) — Story 4 scenario 8; Story 6 scenario 3; Story 7 scenario 3.
+
+**Synthetic test data (brief; SYN §7.3, §9.4, §9.5, §12)**
+
+- **FR-025**: **Source**, with Q4 for the Local pack counts — The pack generator MUST be extended, by script, so that the pack holds, as offsets from T:
+  - a named steward on every person, organisation, issue and position, apart from exactly 12 records with no steward, spread over all four types and both scopes;
+  - at least 1 record whose steward has left, 1 whose steward lacks SRIH Data Steward, and 1 whose steward may not open it;
+  - exactly 9 people and organisations with review dates on or before T, stewarded by the seeded data steward, including 1 due exactly on T;
+  - exactly 5 positions past their review date;
+  - at least 2 records whose review falls due in the 7 days after T;
+  - at least 3 people or organisations with no confirmed contact in 60 days;
+  - the 60-day and 61-day boundary pair;
+  - 1 person whose only recent interaction is a draft;
+  - 1 person whose only recent confirmed interaction is in a scope or level some seeded users may not open;
+  - at least 3 external people marked Moved and 3 marked Left;
+  - at least 1 internal leaver and 1 internal mover, as directory changes, who hold steward and owner parts on records;
+  - for the digest: changes, new confirmed interactions, overdue and due-soon commitments, overdue reviews, and positions past review date in the 7 days around T, for each seeded user type; at least 1 interaction with two roles; 1 in the other scope; 1 restricted item; 1 record with a hidden-field plant; 1 retired role on a link in the window; 1 archived record with changes in the window;
+  - digest choices for seeded users: at least 1 email, 1 Teams and 1 day other than Monday;
+  - the review-period, stale-threshold, completeness and digest-default settings at their FS and Q values.
+
+  All of these MUST come from the pack generator, never written by hand. A test MUST count each minimum, with the fault fixtures excluded, and fail if any is short. (src: FS-DQ-01 to FS-DQ-06, FS-POS-07 @ FS v1.5; SYN §7.3, §9.4, §9.5, §12.1 step 1, §12.2, SYN-CHK-08, SYN-CHK-19 @ SYN v1.3; SIM-DAT-05, SIM-DAT-08 @ SIM v1.5; brief; Q4 **(assumed - pending review)**) — Story 9 scenario 1.
+- **FR-026**: **Source** — Every new item MUST have an answer-key entry naming the backends it is seeded into and, for every test that uses it, the expected result for each seeded user type: Data quality lists, measures, flags, and each digest section and hand-over. The answer key MUST be loaded into neither the hub nor a mock. (src: SYN-KEY-01, SYN-KEY-04, SYN-KEY-06 @ SYN v1.3) — Story 9 scenario 2.
+- **FR-027**: **Source** — Extending the generator MUST give a new pack version, a minor increase of the base branch's version when the plan starts. Every seed MUST be re-derived by script in the same change and record the new version, and every existing mock's start-up test MUST pass. Every date MUST be an offset from T. Every new name MUST be invented, pass name screening, and be written at build time under waiver WVR-002, with no AI running in the hub or a mock. (src: SYN-SEED-01 to SYN-SEED-05, SYN-TIM-01, SYN-GEN-04 @ SYN v1.3; SIM-MCK-14 @ SIM v1.5; manifest decisions 4, 5; brief) — Story 9 scenarios 3 to 5.
+
+**Accessibility (NFR-UX)**
+
+- **FR-028**: **Source** — Every new screen and action MUST work by keyboard with a visible focus indicator. Flags and measures MUST be read as words by screen readers. The fixed text MUST be plain English at about a Year 8 level, and every error MUST say what happened and what to do next. The automated accessibility check MUST report no WCAG 2.1 AA violation on the new screens. (src: NFR-UX-01, NFR-UX-03 to NFR-UX-06, NFR-UX-09, NFR-UX-10 @ NFR v1.5) — Story 10.
+
+### Non-Functional Requirements
+
+- **NFR-001**: Each digest is written within 5 minutes of its scheduled time (FR-016). (src: NFR-PERF-08 @ NFR v1.5)
+- **NFR-002**: The Data quality page loads within 3 seconds for 95% of requests under normal load. Only a few quick loads at the budget are run in this feature; long runs are left to the single end-to-end performance pass before F-036. (src: NFR-PERF-02 @ NFR v1.5; **Assumption** A-12)
+- **NFR-003**: The new screens meet WCAG 2.1 AA, checked automatically here. The independent audit is F-036's. (src: NFR-UX-01 @ NFR v1.5)
+- **NFR-004**: This feature's simulated suite, browser tests included, passes with no Microsoft tenant and no external system. (src: NFR-INT-09 @ NFR v1.5; SIM-ENV-05 @ SIM v1.5)
+- **NFR-005**: Every steward change, recertification and Moved or Left marking is audited and kept for at least seven years. (src: NFR-DAT-01 @ NFR v1.5)
+
+### Key Entities
+
+- **Steward**: the hub user named as accountable for keeping one person, organisation, issue or position current. FS §5.2 gives it as a field on Organisation and Person and as the "Steward" type of Relationship Assignment. How it is held for issues and positions is a plan decision (OI-03).
+- **Next review date**: the date by which a person, organisation or position should be checked again.
+- **Review period, stale threshold, completeness list, digest defaults**: settings (FS §5.2 Setting) with seeded FS or Q values.
+- **Stale flag**: a worked-out mark on a person or organisation, with one or more reasons (no contact in the threshold, Moved, Left). It is not stored as a person's opinion.
+- **Recertification**: the act of a data steward confirming a record is current, recorded with who and when.
+- **Leaver handover item**: a record a departed hub user held a steward or owner part on, until someone else is named.
+- **Data quality measures**: completeness, currency, steward coverage and unverified count.
+- **Weekly digest**: one user's summary for one week, with three sections (four for the S&E lead), worked out with that user's access; kept as their latest digest and handed over for delivery.
+- **Digest choice**: a user's channel (email or Teams) and weekday.
+- Reused without change: Person, Organisation, Issue, Position, Interaction, Link, Commitment, Relationship Assignment, Setting, internal person, unverified flag, archived state.
+
+## Success Criteria
+
+### Measurable Outcomes
+
+- **SC-001**: For every seeded user type, the Data quality page's five lists and four measures match the answer key exactly (100%), and 0 records outside the user's scope or clearance appear.
+- **SC-002**: 12 of 12 planted records with no steward are listed for the seeded data steward and S&E lead as the answer key gives. The hub administrator sees counts only, with 0 record names.
+- **SC-003**: 9 of 9 overdue reviews and 5 of 5 positions past review date are listed for the seeded steward. 100% of recertifications reset the date and record who and when. 0 recertifications by other roles succeed.
+- **SC-004**: 100% of planted stale cases, boundary pair included, show the answer key's flag and reason on the record page and the Stale list. 0 flags differ between a user and the answer key for that user.
+- **SC-005**: After the internal leaver and mover changes are played, 100% of their internal person records show Left or Moved. 100% of the leaver's steward and owner parts appear on Leaver handover, and 0 records are changed by the leaving itself.
+- **SC-006**: For every seeded user, the digest matches the answer key section by section (100%). 0 items, counts or hidden-field values from records the user may not open appear.
+- **SC-007**: The S&E lead's "New interactions by role" lists 100% of the answer key's interactions under each of their roles, and 0 from outside their scope.
+- **SC-008**: 100% of digests are written within 5 minutes of the scheduled time in simulated runs. After a repeated run there is exactly 1 digest per user per week.
+- **SC-009**: 100% of hand-overs are addressed only to the user's own work account. 0 restricted titles appear in text prepared for mail or Teams.
+- **SC-010**: Every minimum in FR-025 is met when counted with the fault fixtures excluded, and 100% of new items have an answer-key entry for each seeded user type.
+- **SC-011**: The automated accessibility check reports 0 WCAG 2.1 AA violations on the new screens. A keyboard-only walk-through of Stories 4 and 8 completes at each of the three widths.
+- **SC-012**: Changing a review period, the stale threshold or a digest default as the hub administrator takes effect with no release, in 100% of the settings tests.
+
+## Assumptions
+
+Listed with owners in "Assumptions and proposals" below: A-01 to A-12, P-01, and the six assumed defaults Q1 to Q6.
+
+## Scope coverage (governed-sdd)
+
+| Baseline requirement ID | Source doc @ version | Status | Requirement and acceptance scenario that covers it | Reason or carrying feature for out-of-scope or partial items |
+|---|---|---|---|---|
+| FS §6.16 lead text ("named stewards, review dates and stale-record flags") | FS v1.5 | Covered | FR-001 to FR-009 | "Duplicate merge and gap reporting follow in Release 2": FS-R2-03, out of scope |
+| FS-DQ-01 | FS v1.5 | Covered (hub administrator part interim) | FR-001 to FR-003; Story 1; SC-002 | Q2: the hub administrator sees counts only until the G02 report is decided (OI-01) |
+| FS-DQ-02 | FS v1.5 | Covered | FR-004, FR-005; Story 2 scenarios 1, 2, 6, 7; SC-003 | Issues carry no review date at MVP (Q6) |
+| FS-DQ-03 | FS v1.5 | Covered | FR-007 to FR-009; Story 3; SC-004, SC-005 | Carried from F-009 (Q3, P-01) and F-014 |
+| FS-DQ-04 | FS v1.5 | Covered | FR-006; Story 2 scenarios 3, 4; SC-003 | - |
+| FS-DQ-05 | FS v1.5 | Covered in part | FR-016, FR-017, FR-019 to FR-022; Stories 6, 8; SC-006, SC-008, SC-009 | Writing, choice and hand-over here. Sending by mail (CON-02) and Teams (CON-04) is F-032's (F-017 Decision Q4; Q1) |
+| FS-DQ-06 | FS v1.5 | Covered (written and handed over) | FR-018; Story 7; SC-007 | Sending as FS-DQ-05 |
+| FS-NOT-05 | FS v1.5 | Covered | FR-017 ("What is overdue") | Other FS-NOT rows are F-032's |
+| FS-POS-07 | FS v1.5 | Covered in part | FR-005; Story 2 scenarios 2, 5 | Flag on the data quality view and on the position. The position screens are F-022's |
+| FS-REG-10 | FS v1.5 | Used | FR-010, FR-011 (Unverified list, F-014's confirm) | Confirm action is F-014's |
+| FS-REG-01 (archive), BRU-10 | FS v1.5 | Applied | FR-006, FR-010; Edge cases | - |
+| FS-DM-03, FS-DM-05, FS-DM-09, D2 | FS v1.5 | Applied | FR-009, FR-018 | - |
+| FS-ADM-01, FS-ADM-02 | FS v1.5 | Covered for the settings this feature adds | FR-004, FR-007, FR-012, FR-021, FR-018 | The admin screens are F-034's; settings change through F-005's Setting table and the hub's service |
+| FS-AIG-05, BRU-02, BRU-03, BRU-12 | FS v1.5 | Covered for the digest and lists | FR-015, FR-019, FR-022, FR-023 | Full IT-127 run is F-036's |
+| FS-ACC-03, 04, 05, 09, 10 | FS v1.5 | Covered for the new surfaces | FR-002, FR-008, FR-010, FR-016, FR-019, FR-021, FR-024 | Rules are F-006's |
+| FS §2.1, §2.2 (Data steward, S&E lead, hub administrator rows) | FS v1.5 | Applied | FR-002, FR-003, FR-006, FR-010 | Q2, Q3 assumed |
+| FS §5.2 (steward, next review date, status, Setting), §5.4 (review periods, stale threshold) | FS v1.5 | Covered | FR-001, FR-004, FR-007, FR-012 | "Digest Preference" is listed as a Release 2 table; the MVP choice of FS-DQ-05 and S20 is held by the plan's choice (OI-04) |
+| FS §9.4 S17 | FS v1.5 | Covered | FR-010 to FR-013; Story 4 | - |
+| FS §9.4 S20 | FS v1.5 | Covered in part | FR-021; Story 8 | Digest channel and day here. Calendar opt-in is F-018's; muting channels is F-032's |
+| FS §9.1, §9.7 | FS v1.5 | Covered for the new screens | FR-013, FR-028 | - |
+| D18 | FS v1.5 | Applied | FR-020 | The scheduled work runs where F-012 provides |
+| FS §12 BR-27, BR-31 | FS v1.5 | Covered for FS-DQ-01 to 04 | FR-001 to FR-012 | FS-R2-03 part of BR-31 is Release 2 |
+| FS-R2-03 (duplicate merge; gap reporting) | FS v1.5 | Out of scope | - | Release 2, not brought forward by manifest decision 2 |
+| FS-R2-14 (contact updates) | FS v1.5 | Out of scope | - | F-044 |
+| FS-PRI-05 (stakeholders needing attention) | FS v1.5 | Out of scope | - | F-025; it uses the same stale threshold setting |
+| FS §11 ("Commitments: 100% have an owner and a due date") | FS v1.5 | Out of scope | - | F-021 |
+| NFR-DAT-01 | NFR v1.5 | Covered for this feature's changes | FR-002, FR-006, FR-009; NFR-005 | - |
+| NFR-DAT-07 | NFR v1.5 | Covered on the Data quality page | FR-012, FR-014; Story 4 scenario 4 | A Power BI data quality report is F-027's if wanted |
+| NFR-DAT-08 | NFR v1.5 | Covered | FR-004; Story 2 scenario 6; SC-012 | - |
+| NFR-DAT-09 | NFR v1.5 | Covered (reassignment half) | FR-009, FR-015; Story 5; SC-005 | "Records stay" is F-009's. Responsible person of other artefacts: their own features (A-02) |
+| NFR-MNT-01 | NFR v1.5 | Covered for this feature's settings | FR-004, FR-007, FR-012, FR-021; SC-012 | Admin screens F-034 |
+| NFR-PERF-02, NFR-PERF-08 | NFR v1.5 | Covered (quick checks) | NFR-001, NFR-002 | Long runs in the end-to-end pass before F-036 (A-12) |
+| NFR-INT-03 | NFR v1.5 | Covered for the digest run | FR-020; Story 6 scenarios 7 to 9 | - |
+| NFR-INT-06, 09, 11 | NFR v1.5 | Covered | NFR-004 | Nothing set live; sending is F-032's |
+| NFR-RF-01, NFR-RF-04; IT-35 | NFR v1.5; SIM v1.5 | Covered for the new surfaces | FR-024; Story 4 scenario 8 | - |
+| NFR-PRV-02, NFR-PRV-04 | NFR v1.5 | Covered for the new surfaces | FR-019 | Privacy review (NFR-PRV-01) is a person's |
+| NFR-SEC-L01 | NFR v1.5 | Applied | FR-002, FR-006 (changes logged) | - |
+| NFR-UX-01, 03 to 06, 09, 10 | NFR v1.5 | Covered for the new screens | FR-013, FR-028; Story 10 | Independent audit F-036 |
+| NFR-AVL-02 | NFR v1.5 | Used (Canberra time) | FR-016 | - |
+| SIM §3.2 (CON-02, CON-04 "the digest ... to hub users only") | SIM v1.5 | Covered in part | FR-022 | Sending F-032's |
+| SIM §7.2 `tick`, §8 step 1 | SIM v1.5 | Covered | FR-020; Story 6 | Teams display in the showcase waits for F-032 |
+| IT-20 | SIM v1.5 | Covered (simulated, in-hub and hand-over) | FR-019; Story 6 scenario 3; SC-006 | Teams and mail legs after F-032 |
+| IT-127 | SIM v1.5 | Covered in part | FR-022, FR-023 | Full run F-036 |
+| SIM-DAT-05, SIM-DAT-08, SIM-MCK-14, SIM-ENV-05 | SIM v1.5 | Used | FR-025, FR-027; NFR-004 | - |
+| SYN §7.3 (leavers, moves), §9.4, §9.5 (no steward, overdue, positions past review), §12.1 step 1, §12.2 FS-DQ row | SYN v1.3 | Covered for the Local pack | FR-025 | ARIA leavers and duplicates (§9.5) are F-033's; Pilot pack totals (§7.3 over 24 months) wait for the Pilot pack carrier (OI-05) |
+| SYN §8 content type 28 (Teams notifications: digests) | SYN v1.3 | Out of scope | - | Teams mock seed is F-032's |
+| SYN-KEY-01, 04, 06; SYN-SEED-01 to 05; SYN-TIM-01, 02; SYN-GEN-04; SYN-CHK-08, 19 | SYN v1.3 | Covered | FR-025 to FR-027 | - |
+| BI-01, BI-02, BI-17, BI-18, BI-19 | BI 1.0 | Covered for this feature | FR-012, FR-019, FR-022, FR-023 | - |
+| Manifest decisions 1, 2, 4, 5 | BASELINE-MANIFEST | Applied | FR-023, FR-027 | - |
+| F-009 P-01, Q3; F-014 hand-offs (stewards, review dates, Moved and Left of internal people, owner leaves); roadmap F-031 entry | F-009, F-014 specs; roadmap | Covered | FR-001 to FR-009, FR-015 | Roadmap differentiators X10 and X13 are not in the brief and not taken (A-01) |
+
+## Actors and access
+
+| Persona or role | What they do in this feature | Scope and sensitivity they need |
+|---|---|---|
+| Data steward (SRIH Data Steward) | Named as steward; works the Data quality lists; assigns stewards; recertifies; hands over a leaver's records; receives a digest | Their scopes and clearance; acts only on records they may update |
+| Strategy and Engagement lead (SRIH S&E Lead) | Uses the Data quality page for their scope; assigns stewards; hands over; receives the digest with "New interactions by role" | All in their scope and clearance |
+| Engager, relationship owner, approver, executive | Receive a digest of their own stakeholders and commitments; see flags and stewards on records; choose digest channel and day | Their own scopes and clearance; no Data quality page |
+| Hub administrator | Changes review periods, stale threshold, completeness lists and digest defaults through settings; sees no-steward counts only (Q2 interim) | Configuration only; no business record (F-006 FR-006) |
+| SRIH Compliance Reviewer | Reads audit of steward changes and recertifications | Audit and access reports |
+| UST support administrator | Receives digest run failure reports with no record content | None for business records (FS-ACC-10) |
+| Hub developer and test author | Builds against the mocks; reads the answer key | Synthetic data only |
+
+## Data and classification
+
+| Entity or field (glossary term) | Data class | New or existing | About a person? |
+|---|---|---|---|
+| Steward on person and organisation | `general-personal` (names a hub user) | Existing field (F-005 schemas, **Observed**); values new | Yes, names a staff member |
+| Steward on issue and position | `general-personal` | New: how it is held is for the plan (OI-03; schema change needs an ADR and a G3 change request) | Yes, names a staff member |
+| Next review date (person `general-personal`; organisation and position `general`) | As in the F-005 schemas (**Observed**) | Existing fields; values new | Person: yes |
+| Person status Moved or Left for internal people | `general-personal` | Existing field; new values for internal people | Yes, a staff member |
+| Stale flag and reasons | Worked out, not stored as opinion; shown with the record's class | New (derived) | Yes, about a stakeholder's contact state |
+| Recertification (who, when) | `general-personal` | New audit entry | Names the steward |
+| Review periods, stale threshold, completeness lists, digest defaults | `general` | New setting rows (F-005 Setting table) | No |
+| Digest choice (channel, day) | `general-personal` | New (store decided at plan, OI-04) | Yes, the user's own preference |
+| Weekly digest (latest, in the hub) and the text prepared for mail or Teams | The highest class of its items, at most `restricted` in the hub; at most `sensitive` in mail or Teams text (Q1); never `opinion` | New | Names stakeholders and staff |
+| Digest run failure report | `general` (no record content) | New | Names the recipient user |
+| New synthetic stewards, dates, statuses, directory changes, preferences, answer-key entries | Synthetic | Generated by script | Invented people only |
+
+## Integration touchpoints
+
+| System (`SYS-…`) | Connector (`CON-…`) | Direction | What is exchanged | Data classes | Live in which release? |
+|---|---|---|---|---|---|
+| SYS-006 Dataverse | CON-08 (records) | Read and write as the user; read by the scheduled digest | Stewards, review dates, statuses, recertifications, settings, digest choices; records read for lists, flags and digests | general, general-personal, sensitive, restricted; hidden fields never read into a digest | MVP (existing connector; not set live) |
+| SYS-001 Microsoft Entra ID | CON-01 (identity mock in simulated mode) | In | Account ended and unit changes behind internal Moved and Left (through F-009 and F-014's pick-up); the user's identity on each call | general-personal | Existing (F-004, F-009, F-014) |
+| SYS-002 Outlook mail | CON-02 | Out (F-032) | Digest mail to the user's own mailbox: **not in this feature** (Q1) | at most sensitive (Q1) | F-032 |
+| SYS-003 Microsoft Teams | CON-04 | Out (F-032) | Digest message to the user's own Teams: **not in this feature** (Q1) | at most sensitive (Q1) | F-032 |
+| SYS-011 Security monitoring tool | CON-13 | Out (F-008's event path) | Change events for steward changes and recertifications, if the plan routes them there | security | Existing (F-008) |
+
+## Non-functional requirements referenced
+
+| NFR ID | Why it applies to this feature |
+|---|---|
+| NFR-DAT-01 | Steward changes, recertifications and status markings audited for seven years |
+| NFR-DAT-07 | Four configurable data quality measures |
+| NFR-DAT-08 | Review periods per record type as settings |
+| NFR-DAT-09 | A leaver's records stay and are reassigned |
+| NFR-MNT-01 | Periods, thresholds and notification defaults changed without vendor help |
+| NFR-PERF-02 | Data quality page load budget (quick checks only) |
+| NFR-PERF-08 | Digest within 5 minutes of its time |
+| NFR-INT-03 | Digest run retries, never loses an item, reports failures |
+| NFR-INT-06, 09, 11 | Through the BFF; mocks only; sandbox is evidence |
+| NFR-RF-01, NFR-RF-04 | New surfaces join the ring-fencing pack and probe |
+| NFR-PRV-02, NFR-PRV-04 | Only work information; no hidden fields in lists or digests |
+| NFR-SEC-L01 | Changes logged |
+| NFR-UX-01, 03 to 06, 09, 10 | Accessible, responsive, plain screens and messages |
+| NFR-AVL-02 | Canberra time for the digest schedule |
+
+## Governance flags
+
+Answer each. "Yes" triggers the named assessment before G3.
+
+| Flag | Yes / No | If yes |
+|---|---|---|
+| Adds a surface where a record can be seen (screen, search, report, export, notification, feed, AI) | Yes | The Data quality page, record flags, the in-hub digest and the digest text for mail or Teams. Ring-fencing and residency assessment (D14) before G3. The surfaces join the ring-fencing pack and Retail-side probe (FR-024). |
+| Scores, ranks, profiles or records opinion about a person | Yes | Stale flags label stakeholders by contact state and by Moved or Left. Internal staff are marked Moved or Left from the directory. A digest lists people by name and sends their changes to staff. The flags are worked out from records, not opinion, and no field of opinion is added. Privacy and automated-decision assessment (D12) before G3; `REG-003` and `REG-004` are candidates for the compliance owner. |
+| Uses any backend in the integration catalogue (Microsoft 365 included) | Yes | SYS-006/CON-08 and SYS-001/CON-01, both existing with existing mocks; SYS-011/CON-13 only if the plan routes change events there. SYS-002/CON-02 and SYS-003/CON-04 sending is F-032's (Q1). No new connector. |
+| Needs live use of a system the catalogue marks `not_approved` | No | All are `status: baseline`; nothing is set live. |
+| The web app would call a service directly, not through the backend-for-frontend | No | Every screen goes through the BFF. |
+| Sends anything to a person or system outside the organisation | No | The digest is addressed only to the user's own work account in the organisation (FR-022). Nothing is sent by this feature: sending is F-032's. |
+| Adds an AI behaviour, source or agent | No | Nothing is written, suggested or decided by AI (FR-023). New synthetic names are written at build time under WVR-002 (manifest decision 4), not by AI in the hub. |
+| Adds a licence, service or usage charge | No | No new service, licence or SaaS product. The scheduled run uses F-012's service. Sending cost, if any, is F-032's. The cost model at plan states zero with this reason. |
+| Touches a regulatory obligation | Yes | Candidate rows: `REG-001` (ring-fencing of the digest and lists), `REG-003` (privacy: staff Moved and Left, people named in digests), `REG-004` (stale flags as automated labels, to confirm), `REG-006` (how long digests and recertification entries are kept), `REG-008` (accessibility). This spec does not decide whether or how they apply; the compliance owner does. |
+
+## Assumptions and proposals
+
+| ID | Type (Assumption / Proposal) | Statement | Owner to confirm | Due |
+|---|---|---|---|---|
+| A-01 | Assumption | Reused without rebuilding: F-014's register, record pages, owner change, confirm action, last-contact rule and directory sync; F-009's leaver and mover pick-up; F-006's access decision and fail-closed settings rule; F-005's Setting table; F-012's scheduled work and manual start; F-043's scenario engine (`tick`) and Retail-side probe; F-010's navigation ("Care > Data quality"); F-050's shared components (F-051's families if merged by plan). Roadmap differentiators X10 (record trust badge) and X13 (mixed-message warning) are not in the brief and are not built. | Tech lead | G3 |
+| A-02 | Assumption | Reassigning the responsible person of commitments, issues, risks and positions is done in their own features (F-021 to F-024). The Leaver handover list covers steward and owner parts only. | Product owner | G2 |
+| A-03 | Assumption | A steward who has left, lost SRIH Data Steward, or can no longer open the record counts as no steward. | Product owner | G2 |
+| A-04 | Assumption | "Within the threshold" counts the 60th day. A person stale for several reasons shows one flag with each reason. | Product owner | G2 |
+| A-05 | Assumption | Stale flags are worked out per viewer from what they may open, so a flag never reveals a hidden interaction. | Security lead | G3 |
+| A-06 | Assumption | An organisation's stale state uses F-014's organisation last-contact rule. | Tech lead | G3 |
+| A-07 | Assumption | The Data quality page opens on "my records" for a data steward and on "all in my scope" for the S&E lead. | Product owner | G2 |
+| A-08 | Assumption | One digest per user per week, whatever the re-runs. Missed digests are written once when scheduled work resumes. | Tech lead | G3 |
+| A-09 | Assumption | Recertifying does not confirm an unverified record; the two stay separate actions. | Product owner | G2 |
+| A-10 | Assumption | If the settings this feature reads cannot be read, the lists and digest say they are unavailable, and no guessed value is used (as F-006 Q6). | Security lead | G3 |
+| A-11 | Assumption | Two recertifications of one record at the same moment give one recorded recertification. | Tech lead | G3 |
+| A-12 | Assumption | Only quick speed checks run in this feature. Long performance runs go to one end-to-end pass before F-036, under the product owner's standing decision of 7 Dec 2026 (waiver WVR-PERF-01, drafted). | Product owner | G3 |
+| Q1 to Q6 | Assumed default (pending review) | As in Clarifications (Q2 is interim). Options and what changes are in `clarifications-pending.md`. | Product owner (Q1 and Q2 also security lead and compliance owner) | G2 |
+| P-01 | Proposal | The Leaver handover list (from F-009 P-01 and roadmap X11), limited to steward and owner parts, records the viewer may open, and no drafts. | Product owner | G2 |
+| OI-01 | Open item (Q2) | FS-DQ-01 ("listed for the hub administrator") against F-006 FR-006 ("no business record by any route"). Interim counts-only default applied. G02 report draft: `review/G02-FS-DQ-01-vs-F006-FR-006.md`. | Product owner; security lead | G02 report before G5 |
+| OI-02 | Open item | Sending the digest by mail (CON-02) and Teams (CON-04): F-032, with the send permission entry and service-identity ADR of F-017 OI-05. At replanning, add the hand-over from F-031 to F-032's brief. | Product owner | Replanning after F-031 |
+| OI-03 | Open item (for the plan) | Issue and position have no steward field today (**Observed**: `issue.schema.json`, `position.schema.json`). Adding one, or using Relationship Assignment, is a schema change needing an ADR and a G3 change request. | Tech lead; architect | G3 |
+| OI-04 | Open item (for the plan) | Where the digest choice and the latest digest are kept. FS §5.2 lists "Digest Preference" as a Release 2 table, yet FS-DQ-05 and S20 are MVP. If a new table is needed, it needs an ADR and a G3 change request. | Tech lead; architect | G3 |
+| OI-05 | Open item | The Pilot pack's totals (SYN §7.3: 25 moves and 15 leavers over 24 months) wait for the carrier of the Pilot pack (F-028 OI-05). | Product owner | Before F-036 |
+| OI-06 | Open item | Glossary holds placeholders only; steward, stale flag, recertify and digest are taken from FS v1.5. | Term owners | Before G7 |
+
+### Terms used
+
+| Term | Status in approved glossary |
+|---|---|
+| Steward, next review date, stale, recertify, weekly digest, data quality | Not listed (**Observed**: glossary 2.2.0 holds placeholders only); names from FS v1.5 §2.1, §5.2, §6.16, §9.4 |
+| Leaver handover | Not listed; named here after SYN v1.3 §7.3 ("handover") and F-009 P-01 |
+
+## Sources used
+
+Hashes taken on 2026-12-08 in this checkout (**Observed**). `check_gate.py --gate G1` and `check_gate.py --baseline` passed on 2026-12-08.
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| User task input | F-031 brief, 2026-12-08 | Not a file |
+| `features.yml` (F-031, F-032, F-044 entries) | Draft backlog | `11669a7267aa` |
+| `AGENTS.md` | Unversioned | `3d9095501b41` |
+| `.specify/memory/constitution.md` | 1.4.0 | `973481983343` |
+| `governance/baseline/BASELINE-MANIFEST.md` | Unversioned | `11ac1faacfb9` |
+| `governance/baseline/business-intent.md` | 1.0 | `4062d4989d2c` |
+| `governance/baseline/functional-spec.md` | v1.5 | `40af607252ed` |
+| `governance/baseline/nfr-spec.md` | v1.5 | `aa7beebf95af` |
+| `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
+| `governance/baseline/synthetic-data-spec.md` | v1.3 | `dcb73641ab2f` |
+| `governance/baseline/design-reference.md` | draft, 30 Nov 2026 | `52f9b07ea5d1` |
+| `governance/semantics/integration-catalogue.yaml` | v2.7.0 | `1b2e5801a998` |
+| `governance/harness/glossary.yaml` | 2.2.0 | `b6a9bbc541ef` |
+| `governance/regulatory/domain-overlay-applicability.md` | Unversioned | `fd8752be20b0` |
+| `governance/regulatory/obligations-register.yaml` | 2.4.0 | `57fa401f20fb` |
+| `governance/standards/data-classification-privacy-standard.md` | 2.4.0 | `d4356d34f448` |
+| `docs/roadmap.md` (F-009, F-014, F-031, F-032 lines; X10, X11, X13) | After R-F-028 | `16748d34976d` |
+| `specs/006-access-model/spec.md` (observed only) | Approved, merged | `96fd3dc3aafd` |
+| `specs/009-joiners-movers-and-leavers/spec.md` (observed only) | Approved, merged | `78b6708d75b2` |
+| `specs/012-background-service-and-scheduled/spec.md` (observed only) | Approved, merged | `c5c7fc6d6cfa` |
+| `specs/014-stakeholder-register-and-organisation/spec.md` (observed only) | Approved, merged | `80f19385b670` |
+| `specs/017-outlook-mail-and-calendar/spec.md` (observed only) | Approved, merged | `75e5dc642c22` |
+| `data/synthetic/config/register-plan.json` (observed only) | Plan 1.0.0, pack 2.10.0 | `ec6f839ccce7` |
+| `data/synthetic/hub-records.ts` (observed only) | Pack 2.10.0 | `8e4ee94962b2` |
+| `data/synthetic/register-items.ts` (observed only) | Pack 2.10.0 | `d6e8b1c58879` |
+| `packages/canonical-model/schemas/person.schema.json` (observed only) | Merged | `e07f79f7b310` |
+| `packages/canonical-model/schemas/organisation.schema.json` (observed only) | Merged | `12bafbb33d8e` |
+| `packages/canonical-model/schemas/issue.schema.json` (observed only) | Merged | `080d718bfa28` |
+| `packages/canonical-model/schemas/position.schema.json` (observed only) | Merged | `edbd96127f58` |
+| `packages/canonical-model/schemas/relationship-assignment.schema.json` (observed only) | Merged | `891c845fa31c` |
+| `prompts/author-self-check.md` | Unversioned | `1bc0523273b1` |
+| `prompts/clarify-headless.md` | Unversioned | `cf59102f03ec` |
+| `.specify/templates/spec-template.md` | Core template | `3945437fc35c` |
+| `.specify/presets/governed-sdd/templates/spec-template-governance.md` | governed-sdd | `b68c85187c06` |
+
+## Gate status
+
+G2: not approved (filled only by the approval record)
