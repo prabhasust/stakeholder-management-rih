@@ -1,0 +1,66 @@
+# UI contract: issue list and page, message library, position page (F-022)
+
+**Owner patterns**: the merged F-050 design system and modern theme (`specs/050-design-system-and-modern/`, the record
+page and list patterns F-014 uses; **Observed**: no `design-system.md` exists in this checkout); F-050 theme and
+components reused (`SensitivityBadge`, `StatusPill`, `Chip`, `MaskedValue`, `RecordPage`, `RecordHeader`, `RecordList`,
+`RecordForm`, `useSave`). Words are Year 8 and say what happened and what to do next (FR-025). Every status is an icon
+plus a word (`data-model.md` §7). The word "scope" never appears. Dates "27 Nov 2026", Canberra time.
+
+## UI-01 Issue list (`/issues`; navigation item `issues` set `built: true`, CR-F022-06)
+- Columns/cards: title, type chip, status (icon + word), owner, sensitivity badge.
+- Filters: type, status, stakeholder role, client role; keyword search box (title, state of play).
+- Empty: "No issues match. Clear the filters to see all issues you can open."
+- Action **New issue** shown when the role allows create.
+
+## UI-02 Issue page (`/issues/{id}`)
+- Header: title, type chip, status, owner, sensitivity badge (no priority, no review date; A-05).
+- Sections: State of play; Description; People (name, role, organisation); Interactions; Positions (title, type, and
+  the current approved wording with the approved mark, or "No approved version yet").
+- Actions from `allowedActions`: Edit, Close / Reopen, Link, New position.
+
+## UI-03 Message library (`/positions`; navigation item `positions` `built: true`)
+- Cards: title, type, issue (or nothing), status (icon + word), marker for the audience only ("Draft v4 in progress",
+  "v4 in review"), review date, "Review overdue" (icon + word), sensitivity badge.
+- Filters: issue, stakeholder role, client role, type, status (Draft, In review, Approved, Retired, Discarded), and
+  "My positions with a review overdue".
+
+## UI-04 Position page (`/positions/{id}`)
+- Approved section: wording with the **approved mark** (lock icon + "Approved"), "Version 3, approved 27 Nov 2026 by
+  …". History: every approved version, newest first, each with the approved mark and "Not current" on earlier ones.
+- Open version section (audience only): labelled "Draft — not approved" or "In review — not approved", never the lock;
+  authors; for the owner and authors, the return comment ("Returned by … : …" or "Returned by the owner: …").
+- Retired: "Retired" in words; history only; no current wording.
+- Buttons only from `allowedActions`: New version, Edit draft, Submit, Approve, Return, Return to draft, Discard,
+  Discard change in progress, Name approver, Change owner, Change review date, Link person, Retire.
+- Approve sends the `submissionNumber` shown on the page.
+
+## UI-05 Messages (FR-025, FR-033; one list in `apps/web/src/features/message-library/library-messages.ts`)
+
+| Case | Message |
+|---|---|
+| `change_in_progress` | "This position has a change in progress. Ask the position owner." (nothing else) |
+| `own_draft` | "You helped write this version, so you can't approve it. Ask the position owner to name another approver." |
+| `not_named_approver` | "Only the approver named on this position can approve or return it." |
+| `approver_not_eligible` | "The named approver can't approve this position. Name another approver, then submit again." |
+| `approver_is_self` | "You can't name yourself as the approver. Choose someone else." |
+| `approver_still_eligible` | "The named approver can still decide this version, so only they can return it." |
+| `content_changed`, `stale_submission` | "This version changed after it was submitted. Nothing was approved. Open it again to see the latest." |
+| `version_open` | "There is already a version in progress. Finish or discard it first." |
+| `version_in_review` | "This version is waiting for approval, so it can't be changed or discarded." |
+| `version_locked` | "This version is locked. To change the wording, start a new version." |
+| `not_retirable` | "Only a position with an approved version and no change in progress can be retired." |
+| `retired` | "This position is retired. It can't have new versions." |
+| return without comment | "Add a comment so the authors know what to change." |
+| link without a role (400 `role`) | "Choose the role this person plays." |
+| `role_side_mismatch` | "That role is not for this kind of person. Choose another role." |
+| `link_target_not_found` | "<Field> can't be found. Choose another." (F-014's message, reused) |
+| conflict (412) | "Someone changed this first. Nothing was changed." + Reload |
+| unavailable / throttled / outcome_unknown | F-013's messages, reused |
+
+## UI-06 Record pages (F-014, CR-F022-05)
+- The Issues list on a person's and an organisation's page shows, for each issue: title, type chip, status and the
+  state of play (masked word if F-006 masks it).
+
+## Test ids
+`issue-list`, `issue-card`, `issue-page`, `library`, `position-card`, `position-page`, `approved-mark`,
+`not-approved-label`, `open-version-marker`, `review-overdue`, `return-comment`, `blocked-message`.

@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:srih:schema:message-library-answer-key:1.0.0",
+  "title": "F-022 issues and positions answer key (FR-029)",
+  "description": "Written by data/synthetic/message-library-answer-key.ts before the items it describes (SYN-KEY-01), with its generation log. Never loaded into the hub or a mock. Same envelope as F-014's register answer key (reused).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "generatedFrom", "simulatedMarking", "entries"],
+  "properties": {
+    "packVersion": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
+    "generatedFrom": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recordsSeedSha256", "identitySeedSha256"],
+      "properties": {
+        "recordsSeedSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "identitySeedSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "simulatedMarking": {"const": "SIMULATED DATA"},
+    "entries": {"type": "array", "minItems": 1, "maxItems": 5000, "items": {"$ref": "#/$defs/entry"}}
+  },
+  "$defs": {
+    "uuid": {"type": "string", "format": "uuid"},
+    "ids": {"type": "array", "maxItems": 500, "items": {"$ref": "#/$defs/uuid"}},
+    "viewerStatus": {"enum": ["draft", "in-review", "approved", "retired", "discarded"]},
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": {"enum": [200, 201, 400, 403, 404, 409, 412, 503]},
+        "reason": {"type": "string", "maxLength": 50},
+        "field": {"type": "string", "maxLength": 100}
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "frCase", "seededUser", "kind"],
+      "properties": {
+        "caseId": {"type": "string", "pattern": "^ML-[0-9]{3}$"},
+        "frCase": {"type": "integer", "minimum": 1, "maximum": 10, "description": "FR-030 item number."},
+        "seededUser": {"$ref": "#/$defs/uuid"},
+        "kind": {"enum": ["issue-list", "issue-search", "issue-page", "record-page-state-of-play", "library-list", "library-search", "position-page", "action", "hidden-version-route", "review-overdue", "wording-to-use", "connector-test"]},
+        "query": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "keyword": {"type": "string", "maxLength": 200},
+            "issueType": {"enum": ["issue", "opportunity", "sensitivity", "emerging-topic"]},
+            "status": {"type": "string", "maxLength": 20},
+            "positionType": {"enum": ["position-statement", "key-message", "template", "question-handling-note"]},
+            "issue": {"$ref": "#/$defs/uuid"},
+            "stakeholderRole": {"$ref": "#/$defs/uuid"},
+            "clientRole": {"$ref": "#/$defs/uuid"},
+            "reviewOverdue": {"type": "boolean"},
+            "mine": {"type": "boolean"}
+          }
+        },
+        "expectedIds": {"$ref": "#/$defs/ids"},
+        "recordId": {"$ref": "#/$defs/uuid"},
+        "expectedPage": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "found": {"type": "boolean"},
+            "viewerStatus": {"$ref": "#/$defs/viewerStatus"},
+            "openVersionMarker": {"type": ["string", "null"], "maxLength": 40},
+            "currentApprovedVersion": {"type": ["string", "null"], "format": "uuid"},
+            "historyVersionIds": {"$ref": "#/$defs/ids"},
+            "openVersionVisible": {"type": "boolean"},
+            "returnCommentVisible": {"type": "boolean"},
+            "linkedPeople": {"$ref": "#/$defs/ids"},
+            "linkedInteractions": {"$ref": "#/$defs/ids"},
+            "linkedPositions": {"$ref": "#/$defs/ids"},
+            "reviewOverdue": {"type": "boolean"},
+            "stateOfPlayIssueIds": {"$ref": "#/$defs/ids"}
+          }
+        },
+        "action": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["operationId", "expected"],
+          "properties": {
+            "operationId": {"type": "string", "maxLength": 60},
+            "inputRef": {"type": "string", "maxLength": 60, "description": "Generator-produced input for a (test) case."},
+            "expected": {"$ref": "#/$defs/outcome"}
+          }
+        },
+        "route": {"enum": ["record-read", "record-search", "change-feed", "export", "ask-pane"]},
+        "expectedAbsent": {"type": "boolean"},
+        "seededInto": {"type": "array", "maxItems": 2, "items": {"const": "SYS-006"}}
+      }
+    }
+  }
+}

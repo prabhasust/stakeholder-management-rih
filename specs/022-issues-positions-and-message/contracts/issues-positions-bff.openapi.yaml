@@ -1,0 +1,1057 @@
+openapi: 3.1.0
+info:
+  title: SRIH issues, positions and message library doors (backend-for-frontend)
+  version: 1.0.0
+  description: >
+    F-022 FR-001 to FR-038. The doors the issue list and page, the message library and the position page use. Served
+    by services/bff and listed in scripts/local-system/served-contracts.ts (P10). Every door follows F-013's record-door
+    conventions RDC-01 to RDC-13 (specs/013-record-screens-framework/contracts/record-door-conventions.md), reused, not
+    copied. Every request is decided by F-006's access decision against the current settings, with the F-022 steps of
+    CR-F022-01 (every author barred from approving, the named approver only, draft audience, open-version block, no
+    position create for a relationship owner). Reads run F-006's read sequence as the signed-in user; writes run F-006's
+    change sequence (decide, log, store call as the user), failing closed with log_unavailable. A record the user may
+    not open, a never-approved position outside its audience, and a version outside its audience are all 404, the same
+    as a missing one (FS-ACC-04, FR-019). Scope is never returned (FS 9.6). Draft and in-review wording appears only in
+    OpenVersionView, only for its audience. Problem replies, the request identifier, the idempotency key, If-Match and
+    the security scheme are F-006's, F-013's and F-014's definitions, referenced (constitution P3). F-022 adds one
+    problem type, urn:srih:problem:refused (409), a business-rule refusal carrying a reason from data-model §6; it is
+    never used for an access refusal (that is 403 or 404). Every write takes an Idempotency-Key: a repeat with the same
+    key returns the kept reply only after the request is decided again against the current settings (P7 kept-reply
+    rule); a repeat that is now refused is refused and logged like a first call. No door deletes anything (FR-009).
+  x-srih-feature: F-022
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
+  F-004). Over the limit: 429 throttled with Retry-After of 1 to 60 seconds and no hub data. A store throttle that
+  outlasts the connector's retries is also 429 throttled.
+x-srih-body-limit: >
+  4,000 characters of JSON for every door, except createPosition, createPositionVersion and updatePositionVersion,
+  which accept 24,000 (CR-F022-01 part F; wording up to 20,000). Over the limit: 400 bad_request, nothing read.
+paths:
+  /api/v1/issues:
+    get:
+      operationId: listIssues
+      summary: One page of the issues the user may open, with type chip, status and owner (FR-005, FR-007)
+      description: >
+        Every filter and card is worked out only over issues, and links, the user may open. An issue "has role X" when
+        any of its links the user may open has role X. Default order: modifiedOn descending, id as tie-breaker.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - {name: issueType, in: query, required: false, schema: {$ref: '#/components/schemas/IssueType'}}
+        - {name: status, in: query, required: false, schema: {$ref: '#/components/schemas/IssueStatus'}}
+        - $ref: '#/components/parameters/StakeholderRole'
+        - $ref: '#/components/parameters/ClientRole'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of issue cards.
+          headers: &readHeaders
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IssueCardPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: createIssue
+      summary: Create an issue, with optional links, as the owner (FR-001, FR-002, FR-008)
+      description: >
+        Needs F-006 create on business records. Owner = the caller; status open. Each link target is read as the caller
+        first; one the caller may not open is 400 link_target_not_found with the same body as a missing id. A person
+        link needs exactly one role (missing: 400 naming role) whose side matches the person's type (409
+        role_side_mismatch). Linking
+        a position also needs the right to change that position (FR-002, FR-033). The issue and its links are written
+        in one change set (≤ 10 writes; more links are 400 naming links).
+      x-srih-door-kind: write
+      parameters: &writeParams
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IssueCreate'}
+      responses:
+        '201':
+          description: Created; the issue page.
+          headers: *readHeaders
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IssueView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '409': {$ref: '#/components/responses/Refused'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/issues/search:
+    post:
+      operationId: searchIssues
+      summary: Keyword search over title and state of play (FR-005)
+      description: POST keeps the keyword out of the address and logs; changes nothing; takes no Idempotency-Key.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IssueSearchRequest'}
+      responses:
+        '200':
+          description: One page of hits.
+          headers: *readHeaders
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IssueCardPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/issues/prefill:
+    get:
+      operationId: prefillIssueFromInteraction
+      summary: The links a new issue starts with when made from an interaction (FR-008)
+      description: >
+        Reads the interaction and its people links as the caller; returns only what the caller may open. Creates
+        nothing. An interaction the caller may not open is 404.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - {name: interaction, in: query, required: true, schema: {type: string, format: uuid, x-data-class: general}}
+      responses:
+        '200':
+          description: Links to start with.
+          headers: *readHeaders
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IssuePrefill'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/issues/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getIssue
+      summary: The issue page (FR-004)
+      description: >
+        Linked people (role, organisation), interactions and positions, each only if the caller may open it; each
+        position shows its current approved wording or says it has none (FR-018). Restricted or ring-fenced reads are
+        access-logged (FR-037).
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The issue page.
+          headers: *readHeaders
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IssueView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    patch:
+      operationId: updateIssue
+      summary: Change an issue's fields or status (close, reopen) (FR-001, FR-003)
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IssueChange'}
+      responses:
+        '200':
+          description: Changed; the issue page.
+          headers: *readHeaders
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IssueView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/issues/{id}/links:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: linkToIssue
+      summary: Link a person (with one role), an interaction or a position to an issue (FR-002)
+      x-srih-door-kind: write
+      parameters: *writeParams
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IssueLinkRequest'}
+      responses:
+        '200':
+          description: Linked; the issue page.
+          headers: *readHeaders
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IssueView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Refused'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/positions:
+    get:
+      operationId: listPositions
+      summary: One page of the message library (FR-011, FR-014, FR-023)
+      description: >
+        Only positions the caller may open (never-approved ones only for their audience, FR-019). status filters the
+        viewerStatus (data-model §3). mine=true with reviewOverdue=true gives the caller's own positions with a review
+        overdue (FR-023). Default order: title ascending, id as tie-breaker.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - {name: issue, in: query, required: false, schema: {type: string, format: uuid, x-data-class: general}, description: An issue the caller may not open gives an empty page, never 404.}
+        - {name: positionType, in: query, required: false, schema: {$ref: '#/components/schemas/PositionType'}}
+        - {name: status, in: query, required: false, schema: {$ref: '#/components/schemas/ViewerStatus'}}
+        - {name: reviewOverdue, in: query, required: false, schema: {type: boolean, x-data-class: general}}
+        - {name: mine, in: query, required: false, schema: {type: boolean, x-data-class: general}}
+        - $ref: '#/components/parameters/StakeholderRole'
+        - $ref: '#/components/parameters/ClientRole'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of position cards.
+          headers: *readHeaders
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PositionCardPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: createPosition
+      summary: Create a position and its version 1 as a Draft (FR-010)
+      description: >
+        SRIH Engager, S&E Lead or Data Steward; a relationship owner is refused 403 not_allowed (OI-F022-01). Owner and
+        first author = the caller. The position (status never-approved, audience [caller]) and version 1 (draft,
+        authors [caller]) are written in one change set. An issue the caller may not open is 400 link_target_not_found.
+      x-srih-door-kind: write
+      parameters: *writeParams
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PositionCreate'}
+      responses:
+        '201':
+          description: Created; the position page.
+          headers: *readHeaders
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PositionView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/positions/search:
+    post:
+      operationId: searchPositions
+      summary: Keyword search over title and the wording the caller is shown (FR-011)
+      description: >
+        Searches the approved title and current approved wording; for the audience of an open version, also its title
+        and wording. Earlier approved and discarded wording is not searched (P-05). Changes nothing.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PositionSearchRequest'}
+      responses:
+        '200':
+          description: One page of hits.
+          headers: *readHeaders
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PositionCardPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/positions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getPosition
+      summary: The position page (FR-012, FR-014, FR-018, FR-019)
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The position page as this caller may see it.
+          headers: *readHeaders
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PositionView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    patch:
+      operationId: updatePosition
+      summary: Change the next review date (FR-022)
+      description: >
+        Needs the update right, never the approver right; creates and unlocks no version. Refused 409
+        change_in_progress to a caller outside the audience of an open version. Title, type and issue change only
+        through a version (createPositionVersion, updatePositionVersion); scope and sensitivity through F-006's
+        changeRecordScopeAndSensitivity, which gains the same block (CR-F022-01 part E).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PositionChange'}
+      responses: &positionWriteResponses
+        '200':
+          description: Changed; the position page.
+          headers: *readHeaders
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PositionView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Refused'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/positions/{id}/links:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: linkPersonToPosition
+      summary: Link a person with one role to a position (FR-011)
+      description: Update right; blocked by an open version the caller cannot see (change_in_progress).
+      x-srih-door-kind: write
+      parameters: *writeParams
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PersonLink'}
+      responses: *positionWriteResponses
+  /api/v1/positions/{id}/approver:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      operationId: namePositionApprover
+      summary: Name or change the position's approver (FR-013)
+      description: >
+        Owner only; refused while a version is In review (version_in_review). The named user must be eligible (holds
+        SRIH Approver, the position's scope and clearance; approver_not_eligible) and not the caller (approver_is_self).
+        Allowed for a never-approved Draft the approver cannot yet open. Audited (positionEvent approver_changed).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ApproverRequest'}
+      responses: *positionWriteResponses
+  /api/v1/positions/{id}/eligible-approvers:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: listEligibleApprovers
+      summary: Hub users the owner may name as approver (FR-013)
+      description: Owner only (403 otherwise). Names and ids of eligible hub users, the caller left out. At most 100.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Eligible approvers.
+          headers: *readHeaders
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [approvers]
+                properties:
+                  approvers: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/HubUserRef'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/positions/{id}/owner:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      operationId: changePositionOwner
+      summary: Change the position owner (FR-033)
+      description: >
+        Update right; refused while any version is open, to everyone (version_open for the audience,
+        change_in_progress for others). A discarded-status position: owner only (P-04). The new owner must be able to
+        open the position (400 naming owner).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OwnerRequest'}
+      responses: *positionWriteResponses
+  /api/v1/positions/{id}/retire:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: retirePosition
+      summary: Retire a position (FR-021)
+      description: >
+        Update right, never the approver right. Only with a current approved version and no open version
+        (not_retirable; change_in_progress to a caller who cannot see the open version). Final. Clears the current
+        approved version; records retiredBy and retiredOn; positionEvent retired.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      responses: *positionWriteResponses
+  /api/v1/positions/{id}/discard-open-draft:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: discardOpenDraftUnseen
+      summary: An S&E Lead discards a change in progress they cannot see (FR-034)
+      description: >
+        SRIH S&E Lead with the position's scope and clearance, on an approved position whose open version is a Draft
+        hidden from them. Runs the store action srih_DiscardOpenDraft as the caller (ADR-F022-03); returns no text,
+        number or author of the draft. An open version In review is refused 409 change_in_progress with the same body
+        as the blocked action (F2). A never-approved position is 404 (Q7). Audited (positionEvent discarded).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+      responses: *positionWriteResponses
+  /api/v1/positions/{id}/versions:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: createPositionVersion
+      summary: Start a new Draft version from the current approved one (FR-020)
+      description: >
+        Update right; position approved; no open version. The Draft starts from the current approved title, type, issue
+        and wording, with any of them changed by the body. Number = approved versions + 1. Authors [caller]. Writes only
+        the version row (R-02).
+      x-srih-door-kind: write
+      parameters: *writeParams
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VersionContentChange'}
+      responses:
+        '201':
+          description: Created; the position page.
+          headers: *readHeaders
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PositionView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Refused'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/positions/{id}/versions/{versionId}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionId'
+    patch:
+      operationId: updatePositionVersion
+      summary: Change a Draft's wording, title, type or issue (FR-020, FR-033)
+      description: >
+        Owner or an author of the Draft who holds the update right; the caller is added to authors. In review or
+        approved: 409 version_locked. Outside the audience: 404.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VersionContentChange'}
+      responses: *positionWriteResponses
+  /api/v1/positions/{id}/versions/{versionId}/submit:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionId'
+    post:
+      operationId: submitPositionVersion
+      summary: Submit a Draft to the named approver (FR-015)
+      description: >
+        Owner or an author who holds the update right; the named approver must still be eligible. Records submittedBy,
+        submittedOn, submittedFingerprint and submissionNumber; adds the approver to the audience; positionEvent
+        submitted (for F-032).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      responses: *positionWriteResponses
+  /api/v1/positions/{id}/versions/{versionId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionId'
+    post:
+      operationId: approvePositionVersion
+      summary: Approve the version In review (FR-016, FR-017, FR-022)
+      description: >
+        Named approver only, still eligible, not an author (409 own_draft, every author barred). submissionNumber must
+        be the current one (stale_submission) and the stored content must match the fingerprint (content_changed); both
+        refusals are logged without wording (FR-037). One change set: version approved and locked with approvedBy and
+        approvedOn; position currentApprovedVersion, status approved, title, type and issue from the version, next
+        review date = approval date + review.months.position (default 3). All or nothing; a timeout after sending is
+        503 outcome_unknown. A repeat with the same Idempotency-Key takes effect once.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ApproveRequest'}
+      responses: *positionWriteResponses
+  /api/v1/positions/{id}/versions/{versionId}/return:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionId'
+    post:
+      operationId: returnPositionVersion
+      summary: The named approver returns the version to Draft with a comment (FR-017)
+      description: >
+        Named approver only, still eligible (an author who is the named approver may return). Comment required.
+        Removes the approver from the audience; the comment is shown to the owner and authors only; positionEvent
+        returned (for F-032).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CommentRequest'}
+      responses: *positionWriteResponses
+  /api/v1/positions/{id}/versions/{versionId}/return-to-draft:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionId'
+    post:
+      operationId: returnPositionVersionToDraft
+      summary: The owner returns a version nobody can decide (FR-038)
+      description: >
+        Position owner with the update right, scope and clearance, only while the named approver is not eligible
+        (approver_still_eligible otherwise). Reason required, kept as the return comment with returnKind owner-return;
+        content unchanged; positionEvent returned_to_draft.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CommentRequest'}
+      responses: *positionWriteResponses
+  /api/v1/positions/{id}/versions/{versionId}/discard:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/VersionId'
+    post:
+      operationId: discardPositionVersion
+      summary: The owner or an author discards a Draft (FR-034)
+      description: >
+        Draft only (version_in_review otherwise). Kept, marked discarded, audience emptied; hidden from everyone. A
+        never-approved position whose every version is discarded shows Discarded to its owner and authors.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      responses: *positionWriteResponses
+components:
+  securitySchemes:
+    HubUserToken:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    VersionId:
+      name: versionId
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    StakeholderRole:
+      name: stakeholderRole
+      in: query
+      required: false
+      description: A role id of side stakeholder; matches when any link the caller may open has it.
+      schema: {type: string, format: uuid, x-data-class: general}
+    ClientRole:
+      name: clientRole
+      in: query
+      required: false
+      description: A role id of side client; matches when any link the caller may open has it.
+      schema: {type: string, format: uuid, x-data-class: general}
+    PageSize:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/PageSize'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/Cursor'
+    IfMatch:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/IfMatch'
+  schemas:
+    Sensitivity:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Sensitivity'
+    Problem:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/schemas/Cursor'
+    HubUserRef:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/HubUserRef'
+    OrganisationRef:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/OrganisationRef'
+    IssueType:
+      type: string
+      enum: [issue, opportunity, sensitivity, emerging-topic]
+      x-data-class: general
+    IssueStatus:
+      type: string
+      enum: [open, closed]
+      x-data-class: general
+    PositionType:
+      type: string
+      enum: [position-statement, key-message, template, question-handling-note]
+      x-data-class: general
+    ViewerStatus:
+      description: The status this caller sees (data-model §3).
+      type: string
+      enum: [draft, in-review, approved, retired, discarded]
+      x-data-class: general
+    VersionStatus:
+      type: string
+      enum: [draft, in-review, approved, discarded]
+      x-data-class: general
+    Title:
+      type: string
+      minLength: 1
+      maxLength: 200
+      x-data-class: general
+    StateOfPlay:
+      type: string
+      minLength: 1
+      maxLength: 4000
+      x-data-class: sensitive
+    Wording:
+      type: string
+      minLength: 1
+      maxLength: 20000
+      x-data-class: sensitive
+    Comment:
+      type: string
+      minLength: 1
+      maxLength: 2000
+      x-data-class: sensitive
+    RoleRef:
+      type: object
+      additionalProperties: false
+      required: [id, name, side, retired]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        name: {type: string, maxLength: 200, x-data-class: general}
+        side: {type: string, enum: [stakeholder, client], x-data-class: general}
+        retired: {type: boolean, x-data-class: general}
+    PersonLink:
+      type: object
+      additionalProperties: false
+      required: [person, role]
+      properties:
+        person: {type: string, format: uuid, x-data-class: general}
+        role: {type: string, format: uuid, x-data-class: general}
+    IssueLinkRequest:
+      oneOf:
+        - {$ref: '#/components/schemas/PersonLink'}
+        - type: object
+          additionalProperties: false
+          required: [interaction]
+          properties:
+            interaction: {type: string, format: uuid, x-data-class: general}
+        - type: object
+          additionalProperties: false
+          required: [position]
+          properties:
+            position: {type: string, format: uuid, x-data-class: general}
+    IssueCreate:
+      type: object
+      additionalProperties: false
+      required: [title, issueType, stateOfPlay, sensitivity]
+      properties:
+        title: {$ref: '#/components/schemas/Title'}
+        issueType: {$ref: '#/components/schemas/IssueType'}
+        stateOfPlay: {$ref: '#/components/schemas/StateOfPlay'}
+        description: {type: string, maxLength: 4000, x-data-class: sensitive}
+        category: {type: string, format: uuid, x-data-class: general}
+        scope: {type: string, enum: [network, retail-facing, network-and-retail-facing, hub-wide], description: One the caller belongs to; never shown to users as "scope" (FS 9.6). Absent = the caller's only scope; 400 if they hold more than one., x-data-class: general}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        fromInteraction: {type: string, format: uuid, description: FR-008; the interaction and its people links from prefillIssueFromInteraction., x-data-class: general}
+        links: {type: array, maxItems: 9, items: {$ref: '#/components/schemas/IssueLinkRequest'}}
+    IssueChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title: {$ref: '#/components/schemas/Title'}
+        issueType: {$ref: '#/components/schemas/IssueType'}
+        stateOfPlay: {$ref: '#/components/schemas/StateOfPlay'}
+        description: {type: [string, 'null'], maxLength: 4000, x-data-class: sensitive}
+        category: {type: [string, 'null'], format: uuid, x-data-class: general}
+        status: {$ref: '#/components/schemas/IssueStatus'}
+    IssueSearchRequest:
+      type: object
+      additionalProperties: false
+      required: [keyword]
+      properties:
+        keyword: {type: string, minLength: 2, maxLength: 200, x-data-class: general}
+        cursor: {$ref: '#/components/schemas/Cursor'}
+    IssuePrefill:
+      type: object
+      additionalProperties: false
+      required: [interaction, people]
+      properties:
+        interaction: {type: object, additionalProperties: false, required: [id, title], properties: {id: {type: string, format: uuid, x-data-class: general}, title: {type: string, maxLength: 400, x-data-class: general}}}
+        people:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [person, displayName, role]
+            properties:
+              person: {type: string, format: uuid, x-data-class: general}
+              displayName: {type: string, maxLength: 200, x-data-class: general-personal}
+              role: {$ref: '#/components/schemas/RoleRef'}
+    IssueCard:
+      type: object
+      additionalProperties: false
+      required: [id, title, issueType, status, owner, sensitivity]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        title: {$ref: '#/components/schemas/Title'}
+        issueType: {$ref: '#/components/schemas/IssueType'}
+        status: {$ref: '#/components/schemas/IssueStatus'}
+        owner: {$ref: '#/components/schemas/HubUserRef'}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+    IssueCardPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/IssueCard'}}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+    LinkedPerson:
+      type: object
+      additionalProperties: false
+      required: [person, displayName, role, organisation]
+      properties:
+        person: {type: string, format: uuid, x-data-class: general}
+        displayName: {type: string, maxLength: 200, x-data-class: general-personal}
+        role: {$ref: '#/components/schemas/RoleRef'}
+        organisation: {$ref: '#/components/schemas/OrganisationRef'}
+    LinkedInteraction:
+      type: object
+      additionalProperties: false
+      required: [id, title, date]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        title: {type: [string, 'null'], maxLength: 400, x-data-class: general}
+        date: {type: [string, 'null'], format: date, x-data-class: general}
+    LinkedPosition:
+      type: object
+      additionalProperties: false
+      required: [id, title, positionType, viewerStatus, approvedWording]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        title: {$ref: '#/components/schemas/Title'}
+        positionType: {$ref: '#/components/schemas/PositionType'}
+        viewerStatus: {$ref: '#/components/schemas/ViewerStatus'}
+        approvedWording: {type: [string, 'null'], maxLength: 20000, description: The current approved wording, or null (the screen says "No approved version yet"). Never draft wording., x-data-class: sensitive}
+    IssueView:
+      type: object
+      additionalProperties: false
+      required: [id, version, title, issueType, status, owner, stateOfPlay, sensitivity, people, interactions, positions, allowedActions]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        version: {type: string, maxLength: 64, x-data-class: general}
+        title: {$ref: '#/components/schemas/Title'}
+        issueType: {$ref: '#/components/schemas/IssueType'}
+        status: {$ref: '#/components/schemas/IssueStatus'}
+        owner: {$ref: '#/components/schemas/HubUserRef'}
+        description: {type: [string, 'null'], maxLength: 4000, x-data-class: sensitive}
+        stateOfPlay: {type: [string, 'null'], maxLength: 4000, description: null when F-006 masks it., x-data-class: sensitive}
+        category: {type: [string, 'null'], maxLength: 200, x-data-class: general}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        people: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LinkedPerson'}}
+        interactions: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LinkedInteraction'}}
+        positions: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LinkedPosition'}}
+        allowedActions:
+          type: array
+          maxItems: 5
+          items: {type: string, enum: [edit, close, reopen, link, new-position], x-data-class: general}
+    PositionCard:
+      type: object
+      additionalProperties: false
+      required: [id, title, positionType, viewerStatus, reviewOverdue, sensitivity]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        title: {$ref: '#/components/schemas/Title'}
+        positionType: {$ref: '#/components/schemas/PositionType'}
+        issue: {type: [object, 'null'], additionalProperties: false, required: [id, title], properties: {id: {type: string, format: uuid, x-data-class: general}, title: {$ref: '#/components/schemas/Title'}}, description: null when there is none or the caller may not open it (no sign that one exists).}
+        viewerStatus: {$ref: '#/components/schemas/ViewerStatus'}
+        openVersion: {$ref: '#/components/schemas/OpenVersionMarker'}
+        nextReviewDate: {type: [string, 'null'], format: date, x-data-class: general}
+        reviewOverdue: {type: boolean, x-data-class: general}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+    OpenVersionMarker:
+      description: Present only for the audience of an approved position's open version (data-model §3).
+      type: object
+      additionalProperties: false
+      required: [number, status]
+      properties:
+        number: {type: integer, minimum: 1, maximum: 10000, x-data-class: general}
+        status: {type: string, enum: [draft, in-review], x-data-class: general}
+    PositionCardPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/PositionCard'}}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+    ApprovedVersionView:
+      type: object
+      additionalProperties: false
+      required: [id, number, title, wording, approvedBy, approvedOn, current]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        number: {type: integer, minimum: 1, maximum: 10000, x-data-class: general}
+        title: {$ref: '#/components/schemas/Title'}
+        wording: {$ref: '#/components/schemas/Wording'}
+        approvedBy: {$ref: '#/components/schemas/HubUserRef'}
+        approvedOn: {type: string, format: date-time, x-data-class: general}
+        current: {type: boolean, x-data-class: general}
+    OpenVersionView:
+      description: Only for the audience (FR-019). Never carries the approved mark.
+      type: object
+      additionalProperties: false
+      required: [id, version, number, status, title, positionType, wording, authors, submissionNumber]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        version: {type: string, maxLength: 64, x-data-class: general}
+        number: {type: integer, minimum: 1, maximum: 10000, x-data-class: general}
+        status: {type: string, enum: [draft, in-review], x-data-class: general}
+        title: {$ref: '#/components/schemas/Title'}
+        positionType: {$ref: '#/components/schemas/PositionType'}
+        issue: {type: [string, 'null'], format: uuid, x-data-class: general}
+        wording: {$ref: '#/components/schemas/Wording'}
+        authors: {type: array, minItems: 1, maxItems: 50, items: {$ref: '#/components/schemas/HubUserRef'}}
+        submittedBy: {$ref: '#/components/schemas/HubUserRef'}
+        submittedOn: {type: string, format: date-time, x-data-class: general}
+        submissionNumber: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
+        returnComment: {type: [string, 'null'], maxLength: 2000, description: Owner and authors only; null for the approver., x-data-class: sensitive}
+        returnKind: {type: [string, 'null'], enum: [approver-return, owner-return, null], x-data-class: general}
+    PositionView:
+      type: object
+      additionalProperties: false
+      required: [id, version, title, positionType, viewerStatus, owner, sensitivity, reviewOverdue, history, people, allowedActions]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        version: {type: string, maxLength: 64, x-data-class: general}
+        title: {$ref: '#/components/schemas/Title'}
+        positionType: {$ref: '#/components/schemas/PositionType'}
+        issue: {type: [object, 'null'], additionalProperties: false, required: [id, title], properties: {id: {type: string, format: uuid, x-data-class: general}, title: {$ref: '#/components/schemas/Title'}}}
+        viewerStatus: {$ref: '#/components/schemas/ViewerStatus'}
+        openVersion: {$ref: '#/components/schemas/OpenVersionMarker'}
+        owner: {$ref: '#/components/schemas/HubUserRef'}
+        approver: {oneOf: [{$ref: '#/components/schemas/HubUserRef'}, {type: 'null'}]}
+        nextReviewDate: {type: [string, 'null'], format: date, x-data-class: general}
+        reviewOverdue: {type: boolean, x-data-class: general}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        currentApproved: {oneOf: [{$ref: '#/components/schemas/ApprovedVersionView'}, {type: 'null'}]}
+        history: {type: array, maxItems: 1000, description: Every approved version, newest first., items: {$ref: '#/components/schemas/ApprovedVersionView'}}
+        openDraft: {$ref: '#/components/schemas/OpenVersionView'}
+        retiredBy: {$ref: '#/components/schemas/HubUserRef'}
+        retiredOn: {type: string, format: date-time, x-data-class: general}
+        people: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LinkedPerson'}}
+        allowedActions:
+          type: array
+          maxItems: 14
+          description: Guides which buttons show; every door decides again (FR-012).
+          items: {type: string, enum: [new-version, edit-draft, submit, approve, return, return-to-draft, discard, discard-unseen, name-approver, change-owner, change-review-date, link, retire, reclassify], x-data-class: general}
+    PositionCreate:
+      type: object
+      additionalProperties: false
+      required: [title, positionType, wording, sensitivity]
+      properties:
+        title: {$ref: '#/components/schemas/Title'}
+        positionType: {$ref: '#/components/schemas/PositionType'}
+        issue: {type: string, format: uuid, x-data-class: general}
+        wording: {$ref: '#/components/schemas/Wording'}
+        scope: {type: string, enum: [network, retail-facing, network-and-retail-facing, hub-wide], x-data-class: general}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+    VersionContentChange:
+      type: object
+      additionalProperties: false
+      properties:
+        title: {$ref: '#/components/schemas/Title'}
+        positionType: {$ref: '#/components/schemas/PositionType'}
+        issue: {type: [string, 'null'], format: uuid, x-data-class: general}
+        wording: {$ref: '#/components/schemas/Wording'}
+    PositionChange:
+      type: object
+      additionalProperties: false
+      required: [nextReviewDate]
+      properties:
+        nextReviewDate: {type: string, format: date, x-data-class: general}
+    ApproverRequest:
+      type: object
+      additionalProperties: false
+      required: [approver]
+      properties:
+        approver: {type: string, format: uuid, description: A hub user id., x-data-class: general-personal}
+    OwnerRequest:
+      type: object
+      additionalProperties: false
+      required: [owner]
+      properties:
+        owner: {type: string, format: uuid, x-data-class: general-personal}
+    ApproveRequest:
+      type: object
+      additionalProperties: false
+      required: [submissionNumber]
+      properties:
+        submissionNumber: {type: integer, minimum: 1, maximum: 1000, description: The submission the approver read (OpenVersionView.submissionNumber)., x-data-class: general}
+    CommentRequest:
+      type: object
+      additionalProperties: false
+      required: [comment]
+      properties:
+        comment: {$ref: '#/components/schemas/Comment'}
+    PositionSearchRequest:
+      type: object
+      additionalProperties: false
+      required: [keyword]
+      properties:
+        keyword: {type: string, minLength: 2, maxLength: 200, x-data-class: general}
+        cursor: {$ref: '#/components/schemas/Cursor'}
+  responses:
+    BadRequest:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/responses/BadRequest'
+    NotSignedIn:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/responses/NotSignedIn'
+    NotAllowed:
+      description: >
+        The role or action is not allowed (F-006), including a relationship owner creating a position. One body for
+        every reason, as F-006. Logged like every refusal (AM-13). An author asking to approve a version they can see is
+        409 refused, reason own_draft, so the message can say why (Story 3 sc. 4); F-006's decision still refuses it. Type urn:srih:problem:not_allowed. A record
+        the caller may not open is never 403: it is 404.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/responses/NotFound'
+    Refused:
+      description: >
+        A business rule refuses the change; nothing changed. Type urn:srih:problem:refused, with `reason` from
+        data-model §6 (own_draft, not_named_approver, approver_not_eligible, approver_is_self, approver_still_eligible,
+        content_changed, stale_submission, version_open, version_in_review, version_locked, change_in_progress,
+        not_retirable, retired, role_side_mismatch). change_in_progress always has the same detail
+        ("This position has a change in progress. Ask the position owner.") and no other field. Logged (FR-037).
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+        F-006's Problem schema allows no extra property today; CR-F022-01 part G adds the type urn:srih:problem:refused
+        and an optional `reason` (this enum) to it, so this reply is exactly F-006's Problem with `reason` present.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/responses/Conflict'
+    Throttled:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/responses/Throttled'
+    Unavailable:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/responses/Unavailable'
+    WriteUnavailable:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/responses/WriteUnavailable'
