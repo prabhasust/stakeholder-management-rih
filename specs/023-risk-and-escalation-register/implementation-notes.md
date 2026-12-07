@@ -216,6 +216,8 @@ Observed in this run, simulated mode, synthetic data.
 | `npm run test:perf:risks` | 2.10.0 | 2 passed (long speed runs deferred, WVR-PERF-01) |
 | `generate`, `validate`, `reconcile` | 2.13.0 | pass |
 | Build, lint, type check | 2.13.0 | pass |
+| `npm test` | **2.13.0** | **736 files passed, 114 failed, 2 skipped** (6,704 tests passed, 150 failed, 707 skipped, 4 todo). The failures that start the system stop at "The seed GEN-018 has no review record yet" (or run suites that do); the port conflicts above are among them |
+| ...slow tests among those failures (`access-plants`, `records-mock-access-decision`, four `hosting-template-*` files) | 2.13.0 | Over the 5 s limit, also on their own (8 to 11 s). All 85 tests pass with `--testTimeout=60000`. They passed in the 2.10.0 full run; no limit is changed. F-023's extra seed rows add work to the first two |
 | Residency; Graph scopes | 2.13.0 | pass (12 processing locations unrecorded, none added here) |
 | Traceability, implement stage | - | **fails**: no test cites FS-NOT-04, FS-POS-02, FS-R2-02, FS-RPT-01 or FS-SOC-03, which are carried to other features. FR-031 is also not met, although the script counts other features' FR-031 tests for it |
 | Gate G4 | - | G3 stale for `plan.md`, `quickstart.md`, `risk-answer-key.schema.json` and `risk-screens-ui.md`, all updated by tasks |
@@ -223,6 +225,21 @@ Observed in this run, simulated mode, synthetic data.
 
 **The system, browser and speed tests have not run on 2.13.0**: the system does not start there until the two review
 records exist.
+
+### Continuation run, 8 Dec (pack 2.13.0)
+
+| Check | Result |
+|---|---|
+| Build, lint, type check | pass |
+| `npm test -- --maxWorkers=3` | **742 files passed, 108 failed, 2 skipped** (6,712 tests passed, 142 failed, 707 skipped, 4 todo) |
+| Residency; Graph scopes | pass (12 processing locations unrecorded) |
+| `gitleaks detect` | **not run**: the command needs an approval this run cannot give |
+
+- **Observed**: the error messages in the failure log are the missing GEN-018 review record, "No mock run could be made
+  from seed sys-001", and assertions in tests that start a child run or the local system. No test timed out, so the six
+  slow files above pass with three workers.
+- **Inferred**: all 108 failures follow from the missing record. This is only proved by a run after the record exists.
+- Neither review record is in `governance/approvals/`, so T018, T089 and T091 stay unticked.
 
 ## Progress
 
